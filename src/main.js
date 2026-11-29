@@ -15,7 +15,9 @@ import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkabl
 import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
-import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道（之後 Fusion）
+import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道 → 🧬 Fusion 大洞
+import { createFusionAltar } from './fusionAltar.js'; // 🧬 Fusion Altar：Glaciernorath + Royal Skywhale = Xenoarch Rex（Issue #25）
+import { FUSION_ALTAR } from './fusionChamber.js'; // 🧬 祭壇位置（測試 game.fusion.go() 用）
 let kingdomDebug = false; // 測試用：game.openKingdom() 唔使等日期
 import { createPlayer, updatePlayer, teleportPlayer, jumpHeight, jumpVelocity, moveOpts } from './player.js';
 import { showDeviceChooser, setupMobile } from './mobile.js';
@@ -240,6 +242,8 @@ luck.setToggle((kind) => togglePanel(kind));
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
+// 🧬 Fusion Altar（Issue #25）：雪原秘密冰隧道盡頭個大洞（美術 src/fusionChamber.js，喺 tundraSecret 入面起）
+const fusion = createFusionAltar({ scene, camera, play, popup, announce, hub, placePlayer, feetY: () => player.feetY, chamber: () => tundraSecretSpot?.chamber, toggle: (kind) => togglePanel(kind) });
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
 const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
   scene, play, popup, announce,
@@ -625,7 +629,7 @@ function enableMobile() {
     controls: player.controls,
     isPaused,
     onUse: () => {
-      if (['shop', 'pets', 'sell', 'portal', 'fuse', 'admin', 'statue', 'vacuum', 'rods', 'echo', 'echoQuests', 'meteor', 'expedition', 'witch', 'tower', 'lasso', 'flute', 'special'].includes(panelKind())) return togglePanel(panelKind()); // 再撳 USE 收埋
+      if (['shop', 'pets', 'sell', 'portal', 'fuse', 'admin', 'statue', 'vacuum', 'rods', 'echo', 'echoQuests', 'meteor', 'expedition', 'witch', 'tower', 'lasso', 'flute', 'special', 'fusion'].includes(panelKind())) return togglePanel(panelKind()); // 再撳 USE 收埋
       if (!isPaused()) interact();
     },
     onPause: () => {
@@ -2249,7 +2253,7 @@ renderer.setAnimationLoop((timestamp) => {
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
     tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
-    tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play });
+    tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
     applyTundraLight(tundraLight, scene, sky.uniforms, hemi, sun); // ❄️ 雪原：冷冷嘅藍光
     updateHud(dayNight, location);
@@ -2481,6 +2485,7 @@ if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
 if (import.meta.env.DEV) window.game.winterEvent = winter;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
+if (import.meta.env.DEV) window.game.fusion = { ...fusion.debug, open: () => fusion.open(), go: () => { window.game.tundra.go(); setTimeout(() => { state.tundraTunnelOpen = true; tundraSecretSpot?.setOpen?.(true); placePlayer(FUSION_ALTAR.use.x + 3, KINGDOM_Y, FUSION_ALTAR.use.z, Math.PI / 2); }, 400); } }; // 🧬 測試：game.fusion.go()、.give()、.open()、.fuse()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
 if (import.meta.env.DEV) window.game.tundra = {
