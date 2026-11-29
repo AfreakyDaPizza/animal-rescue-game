@@ -15,6 +15,7 @@ export const BOSSES = [ // 小朋友 2026-11-07（Issue #14）親自定晒 7 個
   { name: 'Smuggler King', speed: 12000000, iq: 10000000 },
   { name: 'Mega Digger', speed: 450000000, iq: 500000000 },
   { name: 'Enchanted Royal Guardian', speed: 1250000000, iq: 1000000000 }, // Biome 7
+  { name: 'Ice Mammoth', speed: 1000000000, iq: 1500000000 }, // ❄️ Biome 8 Winter Tundra (kid, Issue #25: 1B speed, 1.5B IQ)
 ];
 
 // ---- 寵物每秒賺幾多錢：生態區底價 × (1 + √重量 × 0.1) × 稀有度 ----
@@ -24,7 +25,9 @@ export const BOSSES = [ // 小朋友 2026-11-07（Issue #14）親自定晒 7 個
 // 🎃 Halloween pets (biome 7, 8, 9 = Pumpkin Graveyard, Hollow Sprites, Abandoned Manor): money per second base.
 // Kid can change these! Biome 7 Enchanted Kingdom is 60000, so Halloween starts a bit higher and goes up.
 export const HALLOWEEN_BASE_MONEY = [80000, 140000, 250000];
-export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_BASE_MONEY];
+// ❄️ Winter Tundra pets (Issue #25, kid said "idk" so we picked it): pet biome number 10. Higher than Halloween and the Kingdom.
+export const TUNDRA_BASE_MONEY = 300000;
+export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_BASE_MONEY, TUNDRA_BASE_MONEY];
 export const WEIGHT_BONUS = 0.1;
 // 💰 All pets' money per second × this (kid, Issue #14 2026-11-07: "money per sec should be downgraded"). 1 = old amount, 0.5 = half
 export const PET_MONEY_MULT = 0.5;
@@ -66,7 +69,7 @@ export function randomRarity(luck = rarityLuck) {
 }
 
 // ---- 繁殖機要幾耐（秒）：越遠嘅生態區越耐 ----
-export const REPRODUCE_SECONDS = [30, 60, 120, 240, 480, 900, 1500, 1800, 2400, 3000]; // last 3 = Halloween pets
+export const REPRODUCE_SECONDS = [30, 60, 120, 240, 480, 900, 1500, 1800, 2400, 3000, 2400]; // 8–10th = Halloween pets, last = ❄️ Winter Tundra
 
 // Issue #21 (kid 2026-11-09): every machine upgrade costs 90% more (x1.9), every plot upgrade 75% more (x1.75),
 // every Treadmill / Student Table upgrade 50% more (x1.5). Change these 3 numbers if it's too hard!
@@ -114,8 +117,8 @@ export const TIME_SHARD_MAX = 10; // longest wait (minutes)
 export const TIME_SHARD_STAY = 2; // minutes before a Time Shard on the ground fades away if nobody picks it up
 
 // ---- 圖鑑獎勵：第一次登記一種動物、集齊一個生態區 ----
-export const INDEX_NEW_SPECIES_REWARD = [20, 100, 500, 3000, 20000, 150000, 1500000, 2000000, 3000000, 5000000]; // last 3 = Halloween
-export const INDEX_BIOME_COMPLETE_REWARD = [200, 1500, 10000, 75000, 500000, 4000000, 40000000, 60000000, 90000000, 150000000]; // last 3 = Halloween
+export const INDEX_NEW_SPECIES_REWARD = [20, 100, 500, 3000, 20000, 150000, 1500000, 2000000, 3000000, 5000000, 8000000]; // 8–10th = Halloween, last = ❄️ Winter Tundra
+export const INDEX_BIOME_COMPLETE_REWARD = [200, 1500, 10000, 75000, 500000, 4000000, 40000000, 60000000, 90000000, 150000000, 250000000]; // 8–10th = Halloween, last = ❄️ Winter Tundra
 
 // ---- 跑步機／學生桌升級 ----
 // 第 L 級：每秒加 5 × 2^(L-1)；升去下一級要 50 × 2.4^(L-1) 蚊（小朋友 2026-10-11 話要貴啲）
@@ -213,8 +216,8 @@ export const VOCAB_CHANCE = 0.4;
 
 // ---- 障礙物：每個生態區幾多個、郁得幾快 ----
 // Kid 2026-10-18: "make obstacles harder to dodge" → +2 each, about 40% faster, sudden dashes, harder to jump over
-export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12];
-export const HAZARD_SPEED = [4.2, 5.6, 7, 8.4, 10.5, 12.6, 14];
+export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12, 13]; // last = ❄️ Winter Tundra
+export const HAZARD_SPEED = [4.2, 5.6, 7, 8.4, 10.5, 12.6, 14, 15];
 // Every few seconds an obstacle may suddenly DASH (this many times faster for a moment) or turn around
 export const HAZARD_DASH_SPEED = 2.2;
 export const HAZARD_DASH_SECONDS = 0.7;
@@ -248,6 +251,13 @@ export const NEW_BIOME_DATE = '2026-10-24';
 export const KINGDOM_WILD_COUNT = 5; // 👑 How many wild animals are in the Enchanted Kingdom at the same time (Issue #23 kid: 5)
 // Seeds for the extra Kingdom animals (the 1st one uses the normal biome seed)
 export const kingdomExtraSeeds = (tag) => ['x', 'y', 'z', 'w', 'v', 'u', 't', 's'].slice(0, Math.max(0, KINGDOM_WILD_COUNT - 1)).map((e) => `${tag}-b6${e}`);
+// ❄️ Loading screen look for the season (Issue #25 kid: winter!). 'winter' or 'nature' (the old green one)
+export const SEASON_THEME = 'winter';
+// ❄️ Biome 8 Winter Tundra (Issue #25): right behind the Enchanted Kingdom (the back wall is gone). false = hide it (your Tundra pets stay yours!)
+export const TUNDRA_ON = true;
+export const TUNDRA_WILD_COUNT = 3; // ❄️ How many wild animals are in the Winter Tundra at the same time
+// Seeds for the extra Tundra animals (the 1st and 2nd use the normal biome seeds)
+export const tundraExtraSeeds = (tag) => ['3', '4', '5', '6'].slice(0, Math.max(0, TUNDRA_WILD_COUNT - 2)).map((e) => `${tag}-b7-${e}`);
 export const NEW_BIOME_ON = true; // 👑 Enchanted Kingdom (Biome 7) (2026-11-03 kid: hidden, the gate stays shut). true = bring it back. Your Kingdom pets stay yours!
 
 // ---- 🧪 FUSE MACHINE (Issue #4): put in 3 pets, get 1 special fuse-only pet ----

@@ -198,6 +198,100 @@ Object.assign(KINDS, {
   },
 });
 
+// ❄️ Biome 8 Winter Tundra（Issue #25）：由天跌落嚟嘅大冰柱、地下彈出嚟嘅冰刺、碌緊嘅大雪球、一團暴風雪
+// h.armed = false：嗰刻撞唔到（例如冰柱仲喺半空、冰刺縮咗落地）→ hazardHit 唔計
+const icicleMat = () => mat(0xbfe9ff, { emissive: 0x29b6f6, emissiveIntensity: 0.5, roughness: 0.1, transparent: true, opacity: 0.92, flatShading: true });
+Object.assign(KINDS, {
+  icicle: {
+    title: '🧊 A falling icicle hit you!', hx: 0.9, hz: 0.9, still: true,
+    build(g) {
+      // 地上影（越跌越大越深）+ 一支大冰柱（尖向下）+ 跌落地嘅冰碎
+      const shadow = mesh(g, new THREE.CircleGeometry(1.1, 20), new THREE.MeshBasicMaterial({ color: 0x0d2b4d, transparent: true, opacity: 0.3, depthWrite: false }), 0, 0.07, 0);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.castShadow = false;
+      const ice = new THREE.Group();
+      g.add(ice);
+      const m = icicleMat();
+      mesh(ice, new THREE.ConeGeometry(0.55, 2.6, 6), m, 0, 0, 0).rotation.x = Math.PI;
+      for (const [x, z, r, l] of [[0.35, 0.1, 0.22, 1.2], [-0.3, -0.15, 0.2, 1.0], [0.05, 0.35, 0.16, 0.8]]) mesh(ice, new THREE.ConeGeometry(r, l, 5), m, x, 0.7 - l / 2 + 0.2, z).rotation.x = Math.PI;
+      mesh(ice, new THREE.BoxGeometry(1.2, 0.35, 1.2), mat(0xf7fbff), 0, 1.35, 0); // 頂嗰嚿雪
+      const bits = Array.from({ length: 7 }, (_, i) => {
+        const b = mesh(g, new THREE.OctahedronGeometry(0.18 + (i % 3) * 0.06, 0), m, 0, 0, 0);
+        b.castShadow = false;
+        return { b, a: (i / 7) * Math.PI * 2, s: 0.8 + (i % 4) * 0.3 };
+      });
+      const P = 3.6;
+      const phase = Math.random() * P;
+      return (dt, h, t) => {
+        const k = (t + phase) % P;
+        let y = 16;
+        h.armed = false;
+        if (k < 1.8) y = 16; // 喺上面等（地上個影慢慢變大）
+        else if (k < 2.25) y = 16 - ((k - 1.8) / 0.45) ** 2 * 14.7; // 跌！
+        else y = 1.3;
+        ice.position.y = y;
+        ice.visible = k < 3.0;
+        if (k >= 2.1 && k < 2.9) h.armed = true;
+        shadow.scale.setScalar(0.4 + Math.min(1, k / 2.2) * 0.8);
+        shadow.material.opacity = k < 2.9 ? 0.15 + Math.min(1, k / 2.2) * 0.35 : 0.1;
+        const burst = k >= 2.25 && k < 3.2 ? (k - 2.25) / 0.95 : -1;
+        for (const p of bits) {
+          p.b.visible = burst >= 0;
+          if (burst >= 0) p.b.position.set(Math.cos(p.a) * burst * 1.6 * p.s, 0.2 + Math.sin(burst * Math.PI) * 0.8 * p.s, Math.sin(p.a) * burst * 1.6 * p.s);
+        }
+        h.warn.material.color.setHex(k > 1.2 && k < 2.9 ? 0xffea00 : 0xff1744);
+      };
+    },
+  },
+  spikes: {
+    title: '❄️ Ice spikes shot up under you!', hx: 1.5, hz: 0.9, still: true,
+    build(g) {
+      const m = icicleMat();
+      mesh(g, new THREE.BoxGeometry(3.2, 0.12, 2), mat(0x9fd8ff, { roughness: 0.15, metalness: 0.2 }), 0, 0.06, 0); // 冰面（有裂紋嘅一塊）
+      const grp = new THREE.Group();
+      g.add(grp);
+      for (let i = 0; i < 9; i++) mesh(grp, new THREE.ConeGeometry(0.2 + (i % 3) * 0.05, 1.1 + (i % 2) * 0.5, 5), m, -1.2 + (i % 5) * 0.6, 0.55, i < 5 ? -0.45 : 0.45);
+      const P = 3.0;
+      const phase = Math.random() * P;
+      return (dt, h, t) => {
+        const k = (t + phase) % P;
+        // 縮埋 1.6 秒（震下震下提你）→ 彈出 1.1 秒 → 縮返
+        const up = k < 1.6 ? 0 : k < 1.75 ? (k - 1.6) / 0.15 : k < 2.7 ? 1 : Math.max(0, 1 - (k - 2.7) / 0.3);
+        grp.position.y = -1.6 + up * 1.6 + (k > 1.1 && k < 1.6 ? Math.sin(t * 60) * 0.05 : 0);
+        grp.visible = up > 0.02 || k > 1.1;
+        h.armed = up > 0.5;
+        h.warn.material.color.setHex(k > 1.1 && k < 2.7 ? 0xffea00 : 0xff1744);
+      };
+    },
+  },
+  snowball: {
+    title: '☃️ A giant rolling snowball hit you!', hx: 1.0, hz: 1.0,
+    build(g) {
+      const ball = mesh(g, new THREE.IcosahedronGeometry(1.0, 1), mat(0xf7fbff, { flatShading: true, roughness: 0.9 }), 0, 1.0, 0);
+      for (let i = 0; i < 5; i++) mesh(ball, new THREE.BoxGeometry(0.25, 0.25, 0.25), mat(0xbfd9f2), Math.cos(i * 1.3) * 0.85, Math.sin(i * 2.1) * 0.5, Math.sin(i * 1.3) * 0.6);
+      return (dt, h) => (ball.rotation.z -= (h.dir * h.speed * dt) / 1.0);
+    },
+  },
+  blizzard: {
+    title: '🌨️ You got stuck in a blizzard!', hx: 1.4, hz: 1.4,
+    build(g) {
+      const flakes = [];
+      for (let i = 0; i < 14; i++) {
+        const f = mesh(g, new THREE.OctahedronGeometry(0.16 + Math.random() * 0.12), mat(0xe1f5fe, { emissive: 0x4fc3f7, emissiveIntensity: 0.8 }), 0, 0, 0);
+        f.castShadow = false;
+        flakes.push({ f, a: Math.random() * 6, r: 0.4 + Math.random() * 1.1, y: 0.3 + Math.random() * 2.2, s: 2 + Math.random() * 3 });
+      }
+      const cloud = mesh(g, new THREE.SphereGeometry(1.2, 12, 8), mat(0xdbe9f6, { transparent: true, opacity: 0.45 }), 0, 1.3, 0);
+      cloud.castShadow = false;
+      cloud.scale.set(1, 1.3, 1);
+      return (dt, h, t) => {
+        cloud.rotation.y = t * 2;
+        for (const p of flakes) p.f.position.set(Math.cos(p.a + t * p.s) * p.r, p.y + Math.sin(t * 3 + p.a) * 0.2, Math.sin(p.a + t * p.s) * p.r);
+      };
+    },
+  },
+});
+
 const BIOME_KINDS = [
   ['log', 'smoke'],
   ['trash', 'oil'],
@@ -206,11 +300,12 @@ const BIOME_KINDS = [
   ['truck', 'cage'],
   ['boulder', 'minecart', 'dust'],
   ['fire', 'essence'],
+  ['icicle', 'snowball', 'spikes', 'blizzard'], // ❄️ Biome 8
 ];
 
 // 每個障礙物點樣郁：axis 'x'（打橫來回）或者 'z'（打直）；oneWay = 去到尾就由頭再嚟（滾石碌落山）
 function placement(biome, i, count, rect) {
-  const limit = (rect.maxX - rect.minX) / 2 - 1.5;
+  const limit = biome === 7 ? 44 : (rect.maxX - rect.minX) / 2 - 1.5; // ❄️ 雪原：兩邊有雪坡，障礙物喺中間
   if (biome !== 5) {
     // 平均分佈喺生態區入面（入口同最頂留返位），打橫來回
     const z = rect.maxZ - 8 - ((rect.maxZ - rect.minZ - 14) * (i + 0.5)) / count;
@@ -253,7 +348,7 @@ export function createHazards(scene) {
       g.add(warn);
       const h = {
         biome, kind, group: g, warn, ...path,
-        followGround: biome === 5 || biome === 6, // 山上面嘅滾石跟住山嘅高度；天空王國喺高處
+        followGround: biome === 5 || biome === 6 || biome === 7, // 山上面嘅滾石跟住山嘅高度；天空王國、❄️ 雪原喺高處
         dir: path.oneWay ? 1 : Math.random() < 0.5 ? -1 : 1,
         speed: kind.still ? 0 : HAZARD_SPEED[biome] * (0.7 + Math.random() * 0.6),
       };
@@ -298,6 +393,7 @@ export function updateHazards(hazards, dt, time) {
 // feetY：玩家腳嘅高度（跳高啲就跳得過；喺山上就要小心滾石）
 export function hazardHit(hazards, px, pz, feetY = 0, playerRadius = 0.4) {
   return hazards.find((h) => {
+    if (h.armed === false) return false; // ❄️ 冰柱仲喺半空／冰刺縮咗：撞唔到
     const dx = Math.abs(px - h.group.position.x);
     const dz = Math.abs(pz - h.group.position.z);
     const sideways = h.axis === 'z' && h.kind.hx !== h.kind.hz; // 打直行嘅礦車：長闊對調

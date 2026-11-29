@@ -4,9 +4,11 @@
 import * as THREE from 'three';
 import { short } from './format.js';
 import { buildGuardianRig } from './enchantedModels.js';
+import { buildIceMammothRig } from './tundraBoss.js'; // ❄️ Issue #25
+import { TUNDRA, mapBiomeOf } from './data/biomeList.js';
 import { boost } from './events.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { biomeRect, STEM, KINGDOM_Y, groundAt } from './world.js';
+import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt } from './world.js';
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
@@ -255,9 +257,9 @@ function megaDigger() {
   return { g, root, legs, arms, head, torso };
 }
 
-const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, buildGuardianRig]; // 7：Enchanted Royal Guardian
+const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, buildGuardianRig, buildIceMammothRig]; // 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth
 // 每個 Boss 嘅主題色（光環同碎片）
-const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f];
+const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f, 0x4fc3f7];
 
 // 開場動畫用：攞一個 Boss 公仔
 export const buildBossRig = (i) => BUILDERS[i]();
@@ -307,9 +309,11 @@ export function createBosses(scene) {
       shards.push(shard);
     }
     const home = biome === 6 ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 42) // Biome 7：守喺皇宮前面（天空王國嘅高度）
+      : biome === TUNDRA ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 18) // ❄️ 雪原：守喺最尾（同王國一樣高）
       : new THREE.Vector3(0, 0, biome === 5 ? rect.maxZ - 8 : rect.minZ + 4);
     group.position.copy(home);
     if (biome === 6) group.scale.setScalar(3); // 小朋友：最後個生態區嘅 Boss 要大隻啲（Enchanted Royal Guardian，大約 10 米高）
+    if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth：大約 9 米高（rig 本身已經好大隻）
     scene.add(group);
     return { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
   });
@@ -386,8 +390,9 @@ export function updateBosses(bosses, dt, time, player) {
     }
 
     // 只追借咗佢動物嘅玩家；走出佢個生態區都照追（小朋友 2026-10-11），追到 Hub 門口為止
-    const carryingMine = player.carryingBiome === b.biome;
-    const wantsToChase = b.grace <= 0 && carryingMine && (inBiome || b.mode === 'chase');
+    const carryingMine = player.carryingBiome != null && mapBiomeOf(player.carryingBiome) === b.biome; // ❄️ 雪原寵物係 biome 10
+    // ❄️ 雪原 Boss：追你穿過王國，去到王國閘門為止（佢落唔到條橋）
+    const wantsToChase = b.grace <= 0 && carryingMine && (inBiome || b.mode === 'chase') && (b.biome !== TUNDRA || player.z < KINGDOM_RECT.maxZ - 6);
     if (wantsToChase) b.mode = 'chase';
     else if (b.mode === 'chase') b.mode = 'return';
 
@@ -416,8 +421,15 @@ export function updateBosses(bosses, dt, time, player) {
       const inKingdom = b.biome === 6 && pos.z < b.rect.maxZ - 1;
       const limitX = inKingdom ? (b.rect.maxX - b.rect.minX) / 2 - 2 : (STEM.maxX - STEM.minX) / 2 - 1;
       if (b.biome === 6 && !inKingdom && Math.abs(pos.x) > 2.4 && pos.z < b.rect.maxZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, -2.4, 2.4); // 經閘門個窿出去
-      pos.x = THREE.MathUtils.clamp(pos.x, -limitX, limitX);
-      pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 1, STEM.maxZ - 1);
+      if (b.biome === TUNDRA) { // ❄️ 雪原 + 王國入面（唔出閘門）
+        const half = pos.z < b.rect.maxZ ? (b.rect.maxX - b.rect.minX) / 2 - 3 : (KINGDOM_RECT.maxX - KINGDOM_RECT.minX) / 2 - 2;
+        pos.x = THREE.MathUtils.clamp(pos.x, -half, half);
+        pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 3, KINGDOM_RECT.maxZ - 10);
+        pos.y = groundAt(pos.x, pos.z, pos.y + 0.5);
+      } else {
+        pos.x = THREE.MathUtils.clamp(pos.x, -limitX, limitX);
+        pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 1, STEM.maxZ - 1);
+      }
       if (b.biome === 6) pos.y = groundAt(pos.x, pos.z, pos.y + 0.5); // 跟住地面高度（王國、橋、樓梯）
       if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
     } else if (inBiome) {

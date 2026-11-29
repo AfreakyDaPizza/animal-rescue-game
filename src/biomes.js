@@ -6,6 +6,7 @@ import { addPlatform, addCollider, kingdom, KINGDOM_Y } from './world.js';
 import { state } from './state.js';
 import { enchanted } from './enchanted.js';
 import { arcticV2, smugglersV2 } from './biomeArt.js'; // Issue #2：Biome 4、5 新美術
+import { winterTundra } from './tundraArt.js'; // ❄️ Issue #25：Biome 8 Winter Tundra
 import { dynamicSign, makeLabel, THEMES } from './signs.js';
 import { NEW_BIOME_DATE, NEW_BIOME_ON } from './data/balance.js';
 import { shimmerTexture } from './ambience.js';
@@ -122,7 +123,7 @@ function flowerDots(scene, rect, rand, colors, count) {
 // scene：放唔會郁嘅裝飾（之後會焊埋做一大件，畫得快啲）；live：放會郁嘅嘢
 export function decorateBiome(scene, i, rect, live) {
   const rand = seededRandom(100 + i);
-  return [deforestation, ocean, birds, arcticV2, smugglersV2, mining, enchanted][i](scene, rect, rand, live);
+  return [deforestation, ocean, birds, arcticV2, smugglersV2, mining, enchanted, winterTundra][i](scene, rect, rand, live);
 }
 
 // Biome 1：砍伐森林 — 有啲樹仲企喺度，有啲已經俾人斬咗淨返樹頭

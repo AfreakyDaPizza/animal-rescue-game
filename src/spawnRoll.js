@@ -3,6 +3,7 @@
 
 import { animalsInBiome, randomKg } from './data/animals.js';
 import { randomRarity } from './data/balance.js';
+import { petBiomeOf } from './data/biomeList.js';
 
 // 固定隨機：同一個 seed 永遠出同一串數（F5 唔會換過；小朋友 2026-10-11）
 export function seededRandom(text) {
@@ -19,8 +20,8 @@ export function seededRandom(text) {
 // 回傳 { animal, kg, rarity, sizeMul }
 export function rollWild(biome, animal = null, kg = null, rarity = null, sizeMul = null, sizeBoost = 1) {
   if (!animal) {
-    const pool = animalsInBiome(biome);
-    // 有固定稀有度嘅（Biome 7 魔法動物）：越稀有越少出
+    const pool = animalsInBiome(petBiomeOf(biome)); // ❄️ biome = 地圖號碼（Winter Tundra 嘅寵物係 10）
+    // 有固定稀有度嘅（Biome 7、8 魔法動物）：越稀有越少出
     const WEIGHT = { Common: 40, Rare: 25, Epic: 15, Legendary: 8, Mythic: 3, Eternal: 1 };
     const total = pool.reduce((n, a) => n + (a.rarity ? WEIGHT[a.rarity] : 10), 0);
     let roll = Math.random() * total;

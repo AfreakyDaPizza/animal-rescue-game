@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { short } from './format.js';
 import { addFireAura } from './fireAura.js';
 import { animalsInBiome, formatKg, kgScale, findAnimal } from './data/animals.js';
-import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT } from './data/balance.js';
+import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT } from './data/balance.js';
+import { TUNDRA, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
 import { buildAnimalModel } from './animalModels.js';
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
@@ -37,7 +38,7 @@ export function createRescue(scene, camera) {
 // seed：呢隻動物嘅「身份」（例如「第 123 段白天 · Biome 2」）；救咗嘅就唔再出
 export function spawnAnimal(rescue, biome, animal = null, kg = null, rarity = null, { seed = null, sizeMul = null } = {}) {
   // 每個生態區 2 隻（Issue #17 小朋友：「two per biome instead of one」）；Biome 7 魔法王國可以同時有 3 隻（小朋友：最少 2 隻）
-  const MAX = biome === 6 ? KINGDOM_WILD_COUNT : 2; // Issue #23：王國同時 5 隻
+  const MAX = biome === 6 ? KINGDOM_WILD_COUNT : biome === TUNDRA ? TUNDRA_WILD_COUNT : 2; // Issue #23：王國同時 5 隻；❄️ 雪原 3 隻
   const same = rescue.wild.filter((w) => w.biome === biome);
   const drop = same.slice(0, Math.max(0, same.length - (MAX - 1))); // 太多就拎走最舊嗰啲
   rescue.wild = rescue.wild.filter((w) => {
@@ -90,7 +91,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   const label = makeLabel([
     { text: animal.name },
     { text: `${special ? '★ ' : ''}${rarity}${special ? ' ★' : ''}${sizeMul && sizeMul !== 1 ? ` · 🔥 x${sizeMul}` : ''}`, color: info.color },
-    { text: `${formatKg(kg)} · $${short(petMoney(kg, biome, rarity))}/s`, color: '#76ff03' },
+    { text: `${formatKg(kg)} · $${short(petMoney(kg, petBiomeOf(biome), rarity))}/s`, color: '#76ff03' },
   ]);
   label.position.y = model.userData.height * sizeK + 0.8;
   group.add(label);
@@ -102,7 +103,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   let home = null;
   let bestGap = -1;
   for (let t = 0; t < 6; t++) {
-    const p = new THREE.Vector3((Math.random() * 2 - 1) * (biome === 6 ? Math.min(half, KINGDOM_PET_HALF_X) : half), biome === 6 ? KINGDOM_Y : 0, rect.minZ + (biome === 6 ? 70 : 16) + Math.random() * (biome === 6 ? 80 : 26)); // 離 Boss 遠啲（佢喺 minZ + 4／王國 minZ + 42）
+    const p = new THREE.Vector3((Math.random() * 2 - 1) * (biome === 6 ? Math.min(half, KINGDOM_PET_HALF_X) : biome === TUNDRA ? 40 : half), biome === 6 || biome === TUNDRA ? KINGDOM_Y : 0, rect.minZ + (biome === 6 ? 70 : biome === TUNDRA ? 42 : 16) + Math.random() * (biome === 6 ? 80 : biome === TUNDRA ? 95 : 26)); // 離 Boss 遠啲（佢喺 minZ + 4／王國 minZ + 42／雪原 minZ + 16）
     const gap = Math.min(99, ...others.map((o) => Math.hypot(o.x - p.x, o.z - p.z)));
     if (gap > bestGap) [home, bestGap] = [p, gap];
     if (gap > 12) break;
@@ -119,7 +120,8 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   group.position.copy(home);
   rescue.scene.add(group);
 
-  const entry = { seed, sizeMul, reach: Math.min(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, target: home.clone(), wait: Math.random() * 3 };
+  // ❄️ reach：好大隻嘅（例如 Glaciernorath）遠啲都借得（大約佢一半高）
+  const entry = { seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, target: home.clone(), wait: Math.random() * 3 };
   rescue.wild.push(entry);
   return entry;
 }
@@ -175,7 +177,7 @@ export function loseAnimal(rescue) {
   const { animal, kg, rarity, seed, sizeMul, mutation, model } = rescue.carrying;
   model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
   rescue.carrying = null;
-  const w = spawnAnimal(rescue, animal.biome, animal, kg, rarity, { seed, sizeMul });
+  const w = spawnAnimal(rescue, mapBiomeOf(animal.biome), animal, kg, rarity, { seed, sizeMul }); // ❄️ 寵物號碼 → 地圖號碼
   if (w && mutation) { // Issue #18：走返去都要保留變異（例如 🌑 Eclipse）
     w.mutation = mutation;
     addFireAura(w.model, mutation);

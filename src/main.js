@@ -11,7 +11,11 @@ import { createAmbience, updateAmbience, setAmbienceQuality } from './ambience.j
 import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世動畫（一次）
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
-import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH } from './world.js';
+import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y } from './world.js';
+import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { applyTundraLight } from './tundraArt.js';
+import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
+import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道（之後 Fusion）
 let kingdomDebug = false; // 測試用：game.openKingdom() 唔使等日期
 import { createPlayer, updatePlayer, teleportPlayer, jumpHeight, jumpVelocity, moveOpts } from './player.js';
 import { showDeviceChooser, setupMobile } from './mobile.js';
@@ -41,7 +45,7 @@ import {
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
 import { askQuestion, isQuizOpen, finishQuiz } from './quiz.js';
-import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused } from './sound.js';
+import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds } from './sound.js';
 import { createIntro, updateIntro } from './intro.js';
 import { createTutorial, startTutorial, updateTutorial } from './tutorial.js';
 import { createThirdPerson, updateThirdPerson, zoomCamera, applyRangerSkin } from './thirdPerson.js';
@@ -78,7 +82,7 @@ import { buildGym, gym, isGymOpen, gymStationAt, trainInGym, gymCountdown, gymOp
 import { GYM, GYM_PORTAL, GYM_FRONT, inGym, nearGymDoor, labStatus } from './labShape.js';
 import { createFishing, fishingInteraction, fishingPress, fishingBusy, updateFishing, stopFishing, buyRod } from './fishing.js'; // 🎣 Halloween 釣魚（釣蛋 + 🌽 Candy Corn）
 import { setRodShopActions } from './rodShop.js';
-import { HALLOWEEN_ON, NEW_BIOME_ON, kingdomExtraSeeds } from './data/balance.js';
+import { HALLOWEEN_ON, NEW_BIOME_ON, kingdomExtraSeeds, TUNDRA_ON, tundraExtraSeeds } from './data/balance.js';
 import { halloween, isHalloweenOpen, halloweenCountdown, buildHubPortal, buildHalloween, applyHalloweenSky } from './halloweenWorld.js'; // 🎃 Halloween 世界
 import { HW_ARRIVE, GHOST_ARRIVE, inHalloween, inGhostWorld } from './halloweenShape.js';
 import { buildHell, setWitchTowerEntry } from './hellWorld.js'; // 🔥 Halloween World 2：Hell + 飛天熔岩石 + Witch Castle（Issue #11）
@@ -469,6 +473,8 @@ const riding = createRiding({
   onLeash: (w) => leashAnimal(w),
 });
 let introRunning = true; // 開場動畫播緊
+let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
+let tundraSecretSpot = null; // 🧊 秘密冰磚 + 隧道（第一次用先起）
 function spawnAll() {
   const cycle = dayCycle(dayNight);
   const specials = BIOMES.map((_, b) => spawnAnimal(rescue, b, null, null, null, { seed: `day${cycle}-b${b}` }));
@@ -476,11 +482,14 @@ function spawnAll() {
   BIOMES.forEach((_, b) => b !== 6 && specials.push(spawnAnimal(rescue, b, null, null, null, { seed: `day${cycle}-b${b}-2` })));
   // Biome 7：同時有 KINGDOM_WILD_COUNT 隻（Issue #23：5 隻）
   for (const seed of kingdomExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, 6, null, null, null, { seed }));
+  for (const seed of tundraExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, TUNDRA, null, null, null, { seed })); // ❄️ 雪原同時 3 隻
   refillCrazy(crazy, rescue); // 🤪 瘋狂寵物活動緊：入夜都唔會冇咗
-  announceSpecials(specials.filter((e) => e?.special && (e.biome !== 6 || kingdom.open)));
+  announceSpecials(specials.filter((e) => e?.special && wildOpen(e.biome)));
 }
 // 小朋友 2026-11-03：Legendary+ 出現淨係講一次（同一隻唔好 reload／換日又再講），亦唔再有箭咀
 // 有 seed 嘅記喺 localStorage（最多 60 個）；控制台 spawn 冇 seed，用 group 認
+// 王國／❄️ 雪原未開：嗰度嘅稀有動物唔好公告（去唔到）
+const wildOpen = (b) => (b !== 6 || kingdom.open) && (b !== TUNDRA || tundra.open);
 const ANNOUNCED_KEY = 'animal-rescue-announced-specials';
 let announcedSeeds = [];
 try { announcedSeeds = JSON.parse(localStorage.getItem(ANNOUNCED_KEY) || '[]'); } catch { announcedSeeds = []; }
@@ -573,7 +582,7 @@ intro.onDone = () => {
   }
   if (state.labUnlocked) setGateOpen(1); // 開場動畫會閂返個閘
   startTutorial(tutorial); // 新玩家：開始教學
-  announceSpecials(rescue.wild.filter((w) => w.special && (w.biome !== 6 || kingdom.open)));
+  announceSpecials(rescue.wild.filter((w) => w.special && wildOpen(w.biome)));
 };
 // 跳過開場（要喺 onDone 設定好之後先跳，唔係就唔會執返 HUD）
 try {
@@ -984,6 +993,8 @@ setPetActions({
 
 function currentInteraction() {
   const pos = camera.position;
+  const secretAct = tundraSecretSpot?.interaction(pos); // 🧊 Winter Tundra 秘密房
+  if (secretAct) return secretAct;
   // 🎃 Halloween 傳送門：Hub 中間（未開就話幾時開）；Halloween 世界出生點嗰道返 Hub
   if (hubPortal?.near(pos)) {
     if (!isHalloweenOpen()) return { prompt: `🔒 🎃 The Halloween World opens in ${halloweenCountdown()}` };
@@ -1324,7 +1335,7 @@ setAdminActions({
   places: () => [
     { id: 'hub', group: 'normal', emoji: '🏡', name: 'Hub' },
     { id: 'tame', group: 'normal', emoji: '🤠', name: 'Catch & Tame' },
-    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: i === 6 && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : '' })),
+    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
     { id: 'gym', group: 'secret', emoji: '💪', name: 'Ranger Gym', locked: gym.present ? '' : 'Use the Unlocks tab: Take me to the Gym' },
     { id: 'beach', group: 'secret', emoji: '🏖️', name: 'Secret Beach', locked: beach.open ? '' : 'Beat the Lab boss first' },
     { id: 'halloween', group: 'halloween', emoji: '🎃', name: 'Halloween World', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
@@ -1360,6 +1371,7 @@ setAdminActions({
     if (id === 'gym') return travel(GYM_FRONT.x, GYM_FRONT.z, Math.PI, '💪 The Ranger Gym!');
     const i = Number(id.slice(5));
     if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50; // 夜晚生態區落閘：直接跳去白天
+    if (i === TUNDRA) return goToTundra(); // ❄️ Issue #25
     if (i === 6) {
       travel(0, KINGDOM_STAIRS.z - 6, 0, `👑 ${BIOMES[i].name}`);
       player.feetY = KINGDOM_STAIRS.top;
@@ -1403,11 +1415,12 @@ setAdminActions({
   },
   spawn(biome, rarity) {
     if (biome === 6 && !kingdom.open) return popup('👑 Unlock the Enchanted Kingdom first (Future tab)!');
-    const pool = animalsInBiome(biome);
+    if (biome === TUNDRA && !tundra.open) return popup('❄️ Unlock the Enchanted Kingdom first: the Winter Tundra portal is inside it!');
+    const pool = animalsInBiome(petBiomeOf(biome));
     const fixed = pool.filter((a) => a.rarity);
     const animal = fixed.length ? fixed.find((a) => a.rarity === rarity) : null;
     if (fixed.length && !animal) return popup(`No ${rarity} animal lives in ${BIOMES[biome].name}.`);
-    if (!fixed.length && rarity === 'Eternal') return popup('Eternal animals only live in the Enchanted Kingdom.');
+    if (!fixed.length && rarity === 'Eternal') return popup('Eternal animals only live in the Enchanted Kingdom and the Winter Tundra.');
     const w = spawnAnimal(rescue, biome, animal, null, rarity);
     togglePanel('admin');
     if (w) announceSpecials([w]);
@@ -1587,6 +1600,31 @@ function travel(x, z, rotY, text) {
   camera.rotation.set(0, rotY, 0, 'YXZ');
   announce(text);
 }
+// ❄️ Issue #25：傳送去 Winter Tundra（控制台 Teleport；雪原喺王國後面，同王國一樣高）
+function goToTundra() {
+  travel(TUNDRA_ARRIVE.x, TUNDRA_ARRIVE.z, TUNDRA_ARRIVE.rotY, '❄️ Welcome to the WINTER TUNDRA! ❄️');
+  player.feetY = KINGDOM_Y;
+}
+// ❄️ Glaciernorath 吼：近你先出聲（地塊、手上、野生都得），3 秒內唔再吼
+addSounds({
+  glacierRoar: (t, { tone, noise, arp }) => {
+    tone(82, t, 1.6, { type: 'sawtooth', vol: 0.2, slide: 0.55 });
+    tone(61, t + 0.05, 1.7, { type: 'sawtooth', vol: 0.16, slide: 0.6 });
+    tone(123, t + 0.1, 1.2, { type: 'square', vol: 0.06, slide: 0.5 });
+    noise(t, 1.4, { vol: 0.28, freq: 500 });
+    noise(t + 0.2, 1.2, { vol: 0.1, freq: 4000, type: 'highpass' }); // 冰風
+    arp(t + 0.9, [1568, 1319, 1175, 988, 1319, 1760], 0.07, { type: 'triangle', vol: 0.07 }); // 冰碎叮叮聲
+  },
+});
+const _roarPos = new THREE.Vector3();
+let lastRoar = 0;
+setRoarListener((model) => {
+  if (!model.visible || performance.now() - lastRoar < 3000) return;
+  model.getWorldPosition(_roarPos);
+  if (_roarPos.distanceTo(camera.position) > 40) return;
+  lastRoar = performance.now();
+  play('glacierRoar');
+});
 // 去秘密沙灘：第一次去先播 Owner 俾錢、流星嗰段（小朋友 2026-10-18：爆炸之後先見到 Gym，傳送門喺 Gym 門外）
 function goToBeach() {
   if (!state.beachFinaleSeen && !endingRunning) {
@@ -1802,7 +1840,7 @@ function respawnWild(rare = false, tag = null) {
   if (!tag) return spawnAll(); // 活動完咗：返返呢段白天嘅動物
   BIOMES.forEach((_, b) => {
     // Issue #17：每區 2 隻
-    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`]) { // Issue #23：王國 5 隻
+    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`, ...(b === TUNDRA ? tundraExtraSeeds(tag) : [])]) { // Issue #23：王國 5 隻；❄️ 雪原 3 隻
       const r = seededPick(seed) < 0.3 ? 'Mythic' : 'Legendary';
       spawnAnimal(rescue, b, null, null, rare ? r : null, { seed });
     }
@@ -1989,6 +2027,7 @@ renderer.setAnimationLoop((timestamp) => {
   // 小朋友 2026-10-18：倒數到 0（或者提早開咗）→ 未睇過開門動畫嘅玩家一入遊戲就會播（喺邊度都得）；行到閘門前面都即刻播
   const kingdomReady = NEW_BIOME_ON && (isNewBiomeOpen() || kingdomDebug || state.bigButton); // 2026-11-03：NEW_BIOME_ON = false 就收埋
   kingdom.open = kingdomReady && (state.kingdomSeen || movie.active);
+  tundra.open = kingdom.open && TUNDRA_ON; // ❄️ Issue #25：冰傳送門喺王國入面
   const atKingdomGate = pos.z < KINGDOM_STAIRS.z + 9 && player.feetY > KINGDOM_STAIRS.top - 3;
   const revealOk = kingdomReady && !state.kingdomSeen && !movie.active && !intro.active && startScreen.hidden && !isPanelOpen() && !isQuizOpen()
     && !document.getElementById('device-chooser') && !rescue.carrying && !endingRunning && whereIs(pos.x, pos.z) !== 'Boss Arena'
@@ -2156,6 +2195,10 @@ renderer.setAnimationLoop((timestamp) => {
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
+    tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
+    tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play });
+    tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
+    applyTundraLight(tundraLight, scene, sky.uniforms, hemi, sun); // ❄️ 雪原：冷冷嘅藍光
     updateHud(dayNight, location);
     updateSideBoxes(dt);
   }
@@ -2380,3 +2423,9 @@ if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questli
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
+// ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
+if (import.meta.env.DEV) window.game.tundra = {
+  go: () => { kingdomDebug = true; state.kingdomSeen = true; setTimeout(goToTundra, 50); },
+  spawn: (name) => spawnAnimal(rescue, TUNDRA, animalsInBiome(petBiomeOf(TUNDRA)).find((a) => a.name === name) || null),
+  get secret() { return tundraSecretSpot; },
+};

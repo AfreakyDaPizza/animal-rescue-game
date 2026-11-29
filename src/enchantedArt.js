@@ -396,7 +396,8 @@ function tower(root, x, z, r, h, rand) {
   }
 }
 // 成圈城牆 + 塔（王國邊界外面；地面範圍唔變）
-export function castleWalls(root, rect, rand) {
+// openBack（❄️ Issue #25）：後面幅牆中間開個大口（|x| < openBack），直接行入 Biome 8 Winter Tundra
+export function castleWalls(root, rect, rand, openBack = 0) {
   const H = 10;
   const T = 3;
   const L = rect.minX - T / 2;
@@ -405,7 +406,11 @@ export function castleWalls(root, rect, rand) {
   const F = rect.maxZ - 0.6;
   wallRun(root, L, rect.maxZ, L, rect.minZ - T, H, T, 1, rand);
   wallRun(root, R, rect.maxZ, R, rect.minZ - T, H, T, -1, rand);
-  wallRun(root, rect.minX - T, B, rect.maxX + T, B, H, T, 1, rand);
+  if (openBack > 0) {
+    wallRun(root, rect.minX - T, B, -openBack - T, B, H, T, 1, rand);
+    wallRun(root, openBack + T, B, rect.maxX + T, B, H, T, 1, rand);
+    for (const x of [-openBack - T, openBack + T]) tower(root, x, B, 3.6, H + 6, rand); // 開口兩邊嘅塔
+  } else wallRun(root, rect.minX - T, B, rect.maxX + T, B, H, T, 1, rand);
   // 閘門嗰面：薄牆（唔好伸入 Biome 6 山後面條路），中間留閘門位 + 兩座門樓
   wallRun(root, rect.minX - T, F, -15, F, H, 1.2, -1, rand);
   wallRun(root, 15, F, rect.maxX + T, F, H, 1.2, -1, rand);
@@ -416,7 +421,7 @@ export function castleWalls(root, rect, rand) {
     tower(root, L, z, 3.2, H + 5, rand);
     tower(root, R, z, 3.2, H + 5, rand);
   }
-  for (const x of [-45, 45]) tower(root, x, B, 3.2, H + 5, rand);
+  for (const x of [-45, 45]) if (Math.abs(x) > openBack + T) tower(root, x, B, 3.2, H + 5, rand);
 }
 
 // 整齊排樹：同一款、同一大細、等距（forestTree 加 pal 揀顏色）

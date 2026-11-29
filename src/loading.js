@@ -5,10 +5,11 @@
 //     ... progress(0.5) ...           // 0–1，真實進度（可以唔叫，條會自己慢慢行）
 //   }, 1.8, { theme: 'halloween', title: 'Halloween World', kicker: 'Travelling to' });
 //   if (!ok) return;                   // 出錯／太耐 → 已經收埋畫面兼彈咗出錯卡
-// theme：'nature'（普通世界）／'halloween'／'ghost'／'hell'（🔥 Halloween World 2）／'rodeo'（🤠 Catch & Tame）
+// theme：'winter'（❄️ Issue #25：聖誕季節預設，SEASON_THEME）／'nature'（普通世界）／'halloween'／'ghost'／'hell'（🔥 Halloween World 2）／'rodeo'（🤠 Catch & Tame）
 // 最少顯示 minSeconds 秒；loading.active = true 嗰陣其他嘢（暫停、Boss）會停
 // 第一次開網頁：index.html 已經有 #loading-screen（class="boot"），main.js 起好叫 finishBoot()
 import { ANIMALS } from './data/animals.js';
+import { SEASON_THEME } from './data/balance.js'; // ❄️ Issue #25：聖誕季節預設用 winter
 
 export const loading = { active: false };
 
@@ -17,6 +18,11 @@ const THEMES = {
   nature: {
     kicker: 'Travelling to', title: 'Animal Rescue Park', rider: '🐾', orbit: '🍃',
     floaters: ['🐼', '🐘', '🐢', '🦏', '🦜', '🍃', '🐯', '🌿'], flyers: ['🦋', '🐦'], icons: null,
+  },
+  // ❄️ Winter（Issue #25）：冰藍天、北極光、落雪、雪山、遠處 Ice Mammoth 影
+  winter: {
+    kicker: 'Travelling to', title: 'Animal Rescue Park', rider: '🦣', orbit: '❄️',
+    floaters: ['❄️', '🐧', '🦣', '⛄', '❄️', '🦉', '🐇', '🎄'], flyers: ['🦉', '❄️'], icons: ['❄️', '🦣', '🐧', '⛄'],
   },
   halloween: {
     kicker: 'Travelling to', title: 'Halloween World', rider: '🎃', orbit: '🦇',
@@ -40,6 +46,15 @@ const THEMES = {
 
 // ---- 提示（玩法）+ 動物知識（真資料，src/data/animals.js）----
 const TIPS = {
+  winter: [
+    '❄️ The WINTER TUNDRA is right behind the Enchanted Kingdom palace!',
+    '🦣 The Ice Mammoth needs 1B Speed and 1.5B IQ. Train hard!',
+    '🧊 Watch out for falling icicles: run when you see the shadow!',
+    '🐲 Glaciernorath is the rarest Tundra pet. It roars like a king!',
+    '👀 Some ice blocks in the Tundra can be pushed... what is behind them?',
+    '🏃 Train on the Treadmill to get faster. Bosses are quick!',
+    '🥚 Put rescued animals in a Happy Machine to get pets.',
+  ],
   nature: [
     '🏃 Train on the Treadmill to get faster. Bosses are quick!',
     '🧠 Study at the Student Table to raise your IQ for the quizzes.',
@@ -165,7 +180,7 @@ let tipTimer = null;
 let lastTip = null;
 function nextTip(theme, instant = false) {
   const t = THEMES[theme];
-  const useFact = theme === 'nature' ? Math.random() < 0.7 : Math.random() < 0.45;
+  const useFact = theme === 'nature' || theme === 'winter' ? Math.random() < 0.6 : Math.random() < 0.45;
   let tip;
   do {
     tip = useFact ? { fact: pick(FACTS) } : { text: pick(TIPS[theme]) };
@@ -247,7 +262,7 @@ export function showLoading(text, task, minSeconds = 1.8, opts = {}) {
 }
 
 async function runLoading(text, task, minSeconds, { theme = guessTheme(text), title, kicker, maxSeconds = 45 } = {}) {
-  if (!THEMES[theme]) theme = 'nature';
+  if (!THEMES[theme]) theme = SEASON_THEME;
   const e = ensureEl();
   finishBootNow(); // 萬一第一次載入畫面仲喺度
   loading.active = true;
@@ -326,7 +341,7 @@ async function runLoading(text, task, minSeconds, { theme = guessTheme(text), ti
 function guessTheme(text = '') {
   if (/🎃|halloween/i.test(text)) return 'halloween';
   if (/🚂|👻|ghost|phantom/i.test(text)) return 'ghost';
-  return 'nature';
+  return THEMES[SEASON_THEME] ? SEASON_THEME : 'nature'; // ❄️ 聖誕季節：winter
 }
 
 // ---- 第一次開網頁 ----
@@ -337,7 +352,11 @@ export function startBoot() {
   if (!e.classList.contains('boot')) return;
   booting = true;
   loading.active = true;
-  startTips('nature');
+  if (THEMES[SEASON_THEME]) {
+    e.dataset.theme = SEASON_THEME;
+    decorate(SEASON_THEME);
+  }
+  startTips(THEMES[SEASON_THEME] ? SEASON_THEME : 'nature');
 }
 export async function finishBoot() {
   const e = ensureEl();

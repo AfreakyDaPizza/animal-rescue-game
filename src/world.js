@@ -20,7 +20,7 @@ import { buildBiomeBorders } from './biomeBorders.js';
 import { buildMeteorDecor } from './meteorDecor.js'; // ☄️ Issue #10：Hub 圍牆頂同生態區山丘嘅發光隕石、水晶
 import { makeSign, dynamicSign, makeLabel, THEMES } from './signs.js';
 import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
-import { BIOMES, BIOME_LENGTH, BIOME_HALF_W } from './data/biomeList.js';
+import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf } from './data/biomeList.js';
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, HUB_WALL_H } from './hubShape.js';
@@ -42,6 +42,18 @@ export const KINGDOM_Y = 13; // 天空王國高度 = Biome 6 山頂（10 層 × 
 export const KINGDOM_RECT = { minX: -75, maxX: 75, minZ: -6 * BIOME_LENGTH - 200, maxZ: -6 * BIOME_LENGTH }; // 小朋友：要好大（150 × 200 米）
 // 王國野生動物出現嘅範圍（x 一半闊）：兩邊留俾魔法森林，中間冇樹，動物易睇（Issue #14，animals.js／enchanted.js 用）
 export const KINGDOM_PET_HALF_X = 42;
+// ❄️ Biome 8 Winter Tundra（Issue #25）：小朋友：要喺所有生態區最尾、Kingdom 後面嗰幅牆拆咗，直接行入去（同一塊地）
+// → 王國後面（z -716…-896），一樣喺天空島嘅高度（KINGDOM_Y）；皇宮大門開咗做通道，兩邊都行得過
+export const tundra = { open: false }; // 王國開咗 + TUNDRA_ON 先開（main.js 每格設定）
+export const TUNDRA_RECT = { minX: -60, maxX: 60, minZ: KINGDOM_RECT.minZ - 180, maxZ: KINGDOM_RECT.minZ }; // 120 × 180 米
+export const TUNDRA_ARRIVE = { x: 0, z: TUNDRA_RECT.maxZ - 16, rotY: 0 }; // 控制台傳送：大門後面，望住雪原
+// 🧊 秘密（Issue #25 小朋友：推得郁嘅冰磚 → 秘密隧道 → 盡頭一間封住嘅房，之後做 Fusion）：喺左邊石崖入面
+export const TUNDRA_TUNNEL_Z = TUNDRA_RECT.minZ + 62; // 隧道口（左邊崖）
+export const TUNDRA_TUNNEL = { minX: TUNDRA_RECT.minX - 34, maxX: TUNDRA_RECT.minX + 3, minZ: TUNDRA_TUNNEL_Z - 2.3, maxZ: TUNDRA_TUNNEL_Z + 2.3 };
+export const TUNDRA_CHAMBER = { minX: TUNDRA_TUNNEL.minX - 18, maxX: TUNDRA_TUNNEL.minX + 1, minZ: TUNDRA_TUNNEL_Z - 9, maxZ: TUNDRA_TUNNEL_Z + 9 };
+export const tundraSecret = { open: false }; // 冰磚推開咗先行得入隧道（tundraSecret.js）
+const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
+export const inTundra = (x, z) => (x > TUNDRA_RECT.minX - 6 && x < TUNDRA_RECT.maxX + 6 && z > TUNDRA_RECT.minZ - 6 && z <= TUNDRA_RECT.maxZ) || inR(TUNDRA_TUNNEL, x, z) || inR(TUNDRA_CHAMBER, x, z);
 const KINGDOM_DOOR = { minX: -3.4, maxX: 3.4, minZ: -6 * BIOME_LENGTH - 4, maxZ: -6 * BIOME_LENGTH + 3 }; // 閘門個窿（接住條橋同入面嘅樓梯）
 
 const WALL_HEIGHT = HUB_WALL_H; // 小朋友 2026-10-22：「Hub 圍牆高啲」→ 3.5 → 7 米（數值喺 hubShape.js）
@@ -52,6 +64,7 @@ export { BIOMES }; // 名同顏色喺 src/data/biomeList.js（Discord bot 都用
 // 每個生態區嘅範圍（i = 0 係 Biome 1）
 export function biomeRect(i) {
   if (i === 6) return KINGDOM_RECT; // Biome 7 王國：另外一塊（闊啲、長啲、高 KINGDOM_Y）
+  if (i === TUNDRA) return TUNDRA_RECT; // ❄️ Biome 8 雪原：好遠嘅北邊另一塊
   const maxZ = STEM.maxZ - i * BIOME_LENGTH;
   return { minX: STEM.minX, maxX: STEM.maxX, minZ: maxZ - BIOME_LENGTH, maxZ };
 }
@@ -67,7 +80,8 @@ export function whereIs(x, z) {
   if (x > BEACH.minX && z > BEACH.minZ && z < BEACH.maxZ) return 'Secret Beach';
   if (z > STEM.maxZ && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return 'Outside the Park';
   if (z > STEM.maxZ) return 'Hub';
-  const i = Math.min(BIOMES.length - 1, Math.floor((STEM.maxZ - z) / BIOME_LENGTH));
+  if (inTundra(x, z)) return BIOMES[TUNDRA].name; // ❄️ Issue #25（連秘密隧道）
+  const i = Math.min(6, Math.floor((STEM.maxZ - z) / BIOME_LENGTH)); // 王國（Biome 7）後半段都係王國（唔好變咗雪原）
   return BIOMES[i].name;
 }
 
@@ -156,7 +170,9 @@ export function isWalkable(x, z, radius, feetY = 0) {
   const outside = parkGate.open && (inRect(GATE_LANE) || inRect(YARD) || (!labStatus.gone && (inRect(LAB_DOOR) || inRect(LAB))) || (beach.open && (inRect(BEACH) || inRect(BEACH_PIER))) || (gymArea.open && (inRect(GYM) || inRect(GYM_DOOR))));
   if (Math.hypot(x - ARENA.x, z - ARENA.z) <= ARENA.r - r) return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 圓形 Arena：圓形力場牆擋住
   const inKingdom = kingdom.open && (inRect(biomeRect(6)) || inRect(KINGDOM_DOOR));
-  if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom) return false;
+  // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
+  const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inRect(TUNDRA_CHAMBER))));
+  if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow) return false;
   return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
 }
 
@@ -172,10 +188,11 @@ export function buildWorld(scene) {
   BIOMES.forEach((biome, i) => {
     const rect = biomeRect(i);
     // Biome 7：成個王國喺 KINGDOM_Y 高；地板由 enchanted.js 起
-    const host = i === 6 ? kingdomHost(scene) : scene;
-    if (i !== 6) addFloor(scene, rect, biome.floor, i === 3 ? 0.03 : 0.1, i);
-    addBanner(host, biome.name, i === 6 ? rect.maxZ - 8 : rect.maxZ - 0.5, i);
-    addBossSign(host, i, i === 6 ? rect.maxZ - 8 : rect.maxZ - 0.5); // 掛喺大門橫樑上面（Issue #17）
+    const host = i === 6 || i === TUNDRA ? kingdomHost(scene) : scene; // ❄️ 雪原同王國一樣高
+    if (i !== 6 && i !== TUNDRA) addFloor(scene, rect, biome.floor, i === 3 ? 0.03 : 0.1, i); // 王國、雪原自己起地板
+    const gateZ = i === 6 ? rect.maxZ - 8 : i === TUNDRA ? rect.maxZ - 12 : rect.maxZ - 0.5; // ❄️ 雪原：皇宮後面就係雪原大門
+    addBanner(host, biome.name, gateZ, i);
+    addBossSign(host, i, gateZ); // 掛喺大門橫樑上面（Issue #17）
     animators.push(decorateBiome(staticRoot, i, rect, scene));
   });
 
@@ -316,8 +333,8 @@ function addWall(scene, x1, z1, x2, z2, material, extra = WALL_THICKNESS) {
   scene.add(wall);
 }
 
-export const BIOME_THEMES = [THEMES.green, THEMES.blue, THEMES.orange, THEMES.ice, THEMES.purple, THEMES.wood, THEMES.purple];
-const PILLAR_COLORS = [0x6d4c41, 0x546e7a, 0x8d6e63, 0xb3e5fc, 0x4a3b52, 0x5d5d5d, 0xffd54f];
+export const BIOME_THEMES = [THEMES.green, THEMES.blue, THEMES.orange, THEMES.ice, THEMES.purple, THEMES.wood, THEMES.purple, THEMES.ice];
+const PILLAR_COLORS = [0x6d4c41, 0x546e7a, 0x8d6e63, 0xb3e5fc, 0x4a3b52, 0x5d5d5d, 0xffd54f, 0x90caf9];
 
 // 每個生態區入口：兩條方柱 + 橫樑 + 大牌（好似一道門）
 function addBanner(scene, text, z, i) {
@@ -406,7 +423,7 @@ export function updateBossSigns(speed, iq) {
       { text: `RECOMMENDED: ⚡ ${fmt(need)} Speed · 🧠 ${fmt(boss.iq)} IQ`, size: 0.115 },
       { text: `You: ⚡ ${fmt(speed)} ${speedOk ? '✔' : '✘'} · 🧠 ${fmt(iq)} ${iqOk ? '✔' : '✘'}`, size: 0.1, color: ready ? '#b9f6ca' : '#ffcdd2' },
       { text: ready ? '✅ READY! Go rescue!' : `⚠️ Train more: ${want.join(' · ')}`, size: 0.12, color: ready ? '#ffffff' : '#fff59d' },
-      { text: `Pets from here: $${fmt(BIOME_BASE_MONEY[i])}+/sec (heavier = more)`, size: 0.08, color: '#fff59d' },
+      { text: `Pets from here: $${fmt(BIOME_BASE_MONEY[petBiomeOf(i)])}+/sec (heavier = more)`, size: 0.08, color: '#fff59d' },
     ]);
     b.icon.userData.setLines([ready ? { text: '✅ READY!', color: '#69f0ae' } : { text: '⚠️ TRAIN MORE', color: '#ff8a80' }]);
   }

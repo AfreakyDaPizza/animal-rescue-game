@@ -108,6 +108,7 @@ const AREA = {
   [B(3)]: 'snow',
   [B(4)]: 'dust',
   [B(5)]: 'mist',
+  [B(7)]: 'snow', // ❄️ Winter Tundra（Issue #25）
   'Secret Beach': 'spray',
   Gym: 'pollen',
   'Outside the Park': 'pollen',
@@ -127,6 +128,7 @@ const FOG_TINT = {
   [B(1)]: [0xbfe3f2, 0.35, 65, 210],
   [B(2)]: [0xc8e6c9, 0.35, 50, 180],
   [B(3)]: [0xf0f6ff, 0.45, 45, 170],
+  [B(7)]: [0xd2e4f7, 0.55, 40, 175], // ❄️ Winter Tundra：冷藍霧
   [B(4)]: [0xd9c3a0, 0.4, 45, 170],
   [B(5)]: [0xd8d2e8, 0.45, 40, 160],
 };

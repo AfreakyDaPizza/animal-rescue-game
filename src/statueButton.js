@@ -33,7 +33,7 @@ export function moneyForAllUpgrades() {
 
 export function pressStatueButton(btn) {
   const money = moneyForAllUpgrades();
-  const speed = BOSSES[BOSSES.length - 1].speed; // 最後一個生態區 Boss 要嘅 Speed
+  const speed = Math.max(...BOSSES.map((b) => b.speed)); // 最難嗰個生態區 Boss 要嘅 Speed（❄️ Ice Mammoth 1B 細過王國 1.25B）
   state.money += money;
   state.speed = Math.max(state.speed, speed);
   state.iq = 0;

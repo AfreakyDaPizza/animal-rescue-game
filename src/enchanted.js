@@ -5,7 +5,8 @@
 
 import * as THREE from 'three';
 import { BIOME_LENGTH } from './data/biomeList.js';
-import { addPlatform, addCollider, bakeStatic, kingdom, KINGDOM_Y, KINGDOM_PET_HALF_X } from './world.js';
+import { addPlatform, addCollider, bakeStatic, kingdom, KINGDOM_Y, KINGDOM_PET_HALF_X, TUNDRA_RECT } from './world.js';
+import { TUNDRA_ON } from './data/balance.js'; // ❄️ Issue #25
 import { buildSkywhaleModel, buildCrystalButterfly, buildRune } from './enchantedModels.js';
 import { buildParkour, inParkourZone } from './kingdomParkour.js'; // 🍄 Issue #18：跳菇上浮島 → 👼 Isotope Angel
 import { forestFloor, forestPaths, glowStream, forestTree, grassTuft, glowFlower, rockBase, pulseMats, castleWalls, royalCarpet, flowerBed, hedgeRing, crownStatue, bannerPole } from './enchantedArt.js'; // 🌳 Issue #19：魔法森林新美術
@@ -74,12 +75,16 @@ function castle(root, rect) {
   const white = mat(0xf5f5f5);
   const roof = mat(0x3949ab);
   const gold = mat(0xffd54f, { metalness: 0.7, roughness: 0.3 });
-  add(root, new THREE.BoxGeometry(30, 12, 6), white, 0, 6, z - 2);
+  // ❄️ Issue #25：大門開咗做通道（後面就係 Winter Tundra）：左右兩舊 + 門頂；門框結霜、冰藍光
+  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(12, 12, 6), white, s * 9, 6, z - 2);
+  add(root, new THREE.BoxGeometry(6, 4, 6), white, 0, 10, z - 2);
   for (let x = -14; x <= 14; x += 2) add(root, new THREE.BoxGeometry(1, 1.4, 6.2), white, x, 12.7, z - 2); // 城垛
-  add(root, new THREE.BoxGeometry(6, 8, 0.4), mat(0x4a148c, { emissive: 0x7c4dff, emissiveIntensity: 0.6 }), 0, 4, z + 1.05); // 大門（紫光）
+  add(root, new THREE.BoxGeometry(6.2, 0.3, 6.2), mat(0xe1f5fe), 0, 8.0, z - 2); // 門頂底
+  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(0.35, 8, 6.3), mat(0x80d8ff, { emissive: 0x40c4ff, emissiveIntensity: 0.9 }), s * 3.05, 4, z - 2); // 冰藍門框
   add(root, new THREE.TorusGeometry(3, 0.35, 8, 24, Math.PI), gold, 0, 8, z + 1.1);
   for (const [x, h, r] of [[-15, 22, 2.6], [15, 22, 2.6], [-7, 18, 2], [7, 18, 2], [0, 28, 3.2]]) {
-    add(root, new THREE.CylinderGeometry(r, r, h, 12), white, x, h / 2, z - 3);
+    const y0 = x === 0 ? 12 : 0; // ❄️ 中間嗰座塔企喺門頂（下面係去雪原嘅通道）
+    add(root, new THREE.CylinderGeometry(r, r, h - y0, 12), white, x, y0 + (h - y0) / 2, z - 3);
     add(root, new THREE.ConeGeometry(r * 1.3, r * 2.6, 12), roof, x, h + r * 1.3, z - 3);
     add(root, new THREE.CylinderGeometry(0.06, 0.06, 3, 6), gold, x, h + r * 2.6 + 1.5, z - 3);
     add(root, new THREE.BoxGeometry(1.6, 0.9, 0.05), mat(0xd50000), x + 0.8, h + r * 2.6 + 2.4, z - 3, false); // 旗
@@ -90,12 +95,12 @@ function castle(root, rect) {
 // 邊界（Issue #23 小朋友：「Make the kingdom border look like kingdom again ... with trees」）：
 // 城牆 + 塔 + 掛旗（castleWalls），牆外一圈巨型魔法樹（行唔到去，淨係睇）
 function kingdomBorder(root, rect, rand) {
-  castleWalls(root, rect, rand);
-  for (let z = rect.maxZ - 6; z > rect.minZ - 10; z -= 11) {
+  castleWalls(root, rect, rand, TUNDRA_ON ? TUNDRA_RECT.maxX : 0); // ❄️ 後牆中間拆咗：直接行入雪原
+  for (let z = rect.maxZ - 6; z > rect.minZ + 4; z -= 11) {
     forestTree(root, rect.minX - 12 - rand() * 4, z - rand() * 4, 2.6 + rand() * 1.2, rand, 4);
     forestTree(root, rect.maxX + 12 + rand() * 4, z - rand() * 4, 2.6 + rand() * 1.2, rand, 4);
   }
-  for (let x = rect.minX - 6; x < rect.maxX + 6; x += 12) forestTree(root, x + rand() * 4, rect.minZ - 14 - rand() * 4, 2.6 + rand() * 1.2, rand, 4);
+  if (!TUNDRA_ON) for (let x = rect.minX - 6; x < rect.maxX + 6; x += 12) forestTree(root, x + rand() * 4, rect.minZ - 14 - rand() * 4, 2.6 + rand() * 1.2, rand, 4); // ❄️ 後面而家係雪原
 }
 
 // 中間嘅水晶噴泉（發光水）；小朋友：要行得穿（冇撞嘢圈）

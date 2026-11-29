@@ -10,7 +10,8 @@ import { BEACH_OFFSET } from './labShape.js';
 import { spawnAnimal } from './animals.js';
 import { animalsInBiome } from './data/animals.js';
 import { addFireAura } from './fireAura.js';
-import { BIOMES, kingdom } from './world.js';
+import { BIOMES, kingdom, tundra } from './world.js';
+import { TUNDRA, petBiomeOf } from './data/biomeList.js';
 import { play } from './sound.js';
 import { announce, popup } from './hud.js';
 import { state, save } from './state.js';
@@ -55,8 +56,8 @@ function spawnCrazy(rescue, b, seed) {
   const rand = seededRandom(seed + '-pick');
   const mythic = rand() * 100 < CRAZY_MYTHIC_CHANCE;
   let animal = null;
-  if (b === 6) {
-    const pool = animalsInBiome(6).filter((a) => ['Legendary', 'Mythic', 'Eternal'].includes(a.rarity));
+  if (b === 6 || b === TUNDRA) { // ❄️ 雪原都係固定稀有度
+    const pool = animalsInBiome(petBiomeOf(b)).filter((a) => ['Legendary', 'Mythic', 'Eternal'].includes(a.rarity));
     animal = pool[Math.floor(rand() * pool.length)];
   }
   const sizeMul = rand() * 100 < CRAZY_GIANT_CHANCE ? 3 : null;
@@ -76,6 +77,7 @@ function fillBiomes(cb, rescue) {
   const list = [];
   BIOMES.forEach((_, b) => {
     if (b === 6 && !kingdom.open) return; // 魔法王國未開：唔出
+    if (b === TUNDRA && !tundra.open) return; // ❄️ 雪原未開：唔出
     if (rescue.wild.some((w) => w.biome === b && w.crazy)) return;
     for (let tries = 0; tries < 6; tries++) {
       const n = (cb.count[b] = (cb.count[b] ?? -1) + 1);

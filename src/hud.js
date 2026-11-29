@@ -12,6 +12,7 @@ import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, D
 import { HALLOWEEN_BIOMES } from './data/halloween.js'; // 🎃
 import { PET_SKINS_ON, BOSSES, rarityInfo, trainingGain, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, FUSE_MONEY_BONUS, FIRE_MONEY, ECLIPSE_MONEY, METEORIC_MONEY, ALIEN_MONEY } from './data/balance.js';
 import { BIOMES, BIOME_THEMES } from './world.js';
+import { petBiomeOf } from './data/biomeList.js';
 import { moneyPerSecond, TIERS, tierOf, sellPrice, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { fuseChances } from './fuse.js';
 import { petPic } from './animalPics.js'; // Index／寵物清單嘅動物相
@@ -631,7 +632,8 @@ function animalIndexHtml() {
     <div class="progress"><div style="width:${(found / ANIMALS.length) * 100}%"></div></div>
     <p class="index-summary"><b>${found} / ${ANIMALS.length}</b> species registered.
       Rescue a new species for a reward, and complete a whole biome for a big bonus!</p>`;
-  BIOMES.forEach((biome, b) => {
+  BIOMES.forEach((biome, mb) => {
+    const b = petBiomeOf(mb); // ❄️ 雪原：地圖 7、寵物 10
     const animals = animalsInBiome(b);
     const got = animals.filter((a) => state.indexFound.includes(a.name)).length;
     const done = got === animals.length;

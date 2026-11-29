@@ -37,6 +37,69 @@
 #loading-screen[hidden] { display: none !important; }
 #loading-screen.show { opacity: 1; }
 
+/* ---- ❄️ Winter（Issue #25，聖誕季節預設）：冰藍天、北極光、落雪、雪山、遠處 Ice Mammoth 影 ---- */
+#loading-screen[data-theme="winter"] {
+  --ls-sky: linear-gradient(180deg, #0b1d4a 0%, #1f4f9a 30%, #5a9be0 62%, #cfe6fb 82%, #f4f9ff 100%);
+  --ls-orb: radial-gradient(circle at 42% 40%, #ffffff 0%, #e3f2fd 45%, #90caf9 85%, #42a5f5 100%);
+  --ls-orb-glow: rgba(179, 229, 252, 0.55);
+  --ls-ground-1: #f4f9ff;
+  --ls-ground-2: #c5dcf2;
+  --ls-card: linear-gradient(180deg, #ffffff 0%, #e3f2fd 100%);
+  --ls-ring: #1e88e5;
+  --ls-ink: #0d2a4a;
+  --ls-ink-soft: #2f5478;
+  --ls-title: #e1f5fe;
+  --ls-title-2: #80d8ff;
+  --ls-stroke: #0d2a4a;
+  --ls-bar-ring: #1565c0;
+  --ls-fill-a: #b3e5fc;
+  --ls-fill-b: #29b6f6;
+  --ls-tip-bg: #e1f5fe;
+  --ls-tip-line: #4fc3f7;
+  --ls-tip-head: #0d47a1;
+  --ls-icon-ring: conic-gradient(#80d8ff, #ffffff, #b388ff, #80d8ff, #ffffff, #80d8ff);
+  --ls-fog: rgba(255, 255, 255, 0.22);
+}
+/* 北極光（天上綠藍紫光帶，慢慢郁） */
+#loading-screen[data-theme="winter"] .ls-rays {
+  display: block; left: 0; top: 0; width: 100%; height: 55%; margin: 0;
+  background:
+    radial-gradient(ellipse 60% 22% at 30% 40%, rgba(105, 240, 174, 0.45), transparent 70%),
+    radial-gradient(ellipse 50% 18% at 70% 30%, rgba(128, 216, 255, 0.45), transparent 70%),
+    radial-gradient(ellipse 40% 14% at 55% 52%, rgba(179, 136, 255, 0.35), transparent 70%);
+  -webkit-mask-image: none; mask-image: none; filter: blur(6px);
+  animation: ls-aurora 9s ease-in-out infinite alternate;
+}
+@keyframes ls-aurora { from { transform: translateX(-4%) skewX(-6deg); opacity: 0.75; } to { transform: translateX(4%) skewX(6deg); opacity: 1; } }
+/* 落雪：兩層白點一路跌 */
+#loading-screen[data-theme="winter"] .ls-bg::before,
+#loading-screen[data-theme="winter"] .ls-bg::after {
+  content: ''; position: absolute; inset: -100% 0 0 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.5px);
+  background-size: 90px 110px, 60px 70px;
+  background-position: 0 0, 30px 40px;
+  animation: ls-snow 9s linear infinite;
+}
+#loading-screen[data-theme="winter"] .ls-bg::after { background-size: 140px 160px, 110px 120px; animation-duration: 14s; opacity: 0.8; }
+@keyframes ls-snow { to { transform: translateY(50%) translateX(30px); } }
+/* 雪山（尖頂） + 遠處 Ice Mammoth 嘅影 */
+#loading-screen[data-theme="winter"] .ls-ground {
+  background:
+    radial-gradient(ellipse 30% 70% at 15% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
+    radial-gradient(ellipse 35% 80% at 55% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
+    radial-gradient(ellipse 30% 65% at 92% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
+    radial-gradient(ellipse 40% 100% at 35% 100%, var(--ls-ground-1) 0 98%, transparent 100%),
+    radial-gradient(ellipse 40% 95% at 80% 100%, var(--ls-ground-1) 0 98%, transparent 100%);
+}
+#loading-screen[data-theme="winter"] .ls-ground::after {
+  content: '🦣'; position: absolute; right: 9%; top: -64px; font-size: 96px; transform: scaleX(-1);
+  filter: brightness(0) invert(0.18) sepia(1) hue-rotate(180deg) saturate(3) opacity(0.55) drop-shadow(0 0 14px rgba(128, 216, 255, 0.9));
+}
+#loading-screen[data-theme="winter"] .ls-floaters span { filter: drop-shadow(0 0 10px rgba(179, 229, 252, 0.9)); }
+#loading-screen[data-theme="winter"] .ls-orb { top: 7%; right: 10%; width: clamp(70px, 10vw, 120px); }
+
 /* ---- 🎃 Halloween：紫黑天空、橙色大月光、蝙蝠 ---- */
 #loading-screen[data-theme="halloween"] {
   --ls-sky: radial-gradient(circle at 78% 18%, #6a1b4d 0%, #2a0a3a 38%, #12031c 70%, #050008 100%);

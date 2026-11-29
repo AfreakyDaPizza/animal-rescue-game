@@ -176,6 +176,30 @@ export const ENCHANTED_ANIMALS = [
 ];
 ANIMALS.push(...ENCHANTED_ANIMALS);
 
+// ---- ❄️ Biome 8：Winter Tundra（小朋友 Issue #25，2026-11-29）：冰雪魔法動物（唔係真嘅！）----
+// biome 10（唔係 7：7–9 係 🎃 Halloween）；稀有度小朋友定；每秒賺幾多：小朋友話「idk」→ 我哋揀（TUNDRA_BASE_MONEY）
+// 知識卡講真嘅極地動物（真資料），魔法動物自己就寫明唔係真嘅
+const FROSTY = 'Magical (not a real animal!)';
+export const TUNDRA_ANIMALS = [
+  { name: 'Mammoth', emoji: '🦣', kg: [60, 140], rarity: 'Common', status: 'Extinct (a baby Ice Age mammoth!)',
+    fact: 'A fluffy baby woolly mammoth! Real woolly mammoths lived in the Ice Age and are now extinct. Their cousins, Asian Elephants, are Endangered - let\'s keep them safe!' },
+  { name: 'Flurry Hare', emoji: '🐇', kg: [3, 6], rarity: 'Rare', status: FROSTY,
+    fact: 'A snow-white hare that leaves sparkly snowflakes when it hops! Real Arctic Hares can hop on their back legs like kangaroos and run 60 km/h.' },
+  { name: 'Frostwing Owl', emoji: '🦉', kg: [1.5, 3.5], rarity: 'Rare', status: FROSTY,
+    fact: 'Its feathers are tipped with ice crystals! Real Snowy Owls are Vulnerable: there are fewer of them because the Arctic is getting warmer.' },
+  { name: 'Tundra Ox', emoji: '🐂', kg: [250, 420], rarity: 'Epic', status: FROSTY,
+    fact: 'A shaggy ox with frosty horns. Real Musk Oxen make a circle around their babies to protect them from wolves!' },
+  { name: 'Snowy Wyvern', emoji: '🐉', kg: [300, 650], rarity: 'Epic', status: FROSTY,
+    fact: 'A white wyvern with icy-blue wings that flies through blizzards. Wyverns are dragons from old stories - they are not real!' },
+  { name: 'Glacier Emperor', emoji: '🐧', kg: [150, 300], rarity: 'Legendary', status: FROSTY,
+    fact: 'The king of all penguins, with an ice crown! Real Emperor Penguins are Near Threatened: they need sea ice to raise their chicks.' },
+  { name: 'Glacierhorn Rhino', emoji: '🦏', kg: [2500, 4000], rarity: 'Mythic', status: FROSTY,
+    fact: 'A rhino made of glowing blue ice with a giant crystal horn! Real Black Rhinos are Critically Endangered, but rangers have helped them come back.' },
+  { name: 'Glaciernorath', emoji: '🐲', kg: [5000, 9000], rarity: 'Eternal', status: FROSTY,
+    fact: 'The ice king of the Winter Tundra! When it roars, everything freezes. Not real - but real glaciers are melting fast because of climate change.' },
+].map((p) => ({ ...p, biome: 10, magical: true, tundra: true }));
+ANIMALS.push(...TUNDRA_ANIMALS);
+
 export const FUSE_PETS = [
   { name: 'Rhinoblade', rarity: 'Common', emoji: '🦏', kg: [900, 1500], fuse: true, biome: 5, status: 'Fuse-only',
     fact: 'A rhino with steel blade horns, made in the Fuse Machine!' },
@@ -189,7 +213,7 @@ export const FUSE_PETS = [
     fact: 'Panda head, elephant trunk, eagle wings, turtle shell and tiger stripes - all endangered animals in one!' },
 ];
 
-export const animalsInBiome = (biome) => (biome >= 7 ? HALLOWEEN_PETS : ANIMALS).filter((a) => a.biome === biome); // 7–9 = 🎃 Halloween
+export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_PETS : ANIMALS).filter((a) => a.biome === biome); // 7–9 = 🎃 Halloween、10 = ❄️ Winter Tundra（寵物號碼；地圖號碼用 petBiomeOf 轉）
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };

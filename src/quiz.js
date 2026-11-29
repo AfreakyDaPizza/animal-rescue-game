@@ -6,6 +6,9 @@ import { VOCAB } from './data/vocab.js'; // 📚 學校生字題
 import { VOCAB_CHANCE } from './data/balance.js';
 import { short } from './format.js';
 import { BOSSES } from './data/balance.js';
+import { mapBiomeOf } from './data/biomeList.js';
+// ❄️ biome 可以係地圖號碼（障礙物）或者寵物號碼（Dragon's Lair 繁殖機）：雪原寵物 10 → 地圖 7；冇 Boss 嘅（🎃 Halloween 寵物）用最後一個
+const bossOf = (biome) => BOSSES[mapBiomeOf(biome)] || BOSSES[BOSSES.length - 1];
 import { state } from './state.js';
 import { play } from './sound.js';
 
@@ -18,7 +21,7 @@ const INPUT_DELAY = 800; // 彈出嚟頭 0.8 秒唔收掣，避免逃走時撳�
 export const isQuizOpen = () => current !== null;
 
 function pickQuestion(biome, hard) {
-  let pool = QUESTIONS.filter((q) => q.biome === biome && !!q.hard === hard);
+  let pool = QUESTIONS.filter((q) => q.biome === mapBiomeOf(biome) && !!q.hard === hard);
   if (Math.random() < VOCAB_CHANCE) pool = VOCAB.filter((q) => !!q.hard === hard).map((q) => ({ ...q, vocab: true, key: q.q })); // 有時問學校生字題
   if (!pool.length) pool = QUESTIONS.filter((q) => !!q.hard === hard); // 新生態區（例如 Biome 7）未有題目：用全部
   const fresh = pool.filter((q) => !recent.includes(q.key ?? q));
@@ -33,7 +36,7 @@ const shuffle = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0
 
 // IQ 幫手：夠呢個生態區建議 IQ 刪 1 個錯答案，夠 3 倍刪 2 個
 function wrongAnswersToRemove(biome) {
-  const needed = BOSSES[biome].iq;
+  const needed = bossOf(biome).iq;
   if (state.iq >= needed * 3) return 2;
   if (state.iq >= needed) return 1;
   return 0;
@@ -52,7 +55,7 @@ export function askQuestion({ title, biome, hard = false }) {
   $('quiz-question').textContent = q.q;
   $('quiz-iq').textContent = removeCount
     ? `🧠 Your IQ (${short(Math.floor(state.iq))}) removed ${removeCount} wrong answer${removeCount > 1 ? 's' : ''}!`
-    : `🧠 Tip: train IQ to ${short(BOSSES[biome].iq)} at the Student Table to get help here.`;
+    : `🧠 Tip: train IQ to ${short(bossOf(biome).iq)} at the Student Table to get help here.`;
   $('quiz-result').hidden = true;
   $('quiz-continue').hidden = true;
 

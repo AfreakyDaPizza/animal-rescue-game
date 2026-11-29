@@ -12,7 +12,7 @@ import './indexViewer.css';
 import { buildAnimalModel } from './animalModels.js';
 import { findAnimal, MUTATIONS, mutationInfo } from './data/animals.js';
 import { rarityInfo, RARITIES, PET_SKINS_ON } from './data/balance.js';
-import { BIOMES } from './data/biomeList.js';
+import { BIOMES, mapBiomeOf } from './data/biomeList.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { PET_SKINS, applyPetSkin, animateSkins } from './skins.js';
 import { addFireAura, animateFireAuras } from './fireAura.js';
@@ -43,7 +43,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ---------- 介面 ----------
 function buildDom(animal, skinSwatch) {
   const rarity = animal.rarity ? rarityInfo(animal.rarity) : null;
-  const where = animal.where || BIOMES[animal.biome]?.short || HALLOWEEN_BIOMES.find((h) => h.key === animal.hw)?.name || null;
+  // ❄️ 寵物號碼 7–9 係 🎃 Halloween（唔係 BIOMES[7] 雪原）；雪原寵物係 10
+  const where = animal.where || (animal.halloween ? null : BIOMES[mapBiomeOf(animal.biome)]?.short) || HALLOWEEN_BIOMES.find((h) => h.key === animal.hw)?.name || null;
   const rarityHtml = rarity
     ? `<span class="iv-pill" style="--c:${rarity.color}">${rarity.name}</span>`
     : `<span class="iv-pill iv-rainbow">${RARITIES.filter((r) => r.chance > 0).map((r) => `<i style="background:${r.color}"></i>`).join('')} Any rarity</span>`;
