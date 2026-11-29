@@ -96,6 +96,32 @@ export const PRESENT_LOOT = [
   { id: 'ranger', weight: 1.5, canesIfOwned: 150 }, // 🎁 Present Ranger skin (have it already = 150 Candy Canes)
 ];
 
+// ---- 🎄 SANTA'S TRACK (talk to Santa at his sleigh in the Christmas area) ----
+// Every present you open in the Santa Parade counts. Reach a number = claim that gift (one time per season).
+// Same reward kinds as the Calendar (canes, petals, boost, gear, pet: 'Pet Name' …)
+export const SANTA_TRACK = [
+  { at: 5, rewards: [{ canes: 100 }] },
+  { at: 10, rewards: [{ petals: 15 }] },
+  { at: 15, rewards: [{ pet: 'Gingerbread Pup' }] }, // 🍪 Rare
+  { at: 20, rewards: [{ boost: 'speed', minutes: 15 }] },
+  { at: 25, rewards: [{ canes: 250 }] },
+  { at: 30, rewards: [{ gear: 'royalChest', n: 1 }] },
+  { at: 35, rewards: [{ petals: 30 }] },
+  { at: 40, rewards: [{ pet: 'Elf Hamster' }] }, // 🐹 Epic
+  { at: 45, rewards: [{ canes: 400 }] },
+  { at: 50, rewards: [{ gear: 'shard_present', n: 1 }] },
+  { at: 55, rewards: [{ boost: 'money', minutes: 30 }] },
+  { at: 60, rewards: [{ gear: 'royalChest', n: 2 }] },
+  { at: 65, rewards: [{ petals: 50 }] },
+  { at: 70, rewards: [{ pet: 'Snow Fox' }] }, // 🦊 Legendary
+  { at: 75, rewards: [{ canes: 750 }] },
+  { at: 80, rewards: [{ boost: 'all', minutes: 30 }] },
+  { at: 85, rewards: [{ gear: 'royalChest', n: 3 }] },
+  { at: 90, rewards: [{ gear: 'shard_present', n: 2 }] },
+  { at: 95, rewards: [{ canes: 1000 }] },
+  { at: 100, rewards: [{ pet: 'Nutcracker Penguin' }, { canes: 1000 }] }, // 🐧 Mythic - the big one!
+];
+
 // ---- 🚂 HOLLY TRAIN STATION (every hour at :00, open for TRAIN_OPEN_MINUTES) ----
 export const TRAIN_OPEN_MINUTES = 10;
 export const TRAIN_DODGE_GOAL = 12; // dodge this many obstacles to reach the Mini Shop
@@ -140,6 +166,15 @@ export const WINTER_PETS = [
     fact: 'A magical reindeer with a glowing red nose and golden bells! Real reindeer (caribou) are Vulnerable: warmer winters make it hard for them to dig through the snow for lichen.' },
   { name: 'Santa', rarity: 'Legendary', kg: [90, 130], emoji: '🎅', from: 'train', status: MAGIC,
     fact: 'Ho ho ho! Santa delivers presents all around the world in one night. His reindeer are real animals - caribou travel farther than any other land mammal!' },
+  // 🎅 Santa's Track rewards (talk to Santa at his sleigh) - also sometimes in the Holly Train village shops
+  { name: 'Gingerbread Pup', rarity: 'Rare', kg: [6, 12], emoji: '🍪', from: 'track', status: MAGIC,
+    fact: 'A cookie puppy with icing socks! Real Dholes (wild dogs of Asia) are Endangered - fewer than 2,500 adults are left.' },
+  { name: 'Elf Hamster', rarity: 'Epic', kg: [0.5, 1.2], emoji: '🐹', from: 'track', status: 'Critically Endangered (real European Hamster)',
+    fact: 'Santa\'s tiniest helper! The real European Hamster is Critically Endangered because big farms took away its fields.' },
+  { name: 'Snow Fox', rarity: 'Legendary', kg: [3, 7], emoji: '🦊', from: 'track', status: 'Least Concern (real Arctic Fox)',
+    fact: 'A snowy fox with a cosy red scarf. Real Arctic Foxes turn white in winter and can hear lemmings moving under the snow!' },
+  { name: 'Nutcracker Penguin', rarity: 'Mythic', kg: [20, 35], emoji: '🐧', from: 'track', status: 'Endangered (real African Penguin)',
+    fact: 'A penguin soldier from the Nutcracker ballet! Real African Penguins are Endangered - overfishing took much of their food.' },
 ].map((p) => ({ ...p, biome: 10, winter: true, magical: true }));
 export const ROYAL_PETS = [
   { name: 'Jokur', rarity: 'Common', kg: [8, 16], emoji: '🃏', status: MAGIC,

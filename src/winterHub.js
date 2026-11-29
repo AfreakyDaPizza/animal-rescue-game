@@ -15,7 +15,7 @@
 //   winter.station  → { setOpen(bool), setBoardText(lines), train, boardSpot: { x, z }, isHere() }
 
 import * as THREE from 'three';
-import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT } from './hubShape.js';
+import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST } from './hubShape.js';
 import { addCollider, addPlatform, bakeStatic } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
@@ -422,6 +422,58 @@ function buildTree(root, live, bulbs) {
 
 // ======================== 5. 🚂 Holly Train Station（v2 喺 src/hollyStation.js）========================
 
+// ======================== 5b. 🛷 Santa 休息位（雪橇停喺度；winterEvent.js 擺雪橇 + 牌）========================
+function buildSantaCorner(root) {
+  const { x, z } = SANTA_REST;
+  const cz = z - 3.6; // 地氈中心（雪橇 + 鹿）
+  const W = 4.4;
+  const D = 13.2;
+  const gold = M(GOLD, { metalness: 0.55, roughness: 0.35, emissive: 0x6d4300, emissiveIntensity: 0.3 });
+  add(root, rbox(W + 0.4, 0.06, D + 0.4, 0.4), gold, x, 0.1, cz, false);
+  add(root, rbox(W, 0.07, D, 0.4), M(0xb71c1c, { roughness: 0.95 }), x, 0.12, cz, false);
+  for (let i = 0; i < 6; i++) add(root, box(0.5, 0.075, 0.5), M(0xffd54f, { roughness: 0.8 }), x, 0.125, cz - D / 2 + 1.2 + i * 2.15, false).rotation.y = PI / 4; // 金色菱形
+  // 四角燈柱（細拐杖糖）
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const px = x + dx * (W / 2 + 0.5);
+    const pz = cz + dz * (D / 2 + 0.3);
+    for (let k = 0; k < 7; k++) add(root, box(0.2, 0.26, 0.2), M(k % 2 ? 0xfafafa : 0xe53935, { roughness: 0.5 }), px, 0.13 + k * 0.26, pz).rotation.y = k * 0.35;
+    add(root, rbox(0.34, 0.4, 0.34, 0.2), GLOW(0xffd27a, 2.0), px, 2.1, pz, false);
+    add(root, box(0.4, 0.08, 0.4), gold, px, 2.34, pz, false);
+    add(root, box(0.36, 0.1, 0.36), M(0xf4f9ff), px, 2.42, pz, false);
+    addCollider(px, pz, 0.22);
+  }
+  // 鹿嘅禾草（兩紮）+ 木槽 + 紅蘿蔔
+  const hay = M(0xe3c16f, { roughness: 1 });
+  const hayD = M(0xc9a24f, { roughness: 1 });
+  for (const s of [-1, 1]) {
+    const hx = x + s * (W / 2 + 1.5);
+    const hz = cz - 3.2;
+    add(root, rbox(1.2, 0.8, 0.9, 0.2), hay, hx, 0.4, hz);
+    add(root, box(1.22, 0.08, 0.92), hayD, hx, 0.5, hz, false);
+    add(root, box(1.22, 0.08, 0.92), hayD, hx, 0.25, hz, false);
+    add(root, rbox(1.1, 0.12, 0.8, 0.4), M(0xf4f9ff), hx, 0.84, hz, false);
+    addCollider(hx, hz, 0.6);
+  }
+  const tx = x - W / 2 - 1.5;
+  const tz = cz + 1.2;
+  add(root, box(0.9, 0.35, 1.6), M(0x6d4c41), tx, 0.3, tz);
+  add(root, box(0.7, 0.12, 1.4), hay, tx, 0.5, tz, false);
+  for (let i = 0; i < 4; i++) {
+    const c = add(root, cyl(0.06, 0.0, 0.32, 6), M(0xff7a1a), tx - 0.2 + (i % 2) * 0.4, 0.6, tz - 0.5 + i * 0.32, false);
+    c.rotation.z = PI / 2;
+  }
+  addCollider(tx, tz, 0.6);
+  // 「SANTA'S SLEIGH」牌嘅兩條柱（牌喺 winterEvent.js，會變字）
+  const sx = x - 3.6 + 0.08;
+  for (const s of [-1, 1]) {
+    add(root, box(0.18, 3.1, 0.18), M(0x6d4c41, { roughness: 0.85 }), sx, 1.55, z + 0.4 + s * 1.68);
+    add(root, box(0.3, 0.1, 0.3), M(0xf4f9ff), sx, 3.15, z + 0.4 + s * 1.68, false);
+  }
+  add(root, box(0.06, 1.56, 3.26), M(0x6d4c41, { roughness: 0.85 }), sx + 0.04, 2.35, z + 0.4, false);
+  addCollider(sx, z + 0.4 - 1.68, 0.2);
+  addCollider(sx, z + 0.4 + 1.68, 0.2);
+}
+
 // ======================== 6. 其他裝飾 ========================
 // 拐杖糖燈柱：紅白間條柱 + 鈎 + 金色燈籠（暖黃發光）+ 綠蝴蝶結
 function candyLamp(root, x, z, face = 1) {
@@ -551,6 +603,7 @@ export function buildWinterHub({ scene }) {
   // 6) 🎄 聖誕樹（喺 Christmas Plaza 中間）
   buildPlaza(root);
   const tree = buildTree(root, live, bulbs);
+  buildSantaCorner(root); // 🛷 Santa 休息位
   // 7) 🚂 車站
   const S = buildHollyStation({ root, live, bulbs, scene, swag });
 
