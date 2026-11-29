@@ -20,7 +20,12 @@ export function seededRandom(text) {
 // 回傳 { animal, kg, rarity, sizeMul }
 export function rollWild(biome, animal = null, kg = null, rarity = null, sizeMul = null, sizeBoost = 1) {
   if (!animal) {
-    const pool = animalsInBiome(petBiomeOf(biome)); // ❄️ biome = 地圖號碼（Winter Tundra 嘅寵物係 10）
+    let pool = animalsInBiome(petBiomeOf(biome)); // ❄️ biome = 地圖號碼（Winter Tundra 嘅寵物係 10）
+    // Rare Rush／Troll Frenzy 指定咗稀有度：固定稀有度嘅魔法動物（王國、雪原）都要跟，只揀嗰個稀有度嘅動物
+    if (rarity && pool.some((a) => a.rarity)) {
+      const want = pool.filter((a) => a.rarity === rarity);
+      if (want.length) pool = want;
+    }
     // 有固定稀有度嘅（Biome 7、8 魔法動物）：越稀有越少出
     const WEIGHT = { Common: 40, Rare: 25, Epic: 15, Legendary: 8, Mythic: 3, Eternal: 1 };
     const total = pool.reduce((n, a) => n + (a.rarity ? WEIGHT[a.rarity] : 10), 0);
