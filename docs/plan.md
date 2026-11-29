@@ -449,3 +449,19 @@ src/data/questions.js ← 野生動物問題
   - 效能：唔郁嘅零件焊埋（每隻物料一個 mesh，`bake`）；會郁嘅（爪、骷髏、鐵鏈）每個轉軸入面同物料焊埋（`mergeChildren`）；冇 PointLight。
 - 🛸 **Lv18 Alien 微調**（`src/alien.js`）：綠光太勁（Bloom 之後成部機白綠色）→ 接縫／水晶／核心光暗咗，見返紫色機身；「★ Alien Mothership ★」以前疊住個名牌 → 而家喺名牌下面。
 - 測試：`hub.js` export 咗 `stationDebug`（`buildTreadmill`／`buildStudentTable`／`animateExtras`），可以喺測試頁淨係砌兩部機嚟影相。
+- ✨ **變異更突出**（`src/fireAura.js`）：以前淨係身邊有特效，隻寵物本身冇變 → 遠睇或者特效細嘅（Tame、Time、Phantom、Spectral、Astral）好難認。而家**寵物本身都變**：每個變異一隻顏色 → 邊緣發光（rim）+ 少少染色 + 部分變暗（Eclipse／Demonic／Astral）+ 身上閃閃星（Astral／Meteoric／Time／Present）+ 鬼咁閃（Spectral／Phantom）。表 `SKIN`（每個變異 color／rim／tint／dark／stars／flicker，想改顏色改呢度）：
+  | 變異 | 顏色 | 特別 |
+  |---|---|---|
+  | 🔥 Fire | 橙紅 | |
+  | 🌑 Eclipse | 黑化 + 淡紫白邊（似日蝕光環） | |
+  | 👻 Spectral | 青色 | 閃 |
+  | 🟣 Phantom | 靛紫 | 閃；紫煙光咗（以前似泥） |
+  | ☄️ Meteoric | 藍 | 星 |
+  | 🌌 Astral | 粉紫 | 變暗 + 好多星 |
+  | 😈 Demonic | 血紅 | 變暗 |
+  | ⏳ Time | 金 | 星 |
+  | 🤠 Tame | 琥珀 | 牛仔帽大咗、套索粗咗、沙塵淡咗 |
+  | 👽 Alien | 螢光綠 | |
+  | 🎁 Present | 聖誕綠（配紅絲帶） | 星 |
+  - 疊咗幾種變異：顏色每 2 秒輪住轉。做法：寵物每件零件換一份「加咗 shader」嘅物料副本（cache 共用，唔加 draw call、唔加燈）；原本物料記喺 `mesh.userData.mutOrig`。寵物自己郁物料（皮膚彩虹、發光）會每格抄去副本（`syncSkin`，淨係近嘅寵物）。
+  - ⚙️ Hide Mutations 照用：收埋特效時連顏色都變返原本（`showEntry` → `applySkin`）。Index 3D 睇圖／變異動畫（`force`）照顯示。
