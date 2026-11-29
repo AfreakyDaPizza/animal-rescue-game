@@ -25,6 +25,7 @@ import { addSaddle } from './saddle.js'; // 🐎 Issue #16
 import { kgOf, formatKg, itemMoney, kgScale, findAnimal, mutationList, mutationText, mutationInfo, sizeText, addMutation, hasMutation } from './data/animals.js';
 import { trainingGain, trainingGainLabel, upgradeCost, REPRODUCE_SECONDS, rarityInfo, MACHINE_LEVELS, MAX_TRAINING_LEVEL, plotSlots, plotUpgradeCost, PLOT_MAX_UPGRADES, SELL_SECONDS, plotMoneyMulti, PLOT_ROYAL_LEVEL, PLOT_ROYAL_SLOTS, PLOT_ROYAL_MONEY, PLOT_FUTURE_LEVEL, PLOT_FUTURE_SLOTS, PLOT_FUTURE_MONEY } from './data/balance.js';
 import { plotGroundTexture } from './hubFloor.js'; // 🐾 地塊地面紋理（Issue #8）
+import { buildCosmeticPlotSkins, showCosmeticPlotSkin, animateCosmeticPlotSkin, shownPlotSkin, buildPlotSkinsSign, initPlotSkins, tickPlotSkins } from './plotSkins.js'; // 🎨 Plot Skins 商店（Issue #25）
 
 const INTERACT_DISTANCE = 2.8;
 const fmt = short; // K／M／B／T（src/format.js）
@@ -1464,9 +1465,14 @@ function buildPlot(realScene) {
   const back = new THREE.Mesh(new THREE.BoxGeometry(4.32, 1.32, 0.06), new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
   back.position.set(gateX, 3.4, gateZ + 0.07);
   scene.add(back);
-  bakeStatic(scene, realScene);
+  // 🎨 焊埋嘅 mesh 放喺自己一個 group：Plot Skins 要收埋木圍欄／草地（Winter 鋪雪會換咗物料，所以靠 mesh.visible + userData.plotMat）
+  const baked = new THREE.Group();
+  realScene.add(baked);
+  bakeStatic(scene, baked);
+  baked.children.forEach((m) => (m.userData.plotMat = m.material));
   const skins = buildPlotSkins(realScene);
-  return { sign, pets: [], grassMat, wood, trim, gem, skins };
+  const cosmetic = buildCosmeticPlotSkins(realScene); // 🎨 Plot Skins（plotSkins.js，第一次著先起）
+  return { sign, pets: [], grassMat, wood, trim, gem, leaf, skins, baked, cosmetic };
 }
 
 // ================= 地塊皮膚：每升一級換一個 =================
@@ -1594,8 +1600,9 @@ function buildPlotSkins(scene) {
 // 套用地塊皮膚（plotLevel 0–10）
 export function applyPlotSkin(hub, level = state.plotLevel) {
   const skin = PLOT_SKINS[Math.min(level, PLOT_SKINS.length - 1)];
+  const cosmetic = shownPlotSkin(); // 🎨 著咗 Plot Skin：淨係換樣（圍欄 + 地板），位數／錢照跟升級
   hub.plot.grassMat.color.setHex(skin.ground);
-  if (WINTER_EVENT_ON) hub.plot.grassMat.color.lerp(new THREE.Color(0xf2f7fc), 0.82); // 🎄 Winter Event：Safety Zoo 都鋪雪（小朋友 2026-11-29：YES）
+  if (WINTER_EVENT_ON && !cosmetic) hub.plot.grassMat.color.lerp(new THREE.Color(0xf2f7fc), 0.82); // 🎄 Winter Event：Safety Zoo 都鋪雪（小朋友 2026-11-29：YES）
   hub.plot.wood.color.setHex(skin.fence);
   // 飾邊：淺色圍欄配深色邊、深色圍欄配淺色邊；寶石跟每款皮膚
   const c = new THREE.Color(skin.fence);
@@ -1605,10 +1612,21 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
   const g = GEMS[skin.deco] ?? 0xfff176;
   hub.plot.gem.color.setHex(g);
   hub.plot.gem.emissive.setHex(g);
-  for (const [name, g] of Object.entries(hub.plot.skins)) g.visible = name === skin.deco;
+  for (const [name, g] of Object.entries(hub.plot.skins)) g.visible = !cosmetic && name === skin.deco;
   // 🛸 Futuristic 有自己一套未來感圍欄 → 收埋原本嘅木圍欄（焊埋咗，靠材質 visible）
-  const ownFence = skin.deco === 'future';
-  for (const m of [hub.plot.wood, hub.plot.trim, hub.plot.gem]) m.visible = !ownFence;
+  const ownFence = skin.deco === 'future' || !!cosmetic;
+  for (const m of [hub.plot.wood, hub.plot.trim, hub.plot.gem, hub.plot.leaf]) if (m) m.visible = !ownFence; // leaf = 圍欄上面嘅藤葉
+  // 🎨 Winter 鋪雪會將焊埋咗嘅 mesh 換做複製物料 → 逐個 mesh 收埋／跟返顏色
+  for (const m of hub.plot.baked?.children || []) {
+    const pm = m.userData.plotMat;
+    if (pm === hub.plot.wood || pm === hub.plot.trim || pm === hub.plot.gem || pm === hub.plot.leaf) m.visible = !ownFence;
+    else if (pm === hub.plot.grassMat) m.visible = !cosmetic;
+    if (pm && m.material !== pm && m.material.color && pm.color) {
+      m.material.color.copy(pm.color);
+      m.material.visible = pm.visible;
+    }
+  }
+  showCosmeticPlotSkin(hub.plot.cosmetic, cosmetic);
   return skin;
 }
 
@@ -1745,6 +1763,7 @@ export function createHub(scene) {
   scene.add(plotSignGroup);
   addCollider(psx, psz, 0.4);
   const plotUpgradeSpot = { x: psx, z: plotNorthZ(psx) - 1.4, sign: plotSign };
+  const plotSkinsSpot = buildPlotSkinsSign(scene); // 🎨 Plot Skins 牌：閘口左邊（同升級牌對稱）
 
   // 繁殖機升級牌（一行機嘅尾，面向 +x）
   const machineSign = dynamicSign(2.6, 1.7);
@@ -1767,8 +1786,9 @@ export function createHub(scene) {
   // 「MY PETS」牌：2026-10-18 小朋友叫刪走（改用右邊 🐾 掣，入面有「All my pets」）
   const petsBoardSpot = null;
 
-  const hub = { scene, stations, machines, plot, kiosk, sellSpot: sellStall.spot, saveSpot: saveStall.spot, animators: [library.update, sellStall.update, saveStall.update], petsBoardSpot, plotUpgradeSpot, machineUpgradeSpot, shopSpot, moneyTimer: 0, trainTimer: 0 };
+  const hub = { scene, stations, machines, plot, kiosk, sellSpot: sellStall.spot, saveSpot: saveStall.spot, animators: [library.update, sellStall.update, saveStall.update], petsBoardSpot, plotUpgradeSpot, plotSkinsSpot, machineUpgradeSpot, shopSpot, moneyTimer: 0, trainTimer: 0 };
   applyMachineLevel(hub);
+  initPlotSkins({ upgradeName: () => PLOT_SKINS[Math.min(state.plotLevel, PLOT_SKINS.length - 1)].name, onChange: () => applyPlotSkin(hub) });
   return hub;
 }
 
@@ -1969,6 +1989,9 @@ export function updateHub(hub, dt, time, px, pz) {
   const maxedPlot = state.plotLevel >= PLOT_MAX_UPGRADES;
   if (hub.plot.skins.future?.visible) animateFutureHalo(hub.plot.skins.future.children.find((c) => c.userData.rings), time); // 🛸 Futuristic 全息光環
   if (hub.plot.skins.future?.visible) animateFutureFence(hub.plot.skins.future.userData.fence, time);
+  animateCosmeticPlotSkin(hub.plot.cosmetic, time); // 🎨 Festive Lights 燈泡、Ice Palace 水晶
+  tickPlotSkins(time - (hub.plotSkinsTime ?? time)); // 🎨 揀皮膚鏡頭
+  hub.plotSkinsTime = time;
   hub.plotUpgradeSpot.sign.draw(THEMES.dark, [
     { text: 'BIGGER SAFETY ZOO', size: 0.15, color: '#ffd54f' },
     { text: `Skin: ${PLOT_SKINS[state.plotLevel].name}`, size: 0.11, color: '#80deea' },
@@ -2054,6 +2077,10 @@ export function hubInteraction(hub, px, pz, selected, actions) {
     else if (state.money >= cost) options.push({ dist: pu, prompt: state.plotLevel + 1 === PLOT_FUTURE_LEVEL ? `<kbd>E</kbd> 🛸 Upgrade to FUTURISTIC: +${PLOT_FUTURE_SLOTS} pets & x${PLOT_FUTURE_MONEY} money for $${fmt(cost)}` : state.plotLevel + 1 === PLOT_ROYAL_LEVEL ? `<kbd>E</kbd> 👑 Upgrade to the ROYAL KINGDOM: +${PLOT_ROYAL_SLOTS} pets & x${PLOT_ROYAL_MONEY} money for $${fmt(cost)}` : `<kbd>E</kbd> Upgrade Safety Zoo to ${plotSlots(state.plotLevel) + 1} pets for $${fmt(cost)}`, action: actions.upgradePlot });
     else options.push({ dist: pu, prompt: `💰 Need $${fmt(cost)} to make your Safety Zoo bigger` });
   }
+
+  // 🎨 Plot Skins 牌
+  const pk = near(hub.plotSkinsSpot.x, hub.plotSkinsSpot.z);
+  if (pk < INTERACT_DISTANCE && actions.openPlotSkins) options.push({ dist: pk, prompt: '<kbd>E</kbd> 🎨 Open Plot Skins - change your Safety Zoo look!', action: actions.openPlotSkins });
 
   // 皮膚商店
   const sh = near(hub.shopSpot.x, hub.shopSpot.z);

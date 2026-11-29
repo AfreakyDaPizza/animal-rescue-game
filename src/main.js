@@ -116,6 +116,7 @@ import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Tra
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
+import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
 import { createTameStalls } from './tameStalls.js'; // 🤠 Catch & Tame 區：3 個攤位 + 傳送門（Issue #16）
 import { showLoading, loading, startBoot, finishBoot } from './loading.js'; // ⏳ 載入畫面（Issue #8）
 import { createWeapons } from './weapons.js'; // 🔫 魔法武器（Issue #11，之後 Endless Tower 都用）
@@ -906,6 +907,7 @@ const hubActions = {
     play('upgrade');
     save();
   },
+  openPlotSkins: () => togglePanel('plotSkins'), // 🎨 Plot Skins 商店（src/plotSkins.js）
 };
 
 // 皮膚商店同任務嘅掣
@@ -2330,7 +2332,7 @@ renderer.setAnimationLoop((timestamp) => {
     if (d > max) viewCam.position.set(ARENA.x + (dx / d) * max, viewCam.position.y, ARENA.z + (dz / d) * max);
   }
   avoidCameraClip(fight, viewCam.position);
-  renderPass.camera = winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  renderPass.camera = plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   renderPass.scene = winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
   const heldModel = rescue.holding?.model;
@@ -2383,7 +2385,7 @@ renderer.setAnimationLoop((timestamp) => {
   if (quake) viewCam.position.add(quake);
   if (quality.bloom) composer.render();
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
-  else renderer.render(scene, rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
+  else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
   if (!booted) {
