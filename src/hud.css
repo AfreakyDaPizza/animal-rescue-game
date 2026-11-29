@@ -1,0 +1,481 @@
+/* =====================================================================
+   🎮 Player HUD v2（Issue #25，小朋友 2026-11-29：「player screen UI is ugly」）
+   同 panels.css（My Stats／Index／Inventory）一樣：深藍磨砂玻璃、Fredoka 粗圓字、每樣嘢自己一隻顏色
+   喺所有 CSS 最尾載入（index.html），蓋過 style.css／polish.css／startstyle.css／mobileui.css 嘅 HUD 樣
+   id／class 全部唔變（main.js、hud.js、其他檔案都靠佢哋）
+   ⚠️ 唔用 backdrop-filter：3D 畫面每格都郁，大塊模糊好食 FPS
+   ===================================================================== */
+:root {
+  --hud-ink: #eef4ff;
+  --hud-mute: #9fb3d1;
+  --hud-glass: linear-gradient(170deg, rgba(32, 52, 92, 0.9) 0%, rgba(17, 28, 53, 0.9) 60%, rgba(11, 19, 38, 0.9) 100%);
+  --hud-glass-soft: linear-gradient(170deg, rgba(32, 52, 92, 0.78), rgba(11, 19, 38, 0.78));
+  --hud-edge: rgba(255, 255, 255, 0.22);
+  --hud-edge-hi: rgba(255, 255, 255, 0.5);
+  --hud-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 0 rgba(0, 0, 0, 0.32), 0 8px 20px rgba(0, 0, 0, 0.28);
+  --hud-gold: #ffd54f;
+  --hud-r: 16px;
+  --hud-font: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
+  --stats-h: 120px; /* hud.js 量咗數值盒高度再改（ResizeObserver），位置牌、Boost 牌跟住佢 */
+}
+/* ❄️ Winter Event（hud.js 加 body.winter-event）：邊框帶少少冰藍 */
+body.winter-event { --hud-edge: rgba(200, 232, 255, 0.34); --hud-edge-hi: rgba(225, 245, 255, 0.7); }
+
+/* ---------------- 共用：所有 HUD 盒 ---------------- */
+.hud-box {
+  background: var(--hud-glass);
+  color: var(--hud-ink);
+  border: 1.5px solid var(--hud-edge);
+  border-radius: var(--hud-r);
+  box-shadow: var(--hud-shadow);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  font-family: var(--hud-font);
+  font-weight: 600;
+  -webkit-text-stroke: 0;
+}
+.hud-box kbd, #hud-buttons kbd, .side-btn kbd, #hud-help kbd {
+  display: inline-block; min-width: 1.15em; padding: 0 5px; border-radius: 6px; text-align: center;
+  background: linear-gradient(180deg, #ffe082, #ffc107); color: #3e2723; font: 700 0.78em/1.45 var(--hud-font);
+  box-shadow: 0 2px 0 #b07c00; text-shadow: none; -webkit-text-stroke: 0;
+}
+
+/* ---------------- ⏱️ 頂部中間：夜晚倒數 + 活動 ---------------- */
+#hud-timer {
+  top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 6;
+  padding: 6px 18px 6px 14px; border-radius: 999px; font: 700 18px/1.25 var(--hud-font); letter-spacing: 0.3px; white-space: nowrap;
+  color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, #ffb74d 0%, #f57c00 100%);
+  border: 1.5px solid rgba(255, 236, 179, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 3px 0 rgba(120, 50, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.25);
+  animation: none;
+}
+#hud-timer .timer-extra { font-weight: 600; opacity: 0.85; font-size: 0.82em; }
+#hud-timer.night {
+  background: linear-gradient(180deg, #5c6bc0 0%, #283593 100%); border-color: rgba(197, 202, 233, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 3px 0 #0d1450, 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+#hud-timer.soon {
+  background: linear-gradient(180deg, #ff6f60 0%, #c62828 100%); border-color: #ffcdd2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #7f0000, 0 0 18px rgba(255, 82, 82, 0.6);
+  animation: hud-timer-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes hud-timer-pulse { to { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #7f0000, 0 0 30px rgba(255, 82, 82, 0.95); } }
+
+#event-banner {
+  top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 5; max-width: min(400px, 42vw);
+  padding: 4px 14px; border-radius: 999px; font: 600 13.5px/1.3 var(--hud-font); color: #dce8fb; opacity: 1;
+  background: var(--hud-glass-soft);
+}
+#event-banner.live {
+  padding: 6px 16px; border-radius: 14px; font-size: 14px; color: #fff; -webkit-text-stroke: 0;
+  background: linear-gradient(100deg, #aa00ff 0%, #f50057 55%, #ff6d00 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(74, 0, 60, 0.6), 0 0 18px rgba(245, 0, 87, 0.45);
+  animation: hud-live-glow 1.2s ease-in-out infinite alternate;
+}
+#event-banner.live b { color: #fff59d; }
+@keyframes hud-live-glow { to { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(74, 0, 60, 0.6), 0 0 28px rgba(255, 215, 64, 0.7); } }
+
+/* 🎄 Winter Event 牌（winterEvent.js 自己加 CSS；呢度用 body 提高優先次序） */
+body #winter-banner { top: calc(94px + env(safe-area-inset-top, 0px)); gap: 6px; font: 600 12.5px/1.2 var(--hud-font); }
+body #winter-banner span {
+  padding: 3px 11px; border-radius: 999px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(180deg, rgba(211, 47, 47, 0.92), rgba(140, 16, 16, 0.92));
+  border: 1.5px solid rgba(255, 236, 179, 0.75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+body #winter-banner span.green { background: linear-gradient(180deg, rgba(56, 142, 60, 0.92), rgba(18, 74, 24, 0.92)); }
+@media (max-width: 1250px) { body:not(.mobile) #winter-banner { top: 192px; } }
+
+/* ---------------- 🔘 右上角：圖案掣（圖案 + 細字 + 快捷鍵角標） ---------------- */
+#hud-buttons { top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); gap: 6px; z-index: 6; }
+#hud-buttons button.hud-box {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 60px; height: 56px; padding: 4px 6px 3px; border-radius: 15px;
+  font: 600 23px/1 var(--hud-font); color: var(--hud-ink);
+  background: var(--hud-glass); border: 1.5px solid var(--hud-edge);
+  box-shadow: var(--hud-shadow);
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+#hud-buttons button.hud-box:hover {
+  transform: translateY(-2px); filter: none; border-color: var(--hud-edge-hi);
+  background: linear-gradient(170deg, rgba(48, 76, 130, 0.95), rgba(20, 33, 62, 0.95));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 5px 0 rgba(0, 0, 0, 0.3), 0 0 16px rgba(120, 170, 255, 0.35);
+}
+#hud-buttons button.hud-box:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 0 rgba(0, 0, 0, 0.3); }
+#hud-buttons .hb-label, #mute-button::after {
+  display: block; font: 600 10.5px/1.1 var(--hud-font); letter-spacing: 0.2px; color: #c9d8ef; white-space: nowrap;
+}
+#mute-button::after { content: 'Sound'; }
+#hud-buttons button kbd {
+  position: absolute; top: -6px; right: -5px; min-width: 15px; padding: 0 4px; font-size: 10.5px; line-height: 16px; border-radius: 6px;
+}
+/* 每粒掣底部一條顏色（同 Stats／Index 面板頭一樣色） */
+#hud-buttons button.hud-box::before {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
+  background: var(--hb-c, rgba(255, 255, 255, 0.35)); opacity: 0.9;
+}
+#inventory-button { --hb-c: #a1887f; }
+#quests-button { --hb-c: #42a5f5; }
+#index-button { --hb-c: #7986cb; }
+#stats-button { --hb-c: #26c6da; }
+#hide-pets-button { --hb-c: #9ccc65; }
+#mute-button { --hb-c: #ffca28; }
+
+/* 窄啲嘅電腦：細字收埋（只係圖案 + 角標） */
+@media (max-width: 1700px) { body:not(.mobile) #hud-buttons .hb-label { display: block; } }
+@media (max-width: 1100px) { body:not(.mobile) #hud-buttons kbd { display: inline-block; } }
+@media (max-width: 1150px) {
+  body:not(.mobile) #hud-buttons .hb-label, body:not(.mobile) #mute-button::after { display: none; }
+  body:not(.mobile) #hud-buttons button.hud-box { min-width: 46px; height: 46px; font-size: 22px; }
+}
+
+/* 右邊中間兩粒四方掣（🐾 B、⏱️ T） */
+.side-btn {
+  width: 56px; height: 56px; border-radius: 16px; font-size: 27px; color: var(--hud-ink);
+  background: var(--hud-glass); border: 1.5px solid var(--hud-edge); box-shadow: var(--hud-shadow);
+}
+.side-btn:hover { background: linear-gradient(170deg, rgba(48, 76, 130, 0.95), rgba(20, 33, 62, 0.95)); border-color: var(--hud-edge-hi); filter: none; }
+.side-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 0 rgba(0, 0, 0, 0.3); }
+.side-btn.on { background: linear-gradient(180deg, #ffca28, #f57c00); border-color: #fff3c4; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 #8a3c00, 0 0 18px rgba(255, 193, 7, 0.55); }
+.side-btn kbd { z-index: 2; top: -6px; right: -5px; bottom: auto; padding: 0 4px; font-size: 10.5px; line-height: 16px; }
+
+/* 細盒（🐾 寵物、⏱️ 繁殖機） */
+#side-box { border-radius: 18px; color: var(--hud-ink); padding: 12px; }
+#side-box .side-head b { font: 700 17px/1.2 var(--hud-font); color: #fff; -webkit-text-stroke: 0; }
+#side-box .side-total { color: #b9f6ca; font-weight: 700; }
+#side-box .side-level { color: #f8bbd0; }
+#side-box .side-row { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: none; border-radius: 12px; }
+#side-box .side-row.ready { background: rgba(0, 230, 118, 0.16); border-color: rgba(105, 240, 174, 0.55); }
+#side-box .side-info small { color: var(--hud-mute); }
+#side-box .money { color: #ffe082; }
+#side-box .side-time { color: #ffd54f; }
+#side-box .side-time .ready { color: #69f0ae; }
+#side-box .empty-machine { background: rgba(255, 255, 255, 0.08); }
+#side-box .side-hint { color: #c5e1a5; }
+#side-box .side-empty { color: var(--hud-mute); }
+#side-box button[data-unequip] { background: linear-gradient(180deg, #607d8b, #455a64); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 3px 0 #263238; }
+#side-box .side-all { background: linear-gradient(180deg, #69f0ae, #00c853); border: 0; color: #053b1a; text-shadow: none; box-shadow: 0 3px 0 #00792f; }
+
+/* ---------------- 🎮 左上：操作說明（撳一下收埋／打開） ---------------- */
+#hud-help {
+  top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; bottom: auto; right: auto;
+  max-width: min(400px, calc(50vw - 200px)); padding: 0; opacity: 1; overflow: hidden;
+  font: 600 13px/1.3 var(--hud-font); color: var(--hud-ink); z-index: 6;
+}
+#hud-help .hh-toggle {
+  display: flex; align-items: center; gap: 7px; width: 100%; margin: 0; padding: 7px 12px 7px 9px; border: 0; background: none; cursor: pointer;
+  font: 700 14px/1 var(--hud-font); color: var(--hud-ink); text-shadow: inherit; text-align: left;
+}
+#hud-help .hh-ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; font-size: 15px; background: radial-gradient(circle at 35% 28%, #9fa8ff, #3d4bb8); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+#hud-help .hh-caret { margin-left: auto; padding-left: 8px; font-style: normal; font-size: 12px; color: var(--hud-mute); transition: transform 0.2s; }
+#hud-help.open .hh-caret { transform: rotate(180deg); }
+#hud-help .hh-hint { font-size: 11px; font-weight: 600; color: var(--hud-mute); }
+#hud-help.open .hh-hint { display: none; }
+#hud-help .hh-grid {
+  display: none; grid-template-columns: 1fr 1fr; gap: 5px 10px;
+  padding: 2px 12px 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 8px; margin: 0 2px;
+}
+#hud-help.open { width: 330px; }
+#hud-help.open .hh-grid { display: grid; animation: hud-drop 0.18s ease-out; }
+#hud-help .hh-grid span { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: #d6e2f5; }
+#hud-help .hh-grid kbd { flex: none; min-width: 22px; }
+@keyframes hud-drop { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---------------- 💰 左下：數值盒（Money 大、IQ／Speed 一行、細貨幣膠囊） ---------------- */
+#hud-stats {
+  bottom: var(--stats-bottom); left: 12px; top: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 6px; align-items: stretch;
+  width: 290px; box-sizing: border-box; padding: 10px; border-radius: 18px;
+  font: 600 14px/1.15 var(--hud-font); color: var(--hud-ink); animation: none;
+}
+#hud-stats .stat-line {
+  display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap;
+  padding: 5px 8px 5px 5px; border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
+}
+#hud-stats .stat-line.st-money { grid-column: 1 / -1; padding: 6px 10px 6px 6px; background: linear-gradient(100deg, rgba(255, 213, 79, 0.16), rgba(255, 255, 255, 0.04) 70%); border-color: rgba(255, 213, 79, 0.28); }
+#hud-stats .stat-line.st-candy { grid-column: 1 / -1; }
+#hud-stats .st-ico {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-size: 17px; font-style: normal; line-height: 1;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 75%, #fff), color-mix(in srgb, var(--c) 62%, #000));
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: none;
+}
+#hud-stats .st-money .st-ico { width: 42px; height: 42px; border-radius: 13px; font-size: 24px; }
+#hud-stats .st-txt { display: flex; flex-direction: column; min-width: 0; }
+#hud-stats .label { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--hud-mute); }
+#hud-stats .stat-line b {
+  display: block; overflow: hidden; text-overflow: ellipsis; font: 700 19px/1.1 var(--hud-font); letter-spacing: 0.3px;
+  color: var(--c); -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); font-variant-numeric: tabular-nums; transform-origin: left center;
+}
+#hud-stats .st-money b { font-size: 27px; }
+#hud-stats .stat-line:nth-child(n) b { color: var(--c); } /* 蓋過舊嘅 nth-child 顏色 */
+#hud-stats .st-money { --c: #ffd54f; }
+#hud-stats .st-iq { --c: #ff80ab; }
+#hud-stats .st-speed { --c: #40c4ff; }
+#hud-stats .st-candy { --c: #ffab40; }
+#hud-stats .st-souls { --c: #b388ff; }
+#hud-stats .st-skele { --c: #e0e0e0; }
+#hud-stats .stat-line .st-soulcandy { display: flex; align-items: center; gap: 4px; margin-left: auto; padding: 2px 8px; border-radius: 999px; background: rgba(255, 64, 129, 0.16); font-weight: 700; }
+#hud-stats .stat-line .st-soulcandy b { display: inline; font-size: 15px; color: #ff6e9c; }
+/* 每秒賺幾多（$/s） */
+#hud-stats .st-rate {
+  margin-left: auto; align-self: center; padding: 3px 8px; border-radius: 999px; font: 700 12.5px/1.2 var(--hud-font); white-space: nowrap;
+  color: #b9f6ca; background: rgba(0, 200, 83, 0.18); border: 1px solid rgba(105, 240, 174, 0.35);
+}
+#hud-stats .st-rate:empty { display: none; }
+/* 加數：飄出細細個 +$；數字彈一彈 */
+#hud-stats .stat-line { position: relative; }
+#hud-stats .stat-line b.bump { animation: hud-bump 0.4s ease-out; }
+#hud-stats .stat-line b.drop { animation: hud-drop-num 0.45s ease-out; }
+@keyframes hud-bump { 0% { transform: scale(1); } 35% { transform: scale(1.14); filter: brightness(1.4); } 100% { transform: scale(1); } }
+@keyframes hud-drop-num { 0% { transform: translateX(0); color: #ff8a80; } 30% { transform: translateX(-3px); } 60% { transform: translateX(2px); } 100% { transform: translateX(0); } }
+.st-delta {
+  position: absolute; left: 56px; top: -4px; pointer-events: none; white-space: nowrap;
+  font: 700 13px/1 var(--hud-font); color: #b9f6ca; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  animation: hud-delta 1.1s ease-out forwards;
+}
+@keyframes hud-delta { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
+
+/* 細貨幣：膠囊 */
+#hud-stats .stat-small {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; opacity: 1; white-space: normal;
+  font: 600 12px/1.2 var(--hud-font); color: var(--hud-mute);
+}
+#hud-stats .stat-small:empty { display: none; }
+#hud-stats .st-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+#hud-stats .st-chip b { color: #ffe082; font-weight: 700; font-size: 13px; }
+#hud-stats .st-chip small { font-size: 10.5px; color: var(--hud-mute); }
+#hud-stats .st-chip.st-cane { background: rgba(229, 57, 53, 0.22); border-color: rgba(255, 138, 128, 0.4); }
+#hud-stats .st-chip.st-cane b { color: #ffcdd2; }
+#hud-stats #hud-winter-box { display: contents; }
+#hud-stats #hud-winter-box[hidden] { display: none !important; }
+#hud-stats #hud-hw-extra { padding: 2px 4px; font-size: 12px; color: #d1c4e9; }
+/* 🎃 Halloween 世界：用返 flex／grid（mobileui.css 寫咗 display: block） */
+#hud-stats .hw-only { display: none; }
+body.in-halloween #hud-stats .stat-line.hw-only { display: flex; }
+body.in-halloween #hud-stats .stat-small.hw-only { display: flex; }
+body.in-halloween #hud-stats .hw-only[hidden] { display: none !important; }
+body.in-halloween #hud-stats .hw-hide { display: none; }
+
+/* 📍 位置：喺數值盒上面（高度跟 --stats-h） */
+#hud-location {
+  bottom: calc(var(--stats-bottom) + var(--stats-h) + 8px); left: 12px; top: auto;
+  display: flex; align-items: center; gap: 7px; padding: 4px 14px 4px 4px; border-radius: 999px;
+  font: 700 15px/1.2 var(--hud-font); color: #fff; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#hud-location::before {
+  content: '📍'; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 13px;
+  background: radial-gradient(circle at 35% 28%, #b3e5fc, #0277bd); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+body.in-halloween:not(.mobile) #hud-location { bottom: calc(var(--stats-bottom) + var(--stats-h) + 8px); }
+/* ⚡ Boost 牌（boosts.js）：喺位置牌上面 */
+body:not(.mobile) #boost-chips#boost-chips { bottom: calc(var(--stats-bottom, 12px) + var(--stats-h) + 50px); }
+
+/* ---------------- 🎒 快捷欄：稀有度框 + 數字角標 ---------------- */
+#hotbar-wrap { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
+#hotbar { gap: 5px; padding: 5px; border-radius: 18px; background: rgba(8, 14, 28, 0.42); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.slot {
+  --rc: rgba(255, 255, 255, 0.28);
+  width: 52px; height: 52px; box-sizing: border-box; border-radius: 13px; font-size: 27px; color: var(--hud-ink);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rc) 34%, transparent) 0%, transparent 72%),
+    linear-gradient(175deg, rgba(36, 56, 98, 0.92), rgba(12, 19, 38, 0.92));
+  border: 2px solid color-mix(in srgb, var(--rc) 85%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 0 color-mix(in srgb, var(--rc) 55%, transparent), 0 3px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.slot:empty, .slot:not(.rescued):not(.pet):not(.tool):not(.gear) { background: linear-gradient(175deg, rgba(36, 56, 98, 0.6), rgba(12, 19, 38, 0.6)); border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.slot.rescued, .slot.pet, .slot.gear, .slot.tool { background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rc) 38%, transparent) 0%, transparent 72%),
+    linear-gradient(175deg, rgba(36, 56, 98, 0.94), rgba(12, 19, 38, 0.94)); }
+.slot.tool { --rc: #ffd600; }
+.slot .num {
+  top: 2px; left: 3px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 5px; text-align: center;
+  font: 700 9.5px/13px var(--hud-font); color: #dfe8f7; opacity: 1; background: rgba(0, 0, 0, 0.45);
+}
+.slot.selected {
+  transform: translateY(-5px) scale(1.08); border-color: #fff8d6;
+  box-shadow: 0 0 0 2.5px var(--hud-gold), 0 0 16px color-mix(in srgb, var(--hud-gold) 70%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--rc) 55%, transparent), 0 6px 0 rgba(0, 0, 0, 0.3);
+}
+.slot.selected .num { background: var(--hud-gold); color: #3e2723; }
+.slot:not(.selected):hover { transform: translateY(-2px); }
+.slot .count { right: 3px; bottom: 2px; font: 700 10.5px/1 var(--hud-font); }
+#hotbar-label {
+  min-height: 0; max-width: min(640px, calc(100vw - 24px)); padding: 4px 12px; border-radius: 999px;
+  font: 600 13.5px/1.25 var(--hud-font); color: #fff; -webkit-text-stroke: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  background: rgba(10, 17, 34, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#hotbar-label:empty { display: none; }
+
+/* ---------------- 撳 E 提示、抱住、知識卡 ---------------- */
+#hud-prompt {
+  border-radius: 16px; padding: 8px 18px; font: 700 19px/1.3 var(--hud-font); color: #fff;
+  border-color: rgba(255, 213, 79, 0.6); animation: hud-pop-x 0.25s cubic-bezier(.2, 1.4, .4, 1);
+}
+#hud-prompt kbd { font-size: 0.85em; padding: 1px 8px; margin-right: 2px; border: 0; }
+@keyframes hud-pop-x { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.92); } }
+#hud-carry {
+  top: 112px; padding: 6px 16px; border-radius: 999px; font: 700 16px/1.25 var(--hud-font); color: #fff; -webkit-text-stroke: 0;
+  background: linear-gradient(180deg, #43a047, #1b5e20); border: 1.5px solid rgba(185, 246, 202, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #0b3d12, 0 0 16px rgba(105, 240, 174, 0.4);
+}
+#fact {
+  background: var(--hud-glass); color: var(--hud-ink); border: 1.5px solid var(--hud-edge-hi); border-radius: 18px; padding: 12px 16px;
+  box-shadow: var(--hud-shadow); font: 500 15.5px/1.4 var(--hud-font); animation: hud-pop-x 0.3s ease-out;
+}
+#fact b { color: #69f0ae; font-weight: 700; }
+
+/* ⭐ 稀有動物方向牌 */
+.sighting {
+  background: var(--hud-glass); color: var(--hud-ink); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 14px;
+  box-shadow: var(--hud-shadow), 0 0 12px color-mix(in srgb, var(--c) 45%, transparent); font: 600 14px/1.2 var(--hud-font);
+}
+.sighting b, .sighting .arrow { color: var(--c); -webkit-text-stroke: 0; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
+.sighting small { color: var(--hud-mute); }
+#sightings { top: 76px; }
+
+/* ---------------- 💬 彈出字（膠囊 toast）+ 大字公告 ---------------- */
+#popups { top: 40%; z-index: 30; }
+.popup {
+  width: max-content; max-width: min(520px, calc(100vw - 32px)); white-space: normal; text-align: center; box-sizing: border-box;
+  padding: 6px 16px; border-radius: 999px; font: 700 20px/1.25 var(--hud-font); color: #fff;
+  -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  background: linear-gradient(170deg, rgba(32, 52, 92, 0.92), rgba(11, 19, 38, 0.92));
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.3);
+  animation: hud-toast 1.2s ease-out forwards;
+}
+.popup.gain { font-size: 24px; padding: 5px 18px; }
+.popup.money { color: #ffe082; border-color: rgba(255, 213, 79, 0.7); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 0 18px rgba(255, 213, 79, 0.35); }
+.popup.speed { color: #80d8ff; border-color: rgba(64, 196, 255, 0.7); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 0 18px rgba(64, 196, 255, 0.35); }
+.popup.iq { color: #ff9ec4; border-color: rgba(255, 128, 171, 0.7); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 0 18px rgba(255, 128, 171, 0.35); }
+@keyframes hud-toast {
+  0% { opacity: 0; margin-top: 10px; transform: translateX(-50%) scale(0.7); }
+  14% { opacity: 1; margin-top: 0; transform: translateX(-50%) scale(1.08); }
+  26% { transform: translateX(-50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; margin-top: -56px; transform: translateX(-50%) scale(1); }
+}
+#announce {
+  top: 21%; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box;
+  padding: 10px 34px 12px; font: 700 clamp(24px, 3.6vw, 40px)/1.15 var(--hud-font); letter-spacing: 0.4px; color: #fff;
+  -webkit-text-stroke: 0; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(90deg, transparent 0%, rgba(11, 19, 38, 0.78) 14%, rgba(22, 36, 68, 0.86) 50%, rgba(11, 19, 38, 0.78) 86%, transparent 100%);
+  border-top: 1.5px solid; border-bottom: 1.5px solid; border-image: linear-gradient(90deg, transparent, var(--c, #ffd54f), transparent) 1;
+}
+#announce.show { animation: hud-announce 3.2s ease-out; }
+@keyframes hud-announce {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  9% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  16% { transform: translateX(-50%) scale(1); }
+  84% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(1); }
+}
+#announce.rare { color: var(--c); -webkit-text-stroke: 0; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5), 0 0 16px var(--c), 0 0 34px var(--c); }
+#announce.rare.show { animation: hud-announce 3.2s ease-out, rare-shine 0.7s ease-in-out 0.3s 4; }
+#zone-title span { -webkit-text-stroke: 0; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 26px var(--zone-color, #fff); }
+#zone-title small { font-family: var(--hud-font); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+#zone-title small::before, #zone-title small::after { content: ''; display: inline-block; width: 36px; height: 2px; margin: 0 10px; vertical-align: middle; background: linear-gradient(90deg, transparent, currentColor); }
+#zone-title small::after { background: linear-gradient(90deg, currentColor, transparent); }
+
+/* 十字準星：細啲、柔和啲 */
+#crosshair { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45); }
+
+/* ---------------- ❄️ Winter Event：數值盒頂有雪 ---------------- */
+body.winter-event #hud-stats::before, body.winter-event #hud-help::before, body.winter-event .side-btn::before {
+  content: ''; position: absolute; left: 10px; right: 10px; top: -5px; height: 9px; pointer-events: none; z-index: 1;
+  background:
+    radial-gradient(circle at 6px 7px, #fff 5px, transparent 5.5px) 0 0 / 16px 9px repeat-x,
+    linear-gradient(#fff, #fff) 0 6px / 100% 3px no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(80, 130, 190, 0.5));
+  border-radius: 6px 6px 0 0; opacity: 0.92;
+}
+body.winter-event #hud-help::before { top: -3px; left: 14px; right: 14px; }
+body.winter-event .side-btn::before { left: 6px; right: 6px; top: -4px; height: 8px; }
+body.winter-event #hud-help { overflow: visible; }
+body.winter-event #hud-location::after { content: '❄'; margin-left: 2px; font-size: 12px; color: #b3e5fc; }
+body.winter-event .slot.selected { box-shadow: 0 0 0 2.5px var(--hud-gold), 0 0 16px rgba(179, 229, 252, 0.7), inset 0 -3px 0 color-mix(in srgb, var(--rc) 55%, transparent), 0 6px 0 rgba(0, 0, 0, 0.3); }
+
+/* =================== 📱 手機 =================== */
+body.mobile #hud-stats {
+  width: auto; min-width: 0; grid-template-columns: 1fr; gap: 3px; padding: 5px; border-radius: 14px; font-size: 12px; line-height: 1.1;
+}
+/* 手機：$/s 放喺 Money 數字下面（右上有 6 粒掣，數值盒好窄） */
+body.mobile #hud-stats .stat-line.st-money { display: grid; grid-template-columns: auto 1fr; column-gap: 5px; row-gap: 1px; }
+body.mobile #hud-stats .st-money .st-ico { grid-row: span 2; }
+body.mobile #hud-stats .st-money .st-rate { margin: 0; justify-self: start; }
+body.mobile #hud-stats .stat-line .st-soulcandy { padding: 1px 5px; }
+body.mobile #hud-stats .stat-line { padding: 2px 6px 2px 2px; gap: 5px; border-radius: 9px; overflow: visible; }
+body.mobile #hud-stats .stat-line.st-money { padding: 3px 7px 3px 3px; }
+body.mobile #hud-stats .st-ico { width: 20px; height: 20px; border-radius: 7px; font-size: 12px; }
+body.mobile #hud-stats .st-money .st-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 15px; }
+body.mobile #hud-stats .label { display: none; }
+body.mobile #hud-stats .stat-line b { font-size: 13px; -webkit-text-stroke: 0; }
+body.mobile #hud-stats .st-money b { font-size: 17px; }
+body.mobile #hud-stats .st-rate { font-size: 10px; padding: 1px 6px; }
+body.mobile #hud-stats .stat-small { font-size: 10px; gap: 3px; margin: 0; }
+body.mobile #hud-stats .st-chip { padding: 1px 6px 1px 4px; }
+body.mobile #hud-stats .st-chip b { font-size: 10.5px; }
+body.mobile #hud-stats .st-chip small { display: none; }
+body.mobile #hud-stats #hud-hw-extra { font-size: 10px; }
+body.mobile .st-delta { left: 34px; font-size: 11px; }
+body.mobile.winter-event #hud-stats::before { left: 8px; right: 8px; top: -4px; height: 8px; }
+
+body.mobile #hud-buttons button.hud-box { min-width: 0; width: var(--m-btn); height: var(--m-btn); padding: 0; border-radius: 12px; font-size: 19px; }
+body.mobile #hud-buttons button.hud-box::before { left: 9px; right: 9px; height: 2.5px; }
+body.mobile #hud-buttons .hb-label, body.mobile #hud-buttons kbd, body.mobile #mute-button::after { display: none; }
+body.mobile #touch-top button, body.mobile #touch-extra button {
+  background: var(--hud-glass-soft); border: 1.5px solid var(--hud-edge); border-radius: 12px; color: #fff; font-family: var(--hud-font);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+body.mobile .side-btn { border-width: 1.5px; font-size: 20px; }
+body.mobile.winter-event .side-btn::before { display: none; }
+body.mobile #t-jump {
+  background: radial-gradient(circle at 40% 30%, rgba(129, 212, 250, 0.85), rgba(2, 119, 189, 0.75)); border: 2px solid rgba(255, 255, 255, 0.75);
+  font-family: var(--hud-font); font-weight: 700; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+}
+body.mobile #t-use {
+  background: radial-gradient(circle at 40% 30%, rgba(165, 214, 167, 0.9), rgba(46, 125, 50, 0.78)); border: 2px solid rgba(255, 255, 255, 0.75);
+  font-family: var(--hud-font); font-weight: 700; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+}
+body.mobile #joy-base { background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.2)); border: 2px solid rgba(255, 255, 255, 0.55); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+body.mobile #joy-knob { background: radial-gradient(circle at 40% 32%, #fff, #cfd8e6); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); }
+
+body.mobile #hotbar { padding: 4px; gap: var(--m-gap); border-radius: 14px; }
+body.mobile .slot { width: var(--m-slot); height: var(--m-slot); font-size: 21px; border-radius: 10px; border-width: 2px; }
+body.mobile .slot .num { font-size: 8.5px; height: 11px; line-height: 11px; min-width: 11px; top: 1px; left: 2px; }
+body.mobile .slot.selected { transform: translateY(-3px) scale(1.05); }
+body.mobile #hotbar-label { -webkit-text-stroke: 0; font-size: 11px; padding: 2px 10px; max-width: calc(100vw - 24px); }
+body.mobile #hud-timer { font-size: 13.5px; padding: 3px 11px; -webkit-text-stroke: 0; }
+body.mobile #hud-location { display: flex; font-size: 12px; padding: 2px 10px 2px 2px; gap: 5px; max-width: calc(50vw - 16px); }
+body.mobile #hud-location::before { width: 18px; height: 18px; font-size: 10px; }
+body.mobile #hud-prompt { font-size: 14px; padding: 6px 12px; }
+body.mobile #event-banner { font-size: 11.5px; padding: 3px 10px; }
+body.mobile #event-banner.live { white-space: normal; text-align: center; }
+html body.mobile #winter-banner { font-size: 10.5px; gap: 4px; }
+html body.mobile #winter-banner span { padding: 2px 8px; }
+body.mobile .popup { font-size: 15px; padding: 4px 12px; }
+body.mobile .popup.gain { font-size: 18px; }
+body.mobile #announce { font-size: clamp(17px, 5.4vmin, 28px); padding: 8px 22px 9px; }
+body.mobile #zone-title span { font-size: clamp(30px, 9vmin, 48px); }
+
+@media (orientation: portrait) {
+  /* 第 4 行：🎄 冬天牌；第 5 行：活動；之後：稀有動物、抱住 */
+  /* 數值盒幾高（--stats-h，hud.js 量）決定下面幾行喺邊 */
+  body.mobile { --m-row4: calc(env(safe-area-inset-top, 0px) + max(var(--stats-h) + 46px, 140px)); }
+  body.mobile #hud-location, body.mobile.in-halloween #hud-location { top: calc(env(safe-area-inset-top, 0px) + var(--stats-h) + 14px); }
+  html body.mobile #winter-banner { top: var(--m-row4); }
+  body.mobile #event-banner { top: calc(var(--m-row4) + 28px); }
+  body.mobile #sightings, body.mobile #hud-carry, body.mobile #tutorial { top: calc(var(--m-row4) + 76px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html body.mobile #winter-banner { top: calc(var(--m-row2) + 28px); }
+  body.mobile #hud-stats .stat-small { display: none; }
+  body.mobile #hud-location { display: none; } /* 打橫手機冇位（同 mobileui.css 一樣） */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-delta { display: none; }
+}
