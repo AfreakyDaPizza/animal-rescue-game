@@ -191,7 +191,7 @@ function swing(g, t, a, rest = 0.08) {
 const onBack = (k, x, y, z, rz, fn) => k.at(x, y, z, [0, 0, rz], fn);
 
 // ---------- 粒子（跟畫質；喺公仔附近，跟住公仔郁）----------
-function particles(k, { n = 16, colors = [0xffffff], size = 0.09, mode = 'spark', c = [0, 1.3, 0], r = [0.75, 0.95, 0.6], speed = 0.4, rainbow = false }) {
+function particles(k, { n = 16, colors = [0xffffff], size = 0.09, mode = 'spark', c = [0, 1.3, 0], r = [0.75, 0.95, 0.6], speed = 0.4, rainbow = false, parent = null }) {
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 3);
   const geo = new THREE.BufferGeometry();
@@ -201,7 +201,7 @@ function particles(k, { n = 16, colors = [0xffffff], size = 0.09, mode = 'spark'
   const m = new THREE.PointsMaterial({ size, map: T.softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const pts = new THREE.Points(geo, m);
   pts.frustumCulled = false;
-  k.bones.root.add(pts);
+  (parent || k.bones.root).add(pts); // parent：可以掛喺會郁嘅 group（例如鈴）度
   const seeds = Array.from({ length: n }, (_, i) => ({ a: Math.random() * PI * 2, h: Math.random(), k: Math.random(), c: new THREE.Color(colors[i % colors.length]) }));
   const tmp = new THREE.Color();
   k.fx((t, a, q) => {
@@ -246,6 +246,174 @@ function particles(k, { n = 16, colors = [0xffffff], size = 0.09, mode = 'spark'
     }
     geo.attributes.position.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
+  });
+}
+
+// 自己一嚿 Points（加色發光、圓點）：粒子 helper 共用
+//   alpha：用 RGBA（普通混色）→ 喺白雪地／光天都睇到顏色（加色喺光底會「消失」）
+function pointCloud(k, n, size, { parent = k.bones.root, alpha = false } = {}) {
+  const pos = new Float32Array(n * 3);
+  const col = new Float32Array(n * (alpha ? 4 : 3));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, alpha ? 4 : 3));
+  geo.setDrawRange(0, 0);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: T.softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: alpha ? THREE.NormalBlending : THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  parent.add(pts);
+  const flush = (cnt) => {
+    geo.setDrawRange(0, cnt);
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+  };
+  return { pos, col, geo, flush };
+}
+
+// 🎆 細煙花：每個「炮」先射一條光上去，再爆開一個球（金／紅／藍／粉），慢慢跌落 + 閃 + 散
+//    bursts 個炮輪流爆（每個炮 gap 秒爆一次）；畫質 0 = 冇
+function fireworks(k, { bursts = 2, per = 24, colors = [0xffc400, 0xff1744, 0x2979ff, 0xff4081], c = [0, 3.65, 0], r = [1.1, 0.3, 0.6], size = 0.22, rad = 0.68, gap = [2.4, 3.8] }) {
+  const { pos, col, flush } = pointCloud(k, bursts * per, size, { alpha: true });
+  // 每條火花 = 2 粒（頭 + 跟尾）→ 睇落似一條條向外射嘅光線
+  // 方向：一個球面（fibonacci）均勻分佈，任何角度睇都似爆開
+  const nd = per >> 1;
+  const dirs = new Float32Array(per * 3);
+  for (let j = 0; j < nd; j++) {
+    const y = 1 - ((j + 0.5) / nd) * 2;
+    const rr = Math.sqrt(1 - y * y);
+    const a = j * 2.39996;
+    dirs.set([Math.cos(a) * rr, y * 0.85, Math.sin(a) * rr], j * 3);
+  }
+  const B = Array.from({ length: bursts }, (_, i) => ({ t0: -99, next: 0.4 + i * 1.3, x: 0, y: 0, z: 0, c: new THREE.Color(), c2: new THREE.Color() }));
+  const W = new THREE.Color(0xffffff);
+  const tmp = new THREE.Color();
+  const LIFE = 1.5;
+  const UP = 0.3; // 頭 0.3 秒係射上去
+  let lt = -1;
+  k.fx((t, a, q) => {
+    const nb = q ? Math.max(1, Math.round(bursts * QF[q])) : 0;
+    if (!nb || !a) return flush(0);
+    if (t < lt) for (const b of B) (b.t0 = -99), (b.next = t + Math.random());
+    lt = t;
+    for (let i = 0; i < nb; i++) {
+      const b = B[i];
+      if (t - b.t0 > LIFE && t >= b.next) {
+        // 新一個炮：隨機位（頭頂附近、唔好正正喺個頭度）+ 隨機顏色
+        b.t0 = t;
+        b.next = t + gap[0] + Math.random() * (gap[1] - gap[0]);
+        const ang = Math.random() * PI * 2;
+        const rr = 0.55 + Math.random() * 0.45;
+        b.x = c[0] + Math.cos(ang) * r[0] * rr;
+        b.z = c[2] + Math.sin(ang) * r[2] * rr;
+        b.y = c[1] + (Math.random() - 0.5) * 2 * r[1];
+        const ci = Math.floor(Math.random() * colors.length);
+        b.c.setHex(colors[ci]);
+        b.c2.setHex(colors[(ci + 1 + Math.floor(Math.random() * (colors.length - 1))) % colors.length]);
+      }
+      const age = t - b.t0;
+      for (let j = 0; j < per; j++) {
+        const o = (i * per + j) * 3;
+        let f = 0;
+        if (age < UP) {
+          // 射上去：頭 4 粒排成一條光尾
+          if (j < 4) {
+            const p = age / UP;
+            const e = 1 - (1 - p) ** 2;
+            pos[o] = b.x;
+            pos[o + 1] = b.y - 0.75 * (1 - e) - j * 0.06;
+            pos[o + 2] = b.z;
+            tmp.copy(W).lerp(b.c, 0.35);
+            f = (1 - j * 0.24) * 0.9;
+          }
+        } else if (age < LIFE) {
+          const p = (age - UP) / (LIFE - UP);
+          const e = 1 - (1 - p) ** 3; // 爆開好快，之後慢落嚟
+          const di = (j >> 1) * 3;
+          const tail = j & 1;
+          const d = rad * e * (0.9 + ((j >> 1) % 3) * 0.06) * (tail ? 0.8 : 1);
+          pos[o] = b.x + dirs[di] * d;
+          pos[o + 1] = b.y + dirs[di + 1] * d - 0.3 * p * p; // 少少跌落
+          pos[o + 2] = b.z + dirs[di + 2] * d;
+          tmp.copy((j >> 1) % 2 ? b.c2 : b.c).lerp(W, Math.max(0, 1 - p * 6) * 0.8); // 一爆開係白光
+          f = Math.min(1, (1 - p) ** 1.2 * 1.6) * (tail ? 0.55 : 1) * (p > 0.45 ? 0.5 + 0.5 * Math.sin(t * 38 + j * 2.1) : 1); // 尾段閃閃
+        }
+        const o4 = (i * per + j) * 4;
+        col[o4] = tmp.r;
+        col[o4 + 1] = tmp.g;
+        col[o4 + 2] = tmp.b;
+        col[o4 + 3] = f;
+      }
+    }
+    flush(nb * per);
+  });
+}
+
+// ✨ 世界座標嘅閃粉尾巴：行路時喺對腳度灑閃粉，閃粉留喺地上原位（唔跟公仔走）慢慢升 + 閃 + 散
+//    粒子掛喺公仔度（公仔收埋佢都收埋），每格將世界座標換返去公仔座標；瞬移（> 2 米）就清走
+function sparkleTrail(k, { n = 26, colors = [0xffc400, 0xfff59d, 0x00e676, 0xff1744], life = 1.4, size = 0.2, feet = [[-0.2, 0.08, 0.06], [0.2, 0.08, 0.06]] }) {
+  const { pos, col, flush } = pointCloud(k, n, size, { alpha: true });
+  const root = k.bones.root;
+  const W = new Float32Array(n * 3);
+  const age = new Float32Array(n).fill(99);
+  const C = colors.map((c) => new THREE.Color(c));
+  const ci = new Uint8Array(n);
+  const inv = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const last = new THREE.Vector3();
+  let lt = -1;
+  let acc = 0;
+  let head = 0;
+  let foot = 0;
+  k.fx((t, a, q) => {
+    const cnt = Math.floor(n * QF[q ?? 3]);
+    if (!cnt || !a) {
+      lt = -1;
+      return flush(0);
+    }
+    const dt = lt < 0 || t < lt ? 0 : Math.min(0.1, t - lt);
+    lt = t;
+    root.updateWorldMatrix(true, false);
+    v.setFromMatrixPosition(root.matrixWorld);
+    if (v.distanceToSquared(last) > 4) age.fill(99);
+    last.copy(v);
+    if (a.move > 0.3 && a.air < 0.5) {
+      const every = life / cnt; // 畫質低：粒子少啲、隔耐啲先灑一粒（條尾長度一樣）
+      acc += dt;
+      while (acc > every) {
+        acc -= every;
+        const i = head;
+        head = (head + 1) % cnt;
+        foot ^= 1;
+        const f = feet[foot];
+        v.set(f[0] + (Math.random() - 0.5) * 0.18, f[1] + Math.random() * 0.12, f[2] + (Math.random() - 0.5) * 0.16).applyMatrix4(root.matrixWorld);
+        W[i * 3] = v.x;
+        W[i * 3 + 1] = v.y;
+        W[i * 3 + 2] = v.z;
+        age[i] = 0;
+        ci[i] = Math.floor(Math.random() * C.length);
+      }
+    } else acc = 0;
+    inv.copy(root.matrixWorld).invert();
+    for (let i = 0; i < cnt; i++) {
+      age[i] += dt;
+      const p = age[i] / life;
+      const o = i * 3;
+      let f = 0;
+      if (p < 1) {
+        W[o + 1] += dt * 0.35; // 慢慢升
+        v.set(W[o], W[o + 1], W[o + 2]).applyMatrix4(inv);
+        pos[o] = v.x;
+        pos[o + 1] = v.y;
+        pos[o + 2] = v.z;
+        f = Math.min(1, p * 8, (1 - p) * 2.5) * (0.45 + 0.55 * Math.abs(Math.sin(t * 9 + i * 1.9)));
+      }
+      const c = C[ci[i]];
+      const o4 = i * 4;
+      col[o4] = c.r;
+      col[o4 + 1] = c.g;
+      col[o4 + 2] = c.b;
+      col[o4 + 3] = f;
+    }
+    flush(cnt);
   });
 }
 
@@ -1483,7 +1651,9 @@ OUTFITS.ranger2026 = {
       k.box('torso', 0.3, 0.1, 0.13, navyD, s * 0.17, 1.81, -0.19, [0, 0, s * -0.3]);
       k.box('torso', 0.3, 0.02, 0.14, gold, s * 0.17, 1.76, -0.2, [0, 0, s * -0.3], 0.4);
     }
-    k.front('torso', 0.62, 0.42, decal(T.DECALS.year2026(), { emissive: 0xffd54f, emissiveIntensity: 1.3, emissiveMap: T.DECALS.year2026() }), 0, 1.4, -0.24);
+    // 「2026」自己一份物料（會發光、金 → 白咁轉色）
+    const yearM = fresh(0xffffff, { map: T.DECALS.year2026(), transparent: true, alphaTest: 0.35, emissive: 0xffd54f, emissiveIntensity: 1.3, emissiveMap: T.DECALS.year2026() });
+    k.front('torso', 0.62, 0.42, yearM, 0, 1.4, -0.24);
     const tie = mat(0xeceff1, { metalness: 0.3, roughness: 0.25, emissive: 0x90a4ae, emissiveIntensity: 0.25 });
     for (const s of [-1, 1]) k.cone('torso', 0.1, 0.18, tie, s * 0.1, 1.71, -0.27, [0, 0, s * -PI / 2], 4);
     k.box('torso', 0.07, 0.07, 0.05, gold, 0, 1.71, -0.29, null, 0.4);
@@ -1502,14 +1672,24 @@ OUTFITS.ranger2026 = {
     boots(k, mat(0xdfe6ea, { metalness: 0.35, roughness: 0.2 }), { h: 0.28, cuff: gold, sole: mat(0x263238) });
     // 褲側金線
     for (const [b, s] of LEGS) k.box(b, 0.02, 0.5, 0.06, gold, s * 0.2, -0.3, 0, null, 0.4);
+    const GOLD = new THREE.Color(0xffc400);
+    const WHITE = new THREE.Color(0xfff8e1);
     k.fx((t) => {
       const p = 0.5 + 0.5 * Math.sin(t * 3.1);
       avatar.mats.shirt.emissiveIntensity = 0.2 + p * 0.45;
       avatar.mats.sleeve.emissiveIntensity = 0.2 + p * 0.45;
-      sparkle.emissiveIntensity = 1 + p * 1.2;
+      sparkle.emissiveIntensity = 1 + p * 1.2 + Math.max(0, Math.sin(t * 7.3)) ** 8 * 2; // 毛毛球：間中「叮」一下好光
+      // 「2026」：慢慢金 ↔ 白咁轉，一路一呼一吸咁發光
+      const w = 0.5 + 0.5 * Math.sin(t * 1.3);
+      yearM.emissive.copy(GOLD).lerp(WHITE, w * w * 0.85);
+      yearM.emissiveIntensity = 0.9 + (0.5 + 0.5 * Math.sin(t * 2.6)) * 0.9;
     });
     // 🎊 彩紙碎（金、銀、紅、藍）
     particles(k, { n: 22, colors: [0xffd54f, 0xffffff, 0xff5252, 0x40c4ff, 0xea80fc], mode: 'fall', speed: 0.3, size: 0.09, r: [0.85, 1.2, 0.85], c: [0, 1.5, 0] });
+    // ✨ 帽頂毛毛球閃閃（掛喺個頭度，跟住個頭郁）
+    particles(k, { parent: k.bones.head, n: 8, colors: [0xffffff, 0xffe082], mode: 'spark', speed: 0.9, size: 0.08, r: [0.17, 0.15, 0.17], c: [0.2, 1.02, 0] });
+    // 🎆 頭頂細煙花（金、紅、藍、粉）
+    fireworks(k, { bursts: 2, per: 16 });
   },
 };
 
@@ -1530,14 +1710,26 @@ OUTFITS.presentRanger = {
     k.box('head', 0.78, 0.14, 0.78, red, 0, 0.4, 0, null, 0.12);
     k.box('head', 0.8, 0.14, 0.12, ribbon, 0, 0.4, 0, null, 0.2);
     k.box('head', 0.12, 0.14, 0.8, ribbon, 0, 0.4, 0, null, 0.2);
-    for (const s of [-1, 1]) {
-      k.at(s * 0.2, 0.6, 0, [0, 0, s * 0.55], () => {
-        k.torus('head', 0.17, 0.06, ribbon, 0, 0, 0, [0, 0, 0]);
-        k.torus('head', 0.12, 0.035, ribbonD, 0, 0, 0.04, [0, 0, 0]);
+    // 🎀 蝴蝶結 = 會郁嘅 group（腳喺盒蓋面）：成個彈下彈下（壓扁少少），兩邊圈圈好似耳仔咁拍
+    const bow = k.group('head', 0, 0.47, 0);
+    k.box(bow, 0.16, 0.15, 0.15, ribbon, 0, 0.09, 0, null, 0.35);
+    const loops = [-1, 1].map((s) => {
+      const g = k.group(bow, s * 0.05, 0.1, 0);
+      k.at(s * 0.15, 0.03, 0, [0, 0, s * 0.55], () => {
+        k.torus(g, 0.17, 0.06, ribbon, 0, 0, 0, [0, 0, 0]);
+        k.torus(g, 0.12, 0.035, ribbonD, 0, 0, 0.04, [0, 0, 0]);
       });
-      k.box('head', 0.035, 0.32, 0.1, ribbon, s * 0.42, 0.26, 0.24, [0.2, 0, 0], 0.3);
-    }
-    k.box('head', 0.16, 0.15, 0.15, ribbon, 0, 0.56, 0, null, 0.35);
+      return g;
+    });
+    // 兩條絲帶尾（盒蓋兩邊吊落嚟）：兩節，第二節慢半拍 → 好似絲帶咁飄（行路飄得勁啲、向後）
+    const tails = [-1, 1].map((s) => {
+      const a = k.group('head', s * 0.415, 0.42, 0.24);
+      k.box(a, 0.035, 0.19, 0.1, ribbon, 0, -0.085, 0, null, 0.3);
+      const b = k.group(a, 0, -0.17, 0);
+      k.box(b, 0.035, 0.17, 0.1, ribbon, 0, -0.075, 0, null, 0.3);
+      k.box(b, 0.038, 0.03, 0.104, ribbonD, 0, -0.15, 0, null, 0.3); // 尾端深色邊
+      return [a, b, s];
+    });
     // 身：金絲帶十字（前後 + 兩側 + 一圈）
     k.box('torso', 0.13, 0.92, 0.5, ribbon, 0, 1.36, 0, null, 0.15);
     k.box('torso', 0.9, 0.13, 0.5, ribbon, 0, 1.36, 0, null, 0.15);
@@ -1554,7 +1746,58 @@ OUTFITS.presentRanger = {
     // 腳：絲帶一圈 + 綠鞋（金扣）
     for (const [b] of LEGS) k.box(b, 0.4, 0.08, 0.4, ribbon, 0, -0.35, 0, null, 0.3);
     boots(k, mat(0x1b5e20), { h: 0.2, cuff: ribbon });
+    // 🎁 三份細禮物圍住個身轉（腰／心口咁高），一路上下浮 + 自己轉
+    const orbit = k.group('root', 0, 1.3, 0);
+    const GIFTS = [
+      [T.giftWrap(0x2e7d32, 0xffd54f, 0xffffff), ribbon],
+      [T.giftWrap(0x1565c0, 0xffffff, 0xffd54f), mat(0xeceff1, { metalness: 0.4, roughness: 0.3 })],
+      [T.giftWrap(0x8e24aa, 0xffd54f, 0xffffff), mat(0xff5252, { roughness: 0.4, emissive: 0xd50000, emissiveIntensity: 0.15 })],
+    ];
+    const gifts = GIFTS.map(([wrap, rib], i) => {
+      const a = (i / GIFTS.length) * PI * 2;
+      const g = k.group(orbit, Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0);
+      const sz = 0.27 - i * 0.02;
+      k.box(g, sz, sz, sz, tex(wrap), 0, 0, 0, null, 0.12);
+      k.box(g, sz + 0.014, sz + 0.014, 0.055, rib, 0, 0, 0, null, 0.2);
+      k.box(g, 0.055, sz + 0.014, sz + 0.014, rib, 0, 0, 0, null, 0.2);
+      for (const s of [-1, 1]) k.torus(g, 0.055, 0.019, rib, s * 0.05, sz / 2 + 0.04, 0, [0, 0, s * 0.6]);
+      return g;
+    });
+    k.fx((t, a) => {
+      const mv = a ? a.move : 0;
+      const ph = a ? a.phase : 0;
+      const step = Math.abs(Math.sin(ph)) * mv; // 每一步嘅「彈」
+      // 蝴蝶結：企定輕輕搖 + 呼吸咁彈；行路跟步伐彈（壓扁 → 彈返高）
+      const sq = Math.sin(t * 3.4) * 0.05 * (1 - mv) - (step - 0.5 * mv) * 0.16;
+      bow.scale.set(1 - sq * 0.6, 1 + sq, 1 - sq * 0.6);
+      bow.rotation.z = Math.sin(t * 2.1) * 0.1 + Math.sin(ph) * 0.12 * mv;
+      bow.rotation.x = Math.sin(t * 1.7) * 0.05 - mv * 0.08;
+      for (let i = 0; i < 2; i++) {
+        const s = i ? 1 : -1;
+        loops[i].rotation.z = s * (Math.sin(t * 3.2 + i * 0.6) * 0.09 + step * 0.22);
+        loops[i].rotation.y = Math.sin(t * 1.9 + i) * 0.08;
+      }
+      // 絲帶尾：企定微微飄；行路向後飄 + 快啲擺
+      for (const [ta, tb, s] of tails) {
+        const fl = 0.08 + mv * 0.18;
+        ta.rotation.x = -(0.15 + mv * 0.55) + Math.sin(t * (3 + mv * 7) + s) * fl;
+        ta.rotation.z = s * (0.12 + mv * 0.12 + Math.sin(t * 2.3 + s * 2) * 0.05);
+        tb.rotation.x = -mv * 0.35 + Math.sin(t * (3 + mv * 7) + s - 1.1) * fl * 1.6;
+        tb.rotation.z = s * Math.sin(t * 2.6 + s) * 0.08;
+      }
+      // 禮物：圍住轉（行路轉快少少）、上下浮、自己轉
+      orbit.rotation.y = t * (0.75 + mv * 0.35);
+      for (let i = 0; i < gifts.length; i++) {
+        const g = gifts[i];
+        g.position.y = Math.sin(t * 2.2 + i * 2.1) * 0.13 + (i - 1) * 0.12;
+        g.rotation.y = t * 1.4 + i;
+        g.rotation.z = Math.sin(t * 1.8 + i * 1.3) * 0.22;
+        g.rotation.x = Math.sin(t * 1.5 + i) * 0.15;
+      }
+    });
     particles(k, { n: 16, colors: [0xffd54f, 0xffffff, 0xff5252], mode: 'spark', speed: 0.45, size: 0.08 });
+    // ✨ 跟住禮物轉嘅閃粉
+    particles(k, { n: 12, colors: [0xffe082, 0xffffff, 0x69f0ae, 0x82b1ff], mode: 'orbit', speed: 0.75, size: 0.07, r: [0.95, 0.22, 0.95], c: [0, 1.3, 0] });
   },
 };
 
@@ -1580,17 +1823,65 @@ OUTFITS.elfRanger = {
       k.cone('head', 0.05, 0.26, mat(0xf2a3a0), s * 0.43, 0.11, 0.0, [0, 0, s * -1.05], 4);
     }
     // 尖帽：白毛邊 + 綠帽身（圓錐台）+ 紅條 + 向後吊落嚟嘅尖（會擺）+ 金鈴
+    // 帽身 = 會郁嘅 group（腳喺毛邊度）：跟步伐一彈一彈（壓扁少少 + 前後點頭）
     k.box('head', 0.78, 0.13, 0.78, fluff, 0, 0.35, 0, null, 0.4);
-    k.cyl('head', 0.2, 0.36, 0.4, green, 0, 0.6, 0.02, null, 12);
-    k.cyl('head', 0.33, 0.35, 0.06, red, 0, 0.47, 0.02, null, 12);
-    const tip = k.group('head', 0, 0.78, 0.03);
+    const hat = k.group('head', 0, 0.42, 0.02);
+    k.cyl(hat, 0.2, 0.36, 0.4, green, 0, 0.18, 0, null, 12);
+    k.cyl(hat, 0.33, 0.35, 0.06, red, 0, 0.05, 0, null, 12);
+    const tip = k.group(hat, 0, 0.36, 0.01);
     k.cyl(tip, 0.035, 0.2, 0.55, green, 0, 0.27, 0, null, 10);
-    k.ball(tip, 0.085, gold, 0, 0.58, 0);
-    k.ball(tip, 0.022, mat(0x3e2723), 0, 0.58, -0.08);
+    // 🔔 帽尖金鈴：自己一個 group，永遠吊住向下，「叮叮」時擺得好快 + 脹一脹 + 發光 + 閃粉
+    const bellM = metal(0xffc107, 0.25, { emissive: 0xffab00, emissiveIntensity: 0.2 });
+    const bellMat = fresh(0xffc107, { metalness: 0.85, roughness: 0.25, emissive: 0xffab00, emissiveIntensity: 0.2 });
+    const bell = k.group(tip, 0, 0.55, 0);
+    k.torus(bell, 0.025, 0.01, bellM, 0, -0.005, 0, [0, PI / 2, 0]);
+    k.ball(bell, 0.085, bellMat, 0, -0.08, 0);
+    k.cyl(bell, 0.07, 0.095, 0.03, bellMat, 0, -0.13, 0, null, 12);
+    k.ball(bell, 0.024, mat(0x3e2723), 0, -0.12, -0.075);
+    particles(k, { parent: bell, n: 7, colors: [0xffffff, 0xffe57f], mode: 'spark', speed: 1.1, size: 0.07, r: [0.15, 0.12, 0.15], c: [0, -0.08, 0] });
+    // 捲尖鞋金鈴（每隻腳一粒，行路會擺）
+    const shoeBells = LEGS.map(([b, s]) => {
+      const g = k.group(b, 0, -0.565, -0.48);
+      k.ball(g, 0.055, bellMat, 0, -0.04, 0);
+      k.ball(g, 0.015, mat(0x3e2723), 0, -0.065, -0.045);
+      return [g, s];
+    });
+    let ring = -9; // 上一次「叮叮」嘅時間
+    let nextRing = 0.5;
+    let lastStep = 0;
     k.fx((t, a) => {
       const mv = a ? a.move : 0;
-      tip.rotation.x = 1.25 + Math.sin(t * (3 + mv * 6)) * (0.08 + mv * 0.1);
-      tip.rotation.z = Math.sin(t * 2.2) * 0.12;
+      const ph = a ? a.phase : 0;
+      const st = Math.sin(ph);
+      const step = Math.abs(st) * mv;
+      // 帽：企定好慢咁擺；行路每一步彈一彈 + 前後點
+      const sq = (step - 0.5 * mv) * 0.12 + Math.sin(t * 2) * 0.02 * (1 - mv);
+      hat.scale.set(1 + sq * 0.4, 1 - sq, 1 + sq * 0.4);
+      hat.rotation.x = Math.sin(ph * 2) * 0.07 * mv + Math.sin(t * 1.3) * 0.03;
+      hat.rotation.z = st * 0.06 * mv + Math.sin(t * 0.9) * 0.025;
+      tip.rotation.x = 1.25 + Math.sin(t * (3 + mv * 6)) * (0.08 + mv * 0.12) - step * 0.15;
+      tip.rotation.z = Math.sin(t * 2.2) * 0.12 + st * 0.1 * mv;
+      // 叮叮：企定每 1.5–2.5 秒叮一次；行路每踩一步叮一次
+      if (t < ring || nextRing - t > 5) (ring = -9), (nextRing = t + 0.5); // 時鐘倒退（例如商店預覽）
+      const stepNow = mv > 0.4 && Math.abs(st) > 0.95 && t - lastStep > 0.18;
+      if (stepNow) lastStep = t;
+      if ((stepNow && t - ring > 0.25) || (mv < 0.4 && t > nextRing)) {
+        ring = t;
+        nextRing = t + 1.5 + Math.random();
+      }
+      const age = t - ring;
+      const env = Math.exp(-age * 5);
+      const sw = Math.sin(age * 34) * 0.55 * env;
+      // 抵銷帽尖嘅角度 → 鈴永遠吊住向下，再加擺動
+      bell.rotation.x = -tip.rotation.x + Math.sin(t * 1.7) * 0.08 + sw * 0.6;
+      bell.rotation.z = -tip.rotation.z + sw;
+      bell.scale.setScalar(1 + env * 0.18);
+      bellMat.emissiveIntensity = 0.2 + env * 1.4;
+      // 鞋鈴：行路跟步伐擺 + 快快震
+      for (const [g, s] of shoeBells) {
+        g.rotation.x = (s * st * 0.5 + Math.sin(t * 21 + s) * 0.18) * mv + Math.sin(t * 2.4 + s) * 0.05;
+        g.rotation.z = Math.sin(t * 17 + s * 1.3) * 0.3 * mv;
+      }
     });
     // 白毛領 + 鋸齒衫腳（綠 + 紅尖）
     k.box('torso', 0.66, 0.12, 0.5, fluff, 0, 1.83, 0, null, 0.4);
@@ -1614,10 +1905,11 @@ OUTFITS.elfRanger = {
       k.box(b, 0.42, 0.18, 0.5, red, 0, -0.84, -0.04);
       k.cone(b, 0.12, 0.3, red, 0, -0.82, -0.38, [-PI / 2 - 0.5, 0, 0], 6);
       k.torus(b, 0.07, 0.035, red, 0, -0.68, -0.48, [0, PI / 2, 0], PI * 1.3);
-      k.ball(b, 0.05, gold, 0, -0.6, -0.48);
       k.box(b, 0.44, 0.07, 0.44, greenD, 0, -0.74, 0, null, 0.3);
     }
     particles(k, { n: 14, colors: [0xffffff, 0xe1f5fe, 0xffd54f], mode: 'fall', speed: 0.25, size: 0.08, r: [0.85, 1.1, 0.85], c: [0, 1.6, 0] });
+    // ✨ 行路留低一條閃粉尾巴（金、白、綠、紅；留喺地上原位）
+    sparkleTrail(k, { n: 36, size: 0.22 });
   },
 };
 
