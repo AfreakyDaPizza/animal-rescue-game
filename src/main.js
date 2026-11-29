@@ -238,7 +238,7 @@ tameStalls.setToggle((kind) => togglePanel(kind));
 const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
-const winter = createWinterEvent({ scene, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
+const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
 const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({

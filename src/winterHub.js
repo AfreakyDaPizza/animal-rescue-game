@@ -488,6 +488,13 @@ function buildStation(root, live, bulbs, scene) {
   add(clock, sphere(0.14, 8, 6), M(0xe53935), 0, 0.82, 0.7, false);
   // ---- 火車（到站／開走）----
   const train = buildHollyTrain();
+  // 火車喺隧道入面嗰截唔好凸出圍牆外面：剪走北面隧道口以北、南面隧道口以南（世界座標 z）
+  const clip = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -(north + 0.2)), new THREE.Plane(new THREE.Vector3(0, 0, -1), south - 0.2)];
+  train.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => Object.assign(m.clone(), { clippingPlanes: clip, clipShadows: true })) : Object.assign(o.material.clone(), { clippingPlanes: clip, clipShadows: true });
+    o.onBeforeRender = (renderer) => (renderer.localClippingEnabled = true);
+  });
   train.rotation.y = PI; // 車頭向 +z（由北面隧道入、南面隧道出）
   const L = train.userData.length;
   const stopFront = z1 - 2.2; // 停站：車頭位置
@@ -663,6 +670,32 @@ export function buildWinterHub({ scene }) {
     if (p.z > HUB.cz && Math.abs(p.x) < 6) continue;
     if (p.x > 31 && p.z > 5 && p.z < 44) continue; // 火車隧道附近
     wreath(root, HUB.cx + Math.cos(a) * (WALL_R + 0.05), 4.6, HUB.cz + Math.sin(a) * (WALL_R + 0.05), 0.75, -a - PI / 2);
+  }
+
+  // 3b) 入口兩邊花圃：冬天冇花（收埋 hubPark.js 嘅花）→ 一堆堆雪 + 冬青（紅莓）
+  scene.traverse((o) => {
+    if (o.userData.hubFlowers) o.visible = false;
+  });
+  {
+    const r = seeded(77);
+    const drift = M(0xf6faff, { roughness: 0.95 });
+    const holly = M(0x1b5e20, { roughness: 0.8 });
+    const berry = GLOW(0xe53935, 0.6);
+    for (const sgn of [-1, 1]) {
+      add(root, rbox(2.8, 0.22, 6.8, 0.4), drift, sgn * 6.8, 0.11, 4.4);
+      for (let i = 0; i < 7; i++) {
+        const x = sgn * (5.9 + r() * 1.8);
+        const z = 1.6 + r() * 5.6;
+        const k = 0.5 + r() * 0.5;
+        add(root, rbox(0.9 * k + 0.3, 0.45 * k + 0.15, 0.9 * k + 0.3, 0.45), drift, x, 0.25, z);
+        if (i % 2 === 0) {
+          add(root, box(0.34, 0.12, 0.2), holly, x + 0.15, 0.5 * k + 0.3, z - 0.1, false);
+          add(root, box(0.2, 0.12, 0.34), holly, x - 0.12, 0.5 * k + 0.3, z + 0.08, false);
+          add(root, sphere(0.07, 6, 4), berry, x, 0.5 * k + 0.4, z, false);
+          add(root, sphere(0.07, 6, 4), berry, x + 0.1, 0.5 * k + 0.4, z + 0.08, false);
+        }
+      }
+    }
   }
 
   // 4) 拐杖糖燈柱：入口條路 + 去大門條路 + 上面條橫路

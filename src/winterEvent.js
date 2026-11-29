@@ -418,9 +418,23 @@ function fallbackSleigh() {
 }
 
 // 禮物底下嘅光柱 + 光圈（遠遠都見到）
-const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff59d, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+// 光柱：底實頂透明（由上面望唔會一條條好搶眼），而且鏡頭越高越淡（updateParade）
+function beamFade() {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 64;
+  const g = c.getContext('2d').createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#000');
+  g.addColorStop(0.55, '#444');
+  g.addColorStop(1, '#fff');
+  const x = c.getContext('2d');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 4, 64);
+  return new THREE.CanvasTexture(c);
+}
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff59d, alphaMap: beamFade(), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffeb3b, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-const beamGeo = new THREE.CylinderGeometry(0.35, 0.6, 7, 10, 1, true);
+const beamGeo = new THREE.CylinderGeometry(0.3, 0.55, 5, 10, 1, true);
 const ringGeo = new THREE.RingGeometry(0.7, 0.95, 24);
 
 // 開禮物爆嘅彩紙
@@ -556,7 +570,7 @@ export function createWinterEvent(ctx) {
       const box = makePresent(i);
       root.add(box);
       const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.y = 3.5;
+      beam.position.y = 2.5;
       root.add(beam);
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = -PI / 2;
@@ -570,7 +584,9 @@ export function createWinterEvent(ctx) {
     });
   }
 
+  let camY = 2;
   function updateParade(dt, time, pos, feetY) {
+    if (ctx.camera) camY = ctx.camera.position.y;
     const ps = paradeStatus();
     const live = ps.into < PARADE_SECONDS + DROP_FALL + PRESENT_STAY_SECONDS;
     if (!live) {
@@ -644,7 +660,7 @@ export function createWinterEvent(ctx) {
       p.beam.visible = p.ring.visible = true;
       const leftSec = p.dropT + DROP_FALL + PRESENT_STAY_SECONDS - t;
       const blink = leftSec < 20 ? (Math.sin(time * 12) > 0 ? 1 : 0.2) : 1; // 就嚟唔見：閃
-      p.beam.material.opacity = 0.22 * blink;
+      p.beam.material.opacity = 0.2 * blink * THREE.MathUtils.clamp(1.2 - (camY - 3) / 20, 0.2, 1);
       p.ring.scale.setScalar(1 + Math.sin(time * 3 + p.i) * 0.12);
       // 行過 = 開
       if (pos && Math.hypot(pos.x - p.x, pos.z - p.z) < 1.4 && Math.abs((feetY ?? p.y) - p.y) < 1.6) {

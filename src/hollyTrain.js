@@ -282,7 +282,7 @@ export function createHollyTrainGame({ play = () => {}, popup = () => {}, announ
     onFinish(won);
   }
 
-  function spawn() {
+  function spawn(ahead = 95) {
     // 一排：通常 1 條路軌有嘢；之後間中 2 條（一定留 1 條走）
     const two = G.dodged >= 4 && Math.random() < 0.4;
     const free = Math.floor(Math.random() * 3);
@@ -290,11 +290,12 @@ export function createHollyTrainGame({ play = () => {}, popup = () => {}, announ
     for (const l of lanes) {
       const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
       const g = makeObstacle(kind);
-      g.position.set(LANES[l], 0, G.z - 95);
+      g.position.set(LANES[l], 0, G.z - ahead);
       g.rotation.y = (Math.random() - 0.5) * 0.3;
       world.add(g);
-      G.obstacles.push({ g, lane: l, z: G.z - 95, row: G.nextSpawn, hit: false, passed: false });
+      G.obstacles.push({ g, lane: l, z: G.z - ahead, row: G.rowId, hit: false, passed: false });
     }
+    G.rowId = (G.rowId || 0) + 1;
     G.rowsSpawned = (G.rowsSpawned || 0) + 1;
   }
 
@@ -314,7 +315,9 @@ export function createHollyTrainGame({ play = () => {}, popup = () => {}, announ
         say('GO! 🎄');
         play('ding');
         G.rowsSpawned = 0;
-        G.nextSpawn = G.z - 30;
+        // 一開始就有嘢閃（小朋友 2026-11-29：唔好等 8 秒）：頭 3 排已經喺前面（約 1.5 秒、3 秒、4.5 秒）
+        for (const d of [26, 50, 74]) spawn(d);
+        G.nextSpawn = G.z - 20;
       }
     } else if (G.phase === 'run') {
       G.speed = Math.min(30, 16 + G.dodged * 1.1);

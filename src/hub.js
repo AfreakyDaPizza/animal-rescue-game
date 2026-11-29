@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { short } from './format.js';
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25
 import { PLOT, LIBRARY, MACHINE_ROW, MACHINE_SIGN, plotNorthZ } from './hubShape.js';
 import { addCollider, addFenceRing, bakeStatic } from './world.js';
 import { fencePost, fenceRails, archZ } from './fences.js'; // 🪵 靚啲嘅圍欄
@@ -1594,6 +1595,7 @@ function buildPlotSkins(scene) {
 export function applyPlotSkin(hub, level = state.plotLevel) {
   const skin = PLOT_SKINS[Math.min(level, PLOT_SKINS.length - 1)];
   hub.plot.grassMat.color.setHex(skin.ground);
+  if (WINTER_EVENT_ON) hub.plot.grassMat.color.lerp(new THREE.Color(0xf2f7fc), 0.82); // 🎄 Winter Event：Safety Zoo 都鋪雪（小朋友 2026-11-29：YES）
   hub.plot.wood.color.setHex(skin.fence);
   // 飾邊：淺色圍欄配深色邊、深色圍欄配淺色邊；寶石跟每款皮膚
   const c = new THREE.Color(skin.fence);

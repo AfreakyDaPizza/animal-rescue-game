@@ -305,6 +305,7 @@ function flowerBeds(live) {
     leaves.setMatrixAt(i, m);
   });
   for (const im of [stems, heads, leaves]) {
+    im.userData.hubFlowers = true; // 🎄 Winter Event：落雪時收埋（winterHub.js）
     im.castShadow = false;
     im.receiveShadow = true;
     live.add(im);
