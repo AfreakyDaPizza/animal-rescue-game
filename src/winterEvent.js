@@ -709,9 +709,10 @@ export function createWinterEvent(ctx) {
       }
     }
     boardT -= dt;
-    if (station?.setBoardText && boardT <= 0) {
+    if (station && boardT <= 0) {
       boardT = 0.5;
-      station.setBoardText(ts.open
+      if (station.setDepartures) station.setDepartures({ open: ts.open, left: mmss(ts.open ? ts.left : (ts.next - Date.now()) / 1000), next: clockText(ts.open ? Date.now() - (TRAIN_OPEN_MINUTES * 60 - ts.left) * 1000 + HOUR : ts.next) });
+      else station.setBoardText?.(ts.open
         ? [{ text: 'ALL ABOARD!', size: 0.24, color: '#fff59d' }, { text: `Leaves in ${mmss(ts.left)}`, size: 0.18, color: '#ffffff' }]
         : [{ text: `NEXT: ${clockText(ts.next)}`, size: 0.24, color: '#ffffff' }, { text: `in ${mmss((ts.next - Date.now()) / 1000)}`, size: 0.18, color: '#fff59d' }]);
     }
