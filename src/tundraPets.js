@@ -849,135 +849,146 @@ let roarListener = null;
 export const setRoarListener = (fn) => (roarListener = fn); // fn(model)：model 開始吼（main.js 睇近唔近先出聲）
 export const ROAR_EVERY = 12; // 秒
 
+let glnCount = 0;
 export function buildGlaciernorathModel() {
+  // 第四版（小朋友：「animation sucks，要似真嘅恐龍」）：真嘅霸王龍身形 + 骨架
+  // 條脊骨打橫、平衡喺盤骨上面；頭向前、低；尾打直向後做平衡；大盤骨 + 好粗嘅大髀；
+  // 趾行腳（膝向前、腳踝向後屈、三隻大腳趾 + 一隻細後趾）；兩隻細細嘅兩指手；深頭骨 + 重下顎
+  // 骨架：root（上下）→ pelvis（擺、轉、側）→ torso（反方向轉）→ neck → head → jaw；pelvis → 兩隻腳（thigh → shin → meta → foot）；pelvis → 尾（12 節）
   const g = new THREE.Group();
-  const S = 2.6; // 成隻放大（小朋友：要好大好大，最大隻寵物）
+  const S = 2.2; // 成隻放大（最大隻寵物，大約 11.7 米高、26 米長）
   const big = pivot(g);
   big.scale.setScalar(S);
   const root = pivot(big);
-  const ice = iceMat(0x4f8fd6, 0.3, 1); // 深啲嘅藍（第三版：以前太白，冇立體感）
+  const ice = iceMat(0x4f8fd6, 0.3, 1);
   const ice2 = iceMat(0xa3d0f7, 0.22, 1);
   const ice3 = iceMat(0x2f66ad, 0.3, 1);
+  const ice4 = iceMat(0x1f4b8a, 0.35, 1); // 最深（肚底、陰影位）
   const neon = glowMat(0x18d6ff, 2.4);
   const neon2 = glowMat(0x7fe9ff, 1.6);
   const tooth = glowMat(0xeaf8ff, 0.6, { flatShading: true });
   const sucker = glowMat(0x40c4ff, 2.0);
-  const HIP_Y = 1.7;
-  const plateEdge = (p, w, h, d, x, y, z, m = ice2) => { // 一塊甲 + 底邊發光線
-    mbox(p, w, h, d, m, x, y, z, 0.12);
-    mbox(p, w + 0.02, 0.07, d * 0.9, neon, x, y - h / 2 + 0.04, z, 0.08);
-  };
-  // ---- 兩隻好粗嘅腳：大髀（肌肉 + 外側甲）、粗腳脛、大腳掌 + 三隻大冰爪 ----
-  const legs = [-1, 1].map((s) => {
-    const hip = pivot(root, s * 0.78, HIP_Y, 0.3);
-    mbox(hip, 1.0, 1.25, 1.25, ice, 0, -0.35, 0.05, 0.2); // 大髀（好粗）
-    mbox(hip, 0.85, 0.5, 0.95, ice3, 0, -0.95, 0.12, 0.18); // 膝頭
-    plateEdge(hip, 0.25, 0.9, 1.0, s * 0.52, -0.25, 0.05); // 外側甲
-    for (let k = 0; k < 2; k++) crystal(hip, s * 0.6, 0.05 - k * 0.45, -0.15 + k * 0.35, 0.08, 0.28, ice2, 0, s * -1.1);
-    const shin = pivot(hip, 0, -1.05, 0.2);
-    shin.rotation.x = -0.3;
-    mbox(shin, 0.66, 0.7, 0.7, ice3, 0, -0.25, 0, 0.15);
-    mbox(shin, 0.68, 0.07, 0.72, neon, 0, -0.35, 0, 0.08);
-    const foot = pivot(shin, 0, -0.62, 0);
-    foot.rotation.x = 0.3;
-    mbox(foot, 0.9, 0.3, 1.1, ice, 0, -0.05, -0.2, 0.15);
-    for (let c = -1; c <= 1; c++) crystal(foot, c * 0.3, -0.1, -0.7, 0.11, 0.3, ice2, -PI / 2 + 0.25);
-    crystal(foot, 0, -0.02, 0.35, 0.08, 0.2, ice2, PI / 2 - 0.3);
-    return hip;
-  });
-  // ---- 身：又大又重嘅桶身，向前傾；厚胸、肚甲、背甲 + 一排皇冠冰刺 ----
-  const body = pivot(root, 0, HIP_Y + 0.55, 0);
-  body.rotation.x = 0.22;
-  mbox(body, 1.95, 1.75, 2.4, ice, 0, 0, -0.1, 0.2);
-  mbox(body, 1.8, 1.5, 1.1, ice, 0, -0.1, -1.15, 0.22); // 厚胸
-  mbox(body, 1.5, 0.12, 2.6, ice3, 0, -0.85, -0.4, 0.1); // 肚底
-  for (let i = 0; i < 6; i++) mbox(body, 1.35 - Math.abs(i - 2.5) * 0.06, 0.2, 0.36, i % 2 ? ice3 : ice2, 0, -0.78, -1.45 + i * 0.45, 0.12); // 肚甲（一格格）
-  // 背甲：五塊疊住（中間高、兩邊包落嚟），底邊發光
+  const eyeM = glowMat(0x9ff4ff, 3.2);
+  const HIP = 4.0; // 盤骨高（腳企直嗰陣；長腳）
+  const stripe = (p, w, d, x, y, z) => mbox(p, w, 0.07, d, neon, x, y, z, 0.08); // 發光間條
+
+  const pelvis = pivot(root, 0, HIP, 0.4);
+  // ---- 盤骨 + 臀（好大好重）----
+  mbox(pelvis, 2.1, 1.7, 1.9, ice, 0, 0.05, 0, 0.22);
+  mbox(pelvis, 1.7, 0.35, 1.7, ice2, 0, 0.95, 0, 0.14); // 盤骨背甲
+  stripe(pelvis, 1.75, 1.6, 0, 0.78, 0);
+  for (const s of [-1, 1]) crystal(pelvis, s * 0.55, 1.05, 0.1, 0.13, 0.55, ice2, 0.15, s * -0.35);
+  crystal(pelvis, 0, 1.1, 0.2, 0.18, 0.85, neon2, 0.2);
+
+  // ---- 身（打橫，向前）：大肚 → 厚胸（低少少、好深）----
+  const torso = pivot(pelvis, 0, 0.15, -0.8);
+  const chest = pivot(torso); // 呼吸用（胸口一脹一縮）
+  mbox(chest, 2.05, 1.85, 1.7, ice, 0, 0, -0.75, 0.22); // 肚
+  mbox(chest, 1.95, 2.05, 1.5, ice, 0, -0.12, -2.05, 0.22); // 胸（最深）
+  mbox(chest, 1.6, 0.18, 2.9, ice4, 0, -1.05, -1.4, 0.1); // 肚底
+  for (let i = 0; i < 6; i++) mbox(chest, 1.45 - Math.abs(i - 2.5) * 0.08, 0.22, 0.4, i % 2 ? ice3 : ice2, 0, -1.0, -0.2 - i * 0.48, 0.12); // 肚甲
+  // 背甲（一塊塊疊住，底邊發光）+ 背脊皇冠冰刺（膊頭最大）
   for (let i = 0; i < 5; i++) {
-    const z = -1.35 + i * 0.6;
-    plateEdge(body, 1.75, 0.35, 0.62, 0, 0.95, z);
+    const z = -0.2 - i * 0.55;
+    mbox(chest, 1.7, 0.32, 0.62, ice2, 0, 0.98 + (i === 3 ? 0.05 : 0), z, 0.12);
+    stripe(chest, 1.72, 0.56, 0, 0.82, z);
     for (const s of [-1, 1]) {
-      const side = pivot(body, s * 0.95, 0.62, z);
-      side.rotation.z = s * 0.6;
-      plateEdge(side, 0.32, 0.55, 0.6, 0, 0, 0);
+      const side = pivot(chest, s * 0.98, 0.55, z);
+      side.rotation.z = s * 0.55;
+      mbox(side, 0.3, 0.6, 0.58, ice2, 0, 0, 0, 0.1);
+      stripe(side, 0.32, 0.5, 0, -0.3, 0);
     }
   }
-  // 背脊大冰刺（似皇冠一排，膊頭最大）
-  [0.95, 1.05, 0.9, 0.75, 0.6, 0.5].forEach((len, i) => crystal(body, 0, 1.12, -1.45 + i * 0.55, 0.17 - i * 0.012, len, i % 2 ? ice2 : neon2, -0.25));
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crystal(body, s * 0.62, 1.05, -1.3 + i * 0.6, 0.1, 0.45 - i * 0.05, ice2, -0.1, s * -0.55);
-  // ---- 細細兩隻手（但有肌肉 + 冰爪）----
-  const arms = [-1, 1].map((s) => {
-    const a = pivot(body, s * 0.92, -0.35, -1.45);
-    a.rotation.x = -0.7;
-    mbox(a, 0.38, 0.55, 0.4, ice2, 0, -0.2, 0, 0.18);
-    const fore = pivot(a, 0, -0.45, 0);
-    fore.rotation.x = -0.6;
-    mbox(fore, 0.3, 0.45, 0.32, ice3, 0, -0.18, 0, 0.15);
-    for (let c = -1; c <= 1; c += 2) crystal(fore, c * 0.08, -0.4, -0.05, 0.05, 0.16, ice2, PI - 0.3);
-    return a;
-  });
-  // ---- 粗頸 ----
-  const neck = pivot(body, 0, 0.45, -1.6);
-  neck.rotation.x = -0.25;
-  mbox(neck, 1.5, 1.35, 0.95, ice, 0, 0.05, -0.25, 0.2);
-  plateEdge(neck, 1.3, 0.3, 0.85, 0, 0.75, -0.25);
-  for (const s of [-1, 1]) crystal(neck, s * 0.55, 0.8, -0.2, 0.1, 0.5, ice2, -0.4, s * -0.4);
-  // ---- 大頭（霸王龍）：厚頭骨、大口鼻、粗眉骨、發光眼、兩排冰牙 ----
-  const head = pivot(neck, 0, 0.35, -0.75);
-  mbox(head, 1.55, 1.05, 1.5, ice, 0, 0.15, -0.55, 0.18); // 頭骨
-  mbox(head, 1.3, 0.8, 1.05, ice, 0, 0.0, -1.5, 0.18); // 口鼻（又長又厚）
-  mbox(head, 1.1, 0.25, 0.95, ice2, 0, 0.45, -1.45, 0.12); // 鼻樑甲
-  for (let i = 0; i < 3; i++) mbox(head, 0.16, 0.1, 0.16, ice2, 0, 0.6, -1.15 - i * 0.28, 0.15);
-  for (const s of [-1, 1]) {
-    mbox(head, 0.2, 0.55, 0.8, ice2, s * 0.7, -0.05, -1.4, 0.12); // 面頰甲
-    mbox(head, 0.25, 0.6, 0.8, ice3, s * 0.72, 0.05, -0.25, 0.15); // 腮
-    // 粗眉骨（向前凸、斜斜，好兇）+ 下面發光眼
-    const brow = pivot(head, s * 0.52, 0.62, -0.95);
-    brow.rotation.set(-0.25, s * -0.15, s * -0.35);
-    mbox(brow, 0.5, 0.22, 0.6, ice3, 0, 0, 0, 0.12);
-    crystal(brow, s * 0.15, 0.05, 0.25, 0.07, 0.25, ice2, -1.0, s * -0.3);
-    const eye = mbox(head, 0.3, 0.12, 0.08, neon, s * 0.5, 0.42, -1.23, 0.3);
-    eye.rotation.z = s * -0.3;
-    mbox(head, 0.08, 0.08, 0.06, glowMat(0xffffff, 2.5), s * 0.45, 0.43, -1.27, 0.3); // 瞳孔光點
+  [0.75, 0.9, 1.1, 1.2, 1.0].forEach((len, i) => crystal(chest, 0, 1.12, -0.1 - i * 0.55, 0.16 + i * 0.01, len, i % 2 ? ice2 : neon2, -0.35));
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crystal(chest, s * 0.7, 1.0, -0.3 - i * 0.6, 0.09, 0.4, ice2, -0.2, s * -0.6);
+  // 胸側肋骨紋（發光斜線）
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const r = mbox(chest, 0.06, 0.9, 0.08, neon, s * 1.0, -0.2, -1.2 - i * 0.4, 0.05);
+    r.rotation.x = 0.35;
   }
-  // 六角形頭甲（額頭中間，斜斜）+ 發光內框 + 鑽石
-  const hex = pivot(head, 0, 0.78, -0.55);
-  hex.rotation.x = -1.15;
-  hex.scale.setScalar(0.85);
+
+  // ---- 兩隻細細嘅手（兩隻手指 + 冰爪）----
+  const arms = [-1, 1].map((s) => {
+    const a = pivot(torso, s * 0.95, -0.55, -2.45);
+    mbox(a, 0.32, 0.6, 0.34, ice2, 0, -0.25, 0, 0.18);
+    const fore = pivot(a, 0, -0.52, 0);
+    fore.rotation.x = -0.9;
+    mbox(fore, 0.26, 0.5, 0.28, ice3, 0, -0.2, 0, 0.15);
+    for (const c of [-1, 1]) crystal(fore, c * 0.07, -0.42, -0.02, 0.045, 0.16, ice2, PI - 0.5);
+    return { a, fore };
+  });
+
+  // ---- 頸（粗、S 形、向前向上）----
+  const neck = pivot(torso, 0, 0.35, -2.7);
+  const neck1 = pivot(neck);
+  neck1.rotation.x = 0.35; // 向上抬
+  mbox(neck1, 1.55, 1.5, 1.0, ice, 0, 0.1, -0.35, 0.2);
+  mbox(neck1, 1.2, 0.26, 0.9, ice2, 0, 0.88, -0.35, 0.12);
+  stripe(neck1, 1.22, 0.8, 0, 0.72, -0.35);
+  const neck2 = pivot(neck1, 0, 0.15, -0.8);
+  neck2.rotation.x = -0.25;
+  mbox(neck2, 1.4, 1.35, 0.9, ice, 0, 0.05, -0.3, 0.2);
+  mbox(neck2, 1.05, 0.24, 0.85, ice2, 0, 0.76, -0.3, 0.12);
+  for (const s of [-1, 1]) crystal(neck2, s * 0.45, 0.78, -0.25, 0.09, 0.45, ice2, -0.3, s * -0.4);
+  mbox(neck2, 1.0, 0.5, 0.8, ice4, 0, -0.55, -0.3, 0.15); // 喉
+
+  // ---- 頭：深頭骨、長而厚嘅口鼻、粗眉骨、發光眼、六角頭甲 + 鑽石、冰皇冠、彎月角、兩排冰牙、重下顎 ----
+  const head = pivot(neck2, 0, 0.1, -0.75);
+  head.rotation.x = -0.1;
+  mbox(head, 1.6, 1.4, 1.5, ice, 0, 0.1, -0.55, 0.18); // 頭骨後面（好深）
+  mbox(head, 1.4, 1.05, 1.3, ice, 0, 0.0, -1.75, 0.18); // 口鼻
+  mbox(head, 1.15, 0.6, 0.7, ice, 0, 0.12, -2.65, 0.2); // 鼻尖
+  mbox(head, 1.1, 0.24, 1.9, ice2, 0, 0.6, -1.85, 0.12); // 鼻樑甲
+  for (let i = 0; i < 4; i++) mbox(head, 0.18, 0.12, 0.18, ice2, 0, 0.77, -1.2 - i * 0.4, 0.15); // 鼻樑凸粒
+  for (const s of [-1, 1]) {
+    mbox(head, 0.12, 0.14, 0.2, ice4, s * 0.32, 0.3, -2.98, 0.2); // 鼻孔
+    mbox(head, 0.2, 0.7, 1.2, ice2, s * 0.75, -0.05, -1.75, 0.12); // 面頰甲
+    stripe(head, 0.22, 1.1, s * 0.75, -0.42, -1.75);
+    mbox(head, 0.28, 0.85, 0.9, ice3, s * 0.8, 0.05, -0.45, 0.15); // 腮（下顎肌肉）
+    // 粗眉骨（向前凸、斜斜，好兇）+ 下面發光眼
+    const brow = pivot(head, s * 0.55, 0.72, -1.05);
+    brow.rotation.set(-0.15, s * -0.2, s * -0.3);
+    mbox(brow, 0.55, 0.28, 0.75, ice3, 0, 0, 0, 0.12);
+    crystal(brow, s * 0.12, 0.08, 0.3, 0.07, 0.3, ice2, -1.1, s * -0.35);
+    const eye = mbox(head, 0.1, 0.16, 0.34, eyeM, s * 0.79, 0.45, -1.05, 0.3);
+    eye.rotation.y = s * 0.25;
+  }
+  // 六角形頭甲（額頭）+ 發光內框 + 鑽石
+  const hex = pivot(head, 0, 0.88, -0.6);
+  hex.rotation.x = -1.2;
+  hex.scale.setScalar(0.8);
   const HEX = [[0, 0.62], [0.52, 0.31], [0.52, -0.31], [0, -0.62], [-0.52, -0.31], [-0.52, 0.31]];
   slab(hex, HEX, 0.16, 0, { key: 'gln-hex', bevel: 0.05, smooth: false, extra: ice2 });
   slab(hex, HEX.map(([x, y]) => [x * 0.7, y * 0.7]), 0.05, 0, { key: 'gln-hex2', bevel: 0.02, smooth: false, z: -0.11, extra: neon2 });
-  slab(hex, HEX.map(([x, y]) => [x * 0.5, y * 0.5]), 0.05, 0, { key: 'gln-hex3', bevel: 0.02, smooth: false, z: -0.14, extra: ice3 });
   const diamond = shard(hex, 0, 0, -0.22, 0.16, 0.22, neon, PI / 2, 0, 0);
-  // 皇冠：頭頂後面一圈冰晶尖（中間最高）
-  [[-0.55, 0.55, 0.5], [-0.3, 0.85, 0.25], [0, 1.15, 0], [0.3, 0.85, -0.25], [0.55, 0.55, -0.5]].forEach(([x, len, rz]) => crystal(head, x, 0.62, -0.15, 0.13, len, x === 0 ? neon2 : ice2, 0.35, rz));
-  // 上排冰牙（兩排：外大內細）
-  for (let i = 0; i < 9; i++) cone(head, 0.065, 0.28, tooth, -0.52 + i * 0.13, -0.42, -1.98, PI);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) cone(head, 0.06, 0.26 - i * 0.02, tooth, s * 0.6, -0.42, -1.85 + i * 0.2, PI);
-  for (let i = 0; i < 7; i++) cone(head, 0.04, 0.16, tooth, -0.36 + i * 0.12, -0.4, -1.75, PI);
-  // 下顎（大、重）
-  const jaw = pivot(head, 0, -0.42, -0.2);
-  mbox(jaw, 1.35, 0.42, 1.75, ice3, 0, -0.15, -0.95, 0.15);
-  mbox(jaw, 1.05, 0.06, 1.45, glowMat(0x1565c0, 0.9), 0, 0.07, -0.95, 0.08); // 口入面藍光
-  for (let i = 0; i < 8; i++) cone(jaw, 0.06, 0.24, tooth, -0.46 + i * 0.13, 0.12, -1.75, 0);
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) cone(jaw, 0.055, 0.22, tooth, s * 0.56, 0.12, -1.55 + i * 0.22, 0);
-  mbox(jaw, 0.9, 0.12, 0.3, ice2, 0, -0.38, -1.6, 0.12); // 下巴
-  // 兩隻好大嘅彎月形冰角（皇冠後面向後掃）
+  // 冰皇冠（頭頂後面一圈尖，中間最高）
+  [[-0.6, 0.55, 0.55], [-0.32, 0.9, 0.28], [0, 1.25, 0], [0.32, 0.9, -0.28], [0.6, 0.55, -0.55]].forEach(([x, len, rz]) => crystal(head, x, 0.75, -0.1, 0.13, len, x === 0 ? neon2 : ice2, 0.45, rz));
+  // 兩隻好大嘅彎月形冰角（向後掃）
   const CRES = [[0, 0], [0.2, 0.1], [0.35, 0.45], [0.38, 0.95], [0.25, 1.45], [-0.05, 1.85], [-0.4, 2.05], [-0.15, 1.6], [0, 1.15], [0.0, 0.7], [-0.12, 0.3]];
   const CRES_IN = [[0.12, 0.25], [0.24, 0.55], [0.26, 0.95], [0.16, 1.35], [-0.02, 1.65], [-0.2, 1.85], [-0.05, 1.5], [0.08, 1.1], [0.1, 0.65], [0.02, 0.35]];
-  const horns = [-1, 1].map((s) => {
-    const base = pivot(head, s * 0.65, 0.55, 0.05);
-    base.rotation.set(0.75, s * 0.3, s * -0.5);
-    base.scale.setScalar(1.05);
+  for (const s of [-1, 1]) {
+    const base = pivot(head, s * 0.7, 0.65, 0.05);
+    base.rotation.set(0.9, s * 0.3, s * -0.5);
     slab(base, CRES, 0.26, 0, { plane: 'side', key: 'gln-horn', bevel: 0.05, extra: ice2 });
     slab(base, CRES_IN, 0.3, 0, { plane: 'side', key: 'gln-horn-in', bevel: 0.02, extra: neon });
-    return base;
-  });
-  // 口角兩邊嘅觸手（每邊兩條，一圈圈發光吸盤）
-  const tentacles = [[-1, 0], [1, 0], [-1, 1], [1, 1]].map(([s, row]) => {
-    const base = pivot(head, s * 0.75, -0.35 - row * 0.15, -0.35 + row * 0.35);
-    base.rotation.z = s * (1.7 + row * 0.25);
-    base.rotation.x = -0.3 + row * 0.5;
+  }
+  // 上排冰牙（外大內細）
+  for (let i = 0; i < 9; i++) cone(head, 0.065, 0.3, tooth, -0.48 + i * 0.12, -0.52, -2.88, PI);
+  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) cone(head, 0.065, 0.32 - i * 0.02, tooth, s * 0.6, -0.52, -2.65 + i * 0.27, PI);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) cone(head, 0.04, 0.18, tooth, s * 0.42, -0.5, -2.6 + i * 0.27, PI);
+  // 下顎（大、重，向下張）
+  const jaw = pivot(head, 0, -0.5, -0.3);
+  mbox(jaw, 1.35, 0.5, 2.45, ice3, 0, -0.2, -1.2, 0.15);
+  mbox(jaw, 1.05, 0.06, 2.15, glowMat(0x1565c0, 0.9), 0, 0.07, -1.25, 0.08); // 口入面藍光
+  mbox(jaw, 0.9, 0.3, 0.5, ice4, 0, -0.45, -0.35, 0.12); // 下巴底
+  for (let i = 0; i < 8; i++) cone(jaw, 0.06, 0.26, tooth, -0.42 + i * 0.12, 0.14, -2.35, 0);
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) cone(jaw, 0.06, 0.26, tooth, s * 0.56, 0.14, -2.15 + i * 0.3, 0);
+  for (const s of [-1, 1]) stripe(jaw, 0.1, 2.0, s * 0.68, -0.25, -1.2);
+  // 口角兩邊嘅觸手（每邊一條，一圈圈發光吸盤）
+  const tentacles = [-1, 1].map((s) => {
+    const base = pivot(head, s * 0.8, -0.45, -0.7);
+    base.rotation.z = s * 1.9;
+    base.rotation.x = -0.4;
     const segs = [];
     let p = base;
     for (let i = 0; i < 6; i++) {
@@ -990,111 +1001,182 @@ export function buildGlaciernorathModel() {
       segs.push(q);
       p = q;
     }
-    return { segs, s, row };
+    return { segs, s };
   });
-  // ---- 又粗又長嘅尾（11 節）+ 背甲 + 冰刺 + 發光間條 ----
+
+  // ---- 兩隻趾行腳：大髀（向前）→ 腳脛（向後）→ 蹠骨（向前，腳踝向後屈）→ 腳掌（三大趾 + 細後趾）----
+  const THIGH = 1.6;
+  const SHIN = 1.55;
+  const META = 1.0;
+  const legs = [-1, 1].map((s) => {
+    const thigh = pivot(pelvis, s * 1.0, -0.15, 0.1);
+    mbox(thigh, 1.25, 1.9, 1.65, ice, 0, -0.6, -0.05, 0.25); // 好粗嘅大髀肌
+    mbox(thigh, 1.0, 0.9, 1.25, ice3, 0, -1.4, 0.05, 0.2);
+    mbox(thigh, 0.22, 1.0, 1.1, ice2, s * 0.6, -0.55, 0, 0.1); // 外側甲
+    stripe(thigh, 0.24, 1.0, s * 0.6, -1.05, 0);
+    for (let k = 0; k < 2; k++) crystal(thigh, s * 0.66, -0.15 - k * 0.45, -0.1 + k * 0.3, 0.08, 0.3, ice2, 0, s * -1.2);
+    const shin = pivot(thigh, 0, -THIGH, 0);
+    mbox(shin, 0.72, SHIN + 0.2, 0.8, ice3, 0, -SHIN / 2, 0.05, 0.16);
+    mbox(shin, 0.55, SHIN * 0.5, 0.5, ice, 0, -SHIN * 0.3, 0.38, 0.2); // 小腿肌
+    mbox(shin, 0.64, 0.07, 0.72, neon, 0, -SHIN * 0.6, 0.05, 0.08);
+    crystal(shin, 0, -0.3, 0.35, 0.07, 0.3, ice2, PI / 2 - 0.4);
+    const meta = pivot(shin, 0, -SHIN, 0);
+    mbox(meta, 0.56, META + 0.15, 0.6, ice, 0, -META / 2, 0, 0.15);
+    const foot = pivot(meta, 0, -META, 0);
+    mbox(foot, 0.75, 0.24, 0.65, ice3, 0, -0.06, -0.15, 0.15);
+    // 三隻向前嘅大腳趾（中間最長）+ 冰爪；一隻細後趾
+    [[-0.27, 0.55, -0.2], [0, 0.75, 0], [0.27, 0.55, 0.2]].forEach(([x, len, ry]) => {
+      const toe = pivot(foot, x, -0.08, -0.4);
+      toe.rotation.y = ry;
+      mbox(toe, 0.22, 0.2, len, ice, 0, -0.03, -len / 2, 0.2);
+      crystal(toe, 0, -0.05, -len, 0.07, 0.15, ice2, -PI / 2 + 0.35);
+    });
+    crystal(foot, 0, 0.0, 0.2, 0.06, 0.2, ice2, PI / 2 - 0.2);
+    return { thigh, shin, meta, foot, s };
+  });
+
+  // ---- 又粗又長嘅尾（12 節，打直向後做平衡）----
   const tail = [];
-  let tp = pivot(root, 0, HIP_Y + 0.75, 1.0);
-  for (let i = 0; i < 11; i++) {
-    const q = pivot(tp, 0, 0, i === 0 ? 0 : 0.4);
-    const w = 1.45 - i * 0.115;
-    mbox(q, w, w * 0.85, 0.48, i % 2 ? ice : ice2, 0, 0, 0.2, 0.15);
-    mbox(q, w * 0.8, 0.12, 0.42, ice2, 0, w * 0.45, 0.2, 0.1); // 背甲
-    mbox(q, w + 0.02, 0.06, 0.14, neon, 0, 0.05, 0.2, 0.08);
-    crystal(q, 0, w * 0.48, 0.2, 0.08 + (11 - i) * 0.008, 0.3 - i * 0.01, ice2, 0.45);
-    if (i % 2 === 0) for (const s of [-1, 1]) crystal(q, s * w * 0.48, 0, 0.2, 0.06, 0.22, ice2, 0, s * -1.3);
+  let tp = pivot(pelvis, 0, 0.2, 0.9);
+  for (let i = 0; i < 12; i++) {
+    const q = pivot(tp, 0, 0, i === 0 ? 0 : 0.5);
+    const w = 1.75 - i * 0.135;
+    mbox(q, w, w * 0.85, 0.6, i % 2 ? ice : ice2, 0, 0, 0.25, 0.15);
+    mbox(q, w * 0.75, 0.13, 0.52, ice2, 0, w * 0.45, 0.25, 0.1);
+    mbox(q, w * 0.7, 0.1, 0.5, ice4, 0, -w * 0.42, 0.25, 0.1);
+    mbox(q, w + 0.02, 0.06, 0.16, neon, 0, 0.05, 0.25, 0.08);
+    crystal(q, 0, w * 0.46, 0.25, 0.07 + (12 - i) * 0.008, 0.36 - i * 0.015, i % 3 === 0 ? neon2 : ice2, 0.5);
     tail.push(q);
     tp = q;
   }
-  crystal(tp, 0, 0, 0.35, 0.12, 0.55, neon2, PI / 2);
+  crystal(tp, 0, 0, 0.45, 0.12, 0.6, neon2, PI / 2);
 
-  // ---- 「crazy frozen effects」（喺 big 入面，跟住放大）----
+  // ---- 「crazy frozen effects」----
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const frostRing = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.85, 6), ringMat);
+  const frostRing = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.5, 6), ringMat);
   frostRing.rotation.x = -PI / 2;
   frostRing.position.y = 0.04;
   big.add(frostRing);
-  const frostRing2 = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.35, 40), ringMat);
+  const frostRing2 = new THREE.Mesh(new THREE.RingGeometry(4.0, 4.15, 40), ringMat);
   frostRing2.rotation.x = -PI / 2;
   frostRing2.position.y = 0.05;
   big.add(frostRing2);
-  // 地上結冰尖（一圈細冰晶）
   const groundM = iceMat(0xd6f2ff, 0.5, 0.9);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * PI * 2 + 0.3;
-    crystal(big, Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6, 0.06, 0.12 + (i % 3) * 0.08, groundM, Math.sin(a) * 0.4, -Math.cos(a) * 0.4);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2 + 0.3;
+    crystal(big, Math.cos(a) * 3.3, 0, Math.sin(a) * 3.3, 0.07, 0.14 + (i % 3) * 0.1, groundM, Math.sin(a) * 0.4, -Math.cos(a) * 0.4);
   }
   const orbitMat = glowMat(0xb3ecff, 1.8, { flatShading: true, transparent: true, opacity: 0.9 });
-  const orbit = pivot(big, 0, HIP_Y + 0.4, 0);
+  const orbit = pivot(big, 0, HIP + 0.3, 0);
   const chunks = Array.from({ length: 12 }, (_, i) => {
-    const c = shard(orbit, 0, 0, 0, 0.09, 0.2, orbitMat);
+    const c = shard(orbit, 0, 0, 0, 0.1, 0.22, orbitMat);
     c.castShadow = false;
-    return { c, a: (i / 12) * PI * 2, r: 2.8 + (i % 3) * 0.35, y: ((i * 0.37) % 1) * 2.2 - 0.8, sp: 0.8 + (i % 4) * 0.2 };
+    return { c, a: (i / 12) * PI * 2, r: 3.6 + (i % 3) * 0.4, y: ((i * 0.37) % 1) * 2.4 - 0.9, sp: 0.8 + (i % 4) * 0.2 };
   });
-  const swirlP = pivot(big, 0, 0.1, 0);
-  const swirl = sparkleCloud(swirlP, 50, { color: 0xb3e5fc, size: 0.07, r: 2.9, h: 4.6, speed: 0.22, swirl: 1.1 });
-  const mistP = pivot(big, 0, 0.05, 0);
-  const mist = sparkleCloud(mistP, 16, { color: 0x5f9fd8, size: 0.22, r: 2.2, h: 0.8, speed: 0.15, swirl: 0.25 }); // 冷霧（淡啲，唔好遮住隻龍）
-  // 吼嗰陣嘅冰碎爆開（平時收埋）
-  const burstP = pivot(head, 0, -0.3, -2.0);
-  const burst = sparkleCloud(burstP, 36, { color: 0xffffff, size: 0.14, r: 0.45, h: 2.6, speed: 1.4, swirl: 2.5 });
-  burstP.rotation.x = -PI / 2 + 0.2; // 向前噴
+  const swirl = sparkleCloud(pivot(big, 0, 0.1, 0), 50, { color: 0xb3e5fc, size: 0.07, r: 3.6, h: 5.5, speed: 0.22, swirl: 1.1 });
+  const mist = sparkleCloud(pivot(big, 0, 0.05, 0), 16, { color: 0x5f9fd8, size: 0.24, r: 2.8, h: 0.8, speed: 0.15, swirl: 0.25 });
+  // 吼嗰陣由口噴出嘅冰碎
+  const burstP = pivot(head, 0, -0.4, -3.0);
+  const burst = sparkleCloud(burstP, 40, { color: 0xffffff, size: 0.15, r: 0.5, h: 3.2, speed: 1.4, swirl: 2.5 });
+  burstP.rotation.x = -PI / 2 + 0.15;
   burstP.visible = false;
 
+  // ================= 動畫 =================
+  const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const ROAR_LEN = 2.6;
+  // 腳嘅基本角度（企定）：大髀向前、腳脛向後、蹠骨向前（腳踝向後屈）、腳掌平放
+  const T0 = 0.4, S0 = -0.95, M0 = 0.85;
   let lastCyc = null;
-  const phase = Math.random() * ROAR_EVERY;
+  let walkPhase = 0;
+  let lastT = null;
+  const phase = (glnCount++ * 4.7) % ROAR_EVERY; // 每隻唔同時間吼（第一隻由 0 開始）
   g.userData.animate = (t, moving) => {
-    // 吼：每 ROAR_EVERY 秒頭 2 秒（k 0 → 1 → 0）
+    const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    // ---- 吼：每 ROAR_EVERY 秒一次（頭 2.6 秒）：抬頭向後仰 → 張大口 → 向前衝 + 擰頭 → 收返 ----
     const tt = t + phase;
     const cyc = Math.floor(tt / ROAR_EVERY);
     const into = tt - cyc * ROAR_EVERY;
     if (lastCyc !== null && cyc !== lastCyc && roarListener) roarListener(g);
     lastCyc = cyc;
-    const roar = into < 2 ? Math.sin((into / 2) * PI) : 0;
-    const m = moving * (1 - roar);
-    // 兩隻腳行（重重哋）
-    const sw = Math.sin(t * 4.5) * 0.45 * m;
-    legs[0].rotation.x = sw;
-    legs[1].rotation.x = -sw;
-    root.position.y = Math.abs(Math.sin(t * 4.5)) * 0.06 * m + Math.sin(t * 1.4) * 0.02;
-    root.rotation.z = Math.sin(t * 4.5) * 0.03 * m;
-    body.rotation.x = 0.22 - roar * 0.25; // 吼嗰陣企直、抬頭
-    neck.rotation.x = -0.25 - roar * 0.35 + Math.sin(t * 1.2) * 0.04;
-    neck.rotation.y = Math.sin(t * 0.6) * 0.15 * (1 - moving) * (1 - roar);
-    jaw.rotation.x = 0.08 + roar * 0.75 + Math.max(0, Math.sin(t * 0.9)) ** 8 * 0.12;
-    arms.forEach((a, i) => (a.rotation.x = -0.6 + Math.sin(t * 2 + i) * 0.1 - roar * 0.4));
-    horns.forEach((h, i) => (h.rotation.x = 0.75 + Math.sin(t * 1.1 + i) * 0.03));
+    const rearK = into < ROAR_LEN ? smooth(0, 0.7, into) * (1 - smooth(0.7, 1.05, into)) : 0; // 仰後
+    const lungeK = into < ROAR_LEN ? smooth(0.75, 1.05, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0; // 向前衝
+    const openK = into < ROAR_LEN ? smooth(0.2, 0.85, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0; // 張口
+    const shake = lungeK * Math.sin(t * 38) * 0.11 * (1 - smooth(1.2, 1.9, into));
+    const roarAny = Math.max(rearK, lungeK);
+    const m = moving * (1 - roarAny * 0.85);
+    // ---- 行路：兩隻腳交替（大步、膝同腳踝屈）----
+    walkPhase += dt * (3.2 * m + 0.0001);
+    const w = walkPhase;
+    for (const L of legs) {
+      const ph = w + (L.s > 0 ? PI : 0);
+      const sw = Math.sin(ph); // + = 隻腳向前
+      const lift = Math.max(0, Math.cos(ph)); // 向前擺嗰陣提起
+      const th = T0 + sw * 0.5 * m;
+      const sh = S0 - lift * 0.75 * m - (1 - lift) * Math.max(0, -sw) * 0.15 * m;
+      const me = M0 + lift * 0.55 * m + Math.max(0, -sw) * 0.25 * m; // 後面嗰隻腳：腳踝伸直、腳趾撐地
+      L.thigh.rotation.x = th;
+      L.shin.rotation.x = sh;
+      L.meta.rotation.x = me;
+      L.foot.rotation.x = -(th + sh + me) + (Math.max(0, -sw) * 0.35 - lift * 0.15) * m; // 腳掌平放；蹬地時腳跟提起
+    }
+    // 企定：盤骨高度跟住腳長計返（腳屈嗰陣盤骨低啲）
+    const bob = Math.cos(w * 2) * 0.13 * m; // 每步盤骨上落兩次
+    const breathe = Math.sin(t * 1.5);
+    root.position.y = bob - roarAny * 0.05;
+    pelvis.rotation.z = Math.sin(w) * 0.06 * m; // 側擺（企喺邊隻腳就向嗰邊）
+    pelvis.rotation.y = Math.sin(w) * 0.09 * m; // 盤骨跟腳轉
+    pelvis.rotation.x = rearK * 0.14 - lungeK * 0.08 + Math.sin(w * 2) * 0.02 * m;
+    torso.rotation.y = -Math.sin(w) * 0.12 * m; // 身反方向轉（平衡）
+    torso.rotation.x = rearK * 0.12 - lungeK * 0.06;
+    chest.scale.set(1 + breathe * 0.025, 1 + breathe * 0.035, 1); // 呼吸：胸口一脹一縮
+    chest.position.y = breathe * 0.02;
+    // 頸同頭：行路時跟住步伐點頭；企定時慢慢四圍望；吼：仰後 → 向前衝 + 擰
+    neck.rotation.x = Math.cos(w * 2) * 0.05 * m + rearK * 0.5 - lungeK * 0.25 + breathe * 0.015; // +x = 頭向上
+    neck.rotation.y = Math.sin(t * 0.45) * 0.35 * (1 - moving) * (1 - roarAny) + Math.sin(w) * 0.06 * m;
+    head.rotation.x = -0.1 - Math.cos(w * 2) * 0.04 * m + rearK * 0.3 + lungeK * 0.08;
+    head.rotation.y = shake + Math.sin(t * 0.7) * 0.12 * (1 - moving) * (1 - roarAny);
+    head.rotation.z = shake * 0.6;
+    jaw.rotation.x = 0.05 + openK * 0.95 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12;
+    // 細手：行路時輕輕擺；吼嗰陣張開
+    arms.forEach(({ a, fore }, i) => {
+      a.rotation.x = 0.35 + Math.sin(w + i * PI) * 0.12 * m + Math.sin(t * 1.3 + i) * 0.05 - lungeK * 0.4;
+      a.rotation.z = (i ? 1 : -1) * (0.1 + roarAny * 0.35);
+      fore.rotation.x = -0.9 - roarAny * 0.4;
+    });
     for (const tl of tentacles) tl.segs.forEach((q, i) => {
-      q.rotation.x = Math.sin(t * 2.2 - i * 0.7 + tl.row * 1.5 + (tl.s > 0 ? 1 : 0)) * 0.25 - roar * 0.3;
-      q.rotation.z = tl.s * (0.12 + roar * 0.3);
+      q.rotation.x = Math.sin(t * 2.2 - i * 0.7 + (tl.s > 0 ? 1 : 0)) * 0.25 - openK * 0.3;
+      q.rotation.z = tl.s * (0.12 + openK * 0.35);
     });
+    // 尾：打直向後；行路時同步伐相反咁左右擺（一節傳一節）；企定時慢慢擺；吼嗰陣翹高
     tail.forEach((q, i) => {
-      q.rotation.x = (i < 4 ? -0.05 : 0.04) + Math.sin(t * 1.6 - i * 0.5) * 0.03; // 尾平平向後，尾尖少少翹
-      q.rotation.y = Math.sin(t * 1.8 - i * 0.55) * 0.07 * (1 + moving);
+      q.rotation.y = -Math.sin(w - i * 0.35) * 0.05 * m + Math.sin(t * 0.8 - i * 0.4) * 0.035 * (1 - m);
+      q.rotation.x = (i < 3 ? -0.02 : 0.025) + Math.sin(w * 2 - i * 0.4) * 0.012 * m + rearK * (i < 4 ? -0.05 : 0.02) - lungeK * 0.015;
     });
-    // 效果
-    const k = 1 + roar * 1.4;
+    // ---- 效果 ----
+    const k = 1 + Math.max(openK, lungeK) * 0.8;
     neon.emissiveIntensity = (2.1 + Math.sin(t * 3.5) * 0.6) * k;
     neon2.emissiveIntensity = (1.4 + Math.sin(t * 2.5 + 1) * 0.4) * k;
+    eyeM.emissiveIntensity = 3 + Math.sin(t * 2) * 0.6 + openK * 2;
     sucker.emissiveIntensity = 1.6 + Math.sin(t * 5) * 0.6;
     diamond.rotation.y = t * 1.5;
     frostRing.rotation.z = t * 0.5;
-    frostRing.scale.setScalar(1 + roar * 0.6 + Math.sin(t * 2) * 0.05);
-    frostRing2.scale.setScalar(1 + roar * 1.2);
-    ringMat.opacity = 0.45 + Math.sin(t * 3) * 0.1 + roar * 0.35;
+    frostRing.scale.setScalar(1 + lungeK * 0.35 + Math.sin(t * 2) * 0.05);
+    frostRing2.scale.setScalar(1 + lungeK * 0.6);
+    ringMat.opacity = 0.45 + Math.sin(t * 3) * 0.1 + lungeK * 0.35;
     for (const c of chunks) {
-      const a = c.a + t * c.sp * (1 + roar * 2);
-      const r = c.r * (1 + roar * 0.5);
+      const a = c.a + t * c.sp * (1 + lungeK * 2);
+      const r = c.r * (1 + lungeK * 0.5);
       c.c.position.set(Math.cos(a) * r, c.y + Math.sin(t * 1.5 + c.a) * 0.3, Math.sin(a) * r);
       c.c.rotation.set(t * 2 + c.a, t * 3, 0);
     }
-    swirl(t, roar);
+    swirl(t, lungeK);
     mist(t, 0);
-    burstP.visible = roar > 0.05;
-    if (burstP.visible) burst(into, roar);
+    burstP.visible = lungeK > 0.05;
+    if (burstP.visible) burst(into, lungeK);
   };
   g.userData.move = 'walk';
-  g.userData.height = 5.3 * S; // 大約 13.8
+  g.userData.height = 5.95 * S; // 大約 13
   return g;
 }
 
