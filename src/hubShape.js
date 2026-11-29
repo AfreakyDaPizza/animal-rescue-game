@@ -51,7 +51,8 @@ export const HUB_SPAWN = { x: 0, z: 9 }; // 2026-11-07：退後啲，第三身�
 export const HW_PORTAL_SPOT = { x: 0, z: 44 };
 
 // ---- 🎄 Winter Event（Issue #25 第 3 階段，12 月）：🤠 Catch & Tame 區收埋，變做冬天活動區 ----
-// 🎄 大聖誕樹（聖誕月曆喺樹下撳 E）；🚂 Holly Train Station（月台喺樹東邊，路軌沿住東邊圍牆，南北走向）
-export const WINTER_TREE = { x: 21.5, z: 22, r: 4.2, h: 13 }; // r = 樹腳最闊半徑，h = 連星幾高
+// 🎄 大聖誕樹（聖誕月曆喺樹下撳 E）；🚂 Holly Train Station（路軌沿住東邊圍牆，南北走向）
+// 2026-11-29 小朋友：棵樹搬去好啲嘅位 → Safety Zoo 南面條大路中間嘅 🎄 Christmas Plaza（由出世點望過地塊閘口就見到）
+export const WINTER_TREE = { x: 0, z: 47.5, r: 4.6, h: 15.5, plazaR: 8.6 }; // r = 樹腳最闊半徑，h = 連星幾高，plazaR = 圓形廣場半徑
 export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, boardZ: 31 }; // 月台 x 28.4–31.2；車站細屋喺月台南面；上車位 (platformX, boardZ)
 export const PARADE_PATH = { cx: 0, cz: 26, r: 24, y: 15 }; // 🎅 Santa 雪橇喺 Hub 上面兜圈
