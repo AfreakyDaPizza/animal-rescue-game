@@ -369,6 +369,10 @@ const SIGN_Y = 8.1; // 牌中間嘅高度（大門橫樑喺 5.75；唔好太高�
 function addBossSign(scene, i, z) {
   const group = new THREE.Group();
   group.position.set(0, 0, z + 0.45); // 喺大門橫樑前面少少
+  if (i === TUNDRA) { // ❄️ 小朋友：雪原個牌太細 → 放大 1.7 倍，底座照樣企喺橫樑上面（雪原好闊，遠遠都睇到）
+    group.scale.setScalar(1.7);
+    group.position.y = 5.9 - 6.1 * 1.7;
+  }
   scene.add(group);
   const tilt = new THREE.Group(); // 微微向前傾，由下面望上去睇得清楚啲
   tilt.position.y = SIGN_Y;

@@ -310,6 +310,55 @@ function frozenWaterfall(root, live, x, z, rand) {
   crystalCluster(root, x - W / 2 - 3, 0, z + 3, 1.5, rand);
   crystalCluster(root, x + W / 2 + 3, 0, z + 2, 1.3, rand, crystalC());
   crystalCluster(root, x + 5, 0, z + 15, 0.9, rand);
+  // ---- 會郁（小朋友：要有瀑布動畫）：中間流緊嘅水（貼圖向下捲，兩邊係發光嘅結冰邊）----
+  const flowTex = canvasTex(64, (ctx, n) => {
+    const r = seeded(77);
+    ctx.fillStyle = 'rgba(120,200,255,0.55)';
+    ctx.fillRect(0, 0, n, n);
+    for (let i = 0; i < 26; i++) { // 一條條白色水紋（直）
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.5})`;
+      ctx.fillRect(Math.floor(r() * 32) * 2, Math.floor(r() * 64), 2, 6 + Math.floor(r() * 22));
+    }
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = 'rgba(30,110,200,0.35)';
+      ctx.fillRect(Math.floor(r() * 32) * 2, Math.floor(r() * 64), 2, 10 + Math.floor(r() * 16));
+    }
+  });
+  flowTex.magFilter = THREE.LinearFilter;
+  flowTex.repeat.set(3, 5);
+  const flowMat = new THREE.MeshStandardMaterial({ map: flowTex, transparent: true, opacity: 0.85, emissive: 0x4fc3f7, emissiveIntensity: 0.45, emissiveMap: flowTex, roughness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+  const FW = W * 0.5;
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(FW, H + 2.5, 1, 8), flowMat);
+  sheet.position.set(x, (H + 2.5) / 2, z + 2.75);
+  // 上面向外彎少少（似由崖頂瀉出嚟）
+  const sp = sheet.geometry.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const v = (sp.getY(i) + (H + 2.5) / 2) / (H + 2.5); sp.setZ(i, Math.max(0, v - 0.8) * 4); }
+  sheet.geometry.computeVertexNormals();
+  live.add(sheet);
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xbfefff, emissive: 0x40c4ff, emissiveIntensity: 1.2, roughness: 0.1, flatShading: true });
+  for (const s of [-1, 1]) {
+    const e = add(live, tiledBox(0.6, H + 2, 1.0, 2), edgeMat, x + s * (FW / 2 + 0.2), (H + 2) / 2, z + 2.6, false); // 發光結冰邊
+    e.rotation.z = s * 0.01;
+  }
+  // 潭中間係水（唔再係冰）+ 漣漪
+  const pondMat = new THREE.MeshStandardMaterial({ color: 0x2f8fe0, transparent: true, opacity: 0.85, roughness: 0.05, metalness: 0.3, emissive: 0x0d47a1, emissiveIntensity: 0.35 });
+  const pond = add(live, new THREE.CircleGeometry(6, 32), pondMat, x, 0.1, z + 7, false);
+  pond.rotation.x = -Math.PI / 2;
+  const rippleMat = new THREE.MeshBasicMaterial({ color: 0xe1f5fe, transparent: true, opacity: 0.6, depthWrite: false });
+  const ripples = Array.from({ length: 4 }, (_, i) => {
+    const m = add(live, new THREE.RingGeometry(0.85, 1, 32), rippleMat.clone(), x + (i - 1.5) * 1.2, 0.12, z + 4.5 + (i % 2) * 1.2, false);
+    m.rotation.x = -Math.PI / 2;
+    return { m, p: i / 4 };
+  });
+  // 底下水花 + 霧（一團團慢慢升）
+  const SPN = 60;
+  const sprayPos = new Float32Array(SPN * 3);
+  const sprayGeo = new THREE.BufferGeometry();
+  sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+  const spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xf2fbff, size: 0.55, transparent: true, opacity: 0.6, depthWrite: false }));
+  spray.frustumCulled = false;
+  live.add(spray);
+  const spraySeeds = Array.from({ length: SPN }, (_, i) => ({ a: rand() * Math.PI, k: i / SPN, s: 0.6 + rand() * 0.8 }));
   // 會郁：瀑布前面慢慢落嘅冰塵
   const N = 120;
   const pos = new Float32Array(N * 3);
@@ -320,6 +369,22 @@ function frozenWaterfall(root, live, x, z, rand) {
   pts.frustumCulled = false;
   live.add(pts);
   return (t) => {
+    flowTex.offset.y = t * 0.9; // 水向下流
+    flowMat.emissiveIntensity = 0.4 + Math.sin(t * 3) * 0.08;
+    edgeMat.emissiveIntensity = 1.0 + Math.sin(t * 2) * 0.3;
+    for (const r of ripples) {
+      const k = (t * 0.5 + r.p) % 1;
+      r.m.scale.setScalar(0.6 + k * 4);
+      r.m.material.opacity = 0.6 * (1 - k);
+    }
+    for (let i = 0; i < SPN; i++) {
+      const s = spraySeeds[i];
+      const k = (s.k + t * 0.35 * s.s) % 1;
+      sprayPos[i * 3] = x + Math.cos(s.a) * FW * 0.55 * (0.3 + k);
+      sprayPos[i * 3 + 1] = 0.3 + k * 3.2;
+      sprayPos[i * 3 + 2] = z + 3.2 + Math.sin(s.a) * 2.5 * k;
+    }
+    sprayGeo.attributes.position.needsUpdate = true;
     for (let i = 0; i < N; i++) {
       const s = seeds[i];
       const y = (((s.y - t * 1.2 * s.s) % H) + H) % H;

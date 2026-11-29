@@ -1272,8 +1272,11 @@ function buildBridge(scene, live, rect) {
     return { q, cube, base: q.position.y, cbase: cube.position.y, i };
   });
   // 牆頂後面嘅神秘剪影（似一座座好大嘅嘢喺霧入面）
+  // ❄️ 2026-11-29 小朋友報「黑色牆」：王國開咗之後喺王國入面望返出嚟見到呢啲黑色方塊 → 改做開咗門就收埋（放 live）
+  const silhouettes = new THREE.Group();
+  live.add(silhouettes);
   for (const [x, h, w] of [[-7, 9, 4], [-2, 14, 3], [4, 11, 5], [9, 7, 3]]) {
-    add(scene, new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), mat(0x1a1030)), x, GATE_H + h / 2 - 2, wallZ - 3, false);
+    add(silhouettes, new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), mat(0x1a1030)), x, GATE_H + h / 2 - 2, wallZ - 3, false);
   }
   const fog = new THREE.Mesh(new THREE.PlaneGeometry(GATE_W + 4, 10), new THREE.MeshBasicMaterial({ color: 0xb39ddb, transparent: true, opacity: 0.35, depthWrite: false }));
   fog.position.set(0, GATE_H + 3, wallZ - 1.4);
@@ -1364,6 +1367,7 @@ function buildBridge(scene, live, rect) {
     }
     spGeo.attributes.position.needsUpdate = true;
     fog.material.opacity = 0.3 + Math.sin(t * 0.7) * 0.08;
+    silhouettes.visible = fog.visible = KINGDOM_GATE.open < 0.5; // 王國開咗：神秘剪影同霧收埋
   };
 }
 

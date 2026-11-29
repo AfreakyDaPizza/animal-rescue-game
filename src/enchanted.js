@@ -138,7 +138,7 @@ export function enchanted(staticRoot, rect, rand, live) {
   base.position.set(0, -KINGDOM_Y / 2 - 0.01, cz);
   root.add(base);
   kingdomBorder(root, rect, rand);
-  castle(root, rect);
+  if (!TUNDRA_ON) castle(root, rect); // ❄️ 小朋友 2026-11-29：皇宮擋住去雪原 → 拆咗（雪原開咗就冇皇宮）
   crystalFountain(root, 0, cz + 8);
   crystalFountain(root, -40, cz - 40);
   crystalFountain(root, 40, cz - 40);

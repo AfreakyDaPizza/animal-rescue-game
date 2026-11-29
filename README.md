@@ -11,7 +11,7 @@ Basically, its steal an egg but educational
 - 📦 **Biome 5**: Smuggler's Compound
 - ⛰️ **Biome 6**: Mining Mountain
 - 👑 **Biome 7**: Enchanted Kingdom (with mushroom parkour to the Isotope Angel)
-- ❄️ **Biome 8**: Winter Tundra (walk through the Kingdom palace; the Ice Mammoth boss, 8 frosty pets and a secret ice tunnel)
+- ❄️ **Biome 8**: Winter Tundra (keep walking past the end of the Kingdom; the Ice Mammoth boss, 8 frosty pets and a secret ice tunnel)
 - 🏖️ **Secret Beach**
 - 🧪 **Laboratory** and the **Boss Arena**
 - 🎃 **Halloween World**: Ghost Town, Graveyard, Haunted House, Pumpkin Reaper Dragon

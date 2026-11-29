@@ -22,25 +22,33 @@
   </head>
   <body>
     <!-- ⏳ 載入畫面（Issue #8）：一開網頁就見到，main.js 起好第一格畫面先淡出；之後去其他世界都係用佢（src/loading.js） -->
-    <div id="loading-screen" class="show boot" data-theme="winter" role="status" aria-live="polite"><!-- ❄️ Issue #25：聖誕季節（src/data/balance.js SEASON_THEME） -->
+    <div id="loading-screen" class="show boot" data-theme="winter" role="status" aria-live="polite"><!-- ❄️ Issue #25：聖誕季節（下面個 script 睇日期；同 src/data/balance.js isWinterSeason 一樣） -->
       <div class="ls-bg" aria-hidden="true">
         <div class="ls-rays"></div>
         <div class="ls-orb"></div>
         <div class="ls-clouds"><div class="ls-cloud" style="top:12%;--t:46s;--d:-8s"></div><div class="ls-cloud" style="top:30%;--t:60s;--d:-34s"></div><div class="ls-cloud" style="top:52%;--t:52s;--d:-20s"></div></div>
         <div class="ls-floaters">
-          <span style="--x:6%;--d:0s;--t:13s">❄️</span><span style="--x:20%;--d:-5s;--t:16s">🐧</span><span style="--x:34%;--d:-9s;--t:14s">🦣</span>
-          <span style="--x:70%;--d:-3s;--t:15s">⛄</span><span style="--x:84%;--d:-7s;--t:17s">🦉</span><span style="--x:94%;--d:-11s;--t:12s">❄️</span>
+          <span style="--x:6%;--d:0s;--t:13s">❄️</span><span style="--x:20%;--d:-5s;--t:16s">✨</span><span style="--x:34%;--d:-9s;--t:14s">❄️</span>
+          <span style="--x:70%;--d:-3s;--t:15s">❄️</span><span style="--x:84%;--d:-7s;--t:17s">✨</span><span style="--x:94%;--d:-11s;--t:12s">❄️</span>
         </div>
         <div class="ls-flyers"><div class="ls-flyer" style="--y:30%;--t:9s"><i>🦉</i></div></div>
         <div class="ls-ground"></div>
       </div>
+      <script>
+        // ❄️ 11 月 20 號至 12 月 31 號：冬天款；其他時候變返綠色 nature（同 balance.js isWinterSeason 一樣）
+        (function () {
+          var d = new Date(), m = d.getMonth(), w = m === 11 || (m === 10 && d.getDate() >= 20);
+          document.getElementById('loading-screen').dataset.theme = w ? 'winter' : 'nature';
+          document.documentElement.classList.toggle('winter-season', w);
+        })();
+      </script>
       <div class="ls-card">
         <div class="ls-icon"><div class="ls-ring"></div><div class="ls-face"><span class="ls-animal">🦣</span></div><div class="ls-orbit"><span>❄️</span></div></div>
         <div class="ls-kicker">Welcome to</div>
         <div class="ls-title"><span>ANIMAL</span> <span>RESCUE</span></div>
         <div class="ls-bar-wrap"><div class="ls-rider-track"><span class="ls-rider">🦣</span></div><div class="ls-bar"><div class="ls-fill"></div><div class="ls-pct">0%</div></div></div>
         <div class="ls-status">Waking up the animals...</div>
-        <div class="ls-tip"><div class="ls-tip-head">🌍 Did you know?</div><div class="ls-tip-text">The WINTER TUNDRA is here! Walk through the Enchanted Kingdom palace to find it.</div></div>
+        <div class="ls-tip"><div class="ls-tip-head">🌍 Did you know?</div><div class="ls-tip-text">The WINTER TUNDRA is here! Walk to the end of the Enchanted Kingdom to find it.</div></div>
       </div>
     </div>
     <script>

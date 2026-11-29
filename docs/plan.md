@@ -356,30 +356,33 @@ src/data/questions.js ← 野生動物問題
 
 ## Issue #25「christmas UPDATE」第 1 階段：❄️ Biome 8 Winter Tundra（2026-11-29）
 - Issue 好大（雪原、Season Pass、聖誕月曆、Santa 巡遊、Holly 火車、動畫…）→ 分階段做；**呢次淨係第 1 階段**：新生態區 + Boss + 8 隻寵物 + 障礙物 + 秘密冰磚 + 冬天載入畫面。Season Pass／Royal Chest／冬天活動／動畫／升級外觀等之後嘅階段。
-- 小朋友中途改咗幾次：唔要傳送門 → 雪原**直接喺 Enchanted Kingdom 後面**（王國後牆中間拆咗、皇宮大門開咗做通道，同一塊天空島 `KINGDOM_Y`，z -716…-896，`TUNDRA_RECT` 喺 `src/world.js`）；6 隻 → **8 隻**（加 Mammoth、Snowy Wyvern）；第一版動物同地圖「UGLY」→ 全部重做；Glaciernorath 係**兩隻腳嘅冰 T-Rex**、要好大隻。
+- 小朋友中途改咗幾次：唔要傳送門 → 雪原**直接喺 Enchanted Kingdom 後面**（王國後牆中間拆咗、**皇宮拆咗**（小朋友睇完 preview：皇宮擋住），同一塊天空島 `KINGDOM_Y`，z -716…-896，`TUNDRA_RECT` 喺 `src/world.js`）；6 隻 → **8 隻**（加 Mammoth、Snowy Wyvern）；第一版動物同地圖「UGLY」→ 全部重做；Glaciernorath 係**兩隻腳嘅冰 T-Rex**、要好大隻。
 - 🔢 號碼：地圖上係 `BIOMES[7]`（Boss、障礙物、牌用呢個），但寵物 biome 7–9 已經係 🎃 Halloween → 雪原寵物 `biome: 10`（`TUNDRA_PET_BIOME`；`petBiomeOf()`／`mapBiomeOf()` 喺 `src/data/biomeList.js`）。`BIOME_BASE_MONEY`、`REPRODUCE_SECONDS`、圖鑑獎勵都加咗第 11 格。
 - 🗺️ 地圖（`src/tundraArt.js`）：雪地（閃閃雪粒、風紋）、兩邊三級雪坡（行得上去）、深灰藍石崖（厚雪、藍冰瀑、冰柱、崖頂雪松）、後面結冰大瀑布 + 冰潭、結冰湖（行得過）、石拱橋吊滿冰柱、冰燈柱、發光冰水晶、Boss 冰王座 + 一圈發光石柱 + 火盆、遠景雪山、北極光、落雪 + 低霧；喺雪原入面天空、霧、陽光變冷藍（`applyTundraLight`）。冇用 PointLight（慢），全部自己發光 + Bloom。
-- 🦣 Boss **Ice Mammoth**（`src/tundraBoss.js`）：小朋友定 **1B Speed、1.5B IQ**（`BOSSES[7]`）；深藍毛、紫色面、藍光眼、一大圈冰羽、長冰牙、雪花光環。守喺冰王座前面；追你穿過王國，去到王國閘門為止。
-- 🐾 8 隻寵物（`src/tundraPets.js`，資料 `TUNDRA_ANIMALS` 喺 `src/data/animals.js`，全部魔法動物，知識卡講真嘅極地動物）。每秒賺幾多：小朋友話「idk」→ **我哋揀**：雪原底價 `TUNDRA_BASE_MONEY = 300,000`（王國 60,000、Halloween 最高 250,000），即係每隻都高過王國同一稀有度：
+- 🦣 Boss **Ice Mammoth**（`src/tundraBoss.js`）：小朋友定 **1B Speed、1.5B IQ**（`BOSSES[7]`）；深藍毛、紫色面、藍光眼、一大圈冰羽、長冰牙、雪花光環。守喺冰王座前面；同其他 Boss 一樣**追到 Hub 門口**（雪原 → 王國 → 閘門 → 條橋 → 山 → 通道）。大門上面嘅「recommended」牌雪原嗰塊大 1.7 倍。
+- 🐾 8 隻寵物（`src/tundraPets.js`，資料 `TUNDRA_ANIMALS` 喺 `src/data/animals.js`，全部魔法動物，知識卡講真嘅極地動物）。每秒賺幾多：小朋友第一次話「idk」，我哋揀咗 300,000 底價；睇完 preview 話「not fine, make it better」→ **×4：`TUNDRA_BASE_MONEY = 1,200,000`**（王國 60,000、Halloween 最高 250,000）：
 
   | 寵物 | 稀有度 | 重量 | 每秒（大約） | 王國同稀有度 |
   |---|---|---|---|---|
-  | Mammoth（長毛象 BB） | Common | 60–140 kg | $266K–$327K | Dreadscale $67K–$82K |
-  | Flurry Hare | Rare | 3–6 kg | $264K–$280K | Gem Dragon $109K–$135K |
-  | Frostwing Owl（識飛） | Rare | 1.5–3.5 kg | $253K–$267K | |
-  | Tundra Ox | Epic | 250–420 kg | $968K–$1.14M | Armadillo $133K–$157K |
-  | Snowy Wyvern（識飛） | Epic | 300–650 kg | $1.02M–$1.33M | |
-  | Glacier Emperor | Legendary | 150–300 kg | $1.67M–$2.05M | Octophant $972K–$1.26M |
-  | Glacierhorn Rhino | Mythic | 2,500–4,000 kg | $13.5M–$16.5M | Sunlion $1.4M–$1.6M |
-  | Glaciernorath（冰 T-Rex，好大隻） | Eternal | 5,000–9,000 kg | $48M–$63M | Skywhale $18M–$25M |
+  | Mammoth（長毛象） | Common | 60–140 kg | $1.06M–$1.31M | Dreadscale $67K–$82K |
+  | Flurry Hare | Rare | 3–6 kg | $1.06M–$1.12M | Gem Dragon $109K–$135K |
+  | Frostwing Owl（識飛） | Rare | 1.5–3.5 kg | $1.01M–$1.07M | |
+  | Tundra Ox | Epic | 250–420 kg | $3.87M–$4.57M | Armadillo $133K–$157K |
+  | Snowy Wyvern（識飛） | Epic | 300–650 kg | $4.10M–$5.32M | |
+  | Glacier Emperor | Legendary | 150–300 kg | $6.67M–$8.20M | Octophant $972K–$1.26M |
+  | Glacierhorn Rhino | Mythic | 2,500–4,000 kg | $54M–$66M | Sunlion $1.4M–$1.6M |
+  | Glaciernorath（冰 T-Rex，最大隻） | Eternal | 5,000–9,000 kg | $194M–$252M | Skywhale $18M–$25M |
 
   （錢 = 底價 × (1 + √kg × 0.1) × 稀有度倍數 × `PET_MONEY_MULT` 0.5；小朋友可以喺 `balance.js` 改 `TUNDRA_BASE_MONEY`。）
+- 📏 寵物大細（小朋友：「Snowy Wyvern 好似隻螞蟻」）：全部放大（模型尾 `g.scale.setScalar`）：Mammoth 3.8、Flurry Hare 1.9、Frostwing Owl 2.9、Tundra Ox 3.05、Snowy Wyvern 6.5、Glacier Emperor 3.0、Glacierhorn Rhino 4.4、Glaciernorath 13.8（單位 ≈ 米，連飛嘅高度）。Rhino 跟張圖成隻重做；Glaciernorath 重做成好壯嘅冰 T-Rex（大胸、粗大髀、大口兩排冰牙、眉骨、皇冠冰刺、背甲、粗尾）；Wyvern 條頸順滑啲、Emperor 眼神有王者氣勢。
 - 繁殖機時間 `REPRODUCE_SECONDS[10] = 2400`；圖鑑：新品種 +$8M、集齊 +$250M；同時 3 隻野生（`TUNDRA_WILD_COUNT`）。
 - 🐲 Glaciernorath：冰碎轉圈、雪花漩渦、腳下結冰光圈 + 冰刺、冷霧；大約每 12 秒抬頭吼一聲（冰碎爆出嚟 + `glacierRoar` 聲，淨係喺你 40 米內先出聲，3 秒內唔會再吼）。
 - 🧊 障礙物（`src/hazards.js`）：**由天跌落嚟嘅大冰柱**（地上個影越嚟越大 → 跌 → 碎）、**地下彈出嚟嘅冰刺**（震幾下先彈）、碌緊嘅大雪球、暴風雪。冰柱喺半空／冰刺縮咗嗰陣撞唔到（`h.armed`）。
 - 🕵️ 秘密（`src/tundraSecret.js`）：左邊石崖前面有一大嚿冰磚（「Push it!」），企喺佢北邊頂住佢行 → 冰磚滑開 → 秘密冰隧道 → 盡頭一間圓形冰房：封住嘅發光冰門 +「🔮 FUSION — COMING SOON」牌。推開咗記喺 `state.tundraTunnelOpen`。**之後**要喺呢度做 Fusion（等小朋友講）。
 - ❓ 問答：加咗 39 條雪原／極地動物／保育題（`biome: 7`）。Dragon's Lair 問答而家識將寵物號碼（10）轉返地圖號碼；Halloween 寵物以前會搵唔到 Boss（`BOSSES[7]` undefined），而家用最後一個 Boss 嘅 IQ。
-- ❄️ 載入畫面同開始畫面：新 `winter` 主題（冰藍天、北極光、落雪、雪山、遠處 Ice Mammoth 影），聖誕季節預設（`SEASON_THEME = 'winter'` 喺 `balance.js`，想轉返綠色就改 `'nature'`）。
+- ❄️ 載入畫面同開始畫面：`winter` 主題（小朋友話第一版「very ugly」→ 重做）：星空 + 月光、北極光、三層雪山（雪頂、雪松）、山脊上 Glaciernorath 剪影（眼發藍光）、前面雪地、三層落雪；張卡係磨砂冰（頂鋪雪、底吊冰柱）、冰藍漸變標題、冰條進度條。**睇日期**：11 月 20 號至 12 月 31 號自動用（`isWinterSeason`／`WINTER_START_DAY` 喺 `balance.js`，`index.html` 開頭一段 script 同一樣），1 月 1 號自動變返綠色 nature。
+- 💧 瀑布動畫：中間流緊嘅水（貼圖向下捲）、兩邊發光結冰邊、底下水花霧、水潭漣漪、冰塵（冇 PointLight）。
+- ⬛ 小朋友報「山同王國中間有幅黑色牆」：係舊嘢（王國閘門牆頂後面嘅「神秘剪影」黑色方塊，2026-10 起就有，開咗王國之後喺王國入面望返出去就見到）→ 而家王國開咗就收埋（`src/biomes.js`）。
 - 開關：`TUNDRA_ON`（`balance.js`）= false 就收埋雪原（王國後牆照拆咗、但雪原唔見；寵物照留）。
 - 測試：`game.tundra.go()`（直接去雪原）、`game.tundra.spawn('Glaciernorath')`、`game.tundra.secret`；控制面板 Teleport「8. Winter Tundra」。
 - 要小朋友答：每隻寵物每秒賺幾多（上面係我哋揀）；Fusion 喺秘密房入面點玩；雪原 Boss 追到王國閘門為止 OK 嗎。

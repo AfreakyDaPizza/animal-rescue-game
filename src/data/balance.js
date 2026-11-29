@@ -26,7 +26,7 @@ export const BOSSES = [ // 小朋友 2026-11-07（Issue #14）親自定晒 7 個
 // Kid can change these! Biome 7 Enchanted Kingdom is 60000, so Halloween starts a bit higher and goes up.
 export const HALLOWEEN_BASE_MONEY = [80000, 140000, 250000];
 // ❄️ Winter Tundra pets (Issue #25, kid said "idk" so we picked it): pet biome number 10. Higher than Halloween and the Kingdom.
-export const TUNDRA_BASE_MONEY = 300000;
+export const TUNDRA_BASE_MONEY = 1200000; // kid 2026-11-29: "not fine, make it better" → 4x (was 300000)
 export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_BASE_MONEY, TUNDRA_BASE_MONEY];
 export const WEIGHT_BONUS = 0.1;
 // 💰 All pets' money per second × this (kid, Issue #14 2026-11-07: "money per sec should be downgraded"). 1 = old amount, 0.5 = half
@@ -251,8 +251,11 @@ export const NEW_BIOME_DATE = '2026-10-24';
 export const KINGDOM_WILD_COUNT = 5; // 👑 How many wild animals are in the Enchanted Kingdom at the same time (Issue #23 kid: 5)
 // Seeds for the extra Kingdom animals (the 1st one uses the normal biome seed)
 export const kingdomExtraSeeds = (tag) => ['x', 'y', 'z', 'w', 'v', 'u', 't', 's'].slice(0, Math.max(0, KINGDOM_WILD_COUNT - 1)).map((e) => `${tag}-b6${e}`);
-// ❄️ Loading screen look for the season (Issue #25 kid: winter!). 'winter' or 'nature' (the old green one)
-export const SEASON_THEME = 'winter';
+// ❄️ Winter look for the loading screen + start screen (Issue #25 kid: Dec 1 - Dec 31, back to normal on Jan 1).
+// It starts a bit early (from WINTER_START_DAY in November) so the Christmas update looks wintery right away.
+export const WINTER_START_DAY = 20; // November day when the winter look starts (31 = only December)
+export const isWinterSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 10 && d.getDate() >= WINTER_START_DAY);
+export const seasonTheme = (d = new Date()) => (isWinterSeason(d) ? 'winter' : 'nature');
 // ❄️ Biome 8 Winter Tundra (Issue #25): right behind the Enchanted Kingdom (the back wall is gone). false = hide it (your Tundra pets stay yours!)
 export const TUNDRA_ON = true;
 export const TUNDRA_WILD_COUNT = 3; // ❄️ How many wild animals are in the Winter Tundra at the same time

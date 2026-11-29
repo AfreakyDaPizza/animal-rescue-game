@@ -391,8 +391,8 @@ export function updateBosses(bosses, dt, time, player) {
 
     // 只追借咗佢動物嘅玩家；走出佢個生態區都照追（小朋友 2026-10-11），追到 Hub 門口為止
     const carryingMine = player.carryingBiome != null && mapBiomeOf(player.carryingBiome) === b.biome; // ❄️ 雪原寵物係 biome 10
-    // ❄️ 雪原 Boss：追你穿過王國，去到王國閘門為止（佢落唔到條橋）
-    const wantsToChase = b.grace <= 0 && carryingMine && (inBiome || b.mode === 'chase') && (b.biome !== TUNDRA || player.z < KINGDOM_RECT.maxZ - 6);
+    // ❄️ 雪原 Boss：同其他 Boss 一樣，追你穿過王國、閘門、條橋，一路追到 Hub 門口（小朋友 2026-11-29）
+    const wantsToChase = b.grace <= 0 && carryingMine && (inBiome || b.mode === 'chase');
     if (wantsToChase) b.mode = 'chase';
     else if (b.mode === 'chase') b.mode = 'return';
 
@@ -418,19 +418,15 @@ export function updateBosses(bosses, dt, time, player) {
       }
       // 留喺生態區通道入面：可以向 Hub 方向追出去，但唔可以入 Hub（Hub 係安全區）
       // Biome 7（天空王國）：王國入面可以行闊啲；追你嘅時候都會經閘門、條橋追出去（小朋友：佢唔好卡喺牆）
-      const inKingdom = b.biome === 6 && pos.z < b.rect.maxZ - 1;
-      const limitX = inKingdom ? (b.rect.maxX - b.rect.minX) / 2 - 2 : (STEM.maxX - STEM.minX) / 2 - 1;
-      if (b.biome === 6 && !inKingdom && Math.abs(pos.x) > 2.4 && pos.z < b.rect.maxZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, -2.4, 2.4); // 經閘門個窿出去
-      if (b.biome === TUNDRA) { // ❄️ 雪原 + 王國入面（唔出閘門）
-        const half = pos.z < b.rect.maxZ ? (b.rect.maxX - b.rect.minX) / 2 - 3 : (KINGDOM_RECT.maxX - KINGDOM_RECT.minX) / 2 - 2;
-        pos.x = THREE.MathUtils.clamp(pos.x, -half, half);
-        pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 3, KINGDOM_RECT.maxZ - 10);
-        pos.y = groundAt(pos.x, pos.z, pos.y + 0.5);
-      } else {
-        pos.x = THREE.MathUtils.clamp(pos.x, -limitX, limitX);
-        pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 1, STEM.maxZ - 1);
-      }
-      if (b.biome === 6) pos.y = groundAt(pos.x, pos.z, pos.y + 0.5); // 跟住地面高度（王國、橋、樓梯）
+      // ❄️ 雪原 Boss：雪原 → 王國 → 閘門個窿 → 條橋 → 山 → 通道（同王國 Boss 一樣行法）
+      const sky = b.biome === 6 || b.biome === TUNDRA;
+      const inKingdom = sky && pos.z < KINGDOM_RECT.maxZ - 1;
+      const inSnow = b.biome === TUNDRA && pos.z < b.rect.maxZ;
+      const limitX = inSnow ? (b.rect.maxX - b.rect.minX) / 2 - 3 : inKingdom ? (KINGDOM_RECT.maxX - KINGDOM_RECT.minX) / 2 - 2 : (STEM.maxX - STEM.minX) / 2 - 1;
+      if (sky && !inKingdom && Math.abs(pos.x) > 2.4 && pos.z < KINGDOM_RECT.maxZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, -2.4, 2.4); // 經閘門個窿出去
+      pos.x = THREE.MathUtils.clamp(pos.x, -limitX, limitX);
+      pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 1, STEM.maxZ - 1);
+      if (sky) pos.y = groundAt(pos.x, pos.z, pos.y + 0.5); // 跟住地面高度（王國、雪原、橋、樓梯）
       if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
     } else if (inBiome) {
       // 守住：望住玩家

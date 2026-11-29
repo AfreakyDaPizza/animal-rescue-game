@@ -37,68 +37,143 @@
 #loading-screen[hidden] { display: none !important; }
 #loading-screen.show { opacity: 1; }
 
-/* ---- ❄️ Winter（Issue #25，聖誕季節預設）：冰藍天、北極光、落雪、雪山、遠處 Ice Mammoth 影 ---- */
+/* ---- ❄️ Winter（Issue #25：12 月自動用；小朋友話第一版「very ugly」→ 重做）----
+   一層層：星空 + 月光 → 北極光（三條郁緊嘅光帶）→ 遠山（淡藍）→ 中山（雪頂 + 雪松 + Glaciernorath 剪影喺山脊上，眼發藍光）
+   → 前面雪地（白色雪丘 + 閃粉）→ 三層落雪（大細、快慢唔同，有啲會閃）；張卡係磨砂冰（頂鋪雪、底吊冰柱），標題係冰藍漸變字 */
 #loading-screen[data-theme="winter"] {
-  --ls-sky: linear-gradient(180deg, #0b1d4a 0%, #1f4f9a 30%, #5a9be0 62%, #cfe6fb 82%, #f4f9ff 100%);
-  --ls-orb: radial-gradient(circle at 42% 40%, #ffffff 0%, #e3f2fd 45%, #90caf9 85%, #42a5f5 100%);
-  --ls-orb-glow: rgba(179, 229, 252, 0.55);
+  --ls-sky: radial-gradient(ellipse 120% 70% at 50% 100%, #8fd0ff 0%, #3f7fc8 26%, #1b3f86 52%, #0b1a45 78%, #050b24 100%);
+  --ls-orb: radial-gradient(circle at 38% 36%, #ffffff 0%, #f1f8ff 40%, #cfe6ff 70%, #9fc9f5 100%);
+  --ls-orb-glow: rgba(190, 225, 255, 0.45);
   --ls-ground-1: #f4f9ff;
   --ls-ground-2: #c5dcf2;
-  --ls-card: linear-gradient(180deg, #ffffff 0%, #e3f2fd 100%);
-  --ls-ring: #1e88e5;
+  --ls-card: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(227, 242, 253, 0.86) 100%);
+  --ls-ring: #4fc3f7;
   --ls-ink: #0d2a4a;
-  --ls-ink-soft: #2f5478;
-  --ls-title: #e1f5fe;
-  --ls-title-2: #80d8ff;
-  --ls-stroke: #0d2a4a;
-  --ls-bar-ring: #1565c0;
-  --ls-fill-a: #b3e5fc;
-  --ls-fill-b: #29b6f6;
-  --ls-tip-bg: #e1f5fe;
-  --ls-tip-line: #4fc3f7;
+  --ls-ink-soft: #2f6aa3;
+  --ls-title: #ffffff;
+  --ls-title-2: #b3e5fc;
+  --ls-stroke: #0b2347;
+  --ls-bar-ring: #1e88e5;
+  --ls-fill-a: #e1f5fe;
+  --ls-fill-b: #4fc3f7;
+  --ls-tip-bg: rgba(225, 245, 254, 0.85);
+  --ls-tip-line: #81d4fa;
   --ls-tip-head: #0d47a1;
-  --ls-icon-ring: conic-gradient(#80d8ff, #ffffff, #b388ff, #80d8ff, #ffffff, #80d8ff);
-  --ls-fog: rgba(255, 255, 255, 0.22);
+  --ls-icon-ring: conic-gradient(#80d8ff, #ffffff, #b388ff, #69f0ae, #80d8ff);
+  --ls-fog: rgba(220, 238, 255, 0.18);
 }
-/* 北極光（天上綠藍紫光帶，慢慢郁） */
-#loading-screen[data-theme="winter"] .ls-rays {
-  display: block; left: 0; top: 0; width: 100%; height: 55%; margin: 0;
-  background:
-    radial-gradient(ellipse 60% 22% at 30% 40%, rgba(105, 240, 174, 0.45), transparent 70%),
-    radial-gradient(ellipse 50% 18% at 70% 30%, rgba(128, 216, 255, 0.45), transparent 70%),
-    radial-gradient(ellipse 40% 14% at 55% 52%, rgba(179, 136, 255, 0.35), transparent 70%);
-  -webkit-mask-image: none; mask-image: none; filter: blur(6px);
-  animation: ls-aurora 9s ease-in-out infinite alternate;
-}
-@keyframes ls-aurora { from { transform: translateX(-4%) skewX(-6deg); opacity: 0.75; } to { transform: translateX(4%) skewX(6deg); opacity: 1; } }
-/* 落雪：兩層白點一路跌 */
-#loading-screen[data-theme="winter"] .ls-bg::before,
-#loading-screen[data-theme="winter"] .ls-bg::after {
-  content: ''; position: absolute; inset: -100% 0 0 0; pointer-events: none;
+/* 星（一粒粒，慢慢閃） */
+#loading-screen[data-theme="winter"] .ls-bg {
   background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.5px);
-  background-size: 90px 110px, 60px 70px;
-  background-position: 0 0, 30px 40px;
-  animation: ls-snow 9s linear infinite;
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 99%, transparent), radial-gradient(1px 1px at 22% 8%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 35% 24%, #e3f2fd 99%, transparent), radial-gradient(1px 1px at 48% 12%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 62% 6%, #fff 99%, transparent), radial-gradient(1px 1px at 71% 22%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 83% 14%, #e1f5fe 99%, transparent), radial-gradient(1px 1px at 92% 28%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 6% 34%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 57% 30%, #fff 99%, transparent);
+  animation: ls-twinkle 4s ease-in-out infinite alternate;
 }
-#loading-screen[data-theme="winter"] .ls-bg::after { background-size: 140px 160px, 110px 120px; animation-duration: 14s; opacity: 0.8; }
-@keyframes ls-snow { to { transform: translateY(50%) translateX(30px); } }
-/* 雪山（尖頂） + 遠處 Ice Mammoth 嘅影 */
-#loading-screen[data-theme="winter"] .ls-ground {
+@keyframes ls-twinkle { from { filter: brightness(0.8); } to { filter: brightness(1.25); } }
+/* 北極光：三條波浪光帶（綠 → 青 → 紫），左右飄、閃 */
+#loading-screen[data-theme="winter"] .ls-bg .ls-rays {
+  display: block; left: -10%; top: 2%; width: 120%; height: 52%; margin: 0;
   background:
-    radial-gradient(ellipse 30% 70% at 15% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
-    radial-gradient(ellipse 35% 80% at 55% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
-    radial-gradient(ellipse 30% 65% at 92% 100%, var(--ls-ground-2) 0 98%, transparent 100%),
-    radial-gradient(ellipse 40% 100% at 35% 100%, var(--ls-ground-1) 0 98%, transparent 100%),
-    radial-gradient(ellipse 40% 95% at 80% 100%, var(--ls-ground-1) 0 98%, transparent 100%);
+    radial-gradient(ellipse 34% 30% at 22% 58%, rgba(105, 240, 174, 0.85), transparent 72%),
+    radial-gradient(ellipse 30% 26% at 46% 44%, rgba(100, 255, 218, 0.75), transparent 72%),
+    radial-gradient(ellipse 34% 24% at 70% 36%, rgba(128, 216, 255, 0.8), transparent 72%),
+    radial-gradient(ellipse 26% 22% at 88% 50%, rgba(179, 136, 255, 0.75), transparent 72%);
+  -webkit-mask-image: repeating-linear-gradient(95deg, #000 0 18px, rgba(0, 0, 0, 0.7) 18px 26px);
+  mask-image: repeating-linear-gradient(95deg, #000 0 18px, rgba(0, 0, 0, 0.7) 18px 26px);
+  filter: blur(2px) saturate(1.5) brightness(1.3);
+  animation: ls-aurora 10s ease-in-out infinite alternate;
 }
-#loading-screen[data-theme="winter"] .ls-ground::after {
-  content: '🦣'; position: absolute; right: 9%; top: -64px; font-size: 96px; transform: scaleX(-1);
-  filter: brightness(0) invert(0.18) sepia(1) hue-rotate(180deg) saturate(3) opacity(0.55) drop-shadow(0 0 14px rgba(128, 216, 255, 0.9));
+@keyframes ls-aurora {
+  0% { transform: translateX(-3%) skewX(-8deg) scaleY(0.95); opacity: 0.7; }
+  50% { opacity: 1; }
+  100% { transform: translateX(3%) skewX(8deg) scaleY(1.08); opacity: 0.85; }
 }
-#loading-screen[data-theme="winter"] .ls-floaters span { filter: drop-shadow(0 0 10px rgba(179, 229, 252, 0.9)); }
-#loading-screen[data-theme="winter"] .ls-orb { top: 7%; right: 10%; width: clamp(70px, 10vw, 120px); }
+/* 月亮：細細、柔光（左上） */
+#loading-screen[data-theme="winter"] .ls-orb { top: 8%; left: 9%; right: auto; width: clamp(60px, 8vw, 100px); box-shadow: 0 0 40px 14px var(--ls-orb-glow), 0 0 120px 50px rgba(140, 200, 255, 0.25); }
+/* 霧：淡淡一團團喺山前面飄 */
+#loading-screen[data-theme="winter"] .ls-cloud { top: 52% !important; height: 18%; filter: blur(10px); }
+/* 三層山 + 雪松 + Glaciernorath（SVG），雪地喺最前 */
+#loading-screen[data-theme="winter"] .ls-ground {
+  left: 0; right: 0; bottom: 0; height: 58%;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='none'><path d='M0 400 L0 250 Q120 205 230 238 Q330 268 430 226 Q540 182 640 222 Q760 268 870 214 Q980 170 1080 210 Q1150 236 1200 220 L1200 400 Z' fill='%23eef6ff'/><path d='M0 400 L0 290 Q160 258 300 286 Q460 318 600 280 Q760 246 900 284 Q1060 322 1200 278 L1200 400 Z' fill='%23ffffff'/><path d='M0 312 Q160 286 300 308 Q460 334 600 302' fill='none' stroke='%23d4e8fa' stroke-width='6'/></svg>") bottom / 100% 46% no-repeat,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='none'><path d='M0 400 L0 210 L70 150 L120 188 L190 112 L260 176 L330 130 L400 196 L470 150 L520 176 L600 92 L680 168 L760 124 L830 184 L910 140 L980 186 L1050 120 L1120 170 L1200 140 L1200 400 Z' fill='%232d5a96'/><path d='M190 112 L222 142 L206 140 L190 152 L174 138 L160 140 Z M600 92 L636 128 L618 124 L600 138 L584 124 L566 128 Z M1050 120 L1082 150 L1066 146 L1050 158 L1036 146 L1020 150 Z M330 130 L356 154 L330 150 L306 156 Z M760 124 L788 150 L760 146 L736 152 Z' fill='%23eaf4ff'/><g fill='%231a3a66'><path d='M60 300 l18 -54 l18 54 z M90 310 l14 -42 l14 42 z M250 296 l16 -48 l16 48 z M280 306 l12 -36 l12 36 z M470 300 l18 -54 l18 54 z M880 302 l17 -50 l17 50 z M910 310 l13 -40 l13 40 z M1120 298 l18 -54 l18 54 z'/></g></svg>") bottom 8% center / 100% 70% no-repeat,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='none'><path d='M0 400 L0 170 L90 90 L160 140 L260 40 L360 130 L450 70 L540 140 L640 30 L740 120 L830 60 L930 130 L1030 50 L1120 110 L1200 80 L1200 400 Z' fill='%237aa3d6'/><path d='M260 40 L300 78 L282 74 L260 92 L240 72 L222 78 Z M640 30 L684 72 L664 68 L640 88 L618 68 L598 72 Z M1030 50 L1068 86 L1050 82 L1030 98 L1012 82 L994 86 Z M450 70 L480 98 L450 94 L424 100 Z M830 60 L862 90 L832 86 L804 92 Z' fill='%23ffffff' opacity='0.9'/></svg>") bottom 20% center / 100% 78% no-repeat;
+}
+/* Glaciernorath 剪影：企喺中山山脊（右邊），發藍光嘅眼、冰冠、冰光邊 */
+#loading-screen[data-theme="winter"] .ls-ground::before {
+  content: ''; position: absolute; right: 7%; bottom: 44%; width: clamp(150px, 20vw, 260px); aspect-ratio: 1.35;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 270 200'><g fill='%23132b55'><path d='M18 70 L40 52 L70 44 L92 30 L104 40 L112 26 L124 38 L134 24 L144 40 L160 46 L182 60 L212 82 L244 108 L268 132 L262 140 L230 126 L204 116 L196 140 L206 186 L188 188 L176 150 L160 150 L162 186 L144 188 L140 146 L120 128 L112 100 L96 96 L92 110 L84 104 L86 92 L64 92 L52 100 L30 98 L20 90 Z'/></g><path d='M98 30 L104 14 L112 26 L118 10 L124 38 L130 12 L134 24 L140 16 L144 40' fill='%2380d8ff'/><circle cx='52' cy='64' r='4' fill='%23b3f0ff'/><path d='M30 92 l4 6 l4 -6 l4 6 l4 -6 l4 6 l4 -6' fill='none' stroke='%23e1f5fe' stroke-width='2'/></svg>") center / contain no-repeat;
+  filter: drop-shadow(0 0 6px rgba(128, 216, 255, 0.95)) drop-shadow(0 0 18px rgba(64, 196, 255, 0.6));
+  animation: ls-rex 3.4s ease-in-out infinite;
+}
+@keyframes ls-rex { 50% { transform: translateY(-3px) rotate(-1deg); filter: drop-shadow(0 0 10px rgba(128, 216, 255, 1)) drop-shadow(0 0 28px rgba(64, 196, 255, 0.8)); } }
+#loading-screen[data-theme="winter"] .ls-ground::after { content: none; }
+/* 落雪：三層（大粒近、細粒遠），有啲會閃 */
+#loading-screen[data-theme="winter"] .ls-bg::before,
+#loading-screen[data-theme="winter"] .ls-bg::after,
+#loading-screen[data-theme="winter"] .ls-clouds::after {
+  content: ''; position: absolute; inset: -100% 0 0 0; pointer-events: none; z-index: 2;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 60%, rgba(225, 245, 255, 0.85) 0 1.4px, transparent 2.2px),
+    radial-gradient(circle at 45% 85%, rgba(255, 255, 255, 0.7) 0 1.1px, transparent 1.8px);
+  background-size: 97px 113px, 131px 157px, 173px 89px;
+  background-position: 0 0, 41px 23px, 77px 61px;
+  animation: ls-snow 11s linear infinite;
+}
+#loading-screen[data-theme="winter"] .ls-bg::after { background-size: 211px 239px, 167px 193px, 149px 127px; background-position: 63px 17px, 11px 83px, 120px 140px; animation-duration: 7s; filter: drop-shadow(0 0 3px #fff); }
+#loading-screen[data-theme="winter"] .ls-clouds::after { background-size: 59px 71px, 83px 47px, 37px 53px; opacity: 0.45; animation-duration: 17s; }
+@keyframes ls-snow { to { transform: translateY(50%) translateX(40px); } }
+#loading-screen[data-theme="winter"] .ls-floaters span { font-size: calc(var(--s, 46px) * 0.55); filter: drop-shadow(0 0 8px rgba(225, 245, 255, 1)); }
+#loading-screen[data-theme="winter"] .ls-flyer { filter: drop-shadow(0 0 6px rgba(225, 245, 255, 0.9)); }
+/* 張卡：磨砂冰（透少少）、冰藍光圈、頂鋪雪、底吊冰柱 */
+#loading-screen[data-theme="winter"] .ls-card {
+  z-index: 3; border: 3px solid rgba(255, 255, 255, 0.95); border-radius: 28px;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 3px #4fc3f7, 0 0 30px 6px rgba(128, 216, 255, 0.55), 0 14px 0 rgba(5, 20, 50, 0.35), 0 30px 70px rgba(0, 0, 0, 0.5);
+}
+#loading-screen[data-theme="winter"] .ls-card::before { /* 頂嘅雪（一嚿嚿） */
+  content: ''; position: absolute; left: -6px; right: -6px; top: -14px; height: 26px; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 26' preserveAspectRatio='none'><path d='M0 26 Q0 8 18 10 Q30 0 50 8 Q70 -2 92 10 Q110 4 130 12 Q150 0 176 8 Q200 2 220 12 Q244 0 270 8 Q294 -2 316 10 Q338 4 356 12 Q378 0 402 8 Q424 0 446 10 Q470 2 490 10 Q514 0 540 12 L540 26 Z' fill='white'/></svg>") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px rgba(80, 140, 200, 0.35));
+}
+#loading-screen[data-theme="winter"] .ls-card::after { /* 底吊住嘅冰柱 */
+  content: ''; position: absolute; left: 30px; right: 30px; bottom: -22px; height: 24px; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 24' preserveAspectRatio='none'><g fill='%23b3e5fc' stroke='white' stroke-width='1'><path d='M10 0 l6 18 l6 -18z M60 0 l5 12 l5 -12z M110 0 l7 22 l7 -22z M170 0 l4 10 l4 -10z M220 0 l6 16 l6 -16z M280 0 l7 21 l7 -21z M340 0 l5 12 l5 -12z M390 0 l6 18 l6 -18z M450 0 l5 13 l5 -13z'/></g></svg>") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 4px rgba(128, 216, 255, 0.9));
+}
+/* 標題：冰藍漸變字 + 深藍粗邊 + 冰光 */
+#loading-screen[data-theme="winter"] .ls-kicker {
+  padding: 3px 14px; border-radius: 999px; color: #fff; letter-spacing: 3px; font-size: 13px;
+  background: linear-gradient(90deg, #1565c0, #29b6f6, #1565c0); box-shadow: 0 0 12px rgba(41, 182, 246, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+#loading-screen[data-theme="winter"] .ls-kicker::before { content: '❄ '; }
+#loading-screen[data-theme="winter"] .ls-kicker::after { content: ' ❄'; }
+#loading-screen[data-theme="winter"] .ls-title {
+  transform: none; -webkit-text-stroke: 0; letter-spacing: 3px;
+  filter: drop-shadow(0 4px 0 #0b2347) drop-shadow(0 0 14px rgba(128, 216, 255, 0.85));
+}
+#loading-screen[data-theme="winter"] .ls-title span {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 38%, #b3e5fc 52%, #4fc3f7 78%, #0288d1 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2.5px #0b2347;
+}
+#loading-screen[data-theme="winter"] .ls-title span:nth-child(even) { background: linear-gradient(180deg, #e1f5fe 0%, #80d8ff 45%, #29b6f6 70%, #7c4dff 100%); -webkit-background-clip: text; background-clip: text; }
+/* 進度條：冰 + 會掃過嘅反光 */
+#loading-screen[data-theme="winter"] .ls-bar { background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 3px var(--ls-bar-ring), 0 0 16px rgba(79, 195, 247, 0.6), inset 0 3px 0 rgba(0, 0, 0, 0.06); }
+#loading-screen[data-theme="winter"] .ls-fill {
+  background: linear-gradient(100deg, transparent 0 35%, rgba(255, 255, 255, 0.85) 45%, transparent 55% 100%) 0 0 / 220% 100%,
+    linear-gradient(180deg, #e1f5fe 0%, #81d4fa 45%, #29b6f6 60%, #0288d1 100%);
+  animation: ls-ice-shine 1.8s linear infinite;
+}
+#loading-screen.boot[data-theme="winter"] .ls-fill { animation: ls-boot-fill 9s cubic-bezier(.1, .7, .3, 1) forwards, ls-ice-shine 1.8s linear infinite; }
+@keyframes ls-ice-shine { from { background-position: 120% 0, 0 0; } to { background-position: -120% 0, 0 0; } }
+#loading-screen[data-theme="winter"] .ls-tip { border-style: solid; border-width: 2px; box-shadow: inset 0 0 18px rgba(129, 212, 250, 0.35); }
+#loading-screen[data-theme="winter"] .ls-face { background: radial-gradient(circle at 40% 35%, #ffffff, #e1f5fe 70%, #b3e5fc); }
 
 /* ---- 🎃 Halloween：紫黑天空、橙色大月光、蝙蝠 ---- */
 #loading-screen[data-theme="halloween"] {
