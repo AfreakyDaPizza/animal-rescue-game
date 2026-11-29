@@ -436,3 +436,16 @@ src/data/questions.js ← 野生動物問題
 - 頂部細 pill：🎅 下一場 Parade 倒數／🚂 下一班火車幾點／🎄 Gift ready!
 - 未做（之後階段）：Season Pass + Seasonal Shop（第 2 階段）、公告動畫（第 4 階段）。
 - 要小朋友答：Reindeer 5% 係每份禮物（一場執 10 份左右 → 好易有）定係少啲？Festive Reindeer 個名 OK 嗎？月曆漏咗嘅日子俾唔俾補開？Mini Shop 價錢 OK 嗎？
+
+### Issue #25 Polish：最勁跑步機／學生桌、變異更突出、寵物靚啲（2026-11-29）
+- 小朋友：「please make the BEST TREADMILL AND IQ TABLE UPGRADE look better」「please make the pets look excellent」「some of the MUTATIONS still doesn't pop out」。
+- 💀 **Lv19 Shadow Realm 重做**（`src/shadowRealm.js`，玩法／數值／幽靈唔變）：變咗一艘**幽靈海盜船**：
+  - 後面一支桅杆（瞭望台、兩條橫杆、斜繩）+ 一塊**破爛黑帆**（發紅光骷髏 + 交叉骨，有爛窿，會隨風郁）+ 頂部海盜旗（會飄）；個名牌喺骷髏上面、「★ Shadow Realm ★」喺帆下面（`hub.js` `applyTier` 調 `tierLabel`）。
+  - 兩隻**巨型骷髏海盜爪**重做：由地上裂開嘅黑曜石堆伸出嚟（紅光裂口）、喇叭形爛紅海盜袖 + 金邊 + 白花邊 + 金鈕；前臂兩條骨、扇形掌骨、一節節指骨（骨節）、黑爪 + 紅光爪尖；兩隻手舉高「揸住」個名牌，手指慢慢抓、每 ~6 秒突然抓一下。
+  - 螢幕／黑板：**肋骨框**（兩邊 4 條彎肋骨）+ 頂部脊骨 + 大骷髏（三角海盜帽 + 骷髏徽 + 紅羽毛、紅眼閃、**下巴每 7 秒笑一陣**）+ 後面交叉大骨 + 兩邊鐵鏈吊**綠色鬼燈籠**（會搖）。
+  - 地上：兩級黑曜石八角台（紅邊、一圈細骷髏）+ **兩圈會轉嘅發光符文圈**（紅 + 紫，冇五角星）+ 貼地紫霧。前面寶箱（爆滿發光金幣 + 紅綠寶石）、插落地嘅爛船錨、四堆骷髏蠟燭（綠火）。
+  - 頭頂黑紫雷雲：每 4.3 秒**紅色閃電**劈落桅杆頂或者其中一隻爪（每次形狀唔同），閃嗰陣雲同雲底紫光一齊閃。
+  - 粒子：紅色火星升上天 + 綠色靈魂繞圈（一個 Points）。
+  - 效能：唔郁嘅零件焊埋（每隻物料一個 mesh，`bake`）；會郁嘅（爪、骷髏、鐵鏈）每個轉軸入面同物料焊埋（`mergeChildren`）；冇 PointLight。
+- 🛸 **Lv18 Alien 微調**（`src/alien.js`）：綠光太勁（Bloom 之後成部機白綠色）→ 接縫／水晶／核心光暗咗，見返紫色機身；「★ Alien Mothership ★」以前疊住個名牌 → 而家喺名牌下面。
+- 測試：`hub.js` export 咗 `stationDebug`（`buildTreadmill`／`buildStudentTable`／`animateExtras`），可以喺測試頁淨係砌兩部機嚟影相。

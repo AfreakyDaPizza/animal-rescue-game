@@ -190,7 +190,7 @@ export function buildAlienTier(group, kind = 'treadmill') {
   const hull = M(0xffffff, { map: alienTexture(), emissiveMap: alienTexture(), emissive: 0xffffff, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.35 });
   const chrome = M(0x8e24aa, { metalness: 0.6, roughness: 0.25, emissive: 0x4a148c, emissiveIntensity: 0.55 });
   const silver = M(0xcfd8dc, { metalness: 0.95, roughness: 0.15 });
-  const green = glowMat(GREEN, 2);
+  const green = glowMat(GREEN, 1.1);
   const pink = glowMat(0xea80fc, 1.6);
   const mats = { hull, chrome, silver, green, pink };
   const GZ = -3.6;
@@ -285,7 +285,7 @@ export function buildAlienTier(group, kind = 'treadmill') {
   for (const s of [-1, 1]) {
     add(group, new THREE.CylinderGeometry(0.16, 0.36, 1.6, 8), chrome, s * 3.8, 0.8, -1.8);
     add(group, new THREE.TorusGeometry(0.32, 0.05, 6, 20), silver, s * 3.8, 1.65, -1.8, false).rotation.x = Math.PI / 2;
-    const c = add(group, new THREE.OctahedronGeometry(0.32), glowMat(GREEN, 2.5), s * 3.8, 2.2, -1.8, false);
+    const c = add(group, new THREE.OctahedronGeometry(0.32), glowMat(GREEN, 1.5), s * 3.8, 2.2, -1.8, false);
     c.scale.y = 1.6;
     crystals.push(c);
   }
@@ -311,7 +311,7 @@ export function animateAlienTier(group, station, time) {
   station.trimMat.emissiveIntensity = 0.25 + Math.sin(time * 3) * 0.12;
   const k = 1 + Math.sin(time * 2.4) * 0.08;
   u.core.scale.set(0.8 * k, 1.15 * k, 0.4);
-  u.core.material.emissiveIntensity = 0.9 + Math.sin(time * 2.4) * 0.3;
+  u.core.material.emissiveIntensity = 0.7 + Math.sin(time * 2.4) * 0.25;
   u.ring.material.opacity = 0.3 + Math.sin(time * 3) * 0.12;
   u.swirl.rotation.z = time * 0.6;
   u.rings.forEach((r, i) => r.scale.setScalar(1 + 0.15 * Math.max(0, Math.sin(time * 3 - i * 0.8)))); // 能量一路行上去
