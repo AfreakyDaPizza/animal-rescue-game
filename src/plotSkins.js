@@ -19,8 +19,10 @@ import { short as fmt } from './format.js';
 import { PLOT_SKIN_SHOP, PLOT_SKIN_CURRENCY } from './data/plotSkins.js';
 import { PI, R, M, B, bake, floorCanvas } from './plotSkinKit.js';
 import { WINTER_SKINS, giftBox, GIFT_COLS, caneStripes } from './plotSkinsWinter.js';
+import { INDEX_SKINS } from './plotSkinsIndex.js'; // 📖 Index 獎勵皮膚
+import { PLOT_SKIN_REWARDS, rewardUnlocked, rewardHint, rewardProgress, rewardList } from './data/plotSkinRewards.js';
 
-const SKINS = { ...WINTER_SKINS };
+const SKINS = { ...WINTER_SKINS, ...INDEX_SKINS };
 
 function buildFloor(id) {
   const def = SKINS[id];
@@ -58,12 +60,15 @@ function floorPreview(id) {
 
 
 // ======================== hub.js 用 ========================
-export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || null;
+export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || PLOT_SKIN_REWARDS.find((r) => r.id === id) || null;
 const owned = () => (Array.isArray(state.plotSkinsOwned) ? state.plotSkinsOwned : []);
-// 著緊邊款（冇 / 未買 / 唔存在 → null = 升級嗰款樣）
+const rewardOf = (id) => PLOT_SKIN_REWARDS.find((r) => r.id === id) || null;
+// 有咗未：商店買咗，或者 📖 Index 完成咗（即時計，唔使領；舊存檔完成咗都自動有）
+const ownedOrFree = (id) => !id || owned().includes(id) || (rewardOf(id) ? rewardUnlocked(rewardOf(id)) : false);
+// 著緊邊款（冇 / 未有 / 唔存在 → null = 升級嗰款樣）
 export function equippedPlotSkin() {
   const id = state.plotSkinEquipped;
-  return id && SKINS[id] && owned().includes(id) ? id : null;
+  return id && SKINS[id] && ownedOrFree(id) ? id : null;
 }
 
 export function buildCosmeticPlotSkins(scene) {
@@ -161,9 +166,8 @@ let previewId = null; // 揀緊睇緊邊款（null = 升級樣）
 // hub.js applyPlotSkin 用：而家要顯示邊款（揀緊時 = 睇緊嗰款）
 export const shownPlotSkin = () => (plotSkinView.active ? previewId : equippedPlotSkin());
 
-// 揀單：第一個 = 升級樣（null），之後商店 7 款
-export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id)];
-const ownedOrFree = (id) => !id || owned().includes(id);
+// 揀單：第一個 = 升級樣（null），之後商店 7 款，再之後 📖 Index 獎勵
+export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), ...PLOT_SKIN_REWARDS.map((r) => r.id)];
 
 const CSS = `
 #panel[data-kind="plotSkins"] { background: none !important; align-items: flex-end; justify-content: center; pointer-events: none; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
@@ -226,13 +230,18 @@ function chooserHtml() {
     name = info.name;
     text = info.text;
     if (info.winter) tags += '<span class="ps-tag">🎄 Winter skin</span>';
+    if (rewardOf(id)) tags += '<span class="ps-tag" style="background:#ffe082;color:#5d4037">📖 Index reward</span>';
   }
   const have = ownedOrFree(id);
   if (id && !have) tags += '<span class="ps-tag lock">🔒 Locked</span>';
   else if (id) tags += '<span class="ps-tag own">✔ Yours</span>';
   if (on === id) btn = '<button class="done" disabled>✔ Equipped</button>';
   else if (have) btn = '<button class="equip" data-ps="equip">Equip <kbd>Enter</kbd></button>';
-  else if (balance(info.currency) >= info.cost) btn = `<button data-ps="buy">🔓 Unlock for ${priceText(info)}</button>`;
+  else if (rewardOf(id)) {
+    const [got, total] = rewardProgress(rewardOf(id));
+    btn = `<button class="grey" disabled>🔒 ${rewardHint(rewardOf(id))}</button>`;
+    hint = `<div class="ps-hint">📖 ${got}/${total} found - rescue / hatch the rest to unlock it for FREE!</div>`;
+  } else if (balance(info.currency) >= info.cost) btn = `<button data-ps="buy">🔓 Unlock for ${priceText(info)}</button>`;
   else {
     btn = `<button class="grey" disabled>🔒 ${priceText(info)}</button>`;
     hint = `<div class="ps-hint">Need ${info.currency === 'money' ? '$' : ''}${fmt(info.cost - balance(info.currency))} more. ${PLOT_SKIN_CURRENCY[info.currency].where}</div>`;
@@ -270,7 +279,7 @@ function equip(id) {
 }
 function buy(id) {
   const s = plotSkinInfo(id);
-  if (!s || owned().includes(id)) return;
+  if (!s || owned().includes(id) || !s.currency) return; // 📖 Index 獎勵唔賣
   let ok = false;
   if (s.currency === 'canes') ok = spendCanes(s.cost);
   else if (s.currency === 'petals' && (state.snowyPetals || 0) >= s.cost) {
@@ -319,7 +328,24 @@ function endChooser() {
 let camT = 0;
 const FOCUS = new THREE.Vector3(PLOT.cx, 0.6, PLOT.cz - 0.5);
 // 每格（hub.js updateHub 叫）：面板閂咗就收工；鏡頭位
+// 📖 新完成咗 Index → 話俾玩家知有新 Plot Skin（每款一次；state.plotSkinRewardsSeen）
+let rewardTimer = 2;
+function checkRewards(dt) {
+  rewardTimer -= dt;
+  if (rewardTimer > 0) return;
+  rewardTimer = 3;
+  const seen = Array.isArray(state.plotSkinRewardsSeen) ? state.plotSkinRewardsSeen : [];
+  const fresh = PLOT_SKIN_REWARDS.filter((r) => !seen.includes(r.id) && rewardUnlocked(r));
+  if (!fresh.length) return;
+  state.plotSkinRewardsSeen = [...seen, ...fresh.map((r) => r.id)];
+  save();
+  announce(fresh.length === 1 ? `🎨 Index reward! New Plot Skin: ${fresh[0].emoji} ${fresh[0].name.toUpperCase()}` : `🎨 Index rewards! ${fresh.length} new Plot Skins: ${fresh.map((r) => r.emoji).join(' ')}`);
+  setTimeout(() => popup('🎨 Equip it at the PLOT SKINS sign in your Safety Zoo!'), 2500);
+  play('magic');
+  drawSign();
+}
 export function tickPlotSkins(dt) {
+  if (dt > 0 && dt < 1) checkRewards(dt);
   if (!plotSkinView.active) return;
   if (panelKind() !== 'plotSkins') {
     endChooser();
@@ -349,7 +375,7 @@ let openedAt = 0; // 啱啱用 E 開面板嗰一下唔好即刻又收埋
 // hub.js createHub 叫一次：upgradeName() = 而家升級嗰款名；onChange() = 重新套用地塊皮膚
 export function initPlotSkins(ctx) {
   ctxRef = ctx;
-  if (import.meta.env.DEV) window.__plotSkins = { equip: (id) => ((state.plotSkinsOwned = [...new Set([...owned(), ...(id ? [id] : [])])]), equip(id)), ids: Object.keys(SKINS), view: plotSkinView, preview: setPreview }; // 🧪 測試
+  if (import.meta.env.DEV) window.__plotSkins = { equip: (id) => ((state.plotSkinsOwned = [...new Set([...owned(), ...(id ? [id] : [])])]), equip(id)), ids: Object.keys(SKINS), view: plotSkinView, preview: setPreview, rewardNames: (id) => rewardList(rewardOf(id)).map((a) => a.name) }; // 🧪 測試
   extraPanels.plotSkins = ['🎨 Plot Skins', () => {
     if (!plotSkinView.active) {
       openedAt = performance.now();
