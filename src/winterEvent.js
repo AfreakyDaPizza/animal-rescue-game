@@ -33,6 +33,7 @@ import { addSounds } from './sound.js';
 import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH } from './hubShape.js';
 import { short as fmt } from './format.js';
 import { createHollyTrainGame } from './hollyTrain.js';
+import { seasonEvent } from './seasonXp.js'; // ⭐ Season Pass XP（Issue #25 第 2 階段）
 
 export { petalsLeft };
 const $ = (id) => document.getElementById(id);
@@ -216,7 +217,8 @@ body:has(#panel:not([hidden])) #winter-banner { visibility: hidden; }
 #winter-banner span.green { background: linear-gradient(180deg, rgba(46,125,50,0.92), rgba(13,60,18,0.92)); }
 #winter-banner span.live { animation: xm-glow 0.9s ease-in-out infinite alternate; }
 @keyframes xm-glow { from { box-shadow: 0 0 4px #fff59d; } to { box-shadow: 0 0 16px #fff59d; } }
-body.mobile #winter-banner { font-size: 10px; top: calc(var(--m-row2, 56px) + 30px); }
+body.mobile #winter-banner { font-size: 10px; top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); } /* 手機：頂部太多嘢 → 放喺快捷欄上面 */
+@media (orientation: landscape) { body.mobile #winter-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); } }
 body.in-movie #winter-banner, body.in-rodeo #winter-banner, body.in-halloween #winter-banner { visibility: hidden; }
 @media (max-width: 560px) { .xm-grid { gap: 4px; } .xm-door { border-width: 2px; border-radius: 8px; } .xm-door .r { display: none; } .xm-door.ready .r, .xm-door.open .r { display: block; font-size: 8px; } }
 `;
@@ -496,6 +498,7 @@ export function createWinterEvent(ctx) {
     play, popup, announce,
     models: () => art.mod,
     onFinish: (won) => {
+      seasonEvent(won ? 'trainWin' : 'trainLose');
       if (won) {
         shopUnlocked = trainStatus().key;
         toggle('hollyShop');
@@ -512,6 +515,7 @@ export function createWinterEvent(ctx) {
       const day = Number(door.dataset.cal);
       if (!canClaim(day)) return;
       calState().claimed.push(day);
+      seasonEvent('calendar');
       const texts = CALENDAR[day - 1].map(giveWinterReward);
       save();
       play('calendar');
@@ -597,7 +601,7 @@ export function createWinterEvent(ctx) {
     const t = ps.into;
     // 雪橇
     const flying = t < PARADE_SECONDS;
-    if (flying && !P.sleigh && (art.mod || t > 15)) { // 等模型載入（載入失敗先用簡單樣）
+    if (flying && !P.sleigh && (art.mod || t > 60)) { // 等模型載入（載入失敗先用簡單樣）
       P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
       scene.add(P.sleigh);
     }
@@ -667,6 +671,7 @@ export function createWinterEvent(ctx) {
         p.taken = true;
         paradeTaken(ps.key).push(p.i);
         const r = openPresent();
+        seasonEvent('present');
         save();
         play('present');
         P.bursts.push(burst(scene, p.x, p.y + 0.6, p.z));

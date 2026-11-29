@@ -1,0 +1,462 @@
+// ❄️ SEASON PASS + SEASONAL SHOP（Issue #25 第 2 階段，小朋友：「NEXT ADD THE NEW SEASONAL PASS!!!! … MAKE A BUTTON LIKE THE SEE PETS
+//    BUT ITS FOR THE SEASONAL PASS ONE AND THERE WILL BE ANIMATED UI'S」）
+// - 數值：src/data/seasonPass.js（PASS_TIERS、SEASON_XP、WINTER_CHALLENGES、SEASON_SHOP）；進度：src/seasonXp.js
+// - 面板 'season'（3 個分頁）：🎫 Pass（30 個 tier，橫向捲）、📋 Challenges（舊 Daily Quests + 冬天 Challenge）、🛒 Shop（🌸 Snowy Petals）
+// - 季節開緊（SEASON_ON = WINTER_EVENT_ON）：J 掣／📜 掣 = 開呢個面板（Quests 搬咗入 Challenges）；右邊多一粒 ❄️ PASS 掣
+//
+// main.js：
+//   const season = createSeasonPass({ play, popup, announce, equipRanger, cosmetics })
+//   season.setToggle((k) => togglePanel(k));  season.open('pass' | 'challenges' | 'shop')
+
+import { state, save } from './state.js';
+import { SEASON_NAME, XP_PER_TIER, PASS_TIERS, SEASON_SHOP, SHARD_PACK, GOLDEN_PRESENT, WINTER_CHALLENGES, WINTER_CHALLENGE_PETALS, SEASON_XP } from './data/seasonPass.js';
+import { SNOWY_PETALS_MAX } from './data/winter.js';
+import { SEASON_ON, MAX_TIER, passState, tierOf, tierProgress, addSeasonXp, onSeason } from './seasonXp.js';
+import { petalsLeft } from './winterCurrency.js';
+import { giveWinterReward, rewardText, rewardEmoji } from './winterEvent.js';
+import { todayQuests, questText, claimQuest } from './quests.js';
+import { petPic } from './animalPics.js';
+import { gearPic } from './gearArt.js';
+import { extraPanels, renderHotbar } from './hud.js';
+import { adminExtras } from './adminPanel.js';
+import { short as fmt } from './format.js';
+
+const $ = (id) => document.getElementById(id);
+
+const CSS = `
+#panel[data-kind="season"] .card.wide {
+  width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); color: #eaf6ff; padding: 0 18px 18px;
+  background: radial-gradient(120% 40% at 50% 0%, rgba(79, 195, 247, 0.35) 0%, rgba(79, 195, 247, 0) 70%), linear-gradient(170deg, #12304f 0%, #0c1f38 55%, #071324 100%);
+  border: 3px solid rgba(179, 229, 252, 0.55); box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 0 40px rgba(79,195,247,0.25), 0 12px 0 rgba(0,0,0,0.25), 0 24px 60px rgba(0,0,0,0.55);
+  scrollbar-color: rgba(179,229,252,0.35) transparent; animation: sp-in 0.35s cubic-bezier(.2,1.3,.4,1);
+}
+@keyframes sp-in { from { transform: translateY(18px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+#panel[data-kind="season"] #panel-title { position: relative; overflow: hidden; color: #fff; border-bottom-color: #01579b;
+  background: linear-gradient(100deg, #0277bd, #00acc1 30%, #7c4dff 60%, #00bfa5 85%, #0277bd); background-size: 300% 100%; animation: sp-aurora 9s linear infinite; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+@keyframes sp-aurora { from { background-position: 0% 0; } to { background-position: 300% 0; } }
+#panel[data-kind="season"] #panel-title::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.8;
+  background-image: radial-gradient(2px 2px at 10% 20%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 30% 70%, #fff 50%, transparent 51%), radial-gradient(3px 3px at 55% 35%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 75% 80%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 90% 25%, #fff 50%, transparent 51%);
+  background-size: 260px 60px; animation: sp-snow 6s linear infinite; }
+@keyframes sp-snow { from { background-position: 0 -60px; } to { background-position: 40px 60px; } }
+#panel[data-kind="season"] #panel-close { background: linear-gradient(180deg, #4fc3f7, #0288d1); box-shadow: 0 4px 0 #01579b; color: #fff; }
+.sp-head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin: 4px 0 12px; }
+.sp-badge { position: relative; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; text-align: center; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, #e1f5fe, #4fc3f7 45%, #01579b); border: 3px solid #fff; box-shadow: 0 0 22px rgba(79,195,247,0.7), inset 0 -6px 10px rgba(0,0,0,0.25); color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+.sp-badge small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+.sp-badge b { font-size: 30px; }
+.sp-badge.up { animation: sp-bump 0.7s cubic-bezier(.2,1.8,.4,1); }
+@keyframes sp-bump { 0% { transform: scale(0.6) rotate(-10deg); } 100% { transform: none; } }
+.sp-name { font-weight: 900; font-size: 18px; letter-spacing: 1px; color: #e1f5fe; }
+.sp-name span { display: block; font-size: 12px; font-weight: 700; color: #90caf9; letter-spacing: 0; margin-top: 2px; }
+.sp-bar { position: relative; height: 18px; margin-top: 8px; border-radius: 9px; background: rgba(0,0,0,0.4); border: 2px solid rgba(179,229,252,0.6); overflow: hidden; }
+.sp-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: linear-gradient(90deg, #4fc3f7, #b388ff, #69f0ae); box-shadow: 0 0 12px #4fc3f7; transition: width 0.6s ease; }
+.sp-bar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.65) 50%, transparent 70%); background-size: 200% 100%; animation: sp-shine 2.2s linear infinite; }
+@keyframes sp-shine { from { background-position: 200% 0; } to { background-position: -100% 0; } }
+.sp-bar em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 900; text-shadow: 0 1px 2px #000; }
+.sp-wallet { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.sp-chip { padding: 4px 12px; border-radius: 999px; font-weight: 900; white-space: nowrap; background: rgba(255,255,255,0.08); border: 2px solid rgba(248,187,208,0.7); box-shadow: 0 0 10px rgba(248,187,208,0.25); }
+.sp-chip.cane { border-color: rgba(255,138,128,0.7); box-shadow: 0 0 10px rgba(255,138,128,0.2); }
+.sp-chip small { font-weight: 700; color: #b0bec5; }
+.sp-tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 0 0 12px; }
+.sp-tabs button { position: relative; font: inherit; font-weight: 900; font-size: 15px; padding: 8px 18px; border-radius: 999px; cursor: pointer; color: #cfe8ff; background: rgba(255,255,255,0.07); border: 2px solid rgba(179,229,252,0.35); margin: 0; }
+.sp-tabs button.on { color: #06243f; background: linear-gradient(180deg, #e1f5fe, #81d4fa); border-color: #fff; box-shadow: 0 0 14px rgba(129,212,250,0.7); }
+.sp-tabs button .dot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #ff5252; color: #fff; font-size: 11px; line-height: 18px; padding: 0 4px; box-shadow: 0 0 8px #ff5252; }
+.sp-track-wrap { position: relative; }
+.sp-track { display: flex; gap: 10px; overflow-x: auto; padding: 8px 4px 14px; scroll-snap-type: x proximity; scrollbar-color: rgba(179,229,252,0.4) transparent; }
+.sp-tier { flex: 0 0 128px; scroll-snap-align: center; position: relative; border-radius: 16px; padding: 30px 8px 10px; text-align: center; min-height: 176px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: linear-gradient(170deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 2px solid rgba(179,229,252,0.25); animation: sp-pop 0.45s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(var(--i) * 25ms); }
+@keyframes sp-pop { from { transform: translateY(14px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.sp-tier .n { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 900; padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,0.35); color: #b3e5fc; white-space: nowrap; }
+.sp-tier .pic { width: 70px; height: 70px; display: grid; place-items: center; font-size: 40px; line-height: 1; }
+.sp-tier .pic .pet-pic, .sp-tier .pic .gear-pic { width: 70px; height: 70px; }
+.sp-tier .r { font-size: 11.5px; font-weight: 800; line-height: 1.2; min-height: 2.4em; color: #e3f2fd; }
+.sp-tier button { margin: auto 0 0; font: inherit; font-weight: 900; font-size: 13px; padding: 5px 14px; border-radius: 999px; cursor: pointer; border: 2px solid #fff; color: #06243f; background: linear-gradient(180deg, #fff59d, #ffca28); box-shadow: 0 0 14px rgba(255,213,79,0.8); }
+.sp-tier .st { margin-top: auto; font-size: 12px; font-weight: 900; color: #78909c; }
+.sp-tier.done { background: linear-gradient(170deg, rgba(105,240,174,0.16), rgba(105,240,174,0.04)); border-color: rgba(105,240,174,0.55); }
+.sp-tier.done .st { color: #69f0ae; }
+.sp-tier.ready { border-color: #ffd54f; box-shadow: 0 0 18px rgba(255,213,79,0.45); animation: sp-pop 0.45s cubic-bezier(.2,1.5,.4,1) both, sp-glow 1.2s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 25ms), 0s; }
+@keyframes sp-glow { from { box-shadow: 0 0 8px rgba(255,213,79,0.35); } to { box-shadow: 0 0 24px rgba(255,213,79,0.85); } }
+.sp-tier.locked { filter: saturate(0.6); opacity: 0.8; }
+.sp-tier.big { border-width: 3px; border-color: #b388ff; background: linear-gradient(170deg, rgba(179,136,255,0.25), rgba(79,195,247,0.06)); }
+.sp-tier.now .n { background: #4fc3f7; color: #06243f; }
+.sp-line { height: 6px; margin: -6px 4px 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.sp-line i { display: block; height: 100%; background: linear-gradient(90deg, #69f0ae, #4fc3f7); }
+.sp-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0 4px; }
+.sp-btn { font: inherit; font-weight: 900; padding: 8px 18px; border-radius: 999px; cursor: pointer; border: 2px solid #fff; color: #06243f; background: linear-gradient(180deg, #fff59d, #ffca28); box-shadow: 0 0 14px rgba(255,213,79,0.6); margin: 0; }
+.sp-btn.grey { background: rgba(255,255,255,0.1); color: #b0bec5; border-color: rgba(255,255,255,0.25); box-shadow: none; cursor: default; }
+.sp-hint { text-align: center; color: #90caf9; font-size: 12.5px; font-weight: 700; margin: 6px 0 2px; }
+.sp-xp { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+.sp-xp span { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(179,229,252,0.25); }
+.sp-chals { display: grid; gap: 10px; }
+.sp-chal { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: linear-gradient(170deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03)); border: 2px solid rgba(179,229,252,0.25); animation: sp-pop 0.4s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(var(--i) * 60ms); }
+.sp-chal .e { font-size: 30px; text-align: center; }
+.sp-chal b { display: block; font-size: 15px; }
+.sp-chal small { color: #90caf9; font-weight: 700; }
+.sp-chal .pb { height: 10px; margin-top: 6px; border-radius: 5px; background: rgba(0,0,0,0.4); overflow: hidden; }
+.sp-chal .pb i { display: block; height: 100%; background: linear-gradient(90deg, #4fc3f7, #69f0ae); }
+.sp-chal.done { border-color: #ffd54f; }
+.sp-chal.claimed { opacity: 0.6; border-color: rgba(105,240,174,0.5); }
+.sp-chal button { font: inherit; font-weight: 900; padding: 6px 14px; border-radius: 999px; cursor: pointer; border: 2px solid #fff; color: #06243f; background: linear-gradient(180deg, #fff59d, #ffca28); margin: 0; }
+.sp-chal .ok { font-weight: 900; color: #69f0ae; }
+.sp-h { font-size: 13px; font-weight: 900; letter-spacing: 1px; color: #81d4fa; margin: 14px 2px 8px; text-transform: uppercase; }
+.sp-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.sp-item { position: relative; border-radius: 16px; padding: 12px 10px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: linear-gradient(170deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 2px solid rgba(179,229,252,0.3); animation: sp-pop 0.45s cubic-bezier(.2,1.5,.4,1) both; animation-delay: calc(var(--i) * 30ms); transition: transform 0.15s; }
+.sp-item:hover { transform: translateY(-3px); border-color: rgba(179,229,252,0.7); }
+.sp-item .pic { width: 84px; height: 84px; display: grid; place-items: center; font-size: 50px; line-height: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.4)); }
+.sp-item .pic .pet-pic, .sp-item .pic .gear-pic, .sp-item .pic .skin-pic { width: 84px; height: 84px; }
+.sp-item b { font-size: 14.5px; }
+.sp-item small { font-size: 11.5px; color: #b3d4ee; min-height: 2.6em; line-height: 1.3; }
+.sp-item .tag { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: #7c4dff; color: #fff; }
+.sp-item.top { border-color: #b388ff; background: linear-gradient(170deg, rgba(179,136,255,0.28), rgba(0,229,255,0.06)); box-shadow: 0 0 22px rgba(179,136,255,0.35); }
+.sp-item.owned { border-color: rgba(105,240,174,0.6); }
+.sp-item button { font: inherit; font-weight: 900; font-size: 14px; padding: 6px 14px; border-radius: 999px; cursor: pointer; border: 2px solid #fff; margin: auto 0 0; color: #3a0a24; background: linear-gradient(180deg, #fce4ec, #f48fb1); box-shadow: 0 0 12px rgba(244,143,177,0.55); }
+.sp-item button.green { color: #06301a; background: linear-gradient(180deg, #b9f6ca, #69f0ae); box-shadow: 0 0 12px rgba(105,240,174,0.5); }
+.sp-item button.grey { color: #90a4ae; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); box-shadow: none; cursor: default; }
+.sp-pop { text-align: center; font-weight: 900; font-size: 16px; color: #fff59d; min-height: 1.4em; margin-top: 10px; text-shadow: 0 2px 0 #000; }
+#side-pass-btn { position: relative; overflow: visible; background: radial-gradient(circle at 35% 30%, #e1f5fe, #4fc3f7 55%, #0277bd) !important; border-color: #fff !important; box-shadow: 0 0 16px rgba(79,195,247,0.8), 0 4px 0 rgba(0,0,0,0.25) !important; animation: sp-btn 2.6s ease-in-out infinite; }
+@keyframes sp-btn { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg) scale(1.05); } }
+#side-pass-btn .sp-dot { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: #ff1744; color: #fff; font: 900 12px/20px system-ui, sans-serif; padding: 0 5px; box-shadow: 0 0 10px #ff1744; }
+#side-pass-btn .sp-dot:empty { display: none; }
+@media (max-width: 600px) {
+  .sp-head { grid-template-columns: auto 1fr; }
+  .sp-wallet { grid-column: 1 / -1; flex-direction: row; justify-content: center; flex-wrap: wrap; }
+  .sp-badge { width: 60px; height: 60px; } .sp-badge b { font-size: 24px; }
+  .sp-tier { flex-basis: 112px; }
+  .sp-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sp-item .pic { width: 64px; height: 64px; font-size: 40px; } .sp-item .pic .pet-pic, .sp-item .pic .gear-pic, .sp-item .pic .skin-pic { width: 64px; height: 64px; }
+}
+`;
+
+// ---------- 小工具 ----------
+const big = (t) => t === MAX_TIER || t % 10 === 0;
+function rewardPic(r) {
+  if (r.gear) return gearPic(r.gear);
+  if (r.pet) return petPic(r.pet);
+  return `<span>${rewardEmoji(r)}</span>`;
+}
+function itemPic(it) {
+  if (it.kind === 'pet') return petPic(it.pet);
+  if (it.kind === 'gear') return gearPic(it.gear);
+  return `<span>${it.emoji}</span>`;
+}
+const CHAL_EMOJI = { rescue: '🐾', right: '🧠', pets: '💗', train: '🏃', upgrade: '⬆️', money: '💰', jump: '🦘', present: '🎁', trainWin: '🚂', calendar: '🎄', chest: '🧰', tundraRescue: '❄️' };
+function ownsItem(it) {
+  if (it.kind === 'ranger') return (state.ownedRanger || []).includes(it.skin);
+  if (it.kind === 'trail') return (state.trails || []).includes(it.trail);
+  if (it.kind === 'bossSkin' || it.kind === 'cosmetic') return !!state[it.key];
+  if (it.kind === 'pet') return !!passState().bought[it.id];
+  return false;
+}
+const claimable = (p = passState()) => {
+  let n = 0;
+  for (let t = 1; t <= tierOf(p.xp); t++) if (!p.claimed.includes(t)) n++;
+  return n;
+};
+const chalReady = () => todayQuests().filter((q) => !q.claimed && q.progress >= q.n).length + passState().winter.filter((c) => !c.claimed && c.progress >= c.n).length;
+
+export function createSeasonPass({ play = () => {}, popup = () => {}, announce = () => {}, equipRanger = () => {}, cosmetics = null } = {}) {
+  const stub = { on: false, open() {}, setToggle() {}, update() {} };
+  if (!SEASON_ON) return stub;
+  const st = document.createElement('style');
+  st.textContent = CSS;
+  document.head.appendChild(st);
+  let tab = 'pass';
+  let toggle = () => {};
+  let lastTier = tierOf(passState().xp);
+  let popText = '';
+
+  // ---- 右邊 ❄️ PASS 掣（同 🐾／⏱️ 一行）----
+  const btn = document.createElement('button');
+  btn.id = 'side-pass-btn';
+  btn.className = 'side-btn';
+  btn.title = 'Season Pass (J)';
+  btn.innerHTML = '❄️<kbd>J</kbd><span class="sp-dot"></span>';
+  btn.addEventListener('click', () => open('pass'));
+  $('side-buttons')?.prepend(btn);
+
+  function header() {
+    const p = passState();
+    const t = tierOf(p.xp);
+    const pct = Math.round(tierProgress(p.xp) * 100);
+    const into = t >= MAX_TIER ? XP_PER_TIER : p.xp % XP_PER_TIER;
+    const up = t > lastTier ? ' up' : '';
+    lastTier = t;
+    const nChal = chalReady();
+    const nTier = claimable(p);
+    return `<div class="sp-head"><div class="sp-badge${up}"><div><small>TIER</small><b>${t}</b></div></div>
+      <div><div class="sp-name">❄️ ${SEASON_NAME}<span>Play to earn ⭐ Season XP · ${t >= MAX_TIER ? 'MAX TIER! 🏆' : `${fmt(into)} / ${fmt(XP_PER_TIER)} XP to Tier ${t + 1}`}</span></div>
+        <div class="sp-bar"><i style="width:${pct}%"></i><em>⭐ ${fmt(p.xp)} XP</em></div></div>
+      <div class="sp-wallet"><span class="sp-chip">🌸 ${fmt(state.snowyPetals || 0)} <small>(${fmt(petalsLeft())} more this season)</small></span><span class="sp-chip cane">🍭 ${fmt(state.candyCanes || 0)}</span></div></div>
+      <div class="sp-tabs"><button data-sp-tab="pass" class="${tab === 'pass' ? 'on' : ''}">🎫 Pass${nTier ? `<span class="dot">${nTier}</span>` : ''}</button><button data-sp-tab="challenges" class="${tab === 'challenges' ? 'on' : ''}">📋 Challenges${nChal ? `<span class="dot">${nChal}</span>` : ''}</button><button data-sp-tab="shop" class="${tab === 'shop' ? 'on' : ''}">🛒 Seasonal Shop</button></div>`;
+  }
+
+  function passHtml() {
+    const p = passState();
+    const t = tierOf(p.xp);
+    const cards = PASS_TIERS.map((rewards, i) => {
+      const tier = i + 1;
+      const got = p.claimed.includes(tier);
+      const ready = !got && tier <= t;
+      const cls = `${got ? 'done' : ready ? 'ready' : 'locked'}${big(tier) ? ' big' : ''}${tier === t + 1 ? ' now' : ''}`;
+      const foot = got ? '<span class="st">✔ Claimed</span>' : ready ? `<button data-sp-claim="${tier}">🎁 Claim</button>` : `<span class="st">🔒 ${fmt(tier * XP_PER_TIER)} XP</span>`;
+      return `<div class="sp-tier ${cls}" style="--i:${i}" data-sp-tier="${tier}"><span class="n">${big(tier) ? '⭐ ' : ''}TIER ${tier}</span><div class="pic">${rewardPic(rewards[0])}</div><div class="r">${rewards.map(rewardText).join(' + ')}</div>${foot}</div>`;
+    }).join('');
+    const n = claimable(p);
+    return `<div class="sp-track-wrap"><div class="sp-track" id="sp-track">${cards}</div><div class="sp-line"><i style="width:${(Math.min(p.xp, MAX_TIER * XP_PER_TIER) / (MAX_TIER * XP_PER_TIER)) * 100}%"></i></div></div>
+      <div class="sp-row">${n ? `<button class="sp-btn" data-sp-claimall="1">🎁 Claim all (${n})</button>` : '<button class="sp-btn grey" disabled>Keep playing to reach the next tier!</button>'}</div>
+      <div class="sp-xp"><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span></div>
+      <div class="sp-pop" id="sp-pop">${popText}</div>`;
+  }
+
+  function challengesHtml() {
+    const p = passState();
+    const row = (kind, i, c, text, reward) => {
+      const done = c.progress >= c.n;
+      const cls = c.claimed ? 'claimed' : done ? 'done' : '';
+      const end = c.claimed ? '<span class="ok">✔ Done</span>' : done ? `<button data-sp-chal="${kind}" data-i="${i}">🎁 Claim</button>` : `<span class="ok" style="color:#90caf9">${fmt(c.progress)}/${fmt(c.n)}</span>`;
+      return `<div class="sp-chal ${cls}" style="--i:${i + (kind === 'w' ? 3 : 0)}"><span class="e">${CHAL_EMOJI[c.id] || '⭐'}</span><div><b>${text}</b><small>${reward}</small><div class="pb"><i style="width:${Math.min(100, (c.progress / c.n) * 100)}%"></i></div></div>${end}</div>`;
+    };
+    const q = todayQuests().map((c, i) => row('q', i, c, questText(c), `🎟️ ${c.reward} Skin Tokens + ⭐ ${SEASON_XP.challenge} XP`)).join('');
+    const w = p.winter.map((c, i) => row('w', i, c, WINTER_CHALLENGES.find((x) => x.id === c.id).text.replace('{n}', fmt(c.n)).replace('{s}', c.n === 1 ? '' : 's'), `🌸 ${WINTER_CHALLENGE_PETALS} Snowy Petals + ⭐ ${SEASON_XP.challenge} XP`)).join('');
+    const now = new Date();
+    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const left = Math.max(0, mid - now);
+    return `<div class="sp-h">📜 Daily Challenges</div><div class="sp-chals">${q}</div>
+      <div class="sp-h">❄️ Winter Challenges</div><div class="sp-chals">${w}</div>
+      <p class="sp-hint">New challenges in ${Math.floor(left / 3600000)}h ${Math.floor((left % 3600000) / 60000)}m. (The old 📜 Daily Quests live here during the season!)</p>
+      <div class="sp-pop" id="sp-pop">${popText}</div>`;
+  }
+
+  function shopHtml() {
+    const p = passState();
+    const petals = state.snowyPetals || 0;
+    const cards = SEASON_SHOP.map((it, i) => {
+      const owned = ownsItem(it);
+      let b;
+      if (owned) {
+        if (it.kind === 'ranger') b = state.rangerSkin === it.skin ? '<button class="grey" disabled>✔ Wearing</button>' : `<button class="green" data-sp-use="${it.id}">👕 Wear</button>`;
+        else if (it.kind === 'trail') b = state.trail === it.trail ? `<button class="grey" data-sp-use="${it.id}">✔ On (take off)</button>` : `<button class="green" data-sp-use="${it.id}">✨ Equip</button>`;
+        else if (it.kind === 'cosmetic') b = state[`${it.key}On`] ? `<button class="grey" data-sp-use="${it.id}">✔ On (turn off)</button>` : `<button class="green" data-sp-use="${it.id}">✨ Turn on</button>`;
+        else b = `<button class="grey" disabled>✔ ${it.kind === 'bossSkin' ? 'Yours! (E at a Boss)' : 'Yours!'}</button>`;
+      } else b = petals >= it.cost ? `<button data-sp-buy="${it.id}">🌸 ${fmt(it.cost)}</button>` : `<button class="grey" disabled>🌸 ${fmt(it.cost)}</button>`;
+      const times = !it.once && p.bought[it.id] ? ` · bought ${p.bought[it.id]}` : '';
+      return `<div class="sp-item${it.cost >= 1000 ? ' top' : ''}${owned ? ' owned' : ''}" style="--i:${i}">${it.extra ? '<span class="tag">NEW</span>' : ''}<div class="pic">${itemPic(it)}</div><b>${it.name}</b><small>${it.text}${times}</small>${b}</div>`;
+    }).join('');
+    return `<p class="sp-hint">🌸 Snowy Petals come from the Pass, Winter Challenges, Santa Parade presents and the Christmas Calendar. You can get ${fmt(SNOWY_PETALS_MAX)} this season - choose wisely!</p>
+      <div class="sp-shop">${cards}</div><div class="sp-pop" id="sp-pop">${popText}</div>`;
+  }
+
+  const html = () => `${header()}${tab === 'shop' ? shopHtml() : tab === 'challenges' ? challengesHtml() : passHtml()}`;
+  extraPanels.season = ['❄️ Season Pass', html, 'J'];
+
+  function rerender(keepScroll = true) {
+    if ($('panel').dataset.kind !== 'season') return;
+    const track = $('sp-track');
+    const sx = track?.scrollLeft;
+    const card = $('panel').querySelector('.card');
+    const sy = card?.scrollTop;
+    $('panel-body').innerHTML = html();
+    if (keepScroll) {
+      if ($('sp-track') && sx != null) $('sp-track').scrollLeft = sx;
+      if (card) card.scrollTop = sy;
+    }
+  }
+  function scrollToNow() {
+    const track = $('sp-track');
+    if (!track) return;
+    const p = passState();
+    const firstReady = PASS_TIERS.findIndex((_, i) => !p.claimed.includes(i + 1) && i + 1 <= tierOf(p.xp));
+    const target = firstReady >= 0 ? firstReady + 1 : Math.min(MAX_TIER, tierOf(p.xp) + 1);
+    const el = track.querySelector(`[data-sp-tier="${target}"]`);
+    if (el) track.scrollLeft = el.offsetLeft - track.clientWidth / 2 + el.clientWidth / 2;
+  }
+  function open(which = 'pass') {
+    tab = which;
+    popText = '';
+    if ($('panel').dataset.kind !== 'season') toggle('season');
+    else rerender(false);
+    requestAnimationFrame(scrollToNow);
+  }
+
+  function claimTier(tier) {
+    const p = passState();
+    if (p.claimed.includes(tier) || tier > tierOf(p.xp)) return null;
+    p.claimed.push(tier);
+    return PASS_TIERS[tier - 1].map(giveWinterReward);
+  }
+
+  $('panel-body').addEventListener('click', (e) => {
+    if ($('panel').dataset.kind !== 'season') return;
+    const t = e.target.closest('[data-sp-tab]');
+    if (t) {
+      tab = t.dataset.spTab;
+      popText = '';
+      play('click');
+      rerender(false);
+      if (tab === 'pass') requestAnimationFrame(scrollToNow);
+      return;
+    }
+    const c = e.target.closest('[data-sp-claim]');
+    const all = e.target.closest('[data-sp-claimall]');
+    if (c || all) {
+      const tiers = all ? PASS_TIERS.map((_, i) => i + 1).filter((x) => !passState().claimed.includes(x) && x <= tierOf(passState().xp)) : [Number(c.dataset.spClaim)];
+      const texts = tiers.flatMap((x) => claimTier(x) || []);
+      if (!texts.length) return;
+      save();
+      renderHotbar();
+      play(tiers.some(big) ? 'tierUp' : 'magic');
+      popText = tiers.length > 1 ? `🎁 Claimed ${tiers.length} tiers!` : `🎁 Tier ${tiers[0]}: ${texts.join(' · ')}`;
+      if (tiers.some(big)) announce(`⭐ SEASON PASS TIER ${Math.max(...tiers.filter(big))}! ${PASS_TIERS[Math.max(...tiers.filter(big)) - 1].map(rewardText).join(' + ')}`);
+      rerender();
+      return;
+    }
+    const ch = e.target.closest('[data-sp-chal]');
+    if (ch) {
+      const i = Number(ch.dataset.i);
+      if (ch.dataset.spChal === 'q') {
+        const got = claimQuest(i);
+        if (!got) return;
+        addSeasonXp(SEASON_XP.challenge);
+        popText = `+${got} 🎟️ Skin Tokens · +${SEASON_XP.challenge} ⭐ XP`;
+      } else {
+        const w = passState().winter[i];
+        if (!w || w.claimed || w.progress < w.n) return;
+        w.claimed = true;
+        const txt = giveWinterReward({ petals: WINTER_CHALLENGE_PETALS });
+        addSeasonXp(SEASON_XP.challenge);
+        popText = `${txt} · +${SEASON_XP.challenge} ⭐ XP`;
+      }
+      save();
+      play('ding');
+      rerender();
+      return;
+    }
+    const buy = e.target.closest('[data-sp-buy]');
+    if (buy) {
+      const it = SEASON_SHOP.find((x) => x.id === buy.dataset.spBuy);
+      if (!it || ownsItem(it)) return;
+      if ((state.snowyPetals || 0) < it.cost) {
+        play('wrong');
+        popText = '🌸 Not enough Snowy Petals yet!';
+        return rerender();
+      }
+      state.snowyPetals -= it.cost;
+      const p = passState();
+      p.bought[it.id] = (p.bought[it.id] || 0) + 1;
+      popText = buyItem(it);
+      save();
+      renderHotbar();
+      play(it.once ? 'magic' : 'coin');
+      if (it.once) announce(`❄️ ${popText}`);
+      rerender();
+      return;
+    }
+    const use = e.target.closest('[data-sp-use]');
+    if (use) {
+      const it = SEASON_SHOP.find((x) => x.id === use.dataset.spUse);
+      if (!it) return;
+      if (it.kind === 'ranger') {
+        state.rangerSkin = it.skin;
+        equipRanger(it.skin);
+      } else if (it.kind === 'trail') state.trail = state.trail === it.trail ? null : it.trail;
+      else if (it.kind === 'cosmetic') {
+        state[`${it.key}On`] = !state[`${it.key}On`];
+        applyCosmetics();
+      }
+      save();
+      play('upgrade');
+      rerender();
+    }
+  });
+
+  function applyCosmetics() {
+    cosmetics?.setFrozenTraining?.(!!(state.frozenTraining && state.frozenTrainingOn));
+    cosmetics?.setAuroraPlot?.(!!(state.auroraPlot && state.auroraPlotOn));
+  }
+
+  function buyItem(it) {
+    if (it.kind === 'gear') return giveWinterReward({ gear: it.gear, n: 1 });
+    if (it.kind === 'boost') return giveWinterReward({ boost: it.boost, minutes: it.minutes });
+    if (it.kind === 'pet') return giveWinterReward({ pet: it.pet });
+    if (it.kind === 'trail') return giveWinterReward({ trail: it.trail });
+    if (it.kind === 'shardPack') return giveWinterReward({ gear: SHARD_PACK[Math.floor(Math.random() * SHARD_PACK.length)], n: 1 });
+    if (it.kind === 'ranger') {
+      const txt = giveWinterReward({ ranger: it.skin });
+      state.rangerSkin = it.skin;
+      equipRanger(it.skin);
+      return txt;
+    }
+    if (it.kind === 'bossSkin') {
+      state[it.key] = true;
+      return `${it.emoji} ${it.name.toUpperCase()} unlocked! Walk up to a Boss and press E`;
+    }
+    if (it.kind === 'cosmetic') {
+      state[it.key] = true;
+      state[`${it.key}On`] = true;
+      applyCosmetics();
+      return `${it.emoji} ${it.name} is on! (Turn it off here any time)`;
+    }
+    if (it.kind === 'present') {
+      const total = GOLDEN_PRESENT.reduce((s, x) => s + x.weight, 0);
+      let r = Math.random() * total;
+      const g = GOLDEN_PRESENT.find((x) => (r -= x.weight) < 0) || GOLDEN_PRESENT[0];
+      if (g.kind === 'canes') return `🎁 ${giveWinterReward({ canes: g.min + Math.floor(Math.random() * (g.max - g.min + 1)) })}`;
+      if (g.kind === 'royalChest') return `🎁 ${giveWinterReward({ gear: 'royalChest', n: g.n })}`;
+      if (g.kind === 'boost') return `🎁 ${giveWinterReward({ boost: 'all', minutes: g.minutes })}`;
+      if (g.kind === 'shard') return `🎁 ${giveWinterReward({ gear: 'shard_present', n: 1 })}`;
+      if (g.kind === 'oldShard') return `🎁 ${giveWinterReward({ gear: SHARD_PACK[Math.floor(Math.random() * SHARD_PACK.length)], n: 1 })}`;
+      return `🎁 ${giveWinterReward({ pet: 'Festive Reindeer' })}`;
+    }
+    return '❄️';
+  }
+
+  // ---- 升 tier／完成 Challenge：提示 ----
+  onSeason((e) => {
+    if (e.type === 'tier') {
+      announce(`⭐ SEASON PASS TIER ${e.tier}! Press J to claim your reward`);
+      play('tierUp');
+    } else if (e.type === 'challenge') {
+      popup('❄️ Challenge complete! Press J to claim');
+      play('ding');
+    }
+    rerender();
+  });
+
+  // 🔐 控制面板（🎉 Events → ❄️ Season Pass）
+  adminExtras.season = {
+    info: () => ({ xp: passState().xp, tier: tierOf(passState().xp) }),
+    setTier: (t) => {
+      passState().xp = Math.max(0, Math.min(MAX_TIER, t)) * XP_PER_TIER;
+      save();
+    },
+    addXp: (n) => (addSeasonXp(n), save()),
+    reset: () => {
+      state.seasonPass = null;
+      passState();
+      save();
+    },
+    open: () => open('pass'),
+  };
+
+  let dotT = 0;
+  applyCosmetics();
+  return {
+    on: true,
+    open,
+    setToggle(fn) {
+      toggle = fn;
+    },
+    applyCosmetics,
+    // 每格：右邊掣紅點（有嘢領）
+    update(dt) {
+      dotT -= dt;
+      if (dotT > 0) return;
+      dotT = 0.5;
+      const n = claimable() + chalReady();
+      const d = btn.querySelector('.sp-dot');
+      const t = n ? String(n) : '';
+      if (d.textContent !== t) d.textContent = t;
+    },
+  };
+}
