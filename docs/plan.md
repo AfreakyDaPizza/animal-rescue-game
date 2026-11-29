@@ -436,3 +436,47 @@ src/data/questions.js ← 野生動物問題
 - 頂部細 pill：🎅 下一場 Parade 倒數／🚂 下一班火車幾點／🎄 Gift ready!
 - 未做（之後階段）：Season Pass + Seasonal Shop（第 2 階段）、公告動畫（第 4 階段）。
 - 要小朋友答：Reindeer 5% 係每份禮物（一場執 10 份左右 → 好易有）定係少啲？Festive Reindeer 個名 OK 嗎？月曆漏咗嘅日子俾唔俾補開？Mini Shop 價錢 OK 嗎？
+
+### Issue #25 第 3 階段 v2：Winter Event 改良（2026-11-29 小朋友睇完要求，branch `winter2`）
+上面 🚂 Mini Shop（`TRAIN_SHOP`）、閃 12 排就到站（`TRAIN_DODGE_GOAL`）已經冇咗，換咗做下面嘅無限火車 + 村莊交易。
+- 🎄 **大聖誕樹搬位**：由 Catch & Tame 區搬去 Safety Zoo 南面條大路中間嘅 **Christmas Plaza**（`WINTER_TREE` = x 0、z 47.5、r 4.6、h 15.5、`plazaR` 8.6，`src/hubShape.js`）：圓形石板廣場（紅綠菱形馬賽克 + 金邊 + 薄雪）、拐杖糖矮欄（門口向北，對住 Safety Zoo／出世點，兩支大拐杖糖 + 金鈴）、月曆牌喺西北邊、四角拐杖糖燈柱、兩個雪人 + 禮物堆。12 月條路兩邊嘅樹籬讓位（`hubPark.js` 睇 `WINTER_EVENT_ON`），「OWNER'S GARDEN」牌移去 x -11。由出世點望過地塊閘口見到棵樹頂。
+- 🚂 **Holly Train Station v2**（`src/hollyStation.js`，`winterHub.js` 叫 `buildHollyStation`）：紅磚邊月台 + 石板 + 黃線 + 紅地氈上車位 + 中間闊石級；成條月台上蓋（綠鑄鐵柱 + 金托架 + 紅瓦人字頂 + 紅白波浪簷 + 雪 + 花環彩燈 + 吊燈籠）；紅磚車站大樓（白窗框暖黃窗、綠雙門 + 花環、紅白雨篷、「HOLLY TRAIN STATION」招牌、煙囪會出煙）；🕰️ 四面鐘樓（行真時間）+ 金鐘 + 金星；🎟️ 售票亭；📋 DEPARTURES 告示板（`setDepartures`：下一班車時間 + 倒數，車喺度就「ALL ABOARD! Leaves in m:ss」）；長櫈、燈柱、聖誕樹盆、行李。火車（`buildHollyTrain`）加咗煤水車（煤 + 禮物）、第三卡車廂、拐杖糖角柱、紅白簷、紅色排障器、發光金星、會郁嘅金連桿；每卡車分開（`userData.cars`），小遊戲入面逐卡跟彎路。
+- 🎅 **Santa 休息位 + Santa's Track**（`SANTA_REST` = x 19.2、z 29.5，車站西面；地氈、禾草、紅蘿蔔、燈柱喺 `winterHub.js` `buildSantaCorner`）：
+  - 冇 Parade 嗰陣 Santa 坐喺雪橇（5 隻鹿，帶頭紅鼻）休息：鹿低頭食草、Santa 揮手；牌「🎅 SANTA'S SLEIGH」會變字（下一場 Parade 倒數／Santa 出咗去 Parade、幾時返）。
+  - Parade（:00／:30）：由休息位起飛（`sleighAt`：Bezier 起飛 9 秒 → 兜圈 → Bezier 降落 10 秒返原位），兜圈飛低咗（`PARADE_PATH` r 16、y 10.5，唔撞棵樹）、金色閃粉尾巴、Santa 舉手**拋**禮物（`throwPose`），禮物先向上拋再成條弧線跌落地（有閃粉尾巴）。
+  - 撳 E：第一次 = Santa 解釋 Parade（`santaTalk` 面板，有倒數同之後幾場時間）；之後 = 🎄 **Santa's Track**（`santaTrack` 面板）：每開一份 Parade 禮物 +1（`state.santaTrack = { season, presents, claimed, met }`，每季重新計），即時倒數下一場 + 之後 4 場時間，可以一次過「Claim all」。頂部 pill 有「🎅 Santa's Track gift!」。
+  | 禮物數 | 獎 | 禮物數 | 獎 |
+  |---|---|---|---|
+  | 5 | 🍭 100 | 55 | 💰 Money boost 30 分鐘 |
+  | 10 | 🌸 15 | 60 | 👑 2 Royal Chests |
+  | **15** | 🍪 **Gingerbread Pup**（Rare） | 65 | 🌸 50 |
+  | 20 | ⚡ Speed boost 15 分鐘 | **70** | 🦊 **Snow Fox**（Legendary） |
+  | 25 | 🍭 250 | 75 | 🍭 750 |
+  | 30 | 👑 Royal Chest | 80 | 🌟 全部 boost 30 分鐘 |
+  | 35 | 🌸 30 | 85 | 👑 3 Royal Chests |
+  | **40** | 🐹 **Elf Hamster**（Epic） | 90 | 🎁 2 Present Shards |
+  | 45 | 🍭 400 | 95 | 🍭 1,000 |
+  | 50 | 🎁 Present Shard | **100** | 🐧 **Nutcracker Penguin**（Mythic）+ 🍭 1,000 |
+  （`SANTA_TRACK`，`src/data/winter.js`）
+- 🐾 **4 隻新聖誕寵物**（`src/winterPets2.js`，資料加咗入 `WINTER_PETS` → Index ✨「🎄 Winter Event」同控制面板「🎄 Winter + 👑 Royal」自動有）：🍪 Gingerbread Pup（Rare，糖霜襪 + 糖鈕 + 搖尾）、🐹 Elf Hamster（Epic，精靈帽金鈴、捧住禮物、間中跳）、🦊 Snow Fox（Legendary，紅頸巾會飄、大鬆尾、雪花髮夾）、🐧 Nutcracker Penguin（Mythic，紅軍裝、高帽、揮金指揮棒、咔咔咬嘴）。全部 `biome: 10`。
+- 🚂 **Holly Train 無限小遊戲**（`src/hollyTrain.js` 重寫）：路軌（中線每 1 米一個樣本）會彎、上落斜、入隧道（一級級雪山石壁、牆燈）、過木橋（下面冰河峽谷）；兩邊雪林、木屋（暖黃窗）、雪人、燈柱、聖誕拱門；佈景每 30 米一段砌／拆（instancing）。3 條路軌：A／D、← →、手機 ◀ ▶；撞到扣 ❤️（`TRAIN_HEARTS` 3，撞完 1.6 秒保護），閃過一排 +3 🍭，飄浮拐杖糖每粒 +2（`TRAIN_PICKUP_CANES`），間中有 ❤️ 補一粒心；速度由 14 慢慢加到 32 米／秒（`TRAIN_SPEED_UP` 每米 +0.006）。村莊：第一條 650 米（`TRAIN_FIRST_VILLAGE`），之後每 800 米再遠 150 米（`TRAIN_VILLAGE_GAP`）；村名 `TRAIN_VILLAGES`（Holly Village、Pinecone Hollow、Frosty Falls…）。停站 → 🏘️ **Village Trading Post**：每次隨機 3 樣（`TRAIN_VILLAGE_ITEMS`，跟 `weight` 抽，已經有嘅皮膚／Trail 唔出），買完可以 🚂 Keep riding（Space）或者 🏠 Go home（H）；🍭 每到一條村同埋完場都即刻入袋。HUD：❤️、📏 距離、🍭、下一條村幾遠。測試：`game.winter.ride()`、`.jump(米)`、`.shop(i)`。
+  | 村莊交易（`TRAIN_TRADE_POOL`） | 🍭 | 出現機會（weight） |
+  |---|---|---|
+  | 🧝 Elf Ranger | 1,500 | 6 |
+  | 🎅 Santa（Legendary） | 3,000 | 5 |
+  | 🍪 Gingerbread Pup（Rare）／🐹 Elf Hamster（Epic）／🦊 Snow Fox（Legendary）／🦌 Festive Reindeer（Mythic） | 600／1,400／3,500／6,000 | 8／6／3／1.5 |
+  | 🎁 Random Pet Chest／👑 Royal Chest | 300／700 | 12／8 |
+  | 🎁 Present Shard／🌑 Eclipse／☄️ Meteoric／🔮 Halloween／😈 Demonic Shard | 1,000／1,200／900／600／1,500 | 6／4／4／4／4 |
+  | ⚡ +10% Speed／🧠 +10% IQ | 200 | 10 |
+  | 💰 Double Money 10 分鐘／🌟 全部 boost 10 分鐘 | 120／250 | 10／8 |
+  | 🌸 25 Snowy Petals | 180 | 8 |
+  | ❄️ **Frosty Trail**（新，Luck x6，`data/luck.js` `event: true`） | 2,500 | 3 |
+- 🎨 **Plot Skins**（Safety Zoo 閘口左邊「🎨 PLOT SKINS」牌，同右邊升級牌對稱；`src/plotSkins.js`、`src/plotSkinKit.js`、`src/plotSkinsWinter.js`、`src/plotSkinsIndex.js`，數值 `src/data/plotSkins.js`／`src/data/plotSkinRewards.js`）：淨係改外觀（圍欄 + 閘門柱 + 入面地板），位數／錢照跟升級等級。撳 E → 鏡頭飛去 Safety Zoo 正面即場預覽，◀ ▶／A D 轉款（鎖住嘅都睇到，有 🔒 + 價錢／點樣攞），Enter = 買／換，E／Close 返去。`state.plotSkinsOwned`、`state.plotSkinEquipped`（null = 升級樣）、`state.plotSkinRewardsSeen`。
+  | 皮膚 | 價錢 | 皮膚 | 價錢 |
+  |---|---|---|---|
+  | ⛄ Snowman | 750 🍭 | 🌲 Taiga | $500K |
+  | 🍭 Candy Cane | 1,000 🍭 | 💡 Festive Lights | 150 🌸 |
+  | 🎁 Present | 1,250 🍭 | 🧊 Ice Palace | 300 🌸 |
+  | 🍪 Gingerbread | 1,500 🍭 | （Aurora 留俾 Seasonal Shop） | |
+  - 📖 **Index 獎勵皮膚**（唔使撳攞，跟 `state.indexFound` 即時計，舊存檔一開就有）：完成一個生態區 Index → 🌳 Rainforest Revival（Deforestation）、🐠 Coral Reef（Ocean）、🐦 Bird Sanctuary、🐧 Penguin Floe（Arctic）、📦 Rescue Depot（Smuggler's）、💎 Crystal Mine（Mining）、🍄 Enchanted Grove（Kingdom）、🦣 Mammoth Tundra（Tundra）；全部動物 → 🧭 Nature's Wild Explorer；Special Pets：🎃 Pumpkin Patch（Halloween）、☄️ Meteor Crater、😈 Hellfire（Demonic + Witch Tower 蛋）、🤠 Wild West Ranch（Catch & Tame）、👑 Royal Treasury（Royal Chest + Winter Event 寵物）。未做：Index 面板每個生態區旁邊嘅「🎨 Reward」牌仔（暫時淨係喺 Plot Skins 揀嗰度見到「Complete the X Index」）。
+- 🧑 **3 款聖誕護林員皮膚會郁**（`src/rangerOutfits.js`）：🎆 2026 Ranger（「2026」金↔白發光、頭頂煙花、帽波波閃）、🎁 Present Ranger（頭頂蝴蝶結擺 + 彈、絲帶尾飄、3 個細禮物圍住轉）、🧝 Elf Ranger（帽尖金鈴叮噹 + 閃、尖帽跟腳步彈、鞋鈴擺、行路留低閃粉腳印）。企定同行路都郁；最低畫質冇粒子。
