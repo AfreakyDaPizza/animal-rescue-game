@@ -87,3 +87,4 @@
 
 ## 未決定
 - 其他設計問題列咗喺 `docs/plan.md`「要小朋友決定嘅嘢」。
+- 2026-11-29：Issue #25 🎮 玩家畫面 HUD v2（小朋友話 ugly）：新檔 `src/hud.css`（喺 index.html 最尾載入，蓋過 style/polish/startstyle/mobileui 嘅 HUD 樣；同 `panels.css` 一樣深藍磨砂玻璃 + Fredoka）。左下數值盒重排（Money 大格 + `#hud-mps` $/s、IQ／Speed 一行、細貨幣膠囊；數字 count-up 動畫、加錢飄 +$），📍 位置牌／Boost 牌跟 `--stats-h`（hud.js ResizeObserver 量），右上掣 = 圖案 + 細字 + 快捷鍵角標，左上 🎮 Controls 卡撳一下收埋（`animal-rescue-help-open`，第一次自動開 12 秒），快捷欄稀有度框（`--rc`），彈出字變膠囊 toast（幾個同時會排落去），大字公告有橫帶；冬天活動 `body.winter-event` 加雪頂。id／class 全部唔變。
