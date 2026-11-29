@@ -613,6 +613,90 @@ const PRESENT_MAT = {
   boxes: [0x2e7d32, 0x1e88e5, 0xd32f2f, 0x8e24aa].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.5 })),
 };
 
+// 🏔️ Tundra 用：積雪（扁扁圓嚿）、霜毛（尖錐）、雪地
+const tundraBlobGeo = new THREE.SphereGeometry(1, 10, 7);
+const tundraTuftGeo = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0);
+const TUNDRA_MAT = {
+  snow: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdff3ff, emissiveIntensity: 0.14, roughness: 0.9 }),
+  frost: new THREE.MeshStandardMaterial({ color: 0xeef8ff, emissive: 0xb3e5fc, emissiveIntensity: 0.35, roughness: 0.6 }),
+  ground: new THREE.MeshBasicMaterial({ color: 0xf2f9ff, map: tex('glow'), transparent: true, opacity: 0.75, depthWrite: false }),
+};
+// 用射線搵寵物真正嘅表面（模型自己座標）：top = 由上面射落嚟（積雪）、side = 由兩邊射入嚟（霜毛）、mouth = 前面最高嗰個位（呼氣）
+const _ray = new THREE.Raycaster();
+function surfaceHits(e) {
+  const model = e.model;
+  model.updateWorldMatrix(true, true);
+  const meshes = [];
+  model.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes.position) return;
+    for (let p = o; p && p !== model; p = p.parent) if (p.userData.isMutationAura || p.visible === false) return;
+    meshes.push(o);
+  });
+  const toW = (x, y, z) => model.localToWorld(V(x, y, z));
+  const toL = (v) => model.worldToLocal(v.clone());
+  const top = [];
+  const side = [];
+  const hw = e.width / 2;
+  const hd = e.depth / 2;
+  const N = 6;
+  let mouth = null;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const lx = e.c.x + ((i + 0.5) / N - 0.5) * hw * 1.7;
+    const lz = e.c.z + ((j + 0.5) / N - 0.5) * hd * 1.7;
+    const from = toW(lx, e.maxY + e.H, lz);
+    const to = toW(lx, e.minY, lz);
+    _ray.set(from, to.clone().sub(from).normalize());
+    _ray.far = from.distanceTo(to);
+    const hit = _ray.intersectObjects(meshes, false)[0];
+    if (!hit) continue;
+    const p = toL(hit.point);
+    if (p.y < e.minY + e.H * 0.35) continue; // 太低（腳）唔積雪
+    top.push({ x: p.x, y: p.y, z: p.z, k: 0.8 + ((i * 7 + j * 3) % 5) / 10, r: i + j });
+    if (!mouth || p.z < mouth.z - 0.05 * e.s || (Math.abs(p.z - mouth.z) < 0.05 * e.s && p.y > mouth.y)) mouth = { x: p.x, y: p.y, z: p.z };
+  }
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const ly = e.minY + e.H * (0.4 + j * 0.18);
+    const lz = e.c.z + ((i + 0.5) / 4 - 0.5) * hd * 1.6;
+    const from = toW(e.c.x + sd * (hw + e.s), ly, lz);
+    const to = toW(e.c.x, ly, lz);
+    _ray.set(from, to.clone().sub(from).normalize());
+    _ray.far = from.distanceTo(to);
+    const hit = _ray.intersectObjects(meshes, false)[0];
+    if (!hit) continue;
+    const p = toL(hit.point);
+    side.push({ x: p.x, y: p.y, z: p.z, rx: (i - 1.5) * 0.15, rz: -sd * (1.1 + j * 0.15) });
+  }
+  // 冇搵到（例如好細嘅寵物）：放返喺個框頂
+  if (!top.length) top.push({ x: e.c.x, y: e.maxY, z: e.c.z, k: 1, r: 0 });
+  mouth ??= { x: e.c.x, y: e.minY + e.H * 0.7, z: e.c.z - e.depth / 2 };
+  // 呼氣：由最前嗰點再前少少、向前
+  const m = { x: mouth.x, y: mouth.y - 0.08 * e.s, z: mouth.z - 0.12 * e.s, dx: 0, dz: -1 };
+  return { top: top.slice(0, 36), side: side.slice(0, 24), mouth: m };
+}
+
+// 🧊 Frozen 用：多面體冰殼（扁扁圓圓嘅寶石形）、稜線、冰柱、冰晶
+const frozenShellGeo = (() => {
+  // 寶石形：上下尖、中間一圈大面（似一嚿冰晶），面少啲稜線先清楚
+  const g = new THREE.CylinderGeometry(0.92, 1, 1.1, 7, 1);
+  const top = new THREE.ConeGeometry(0.92, 0.6, 7).translate(0, 0.85, 0);
+  const bot = new THREE.ConeGeometry(1, 0.45, 7).rotateX(Math.PI).translate(0, -0.775, 0);
+  const merged = mergeGeometries([g.toNonIndexed(), top.toNonIndexed(), bot.toNonIndexed()]);
+  merged.deleteAttribute('uv');
+  merged.scale(1, 0.85, 1);
+  return merged;
+})();
+frozenShellGeo.computeVertexNormals();
+const frozenEdgeGeo = new THREE.EdgesGeometry(frozenShellGeo, 20);
+const frozenIcicleGeo = new THREE.ConeGeometry(1, 1, 6).rotateX(Math.PI).translate(0, -0.5, 0);
+const frozenSpikeGeo = new THREE.OctahedronGeometry(1, 0).scale(1, 1, 1).translate(0, 0.6, 0);
+const FROZEN_MAT = {
+  shell: new THREE.MeshStandardMaterial({ color: 0xc8f0ff, emissive: 0x29b6f6, emissiveIntensity: 0.3, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, flatShading: true }),
+  edge: additiveBasic({ color: 0x80e5ff, opacity: 0.6 }),
+  ice: new THREE.MeshStandardMaterial({ color: 0xd6f5ff, emissive: 0x4fc3f7, emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.85, flatShading: true }),
+  crystal: new THREE.MeshStandardMaterial({ color: 0x9be7ff, emissive: 0x00b0ff, emissiveIntensity: 1.0, roughness: 0.15, flatShading: true }),
+  ground: additiveBasic({ color: 0x4fc3f7, map: tex('glow'), opacity: 0.5 }),
+};
+
 // 👽 Alien 用嘅形狀同物料
 const alienSaucerGeo = new THREE.SphereGeometry(1, 20, 10);
 const alienRimGeo = new THREE.TorusGeometry(0.98, 0.07, 6, 28);
@@ -1303,6 +1387,149 @@ const BUILD = {
           sparks.alpha[i] = Math.sin(Math.PI * u) * 0.9;
         }
         flush(sparks, n);
+      },
+    };
+  },
+  // 🏔️ TUNDRA（Issue #25 Seasonal Shop）：好似喺暴風雪行咗一日 —— 背脊／頭頂積住一嚿嚿雪（跟住寵物真正嘅形，用射線搵表面）
+  // + 兩邊白色霜毛（尖尖一撮撮）+ 慢慢飄落嘅雪花 + 前面呼白氣 + 腳下一圈雪地
+  tundra(e) {
+    const hits = surfaceHits(e);
+    const blobs = instanced(e, tundraBlobGeo, TUNDRA_MAT.snow, Math.max(1, hits.top.length));
+    const tufts = instanced(e, tundraTuftGeo, TUNDRA_MAT.frost, Math.max(1, hits.side.length));
+    hits.top.forEach((h, i) => setInst(blobs, i, h.x, h.y, h.z, 0, h.r * 3, 0, h.k * e.s * 0.2, h.k * e.s * 0.11, h.k * e.s * 0.18));
+    hits.side.forEach((h, i) => setInst(tufts, i, h.x, h.y, h.z, h.rx, 0, h.rz, e.s * 0.06, e.s * 0.2, e.s * 0.06));
+    blobs.count = hits.top.length;
+    tufts.count = hits.side.length;
+    blobs.instanceMatrix.needsUpdate = tufts.instanceMatrix.needsUpdate = true;
+    const ground = new THREE.Mesh(unitPlane, TUNDRA_MAT.ground);
+    ground.position.set(e.c.x, e.minY + (0.015 + e.layer * 0.008) * e.s, e.c.z);
+    ground.scale.setScalar(e.R * 2.6);
+    ground.renderOrder = 1;
+    const flakes = cloud(e, 26, 'star', true, { colors: pal(0xffffff, 0xe1f5fe, 0xb3e5fc) });
+    const breath = cloud(e, 8, 'smoke', false, { colors: pal(0xf5fbff, 0xe3f2fd) });
+    e.g.add(ground, blobs, tufts, flakes.pts, breath.pts);
+    const born = { t: null };
+    const mouth = hits.mouth;
+    return {
+      anchor: flakes.pts,
+      secondary: [breath.pts],
+      update(t, mul) {
+        if (born.t == null && t > 0) born.t = t;
+        const pop = born.t == null ? 0.001 : popIn(t - born.t);
+        blobs.scale.setScalar(1);
+        blobs.visible = tufts.visible = pop > 0.05;
+        TUNDRA_MAT.snow.emissiveIntensity = 0.12 + 0.05 * Math.sin(t * 2);
+        // 雪花：圍住隻寵物慢慢搖落嚟
+        const n = cnt(26, mul);
+        const S = flakes.seeds;
+        for (let i = 0; i < n; i++) {
+          const u = fract(t * (0.08 + S[i * 4 + 1] * 0.08) + S[i * 4 + 2]);
+          const a = S[i * 4] * TAU + t * 0.2;
+          const r = e.R * (0.45 + S[i * 4 + 3] * 0.9);
+          flakes.pos[i * 3] = e.c.x + Math.cos(a) * r + Math.sin(t * 1.3 + i) * 0.08 * e.s;
+          flakes.pos[i * 3 + 1] = e.maxY + e.H * 0.5 - u * (e.H * 1.5);
+          flakes.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r;
+          flakes.size[i] = (0.1 + S[i * 4 + 3] * 0.08) * e.s;
+          flakes.alpha[i] = Math.sin(Math.PI * u) * 0.95;
+        }
+        flush(flakes, n);
+        // 呼白氣：每 2.6 秒一啖
+        const B = breath.seeds;
+        for (let i = 0; i < 8; i++) {
+          const u = fract(t / 2.6 + e.seed) * 2.6 - i * 0.07;
+          const k = u / 1.3;
+          const on = k > 0 && k < 1;
+          breath.pos[i * 3] = mouth.x + (B[i * 4] - 0.5) * 0.15 * e.s + mouth.dx * k * 0.5 * e.s;
+          breath.pos[i * 3 + 1] = mouth.y + k * 0.25 * e.s;
+          breath.pos[i * 3 + 2] = mouth.z + mouth.dz * k * 0.6 * e.s;
+          breath.size[i] = (0.12 + k * 0.35) * e.s;
+          breath.alpha[i] = on ? 0.55 * Math.sin(Math.PI * k) : 0;
+        }
+        flush(breath, 8);
+        ground.material.opacity = 0.75;
+        void pop;
+      },
+    };
+  },
+  // 🧊 FROZEN（Issue #25 Seasonal Shop）：成隻凍咗喺一嚿發光冰晶入面 —— 多面體冰殼（半透明 + 發光稜線、會閃）
+  // + 冰殼底吊住冰柱 + 腳下一圈尖尖冰晶 + 冷霧 + 冰面上一閃一閃嘅光點
+  frozen(e) {
+    const hx = Math.max(e.width * 0.62, 0.25 * e.s);
+    const hz = Math.max(e.depth * 0.62, 0.25 * e.s);
+    const hy = Math.max(e.H * 0.6, 0.25 * e.s);
+    const shell = new THREE.Group();
+    shell.position.set(e.c.x, e.minY + hy * 0.92, e.c.z);
+    const body = new THREE.Mesh(frozenShellGeo, FROZEN_MAT.shell);
+    const edges = new THREE.LineSegments(frozenEdgeGeo, FROZEN_MAT.edge);
+    body.renderOrder = 4;
+    edges.renderOrder = 5;
+    shell.add(body, edges);
+    shell.scale.set(hx, hy, hz);
+    shell.rotation.y = e.seed * TAU;
+    // 冰柱（殼嘅下半圈）+ 腳下冰晶（向外斜）
+    const icicles = instanced(e, frozenIcicleGeo, FROZEN_MAT.ice, 10);
+    const spikes = instanced(e, frozenSpikeGeo, FROZEN_MAT.crystal, 9);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + e.seed;
+      const l = 0.18 + ((i * 37) % 10) / 10 * 0.2;
+      setInst(icicles, i, e.c.x + Math.cos(a) * hx * 0.86, e.minY + hy * 0.55, e.c.z + Math.sin(a) * hz * 0.86, 0, 0, 0, e.s * 0.06, e.s * l, e.s * 0.06);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + e.seed * 2 + 0.3;
+      const k = 0.7 + ((i * 53) % 10) / 20;
+      const tilt = 0.45 + ((i * 29) % 10) / 40;
+      setInst(spikes, i, e.c.x + Math.cos(a) * hx * 1.05, e.minY, e.c.z + Math.sin(a) * hz * 1.05, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt, e.s * 0.1 * k, e.s * 0.42 * k, e.s * 0.1 * k, 'ZXY');
+    }
+    icicles.instanceMatrix.needsUpdate = spikes.instanceMatrix.needsUpdate = true;
+    const ground = new THREE.Mesh(unitPlane, FROZEN_MAT.ground);
+    ground.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
+    ground.scale.setScalar(e.R * 2.8);
+    ground.renderOrder = 1;
+    const mist = cloud(e, 14, 'smoke', false, { colors: pal(0xe1f5fe, 0xb3e5fc) });
+    const glints = cloud(e, 16, 'star', true, { colors: pal(0xffffff, 0x80d8ff, 0x40c4ff) });
+    e.g.add(ground, shell, icicles, spikes, mist.pts, glints.pts);
+    const born = { t: null };
+    return {
+      anchor: glints.pts,
+      secondary: [mist.pts, spikes],
+      update(t, mul) {
+        if (born.t == null && t > 0) born.t = t;
+        const pop = born.t == null ? 0.001 : popIn(t - born.t);
+        shell.scale.set(hx * pop, hy * pop, hz * pop);
+        // 冰殼閃：稜線同發光一齊慢慢呼吸 + 一條光由下掃上去
+        const sweep = fract(t * 0.35 + e.seed);
+        FROZEN_MAT.edge.opacity = 0.45 + 0.2 * Math.sin(t * 2.2);
+        FROZEN_MAT.shell.emissiveIntensity = 0.25 + 0.15 * Math.sin(t * 2.2) + (sweep > 0.85 ? 0.35 * Math.sin(((sweep - 0.85) / 0.15) * Math.PI) : 0);
+        FROZEN_MAT.crystal.emissiveIntensity = 0.9 + 0.4 * Math.sin(t * 3);
+        // 冷霧：喺腳下慢慢散開
+        const n = cnt(14, mul);
+        const M2 = mist.seeds;
+        for (let i = 0; i < n; i++) {
+          const u = fract(t * 0.12 + M2[i * 4 + 2]);
+          const a = M2[i * 4] * TAU + t * 0.1;
+          const r = e.R * (0.6 + u * 0.9);
+          mist.pos[i * 3] = e.c.x + Math.cos(a) * r;
+          mist.pos[i * 3 + 1] = e.minY + (0.05 + u * 0.25) * e.s;
+          mist.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r;
+          mist.size[i] = (0.5 + u * 0.6) * e.s;
+          mist.alpha[i] = 0.35 * Math.sin(Math.PI * u);
+        }
+        flush(mist, n);
+        // 冰面光點
+        const g2 = cnt(16, mul);
+        const G2 = glints.seeds;
+        for (let i = 0; i < g2; i++) {
+          const u = fract(t * (0.5 + G2[i * 4 + 1] * 0.5) + G2[i * 4 + 2]);
+          const a = G2[i * 4] * TAU;
+          const v = (G2[i * 4 + 3] - 0.5) * 1.6;
+          const ring = Math.sqrt(Math.max(0, 1 - v * v * 0.6));
+          glints.pos[i * 3] = shell.position.x + Math.cos(a) * hx * ring * pop;
+          glints.pos[i * 3 + 1] = shell.position.y + v * hy * pop;
+          glints.pos[i * 3 + 2] = shell.position.z + Math.sin(a) * hz * ring * pop;
+          glints.size[i] = 0.16 * e.s;
+          glints.alpha[i] = Math.max(0, Math.sin(Math.PI * u)) ** 3;
+        }
+        flush(glints, g2);
       },
     };
   },

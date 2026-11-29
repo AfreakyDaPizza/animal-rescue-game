@@ -586,7 +586,7 @@ function shopHtml() {
         : action === 'ranger' && RANGER_SKINS[i]?.meteor ? '<span class="tag">☄️ Meteoric Shop 💎</span>' // 🌠 用 Meteor Crystals 先買得
         : action === 'ranger' && RANGER_SKINS[i]?.tower ? '<span class="tag">🧙 Witch Tower prize</span>' // 😈 Witch Tower 先攞得
         : action === 'ranger' && RANGER_SKINS[i]?.tame ? '<span class="tag">🤠 Special\'s Stall</span>' // 🧢 Tamer：⭐ Special's Stall 用 Tame Tokens 買（Issue #16）
-        : action === 'ranger' && RANGER_SKINS[i]?.winter ? `<span class="tag">${RANGER_SKINS[i].where}</span>` // 🎄 Winter Event 皮膚（Issue #25）
+        : action === 'ranger' && (RANGER_SKINS[i]?.winter || RANGER_SKINS[i]?.season) ? `<span class="tag">${RANGER_SKINS[i].where}</span>` // 🎄 Winter Event／❄️ Seasonal Shop 皮膚（Issue #25）
         : `<button data-shop="${action}-buy" data-i="${i}" ${state.tokens < cost ? 'disabled' : ''}>Buy 🎟️ ${cost}</button>`}
     </div>`;
   if (shopTab === 'ranger') {

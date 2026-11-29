@@ -145,6 +145,7 @@ export function applyTier(station, level = state[station.levelKey]) {
   station.stageGlow.color.setHex(tier.glow || 0x90a4ae);
   station.stageGlow.emissive.setHex(tier.glow || 0x000000);
   station.tierLabel.userData.setLines([{ text: `★ ${tier.name} ★`, color: `#${new THREE.Color(tier.glow || 0xffffff).getHexString()}` }]);
+  station.onTier?.(station); // ❄️ Issue #25 Frozen Treadmill skin（seasonCosmetics.js）：升級後再鋪返冰
 }
 
 // 地上光圈 + 閃粉 + 每級獨有嘅裝飾
@@ -1609,6 +1610,7 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
   // 🛸 Futuristic 有自己一套未來感圍欄 → 收埋原本嘅木圍欄（焊埋咗，靠材質 visible）
   const ownFence = skin.deco === 'future';
   for (const m of [hub.plot.wood, hub.plot.trim, hub.plot.gem]) m.visible = !ownFence;
+  hub.plot.onSkin?.(skin); // ❄️ Issue #25 Aurora Plot skin（seasonCosmetics.js）：升級地塊後再鋪返冰地
   return skin;
 }
 
