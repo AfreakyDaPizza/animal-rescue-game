@@ -373,7 +373,7 @@ function safetyHtml() {
   }
   const when = (t) => (t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'a while ago');
   const autos = autoBackups();
-  const autoRows = autos.map((a) => `<tr><td>🕒 <b>${when(a.at)}</b></td><td>💰 $${short(a.money)} · 🐾 ${a.pets} pets · 🦏 ${a.rescued} rescued</td><td>${confirmButton(`auto:${a.at}`, 'Go back to this')}</td></tr>`).join('');
+  const autoRows = autos.map((a) => `<tr><td>${a.label ? `🧹 <b>${a.label}</b><br>` : ''}🕒 <b>${when(a.at)}</b></td><td>💰 $${short(a.money)} · 🐾 ${a.pets} pets · 🦏 ${a.rescued} rescued</td><td>${confirmButton(`auto:${a.at}`, 'Go back to this')}</td></tr>`).join('');
   return `${section('💾 Autosaves', autos.length ? `<div class="admin-table"><table>${autoRows}</table></div>` : '<p class="hint">No autosaves yet. The game keeps one every 10 minutes (the last 5).</p>', 'Your game saves by itself every second. If something went wrong, pick a time to go back to. Your game right now is kept as an autosave too, so you can come back.')}
     ${section('🕰️ Save from before the Control Panel', `<p>Before your <b>first</b> change here, the game kept a copy of your save from <b>${when(backupAt)}</b>.</p>
     <p class="hint">⚠️ Going back to it <b>throws away everything you got since then</b> (pets, money, everything)!</p>

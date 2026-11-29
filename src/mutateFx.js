@@ -237,7 +237,7 @@ function buildPet(pet, before) {
   const holder = new THREE.Group(); // 轉、放大縮細用
   holder.add(body);
   holder.updateMatrixWorld(true);
-  for (const m of before) addFireAura(body, m);
+  for (const m of before) addFireAura(body, m, { force: true });
   // 發光：每件自己一份物料（唔好改到地塊上面嘅寵物共用嘅物料）
   const glows = [];
   body.traverse((o) => {
@@ -346,7 +346,7 @@ export function playMutationFx({ pet, kind, gearType = null, before = [], onDone
   const reveal = () => {
     revealDone = true;
     spinEnd = Math.ceil(spin / (PI * 2)) * PI * 2 + PI * 2; // 再轉一個圈，停喺正面
-    if (pb) addFireAura(pb.body, kind);
+    if (pb) addFireAura(pb.body, kind, { force: true });
     flash();
     shake = 0.25;
     parts.burst(isTime ? 120 : 150, target.clone().setY(0.2), isTime ? ['#ffd54f', '#fff59d', '#18ffff', '#ffffff', '#ff80ab'] : palette, { speed: 5.5, life: 1.4, up: 1.2, gravity: -1.5 });

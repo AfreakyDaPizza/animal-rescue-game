@@ -386,3 +386,16 @@ src/data/questions.js ← 野生動物問題
 - 開關：`TUNDRA_ON`（`balance.js`）= false 就收埋雪原（王國後牆照拆咗、但雪原唔見；寵物照留）。
 - 測試：`game.tundra.go()`（直接去雪原）、`game.tundra.spawn('Glaciernorath')`、`game.tundra.secret`；控制面板 Teleport「8. Winter Tundra」。
 - 要小朋友答：每隻寵物每秒賺幾多（上面係我哋揀）；Fusion 喺秘密房入面點玩；雪原 Boss 追到王國閘門為止 OK 嗎。
+
+### Issue #25 續：新 Stats／Index、Reset Progress、Hide Mutations、每個地方唔同音樂（2026-11-29）
+- 小朋友：「Stats UI 同 Index UI very ugly」、「首歌 soo annoying」。
+- 📋 **My Stats**（P，`src/statsPanel.js`，樣式 `src/panels.css`）：深藍磨砂玻璃（同 HUD／3D 睇圖一樣）。上面護林員卡（皮膚相、名、救咗幾多、Index 進度條）→ 彩色數值卡（💰 Money、💵 $/sec、⚡ Speed、🧠 IQ、🦘 Jump、🎟️ Tokens，有先顯示 🤠／🌽／💀／☠️／🍬／💎）→ 🏋️ 訓練（Treadmill／Student Table／Happy Machines 等級條）→ 🐾 最賺錢 8 隻寵物（稀有度色邊、變異標籤）→ 💗 5 部機（倒數每秒更新）→ 👹 Bosses（✅ = Speed 同 IQ 都夠）→ ⚙️ Settings → 🧹 Reset Progress。手機（400px 闊）兩欄。
+- 📖 **Animal Index**（I，`src/indexPanel.js`）：分頁有圖案 + 進度（7/58）；上面進度圈 + 每個生態區快捷掣（撳就跳去嗰區）；每區彩色頭（獎金、進度條、✅ Complete）；卡嘅框 = 稀有度顏色（特別寵物用自己稀有度；普通動物用「你擁有最好嗰隻」，未有就灰色；Legendary 以上發光，Mythic／Eternal 框會流動）；有幾多隻（×2）、IUCN 狀態色標、重量、知識（3 行）；未搵到 = 黑影 + 🔒。撳搵到咗嘅照樣開 3D 睇圖（`src/indexViewer.js`）。Treadmills／Tables／Machines 分頁：大相、Lv 標籤、未解鎖灰色 + 🔒、而家用緊嗰款「⭐ YOU HAVE THIS」。
+- 🎒 **Inventory**（` 掣，`src/inventory.js`）：同 Stats／Index 一樣嘅深藍玻璃樣；分頁有圖案 + 數量；卡框 = 稀有度顏色（Gear 用自己顏色）、左上角金色快捷欄號碼、右上角 🌿 Safety Zoo／🎒 背包／💗 等繁殖機、變異標籤、重量同 $/s；Gear 卡有 ×數量同紫色 Use 掣。拖去快捷欄、撳卡再撳格、Shard 變異、開寶箱全部照舊。
+- 🧹 **Reset Progress**（Stats 最底，`src/resetProgress.js`）：問兩次（面板入面，唔用 `window.confirm`；第二次個「YES」等 1.5 秒先撳得、位置唔同，唔會 double-click 誤撳）→ `backupNow('Before Reset Progress')` 加入自動備份（`keep: true`，唔會俾新備份擠走，最多留 2 份；控制面板 🛟 Safety 揀得返）→ `wipeSave({ device })` 換全新存檔（`savedAt` = 而家）→ 有登入就即刻 `uploadSave(true)`，雲端都係新嗰份（冇網都唔怕：本機 savedAt 最新，下次會蓋過雲端）→ 重新載入（播返開場）。順手修：返去自動備份而家會將 `savedAt` 改做而家，唔會俾雲端舊嗰份蓋返。
+- ✨ **Hide Mutations**（Settings「Mutation Effects」開關，`setMutationFxHidden` 喺 `src/fireAura.js`，存 `animal-rescue-hide-mutations`）：收埋所有變異特效（光環、粒子、搖搖眼、牛仔帽…），寵物照樣有變異、照樣賺錢；Index 3D 睇圖同變異動畫照顯示（`addFireAura(..., { force: true })`）。
+- 🎵 **音樂 v2**（`src/sound.js`）：每個地方一首（`TRACKS`；揀歌喺 `main.js` 嘅 `musicFor`）：Hub 輕鬆（F 大調鋼琴 + 長笛）、Hub 夜晚搖籃曲、❄️ 雪原冰冷鐘琴 + 風聲、🎃 Halloween／👻 Ghost World（保留小朋友 10 月要嘅恐怖歌）、🔥 Hell／Witch Castle／Witch Tower 黑暗（低 drone、合唱、大鼓、敲鐘）、⚔️ Boss 快歌、每個生態區自己一首（森林、海洋 + 秘密沙灘、雀鳥、北極、走私者、礦山、王國）、實驗室、Gym、🤠 牛仔（口哨 + 馬蹄）。轉地方 **crossfade**（2–3 秒；Boss 即刻），邊界行嚟行去唔會不停轉（等 0.7 秒）。
+  - 唔再好重複：旋律由 2 小節動機砌成 8 小節樂句（重複、跟和弦移位、尾段收返主音），一首歌有 A／B／C 段（C 冇旋律俾隻耳休息），成首 2–3 分鐘；播完一輪 A 段保留、其他段重新作過 + 加花 + 和聲。殘響 + 壓縮器，全部細聲柔和啲。
+  - 🎄 **12 月 1–31 號** Hub（日夜）播聖誕歌：**Jingle Bells**（1857）同 **Deck the Halls**（古老威爾斯民歌），兩首都係公共領域；鐘琴 + 鋼片琴 + 雪橇鈴 + 撥弦低音，第二次播有和聲。冇用任何有版權嘅歌。
+  - ⚙️ Settings：🎵 Music 開關、🔉 Music Volume（拉桿，`animal-rescue-music-volume`／`animal-rescue-music-muted`）、🔊 All Sounds（同 N 掣一樣）。
+  - 測試：`game.music.force('christmas')`（`force(null)` 變返自動）、`game.music.debug()`。

@@ -156,18 +156,49 @@ function autoBackup(json) {
   // 新開嘅空存檔唔使備份（免得將有料嘅備份擠走）
   if (!(state.pets?.length || state.money > 0 || state.rescued > 0)) return;
   list.unshift({ at: Date.now(), money: state.money || 0, pets: state.pets?.length || 0, rescued: state.rescued || 0, json });
-  while (list.length > AUTO_KEEP) list.pop();
-  try {
-    localStorage.setItem(AUTO_KEY, JSON.stringify(list));
-  } catch {
-    // 冇位就少留一份
-    list.pop();
+  writeBackups(list);
+}
+// 普通備份留 AUTO_KEEP 份；「Reset 之前」嗰啲（keep: true）另外最多留 2 份，唔會俾新備份擠走
+function trimBackups(list) {
+  const normal = list.filter((x) => !x.keep).slice(0, AUTO_KEEP);
+  const kept = list.filter((x) => x.keep).slice(0, 2);
+  return [...normal, ...kept].sort((a, b) => b.at - a.at);
+}
+function writeBackups(list) {
+  list = trimBackups(list);
+  for (;;) {
     try {
       localStorage.setItem(AUTO_KEY, JSON.stringify(list));
+      return true;
     } catch {
-      // 算數
+      // 冇位就少留一份（先掉最舊嘅普通備份）
+      const i = list.map((x) => !x.keep).lastIndexOf(true);
+      if (list.length <= 1) return false;
+      list.splice(i >= 0 ? i : list.length - 1, 1);
     }
   }
+}
+// 🧹 Reset Progress（Issue #25）：即刻將而家嘅存檔加入自動備份（控制面板 Safety 揀得返），label 顯示喺嗰度
+export function backupNow(label = '') {
+  const list = autoBackups();
+  list.unshift({ at: Date.now(), money: state.money || 0, pets: state.pets?.length || 0, rescued: state.rescued || 0, json: JSON.stringify(state), label, keep: true });
+  return writeBackups(list);
+}
+// 🧹 清走存檔：換一份全新（keep = 要留低嘅設定，例如 device），之後唔再存（就嚟重新載入）
+// savedAt = 而家 → 帳號系統（account.js）會當呢份係最新，唔會攞返雲端舊嗰份
+export function wipeSave(keep = {}) {
+  frozen = true;
+  const fresh = JSON.stringify({ ...keep, savedAt: Date.now() });
+  try {
+    localStorage.setItem(SAVE_KEY, fresh);
+  } catch {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 // 揀一份自動備份返去（覆蓋而家嘅存檔；返去之前先將而家嘅加入備份，唔會再唔見）
 export function restoreAutoBackup(at) {
@@ -175,9 +206,17 @@ export function restoreAutoBackup(at) {
   if (!b) return false;
   const list = autoBackups();
   list.unshift({ at: Date.now(), money: state.money || 0, pets: state.pets?.length || 0, rescued: state.rescued || 0, json: JSON.stringify(state) });
+  let json = b.json;
   try {
-    localStorage.setItem(AUTO_KEY, JSON.stringify(list.slice(0, AUTO_KEEP + 1)));
-    localStorage.setItem(SAVE_KEY, b.json);
+    const data = JSON.parse(json);
+    data.savedAt = Date.now(); // 帳號系統：返去嘅呢份要當最新（唔係會俾雲端嗰份蓋返）
+    json = JSON.stringify(data);
+  } catch {
+    // 照用原本嗰份
+  }
+  try {
+    writeBackups(list);
+    localStorage.setItem(SAVE_KEY, json);
   } catch {
     return false;
   }

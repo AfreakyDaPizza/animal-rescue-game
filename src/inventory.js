@@ -11,7 +11,7 @@ import { short as fmt } from './format.js';
 import { ANIMALS, findAnimal, kgOf, formatKg, itemMoney, sizeText, mutationInfo, mutationList, applyMutation } from './data/animals.js';
 import { rarityInfo } from './data/balance.js';
 import { GEARS, gearInfo, gearStacks, takeGear, isChestGear, isToolGear } from './data/gears.js';
-import { extraPanels, panelKind, mutationTags, hotbarItems, hotbarToolCount, assignHotbar, clearHotbar, hotbarHooks, uidOf, popup, announce, selectSlot } from './hud.js';
+import { extraPanels, panelKind, hotbarItems, hotbarToolCount, assignHotbar, clearHotbar, hotbarHooks, uidOf, popup, announce, selectSlot } from './hud.js';
 import { petPic } from './animalPics.js';
 import { gearPic, gearIcon } from './gearArt.js'; // 💎 Shard 圖示
 import { playMutationFx, playSaddleFx } from './mutateFx.js'; // ✨ 變異動畫（小朋友 2026-11-03）；🐎 放馬鞍動畫（Issue #16）
@@ -51,6 +51,10 @@ function sparks(color) {
   return `<div class="inv-sparks">${Array.from({ length: 14 }, (_, i) => `<span style="--a:${(i / 14) * 360}deg;--c:${color}">✦</span>`).join('')}</div>`;
 }
 
+// 🎒 背包 v2（Issue #25，小朋友 2026-11-29：同新 Stats／Index 一樣靚）：深藍玻璃、框 = 稀有度顏色、快捷欄號碼、變異標籤
+const RARITY_RANK = (name) => ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Eternal'].indexOf(name || 'Common');
+const mutChips = (p) => mutationList(p).map((m) => `<span class="inv-mut" style="--m:${mutationInfo(m).color}" title="${mutationInfo(m).name} x${mutationInfo(m).money}">${mutationInfo(m).emoji} ${mutationInfo(m).name}</span>`).join('');
+
 function animalCard(e) {
   const p = e.item;
   const r = rarityInfo(p.rarity);
@@ -58,15 +62,17 @@ function animalCard(e) {
   const g = mutateWith && gearInfo(mutateWith);
   const canMutate = g && e.kind === 'pet' && g.canUse(p);
   const draggable = !mutateWith && !e.onPlot;
-  const where = e.kind === 'rescued' ? '🎒 Rescued - needs a Happy Machine' : e.onPlot ? '🌿 In your Safety Zoo' : '🎒 In your backpack';
-  const cls = ['card-animal', 'inv-card', e.onPlot ? 'equipped' : '', draggable ? 'inv-drag' : '', picked === e.key ? 'inv-picked' : '', g ? (canMutate ? 'inv-can-mutate' : 'inv-no-mutate') : '', burst?.pet === p ? 'inv-burst' : ''].join(' ');
-  return `<div class="${cls}" data-key="${e.key}" style="border-color:${r.color}">
+  const where = e.kind === 'rescued' ? '💗 Rescued - needs a Happy Machine' : e.onPlot ? '🌿 In your Safety Zoo' : '🎒 In your backpack';
+  const cls = ['inv-card', 'inv-item', e.onPlot ? 'equipped' : '', draggable ? 'inv-drag' : '', picked === e.key ? 'inv-picked' : '', g ? (canMutate ? 'inv-can-mutate' : 'inv-no-mutate') : '', burst?.pet === p ? 'inv-burst' : '', RARITY_RANK(p.rarity) >= 3 ? 'shiny' : ''].join(' ');
+  return `<div class="${cls}" data-key="${e.key}" style="--rc:${r.color}" title="${where}">
     ${burst?.pet === p ? sparks(burst.color) : ''}
     ${slot !== null ? `<span class="inv-slot-num" title="In hotbar slot ${slot}">${slot}</span>` : ''}
-    ${petPic(p.name, { rarity: p.rarity })}<b>${p.flipped ? '🙃 ' : ''}${p.name}</b>
-    <small style="color:${rarityColor(r)}">${r.name}${sizeText(p.sizeMul) ? ` · ${sizeText(p.sizeMul)}` : ''}</small>${mutationTags(p)}
-    <span class="kg">⚖️ ${formatKg(kgOf(p))} · 💰 $${fmt(itemMoney(p))}/s</span><p>${where}</p>
-    ${g ? `<div class="card-buttons"><button data-inv="mutate" ${canMutate ? '' : 'disabled'}>${canMutate ? (g.ride ? '🐎 Saddle up!' : `${gearInfo(mutateWith).emoji} Mutate!`) : e.kind === 'pet' ? (g.ride ? '🐎 Has a saddle' : 'Already has it') : 'Not a pet yet'}</button></div>` : ''}
+    <span class="inv-where-badge" title="${where}">${e.onPlot ? '🌿' : e.kind === 'rescued' ? '💗' : '🎒'}</span>
+    <div class="inv-pic">${petPic(p.name, { rarity: p.rarity })}</div>
+    <b class="inv-name">${p.flipped ? '🙃 ' : ''}${p.name}</b>
+    <div class="inv-tags"><span class="inv-rar">${r.name}</span>${sizeText(p.sizeMul) ? `<span class="inv-mut" style="--m:#ff9100">${sizeText(p.sizeMul)}</span>` : ''}${p.rideable ? '<span class="inv-mut" style="--m:#ffb74d">🐎 Saddle</span>' : ''}${mutChips(p)}</div>
+    <div class="inv-stats"><span>⚖️ ${formatKg(kgOf(p))}</span><b class="inv-money">$${fmt(itemMoney(p))}<small>/s</small></b></div>
+    ${g ? `<button class="inv-btn ${canMutate ? 'go' : ''}" data-inv="mutate" ${canMutate ? '' : 'disabled'}>${canMutate ? (g.ride ? '🐎 Saddle up!' : `${gearInfo(mutateWith).emoji} Mutate!`) : e.kind === 'pet' ? (g.ride ? '🐎 Has a saddle' : 'Already has it') : 'Not a pet yet'}</button>` : ''}
   </div>`;
 }
 
@@ -74,12 +80,14 @@ function gearCard({ type, count }) {
   const g = gearInfo(type);
   const key = `gear:${type}`;
   const slot = slotOf(key);
-  return `<div class="card-animal inv-card inv-drag inv-gear ${picked === key ? 'inv-picked' : ''}" data-key="${key}" style="border-color:${g.color}">
-    ${slot !== null ? `<span class="inv-slot-num">${slot}</span>` : ''}
-    ${gearPic(type)}<b>${g.name}</b>
-    <small style="color:${g.color}">${g.rarity} Gear · x${count}</small>
-    <p>${g.desc()}</p><p class="inv-where">${g.where || ''}</p>
-    <div class="card-buttons"><button data-inv="use" data-type="${type}">${g.chest ? '🧰 Open' : g.tool ? '✋ Hold it' : g.ride ? '🐎 Use' : '✨ Use'}</button></div>
+  return `<div class="inv-card inv-item inv-drag inv-gear ${picked === key ? 'inv-picked' : ''}" data-key="${key}" style="--rc:${g.color}">
+    ${slot !== null ? `<span class="inv-slot-num" title="In hotbar slot ${slot}">${slot}</span>` : ''}
+    <span class="inv-count">×${count}</span>
+    <div class="inv-pic">${gearPic(type)}</div>
+    <b class="inv-name">${g.name}</b>
+    <div class="inv-tags"><span class="inv-rar">${g.rarity} Gear</span></div>
+    <p class="inv-desc">${g.desc()}</p>${g.where ? `<p class="inv-where">${g.where}</p>` : ''}
+    <button class="inv-btn go" data-inv="use" data-type="${type}">${g.chest ? '🧰 Open' : g.tool ? '✋ Hold it' : g.ride ? '🐎 Use' : '✨ Use'}</button>
   </div>`;
 }
 
@@ -88,27 +96,27 @@ function inventoryHtml() {
   const endangered = petEntries(true);
   const stacks = gearStacks();
   if (mutateWith && tab === 'gears') tab = 'animals';
-  const tabBtn = (id, label, n) => `<button data-inv-tab="${id}" class="${tab === id ? 'active' : ''}">${label} (${n})</button>`;
-  const tabs = `<div class="tabs">${tabBtn('animals', '🐉 Animals', animals.length)}${tabBtn('endangered', '🐼 Endangered Animals', endangered.length)}${mutateWith ? '' : tabBtn('gears', '⚙️ Gears', stacks.reduce((n, s) => n + s.count, 0))}</div>`;
+  const tabBtn = (id, icon, label, n) => `<button data-inv-tab="${id}" class="${tab === id ? 'active' : ''}"><span class="ix-tab-ico">${icon}</span><span class="ix-tab-lbl">${label}</span><small>${n}</small></button>`;
+  const tabs = `<nav class="ix-tabs inv-tabs">${tabBtn('animals', '🐉', 'Animals', animals.length)}${tabBtn('endangered', '🐼', 'Endangered<span class="inv-wide"> Animals</span>', endangered.length)}${mutateWith ? '' : tabBtn('gears', '⚙️', 'Gears', stacks.reduce((n, s) => n + s.count, 0))}</nav>`;
   const g = mutateWith && gearInfo(mutateWith);
   const pickedName = picked && (picked.startsWith('gear:') ? gearInfo(picked.slice(5)).name : [...animals, ...endangered].find((e) => e.key === picked)?.item.name);
   const hint = win
-    ? `<div class="inv-banner inv-win" style="border-color:${win.color};--c:${win.color}">${win.text}</div>`
+    ? `<div class="inv-banner inv-win" style="--c:${win.color}">${win.text}</div>`
     : g
-    ? `<div class="inv-banner inv-mutate-banner" style="border-color:${g.color}">${gearIcon(mutateWith, 'inv-banner-icon')} <b>Using a ${g.name}!</b> ${g.ride ? 'Pick a pet to put a saddle on 🐎' : 'Pick a pet to mutate.'} <button data-inv="cancel" class="grey">Cancel</button></div>`
+    ? `<div class="inv-banner inv-mutate-banner" style="--c:${g.color}">${gearIcon(mutateWith, 'inv-banner-icon')} <span><b>Using a ${g.name}!</b> ${g.ride ? 'Pick a pet to put a saddle on 🐎' : 'Pick a pet to mutate.'}</span> <button data-inv="cancel" class="inv-btn">Cancel</button></div>`
     : pickedName
-    ? `<div class="inv-banner">👉 Now tap a hotbar slot below to put <b>${pickedName}</b> there!</div>`
-    : '<p class="hint inv-hint">🖱️ Drag a card onto the hotbar (1-0) below · 📱 Tap a card, then tap a slot · drag a slot back up here to take it off</p>';
+    ? `<div class="inv-banner inv-pick-banner" style="--c:#ffd600">👇 Now tap a hotbar slot below to put <b>${pickedName}</b> there!</div>`
+    : '<div class="inv-tip"><span>🖱️ <b>Drag</b> a card onto your hotbar (1-0)</span><span>📱 <b>Tap</b> a card, then tap a slot</span><span>↩️ Drag a slot back up here to take it off</span></div>';
   let body;
   if (tab === 'gears') {
-    body = stacks.length ? `<div class="cards">${stacks.map(gearCard).join('')}</div>`
-      : `<p class="index-summary">No gears yet! Trade Soul Dust at the 🗿 Statue of Halloween for a 🔮 Halloween Shard.</p>`;
+    body = stacks.length ? `<div class="inv-grid">${stacks.map(gearCard).join('')}</div>`
+      : '<div class="inv-empty"><span>⚙️</span><b>No gears yet!</b><p>Trade Soul Dust at the 🗿 Statue of Halloween for a 🔮 Halloween Shard.</p></div>';
   } else {
     const list = tab === 'animals' ? animals : endangered;
-    body = list.length ? `<div class="cards">${list.map(animalCard).join('')}</div>`
-      : `<p class="index-summary">${tab === 'animals' ? 'No magical or tamed pets yet! Find them in the Enchanted Kingdom or tame them in 🤠 Catch & Tame.' : 'No endangered animals yet! Rescue one from a biome.'}</p>`;
+    body = list.length ? `<div class="inv-grid">${list.map(animalCard).join('')}</div>`
+      : `<div class="inv-empty"><span>${tab === 'animals' ? '🐉' : '🐼'}</span><b>${tab === 'animals' ? 'No magical pets yet!' : 'No endangered animals yet!'}</b><p>${tab === 'animals' ? 'Find them in the Enchanted Kingdom or tame them in 🤠 Catch & Tame.' : 'Rescue one from a biome.'}</p></div>`;
   }
-  return tabs + hint + body;
+  return `<div class="inv">${tabs}${hint}${body}</div>`;
 }
 extraPanels.inventory = ['🎒 Inventory', inventoryHtml, '`'];
 
@@ -265,7 +273,7 @@ export function createInventory(opts) {
     const card = e.target.closest('#panel-body .inv-drag');
     const slot = e.target.closest('#hotbar .slot');
     if ((card && !e.target.closest('button')) || slot) e.preventDefault(); // 唔好揀字
-    if (card && !e.target.closest('button')) drag = { key: card.dataset.key, x: e.clientX, y: e.clientY, icon: card.querySelector('.inv-gear-emoji, img, .emoji')?.outerHTML || '❔' };
+    if (card && !e.target.closest('button')) drag = { key: card.dataset.key, x: e.clientX, y: e.clientY, icon: card.querySelector('.inv-pic img, .inv-pic canvas, .inv-pic .emoji, .inv-pic .gear-emoji')?.outerHTML || '❔' };
     else if (slot) {
       const it = hotbarItems()[Number(slot.dataset.i)];
       if (it && it.kind !== 'tool') drag = { key: it.key, from: Number(slot.dataset.i), x: e.clientX, y: e.clientY, icon: slot.innerHTML.replace(/<span class="(num|count)">.*?<\/span>/g, '') };

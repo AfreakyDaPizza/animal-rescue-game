@@ -17,6 +17,9 @@ import { moneyPerSecond, TIERS, tierOf, sellPrice, getTierThumbnails, getMachine
 import { fuseChances } from './fuse.js';
 import { petPic } from './animalPics.js'; // Index／寵物清單嘅動物相
 import { openIndexViewer } from './indexViewer.js'; // 📖🔍 Index 撳動物 → 3D 睇圖（2026-11-03）
+import { statsHtml } from './statsPanel.js'; // 📋 My Stats v2（Issue #25）
+import { indexHtml, setIndexTab } from './indexPanel.js'; // 📖 Animal Index v2（Issue #25）
+import './panels.css';
 import { adminHtml } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
 import { rodShopHtml, currentRod } from './rodShop.js'; // 🎣 Halloween 魚竿舖
 import { gearInfo, gearStacks } from './data/gears.js'; // ⚙️ 背包 Gears（Issue #10）
@@ -359,6 +362,7 @@ export function openPanel(kind) {
   $('panel-title').textContent = title;
   $('panel-body').innerHTML = html();
   $('panel-close-key').textContent = key;
+  if ($('panel').dataset.kind !== kind) $('panel').querySelector('.card').scrollTop = 0; // 換咗另一個面板：由頂開始（唔好跟住上一個面板嘅位置）
   $('panel').dataset.kind = kind;
   $('panel').hidden = false;
 }
@@ -369,44 +373,6 @@ export function closePanel() {
   openPanelKind = null;
   delete $('panel').dataset.kind;
   $('panel').hidden = true;
-}
-
-function statsHtml() {
-  const list = (items, empty, fn) => (items.length ? items.map(fn).join('') : `<li class="empty">${empty}</li>`);
-  const machines = state.machines.map((m, i) => {
-    if (!m) return `<li>Machine ${i + 1}: empty</li>`;
-    const left = Math.max(0, Math.ceil((m.endsAt - Date.now()) / 1000));
-    return `<li>Machine ${i + 1}: ${m.name}${m.second ? ` + ${m.second.name}` : ''} - ${left ? `${left}s left` : 'READY!'}</li>`;
-  }).join('');
-  const level = (key) => `Lv ${state[key]} · ${TIERS[tierOf(state[key])].name}`;
-  const dev = (id, label) => `<button data-device="${id}" class="${state.device === id ? '' : 'grey'}">${label}${state.device === id ? ' ✔' : ''}</button>`;
-  return `
-    <h3>Stats</h3>
-    <p class="device-switch">🎮 Playing on: ${dev('pc', '💻 PC')} ${dev('mobile', '📱 Mobile')}</p>
-    <table>
-      <tr><td>💰 Money</td><td>$${fmt(state.money)}</td></tr>
-      <tr><td>💵 Safety Zoo earns</td><td>$${fmt(moneyPerSecond())} / sec</td></tr>
-      <tr><td>⚡ Speed</td><td>${fmt(state.speed)}</td></tr>
-      <tr><td>🏃 Walk speed</td><td>${walkSpeed(state.speed).toFixed(1)} steps/sec</td></tr>
-      <tr><td>🧠 IQ</td><td>${fmt(state.iq)}</td></tr>
-      <tr><td>🦘 Jump Power</td><td>${fmt(state.jumpPower || 0)} (jump ${jumpHeight().toFixed(1)} m high)</td></tr>
-      <tr><td>🏋️ Treadmill</td><td>${level('treadmillLevel')} (+${trainingGainLabel(state.treadmillLevel, 'speed', fmt)}/sec)</td></tr>
-      <tr><td>📚 Student Table</td><td>${level('tableLevel')} (+${trainingGainLabel(state.tableLevel, 'iq', fmt)}/sec)</td></tr>
-    </table>
-    <h3>Pets (${state.pets.length})</h3>
-    <ul>${list(state.pets, 'No pets yet - rescue an animal from a biome!', (p) =>
-      `<li>${findAnimal(p.name).emoji} <b style="color:${rarityInfo(p.rarity).color}">${p.rarity || 'Common'}</b> ${p.name} (${formatKg(kgOf(p))}) - ${p.onPlot ? `in Safety Zoo, $${fmt(itemMoney(p))}/sec` : `waiting to go in your Safety Zoo ($${fmt(itemMoney(p))}/sec)`}</li>`)}</ul>
-    <h3>Rescued, waiting for a machine (${state.borrowed.length})</h3>
-    <ul>${list(state.borrowed, 'None.', (a) => `<li>${findAnimal(a.name).emoji} ${a.name} (${formatKg(kgOf(a))})</li>`)}</ul>
-    <h3>Happy Machines</h3>
-    <ul>${machines}</ul>
-    <h3>Bosses</h3>
-    <table>${BOSSES.map((b, i) => `<tr><td>Biome ${i + 1}: ${b.name}</td><td>${fmt(b.speed)} Speed · ${fmt(b.iq)} IQ</td></tr>`).join('')}</table>
-    <h3>Progress</h3>
-    <table>
-      <tr><td>🐾 Animals rescued</td><td>${state.rescued}</td></tr>
-      <tr><td>📖 Animal Index</td><td>${state.indexFound.length} / ${ANIMALS.length}</td></tr>
-    </table>`;
 }
 
 // 所有寵物：卡仔（emoji、稀有度、重量、每秒賺幾多、喺邊）+ 落地塊／收返／賣 嘅掣
@@ -517,8 +483,14 @@ document.getElementById('panel-body').addEventListener('click', (e) => {
   if (viewCard && openPanelKind === 'index') return openIndexViewer(viewCard.dataset.view, { skinSwatch: PET_SWATCH });
   const tabButton = e.target.closest('button[data-tab]');
   if (tabButton && openPanelKind === 'index') {
-    indexTab = tabButton.dataset.tab;
+    setIndexTab(tabButton.dataset.tab);
     $('panel-body').innerHTML = indexHtml();
+    $('panel').querySelector('.card').scrollTop = 0;
+    return;
+  }
+  const jump = e.target.closest('[data-jump]'); // 📖 Index 上面嘅生態區快捷掣：跳去嗰區
+  if (jump && openPanelKind === 'index') {
+    document.getElementById(jump.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   const button = e.target.closest('button[data-action]');
@@ -568,159 +540,6 @@ document.getElementById('panel-body').addEventListener('click', (e) => {
   }
   $('panel-body').innerHTML = openPanelKind === 'sell' ? sellHtml() : petsHtml(); // 即刻更新
 });
-
-// Index 面板有三個分頁：動物、跑步機、學生桌
-let indexTab = 'animals';
-const viewAttr = (name) => String(name).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); // 卡上面 data-view = 動物名（撳開 3D）
-// 有咗嘅寵物（例如控制面板俾嘅）都當「搵到」，唔會喺 Index 顯示 ???（唔俾新物種獎金）
-function syncOwnedToIndex() {
-  for (const p of [...(state.pets || []), ...(state.borrowed || [])]) if (p?.name && !state.indexFound.includes(p.name)) state.indexFound.push(p.name);
-}
-
-function indexHtml() {
-  const tab = (id, label) => `<button data-tab="${id}" class="${indexTab === id ? 'active' : ''}">${label}</button>`;
-  syncOwnedToIndex();
-  const tabs = `<div class="tabs">${tab('animals', '🐾 Animals')}${tab('special', '✨ Special Pets')}${tab('treadmill', '🏃 Treadmills')}${tab('table', '📚 Student Tables')}${tab('machines', '💗 Machines')}</div>`;
-  if (indexTab === 'machines') return tabs + machineIndexHtml();
-  if (indexTab === 'special') return tabs + specialIndexHtml();
-  return tabs + (indexTab === 'animals' ? animalIndexHtml() : tierIndexHtml(indexTab));
-}
-
-// 繁殖機嘅 3 個等級
-function machineIndexHtml() {
-  const pics = getMachineThumbnails();
-  const level = state.machineLevel;
-  return `<p class="index-summary"><b>${level} / ${MACHINE_LEVELS.length}</b> machine upgrades unlocked · 🌙 Machines are 10x faster at night!</p>
-    <div class="cards tiers">${MACHINE_LEVELS.map((lv, i) => {
-      const got = level >= i + 1;
-      const current = level === i + 1;
-      const faster = lv.timeFactor < 1 ? `${Math.round((1 - lv.timeFactor) * 100)}% faster` : 'Normal speed';
-      return `<div class="card-animal tier ${got ? '' : 'locked'} ${current ? 'current' : ''}">
-        <img src="${pics[i]}" alt="${lv.name}">
-        <b>${got ? lv.name : '???'}</b>
-        <small>${got ? `Level ${i + 1}` : `🔒 $${fmt(lv.cost)} to unlock`}</small>
-        <span class="kg">⏱️ ${faster}${lv.double ? `<br>👯 2 pets at once · 🦣 ${Math.round(lv.giantChance * 100)}% GIANT (1-10x)` : ''}${lv.quiz ? '<br>❓ Answer questions to speed up' : ''}${lv.meteoricChance ? `<br>☄️ ${Math.round(lv.meteoricChance * 100)}% METEORIC mutation (x${METEORIC_MONEY} money)` : ''}${lv.alienChance ? `<br>👽 ${Math.round(lv.alienChance * 100)}% ALIEN mutation (x${ALIEN_MONEY} money)` : ''}</span>
-        ${current ? '<p class="you">⭐ You have this one!</p>' : ''}
-      </div>`;
-    }).join('')}</div>`;
-}
-
-// 跑步機／學生桌嘅所有款式（解鎖咗有彩色，未解鎖灰色加鎖）
-function tierIndexHtml(kind) {
-  const key = kind === 'treadmill' ? 'treadmillLevel' : 'tableLevel';
-  const stat = kind === 'treadmill' ? 'speed' : 'iq';
-  const level = state[key];
-  const pics = getTierThumbnails(kind);
-  const unlocked = TIERS.filter((t) => level >= t.minLevel).length;
-  return `<p class="index-summary"><b>${unlocked} / ${TIERS.length}</b> designs unlocked · Level ${level} / ${MAX_TRAINING_LEVEL}</p>
-    <div class="cards tiers">${TIERS.map((t, i) => {
-      const got = level >= t.minLevel;
-      const current = tierOf(level) === i;
-      return `<div class="card-animal tier ${got ? '' : 'locked'} ${current ? 'current' : ''}">
-        <img src="${pics[i]}" alt="${t.name}">
-        <b>${got ? t.name : '???'}</b>
-        <small>${got ? `Level ${t.minLevel}+` : `🔒 Unlock at Level ${t.minLevel}`}</small>
-        <span class="kg">+${trainingGainLabel(t.minLevel, stat, fmt)} ${stat === 'speed' ? 'Speed' : 'IQ'}/sec at Lv ${t.minLevel}</span>
-        ${current ? '<p class="you">⭐ You have this one!</p>' : ''}
-      </div>`;
-    }).join('')}</div>`;
-}
-
-function animalIndexHtml() {
-  const found = ANIMALS.filter((a) => state.indexFound.includes(a.name)).length; // 🎃 Halloween 寵物另外計
-  let html = `
-    <div class="progress"><div style="width:${(found / ANIMALS.length) * 100}%"></div></div>
-    <p class="index-summary"><b>${found} / ${ANIMALS.length}</b> species registered.
-      Rescue a new species for a reward, and complete a whole biome for a big bonus!</p>`;
-  BIOMES.forEach((biome, mb) => {
-    const b = petBiomeOf(mb); // ❄️ 雪原：地圖 7、寵物 10
-    const animals = animalsInBiome(b);
-    const got = animals.filter((a) => state.indexFound.includes(a.name)).length;
-    const done = got === animals.length;
-    html += `<h3>${biome.name} <span class="count">${got}/${animals.length}${done ? ' ✅' : ''}</span></h3>
-      <p class="reward">New species: +$${fmt(INDEX_NEW_SPECIES_REWARD[b])} · Complete biome: +$${fmt(INDEX_BIOME_COMPLETE_REWARD[b])}</p>
-      <div class="cards">`;
-    for (const a of animals) {
-      html += state.indexFound.includes(a.name)
-        ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name)}<b>${a.name}</b><small>${a.status}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-        : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not rescued yet</small></div>`;
-    }
-    html += '</div>';
-  });
-  return html;
-}
-
-// ✨ 特別寵物（Halloween 蛋、寶箱、Meteoric Shop、Witch Tower）：自己一個分頁（小朋友 Issue #12：喺 Animals 最底搵唔到）
-function specialIndexHtml() {
-  let html = '';
-  // 🎃 Halloween 寵物（由蛋孵出嚟）：自己一段
-  html += `<h2 class="hw-index">🎃 Halloween Pets <span class="count">${HALLOWEEN_PETS.filter((a) => state.indexFound.includes(a.name)).length}/${HALLOWEEN_PETS.length}</span></h2>
-    <p class="reward">Hatch them from eggs in the Halloween world!</p>`;
-  for (const hb of HALLOWEEN_BIOMES) {
-    const pets = HALLOWEEN_PETS.filter((a) => a.hw === hb.key);
-    const got = pets.filter((a) => state.indexFound.includes(a.name)).length;
-    html += `<h3>${hb.emoji} ${hb.name} <span class="count">${got}/${pets.length}${got === pets.length ? ' ✅' : ''}</span></h3><div class="cards">`;
-    for (const a of pets) {
-      html += state.indexFound.includes(a.name)
-        ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name, { rarity: a.rarity })}<b>${a.name}</b><small style="color:${rarityInfo(a.rarity).color}">${a.rarity}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-        : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not hatched yet</small></div>`;
-    }
-    html += '</div>';
-  }
-  // 🐕 Echo 嘅 Zombified Chest 寵物（Issue #8）
-  const chestGot = CHEST_PETS.filter((a) => state.indexFound.includes(a.name)).length;
-  html += `<h3>🧟 Zombified Chest <span class="count">${chestGot}/${CHEST_PETS.length}${chestGot === CHEST_PETS.length ? ' ✅' : ''}</span></h3>
-    <p class="reward">Buy a Zombified Chest from 🧟🐕 Zonko at the Spawn Ruins!</p><div class="cards">`;
-  for (const a of CHEST_PETS) {
-    html += state.indexFound.includes(a.name)
-      ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name, { rarity: a.rarity })}<b>${a.name}</b><small style="color:${rarityInfo(a.rarity).color}">${a.rarity}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-      : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not found yet</small></div>`;
-  }
-  html += '</div>';
-  // ☄️ Meteoric Shop 寵物（Issue #10）
-  const metGot = METEOR_PETS.filter((a) => state.indexFound.includes(a.name)).length;
-  html += `<h3>☄️ Meteoric Shop <span class="count">${metGot}/${METEOR_PETS.length}${metGot === METEOR_PETS.length ? ' ✅' : ''}</span></h3>
-    <p class="reward">Open a Meteoric Chest (or buy the Cosmic Arcadragon) at the ☄️ Meteoric Shop next to the Magic Library!</p><div class="cards">`;
-  for (const a of METEOR_PETS) {
-    html += state.indexFound.includes(a.name)
-      ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name, { rarity: a.rarity })}<b>${a.name}</b><small style="color:${rarityInfo(a.rarity).color}">${a.rarity}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-      : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not found yet</small></div>`;
-  }
-  html += '</div>';
-  // 😈 Witch Tower 獎品寵物（Issue #11）：Demonic Chest + 2 隻蛋
-  for (const [title, list, how] of [
-    ['😈 Demonic Chest', DEMONIC_CHEST_PETS, 'Win a Demonic Chest in the 🧙 Witch Tower and open it from your hotbar!'],
-    ['🧙 Witch Tower Eggs', DEMONIC_EGG_PETS, 'Win a Lava Bloom or Pumpkgrim egg in the 🧙 Witch Tower and hatch it at the 🪦 Egg Graveyard!'],
-    ['🤠 Catch & Tame', TAME_PETS, "Tame animals in 🤠 Catch & Tame and buy it at ⭐ Special's Stall with Tame Tokens!"], // Issue #16
-    ['👼 Kingdom Parkour', KINGDOM_PETS, 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!'], // Issue #18
-  ]) {
-    const got = list.filter((a) => state.indexFound.includes(a.name)).length;
-    html += `<h3>${title} <span class="count">${got}/${list.length}${got === list.length ? ' ✅' : ''}</span></h3>
-      <p class="reward">${how}</p><div class="cards">`;
-    for (const a of list) {
-      html += state.indexFound.includes(a.name)
-        ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name, { rarity: a.rarity })}<b>${a.name}</b><small style="color:${rarityInfo(a.rarity).color}">${a.rarity}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-        : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not found yet</small></div>`;
-    }
-    html += '</div>';
-  }
-  // 🤠 Catch & Tame（Issue #16）：三張地圖，每張 10 隻
-  const tameGot = TAME_ANIMALS.filter((a) => state.indexFound.includes(a.name)).length;
-  html += `<h2>🤠 Catch & Tame <span class="count">${tameGot}/${TAME_ANIMALS.length}</span></h2>
-    <p class="reward">Go through the Catch & Tame portal, lasso wild animals and tame them with your flute!</p>`;
-  for (const [map, title] of [['savanna', '🦒 Savanna'], ['desert', '🐪 Desert'], ['taiga', '🌲 Taiga']]) {
-    const list = TAME_ANIMALS.filter((a) => a.map === map);
-    const got = list.filter((a) => state.indexFound.includes(a.name)).length;
-    html += `<h3>${title} <span class="count">${got}/${list.length}${got === list.length ? ' ✅' : ''}</span></h3><div class="cards">`;
-    for (const a of list) {
-      html += state.indexFound.includes(a.name)
-        ? `<div class="card-animal" data-view="${viewAttr(a.name)}">${petPic(a.name, { rarity: a.rarity })}<b>${a.name}</b><small style="color:${rarityInfo(a.rarity).color}">${a.rarity}</small><span class="kg">⚖️ ${a.kg[0].toLocaleString('en-US')}–${a.kg[1].toLocaleString('en-US')} kg</span><p>${a.fact}</p></div>`
-        : `<div class="card-animal locked">${petPic(a.name, { silhouette: true })}<b>???</b><small>Not tamed yet</small></div>`;
-    }
-    html += '</div>';
-  }
-  return html;
-}
 
 // ================= 每日任務面板 =================
 function questsHtml() {

@@ -1399,8 +1399,34 @@ let seen = new Set(); // 上一格有畫到嘅
 let nextId = 1;
 const _cam = new THREE.Vector3();
 
-export function addFireAura(model, kind = 'fire') {
-  if (kind && kind.includes('+')) return kind.split('+').forEach((k) => addFireAura(model, k)); // 疊咗幾種變異：每種一層
+// 🙈 Hide Mutations（Issue #25，小朋友 2026-11-29）：設定入面收埋所有變異特效（光環、粒子、搖搖眼、帽…），睇得清楚啲、快啲
+// 淨係收埋個樣：寵物照樣有變異、照樣賺錢。存喺 localStorage；Index 3D 睇圖同變異動畫（force）照樣顯示
+const HIDE_KEY = 'animal-rescue-hide-mutations';
+let fxHidden = false;
+try {
+  fxHidden = localStorage.getItem(HIDE_KEY) === '1';
+} catch {
+  // 冇 localStorage 就照顯示
+}
+export const mutationFxHidden = () => fxHidden;
+const showEntry = (e) => {
+  const on = e.force || !fxHidden;
+  for (const r of e.roots) r.visible = on;
+  if (!on) setHidden(e, false); // 🟣 Phantom 瞬移收埋咗隻寵物：放返出嚟
+};
+export function setMutationFxHidden(hide) {
+  fxHidden = !!hide;
+  try {
+    localStorage.setItem(HIDE_KEY, fxHidden ? '1' : '0');
+  } catch {
+    // 記唔到就算
+  }
+  for (const e of all) showEntry(e);
+  return fxHidden;
+}
+
+export function addFireAura(model, kind = 'fire', { force = false } = {}) {
+  if (kind && kind.includes('+')) return kind.split('+').forEach((k) => addFireAura(model, k, { force })); // 疊咗幾種變異：每種一層
   if (!BUILD[kind]) return;
   model.userData.fireAuras ??= {};
   if (model.userData.fireAuras[kind]) return;
@@ -1428,8 +1454,11 @@ export function addFireAura(model, kind = 'fire') {
     H: Math.max(0.2 * s, size.y), minY: box.min.y, maxY: box.max.y, width: size.x, depth: size.z,
     bound: Math.max(R * 1.7, size.y * 1.6) + s, own: [], lod: 0,
   };
+  const before = new Set();
+  model.traverse((o) => o.userData.isMutationAura && before.add(o));
   const fx = BUILD[kind](e);
   Object.assign(e, fx);
+  e.force = force;
   e.secondary ??= [];
   g.traverse((o) => {
     o.castShadow = false;
@@ -1445,6 +1474,10 @@ export function addFireAura(model, kind = 'fire') {
     seen.add(e);
   };
   model.add(g);
+  // 呢層特效所有「根」（g + 貼喺個頭嘅搖搖眼／牛仔帽）：Hide Mutations 用
+  e.roots = [];
+  model.traverse((o) => o.userData.isMutationAura && !before.has(o) && e.roots.push(o));
+  if (fxHidden && !force) showEntry(e);
   model.userData.fireAura = g;
   model.userData.fireAuras[kind] = g;
   model.userData.auraLayers = (model.userData.auraLayers || 0) + 1;
@@ -1476,7 +1509,7 @@ export function animateFireAuras(time) {
   lastCount = list.size;
   const qMul = QUALITY_MUL[quality];
   for (const e of list) {
-    if (!e.g.parent) continue;
+    if (!e.g.parent || (fxHidden && !e.force)) continue;
     _cam.set(e.camX, e.camY, e.camZ);
     _p.copy(e.c).applyMatrix4(e.g.matrixWorld);
     const ws = _s.setFromMatrixColumn(e.g.matrixWorld, 0).length();

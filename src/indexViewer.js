@@ -400,7 +400,7 @@ function buildPet() {
   model.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
-  for (const m of MUTATIONS) if (v.mutations.has(m)) addFireAura(body, m);
+  for (const m of MUTATIONS) if (v.mutations.has(m)) addFireAura(body, m, { force: true }); // 3D 睇圖：Hide Mutations 都照顯示
   v.tilt.position.z = rearZ;
   v.tilt.clear();
   v.tilt.add(body);

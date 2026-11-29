@@ -45,7 +45,7 @@ import {
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
 import { askQuestion, isQuizOpen, finishQuiz } from './quiz.js';
-import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds } from './sound.js';
+import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds, musicDebug, forceMusic, musicMeter } from './sound.js';
 import { createIntro, updateIntro } from './intro.js';
 import { createTutorial, startTutorial, updateTutorial } from './tutorial.js';
 import { createThirdPerson, updateThirdPerson, zoomCamera, applyRangerSkin } from './thirdPerson.js';
@@ -673,6 +673,7 @@ document.getElementById('start-button').addEventListener('click', () => {
 const muteButton = document.getElementById('mute-button');
 const showMute = () => (muteButton.innerHTML = `${isMuted() ? '🔇' : '🔊'} <kbd>N</kbd>`);
 showMute();
+window.addEventListener('sound-settings', showMute); // 🔊 Settings（My Stats）都轉得
 muteButton.addEventListener('click', () => {
   toggleMute();
   showMute();
@@ -687,6 +688,21 @@ player.controls.addEventListener('unlock', () => {
   if (!isPanelOpen() && !isQuizOpen()) startScreen.hidden = false; // 撳 Esc 就暫停
   save();
 });
+
+// 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
+// Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
+const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
+const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean' };
+const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
+function musicFor(location, pos, labBattle) {
+  if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
+  if (location === 'Catch & Tame') return 'tame'; // 🤠
+  if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
+  if (PLACE_MUSIC[location]) return PLACE_MUSIC[location];
+  if (location === 'Hub' || location === 'Outside the Park') return isDecember() ? 'christmas' : dayNight.isNight ? 'night' : 'hub';
+  const b = BIOMES.findIndex((x) => x.name === location);
+  return BIOME_MUSIC[b] || 'forest';
+}
 
 function togglePanel(kind) {
   play('click');
@@ -2164,10 +2180,7 @@ renderer.setAnimationLoop((timestamp) => {
     });
     if (labHit) onLabHit(labHit);
     const labBattle = location === 'Boss Arena' && !['sleep', 'gone', 'defeated'].includes(fight.phase);
-    if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) setMusicMood('boss'); // 🐉 Reaper 大廳都係 Boss 音樂
-    else if (inHalloween(pos.x, pos.z)) setMusicMood(inGhostWorld(pos.x, pos.z) || inHell(pos.x, pos.z) ? 'ghost' : 'spooky'); // 🔥 Hell 都用恐怖啲嗰首 // 🎃 Halloween 世界日夜都係呢首；👻 Ghost World 更恐怖嗰首
-    else if (dayNight.isNight) setMusicMood('night');
-    else setMusicMood(location === 'Hub' || location === 'Gym' ? 'hub' : 'biome');
+    setMusicMood(musicFor(location, pos, labBattle)); // 🎵 每個地方一首歌（Issue #25，src/sound.js 嘅 TRACKS）
     if (safeTime <= 0 && caught) onBossCatch(caught);
     else if (safeTime <= 0) {
       const hit = hazardHit(hazards, pos.x, pos.z, player.feetY); // 跳高啲就跳得過
@@ -2422,6 +2435,7 @@ if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, ki
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
+if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
 if (import.meta.env.DEV) window.game.tundra = {

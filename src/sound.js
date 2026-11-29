@@ -1,20 +1,30 @@
 // 聲效同背景音樂：全部用 Web Audio 即場合成（唔使聲音檔）
-// play('borrow') 出聲效；setMusicMood('hub') 轉音樂風格；撳 M 開／關全部聲
+// play('borrow') 出聲效；setMusicMood('hub') 轉音樂；撳 N 開／關全部聲
+// 🎵 背景音樂 v2（Issue #25，小朋友 2026-11-29：「舊首歌 soo annoying」）：每個地方一首歌、轉地方慢慢 crossfade、
+//    Music Volume／Music 開關（My Stats → Settings，存喺 localStorage）、12 月 Hub 播聖誕歌（Jingle Bells、Deck the Halls，公共領域）
 
 let ctx = null;
 let master = null;
 let sfxGain = null;
-let musicGain = null;
-let musicBus = null; // 所有背景音樂先經呢度（轉歌淡出淡入）
+let musicGain = null; // 背景音樂總音量（Music Volume × 暫停／靜音）
+let musicIn = null; // 所有歌經呢度 → 壓縮器 → musicGain
+let reverbIn = null; // 殘響（令啲音柔和啲、遠啲）
+let musicBus = null; // 而家排緊音嗰首歌自己嘅 gain（crossfade 用；恐怖音樂嘅樂器直接用佢）
 let musicPaused = false; // 睇片嗰陣暫停背景音樂
 const MASTER_VOLUME = 0.9;
-const MUSIC_VOLUME = 0.35;
+const MUSIC_BASE = 0.5; // Music Volume 100% 時有幾大聲
 let muted = false;
+let musicVolume = 0.6; // 0–1，玩家揀
+let musicMuted = false;
 try {
   muted = localStorage.getItem('animal-rescue-muted') === '1';
+  const v = parseFloat(localStorage.getItem('animal-rescue-music-volume'));
+  if (v >= 0 && v <= 1) musicVolume = v;
+  musicMuted = localStorage.getItem('animal-rescue-music-muted') === '1';
 } catch {
   // 冇 localStorage 都照玩
 }
+const musicTarget = () => (musicPaused || musicMuted ? 0 : MUSIC_BASE * musicVolume ** 1.6); // ** 1.6：拉桿感覺平均啲（細聲嗰頭幼細啲）
 
 function ensure() {
   if (!ctx) {
@@ -26,10 +36,19 @@ function ensure() {
     sfxGain.gain.value = 1.6; // 聲效大聲啲（之前太細聲）
     sfxGain.connect(master);
     musicGain = ctx.createGain();
-    musicGain.gain.value = musicPaused ? 0 : MUSIC_VOLUME; // 背景音樂細聲啲，唔好蓋過聲效
+    musicGain.gain.value = musicTarget();
     musicGain.connect(master);
-    musicBus = ctx.createGain(); // 轉歌淡出淡入用（Halloween／Ghost World）
-    musicBus.connect(musicGain);
+    const comp = ctx.createDynamicsCompressor(); // 每首歌差唔多大聲、唔會突然好嘈
+    comp.threshold.value = -20;
+    comp.knee.value = 12;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.02;
+    comp.release.value = 0.3;
+    comp.connect(musicGain);
+    musicIn = ctx.createGain();
+    musicIn.connect(comp);
+    reverbIn = makeReverb();
+    reverbIn.connect(comp);
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -320,80 +339,698 @@ export function play(name) {
   }
 }
 
-// ================= 背景音樂 =================
-// 每個風格：速度、四個和弦（MIDI 音高）、樂器聲
-// 🎃 spooky（Halloween 世界）同 👻 ghost（Ghost World）係另一種寫法（spooky: true）：
-//   2026-10-22 小朋友：「make more scary music」→ 小調／減和弦、慢慢嘅走音低音 drone、八音盒旋律、
-//   低沉心跳、間中有風聲、木門「吱」聲、遠處鐘聲、悄悄話、烏鴉叫（全部即場合成，唔使聲音檔）
-//   恐怖但唔嚇親小朋友：細聲、慢、冇尖叫冇突然好大聲
-const MOODS = {
-  hub: { bpm: 108, wave: 'triangle', chords: [[60, 64, 67], [67, 71, 74], [69, 72, 76], [65, 69, 72]] }, // C G Am F：開心
-  biome: { bpm: 124, wave: 'square', chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]] }, // Am F G Em：冒險
-  boss: { bpm: 156, wave: 'sawtooth', chords: [[57, 60, 64], [58, 62, 65], [57, 60, 64], [56, 59, 64]] }, // 緊張
-  night: { bpm: 76, wave: 'sine', chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]] }, // 柔和
+// ================= 🎵 背景音樂 v2（Issue #25，2026-11-29） =================
+// 每個地方一首歌（TRACKS）。一首歌 = 和弦進行（每小節一個和弦）+ 旋律 + 樂器：
+// - 旋律由「動機」(2 小節) 砌成 8 小節樂句：重複、移調跟和弦、變奏、尾段收返主音 → 聽落似一首真嘅歌，唔係亂彈
+// - 一首歌有幾段（A／B／C…，C 通常冇旋律，淨係和弦 + 琶音，俾隻耳休息下），每段 8 小節，成首大約 2–3 分鐘
+// - 播完一輪：A 段旋律保留（認得出首歌），其他段重新作過 + 加花／和聲，所以唔會好重複
+// - 轉地方：新歌慢慢大聲、舊歌慢慢細聲（crossfade 約 2–3 秒），兩首同時排音
+// - 🎃👻 Halloween／Ghost World／🔥 Hell 用另一套「恐怖」寫法（spooky: true，下面 scheduleSpooky）
+// - 🎄 christmas：12 月嘅 Hub，Jingle Bells + Deck the Halls（兩首都係公共領域，十九世紀嘅歌），鐘琴 + 雪橇鈴
+const midi = (m) => 440 * 2 ** ((m - 69) / 12);
+let noiseBuf = null;
+
+// ---------- 殘響（自己整一段「回音」）----------
+function makeReverb() {
+  const len = Math.floor(ctx.sampleRate * 2.6);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      lp = lp * 0.55 + (Math.random() * 2 - 1) * 0.45; // 柔和啲（冇咁「嘶」）
+      d[i] = lp * (1 - i / len) ** 3.4 * Math.min(1, i / 300);
+    }
+  }
+  const conv = ctx.createConvolver();
+  conv.buffer = buf;
+  const out = ctx.createGain();
+  out.gain.value = 0.9;
+  conv.connect(out);
+  conv.out = out;
+  return { connect: (n) => out.connect(n), input: conv };
+}
+
+// ---------- 樂器 ----------
+function gainTo(out, v) {
+  const g = ctx.createGain();
+  g.gain.value = v;
+  g.connect(out);
+  return g;
+}
+// 一個音量包絡：a 秒升到 peak → 停 hold 秒 → d 秒慢慢收細
+function envGain(out, t, a, peak, d, hold = 0) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+  if (hold > 0) g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + d);
+  g.connect(out);
+  return g;
+}
+function osc(type, f, t, stop, out, detune = 0) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  if (detune) o.detune.value = detune;
+  o.connect(out);
+  o.start(t);
+  o.stop(stop);
+  return o;
+}
+function panned(out, pan) {
+  if (!pan || !ctx.createStereoPanner) return out;
+  const p = ctx.createStereoPanner();
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  p.connect(out);
+  return p;
+}
+function lowpass(out, f, q = 0.7) {
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = f;
+  lp.Q.value = q;
+  lp.connect(out);
+  return lp;
+}
+function vibrato(o, t, stop, f, depth, rate = 5.2, delay = 0.3) {
+  const l = ctx.createOscillator();
+  l.frequency.value = rate;
+  const lg = ctx.createGain();
+  lg.gain.setValueAtTime(0, t);
+  lg.gain.linearRampToValueAtTime(f * depth, t + delay);
+  l.connect(lg).connect(o.frequency);
+  l.start(t);
+  l.stop(stop);
+}
+// 旋律樂器：VOICES[名](開始時間, 頻率, 長度秒, 音量, 輸出)
+const VOICES = {
+  // 🔔 鐘琴（glockenspiel）：清脆、尾音長
+  bell(t, f, d, v, out) {
+    for (const [m, k, len] of [[1, 1, 1.7], [2.756, 0.28, 0.6], [5.404, 0.1, 0.22]]) osc('sine', f * m, t, t + len + 0.05, envGain(out, t, 0.003, v * k, len));
+  },
+  // ✨ 鋼片琴（celesta）：細細粒、柔和
+  celesta(t, f, d, v, out) {
+    for (const [m, k, len] of [[1, 1, 1.3], [2, 0.3, 0.6], [3, 0.08, 0.3]]) osc('sine', f * m, t, t + len + 0.05, envGain(out, t, 0.004, v * k, len));
+  },
+  // 🎹 電鋼琴（柔和）
+  piano(t, f, d, v, out) {
+    const len = Math.min(2.4, 0.45 + d * 1.3);
+    osc('triangle', f, t, t + len + 0.05, envGain(out, t, 0.006, v * 0.75, len));
+    osc('sine', f, t, t + len + 0.05, envGain(out, t, 0.01, v * 0.5, len * 1.1));
+    osc('sine', f * 2, t, t + len * 0.45 + 0.05, envGain(out, t, 0.004, v * 0.18, len * 0.45));
+  },
+  // 🪈 長笛：慢慢入、有顫音
+  flute(t, f, d, v, out) {
+    const g = envGain(out, t, 0.07, v, 0.25, Math.max(0.02, d - 0.1));
+    const o = osc('sine', f, t, t + d + 0.35, g);
+    osc('triangle', f * 2, t, t + d + 0.35, gainTo(g, 0.07));
+    vibrato(o, t, t + d + 0.35, f, 0.005);
+  },
+  // 😗 口哨（牛仔）：由少少低滑上去
+  whistle(t, f, d, v, out) {
+    const g = envGain(out, t, 0.04, v, 0.18, Math.max(0.02, d - 0.12));
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f * 0.96, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+    o.connect(g);
+    o.start(t);
+    o.stop(t + d + 0.3);
+    vibrato(o, t, t + d + 0.3, f, 0.008, 6, 0.15);
+  },
+  // 🪕 撥弦（豎琴／結他）
+  pluck(t, f, d, v, out) {
+    const len = 0.8 + Math.min(1, d);
+    osc('triangle', f, t, t + len + 0.05, envGain(out, t, 0.003, v, len));
+    osc('sine', f * 2, t, t + 0.3, envGain(out, t, 0.002, v * 0.3, 0.25));
+  },
+  harp(t, f, d, v, out) {
+    const len = 1.6 + Math.min(1, d);
+    osc('triangle', f, t, t + len + 0.05, envGain(lowpass(out, 2600), t, 0.004, v, len));
+    osc('sine', f * 2, t, t + 0.6, envGain(out, t, 0.003, v * 0.2, 0.5));
+  },
+  // 🥁 馬林巴（木琴，海邊）
+  marimba(t, f, d, v, out) {
+    osc('sine', f, t, t + 0.65, envGain(out, t, 0.003, v, 0.55));
+    osc('sine', f * 4, t, t + 0.12, envGain(out, t, 0.002, v * 0.16, 0.08));
+  },
+  // ⚔️ Boss 主音：兩個鋸齒波 + 低通（唔好太刺耳）
+  lead(t, f, d, v, out) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 3;
+    lp.frequency.setValueAtTime(2600, t);
+    lp.frequency.exponentialRampToValueAtTime(1000, t + d + 0.1);
+    lp.connect(out);
+    const g = envGain(lp, t, 0.01, v, 0.15, Math.max(0.02, d - 0.08));
+    osc('sawtooth', f, t, t + d + 0.25, g, -7);
+    osc('sawtooth', f, t, t + d + 0.25, g, 7);
+  },
+  // 🔬 合成器（實驗室）：短短嘅方波
+  synth(t, f, d, v, out) {
+    const len = Math.min(0.5, d + 0.1);
+    osc('square', f, t, t + len + 0.05, envGain(lowpass(out, 1500), t, 0.005, v * 0.6, len));
+    osc('sine', f, t, t + len + 0.05, envGain(out, t, 0.005, v * 0.4, len));
+  },
+  // ⛪ 風琴
+  organ(t, f, d, v, out) {
+    const g = envGain(out, t, 0.05, v, 0.35, Math.max(0.02, d - 0.05));
+    osc('sine', f, t, t + d + 0.45, g);
+    osc('sine', f * 2, t, t + d + 0.45, gainTo(g, 0.45));
+    osc('sine', f * 3, t, t + d + 0.45, gainTo(g, 0.18));
+  },
+  // 👻 合唱「啊——」（Hell）：鋸齒波過兩個共鳴峰
+  choir(t, f, d, v, out) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.35);
+    g.gain.setValueAtTime(v, t + Math.max(0.36, d));
+    g.gain.linearRampToValueAtTime(0, t + d + 0.8);
+    g.connect(out);
+    for (const [ff, q, k] of [[700, 3, 1], [1150, 4, 0.6], [2600, 5, 0.15]]) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = ff;
+      bp.Q.value = q;
+      bp.connect(gainTo(g, k * 3));
+      for (const c of [-8, 8]) osc('sawtooth', f, t, t + d + 0.9, bp, c);
+    }
+  },
+};
+// 和弦墊底（每小節一次）
+function padChord(kind, t, dur, notes, vol, out) {
+  const att = Math.min(1.2, dur * 0.3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + att);
+  g.gain.setValueAtTime(vol, t + dur);
+  g.gain.linearRampToValueAtTime(0, t + dur + 0.9);
+  g.connect(out);
+  const stop = t + dur + 1;
+  if (kind === 'choir') return notes.forEach((n) => VOICES.choir(t, midi(n), dur, vol, out));
+  const dest = kind === 'warm' ? lowpass(g, 800) : kind === 'strings' ? lowpass(g, 1700) : g;
+  for (const n of notes) {
+    const f = midi(n);
+    if (kind === 'warm' || kind === 'strings') {
+      for (const c of [-9, 9]) osc('sawtooth', f, t, stop, dest, c);
+    } else if (kind === 'organ') {
+      osc('sine', f, t, stop, dest);
+      osc('sine', f * 2, t, stop, gainTo(dest, 0.3));
+    } else { // glass：玻璃感
+      osc('sine', f, t, stop, dest);
+      osc('triangle', f * 2, t, stop, gainTo(dest, 0.12), 6);
+    }
+  }
+}
+// 低音
+function bassNote(kind, t, f, d, v, out) {
+  if (kind === 'upright') {
+    const len = Math.min(1.3, d + 0.35);
+    osc('sine', f, t, t + len + 0.05, envGain(out, t, 0.006, v, len));
+    osc('triangle', f, t, t + len + 0.05, envGain(out, t, 0.006, v * 0.45, len * 0.6));
+  } else if (kind === 'pluck') {
+    osc('triangle', f, t, t + 0.6, envGain(out, t, 0.004, v, 0.5));
+    osc('sine', f, t, t + 0.6, envGain(out, t, 0.004, v * 0.6, 0.5));
+  } else if (kind === 'drive') {
+    osc('sawtooth', f, t, t + d + 0.1, envGain(lowpass(out, 420, 2), t, 0.005, v * 0.7, 0.08, Math.max(0.02, d - 0.08)));
+    osc('sine', f, t, t + d + 0.1, envGain(out, t, 0.005, v * 0.6, 0.08, Math.max(0.02, d - 0.08)));
+  } else { // sub：長長嘅低音
+    osc('sine', f, t, t + d + 0.5, envGain(out, t, 0.04, v, 0.4, Math.max(0.02, d - 0.1)));
+  }
+}
+// 鼓（全部好輕力）
+function noiseHit(t, dur, v, out, type, freq, q = 1, attack = 0.002) {
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise();
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  src.connect(f).connect(envGain(out, t, attack, v, dur));
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + dur + attack + 0.05);
+}
+function drum(kind, t, v, out) {
+  if (kind === 'kick') {
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(115, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    o.connect(envGain(out, t, 0.003, v * 0.9, 0.24));
+    o.start(t);
+    o.stop(t + 0.3);
+  } else if (kind === 'snare') {
+    noiseHit(t, 0.14, v * 0.35, out, 'bandpass', 1900, 0.8);
+    osc('triangle', 190, t, t + 0.1, envGain(out, t, 0.002, v * 0.3, 0.07));
+  } else if (kind === 'hat') noiseHit(t, 0.035, v * 0.16, out, 'highpass', 8000);
+  else if (kind === 'shaker') noiseHit(t, 0.06, v * 0.12, out, 'bandpass', 6500, 1.4, 0.012);
+  else if (kind === 'sleigh') { // 🛷 雪橇鈴：幾粒細鈴「沙沙」
+    for (let i = 0; i < 3; i++) {
+      const tt = t + i * 0.018 + Math.random() * 0.01;
+      noiseHit(tt, 0.05, v * 0.1, out, 'highpass', 7500);
+      osc('sine', 5200 + Math.random() * 2600, tt, tt + 0.14, envGain(out, tt, 0.002, v * 0.025, 0.11));
+    }
+  } else if (kind === 'tick') { // 木魚
+    osc('sine', 1700, t, t + 0.08, envGain(out, t, 0.001, v * 0.2, 0.05));
+  } else if (kind === 'clop') { // 🐴 馬蹄
+    for (const [dt, k] of [[0, 1], [0.07, 0.7]]) {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(620, t + dt);
+      o.frequency.exponentialRampToValueAtTime(380, t + dt + 0.05);
+      o.connect(envGain(out, t + dt, 0.001, v * 0.18 * k, 0.05));
+      o.start(t + dt);
+      o.stop(t + dt + 0.08);
+    }
+  } else if (kind === 'taiko') { // 低沉大鼓
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(82, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.5);
+    o.connect(envGain(out, t, 0.004, v * 0.8, 0.7));
+    o.start(t);
+    o.stop(t + 0.8);
+    noiseHit(t, 0.2, v * 0.12, out, 'lowpass', 300);
+  }
+}
+
+// ---------- 作曲 ----------
+const SCALES = {
+  major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
+  mixo: [0, 2, 4, 5, 7, 9, 10], harmonic: [0, 2, 3, 5, 7, 8, 11],
+};
+const degMidi = (T, d) => T.key + 12 * Math.floor(d / 7) + SCALES[T.scale][((d % 7) + 7) % 7];
+function seeded(seed) { // 固定 seed 嘅亂數（同一首歌每次都一樣，認得出）
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 節奏格（每小節 16 格；[開始, 長度]）
+const CELLS = {
+  calm: [[[0, 4], [4, 4], [8, 8]], [[0, 6], [6, 2], [8, 4], [12, 4]], [[0, 4], [4, 2], [6, 2], [8, 8]], [[0, 8], [8, 4], [12, 4]], [[2, 2], [4, 4], [8, 4], [12, 4]], [[0, 4], [4, 4], [8, 4], [12, 4]], [[0, 4], [6, 2], [8, 6], [14, 2]]],
+  lively: [[[0, 2], [2, 2], [4, 4], [8, 2], [10, 2], [12, 4]], [[0, 3], [3, 3], [6, 2], [8, 4], [12, 2], [14, 2]], [[0, 4], [4, 2], [6, 2], [8, 2], [10, 2], [12, 4]], [[0, 2], [2, 2], [4, 2], [6, 2], [8, 8]], [[0, 4], [4, 4], [8, 2], [10, 2], [12, 2], [14, 2]]],
+  slow: [[[0, 8], [8, 8]], [[0, 12], [12, 4]], [[0, 4], [4, 12]], [[0, 6], [6, 2], [8, 8]], [[0, 8], [8, 4], [12, 4]]],
+};
+const CADENCE = { calm: [[[0, 12]], [[0, 4], [4, 12]], [[0, 8], [8, 8]]], lively: [[[0, 4], [4, 4], [8, 8]], [[0, 2], [2, 2], [4, 12]]], slow: [[[0, 16]], [[0, 8], [8, 8]]] };
+const strong = (n) => n.s % 8 === 0 || n.d >= 8;
+function nearTone(d, c, rootOnly = false) { // 最近嘅和弦音（度數）
+  let best = d;
+  let bd = 99;
+  for (let x = d - 5; x <= d + 5; x++) {
+    const r = (((x - c) % 7) + 7) % 7;
+    if (rootOnly ? r !== 0 : r !== 0 && r !== 2 && r !== 4) continue;
+    const dist = Math.abs(x - d) + (x < d ? 0.1 : 0);
+    if (dist < bd) {
+      bd = dist;
+      best = x;
+    }
+  }
+  return best;
+}
+const inRange = (T, d) => {
+  const lo = T.lo ?? 2;
+  const hi = T.hi ?? 11;
+  for (let i = 0; i < 4 && (d < lo || d > hi); i++) d = d > hi ? 2 * hi - d : 2 * lo - d; // 去到邊就「彈返」轉頭（唔會突然跳一個八度）
+  return Math.max(lo, Math.min(hi, d));
+};
+function genBar(T, R, cell, chord, start) {
+  let cur = start;
+  return cell.map(([s, d], i) => {
+    if (i > 0) {
+      const r = R();
+      cur += r < 0.32 ? 1 : r < 0.64 ? -1 : r < 0.76 ? 2 : r < 0.88 ? -2 : r < 0.94 ? 3 : -3;
+    }
+    if (s % 8 === 0 || d >= 8) cur = nearTone(cur, chord);
+    cur = inRange(T, cur);
+    if (s % 8 === 0 || d >= 8) cur = inRange(T, nearTone(cur, chord));
+    return { s, d, deg: cur };
+  });
+}
+const shiftBar = (T, bar, delta, chord) => bar.map((n) => {
+  let deg = n.deg + delta;
+  if (strong(n)) deg = nearTone(deg, chord);
+  return { ...n, deg: inRange(T, deg) };
+});
+function cadenceBar(T, R, chord, from, final) {
+  const cell = CADENCE[T.feel][Math.floor(R() * CADENCE[T.feel].length)];
+  const target = inRange(T, nearTone(from, chord, final));
+  return cell.map(([s, d], i) => ({ s, d, deg: i === cell.length - 1 ? target : inRange(T, target + (cell.length - 1 - i) * (from > target ? 1 : -1)) }));
+}
+// 一段 4 或 8 小節嘅旋律（度數）
+function makePhrase(T, prog, R) {
+  const cells = CELLS[T.feel];
+  const pick = () => cells[Math.floor(R() * cells.length)];
+  const last = (b) => b[b.length - 1].deg;
+  const m1 = genBar(T, R, pick(), prog[0], nearTone(4 + Math.floor(R() * 3), prog[0]));
+  const m2 = genBar(T, R, pick(), prog[1], last(m1));
+  const bars = [m1, m2];
+  for (let i = 2; i < prog.length; i++) {
+    const pos = i % 4;
+    if (i === prog.length - 1) bars.push(cadenceBar(T, R, prog[i], last(bars[i - 1]), true));
+    else if (pos === 3) bars.push(cadenceBar(T, R, prog[i], last(bars[i - 1]), false)); // 半終止（喘下氣）
+    else if (pos === 0 || pos === 2) bars.push(shiftBar(T, m1, prog[i] - prog[0], prog[i])); // 動機再嚟（跟和弦移位）
+    else bars.push(R() < 0.5 ? shiftBar(T, m2, prog[i] - prog[1], prog[i]) : genBar(T, R, pick(), prog[i], last(bars[i - 1])));
+  }
+  return bars;
+}
+// 變奏：rep = 呢段第幾次出現
+function varyBar(T, bar, rep, R, chord, barInPhrase) {
+  let out = bar.map((n) => ({ ...n }));
+  if (rep >= 1) { // 加花：長音分兩粒，第二粒行一步
+    const next = [];
+    for (const n of out) {
+      if (n.d >= 4 && n.d <= 8 && R() < 0.35) {
+        const h = n.d / 2;
+        next.push({ ...n, d: h }, { s: n.s + h, d: h, deg: inRange(T, n.deg + (R() < 0.5 ? 1 : -1)) });
+      } else next.push(n);
+    }
+    out = next;
+  }
+  if (rep >= 2 && barInPhrase % 2 === 1) out.forEach((n) => (n.alt = true)); // 一問一答：另一件樂器答
+  if (rep >= 2 && T.harmony !== false) out.forEach((n) => strong(n) && (n.h = nearTone(n.deg - 2, chord))); // 和聲（三度）
+  if (T.staccato) out.forEach((n) => (n.d = Math.max(1, Math.min(n.d, 2))));
+  return out;
+}
+function triad(T, c) {
+  let base = degMidi(T, c) - 12;
+  if (base > T.key - 12 + 6) base -= 12;
+  const r = degMidi(T, c);
+  return [0, 2, 4].map((i) => degMidi(T, c + i) - r + base);
+}
+// 將成首歌砌好（pass = 第幾輪，A 段永遠一樣，其他段每輪唔同）
+function compileTrack(T, pass) {
+  if (T.christmas) return compileCarol(T, pass);
+  const bars = [];
+  const R = seeded(T.seed * 977 + pass * 131);
+  const stepLen = 60 / T.bpm / 4;
+  const themes = {};
+  const reps = {};
+  const push = (prog, part, mel, energy) => prog.forEach((c, i) => {
+    const chord = triad(T, c);
+    bars.push({
+      stepLen, chord, bass: chord[0] - 12, energy,
+      mel: mel ? varyBar(T, mel[i], reps[part], R, c, i).map((n) => ({ s: n.s, d: n.d, n: degMidi(T, n.deg) + 12 * (T.leadOct || 0), h: n.h != null ? degMidi(T, n.h) + 12 * (T.leadOct || 0) : null, alt: n.alt })) : [],
+    });
+  });
+  if (pass === 0) push(T.parts.A.prog.slice(0, 2), 'intro', null, 0.55); // 開頭兩小節：淨係和弦（入新地方慢慢開始）
+  for (const part of T.form) {
+    const P = T.parts[part];
+    reps[part] = (reps[part] ?? (pass > 0 && part === 'A' ? 1 : -1)) + 1;
+    if (P.mel !== false) themes[part] ??= makePhrase(T, P.prog, seeded(T.seed * 31 + part.charCodeAt(0) * 7 + (part === 'A' ? 0 : pass) * 1009));
+    push(P.prog, part, P.mel === false ? null : themes[part], P.energy ?? 1);
+  }
+  return bars;
+}
+
+// ---------- 🎄 聖誕歌（公共領域：Jingle Bells 1857、Deck the Halls 古老威爾斯民歌）----------
+// 旋律：[MIDI 音高（0 = 休止）, 拍數]；和弦：每小節一個（或者 [前半, 後半]）；C 大調
+const CH = { C: [48, 52, 55], F: [48, 53, 57], G: [47, 50, 55], G7: [47, 50, 53, 55], D7: [48, 50, 54, 57], Dm: [50, 53, 57], Am: [48, 52, 57], D: [50, 54, 57] };
+const CHB = { C: 36, F: 41, G: 43, G7: 43, D7: 38, Dm: 38, Am: 45, D: 38 };
+const CAROLS = {
+  jingle: {
+    bpm: 118,
+    mel: [
+      // Dashing through the snow…
+      [67, 1], [76, 1], [74, 1], [72, 1], [67, 3], [67, 0.5], [67, 0.5], [67, 1], [76, 1], [74, 1], [72, 1], [69, 4],
+      [69, 1], [77, 1], [76, 1], [74, 1], [71, 4], [79, 1], [79, 1], [77, 1], [74, 1], [76, 4],
+      [67, 1], [76, 1], [74, 1], [72, 1], [67, 4], [67, 1], [76, 1], [74, 1], [72, 1], [69, 3], [69, 1],
+      [69, 1], [77, 1], [76, 1], [74, 1], [79, 1], [79, 1], [79, 1], [79, 1], [81, 1], [79, 1], [77, 1], [74, 1], [72, 4],
+      // Jingle bells, jingle bells…
+      [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4],
+      [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2],
+      [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4],
+      [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4],
+    ],
+    chords: ['C', 'C', 'C', 'F', 'Dm', 'G', 'G7', 'C', 'C', 'C', 'C', 'F', 'Dm', 'G', 'G7', 'C',
+      'C', 'C', 'C', 'C', 'F', 'C', 'D7', 'G', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'],
+    drums: { sleigh: 'x.o.x.o.x.o.x.o.', kick: 'o.......o.......' },
+    bassPat: 'r.......f.......',
+  },
+  deck: {
+    bpm: 108,
+    mel: [
+      // Deck the halls with boughs of holly, fa la la la la, la la la la
+      [79, 1.5], [77, 0.5], [76, 1], [74, 1], [72, 1], [74, 1], [76, 1], [72, 1], [74, 0.5], [76, 0.5], [77, 0.5], [74, 0.5], [76, 1.5], [74, 0.5], [72, 1], [71, 1], [72, 2],
+      [79, 1.5], [77, 0.5], [76, 1], [74, 1], [72, 1], [74, 1], [76, 1], [72, 1], [74, 0.5], [76, 0.5], [77, 0.5], [74, 0.5], [76, 1.5], [74, 0.5], [72, 1], [71, 1], [72, 2],
+      // See the blazing yule before us…
+      [74, 1.5], [76, 0.5], [77, 1], [74, 1], [76, 1.5], [77, 0.5], [79, 1], [74, 1], [76, 0.5], [78, 0.5], [79, 1], [81, 0.5], [83, 0.5], [84, 1], [83, 1], [81, 1], [79, 2],
+      [79, 1.5], [77, 0.5], [76, 1], [74, 1], [72, 1], [74, 1], [76, 1], [72, 1], [81, 0.5], [81, 0.5], [81, 0.5], [81, 0.5], [79, 1.5], [77, 0.5], [76, 1], [74, 1], [72, 2],
+    ],
+    chords: ['C', ['F', 'C'], ['G7', 'C'], ['G7', 'C'], 'C', ['F', 'C'], ['G7', 'C'], ['G7', 'C'],
+      'G7', ['C', 'G'], ['Am', 'D7'], ['D7', 'G'], 'C', ['F', 'C'], ['F', 'C'], ['G7', 'C']],
+    drums: { sleigh: '....x.......x...' },
+    bassPat: 'r.......f.......',
+  },
+};
+// C 大調入面向下三度（和聲用；唔喺音階就唔要）
+const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
+function thirdBelow(n) {
+  const pc = ((n % 12) + 12) % 12;
+  const i = C_MAJOR.indexOf(pc);
+  if (i < 0) return null;
+  const j = (i + 5) % 7; // 向下兩級
+  let m = n - pc + C_MAJOR[j];
+  if (m >= n) m -= 12;
+  return m;
+}
+function compileCarol(T, pass) {
+  const name = pass % 2 === 0 ? 'jingle' : 'deck';
+  const song = CAROLS[name];
+  const fancy = Math.floor(pass / 2) % 2 === 1; // 第二次播：加和聲、換樂器
+  const stepLen = 60 / song.bpm / 4;
+  const nBars = song.chords.length;
+  const bars = song.chords.map((c) => {
+    const [a, b] = Array.isArray(c) ? c : [c, null];
+    return { stepLen, chord: CH[a], chord2: b ? CH[b] : null, bass: CHB[a], bass2: b ? CHB[b] : null, energy: 1, mel: [], drums: song.drums, bassPat: song.bassPat };
+  });
+  let pos = 0;
+  for (const [n, beats] of song.mel) {
+    const d = beats * 4;
+    const bar = bars[Math.floor(pos / 16)];
+    if (n && bar) bar.mel.push({ s: pos % 16, d, n, h: fancy ? thirdBelow(n) : null, dbl: !fancy, alt: fancy });
+    pos += d;
+  }
+  if (name === 'deck') { // Deck the Halls 短啲：播兩次（第二次有和聲）
+    const again = bars.map((b) => ({ ...b, mel: b.mel.map((n) => ({ ...n, h: thirdBelow(n.n), dbl: false })) }));
+    bars.push(...again);
+  }
+  const tail = bars[nBars - 1];
+  bars.push({ ...tail, chord2: null, mel: [], energy: 0.5 }, { ...tail, chord2: null, mel: [], energy: 0 }); // 歌與歌之間抖一抖
+  return bars;
+}
+
+// ---------- 每個地方嘅歌 ----------
+// key：主音 MIDI；scale；bpm；feel（calm／lively／slow 旋律節奏）；parts：每段和弦（音階度數，0 = 主和弦）；form：段落次序
+// lead／lead2（答句）／leadVol；pad；bass + bassPat（r 根音、f 五度、o 高八度）；arp + arpPat（數字 = 第幾個和弦音）；drums（X 大力 x 中 o 輕）
+const pat = (s) => [...s].map((c) => (c === '.' ? null : c));
+const arpPat = (s) => [...s].map((c) => (c === '.' ? null : Number(c)));
+const TRACKS = {
+  // 🏡 Hub：輕鬆開心（F 大調）
+  hub: {
+    key: 65, scale: 'major', bpm: 90, feel: 'calm', seed: 11, reverb: 0.32,
+    lead: 'piano', lead2: 'flute', leadVol: 0.12, pad: 'warm', padVol: 0.02,
+    bass: 'upright', bassVol: 0.15, bassPat: pat('r.......f.....r.'), arp: 'pluck', arpVol: 0.03, arpPat: arpPat('0...2...1...2...'), arpOct: 1,
+    drums: { kick: 'o.......o.......', shaker: '..o...o...o...o.' }, drumVol: 0.6,
+    parts: { A: { prog: [0, 4, 5, 3, 0, 4, 3, 4] }, B: { prog: [3, 4, 2, 5, 1, 4, 0, 0] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'A', 'C', 'B', 'A'],
+  },
+  // 🌙 Hub 夜晚：搖籃曲
+  night: {
+    key: 65, scale: 'major', bpm: 64, feel: 'slow', seed: 23, reverb: 0.5,
+    lead: 'celesta', lead2: 'flute', leadVol: 0.11, pad: 'glass', padVol: 0.028,
+    bass: 'sub', bassVol: 0.11, bassPat: pat('r...............'), bassLen: 14, arp: 'harp', arpVol: 0.028, arpPat: arpPat('0...1...2...1...'), arpOct: 1,
+    parts: { A: { prog: [0, 5, 3, 4, 0, 5, 1, 4] }, B: { prog: [3, 0, 3, 4, 5, 3, 1, 4] }, C: { prog: [0, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'B', 'A', 'C', 'B', 'A'],
+  },
+  // 🎄 12 月 Hub：聖誕歌
+  christmas: {
+    christmas: true, reverb: 0.34, lead: 'bell', lead2: 'celesta', leadVol: 0.1, dblVoice: 'celesta', harmVoice: 'bell',
+    pad: 'strings', padVol: 0.014, bass: 'pluck', bassVol: 0.15, drumVol: 0.7,
+  },
+  // ❄️ Winter Tundra：冰冷、鐘聲（D 小調）
+  tundra: {
+    key: 62, scale: 'minor', bpm: 74, feel: 'slow', seed: 37, reverb: 0.5, wind: 0.014,
+    lead: 'bell', lead2: 'celesta', leadVol: 0.09, leadOct: 1, hi: 9, pad: 'glass', padVol: 0.03,
+    bass: 'sub', bassVol: 0.11, bassPat: pat('r.......f.......'), bassLen: 7, arp: 'celesta', arpVol: 0.018, arpPat: arpPat('0.1.2.4.3.2.1.2.'), arpOct: 2,
+    drums: { sleigh: 'o...............' }, drumVol: 0.5, sparkle: 0.05,
+    parts: { A: { prog: [0, 5, 2, 6, 0, 5, 3, 4] }, B: { prog: [3, 0, 5, 6, 3, 1, 4, 4] }, C: { prog: [0, 5, 3, 6], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // ⚔️ Boss：快、刺激（E 和聲小調）
+  boss: {
+    key: 64, scale: 'harmonic', bpm: 146, feel: 'lively', seed: 53, reverb: 0.14, harmony: false,
+    lead: 'lead', lead2: 'synth', leadVol: 0.06, pad: 'strings', padVol: 0.014,
+    bass: 'drive', bassVol: 0.11, bassPat: pat('r.r.r.r.r.r.o.r.'), bassLen: 1.6, arp: 'synth', arpVol: 0.018, arpPat: arpPat('0.1.2.1.0.1.2.1.'), arpOct: 1,
+    drums: { kick: 'X...x...X...x.o.', snare: '....X.......X...', hat: 'o.x.o.x.o.x.o.xo' }, drumVol: 0.55,
+    parts: { A: { prog: [0, 5, 3, 4, 0, 5, 3, 4] }, B: { prog: [3, 4, 5, 4, 3, 4, 0, 4] }, C: { prog: [0, 0, 5, 4], mel: false, energy: 0.75 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🌳 Biome 1 森林
+  forest: {
+    key: 67, scale: 'major', bpm: 96, feel: 'calm', seed: 61, reverb: 0.3,
+    lead: 'flute', lead2: 'pluck', leadVol: 0.085, pad: 'warm', padVol: 0.018,
+    bass: 'upright', bassVol: 0.14, bassPat: pat('r.......f.....r.'), arp: 'marimba', arpVol: 0.03, arpPat: arpPat('0.2.1.2.0.2.1.2.'), arpOct: 1,
+    drums: { shaker: 'o.o.o.o.o.o.o.o.', kick: 'o.......o.......' }, drumVol: 0.45,
+    parts: { A: { prog: [0, 3, 4, 0, 5, 3, 1, 4] }, B: { prog: [3, 0, 3, 4, 5, 2, 3, 4] }, C: { prog: [0, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🌊 Biome 2 海洋 + 秘密沙灘
+  ocean: {
+    key: 60, scale: 'major', bpm: 86, feel: 'calm', seed: 71, reverb: 0.4,
+    lead: 'marimba', lead2: 'flute', leadVol: 0.1, pad: 'glass', padVol: 0.026,
+    bass: 'sub', bassVol: 0.12, bassPat: pat('r.....f.........'), bassLen: 6, arp: 'harp', arpVol: 0.026, arpPat: arpPat('0..1..2..1..0...'), arpOct: 1,
+    drums: { shaker: '..o...o...o...o.' }, drumVol: 0.4,
+    parts: { A: { prog: [0, 5, 3, 4, 0, 5, 1, 4] }, B: { prog: [3, 4, 2, 5, 1, 4, 0, 0] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'B', 'A', 'C', 'B', 'A'],
+  },
+  // 🐦 Biome 3 雀鳥
+  birds: {
+    key: 62, scale: 'major', bpm: 102, feel: 'lively', seed: 83, reverb: 0.3,
+    lead: 'flute', lead2: 'piano', leadVol: 0.07, lo: 4, hi: 13, pad: 'warm', padVol: 0.018,
+    bass: 'pluck', bassVol: 0.12, bassPat: pat('r...f...r...f...'), arp: 'pluck', arpVol: 0.024, arpPat: arpPat('0.1.2.1.0.1.2.1.'), arpOct: 1,
+    drums: { shaker: 'o.o.o.o.o.o.o.o.', kick: 'o.......o.......' }, drumVol: 0.4,
+    parts: { A: { prog: [0, 4, 5, 3, 0, 4, 3, 4] }, B: { prog: [3, 0, 4, 5, 3, 0, 1, 4] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🧊 Biome 4 北極
+  arctic: {
+    key: 57, scale: 'minor', bpm: 80, feel: 'calm', seed: 97, reverb: 0.45, wind: 0.01,
+    lead: 'celesta', lead2: 'flute', leadVol: 0.09, leadOct: 1, pad: 'glass', padVol: 0.028,
+    bass: 'sub', bassVol: 0.1, bassPat: pat('r.......r.......'), bassLen: 7, arp: 'bell', arpVol: 0.016, arpPat: arpPat('0...2...3...2...'), arpOct: 2, sparkle: 0.03,
+    parts: { A: { prog: [0, 5, 2, 6, 0, 3, 4, 4] }, B: { prog: [5, 6, 0, 0, 3, 6, 2, 4] }, C: { prog: [0, 5, 0, 6], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 📦 Biome 5 走私者：靜靜雞（E 多利亞，短音）
+  smugglers: {
+    key: 64, scale: 'dorian', bpm: 100, feel: 'lively', seed: 109, reverb: 0.25, staccato: true,
+    lead: 'pluck', lead2: 'marimba', leadVol: 0.1, pad: 'strings', padVol: 0.011,
+    bass: 'upright', bassVol: 0.15, bassPat: pat('r...f...r...o...'), bassLen: 2,
+    drums: { tick: 'o..o..o.o..o..o.', shaker: '..o...o...o...o.' }, drumVol: 0.5,
+    parts: { A: { prog: [0, 0, 3, 3, 0, 0, 4, 3] }, B: { prog: [5, 6, 0, 0, 5, 6, 4, 4] }, C: { prog: [0, 3, 0, 4], mel: false, energy: 0.7 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // ⛰️ Biome 6 礦山
+  mountain: {
+    key: 62, scale: 'mixo', bpm: 88, feel: 'calm', seed: 127, reverb: 0.38,
+    lead: 'flute', lead2: 'piano', leadVol: 0.085, pad: 'strings', padVol: 0.018,
+    bass: 'upright', bassVol: 0.14, bassPat: pat('r.......f.......'), arp: 'harp', arpVol: 0.024, arpPat: arpPat('0.1.2.3.2.1.0.1.'), arpOct: 1,
+    drums: { taiko: 'o...............' }, drumVol: 0.6,
+    parts: { A: { prog: [0, 6, 3, 0, 0, 6, 4, 0] }, B: { prog: [3, 0, 6, 0, 3, 4, 6, 0] }, C: { prog: [0, 6, 3, 0], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 👑 Biome 7 魔法王國：豎琴 + 長笛
+  kingdom: {
+    key: 70, scale: 'major', bpm: 82, feel: 'calm', seed: 139, reverb: 0.42,
+    lead: 'flute', lead2: 'harp', leadVol: 0.08, pad: 'strings', padVol: 0.02,
+    bass: 'upright', bassVol: 0.13, bassPat: pat('r.......f.......'), arp: 'harp', arpVol: 0.028, arpPat: arpPat('0.1.2.3.4.3.2.1.'), arpOct: 0, sparkle: 0.02,
+    parts: { A: { prog: [0, 3, 4, 0, 5, 1, 4, 0] }, B: { prog: [3, 4, 2, 5, 3, 1, 4, 4] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🔬 實驗室（同 Boss Arena 未打嗰陣）
+  lab: {
+    key: 57, scale: 'minor', bpm: 100, feel: 'lively', seed: 151, reverb: 0.3,
+    lead: 'synth', lead2: 'bell', leadVol: 0.06, pad: 'glass', padVol: 0.02,
+    bass: 'sub', bassVol: 0.1, bassPat: pat('r.....r.....r...'), bassLen: 3, arp: 'synth', arpVol: 0.012, arpPat: arpPat('0120120120120120'), arpOct: 1,
+    drums: { hat: '..o...o...o...o.', kick: 'o.......o.......' }, drumVol: 0.45,
+    parts: { A: { prog: [0, 5, 2, 6, 0, 5, 3, 4] }, B: { prog: [3, 4, 0, 0, 3, 4, 6, 4] }, C: { prog: [0, 3, 0, 4], mel: false, energy: 0.65 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 💪 Gym：有勁
+  gym: {
+    key: 60, scale: 'major', bpm: 118, feel: 'lively', seed: 163, reverb: 0.2,
+    lead: 'piano', lead2: 'synth', leadVol: 0.085, pad: 'warm', padVol: 0.015,
+    bass: 'drive', bassVol: 0.08, bassPat: pat('r.r.r.r.r.r.r.r.'), bassLen: 1.5,
+    drums: { kick: 'X...X...X...X...', hat: '..o...o...o...o.', snare: '....x.......x...' }, drumVol: 0.45,
+    parts: { A: { prog: [0, 4, 5, 3, 0, 4, 5, 3] }, B: { prog: [3, 4, 0, 5, 3, 4, 4, 4] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.75 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🤠 Catch & Tame：牛仔（口哨 + 馬蹄）
+  tame: {
+    key: 67, scale: 'major', bpm: 106, feel: 'lively', seed: 179, reverb: 0.25,
+    lead: 'whistle', lead2: 'pluck', leadVol: 0.07,
+    bass: 'upright', bassVol: 0.15, bassPat: pat('r...f...r...f...'), bassLen: 2, arp: 'pluck', arpVol: 0.03, arpPat: arpPat('..0.2...1.2...0.'), arpOct: 1,
+    drums: { clop: 'x..x....x..x....' }, drumVol: 0.5,
+    parts: { A: { prog: [0, 3, 0, 4, 0, 3, 4, 0] }, B: { prog: [3, 3, 0, 0, 4, 4, 0, 0] }, C: { prog: [0, 3, 0, 4], mel: false, energy: 0.65 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
   // 🎃 Halloween 世界：D 和聲小調（Dm、Bb、Gm、A）；八音盒搖籃曲 + 撥弦低音 + 間中貓頭鷹／木門聲／遠處鐘
+  //   2026-10-22 小朋友：「make more scary music」；恐怖但唔嚇親小朋友：細聲、慢、冇尖叫冇突然好大聲
   spooky: {
     spooky: true, bpm: 76, detune: 6, drone: [38, 45], droneVol: 0.028, wind: 0.018, heart: 0, boxVol: 0.15,
     chords: [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]],
     melody: [81, 0, 77, 0, 74, 0, 77, 76, 74, 0, 70, 0, 74, 0, 77, 0, 79, 0, 82, 0, 81, 0, 79, 77, 76, 0, 73, 0, 76, 79, 81, 0],
     extras: { owl: 0.12, creak: 0.1, bell: 0.08, whisper: 0, caw: 0 },
   },
-  // 👻 Ghost World：更慢、減七和弦、低音 drone 有三全音（D + Ab）、八音盒走晒音（好似就嚟冇電）、
-  //    每小節一下心跳、悄悄話、遠處鐘樓嘅鐘聲（個鐘停咗，但係間中仲會響……）、烏鴉、吱吱聲
+  // 👻 Ghost World：更慢、減七和弦、三全音 drone、走晒音嘅八音盒、心跳、悄悄話、遠處鐘樓
   ghost: {
     spooky: true, bpm: 60, detune: 16, drone: [26, 38, 44], droneVol: 0.032, wind: 0.028, heart: 0.42, boxVol: 0.13, sag: true,
     chords: [[50, 53, 57], [49, 52, 55, 58], [46, 49, 53], [45, 49, 52, 58]],
     melody: [74, 0, 0, 77, 0, 76, 0, 0, 73, 0, 0, 76, 0, 74, 0, 0, 70, 0, 0, 73, 0, 74, 0, 77, 76, 0, 0, 0, 73, 0, 0, 0],
     extras: { owl: 0, creak: 0.2, bell: 0.3, whisper: 0.25, caw: 0.14 },
   },
+  // 🔥 Hell／Witch Castle／Witch Tower：黑暗（C 弗里吉亞）：好低嘅 drone、慢慢嘅合唱、大鼓、敲鐘
+  hell: {
+    spooky: true, bpm: 54, detune: 3, drone: [24, 31, 36], droneVol: 0.03, wind: 0.02, heart: 0, taiko: 0.26, voice: 'choir', boxVol: 0.035,
+    chords: [[48, 51, 55], [49, 53, 56], [46, 49, 53], [47, 50, 53, 55]],
+    melody: [60, 0, 0, 63, 0, 62, 0, 0, 61, 0, 0, 0, 65, 0, 63, 0, 58, 0, 0, 61, 0, 60, 0, 0, 59, 0, 0, 0, 62, 0, 0, 0],
+    extras: { owl: 0, creak: 0.06, bell: 0.3, whisper: 0.08, caw: 0 },
+  },
 };
-const midi = (m) => 440 * 2 ** ((m - 69) / 12);
-let mood = 'hub';
-let musicTimer = null;
-let nextNoteTime = 0;
-let step = 0;
-let loops = 0; // 恐怖音樂播咗幾多輪（變奏用）
-const melodySteps = [0, 3, 6, 8, 10, 12, 14]; // 邊幾格有旋律
-let pendingMood = null; // 淡出緊，等陣轉去呢首
-let switchAt = 0;
-let amb = null; // 恐怖音樂一直響住嘅 drone + 風聲
-let noiseBuf = null;
+// 一首歌嘅總音量（聽落差唔多大聲）
+const TRACK_GAIN = { boss: 0.85, gym: 0.85, christmas: 1, spooky: 1, ghost: 1, hell: 1.1 };
 
-function scheduleStep(time) {
-  const m = MOODS[mood];
-  if (m.spooky) return scheduleSpooky(time, m);
-  const stepLength = 60 / m.bpm / 2; // 八分音符
-  const chord = m.chords[Math.floor(step / 8) % 4];
-  const out = musicBus;
-  // 低音：每拍一下
-  if (step % 4 === 0) tone(midi(chord[0] - 24), time, stepLength * 3.5, { type: 'triangle', vol: 0.5, out });
-  // 琶音：和弦音一粒粒
-  tone(midi(chord[step % 3] + 12), time, stepLength * 0.9, { type: m.wave, vol: m.wave === 'sine' ? 0.18 : 0.08, out });
-  // 旋律：有規律咁跳和弦音（每個 loop 都一樣，聽落似一首歌）
-  if (melodySteps.includes(step % 16)) {
-    const note = chord[(step * 7 + Math.floor(step / 16)) % 3] + 24;
-    tone(midi(note), time, stepLength * 1.8, { type: 'triangle', vol: 0.12, out });
+// 排一格（16 分音符）嘅音；回傳呢格幾長（秒）
+function playStep(p, t) {
+  const T = p.T;
+  const bar = p.bars[p.bar];
+  const s = p.step;
+  const sl = bar.stepLen;
+  const out = p.bus;
+  const e = bar.energy ?? 1;
+  const ch = s >= 8 && bar.chord2 ? bar.chord2 : bar.chord;
+  if (e > 0) {
+    if (T.pad && (s === 0 || (s === 8 && bar.chord2))) padChord(T.pad, t, (bar.chord2 ? 8 : 16) * sl, ch, T.padVol * (e < 1 ? 1.2 : 1), out);
+    const bp = (bar.bassPat ? pat(bar.bassPat) : T.bassPat)?.[s];
+    if (T.bass && bp) {
+      const root = s >= 8 && bar.bass2 != null ? bar.bass2 : bar.bass;
+      bassNote(T.bass, t, midi(bp === 'f' ? root + 7 : bp === 'o' ? root + 12 : root), (T.bassLen || 4) * sl, T.bassVol * Math.min(1, e + 0.25), out);
+    }
+    const ap = T.arpPat?.[s];
+    if (T.arp && ap != null) {
+      const n = ch[ap % ch.length] + 12 * (Math.floor(ap / ch.length) + (T.arpOct ?? 1));
+      VOICES[T.arp](t, midi(n), 2 * sl, T.arpVol * (e < 1 ? 1.35 : 1), panned(out, ((s % 8) / 7 - 0.5) * 0.5));
+    }
+    for (const n of bar.mel) {
+      if (n.s !== s) continue;
+      const vname = n.alt ? T.lead2 || T.lead : T.lead;
+      VOICES[vname](t, midi(n.n), n.d * sl, T.leadVol * (n.alt ? 0.85 : 1), out);
+      if (n.h) VOICES[T.harmVoice || vname](t, midi(n.h), n.d * sl, T.leadVol * 0.4, panned(out, 0.25));
+      if (n.dbl && T.dblVoice) VOICES[T.dblVoice](t, midi(n.n - 12), n.d * sl, T.leadVol * 0.4, panned(out, -0.25));
+    }
+    const drums = bar.drums || T.drums;
+    if (drums && e > 0.4) {
+      for (const k in drums) {
+        const c = drums[k][s];
+        if (c && c !== '.') drum(k, t, (c === 'X' ? 1 : c === 'x' ? 0.65 : 0.35) * (T.drumVol ?? 0.5) * e, out);
+      }
+    }
+    if (T.sparkle && s % 2 === 0 && p.R() < T.sparkle) VOICES.celesta(t, midi(bar.chord[Math.floor(p.R() * bar.chord.length)] + 36), 0.3, T.leadVol * 0.3, panned(out, (p.R() - 0.5) * 1.4)); // 間中一粒細細嘅星星聲
   }
-  // 鼓（非夜晚）：每拍一下輕輕嘅 hi-hat
-  if (mood !== 'night' && step % 2 === 0) {
-    const len = Math.ceil(ctx.sampleRate * 0.03);
-    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.value = 7000;
-    const g = ctx.createGain();
-    g.gain.value = mood === 'boss' ? 0.25 : 0.12;
-    src.connect(filter).connect(g).connect(out);
-    src.start(time);
+  p.step++;
+  if (p.step >= 16) {
+    p.step = 0;
+    p.bar++;
+    if (p.bar >= p.bars.length) {
+      p.loops++;
+      p.bar = 0;
+      p.bars = compileTrack(T, p.loops);
+    }
   }
-  step = (step + 1) % 32;
-  return stepLength;
+  return sl;
 }
-
 // ---------- 🎃👻 恐怖音樂嘅樂器（全部接去 musicBus）----------
 const cents = (c) => 2 ** (c / 1200);
 function getNoise() {
@@ -585,14 +1222,17 @@ function caw(t) {
   }
 }
 
-function scheduleSpooky(time, m) {
+// 恐怖音樂一格（8 分音符）；p = 播緊呢首嘅 player（step、loops 喺佢度）
+function scheduleSpooky(time, m, p) {
   const stepLength = 60 / m.bpm / 2; // 八分音符
+  const step = p.step;
   const bar = Math.floor(step / 8);
   const chord = m.chords[bar % 4];
   // 每小節頭：和弦墊底 + 心跳 + 隨機嘅環境聲
   if (step % 8 === 0) {
     chord.forEach((n) => pad(midi(n), time, stepLength * 8.5, 0.035));
     if (m.heart) heartbeat(time, m.heart);
+    if (m.taiko && step % 16 === 0) drum('taiko', time, m.taiko, musicBus);
     const x = m.extras;
     const later = time + stepLength * (2 + Math.random() * 4); // 唔好同拍子撞埋
     if (Math.random() < x.creak) creak(later);
@@ -604,52 +1244,53 @@ function scheduleSpooky(time, m) {
   }
   // 低音：撥弦咁，第 1、3 拍（Halloween）；Ghost World 淨係心跳之後一下
   if (step % 4 === 0 && (!m.heart || step % 8 === 0)) tone(midi(chord[0] - 12), time + (m.heart ? 0.6 : 0), stepLength * 1.6, { type: 'triangle', vol: 0.22, out: musicBus });
-  // 八音盒旋律：Halloween 每 4 輪有一輪高八度；Ghost World 每 3 輪有一輪「走晒音」
+  // 旋律：八音盒（Halloween 每 4 輪有一輪高八度；Ghost World 每 3 輪有一輪「走晒音」）；🔥 Hell 用合唱
   const note = m.melody[step];
   if (note) {
-    const up = loops % 4 === 3 && !m.heart ? 12 : 0;
-    const skip = loops % 2 === 1 && Math.random() < 0.2; // 間中漏一粒（似舊八音盒）
-    if (!skip) musicBox(midi(note + up), time, m.boxVol, m.detune, m.sag && loops % 3 === 2);
+    const up = p.loops % 4 === 3 && !m.heart && !m.voice ? 12 : 0;
+    const skip = p.loops % 2 === 1 && Math.random() < 0.2; // 間中漏一粒（似舊八音盒）
+    if (m.voice) VOICES[m.voice](time, midi(note + (p.loops % 3 === 2 ? 12 : 0)), stepLength * 3, m.boxVol, musicBus);
+    else if (!skip) musicBox(midi(note + up), time, m.boxVol, m.detune, m.sag && p.loops % 3 === 2);
   }
-  // Halloween：輕輕嘅「嗒」保持節奏；Ghost World 冇
-  if (!m.heart && step % 4 === 2) tone(midi(note ? 62 : 57), time, 0.08, { type: 'square', vol: 0.025, out: musicBus });
-  step = (step + 1) % 32;
-  if (step === 0) loops++;
+  // Halloween：輕輕嘅「嗒」保持節奏；Ghost World／Hell 冇
+  if (!m.heart && !m.voice && step % 4 === 2) tone(midi(note ? 62 : 57), time, 0.08, { type: 'square', vol: 0.025, out: musicBus });
+  p.step = (step + 1) % 32;
+  if (p.step === 0) p.loops++;
   return stepLength;
 }
 
-// 一直響住嘅 drone（幾個走咗少少音嘅鋸齒波，過低通濾波器，慢慢郁）+ 風聲
-function startAmbience(name) {
-  const m = MOODS[name];
-  if (!m?.spooky || amb) return;
+// 一直響住嘅 drone（幾個走咗少少音嘅鋸齒波，過低通濾波器，慢慢郁）+ 風聲；冇 drone 嘅（❄️ 雪原）淨係風
+function startAmbience(m) {
   const now = ctx.currentTime;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, now);
   gain.gain.linearRampToValueAtTime(1, now + 4);
   gain.connect(musicBus);
   const nodes = [];
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 320;
-  lp.Q.value = 3;
-  const dg = ctx.createGain();
-  dg.gain.value = m.droneVol;
-  lp.connect(dg).connect(gain);
-  m.drone.forEach((n, i) => {
-    for (const c of [-9, 7]) {
-      const o = ctx.createOscillator();
-      o.type = n < 30 ? 'sine' : 'sawtooth';
-      o.frequency.value = midi(n) * cents(c + i * 2);
-      o.connect(lp);
-      nodes.push(o);
-    }
-  });
-  const lfo = ctx.createOscillator(); // 濾波器慢慢開合（好似喘氣）
-  lfo.frequency.value = 0.06;
-  const lfoG = ctx.createGain();
-  lfoG.gain.value = 160;
-  lfo.connect(lfoG).connect(lp.frequency);
-  nodes.push(lfo);
+  if (m.drone) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    lp.Q.value = 3;
+    const dg = ctx.createGain();
+    dg.gain.value = m.droneVol;
+    lp.connect(dg).connect(gain);
+    m.drone.forEach((n, i) => {
+      for (const c of [-9, 7]) {
+        const o = ctx.createOscillator();
+        o.type = n < 30 ? 'sine' : 'sawtooth';
+        o.frequency.value = midi(n) * cents(c + i * 2);
+        o.connect(lp);
+        nodes.push(o);
+      }
+    });
+    const lfo = ctx.createOscillator(); // 濾波器慢慢開合（好似喘氣）
+    lfo.frequency.value = 0.06;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 160;
+    lfo.connect(lfoG).connect(lp.frequency);
+    nodes.push(lfo);
+  }
   // 風：雜音 → 帶通（頻率慢慢郁）→ 一陣陣
   const src = ctx.createBufferSource();
   src.buffer = getNoise();
@@ -673,80 +1314,115 @@ function startAmbience(name) {
   src.connect(bp).connect(wg).connect(gain);
   nodes.push(src, wl, gust);
   nodes.forEach((n) => n.start(now));
-  amb = { gain, nodes };
+  return { gain, nodes };
 }
-function stopAmbience() {
+function stopAmbience(amb) {
   if (!amb) return;
-  const { gain, nodes } = amb;
-  amb = null;
   const now = ctx.currentTime;
-  gain.gain.cancelScheduledValues(now);
-  gain.gain.setValueAtTime(gain.gain.value, now);
-  gain.gain.linearRampToValueAtTime(0, now + 0.8);
-  nodes.forEach((n) => n.stop(now + 1));
-  setTimeout(() => gain.disconnect(), 1500);
+  amb.nodes.forEach((n) => n.stop(now + 0.1));
+  setTimeout(() => amb.gain.disconnect(), 500);
 }
-function fadeBus(v, tc) {
+
+// ---------- 播放器：每首歌一個，轉地方就 crossfade ----------
+const players = []; // 播緊（包括淡出緊）嘅歌
+let current = null;
+let wantMood = 'hub';
+let wantSince = 0;
+let musicTimer = null;
+
+function makePlayer(mood, fade) {
+  const T = TRACKS[mood];
+  const bus = ctx.createGain();
   const now = ctx.currentTime;
-  musicBus.gain.cancelScheduledValues(now);
-  musicBus.gain.setValueAtTime(musicBus.gain.value, now);
-  musicBus.gain.setTargetAtTime(v, now, tc);
+  bus.gain.setValueAtTime(0.0001, now);
+  bus.gain.setTargetAtTime(TRACK_GAIN[mood] ?? 1, now, fade);
+  bus.connect(musicIn);
+  const send = ctx.createGain();
+  send.gain.value = T.reverb ?? 0.3;
+  bus.connect(send).connect(reverbIn.input);
+  const p = { mood, T, bus, send, next: now + 0.06, step: 0, bar: 0, loops: 0, R: seeded(Date.now() & 0xffff), amb: null, dieAt: 0 };
+  musicBus = bus;
+  if (T.spooky || T.wind) p.amb = startAmbience(T.spooky ? T : { wind: T.wind });
+  if (!T.spooky) p.bars = compileTrack(T, 0);
+  return p;
+}
+function retire(p, fade) {
+  const now = ctx.currentTime;
+  p.bus.gain.cancelScheduledValues(now);
+  p.bus.gain.setValueAtTime(Math.max(0.0001, p.bus.gain.value), now);
+  p.bus.gain.setTargetAtTime(0.0001, now, fade);
+  p.dieAt = now + fade * 5;
+}
+function dispose(p) {
+  musicBus = p.bus;
+  stopAmbience(p.amb);
+  setTimeout(() => {
+    p.bus.disconnect();
+    p.send.disconnect();
+  }, 600);
+}
+function switchTo(mood) {
+  const toBoss = mood === 'boss';
+  const fromBoss = current?.mood === 'boss';
+  if (current) retire(current, toBoss ? 0.2 : fromBoss ? 0.9 : 0.7);
+  current = makePlayer(mood, toBoss ? 0.25 : 0.9);
+  players.push(current);
+  while (players.length > 3) dispose(players.shift()); // 轉得太快：最舊嗰首即刻收
 }
 
 function startMusic() {
   if (musicTimer) return;
-  nextNoteTime = ctx.currentTime + 0.1;
-  // 每 50 毫秒睇一次，預先排定之後 0.2 秒嘅音（咁樣節奏先穩定）
+  // 每 50 毫秒睇一次，預先排定之後 0.25 秒嘅音（咁樣節奏先穩定）
   musicTimer = setInterval(() => {
     if (!ctx || ctx.state !== 'running') return;
     try {
-      // 轉歌：舊嗰首淡出咗 → 換新歌、淡入
-      if (pendingMood && ctx.currentTime >= switchAt) {
-        stopAmbience();
-        mood = pendingMood;
-        pendingMood = null;
-        step = 0;
-        loops = 0;
-        nextNoteTime = Math.max(nextNoteTime, ctx.currentTime + 0.05);
-        fadeBus(1, 0.5);
+      const now = ctx.currentTime;
+      // 要轉歌：等一陣先轉（喺兩個地方嘅邊界行嚟行去唔會不停轉）；Boss 追就即刻轉
+      if (!current || current.mood !== wantMood) {
+        const wait = wantMood === 'boss' ? 120 : current?.mood === 'boss' ? 1500 : 700;
+        if (!current || performance.now() - wantSince > wait) switchTo(wantMood);
       }
-      if (MOODS[mood].spooky && !amb) startAmbience(mood);
-      while (nextNoteTime < ctx.currentTime + 0.2) nextNoteTime += scheduleStep(nextNoteTime);
-    } catch {
-      // 瀏覽器唔俾就算
+      const silent = musicTarget() === 0 && musicGain.gain.value < 0.002; // 熄咗音樂：唔排音（慳 CPU），時間照行
+      for (let i = players.length - 1; i >= 0; i--) {
+        const p = players[i];
+        if (p.dieAt && now > p.dieAt) {
+          dispose(p);
+          players.splice(i, 1);
+          continue;
+        }
+        if (p.next < now - 0.3 || silent) p.next = now + 0.05; // 轉咗 tab（timer 慢咗）：唔好一次過補晒啲音
+        if (silent) continue;
+        musicBus = p.bus;
+        while (p.next < now + 0.25) p.next += p.T.spooky ? scheduleSpooky(p.next, p.T, p) : playStep(p, p.next);
+      }
+    } catch (e) {
+      if (import.meta.env?.DEV) console.warn('music', e);
     }
   }, 50);
 }
 
-// 轉音樂風格：'hub'、'biome'、'boss'、'night'、'spooky'（🎃 Halloween）、'ghost'（👻 Ghost World）
-// 普通世界之間照舊即刻轉；入／出 Halloween 世界、Ghost World 就慢慢淡出再淡入（約 1 秒）
-export function setMusicMood(newMood) {
-  if (!MOODS[newMood] || newMood === (pendingMood ?? mood)) return;
-  if (!ctx || !musicBus) {
-    mood = newMood;
-    step = 0;
-    loops = 0;
-    return;
+// 轉音樂：'hub'、'night'、'christmas'、'boss'、'tundra'、'forest'、'ocean'、'birds'、'arctic'、'smugglers'、'mountain'、
+// 'kingdom'、'lab'、'gym'、'tame'、'spooky'（🎃）、'ghost'（👻）、'hell'（🔥）。main.js 每格叫，轉咗先 crossfade
+let forced = null; // 測試用（game.music.force('tundra')）
+export function forceMusic(m) {
+  forced = TRACKS[m] ? m : null;
+  if (forced) {
+    wantMood = forced;
+    wantSince = -1e9;
   }
-  if (newMood === mood) { // 淡出緊又改返主意：唔轉，淡返入嚟
-    pendingMood = null;
-    fadeBus(1, 0.3);
-    return;
-  }
-  if (!MOODS[newMood].spooky && !MOODS[mood].spooky) {
-    if (pendingMood) fadeBus(1, 0.3);
-    pendingMood = null;
-    mood = newMood;
-    step = 0;
-    return;
-  }
-  pendingMood = newMood;
-  switchAt = ctx.currentTime + 1.1;
-  fadeBus(0, 0.3);
 }
+export function setMusicMood(newMood) {
+  if (forced || !TRACKS[newMood] || newMood === wantMood) return;
+  wantMood = newMood;
+  wantSince = performance.now();
+}
+export const musicMoods = () => Object.keys(TRACKS);
 
-// 測試用（dev console）：而家播緊邊首、有冇 drone
-export const musicDebug = () => ({ mood, pendingMood, ambience: !!amb, bus: musicBus?.gain.value, ctx: ctx?.state });
+// 測試用（dev console）：而家播緊邊首、第幾小節
+export const musicDebug = () => ({
+  mood: current?.mood, want: wantMood, players: players.map((p) => `${p.mood}${p.dieAt ? ' (fading)' : ''} bar ${p.bar} loop ${p.loops}`),
+  volume: musicVolume, musicMuted, gain: musicGain?.gain.value, ctx: ctx?.state,
+});
 
 // 第一次撳「Click to Play」時叫：瀏覽器要撳過嘢先俾出聲，順便開始播音樂
 export function unlockAudio() {
@@ -759,17 +1435,42 @@ export function unlockAudio() {
 }
 
 export const isMuted = () => muted;
-// 喺跑步機睇片：背景音樂慢慢靜晒，走咗再慢慢返嚟（聲效照響）
-export function setMusicPaused(paused) {
-  if (paused === musicPaused) return;
-  musicPaused = paused;
+function rampMusic(t = 0.8) {
   if (!ctx || !musicGain) return;
   const now = ctx.currentTime;
   musicGain.gain.cancelScheduledValues(now);
   musicGain.gain.setValueAtTime(musicGain.gain.value, now);
-  musicGain.gain.linearRampToValueAtTime(paused ? 0 : MUSIC_VOLUME, now + 0.8);
+  musicGain.gain.linearRampToValueAtTime(musicTarget(), now + t);
+}
+// 喺跑步機睇片：背景音樂慢慢靜晒，走咗再慢慢返嚟（聲效照響）
+export function setMusicPaused(paused) {
+  if (paused === musicPaused) return;
+  musicPaused = paused;
+  rampMusic();
 }
 export const isMusicPaused = () => musicPaused;
+// 🎵 Music Volume（0–1）同 Music 開關（Settings）：存低
+export const getMusicVolume = () => musicVolume;
+export const isMusicMuted = () => musicMuted;
+export function setMusicVolume(v) {
+  musicVolume = Math.max(0, Math.min(1, Number(v) || 0));
+  rampMusic(0.15);
+  try {
+    localStorage.setItem('animal-rescue-music-volume', String(musicVolume));
+  } catch {
+    // 記唔到就算
+  }
+}
+export function setMusicMuted(on) {
+  musicMuted = !!on;
+  rampMusic(0.5);
+  try {
+    localStorage.setItem('animal-rescue-music-muted', musicMuted ? '1' : '0');
+  } catch {
+    // 記唔到就算
+  }
+  return musicMuted;
+}
 export function toggleMute() {
   muted = !muted;
   if (master) master.gain.value = muted ? 0 : MASTER_VOLUME;
@@ -778,9 +1479,9 @@ export function toggleMute() {
   } catch {
     // 記唔到就算
   }
+  window.dispatchEvent(new CustomEvent('sound-settings'));
   return muted;
 }
-
 // ================= 🧹 Ghost Vacuum 持續嘅吸塵聲 =================
 // vacuumHum(on, strain)：每格叫；on = 吸緊；strain 0→1 = 吸緊嗰隻鬼幾接近捉到（越高越尖聲）
 let hum = null;
@@ -832,4 +1533,26 @@ export function vacuumHum(on, strain = 0) {
   } catch {
     // 瀏覽器唔俾出聲就算
   }
+}
+
+// 測試用：砌一首歌睇下（唔出聲）
+export const musicCompile = (mood, pass = 0) => (TRACKS[mood]?.spooky ? null : compileTrack(TRACKS[mood], pass));
+// 測試用：而家背景音樂有幾大聲（RMS dB，量 musicGain 之後）
+let meter = null;
+export function musicMeter() {
+  if (!ctx || !musicGain) return null;
+  if (!meter) {
+    meter = ctx.createAnalyser();
+    meter.fftSize = 2048;
+    musicGain.connect(meter);
+  }
+  const d = new Float32Array(meter.fftSize);
+  meter.getFloatTimeDomainData(d);
+  let s = 0;
+  let peak = 0;
+  for (const x of d) {
+    s += x * x;
+    peak = Math.max(peak, Math.abs(x));
+  }
+  return { rms: 20 * Math.log10(Math.sqrt(s / d.length) + 1e-9), peak };
 }
