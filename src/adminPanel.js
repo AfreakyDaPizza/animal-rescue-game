@@ -8,6 +8,7 @@
 // Issue #14（小朋友 2026-10-23）：要打密碼先開到（adminGate.js，打啱一次永遠解鎖），之後撳 Q 開；
 //   成個面板變未來感（adminPanel.css）；Gears 分頁加 🔫 武器（直接讀 WEAPONS）、🥚 蛋、🧰 工具；
 //   新 🎨 Skins 分頁：所有 Ranger／寵物／Boss 皮膚，可以俾、着、鎖返（測試用）
+import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.js'; // 🎄 Issue #25
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
@@ -345,11 +346,23 @@ function worldHtml() {
     ${section('🌗 Day and night', `<div class="pet-actions admin-wrap"><button data-admin="night">🌙 Make it night now</button><button data-admin="day">☀️ Make it day now</button></div>`)}`;
 }
 
+// ---------- 🎄 Winter Event（Issue #25 第 3 階段）：強制開／閂（存喺呢個瀏覽器，重新載入先生效）+ 即刻開 Parade／火車 ----------
+function winterHtml() {
+  const f = winterForced();
+  const mode = f === true ? 'FORCED ON' : f === false ? 'FORCED OFF' : 'by date (Dec 1-31)';
+  const live = adminExtras.winter
+    ? `<div class="admin-grid"><button data-admin="wparade">🎅 Santa Parade now</button><button data-admin="wtrain">🚂 Holly Train now</button><button data-admin="wcal">🎄 Calendar</button><button data-admin="wcanes">🍭 +5,000 Candy Canes</button><button data-admin="wpetals">🌸 +100 Snowy Petals</button><button data-admin="wroyal">👑 +5 Royal Chests</button></div>`
+    : '';
+  return section('🎄 Winter Event', `<p>Now: <b>${WINTER_EVENT_ON ? 'ON' : 'OFF'}</b> (${mode})</p>
+    <div class="pet-actions admin-wrap"><button data-admin="wforce" data-v="1">❄️ Force ON</button><button data-admin="wforce" data-v="0" class="grey">Force OFF</button><button data-admin="wforce" data-v="" class="grey">📅 By date</button></div>${live}`, 'Force ON/OFF is saved in this browser and reloads the game.');
+}
+
 // ---------- 🎉 Events ----------
 function eventsHtml() {
   const biomes = BIOMES.map((b, i) => [i, b.name]);
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
+    ${winterHtml()}
     ${section('✨ Spawn an animal', `<div class="pet-actions admin-wrap">${biomes.map(([i, n]) => `<button data-admin="biome" data-i="${i}" class="${i === spawnBiome ? '' : 'grey'}">${i + 1}. ${n.replace(/^Biome \d+ - /, '')}</button>`).join('')}</div>
     <div class="pet-actions admin-wrap">${RARITIES.map((r) => `<button data-admin="srarity" data-v="${r.name}" class="${r.name === spawnRarity ? '' : 'grey'}">${r.name}</button>`).join('')}</div>
     <div class="pet-actions"><button data-admin="spawn" class="sell">✨ Spawn it</button></div>`, 'Eternal animals only live in the Enchanted Kingdom (biome 7).')}`;
@@ -457,6 +470,21 @@ $('panel-body').addEventListener('click', (e) => {
     case 'max': actions.backup(); actions.maxStuff(); return; // 重新載入
     case 'rich': actions.backup(); actions.rich(); break;
     case 'event': actions.backup(); actions.event(d.id); return;
+    case 'wforce': // 🎄 Winter Event 強制開／閂（重新載入）
+      try {
+        if (d.v === '') localStorage.removeItem(WINTER_FORCE_KEY);
+        else localStorage.setItem(WINTER_FORCE_KEY, d.v);
+      } catch {
+        // 存唔到就算
+      }
+      location.reload();
+      return;
+    case 'wparade': adminExtras.winter?.parade(); return;
+    case 'wtrain': adminExtras.winter?.train(); return;
+    case 'wcal': adminExtras.winter?.calendar(); return;
+    case 'wcanes': adminExtras.winter?.canes(5000); break;
+    case 'wpetals': adminExtras.winter?.petals(100); break;
+    case 'wroyal': adminExtras.winter?.royal(5); break;
     case 'crazy': actions.crazy(); return;
     case 'train': actions.backup(); actions.train(); return;
     case 'reaper': actions.reaper(); return; // 🐉

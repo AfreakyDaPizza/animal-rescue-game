@@ -451,6 +451,7 @@ export function bakeStatic(root, scene) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
+    mesh.userData.baked = true; // 🎄 Winter Event（winterHub.js）：焊埋咗嘅靜態 mesh 先會鋪雪
     scene.add(mesh);
   }
 }

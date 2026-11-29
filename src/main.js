@@ -114,6 +114,8 @@ import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎�
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
+import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { createTameStalls } from './tameStalls.js'; // 🤠 Catch & Tame 區：3 個攤位 + 傳送門（Issue #16）
 import { showLoading, loading, startBoot, finishBoot } from './loading.js'; // ⏳ 載入畫面（Issue #8）
 import { createWeapons } from './weapons.js'; // 🔫 魔法武器（Issue #11，之後 Endless Tower 都用）
@@ -224,7 +226,8 @@ const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerH
 const meteorShop = createMeteorShop({ scene, camera, openShop: () => togglePanel('meteor'), teleport: (x, z) => teleportPlayer(player, x, z), resume, popup, announce, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) }); // ☄️ Hub 圖書館隔籬
 // 🤠 Catch & Tame 區（Issue #16）：Hub 右邊 3 個攤位 + 傳送門；rodeo（rodeo.js）起好咗就由佢開揀地圖
 let rodeo = null; // createRodeo(ctx)（rodeo.js）
-const tameStalls = createTameStalls({
+// 🎄 Issue #25：12 月 Winter Event → Catch & Tame 區（攤位、傳送門、牧場小遊戲）收埋，變做冬天活動區（winterEvent.js）
+const tameStalls = WINTER_EVENT_ON ? { interaction: () => null, update() {}, setToggle() {} } : createTameStalls({
   scene, play, popup, announce,
   openRodeo: () => (rodeo?.openMapSelect ? (rodeo.openMapSelect(), true) : false),
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin),
@@ -234,8 +237,11 @@ tameStalls.setToggle((kind) => togglePanel(kind));
 // 🍀 Luck Machine（Issue #21）：Hub 圍牆邊，買／裝備 Luck Trail
 const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
+// 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
+const winter = createWinterEvent({ scene, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
+winter.setToggle((kind) => togglePanel(kind));
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
-const ranch = createRanchGames({
+const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
   scene, play, popup, announce,
   onStart: () => { camera.visible = false; }, // 手上拎住嘅嘢（掛喺鏡頭）唔好浮喺半空
   onEnd: ({ x, z }) => {
@@ -466,7 +472,7 @@ const riding = createRiding({
   togglePanel: (kind) => togglePanel(kind),
   blocked: () => {
     const { x, z } = camera.position;
-    return intro.active || movie.active || !!fling || sitting || endingRunning || !!rodeo?.active || ranch?.active
+    return intro.active || movie.active || !!fling || sitting || endingRunning || !!rodeo?.active || ranch?.active || winter.train.active
       || whereIs(x, z) === 'Boss Arena' || inTowerArena(x, z) || inReaperHall(x, z)
       || !!trainingStationAt(hub, x, z) || !!gymStationAt(x, z);
   },
@@ -699,7 +705,7 @@ function musicFor(location, pos, labBattle) {
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
   if (PLACE_MUSIC[location]) return PLACE_MUSIC[location];
-  if (location === 'Hub' || location === 'Outside the Park') return isDecember() ? 'christmas' : dayNight.isNight ? 'night' : 'hub';
+  if (location === 'Hub' || location === 'Outside the Park') return isDecember() || WINTER_EVENT_ON ? 'christmas' : dayNight.isNight ? 'night' : 'hub';
   const b = BIOMES.findIndex((x) => x.name === location);
   return BIOME_MUSIC[b] || 'forest';
 }
@@ -921,7 +927,7 @@ setShopActions({
     };
     if (action === 'ranger-buy' || action === 'ranger-equip') {
       const skin = RANGER_SKINS[i];
-      if ((skin.meteor || skin.tower || skin.tame) && !state.ownedRanger.includes(skin.id)) return; // 🌠 Meteoric Shop／😈 Witch Tower／🧢 Special's Stall 先攞得
+      if ((skin.meteor || skin.tower || skin.tame || skin.winter) && !state.ownedRanger.includes(skin.id)) return; // 🌠 Meteoric Shop／😈 Witch Tower／🧢 Special's Stall 先攞得
       if (action === 'ranger-buy' && !buy(skin.cost)) return;
       if (!state.ownedRanger.includes(skin.id)) state.ownedRanger.push(skin.id);
       state.rangerSkin = skin.id;
@@ -1092,6 +1098,8 @@ function currentInteraction() {
   const skinAct = cowboyBossSkins.interaction(pos, rescue.carrying) || demonicBossSkins.interaction(pos, rescue.carrying) || bossSkins.interaction(pos, rescue.carrying); // 🦹 Boss 隔籬：換隕石／惡魔皮膚
   if (skinAct) return skinAct;
   if (whereIs(pos.x, pos.z) !== 'Hub') return ridePickInteraction();
+  const winterAct = winter.interaction(pos); // 🎄 聖誕樹月曆、🚂 Holly Train Station
+  if (winterAct) return winterAct;
   const luckAct = luck.interaction(pos); // 🍀 Luck Machine
   if (luckAct) return luckAct;
   const ranchAct = ranch.interaction(pos); // 🎪 牧場小遊戲
@@ -2102,7 +2110,7 @@ renderer.setAnimationLoop((timestamp) => {
 
     if (fling) updateFling(dt);
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
-    else if (!rodeo.active && !ranch.active) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
+    else if (!rodeo.active && !ranch.active && !winter.train.active) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
     if (gymStation?.kind === 'trampoline' && player.grounded) {
       player.vy = jumpVelocity(Math.max(3.2, jumpHeight() * 1.35));
@@ -2198,7 +2206,7 @@ renderer.setAnimationLoop((timestamp) => {
       save();
     }
     updateTutorial(tutorial, time);
-    document.body.classList.toggle('in-rodeo', !!rodeo?.active); // 🤠 Catch & Tame：收埋 Hub 用嘅牌（教學、日夜、活動、操作說明）
+    document.body.classList.toggle('in-rodeo', !!rodeo?.active || winter.train.active); // 🚂 Holly Train 小遊戲都收埋 // 🤠 Catch & Tame：收埋 Hub 用嘅牌（教學、日夜、活動、操作說明）
     const it = currentInteraction();
     setPrompt(it?.prompt ?? null);
     updateBossSigns(state.speed, state.iq);
@@ -2290,7 +2298,8 @@ renderer.setAnimationLoop((timestamp) => {
     if (d > max) viewCam.position.set(ARENA.x + (dx / d) * max, viewCam.position.y, ARENA.z + (dz / d) * max);
   }
   avoidCameraClip(fight, viewCam.position);
-  renderPass.camera = rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam; // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
+  renderPass.camera = winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  renderPass.scene = winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
   const heldModel = rescue.holding?.model;
   if (heldModel) heldModel.visible = !petsHidden && !inMovie; // 播片時唔好喺鏡頭前面見到手上隻寵物
@@ -2320,6 +2329,7 @@ renderer.setAnimationLoop((timestamp) => {
   echoQuests?.update(dt, time, camera.position); // 🐾 任務攤位 + HUD 追蹤器
   meteorShop.update(dt, time); // ☄️ 舖頭水晶閃、隕石火尾
   tameStalls.update(dt, time); // 🤠 Catch & Tame：傳送門轉、NPC 郁
+  winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active }); // 🎄 Parade 禮物、車站、火車小遊戲
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）
@@ -2340,6 +2350,7 @@ renderer.setAnimationLoop((timestamp) => {
   const quake = inMovie ? null : meteorShake(meteor) || reaper.shake() || tower.shake(); // ☄️ 隕石撞落地／🐉 Boss 爆地板：震下畫面
   if (quake) viewCam.position.add(quake);
   if (quality.bloom) composer.render();
+  else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
   else renderer.render(scene, rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
@@ -2435,6 +2446,8 @@ if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, ki
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
+if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
+if (import.meta.env.DEV) window.game.winterEvent = winter;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()

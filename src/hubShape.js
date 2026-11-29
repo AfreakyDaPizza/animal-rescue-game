@@ -49,3 +49,9 @@ export const BUCKING_BULL = { x: 31.5, z: 36.5 }; // 🐂 機械牛（Issue #21 
 // 出世／傳送返 Hub 嘅位（入口同地塊閘口中間）；🎃 Halloween 傳送門（HALLOWEEN_ON）放喺地塊下面條路
 export const HUB_SPAWN = { x: 0, z: 9 }; // 2026-11-07：退後啲，第三身鏡頭唔會撞落地塊閘口塊牌
 export const HW_PORTAL_SPOT = { x: 0, z: 44 };
+
+// ---- 🎄 Winter Event（Issue #25 第 3 階段，12 月）：🤠 Catch & Tame 區收埋，變做冬天活動區 ----
+// 🎄 大聖誕樹（聖誕月曆喺樹下撳 E）；🚂 Holly Train Station（月台喺樹東邊，路軌沿住東邊圍牆，南北走向）
+export const WINTER_TREE = { x: 21.5, z: 22, r: 4.2, h: 13 }; // r = 樹腳最闊半徑，h = 連星幾高
+export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, boardZ: 31 }; // 月台 x 28.4–31.2；車站細屋喺月台南面；上車位 (platformX, boardZ)
+export const PARADE_PATH = { cx: 0, cz: 26, r: 24, y: 15 }; // 🎅 Santa 雪橇喺 Hub 上面兜圈
