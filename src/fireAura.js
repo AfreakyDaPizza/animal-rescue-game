@@ -450,7 +450,7 @@ const hatStarGeo = (() => {
   }
   return new THREE.ShapeGeometry(s);
 })();
-const lassoGeo = new THREE.TorusGeometry(1, 0.035, 6, 48);
+const lassoGeo = new THREE.TorusGeometry(1, 0.055, 8, 56); // Issue #25 polish：粗啲，遠睇都見到
 const lassoKnotGeo = new THREE.BoxGeometry(0.14, 0.1, 0.1);
 // 繩尾：由繩結伸出去，彎彎咁（好似手拎住嗰段）
 const lassoTailGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(1, 0, 0), V(1.12, 0.06, 0.08), V(1.25, 0.16, 0.04), V(1.35, 0.3, -0.05)]), 10, 0.03, 5, false);
@@ -849,7 +849,7 @@ const BUILD = {
   },
 
   phantom(e) {
-    const smoke = cloud(e, 26, 'smoke', false, { colors: pal(0x1a0026, 0x311b92, 0x4a148c, 0x6a1b9a) });
+    const smoke = cloud(e, 26, 'smoke', false, { colors: pal(0x5e35b1, 0x7c4dff, 0x6a1b9a, 0x9575cd) }); // Issue #25 polish：以前深色煙似一嚿嚿泥，而家光啲、紫啲
     const sparks = cloud(e, 15, 'glow', true, { colors: pal(0xb388ff, 0xe1bee7, 0x7c4dff) });
     sparks.col.set([0.7, 0.5, 1], 0);
     const ring = new THREE.Mesh(ringGeo, MAT.phantomRing.clone()); // 自己一份：每隻寵物閃嘅時間唔同
@@ -1164,7 +1164,7 @@ const BUILD = {
     parent.updateMatrixWorld(true);
     new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(e.model.matrixWorld).decompose(root.position, root.quaternion, root.scale);
     const hat = new THREE.Group();
-    const hatS = Math.min(Math.max(head.w * 0.62, 0.16 * e.s), 0.42 * e.s); // 帽簷半徑
+    const hatS = Math.min(Math.max(head.w * 0.78, 0.2 * e.s), 0.52 * e.s); // 帽簷半徑（Issue #25 polish：大啲，一眼睇到）
     hat.position.set(head.x, head.top - hatS * 0.08, head.z + head.d * 0.5);
     const inner = new THREE.Group(); // 搖下搖下 + 啵一聲彈出嚟
     inner.rotation.set(-0.12, 0, 0.16); // 戴得歪歪哋：型啲
@@ -1206,7 +1206,7 @@ const BUILD = {
           dust.pos[i * 3 + 1] = e.minY + 0.05 * e.s + u * 0.35 * e.s;
           dust.pos[i * 3 + 2] = e.c.z + Math.sin(a) * rr;
           dust.size[i] = e.s * (0.25 + u * 0.45);
-          dust.alpha[i] = Math.sin(Math.PI * u) * 0.45;
+          dust.alpha[i] = Math.sin(Math.PI * u) * 0.3;
         }
         flush(dust, n);
         // 星星：沿住套索閃（同一個圈），一閃一閃
@@ -1754,6 +1754,147 @@ function setHidden(e, hide) {
   }
 }
 
+// ---------- ✨ 變異「皮膚」（Issue #25：「some of the MUTATIONS still doesn't pop out」）----------
+// 以前淨係身邊有特效，隻寵物本身冇變 → 遠睇／特效細嘅變異（Tame、Time、Phantom…）好難認。
+// 而家寵物本身都會變：每個變異一隻顏色（color）＋ 邊緣發光（rim，好似描咗一條發光邊）＋ 少少染色（tint）
+// ＋ 變暗（dark：Eclipse／Demonic 黑化）＋ 星星（stars：Astral 身上有閃閃星空）＋ 閃動（flicker：Spectral／Phantom 鬼咁閃）
+// 做法：將寵物每件零件嘅物料換做一份「加咗 shader」嘅副本（共用 cache，唔會加 draw call、唔加燈）；
+// 原本物料記喺 mesh.userData.mutOrig，Hide Mutations 會換返原本。疊咗幾種變異：顏色會輪住轉。
+const SKIN = {
+  fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
+  eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.5, pow: 2.6 },
+  spectral: { color: 0x84ffff, rim: 2.2, tint: 0.28, pow: 1.4, flicker: 1 },
+  phantom: { color: 0x7c4dff, rim: 2.2, tint: 0.26, dark: 0.1, pow: 1.5, flicker: 1 },
+  meteoric: { color: 0x40c4ff, rim: 1.9, tint: 0.2, pow: 1.7, stars: 0.5 },
+  astral: { color: 0xff6ec7, rim: 1.8, tint: 0.2, dark: 0.2, pow: 1.7, stars: 1.2 },
+  demonic: { color: 0xff1744, rim: 2.2, tint: 0.16, dark: 0.3, pow: 1.6 },
+  time: { color: 0xffc400, rim: 1.8, tint: 0.16, pow: 1.8, stars: 0.4 },
+  tame: { color: 0xffa726, rim: 1.7, tint: 0.14, pow: 1.9 },
+  alien: { color: 0x76ff03, rim: 2.0, tint: 0.22, pow: 1.6 },
+  present: { color: 0x00e676, rim: 1.7, tint: 0.12, pow: 1.9, stars: 0.35 },
+};
+const skinTime = { value: 0 };
+const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }
+function skinSet(kinds) {
+  const key = kinds.join('+');
+  if (!skinSets.has(key)) skinSets.set(key, {
+    kinds,
+    uMutCol: { value: new THREE.Color(SKIN[kinds[0]].color) },
+    uMutK: { value: new THREE.Vector4() }, // rim, tint, dark, stars
+    uMutF: { value: new THREE.Vector2() }, // pow, flicker
+  });
+  return skinSets.get(key);
+}
+// 每格：疊咗幾種就輪住轉顏色（同埋強度一齊過渡）
+const _ka = new THREE.Vector4();
+const _kb = new THREE.Vector4();
+const _ca = new THREE.Color();
+function tickSkins(time) {
+  skinTime.value = time;
+  for (const set of skinSets.values()) {
+    const n = set.kinds.length;
+    const u = n > 1 ? (time * 0.5) % n : 0;
+    const i = Math.floor(u);
+    const f = n > 1 ? smooth(0.6, 1, u - i) : 0;
+    const A = SKIN[set.kinds[i]];
+    const B = SKIN[set.kinds[(i + 1) % n]];
+    set.uMutCol.value.set(A.color).lerp(_ca.set(B.color), f);
+    _ka.set(A.rim, A.tint, A.dark || 0, A.stars || 0);
+    _kb.set(B.rim, B.tint, B.dark || 0, B.stars || 0);
+    set.uMutK.value.copy(_ka).lerp(_kb, f);
+    set.uMutF.value.set(A.pow + (B.pow - A.pow) * f, (A.flicker || 0) * (1 - f) + (B.flicker || 0) * f);
+  }
+}
+const SKIN_FRAG_COLOR = `
+  {
+    float mutL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 mutTinted = uMutCol * (mutL * 1.25 + 0.12);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mutTinted, uMutK.y) * (1.0 - uMutK.z);
+  }`;
+const SKIN_FRAG_EMISSIVE = `
+  {
+    float mutFres = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+    float mutWave = 0.82 + 0.18 * sin(uMutT * 3.0 + gl_FragCoord.y * 0.02);
+    float mutFl = mix(1.0, 0.55 + 0.45 * step(0.0, sin(uMutT * 11.0) + sin(uMutT * 4.3 + 1.7) + 0.6), uMutF.y);
+    totalEmissiveRadiance += uMutCol * (pow(mutFres, uMutF.x) * uMutK.x * mutWave * mutFl + uMutK.y * 0.08);
+    if (uMutK.w > 0.0) {
+      vec2 mutC = floor(gl_FragCoord.xy / 3.0);
+      float mutH = fract(sin(dot(mutC, vec2(12.9898, 78.233))) * 43758.5453);
+      float mutTw = step(0.982, mutH) * (0.35 + 0.65 * abs(sin(uMutT * 2.5 + mutH * 80.0)));
+      totalEmissiveRadiance += mix(vec3(1.0), uMutCol, 0.3) * mutTw * uMutK.w * 2.2;
+    }
+  }`;
+const skinCache = new Map(); // `${material.uuid}|${key}` → 加咗 shader 嘅副本
+function skinMaterial(orig, set) {
+  if (!orig || !('emissive' in orig) || orig.isShaderMaterial || orig.userData.noMutSkin) return orig;
+  const ck = `${orig.uuid}|${set.kinds.join('+')}`;
+  let m = skinCache.get(ck);
+  if (m) return m;
+  if (skinCache.size > 3000) skinCache.clear();
+  m = orig.clone();
+  m.userData = { ...orig.userData, mutSkinOf: orig };
+  m.onBeforeCompile = (shader) => {
+    orig.onBeforeCompile?.(shader);
+    if (!shader.fragmentShader.includes('#include <emissivemap_fragment>') || !shader.fragmentShader.includes('vViewPosition')) return;
+    shader.uniforms.uMutCol = set.uMutCol;
+    shader.uniforms.uMutK = set.uMutK;
+    shader.uniforms.uMutF = set.uMutF;
+    shader.uniforms.uMutT = skinTime;
+    shader.fragmentShader = 'uniform vec3 uMutCol;\nuniform vec4 uMutK;\nuniform vec2 uMutF;\nuniform float uMutT;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_FRAG_COLOR}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SKIN_FRAG_EMISSIVE}`);
+  };
+  const base = orig.customProgramCacheKey?.() || '';
+  m.customProgramCacheKey = () => `mutskin|${base}`;
+  skinCache.set(ck, m);
+  return m;
+}
+// 寵物本身嘅零件（唔包特效）
+function skinMeshes(model, out = []) {
+  for (const ch of model.children) {
+    if (ch.userData.isMutationAura) continue;
+    if ((ch.isMesh || ch.isSkinnedMesh) && !ch.isPoints) out.push(ch);
+    skinMeshes(ch, out);
+  }
+  return out;
+}
+function restoreSkin(mesh) {
+  if (mesh.userData.mutOrig === undefined) return;
+  mesh.material = mesh.userData.mutOrig;
+  delete mesh.userData.mutOrig;
+}
+// 跟返寵物而家有咩變異（同 Hide Mutations）換物料
+function applySkin(model) {
+  const entries = model.userData.auraEntries || [];
+  const kinds = Object.keys(model.userData.fireAuras || {}).filter((k) => SKIN[k]);
+  const on = kinds.length && entries.some((e) => e.force || !fxHidden);
+  const meshes = skinMeshes(model);
+  const set = on ? skinSet(MUTATION_ORDER.filter((k) => kinds.includes(k))) : null;
+  const pairs = [];
+  for (const mesh of meshes) {
+    restoreSkin(mesh);
+    if (!set) continue;
+    const orig = mesh.material;
+    const next = Array.isArray(orig) ? orig.map((m) => skinMaterial(m, set)) : skinMaterial(orig, set);
+    if (next === orig) continue;
+    mesh.userData.mutOrig = orig;
+    mesh.material = next;
+    for (const [a, b] of Array.isArray(orig) ? orig.map((o, i) => [o, next[i]]) : [[orig, next]]) if (a !== b && !pairs.some((p) => p[0] === a)) pairs.push([a, b]);
+  }
+  model.userData.mutSkinPairs = pairs;
+}
+const MUTATION_ORDER = Object.keys(SKIN);
+// 有啲寵物會自己郁物料（眨眼變色、發光一閃一閃）：副本跟返原本
+function syncSkin(model) {
+  for (const [a, b] of model.userData.mutSkinPairs || []) {
+    if (a.color) b.color.copy(a.color);
+    if (a.emissive) b.emissive.copy(a.emissive);
+    b.emissiveIntensity = a.emissiveIntensity;
+    b.opacity = a.opacity;
+    b.visible = a.visible;
+  }
+}
+
 // ---------- 加特效 ----------
 const all = new Set(); // 全部（清理用）
 let seen = new Set(); // 上一格有畫到嘅
@@ -1774,6 +1915,7 @@ const showEntry = (e) => {
   const on = e.force || !fxHidden;
   for (const r of e.roots) r.visible = on;
   if (!on) setHidden(e, false); // 🟣 Phantom 瞬移收埋咗隻寵物：放返出嚟
+  applySkin(e.model); // ✨ 寵物本身嘅變異色都收埋／放返
 };
 export function setMutationFxHidden(hide) {
   fxHidden = !!hide;
@@ -1845,10 +1987,13 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   fx.update(0, 1, 0); // 第一格已經有嘢睇
   all.add(e);
   (model.userData.auraEntries ??= []).push(e);
+  applySkin(model); // ✨ 寵物本身變色 + 發光邊
 }
 
 // 自己畫嘅場景（例如變異動畫 src/mutateFx.js，嗰陣主畫面暫停緊）：直接郁呢隻寵物嘅特效
 export function animateModelAuras(model, time) {
+  tickSkins(time);
+  syncSkin(model);
   for (const e of model.userData.auraEntries || []) e.update(time, QUALITY_MUL[quality], 0);
 }
 const _tmp2 = new THREE.Vector2();
@@ -1883,9 +2028,11 @@ export function animateFireAuras(time) {
       for (const o of e.secondary) o.visible = show;
     }
     if (lod === 2 && (frame + e.id) % 3) continue; // 好遠：每 3 格先郁一次
+    if (lod === 0 && e.layer === 0) syncSkin(e.model);
     const stack = 1 / (1 + 0.35 * ((e.model.userData.auraLayers || 1) - 1));
     e.update(time, qMul * [1, 0.6, 0.25][lod] * stack * budget, lod);
   }
+  tickSkins(time); // ✨ 變異皮膚（顏色輪住轉、閃）
   // 共用物料嘅閃動（每格一次）
   MAT.fireGlow.opacity = 0.38 + 0.14 * Math.sin(time * 7) + 0.06 * Math.sin(time * 17);
   MAT.rays.rotation = time * 0.25;

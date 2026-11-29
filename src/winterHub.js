@@ -183,6 +183,100 @@ function starGeometry(r1, r2, depth) {
   return g;
 }
 
+// 🎄 Christmas Plaza：圓形石板廣場（放射狀石磚 + 紅綠菱形馬賽克圈 + 金邊 + 薄雪），棵樹喺正中間
+function plazaTexture() {
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d');
+  const R = N / 2;
+  const rand = seeded(1225);
+  ctx.translate(R, R);
+  // 底色（灰縫）
+  ctx.fillStyle = '#8c8378';
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, PI * 2);
+  ctx.fill();
+  // 一圈圈放射石磚（錯縫）
+  const rings = [[0.0, 0.3, 10], [0.3, 0.46, 18], [0.46, 0.6, 26], [0.6, 0.72, 34], [0.72, 0.8, 40], [0.9, 0.97, 56]];
+  const stones = ['#d9d0c2', '#cfc5b5', '#e3dbcf', '#c8bca9', '#ddd4c6'];
+  rings.forEach(([r0, r1, n], ri) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + (ri % 2) * 0.5) / n) * PI * 2 + 0.012;
+      const a1 = ((i + 1 + (ri % 2) * 0.5) / n) * PI * 2 - 0.012;
+      ctx.beginPath();
+      ctx.arc(0, 0, r1 * R - 1.5, a0, a1);
+      ctx.arc(0, 0, r0 * R + 1.5, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = stones[Math.floor(rand() * stones.length)];
+      ctx.fill();
+    }
+  });
+  // 紅綠菱形馬賽克圈（0.8–0.9）+ 兩條金邊
+  ctx.fillStyle = '#f3efe6';
+  ctx.beginPath();
+  ctx.arc(0, 0, 0.9 * R, 0, PI * 2);
+  ctx.arc(0, 0, 0.8 * R, 0, PI * 2, true);
+  ctx.fill();
+  const nd = 36;
+  for (let i = 0; i < nd; i++) {
+    const a = (i / nd) * PI * 2;
+    const rm = 0.85 * R;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(rm, 0);
+    ctx.beginPath();
+    ctx.moveTo(-0.045 * R, 0);
+    ctx.lineTo(0, -0.055 * R);
+    ctx.lineTo(0.045 * R, 0);
+    ctx.lineTo(0, 0.055 * R);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 ? '#c62828' : '#2e7d32';
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const rr of [0.8, 0.9]) {
+    ctx.strokeStyle = '#e0a800';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, rr * R, 0, PI * 2);
+    ctx.stroke();
+  }
+  // 外邊深色石框
+  ctx.strokeStyle = '#5f564c';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 5, 0, PI * 2);
+  ctx.stroke();
+  // 薄雪（一撻撻，外圈多啲）
+  for (let i = 0; i < 260; i++) {
+    const a = rand() * PI * 2;
+    const d = Math.sqrt(rand()) * R * 0.98;
+    const k = d / R;
+    ctx.fillStyle = `rgba(250,252,255,${0.25 + k * 0.45})`;
+    const w = 4 + rand() * 14 * (0.4 + k);
+    ctx.fillRect(Math.cos(a) * d - w / 2, Math.sin(a) * d - w / 4, w, w / 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function buildPlaza(root) {
+  const { x, z, plazaR } = WINTER_TREE;
+  const disc = add(root, new THREE.CircleGeometry(plazaR, 72), new THREE.MeshStandardMaterial({ map: plazaTexture(), roughness: 0.9 }), x, 0.1, z, false);
+  disc.rotation.x = -PI / 2;
+  // 邊石（一圈矮石 + 雪）
+  const curb = M(0x8a8075, { roughness: 0.9 });
+  const n = 48;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * PI * 2;
+    if (Math.abs(Math.cos(a)) * (plazaR + 0.1) < 2.6) continue; // 南北條路入口唔要邊石
+    const b = add(root, box(1.16, 0.16, 0.34), i % 2 ? curb : M(0x9b9186, { roughness: 0.9 }), x + Math.cos(a) * (plazaR + 0.1), 0.08, z + Math.sin(a) * (plazaR + 0.1), false);
+    b.rotation.y = -a + PI / 2;
+  }
+}
+
 function buildTree(root, live, bulbs) {
   const { x, z, r, h } = WINTER_TREE;
   const rand = seeded(2512);
@@ -260,7 +354,7 @@ function buildTree(root, live, bulbs) {
     p.rotation.y = rand() * PI;
     live.add(p);
   });
-  // 一圈拐杖糖矮欄（西面留門口，向 Hub 中間）
+  // 一圈拐杖糖矮欄（北面留門口：向住 Safety Zoo／出世點）
   const R2 = r + 1.5;
   const caneR = M(0xe53935, { roughness: 0.5 });
   const caneW = M(0xfafafa, { roughness: 0.5 });
@@ -268,39 +362,59 @@ function buildTree(root, live, bulbs) {
   const posts = 20;
   let prev = null;
   for (let i = 0; i <= posts; i++) {
-    const a = (i / posts) * PI * 2;
-    const open = Math.abs(Math.atan2(Math.sin(a - PI), Math.cos(a - PI))) < 0.42; // 西面（-x）門口
+    const a = -PI / 2 + (i / posts) * PI * 2; // 由正北開始轉一圈
+    const open = i === 0 || i === posts || i === 1 || i === posts - 1; // 北面（-z）門口
     const px = x + Math.cos(a) * R2;
     const pz = z + Math.sin(a) * R2;
-    if (open || i === posts) {
+    if (open && i !== 1 && i !== posts - 1) {
       prev = null;
       continue;
     }
     for (let k = 0; k < 4; k++) add(root, cyl(0.09, 0.09, 0.22, 8), k % 2 ? caneW : caneR, px, 0.11 + k * 0.22, pz, false);
     add(root, sphere(0.12, 8, 6), caneR, px, 0.95, pz, false);
     const cur = new THREE.Vector3(px, 0.75, pz);
-    if (prev) {
+    if (prev && i !== posts - 1) {
       const mid = prev.clone().add(cur).multiplyScalar(0.5);
       const len = prev.distanceTo(cur);
       const rope = add(root, box(0.05, 0.05, len), ropeM, mid.x, mid.y - 0.05, mid.z, false);
       rope.lookAt(cur.x, mid.y - 0.05, cur.z);
     }
-    prev = cur;
+    prev = i === posts - 1 ? null : cur;
   }
-  // 「CHRISTMAS CALENDAR」牌（門口外面、向西）
+  // 門口兩支大拐杖糖（有鈎、掛金鈴）
+  for (const s of [-1, 1]) {
+    const gx = x + s * 1.75;
+    const gz = z - R2 + 0.15;
+    for (let k = 0; k < 9; k++) add(root, box(0.3, 0.3, 0.3), k % 2 ? caneW : caneR, gx, 0.15 + k * 0.3, gz).rotation.y = k * 0.3;
+    [[0, 2.95], [s * -0.2, 3.2], [s * -0.48, 3.28], [s * -0.72, 3.12], [s * -0.8, 2.86]].forEach(([dx, yy], i) => add(root, box(0.28, 0.28, 0.28), i % 2 ? caneW : caneR, gx + dx, yy, gz));
+    add(root, sphere(0.13, 10, 8), M(GOLD, { metalness: 0.6, roughness: 0.3, emissive: 0x6d4300, emissiveIntensity: 0.4 }), gx + s * -0.8, 2.58, gz, false);
+    for (const sd of [-1, 1]) add(root, box(0.3, 0.2, 0.08), M(0x1e7a3a), gx + sd * 0.2, 2.55, gz - 0.16, false).rotation.z = sd * 0.4;
+    add(root, box(0.14, 0.14, 0.12), M(0xc62828), gx, 2.55, gz - 0.17, false);
+  }
+  // 「CHRISTMAS CALENDAR」牌：廣場西北邊，斜斜向住行過嚟嘅人（出世點嗰邊）
   const sign = makeSign([{ text: '🎄 CHRISTMAS CALENDAR', size: 0.3 }, { text: 'A gift every day in December!', size: 0.18 }, { text: 'Walk up and press E', size: 0.17, color: '#ffe082' }], 4.4, 1.7, THEMES.red);
-  const sx = x - R2 - 1.4;
-  const sz = z - 2.3;
-  sign.position.set(sx, 2.15, sz);
-  sign.rotation.y = -PI / 2;
+  const sa = -PI / 2 - 0.78; // 西北
+  const sr = R2 + 1.45;
+  const sx = x + Math.cos(sa) * sr;
+  const sz = z + Math.sin(sa) * sr;
+  const face = Math.atan2(Math.cos(sa), Math.sin(sa)); // 塊牌正面向外（離開樹）
+  const signG = new THREE.Group();
+  signG.position.set(sx, 0, sz);
+  signG.rotation.y = face;
+  root.add(signG);
+  sign.position.set(0, 2.15, 0);
   live.add(sign);
   const wood = M(0x6d4c41, { roughness: 0.85 });
   for (const s of [-1, 1]) {
-    add(root, box(0.2, 2.2, 0.2), wood, sx + 0.08, 1.1, sz + s * 2.0);
-    add(root, box(0.32, 0.12, 0.32), snow, sx + 0.08, 2.25, sz + s * 2.0, false);
+    add(signG, box(0.2, 3.1, 0.2), wood, s * 2.3, 1.55, -0.08);
+    add(signG, box(0.32, 0.12, 0.32), snow, s * 2.3, 3.15, -0.08, false);
   }
-  add(root, box(0.2, 0.2, 4.6), snow, sx + 0.05, 3.08, sz, false);
-  wreath(root, sx - 0.12, 3.35, sz, 0.28, -PI / 2);
+  add(signG, box(4.6, 0.2, 0.22), snow, 0, 3.08, -0.05, false);
+  add(signG, box(4.5, 1.8, 0.06), wood, 0, 2.15, -0.1, false); // 背板
+  wreath(signG, 0, 3.4, 0.08, 0.3, 0);
+  signG.updateMatrixWorld(true);
+  sign.position.applyMatrix4(signG.matrixWorld);
+  sign.rotation.y = face;
   addCollider(x, z, r * 0.9);
   return { star, halo };
 }
@@ -701,15 +815,24 @@ export function buildWinterHub({ scene }) {
   // 4) 拐杖糖燈柱：入口條路 + 去大門條路 + 上面條橫路
   const ringS = PLOT.maxZ + 1.5;
   for (const z of [2.5, 7.5, 12.6]) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
-  for (let z = ringS + 3; z < HUB.cz + HUB.r - 4; z += 5.5) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
+  for (let z = ringS + 3; z < HUB.cz + HUB.r - 4; z += 5.5) {
+    if (Math.abs(z - WINTER_TREE.z) < WINTER_TREE.plazaR + 1.5) continue; // 🎄 廣場嗰段唔要（廣場自己有一圈）
+    for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
+  }
+  // 🎄 廣場四角拐杖糖燈柱（避開南北條路）
+  for (const a of [PI * 0.2, PI * 0.8, PI * 1.2, PI * 1.8]) {
+    const lr = WINTER_TREE.plazaR - 0.6;
+    candyLamp(root, WINTER_TREE.x + Math.cos(a) * lr, WINTER_TREE.z + Math.sin(a) * lr, Math.cos(a) > 0 ? -1 : 1);
+  }
   for (const x of [-22, -12, 12, 22]) candyLamp(root, x, 12.6, 1);
 
   // 5) 雪人 + 禮物堆
-  snowman(root, 7.6, 46.5, 1.05, PI * 0.85);
-  snowman(root, -9.5, 51.0, 0.95, PI * 1.2, 0x1b5e20);
+  // 雪人：廣場東西兩邊（向住廣場入口）
+  snowman(root, 9.9, 40.8, 1.05, PI * 0.78);
+  snowman(root, -9.9, 40.8, 0.95, PI * 1.22, 0x1b5e20);
   snowman(root, 12.6, 15.5, 0.9, PI * 0.6, 0xb71c1c);
-  addCollider(7.6, 46.5, 0.8);
-  addCollider(-9.5, 51.0, 0.75);
+  addCollider(9.9, 40.8, 0.8);
+  addCollider(-9.9, 40.8, 0.75);
   addCollider(12.6, 15.5, 0.7);
   const pile = (x, z, n, seed) => {
     const r = seeded(seed);
@@ -721,9 +844,11 @@ export function buildWinterHub({ scene }) {
     }
   };
   pile(-4.8, 12.6, 4, 3);
-  pile(9.2, 46.0, 3, 9);
+  pile(11.4, 47.5, 3, 9);
+  pile(-9.6, 54.2, 3, 12);
 
-  // 6) 🎄 聖誕樹
+  // 6) 🎄 聖誕樹（喺 Christmas Plaza 中間）
+  buildPlaza(root);
   const tree = buildTree(root, live, bulbs);
   // 7) 🚂 車站
   const S = buildStation(root, live, bulbs, scene);

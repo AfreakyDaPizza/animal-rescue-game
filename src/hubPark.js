@@ -17,6 +17,7 @@ import { shimmerTexture } from './ambience.js';
 import { fenceLine } from './fences.js'; // 🪵 前院白色木欄
 import { pathStrip, tilePad, roundPad } from './hubFloor.js';
 import { METEOR_SHOP_ON } from './data/balance.js';
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 12 月：南面條路中間係 Christmas Plaza
 
 // 位置（開場動畫都會用）
 export const HAMMOCK = { x: -20, z: 50 }; // 兩棵樹中間
@@ -398,7 +399,7 @@ export function buildHubPark(root, live) {
   // ---- 區域牌 ----
   zoneSign(live, -19.5, 14.6, '🏃 TRAINING ZONE', THEMES.orange, -19.5, 40);
   zoneSign(live, 17.3, 13.2, '🛍️ SHOP STREET', THEMES.blue, 17.3, 40);
-  zoneSign(live, -7.5, 46, '🌴 OWNER\'S GARDEN', THEMES.green, 0, 46);
+  zoneSign(live, WINTER_EVENT_ON ? -11 : -7.5, 46, '🌴 OWNER\'S GARDEN', THEMES.green, 0, 46);
   // 😊 Happy Machines 大牌：一行機後面，高高咁面向地塊
   const sx = MACHINE_ROW.x - 3.2;
   const szc = (mz[0] + mz[mz.length - 1]) / 2;
@@ -420,7 +421,8 @@ export function buildHubPark(root, live) {
 
   // 路兩邊嘅矮樹籬（去大門條路）
   for (const s of [-1, 1]) {
-    hedge(root, s * 3.2, 44, s * 3.2, 58, true);
+    if (WINTER_EVENT_ON) hedge(root, s * 3.2, 56.6, s * 3.2, 58.5, true); // 🎄 樹籬讓位俾 Christmas Plaza（winterHub.js）
+    else hedge(root, s * 3.2, 44, s * 3.2, 58, true);
   }
   // 圍牆內邊種一圈樹（只喺下半部分，避開大門、吊床、右邊 Catch & Tame、左邊 Happy Machines／圖書館）
   for (let i = 0; i < 64; i++) {
