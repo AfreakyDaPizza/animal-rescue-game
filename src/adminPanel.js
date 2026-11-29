@@ -12,7 +12,7 @@ import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.j
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
+import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
 import { RARITIES, NEW_BIOME_DATE, FUSE_OPEN_DATE, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, METEOR_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -308,7 +308,7 @@ function futureHtml() {
 }
 
 // ---------- 🐾 Pets ----------
-const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
+const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...FUSION_ALTAR_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
   const muts = MUTATIONS.filter((m) => pick.mutations.includes(m)).map((m) => mutationInfo(m).emoji).join('');
@@ -316,10 +316,11 @@ const previewText = () => {
 };
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 const GROUPS = [
-  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS]],
+  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...FUSION_ALTAR_PETS]],
   ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra)],
   ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
   ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
+  ['fusion', '🧬 Fusion', () => FUSION_ALTAR_PETS], // 🧬 Issue #25：Fusion Altar（Xenoarch Rex）
   ['tame', '🤠 Catch & Tame', () => [...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]], // Issue #14（2026-11-07）
   ['kingdom', '👼 Kingdom', () => KINGDOM_PETS], // Issue #18：跳菇 Parkour 獎品
   ['fuse', '🧪 Fuse', () => FUSE_PETS],
