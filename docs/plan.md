@@ -465,3 +465,8 @@ src/data/questions.js ← 野生動物問題
   | 🎁 Present | 聖誕綠（配紅絲帶） | 星 |
   - 疊咗幾種變異：顏色每 2 秒輪住轉。做法：寵物每件零件換一份「加咗 shader」嘅物料副本（cache 共用，唔加 draw call、唔加燈）；原本物料記喺 `mesh.userData.mutOrig`。寵物自己郁物料（皮膚彩虹、發光）會每格抄去副本（`syncSkin`，淨係近嘅寵物）。
   - ⚙️ Hide Mutations 照用：收埋特效時連顏色都變返原本（`showEntry` → `applySkin`）。Index 3D 睇圖／變異動畫（`force`）照顯示。
+- 🐾 **寵物靚啲**（「make the pets look excellent」；影晒 50 隻普通動物嘅格仔，頭 20 隻 `animals20v3.js` 已經係第三版，冇大問題）：
+  - 👀 **眼**（`modelKit.js` `cuteEyes`，好多舊款寵物 + 雪原／冬天／王國／Fuse／牧場寵物都用）：以前係扁平四方塊（遠睇似貼紙）→ 而家微微凸出嚟嘅橢圓眼、圓眼珠、一大一細兩粒微微發亮嘅反光，位置大細唔變。
+  - 🐯 Sumatran Tiger：黑間條以前係貼喺身邊嘅直條，喺轉角凸咗出嚟（似梳）→ 而家係包住成個身嘅圓角黑圈（`wrapBand`，`animals30.js`）。
+  - 🦏 Javan Rhino：皮摺以前係幾條獨立柱 + 背上一塊浮起嘅板（似疊積木）→ 包住身嘅深色皮摺圈 + 順滑膊頭隆起。
+  - 🦧 兩隻猩猩 + 大猩猩、🐒 Golden Snub-nosed Monkey：面同嘴以前係四方板 → 圓面、圓嘴（猴仔藍面、朝天鼻、粉紅嘴唇都圓咗）。

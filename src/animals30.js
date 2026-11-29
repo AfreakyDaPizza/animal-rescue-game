@@ -440,9 +440,9 @@ function a1_greatApe({ fur, furLight, face, size = 1, gorilla = false, flanges =
   if (!gorilla) for (const s of [-1, 1]) box(root, 0.12, 0.7, 0.62, furLight, s * 0.5, 1.15, 0.05, 0.45); // 身兩邊長毛
   const head = pivot(root, 0, gorilla ? 2.15 : 2.08, gorilla ? -0.5 : -0.34);
   box(head, 0.62, 0.62, 0.56, fur, 0, 0, 0, 0.45);
-  box(head, 0.48, 0.42, 0.06, face, 0, -0.06, -0.285, 0.45); // 面
+  ball(head, 0.24, 0.22, 0.05, face, 0, -0.05, -0.27); // 面（Issue #25 polish：圓面，以前係一塊四方板）
   box(head, gorilla ? 0.5 : 0.42, 0.08, 0.08, gorilla ? 0x2b2b2b : fur, 0, 0.12, -0.31, 0.45); // 眉骨
-  box(head, gorilla ? 0.32 : 0.34, 0.2, 0.14, face, 0, -0.2, -0.34, 0.48); // 嘴
+  ball(head, gorilla ? 0.17 : 0.18, 0.11, 0.09, face, 0, -0.2, -0.31); // 嘴（圓）
   if (gorilla) for (const s of [-1, 1]) box(head, 0.08, 0.07, 0.04, 0x111111, s * 0.06, -0.05, -0.36, 0.45); // 鼻孔
   else box(head, 0.12, 0.05, 0.03, 0x3e2723, 0, -0.08, -0.33, 0.45);
   box(head, 0.2, 0.03, 0.02, 0x2b1d14, 0, -0.25, -0.415, 0.3);
@@ -522,6 +522,36 @@ function a1_javanRhino() {
 
 // ================= 走私營 =================
 
+// Issue #25 polish：包住個身嘅一圈（圓角四方框），用嚟畫老虎間條、犀牛皮摺（貼住個身，唔會喺轉角凸出嚟）
+const bandGeos = new Map();
+function rrect(shape, w, h, r) {
+  const x = -w / 2;
+  const y = -h / 2;
+  shape.moveTo(x + r, y);
+  shape.lineTo(x + w - r, y);
+  shape.quadraticCurveTo(x + w, y, x + w, y + r);
+  shape.lineTo(x + w, y + h - r);
+  shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  shape.lineTo(x + r, y + h);
+  shape.quadraticCurveTo(x, y + h, x, y + h - r);
+  shape.lineTo(x, y + r);
+  shape.quadraticCurveTo(x, y, x + r, y);
+  return shape;
+}
+function wrapBand(parent, w, h, r, d, color, y, z, t = 0.05) {
+  const key = [w, h, r, d, t].map((v) => v.toFixed(3)).join(',');
+  if (!bandGeos.has(key)) {
+    const outer = rrect(new THREE.Shape(), w, h, r);
+    outer.holes.push(rrect(new THREE.Path(), w - t * 2, h - t * 2, Math.max(0.01, r - t)));
+    bandGeos.set(key, new THREE.ExtrudeGeometry(outer, { depth: d, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -d / 2));
+  }
+  const m = new THREE.Mesh(bandGeos.get(key), material(color));
+  m.position.set(0, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
 function bigCat({ fur, belly, spots = null, stripes = false, size = 1, tailLen = 1.1, eyeIris = 0x9ccc65, thickTail = false }) {
   const g = beast({
     body: { w: 0.64, h: 0.6, d: 1.55, y: 0.98, color: fur },
@@ -549,8 +579,8 @@ function bigCat({ fur, belly, spots = null, stripes = false, size = 1, tailLen =
         else box(p.root, 0.03, 0.11, 0.11, spots, side * 0.325, 0.82 + ((i * 3) % 4) * 0.11, z, 0.4);
       }
       if (stripes) {
-        for (const s of [-1, 1]) for (let i = 0; i < 7; i++) box(p.root, 0.03, 0.45, 0.07, BLACK, s * 0.325, 1.0, -0.65 + i * 0.22, 0.3);
-        for (let i = 0; i < 5; i++) box(p.root, 0.5, 0.03, 0.07, BLACK, 0, 1.285, -0.6 + i * 0.3, 0.3);
+        // Issue #25 polish：以前係一條條貼喺身邊嘅黑條（轉角位凸咗出嚟，似梳）→ 而家係包住成個身嘅黑圈（同個身一樣圓角）
+        for (let i = 0; i < 6; i++) wrapBand(p.root, 0.66, 0.62, 0.18, i % 2 ? 0.04 : 0.06, BLACK, 0.98, -0.62 + i * 0.25);
         for (const s of [-1, 1]) box(p.head, 0.04, 0.2, 0.04, BLACK, s * 0.2, 0.05, -0.275, 0.3);
       }
     },
@@ -701,11 +731,9 @@ function a2_rhino({ skin, dark, light, horns, hairy, size }) {
       }
       if (!hairy) {
         // 爪哇犀牛：三條好深嘅皮摺，好似着咗盔甲；身側有一粒粒「鱗片」咁嘅皮紋
-        for (const z of [-0.62, 0.12, 0.78]) {
-          box(p.root, 1.5, 0.14, 0.14, dark, 0, 1.4, z, 0.45);
-          for (const s of [-1, 1]) box(p.root, 0.12, 0.85, 0.12, dark, s * 0.73, 1.2, z, 0.45);
-        }
-        box(p.root, 1.48, 0.2, 0.75, skin, 0, 1.9, -0.25, 0.4); // 膊頭隆起
+        // Issue #25 polish：以前皮摺係幾條獨立嘅柱 + 背上一塊浮起嘅板（好似疊積木）→ 而家係包住個身嘅深色皮摺圈 + 順滑嘅膊頭隆起
+        for (const z of [-0.62, 0.12, 0.78]) wrapBand(p.root, 1.48, 1.23, 0.36, 0.12, dark, 1.3, z, 0.08);
+        ball(p.root, 0.62, 0.22, 0.5, skin, 0, 1.84, -0.3); // 膊頭隆起
         for (let i = 0; i < 24; i++) {
           const s = i % 2 ? 1 : -1;
           box(p.root, 0.03, 0.09, 0.09, light, s * 0.73, 0.95 + ((i * 3) % 5) * 0.12, -0.9 + ((i * 7) % 12) * 0.16, 0.45);
@@ -1078,14 +1106,14 @@ function a2_snubMonkey() {
   const head = pivot(root, 0, 1.68, -0.18);
   box(head, 0.5, 0.48, 0.46, gold, 0, 0, 0, 0.42);
   box(head, 0.52, 0.18, 0.3, back, 0, 0.22, 0.08, 0.45); // 頭頂深啡毛
-  box(head, 0.36, 0.34, 0.06, face, 0, -0.04, -0.235, 0.45); // 藍色面
+  ball(head, 0.19, 0.18, 0.05, face, 0, -0.04, -0.225); // 藍色面（Issue #25 polish：圓面）
   for (const s of [-1, 1]) {
     box(head, 0.1, 0.36, 0.14, gold2, s * 0.28, -0.02, -0.12, 0.45); // 面兩邊金毛
     box(head, 0.08, 0.1, 0.08, 0x6aa6cf, s * 0.07, 0.0, -0.27, 0.45); // 朝天鼻孔
   }
   cuteEyes(head, 0.1, 0.07, -0.27, 0.085, { iris: 0x6d4c41 });
-  box(head, 0.12, 0.09, 0.08, 0x6aa6cf, 0, -0.02, -0.28, 0.45); // 鼻（向上）
-  box(head, 0.22, 0.1, 0.06, 0xf4c7b8, 0, -0.16, -0.27, 0.45); // 粉紅嘴唇
+  ball(head, 0.06, 0.045, 0.04, 0x6aa6cf, 0, -0.03, -0.275); // 鼻（向上）
+  ball(head, 0.1, 0.045, 0.035, 0xf4c7b8, 0, -0.15, -0.262); // 粉紅嘴唇
   const arms = [-1, 1].map((s) => {
     const sh = pivot(root, s * 0.45, 1.38, -0.1);
     box(sh, 0.22, 1.0, 0.22, gold, 0, -0.48, 0, 0.4);
