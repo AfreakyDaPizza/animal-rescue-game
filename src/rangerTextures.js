@@ -594,6 +594,45 @@ export const sequins = (base, cols = ['#ffd54f', '#eceff1'], { glowOnly = false 
   ctx.globalAlpha = 1;
 });
 
+// ⛄ 雪（Issue #25 Snowman Ranger）：白底 + 淡藍陰影一嚿嚿 + 閃閃雪粒
+export const snowPack = (base = 0xf7fbff) => make(`snowpack${base}`, (ctx, s, r) => {
+  ctx.fillStyle = css(base);
+  ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * s;
+    const y = r() * s;
+    const rad = 4 + r() * 10;
+    wrap(s, x, y, rad, (px, py) => {
+      const g = ctx.createRadialGradient(px, py, 0, px, py, rad);
+      g.addColorStop(0, 'rgba(160,190,225,0.18)');
+      g.addColorStop(1, 'rgba(160,190,225,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    });
+  }
+  for (let i = 0; i < 140; i++) {
+    ctx.fillStyle = r() < 0.6 ? 'rgba(255,255,255,0.95)' : 'rgba(170,215,255,0.8)';
+    ctx.fillRect(r() * s, r() * s, 1.4, 1.4);
+  }
+});
+// 🧶 冷衫紋（頸巾、冷帽）：兩隻色橫條 + V 字針步
+export const knit = (a, b) => make(`knit${a}|${b}`, (ctx, s) => {
+  const band = s / 4;
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = css(i % 2 ? b : a);
+    ctx.fillRect(0, i * band, s, band);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.lineWidth = 1.2;
+  for (let y = 0; y < s; y += 6) for (let x = 0; x < s; x += 6) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 3, y + 4);
+    ctx.lineTo(x + 6, y);
+    ctx.stroke();
+  }
+});
+
 // 柔軟圓點（粒子用）
 export const softDot = () => make('softDot', (ctx, s) => {
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);

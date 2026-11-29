@@ -5,7 +5,7 @@
 // - 撳搵到咗嘅動物 → 3D 睇圖（src/indexViewer.js，hud.js 處理 data-view）
 import { state } from './state.js';
 import { short } from './format.js';
-import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, animalsInBiome } from './data/animals.js';
+import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY } from './data/balance.js';
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
@@ -50,6 +50,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '🧙', title: 'Witch Tower Eggs', list: DEMONIC_EGG_PETS, how: 'Win a Lava Bloom or Pumpkgrim egg in the 🧙 Witch Tower and hatch it at the 🪦 Egg Graveyard!', color: '#ce93d8' },
   { icon: '🤠', title: 'Catch & Tame Specials', list: TAME_PETS, how: "Tame animals in 🤠 Catch & Tame and buy it at ⭐ Special's Stall with Tame Tokens!", color: '#ffb74d' },
   { icon: '🎄', title: 'Winter Event', list: WINTER_PETS, how: '🦌 Festive Reindeer: walk through presents in the 🎅 Santa Parade (5%). 🎅 Santa: buy it at the 🚂 Holly Train Mini Shop with 🍭 Candy Canes!', color: '#ff5252' },
+  { icon: '❄️', title: 'Seasonal Shop', list: SEASON_PETS, how: 'Buy them in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals!', color: '#80d8ff' },
   { icon: '👑', title: 'Royal Chest', list: ROYAL_PETS, how: 'Open a 👑 Royal Chest from your hotbar! (Santa Parade presents, the Christmas Calendar, the Holly Train)', color: '#ffd54f' },
   { icon: '👼', title: 'Kingdom Parkour', list: KINGDOM_PETS, how: 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!', color: '#fff176' },
   ...[['savanna', '🦒', 'Savanna'], ['desert', '🐪', 'Desert'], ['taiga', '🌲', 'Taiga']].map(([map, icon, title]) => ({ icon, title, list: TAME_ANIMALS.filter((a) => a.map === map), how: 'Go through the Catch & Tame portal, lasso wild animals and tame them with your flute!', color: '#a1887f', locked: 'Not tamed yet', group: '🤠 Catch & Tame' })),

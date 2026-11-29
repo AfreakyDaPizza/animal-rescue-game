@@ -17,6 +17,7 @@ import { play } from './sound.js';
 import { short } from './format.js';
 import { setBossSkin } from './demonicBossSkin.js';
 import { setBossSanta, animateSanta } from './santaBossSkin.js'; // 🎅 Santa Boss Skin（Issue #25）：同 Cowboy 一齊輪
+import { setBossTundra, animateTundra } from './tundraBossSkin.js'; // 🦴 Tundra Boss Skin（Issue #25 Seasonal Shop）
 
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
 const M = {
@@ -171,20 +172,24 @@ export function setBossCowboy(b, on) {
 export function setBossSkinAll(b, id) {
   setBossCowboy(b, false);
   setBossSanta(b, false);
-  setBossSkin(b, id === 'cowboy' || id === 'santa' ? 'normal' : id);
+  setBossTundra(b, false);
+  setBossSkin(b, id === 'cowboy' || id === 'santa' || id === 'tundra' ? 'normal' : id);
   if (id === 'cowboy') setBossCowboy(b, true);
   if (id === 'santa') setBossSanta(b, true);
+  if (id === 'tundra') setBossTundra(b, true);
 }
 
 export function createCowboyBossSkins(bosses) {
   const skins = () => (state.bossSkins ||= {});
   for (const b of bosses) if (state.bossSkins?.[b.biome] === 'cowboy') setBossCowboy(b, true);
   for (const b of bosses) if (state.bossSkins?.[b.biome] === 'santa') setBossSanta(b, true); // 🎅
+  for (const b of bosses) if (state.bossSkins?.[b.biome] === 'tundra') setBossTundra(b, true); // 🦴
 
   return {
     update(dt, time) {
       for (const b of bosses) {
         if (b.santaDecor) animateSanta(b, time); // 🎅 聖誕帽個尖擺
+        if (b.tundraDecor) animateTundra(b, time); // 🦴 呼白氣
         const d = b.cowboyDecor;
         if (!d) continue;
         // 追人嗰陣：頭頂揮套索（轉 + 斜斜搖）
@@ -197,13 +202,13 @@ export function createCowboyBossSkins(bosses) {
     },
     // 買咗先理（未買：null → demonicBossSkin／meteorBossSkin 照舊處理）；🎅 Santa（Issue #25）都喺呢度輪
     interaction(pos, carrying) {
-      if (carrying || !(state.cowboyBossSkin || state.santaBossSkin)) return null;
+      if (carrying || !(state.cowboyBossSkin || state.santaBossSkin || state.tundraBossSkin)) return null;
       const b = bosses.find((x) => x.mode !== 'chase' && Math.hypot(pos.x - x.group.position.x, pos.z - x.group.position.z) < Math.min(7, 3 * x.group.scale.x));
       if (!b) return null;
-      const order = ['normal', ...(state.meteorBossSkin ? ['meteoric'] : []), ...(state.demonicBossSkin ? ['demonic'] : []), ...(state.cowboyBossSkin ? ['cowboy'] : []), ...(state.santaBossSkin ? ['santa'] : [])];
+      const order = ['normal', ...(state.meteorBossSkin ? ['meteoric'] : []), ...(state.demonicBossSkin ? ['demonic'] : []), ...(state.cowboyBossSkin ? ['cowboy'] : []), ...(state.santaBossSkin ? ['santa'] : []), ...(state.tundraBossSkin ? ['tundra'] : [])];
       const now = skins()[b.biome] || 'normal';
       const next = order[(Math.max(0, order.indexOf(now)) + 1) % order.length];
-      const text = { normal: `🦹 Change ${b.info.name} back to the normal skin`, meteoric: `☄️ Give ${b.info.name} the METEORIC skin!`, demonic: `😈 Give ${b.info.name} the DEMONIC skin!`, cowboy: `🤠 Give ${b.info.name} the COWBOY skin! Yee-haw!`, santa: `🎅 Give ${b.info.name} the SANTA skin! Ho ho ho!` }[next];
+      const text = { normal: `🦹 Change ${b.info.name} back to the normal skin`, meteoric: `☄️ Give ${b.info.name} the METEORIC skin!`, demonic: `😈 Give ${b.info.name} the DEMONIC skin!`, cowboy: `🤠 Give ${b.info.name} the COWBOY skin! Yee-haw!`, santa: `🎅 Give ${b.info.name} the SANTA skin! Ho ho ho!`, tundra: `🦴 Give ${b.info.name} the TUNDRA caveman skin! Brrr!` }[next];
       return {
         prompt: `<kbd>E</kbd> ${text}`,
         action: () => {

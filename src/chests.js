@@ -28,6 +28,7 @@ import { buildZombieChest } from './echoShop.js';
 import { buildMeteorChest } from './meteorShop.js';
 import { buildDemonicChest } from './demonicPetModels.js'; // 😈 Witch Tower（Issue #11）
 import { rollDemonicChest, DEMONIC_CHEST_DROPS } from './data/demonic.js';
+import { seasonEvent } from './seasonXp.js';
 import { buildRoyalChest } from './winterPets.js'; // 👑 Royal Chest（Issue #25）
 import { rollRoyalChest, ROYAL_CHEST_DROPS } from './data/winter.js';
 import { makeLabel } from './signs.js';
@@ -227,6 +228,7 @@ export function createChests(scene) {
       takeGear(type);
     }
     const drop = rollChest(type, forced);
+    seasonEvent('chest'); // ⭐ Season Pass（Issue #25）
     save();
     renderHotbar();
     queue.push({ type, drop });

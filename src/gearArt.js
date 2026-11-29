@@ -35,6 +35,8 @@ const STYLES = {
   ride: { body: ['#ffccbc', '#c0703a', '#4e2a12'], glow: '#ffb74d', accent: '#ffd740', motif: 'saddle' }, // 🐎 Ridable Shard
   leash: { body: ['#ffe0b2', '#d7a86e', '#6d4c2f'], glow: '#ffcc80', accent: '#b0bec5', motif: 'leash', noShard: true }, // 🪢 Leash
   present: { body: ['#ffcdd2', '#ff1744', '#7f0000'], glow: '#ff5252', accent: '#ffd54f', motif: 'gift' }, // 🎁 Present Shard（Issue #25）
+  tundra: { body: ['#ffffff', '#9fd3f0', '#3d6e8f'], glow: '#e1f5fe', accent: '#ffffff', motif: 'snowcap' }, // 🏔️ Tundra Shard（Issue #25 Seasonal Shop）
+  frozen: { body: ['#e1f5fe', '#29b6f6', '#01579b'], glow: '#4fc3f7', accent: '#e1f5fe', motif: 'ice', alpha: 0.85 }, // 🧊 Frozen Shard（Issue #25 Seasonal Shop）
 };
 
 // 呢個 Gear 用邊個樣（冇 = null → 用 emoji）
@@ -575,6 +577,168 @@ function bow(c, x, y, w, col, dark) {
   c.stroke();
   c.restore();
 }
+// ❄️ 六角雪花（Tundra／Frozen Shard）
+function snowflake(c, x, y, r, col, w = 2.4) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = col;
+  c.shadowColor = col;
+  c.shadowBlur = r * 0.6;
+  c.lineWidth = w;
+  c.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    c.rotate(Math.PI / 3);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -r);
+    for (const k of [0.45, 0.7]) {
+      c.moveTo(0, -r * k);
+      c.lineTo(r * 0.22, -r * (k + 0.18));
+      c.moveTo(0, -r * k);
+      c.lineTo(-r * 0.22, -r * (k + 0.18));
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+// 🏔️ Tundra Shard：水晶頂積住一大嚿雪（滴落嚟嘅雪邊）+ 後面雪山 + 雪花 + 入面一座雪山
+MOTIFS.snowcap = {
+  back(c, st) {
+    // 遠山（向下淡出，唔會變一嚿方塊）
+    c.save();
+    const fade = c.createLinearGradient(0, 150, 0, 236);
+    fade.addColorStop(0, 'rgba(179,229,252,0.6)');
+    fade.addColorStop(1, 'rgba(179,229,252,0)');
+    poly(c, [[20, 236], [62, 176], [100, 214], [150, 160], [200, 210], [236, 186], [246, 236]], fade);
+    poly(c, [[50, 193], [62, 176], [74, 192], [66, 188], [62, 194], [56, 188]], 'rgba(255,255,255,0.9)');
+    poly(c, [[136, 175], [150, 160], [164, 175], [156, 171], [150, 177], [144, 171]], 'rgba(255,255,255,0.9)');
+    c.restore();
+    const r = rng(23);
+    for (let i = 0; i < 9; i++) snowflake(c, 18 + r() * 220, 14 + r() * 150, 6 + r() * 7, i % 3 ? '#ffffff' : '#b3e5fc', 2);
+  },
+  inside(c) {
+    c.save();
+    c.translate(0, 26);
+    poly(c, [[-30, 22], [-6, -22], [6, -8], [14, -18], [32, 22]], 'rgba(255,255,255,0.35)');
+    poly(c, [[-14, -6], [-6, -22], [2, -12], [-4, -9], [-9, -4]], '#ffffff');
+    c.restore();
+  },
+  front(c) {
+    // 積雪：蓋住水晶頂（隨住水晶斜少少），下面一嚿嚿滴落嚟
+    c.save();
+    c.translate(128, 122);
+    c.rotate(0.06);
+    c.shadowColor = 'rgba(80,140,190,0.6)';
+    c.shadowBlur = 8;
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    // 雪跟住水晶尖頂嘅形（尖頂 0,-100 → 膊頭 ±38,-46），厚少少，下面滴落嚟
+    c.moveTo(-44, -44);
+    c.lineTo(-40, -58);
+    c.bezierCurveTo(-30, -78, -12, -104, 0, -108);
+    c.bezierCurveTo(12, -104, 30, -78, 40, -58);
+    c.lineTo(44, -44);
+    c.bezierCurveTo(44, -36, 38, -34, 35, -27);
+    c.bezierCurveTo(32, -17, 24, -19, 23, -31);
+    c.bezierCurveTo(21, -39, 12, -38, 9, -30);
+    c.bezierCurveTo(6, -18, -4, -18, -5, -32);
+    c.bezierCurveTo(-8, -40, -18, -39, -21, -31);
+    c.bezierCurveTo(-24, -22, -32, -22, -33, -33);
+    c.bezierCurveTo(-36, -40, -44, -38, -44, -44);
+    c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(150,200,235,0.5)';
+    c.beginPath();
+    c.moveTo(-30, -50);
+    c.quadraticCurveTo(0, -42, 34, -52);
+    c.quadraticCurveTo(0, -36, -30, -50);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,1)';
+    c.beginPath();
+    c.ellipse(-10, -84, 7, 4, -0.9, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    // 細水晶頂都有雪
+    for (const [x, y, w] of [[74, 128, 20], [184, 138, 17]]) {
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.ellipse(x, y, w, w * 0.45, 0, Math.PI, Math.PI * 2);
+      c.fill();
+    }
+    const r = rng(5);
+    for (let i = 0; i < 6; i++) snowflake(c, 30 + r() * 196, 150 + r() * 90, 5 + r() * 5, '#ffffff', 1.8);
+  },
+};
+// 🧊 Frozen Shard：水晶凍咗喺一層冰入面（發光冰邊）+ 肩膊吊住冰柱 + 後面冰晶 + 入面霜花
+MOTIFS.ice = {
+  back(c) {
+    const r = rng(61);
+    c.save();
+    c.translate(128, 140);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + r() * 0.3;
+      const len = 70 + r() * 50;
+      c.save();
+      c.rotate(a);
+      const g = c.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0, 'rgba(129,212,250,0)');
+      g.addColorStop(1, 'rgba(225,245,254,0.9)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(-8, -20);
+      c.lineTo(0, -len);
+      c.lineTo(8, -20);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+    c.restore();
+  },
+  inside(c) {
+    snowflake(c, 0, 10, 26, 'rgba(255,255,255,0.85)', 3);
+  },
+  front(c) {
+    // 冰殼：比水晶大少少嘅發光外框（有稜角）
+    c.save();
+    c.translate(128, 122);
+    c.rotate(0.06);
+    const shell = [[0, -112], [50, -56], [44, 80], [0, 112], [-44, 80], [-50, -56]];
+    c.beginPath();
+    shell.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = 'rgba(225,245,254,0.18)';
+    c.fill();
+    c.strokeStyle = '#e1f5fe';
+    c.shadowColor = '#40c4ff';
+    c.shadowBlur = 14;
+    c.lineWidth = 4;
+    c.stroke();
+    // 稜線
+    c.lineWidth = 1.6;
+    c.strokeStyle = 'rgba(255,255,255,0.7)';
+    c.beginPath();
+    c.moveTo(0, -112); c.lineTo(-14, 10); c.lineTo(0, 112);
+    c.moveTo(50, -56); c.lineTo(-14, 10); c.lineTo(-44, 80);
+    c.stroke();
+    // 冰柱（由冰殼兩邊膊頭吊落嚟）
+    c.shadowBlur = 6;
+    for (const [x, y, l] of [[-46, -40, 34], [-40, -20, 22], [44, -42, 30], [40, -22, 20], [-30, 92, 18], [26, 94, 24]]) {
+      const g = c.createLinearGradient(x, y, x, y + l);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, 'rgba(129,212,250,0.6)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(x - 5, y);
+      c.lineTo(x, y + l);
+      c.lineTo(x + 5, y);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    sparkle(c, 170, 52, 10, '#ffffff');
+    sparkle(c, 92, 190, 7, '#e1f5fe');
+  },
+};
 MOTIFS.gift = {
   back(c, st) {
     giftBox(c, 44, 70, 34, '#2e7d32', '#ffd54f');
@@ -1014,6 +1178,44 @@ export function buildShardModel(type) {
     shoe.rotation.z = -Math.PI * 0.175 + Math.PI;
     shoe.position.set(0, 0.15, -0.15);
     g.add(shoe);
+  }
+  if (st.motif === 'snowcap') {
+    // 🏔️ 頂上一嚿積雪（扁扁圓圓，蓋住水晶尖）+ 兩粒細水晶都有雪
+    const snowM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdff3ff, emissiveIntensity: 0.35, roughness: 0.9 });
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), snowM);
+    cap.scale.set(0.3, 0.17, 0.3);
+    cap.position.y = 0.36;
+    spin.add(cap);
+    const cap2 = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), snowM);
+    cap2.scale.set(0.17, 0.12, 0.17);
+    cap2.position.y = 0.5;
+    spin.add(cap2);
+    for (const [x, sc] of [[-0.24, 0.45], [0.22, 0.38]]) {
+      const c3 = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), snowM);
+      c3.scale.set(0.13 * sc / 0.45, 0.07, 0.13 * sc / 0.45);
+      c3.position.set(x, -0.3 + 0.18 * sc / 0.45, 0.04);
+      spin.add(c3);
+    }
+  }
+  if (st.motif === 'ice') {
+    // 🧊 半透明冰殼包住 + 吊住冰柱
+    const shellM = new THREE.MeshStandardMaterial({ color: 0xd6f5ff, emissive: 0x29b6f6, emissiveIntensity: 0.4, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true, side: THREE.DoubleSide });
+    const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), shellM);
+    shell.scale.set(0.42, 0.68, 0.42);
+    shell.position.y = 0.06;
+    spin.add(shell);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry), new THREE.LineBasicMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.8 }));
+    edge.scale.copy(shell.scale);
+    edge.position.copy(shell.position);
+    spin.add(edge);
+    const iceM = glowMaterial('#e1f5fe', '#4fc3f7', 0.8, 0.9);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      const ic = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18 + (i % 3) * 0.05, 5), iceM);
+      ic.rotation.x = Math.PI;
+      ic.position.set(Math.cos(a) * 0.3, -0.18, Math.sin(a) * 0.3);
+      spin.add(ic);
+    }
   }
   if (st.motif === 'gift') {
     // 🎁 金絲帶十字包住水晶 + 頂上金蝴蝶結

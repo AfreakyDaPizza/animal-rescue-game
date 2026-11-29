@@ -1913,6 +1913,76 @@ OUTFITS.elfRanger = {
   },
 };
 
+// ---------------- ⛄ Snowman Ranger（Issue #25 第 2 階段，❄️ Seasonal Shop 300 🌸）：成個人係雪人 —— 雪頭（煤炭眼、紅蘿蔔鼻、煤炭笑口）
+//                  + 黑高帽（紅帶 + 冬青）+ 兩粒大雪球身（煤炭鈕）+ 紅綠冷頸巾（有一條吊落嚟）+ 樹枝手 + 紅冷手套 + 雪靴 + 落雪 ----------------
+OUTFITS.snowmanRanger = {
+  body: {
+    shirt: { map: T.snowPack(), em: 0xcfe8ff, ei: 0.08 }, sleeve: { map: T.snowPack(), em: 0xcfe8ff, ei: 0.08 },
+    pants: { map: T.snowPack(0xeef5fc) }, shoes: { c: 0x5d4037 }, skin: { c: 0xffffff, map: T.snowPack(), em: 0xcfe8ff, ei: 0.08 },
+  },
+  face: { hide: true },
+  build(k) {
+    const snow = tex(T.snowPack(), { roughness: 0.92, emissive: 0xcfe8ff, emissiveIntensity: 0.08 });
+    const coal = mat(0x1c1c1f, { roughness: 0.55, metalness: 0.2 });
+    const carrot = mat(0xff7a1a, { roughness: 0.6 });
+    const carrotD = mat(0xd9560b, { roughness: 0.7 });
+    const hatM = mat(0x16161a, { roughness: 0.35, metalness: 0.25 });
+    const band = mat(0xc62828, { roughness: 0.5 });
+    const holly = mat(0x1b7a3a, { roughness: 0.6 });
+    const berry = glow(0xff1744, 0.7);
+    const scarf = tex(T.knit(0xd32f2f, 0x2e7d32), { roughness: 0.95 });
+    const mitten = tex(T.knit(0xd32f2f, 0xffffff), { roughness: 0.95 });
+    const twig = mat(0x6d4c41, { roughness: 0.9 });
+    const bootM = tex(T.leather(0x5d4037), { roughness: 0.8 });
+    // 雪頭（圓啲：前面加一嚿雪面）+ 煤炭眼 + 紅蘿蔔鼻（一圈圈紋）+ 煤炭笑口
+    k.box('head', 0.74, 0.62, 0.74, snow, 0, 0.0, 0, null, 0.42);
+    for (const sx of [-1, 1]) {
+      k.box('head', 0.13, 0.13, 0.06, coal, sx * 0.16, 0.06, -0.37, null, 0.5);
+      k.box('head', 0.035, 0.035, 0.02, mat(0xffffff), sx * 0.16 + 0.03, 0.09, -0.4, null, 0.4);
+    }
+    k.cone('head', 0.075, 0.38, carrot, 0, -0.04, -0.55, [-PI / 2, 0, 0], 8);
+    for (const z of [-0.45, -0.55]) k.torus('head', 0.055 - (z + 0.45) * -0.2, 0.012, carrotD, 0, -0.04, z, [0, 0, 0]);
+    for (let i = 0; i < 5; i++) {
+      const a = PI * (0.2 + (i / 4) * 0.6);
+      k.ball('head', 0.042, coal, Math.cos(a) * -0.17, -0.12 - Math.sin(a) * 0.1, -0.375);
+    }
+    // 黑高帽：帽邊 + 高帽身 + 紅帶 + 冬青葉 + 紅莓（斜少少）
+    k.at(0.04, 0.34, 0, [0, 0, -0.08], () => {
+      k.cyl('head', 0.5, 0.5, 0.05, hatM, 0, 0.0, 0, null, 20);
+      k.cyl('head', 0.31, 0.33, 0.52, hatM, 0, 0.28, 0, null, 20);
+      k.cyl('head', 0.335, 0.335, 0.1, band, 0, 0.08, 0, null, 20);
+      k.box('head', 0.2, 0.03, 0.09, holly, 0.12, 0.11, -0.31, [0, 0.5, 0.3], 0.4);
+      k.box('head', 0.2, 0.03, 0.09, holly, -0.02, 0.11, -0.33, [0, -0.4, -0.3], 0.4);
+      for (const [bx, by] of [[0.05, 0.13], [0.09, 0.1], [0.02, 0.09]]) k.ball('head', 0.035, berry, bx, by, -0.35);
+    });
+    // 兩粒大雪球身 + 三粒煤炭鈕
+    k.ball('torso', 0.5, snow, 0, 1.16, 0, [1.0, 0.72, 0.74]);
+    k.ball('torso', 0.43, snow, 0, 1.6, 0, [1.04, 0.62, 0.66]);
+    for (const [y, z] of [[1.62, -0.29], [1.36, -0.36], [1.12, -0.37]]) k.ball('torso', 0.055, coal, 0, y, z, [1, 1, 0.6]);
+    // 冷頸巾：頸一圈 + 前面吊落嚟一條（有流蘇）
+    k.box('torso', 0.7, 0.16, 0.56, scarf, 0, 1.86, 0, null, 0.4);
+    const tail = k.group('torso', -0.2, 1.82, -0.3);
+    k.box(tail, 0.17, 0.5, 0.06, scarf, 0, -0.26, 0, null, 0.3);
+    for (let i = 0; i < 4; i++) k.box(tail, 0.03, 0.08, 0.03, i % 2 ? mat(0x2e7d32) : mat(0xd32f2f), -0.06 + i * 0.04, -0.54, 0, null, 0.3);
+    k.fx((t, a) => {
+      const mv = a ? a.move : 0;
+      tail.rotation.x = 0.15 + Math.sin(t * (2 + mv * 7)) * (0.05 + mv * 0.15);
+      tail.rotation.z = Math.sin(t * 1.6) * 0.06;
+    });
+    // 樹枝手（手臂兩邊伸出嚟嘅細枝）+ 紅冷手套
+    for (const [b, sx] of ARMS) {
+      k.cyl(b, 0.025, 0.035, 0.38, twig, sx * 0.24, -0.38, 0.02, [0, 0, sx * 1.0], 6);
+      k.cyl(b, 0.018, 0.025, 0.2, twig, sx * 0.33, -0.28, 0.02, [0, 0, sx * 0.3], 6);
+      k.cyl(b, 0.018, 0.025, 0.18, twig, sx * 0.24, -0.14, -0.05, [0.4, 0, sx * 1.4], 6);
+    }
+    gloves(k, mitten, mat(0xffffff), { big: 0.04 });
+    for (const [b, sx] of ARMS) k.box(b, 0.14, 0.16, 0.14, mitten, sx * 0.0, -0.78, -0.22, null, 0.4); // 手指公
+    // 雪靴：啡色 + 白毛雪邊
+    boots(k, bootM, { h: 0.26, cuff: snow, sole: mat(0x3e2723) });
+    particles(k, { n: 18, colors: [0xffffff, 0xe1f5fe, 0xb3e5fc], mode: 'fall', speed: 0.22, size: 0.09, r: [0.9, 1.2, 0.9], c: [0, 1.6, 0] });
+  },
+};
+
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
 function genericOutfit(skin) {
   const has = (k) => typeof skin[k] === 'number';

@@ -14,6 +14,9 @@ export const TRAILS = [
   { id: 'galaxy', name: 'Galaxy Trail', luck: 15, cost: 200000000000, colors: ['#18ffff', '#7c4dff', '#311b92', '#ea80fc'], stars: true },
   { id: 'rainbow', name: 'Rainbow Trail', luck: 18, cost: 1000000000000, colors: ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9'], rainbow: true },
   // 🎄 Winter Event (Issue #25): NOT for sale - you get it on Dec 25 in the 🎄 Christmas Calendar (event: true)
+  // ❄️ Seasonal Shop (Issue #25 Stage 2): bought with 🌸 Snowy Petals, not money
+  { id: 'snowflake', name: 'Snowflake Trail', luck: 12, cost: 0, event: true, where: '❄️ Seasonal Shop (200 🌸)', colors: ['#ffffff', '#e1f5fe', '#81d4fa', '#ffffff'], stars: true },
+  { id: 'blizzard', name: 'Blizzard Luck Trail', luck: 20, cost: 0, event: true, where: '❄️ Seasonal Shop (600 🌸)', colors: ['#e3f2fd', '#4fc3f7', '#0288d1', '#e1f5fe', '#ffffff'], stars: true },
   { id: 'candycane', name: 'Candy Cane Trail', luck: 10, cost: 0, event: true, where: '🎄 Christmas Calendar (Dec 25)', colors: ['#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#00c853'], stars: true },
 ];
 
