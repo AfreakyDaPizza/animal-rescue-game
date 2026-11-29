@@ -12,7 +12,7 @@ import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.j
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
+import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
 import { RARITIES, NEW_BIOME_DATE, FUSE_OPEN_DATE, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, METEOR_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -22,7 +22,8 @@ import { gearPic } from './gearArt.js';
 import { giveReward, giveHalloweenEgg } from './demonicRewards.js'; // 🧙 Witch Tower 獎品（Issue #11）
 import { WEAPONS } from './data/weapons.js'; // 🔫 其他幫手加新武器就自動出現
 import { RANGER_SKINS, PET_SKINS } from './skins.js';
-import { setBossSkin } from './demonicBossSkin.js';
+import { setBossSkinAll } from './cowboyBossSkin.js'; // 🎅 Santa／🤠 Cowboy／☄️／😈 全部一個 function 換
+import { TRAILS } from './data/luck.js'; // 🌈 Luck Trails（Issue #25：加咗 🍭 Candy Cane Trail）
 import { toolFlags, renderHotbar } from './hud.js';
 import { adminUnlocked, unlockAdmin, checkPassword, gateHtml } from './adminGate.js'; // 🔐 Issue #14 密碼
 
@@ -86,6 +87,9 @@ const CURRENCIES = [
   { key: 'tameTokens', emoji: '🤠', name: 'Tame Tokens', max: 1e6, steps: [10, 100, 1000], tame: true },
   { key: 'lassoLevel', emoji: '🪢', name: 'Lasso level', max: 10, steps: [1], cap: true, tame: true },
   { key: 'fluteLevel', emoji: '🎵', name: 'Flute level', max: 10, steps: [1], cap: true, tame: true },
+  // 🎄 Winter Event（Issue #25）：🍭 Candy Canes、🌸 Snowy Petals（控制面板唔理每季 2,000 上限）
+  { key: 'candyCanes', emoji: '🍭', name: 'Candy Canes', max: 1e6, steps: [100, 1000, 10000], winter: true },
+  { key: 'snowyPetals', emoji: '🌸', name: 'Snowy Petals', max: 1e5, steps: [10, 100, 1000], winter: true },
 ];
 const STEPS = [100, 1e3, 1e6];
 const stepLabel = (n) => `+${n >= 1e6 ? `${n / 1e6}M` : n >= 1e3 ? `${n / 1e3}K` : n}`;
@@ -119,7 +123,8 @@ function currencyRow(c) {
 
 function giveHtml() {
   return `<p class="index-summary">Give yourself anything. Type a number like <b>5000</b>, <b>5K</b> or <b>2.5M</b> and tap <b>Set</b>.</p>
-    ${section('🌳 Normal world', CURRENCIES.filter((c) => !c.hw && !c.tame).map(currencyRow).join(''))}
+    ${section('🌳 Normal world', CURRENCIES.filter((c) => !c.hw && !c.tame && !c.winter).map(currencyRow).join(''))}
+    ${section('🎄 Winter Event', CURRENCIES.filter((c) => c.winter).map(currencyRow).join(''), '🌸 Snowy Petals buy things in the Seasonal Shop. 🍭 Candy Canes buy things in the Holly Train Mini Shop.')}
     ${section('🤠 Catch & Tame', CURRENCIES.filter((c) => c.tame).map(currencyRow).join(''))}
     ${section('🚀 Everything at once', `<div class="pet-actions">${confirmButton('rich', '💰 Huge Money, Speed, IQ and Jump Power')}</div>`)}`;
 }
@@ -232,8 +237,10 @@ function toolsSection() {
 const BOSS_SKINS = [
   { id: 'meteoric', emoji: '☄️', name: 'Meteoric Boss Skin', key: 'meteorBossSkin' },
   { id: 'demonic', emoji: '😈', name: 'Demonic Boss Skin', key: 'demonicBossSkin' },
+  { id: 'cowboy', emoji: '🤠', name: 'Cowboy Boss Skin', key: 'cowboyBossSkin' },
+  { id: 'santa', emoji: '🎅', name: 'Santa Boss Skin', key: 'santaBossSkin' }, // 🎄 Issue #25：聖誕月曆 12/24
 ];
-const skinTag = (s) => (s.meteor ? '☄️ Meteoric Shop' : s.tower ? '🧙 Witch Tower' : s.cost ? `🎟️ ${s.cost}` : 'Free');
+const skinTag = (s) => (s.meteor ? '☄️ Meteoric Shop' : s.tower ? '🧙 Witch Tower' : s.tame ? "⭐ Special's Stall" : s.winter || s.season ? s.where || '🎄 Winter Event' : s.cost ? `🎟️ ${s.cost}` : 'Free');
 const baseSkin = (kind) => (kind === 'ranger' ? 'ranger' : 'none');
 const ownedList = (kind) => (kind === 'ranger' ? (state.ownedRanger ||= ['ranger']) : (state.ownedPet ||= ['none']));
 function skinCard(kind, s) {
@@ -257,8 +264,22 @@ function skinsHtml() {
   return `<p class="index-summary">Unlock, wear or lock any skin. In the shops they cost 🎟️ Skin Tokens or 💎, here they are free!</p>
     ${group('ranger', RANGER_SKINS, '🧑 Ranger skins', 'Classic')}
     ${group('pet', PET_SKINS, '🐾 Pet skins', 'Natural')}
+    ${trailsSection()}
     ${section('🦹 Boss skins', `${BOSS_SKINS.map(bossRow).join('')}
       <div class="pet-actions admin-wrap"><button data-admin="bossWear" data-id="normal" class="grey">↩️ Every Boss back to normal</button></div>`, 'You can also walk up to a Boss and press E to change just that one.')}`;
+}
+
+// 🌈 Luck Trails：俾／着／鎖返（活動限定嘅 🍭 Candy Cane Trail 都喺度）
+function trailsSection() {
+  const owned = new Set(state.trails || []);
+  const card = (t) => {
+    const has = owned.has(t.id);
+    const on = state.trail === t.id;
+    return `<div class="card-animal admin-skin ${on ? 'equipped' : ''} ${has ? '' : 'locked'}"><span class="admin-trail" style="background:linear-gradient(90deg,${t.colors.join(',')})"></span><b>${t.name}</b><small>🍀 x${t.luck}${t.event ? ` · ${t.where}` : ''}</small>
+      <div class="pet-actions admin-gear-btns">${on ? '<button data-admin="trailOff" class="grey">Take off</button>' : `<button data-admin="trailWear" data-id="${t.id}">${has ? '✨ Wear' : '🎁 Wear'}</button>`}${has ? `<button data-admin="trailLock" data-id="${t.id}" class="grey" title="Lock it again (for testing)">🔒</button>` : ''}</div></div>`;
+  };
+  return section('🌈 Luck Trails', `<div class="cards admin-cards admin-skin-cards">${TRAILS.map(card).join('')}</div>
+    <div class="pet-actions admin-wrap"><button data-admin="trailAll" class="sell">🎁 Unlock ALL trails</button></div>`, 'Luck changes when you next open the Luck Machine or reload.');
 }
 
 // ---------- 🔓 Unlocks + 測試開關 ----------
@@ -287,7 +308,7 @@ function futureHtml() {
 }
 
 // ---------- 🐾 Pets ----------
-const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
+const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
   const muts = MUTATIONS.filter((m) => pick.mutations.includes(m)).map((m) => mutationInfo(m).emoji).join('');
@@ -295,8 +316,10 @@ const previewText = () => {
 };
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 const GROUPS = [
-  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]],
-  ['normal', '🌳 Animals', () => ANIMALS],
+  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS]],
+  ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra)],
+  ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
+  ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
   ['tame', '🤠 Catch & Tame', () => [...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]], // Issue #14（2026-11-07）
   ['kingdom', '👼 Kingdom', () => KINGDOM_PETS], // Issue #18：跳菇 Parkour 獎品
   ['fuse', '🧪 Fuse', () => FUSE_PETS],
@@ -343,6 +366,7 @@ function worldHtml() {
   return `<p class="index-summary">Jump anywhere in one tap.</p>
     ${section('🏡 Hub and biomes', `<div class="admin-grid">${groupOf('normal')}</div>`)}
     ${section('✨ Secret places', `<div class="admin-grid">${groupOf('secret')}</div>`)}
+    ${section('❄️ Winter', `<div class="admin-grid">${groupOf('winter')}</div>`, 'The Christmas area is where Catch & Tame was (during the Winter Event).')}
     ${section('🌗 Day and night', `<div class="pet-actions admin-wrap"><button data-admin="night">🌙 Make it night now</button><button data-admin="day">☀️ Make it day now</button></div>`)}`;
 }
 
@@ -357,12 +381,23 @@ function winterHtml() {
     <div class="pet-actions admin-wrap"><button data-admin="wforce" data-v="1">❄️ Force ON</button><button data-admin="wforce" data-v="0" class="grey">Force OFF</button><button data-admin="wforce" data-v="" class="grey">📅 By date</button></div>${live}`, 'Force ON/OFF is saved in this browser and reloads the game.');
 }
 
+// ---------- ❄️ Winter Tundra（Issue #25）：秘密隧道開／閂、喺雪原出指定寵物、巨型 Glaciernorath ----------
+function tundraHtml() {
+  const open = !!state.tundraTunnelOpen;
+  return section('❄️ Winter Tundra', `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">🧊</span><b>Secret ice tunnel</b><span class="admin-cur-val ${open ? '' : 'off'}">${open ? 'OPEN' : 'CLOSED'}</span></div>
+      <div class="admin-cur-btns"><button data-admin="tunnel" data-v="1" class="${open ? 'grey' : 'sell'}">🔓 Open</button><button data-admin="tunnel" data-v="0" class="${open ? '' : 'grey'}">🔒 Close</button></div></div>
+    <div class="pet-actions admin-wrap">${TUNDRA_ANIMALS.map((a) => `<button data-admin="tspawn" data-name="${a.name}">${a.emoji} ${a.name}</button>`).join('')}</div>
+    <div class="pet-actions admin-wrap"><button data-admin="tspawn" data-name="Glaciernorath" data-v="3" class="sell">🐲 GIANT Glaciernorath (x3)</button><button data-admin="go" data-id="tundraBoss">🦣 Go to the Ice Mammoth</button></div>`,
+  'Spawns the pet wild in the Winter Tundra and takes you there.');
+}
+
 // ---------- 🎉 Events ----------
 function eventsHtml() {
   const biomes = BIOMES.map((b, i) => [i, b.name]);
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
     ${winterHtml()}
+    ${tundraHtml()}
     ${section('✨ Spawn an animal', `<div class="pet-actions admin-wrap">${biomes.map(([i, n]) => `<button data-admin="biome" data-i="${i}" class="${i === spawnBiome ? '' : 'grey'}">${i + 1}. ${n.replace(/^Biome \d+ - /, '')}</button>`).join('')}</div>
     <div class="pet-actions admin-wrap">${RARITIES.map((r) => `<button data-admin="srarity" data-v="${r.name}" class="${r.name === spawnRarity ? '' : 'grey'}">${r.name}</button>`).join('')}</div>
     <div class="pet-actions"><button data-admin="spawn" class="sell">✨ Spawn it</button></div>`, 'Eternal animals only live in the Enchanted Kingdom (biome 7).')}`;
@@ -470,6 +505,12 @@ $('panel-body').addEventListener('click', (e) => {
     case 'max': actions.backup(); actions.maxStuff(); return; // 重新載入
     case 'rich': actions.backup(); actions.rich(); break;
     case 'event': actions.backup(); actions.event(d.id); return;
+    case 'tunnel': actions.tundraTunnel?.(d.v === '1'); break; // 🧊
+    case 'tspawn': actions.tundraSpawn?.(d.name, Number(d.v) || 1); return;
+    case 'trailWear': state.trails = [...new Set([...(state.trails || []), d.id])]; state.trail = d.id; save(); play('magic'); break;
+    case 'trailOff': state.trail = null; save(); play('click'); break;
+    case 'trailLock': state.trails = (state.trails || []).filter((x) => x !== d.id); if (state.trail === d.id) state.trail = null; save(); break;
+    case 'trailAll': state.trails = TRAILS.map((t) => t.id); save(); play('magic'); break;
     case 'wforce': // 🎄 Winter Event 強制開／閂（重新載入）
       try {
         if (d.v === '') localStorage.removeItem(WINTER_FORCE_KEY);
@@ -629,12 +670,12 @@ function wearBossSkin(id, onlyOff = false) {
     if (onlyOff) {
       if (skins[b.biome] !== id) continue;
       delete skins[b.biome];
-      setBossSkin(b, 'normal');
+      setBossSkinAll(b, 'normal');
       continue;
     }
     if (id === 'normal') delete skins[b.biome];
     else skins[b.biome] = id;
-    setBossSkin(b, id);
+    setBossSkinAll(b, id);
   }
   save();
 }

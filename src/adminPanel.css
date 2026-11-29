@@ -232,3 +232,4 @@
 #panel[data-kind="admin"] .card-animal b, #panel[data-kind="admin"] .admin-pick b, #panel[data-kind="admin"] .admin-cur-name b { color: var(--ad-ink); }
 #panel[data-kind="admin"] .admin-pick small { color: var(--ad-dim); }
 #panel[data-kind="admin"] .admin-cur-val.off { color: #ff5370; border-color: rgba(255, 83, 112, 0.45); text-shadow: 0 0 6px rgba(255, 83, 112, 0.6); }
+.admin-trail { display: block; height: 18px; border-radius: 9px; margin: 4px 6px 6px; box-shadow: 0 0 10px rgba(255,255,255,0.25); } /* 🌈 Luck Trail 色條（Issue #25） */

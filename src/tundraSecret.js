@@ -188,6 +188,11 @@ export function createTundraSecret(scene, { popup, announce, play }) {
       vein.emissiveIntensity = 1.6 + Math.sin(t * 3) * 0.5;
       floaters.forEach((f, i) => f.m.position.set(ccx + Math.cos(f.a + t * 0.6) * 3.2, 2.6 + Math.sin(t * 1.5 + i) * 0.5, z0 + Math.sin(f.a + t * 0.6) * 3.2));
     },
+    // 🔐 控制面板（Issue #25）：即刻開／閂隧道
+    setOpen(open) {
+      offset = open ? SLIDE : 0;
+      place();
+    },
     // 行近封住嘅門：提示
     interaction(pos) {
       if (!tundraSecret.open) return null;

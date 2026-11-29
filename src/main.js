@@ -11,7 +11,7 @@ import { createAmbience, updateAmbience, setAmbienceQuality } from './ambience.j
 import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世動畫（一次）
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
-import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y } from './world.js';
+import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER } from './world.js';
 import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
@@ -111,7 +111,7 @@ import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Bo
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
-import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
@@ -1365,6 +1365,12 @@ setAdminActions({
     { id: 'halloween', group: 'halloween', emoji: '🎃', name: 'Halloween World', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
     { id: 'ghost', group: 'halloween', emoji: '👻', name: 'Ghost World', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
     { id: 'expedition', group: 'halloween', emoji: '🗺️', name: 'World Expedition map', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
+    // 🎄 Issue #25：聖誕區（Catch & Tame 個位）、Holly Train Station、雪原 Boss、秘密冰隧道／房
+    { id: 'xmas', group: 'winter', emoji: '🎄', name: 'Christmas Tree (Calendar)', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
+    { id: 'station', group: 'winter', emoji: '🚂', name: 'Holly Train Station', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
+    { id: 'tundraBoss', group: 'winter', emoji: '🦣', name: 'Ice Mammoth (Tundra Boss)', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : '' },
+    { id: 'tundraTunnel', group: 'winter', emoji: '🧊', name: 'Secret Ice Tunnel', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
+    { id: 'tundraChamber', group: 'winter', emoji: '🔮', name: 'Secret Ice Chamber', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
     { id: 'hell', group: 'halloween', emoji: '🔥', name: 'Hell (World 2)', locked: !(isHalloweenOpen() || state.halloweenEarly) ? 'Open Halloween early first (Unlocks tab)' : state.world2Unlocked ? '' : 'Unlock World 2 first (Unlocks tab)' },
   ],
   async teleport(id) {
@@ -1393,6 +1399,18 @@ setAdminActions({
     if (id === 'hub') return travel(HUB_SPAWN.x, HUB_SPAWN.z, 0, '🏡 The Hub!');
     if (id === 'tame') return travel(TAME_PORTAL.x - 6, TAME_PORTAL.z, -Math.PI / 2, '🤠 Catch & Tame!');
     if (id === 'gym') return travel(GYM_FRONT.x, GYM_FRONT.z, Math.PI, '💪 The Ranger Gym!');
+    if (id === 'xmas') return travel(WINTER_TREE.x - WINTER_TREE.r - 4, WINTER_TREE.z, -Math.PI / 2, '🎄 The Christmas Tree!');
+    if (id === 'station') return travel(HOLLY_STATION.platformX - 3.2, HOLLY_STATION.boardZ, -Math.PI / 2, '🚂 Holly Train Station!');
+    if (id === 'tundraBoss' || id === 'tundraTunnel' || id === 'tundraChamber') {
+      if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
+      const mam = bosses.find((b) => b.biome === TUNDRA);
+      const spot = id === 'tundraBoss' && mam ? { x: mam.home.x, z: mam.home.z + 14, rot: 0, text: '🦣 The Ice Mammoth!' }
+        : id === 'tundraTunnel' ? { x: TUNDRA_TUNNEL.maxX - 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧊 The Secret Ice Tunnel!' }
+          : { x: (TUNDRA_CHAMBER.minX + TUNDRA_CHAMBER.maxX) / 2 + 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🔮 The Secret Ice Chamber!' };
+      travel(spot.x, spot.z, spot.rot, spot.text);
+      player.feetY = KINGDOM_Y;
+      return;
+    }
     const i = Number(id.slice(5));
     if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50; // 夜晚生態區落閘：直接跳去白天
     if (i === TUNDRA) return goToTundra(); // ❄️ Issue #25
@@ -1402,6 +1420,20 @@ setAdminActions({
       return;
     }
     travel(0, -i * BIOME_LENGTH - 6, 0, `${place.emoji} ${BIOMES[i].name}`);
+  },
+  // ❄️ Issue #25：秘密冰隧道開／閂、喺雪原出指定寵物（sizeMul = 大幾多倍）
+  tundraTunnel(open) {
+    state.tundraTunnelOpen = open;
+    tundraSecretSpot?.setOpen?.(open);
+    save();
+  },
+  tundraSpawn(name, sizeMul = 1) {
+    if (!tundra.open) return popup('🔒 The Winter Tundra is closed (unlock the Enchanted Kingdom first)');
+    togglePanel('admin');
+    const animal = animalsInBiome(petBiomeOf(TUNDRA)).find((a) => a.name === name) || null;
+    spawnAnimal(rescue, TUNDRA, animal, null, null, sizeMul > 1 ? { sizeMul } : {});
+    if (whereIs(camera.position.x, camera.position.z) !== BIOMES[TUNDRA].name) goToTundra();
+    popup(`❄️ A wild ${sizeMul > 1 ? 'GIANT ' : ''}${name} appeared in the Winter Tundra!`);
   },
   // 🌗 即刻夜晚／白天（改 dayNight.offset，同 game.dayNight 測試一樣）
   skipTime(which) {
