@@ -399,3 +399,40 @@ src/data/questions.js ← 野生動物問題
   - 🎄 **12 月 1–31 號** Hub（日夜）播聖誕歌：**Jingle Bells**（1857）同 **Deck the Halls**（古老威爾斯民歌），兩首都係公共領域；鐘琴 + 鋼片琴 + 雪橇鈴 + 撥弦低音，第二次播有和聲。冇用任何有版權嘅歌。
   - ⚙️ Settings：🎵 Music 開關、🔉 Music Volume（拉桿，`animal-rescue-music-volume`／`animal-rescue-music-muted`）、🔊 All Sounds（同 N 掣一樣）。
   - 測試：`game.music.force('christmas')`（`force(null)` 變返自動）、`game.music.debug()`。
+
+### Issue #25 第 3 階段：🎄 Winter Event（2026-11-29 做，12 月 1–31 號自動開）
+- 🗓️ **開關**：`WINTER_EVENT_ON`（`src/data/winter.js`，載入遊戲嗰陣睇日期：12 月 1–31 號）。提早測試：控制面板 🎉 Events →「🎄 Winter Event」→ ❄️ Force ON（存喺 `localStorage` `animal-rescue-winter-force`，`'1'` 開／`'0'` 閂／冇 = 跟日期，撳完自動重新載入）；同一個位仲有 🎅 Parade now、🚂 Holly Train now、🎄 Calendar、🍭 +5,000、🌸 +100、👑 +5 Royal Chests。Console：`game.winter.parade()`、`.parade30()`、`.train()`、`.ride()`、`.shop()`、`.calendar()`、`.canes(n)`。
+- ❄️ **雪地 Hub**（`src/winterHub.js` + 模型 `src/winterModels.js`）：成個 Hub 鋪雪、屋頂／樹頂／圍牆頂有雪（淨係 Hub 入面嘅焊埋 mesh：`bakeStatic` 加咗 `userData.baked`）、落雪、彩燈、花環、拐杖糖燈柱、雪人、禮物堆；隕石已經冇（`METEOR_EVENT_ON = false`）。**🤠 Catch & Tame 區（攤位、傳送門、牧場小遊戲）12 月收埋**（`main.js` 用 stub），變做冬天活動區：🎄 大聖誕樹（`WINTER_TREE` 喺 `src/hubShape.js`）+ 🚂 Holly Train Station（`HOLLY_STATION`，東邊圍牆）。
+- 🍭 **Candy Canes**（`state.candyCanes`）、🌸 **Snowy Petals**（`state.snowyPetals`，每季最多 `SNOWY_PETALS_MAX` = 2,000；`state.petalSeason`；攞晒再攞 = 每粒換 5 🍭）：`src/winterCurrency.js`。12 月左下數值盒 Tame Tokens 換做 🍭／🌸；My Stats 有兩張卡。Season Pass／Seasonal Shop 係第 2 階段（未做）。
+- 👑 **Royal Chest**（gear `royalChest`，Mythic；快捷欄撳開，`src/chests.js` `CHEST_TYPES.royalChest`，模型 `buildRoyalChest` 喺 `src/winterPets.js`）。機會率（小朋友定）：Jokur 39% Common、Darkhowl 24% Rare、Crusabull 18% Epic、Mystaroo 12% Legendary、Frost Leopardess 6.5% Mythic、The Golden Tyrant 0.5% Eternal（`ROYAL_CHEST_DROPS`）。之前冇呢 6 隻 → 全部新整（跟小朋友張圖：小丑猴、黑騎士狼、十字軍白牛、巫師袋鼠、冰皇冠雪豹、紅鬃金甲獅王）。
+- 🐾 **新寵物**（Index ✨ Special Pets 兩組：「🎄 Winter Event」「👑 Royal Chest」）：🦌 **Festive Reindeer**（Mythic，Santa Parade 禮物 5%；因為 Catch & Tame 已經有隻普通「Reindeer」，所以改咗名）、🎅 **Santa**（Legendary，Holly Train Mini Shop 3,000 🍭）。全部 `biome: 10`（賺錢同雪原寵物一樣計）。資料 `WINTER_PETS`／`ROYAL_PETS`（`src/data/winter.js`），模型 `src/winterPets.js`。
+- 🎁 **PRESENT 變異** ×5（`PRESENT_MONEY`，`balance.js`）：寵物好似包咗做禮物（兩條絲帶十字、頂大蝴蝶結、細禮物盒圍住轉），`fireAura.js` `BUILD.present`；🎁 Present Shard（`shard_present`，Legendary，`gearArt.js`）。
+- 🧑 **新皮膚**（`src/skins.js` `winter: true`，唔用 Skin Token 買）：🎆 **2026 Ranger**（月曆 12/31）、🎁 **Present Ranger**（Parade 禮物 1.5%）、🧝 **Elf Ranger**（Mini Shop 1,500 🍭）；🎅 **Santa Boss Skin**（月曆 12/24，`state.santaBossSkin`，`src/santaBossSkin.js`；喺 Boss 隔籬撳 E 輪住換，同 Cowboy／Meteoric／Demonic 一齊）。🍭 **Candy Cane Trail**（Luck x10，月曆 12/25，`data/luck.js` `event: true`：Luck Machine 唔賣）。
+- 🎄 **聖誕月曆**（大聖誕樹撳 E，`src/winterEvent.js`）：31 格，每日（真實日期）開當日嗰格；`CALENDAR_CATCH_UP = false` = 漏咗嘅日子開唔返（小朋友想補開就改 true）。記錄 `state.calendar = { season: 2026, claimed: [...] }`。獎品表（`CALENDAR`）：
+  | 日 | 獎 | 日 | 獎 | 日 | 獎 |
+  |---|---|---|---|---|---|
+  | 1 | 🍭 100 | 12 | 🍭 250 | 23 | 👑 5 Royal Chests |
+  | 2 | ⚡ Speed boost 15 分鐘 | 13 | 🌸 40 | **24** | 🎅 **Santa Boss Skin** + 🍭 500 |
+  | 3 | 🌸 20 | 14 | 🎁 Present Shard | **25** | 🍭 **Candy Cane Trail** + 🍭 1,000 + 👑 5 |
+  | 4 | 👑 1 Royal Chest | 15 | 🍭 300 | 26 | 🌸 100 |
+  | 5 | 🍭 150 | 16 | 💰 Money boost 30 分鐘 | 27 | 🍭 600 |
+  | 6 | 💰 Money boost 15 分鐘 | 17 | 👑 3 | 28 | 👑 5 |
+  | 7 | 🧠 IQ boost 15 分鐘 | 18 | 🌸 50 | 29 | 🎁 Present Shard + 🌸 75 |
+  | 8 | 🍭 200 | 19 | 🍭 400 | 30 | 🌟 全部 boost 30 分鐘 |
+  | 9 | 🌸 30 | 20 | 🌟 全部 boost 15 分鐘 | **31** | 🎆 **2026 Ranger** + 🍭 1,000 |
+  | 10 | 👑 2 | 21 | 🎁 Present Shard | | |
+  | 11 | 🏃 Treadmill boost 20 分鐘 | 22 | 🍭 500 | | |
+  已經有嘅皮膚／Trail 再攞 = 🍭 500。
+- 🎅 **Santa Parade**（每 30 分鐘：本地時間 :00、:30）：Santa 雪橇（4 隻馴鹿，帶頭嗰隻紅鼻發光）由天邊飛入嚟、喺 Hub 上面兜圈 `PARADE_SECONDS` 120 秒、一路拋 `PARADE_PRESENTS` 26 份禮物（同一場每部機位置一樣；落地有金色光柱）。行過禮物 = 開；禮物留 `PRESENT_STAY_SECONDS` 240 秒（最後 20 秒閃）。執咗邊份記喺 `state.winterParade`（重新載入唔會再執）。開始有大字 + Ho ho ho + 雪橇鈴（近先聽到）。禮物內容（`PRESENT_LOOT`，%）：🍭 10–30 粒 53%、⚡ 隨機 boost 5 分鐘 12%、🌸 3–8 粒 12%、🧠 +5% IQ（最少 500）8%、👑 Royal Chest 6%、🦌 Festive Reindeer 5%（小朋友講嘅 5%）、🎁 Present Shard 2.5%、🎁 Present Ranger 1.5%（有咗 = 🍭 150）。
+- 🚂 **Holly Train**（每個鐘 :00 開 `TRAIN_OPEN_MINUTES` 10 分鐘，火車開入站；告示板倒數下一班）：喺月台撳 E 上車 → 閃避小遊戲（`src/hollyTrain.js`，自己一個 scene：雪林 + 3 條路軌）：A／D 或者 ← →（手機：兩邊大 ◀ ▶ 掣）轉路軌；3 粒 ❤️（`TRAIN_HEARTS`）；閃過 `TRAIN_DODGE_GOAL` 12 排（之後間中兩條路軌有嘢）→ 慢慢停喺 Holly Village → 開 🛍️ **Mini Shop**（嗰班車開住期間可以再開／再坐）。每閃一個 +3 🍭（`TRAIN_DODGE_CANES`）。撞晒 3 粒 ❤️ = 返站（車仲喺度可以再試）。
+  | Mini Shop（`TRAIN_SHOP`） | 🍭 |
+  |---|---|
+  | 🧝 Elf Ranger | 1,500 |
+  | 🎅 Santa（Legendary 寵物） | 3,000 |
+  | 🎁 Random Pet Chest（Zombified／Meteoric／Demonic／Royal 隨機一個） | 300 |
+  | 🌑 Eclipse Shard／☄️ Meteoric Shard／🔮 Halloween Shard／😈 Demonic Shard（「long gone」） | 1,200／900／600／1,500 |
+  | ⚡ +10% Speed／🧠 +10% IQ（永久，最少 +1,000） | 200 每樣 |
+  | 💰 Double Money 10 分鐘／🌟 全部 boost 10 分鐘 | 120／250 |
+- 頂部細 pill：🎅 下一場 Parade 倒數／🚂 下一班火車幾點／🎄 Gift ready!
+- 未做（之後階段）：Season Pass + Seasonal Shop（第 2 階段）、公告動畫（第 4 階段）。
+- 要小朋友答：Reindeer 5% 係每份禮物（一場執 10 份左右 → 好易有）定係少啲？Festive Reindeer 個名 OK 嗎？月曆漏咗嘅日子俾唔俾補開？Mini Shop 價錢 OK 嗎？
