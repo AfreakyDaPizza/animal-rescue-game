@@ -323,6 +323,7 @@ export function glowFlower(root, x, z, rand) {
 // → 邊界變返城牆（塔、藍色尖頂、旗、掛旗）+ 牆外一圈大樹；入面嘅樹排到整整齊齊；中間加皇家紅地氈、花圃、矮樹籬、金皇冠雕像、旗杆
 
 // 城牆石磚紋理（米白色大石磚）
+export const castleStoneMat = () => wallMat(); // ❄️ biomes.js 王國閘門牆都用（以前係黑色）
 function wallMat() {
   return mat('wall', () => {
     const r = seeded(23);

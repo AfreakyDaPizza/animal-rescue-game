@@ -1089,16 +1089,20 @@ export function buildGlaciernorathModel() {
   let lastCyc = null;
   let walkPhase = 0;
   let lastT = null;
+  let age = 0; // 自己計嘅時間：唔同地方叫 animate 用唔同時鐘（例如騎緊 time × 1.25、圖鑑自己個鐘），直接用 t 會令吼一開始就跳／重複
   const phase = (glnCount++ * 4.7) % ROAR_EVERY; // 每隻唔同時間吼（第一隻由 0 開始）
+  g.userData.roarPhase = phase;
   g.userData.animate = (t, moving) => {
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    age += dt;
     // ---- 吼：每 ROAR_EVERY 秒一次（頭 2.6 秒）：抬頭向後仰 → 張大口 → 向前衝 + 擰頭 → 收返 ----
-    const tt = t + phase;
+    const tt = age + phase;
     const cyc = Math.floor(tt / ROAR_EVERY);
     const into = tt - cyc * ROAR_EVERY;
     if (lastCyc !== null && cyc !== lastCyc && roarListener) roarListener(g);
     lastCyc = cyc;
+    g.userData.roarInto = into; // 測試用：而家吼到第幾秒
     const rearK = into < ROAR_LEN ? smooth(0, 0.7, into) * (1 - smooth(0.7, 1.05, into)) : 0; // 仰後
     const lungeK = into < ROAR_LEN ? smooth(0.75, 1.05, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0; // 向前衝
     const openK = into < ROAR_LEN ? smooth(0.2, 0.85, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0; // 張口
@@ -1126,18 +1130,18 @@ export function buildGlaciernorathModel() {
     root.position.y = bob - roarAny * 0.05;
     pelvis.rotation.z = Math.sin(w) * 0.06 * m; // 側擺（企喺邊隻腳就向嗰邊）
     pelvis.rotation.y = Math.sin(w) * 0.09 * m; // 盤骨跟腳轉
-    pelvis.rotation.x = rearK * 0.14 - lungeK * 0.08 + Math.sin(w * 2) * 0.02 * m;
+    pelvis.rotation.x = rearK * 0.14 - lungeK * 0.03 + Math.sin(w * 2) * 0.02 * m;
     torso.rotation.y = -Math.sin(w) * 0.12 * m; // 身反方向轉（平衡）
-    torso.rotation.x = rearK * 0.12 - lungeK * 0.06;
+    torso.rotation.x = rearK * 0.12 - lungeK * 0.02;
     chest.scale.set(1 + breathe * 0.025, 1 + breathe * 0.035, 1); // 呼吸：胸口一脹一縮
     chest.position.y = breathe * 0.02;
     // 頸同頭：行路時跟住步伐點頭；企定時慢慢四圍望；吼：仰後 → 向前衝 + 擰
-    neck.rotation.x = Math.cos(w * 2) * 0.05 * m + rearK * 0.5 - lungeK * 0.25 + breathe * 0.015; // +x = 頭向上
+    neck.rotation.x = Math.cos(w * 2) * 0.05 * m + rearK * 0.5 - lungeK * 0.02 + breathe * 0.015; // +x = 頭向上；衝前嗰陣頭打直向前（唔好跌落地）
     neck.rotation.y = Math.sin(t * 0.45) * 0.35 * (1 - moving) * (1 - roarAny) + Math.sin(w) * 0.06 * m;
-    head.rotation.x = -0.1 - Math.cos(w * 2) * 0.04 * m + rearK * 0.3 + lungeK * 0.08;
+    head.rotation.x = -0.1 - Math.cos(w * 2) * 0.04 * m + rearK * 0.3 + lungeK * 0.22; // 衝前：個頭抬平，見到張大口
     head.rotation.y = shake + Math.sin(t * 0.7) * 0.12 * (1 - moving) * (1 - roarAny);
     head.rotation.z = shake * 0.6;
-    jaw.rotation.x = 0.05 + openK * 0.95 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12;
+    jaw.rotation.x = 0.05 + openK * 1.05 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12;
     // 細手：行路時輕輕擺；吼嗰陣張開
     arms.forEach(({ a, fore }, i) => {
       a.rotation.x = 0.35 + Math.sin(w + i * PI) * 0.12 * m + Math.sin(t * 1.3 + i) * 0.05 - lungeK * 0.4;

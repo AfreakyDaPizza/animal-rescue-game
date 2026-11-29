@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { addPlatform, addCollider, kingdom, KINGDOM_Y } from './world.js';
 import { state } from './state.js';
 import { enchanted } from './enchanted.js';
-import { arcticV2, smugglersV2 } from './biomeArt.js'; // Issue #2：Biome 4、5 新美術
+import { arcticV2, smugglersV2, tiledBox } from './biomeArt.js'; // Issue #2：Biome 4、5 新美術
+import { castleStoneMat } from './enchantedArt.js'; // 王國閘門牆：同王國城牆一樣嘅米白石磚
 import { winterTundra } from './tundraArt.js'; // ❄️ Issue #25：Biome 8 Winter Tundra
 import { dynamicSign, makeLabel, THEMES } from './signs.js';
 import { NEW_BIOME_DATE, NEW_BIOME_ON } from './data/balance.js';
@@ -1014,7 +1015,7 @@ function buildBridge(scene, live, rect) {
   const W = 7; // 橋面闊（小朋友：要大啲）
   const wood = mat(0x8d6e63);
   const wood2 = mat(0x6d4c41);
-  const iron = mat(0x455a64, { metalness: 0.6, roughness: 0.4 });
+  const iron = mat(0x7c8fa0, { metalness: 0.25, roughness: 0.45 }); // 2026-11-29：以前 metalness 0.6 冇反光環境 → 睇落係黑色，淺返啲
   const gold = mat(0xffc400, { metalness: 0.7, roughness: 0.3 });
   const glass = mat(0xb3e5fc, { transparent: true, opacity: 0.35, roughness: 0.05 });
   const carpet = mat(0xb71c1c);
@@ -1144,20 +1145,25 @@ function buildBridge(scene, live, rect) {
   const wallZ = rect.minZ + 0.25;
   const GATE_W = 24;
   const GATE_H = Math.max(top + 14, topA + 8); // 高過座山頂少少
-  const stone = mat(0x263238, { roughness: 0.8, flatShading: true });
-  const stone2 = mat(0x37474f, { roughness: 0.8, flatShading: true });
+  // 2026-11-29 小朋友：「山同王國中間有幅黑色牆」→ 以前呢幅閘門牆係深灰黑色（0x263238），好大幅 →
+  // 而家用同王國城牆一樣嘅米白石磚（紋理跟尺寸鋪），頂有城垛，柱深少少
+  const stone = castleStoneMat();
+  const stone2 = mat(0xb8ab92, { roughness: 0.8, flatShading: true });
+  const B = (w, h, d) => tiledBox(w, h, d, 4);
   // 牆中間留個門窿（閘門開咗就行得入 Biome 7）
   const HOLE_W = 8.4;
   const HOLE_TOP = top + 10.4;
   const sideW = (GATE_W - HOLE_W) / 2;
-  for (const s of [-1, 1]) add(scene, new THREE.Mesh(new THREE.BoxGeometry(sideW, GATE_H, 1.2), stone), s * (HOLE_W / 2 + sideW / 2), GATE_H / 2, wallZ);
-  add(scene, new THREE.Mesh(new THREE.BoxGeometry(HOLE_W, top, 1.2), stone), 0, top / 2, wallZ);
-  add(scene, new THREE.Mesh(new THREE.BoxGeometry(HOLE_W, GATE_H - HOLE_TOP, 1.2), stone), 0, (GATE_H + HOLE_TOP) / 2, wallZ);
+  for (const s of [-1, 1]) add(scene, new THREE.Mesh(B(sideW, GATE_H, 1.2), stone), s * (HOLE_W / 2 + sideW / 2), GATE_H / 2, wallZ);
+  add(scene, new THREE.Mesh(B(HOLE_W, top, 1.2), stone), 0, top / 2, wallZ);
+  add(scene, new THREE.Mesh(B(HOLE_W, GATE_H - HOLE_TOP, 1.2), stone), 0, (GATE_H + HOLE_TOP) / 2, wallZ);
   // 閘門兩邊嘅牆一路去到山（小朋友：傳送門旁邊冇咗牆，望到個天）
   const sideSpan = rect.maxX + 14 - GATE_W / 2;
-  for (const s of [-1, 1]) add(scene, new THREE.Mesh(new THREE.BoxGeometry(sideSpan, GATE_H, 1.6), stone), s * (GATE_W / 2 + sideSpan / 2), GATE_H / 2, wallZ - 0.2);
+  for (const s of [-1, 1]) add(scene, new THREE.Mesh(B(sideSpan, GATE_H, 1.6), stone), s * (GATE_W / 2 + sideSpan / 2), GATE_H / 2, wallZ - 0.2);
+  // 城垛（成幅牆頂一嚿嚿）
+  for (let x = -GATE_W / 2 - sideSpan + 1; x < GATE_W / 2 + sideSpan; x += 2.4) add(scene, new THREE.Mesh(B(1.3, 1.4, 1.9), stone), x, GATE_H + 0.7, wallZ - 0.2);
   for (const s of [-1, 1]) {
-    add(scene, new THREE.Mesh(new THREE.BoxGeometry(2.4, GATE_H + 4, 2.4), stone2), s * (GATE_W / 2), (GATE_H + 4) / 2, wallZ + 0.4); // 大柱
+    add(scene, new THREE.Mesh(B(2.4, GATE_H + 4, 2.4), stone2), s * (GATE_W / 2), (GATE_H + 4) / 2, wallZ + 0.4); // 大柱
     add(scene, new THREE.Mesh(new THREE.OctahedronGeometry(1.3), mat(0xd500f9, { emissive: 0xd500f9, emissiveIntensity: 1.4, flatShading: true })), s * (GATE_W / 2), GATE_H + 5, wallZ + 0.4);
   }
   // 圓形金庫門（喺橋嘅高度）
@@ -1301,6 +1307,7 @@ function buildBridge(scene, live, rect) {
     KINGDOM_GATE.open += (target - KINGDOM_GATE.open) * Math.min(1, dt * (KINGDOM_GATE.fast ? 0.8 : 3));
     const k = KINGDOM_GATE.open;
     bars.position.y = k * 12;
+    bars.visible = k < 0.98; // 開晒：鐵枝收埋（以前升咗上去仲見到一條黑色橫樑）
     swirl.material.opacity = 0.95 * (1 - k);
     swirl.visible = k < 0.98;
     lock.visible = k < 0.5;
