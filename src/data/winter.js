@@ -18,12 +18,17 @@ function forced() {
     return null;
   }
 }
-export const isWinterEventDate = (d = new Date()) => d.getMonth() === WINTER_EVENT_MONTH && d.getDate() >= WINTER_EVENT_FIRST_DAY && d.getDate() <= WINTER_EVENT_LAST_DAY;
+// Kid 2026-11-29: "turn it on NOW" -> the 2026 event starts early on Nov 29 (the Calendar doors still start on Dec 1)
+export const WINTER_EARLY_START = new Date(2026, 10, 29); // 10 = November
+export const isWinterEventDate = (d = new Date()) =>
+  (d.getMonth() === WINTER_EVENT_MONTH && d.getDate() >= WINTER_EVENT_FIRST_DAY && d.getDate() <= WINTER_EVENT_LAST_DAY) ||
+  (d >= WINTER_EARLY_START && d.getFullYear() === WINTER_EARLY_START.getFullYear() && d.getMonth() === WINTER_EARLY_START.getMonth());
 // Checked once when the game loads (the snowy Hub is built at the start). The Hub changes back after a reload in January.
 export const WINTER_EVENT_ON = (() => forced() ?? isWinterEventDate())();
 export const winterForced = () => forced();
 // Which Calendar day is it today? (1-31). When testing early (not December) it uses today's date number.
-export const calendarDay = (d = new Date()) => Math.min(31, d.getDate());
+// Before December (early start) no door is open yet - except when testing with Force ON.
+export const calendarDay = (d = new Date()) => (d.getMonth() === WINTER_EVENT_MONTH || forced() ? Math.min(31, d.getDate()) : 0);
 export const SEASON = 2026; // Season 1 = Christmas 2026 (claimed Calendar days + Snowy Petals reset for a new season)
 
 // ---- 🍭 Candy Canes + 🌸 Snowy Petals ----
