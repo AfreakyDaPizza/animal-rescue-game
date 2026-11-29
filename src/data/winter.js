@@ -124,22 +124,40 @@ export const SANTA_TRACK = [
 
 // ---- 🚂 HOLLY TRAIN STATION (every hour at :00, open for TRAIN_OPEN_MINUTES) ----
 export const TRAIN_OPEN_MINUTES = 10;
-export const TRAIN_DODGE_GOAL = 12; // dodge this many obstacles to reach the Mini Shop
-export const TRAIN_HEARTS = 3; // bump into this many obstacles = the ride is over
-export const TRAIN_DODGE_CANES = 3; // 🍭 Candy Canes for every obstacle you dodge
-// 🛍️ Mini Shop (all prices in 🍭 Candy Canes). kind: ranger / chest / gear / speed / iq / boost / pet
-export const TRAIN_SHOP = [
-  { id: 'elf', kind: 'ranger', skin: 'elfRanger', emoji: '🧝', name: 'Elf Ranger', cost: 1500, text: 'A pointy-hat Christmas elf outfit!' },
-  { id: 'santa', kind: 'pet', pet: 'Santa', emoji: '🎅', name: 'Santa (Legendary pet)', cost: 3000, text: 'Santa himself, ho ho ho!' },
-  { id: 'chest', kind: 'chest', emoji: '🎁', name: 'Random Pet Chest', cost: 300, text: 'A random Zombified, Meteoric, Demonic or Royal Chest!' },
-  { id: 'eclipse', kind: 'gear', gear: 'shard_eclipse', emoji: '🌑', name: 'Eclipse Shard', cost: 1200, text: 'Long gone! 🌑 ECLIPSE mutation.' },
-  { id: 'meteoric', kind: 'gear', gear: 'meteoricShard', emoji: '☄️', name: 'Meteoric Shard', cost: 900, text: 'Long gone! ☄️ METEORIC mutation.' },
-  { id: 'halloween', kind: 'gear', gear: 'halloweenShard', emoji: '🔮', name: 'Halloween Shard', cost: 600, text: 'Long gone! 👻 SPECTRAL or 🟣 PHANTOM.' },
-  { id: 'demonic', kind: 'gear', gear: 'shard_demonic', emoji: '😈', name: 'Demonic Shard', cost: 1500, text: 'Long gone! 😈 DEMONIC mutation.' },
-  { id: 'speed', kind: 'speed', percent: 10, emoji: '⚡', name: '+10% Speed', cost: 200, text: 'Forever! (at least +1,000)' },
-  { id: 'iqUp', kind: 'iq', percent: 10, emoji: '🧠', name: '+10% IQ', cost: 200, text: 'Forever! (at least +1,000)' },
-  { id: 'boostMoney', kind: 'boost', boost: 'money', minutes: 10, emoji: '💰', name: 'Double Money (10 min)', cost: 120, text: 'All Safety Zoo pets 2x money.' },
-  { id: 'boostAll', kind: 'boost', boost: 'all', minutes: 10, emoji: '🌟', name: 'ALL Boosts (10 min)', cost: 250, text: 'Speed, Money, IQ, Treadmill and Table!' },
+// 🚂 The ride is ENDLESS: the tracks twist and turn (curves, hills, tunnels, bridges), dodge with A / D (or ◀ ▶).
+// Every so often the train stops at a VILLAGE where you can TRADE Candy Canes; then keep riding or go home.
+export const TRAIN_HEARTS = 3; // bump into this many obstacles = the ride is over (you keep your Candy Canes!)
+export const TRAIN_DODGE_CANES = 3; // 🍭 for every row of obstacles you dodge
+export const TRAIN_PICKUP_CANES = 2; // 🍭 for every floating candy cane you grab on the tracks
+export const TRAIN_START_SPEED = 14; // metres per second at the start
+export const TRAIN_MAX_SPEED = 32; // the fastest it gets
+export const TRAIN_SPEED_UP = 0.006; // how much faster for every metre you travel (14 → 32 after about 3 km)
+export const TRAIN_FIRST_VILLAGE = 650; // metres to the first village
+export const TRAIN_VILLAGE_GAP = 800; // metres between villages (gets 150 m longer each time)
+export const TRAIN_VILLAGE_ITEMS = 3; // how many different things each village sells (random every visit!)
+export const TRAIN_VILLAGES = ['Holly Village', 'Pinecone Hollow', 'Frosty Falls', 'Candy Cane Corner', 'Snowberry Town', 'Jingle Junction', 'Mistletoe Meadow', 'Tinsel Town', 'Gumdrop Glen', 'North Pole Point'];
+// 🛍️ What the villages can sell (prices in 🍭 Candy Canes). weight = how often it shows up (bigger = more often).
+// kind: ranger / pet / chest / gear / speed / iq / boost / petals / trail
+export const TRAIN_TRADE_POOL = [
+  { id: 'elf', kind: 'ranger', skin: 'elfRanger', emoji: '🧝', name: 'Elf Ranger', cost: 1500, weight: 6, text: 'A pointy-hat Christmas elf outfit!' },
+  { id: 'santa', kind: 'pet', pet: 'Santa', emoji: '🎅', name: 'Santa (Legendary pet)', cost: 3000, weight: 5, text: 'Santa himself, ho ho ho!' },
+  { id: 'ginger', kind: 'pet', pet: 'Gingerbread Pup', emoji: '🍪', name: 'Gingerbread Pup (Rare pet)', cost: 600, weight: 8, text: 'A cookie puppy with icing socks!' },
+  { id: 'hamster', kind: 'pet', pet: 'Elf Hamster', emoji: '🐹', name: 'Elf Hamster (Epic pet)', cost: 1400, weight: 6, text: "Santa's tiniest helper!" },
+  { id: 'fox', kind: 'pet', pet: 'Snow Fox', emoji: '🦊', name: 'Snow Fox (Legendary pet)', cost: 3500, weight: 3, text: 'A snowy fox with a cosy scarf!' },
+  { id: 'reindeer', kind: 'pet', pet: 'Festive Reindeer', emoji: '🦌', name: 'Festive Reindeer (Mythic pet)', cost: 6000, weight: 1.5, text: 'Very rare in the shops!' },
+  { id: 'chest', kind: 'chest', emoji: '🎁', name: 'Random Pet Chest', cost: 300, weight: 12, text: 'A random Zombified, Meteoric, Demonic or Royal Chest!' },
+  { id: 'royal', kind: 'gear', gear: 'royalChest', emoji: '👑', name: 'Royal Chest', cost: 700, weight: 8, text: 'Jokur to The Golden Tyrant!' },
+  { id: 'present', kind: 'gear', gear: 'shard_present', emoji: '🎁', name: 'Present Shard', cost: 1000, weight: 6, text: '🎁 PRESENT mutation (x5 money).' },
+  { id: 'eclipse', kind: 'gear', gear: 'shard_eclipse', emoji: '🌑', name: 'Eclipse Shard', cost: 1200, weight: 4, text: 'Long gone! 🌑 ECLIPSE mutation.' },
+  { id: 'meteoric', kind: 'gear', gear: 'meteoricShard', emoji: '☄️', name: 'Meteoric Shard', cost: 900, weight: 4, text: 'Long gone! ☄️ METEORIC mutation.' },
+  { id: 'halloween', kind: 'gear', gear: 'halloweenShard', emoji: '🔮', name: 'Halloween Shard', cost: 600, weight: 4, text: 'Long gone! 👻 SPECTRAL or 🟣 PHANTOM.' },
+  { id: 'demonic', kind: 'gear', gear: 'shard_demonic', emoji: '😈', name: 'Demonic Shard', cost: 1500, weight: 4, text: 'Long gone! 😈 DEMONIC mutation.' },
+  { id: 'speed', kind: 'speed', percent: 10, emoji: '⚡', name: '+10% Speed', cost: 200, weight: 10, text: 'Forever! (at least +1,000)' },
+  { id: 'iqUp', kind: 'iq', percent: 10, emoji: '🧠', name: '+10% IQ', cost: 200, weight: 10, text: 'Forever! (at least +1,000)' },
+  { id: 'boostMoney', kind: 'boost', boost: 'money', minutes: 10, emoji: '💰', name: 'Double Money (10 min)', cost: 120, weight: 10, text: 'All Safety Zoo pets 2x money.' },
+  { id: 'boostAll', kind: 'boost', boost: 'all', minutes: 10, emoji: '🌟', name: 'ALL Boosts (10 min)', cost: 250, weight: 8, text: 'Speed, Money, IQ, Treadmill and Table!' },
+  { id: 'petals', kind: 'petals', petals: 25, emoji: '🌸', name: '25 Snowy Petals', cost: 180, weight: 8, text: 'For the Seasonal Shop!' },
+  { id: 'frosty', kind: 'trail', trail: 'frosty', emoji: '❄️', name: 'Frosty Trail (Luck x6)', cost: 2500, weight: 3, text: 'A sparkly icy Luck Trail!' },
 ];
 export const TRAIN_CHEST_POOL = ['zombieChest', 'meteorChest', 'demonicChest', 'royalChest'];
 

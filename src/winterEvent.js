@@ -3,7 +3,7 @@
 // - 🎄 聖誕月曆：大聖誕樹撳 E → 31 格月曆，每日（真實日期）開一份禮物（CALENDAR）；開咗邊日記喺 state.calendar
 // - 🎅 Santa Parade：每 30 分鐘（:00、:30，本地時間）Santa 雪橇喺 Hub 上面兜圈掉禮物；行過禮物 = 開（PRESENT_LOOT）
 //   禮物喺地上留 PRESENT_STAY_SECONDS；同一場執過嘅記喺 state.winterParade（重新載入唔會再執）
-// - 🚂 Holly Train：每個鐘 :00 開 TRAIN_OPEN_MINUTES 分鐘；上車 → 閃避小遊戲（src/hollyTrain.js）→ Mini Shop（TRAIN_SHOP，用 🍭）
+// - 🚂 Holly Train：每個鐘 :00 開 TRAIN_OPEN_MINUTES 分鐘；上車 → 無限閃避小遊戲（src/hollyTrain.js）→ 每條村停站交易（TRAIN_TRADE_POOL，用 🍭）
 // - 頂部細 pill：🎅 下一場 Parade／🚂 下一班火車
 //
 // main.js 用法：
@@ -17,7 +17,7 @@ import { state, save } from './state.js';
 import {
   WINTER_EVENT_ON, CALENDAR, CALENDAR_BIG_DAYS, CALENDAR_CATCH_UP, calendarDay, SEASON, isWinterEventDate,
   PARADE_EVERY_MINUTES, PARADE_SECONDS, PARADE_PRESENTS, PRESENT_STAY_SECONDS, PRESENT_LOOT,
-  TRAIN_OPEN_MINUTES, TRAIN_SHOP, TRAIN_CHEST_POOL, SNOWY_PETALS_MAX, SANTA_TRACK,
+  TRAIN_OPEN_MINUTES, TRAIN_TRADE_POOL, TRAIN_VILLAGE_ITEMS, TRAIN_CHEST_POOL, SNOWY_PETALS_MAX, SANTA_TRACK,
 } from './data/winter.js';
 import { addCanes, spendCanes, addPetals, petalsLeft } from './winterCurrency.js';
 import { addGear, gearInfo } from './data/gears.js';
@@ -198,6 +198,7 @@ const CAL_CSS = `
 .xm-item b { font-size: 14px; }
 .xm-item small { font-size: 11px; opacity: 0.9; min-height: 2.4em; }
 .xm-item button { font-weight: 900; border-radius: 999px; padding: 5px 12px; border: 2px solid #5d4037; background: #ffd54f; color: #4e342e; cursor: pointer; }
+.xm-ride.home { background: #ef9a9a; color: #7f0000; }
 .xm-ride { font-weight: 900; border-radius: 999px; padding: 7px 18px; border: 2px solid #5d4037; background: #a5d6a7; color: #1b5e20; cursor: pointer; font-size: 15px; }
 .xm-item button.grey { background: #cfd8dc; color: #546e7a; border-color: #90a4ae; cursor: default; }
 #panel[data-kind="xmasCal"] .card.wide, #panel[data-kind="hollyShop"] .card.wide {
@@ -334,25 +335,46 @@ const TRACK_CSS = `
 @media (max-width: 560px) { .xm-santa-face { font-size: 40px; } .st-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
 `;
 
-// ======================== 🚂 Mini Shop ========================
-let shopUnlocked = null; // 喺邊一班火車（windowKey）坐完咗：嗰班仲開緊可以再開 Mini Shop
+// ======================== 🚂 Holly Train：村莊交易（每條村每次 3 樣，隨機）========================
+let village = null; // { name, index, key } 而家停緊嘅村（hollyTrain.js onVillage）
+let trainRef = null;
+const soldInVisit = new Map(); // key → Set(已買嘅 id)
 function ownedShopItem(it) {
   if (it.kind === 'ranger') return (state.ownedRanger || []).includes(it.skin);
+  if (it.kind === 'trail') return (state.trails || []).includes(it.trail);
   return false;
 }
+// 每次到村：由 TRAIN_TRADE_POOL 抽 TRAIN_VILLAGE_ITEMS 樣（跟 weight；已經有嘅皮膚／Trail 唔出）
+function villageOffers(v) {
+  const rand = seeded(hashKey(`v${v.key}`));
+  const pool = TRAIN_TRADE_POOL.filter((it) => !ownedShopItem(it));
+  const out = [];
+  while (out.length < TRAIN_VILLAGE_ITEMS && pool.length) {
+    const total = pool.reduce((t, it) => t + it.weight, 0);
+    let r = rand() * total;
+    let k = 0;
+    while (k < pool.length - 1 && (r -= pool[k].weight) > 0) k++;
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out;
+}
 function shopHtml() {
+  const v = village || { name: 'Holly Village', index: 0, key: 'test' };
   const canes = state.candyCanes || 0;
-  const items = TRAIN_SHOP.map((it) => {
-    const owned = ownedShopItem(it);
-    const btn = owned ? '<button class="grey" disabled>✔ You have it</button>'
-      : canes >= it.cost ? `<button data-xmshop="${it.id}">🍭 ${fmt(it.cost)}</button>`
-        : `<button class="grey" disabled>🍭 ${fmt(it.cost)}</button>`;
+  const sold = soldInVisit.get(v.key) || new Set();
+  const items = villageOffers(v).map((it) => {
+    const owned = ownedShopItem(it) && !sold.has(it.id);
+    const btn = sold.has(it.id) ? '<button class="grey" disabled>✔ Traded!</button>'
+      : owned ? '<button class="grey" disabled>✔ You have it</button>'
+        : canes >= it.cost ? `<button data-xmshop="${it.id}">🍭 ${fmt(it.cost)}</button>`
+          : `<button class="grey" disabled>🍭 ${fmt(it.cost)}</button>`;
     return `<div class="xm-item"><span class="e">${it.emoji}</span><b>${it.name}</b><small>${it.text}</small>${btn}</div>`;
   }).join('');
-  return `<div class="xm-cal-top"><span class="xm-pill">🍭 ${fmt(canes)} Candy Canes</span><span class="xm-pill green">🚂 Holly Train Mini Shop</span></div>
-    <div class="xm-say">🧝 <b>Holly the Elf:</b> "You made it through the snowy forest! Spend your Candy Canes - this shop is only here while the Holly Train is in!"</div>
+  const riding = trainRef?.atVillage;
+  return `<div class="xm-cal-top"><span class="xm-pill">🍭 ${fmt(canes)} Candy Canes</span><span class="xm-pill green">🏘️ ${v.name} · stop ${v.index + 1}</span></div>
+    <div class="xm-say">🧝 <b>Holly the Elf:</b> "Welcome to ${v.name}! Every village trades <b>different</b> things - here are today's ${TRAIN_VILLAGE_ITEMS}. Ride on to find more!"</div>
     <div class="xm-shop">${items}</div><div class="xm-pop" id="xm-shop-pop"></div>
-    ${trainStatus().open ? '<div style="text-align:center;margin-top:10px"><button class="xm-ride" data-xmride="1">🚂 Ride the Holly Train again</button></div>' : ''}`;
+    ${riding ? '<div style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="xm-ride" data-xmride="1">🚂 Keep riding</button><button class="xm-ride home" data-xmhome="1">🏠 Go home</button></div>' : ''}`;
 }
 function buyShop(it, { play, popup, announce }) {
   if (ownedShopItem(it)) return;
@@ -367,6 +389,8 @@ function buyShop(it, { play, popup, announce }) {
   else if (it.kind === 'gear') text = giveWinterReward({ gear: it.gear, n: 1 });
   else if (it.kind === 'chest') text = giveWinterReward({ gear: TRAIN_CHEST_POOL[Math.floor(Math.random() * TRAIN_CHEST_POOL.length)], n: 1 });
   else if (it.kind === 'boost') text = giveWinterReward({ boost: it.boost, minutes: it.minutes });
+  else if (it.kind === 'petals') text = giveWinterReward({ petals: it.petals });
+  else if (it.kind === 'trail') text = giveWinterReward({ trail: it.trail });
   else if (it.kind === 'speed' || it.kind === 'iq') {
     const key = it.kind === 'speed' ? 'speed' : 'iq';
     const add = Math.max(1000, Math.round((state[key] || 0) * it.percent / 100));
@@ -599,7 +623,7 @@ export function createWinterEvent(ctx) {
 
   let toggle = () => {};
   extraPanels.xmasCal = ['🎄 Christmas Calendar', calendarHtml, 'E'];
-  extraPanels.hollyShop = ['🚂 Holly Train Mini Shop', shopHtml, 'E'];
+  extraPanels.hollyShop = ['🏘️ Village Trading Post', shopHtml, 'E'];
   extraPanels.santaTalk = ['🎅 Santa', santaTalkHtml, 'E'];
   extraPanels.santaTrack = ["🎄 Santa's Track", santaTrackHtml, 'E'];
 
@@ -619,14 +643,16 @@ export function createWinterEvent(ctx) {
   // ---- 🚂 火車小遊戲 ----
   const train = createHollyTrainGame({
     play, popup, announce,
-    models: () => art.mod,
-    onFinish: (won) => {
-      if (won) {
-        shopUnlocked = trainStatus().key;
-        toggle('hollyShop');
-      }
+    onVillage: (v) => {
+      village = v;
+      if ($('panel').hidden || $('panel').dataset.kind !== 'hollyShop') toggle('hollyShop');
+    },
+    onFinish: () => {
+      village = null;
+      if (!$('panel').hidden && $('panel').dataset.kind === 'hollyShop') toggle('hollyShop');
     },
   });
+  trainRef = train;
 
   // ---- 面板撳掣 ----
   $('panel-body').addEventListener('click', (e) => {
@@ -673,16 +699,18 @@ export function createWinterEvent(ctx) {
       const pop = $('st-pop');
       if (pop) pop.innerHTML = `🎁 ${texts.join(' · ')}`;
     } else if (kind === 'hollyShop') {
-      if (e.target.closest('[data-xmride]')) {
-        toggle('hollyShop'); // 閂面板
-        if (trainStatus().open) train.start();
-        return;
-      }
+      if (e.target.closest('[data-xmride]')) return train.resume(); // 🚂 繼續（會閂面板）
+      if (e.target.closest('[data-xmhome]')) return train.goHome(); // 🏠 返 Hub
       const b = e.target.closest('[data-xmshop]');
       if (!b) return;
-      const it = TRAIN_SHOP.find((x) => x.id === b.dataset.xmshop);
-      if (!it) return;
+      const it = TRAIN_TRADE_POOL.find((x) => x.id === b.dataset.xmshop);
+      const v = village || { key: 'test' };
+      if (!it || soldInVisit.get(v.key)?.has(it.id)) return;
       const text = buyShop(it, { play, popup, announce });
+      if (text) {
+        if (!soldInVisit.has(v.key)) soldInVisit.set(v.key, new Set());
+        soldInVisit.get(v.key).add(it.id);
+      }
       $('panel-body').innerHTML = shopHtml();
       const pop = $('xm-shop-pop');
       if (pop && text) pop.textContent = text;
@@ -1061,8 +1089,7 @@ export function createWinterEvent(ctx) {
       if (near(pos, spot.x, spot.z, 4)) {
         const ts = trainStatus();
         if (!ts.open) return { prompt: `🚂 The next Holly Train comes at ${clockText(ts.next)} (in ${mmss((ts.next - Date.now()) / 1000)})` };
-        if (shopUnlocked === ts.key) return { prompt: '<kbd>E</kbd> 🛍️ Open the Holly Mini Shop (or ride again from the shop)', action: () => toggle('hollyShop') };
-        return { prompt: '<kbd>E</kbd> 🚂 Board the Holly Train! Dodge the obstacles to reach the Mini Shop', action: () => train.start() };
+        return { prompt: '<kbd>E</kbd> 🚂 Board the Holly Train! An endless snowy ride - dodge, grab 🍭 and trade at villages', action: () => train.start() };
       }
       return null;
     },
@@ -1083,7 +1110,8 @@ export function createWinterEvent(ctx) {
       parade30: () => (forcedParade = Date.now() - (PARADE_SECONDS - 30) * 1000), // 就嚟完：睇禮物喺地上
       train: () => ((forcedTrain = Date.now()), (stationOpen = null)),
       ride: () => train.start(),
-      shop: () => ((shopUnlocked = trainStatus().key), toggle('hollyShop')),
+      jump: (m) => train.jump(m), // 🚂 測試：跳去第幾米
+      shop: (i = 0) => ((village = { name: 'Holly Village', index: i, key: `test${i}` }), toggle('hollyShop')),
       calendar: () => toggle('xmasCal'),
       canes: (n = 5000) => (addCanes(n), save()),
       petals: (n = 100) => (addPetals(n), save()),

@@ -634,25 +634,27 @@ export function buildHollyTrain() {
   z += carriage(root, z, 0x1b6e3a, wheels, lights) + 0.5;
   z += carriage(root, z, 0xb71c1c, wheels, lights) + 0.5;
   z += carriage(root, z, 0x14532d, wheels, lights);
-  // 屋簷彩燈（instanced：4 隻顏色輪住）
+  // 屋簷彩燈（instanced：4 隻顏色輪住；每卡車自己一套，咁每卡車可以自己轉彎）
   const cols = [0xff1744, 0xffd600, 0x00e676, 0x2979ff];
   const bulbGeo = sphere(0.07, 6, 4);
-  const per = cols.map(() => []);
-  lights.forEach((l, i) => per[i % 4].push(l));
-  const bulbMats = [];
-  root.updateMatrixWorld(true);
-  cols.forEach((c, ci) => {
-    const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2 });
-    bulbMats.push(m);
-    const im = new THREE.InstancedMesh(bulbGeo, m, per[ci].length);
-    const mx = new THREE.Matrix4();
-    per[ci].forEach(([g, x, y, zz], k) => {
-      mx.makeTranslation(x, y, zz + g.position.z);
-      im.setMatrixAt(k, mx);
-    });
-    root.add(im);
+  const bulbMats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2 }));
+  const byCar = new Map();
+  lights.forEach((l, i) => {
+    if (!byCar.has(l[0])) byCar.set(l[0], cols.map(() => []));
+    byCar.get(l[0])[i % 4].push(l);
   });
-  mergeStatic(root, new Set([...wheels, ...rods]));
+  const mx = new THREE.Matrix4();
+  for (const [g, per] of byCar)
+    per.forEach((list, ci) => {
+      const im = new THREE.InstancedMesh(bulbGeo, bulbMats[ci], list.length);
+      list.forEach(([, x, y, zz], k) => im.setMatrixAt(k, mx.makeTranslation(x, y, zz)));
+      g.add(im);
+    });
+  // 每卡車（車頭、煤水車、車廂）各自焊埋 → userData.cars：小遊戲用嚟逐卡跟住彎路擺
+  const cars = root.children.filter((c) => c.isGroup);
+  const skip = new Set([...wheels, ...rods]);
+  for (const c of cars) mergeStatic(c, skip);
+  root.userData.cars = cars.map((c, i) => ({ g: c, front: c.position.z, len: i === 0 ? 6.3 : c === cars[1] ? 3.2 : 5.0 }));
   root.userData.length = z;
   root.userData.chimney = new THREE.Vector3(0, 4.2, 1.0);
   root.userData.wheels = wheels;
