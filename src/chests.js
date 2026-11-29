@@ -28,6 +28,8 @@ import { buildZombieChest } from './echoShop.js';
 import { buildMeteorChest } from './meteorShop.js';
 import { buildDemonicChest } from './demonicPetModels.js'; // 😈 Witch Tower（Issue #11）
 import { rollDemonicChest, DEMONIC_CHEST_DROPS } from './data/demonic.js';
+import { buildRoyalChest } from './winterPets.js'; // 👑 Royal Chest（Issue #25）
+import { rollRoyalChest, ROYAL_CHEST_DROPS } from './data/winter.js';
 import { makeLabel } from './signs.js';
 import { candyCorn } from './echoPetModels.js';
 import { play } from './sound.js';
@@ -66,6 +68,11 @@ export const CHEST_TYPES = {
   demonicChest: {
     name: 'Demonic Chest', build: buildDemonicChest, glow: 0xff3d00, label: '😈', debris: 0x1a0f12, where: 'the 🧙 Witch Tower',
     roll: (forced) => (forced ? { ...DEMONIC_CHEST_DROPS.find((x) => x.name === forced) } : rollDemonicChest()),
+  },
+  // 👑 Royal Chest（小朋友 Issue #25）：機會率 data/winter.js ROYAL_CHEST_DROPS（Jokur 39%…The Golden Tyrant 0.5%）
+  royalChest: {
+    name: 'Royal Chest', build: buildRoyalChest, glow: 0xffd54f, label: '👑', debris: 0x4a148c, where: 'Santa Parade presents and the 🎄 Christmas Calendar',
+    roll: (forced) => (forced ? { ...ROYAL_CHEST_DROPS.find((x) => x.name === forced) } : rollRoyalChest()),
   },
 };
 

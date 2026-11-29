@@ -312,7 +312,7 @@ export function playMutationFx({ pet, kind, gearType = null, before = [], onDone
   scene.add(beam);
   const parts = makeParticles(420);
   scene.add(parts.pts);
-  const palette = [info.color, '#ffffff', isTime ? '#18ffff' : info.color];
+  const palette = [info.color, '#ffffff', isTime ? '#18ffff' : kind === 'present' ? '#ffd54f' : info.color]; // 🎁 Present：紅 + 白 + 金
 
   // 大細
   const resize = () => {

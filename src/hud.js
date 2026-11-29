@@ -1,5 +1,6 @@
 // 畫面上嘅資料（HUD）：數值、夜晚倒數、位置、快捷欄、My Stats 同 Animal Index 面板
 
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25
 import { state, save } from './state.js';
 import { short } from './format.js';
 import { walkSpeed, jumpHeight } from './player.js';
@@ -91,6 +92,13 @@ export function updateHud(dayNight, location) {
   $('hud-jump-box').hidden = !state.jumpPower;
   $('hud-tokens').textContent = fmt(state.tokens);
   $('hud-tame').textContent = fmt(state.tameTokens || 0); // 🤠 Catch & Tame（Issue #16）
+  // 🎄 Winter Event（Issue #25）：Tame Tokens 換做 🍭 Candy Canes + 🌸 Snowy Petals
+  if (WINTER_EVENT_ON) {
+    $('hud-tame-box').hidden = true;
+    $('hud-winter-box').hidden = false;
+    bumpStat('hud-canes', state.candyCanes || 0);
+    $('hud-petals').textContent = fmt(state.snowyPetals || 0);
+  }
   // 🎃 Halloween 世界（Issue #10）：左下數值盒換做 Money / Speed / 🌽 Candy Corn / 💀 Souls；返普通世界就變返
   if (document.body.classList.contains('in-halloween')) {
     bumpStat('hud-candy', state.candyCorn || 0);
@@ -578,6 +586,7 @@ function shopHtml() {
         : action === 'ranger' && RANGER_SKINS[i]?.meteor ? '<span class="tag">☄️ Meteoric Shop 💎</span>' // 🌠 用 Meteor Crystals 先買得
         : action === 'ranger' && RANGER_SKINS[i]?.tower ? '<span class="tag">🧙 Witch Tower prize</span>' // 😈 Witch Tower 先攞得
         : action === 'ranger' && RANGER_SKINS[i]?.tame ? '<span class="tag">🤠 Special\'s Stall</span>' // 🧢 Tamer：⭐ Special's Stall 用 Tame Tokens 買（Issue #16）
+        : action === 'ranger' && RANGER_SKINS[i]?.winter ? `<span class="tag">${RANGER_SKINS[i].where}</span>` // 🎄 Winter Event 皮膚（Issue #25）
         : `<button data-shop="${action}-buy" data-i="${i}" ${state.tokens < cost ? 'disabled' : ''}>Buy 🎟️ ${cost}</button>`}
     </div>`;
   if (shopTab === 'ranger') {

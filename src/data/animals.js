@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY } from './balance.js';
+import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY } from './balance.js';
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -14,6 +14,8 @@ import { TAME_ANIMALS } from './tameAnimals.js'; // 🤠 Catch & Tame 動物（I
 export { TAME_ANIMALS };
 import { LUMINOUS_DRAGON_BEST_MULT } from './tame.js'; // 🐉 Luminous God Dragon（Issue #16）
 import { state } from '../state.js';
+import { WINTER_PETS, ROYAL_PETS } from './winter.js'; // 🎄 Winter Event pets + 👑 Royal Chest pets（Issue #25 第 3 階段）
+export { WINTER_PETS, ROYAL_PETS };
 
 // 🤠 Catch & Tame 寵物（Issue #16）：淨係 ⭐ Special's Stall 用 🤠 Tame Tokens 買到（唔喺生態區、蛋、寶箱出）
 // 模型喺 src/luminousDragon.js；$/秒 = 你「最勁嗰隻其他寵物」嘅 LUMINOUS_DRAGON_BEST_MULT 倍（見下面 fixedMoney）
@@ -217,7 +219,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
@@ -241,7 +243,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -253,6 +255,7 @@ const MUTATION_INFO = {
   time: { emoji: '⏳', name: 'TIME', color: '#ffd54f', money: TIME_MONEY },
   tame: { emoji: '🤠', name: 'TAME', color: '#ff9e40', money: TAME_MONEY }, // Issue #16：樣喺 fireAura.js BUILD.tame（Helper C）
   alien: { emoji: '👽', name: 'ALIEN', color: '#76ff03', money: ALIEN_MONEY }, // Issue #21：🛸 Alien Mothership 繁殖機；樣喺 fireAura.js BUILD.alien
+  present: { emoji: '🎁', name: 'PRESENT', color: '#ff5252', money: PRESENT_MONEY }, // 🎄 Issue #25：Santa Parade 禮物 → Present Shard；樣喺 fireAura.js BUILD.present（包裝紙 + 絲帶 + 蝴蝶結）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];
 export const mutationList = (x) => {

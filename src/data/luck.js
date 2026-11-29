@@ -13,6 +13,8 @@ export const TRAILS = [
   { id: 'red', name: 'Red Trail', luck: 12, cost: 50000000000, colors: ['#ff8a80', '#d50000'] },
   { id: 'galaxy', name: 'Galaxy Trail', luck: 15, cost: 200000000000, colors: ['#18ffff', '#7c4dff', '#311b92', '#ea80fc'], stars: true },
   { id: 'rainbow', name: 'Rainbow Trail', luck: 18, cost: 1000000000000, colors: ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9'], rainbow: true },
+  // 🎄 Winter Event (Issue #25): NOT for sale - you get it on Dec 25 in the 🎄 Christmas Calendar (event: true)
+  { id: 'candycane', name: 'Candy Cane Trail', luck: 10, cost: 0, event: true, where: '🎄 Christmas Calendar (Dec 25)', colors: ['#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#00c853'], stars: true },
 ];
 
 export const findTrail = (id) => TRAILS.find((t) => t.id === id) || null;

@@ -1453,6 +1453,174 @@ OUTFITS.tamer = {
   },
 };
 
+// ---------------- 🎆 2026 Ranger（Issue #25，聖誕月曆 12 月 31 號）：深藍亮片制服（亮片會閃）+ 發光金色「2026」+ 金肩章 + 銀煲呔
+//                  + 斜斜嘅金色派對尖帽（銀條紋、頂有毛毛球）+ 金腰帶 + 銀靴 + 彩紙碎粒子 ----------------
+OUTFITS.ranger2026 = {
+  body: {
+    shirt: { map: T.sequins(0x14214f), em: 0xffffff, emMap: T.sequins(0x14214f, undefined, { glowOnly: true }), ei: 0.35 },
+    sleeve: { map: T.sequins(0x14214f), em: 0xffffff, emMap: T.sequins(0x14214f, undefined, { glowOnly: true }), ei: 0.35 },
+    pants: { map: T.fabric(0x10162e, 1.4) }, shoes: { c: 0xb0bec5 }, skin: { c: SKIN },
+  },
+  face: { brows: 0x4e342e },
+  build(k, { avatar }) {
+    const gold = metal(0xffc107, 0.25);
+    const silver = metal(0xe0e0e0, 0.2);
+    const navyD = tex(T.fabric(0x0d1640, 1.4));
+    const sparkle = glowF(0xffe082, 1.4);
+    hair(k, mat(0x5d4037));
+    // 🎉 派對尖帽（斜少少）：金色 + 銀色條紋 + 頂嘅閃閃毛毛球 + 帽邊銀色
+    k.at(0.08, 0.36, 0, [0, 0, -0.18], () => {
+      k.cone('head', 0.27, 0.62, tex(T.stripes([0xffc107, 0xeceff1], 16, 'd'), { metalness: 0.55, roughness: 0.3 }), 0, 0.31, 0, null, 16);
+      k.cyl('head', 0.29, 0.29, 0.06, silver, 0, 0.02, 0, null, 16);
+      k.ball('head', 0.09, sparkle, 0, 0.66, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * PI * 2;
+        k.box('head', 0.03, 0.14, 0.03, gold, Math.cos(a) * 0.07, 0.7, Math.sin(a) * 0.07, [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7], 0.4);
+      }
+    });
+    // 衫領（金邊）+ 發光「2026」+ 銀煲呔
+    for (const s of [-1, 1]) {
+      k.box('torso', 0.3, 0.1, 0.13, navyD, s * 0.17, 1.81, -0.19, [0, 0, s * -0.3]);
+      k.box('torso', 0.3, 0.02, 0.14, gold, s * 0.17, 1.76, -0.2, [0, 0, s * -0.3], 0.4);
+    }
+    k.front('torso', 0.62, 0.42, decal(T.DECALS.year2026(), { emissive: 0xffd54f, emissiveIntensity: 1.3, emissiveMap: T.DECALS.year2026() }), 0, 1.4, -0.24);
+    const tie = mat(0xeceff1, { metalness: 0.3, roughness: 0.25, emissive: 0x90a4ae, emissiveIntensity: 0.25 });
+    for (const s of [-1, 1]) k.cone('torso', 0.1, 0.18, tie, s * 0.1, 1.71, -0.27, [0, 0, s * -PI / 2], 4);
+    k.box('torso', 0.07, 0.07, 0.05, gold, 0, 1.71, -0.29, null, 0.4);
+    // 衫腳金邊 + 門襟兩條金線
+    k.box('torso', 0.9, 0.035, 0.5, gold, 0, 1.12, 0, null, 0.3);
+    // 金腰帶 + 銀扣
+    belt(k, gold, silver, { y: 0.97, h: 0.11 });
+    // 金肩章（有流蘇）
+    for (const [b, s] of ARMS) {
+      k.box(b, 0.44, 0.07, 0.44, gold, 0, 0.1, 0, null, 0.3);
+      for (let i = 0; i < 5; i++) k.box(b, 0.03, 0.13, 0.03, gold, s * 0.2, 0.0, -0.16 + i * 0.08, null, 0.4);
+      k.box(b, 0.38, 0.06, 0.38, gold, 0, -0.64, 0, null, 0.3); // 袖口金邊
+    }
+    gloves(k, mat(0xfafafa), null);
+    // 銀靴（亮）+ 金邊
+    boots(k, mat(0xdfe6ea, { metalness: 0.35, roughness: 0.2 }), { h: 0.28, cuff: gold, sole: mat(0x263238) });
+    // 褲側金線
+    for (const [b, s] of LEGS) k.box(b, 0.02, 0.5, 0.06, gold, s * 0.2, -0.3, 0, null, 0.4);
+    k.fx((t) => {
+      const p = 0.5 + 0.5 * Math.sin(t * 3.1);
+      avatar.mats.shirt.emissiveIntensity = 0.2 + p * 0.45;
+      avatar.mats.sleeve.emissiveIntensity = 0.2 + p * 0.45;
+      sparkle.emissiveIntensity = 1 + p * 1.2;
+    });
+    // 🎊 彩紙碎（金、銀、紅、藍）
+    particles(k, { n: 22, colors: [0xffd54f, 0xffffff, 0xff5252, 0x40c4ff, 0xea80fc], mode: 'fall', speed: 0.3, size: 0.09, r: [0.85, 1.2, 0.85], c: [0, 1.5, 0] });
+  },
+};
+
+// ---------------- 🎁 Present Ranger（Issue #25，Santa Parade 禮物）：成個人包到好似一份禮物 —— 紅色星星包裝紙 + 綠色褲
+//                  + 金色絲帶十字（前、後、兩邊）+ 頭頂一個大金蝴蝶結 + 禮物牌 + 金色閃粉 ----------------
+OUTFITS.presentRanger = {
+  body: {
+    shirt: { map: T.giftWrap(0xd32f2f, 0xffd54f, 0xffffff) }, sleeve: { map: T.giftWrap(0xd32f2f, 0xffd54f, 0xffffff) },
+    pants: { map: T.giftWrap(0x2e7d32, 0xffd54f, 0xffffff) }, shoes: { c: 0x1b5e20 }, skin: { c: SKIN },
+  },
+  face: { brows: 0x5d4037 },
+  build(k) {
+    const ribbon = mat(0xffc107, { metalness: 0.45, roughness: 0.3, emissive: 0xff8f00, emissiveIntensity: 0.15 });
+    const ribbonD = mat(0xe0a000, { metalness: 0.45, roughness: 0.35 });
+    const red = tex(T.giftWrap(0xd32f2f, 0xffd54f, 0xffffff));
+    hair(k, mat(0x8d5524));
+    // 頭頂：禮物盒蓋（紅色包裝紙 + 金邊）+ 大蝴蝶結（兩個圈 + 結 + 兩條尾）
+    k.box('head', 0.78, 0.14, 0.78, red, 0, 0.4, 0, null, 0.12);
+    k.box('head', 0.8, 0.14, 0.12, ribbon, 0, 0.4, 0, null, 0.2);
+    k.box('head', 0.12, 0.14, 0.8, ribbon, 0, 0.4, 0, null, 0.2);
+    for (const s of [-1, 1]) {
+      k.at(s * 0.2, 0.6, 0, [0, 0, s * 0.55], () => {
+        k.torus('head', 0.17, 0.06, ribbon, 0, 0, 0, [0, 0, 0]);
+        k.torus('head', 0.12, 0.035, ribbonD, 0, 0, 0.04, [0, 0, 0]);
+      });
+      k.box('head', 0.035, 0.32, 0.1, ribbon, s * 0.42, 0.26, 0.24, [0.2, 0, 0], 0.3);
+    }
+    k.box('head', 0.16, 0.15, 0.15, ribbon, 0, 0.56, 0, null, 0.35);
+    // 身：金絲帶十字（前後 + 兩側 + 一圈）
+    k.box('torso', 0.13, 0.92, 0.5, ribbon, 0, 1.36, 0, null, 0.15);
+    k.box('torso', 0.9, 0.13, 0.5, ribbon, 0, 1.36, 0, null, 0.15);
+    k.box('torso', 0.035, 0.92, 0.51, ribbonD, -0.065, 1.36, 0, null, 0.3);
+    k.box('torso', 0.035, 0.92, 0.51, ribbonD, 0.065, 1.36, 0, null, 0.3);
+    // 心口細蝴蝶結 + 禮物牌（吊喺絲帶度）
+    for (const s of [-1, 1]) k.torus('torso', 0.08, 0.03, ribbon, s * 0.1, 1.36, -0.27, [0, 0, s * 0.5]);
+    k.ball('torso', 0.05, ribbonD, 0, 1.36, -0.27);
+    k.front('torso', 0.26, 0.26, decal(T.DECALS.giftTag()), 0.22, 1.12, -0.265);
+    k.box('torso', 0.01, 0.12, 0.01, mat(0xffffff), 0.14, 1.24, -0.262, [0, 0, 0.6], 0.4);
+    // 手：絲帶手環 + 白手套
+    for (const [b] of ARMS) k.box(b, 0.38, 0.08, 0.38, ribbon, 0, -0.3, 0, null, 0.3);
+    gloves(k, mat(0xfafafa), ribbon);
+    // 腳：絲帶一圈 + 綠鞋（金扣）
+    for (const [b] of LEGS) k.box(b, 0.4, 0.08, 0.4, ribbon, 0, -0.35, 0, null, 0.3);
+    boots(k, mat(0x1b5e20), { h: 0.2, cuff: ribbon });
+    particles(k, { n: 16, colors: [0xffd54f, 0xffffff, 0xff5252], mode: 'spark', speed: 0.45, size: 0.08 });
+  },
+};
+
+// ---------------- 🧝 Elf Ranger（Issue #25，Holly Train Mini Shop）：綠色鋸齒衫 + 白毛邊 + 紅白條紋襪褲 + 尖耳
+//                  + 長長尖帽（尾會吊下嚟 + 金鈴）+ 大黑腰帶金扣 + 捲尖鞋（有鈴）+ 雪花粒子 ----------------
+OUTFITS.elfRanger = {
+  body: {
+    shirt: { map: T.fabric(0x2e9e44, 1.2) }, sleeve: { map: T.fabric(0x2e9e44, 1.2) },
+    pants: { map: T.stripes([0xd32f2f, 0xfafafa], 16, 'h'), rep: [1, 1.4] }, shoes: { c: 0xc62828 }, skin: { c: SKIN },
+  },
+  face: { brows: 0xbf6a2a },
+  build(k) {
+    const green = tex(T.fabric(0x2e9e44, 1.2));
+    const greenD = tex(T.fabric(0x1b7a30, 1.2));
+    const red = tex(T.fabric(0xd32f2f, 1.1));
+    const fluff = tex(T.fabric(0xfafafa, 0.6), { roughness: 0.95 });
+    const gold = metal(0xffc107, 0.3);
+    const skinM = mat(SKIN);
+    hair(k, mat(0xbf6a2a), { fringe: true });
+    // 尖耳（兩邊，向上向後）
+    for (const s of [-1, 1]) {
+      k.cone('head', 0.1, 0.42, skinM, s * 0.45, 0.12, 0.04, [0, 0, s * -1.05], 4);
+      k.cone('head', 0.05, 0.26, mat(0xf2a3a0), s * 0.43, 0.11, 0.0, [0, 0, s * -1.05], 4);
+    }
+    // 尖帽：白毛邊 + 綠帽身（圓錐台）+ 紅條 + 向後吊落嚟嘅尖（會擺）+ 金鈴
+    k.box('head', 0.78, 0.13, 0.78, fluff, 0, 0.35, 0, null, 0.4);
+    k.cyl('head', 0.2, 0.36, 0.4, green, 0, 0.6, 0.02, null, 12);
+    k.cyl('head', 0.33, 0.35, 0.06, red, 0, 0.47, 0.02, null, 12);
+    const tip = k.group('head', 0, 0.78, 0.03);
+    k.cyl(tip, 0.035, 0.2, 0.55, green, 0, 0.27, 0, null, 10);
+    k.ball(tip, 0.085, gold, 0, 0.58, 0);
+    k.ball(tip, 0.022, mat(0x3e2723), 0, 0.58, -0.08);
+    k.fx((t, a) => {
+      const mv = a ? a.move : 0;
+      tip.rotation.x = 1.25 + Math.sin(t * (3 + mv * 6)) * (0.08 + mv * 0.1);
+      tip.rotation.z = Math.sin(t * 2.2) * 0.12;
+    });
+    // 白毛領 + 鋸齒衫腳（綠 + 紅尖）
+    k.box('torso', 0.66, 0.12, 0.5, fluff, 0, 1.83, 0, null, 0.4);
+    for (let i = 0; i < 6; i++) {
+      const x = -0.36 + i * 0.144;
+      k.cone('torso', 0.08, 0.2, i % 2 ? red : greenD, x, 0.8, -0.24, [PI, 0, 0], 4);
+      k.cone('torso', 0.08, 0.2, i % 2 ? greenD : red, x, 0.8, 0.24, [PI, 0, 0], 4);
+    }
+    for (const s of [-1, 1]) k.cone('torso', 0.08, 0.2, red, s * 0.43, 0.8, 0, [PI, 0, 0], 4);
+    // 三粒金鈕
+    for (const y of [1.65, 1.45, 1.25]) k.ball('torso', 0.04, gold, 0, y, -0.25);
+    // 大黑腰帶 + 金扣
+    belt(k, mat(0x1a1a1a, { roughness: 0.4 }), null, { y: 1.0, h: 0.15 });
+    k.box('torso', 0.22, 0.2, 0.04, gold, 0, 1.0, -0.26, null, 0.2);
+    k.box('torso', 0.13, 0.11, 0.02, mat(0x1a1a1a), 0, 1.0, -0.283, null, 0.3);
+    // 衫袖：白毛袖口 + 紅手套
+    for (const [b] of ARMS) k.box(b, 0.42, 0.11, 0.42, fluff, 0, -0.64, 0, null, 0.4);
+    gloves(k, red, null);
+    // 捲尖鞋：紅鞋 + 向前捲上去嘅尖 + 金鈴
+    for (const [b] of LEGS) {
+      k.box(b, 0.42, 0.18, 0.5, red, 0, -0.84, -0.04);
+      k.cone(b, 0.12, 0.3, red, 0, -0.82, -0.38, [-PI / 2 - 0.5, 0, 0], 6);
+      k.torus(b, 0.07, 0.035, red, 0, -0.68, -0.48, [0, PI / 2, 0], PI * 1.3);
+      k.ball(b, 0.05, gold, 0, -0.6, -0.48);
+      k.box(b, 0.44, 0.07, 0.44, greenD, 0, -0.74, 0, null, 0.3);
+    }
+    particles(k, { n: 14, colors: [0xffffff, 0xe1f5fe, 0xffd54f], mode: 'fall', speed: 0.25, size: 0.08, r: [0.85, 1.1, 0.85], c: [0, 1.6, 0] });
+  },
+};
+
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
 function genericOutfit(skin) {
   const has = (k) => typeof skin[k] === 'number';

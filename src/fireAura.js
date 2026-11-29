@@ -575,6 +575,44 @@ const DARK_STOPS = [lin(0x2a0000), lin(0x120000), lin(0x050000)];
 const ECLIPSE_SMOKE = [lin(0x4a148c), lin(0x2a0845), lin(0x12001f)];
 const pal = (...hex) => hex.map(lin);
 
+
+// 🎁 Present 用嘅形狀同物料（Issue #25）：絲帶圈（扁扁嘅開口圓筒）、蝴蝶結、細禮物盒
+// 圓角四方形嘅絲帶圈（superellipse n=4）：包住隻寵物似一個禮物盒；喺 x-z 平面，闊（y）= 1
+const presentBandGeo = (() => {
+  const N = 64;
+  const pos = [];
+  const nor = [];
+  const idx = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const x = Math.sign(c) * Math.abs(c) ** 0.5;
+    const z = Math.sign(s) * Math.abs(s) ** 0.5;
+    const nx = Math.sign(c) * Math.abs(c) ** 1.5;
+    const nz = Math.sign(s) * Math.abs(s) ** 1.5;
+    const l = Math.hypot(nx, nz) || 1;
+    pos.push(x, -0.5, z, x, 0.5, z);
+    nor.push(nx / l, 0, nz / l, nx / l, 0, nz / l);
+    if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+})();
+const presentLoopGeo = new THREE.TorusGeometry(0.5, 0.17, 8, 22);
+const presentKnotGeo = new THREE.SphereGeometry(0.22, 12, 8);
+const presentTailGeo = new THREE.BoxGeometry(0.22, 0.75, 0.05).translate(0, -0.37, 0);
+const presentBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const presentStripGeo = new THREE.BoxGeometry(1.04, 1.04, 0.22);
+const PRESENT_MAT = {
+  ribbon: new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffab00, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.6, side: THREE.DoubleSide }),
+  boxes: [0x2e7d32, 0x1e88e5, 0xd32f2f, 0x8e24aa].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.5 })),
+};
+
 // 👽 Alien 用嘅形狀同物料
 const alienSaucerGeo = new THREE.SphereGeometry(1, 20, 10);
 const alienRimGeo = new THREE.TorusGeometry(0.98, 0.07, 6, 28);
@@ -1105,6 +1143,102 @@ const BUILD = {
           stars.alpha[i] *= 0.55 + 0.45 * Math.abs(Math.sin(t * (2 + 3 * S[i * 4 + 1]) + S[i * 4 + 2] * 30));
         }
         flush(stars, m);
+      },
+    };
+  },
+
+  // 🎁 PRESENT（Issue #25：Santa Parade 禮物 → Present Shard）：成隻寵物好似包咗做禮物 —— 兩條紅絲帶十字咁包住（金邊）、
+  //    頂上一個大蝴蝶結（會彈）、三個細禮物盒圍住轉、紅／金／綠閃星
+  present(e) {
+    const hx = Math.max(e.width * 0.52, 0.2 * e.s);
+    const hz = Math.max(e.depth * 0.52, 0.2 * e.s);
+    const hy = Math.max(e.H * 0.52, 0.2 * e.s);
+    const bw = Math.max(0.1 * e.s, Math.min(hx, hz) * 0.18); // 絲帶闊
+    const wrap = new THREE.Group();
+    wrap.position.set(e.c.x, e.minY + hy * 0.98, e.c.z);
+    const bands = [];
+    for (const axis of ['x', 'z']) {
+      for (const [m, w] of [[PRESENT_MAT.ribbon, bw], [PRESENT_MAT.gold, bw * 1.35]]) {
+        const b = new THREE.Mesh(presentBandGeo, m);
+        // axis 'x'：圈喺 y-z 平面（前後兜過背脊）；'z'：圈喺 x-y 平面（左右兜）
+        if (axis === 'x') {
+          b.rotation.z = Math.PI / 2;
+          b.scale.set(hy * (m === PRESENT_MAT.gold ? 0.995 : 1.0), w, hz * (m === PRESENT_MAT.gold ? 0.995 : 1.0));
+        } else {
+          b.rotation.x = Math.PI / 2;
+          b.scale.set(hx * (m === PRESENT_MAT.gold ? 0.995 : 1.0), w, hy * (m === PRESENT_MAT.gold ? 0.995 : 1.0));
+        }
+        b.renderOrder = 2;
+        wrap.add(b);
+        bands.push(b);
+      }
+    }
+    // 蝴蝶結：兩個圈 + 中間個結 + 兩條尾（坐喺絲帶交叉點，即係頂）
+    const bow = new THREE.Group();
+    const bowS = Math.max(0.35 * e.s, Math.min(hx, hz) * 0.85);
+    const inner = new THREE.Group();
+    for (const sd of [-1, 1]) {
+      const loop = new THREE.Mesh(presentLoopGeo, PRESENT_MAT.ribbon);
+      loop.position.set(sd * 0.5, 0.28, 0);
+      loop.rotation.set(0, 0, sd * 0.55);
+      loop.scale.set(1, 0.8, 0.8);
+      const tail = new THREE.Mesh(presentTailGeo, PRESENT_MAT.ribbon);
+      tail.position.set(sd * 0.12, 0.05, -0.12);
+      tail.rotation.set(-0.5, 0, sd * 0.5);
+      inner.add(loop, tail);
+    }
+    const knot = new THREE.Mesh(presentKnotGeo, PRESENT_MAT.gold);
+    knot.position.y = 0.2;
+    inner.add(knot);
+    inner.scale.setScalar(bowS);
+    bow.add(inner);
+    bow.position.set(e.c.x, e.minY + hy * 1.96, e.c.z);
+    // 細禮物盒（三個圍住轉）
+    const gifts = [0, 1, 2].map((k) => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(presentBoxGeo, PRESENT_MAT.boxes[k % PRESENT_MAT.boxes.length]));
+      const s1 = new THREE.Mesh(presentStripGeo, PRESENT_MAT.gold);
+      const s2 = new THREE.Mesh(presentStripGeo, PRESENT_MAT.gold);
+      s2.rotation.y = Math.PI / 2;
+      g.add(s1, s2);
+      g.scale.setScalar(Math.max(0.16 * e.s, e.R * 0.22));
+      return g;
+    });
+    const sparks = cloud(e, 22, 'star', true, { colors: pal(0xff1744, 0xffd54f, 0x69f0ae, 0xffffff) });
+    e.g.add(wrap, bow, ...gifts, sparks.pts);
+    const born = { t: null };
+    return {
+      anchor: sparks.pts,
+      secondary: gifts,
+      update(t, mul) {
+        if (born.t == null && t > 0) born.t = t;
+        const pop = born.t == null ? 0.001 : popIn(t - born.t);
+        wrap.scale.setScalar(pop);
+        // 蝴蝶結：輕輕彈下彈下、擰少少
+        const bob = Math.abs(Math.sin(t * 2.6 + e.seed * 5));
+        inner.scale.set(bowS * pop * (1 + bob * 0.08), bowS * pop * (1 - bob * 0.06), bowS * pop);
+        bow.rotation.y = Math.sin(t * 1.2 + e.seed * 3) * 0.25;
+        PRESENT_MAT.ribbon.emissiveIntensity = 0.45 + 0.2 * Math.sin(t * 3);
+        // 細禮物盒：一圈慢慢轉、上上落落、自己轉
+        gifts.forEach((g, k) => {
+          const a = t * 0.8 + (k / 3) * TAU + e.seed * TAU;
+          g.position.set(e.c.x + Math.cos(a) * e.R * 1.15, e.minY + e.H * (0.45 + 0.25 * Math.sin(t * 1.6 + k * 2)), e.c.z + Math.sin(a) * e.R * 1.15);
+          g.rotation.set(0.3, t * 1.5 + k, 0.2);
+        });
+        // 閃星：喺絲帶附近一閃一閃
+        const n = cnt(22, mul);
+        const S = sparks.seeds;
+        for (let i = 0; i < n; i++) {
+          const u = fract(t * (0.4 + S[i * 4 + 1] * 0.4) + S[i * 4 + 2]);
+          const a = S[i * 4] * TAU;
+          const onX = i % 2;
+          sparks.pos[i * 3] = e.c.x + (onX ? 0 : Math.cos(a) * hx);
+          sparks.pos[i * 3 + 1] = wrap.position.y + Math.sin(a) * hy + u * 0.3 * e.s;
+          sparks.pos[i * 3 + 2] = e.c.z + (onX ? Math.cos(a) * hz : 0);
+          sparks.size[i] = 0.13 * e.s;
+          sparks.alpha[i] = Math.sin(Math.PI * u);
+        }
+        flush(sparks, n);
       },
     };
   },

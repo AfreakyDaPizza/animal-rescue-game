@@ -304,6 +304,7 @@ function panelHtml() {
       ? '<button data-luck="unequip" class="grey">✔ Equipped (take off)</button>'
       : have
         ? `<button data-luck="equip" data-id="${t.id}">Equip</button>`
+        : t.event ? `<button class="grey" disabled>${t.where}</button>` // 🎄 活動限定（Issue #25）：唔賣
         : state.money >= t.cost
           ? `<button data-luck="buy" data-id="${t.id}">Buy 💰 ${fmt(t.cost)}</button>`
           : `<button class="grey" disabled>💰 ${fmt(t.cost)}</button>`;
@@ -336,7 +337,7 @@ export function createLuckMachine({ scene, play = () => {}, popup = () => {}, an
     if (!b) return;
     const t = findTrail(b.dataset.id);
     const act = b.dataset.luck;
-    if (act === 'buy' && t) {
+    if (act === 'buy' && t && !t.event) {
       if (state.money < t.cost) {
         play('wrong');
         popup('💰 Not enough money yet!');

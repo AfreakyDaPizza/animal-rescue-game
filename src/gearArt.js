@@ -34,6 +34,7 @@ const STYLES = {
   alien: { body: ['#ccff90', '#76ff03', '#1b5e20'], glow: '#76ff03', accent: '#b388ff', motif: 'stars' }, // 👽 Alien Shard（Issue #21）
   ride: { body: ['#ffccbc', '#c0703a', '#4e2a12'], glow: '#ffb74d', accent: '#ffd740', motif: 'saddle' }, // 🐎 Ridable Shard
   leash: { body: ['#ffe0b2', '#d7a86e', '#6d4c2f'], glow: '#ffcc80', accent: '#b0bec5', motif: 'leash', noShard: true }, // 🪢 Leash
+  present: { body: ['#ffcdd2', '#ff1744', '#7f0000'], glow: '#ff5252', accent: '#ffd54f', motif: 'gift' }, // 🎁 Present Shard（Issue #25）
 };
 
 // 呢個 Gear 用邊個樣（冇 = null → 用 emoji）
@@ -516,6 +517,90 @@ MOTIFS.clock = {
   },
 };
 
+// 🎁 禮物（Present Shard，Issue #25）：水晶好似包咗做禮物 —— 金絲帶十字 + 頂上一個大金蝴蝶結 + 後面細禮物盒同金星
+function giftBox(c, x, y, w, col, rib) {
+  c.save();
+  c.translate(x, y);
+  c.rotate((x - 128) * 0.002);
+  c.fillStyle = col;
+  c.fillRect(-w / 2, -w / 2, w, w);
+  c.fillStyle = 'rgba(0,0,0,0.25)';
+  c.fillRect(w * 0.1, -w / 2, w * 0.4, w);
+  c.fillStyle = rib;
+  c.fillRect(-w * 0.09, -w / 2, w * 0.18, w);
+  c.fillRect(-w / 2, -w * 0.09, w, w * 0.18);
+  c.lineWidth = 2.5;
+  c.strokeStyle = 'rgba(0,0,0,0.45)';
+  c.strokeRect(-w / 2, -w / 2, w, w);
+  c.restore();
+}
+function bow(c, x, y, w, col, dark) {
+  c.save();
+  c.translate(x, y);
+  c.lineJoin = 'round';
+  c.lineWidth = w * 0.06;
+  c.strokeStyle = dark;
+  for (const sd of [-1, 1]) {
+    // 兩條尾
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(sd * w * 0.32, w * 0.55);
+    c.lineTo(sd * w * 0.18, w * 0.5);
+    c.lineTo(sd * w * 0.1, w * 0.58);
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+    c.stroke();
+    // 圈
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(sd * w * 0.25, -w * 0.45, sd * w * 0.62, -w * 0.3, sd * w * 0.5, 0);
+    c.bezierCurveTo(sd * w * 0.42, w * 0.2, sd * w * 0.15, w * 0.12, 0, 0);
+    c.fillStyle = col;
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(sd * w * 0.08, -w * 0.02);
+    c.quadraticCurveTo(sd * w * 0.3, -w * 0.25, sd * w * 0.42, -w * 0.04);
+    c.strokeStyle = 'rgba(255,255,255,0.6)';
+    c.lineWidth = w * 0.03;
+    c.stroke();
+    c.strokeStyle = dark;
+    c.lineWidth = w * 0.06;
+  }
+  c.beginPath();
+  c.ellipse(0, 0, w * 0.12, w * 0.1, 0, 0, Math.PI * 2);
+  c.fillStyle = col;
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+MOTIFS.gift = {
+  back(c, st) {
+    giftBox(c, 44, 70, 34, '#2e7d32', '#ffd54f');
+    giftBox(c, 214, 82, 28, '#1e88e5', '#ffd54f');
+    giftBox(c, 216, 214, 24, '#8e24aa', '#ffd54f');
+    const r = rng(41);
+    for (let i = 0; i < 10; i++) sparkle(c, 20 + r() * 216, 20 + r() * 216, 4 + r() * 7, i % 2 ? st.accent : '#ffffff');
+  },
+  // 金絲帶十字（喺水晶入面）
+  inside(c, st) {
+    c.save();
+    c.shadowColor = st.accent;
+    c.shadowBlur = 8;
+    c.fillStyle = st.accent;
+    c.fillRect(-7, -100, 14, 200);
+    c.fillRect(-40, -4, 80, 14);
+    c.fillStyle = '#ff8f00';
+    c.fillRect(-7, -100, 3, 200);
+    c.fillRect(-40, 7, 80, 3);
+    c.restore();
+  },
+  front(c, st) {
+    bow(c, 128, 34, 92, st.accent, '#8d5a00');
+  },
+};
+
 // 🤠 牛仔帽（2D）：中心 (0,0)，闊 w
 function cowboyHat(c, w, col = '#9a6233', band = '#d84315') {
   c.save();
@@ -929,6 +1014,31 @@ export function buildShardModel(type) {
     shoe.rotation.z = -Math.PI * 0.175 + Math.PI;
     shoe.position.set(0, 0.15, -0.15);
     g.add(shoe);
+  }
+  if (st.motif === 'gift') {
+    // 🎁 金絲帶十字包住水晶 + 頂上金蝴蝶結
+    const gold = glowMaterial('#ffd54f', '#ffab00', 1.0);
+    for (const ry of [0, Math.PI / 2]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 4, 24), gold);
+      band.scale.set(0.95, 1.9, 1);
+      band.position.y = 0.05;
+      band.rotation.y = ry;
+      spin.add(band);
+    }
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.035, 4, 24), gold);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.05;
+    spin.add(belt);
+    const bowG = new THREE.Group();
+    for (const sd of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 16), gold);
+      loop.position.set(sd * 0.1, 0.03, 0);
+      loop.rotation.z = sd * 0.5;
+      bowG.add(loop);
+    }
+    bowG.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), gold));
+    bowG.position.y = 0.66;
+    spin.add(bowG);
   }
   g.userData.animate = (t) => {
     if (hands) {

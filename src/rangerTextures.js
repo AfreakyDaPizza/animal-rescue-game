@@ -557,6 +557,43 @@ export const moonStars = (base, col) => make(`moonstars${base}|${col}`, (ctx, s,
   for (let i = 0; i < 40; i++) ctx.fillRect(r() * s, r() * s, 1, 1);
 });
 
+// 🎁 包裝紙（Issue #25 Present Ranger）：底色 + 斜斜一排排細星 + 細圓點（好似聖誕禮物紙）
+export const giftWrap = (base, a, b) => make(`gift${base}|${a}|${b}`, (ctx, s, r) => {
+  ctx.fillStyle = css(base);
+  ctx.fillRect(0, 0, s, s);
+  const step = s / 4;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = i * step + (j % 2) * step / 2 + step / 4;
+    const y = j * step + step / 4;
+    ctx.fillStyle = css((i + j) % 2 ? a : b);
+    starPath(ctx, x, y, step * 0.2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.arc(x + step / 2, y + step / 2, step * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < s; i += 2) ctx.fillRect(0, i, s, 1);
+});
+
+// 🎆 亮片布（Issue #25 2026 Ranger）：深色底 + 一粒粒亮片（金／銀），glowOnly = 淨係亮片（發光用）
+export const sequins = (base, cols = ['#ffd54f', '#eceff1'], { glowOnly = false } = {}) => make(`sequin${base}|${cols}|${glowOnly}`, (ctx, s, r) => {
+  ctx.fillStyle = glowOnly ? '#000' : css(base);
+  ctx.fillRect(0, 0, s, s);
+  const n = 8;
+  const st = s / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if (r() < 0.55) continue;
+    ctx.fillStyle = cols[(i * 3 + j) % cols.length];
+    ctx.globalAlpha = glowOnly ? 0.4 + r() * 0.6 : 0.85;
+    ctx.beginPath();
+    ctx.arc(i * st + st / 2 + (j % 2) * st / 2, j * st + st / 2, st * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+});
+
 // 柔軟圓點（粒子用）
 export const softDot = () => make('softDot', (ctx, s) => {
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -816,5 +853,48 @@ export const DECALS = {
     ctx.beginPath();
     ctx.arc(s / 2, s * 0.58, s * 0.05, 0, Math.PI * 2);
     ctx.fill();
+  }),
+  // 🎆 2026 Ranger：發光金色「2026」+ 兩粒星（Issue #25）
+  year2026: () => decal('year2026', (ctx, s) => {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${s * 0.36}px "Arial Black", sans-serif`;
+    ctx.lineWidth = s * 0.06;
+    ctx.strokeStyle = '#5d3a00';
+    ctx.strokeText('2026', s / 2, s * 0.55);
+    const g = ctx.createLinearGradient(0, s * 0.35, 0, s * 0.75);
+    g.addColorStop(0, '#fffde7');
+    g.addColorStop(0.5, '#ffd54f');
+    g.addColorStop(1, '#ff8f00');
+    ctx.fillStyle = g;
+    ctx.fillText('2026', s / 2, s * 0.55);
+    ctx.fillStyle = '#ffffff';
+    starPath(ctx, s * 0.12, s * 0.22, s * 0.07);
+    ctx.fill();
+    starPath(ctx, s * 0.88, s * 0.22, s * 0.07);
+    ctx.fill();
+  }),
+  // 🎁 禮物牌「TO: YOU!」
+  giftTag: () => decal('giftTag', (ctx, s) => {
+    ctx.fillStyle = '#fff8e1';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.25, s * 0.2);
+    ctx.lineTo(s * 0.95, s * 0.2);
+    ctx.lineTo(s * 0.95, s * 0.8);
+    ctx.lineTo(s * 0.25, s * 0.8);
+    ctx.lineTo(s * 0.05, s * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#c62828';
+    ctx.stroke();
+    ctx.fillStyle = '#c62828';
+    ctx.beginPath();
+    ctx.arc(s * 0.2, s * 0.5, s * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1b5e20';
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${s * 0.16}px sans-serif`;
+    ctx.fillText('TO: YOU!', s * 0.6, s * 0.56);
   }),
 };

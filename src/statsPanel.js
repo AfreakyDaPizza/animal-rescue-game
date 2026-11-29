@@ -5,6 +5,8 @@
 // - ⚙️ Settings：🎵 Music 開關 + Music Volume、🔊 全部聲（N）、✨ 變異特效 顯示／收埋、🎮 PC／Mobile
 // - 🧹 Reset Progress：問兩次（全部喺面板入面，唔用 window.confirm），備份先、再清（src/resetProgress.js）
 // 面板開住：每秒更新錢、$/sec、機器倒數（data-live），唔會成塊重畫（拉緊 Volume 都唔會跳）
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25
+import { petalsLeft } from './winterCurrency.js';
 import { state, save } from './state.js';
 import { short } from './format.js';
 import { walkSpeed, jumpHeight } from './player.js';
@@ -78,6 +80,8 @@ function tilesHtml() {
   if (state.soulDust) t.push(tile('💀', '#cfd8dc', fmt(state.soulDust), 'Souls', 'Halloween ghosts'));
   if (state.skeleTokens) t.push(tile('☠️', '#ef9a9a', fmt(state.skeleTokens), 'Skele Tokens', '🧙 Witch Tower prizes'));
   if (state.soulCandy) t.push(tile('🍬', '#ff80ab', fmt(state.soulCandy), 'Soul Candy', 'beat the Pumpkin Reaper'));
+  if (state.candyCanes || WINTER_EVENT_ON) t.push(tile('🍭', '#ff8a80', fmt(state.candyCanes || 0), 'Candy Canes', '🎅 Santa Parade presents · 🚂 Holly Train'));
+  if (state.snowyPetals || WINTER_EVENT_ON) t.push(tile('🌸', '#f8bbd0', fmt(state.snowyPetals || 0), 'Snowy Petals', `Season 1 · ${fmt(petalsLeft())} more this season`));
   if (state.meteorCrystals) t.push(tile('💎', '#40c4ff', fmt(state.meteorCrystals), 'Meteor Crystals', '☄️ Meteoric Shop'));
   return `<div class="st-grid">${t.join('')}</div>`;
 }
