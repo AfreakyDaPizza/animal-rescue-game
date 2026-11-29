@@ -1406,7 +1406,7 @@ setAdminActions({
       const mam = bosses.find((b) => b.biome === TUNDRA);
       const spot = id === 'tundraBoss' && mam ? { x: mam.home.x, z: mam.home.z + 14, rot: 0, text: '🦣 The Ice Mammoth!' }
         : id === 'tundraTunnel' ? { x: TUNDRA_TUNNEL.maxX - 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧊 The Secret Ice Tunnel!' }
-          : { x: (TUNDRA_CHAMBER.minX + TUNDRA_CHAMBER.maxX) / 2 + 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🔮 The Secret Ice Chamber!' };
+          : { x: TUNDRA_CHAMBER.maxX - 8, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧬 The Fusion Chamber!' };
       travel(spot.x, spot.z, spot.rot, spot.text);
       player.feetY = KINGDOM_Y;
       return;

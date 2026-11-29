@@ -50,7 +50,15 @@ export const TUNDRA_ARRIVE = { x: 0, z: TUNDRA_RECT.maxZ - 16, rotY: 0 }; // 控
 // 🧊 秘密（Issue #25 小朋友：推得郁嘅冰磚 → 秘密隧道 → 盡頭一間封住嘅房，之後做 Fusion）：喺左邊石崖入面
 export const TUNDRA_TUNNEL_Z = TUNDRA_RECT.minZ + 62; // 隧道口（左邊崖）
 export const TUNDRA_TUNNEL = { minX: TUNDRA_RECT.minX - 34, maxX: TUNDRA_RECT.minX + 3, minZ: TUNDRA_TUNNEL_Z - 2.3, maxZ: TUNDRA_TUNNEL_Z + 2.3 };
-export const TUNDRA_CHAMBER = { minX: TUNDRA_TUNNEL.minX - 18, maxX: TUNDRA_TUNNEL.minX + 1, minZ: TUNDRA_TUNNEL_Z - 9, maxZ: TUNDRA_TUNNEL_Z + 9 };
+// 🧬 Issue #25 小朋友：「make the chamber A LOT BIGGER」→ 以前 19 × 18 米，而家 61 × 52 米嘅橢圓形大洞（Fusion 祭壇，src/fusionChamber.js）
+export const TUNDRA_CHAMBER = { minX: TUNDRA_TUNNEL.minX - 57, maxX: TUNDRA_TUNNEL.minX + 4, minZ: TUNDRA_TUNNEL_Z - 26, maxZ: TUNDRA_TUNNEL_Z + 26 };
+// 洞係橢圓形：行唔出洞壁（m = 離邊幾多米）
+export const inTundraChamber = (x, z, m = 0) => {
+  const C = TUNDRA_CHAMBER;
+  const rx = (C.maxX - C.minX) / 2 - 1.5 - m;
+  const rz = (C.maxZ - C.minZ) / 2 - 1.5 - m;
+  return ((x - (C.minX + C.maxX) / 2) / rx) ** 2 + ((z - TUNDRA_TUNNEL_Z) / rz) ** 2 <= 1;
+};
 export const tundraSecret = { open: false }; // 冰磚推開咗先行得入隧道（tundraSecret.js）
 const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
 export const inTundra = (x, z) => (x > TUNDRA_RECT.minX - 6 && x < TUNDRA_RECT.maxX + 6 && z > TUNDRA_RECT.minZ - 6 && z <= TUNDRA_RECT.maxZ) || inR(TUNDRA_TUNNEL, x, z) || inR(TUNDRA_CHAMBER, x, z);
@@ -171,7 +179,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (Math.hypot(x - ARENA.x, z - ARENA.z) <= ARENA.r - r) return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 圓形 Arena：圓形力場牆擋住
   const inKingdom = kingdom.open && (inRect(biomeRect(6)) || inRect(KINGDOM_DOOR));
   // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
-  const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inRect(TUNDRA_CHAMBER))));
+  const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inTundraChamber(x, z, r))));
   if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow) return false;
   return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
 }
