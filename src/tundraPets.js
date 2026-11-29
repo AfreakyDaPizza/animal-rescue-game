@@ -579,7 +579,7 @@ export function buildSnowyWyvernModel() {
     }
     necks.forEach((q, i) => (q.rotation.x = 0.19 + Math.sin(t * 1.5 - i * 0.4) * 0.035));
     head.rotation.y = Math.sin(t * 0.8) * 0.2;
-    jaw.rotation.x = Math.max(0, Math.sin(t * 0.6)) ** 8 * 0.5;
+    jaw.rotation.x = -(Math.max(0, Math.sin(t * 0.6)) ** 8) * 0.5; // 負數 = 下顎向下張開（正數會向上撞入個頭）
     tail.forEach((p, i) => (p.rotation.y = Math.sin(t * 2.2 - i * 0.6) * 0.16));
     flurry(t, flying ? 0.6 : 0);
     eyeM.emissiveIntensity = 1.3 + Math.sin(t * 3) * 0.4;
@@ -824,7 +824,7 @@ export function buildGlacierhornRhinoModel() {
     root.position.y = Math.abs(Math.sin(t * 6)) * 0.05 * moving;
     const snort = Math.max(0, Math.sin(t * 0.5)) ** 10;
     head.rotation.x = Math.sin(t * 1.0) * 0.04 - snort * 0.22; // 間中抬頭嚇人
-    jaw.rotation.x = 0.05 + snort * 0.4;
+    jaw.rotation.x = -snort * 0.4; // 負數 = 向下張口
     head.rotation.y = Math.sin(t * 0.7) * 0.12 * (1 - moving);
     body.rotation.z = Math.sin(t * 6) * 0.015 * moving;
     shoulder.position.y = 0.62 + Math.sin(t * 1.6) * 0.01;
@@ -1141,7 +1141,8 @@ export function buildGlaciernorathModel() {
     head.rotation.x = -0.1 - Math.cos(w * 2) * 0.04 * m + rearK * 0.3 + lungeK * 0.22; // 衝前：個頭抬平，見到張大口
     head.rotation.y = shake + Math.sin(t * 0.7) * 0.12 * (1 - moving) * (1 - roarAny);
     head.rotation.z = shake * 0.6;
-    jaw.rotation.x = 0.05 + openK * 1.05 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12;
+    // 下顎向 -z 伸出：rotation.x 正數會將下顎向上掀入個頭（小朋友見到「upside down」）→ 用負數，向下張大口
+    jaw.rotation.x = -(openK * 0.9 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12);
     // 細手：行路時輕輕擺；吼嗰陣張開
     arms.forEach(({ a, fore }, i) => {
       a.rotation.x = 0.35 + Math.sin(w + i * PI) * 0.12 * m + Math.sin(t * 1.3 + i) * 0.05 - lungeK * 0.4;
