@@ -1983,6 +1983,124 @@ OUTFITS.snowmanRanger = {
   },
 };
 
+// ---------------- 🏆 Frostfall Champion（Issue #25 Season Pass tier 30 大獎）：冰晶盔甲（發光藍邊）、冰刺皇冠、
+//                  北極光披風（會流動）、胸口發光雪花符文 + 轉緊嘅符文圈、冰晶膊甲、冰手甲 + 冰靴、冰霜光環 + 雪花粒子 ----------------
+OUTFITS.frostfallChampion = {
+  body: {
+    shirt: { map: T.icePlate(0x1e4f8f), em: 0x4dd0e1, emMap: T.icePlate(0x1e4f8f, 0x80deea, { glowOnly: true }), ei: 0.7, metal: 0.45, rough: 0.25, rep: [0.6, 0.6] },
+    sleeve: { map: T.icePlate(0x1e4f8f), em: 0x4dd0e1, emMap: T.icePlate(0x1e4f8f, 0x80deea, { glowOnly: true }), ei: 0.7, metal: 0.45, rough: 0.25, rep: [0.6, 0.6] },
+    pants: { map: T.icePlate(0x163a6e), em: 0x26c6da, emMap: T.icePlate(0x163a6e, 0x80deea, { glowOnly: true }), ei: 0.45, metal: 0.4, rough: 0.3, rep: [0.6, 0.6] },
+    shoes: { c: 0xb3e5fc, metal: 0.5, rough: 0.15 }, skin: { c: 0xf2d3b8 },
+  },
+  face: { brows: 0xe3f2fd },
+  build(k, { avatar }) {
+    const silver = mat(0xe8f4ff, { metalness: 0.25, roughness: 0.25, emissive: 0x9fd8ff, emissiveIntensity: 0.25 }); // 冇環境貼圖：唔好用太金屬（會變深灰）
+    const steel = mat(0x9fc6e8, { metalness: 0.3, roughness: 0.25, emissive: 0x4dd0e1, emissiveIntensity: 0.2 });
+    const crystal = fresh(0xc4f2ff, { transparent: true, opacity: 0.85, emissive: 0x40c4ff, emissiveIntensity: 1.1, roughness: 0.05, metalness: 0.2 });
+    const clear = mat(0xd7f4ff, { transparent: true, opacity: 0.45, emissive: 0x4fc3f7, emissiveIntensity: 0.4, roughness: 0.05, metalness: 0.3, depthWrite: false });
+    const edge = glowF(0x84ffff, 2.2);
+    const plate = tex(T.icePlate(0x2a6fb8, 0x80deea, { n: 1 }), { metalness: 0.4, roughness: 0.2, emissive: 0x4dd0e1, emissiveMap: T.icePlate(0x2a6fb8, 0x80deea, { glowOnly: true, n: 1 }), emissiveIntensity: 0.9 });
+    // 白銀頭髮（有少少藍光）
+    hair(k, tex(T.frost(0xd6ecff, 0x81d4fa), { roughness: 0.35, emissive: 0x90caf9, emissiveIntensity: 0.25 }), { fringe: true, long: true });
+    k.gem('head', 0.06, crystal, 0, 0.05, 0.38, [PI / 2, 0, 0], [1, 1.8, 0.6]); // 後腦冰晶髮夾
+    // 👑 冰刺皇冠：銀圈 + 發光邊 + 9 支冰刺（中間最高）+ 正中一粒大冰鑽
+    k.box('head', 0.78, 0.12, 0.78, silver, 0, 0.3, 0, null, 0.3);
+    k.box('head', 0.8, 0.03, 0.8, edge, 0, 0.245, 0, null, 0.3);
+    const crown = [[-0.34, 0.2, -0.3], [-0.2, 0.32, -0.36], [0, 0.56, -0.38], [0.2, 0.32, -0.36], [0.34, 0.2, -0.3], [-0.36, 0.24, 0.05], [0.36, 0.24, 0.05], [-0.22, 0.28, 0.33], [0.22, 0.28, 0.33]];
+    for (const [x, h, z] of crown) k.gem('head', 0.075, crystal, x, 0.36 + h / 2, z, [0, PI / 4, x * -0.5], [1, h / 0.075 / 2, 1]);
+    k.gem('head', 0.085, glowF(0xe0f7ff, 2.4), 0, 0.31, -0.41, null, [1, 1.3, 0.55]);
+    // 臉頰兩邊冰面罩（透明）
+    for (const sx of [-1, 1]) k.box('head', 0.05, 0.32, 0.3, clear, sx * 0.375, -0.04, -0.06, null, 0.3);
+    // 🛡️ 胸甲：透明冰面 + 銀邊 + 發光雪花符文 + 符文圈
+    k.box('torso', 0.9, 0.68, 0.1, clear, 0, 1.5, -0.21, null, 0.2);
+    k.box('torso', 0.92, 0.04, 0.52, silver, 0, 1.83, 0, null, 0.3);
+    for (const sx of [-1, 1]) k.box('torso', 0.035, 0.66, 0.035, edge, sx * 0.45, 1.5, -0.26, null, 0.3);
+    const runeM = fresh(0xffffff, { map: T.DECALS.snowflake(), transparent: true, alphaTest: 0.35, emissive: 0x84ffff, emissiveMap: T.DECALS.snowflake(), emissiveIntensity: 2 });
+    k.front('torso', 0.36, 0.36, runeM, 0, 1.5, -0.272);
+    const ring = k.group('torso', 0, 1.5, -0.275);
+    k.torus(ring, 0.23, 0.014, edge, 0, 0, 0, null);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2;
+      k.gem(ring, 0.022, crystal, Math.cos(a) * 0.23, Math.sin(a) * 0.23, 0, [0, 0, a], [1, 1.6, 0.6]);
+    }
+    // 銀腰帶 + 冰鑽扣 + 前後兩片冰甲裙
+    belt(k, silver, null, { h: 0.11 });
+    k.gem('torso', 0.08, crystal, 0, 0.97, -0.28, null, [1, 1.2, 0.5]);
+    for (const z of [-0.26, 0.26]) for (const sx of [-1, 1]) k.box('torso', 0.38, 0.26, 0.04, plate, sx * 0.21, 0.8, z, [z < 0 ? 0.12 : -0.12, 0, sx * 0.08], 0.2);
+    // 💎 冰晶膊甲：兩層盔甲板 + 發光邊 + 一叢向上嘅冰晶
+    for (const [b, sx] of ARMS) {
+      k.box(b, 0.52, 0.15, 0.52, plate, sx * 0.02, 0.1, 0, [0, 0, sx * 0.1], 0.25);
+      k.box(b, 0.47, 0.12, 0.47, plate, sx * 0.05, -0.02, 0, [0, 0, sx * 0.2], 0.25);
+      k.box(b, 0.54, 0.025, 0.54, edge, sx * 0.02, 0.03, 0, [0, 0, sx * 0.1], 0.3);
+      for (const [x, z, h, rz] of [[0.1, 0, 0.42, 0.35], [0.0, 0.14, 0.3, 0.15], [0.16, -0.12, 0.28, 0.6], [-0.04, -0.14, 0.24, 0.05], [0.2, 0.12, 0.22, 0.8]]) {
+        k.gem(b, 0.065, crystal, sx * x, 0.2 + h / 2.4, z, [0, 0, sx * -rz], [1, h / 0.065 / 2, 1]);
+      }
+      // 臂甲（手肘位）+ 發光線
+      k.box(b, 0.4, 0.26, 0.4, plate, 0, -0.45, 0, null, 0.2);
+      k.box(b, 0.42, 0.025, 0.42, edge, 0, -0.33, 0, null, 0.3);
+      k.gem(b, 0.045, crystal, sx * 0.22, -0.45, 0, [0, 0, sx * -1.2], [1, 2.4, 1]);
+    }
+    // 🧤 冰手甲：銀手套 + 冰晶指節 + 發光手腕圈
+    gloves(k, plate, silver, { big: 0.02 });
+    for (const [b] of ARMS) {
+      k.box(b, 0.43, 0.025, 0.43, edge, 0, -0.63, 0, null, 0.3);
+      for (const x of [-0.1, 0, 0.1]) k.gem(b, 0.035, crystal, x, -0.86, -0.2, [PI / 2, 0, 0], [1, 1.8, 1]);
+    }
+    // 🥾 冰靴：盔甲板 + 銀鞋頭 + 發光靴口 + 側邊冰刺
+    boots(k, plate, { h: 0.36, cuff: silver, sole: steel, toe: plate });
+    for (const [b, sx] of LEGS) {
+      k.box(b, 0.46, 0.025, 0.46, edge, 0, -0.38, 0, null, 0.3);
+      k.gem(b, 0.04, crystal, sx * 0.23, -0.6, 0, [0, 0, sx * -0.9], [1, 2.6, 1]);
+      k.box(b, 0.36, 0.2, 0.06, plate, 0, -0.25, -0.22, [0.1, 0, 0], 0.2); // 護膝
+    }
+    // 🌌 北極光披風（自己一份貼圖：offset 郁 = 光幕流動）+ 冰鑽扣 + 冰柱邊
+    const auroraT = T.aurora().clone();
+    auroraT.needsUpdate = true;
+    auroraT.repeat.set(1, 1);
+    const capeM = fresh(0xffffff, { map: auroraT, emissive: 0xffffff, emissiveMap: auroraT, emissiveIntensity: 0.9, roughness: 0.4, side: THREE.DoubleSide });
+    const cp = cape(k, capeM, { collar: silver, w: 0.96, h: 1.55, rest: 0.1 });
+    k.box(cp, 0.98, 0.04, 0.07, edge, 0, -1.55, 0, null, 0.3);
+    for (let i = 0; i < 9; i++) k.cone(cp, 0.045, 0.12 + (i % 2) * 0.08, crystal, -0.44 + i * 0.11, -1.62 - (i % 2) * 0.04, 0, [PI, 0, 0], 4);
+    for (const sx of [-1, 1]) k.gem('torso', 0.07, crystal, sx * 0.36, 1.82, -0.2, null, [1, 1.2, 0.6]);
+    // ❄️ 圍住轉嘅冰晶（兩圈，一高一低）
+    const orbit = k.group('root', 0, 1.3, 0);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * PI * 2;
+      k.gem(orbit, 0.08, crystal, Math.cos(a) * 1.0, Math.sin(a * 3) * 0.25, Math.sin(a) * 1.0, [0.3, a, 0], [1, 2.1, 1]);
+    }
+    // 腳下冰霜光環（透明圓盤 + 光圈）
+    const halo = k.group('root', 0, 0.03, 0);
+    const haloM = fresh(0x84ffff, { transparent: true, opacity: 0.35, emissive: 0x4dd0e1, emissiveIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide });
+    k.torus(halo, 0.85, 0.035, haloM, 0, 0, 0, [PI / 2, 0, 0]);
+    k.torus(halo, 0.62, 0.02, haloM, 0, 0, 0, [PI / 2, 0, 0]);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * PI * 2;
+      k.gem(halo, 0.05, crystal, Math.cos(a) * 0.85, 0.05, Math.sin(a) * 0.85, null, [1, 1.6, 1]);
+    }
+    const CYAN = new THREE.Color(0x84ffff);
+    const VIOLET = new THREE.Color(0xd1b3ff);
+    k.fx((t) => {
+      auroraT.offset.x = (t * 0.06) % 1; // 北極光流動
+      auroraT.offset.y = Math.sin(t * 0.4) * 0.04;
+      capeM.emissiveIntensity = 0.75 + Math.sin(t * 1.7) * 0.25;
+      const p = 0.5 + 0.5 * Math.sin(t * 2.2);
+      avatar.mats.shirt.emissiveIntensity = 0.5 + p * 0.5; // 盔甲邊一呼一吸
+      avatar.mats.sleeve.emissiveIntensity = 0.5 + p * 0.5;
+      edge.emissiveIntensity = 1.6 + p * 1.4;
+      edge.emissive.copy(CYAN).lerp(VIOLET, 0.5 + 0.5 * Math.sin(t * 0.8));
+      crystal.emissiveIntensity = 0.9 + p * 0.7;
+      runeM.emissiveIntensity = 1.6 + p * 1.6 + Math.max(0, Math.sin(t * 5.1)) ** 10 * 2;
+      ring.rotation.z = t * 0.9;
+      orbit.rotation.y = t * 0.7;
+      orbit.position.y = 1.3 + Math.sin(t * 1.1) * 0.12;
+      halo.rotation.y = -t * 0.5;
+      haloM.opacity = 0.25 + p * 0.2;
+    });
+    particles(k, { n: 22, colors: [0xffffff, 0xb3e5fc, 0x84ffff], mode: 'fall', speed: 0.2, size: 0.09, c: [0, 1.5, 0], r: [1.0, 1.4, 1.0] });
+    particles(k, { n: 14, colors: [0x84ffff, 0xd1b3ff, 0xffffff], mode: 'spark', speed: 0.5, size: 0.08, c: [0, 1.2, 0], r: [0.7, 1.0, 0.5] });
+  },
+};
+
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
 function genericOutfit(skin) {
   const has = (k) => typeof skin[k] === 'number';

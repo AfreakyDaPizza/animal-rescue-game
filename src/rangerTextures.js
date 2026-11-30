@@ -633,6 +633,96 @@ export const knit = (a, b) => make(`knit${a}|${b}`, (ctx, s) => {
   }
 });
 
+// 🏆 Frostfall Champion（Issue #25 Season Pass tier 30）：冰晶盔甲板 —— 深藍底 + 斜切面（淺／深三角）+ 冰藍邊線
+// glowOnly = 淨係畫邊線（做 emissiveMap：條邊會發光）
+export const icePlate = (base, edge = 0x80deea, { glowOnly = false, n = 2 } = {}) => make(`iceplate${base}|${edge}|${glowOnly}|${n}`, (ctx, s, r) => {
+  ctx.fillStyle = glowOnly ? '#000' : css(base);
+  ctx.fillRect(0, 0, s, s);
+  const st = s / n;
+  // 每格好似一粒切好嘅寶石面：中間菱形 + 四個斜面（深淺唔同）
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = i * st;
+    const y = j * st;
+    const cx = x + st / 2;
+    const cy = y + st / 2;
+    const ins = st * 0.28;
+    const quads = [
+      [[x, y], [x + st, y], [cx + ins, cy - ins], [cx - ins, cy - ins], 0.2],
+      [[x + st, y], [x + st, y + st], [cx + ins, cy + ins], [cx + ins, cy - ins], -0.12],
+      [[x + st, y + st], [x, y + st], [cx - ins, cy + ins], [cx + ins, cy + ins], -0.22],
+      [[x, y + st], [x, y], [cx - ins, cy - ins], [cx - ins, cy + ins], 0.08],
+    ];
+    if (!glowOnly) {
+      for (const [a, b, c, d, l] of quads) {
+        ctx.fillStyle = l > 0 ? `rgba(220,245,255,${l * 0.9})` : `rgba(0,8,35,${-l})`;
+        ctx.beginPath();
+        ctx.moveTo(...a);
+        ctx.lineTo(...b);
+        ctx.lineTo(...c);
+        ctx.lineTo(...d);
+        ctx.fill();
+      }
+      const g = ctx.createLinearGradient(cx - ins, cy - ins, cx + ins, cy + ins);
+      g.addColorStop(0, 'rgba(230,250,255,0.45)');
+      g.addColorStop(1, 'rgba(120,200,255,0.1)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - ins, cy - ins, ins * 2, ins * 2);
+    }
+    ctx.strokeStyle = css(edge);
+    ctx.globalAlpha = glowOnly ? 0.55 : 0.4;
+    ctx.lineWidth = glowOnly ? 1.4 : 1.2;
+    ctx.beginPath();
+    for (const [px, py] of [[x, y], [x + st, y], [x + st, y + st], [x, y + st]]) {
+      ctx.moveTo(px, py);
+      ctx.lineTo(cx + Math.sign(px - cx) * ins, cy + Math.sign(py - cy) * ins);
+    }
+    ctx.strokeRect(cx - ins, cy - ins, ins * 2, ins * 2);
+    ctx.stroke();
+    // 外框（發光邊）
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = glowOnly ? 3 : 2.2;
+    ctx.strokeRect(x + 1, y + 1, st - 2, st - 2);
+  }
+  if (!glowOnly) for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = 'rgba(225,250,255,0.9)';
+    ctx.fillRect(r() * s, r() * s, 1.3, 1.3);
+  }
+});
+// 🌌 北極光（披風）：直條綠／青／紫光幕 + 星星；橫向重複（披風 offset 郁就似光幕流動）
+export const aurora = () => make('aurora', (ctx, s, r) => {
+  const bg = ctx.createLinearGradient(0, 0, 0, s);
+  bg.addColorStop(0, '#081a3a');
+  bg.addColorStop(1, '#14063a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, s, s);
+  const cols = ['#00e676', '#1de9b6', '#18ffff', '#b388ff', '#ea80fc', '#00e676'];
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) {
+    const x = (i / 9) * s + r() * 8;
+    const w = 10 + r() * 18;
+    const c = cols[i % cols.length];
+    for (const dx of [-s, 0, s]) {
+      const g = ctx.createLinearGradient(0, 0, 0, s);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.25, c);
+      g.addColorStop(0.7, c);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.35 + r() * 0.3;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x + dx, s * 0.5, w / 2, s * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`;
+    const z = r() < 0.15 ? 2 : 1;
+    ctx.fillRect(r() * s, r() * s, z, z);
+  }
+});
+
 // 柔軟圓點（粒子用）
 export const softDot = () => make('softDot', (ctx, s) => {
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);

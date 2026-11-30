@@ -79,6 +79,16 @@ const CSS = `
 .sp-tier.locked { filter: saturate(0.6); opacity: 0.8; }
 .sp-tier.big { border-width: 3px; border-color: #b388ff; background: linear-gradient(170deg, rgba(179,136,255,0.25), rgba(79,195,247,0.06)); }
 .sp-tier.now .n { background: #4fc3f7; color: #06243f; }
+.sp-tier.pet .n { background: linear-gradient(90deg, #7c4dff, #00b8d4); color: #fff; }
+.sp-tier.grand { flex-basis: 200px; border: 3px solid transparent; background: linear-gradient(170deg, #1d1446, #0b2440) padding-box, linear-gradient(120deg, #69f0ae, #40c4ff, #b388ff, #ff80ab, #69f0ae) border-box; background-size: 100% 100%, 300% 300%; animation: sp-pop 0.45s cubic-bezier(.2,1.5,.4,1) both, sp-grand 4s linear infinite; box-shadow: 0 0 26px rgba(179,136,255,0.55); }
+@keyframes sp-grand { from { background-position: 0 0, 0% 50%; } to { background-position: 0 0, 300% 50%; } }
+.sp-tier.grand .n { background: linear-gradient(90deg, #ffd54f, #ff80ab); color: #3a0a24; }
+.sp-tier.grand .pic { width: 110px; height: 110px; }
+.sp-tier.grand .pic .pet-pic { width: 110px; height: 110px; }
+.sp-tier.grand .r { font-size: 12.5px; color: #fff59d; }
+.sp-name .sp-title, .st-name .st-title { display: inline-block; letter-spacing: 0; font-size: 12px; margin-top: 0; color: #3a0a24; }
+.st-title { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 13px; padding: 2px 10px; border-radius: 999px; color: #3a0a24; background: linear-gradient(90deg, #ffd54f, #ff80ab, #b388ff); box-shadow: 0 0 12px rgba(255,213,79,0.6); }
+.sp-title { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 13px; padding: 2px 10px; border-radius: 999px; color: #3a0a24; background: linear-gradient(90deg, #ffd54f, #ff80ab, #b388ff); box-shadow: 0 0 12px rgba(255,213,79,0.6); }
 .sp-line { height: 6px; margin: -6px 4px 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
 .sp-line i { display: block; height: 100%; background: linear-gradient(90deg, #69f0ae, #4fc3f7); }
 .sp-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0 4px; }
@@ -145,7 +155,7 @@ function ownsItem(it) {
   if (it.kind === 'ranger') return (state.ownedRanger || []).includes(it.skin);
   if (it.kind === 'trail') return (state.trails || []).includes(it.trail);
   if (it.kind === 'bossSkin' || it.kind === 'cosmetic') return !!state[it.key];
-  if (it.kind === 'pet') return !!passState().bought[it.id];
+  if (it.kind === 'pet') return !!it.once && !!passState().bought[it.id]; // 🐧🦊 而家買得好多次
   return false;
 }
 const claimable = (p = passState()) => {
@@ -185,7 +195,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const nChal = chalReady();
     const nTier = claimable(p);
     return `<div class="sp-head"><div class="sp-badge${up}"><div><small>TIER</small><b>${t}</b></div></div>
-      <div><div class="sp-name">❄️ ${SEASON_NAME}<span>Play to earn ⭐ Season XP · ${t >= MAX_TIER ? 'MAX TIER! 🏆' : `${fmt(into)} / ${fmt(XP_PER_TIER)} XP to Tier ${t + 1}`}</span></div>
+      <div><div class="sp-name">❄️ ${SEASON_NAME}${(state.titles || []).includes('Frostfall Champion') ? '<span class="sp-title">🏆 Frostfall Champion</span>' : ''}<span>Play to earn ⭐ Season XP · ${t >= MAX_TIER ? 'MAX TIER! 🏆' : `${fmt(into)} / ${fmt(XP_PER_TIER)} XP to Tier ${t + 1}`}</span></div>
         <div class="sp-bar"><i style="width:${pct}%"></i><em>⭐ ${fmt(p.xp)} XP</em></div></div>
       <div class="sp-wallet"><span class="sp-chip">🌸 ${fmt(state.snowyPetals || 0)} <small>(${fmt(petalsLeft())} more this season)</small></span><span class="sp-chip cane">🍭 ${fmt(state.candyCanes || 0)}</span></div></div>
       <div class="sp-tabs"><button data-sp-tab="pass" class="${tab === 'pass' ? 'on' : ''}">🎫 Pass${nTier ? `<span class="dot">${nTier}</span>` : ''}</button><button data-sp-tab="challenges" class="${tab === 'challenges' ? 'on' : ''}">📋 Challenges${nChal ? `<span class="dot">${nChal}</span>` : ''}</button><button data-sp-tab="shop" class="${tab === 'shop' ? 'on' : ''}">🛒 Seasonal Shop</button></div>`;
@@ -198,9 +208,10 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       const tier = i + 1;
       const got = p.claimed.includes(tier);
       const ready = !got && tier <= t;
-      const cls = `${got ? 'done' : ready ? 'ready' : 'locked'}${big(tier) ? ' big' : ''}${tier === t + 1 ? ' now' : ''}`;
+      const grand = tier === MAX_TIER;
+      const cls = `${got ? 'done' : ready ? 'ready' : 'locked'}${big(tier) && !grand ? ' big' : ''}${grand ? ' grand' : ''}${rewards[0].pet ? ' pet' : ''}${tier === t + 1 ? ' now' : ''}`;
       const foot = got ? '<span class="st">✔ Claimed</span>' : ready ? `<button data-sp-claim="${tier}">🎁 Claim</button>` : `<span class="st">🔒 ${fmt(tier * XP_PER_TIER)} XP</span>`;
-      return `<div class="sp-tier ${cls}" style="--i:${i}" data-sp-tier="${tier}"><span class="n">${big(tier) ? '⭐ ' : ''}TIER ${tier}</span><div class="pic">${rewardPic(rewards[0])}</div><div class="r">${rewards.map(rewardText).join(' + ')}</div>${foot}</div>`;
+      return `<div class="sp-tier ${cls}" style="--i:${i}" data-sp-tier="${tier}"><span class="n">${tier === MAX_TIER ? '🏆 GRAND PRIZE · TIER 30' : `${big(tier) ? '⭐ ' : rewards[0].pet ? '🐾 ' : ''}TIER ${tier}`}</span><div class="pic">${rewardPic(rewards[0])}</div><div class="r">${rewards.map(rewardText).join(' + ')}</div>${foot}</div>`;
     }).join('');
     const n = claimable(p);
     return `<div class="sp-track-wrap"><div class="sp-track" id="sp-track">${cards}</div><div class="sp-line"><i style="width:${(Math.min(p.xp, MAX_TIER * XP_PER_TIER) / (MAX_TIER * XP_PER_TIER)) * 100}%"></i></div></div>
@@ -283,6 +294,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const p = passState();
     if (p.claimed.includes(tier) || tier > tierOf(p.xp)) return null;
     p.claimed.push(tier);
+    if (tier === MAX_TIER) state.titles = [...new Set([...(state.titles || []), 'Frostfall Champion'])]; // 🏆 稱號（My Stats 個名隔籬）
     return PASS_TIERS[tier - 1].map(giveWinterReward);
   }
 
@@ -376,7 +388,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
   }
 
   function buyItem(it) {
-    if (it.kind === 'gear') return giveWinterReward({ gear: it.gear, n: 1 });
+    if (it.kind === 'gear') return giveWinterReward({ gear: it.gear, n: it.n || 1 });
     if (it.kind === 'boost') return giveWinterReward({ boost: it.boost, minutes: it.minutes });
     if (it.kind === 'pet') return giveWinterReward({ pet: it.pet });
     if (it.kind === 'trail') return giveWinterReward({ trail: it.trail });

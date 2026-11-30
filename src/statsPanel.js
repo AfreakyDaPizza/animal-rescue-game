@@ -54,7 +54,7 @@ function heroHtml() {
     <div class="st-avatar">${rangerSkinPic(skin)}</div>
     <div class="st-hero-main">
       <div class="st-hello">${account.user ? '👤 Signed in as' : '🌍 Animal Rescue'}</div>
-      <div class="st-name">${name}</div>
+      <div class="st-name">${name}${(state.titles || []).includes('Frostfall Champion') ? ' <span class="st-title" title="Season 1 Pass Tier 30">🏆 Frostfall Champion</span>' : ''}</div>
       <div class="st-chips">
         <span>🐾 <b>${fmt(state.rescued)}</b> rescued</span>
         <span>📖 <b>${found}/${ANIMALS.length}</b> species</span>

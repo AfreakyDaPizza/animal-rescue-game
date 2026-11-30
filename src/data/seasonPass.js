@@ -18,7 +18,7 @@ export const SEASON_XP = {
   chest: 10, // open any chest
   challenge: 100, // finish a Challenge
 };
-export const XP_PER_TIER = 300; // ⭐ XP for each tier (30 tiers = 9,000 XP)
+export const XP_PER_TIER = 600; // ⭐ XP for each tier (30 tiers = 18,000 XP, about 2-3 weeks) - kid 2026-11-30: "slower"
 
 // ---- 🎫 THE PASS TRACK (tier 1 … 30). Reward kinds are the same as the Christmas Calendar:
 //   petals / canes / boost + minutes / gear + n (chests, shards, Astral Reroll …)
@@ -30,29 +30,29 @@ export const PASS_TIERS = [
   /* 5 */ [{ gear: 'zombieChest', n: 2 }],
   /* 6 */ [{ canes: 250 }],
   /* 7 */ [{ boost: 'money', minutes: 20 }],
-  /* 8 */ [{ petals: 40 }],
+  /* 8 */ [{ pet: 'Snowball Seal' }, { petals: 40 }], // 🦭 NEW pass-only pet (Epic)
   /* 9 */ [{ gear: 'shard_fire', n: 1 }],
   /* 10 */ [{ gear: 'meteorChest', n: 2 }],
   /* 11 */ [{ petals: 50 }],
   /* 12 */ [{ boost: 'iq', minutes: 30 }],
   /* 13 */ [{ gear: 'halloweenShard', n: 1 }],
   /* 14 */ [{ canes: 400 }],
-  /* 15 */ [{ gear: 'demonicChest', n: 2 }, { petals: 50 }],
+  /* 15 */ [{ pet: 'Frost Lynx' }, { gear: 'demonicChest', n: 2 }, { petals: 50 }], // 🐈 NEW pass-only pet (Legendary)
   /* 16 */ [{ petals: 60 }],
   /* 17 */ [{ gear: 'shard_time', n: 1 }],
   /* 18 */ [{ boost: 'all', minutes: 20 }],
   /* 19 */ [{ gear: 'royalChest', n: 5 }],
   /* 20 */ [{ gear: 'shard_eclipse', n: 1 }, { petals: 75 }],
   /* 21 */ [{ canes: 600 }],
-  /* 22 */ [{ petals: 80 }],
+  /* 22 */ [{ pet: 'Yeti Cub' }, { petals: 80 }], // ❄️ NEW pass-only pet (Mythic)
   /* 23 */ [{ gear: 'shard_tame', n: 1 }],
   /* 24 */ [{ boost: 'all', minutes: 30 }],
   /* 25 */ [{ gear: 'meteoricShard', n: 1 }, { petals: 100 }],
   /* 26 */ [{ gear: 'royalChest', n: 10 }],
   /* 27 */ [{ petals: 100 }],
   /* 28 */ [{ gear: 'shard_demonic', n: 1 }],
-  /* 29 */ [{ gear: 'shard_alien', n: 1 }, { canes: 1000 }],
-  /* 30 */ [{ gear: 'astralReroll', n: 1 }, { petals: 150 }], // 🌌 super rare (only 1% from old Meteoric Chests)
+  /* 29 */ [{ gear: 'astralReroll', n: 1 }, { gear: 'shard_alien', n: 1 }, { canes: 1000 }],
+  /* 30 */ [{ pet: 'Frostfall Phoenix' }, { ranger: 'frostfallChampion' }, { petals: 150 }], // 🏆 GRAND REWARD: Eternal phoenix (2x your best pet!) + Frostfall Champion skin + 🏆 title
 ];
 
 // ---- 📋 CHALLENGES (every day): the 3 old Daily Quests (🎟️ Skin Tokens + XP) + WINTER_CHALLENGES_PER_DAY of these ----
@@ -75,10 +75,10 @@ export const SEASON_SHOP = [
   { id: 'cocoa', kind: 'boost', boost: 'money', minutes: 10, emoji: '☕', name: 'Hot Cocoa Boost', cost: 25, text: '2x money for 10 minutes. Yum!' },
   { id: 'snowball', kind: 'boost', boost: 'speed', minutes: 10, emoji: '⛄', name: 'Snowball Speed Boost', cost: 15, text: '1.5x walk speed for 10 minutes.', extra: true },
   { id: 'goldPresent', kind: 'present', emoji: '🎁', name: 'Golden Present', cost: 40, text: 'A better Santa present: chests, shards, boosts… maybe a Reindeer!', extra: true },
-  { id: 'penguin', kind: 'pet', pet: 'Penguin Chick', emoji: '🐧', name: 'Penguin Chick', cost: 50, text: 'Rare pet. Only in this shop!', once: true },
+  { id: 'penguin', kind: 'pet', pet: 'Penguin Chick', emoji: '🐧', name: 'Penguin Chick', cost: 50, text: 'Rare pet, but SUPER strong ($40M+/sec)! Buy as many as you like.' },
   { id: 'shardPack', kind: 'shardPack', emoji: '💎', name: 'Old Shard Pack', cost: 80, text: 'A random long-gone shard (Eclipse, Meteoric, Demonic, Halloween, Time…).', extra: true },
   { id: 'tundraShard', kind: 'gear', gear: 'shard_tundra', emoji: '🏔️', name: 'Tundra Shard', cost: 100, text: 'A pet becomes 🏔️ TUNDRA (snowy fur) x4!' },
-  { id: 'foxKit', kind: 'pet', pet: 'Arctic Fox Kit', emoji: '🦊', name: 'Arctic Fox Kit', cost: 120, text: 'Epic pet. A fluffy snow-white fox cub!', once: true, extra: true },
+  { id: 'foxKit', kind: 'pet', pet: 'Arctic Fox Kit', emoji: '🦊', name: 'Arctic Fox Kit', cost: 120, text: 'Epic pet, SUPER strong ($60M+/sec)! Buy as many as you like.', extra: true },
   { id: 'frozenShard', kind: 'gear', gear: 'shard_frozen', emoji: '🧊', name: 'Frozen Shard', cost: 150, text: 'A pet gets frozen in glowing ice: 🧊 FROZEN x6!' },
   { id: 'snowflakeTrail', kind: 'trail', trail: 'snowflake', emoji: '❄️', name: 'Snowflake Trail', cost: 200, text: 'Luck x12 Luck Trail with snowflakes.', once: true },
   { id: 'snowmanRanger', kind: 'ranger', skin: 'snowmanRanger', emoji: '⛄', name: 'Snowman Ranger', cost: 300, text: 'Ranger skin: be a snowman!', once: true },
@@ -86,6 +86,12 @@ export const SEASON_SHOP = [
   { id: 'auroraPlot', kind: 'cosmetic', key: 'auroraPlot', emoji: '🌌', name: 'Aurora Plot skin', cost: 400, text: 'Ice floor + northern lights over your Safety Zoo.', once: true },
   { id: 'tundraBoss', kind: 'bossSkin', key: 'tundraBossSkin', emoji: '🦴', name: 'Tundra Boss Skin', cost: 500, text: 'Snowy caveman look for the Bosses.', once: true },
   { id: 'blizzardTrail', kind: 'trail', trail: 'blizzard', emoji: '🌨️', name: 'Blizzard Luck Trail', cost: 600, text: 'Luck x20! The luckiest trail.', once: true },
+  // kid 2026-11-30: "more items"
+  { id: 'gingerbread', kind: 'boost', boost: 'iq', minutes: 10, emoji: '🍪', name: 'Gingerbread IQ Boost', cost: 20, text: '2x IQ for 10 minutes. Smart cookie!', extra: true },
+  { id: 'royal10', kind: 'gear', gear: 'royalChest', n: 10, emoji: '👑', name: 'Royal Chest x10', cost: 25, text: '10 Royal Chests - a little cheaper!', extra: true },
+  { id: 'aurora', kind: 'boost', boost: 'all', minutes: 30, emoji: '🌌', name: 'Northern Lights Boost Pack', cost: 75, text: 'EVERY boost for 30 minutes!', extra: true },
+  { id: 'presentShard', kind: 'gear', gear: 'shard_present', emoji: '🎁', name: 'Present Shard', cost: 120, text: 'A pet becomes 🎁 PRESENT x5!', extra: true },
+  { id: 'reindeer', kind: 'pet', pet: 'Festive Reindeer', emoji: '🦌', name: 'Festive Reindeer', cost: 450, text: 'Mythic! No need to find it in a Santa Parade present.', extra: true },
   { id: 'cthulhu', kind: 'pet', pet: 'Luminous Cthulhu', emoji: '🐙', name: 'Luminous Cthulhu', cost: 1000, text: 'Makes 150% of your BEST pet!', once: true },
 ];
 export const SHARD_PACK = ['shard_eclipse', 'meteoricShard', 'shard_demonic', 'halloweenShard', 'shard_time', 'shard_fire', 'shard_tame', 'shard_alien'];
@@ -102,11 +108,24 @@ export const GOLDEN_PRESENT = [
 // ---- 🐾 Seasonal Shop pets (special pets; biome 10 = earn like Winter Tundra pets) ----
 export const LUMINOUS_CTHULHU = 'Luminous Cthulhu';
 export const LUMINOUS_CTHULHU_BEST_MULT = 1.5; // kid: "150% your best pet"
+export const FROSTFALL_PHOENIX = 'Frostfall Phoenix';
+export const FROSTFALL_PHOENIX_BEST_MULT = 2; // 🏆 Pass tier 30 grand reward: 2x your best pet
+// 💪 kid 2026-11-30: Penguin Chick + Arctic Fox Kit "OP" → a fixed $/sec like strong Mythics (each pet rolls once in this range)
+export const OP_PET_MONEY = { 'Penguin Chick': [40e6, 60e6], 'Arctic Fox Kit': [60e6, 90e6] };
 export const SEASON_PETS = [
   { name: 'Penguin Chick', rarity: 'Rare', kg: [2, 4], emoji: '🐧', status: 'Near Threatened (Emperor Penguin)',
     fact: 'A fluffy grey penguin chick! Emperor Penguin chicks huddle together to keep warm while their parents fish. They need sea ice, which is melting.' },
   { name: 'Arctic Fox Kit', rarity: 'Epic', kg: [1.5, 3.5], emoji: '🦊', status: 'Least Concern (threatened by melting ice)',
     fact: 'A snow-white Arctic Fox cub! Its fur turns brown in summer and white in winter, and its fluffy tail is a scarf when it sleeps.' },
   { name: LUMINOUS_CTHULHU, rarity: 'Eternal', kg: [3000, 6000], emoji: '🐙', status: 'Magical (not a real animal!)',
-    fact: 'A glowing sea giant from old stories, with a squid face and starry wings! Real deep-sea squids glow too: it is called bioluminescence.' },
+    fact: 'A giant glowing cosmic octopus from old sea stories! Real octopuses have 8 arms, 3 hearts and blue blood, and many deep-sea animals glow: it is called bioluminescence.' },
+  // 🎫 Season Pass track pets (not in the shop!)
+  { name: 'Snowball Seal', rarity: 'Epic', kg: [20, 35], emoji: '🦭', from: 'pass', status: 'Least Concern (Harp Seal)',
+    fact: 'A round, fluffy white seal pup! Harp Seal pups are born on sea ice with snow-white fur. They need the ice to grow up safely.' },
+  { name: 'Frost Lynx', rarity: 'Legendary', kg: [15, 30], emoji: '🐈', from: 'pass', status: 'Least Concern (Canada Lynx)',
+    fact: 'A lynx with frosty ear tufts and ice-crystal stripes. Real lynxes have huge furry paws that work like snowshoes!' },
+  { name: 'Yeti Cub', rarity: 'Mythic', kg: [80, 140], emoji: '❄️', from: 'pass', status: 'Magical (not a real animal!)',
+    fact: 'A baby yeti from the snowy mountains! Yetis are from old stories - but real snow leopards and blue bears live in the Himalayas.' },
+  { name: FROSTFALL_PHOENIX, rarity: 'Eternal', kg: [400, 700], emoji: '🦅', from: 'pass', grand: true, status: 'Magical (not a real animal!)',
+    fact: 'The Season 1 grand prize: a phoenix of ice and northern lights! It makes 2x the money of your best pet.' },
 ].map((p) => ({ ...p, biome: 10, season: true, magical: true }));

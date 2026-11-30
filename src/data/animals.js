@@ -16,7 +16,7 @@ import { LUMINOUS_DRAGON_BEST_MULT } from './tame.js'; // 🐉 Luminous God Drag
 import { state } from '../state.js';
 import { WINTER_PETS, ROYAL_PETS } from './winter.js'; // 🎄 Winter Event pets + 👑 Royal Chest pets（Issue #25 第 3 階段）
 export { WINTER_PETS, ROYAL_PETS };
-import { SEASON_PETS, LUMINOUS_CTHULHU, LUMINOUS_CTHULHU_BEST_MULT } from './seasonPass.js'; // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
+import { SEASON_PETS, LUMINOUS_CTHULHU, LUMINOUS_CTHULHU_BEST_MULT, FROSTFALL_PHOENIX, FROSTFALL_PHOENIX_BEST_MULT, OP_PET_MONEY } from './seasonPass.js'; // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
 export { SEASON_PETS, LUMINOUS_CTHULHU };
 import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
 export { FUSION_ALTAR_PETS, XENOARCH_REX };
@@ -285,6 +285,7 @@ export const mutationText = (x) => mutationList(x).map((m) => `${MUTATION_INFO[m
 // ---- 大細（sizeMul：0.25–10；冇 = 1）----
 export const sizeText = (sizeMul) => (!sizeMul || sizeMul === 1 ? '' : sizeMul < 1 ? `TINY x${sizeMul}` : `GIANT x${sizeMul}`);
 
+const BEST_MULT = { [LUMINOUS_DRAGON]: LUMINOUS_DRAGON_BEST_MULT, [LUMINOUS_CTHULHU]: LUMINOUS_CTHULHU_BEST_MULT, [FROSTFALL_PHOENIX]: FROSTFALL_PHOENIX_BEST_MULT }; // 「你最勁寵物 × N」嘅寵物
 const LUMINOUS_DRAGON_MIN_MONEY = 1000; // 🐉 冇其他寵物嗰陣最少都有 $1000/秒
 // 一隻救返嚟嘅動物／寵物每秒賺幾多（重量 × 生態區 × 稀有度）
 export const itemMoney = (item) => (item.money ?? fixedMoney(item) ?? petMoney(kgOf(item), item.biome, item.rarity)) * mutationMoneyMulti(item);
@@ -293,10 +294,17 @@ export const itemMoney = (item) => (item.money ?? fixedMoney(item) ?? petMoney(k
 function fixedMoney(item) {
   // 🐉 Luminous God Dragon（Issue #16）：每次計都睇返你而家最勁嗰隻「其他」寵物（唔計自己同其他 God Dragon，唔會無限循環）
   // 🐙 Luminous Cthulhu（Issue #25 Seasonal Shop）：你最勁嗰隻「其他」寵物 × 1.5；兩隻「倍數寵物」唔計對方（唔會無限循環）
-  if (item.name === LUMINOUS_DRAGON || item.name === LUMINOUS_CTHULHU) {
+  // 🦅 Frostfall Phoenix（Season Pass tier 30）× 2 —— 三隻「倍數寵物」都唔計對方
+  if (BEST_MULT[item.name]) {
     let best = 0;
-    for (const p of state.pets || []) if (p && p.name !== LUMINOUS_DRAGON && p.name !== LUMINOUS_CTHULHU) best = Math.max(best, itemMoney(p));
-    return Math.max(LUMINOUS_DRAGON_MIN_MONEY, best * (item.name === LUMINOUS_CTHULHU ? LUMINOUS_CTHULHU_BEST_MULT : LUMINOUS_DRAGON_BEST_MULT));
+    for (const p of state.pets || []) if (p && !BEST_MULT[p.name]) best = Math.max(best, itemMoney(p));
+    return Math.max(LUMINOUS_DRAGON_MIN_MONEY, best * BEST_MULT[item.name]);
+  }
+  // 💪 Penguin Chick／Arctic Fox Kit（小朋友 2026-11-30「OP」）：每隻第一次計就抽一個固定 $/秒，存喺 item.money
+  if (OP_PET_MONEY[item.name]) {
+    const [lo, hi] = OP_PET_MONEY[item.name];
+    item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
+    return item.money;
   }
   if (item.name !== 'Cosmic Arcadragon' && item.name !== XENOARCH_REX) return undefined;
   const [lo, hi] = item.name === XENOARCH_REX ? XENOARCH_MONEY : ARCADRAGON_MONEY; // 🧬 Xenoarch Rex：$1.5B–$2B（data/fusion.js）

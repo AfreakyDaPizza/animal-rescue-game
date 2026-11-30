@@ -36,6 +36,8 @@ export const RANGER_SKINS = [
   { id: 'presentRanger', name: 'Present Ranger', cost: 0, winter: true, where: '🎁 Santa Parade presents', shirt: 0xd32f2f, pants: 0x2e7d32, skin: 0xf5c99b, hat: 0xffc107, shoes: 0x1b5e20 },
   // ❄️ Issue #25 第 2 階段 Seasonal Shop（season: true，用 🌸 Snowy Petals 買；樣喺 rangerOutfits.js OUTFITS.snowmanRanger）
   { id: 'snowmanRanger', name: 'Snowman Ranger', cost: 0, season: true, where: '❄️ Seasonal Shop (300 🌸)', shirt: 0xf4f8fc, pants: 0xe8eef4, skin: 0xf5c99b, hat: 0x1a1a1a, shoes: 0x5d4037 },
+  // 🏆 Issue #25 Season Pass tier 30 大獎（season: true，唔賣）：冰晶盔甲 + 冰刺皇冠 + 北極光披風（rangerOutfits.js OUTFITS.frostfallChampion）
+  { id: 'frostfallChampion', name: 'Frostfall Champion', cost: 0, season: true, where: '🎫 Season Pass Tier 30', shirt: 0x1e4f8f, pants: 0x163a6e, skin: 0xf2d3b8, hat: 0xe3f2fd, shoes: 0xb3e5fc, metal: true },
   { id: 'elfRanger', name: 'Elf Ranger', cost: 0, winter: true, where: '🚂 Holly Train Mini Shop', shirt: 0x2e9e44, pants: 0xd32f2f, skin: 0xf5c99b, hat: 0x2e9e44, shoes: 0xc62828 },
 ];
 

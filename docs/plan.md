@@ -471,6 +471,14 @@ src/data/questions.js ← 野生動物問題
 - 🧊 新變異：**TUNDRA** ×4（`TUNDRA_MUTATION_MONEY`）、**FROZEN** ×6（`FROZEN_MONEY`）—— 之前冇 frozen 變異，新整；樣喺 `fireAura.js`。🐙 Luminous Cthulhu 同 🐉 Luminous God Dragon 計「最勁寵物」嗰陣唔計對方（唔會無限循環）。
 - 🔐 控制面板 🎉 Events →「❄️ Season Pass」：+XP、跳去 Tier 0/10/20/30、+🌸、開 Pass、重設 Pass。Console：`game.season.open('shop')`。
 
+#### Season Pass v2（小朋友 2026-11-30 答）
+- 🐢 慢啲：**每 tier 600 XP**（30 tiers = 18,000 XP，大約 2–3 星期）。
+- 🐾 Pass 有新寵物（淨係 Pass 有，唔喺 Shop）：**Tier 8** 🦭 Snowball Seal（Epic）、**Tier 15** 🐈 Frost Lynx（Legendary）、**Tier 22** ❄️ Yeti Cub（Mythic）；模型 `src/seasonTrackPets.js`。Index Special Pets「🎫 Season Pass」一組。
+- 🏆 **Tier 30 大獎**：🦅 **Frostfall Phoenix**（Eternal，你最勁寵物 ×2，`FROSTFALL_PHOENIX_BEST_MULT`）+ 🧑 **Frostfall Champion** Ranger 皮膚 + 🏆「Frostfall Champion」稱號（My Stats 個名隔籬、Pass 頂）+ 🌸150。Tier 30 張卡特別大、彩虹框。Astral Reroll 搬咗去 Tier 29。三隻「最勁寵物 × N」（God Dragon 1.2、Cthulhu 1.5、Phoenix 2）計嗰陣唔計對方。
+- 💪 🐧 Penguin Chick／🦊 Arctic Fox Kit：**買得好多次**、而且「OP」：每隻固定 $/秒（第一次計抽，`OP_PET_MONEY`）：Penguin $40M–$60M、Fox $60M–$90M（同強 Mythic 差唔多，冇 Eternal 咁勁）。
+- 🛒 Shop 多 5 樣：🍪 Gingerbread IQ Boost（2x IQ 10 分）20、👑 Royal Chest ×10 25、🌌 Northern Lights Boost Pack（全部 boost 30 分）75、🎁 Present Shard 120、🦌 Festive Reindeer 450。
+- 🐙 Luminous Cthulhu 重做（小朋友：「very ugly」）：發光宇宙八爪魚。
+
 ### Issue #25 Polish：最勁跑步機／學生桌、變異更突出、寵物靚啲（2026-11-29）
 - 小朋友：「please make the BEST TREADMILL AND IQ TABLE UPGRADE look better」「please make the pets look excellent」「some of the MUTATIONS still doesn't pop out」。
 - 💀 **Lv19 Shadow Realm 重做**（`src/shadowRealm.js`，玩法／數值／幽靈唔變）：變咗一艘**幽靈海盜船**：

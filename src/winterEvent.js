@@ -307,24 +307,24 @@ const TRACK_CSS = `
 .xm-bubble::before { content: ''; position: absolute; left: -14px; top: 22px; border: 8px solid transparent; border-right: 8px solid #ffd54f; }
 .xm-bubble p { margin: 4px 0; line-height: 1.35; text-align: left; }
 .xm-bubble b { color: #b71c1c; }
-.st-bar { position: relative; height: 18px; border-radius: 9px; background: rgba(0,0,0,0.45); border: 2px solid #fff; margin: 4px 6px 12px; overflow: visible; }
-.st-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(-45deg, #e53935 0 10px, #ffffff 10px 20px); box-shadow: 0 0 10px #fff59d; }
-.st-bar > b { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #455a64; border: 1px solid #fff; }
-.st-bar > b.on { background: #ffd54f; }
-.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.st-tier { position: relative; border-radius: 12px; padding: 6px 6px 8px; text-align: center; color: #fff; background: linear-gradient(170deg, rgba(46,125,50,0.92), rgba(13,60,18,0.92)); border: 2px solid #ffd54f; display: flex; flex-direction: column; gap: 3px; align-items: center; }
-.st-tier:nth-child(even) { background: linear-gradient(170deg, rgba(198,40,40,0.9), rgba(94,10,10,0.92)); }
-.st-tier.pet { border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc); background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 60%), linear-gradient(170deg, #1a237e, #0d1240); }
-.st-tier.pet i { color: var(--rc); font-style: normal; font-weight: 900; }
-.st-tier.locked { filter: saturate(0.6) brightness(0.8); }
-.st-tier.done { opacity: 0.7; }
-.st-tier.ready { animation: xm-wiggle 1s ease-in-out infinite; box-shadow: 0 0 16px #fff59d; }
-.st-at { font-weight: 900; font-size: 13px; background: rgba(0,0,0,0.35); border-radius: 999px; padding: 1px 8px; }
-.st-e { font-size: 30px; line-height: 1.1; }
-.st-name { font-size: 11px; font-weight: 700; min-height: 2.6em; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
-.st-tier button { font-weight: 900; border-radius: 999px; padding: 4px 10px; border: 2px solid #5d4037; background: #ffd54f; color: #4e342e; cursor: pointer; }
-.st-ok { font-weight: 900; color: #b9f6ca; font-size: 12px; }
-.st-need { font-size: 11px; opacity: 0.9; font-weight: 800; }
+#panel[data-kind="santaTrack"] .st-bar { position: relative; height: 18px; border-radius: 9px; background: rgba(0,0,0,0.45); border: 2px solid #fff; margin: 4px 6px 12px; overflow: visible; }
+#panel[data-kind="santaTrack"] .st-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(-45deg, #e53935 0 10px, #ffffff 10px 20px); box-shadow: 0 0 10px #fff59d; }
+#panel[data-kind="santaTrack"] .st-bar > b { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #455a64; border: 1px solid #fff; }
+#panel[data-kind="santaTrack"] .st-bar > b.on { background: #ffd54f; }
+#panel[data-kind="santaTrack"] .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+#panel[data-kind="santaTrack"] .st-tier { position: relative; border-radius: 12px; padding: 6px 6px 8px; text-align: center; color: #fff; background: linear-gradient(170deg, rgba(46,125,50,0.92), rgba(13,60,18,0.92)); border: 2px solid #ffd54f; display: flex; flex-direction: column; gap: 3px; align-items: center; }
+#panel[data-kind="santaTrack"] .st-tier:nth-child(even) { background: linear-gradient(170deg, rgba(198,40,40,0.9), rgba(94,10,10,0.92)); }
+#panel[data-kind="santaTrack"] .st-tier.pet { border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc); background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 60%), linear-gradient(170deg, #1a237e, #0d1240); }
+#panel[data-kind="santaTrack"] .st-tier.pet i { color: var(--rc); font-style: normal; font-weight: 900; }
+#panel[data-kind="santaTrack"] .st-tier.locked { filter: saturate(0.6) brightness(0.8); }
+#panel[data-kind="santaTrack"] .st-tier.done { opacity: 0.7; }
+#panel[data-kind="santaTrack"] .st-tier.ready { animation: xm-wiggle 1s ease-in-out infinite; box-shadow: 0 0 16px #fff59d; }
+#panel[data-kind="santaTrack"] .st-at { font-weight: 900; font-size: 13px; background: rgba(0,0,0,0.35); border-radius: 999px; padding: 1px 8px; }
+#panel[data-kind="santaTrack"] .st-e { font-size: 30px; line-height: 1.1; }
+#panel[data-kind="santaTrack"] .st-name { font-size: 11px; font-weight: 700; min-height: 2.6em; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+#panel[data-kind="santaTrack"] .st-tier button { font-weight: 900; border-radius: 999px; padding: 4px 10px; border: 2px solid #5d4037; background: #ffd54f; color: #4e342e; cursor: pointer; }
+#panel[data-kind="santaTrack"] .st-ok { font-weight: 900; color: #b9f6ca; font-size: 12px; }
+#panel[data-kind="santaTrack"] .st-need { font-size: 11px; opacity: 0.9; font-weight: 800; }
 #panel[data-kind="santaTalk"] .card.wide, #panel[data-kind="santaTrack"] .card.wide {
   width: min(900px, calc(100vw - 24px)); color: #fff8e1;
   background: radial-gradient(120% 45% at 50% 0%, rgba(255, 213, 79, 0.28) 0%, rgba(255, 213, 79, 0) 70%),
@@ -334,7 +334,7 @@ const TRACK_CSS = `
 }
 #panel[data-kind="santaTalk"] #panel-title, #panel[data-kind="santaTrack"] #panel-title { background: repeating-linear-gradient(-45deg, #c62828 0 22px, #e53935 22px 44px); border-bottom-color: #7f0000; color: #fff; }
 #panel[data-kind="santaTalk"] #panel-close, #panel[data-kind="santaTrack"] #panel-close { background: linear-gradient(180deg, #ffd54f, #ffb300); color: #4e342e; box-shadow: 0 4px 0 #8d6e00; }
-@media (max-width: 560px) { .xm-santa-face { font-size: 40px; } .st-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+@media (max-width: 560px) { .xm-santa-face { font-size: 40px; } #panel[data-kind="santaTrack"] .st-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
 `;
 
 // ======================== 🚂 Holly Train：村莊交易（每條村每次 3 樣，隨機）========================
