@@ -403,11 +403,21 @@ function tundraHtml() {
   'Spawns the pet wild in the Winter Tundra and takes you there.');
 }
 
+// ---------- 🎬 公告短片（Issue #25，src/cutscenes.js）：重播 + 全部當未睇過 ----------
+function cutscenesHtml() {
+  const c = adminExtras.cutscenes;
+  if (!c) return '';
+  return section('🎬 Cutscenes', `<div class="admin-grid">${c.list().map((x) => `<button data-admin="cine" data-id="${x.id}">${x.emoji} ${x.name}${x.seen ? ' ✔' : ''}</button>`).join('')}</div>
+    <div class="pet-actions admin-wrap"><button data-admin="cineReset" class="grey">🔄 Mark all as not seen</button></div>`,
+  'Replay an announcement cutscene. ✔ = this player saw it already. Christmas ones need the Winter Event ON.');
+}
+
 // ---------- 🎉 Events ----------
 function eventsHtml() {
   const biomes = BIOMES.map((b, i) => [i, b.name]);
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
+    ${cutscenesHtml()}
     ${winterHtml()}
     ${seasonHtml()}
     ${tundraHtml()}
@@ -537,6 +547,8 @@ $('panel-body').addEventListener('click', (e) => {
       }
       location.reload();
       return;
+    case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬
+    case 'cineReset': adminExtras.cutscenes?.reset(); break;
     case 'wparade': adminExtras.winter?.parade(); return;
     case 'wtrain': adminExtras.winter?.train(); return;
     case 'wcal': adminExtras.winter?.calendar(); return;

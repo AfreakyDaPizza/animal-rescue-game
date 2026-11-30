@@ -555,3 +555,17 @@ src/data/questions.js ← 野生動物問題
   | 🍪 Gingerbread | 1,500 🍭 | （Aurora 留俾 Seasonal Shop） | |
   - 📖 **Index 獎勵皮膚**（唔使撳攞，跟 `state.indexFound` 即時計，舊存檔一開就有）：完成一個生態區 Index → 🌳 Rainforest Revival（Deforestation）、🐠 Coral Reef（Ocean）、🐦 Bird Sanctuary、🐧 Penguin Floe（Arctic）、📦 Rescue Depot（Smuggler's）、💎 Crystal Mine（Mining）、🍄 Enchanted Grove（Kingdom）、🦣 Mammoth Tundra（Tundra）；全部動物 → 🧭 Nature's Wild Explorer；Special Pets：🎃 Pumpkin Patch（Halloween）、☄️ Meteor Crater、😈 Hellfire（Demonic + Witch Tower 蛋）、🤠 Wild West Ranch（Catch & Tame）、👑 Royal Treasury（Royal Chest + Winter Event 寵物）。未做：Index 面板每個生態區旁邊嘅「🎨 Reward」牌仔（暫時淨係喺 Plot Skins 揀嗰度見到「Complete the X Index」）。
 - 🧑 **3 款聖誕護林員皮膚會郁**（`src/rangerOutfits.js`）：🎆 2026 Ranger（「2026」金↔白發光、頭頂煙花、帽波波閃）、🎁 Present Ranger（頭頂蝴蝶結擺 + 彈、絲帶尾飄、3 個細禮物圍住轉）、🧝 Elf Ranger（帽尖金鈴叮噹 + 閃、尖帽跟腳步彈、鞋鈴擺、行路留低閃粉腳印）。企定同行路都郁；最低畫質冇粒子。
+
+### Issue #25：🎬 公告短片 Announcement Cutscenes（2026-11-30，小朋友要求）
+- ❌ **拆咗**舊嘅 Enchanted Kingdom 開門公告片（`playKingdomReveal`，「The countdown is over... the gate is OPENING!」）：王國到咗日期（或者 `bigButton`）就即刻開，唔再等片（`state.kingdomSeen` 已冇用，留喺存檔唔郁）。
+- 🎬 新檔 `src/cutscenes.js`（+ `src/cutscenes.css`）：同 `movie.js` 一樣嘅黑邊電影感，但鏡頭用 Catmull-Rom spline 順滑飛（`movie.js` 加咗 `path(t)` 同 `className`）、右下 ⏭ Skip 掣（撳任何掣／滑鼠都跳過）、深藍磨砂玻璃大標題卡（同 `panels.css` 一樣）+ 新寵物相（`petPic`）、自己嘅音效 `cineSting`／`cineBoom`／`cineWhoosh`／`cineChime`／`cineAurora`。每段每個玩家睇一次：`state.cutscenesSeen = { tundra, xmasTree, hollyTrain, parade, season }`。
+  | 片 | 幾時播 | 內容 | 長度 |
+  |---|---|---|---|
+  | ❄️ `tundra` | `TUNDRA_ON` + 王國開咗，玩家得閒 | 王國魔法森林 → 飛過拆咗嘅後牆入雪原 → 冰瀑布 → 抬頭見北極光 → 王座上嘅 Ice Mammoth → Glaciernorath 吼（下顎向下張大口、震 + 白閃）→「THE WINTER TUNDRA IS HERE!」+ 8 隻雪原寵物 | 18 秒 |
+  | 🎄 `xmasTree` | Winter Event 開緊 | 由北面高空飛過雪地 Hub → 圍住 Christmas Plaza 大聖誕樹兜 → 230 粒大燈泡由下而上一圈圈着 → 頂嘅星發光（光暈 + 光芒）→「The Winter Event is here! Open a gift every day in December」+ 聖誕寵物 | 14 秒 |
+  | 🚂 `hollyTrain` | Winter Event 開緊（雪地 Hub 載入咗） | 隧道口低角度：火車（片自己一架，真嘅暫時收埋）噴住煙衝出嚟、鈴聲 + 汽笛 → 騎喺火車頂跟住入站 → 停站「Pssshhh」大團蒸氣 → 升高拉遠「All aboard the Holly Train! Ride, dodge and trade at the villages」 | 13 秒 |
+  | 🎅 `parade` | 第一次喺 Hub 見到 Parade（就嚟開始 3 秒內） | 鏡頭喺雪橇位等 Santa → 跟住真嘅雪橇起飛 → 喺地上望上天見佢帶住鹿飛過 → 標題 | 約 12–15 秒 |
+  | 🌌 `season` | 第一次開 Season Pass | 2D 北極光卡（蓋住面板）：「SEASON 1 / FROSTFALL」+ 4 隻 Pass 寵物 | 7 秒 |
+- 排隊：`tundra` → `xmasTree` → `hollyTrain`，每段之間最少 4 秒（`GAP`），要「得閒」1.5 秒先播（教學做完、冇面板／問答、冇抱動物、唔喺小遊戲／Boss 場／Halloween）。Parade 優先；Parade 20 秒內就嚟開始就唔開其他片。播完返返原本個位置。
+- 重播：控制面板 🎉 Events →「🎬 Cutscenes」（✔ = 睇過；「Mark all as not seen」）。測試：`game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')`、`game.cutscenes.reset()`、`game.movie.timeScale`。
+- `winterEvent.js` 加咗 `winter.parade`（`status()`、`sleighAt`、`sleigh`、`startIn(秒)`）俾 Parade 片跟住影。

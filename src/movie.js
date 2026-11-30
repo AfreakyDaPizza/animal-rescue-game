@@ -14,11 +14,12 @@ const headPos = new THREE.Vector3();
 // final：{ at, html, length }（黑畫面大字，喺 at 秒開始變黑）
 export function playMovie(camera, opts) {
   Object.assign(movie, {
-    active: true, time: 0, camera, lookAt: new THREE.Vector3(), lastShot: -2, shake: 0, cues: new Set(), ...opts,
+    active: true, time: 0, camera, lookAt: new THREE.Vector3(), lastShot: -2, shake: 0, cues: new Set(), path: null, captions: null, lines: null, final: null, update: null, onDone: null, ...opts,
   });
   document.body.classList.add('intro', 'movie');
   const el = $('movie');
   el.hidden = false;
+  el.className = opts.className || ''; // 🎬 公告短片（cutscenes.js）：自己嘅樣（Skip 掣、標題卡）
   $('movie-final').classList.remove('show');
   $('movie-final').innerHTML = opts.final?.html || '';
   $('movie-fade').style.opacity = 0;
@@ -49,7 +50,9 @@ export function updateMovie(dt) {
 
   // 鏡頭
   const cam = movie.camera;
-  const i = movie.shots.findIndex(([a, b]) => t >= a && t < b);
+  // path(t) → { p, l, shot }：自己計鏡頭（例如 spline），shot 轉咗就閃黑（cutscenes.js 用）
+  const pathed = movie.path?.(t, dt);
+  const i = pathed ? pathed.shot ?? 0 : (movie.shots || []).findIndex(([a, b]) => t >= a && t < b);
   if (i !== movie.lastShot) {
     movie.lastShot = i;
     const blink = $('movie-blink');
@@ -57,7 +60,10 @@ export function updateMovie(dt) {
     void blink.offsetWidth;
     blink.classList.add('on');
   }
-  if (i >= 0) {
+  if (pathed) {
+    cam.position.copy(pathed.p);
+    movie.lookAt.copy(pathed.l);
+  } else if (i >= 0) {
     const [a, b, from, to] = movie.shots[i];
     const k = ease((t - a) / (b - a));
     cam.position.lerpVectors(from.p, to.p, k);
@@ -119,6 +125,7 @@ export function finishMovie() {
   window.removeEventListener('keydown', movie.skipHandler);
   $('movie').removeEventListener('click', movie.skipHandler);
   $('movie').hidden = true;
+  $('movie').className = '';
   $('movie-bubble').classList.remove('show');
   $('movie-final').classList.remove('show');
   caption('');

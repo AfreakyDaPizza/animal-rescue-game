@@ -63,9 +63,10 @@ import { animateFireAuras, setAuraQuality } from './fireAura.js';
 import { buildLab, updateLabGuide, openParkGate, lab, portalReady, podsDone, legendaryDone, smashPod, hammerModel, batModel, sparkleBurst } from './lab.js';
 import { movie, updateMovie, finishMovie, playMovie, once as movieOnce, shake as movieShake } from './movie.js';
 import { buildSecretBeach, beach, applyBeachSky, playCollab, playBeachFinale } from './secretBeach.js';
-import { playKingdomReveal, KINGDOM_STAIRS } from './enchanted.js';
+import { KINGDOM_STAIRS } from './enchanted.js';
+import { createCutscenes } from './cutscenes.js'; // 🎬 公告短片（Issue #25）
 import { createKingdomParkour } from './kingdomParkour.js'; // 🍄 Issue #18：Kingdom 跳菇 Parkour → 👼 Isotope Angel
-import { KINGDOM_GATE, isNewBiomeOpen } from './biomes.js';
+import { isNewBiomeOpen } from './biomes.js';
 import { playLabEscape } from './labEscape.js';
 import { ENDING_ANIMALS } from './labScenes.js';
 import { park, standUp as ownerStandUp, lieOnHammock } from './hubPark.js';
@@ -1942,7 +1943,6 @@ function handleEvents() {
   if (tick) respawnWild(false, `${tag}-t${tickNo}`); // Giant Pets：每 30 秒換一批
 }
 let lastEventId = null;
-let revealWait = 0; // 開門動畫：等玩家入咗遊戲 1.5 秒先播
 
 // ================= Issue #2：開門動畫 =================
 // 收完寵物：Skin Tokens、任務、公告（第一隻寵物出世動畫播完先做）
@@ -2053,6 +2053,31 @@ function watchVideos(on) {
   setMusicPaused(on);
 }
 
+// ================= 🎬 公告短片（Issue #25，src/cutscenes.js）=================
+// 拆咗舊 Kingdom 開門片；而家：❄️ Winter Tundra → 🎄 聖誕樹 → 🚂 Holly Train 排隊播（每段睇一次），🎅 第一次 Parade、🌌 第一次開 Season Pass
+const cutscenes = createCutscenes({
+  camera, scene, state, save, play, announce, closePanel, panelKind, winter,
+  openSeason: () => season.open('pass'),
+  inHub: () => whereIs(camera.position.x, camera.position.z) === 'Hub',
+  // 「得閒」先播：冇面板、冇問答、冇抱住動物、唔喺小遊戲／Boss 場，教學做完
+  isCalm: () => {
+    const p = camera.position;
+    return !!state.tutorialDone && !movie.active && !intro.active && startScreen.hidden && !isPanelOpen() && !isQuizOpen() && !loading.active
+      && !document.getElementById('device-chooser') && !rescue.carrying && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active
+      && !plotSkinView.active && !inHalloween(p.x, p.z) && whereIs(p.x, p.z) !== 'Boss Arena';
+  },
+  saveSpot: () => ({ x: camera.position.x, z: camera.position.z, feetY: player.feetY, rotY: camera.rotation.y, rotX: camera.rotation.x }),
+  restoreSpot: (b) => {
+    if (!b) return;
+    teleportPlayer(player, b.x, b.z);
+    player.feetY = b.feetY;
+    camera.rotation.set(b.rotX || 0, b.rotY, 0, 'YXZ');
+  },
+  unlock: () => player.controls.unlock(),
+  busy: () => intro.active || endingRunning,
+  resume,
+});
+
 // ================= 主迴圈 =================
 
 let pausedSince = 0; // 幾時開始暫停（0 = 冇暫停）
@@ -2093,42 +2118,13 @@ renderer.setAnimationLoop((timestamp) => {
   setGymPresent(labStatus.gone);
   gymArea.open = gym.present && isGymOpen();
   if (!frozen) updateGym(dt, time, pos);
-  // Biome 7：NEW_BIOME_DATE 到咗先開；第一次行到閘門前面就播開門動畫
-  // 小朋友 2026-10-18：倒數到 0（或者提早開咗）→ 未睇過開門動畫嘅玩家一入遊戲就會播（喺邊度都得）；行到閘門前面都即刻播
+  // Biome 7：NEW_BIOME_DATE 到咗先開
+  // 2026-11-30 Issue #25：小朋友要拆走舊嘅 Enchanted Kingdom 開門公告片（「The countdown is over...」）→ 開咗就即刻見到；
+  // 新嘅公告片（❄️ Winter Tundra、🎄 聖誕樹、🚂 Holly Train…）喺 src/cutscenes.js
   const kingdomReady = NEW_BIOME_ON && (isNewBiomeOpen() || kingdomDebug || state.bigButton); // 2026-11-03：NEW_BIOME_ON = false 就收埋
-  kingdom.open = kingdomReady && (state.kingdomSeen || movie.active);
+  kingdom.open = kingdomReady;
   tundra.open = kingdom.open && TUNDRA_ON; // ❄️ Issue #25：冰傳送門喺王國入面
-  const atKingdomGate = pos.z < KINGDOM_STAIRS.z + 9 && player.feetY > KINGDOM_STAIRS.top - 3;
-  const revealOk = kingdomReady && !state.kingdomSeen && !movie.active && !intro.active && startScreen.hidden && !isPanelOpen() && !isQuizOpen()
-    && !document.getElementById('device-chooser') && !rescue.carrying && !endingRunning && whereIs(pos.x, pos.z) !== 'Boss Arena'
-    && (state.tutorialDone || atKingdomGate) && !rodeo.active;
-  revealWait = revealOk ? revealWait + dt : 0;
-  if (revealOk && (atKingdomGate || revealWait > 1.5)) {
-    revealWait = 0;
-    const back = { x: pos.x, z: pos.z, feetY: player.feetY, rotY: camera.rotation.y };
-    player.controls.unlock();
-    closePanel();
-    playKingdomReveal({
-      camera, playMovie, once: movieOnce, shake: movieShake, play, gate: KINGDOM_GATE,
-      onDone() {
-        state.kingdomSeen = true;
-        save();
-        if (atKingdomGate) {
-          teleportPlayer(player, 0, KINGDOM_STAIRS.z + 3);
-          player.feetY = KINGDOM_STAIRS.top;
-          camera.rotation.set(0, 0, 0, 'YXZ');
-          announce('👑 The ENCHANTED KINGDOM is open! Go down the royal stairs!');
-        } else {
-          // 喺第二度播：返返去原本個位
-          teleportPlayer(player, back.x, back.z);
-          player.feetY = back.feetY;
-          camera.rotation.set(0, back.rotY, 0, 'YXZ');
-          announce('👑 The ENCHANTED KINGDOM is open! Climb the Mining Mountain and cross the bridge to the gate!');
-        }
-        resume();
-      },
-    });
-  }
+  cutscenes.update(dt, { kingdomReady });
   beach.inside = whereIs(pos.x, pos.z) === 'Secret Beach' || (movie.active && beach.collab);
   if (!frozen) updateBeach(dt, time);
   if (statueBtn) updateStatueButton(statueBtn, dt);
@@ -2495,6 +2491,7 @@ if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, ki
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
+if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
 if (import.meta.env.DEV) window.game.winterEvent = winter;
 if (import.meta.env.DEV) window.game.season = season; // ❄️ game.season.open('shop')

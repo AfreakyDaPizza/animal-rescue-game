@@ -43,7 +43,8 @@ const DEFAULTS = {
   bigButton: false, // 撳咗橋下面個紅掣（開 Fuse Machine 同新生態區）
   fuseNerfed: false, // 舊 Fuse 寵物已經減咗錢（2026-10-18 Fuse nerf）
   firstHatchSeen: false, // 睇咗第一隻寵物出世動畫（敲玻璃、爆、跳圈圈）
-  kingdomSeen: false, // 睇咗 Biome 7 開門動畫
+  kingdomSeen: false, // 睇咗 Biome 7 開門動畫（2026-11-30 拆咗呢段片，已冇用）
+  cutscenesSeen: null, // 🎬 公告短片睇咗邊幾段（src/cutscenes.js：tundra／xmasTree／hollyTrain／parade／season）
   tundraTunnelOpen: false, // 🧊 Winter Tundra：推開咗秘密冰磚（Issue #25）
   isotopeAngelClaimed: false, // 👼 Issue #18：跳菇 Parkour 上咗最高嗰個浮島，攞咗 Isotope Angel（每個存檔一次）
   kingdomIslandBest: 0, // 🏝️ Issue #18：Kingdom Parkour 最高去到第幾個島

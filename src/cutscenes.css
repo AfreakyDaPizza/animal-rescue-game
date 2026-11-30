@@ -1,0 +1,83 @@
+/* 🎬 公告短片（src/cutscenes.js，Issue #25）：電影黑邊、⏭ Skip 掣、大標題卡（同 panels.css 一樣深藍磨砂玻璃 + Fredoka） */
+#movie.cine #movie-bar-top, #movie.cine #movie-bar-bottom { height: 11vh; background: linear-gradient(#000, #02060d); }
+#movie.cine #movie-bar-top { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+#movie.cine #movie-bar-bottom { box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.6); }
+#movie.cine #movie-caption { bottom: 13.5vh; font-size: clamp(18px, 3.4vh, 30px); letter-spacing: 0.5px; }
+#movie.cine #movie-skip {
+  right: max(16px, 2.2vw); bottom: calc(5.5vh - 18px); padding: 7px 16px; border-radius: 999px; opacity: 1;
+  font: 600 15px/1.2 'Fredoka', 'Trebuchet MS', sans-serif; color: #eef4ff; letter-spacing: 0.5px;
+  background: linear-gradient(180deg, rgba(78, 106, 153, 0.85), rgba(45, 67, 112, 0.85)); border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 3px 0 #18294a, 0 6px 16px rgba(0, 0, 0, 0.4); text-shadow: none; cursor: pointer;
+}
+#movie.cine #movie-skip:hover { filter: brightness(1.15); }
+#cine-vignette { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%); opacity: 0; transition: opacity 1s; }
+#movie.cine #cine-vignette { opacity: 1; }
+#cine-flash { position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0; mix-blend-mode: screen; }
+
+/* ---------- 標題卡 ---------- */
+#cine-title { position: absolute; left: 0; right: 0; top: 11vh; bottom: 11vh; padding-bottom: 2vh; box-sizing: border-box; z-index: 5; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; opacity: 0; }
+#cine-title.show { opacity: 1; }
+#cine-title.side-left { justify-content: flex-start; align-items: center; padding: 0 0 0 max(16px, 3vw); }
+#cine-title.side-left .ct-card { max-width: min(470px, 52vw); }
+#cine-title.side-right { justify-content: flex-end; align-items: center; padding: 0 max(16px, 3vw) 0 0; }
+#cine-title.side-right .ct-card { max-width: min(470px, 52vw); }
+#cine-title .ct-card {
+  --ct-a: #80d8ff; --ct-b: #e1f5fe; --ct-glow: rgba(64, 196, 255, 0.55);
+  max-width: min(880px, calc(100vw - 32px)); padding: clamp(14px, 2.6vh, 26px) clamp(18px, 3vw, 40px); border-radius: 26px; text-align: center;
+  color: #eef4ff; font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  background: radial-gradient(120% 60% at 50% 0%, rgba(64, 110, 180, 0.5) 0%, rgba(64, 110, 180, 0) 70%), linear-gradient(170deg, rgba(28, 47, 82, 0.82) 0%, rgba(17, 28, 53, 0.82) 55%, rgba(11, 19, 38, 0.86) 100%);
+  border: 3px solid rgba(255, 255, 255, 0.32); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 12px 0 rgba(0, 0, 0, 0.25), 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 60px var(--ct-glow);
+  backdrop-filter: blur(6px);
+  transform: scale(0.7) translateY(20px); opacity: 0;
+}
+#cine-title.show .ct-card { animation: ct-in 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+#cine-title.theme-xmas .ct-card { --ct-a: #ff8a80; --ct-b: #fff59d; --ct-glow: rgba(255, 82, 82, 0.5); border-color: rgba(255, 236, 179, 0.5); }
+#cine-title.theme-train .ct-card { --ct-a: #ffd54f; --ct-b: #ff8a65; --ct-glow: rgba(255, 179, 0, 0.45); }
+.ct-kicker { display: inline-block; padding: 4px 14px; border-radius: 999px; font: 600 clamp(12px, 1.9vh, 16px)/1.3 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 2px; color: #fff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25); }
+.ct-h1 {
+  margin: 0.25em 0 0.15em; font: 700 clamp(30px, 7.5vh, 74px)/1.02 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 1px;
+  background: linear-gradient(180deg, #fff 0%, var(--ct-b, #e1f5fe) 40%, var(--ct-a, #80d8ff) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px var(--ct-glow, rgba(64, 196, 255, 0.55)));
+}
+.ct-h1 span { font-size: 1.18em; }
+.ct-sub { margin: 0.2em 0 0; font-size: clamp(15px, 2.6vh, 23px); color: #dbe7ff; }
+.ct-extra { margin-top: 0.7em; font-size: clamp(13px, 2vh, 17px); color: #9fb3d1; }
+.ct-pets { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1vw, 12px); margin-top: clamp(8px, 1.6vh, 16px); }
+.ct-pet { width: clamp(64px, 9vh, 92px); display: flex; flex-direction: column; align-items: center; gap: 3px; opacity: 0; transform: translateY(24px) scale(0.6); }
+#cine-title.show .ct-pet, #cine-season.show .ct-pet { animation: ct-pet 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; animation-delay: calc(0.55s + var(--i) * 0.14s); }
+.ct-pet .pet-pic { width: 100%; max-width: none; margin: 0; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.35); background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pic-bg, #80d8ff) 35%, #fff) 0%, color-mix(in srgb, var(--pic-bg, #80d8ff) 55%, #24365c) 80%); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); }
+.ct-pet .pet-pic img { width: 100%; display: block; }
+.ct-pet .pet-pic .emoji { display: block; font-size: clamp(28px, 4.6vh, 44px); line-height: 1.6; }
+.ct-pet b { font: 600 clamp(10px, 1.5vh, 13px)/1.1 'Fredoka', 'Trebuchet MS', sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+@keyframes ct-in { 0% { transform: scale(0.7) translateY(20px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes ct-pet { to { opacity: 1; transform: none; } }
+
+/* ---------- 🌌 Season Pass 北極光卡（蓋住面板）---------- */
+#cine-season { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; background: radial-gradient(ellipse at 50% 110%, #12324a 0%, #070d1c 60%, #03050b 100%); opacity: 0; }
+#cine-season.show { animation: cs-fade 0.6s ease-out forwards; }
+#cine-season.out { animation: cs-out 0.45s ease-in forwards; }
+#cine-season .cs-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; z-index: 3; }
+#cine-season .cs-bar.top { top: 0; animation: bar-top 1s ease-out; }
+#cine-season .cs-bar.bottom { bottom: 0; animation: bar-bottom 1s ease-out; }
+.cs-aurora { position: absolute; inset: -20% -10% 30% -10%; filter: blur(28px); opacity: 0.95; }
+.cs-aurora i { position: absolute; left: -10%; right: -10%; height: 34%; border-radius: 50%; mix-blend-mode: screen; animation: cs-wave 6s ease-in-out infinite alternate; }
+.cs-aurora i:nth-child(1) { top: 20%; background: linear-gradient(90deg, transparent, rgba(38, 255, 166, 0.85), rgba(64, 196, 255, 0.7), transparent); }
+.cs-aurora i:nth-child(2) { top: 38%; background: linear-gradient(90deg, transparent, rgba(124, 77, 255, 0.7), rgba(38, 255, 166, 0.6), transparent); animation-duration: 7.5s; animation-delay: -2s; }
+.cs-aurora i:nth-child(3) { top: 52%; background: linear-gradient(90deg, transparent, rgba(64, 196, 255, 0.6), rgba(234, 128, 252, 0.55), transparent); animation-duration: 9s; animation-delay: -4s; }
+.cs-snow { position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 70% 10%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 40% 70%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 85% 55%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 10% 85%, #fff 50%, transparent 51%); background-size: 260px 260px; animation: cs-snow 9s linear infinite; opacity: 0.8; }
+.cs-card { position: relative; z-index: 2; text-align: center; color: #eef4ff; font-family: 'Fredoka', 'Trebuchet MS', sans-serif; padding: 0 16px; }
+.cs-season { margin-top: 0.6em; font: 600 clamp(18px, 3.6vh, 32px)/1 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 0.5em; color: #b9f6ca; opacity: 0; animation: cs-up 0.9s 0.4s ease-out forwards; }
+.cs-name {
+  margin: 0.1em 0 0.15em; font: 700 clamp(48px, 13vh, 130px)/1 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 0.08em;
+  background: linear-gradient(100deg, #b9f6ca 0%, #80d8ff 30%, #ea80fc 55%, #80d8ff 80%, #b9f6ca 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.5)) drop-shadow(0 0 26px rgba(105, 240, 174, 0.55));
+  opacity: 0; transform: scale(1.3); animation: cs-name 1.2s 0.7s cubic-bezier(0.2, 1.1, 0.3, 1) forwards, cs-shine 4s 1s linear infinite;
+}
+.cs-skip { position: absolute; z-index: 4; right: max(16px, 2.2vw); bottom: calc(5.5vh - 18px); padding: 7px 16px; border-radius: 999px; font: 600 15px/1.2 'Fredoka', 'Trebuchet MS', sans-serif; color: #eef4ff; background: linear-gradient(180deg, rgba(78, 106, 153, 0.85), rgba(45, 67, 112, 0.85)); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 3px 0 #18294a; cursor: pointer; }
+@keyframes cs-fade { to { opacity: 1; } }
+@keyframes cs-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes cs-wave { 0% { transform: translateX(-6%) skewY(-4deg) scaleY(0.8); } 100% { transform: translateX(6%) skewY(5deg) scaleY(1.25); } }
+@keyframes cs-snow { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: 40px 260px, -30px 260px, 20px 260px, -50px 260px, 10px 260px; } }
+@keyframes cs-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes cs-name { to { opacity: 1; transform: none; } }
+@keyframes cs-shine { to { background-position: -250% 0; } }
