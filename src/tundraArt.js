@@ -222,7 +222,11 @@ function farMountains(root, rect, rand) {
   for (let x = rect.minX - 80; x <= rect.maxX + 80; x += 34) peak(x, rect.minZ - 95 - rand() * 20, 70 + rand() * 40, 30 + rand() * 12, rock2);
   // 左邊雪山退後啲：秘密隧道同房喺左邊崖後面（x -94…-112）
   for (let z = rect.maxZ - 30; z > rect.minZ - 20; z -= 28) {
-    peak(rect.minX - 78 - rand() * 14, z, 34 + rand() * 25, 18 + rand() * 8, rock);
+    const px = rect.minX - 78 - rand() * 14; // 照樣抽 rand（其他嘢個樣唔變）
+    const ph = 34 + rand() * 25;
+    const pr = 18 + rand() * 8;
+    if (Math.abs(z - TUNDRA_TUNNEL_Z) >= 60) peak(px, z, ph, pr, rock); // 🧬 Fusion 大洞嗰度唔要（座雪山喺 fusionChamber.js）
+    else rand(), rand(); // peak 入面用兩次 rand：照樣抽，後面嘅嘢唔會變位
     peak(rect.maxX + 48 + rand() * 14, z, 34 + rand() * 25, 18 + rand() * 8, rock);
   }
 }

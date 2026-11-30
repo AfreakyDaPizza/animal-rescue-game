@@ -24,6 +24,7 @@ import { RODEO_MODELS } from './rodeoModels.js'; // 🤠 Catch & Tame 動物（I
 import { SEASON_MODELS } from './seasonPets.js'; // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
 import { WINTER_MODELS } from './winterPets.js'; // 🎄 Winter Event + 👑 Royal Chest 寵物（Issue #25 第 3 階段）
 import { TUNDRA_MODELS } from './tundraPets.js'; // ❄️ Biome 8 Winter Tundra（Issue #25）
+import { FUSION_MODELS } from './xenoarchRex.js'; // 🧬 Fusion Altar：Xenoarch Rex（Issue #25）
 const ENCHANTED_MODELS = {
   'Royal Skywhale': buildSkywhaleModel,
   'Celestial Sunlion': buildSunlionModel,
@@ -933,7 +934,7 @@ const MODELS = {
 };
 
 export function buildAnimalModel(animal) {
-  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || ANIMALS_30[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || MODELS[animal.name] || fallback)();
+  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || ANIMALS_30[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || FUSION_MODELS[animal.name] || MODELS[animal.name] || fallback)();
   g.userData.height *= g.scale.y;
   g.userData.move ??= 'walk';
   g.userData.animalName = animal.name; // 👻 Spectral 分身形狀 cache 用

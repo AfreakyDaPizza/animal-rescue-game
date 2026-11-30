@@ -1,13 +1,14 @@
 // 🧊 Winter Tundra 秘密（Issue #25 小朋友：「推得郁嘅冰磚 → 秘密隧道」，隧道之後會去 Fusion）
 // 左邊石崖前面有一大嚿冰磚（入面隱約見到藍光）。行埋去頂住佢一路行 → 冰磚沿住崖邊滑開 → 露出隧道口
-// 隧道（冰牆 + 發光水晶紋）→ 盡頭一間圓房：封住嘅發光冰門 + 「🔮 FUSION — coming soon」牌
+// 隧道（冰牆 + 發光水晶紋）→ 盡頭一個好大嘅冰 + 青苔洞，入面係 🧬 FUSION ALTAR（src/fusionChamber.js；玩法 src/fusionAltar.js）
 // 推開咗記喺 state.tundraTunnelOpen（之後再嚟冰磚已經喺旁邊）；tundraSecret.open = 隧道行唔行得（world.js isWalkable）
-// main.js：createTundraSecret(scene, { popup, announce, play }) → { update(dt, t, pos, feetY), interaction(pos) }
+// main.js：createTundraSecret(scene, { popup, announce, play, onAltar }) → { update(dt, t, pos, feetY), interaction(pos), chamber }
 
 import * as THREE from 'three';
 import { tiledBox } from './biomeArt.js';
-import { addPlatform, colliders, tundra, tundraSecret, TUNDRA_RECT, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, KINGDOM_Y, bakeStatic } from './world.js';
-import { makeSign, makeLabel, THEMES } from './signs.js';
+import { addPlatform, colliders, tundra, tundraSecret, TUNDRA_RECT, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, KINGDOM_Y, bakeStatic } from './world.js';
+import { makeLabel } from './signs.js';
+import { buildFusionChamber, FUSION_ALTAR } from './fusionChamber.js'; // 🧬 Issue #25：大洞 + Fusion 祭壇
 import { state, save } from './state.js';
 
 const BLOCK = 4.6; // 冰磚大細（米）
@@ -23,7 +24,7 @@ function add(parent, geo, m, x, y, z, shadow = true) {
   return mesh;
 }
 
-export function createTundraSecret(scene, { popup, announce, play }) {
+export function createTundraSecret(scene, { popup, announce, play, onAltar }) {
   const view = new THREE.Group();
   view.position.y = KINGDOM_Y;
   scene.add(view);
@@ -34,13 +35,11 @@ export function createTundraSecret(scene, { popup, announce, play }) {
   const veinP = new THREE.MeshStandardMaterial({ color: 0xd1a6ff, emissive: 0xb388ff, emissiveIntensity: 1.6, roughness: 0.2 });
   const snow = new THREE.MeshStandardMaterial({ color: 0xf2f7fd, roughness: 0.95 });
   const T = TUNDRA_TUNNEL;
-  const C = TUNDRA_CHAMBER;
   const z0 = TUNDRA_TUNNEL_Z;
   const H = 5; // 隧道高
 
   // ---- 隧道：地（冰）、兩邊冰牆（一嚿嚿凹凸）、頂（石 + 冰柱）、牆上發光水晶紋 ----
   addPlatform(T, KINGDOM_Y);
-  addPlatform(C, KINGDOM_Y);
   const len = T.maxX - T.minX;
   const cx = (T.minX + T.maxX) / 2;
   add(root, tiledBox(len, 13, T.maxZ - T.minZ + 6, 3), stone, cx, -6.5, z0, false); // 下面嘅石（接住島）
@@ -62,65 +61,9 @@ export function createTundraSecret(scene, { popup, announce, play }) {
   // 地上一粒粒發光小水晶（帶路）
   for (let x = T.minX + 2; x < T.maxX - 2; x += 3) for (const s of [-1, 1]) add(root, new THREE.OctahedronGeometry(0.22, 0), s > 0 ? vein : veinP, x, 0.25, z0 + s * 1.7, false).scale.y = 1.8;
 
-  // ---- 盡頭圓房：冰牆、冰頂、地上魔法陣、封住嘅發光冰門 + 牌 ----
-  const ccx = (C.minX + C.maxX) / 2;
-  const R = (C.maxZ - C.minZ) / 2;
-  add(root, tiledBox(C.maxX - C.minX + 4, 13, C.maxZ - C.minZ + 4, 3), stone, ccx, -6.5, z0, false);
-  add(root, new THREE.CylinderGeometry(R, R, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xa9d8f7, roughness: 0.1, metalness: 0.3, emissive: 0x0d47a1, emissiveIntensity: 0.3 }), ccx, 0.03, z0, false);
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.32) continue; // 東邊（隧道入口）留空
-    const h = 7 + Math.sin(i * 1.7) * 1.5;
-    const m = add(root, new THREE.BoxGeometry(2.8, h, 1.4), i % 2 ? iceWall : stone, ccx + Math.cos(a) * (R + 0.6), h / 2, z0 + Math.sin(a) * (R + 0.6));
-    m.rotation.y = -a + Math.PI / 2;
-    if (i % 3 === 0) add(root, new THREE.BoxGeometry(0.2, 2.2, 0.2), vein, ccx + Math.cos(a) * (R - 0.2), 2.4, z0 + Math.sin(a) * (R - 0.2), false);
-  }
-  const dome = add(root, new THREE.SphereGeometry(R + 1.5, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f5a7a, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x0d2b4d, emissiveIntensity: 0.4 }), ccx, 6.5, z0, false);
-  dome.scale.y = 0.5;
-  // 天花吊住嘅發光冰柱
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4;
-    const r = 2 + (i % 4) * 1.6;
-    const l = 1 + (i % 3) * 0.6;
-    add(root, new THREE.ConeGeometry(0.2, l, 5), i % 2 ? vein : iceWall, ccx + Math.cos(a) * r, 9 - l / 2 - r * 0.25, z0 + Math.sin(a) * r, false).rotation.x = Math.PI;
-  }
+  // ---- 盡頭：🧬 FUSION 大洞（src/fusionChamber.js）----
+  const chamber = buildFusionChamber(view);
   bakeStatic(root, view);
-
-  // 會郁：地上魔法陣、封住嘅冰門（西邊牆）、牌、浮住嘅符文水晶
-  const runeMat = new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const runes = [R - 1.5, R - 3, 2.2].map((r, i) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.18, r, i === 2 ? 6 : 48), runeMat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(ccx, 0.08 + i * 0.01, z0);
-    view.add(m);
-    return m;
-  });
-  const door = new THREE.Group();
-  door.position.set(C.minX + 1.2, 0, z0);
-  door.rotation.y = Math.PI / 2;
-  view.add(door);
-  add(door, tiledBox(7.5, 8, 1.2, 2), stone, 0, 4, -0.4);
-  const sealMat = new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x7c4dff, emissiveIntensity: 1.2, transparent: true, opacity: 0.85, roughness: 0.1 });
-  const seal = add(door, new THREE.CircleGeometry(2.6, 6), sealMat, 0, 3.6, 0.25, false);
-  const sealRing = add(door, new THREE.TorusGeometry(2.8, 0.18, 6, 6), vein, 0, 3.6, 0.3, false);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    add(door, new THREE.OctahedronGeometry(0.3, 0), veinP, Math.cos(a) * 3.3, 3.6 + Math.sin(a) * 3.3, 0.3, false);
-  }
-  const sign = makeSign([
-    { text: '🔮 FUSION 🔮', size: 0.3, color: '#e1bee7' },
-    { text: 'The ice seal is still frozen...', size: 0.13 },
-    { text: 'COMING SOON', size: 0.22, color: '#80d8ff' },
-  ], 5, 2.2, THEMES.ice);
-  sign.position.set(0, 1.2, 0.5);
-  door.add(sign);
-  const label = makeLabel([{ text: '🧊 Secret Ice Chamber', color: '#b3e5fc' }], 1.3);
-  label.position.set(0, 8.6, 0.5);
-  door.add(label);
-  const floaters = Array.from({ length: 5 }, (_, i) => {
-    const m = add(view, new THREE.OctahedronGeometry(0.4, 0), i % 2 ? vein : veinP, ccx, 3, z0, false);
-    return { m, a: (i / 5) * Math.PI * 2 };
-  });
 
   // ---- 冰磚：一大嚿半透明冰，入面有藍光（隱約見到後面有嘢）----
   const startZ = z0;
@@ -179,24 +122,20 @@ export function createTundraSecret(scene, { popup, announce, play }) {
         state.tundraTunnelOpen = true;
         save();
       }
-      // 動畫
-      runes.forEach((m, i) => (m.rotation.z = t * (i % 2 ? -0.3 : 0.45)));
-      runeMat.opacity = 0.45 + Math.sin(t * 2) * 0.15;
-      seal.rotation.z = t * 0.4;
-      sealRing.rotation.z = -t * 0.25;
-      sealMat.emissiveIntensity = 1.0 + Math.sin(t * 2.5) * 0.4;
-      vein.emissiveIntensity = 1.6 + Math.sin(t * 3) * 0.5;
-      floaters.forEach((f, i) => f.m.position.set(ccx + Math.cos(f.a + t * 0.6) * 3.2, 2.6 + Math.sin(t * 1.5 + i) * 0.5, z0 + Math.sin(f.a + t * 0.6) * 3.2));
+      chamber.update(t);
     },
     // 🔐 控制面板（Issue #25）：即刻開／閂隧道
     setOpen(open) {
       offset = open ? SLIDE : 0;
       place();
     },
-    // 行近封住嘅門：提示
+    // 🧬 Fusion 祭壇（fusionAltar.js 用：動畫、位置）
+    chamber,
+    // 企喺祭壇前面：撳 E 開 Fusion 面板（onAltar 由 main.js 俾）
     interaction(pos) {
       if (!tundraSecret.open) return null;
-      if (Math.hypot(pos.x - (C.minX + 2), pos.z - z0) < 4) return { prompt: '🔒 The ice seal is frozen shut... 🔮 FUSION is coming soon!' };
+      const u = FUSION_ALTAR.use;
+      if (Math.hypot(pos.x - u.x, pos.z - u.z) < u.r || Math.hypot(pos.x - FUSION_ALTAR.x, pos.z - FUSION_ALTAR.z) < 5.5) return { prompt: '<kbd>E</kbd> 🧬 Use the FUSION ALTAR', action: () => onAltar?.() };
       return null;
     },
   };
