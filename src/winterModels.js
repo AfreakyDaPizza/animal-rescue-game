@@ -259,13 +259,27 @@ function santa() {
   const tip = add(g, rbox(0.3, 0.3, 0.3, 0.25), red, 0, 2.02, 0.2);
   tip.rotation.x = 0.6;
   add(g, sphere(0.13, 10, 8), fur, 0, 1.98, 0.42);
-  // 手（向前拉韁繩）
-  for (const s of [-1, 1]) {
-    const arm = add(g, rbox(0.24, 0.24, 0.6, 0.3), red, s * 0.55, 0.9, -0.25);
+  // 左手（向前拉韁繩）
+  {
+    const arm = add(g, rbox(0.24, 0.24, 0.6, 0.3), red, -0.55, 0.9, -0.25);
     arm.rotation.x = 0.3;
-    add(g, box(0.26, 0.1, 0.1), fur, s * 0.55, 0.82, -0.52, false);
-    add(g, rbox(0.2, 0.2, 0.2, 0.3), black, s * 0.5, 0.78, -0.62);
+    add(g, box(0.26, 0.1, 0.1), fur, -0.55, 0.82, -0.52, false);
+    add(g, rbox(0.2, 0.2, 0.2, 0.3), black, -0.5, 0.78, -0.62);
   }
+  // 右手：會郁（拋禮物、揮手）→ 膊頭做轉軸；手掌位 userData.hand
+  const sh = new THREE.Group();
+  sh.position.set(0.55, 1.12, -0.05);
+  g.add(sh);
+  const up = add(sh, rbox(0.24, 0.62, 0.24, 0.3), red, 0, -0.28, 0);
+  up.rotation.x = 0;
+  add(sh, box(0.28, 0.1, 0.28), fur, 0, -0.56, 0, false);
+  add(sh, rbox(0.22, 0.22, 0.22, 0.3), black, 0, -0.7, 0);
+  const hand = new THREE.Object3D();
+  hand.position.set(0, -0.72, 0);
+  sh.add(hand);
+  sh.rotation.x = 0.9; // 平時：手搭喺前面（正數 = 向前）
+  g.userData.arm = sh;
+  g.userData.hand = hand;
   g.userData.arms = true;
   return g;
 }
@@ -346,7 +360,7 @@ export function buildSleigh() {
   for (let k = 0; k < 6; k++) add(root, sphere(0.07, 8, 6), gold, (k % 2 ? 0.3 : -0.3), 1.25, -2.0 - k * 0.9, false);
 
   for (const d of deer) mergeStatic(d, new Set([...d.userData.legs, d.userData.head]));
-  mergeStatic(s);
+  mergeStatic(s, new Set([s.userData.arm]));
   mergeStatic(sleigh, new Set([s]));
   mergeStatic(root, new Set([sleigh, ...deer]));
   root.userData.deer = deer;
@@ -369,6 +383,30 @@ export function buildSleigh() {
     sleigh.position.y = Math.sin(time * 2.2) * 0.12;
     sleigh.rotation.z = Math.sin(time * 1.3) * 0.04;
     s.rotation.y = Math.sin(time * 0.8) * 0.15; // Santa 左望右望
+  };
+  // 🛷 停喺地上休息（Santa 坐喺雪橇度）：鹿企定、間中低頭食草／擰頭；Santa 間中揮手
+  root.userData.rest = (time) => {
+    deer.forEach((d, i) => {
+      const t = time + d.userData.phase * 3;
+      for (const l of d.userData.legs) l.rotation.x = 0;
+      d.position.y = 0;
+      d.rotation.x = 0;
+      const graze = Math.max(0, Math.sin(t * 0.35 + i)) ** 6; // 間中低頭
+      d.userData.head.rotation.x = 0.1 + graze * 0.9 + Math.sin(t * 1.3) * 0.04;
+      d.userData.head.rotation.y = Math.sin(t * 0.5 + i) * 0.25 * (1 - graze);
+    });
+    sleigh.position.y = 0;
+    sleigh.rotation.z = 0;
+    s.rotation.y = Math.sin(time * 0.5) * 0.3;
+    const wave = Math.max(0, Math.sin(time * 0.6)) ** 3;
+    s.userData.arm.rotation.x = 0.9 + wave * 1.9;
+    s.userData.arm.rotation.z = wave * (0.35 + Math.sin(time * 9) * 0.25);
+  };
+  // 🎁 拋禮物：k = 0 → 1（舉手向後 → 向前向上拋）
+  root.userData.throwPose = (k) => {
+    const L = THREE.MathUtils.lerp;
+    s.userData.arm.rotation.x = k < 0.35 ? L(0.9, -0.8, k / 0.35) : k < 0.6 ? L(-0.8, 2.6, (k - 0.35) / 0.25) : L(2.6, 0.9, (k - 0.6) / 0.4);
+    s.userData.arm.rotation.z = k < 0.6 ? 0.3 * Math.sin((k / 0.6) * Math.PI) : 0;
   };
   return root;
 }
@@ -456,6 +494,12 @@ function carriage(parent, z0, color, wheels, lights) {
     add(g, box(0.14, 0.16, L), M(0x1e6b35, { roughness: 0.9 }), s * 1.2, 2.72, L / 2, false);
     for (let k = 0; k < 9; k++) lights.push([g, s * 1.25, 2.66, 0.3 + k * ((L - 0.6) / 8)]);
   }
+  // 拐杖糖角柱（四個角，紅白間條）+ 紅白波浪簷
+  const cr = M(0xe53935, { roughness: 0.45 });
+  const cw = M(0xfafafa, { roughness: 0.45 });
+  for (const sx of [-1, 1])
+    for (const zz of [0.12, L - 0.12]) for (let k = 0; k < 8; k++) add(g, box(0.14, 0.22, 0.14), k % 2 ? cw : cr, sx * 1.1, 1.0 + k * 0.22 + 0.11, zz, false);
+  for (const sx of [-1, 1]) for (let k = 0; k < Math.floor(L / 0.32); k++) add(g, rbox(0.05, 0.22, 0.3, 0.45), k % 2 ? cw : cr, sx * 1.27, 2.78, 0.16 + k * 0.32, false);
   // 兩頭：花環
   wreath(g, 0, 1.95, L + 0.02, 0.38, PI);
   // 轆
@@ -506,9 +550,24 @@ export function buildHollyTrain() {
   add(E, sphere(0.38, 12, 8), gold, 0, 2.95, 2.3);
   add(E, cyl(0.2, 0.28, 0.35, 10), gold, 0, 3.0, 3.2);
   // 排障器（金色楔形）
-  const cc = add(E, box(2.0, 0.6, 0.8), gold, 0, 0.62, -0.2);
+  const cc = add(E, box(2.0, 0.6, 0.8), red, 0, 0.62, -0.2);
   cc.rotation.x = 0.55;
-  for (let k = -3; k <= 3; k++) add(E, box(0.08, 0.55, 0.08), black, k * 0.27, 0.62, -0.22, false).rotation.x = 0.55;
+  for (let k = -3; k <= 3; k++) add(E, box(0.08, 0.62, 0.1), gold, k * 0.27, 0.64, -0.25, false).rotation.x = 0.55;
+  // 鍋爐前面金星（發光）
+  {
+    const st = new THREE.Shape();
+    for (let i = 0; i <= 10; i++) {
+      const a = PI / 2 + (i * PI) / 5;
+      const r = i % 2 ? 0.2 : 0.46;
+      if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const sg = new THREE.ExtrudeGeometry(st, { depth: 0.08, bevelEnabled: false });
+    const star = add(E, sg, GLOW(0xffd54f, 1.4), 0, 2.85, 0.05, false);
+    star.rotation.y = PI;
+  }
+  // 司機室角柱：拐杖糖間條
+  for (const sx of [-1, 1]) for (const zz of [3.95, 6.05]) for (let k = 0; k < 9; k++) add(E, box(0.14, 0.22, 0.14), k % 2 ? M(0xfafafa) : M(0xe53935), sx * 1.16, 1.1 + k * 0.22 + 0.11, zz, false);
   // 司機室（綠 + 金邊 + 紅頂鋪雪）
   add(E, rbox(2.3, 2.2, 2.1, 0.06), green, 0, 2.05, 5.0);
   add(E, box(2.36, 0.12, 2.16), gold, 0, 1.0, 5.0, false);
@@ -535,37 +594,74 @@ export function buildHollyTrain() {
   wheelSet(E, 1.0, 1.2, 0.55, wheels);
   wheelSet(E, 1.0, 2.6, 0.55, wheels);
   wheelSet(E, 1.0, 4.9, 0.45, wheels);
-  // 活塞桿（金）
-  for (const s of [-1, 1]) add(E, box(0.06, 0.1, 3.9), gold, s * 1.12, 0.7, 3.0, false);
+  // 連桿（金，跟住大轆轉：animate 入面郁）
+  const rods = [-1, 1].map((s) => {
+    const r = new THREE.Group();
+    E.add(r);
+    add(r, box(0.07, 0.11, 1.55), gold, s * 1.13, 0, 1.9, false);
+    add(r, sphere(0.08, 6, 5), gold, s * 1.13, 0, 1.2, false);
+    add(r, sphere(0.08, 6, 5), gold, s * 1.13, 0, 2.6, false);
+    return r;
+  });
+  for (const s of [-1, 1]) add(E, cyl(0.22, 0.22, 0.8, 10), black, s * 0.85, 0.75, 0.55, false).rotation.x = PI / 2; // 汽缸
   add(E, box(0.3, 0.2, 0.6), M(0x333333), 0, 0.75, 6.25, false);
   // ---- 兩卡車廂 ----
-  let z = 6.5;
+  // ---- 煤水車（綠 + 金邊，裝滿煤 + 禮物）----
+  let z = 6.55;
+  {
+    const T = new THREE.Group();
+    T.position.z = z;
+    root.add(T);
+    add(T, box(2.3, 0.3, 3.0), black, 0, 0.72, 1.5);
+    add(T, rbox(2.2, 1.3, 2.9, 0.06), green, 0, 1.55, 1.5);
+    add(T, box(2.26, 0.12, 2.96), gold, 0, 2.2, 1.5, false);
+    add(T, box(2.26, 0.1, 2.96), gold, 0, 0.95, 1.5, false);
+    for (let i = 0; i < 9; i++) add(T, new THREE.DodecahedronGeometry(0.32, 0), M(0x222222, { flatShading: true, roughness: 0.9 }), -0.7 + (i % 3) * 0.7, 2.25, 0.6 + Math.floor(i / 3) * 0.8);
+    add(T, rbox(1.9, 0.18, 2.5, 0.5), SNOW(), 0, 2.48, 1.5, false);
+    [[0.5, 2.55, 0.8, 1, 0.55], [-0.45, 2.6, 2.1, 4, 0.6], [0.35, 2.6, 2.3, 6, 0.45]].forEach(([x, y, zz, i, sc]) => {
+      const p = buildPresent(i, sc);
+      p.position.set(x, y, zz);
+      p.rotation.y = i;
+      T.add(p);
+    });
+    for (const sx of [-1, 1]) holly(T, sx * 1.12, 1.6, 1.5, 1.6);
+    wheelSet(T, 0.95, 0.75, 0.42, wheels);
+    wheelSet(T, 0.95, 2.25, 0.42, wheels);
+    add(T, box(0.3, 0.2, 0.5), M(0x333333), 0, 0.75, 3.2, false);
+    z += 3.45;
+  }
+  // ---- 三卡車廂（綠、紅、綠）----
   z += carriage(root, z, 0x1b6e3a, wheels, lights) + 0.5;
-  z += carriage(root, z, 0xb71c1c, wheels, lights);
-  // 屋簷彩燈（instanced：4 隻顏色輪住）
+  z += carriage(root, z, 0xb71c1c, wheels, lights) + 0.5;
+  z += carriage(root, z, 0x14532d, wheels, lights);
+  // 屋簷彩燈（instanced：4 隻顏色輪住；每卡車自己一套，咁每卡車可以自己轉彎）
   const cols = [0xff1744, 0xffd600, 0x00e676, 0x2979ff];
   const bulbGeo = sphere(0.07, 6, 4);
-  const per = cols.map(() => []);
-  lights.forEach((l, i) => per[i % 4].push(l));
-  const bulbMats = [];
-  root.updateMatrixWorld(true);
-  cols.forEach((c, ci) => {
-    const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2 });
-    bulbMats.push(m);
-    const im = new THREE.InstancedMesh(bulbGeo, m, per[ci].length);
-    const mx = new THREE.Matrix4();
-    per[ci].forEach(([g, x, y, zz], k) => {
-      mx.makeTranslation(x, y, zz + g.position.z);
-      im.setMatrixAt(k, mx);
-    });
-    root.add(im);
+  const bulbMats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2 }));
+  const byCar = new Map();
+  lights.forEach((l, i) => {
+    if (!byCar.has(l[0])) byCar.set(l[0], cols.map(() => []));
+    byCar.get(l[0])[i % 4].push(l);
   });
-  mergeStatic(root, new Set(wheels));
+  const mx = new THREE.Matrix4();
+  for (const [g, per] of byCar)
+    per.forEach((list, ci) => {
+      const im = new THREE.InstancedMesh(bulbGeo, bulbMats[ci], list.length);
+      list.forEach(([, x, y, zz], k) => im.setMatrixAt(k, mx.makeTranslation(x, y, zz)));
+      g.add(im);
+    });
+  // 每卡車（車頭、煤水車、車廂）各自焊埋 → userData.cars：小遊戲用嚟逐卡跟住彎路擺
+  const cars = root.children.filter((c) => c.isGroup);
+  const skip = new Set([...wheels, ...rods]);
+  for (const c of cars) mergeStatic(c, skip);
+  root.userData.cars = cars.map((c, i) => ({ g: c, front: c.position.z, len: i === 0 ? 6.3 : c === cars[1] ? 3.2 : 5.0 }));
   root.userData.length = z;
   root.userData.chimney = new THREE.Vector3(0, 4.2, 1.0);
   root.userData.wheels = wheels;
   root.userData.animate = (time, speed = 0) => {
     for (const w of wheels) w.rotation.x -= speed * 0.016 / 0.5;
+    const ang = wheels[0].rotation.x;
+    rods.forEach((r) => r.position.set(0, 0.55 + Math.cos(ang) * 0.24, Math.sin(ang) * 0.24));
     bulbMats.forEach((m, i) => (m.emissiveIntensity = 1.4 + Math.max(0, Math.sin(time * 2.2 + i * 1.6)) * 1.6));
   };
   return root;

@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball, slab, BLACK } from './modelKit.js';
+import { XMAS_TRACK_MODELS } from './winterPets2.js'; // 🎅 Santa's Track 4 隻新寵物
 
 const PI = Math.PI;
 const glowMat = (color, k = 1.2, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3, ...extra });
@@ -1032,6 +1033,7 @@ export const WINTER_MODELS = {
   Mystaroo: buildMystaroo,
   'Frost Leopardess': buildFrostLeopardess,
   'The Golden Tyrant': buildGoldenTyrant,
+  ...XMAS_TRACK_MODELS,
 };
 
 // ======================== 👑 Royal Chest ========================

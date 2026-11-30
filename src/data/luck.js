@@ -18,6 +18,7 @@ export const TRAILS = [
   { id: 'snowflake', name: 'Snowflake Trail', luck: 12, cost: 0, event: true, where: '❄️ Seasonal Shop (200 🌸)', colors: ['#ffffff', '#e1f5fe', '#81d4fa', '#ffffff'], stars: true },
   { id: 'blizzard', name: 'Blizzard Luck Trail', luck: 20, cost: 0, event: true, where: '❄️ Seasonal Shop (600 🌸)', colors: ['#e3f2fd', '#4fc3f7', '#0288d1', '#e1f5fe', '#ffffff'], stars: true },
   { id: 'candycane', name: 'Candy Cane Trail', luck: 10, cost: 0, event: true, where: '🎄 Christmas Calendar (Dec 25)', colors: ['#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#00c853'], stars: true },
+  { id: 'frosty', name: 'Frosty Trail', luck: 6, cost: 0, event: true, where: '🚂 Holly Train village shops', colors: ['#ffffff', '#b3e5fc', '#4fc3f7', '#ffffff', '#81d4fa'], stars: true }, // 🎄 Issue #25：火車小遊戲村莊有得換
 ];
 
 export const findTrail = (id) => TRAILS.find((t) => t.id === id) || null;

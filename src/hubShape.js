@@ -55,4 +55,6 @@ export const HW_PORTAL_SPOT = { x: 0, z: 44 };
 // 2026-11-29 小朋友：棵樹搬去好啲嘅位 → Safety Zoo 南面條大路中間嘅 🎄 Christmas Plaza（由出世點望過地塊閘口就見到）
 export const WINTER_TREE = { x: 0, z: 47.5, r: 4.6, h: 15.5, plazaR: 8.6 }; // r = 樹腳最闊半徑，h = 連星幾高，plazaR = 圓形廣場半徑
 export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, boardZ: 31 }; // 月台 x 28.4–31.2；車站細屋喺月台南面；上車位 (platformX, boardZ)
-export const PARADE_PATH = { cx: 0, cz: 26, r: 24, y: 15 }; // 🎅 Santa 雪橇喺 Hub 上面兜圈
+export const PARADE_PATH = { cx: 0, cz: 24, r: 16, y: 10.5 }; // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
+// 🛷 Santa 冇 Parade 嗰陣喺度休息（雪橇 + 鹿，車頭向 -z）；撳 E 同佢講嘢 → 🎄 Santa's Track
+export const SANTA_REST = { x: 19.2, z: 29.5 }; // 雪橇中心；鹿喺前面（-z）去到 z ≈ 22

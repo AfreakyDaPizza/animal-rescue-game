@@ -36,13 +36,17 @@ export function pivot(parent, x = 0, y = 0, z = 0) {
 }
 
 // 可愛大眼：眼白 + 黑眼珠 + 白色反光點（貼喺 head 前面 z）
+// Issue #25 polish（「make the pets look excellent」）：以前係扁平四方塊（遠睇似貼紙）→ 而家係微微凸出嚟嘅橢圓眼：
+// 眼白有少少光澤、眼珠圓、兩粒反光（一大一細，微微發亮），似 animals20v3 嗰種水汪汪大眼；位置同大細同以前一樣
+const SHINE = { emissive: 0xffffff, emissiveIntensity: 0.45 };
 export function cuteEyes(head, dx, y, z, size = 0.12, { pupil = BLACK, iris = null, white = 0xffffff } = {}) {
   for (const s of [-1, 1]) {
     const x = s * dx;
-    box(head, size * 1.05, size * 1.2, 0.03, white, x, y, z, 0.35);
-    if (iris) box(head, size * 0.78, size * 0.9, 0.03, iris, x - s * size * 0.06, y - size * 0.08, z - 0.012, 0.4);
-    box(head, size * 0.52, size * 0.65, 0.03, pupil, x - s * size * 0.08, y - size * 0.1, z - 0.02, 0.4);
-    box(head, size * 0.22, size * 0.22, 0.02, 0xffffff, x + s * size * 0.12, y + size * 0.2, z - 0.035, 0.4);
+    ball(head, size * 0.56, size * 0.64, 0.022, white, x, y, z + 0.004, { roughness: 0.25 });
+    if (iris) ball(head, size * 0.41, size * 0.47, 0.018, iris, x - s * size * 0.06, y - size * 0.08, z - 0.008, { roughness: 0.3 });
+    ball(head, size * 0.28, size * 0.34, 0.016, pupil, x - s * size * 0.08, y - size * 0.1, z - (iris ? 0.016 : 0.01), { roughness: 0.2 });
+    ball(head, size * 0.12, size * 0.12, 0.01, 0xffffff, x + s * size * 0.1, y + size * 0.16, z - 0.026, SHINE);
+    ball(head, size * 0.06, size * 0.06, 0.008, 0xffffff, x - s * size * 0.2, y - size * 0.28, z - 0.024, SHINE);
   }
 }
 

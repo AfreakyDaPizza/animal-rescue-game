@@ -378,7 +378,7 @@ src/data/questions.js ← 野生動物問題
 - 繁殖機時間 `REPRODUCE_SECONDS[10] = 2400`；圖鑑：新品種 +$8M、集齊 +$250M；同時 3 隻野生（`TUNDRA_WILD_COUNT`）。
 - 🐲 Glaciernorath：冰碎轉圈、雪花漩渦、腳下結冰光圈 + 冰刺、冷霧；大約每 12 秒抬頭吼一聲（冰碎爆出嚟 + `glacierRoar` 聲，淨係喺你 40 米內先出聲，3 秒內唔會再吼）。
 - 🧊 障礙物（`src/hazards.js`）：**由天跌落嚟嘅大冰柱**（地上個影越嚟越大 → 跌 → 碎）、**地下彈出嚟嘅冰刺**（震幾下先彈）、碌緊嘅大雪球、暴風雪。冰柱喺半空／冰刺縮咗嗰陣撞唔到（`h.armed`）。
-- 🕵️ 秘密（`src/tundraSecret.js`）：左邊石崖前面有一大嚿冰磚（「Push it!」），企喺佢北邊頂住佢行 → 冰磚滑開 → 秘密冰隧道 → 盡頭一間圓形冰房：封住嘅發光冰門 +「🔮 FUSION — COMING SOON」牌。推開咗記喺 `state.tundraTunnelOpen`。**之後**要喺呢度做 Fusion（等小朋友講）。
+- 🕵️ 秘密（`src/tundraSecret.js`）：左邊石崖前面有一大嚿冰磚（「Push it!」），企喺佢北邊頂住佢行 → 冰磚滑開 → 秘密冰隧道 → 盡頭一間圓形冰房：封住嘅發光冰門 +「🔮 FUSION — COMING SOON」牌。推開咗記喺 `state.tundraTunnelOpen`。Fusion 已經做咗（見下面「Issue #25：🧬 FUSION」）。
 - ❓ 問答：加咗 39 條雪原／極地動物／保育題（`biome: 7`）。Dragon's Lair 問答而家識將寵物號碼（10）轉返地圖號碼；Halloween 寵物以前會搵唔到 Boss（`BOSSES[7]` undefined），而家用最後一個 Boss 嘅 IQ。
 - ❄️ 載入畫面同開始畫面：`winter` 主題（小朋友話第一版「very ugly」→ 重做）：星空 + 月光、北極光、三層雪山（雪頂、雪松）、山脊上 Glaciernorath 剪影（眼發藍光）、前面雪地、三層落雪；張卡係磨砂冰（頂鋪雪、底吊冰柱）、冰藍漸變標題、冰條進度條。**睇日期**：11 月 20 號至 12 月 31 號自動用（`isWinterSeason`／`WINTER_START_DAY` 喺 `balance.js`，`index.html` 開頭一段 script 同一樣），1 月 1 號自動變返綠色 nature。
 - 💧 瀑布動畫：中間流緊嘅水（貼圖向下捲）、兩邊發光結冰邊、底下水花霧、水潭漣漪、冰塵（冇 PointLight）。
@@ -386,6 +386,19 @@ src/data/questions.js ← 野生動物問題
 - 開關：`TUNDRA_ON`（`balance.js`）= false 就收埋雪原（王國後牆照拆咗、但雪原唔見；寵物照留）。
 - 測試：`game.tundra.go()`（直接去雪原）、`game.tundra.spawn('Glaciernorath')`、`game.tundra.secret`；控制面板 Teleport「8. Winter Tundra」。
 - 要小朋友答：每隻寵物每秒賺幾多（上面係我哋揀）；Fusion 喺秘密房入面點玩；雪原 Boss 追到王國閘門為止 OK 嗎。
+
+### Issue #25：🧬 FUSION（2026-11-29）
+- 小朋友：秘密冰隧道盡頭間房「make it A LOT BIGGER」+ 封住嘅門變 Fusion；**1 隻 ❄️ Glaciernorath + 1 隻 🐋 Royal Skywhale → 🦖 XENOARCH REX**（霸王龍 + 世界鯨），要勁過 🌌 Cosmic Arcadragon。
+- 🏔️ **大洞**（`src/fusionChamber.js`；`TUNDRA_CHAMBER` 喺 `src/world.js`：以前 19 × 18 米 → **61 × 52 米橢圓形**，行唔出洞壁 `inTundraChamber`）：高 27 米圓頂（吊滿冰柱 + 發光水晶 + 青苔藤）、8 條由地頂到天花嘅大冰柱（入面發光、底有青苔）、牆邊大水晶叢（冰藍／紫／綠）、青苔地 + 發光菇、天花光柱、飄浮雪粒 + 綠色孢子、入口去祭壇條路有發光水晶帶路。外面成個洞包喺一座雪山入面（`farMountains` 左邊嗰幾座讓位；雪山半徑 60，唔會伸出雪原）。
+- 🧬 **FUSION ALTAR**（洞西邊，`FUSION_ALTAR`）：三級石台（每級 0.4 米，行得上）、後面企起一個大光環（冰 + 青苔石框，入面兩層反方向轉嘅冰藍／青苔綠漩渦）、兩個石座：北 ❄️ 冰座（Glaciernorath）、南 🐋 青苔 + 金座（Royal Skywhale），地上兩條發光線駁去中間。企喺祭壇前面撳 **E**。舊「FUSION — COMING SOON」牌已經拆咗。
+- 🎛️ **面板**（`src/fusionAltar.js`，`extraPanels.fusion`）：食譜圖（未溶過 = 黑影 ???）、兩欄列出你有嘅 Glaciernorath／Royal Skywhale（自動揀最好嗰隻，撳卡換）、會保留乜 → 🧬 FUSE! → 問兩次（第二次個掣 1.5 秒先撳得）。冇嗰隻寵物就話去邊度救。
+- ⚖️ **公平規則**（小朋友未講，我哋揀）：變異 = 保留錢倍數大啲嗰隻嘅變異（唔會疊埋兩隻，太勁）；GIANT／TINY = 保留大啲嗰個；🐎 Ridable 其中一隻有就保留；其中一隻喺 Safety Zoo → Rex 直接放返入 Safety Zoo。
+- 💰 **數值**（`src/data/fusion.js`）：Xenoarch Rex **Eternal**、每隻自己抽 **$1.5B–$2B/秒**（`XENOARCH_MONEY`，同 Arcadragon 一樣唔跟重量、溶出嚟嗰陣抽完就唔變）= Cosmic Arcadragon（$500M–$1B）最多嘅 1.5–2 倍。12,000–20,000 kg，`biome: 10`（Index 新品種 +$8M）。遊戲冇「自訂稀有度」（`rarityInfo` 唔識嘅名會當 Common），所以稀有度用 Eternal，面板／Index 寫明 🌟 FUSION pet。
+- 🦖 **模型**（`src/xenoarchRex.js`，`S = 2.4`，大約 14.6 米高，大過 Glaciernorath）：霸王龍骨架（行路同 Glaciernorath 一樣）、成身菱形鱗片（上面幾行結霜冰藍，焊埋減 draw call）、三塊鯨魚背鰭（半透明 + 發光鰭骨）、兩隻座頭鯨胸鰭（前邊一粒粒凸起）、尾尾係兩瓣鯨魚尾鰭（上下拍）、喉同肚有藍鯨坑紋、白色嘴唇、額頭隆起 + 噴氣孔（每 7 秒噴雪霧）、**紫色發光眼**（白熱直瞳孔）、背上長滿青苔 + 冰晶 + 細雪松（世界鯨背上嘅細世界）、身邊 **5 個浮島**圍住轉（上面青苔草 + 細樹 + 冰晶 + 發光菇，下面石 + 冰柱）。每 12 秒吼一次（下顎向下：`rotation.x` 用負數）；聲同 Glaciernorath 共用（`roarNow` 喺 `tundraPets.js`）。
+- 🎬 **Fusion 動畫**（喺個洞入面，`playMovie`，撳任何掣跳過）：兩隻寵物由你身邊飛去石座 → 石座光柱 + 冰藍／青苔綠能量螺旋飛去光環 → 兩隻升起、轉住縮細、撞埋一齊（越嚟越震）→ 白光大爆 → Xenoarch Rex 喺祭壇彈出嚟 + 衝擊波 → 吼 → 大字「🧬 XENOARCH REX!」+ $/秒。完咗返返原位。
+- 📖 Index ✨ Special Pets 加「🧬 Fusion」組；控制面板 Pets 加「🧬 Fusion」組（俾得 Xenoarch Rex）；控制面板 Teleport「🔮 Secret Ice Chamber」而家去大洞入口。
+- 測試：`game.fusion.go()`（去祭壇）、`game.fusion.give('fire', 'eclipse')`（俾你兩隻）、`game.fusion.open()`、`game.fusion.fuse()`（唔問直接溶 + 播片）。
+- 要小朋友答：$1.5B–$2B OK 嗎？保留「最好嘅變異」呢個規則 OK 嗎？想唔想之後有更多 Fusion 食譜？
 
 ### Issue #25 續：新 Stats／Index、Reset Progress、Hide Mutations、每個地方唔同音樂（2026-11-29）
 - 小朋友：「Stats UI 同 Index UI very ugly」、「首歌 soo annoying」。
@@ -486,3 +499,71 @@ src/data/questions.js ← 野生動物問題
   | 🎁 Present | 聖誕綠（配紅絲帶） | 星 |
   - 疊咗幾種變異：顏色每 2 秒輪住轉。做法：寵物每件零件換一份「加咗 shader」嘅物料副本（cache 共用，唔加 draw call、唔加燈）；原本物料記喺 `mesh.userData.mutOrig`。寵物自己郁物料（皮膚彩虹、發光）會每格抄去副本（`syncSkin`，淨係近嘅寵物）。
   - ⚙️ Hide Mutations 照用：收埋特效時連顏色都變返原本（`showEntry` → `applySkin`）。Index 3D 睇圖／變異動畫（`force`）照顯示。
+- 🐾 **寵物靚啲**（「make the pets look excellent」；影晒 50 隻普通動物嘅格仔，頭 20 隻 `animals20v3.js` 已經係第三版，冇大問題）：
+  - 👀 **眼**（`modelKit.js` `cuteEyes`，好多舊款寵物 + 雪原／冬天／王國／Fuse／牧場寵物都用）：以前係扁平四方塊（遠睇似貼紙）→ 而家微微凸出嚟嘅橢圓眼、圓眼珠、一大一細兩粒微微發亮嘅反光，位置大細唔變。
+  - 🐯 Sumatran Tiger：黑間條以前係貼喺身邊嘅直條，喺轉角凸咗出嚟（似梳）→ 而家係包住成個身嘅圓角黑圈（`wrapBand`，`animals30.js`）。
+  - 🦏 Javan Rhino：皮摺以前係幾條獨立柱 + 背上一塊浮起嘅板（似疊積木）→ 包住身嘅深色皮摺圈 + 順滑膊頭隆起。
+  - 🦧 兩隻猩猩 + 大猩猩、🐒 Golden Snub-nosed Monkey：面同嘴以前係四方板 → 圓面、圓嘴（猴仔藍面、朝天鼻、粉紅嘴唇都圓咗）。
+### Issue #25 第 2 階段：❄️ Season Pass + Seasonal Shop（2026-11-29）
+- 開關：同 Winter Event 一齊（`SEASON_ON` = `WINTER_EVENT_ON`；11 月 29 號起）。數值全部喺 `src/data/seasonPass.js`；進度 `src/seasonXp.js`（`state.seasonPass`）；UI `src/seasonPass.js`。
+- 🎛️ 打開：右邊 🐾／⏱️ 嗰行頂多咗一粒會郁嘅 ❄️ **PASS** 掣（紅點 = 有嘢領）、**J** 掣、頂部 📜 掣（季節開緊 = 開 Season Pass；舊 Daily Quests 搬咗入 Challenges）。面板 3 個分頁：🎫 Pass、📋 Challenges、🛒 Seasonal Shop；北極光標題 + 落雪、tier 卡彈出動畫、可以領嘅發金光。
+- ⭐ **Season XP**（`SEASON_XP`）：救動物 +20、答啱題 +5、繁殖機出寵物 +10、Parade 禮物 +8、Holly Train 到 Holly Village +40（未到 +15）、月曆 +50、開寶箱 +10、完成 Challenge +100。**每 tier 300 XP**，30 tiers（9,000 XP，大約玩 8–10 日）。
+- 🎫 **Pass 獎品**（`PASS_TIERS`，全部免費）：1 🌸25 · 2 🍭150 · 3 ⚡Speed 15 分 · 4 🌸30 · 5 🧟 Zombified Chest ×2 · 6 🍭250 · 7 💰Money 20 分 · 8 🌸40 · 9 🔥 Fire Shard · **10** ☄️ Meteoric Chest ×2 · 11 🌸50 · 12 🧠IQ 30 分 · 13 🔮 Halloween Shard · 14 🍭400 · 15 😈 Demonic Chest ×2 + 🌸50 · 16 🌸60 · 17 ⏳ Time Shard · 18 🌟全部 boost 20 分 · 19 👑 Royal Chest ×5 · **20** 🌑 Eclipse Shard + 🌸75 · 21 🍭600 · 22 🌸80 · 23 🤠 Tame Shard · 24 🌟全部 boost 30 分 · 25 ☄️ Meteoric Shard + 🌸100 · 26 👑 ×10 · 27 🌸100 · 28 😈 Demonic Shard · 29 👽 Alien Shard + 🍭1,000 · **30** 🌌 Astral Reroll + 🌸150。（Pass 一共俾 680 🌸）
+- 📋 **Challenges**（每日午夜換）：舊 3 個 Daily Quests（🎟️ Skin Tokens 照俾 + ⭐100）+ 2 個 ❄️ Winter Challenges（🌸10 + ⭐100）：開 N 份 Parade 禮物、坐 Holly Train 到終點、開當日月曆（12 月先有）、開 N 個寶箱、喺雪原救 N 隻、救 N 隻。
+- 🛒 **Seasonal Shop**（🌸 Snowy Petals，每季最多 2,000 → 唔夠買晒，要揀）：
+  | 貨品 | 🌸 | | 貨品 | 🌸 |
+  |---|---|---|---|---|
+  | 👑 Royal Chest | 3 | | 🧊 Frozen Shard（🧊 FROZEN ×6） | 150 |
+  | ☕ Hot Cocoa Boost（2x 錢 10 分鐘） | 25 | | ❄️ Snowflake Trail（Luck x12） | 200 |
+  | ⛄ Snowball Speed Boost（1.5x 10 分鐘）🆕 | 15 | | ⛄ Snowman Ranger | 300 |
+  | 🎁 Golden Present 🆕 | 40 | | 🏃 Frozen Treadmill skin（跑步機 + 學生桌冰樣，可開關） | 350 |
+  | 🐧 Penguin Chick（Rare，淨係呢度有） | 50 | | 🌌 Aurora Plot skin（冰地 + 北極光，可開關） | 400 |
+  | 💎 Old Shard Pack（隨機舊 Shard）🆕 | 80 | | 🦴 Tundra Boss Skin（雪地原始人） | 500 |
+  | 🏔️ Tundra Shard（🏔️ TUNDRA 雪毛 ×4） | 100 | | 🌨️ Blizzard Luck Trail（Luck x20） | 600 |
+  | 🦊 Arctic Fox Kit（Epic）🆕 | 120 | | 🐙 **Luminous Cthulhu**（Eternal，你最勁寵物 ×1.5） | 1,000 |
+  🆕 = 小朋友話「even more」我哋加嘅 4 樣。Golden Present：🍭80–200 25%、👑 ×2 25%、全部 boost 20 分 18%、🎁 Present Shard 17%、🦌 Festive Reindeer 8%、舊 Shard 7%。
+- 🧊 新變異：**TUNDRA** ×4（`TUNDRA_MUTATION_MONEY`）、**FROZEN** ×6（`FROZEN_MONEY`）—— 之前冇 frozen 變異，新整；樣喺 `fireAura.js`。🐙 Luminous Cthulhu 同 🐉 Luminous God Dragon 計「最勁寵物」嗰陣唔計對方（唔會無限循環）。
+- 🔐 控制面板 🎉 Events →「❄️ Season Pass」：+XP、跳去 Tier 0/10/20/30、+🌸、開 Pass、重設 Pass。Console：`game.season.open('shop')`。
+### Issue #25 第 3 階段 v2：Winter Event 改良（2026-11-29 小朋友睇完要求，branch `winter2`）
+上面 🚂 Mini Shop（`TRAIN_SHOP`）、閃 12 排就到站（`TRAIN_DODGE_GOAL`）已經冇咗，換咗做下面嘅無限火車 + 村莊交易。
+- 🎄 **大聖誕樹搬位**：由 Catch & Tame 區搬去 Safety Zoo 南面條大路中間嘅 **Christmas Plaza**（`WINTER_TREE` = x 0、z 47.5、r 4.6、h 15.5、`plazaR` 8.6，`src/hubShape.js`）：圓形石板廣場（紅綠菱形馬賽克 + 金邊 + 薄雪）、拐杖糖矮欄（門口向北，對住 Safety Zoo／出世點，兩支大拐杖糖 + 金鈴）、月曆牌喺西北邊、四角拐杖糖燈柱、兩個雪人 + 禮物堆。12 月條路兩邊嘅樹籬讓位（`hubPark.js` 睇 `WINTER_EVENT_ON`），「OWNER'S GARDEN」牌移去 x -11。由出世點望過地塊閘口見到棵樹頂。
+- 🚂 **Holly Train Station v2**（`src/hollyStation.js`，`winterHub.js` 叫 `buildHollyStation`）：紅磚邊月台 + 石板 + 黃線 + 紅地氈上車位 + 中間闊石級；成條月台上蓋（綠鑄鐵柱 + 金托架 + 紅瓦人字頂 + 紅白波浪簷 + 雪 + 花環彩燈 + 吊燈籠）；紅磚車站大樓（白窗框暖黃窗、綠雙門 + 花環、紅白雨篷、「HOLLY TRAIN STATION」招牌、煙囪會出煙）；🕰️ 四面鐘樓（行真時間）+ 金鐘 + 金星；🎟️ 售票亭；📋 DEPARTURES 告示板（`setDepartures`：下一班車時間 + 倒數，車喺度就「ALL ABOARD! Leaves in m:ss」）；長櫈、燈柱、聖誕樹盆、行李。火車（`buildHollyTrain`）加咗煤水車（煤 + 禮物）、第三卡車廂、拐杖糖角柱、紅白簷、紅色排障器、發光金星、會郁嘅金連桿；每卡車分開（`userData.cars`），小遊戲入面逐卡跟彎路。
+- 🎅 **Santa 休息位 + Santa's Track**（`SANTA_REST` = x 19.2、z 29.5，車站西面；地氈、禾草、紅蘿蔔、燈柱喺 `winterHub.js` `buildSantaCorner`）：
+  - 冇 Parade 嗰陣 Santa 坐喺雪橇（5 隻鹿，帶頭紅鼻）休息：鹿低頭食草、Santa 揮手；牌「🎅 SANTA'S SLEIGH」會變字（下一場 Parade 倒數／Santa 出咗去 Parade、幾時返）。
+  - Parade（:00／:30）：由休息位起飛（`sleighAt`：Bezier 起飛 9 秒 → 兜圈 → Bezier 降落 10 秒返原位），兜圈飛低咗（`PARADE_PATH` r 16、y 10.5，唔撞棵樹）、金色閃粉尾巴、Santa 舉手**拋**禮物（`throwPose`），禮物先向上拋再成條弧線跌落地（有閃粉尾巴）。
+  - 撳 E：第一次 = Santa 解釋 Parade（`santaTalk` 面板，有倒數同之後幾場時間）；之後 = 🎄 **Santa's Track**（`santaTrack` 面板）：每開一份 Parade 禮物 +1（`state.santaTrack = { season, presents, claimed, met }`，每季重新計），即時倒數下一場 + 之後 4 場時間，可以一次過「Claim all」。頂部 pill 有「🎅 Santa's Track gift!」。
+  | 禮物數 | 獎 | 禮物數 | 獎 |
+  |---|---|---|---|
+  | 5 | 🍭 100 | 55 | 💰 Money boost 30 分鐘 |
+  | 10 | 🌸 15 | 60 | 👑 2 Royal Chests |
+  | **15** | 🍪 **Gingerbread Pup**（Rare） | 65 | 🌸 50 |
+  | 20 | ⚡ Speed boost 15 分鐘 | **70** | 🦊 **Snow Fox**（Legendary） |
+  | 25 | 🍭 250 | 75 | 🍭 750 |
+  | 30 | 👑 Royal Chest | 80 | 🌟 全部 boost 30 分鐘 |
+  | 35 | 🌸 30 | 85 | 👑 3 Royal Chests |
+  | **40** | 🐹 **Elf Hamster**（Epic） | 90 | 🎁 2 Present Shards |
+  | 45 | 🍭 400 | 95 | 🍭 1,000 |
+  | 50 | 🎁 Present Shard | **100** | 🐧 **Nutcracker Penguin**（Mythic）+ 🍭 1,000 |
+  （`SANTA_TRACK`，`src/data/winter.js`）
+- 🐾 **4 隻新聖誕寵物**（`src/winterPets2.js`，資料加咗入 `WINTER_PETS` → Index ✨「🎄 Winter Event」同控制面板「🎄 Winter + 👑 Royal」自動有）：🍪 Gingerbread Pup（Rare，糖霜襪 + 糖鈕 + 搖尾）、🐹 Elf Hamster（Epic，精靈帽金鈴、捧住禮物、間中跳）、🦊 Snow Fox（Legendary，紅頸巾會飄、大鬆尾、雪花髮夾）、🐧 Nutcracker Penguin（Mythic，紅軍裝、高帽、揮金指揮棒、咔咔咬嘴）。全部 `biome: 10`。
+- 🚂 **Holly Train 無限小遊戲**（`src/hollyTrain.js` 重寫）：路軌（中線每 1 米一個樣本）會彎、上落斜、入隧道（一級級雪山石壁、牆燈）、過木橋（下面冰河峽谷）；兩邊雪林、木屋（暖黃窗）、雪人、燈柱、聖誕拱門；佈景每 30 米一段砌／拆（instancing）。3 條路軌：A／D、← →、手機 ◀ ▶；撞到扣 ❤️（`TRAIN_HEARTS` 3，撞完 1.6 秒保護），閃過一排 +3 🍭，飄浮拐杖糖每粒 +2（`TRAIN_PICKUP_CANES`），間中有 ❤️ 補一粒心；速度由 14 慢慢加到 32 米／秒（`TRAIN_SPEED_UP` 每米 +0.006）。村莊：第一條 650 米（`TRAIN_FIRST_VILLAGE`），之後每 800 米再遠 150 米（`TRAIN_VILLAGE_GAP`）；村名 `TRAIN_VILLAGES`（Holly Village、Pinecone Hollow、Frosty Falls…）。停站 → 🏘️ **Village Trading Post**：每次隨機 3 樣（`TRAIN_VILLAGE_ITEMS`，跟 `weight` 抽，已經有嘅皮膚／Trail 唔出），買完可以 🚂 Keep riding（Space）或者 🏠 Go home（H）；🍭 每到一條村同埋完場都即刻入袋。HUD：❤️、📏 距離、🍭、下一條村幾遠。測試：`game.winter.ride()`、`.jump(米)`、`.shop(i)`。
+  | 村莊交易（`TRAIN_TRADE_POOL`） | 🍭 | 出現機會（weight） |
+  |---|---|---|
+  | 🧝 Elf Ranger | 1,500 | 6 |
+  | 🎅 Santa（Legendary） | 3,000 | 5 |
+  | 🍪 Gingerbread Pup（Rare）／🐹 Elf Hamster（Epic）／🦊 Snow Fox（Legendary）／🦌 Festive Reindeer（Mythic） | 600／1,400／3,500／6,000 | 8／6／3／1.5 |
+  | 🎁 Random Pet Chest／👑 Royal Chest | 300／700 | 12／8 |
+  | 🎁 Present Shard／🌑 Eclipse／☄️ Meteoric／🔮 Halloween／😈 Demonic Shard | 1,000／1,200／900／600／1,500 | 6／4／4／4／4 |
+  | ⚡ +10% Speed／🧠 +10% IQ | 200 | 10 |
+  | 💰 Double Money 10 分鐘／🌟 全部 boost 10 分鐘 | 120／250 | 10／8 |
+  | 🌸 25 Snowy Petals | 180 | 8 |
+  | ❄️ **Frosty Trail**（新，Luck x6，`data/luck.js` `event: true`） | 2,500 | 3 |
+- 🎨 **Plot Skins**（Safety Zoo 閘口左邊「🎨 PLOT SKINS」牌，同右邊升級牌對稱；`src/plotSkins.js`、`src/plotSkinKit.js`、`src/plotSkinsWinter.js`、`src/plotSkinsIndex.js`，數值 `src/data/plotSkins.js`／`src/data/plotSkinRewards.js`）：淨係改外觀（圍欄 + 閘門柱 + 入面地板），位數／錢照跟升級等級。撳 E → 鏡頭飛去 Safety Zoo 正面即場預覽，◀ ▶／A D 轉款（鎖住嘅都睇到，有 🔒 + 價錢／點樣攞），Enter = 買／換，E／Close 返去。`state.plotSkinsOwned`、`state.plotSkinEquipped`（null = 升級樣）、`state.plotSkinRewardsSeen`。
+  | 皮膚 | 價錢 | 皮膚 | 價錢 |
+  |---|---|---|---|
+  | ⛄ Snowman | 750 🍭 | 🌲 Taiga | $500K |
+  | 🍭 Candy Cane | 1,000 🍭 | 💡 Festive Lights | 150 🌸 |
+  | 🎁 Present | 1,250 🍭 | 🧊 Ice Palace | 300 🌸 |
+  | 🍪 Gingerbread | 1,500 🍭 | （Aurora 留俾 Seasonal Shop） | |
+  - 📖 **Index 獎勵皮膚**（唔使撳攞，跟 `state.indexFound` 即時計，舊存檔一開就有）：完成一個生態區 Index → 🌳 Rainforest Revival（Deforestation）、🐠 Coral Reef（Ocean）、🐦 Bird Sanctuary、🐧 Penguin Floe（Arctic）、📦 Rescue Depot（Smuggler's）、💎 Crystal Mine（Mining）、🍄 Enchanted Grove（Kingdom）、🦣 Mammoth Tundra（Tundra）；全部動物 → 🧭 Nature's Wild Explorer；Special Pets：🎃 Pumpkin Patch（Halloween）、☄️ Meteor Crater、😈 Hellfire（Demonic + Witch Tower 蛋）、🤠 Wild West Ranch（Catch & Tame）、👑 Royal Treasury（Royal Chest + Winter Event 寵物）。未做：Index 面板每個生態區旁邊嘅「🎨 Reward」牌仔（暫時淨係喺 Plot Skins 揀嗰度見到「Complete the X Index」）。
+- 🧑 **3 款聖誕護林員皮膚會郁**（`src/rangerOutfits.js`）：🎆 2026 Ranger（「2026」金↔白發光、頭頂煙花、帽波波閃）、🎁 Present Ranger（頭頂蝴蝶結擺 + 彈、絲帶尾飄、3 個細禮物圍住轉）、🧝 Elf Ranger（帽尖金鈴叮噹 + 閃、尖帽跟腳步彈、鞋鈴擺、行路留低閃粉腳印）。企定同行路都郁；最低畫質冇粒子。

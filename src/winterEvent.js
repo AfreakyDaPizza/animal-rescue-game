@@ -3,7 +3,7 @@
 // - 🎄 聖誕月曆：大聖誕樹撳 E → 31 格月曆，每日（真實日期）開一份禮物（CALENDAR）；開咗邊日記喺 state.calendar
 // - 🎅 Santa Parade：每 30 分鐘（:00、:30，本地時間）Santa 雪橇喺 Hub 上面兜圈掉禮物；行過禮物 = 開（PRESENT_LOOT）
 //   禮物喺地上留 PRESENT_STAY_SECONDS；同一場執過嘅記喺 state.winterParade（重新載入唔會再執）
-// - 🚂 Holly Train：每個鐘 :00 開 TRAIN_OPEN_MINUTES 分鐘；上車 → 閃避小遊戲（src/hollyTrain.js）→ Mini Shop（TRAIN_SHOP，用 🍭）
+// - 🚂 Holly Train：每個鐘 :00 開 TRAIN_OPEN_MINUTES 分鐘；上車 → 無限閃避小遊戲（src/hollyTrain.js）→ 每條村停站交易（TRAIN_TRADE_POOL，用 🍭）
 // - 頂部細 pill：🎅 下一場 Parade／🚂 下一班火車
 //
 // main.js 用法：
@@ -17,7 +17,7 @@ import { state, save } from './state.js';
 import {
   WINTER_EVENT_ON, CALENDAR, CALENDAR_BIG_DAYS, CALENDAR_CATCH_UP, calendarDay, SEASON, isWinterEventDate,
   PARADE_EVERY_MINUTES, PARADE_SECONDS, PARADE_PRESENTS, PRESENT_STAY_SECONDS, PRESENT_LOOT,
-  TRAIN_OPEN_MINUTES, TRAIN_SHOP, TRAIN_CHEST_POOL, SNOWY_PETALS_MAX,
+  TRAIN_OPEN_MINUTES, TRAIN_TRADE_POOL, TRAIN_VILLAGE_ITEMS, TRAIN_CHEST_POOL, SNOWY_PETALS_MAX, SANTA_TRACK,
 } from './data/winter.js';
 import { addCanes, spendCanes, addPetals, petalsLeft } from './winterCurrency.js';
 import { addGear, gearInfo } from './data/gears.js';
@@ -30,7 +30,8 @@ import { findTrail } from './data/luck.js';
 import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
 import { addSounds } from './sound.js';
-import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH } from './hubShape.js';
+import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH, SANTA_REST } from './hubShape.js';
+import { dynamicSign, THEMES } from './signs.js';
 import { short as fmt } from './format.js';
 import { createHollyTrainGame } from './hollyTrain.js';
 import { seasonEvent } from './seasonXp.js'; // ⭐ Season Pass XP（Issue #25 第 2 階段）
@@ -198,6 +199,7 @@ const CAL_CSS = `
 .xm-item b { font-size: 14px; }
 .xm-item small { font-size: 11px; opacity: 0.9; min-height: 2.4em; }
 .xm-item button { font-weight: 900; border-radius: 999px; padding: 5px 12px; border: 2px solid #5d4037; background: #ffd54f; color: #4e342e; cursor: pointer; }
+.xm-ride.home { background: #ef9a9a; color: #7f0000; }
 .xm-ride { font-weight: 900; border-radius: 999px; padding: 7px 18px; border: 2px solid #5d4037; background: #a5d6a7; color: #1b5e20; cursor: pointer; font-size: 15px; }
 .xm-item button.grey { background: #cfd8dc; color: #546e7a; border-color: #90a4ae; cursor: default; }
 #panel[data-kind="xmasCal"] .card.wide, #panel[data-kind="hollyShop"] .card.wide {
@@ -241,25 +243,140 @@ function calendarHtml() {
     <div class="xm-grid">${doors}</div><div class="xm-pop" id="xm-cal-pop"></div>`;
 }
 
-// ======================== 🚂 Mini Shop ========================
-let shopUnlocked = null; // 喺邊一班火車（windowKey）坐完咗：嗰班仲開緊可以再開 Mini Shop
+// ======================== 🎅 Santa + 🎄 Santa's Track ========================
+// state.santaTrack = { season, presents（今季開咗幾多份 Parade 禮物）, claimed: [第幾格], met（同 Santa 講過嘢未）}
+export function trackState() {
+  if (state.santaTrack?.season !== SEASON) state.santaTrack = { season: SEASON, presents: 0, claimed: [], met: false };
+  return state.santaTrack;
+}
+const trackCanClaim = (i) => trackState().presents >= SANTA_TRACK[i].at && !trackState().claimed.includes(i);
+export const trackReady = () => SANTA_TRACK.some((_, i) => trackCanClaim(i));
+function petCardInfo(r) {
+  const info = r.pet ? findAnimal(r.pet) : null;
+  return info ? { rarity: info.rarity, emoji: info.emoji } : null;
+}
+const RARITY_COL = { Common: '#b0bec5', Rare: '#42a5f5', Epic: '#ab47bc', Legendary: '#ffca28', Mythic: '#ff4081', Eternal: '#18ffff' };
+function paradeTimes(n = 3, now = Date.now()) {
+  const l = localMs(now);
+  const nextStart = now - (l % PARADE_MS) + PARADE_MS;
+  return Array.from({ length: n }, (_, i) => nextStart + i * PARADE_MS);
+}
+function santaTalkHtml() {
+  const ps = paradeStatus();
+  const flying = ps.into > 0 && ps.into < PARADE_SECONDS;
+  const times = paradeTimes(3).map(clockText).join(' · ');
+  return `<div class="xm-santa"><div class="xm-santa-face">🎅</div><div class="xm-bubble">
+      <p><b>Ho ho ho! Hello, Ranger!</b> I'm Santa, and this is my sleigh and my reindeer team. 🦌🦌🦌</p>
+      <p>Every <b>:00</b> and <b>:30</b> on the clock I take off for the <b>🎅 SANTA PARADE</b>: we fly loops over the Hub and I <b>throw presents</b> everywhere!</p>
+      <p>Look for the <b>glowing light beams</b> and <b>walk through the presents</b> to open them: 🍭 Candy Canes, 🌸 Snowy Petals, boosts, 👑 Royal Chests, even a 🦌 Festive Reindeer!</p>
+      <p>Every present you open fills up <b>🎄 Santa's Track</b> - every 5 presents is a gift from me, and there are <b>4 brand-new Christmas pets</b> on it! 🍪🐹🦊🐧</p>
+    </div></div>
+    <div class="xm-cal-top"><span class="xm-pill ${flying ? 'green' : ''}" id="st-count">${flying ? `🎅 PARADE NOW! ${mmss(PARADE_SECONDS - ps.into)}` : `⏰ Next parade in ${mmss(((ps.next || Date.now()) - Date.now()) / 1000)}`}</span><span class="xm-pill green">📅 ${times}</span></div>
+    <div style="text-align:center;margin-top:8px"><button class="xm-ride" data-sttrack="1">🎄 Open Santa's Track</button></div>`;
+}
+function santaTrackHtml() {
+  const ts = trackState();
+  const ps = paradeStatus();
+  const flying = ps.into > 0 && ps.into < PARADE_SECONDS;
+  const max = SANTA_TRACK[SANTA_TRACK.length - 1].at;
+  const nextTier = SANTA_TRACK.find((t) => ts.presents < t.at);
+  const pct = Math.min(100, (ts.presents / max) * 100);
+  const times = paradeTimes(4).map(clockText);
+  const cards = SANTA_TRACK.map((tier, i) => {
+    const pet = tier.rewards.map(petCardInfo).find(Boolean);
+    const claimed = ts.claimed.includes(i);
+    const ready = trackCanClaim(i);
+    const cls = claimed ? 'done' : ready ? 'ready' : 'locked';
+    const style = pet ? ` style="--rc:${RARITY_COL[pet.rarity] || '#ffd54f'}"` : '';
+    const btn = claimed ? '<span class="st-ok">✔ Claimed</span>' : ready ? `<button data-stclaim="${i}">🎁 Claim!</button>` : `<span class="st-need">${tier.at - ts.presents} more 🎁</span>`;
+    return `<div class="st-tier ${cls}${pet ? ' pet' : ''}"${style}><div class="st-at">${tier.at} 🎁</div><div class="st-e">${pet ? pet.emoji : rewardEmoji(tier.rewards[0])}</div><div class="st-name">${tier.rewards.map(rewardText).join(' + ')}${pet ? `<br><i>${pet.rarity} pet!</i>` : ''}</div>${btn}</div>`;
+  }).join('');
+  const anyReady = trackReady();
+  return `<div class="xm-cal-top"><span class="xm-pill green">🎁 ${ts.presents} presents opened</span>
+      <span class="xm-pill ${flying ? 'green live' : ''}" id="st-count">${flying ? `🎅 PARADE NOW! ${mmss(PARADE_SECONDS - ps.into)} left` : `⏰ Next parade in ${mmss(((ps.next || Date.now()) - Date.now()) / 1000)}`}</span>
+      <span class="xm-pill">🍭 ${fmt(state.candyCanes || 0)}</span></div>
+    <div class="xm-say">🎅 <b>Santa:</b> "${nextTier ? `Open <b>${nextTier.at - ts.presents}</b> more Parade present${nextTier.at - ts.presents === 1 ? '' : 's'} for your next gift!` : 'You finished my whole track - you are the BEST helper! Ho ho ho!'}" &nbsp;📅 Next parades: <b>${times.join(' · ')}</b></div>
+    <div class="st-bar"><i style="width:${pct}%"></i>${SANTA_TRACK.map((t) => `<b style="left:${(t.at / max) * 100}%" class="${ts.presents >= t.at ? 'on' : ''}"></b>`).join('')}</div>
+    ${anyReady ? '<div style="text-align:center;margin:6px 0 10px"><button class="xm-ride" data-stclaim="all">🎁 Claim all ready gifts</button></div>' : ''}
+    <div class="st-grid">${cards}</div><div class="xm-pop" id="st-pop"></div>`;
+}
+const TRACK_CSS = `
+.xm-santa { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 12px; }
+.xm-santa-face { font-size: 64px; line-height: 1; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.3)); animation: xm-wiggle 1.6s ease-in-out infinite; }
+.xm-bubble { position: relative; background: #fffdf6; color: #4e342e; border-radius: 18px; padding: 10px 14px; border: 3px solid #ffd54f; box-shadow: 0 4px 0 rgba(0,0,0,0.25); font-weight: 600; }
+.xm-bubble::before { content: ''; position: absolute; left: -14px; top: 22px; border: 8px solid transparent; border-right: 8px solid #ffd54f; }
+.xm-bubble p { margin: 4px 0; line-height: 1.35; text-align: left; }
+.xm-bubble b { color: #b71c1c; }
+.st-bar { position: relative; height: 18px; border-radius: 9px; background: rgba(0,0,0,0.45); border: 2px solid #fff; margin: 4px 6px 12px; overflow: visible; }
+.st-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(-45deg, #e53935 0 10px, #ffffff 10px 20px); box-shadow: 0 0 10px #fff59d; }
+.st-bar > b { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #455a64; border: 1px solid #fff; }
+.st-bar > b.on { background: #ffd54f; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.st-tier { position: relative; border-radius: 12px; padding: 6px 6px 8px; text-align: center; color: #fff; background: linear-gradient(170deg, rgba(46,125,50,0.92), rgba(13,60,18,0.92)); border: 2px solid #ffd54f; display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.st-tier:nth-child(even) { background: linear-gradient(170deg, rgba(198,40,40,0.9), rgba(94,10,10,0.92)); }
+.st-tier.pet { border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc); background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 60%), linear-gradient(170deg, #1a237e, #0d1240); }
+.st-tier.pet i { color: var(--rc); font-style: normal; font-weight: 900; }
+.st-tier.locked { filter: saturate(0.6) brightness(0.8); }
+.st-tier.done { opacity: 0.7; }
+.st-tier.ready { animation: xm-wiggle 1s ease-in-out infinite; box-shadow: 0 0 16px #fff59d; }
+.st-at { font-weight: 900; font-size: 13px; background: rgba(0,0,0,0.35); border-radius: 999px; padding: 1px 8px; }
+.st-e { font-size: 30px; line-height: 1.1; }
+.st-name { font-size: 11px; font-weight: 700; min-height: 2.6em; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.st-tier button { font-weight: 900; border-radius: 999px; padding: 4px 10px; border: 2px solid #5d4037; background: #ffd54f; color: #4e342e; cursor: pointer; }
+.st-ok { font-weight: 900; color: #b9f6ca; font-size: 12px; }
+.st-need { font-size: 11px; opacity: 0.9; font-weight: 800; }
+#panel[data-kind="santaTalk"] .card.wide, #panel[data-kind="santaTrack"] .card.wide {
+  width: min(900px, calc(100vw - 24px)); color: #fff8e1;
+  background: radial-gradient(120% 45% at 50% 0%, rgba(255, 213, 79, 0.28) 0%, rgba(255, 213, 79, 0) 70%),
+    radial-gradient(3px 3px at 12% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 70% 18%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 88% 62%, #fff 50%, transparent 51%),
+    linear-gradient(170deg, #12401c 0%, #0b2a13 55%, #071a0c 100%);
+  border: 4px solid #ffd54f; box-shadow: 0 0 0 4px #b71c1c, 0 12px 0 rgba(0,0,0,0.25), 0 24px 60px rgba(0,0,0,0.55);
+}
+#panel[data-kind="santaTalk"] #panel-title, #panel[data-kind="santaTrack"] #panel-title { background: repeating-linear-gradient(-45deg, #c62828 0 22px, #e53935 22px 44px); border-bottom-color: #7f0000; color: #fff; }
+#panel[data-kind="santaTalk"] #panel-close, #panel[data-kind="santaTrack"] #panel-close { background: linear-gradient(180deg, #ffd54f, #ffb300); color: #4e342e; box-shadow: 0 4px 0 #8d6e00; }
+@media (max-width: 560px) { .xm-santa-face { font-size: 40px; } .st-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+`;
+
+// ======================== 🚂 Holly Train：村莊交易（每條村每次 3 樣，隨機）========================
+let village = null; // { name, index, key } 而家停緊嘅村（hollyTrain.js onVillage）
+let trainRef = null;
+const soldInVisit = new Map(); // key → Set(已買嘅 id)
 function ownedShopItem(it) {
   if (it.kind === 'ranger') return (state.ownedRanger || []).includes(it.skin);
+  if (it.kind === 'trail') return (state.trails || []).includes(it.trail);
   return false;
 }
+// 每次到村：由 TRAIN_TRADE_POOL 抽 TRAIN_VILLAGE_ITEMS 樣（跟 weight；已經有嘅皮膚／Trail 唔出）
+function villageOffers(v) {
+  const rand = seeded(hashKey(`v${v.key}`));
+  const pool = TRAIN_TRADE_POOL.filter((it) => !ownedShopItem(it));
+  const out = [];
+  while (out.length < TRAIN_VILLAGE_ITEMS && pool.length) {
+    const total = pool.reduce((t, it) => t + it.weight, 0);
+    let r = rand() * total;
+    let k = 0;
+    while (k < pool.length - 1 && (r -= pool[k].weight) > 0) k++;
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out;
+}
 function shopHtml() {
+  const v = village || { name: 'Holly Village', index: 0, key: 'test' };
   const canes = state.candyCanes || 0;
-  const items = TRAIN_SHOP.map((it) => {
-    const owned = ownedShopItem(it);
-    const btn = owned ? '<button class="grey" disabled>✔ You have it</button>'
-      : canes >= it.cost ? `<button data-xmshop="${it.id}">🍭 ${fmt(it.cost)}</button>`
-        : `<button class="grey" disabled>🍭 ${fmt(it.cost)}</button>`;
+  const sold = soldInVisit.get(v.key) || new Set();
+  const items = villageOffers(v).map((it) => {
+    const owned = ownedShopItem(it) && !sold.has(it.id);
+    const btn = sold.has(it.id) ? '<button class="grey" disabled>✔ Traded!</button>'
+      : owned ? '<button class="grey" disabled>✔ You have it</button>'
+        : canes >= it.cost ? `<button data-xmshop="${it.id}">🍭 ${fmt(it.cost)}</button>`
+          : `<button class="grey" disabled>🍭 ${fmt(it.cost)}</button>`;
     return `<div class="xm-item"><span class="e">${it.emoji}</span><b>${it.name}</b><small>${it.text}</small>${btn}</div>`;
   }).join('');
-  return `<div class="xm-cal-top"><span class="xm-pill">🍭 ${fmt(canes)} Candy Canes</span><span class="xm-pill green">🚂 Holly Train Mini Shop</span></div>
-    <div class="xm-say">🧝 <b>Holly the Elf:</b> "You made it through the snowy forest! Spend your Candy Canes - this shop is only here while the Holly Train is in!"</div>
+  const riding = trainRef?.atVillage;
+  return `<div class="xm-cal-top"><span class="xm-pill">🍭 ${fmt(canes)} Candy Canes</span><span class="xm-pill green">🏘️ ${v.name} · stop ${v.index + 1}</span></div>
+    <div class="xm-say">🧝 <b>Holly the Elf:</b> "Welcome to ${v.name}! Every village trades <b>different</b> things - here are today's ${TRAIN_VILLAGE_ITEMS}. Ride on to find more!"</div>
     <div class="xm-shop">${items}</div><div class="xm-pop" id="xm-shop-pop"></div>
-    ${trainStatus().open ? '<div style="text-align:center;margin-top:10px"><button class="xm-ride" data-xmride="1">🚂 Ride the Holly Train again</button></div>' : ''}`;
+    ${riding ? '<div style="text-align:center;margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="xm-ride" data-xmride="1">🚂 Keep riding</button><button class="xm-ride home" data-xmhome="1">🏠 Go home</button></div>' : ''}`;
 }
 function buyShop(it, { play, popup, announce }) {
   if (ownedShopItem(it)) return;
@@ -274,6 +391,8 @@ function buyShop(it, { play, popup, announce }) {
   else if (it.kind === 'gear') text = giveWinterReward({ gear: it.gear, n: 1 });
   else if (it.kind === 'chest') text = giveWinterReward({ gear: TRAIN_CHEST_POOL[Math.floor(Math.random() * TRAIN_CHEST_POOL.length)], n: 1 });
   else if (it.kind === 'boost') text = giveWinterReward({ boost: it.boost, minutes: it.minutes });
+  else if (it.kind === 'petals') text = giveWinterReward({ petals: it.petals });
+  else if (it.kind === 'trail') text = giveWinterReward({ trail: it.trail });
   else if (it.kind === 'speed' || it.kind === 'iq') {
     const key = it.kind === 'speed' ? 'speed' : 'iq';
     const add = Math.max(1000, Math.round((state[key] || 0) * it.percent / 100));
@@ -326,23 +445,49 @@ function seeded(seed) {
   };
 }
 const hashKey = (k) => [...k].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
-const ENTER = 7; // 頭 7 秒由天邊飛入嚟
-const LEAVE = 8; // 尾 8 秒飛走
-const DROP_FALL = 2.4; // 禮物由雪橇跌落地要幾耐（秒）
+const ENTER = 9; // 頭 9 秒：由休息位（SANTA_REST）起飛，飛上去兜圈
+const LEAVE = 10; // 尾 10 秒：飛返休息位降落
+const DROP_FALL = 2.4; // 禮物由 Santa 隻手拋落地要幾耐（秒）
+const LOOP_SEC = 34; // 兜一圈幾多秒
+const REST_POS = new THREE.Vector3(SANTA_REST.x, 0, SANTA_REST.z);
 
-// 雪橇喺第 t 秒喺邊（兜圈 + 上下波浪；入嚟／走嘅時候由好遠好高飛）
-function sleighAt(t, out = new THREE.Vector3()) {
+// 兜圈（順時針；由上面望）
+function loopAt(t, out = new THREE.Vector3()) {
   const P = PARADE_PATH;
-  const w = (2 * PI) / 38; // 38 秒一圈
-  const a = t * w;
-  let r = P.r + Math.sin(t * 0.35) * 4;
-  let y = P.y + Math.sin(t * 0.9) * 1.6;
-  const kIn = THREE.MathUtils.clamp(1 - t / ENTER, 0, 1);
-  const kOut = THREE.MathUtils.clamp((t - (PARADE_SECONDS - LEAVE)) / LEAVE, 0, 1);
-  const k = Math.max(kIn, kOut) ** 2;
-  r += k * 90;
-  y += k * 45;
-  return out.set(P.cx + Math.cos(a) * r, y, P.cz + Math.sin(a) * r);
+  const a = -0.45 - (t - ENTER) * ((2 * PI) / LOOP_SEC);
+  const r = P.r + Math.sin(t * 0.35) * 2.5;
+  return out.set(P.cx + Math.cos(a) * r, P.y + Math.sin(t * 0.9) * 1.2, P.cz + Math.sin(a) * r);
+}
+const _b = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const _tA = new THREE.Vector3();
+const _tB = new THREE.Vector3();
+function bezier(p0, p1, p2, p3, u, out) {
+  const v = 1 - u;
+  return out.set(0, 0, 0).addScaledVector(p0, v * v * v).addScaledVector(p1, 3 * v * v * u).addScaledVector(p2, 3 * v * u * u).addScaledVector(p3, u * u * u);
+}
+// 雪橇喺第 t 秒喺邊：起飛（Bezier）→ 兜圈 → 降落（Bezier）；t < 0 或者 ≥ PARADE_SECONDS = 喺休息位
+function sleighAt(t, out = new THREE.Vector3()) {
+  if (t <= 0 || t >= PARADE_SECONDS) return out.copy(REST_POS);
+  if (t < ENTER) {
+    const u = t / ENTER;
+    loopAt(ENTER, _b[3]);
+    loopAt(ENTER - 0.3, _tA);
+    _b[2].copy(_b[3]).addScaledVector(_tA.sub(_b[3]).normalize(), 9); // 順住兜圈方向入圈
+    _b[0].copy(REST_POS);
+    _b[1].copy(REST_POS).add(_tB.set(0, 1.2, -7)); // 先向前衝一段再升
+    return bezier(_b[0], _b[1], _b[2], _b[3], u * u * (1.6 - 0.6 * u), out);
+  }
+  const T0 = PARADE_SECONDS - LEAVE;
+  if (t > T0) {
+    const u = (t - T0) / LEAVE;
+    loopAt(T0, _b[0]);
+    loopAt(T0 + 0.3, _tA);
+    _b[1].copy(_b[0]).addScaledVector(_tA.sub(_b[0]).normalize(), 11);
+    _b[2].copy(REST_POS).add(_tB.set(0, 8, 6)); // 由後面高處落嚟
+    _b[3].copy(REST_POS);
+    return bezier(_b[0], _b[1], _b[2], _b[3], 1 - (1 - u) * (1 - u), out);
+  }
+  return loopAt(t, out);
 }
 
 // 禮物嘅落地位：Hub 入面隨機（要行得到；唔好喺聖誕樹、車站月台上面）
@@ -356,7 +501,9 @@ function presentSpots(key, isWalkable) {
     const x = HUB.cx + Math.cos(a) * d;
     const z = HUB.cz + Math.sin(a) * d;
     if (z < 2.5) continue;
-    if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 1) continue;
+    if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 2) continue;
+    if (Math.abs(x - SANTA_REST.x) < 3 && z > SANTA_REST.z - 9.5 && z < SANTA_REST.z + 3) continue; // 🛷 雪橇 + 鹿
+    if (x > 20 && x < 28.5 && z > 32 && z < 42.5) continue; // 🚂 車站大樓
     if (x > HOLLY_STATION.platformX - 2 && z > HOLLY_STATION.z0 - 1 && z < HOLLY_STATION.z1 + 1) continue;
     if (isWalkable && !isWalkable(x, z, 0.7)) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
@@ -470,7 +617,7 @@ export function createWinterEvent(ctx) {
   if (!WINTER_EVENT_ON) return stub;
 
   const st = document.createElement('style');
-  st.textContent = CAL_CSS;
+  st.textContent = CAL_CSS + TRACK_CSS;
   document.head.appendChild(st);
   const banner = document.createElement('div');
   banner.id = 'winter-banner';
@@ -478,7 +625,9 @@ export function createWinterEvent(ctx) {
 
   let toggle = () => {};
   extraPanels.xmasCal = ['🎄 Christmas Calendar', calendarHtml, 'E'];
-  extraPanels.hollyShop = ['🚂 Holly Train Mini Shop', shopHtml, 'E'];
+  extraPanels.hollyShop = ['🏘️ Village Trading Post', shopHtml, 'E'];
+  extraPanels.santaTalk = ['🎅 Santa', santaTalkHtml, 'E'];
+  extraPanels.santaTrack = ["🎄 Santa's Track", santaTrackHtml, 'E'];
 
   // ---- 美術（winterHub.js 由另一個檔整；用 dynamic import：就算佢有問題，遊戲照玩）----
   const art = { hub: null, mod: null };
@@ -496,15 +645,18 @@ export function createWinterEvent(ctx) {
   // ---- 🚂 火車小遊戲 ----
   const train = createHollyTrainGame({
     play, popup, announce,
-    models: () => art.mod,
-    onFinish: (won) => {
-      seasonEvent(won ? 'trainWin' : 'trainLose');
-      if (won) {
-        shopUnlocked = trainStatus().key;
-        toggle('hollyShop');
-      }
+    onVillage: (v) => {
+      village = v;
+      seasonEvent('trainWin'); // ⭐ Season Pass：每到一條村
+      if ($('panel').hidden || $('panel').dataset.kind !== 'hollyShop') toggle('hollyShop');
+    },
+    onFinish: (reason, info) => {
+      village = null;
+      if (!info?.villages) seasonEvent('trainLose'); // ⭐ 坐過火車（未到村）
+      if (!$('panel').hidden && $('panel').dataset.kind === 'hollyShop') toggle('hollyShop');
     },
   });
+  trainRef = train;
 
   // ---- 面板撳掣 ----
   $('panel-body').addEventListener('click', (e) => {
@@ -526,17 +678,44 @@ export function createWinterEvent(ctx) {
       if (CALENDAR[day - 1].some((r) => r.ranger) && state.ownedRanger.includes(CALENDAR[day - 1].find((r) => r.ranger).ranger)) {
         // 新護林員皮膚：唔自動換（去 Skin Shop 換）
       }
-    } else if (kind === 'hollyShop') {
-      if (e.target.closest('[data-xmride]')) {
-        toggle('hollyShop'); // 閂面板
-        if (trainStatus().open) train.start();
-        return;
+    } else if (kind === 'santaTalk') {
+      if (e.target.closest('[data-sttrack]')) {
+        toggle('santaTalk');
+        toggle('santaTrack');
       }
+    } else if (kind === 'santaTrack') {
+      const b = e.target.closest('[data-stclaim]');
+      if (!b) return;
+      const ids = b.dataset.stclaim === 'all' ? SANTA_TRACK.map((_, i) => i).filter(trackCanClaim) : [Number(b.dataset.stclaim)].filter(trackCanClaim);
+      if (!ids.length) return;
+      const texts = [];
+      let bigPet = null;
+      for (const i of ids) {
+        trackState().claimed.push(i);
+        for (const r of SANTA_TRACK[i].rewards) {
+          texts.push(giveWinterReward(r));
+          if (r.pet) bigPet = texts[texts.length - 1];
+        }
+      }
+      save();
+      play(bigPet ? 'magic' : 'calendar');
+      if (bigPet) announce(`🎄 SANTA'S TRACK: ${bigPet}`);
+      $('panel-body').innerHTML = santaTrackHtml();
+      const pop = $('st-pop');
+      if (pop) pop.innerHTML = `🎁 ${texts.join(' · ')}`;
+    } else if (kind === 'hollyShop') {
+      if (e.target.closest('[data-xmride]')) return train.resume(); // 🚂 繼續（會閂面板）
+      if (e.target.closest('[data-xmhome]')) return train.goHome(); // 🏠 返 Hub
       const b = e.target.closest('[data-xmshop]');
       if (!b) return;
-      const it = TRAIN_SHOP.find((x) => x.id === b.dataset.xmshop);
-      if (!it) return;
+      const it = TRAIN_TRADE_POOL.find((x) => x.id === b.dataset.xmshop);
+      const v = village || { key: 'test' };
+      if (!it || soldInVisit.get(v.key)?.has(it.id)) return;
       const text = buyShop(it, { play, popup, announce });
+      if (text) {
+        if (!soldInVisit.has(v.key)) soldInVisit.set(v.key, new Set());
+        soldInVisit.get(v.key).add(it.id);
+      }
       $('panel-body').innerHTML = shopHtml();
       const pop = $('xm-shop-pop');
       if (pop && text) pop.textContent = text;
@@ -550,10 +729,11 @@ export function createWinterEvent(ctx) {
 
   // ---- 🎅 Parade ----
   const P = {
-    key: null, sleigh: null, spots: [], presents: [], bursts: [], bellT: 0, announced: null,
+    key: null, sleigh: null, spots: [], presents: [], bursts: [], bellT: 0, announced: null, throwT: -9, landedKey: null,
   };
   const sleighPos = new THREE.Vector3();
   const sleighNext = new THREE.Vector3();
+  const handPos = new THREE.Vector3();
   function paradeTaken(key) {
     if (state.winterParade?.key !== key) state.winterParade = { key, taken: [] };
     return state.winterParade.taken;
@@ -561,8 +741,6 @@ export function createWinterEvent(ctx) {
   function clearParade() {
     for (const p of P.presents) p.root.removeFromParent();
     P.presents = [];
-    P.sleigh?.removeFromParent();
-    P.sleigh = null;
   }
   function setupParade(key) {
     clearParade();
@@ -584,13 +762,119 @@ export function createWinterEvent(ctx) {
       scene.add(root);
       const y = groundAt ? groundAt(s.x, s.z) || 0 : 0;
       const dropT = ENTER + 2 + (i * (PARADE_SECONDS - ENTER - LEAVE - 6)) / Math.max(1, P.spots.length - 1);
-      return { i, root, box, beam, ring, x: s.x, z: s.z, y, dropT, from: null, taken: taken.includes(i) };
+      return { i, root, box, beam, ring, x: s.x, z: s.z, y, dropT, from: null, thrown: false, taken: taken.includes(i) };
     });
   }
 
+  // ✨ 鈴聲閃粉尾巴（雪橇後面 + 拋出去嘅禮物後面）：一個 Points，循環用
+  const TRAIL_N = 320;
+  const trail = (() => {
+    const pos = new Float32Array(TRAIL_N * 3);
+    const col = new Float32Array(TRAIL_N * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.5, map: art.mod?.glowTexture?.() || null, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false;
+    scene.add(pts);
+    const life = new Float32Array(TRAIL_N);
+    const age = new Float32Array(TRAIL_N).fill(99);
+    const vel = new Float32Array(TRAIL_N * 3);
+    const base = Array.from({ length: TRAIL_N }, () => new THREE.Color());
+    const palette = [0xffd54f, 0xffffff, 0xffb300, 0xff5252, 0x69f0ae].map((c) => new THREE.Color(c));
+    let next = 0;
+    return {
+      pts,
+      emit(p, spread = 0.5, hue = -1) {
+        const i = next++ % TRAIL_N;
+        pos[i * 3] = p.x + (Math.random() - 0.5) * spread;
+        pos[i * 3 + 1] = p.y + (Math.random() - 0.5) * spread;
+        pos[i * 3 + 2] = p.z + (Math.random() - 0.5) * spread;
+        vel[i * 3] = (Math.random() - 0.5) * 0.4;
+        vel[i * 3 + 1] = -0.4 - Math.random() * 0.5;
+        vel[i * 3 + 2] = (Math.random() - 0.5) * 0.4;
+        age[i] = 0;
+        life[i] = 1.1 + Math.random() * 0.9;
+        base[i].copy(hue >= 0 ? palette[hue] : palette[Math.floor(Math.random() * palette.length)]);
+      },
+      update(dt, time) {
+        if (!pts.material.map && art.mod?.glowTexture) (pts.material.map = art.mod.glowTexture()), (pts.material.needsUpdate = true);
+        for (let i = 0; i < TRAIL_N; i++) {
+          if (age[i] > life[i]) {
+            col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0;
+            continue;
+          }
+          age[i] += dt;
+          pos[i * 3] += vel[i * 3] * dt;
+          pos[i * 3 + 1] += vel[i * 3 + 1] * dt;
+          pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+          const f = Math.max(0, 1 - age[i] / life[i]) * (0.7 + 0.3 * Math.sin(time * 20 + i)); // 一閃一閃
+          col[i * 3] = base[i].r * f;
+          col[i * 3 + 1] = base[i].g * f;
+          col[i * 3 + 2] = base[i].b * f;
+        }
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.color.needsUpdate = true;
+      },
+    };
+  })();
+
+  // 🛷 雪橇：一直都喺度（休息 ↔ 飛）
+  const tmpV = new THREE.Vector3();
   let camY = 2;
+  function updateSleigh(dt, time, pos) {
+    if (!P.sleigh && (art.mod || time > 20)) {
+      P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
+      scene.add(P.sleigh);
+    }
+    const sl = P.sleigh;
+    if (!sl) return null;
+    const ps = paradeStatus();
+    const t = ps.into;
+    const flying = t > 0 && t < PARADE_SECONDS;
+    if (!flying) {
+      sl.position.copy(REST_POS);
+      sl.rotation.set(0, 0, 0);
+      sl.userData.rest?.(time);
+      return { flying: false, ps };
+    }
+    sleighAt(t, sleighPos);
+    sleighAt(Math.min(t + 0.25, PARADE_SECONDS - 0.001), sleighNext);
+    sl.position.copy(sleighPos);
+    const dx = sleighNext.x - sleighPos.x;
+    const dz = sleighNext.z - sleighPos.z;
+    const dh = Math.hypot(dx, dz);
+    let yaw = dh > 0.02 ? Math.atan2(-dx, -dz) : sl.rotation.y;
+    // 起飛頭 1.5 秒／降落尾 1.5 秒：慢慢轉返休息個方向（0）
+    const near0 = THREE.MathUtils.clamp(1 - t / 1.5, 0, 1);
+    const near1 = THREE.MathUtils.clamp((t - (PARADE_SECONDS - 1.5)) / 1.5, 0, 1);
+    const w = Math.max(near0, near1);
+    yaw = Math.atan2(Math.sin(yaw) * (1 - w), Math.cos(yaw) * (1 - w) + w);
+    const pitch = THREE.MathUtils.clamp(Math.atan2(sleighNext.y - sleighPos.y, Math.max(dh, 0.05)), -0.45, 0.45) * (1 - w);
+    const inLoop = t > ENTER && t < PARADE_SECONDS - LEAVE ? 1 : 0;
+    sl.rotation.set(pitch, yaw, -0.2 * inLoop, 'YXZ'); // 兜圈時傾少少
+    sl.userData.animate?.(time);
+    // 🎁 拋禮物動畫（舉手 → 拋）
+    const k = (time - P.throwT) / 0.6;
+    sl.userData.throwPose?.(k >= 0 && k < 1 ? k : 1);
+    // ✨ 尾巴閃粉（雪橇後面、鹿腳下面）
+    tmpV.set(0, 0.6, 1.6).applyEuler(sl.rotation).add(sleighPos);
+    trail.emit(tmpV, 0.9);
+    tmpV.set(0, 0.4, -5).applyEuler(sl.rotation).add(sleighPos);
+    trail.emit(tmpV, 1.4);
+    // 🔔 鈴聲：近先響（每 3 秒）
+    P.bellT -= dt;
+    if (P.bellT <= 0 && pos && sleighPos.distanceTo(pos) < 45) {
+      play('sleighBells');
+      P.bellT = 3;
+    }
+    return { flying: true, ps };
+  }
+
   function updateParade(dt, time, pos, feetY) {
     if (ctx.camera) camY = ctx.camera.position.y;
+    const sleighState = updateSleigh(dt, time, pos);
+    trail.update(dt, time);
     const ps = paradeStatus();
     const live = ps.into < PARADE_SECONDS + DROP_FALL + PRESENT_STAY_SECONDS;
     if (!live) {
@@ -599,38 +883,16 @@ export function createWinterEvent(ctx) {
     }
     if (P.key !== ps.key) setupParade(ps.key);
     const t = ps.into;
-    // 雪橇
-    const flying = t < PARADE_SECONDS;
-    if (flying && !P.sleigh && (art.mod || t > 60)) { // 等模型載入（載入失敗先用簡單樣）
-      P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
-      scene.add(P.sleigh);
-    }
-    if (P.sleigh) {
-      P.sleigh.visible = flying;
-      if (flying) {
-        sleighAt(t, sleighPos);
-        sleighAt(t + 0.3, sleighNext);
-        P.sleigh.position.copy(sleighPos);
-        P.sleigh.rotation.set(0, Math.atan2(-(sleighNext.x - sleighPos.x), -(sleighNext.z - sleighPos.z)), 0);
-        P.sleigh.rotation.z = -0.18; // 轉彎傾少少
-        P.sleigh.userData.animate?.(time);
-        // 🔔 鈴聲：近先響（每 3 秒）
-        P.bellT -= dt;
-        if (P.bellT <= 0 && pos && sleighPos.distanceTo(pos) < 45) {
-          play('sleighBells');
-          P.bellT = 3;
-        }
-      } else {
-        P.sleigh.removeFromParent();
-        P.sleigh = null;
-      }
-    }
     if (P.announced !== ps.key && t < PARADE_SECONDS) {
       P.announced = ps.key;
       if (t < 20) {
-        announce('🎅 SANTA PARADE! Santa is flying over the Hub dropping PRESENTS - walk through them! 🎁');
+        announce('🎅 SANTA PARADE! Santa takes off in his sleigh and throws PRESENTS all over the Hub - walk through them! 🎁');
         play('hoho');
       }
+    }
+    if (P.landedKey !== ps.key && t >= PARADE_SECONDS && t < PARADE_SECONDS + 10) {
+      P.landedKey = ps.key;
+      if (pos && Math.hypot(pos.x - SANTA_REST.x, pos.z - SANTA_REST.z) < 30) popup('🛷 Santa landed back at his sleigh spot - talk to him for 🎄 Santa\'s Track!');
     }
     // 禮物
     for (const p of P.presents) {
@@ -649,12 +911,25 @@ export function createWinterEvent(ctx) {
       p.root.visible = true;
       const f = (t - p.dropT) / DROP_FALL;
       if (f < 1) {
-        if (!p.from) p.from = sleighAt(p.dropT, new THREE.Vector3());
-        // 由雪橇拋落地（拋物線 + 轉）
+        if (!p.from) {
+          // 由 Santa 隻手拋出嚟（雪橇喺度就用真手位，唔係就計返雪橇位）
+          const hand = P.sleigh?.userData?.santa?.userData?.hand;
+          if (hand && sleighState?.flying) {
+            P.sleigh.updateMatrixWorld(true);
+            p.from = hand.getWorldPosition(new THREE.Vector3());
+          } else p.from = sleighAt(p.dropT, new THREE.Vector3()).add(tmpV.set(0, 2, 0));
+          if (!p.thrown) {
+            p.thrown = true;
+            P.throwT = time - 0.2;
+          }
+        }
+        // 先向上拋，再成條弧線跌落地（轉住）+ 閃粉尾巴
         const e = f;
-        p.root.position.set(THREE.MathUtils.lerp(p.from.x, p.x, e), THREE.MathUtils.lerp(p.from.y, p.y, e * e) + Math.sin(e * PI) * 2, THREE.MathUtils.lerp(p.from.z, p.z, e));
+        p.root.position.set(THREE.MathUtils.lerp(p.from.x, p.x, e), THREE.MathUtils.lerp(p.from.y, p.y, e * e) + Math.sin(e * PI) * 3.2, THREE.MathUtils.lerp(p.from.z, p.z, e));
         p.box.rotation.set(e * 6, e * 9, 0);
+        p.box.position.y = 0;
         p.beam.visible = p.ring.visible = false;
+        trail.emit(p.root.position, 0.35, p.i % 5);
         continue;
       }
       // 喺地上：輕輕彈、轉；光柱閃
@@ -670,13 +945,16 @@ export function createWinterEvent(ctx) {
       if (pos && Math.hypot(pos.x - p.x, pos.z - p.z) < 1.4 && Math.abs((feetY ?? p.y) - p.y) < 1.6) {
         p.taken = true;
         paradeTaken(ps.key).push(p.i);
+        trackState().presents++; // 🎄 Santa's Track
         const r = openPresent();
         seasonEvent('present');
         save();
         play('present');
         P.bursts.push(burst(scene, p.x, p.y + 0.6, p.z));
+        const ready = trackReady();
+        const extra = ready ? ` · 🎄 Santa's Track gift ready!` : '';
         if (r.big) announce(r.text);
-        else popup(r.text);
+        else popup(`${r.text} (🎁 ${trackState().presents})${extra}`);
       }
     }
     // 彩紙
@@ -693,6 +971,24 @@ export function createWinterEvent(ctx) {
       b.pts.material.opacity = Math.max(0, 1 - b.t / 1.4);
     }
     P.bursts = P.bursts.filter((b) => (b.t < 1.4 ? true : (b.pts.removeFromParent(), b.pts.geometry.dispose(), false)));
+  }
+
+  // ---- 🛷 Santa 休息位個牌（喺雪橇隔籬，向住 Hub 中間）----
+  const santaSign = dynamicSign(3.2, 1.5);
+  santaSign.mesh.position.set(SANTA_REST.x - 3.6, 2.35, SANTA_REST.z + 0.4);
+  santaSign.mesh.rotation.y = -PI / 2;
+  scene.add(santaSign.mesh);
+  let santaSignT = 0;
+  function updateSantaSign(dt) {
+    santaSignT -= dt;
+    if (santaSignT > 0) return;
+    santaSignT = 0.5;
+    const ps = paradeStatus();
+    const away = ps.into > 0 && ps.into < PARADE_SECONDS;
+    const now = Date.now();
+    santaSign.draw(THEMES.red, away
+      ? [{ text: "🎅 SANTA'S SLEIGH", size: 0.26 }, { text: 'Santa is out on the PARADE!', size: 0.17, color: '#fff59d' }, { text: `Back in ${mmss(PARADE_SECONDS - ps.into)}`, size: 0.2, color: '#ffffff' }]
+      : [{ text: "🎅 SANTA'S SLEIGH", size: 0.26 }, { text: `Next parade in ${mmss(((ps.next || now) - now) / 1000)}`, size: 0.18, color: '#fff59d' }, { text: trackReady() ? "🎁 Santa's Track gift ready! Press E" : 'Talk to Santa: press E', size: 0.16, color: '#c8e6c9' }]);
   }
 
   // ---- 🚂 車站（開／閂、告示板）----
@@ -714,9 +1010,10 @@ export function createWinterEvent(ctx) {
       }
     }
     boardT -= dt;
-    if (station?.setBoardText && boardT <= 0) {
+    if (station && boardT <= 0) {
       boardT = 0.5;
-      station.setBoardText(ts.open
+      if (station.setDepartures) station.setDepartures({ open: ts.open, left: mmss(ts.open ? ts.left : (ts.next - Date.now()) / 1000), next: clockText(ts.open ? Date.now() - (TRAIN_OPEN_MINUTES * 60 - ts.left) * 1000 + HOUR : ts.next) });
+      else station.setBoardText?.(ts.open
         ? [{ text: 'ALL ABOARD!', size: 0.24, color: '#fff59d' }, { text: `Leaves in ${mmss(ts.left)}`, size: 0.18, color: '#ffffff' }]
         : [{ text: `NEXT: ${clockText(ts.next)}`, size: 0.24, color: '#ffffff' }, { text: `in ${mmss((ts.next - Date.now()) / 1000)}`, size: 0.18, color: '#fff59d' }]);
     }
@@ -737,7 +1034,8 @@ export function createWinterEvent(ctx) {
       : `<span>🎅 Parade in ${mmss(((ps.next || now) - now) / 1000)}</span>`;
     const tr = ts.open ? `<span class="green live">🚂 Holly Train open ${mmss(ts.left)}</span>` : `<span class="green">🚂 Train at ${clockText(ts.next)}</span>`;
     const cal = calendarReady() ? '<span class="live">🎄 Gift ready!</span>' : '';
-    const html = parade + tr + cal;
+    const trk = trackReady() ? '<span class="green live">🎅 Santa\'s Track gift!</span>' : '';
+    const html = parade + tr + cal + trk;
     // 擺喺活動 banner 下面（活動開緊嗰陣 banner 高好多）
     const eb = $('event-banner');
     const r = eb && !document.body.classList.contains('mobile') ? eb.getBoundingClientRect() : null;
@@ -745,6 +1043,21 @@ export function createWinterEvent(ctx) {
     if (banner.innerHTML !== html) banner.innerHTML = html;
   }
 
+  // 開住 Santa 面板：倒數每半秒更新
+  let panelT = 0;
+  function updatePanelClock(dt) {
+    panelT -= dt;
+    if (panelT > 0) return;
+    panelT = 0.5;
+    const kind = $('panel')?.hidden ? null : $('panel')?.dataset.kind;
+    if (kind !== 'santaTalk' && kind !== 'santaTrack') return;
+    const el = $('st-count');
+    if (!el) return;
+    const ps = paradeStatus();
+    const flying = ps.into > 0 && ps.into < PARADE_SECONDS;
+    el.textContent = flying ? `🎅 PARADE NOW! ${mmss(PARADE_SECONDS - ps.into)} left` : `⏰ Next parade in ${mmss(((ps.next || Date.now()) - Date.now()) / 1000)}`;
+    el.classList.toggle('green', flying);
+  }
   const near = (pos, x, z, d) => Math.hypot(pos.x - x, pos.z - z) < d;
   // 🔐 控制面板 🎉 Events →「🎄 Winter Event」
   adminExtras.winter = {
@@ -754,6 +1067,7 @@ export function createWinterEvent(ctx) {
     canes: (n) => (addCanes(n), save()),
     petals: (n) => (addPetals(n), save()),
     royal: (n) => (addGear('royalChest', n), save(), renderHotbar()),
+    presents: (n) => ((trackState().presents += n), save()), // 🎄 Santa's Track
   };
   return {
     on: true,
@@ -766,6 +1080,14 @@ export function createWinterEvent(ctx) {
     },
     interaction(pos) {
       if (train.active) return null;
+      if (near(pos, SANTA_REST.x, SANTA_REST.z - 1.5, 4.6)) {
+        const ps = paradeStatus();
+        const away = ps.into > 0 && ps.into < PARADE_SECONDS;
+        const ready = trackReady() ? " - 🎁 a gift is ready!" : '';
+        if (away) return { prompt: `<kbd>E</kbd> 🎄 Santa's Track${ready} (🎅 Santa is on the Parade! Back in ${mmss(PARADE_SECONDS - ps.into)})`, action: () => toggle(trackState().met ? 'santaTrack' : 'santaTalk') };
+        if (!trackState().met) return { prompt: '<kbd>E</kbd> 🎅 Talk to Santa', action: () => ((trackState().met = true), save(), toggle('santaTalk')) };
+        return { prompt: `<kbd>E</kbd> 🎅 Talk to Santa: 🎄 Santa's Track${ready}`, action: () => toggle('santaTrack') };
+      }
       if (near(pos, WINTER_TREE.x, WINTER_TREE.z, WINTER_TREE.r + 3.2)) {
         return { prompt: `<kbd>E</kbd> 🎄 Open the Christmas Calendar${calendarReady() ? ' - 🎁 a gift is ready!' : ''}`, action: () => toggle('xmasCal') };
       }
@@ -773,8 +1095,7 @@ export function createWinterEvent(ctx) {
       if (near(pos, spot.x, spot.z, 4)) {
         const ts = trainStatus();
         if (!ts.open) return { prompt: `🚂 The next Holly Train comes at ${clockText(ts.next)} (in ${mmss((ts.next - Date.now()) / 1000)})` };
-        if (shopUnlocked === ts.key) return { prompt: '<kbd>E</kbd> 🛍️ Open the Holly Mini Shop (or ride again from the shop)', action: () => toggle('hollyShop') };
-        return { prompt: '<kbd>E</kbd> 🚂 Board the Holly Train! Dodge the obstacles to reach the Mini Shop', action: () => train.start() };
+        return { prompt: '<kbd>E</kbd> 🚂 Board the Holly Train! An endless snowy ride - dodge, grab 🍭 and trade at villages', action: () => train.start() };
       }
       return null;
     },
@@ -782,6 +1103,8 @@ export function createWinterEvent(ctx) {
       updateParade(dt, time, paused ? null : pos, feetY); // 時間跟真實時鐘；暫停緊唔執禮物
       updateStation(dt);
       updateBanner(dt);
+      updateSantaSign(dt);
+      updatePanelClock(dt);
       art.hub?.update?.(dt, time, pos, true);
       train.update(paused ? 0 : dt, time);
     },
@@ -793,12 +1116,17 @@ export function createWinterEvent(ctx) {
       parade30: () => (forcedParade = Date.now() - (PARADE_SECONDS - 30) * 1000), // 就嚟完：睇禮物喺地上
       train: () => ((forcedTrain = Date.now()), (stationOpen = null)),
       ride: () => train.start(),
-      shop: () => ((shopUnlocked = trainStatus().key), toggle('hollyShop')),
+      jump: (m) => train.jump(m), // 🚂 測試：跳去第幾米
+      shop: (i = 0) => ((village = { name: 'Holly Village', index: i, key: `test${i}` }), toggle('hollyShop')),
       calendar: () => toggle('xmasCal'),
       canes: (n = 5000) => (addCanes(n), save()),
       petals: (n = 100) => (addPetals(n), save()),
       openPresent,
       sleighAt,
+      paradeAt: (sec) => (forcedParade = Date.now() - sec * 1000), // 測試：跳去 Parade 第幾秒
+      talk: () => toggle('santaTalk'),
+      track: () => toggle('santaTrack'),
+      presents: (n = 25) => ((trackState().presents += n), save()),
       get P() {
         return P;
       },

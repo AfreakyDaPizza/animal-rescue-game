@@ -15,7 +15,9 @@ import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkabl
 import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
-import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道（之後 Fusion）
+import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道 → 🧬 Fusion 大洞
+import { createFusionAltar } from './fusionAltar.js'; // 🧬 Fusion Altar：Glaciernorath + Royal Skywhale = Xenoarch Rex（Issue #25）
+import { FUSION_ALTAR } from './fusionChamber.js'; // 🧬 祭壇位置（測試 game.fusion.go() 用）
 let kingdomDebug = false; // 測試用：game.openKingdom() 唔使等日期
 import { createPlayer, updatePlayer, teleportPlayer, jumpHeight, jumpVelocity, moveOpts } from './player.js';
 import { showDeviceChooser, setupMobile } from './mobile.js';
@@ -115,7 +117,8 @@ import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLL
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
-import { createWinterEvent } from './winterEvent.js';
+import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
+import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
 import { createSeasonPass } from './seasonPass.js'; // ❄️ Season Pass + Seasonal Shop（Issue #25 第 2 階段）
 import { seasonEvent, SEASON_ON } from './seasonXp.js';
 import { createSeasonCosmetics } from './seasonCosmetics.js'; // 🏃 Frozen Treadmill／🌌 Aurora Plot skin // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
@@ -247,6 +250,8 @@ winter.setToggle((kind) => togglePanel(kind));
 const seasonCosmetics = createSeasonCosmetics({ scene, hub });
 const season = createSeasonPass({ play, popup, announce, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), cosmetics: seasonCosmetics });
 season.setToggle((kind) => togglePanel(kind));
+// 🧬 Fusion Altar（Issue #25）：雪原秘密冰隧道盡頭個大洞（美術 src/fusionChamber.js，喺 tundraSecret 入面起）
+const fusion = createFusionAltar({ scene, camera, play, popup, announce, hub, placePlayer, feetY: () => player.feetY, chamber: () => tundraSecretSpot?.chamber, toggle: (kind) => togglePanel(kind) });
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
 const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
   scene, play, popup, announce,
@@ -633,7 +638,7 @@ function enableMobile() {
     controls: player.controls,
     isPaused,
     onUse: () => {
-      if (['shop', 'pets', 'sell', 'portal', 'fuse', 'admin', 'statue', 'vacuum', 'rods', 'echo', 'echoQuests', 'meteor', 'expedition', 'witch', 'tower', 'lasso', 'flute', 'special'].includes(panelKind())) return togglePanel(panelKind()); // 再撳 USE 收埋
+      if (['shop', 'pets', 'sell', 'portal', 'fuse', 'admin', 'statue', 'vacuum', 'rods', 'echo', 'echoQuests', 'meteor', 'expedition', 'witch', 'tower', 'lasso', 'flute', 'special', 'fusion'].includes(panelKind())) return togglePanel(panelKind()); // 再撳 USE 收埋
       if (!isPaused()) interact();
     },
     onPause: () => {
@@ -914,6 +919,7 @@ const hubActions = {
     play('upgrade');
     save();
   },
+  openPlotSkins: () => togglePanel('plotSkins'), // 🎨 Plot Skins 商店（src/plotSkins.js）
 };
 
 // 皮膚商店同任務嘅掣
@@ -1414,7 +1420,7 @@ setAdminActions({
       const mam = bosses.find((b) => b.biome === TUNDRA);
       const spot = id === 'tundraBoss' && mam ? { x: mam.home.x, z: mam.home.z + 14, rot: 0, text: '🦣 The Ice Mammoth!' }
         : id === 'tundraTunnel' ? { x: TUNDRA_TUNNEL.maxX - 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧊 The Secret Ice Tunnel!' }
-          : { x: (TUNDRA_CHAMBER.minX + TUNDRA_CHAMBER.maxX) / 2 + 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🔮 The Secret Ice Chamber!' };
+          : { x: TUNDRA_CHAMBER.maxX - 8, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧬 The Fusion Chamber!' };
       travel(spot.x, spot.z, spot.rot, spot.text);
       player.feetY = KINGDOM_Y;
       return;
@@ -2258,7 +2264,7 @@ renderer.setAnimationLoop((timestamp) => {
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
     tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
-    tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play });
+    tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
     applyTundraLight(tundraLight, scene, sky.uniforms, hemi, sun); // ❄️ 雪原：冷冷嘅藍光
     updateHud(dayNight, location);
@@ -2339,7 +2345,7 @@ renderer.setAnimationLoop((timestamp) => {
     if (d > max) viewCam.position.set(ARENA.x + (dx / d) * max, viewCam.position.y, ARENA.z + (dz / d) * max);
   }
   avoidCameraClip(fight, viewCam.position);
-  renderPass.camera = winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  renderPass.camera = plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   renderPass.scene = winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
   const heldModel = rescue.holding?.model;
@@ -2394,7 +2400,7 @@ renderer.setAnimationLoop((timestamp) => {
   if (quake) viewCam.position.add(quake);
   if (quality.bloom) composer.render();
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
-  else renderer.render(scene, rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
+  else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
   if (!booted) {
@@ -2494,6 +2500,7 @@ if (import.meta.env.DEV) window.game.winterEvent = winter;
 if (import.meta.env.DEV) window.game.season = season; // ❄️ game.season.open('shop')
 if (import.meta.env.DEV) window.game.seasonCosmetics = seasonCosmetics;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
+if (import.meta.env.DEV) window.game.fusion = { ...fusion.debug, open: () => fusion.open(), go: () => { window.game.tundra.go(); setTimeout(() => { state.tundraTunnelOpen = true; tundraSecretSpot?.setOpen?.(true); placePlayer(FUSION_ALTAR.use.x + 3, KINGDOM_Y, FUSION_ALTAR.use.z, Math.PI / 2); }, 400); } }; // 🧬 測試：game.fusion.go()、.give()、.open()、.fuse()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
 if (import.meta.env.DEV) window.game.tundra = {
