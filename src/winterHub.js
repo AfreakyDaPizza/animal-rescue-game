@@ -643,6 +643,12 @@ export function buildWinterHub({ scene }) {
     if (scanT <= 0) {
       scanT = 3;
       applySnow(scene); // 遲啲先焊嘅嘢都要鋪雪
+      // 原本物料改咗色（例如 Safety Zoo 升級換圍欄色）：鋪雪嗰份跟返
+      for (const [orig, snowy] of snowMats) {
+        if (snowy === orig) continue;
+        snowy.color.copy(orig.color);
+        if (orig.emissive) snowy.emissive.copy(orig.emissive);
+      }
     }
     const near = inHub || (camPos && inHubXZ(camPos.x, camPos.z, 25) && camPos.y < 40);
     live.visible = true;

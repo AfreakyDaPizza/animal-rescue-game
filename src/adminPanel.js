@@ -12,7 +12,7 @@ import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.j
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
+import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
 import { RARITIES, NEW_BIOME_DATE, FUSE_OPEN_DATE, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, METEOR_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -239,6 +239,7 @@ const BOSS_SKINS = [
   { id: 'demonic', emoji: '😈', name: 'Demonic Boss Skin', key: 'demonicBossSkin' },
   { id: 'cowboy', emoji: '🤠', name: 'Cowboy Boss Skin', key: 'cowboyBossSkin' },
   { id: 'santa', emoji: '🎅', name: 'Santa Boss Skin', key: 'santaBossSkin' }, // 🎄 Issue #25：聖誕月曆 12/24
+  { id: 'tundra', emoji: '🦴', name: 'Tundra Boss Skin', key: 'tundraBossSkin' }, // ❄️ Issue #25 Seasonal Shop 500 🌸
 ];
 const skinTag = (s) => (s.meteor ? '☄️ Meteoric Shop' : s.tower ? '🧙 Witch Tower' : s.tame ? "⭐ Special's Stall" : s.winter || s.season ? s.where || '🎄 Winter Event' : s.cost ? `🎟️ ${s.cost}` : 'Free');
 const baseSkin = (kind) => (kind === 'ranger' ? 'ranger' : 'none');
@@ -308,7 +309,7 @@ function futureHtml() {
 }
 
 // ---------- 🐾 Pets ----------
-const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
+const findRarity = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS].find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
   const muts = MUTATIONS.filter((m) => pick.mutations.includes(m)).map((m) => mutationInfo(m).emoji).join('');
@@ -316,10 +317,10 @@ const previewText = () => {
 };
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 const GROUPS = [
-  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS]],
+  ['all', 'All', () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS]],
   ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra)],
   ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
-  ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
+  ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
   ['tame', '🤠 Catch & Tame', () => [...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]], // Issue #14（2026-11-07）
   ['kingdom', '👼 Kingdom', () => KINGDOM_PETS], // Issue #18：跳菇 Parkour 獎品
   ['fuse', '🧪 Fuse', () => FUSE_PETS],
@@ -381,6 +382,16 @@ function winterHtml() {
     <div class="pet-actions admin-wrap"><button data-admin="wforce" data-v="1">❄️ Force ON</button><button data-admin="wforce" data-v="0" class="grey">Force OFF</button><button data-admin="wforce" data-v="" class="grey">📅 By date</button></div>${live}`, 'Force ON/OFF is saved in this browser and reloads the game.');
 }
 
+// ---------- ❄️ Season Pass（Issue #25 第 2 階段）：set tier、加 XP、俾 Petals、重設 ----------
+function seasonHtml() {
+  const s = adminExtras.season;
+  if (!s) return section('❄️ Season Pass', '<p class="hint">The Season Pass is on while the Winter Event is on (Force ON above).</p>');
+  const { xp, tier } = s.info();
+  return section('❄️ Season Pass', `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">⭐</span><b>Tier ${tier}</b><span class="admin-cur-val">${short(xp)} XP</span></div>
+      <div class="admin-cur-btns"><button data-admin="spxp" data-v="100">+100 XP</button><button data-admin="spxp" data-v="1000">+1K XP</button>${[0, 10, 20, 30].map((t) => `<button data-admin="sptier" data-v="${t}" class="${t === tier ? '' : 'grey'}">Tier ${t}</button>`).join('')}</div></div>
+    <div class="pet-actions admin-wrap"><button data-admin="wpetals">🌸 +100 Snowy Petals</button><button data-admin="spopen">❄️ Open the Season Pass</button>${confirmButton('spreset', '🧹 Reset my Season Pass')}</div>`, 'Reset clears tiers, claimed rewards, challenges and shop buys (items you got stay yours).');
+}
+
 // ---------- ❄️ Winter Tundra（Issue #25）：秘密隧道開／閂、喺雪原出指定寵物、巨型 Glaciernorath ----------
 function tundraHtml() {
   const open = !!state.tundraTunnelOpen;
@@ -397,6 +408,7 @@ function eventsHtml() {
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
     ${winterHtml()}
+    ${seasonHtml()}
     ${tundraHtml()}
     ${section('✨ Spawn an animal', `<div class="pet-actions admin-wrap">${biomes.map(([i, n]) => `<button data-admin="biome" data-i="${i}" class="${i === spawnBiome ? '' : 'grey'}">${i + 1}. ${n.replace(/^Biome \d+ - /, '')}</button>`).join('')}</div>
     <div class="pet-actions admin-wrap">${RARITIES.map((r) => `<button data-admin="srarity" data-v="${r.name}" class="${r.name === spawnRarity ? '' : 'grey'}">${r.name}</button>`).join('')}</div>
@@ -505,6 +517,10 @@ $('panel-body').addEventListener('click', (e) => {
     case 'max': actions.backup(); actions.maxStuff(); return; // 重新載入
     case 'rich': actions.backup(); actions.rich(); break;
     case 'event': actions.backup(); actions.event(d.id); return;
+    case 'spxp': adminExtras.season?.addXp(Number(d.v)); break; // ❄️
+    case 'sptier': adminExtras.season?.setTier(Number(d.v)); break;
+    case 'spreset': adminExtras.season?.reset(); confirm = null; break;
+    case 'spopen': adminExtras.season?.open(); return;
     case 'tunnel': actions.tundraTunnel?.(d.v === '1'); break; // 🧊
     case 'tspawn': actions.tundraSpawn?.(d.name, Number(d.v) || 1); return;
     case 'trailWear': state.trails = [...new Set([...(state.trails || []), d.id])]; state.trail = d.id; save(); play('magic'); break;

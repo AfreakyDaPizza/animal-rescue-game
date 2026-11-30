@@ -116,6 +116,7 @@ export function applyTier(station, level = state[station.levelKey]) {
   for (const [name, group] of Object.entries(station.extras)) group.visible = name === tier.extra;
   // 🛸 Lv18 外星螢幕框頂有天線，個名牌升高少少唔好撞埋（Issue #21 小朋友 2026-11-13）
   if (station.title) station.title.position.y = station.titleY + (tier.extra === 'alien' ? 1.25 : tier.extra === 'shadow' ? 1.7 : 0);
+  station.tierLabel.position.y = tier.extra === 'shadow' ? station.titleY + 2.35 : tier.extra === 'alien' ? station.titleY + 0.62 : 6.1; // 💀 Lv19：「★ 名 ★」喺名牌上面；🛸 Lv18：喺名牌下面（上面有綠蛋）；唔好疊埋
   // Astral：機身變星空；Prehistoric：化石石頭；Inferno：機身變火山石 + 發光熔岩裂紋，金屬邊發橙光
   const starry = tier.extra === 'astral' ? starTexture() : null;
   const fossil = tier.extra === 'prehistoric' ? prehistoricTexture() : null;
@@ -146,6 +147,7 @@ export function applyTier(station, level = state[station.levelKey]) {
   station.stageGlow.color.setHex(tier.glow || 0x90a4ae);
   station.stageGlow.emissive.setHex(tier.glow || 0x000000);
   station.tierLabel.userData.setLines([{ text: `★ ${tier.name} ★`, color: `#${new THREE.Color(tier.glow || 0xffffff).getHexString()}` }]);
+  station.onTier?.(station); // ❄️ Issue #25 Frozen Treadmill skin（seasonCosmetics.js）：升級後再鋪返冰
 }
 
 // 地上光圈 + 閃粉 + 每級獨有嘅裝飾
@@ -1627,6 +1629,7 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
     }
   }
   showCosmeticPlotSkin(hub.plot.cosmetic, cosmetic);
+  hub.plot.onSkin?.(skin); // ❄️ Issue #25 Aurora Plot skin（seasonCosmetics.js）：升級地塊後再鋪返冰地
   return skin;
 }
 
@@ -2370,3 +2373,6 @@ function buildSkinShop(scene, x, z, rotY = Math.PI / 2) {
   addCollider(x, z, 2.2);
   return { x: x - 2.4 * Math.sin(rotY), z: z - 2.4 * Math.cos(rotY) }; // 櫃枱前面（本地 (0, -2.4)）
 }
+
+// 🧪 測試用（polish 截圖頁）：淨係砌跑步機／學生桌，唔使成個 Hub
+export const stationDebug = { buildTreadmill, buildStudentTable, animateExtras };

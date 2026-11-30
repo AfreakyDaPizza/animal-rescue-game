@@ -69,48 +69,131 @@ function updateEventBanner() {
   }
 }
 
-// 數值變大就彈一彈（每次只係改字，唔會每格都重新排版）
-const lastStat = {};
-function bumpStat(id, value) {
-  const el = $(id);
-  const text = fmt(value);
-  if (el.textContent !== text) el.textContent = text;
-  if (lastStat[id] !== undefined && value > lastStat[id]) {
-    el.classList.remove('bump');
-    void el.offsetWidth;
-    el.classList.add('bump');
+// 🎮 HUD v2（Issue #25）：數字「數上去／數落嚟」（count-up），加數彈一彈、扣數震一震；Money 加數飄個細細 +$
+// 只係改 textContent（字變咗先改），唔會每格重新排版
+const counters = {}; // id → { el, shown, target }
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function pulse(el, cls) {
+  el.classList.remove('bump', 'drop');
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+let deltaSum = 0;
+let deltaAt = 0;
+function moneyDelta(diff, now) {
+  deltaSum += diff;
+  if (now - deltaAt < 700) return; // 最多 0.7 秒一個，唔好一大堆
+  deltaAt = now;
+  const line = $('hud-money').closest('.stat-line');
+  const el = document.createElement('span');
+  el.className = 'st-delta';
+  el.textContent = `+$${fmt(deltaSum)}`;
+  deltaSum = 0;
+  line.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+function bumpStat(id, value, now = performance.now()) {
+  let c = counters[id];
+  if (!c) {
+    c = counters[id] = { el: $(id), shown: value, target: value };
+    setText(c.el, fmt(value));
+    return;
   }
-  lastStat[id] = value;
+  if (value === c.target) return;
+  const diff = value - c.target;
+  pulse(c.el, diff > 0 ? 'bump' : 'drop');
+  if (id === 'hud-money' && diff > 0 && !document.body.classList.contains('mobile')) moneyDelta(diff, now);
+  c.target = value;
+}
+function tickCounters(dt) {
+  for (const id in counters) {
+    const c = counters[id];
+    if (c.shown === c.target) continue;
+    c.shown += (c.target - c.shown) * Math.min(1, dt * 8);
+    if (Math.abs(c.target - c.shown) <= Math.max(0.5, Math.abs(c.target) * 0.001)) c.shown = c.target;
+    setText(c.el, fmt(c.shown === c.target ? c.target : Math.round(c.shown)));
+  }
 }
 
+// ❄️ Winter Event：HUD 加少少雪（hud.css body.winter-event）
+if (WINTER_EVENT_ON) document.body.classList.add('winter-event');
+
+// 📏 數值盒幾高：位置牌、Boost 牌跟住佢（Halloween 多一行、冬天多粒膠囊都唔會撞）
+try {
+  new ResizeObserver(([e]) => {
+    const h = Math.round(e.target.offsetHeight);
+    if (h) document.documentElement.style.setProperty('--stats-h', `${h}px`);
+  }).observe($('hud-stats'));
+} catch {
+  // 舊瀏覽器：用 CSS 預設高度
+}
+
+// 🎮 左上操作說明：撳一下收埋／打開（記住喺 localStorage；第一次玩自己打開 12 秒）
+{
+  const help = $('hud-help');
+  const KEY = 'animal-rescue-help-open';
+  const load = () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  };
+  const setOpen = (open) => help.classList.toggle('open', open);
+  const saved = load();
+  setOpen(saved !== '0');
+  if (saved === null) setTimeout(() => load() === null && setOpen(false), 12000);
+  help.querySelector('.hh-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !help.classList.contains('open');
+    setOpen(open);
+    try {
+      localStorage.setItem(KEY, open ? '1' : '0');
+    } catch {
+      // 記唔到就算
+    }
+  });
+}
+
+let hudLast = performance.now();
+let mpsAt = 0;
 export function updateHud(dayNight, location) {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - hudLast) / 1000);
+  hudLast = now;
   updateEventBanner();
-  bumpStat('hud-money', state.money);
-  bumpStat('hud-speed', state.speed);
-  bumpStat('hud-iq', state.iq);
-  $('hud-jump').textContent = fmt(state.jumpPower || 0); // 💪 Gym 彈床：有 Jump Power 先顯示
+  bumpStat('hud-money', state.money, now);
+  bumpStat('hud-speed', state.speed, now);
+  bumpStat('hud-iq', state.iq, now);
+  // 💰 每秒賺幾多：半秒計一次（要行晒啲寵物）
+  if (now - mpsAt > 500) {
+    mpsAt = now;
+    const mps = moneyPerSecond();
+    setText($('hud-mps'), mps > 0 ? `+$${fmt(mps)}/s` : '');
+  }
+  setText($('hud-jump'), fmt(state.jumpPower || 0)); // 💪 Gym 彈床：有 Jump Power 先顯示
   $('hud-jump-box').hidden = !state.jumpPower;
-  $('hud-tokens').textContent = fmt(state.tokens);
-  $('hud-tame').textContent = fmt(state.tameTokens || 0); // 🤠 Catch & Tame（Issue #16）
+  setText($('hud-tokens'), fmt(state.tokens));
+  setText($('hud-tame'), fmt(state.tameTokens || 0)); // 🤠 Catch & Tame（Issue #16）
   // 🎄 Winter Event（Issue #25）：Tame Tokens 換做 🍭 Candy Canes + 🌸 Snowy Petals
   if (WINTER_EVENT_ON) {
     $('hud-tame-box').hidden = true;
     $('hud-winter-box').hidden = false;
-    bumpStat('hud-canes', state.candyCanes || 0);
-    $('hud-petals').textContent = fmt(state.snowyPetals || 0);
+    bumpStat('hud-canes', state.candyCanes || 0, now);
+    setText($('hud-petals'), fmt(state.snowyPetals || 0));
   }
   // 🎃 Halloween 世界（Issue #10）：左下數值盒換做 Money / Speed / 🌽 Candy Corn / 💀 Souls；返普通世界就變返
   if (document.body.classList.contains('in-halloween')) {
-    bumpStat('hud-candy', state.candyCorn || 0);
-    bumpStat('hud-soulcandy', state.soulCandy || 0); // 🍬 Pumpkin Reaper Dragon（Issue #11）
-    bumpStat('hud-souls', state.soulDust || 0);
+    bumpStat('hud-candy', state.candyCorn || 0, now);
+    bumpStat('hud-soulcandy', state.soulCandy || 0, now); // 🍬 Pumpkin Reaper Dragon（Issue #11）
+    bumpStat('hud-souls', state.soulDust || 0, now);
     $('hud-skele-box').hidden = !state.skeleTokens; // ☠️ Witch Tower（Issue #11）：有先顯示
-    if (state.skeleTokens) bumpStat('hud-skele', state.skeleTokens);
+    if (state.skeleTokens) bumpStat('hud-skele', state.skeleTokens, now);
     const extra = `🎣 ${currentRod().name} · 🔮 ${state.hwShards || 0} Shards${state.vacuumLevel ? ` · 🧹 Lv ${state.vacuumLevel}` : ''}`;
-    const ex = $('hud-hw-extra');
-    if (ex.textContent !== extra) ex.textContent = extra;
+    setText($('hud-hw-extra'), extra);
   }
-  $('hud-location').textContent = location;
+  tickCounters(dt);
+  setText($('hud-location'), location);
 
   const timer = $('hud-timer');
   // 「(at …)」／「Biomes reset」包喺 span：窄畫面收埋（startstyle.css），唔好撞頂部掣
@@ -137,6 +220,7 @@ export function popup(text) {
   const kind = /\$/.test(text) ? 'money' : /speed/i.test(text) ? 'speed' : /\bIQ\b/.test(text) ? 'iq' : '';
   el.className = `popup${/^\+/.test(text) ? ' gain' : ''}${kind ? ` ${kind}` : ''}`;
   el.textContent = text;
+  el.style.top = `${Math.min(4, $('popups').childElementCount) * 46}px`; // 🎮 HUD v2：同時有幾個就排落去，唔好疊埋一齊
   $('popups').appendChild(el);
   setTimeout(() => el.remove(), 1200);
 }
@@ -318,7 +402,7 @@ export function renderHotbar() {
     const slot = document.createElement('div');
     slot.className = `slot ${it ? it.kind : ''} ${i === selected ? 'selected' : ''}`;
     slot.dataset.i = i;
-    if (it && i !== selected) slot.style.borderColor = it.kind === 'tool' ? '#ffd600' : it.kind === 'gear' ? gearInfo(it.item.gear).color : rarityInfo(it.item.rarity).color; // 邊框顏色 = 稀有度
+    if (it) slot.style.setProperty('--rc', it.kind === 'tool' ? '#ffd600' : it.kind === 'gear' ? gearInfo(it.item.gear).color : rarityInfo(it.item.rarity).color); // 稀有度框（hud.css 用 --rc 畫框 + 底光）
     slot.innerHTML = `<span class="num">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="count">x${it.item.count}</span>` : ''}`;
     slot.addEventListener('click', () => {
       if (hotbarHooks.onSlotClick?.(i)) return;
@@ -586,7 +670,7 @@ function shopHtml() {
         : action === 'ranger' && RANGER_SKINS[i]?.meteor ? '<span class="tag">☄️ Meteoric Shop 💎</span>' // 🌠 用 Meteor Crystals 先買得
         : action === 'ranger' && RANGER_SKINS[i]?.tower ? '<span class="tag">🧙 Witch Tower prize</span>' // 😈 Witch Tower 先攞得
         : action === 'ranger' && RANGER_SKINS[i]?.tame ? '<span class="tag">🤠 Special\'s Stall</span>' // 🧢 Tamer：⭐ Special's Stall 用 Tame Tokens 買（Issue #16）
-        : action === 'ranger' && RANGER_SKINS[i]?.winter ? `<span class="tag">${RANGER_SKINS[i].where}</span>` // 🎄 Winter Event 皮膚（Issue #25）
+        : action === 'ranger' && (RANGER_SKINS[i]?.winter || RANGER_SKINS[i]?.season) ? `<span class="tag">${RANGER_SKINS[i].where}</span>` // 🎄 Winter Event／❄️ Seasonal Shop 皮膚（Issue #25）
         : `<button data-shop="${action}-buy" data-i="${i}" ${state.tokens < cost ? 'disabled' : ''}>Buy 🎟️ ${cost}</button>`}
     </div>`;
   if (shopTab === 'ranger') {

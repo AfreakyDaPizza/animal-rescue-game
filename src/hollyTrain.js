@@ -1023,7 +1023,7 @@ export function createHollyTrainGame({ play = () => {}, popup = () => {}, announ
     if (reason === 'home') popup(`🚂 Back at the Hub! ${sum}`);
     else announce(`💥 The Holly Train crashed into the snow! ${sum}`);
     clearAll();
-    onFinish(reason);
+    onFinish(reason, { villages: G.villagesVisited, dist: G.dist });
   }
 
   // ---------- 每格 ----------

@@ -437,6 +437,59 @@ src/data/questions.js ← 野生動物問題
 - 未做（之後階段）：Season Pass + Seasonal Shop（第 2 階段）、公告動畫（第 4 階段）。
 - 要小朋友答：Reindeer 5% 係每份禮物（一場執 10 份左右 → 好易有）定係少啲？Festive Reindeer 個名 OK 嗎？月曆漏咗嘅日子俾唔俾補開？Mini Shop 價錢 OK 嗎？
 
+### Issue #25 Polish：最勁跑步機／學生桌、變異更突出、寵物靚啲（2026-11-29）
+- 小朋友：「please make the BEST TREADMILL AND IQ TABLE UPGRADE look better」「please make the pets look excellent」「some of the MUTATIONS still doesn't pop out」。
+- 💀 **Lv19 Shadow Realm 重做**（`src/shadowRealm.js`，玩法／數值／幽靈唔變）：變咗一艘**幽靈海盜船**：
+  - 後面一支桅杆（瞭望台、兩條橫杆、斜繩）+ 一塊**破爛黑帆**（發紅光骷髏 + 交叉骨，有爛窿，會隨風郁）+ 頂部海盜旗（會飄）；個名牌喺骷髏上面、「★ Shadow Realm ★」喺帆下面（`hub.js` `applyTier` 調 `tierLabel`）。
+  - 兩隻**巨型骷髏海盜爪**重做：由地上裂開嘅黑曜石堆伸出嚟（紅光裂口）、喇叭形爛紅海盜袖 + 金邊 + 白花邊 + 金鈕；前臂兩條骨、扇形掌骨、一節節指骨（骨節）、黑爪 + 紅光爪尖；兩隻手舉高「揸住」個名牌，手指慢慢抓、每 ~6 秒突然抓一下。
+  - 螢幕／黑板：**肋骨框**（兩邊 4 條彎肋骨）+ 頂部脊骨 + 大骷髏（三角海盜帽 + 骷髏徽 + 紅羽毛、紅眼閃、**下巴每 7 秒笑一陣**）+ 後面交叉大骨 + 兩邊鐵鏈吊**綠色鬼燈籠**（會搖）。
+  - 地上：兩級黑曜石八角台（紅邊、一圈細骷髏）+ **兩圈會轉嘅發光符文圈**（紅 + 紫，冇五角星）+ 貼地紫霧。前面寶箱（爆滿發光金幣 + 紅綠寶石）、插落地嘅爛船錨、四堆骷髏蠟燭（綠火）。
+  - 頭頂黑紫雷雲：每 4.3 秒**紅色閃電**劈落桅杆頂或者其中一隻爪（每次形狀唔同），閃嗰陣雲同雲底紫光一齊閃。
+  - 粒子：紅色火星升上天 + 綠色靈魂繞圈（一個 Points）。
+  - 效能：唔郁嘅零件焊埋（每隻物料一個 mesh，`bake`）；會郁嘅（爪、骷髏、鐵鏈）每個轉軸入面同物料焊埋（`mergeChildren`）；冇 PointLight。
+- 🛸 **Lv18 Alien 微調**（`src/alien.js`）：綠光太勁（Bloom 之後成部機白綠色）→ 接縫／水晶／核心光暗咗，見返紫色機身；「★ Alien Mothership ★」以前疊住個名牌 → 而家喺名牌下面。
+- 測試：`hub.js` export 咗 `stationDebug`（`buildTreadmill`／`buildStudentTable`／`animateExtras`），可以喺測試頁淨係砌兩部機嚟影相。
+- ✨ **變異更突出**（`src/fireAura.js`）：以前淨係身邊有特效，隻寵物本身冇變 → 遠睇或者特效細嘅（Tame、Time、Phantom、Spectral、Astral）好難認。而家**寵物本身都變**：每個變異一隻顏色 → 邊緣發光（rim）+ 少少染色 + 部分變暗（Eclipse／Demonic／Astral）+ 身上閃閃星（Astral／Meteoric／Time／Present）+ 鬼咁閃（Spectral／Phantom）。表 `SKIN`（每個變異 color／rim／tint／dark／stars／flicker，想改顏色改呢度）：
+  | 變異 | 顏色 | 特別 |
+  |---|---|---|
+  | 🔥 Fire | 橙紅 | |
+  | 🌑 Eclipse | 黑化 + 淡紫白邊（似日蝕光環） | |
+  | 👻 Spectral | 青色 | 閃 |
+  | 🟣 Phantom | 靛紫 | 閃；紫煙光咗（以前似泥） |
+  | ☄️ Meteoric | 藍 | 星 |
+  | 🌌 Astral | 粉紫 | 變暗 + 好多星 |
+  | 😈 Demonic | 血紅 | 變暗 |
+  | ⏳ Time | 金 | 星 |
+  | 🤠 Tame | 琥珀 | 牛仔帽大咗、套索粗咗、沙塵淡咗 |
+  | 👽 Alien | 螢光綠 | |
+  | 🎁 Present | 聖誕綠（配紅絲帶） | 星 |
+  - 疊咗幾種變異：顏色每 2 秒輪住轉。做法：寵物每件零件換一份「加咗 shader」嘅物料副本（cache 共用，唔加 draw call、唔加燈）；原本物料記喺 `mesh.userData.mutOrig`。寵物自己郁物料（皮膚彩虹、發光）會每格抄去副本（`syncSkin`，淨係近嘅寵物）。
+  - ⚙️ Hide Mutations 照用：收埋特效時連顏色都變返原本（`showEntry` → `applySkin`）。Index 3D 睇圖／變異動畫（`force`）照顯示。
+- 🐾 **寵物靚啲**（「make the pets look excellent」；影晒 50 隻普通動物嘅格仔，頭 20 隻 `animals20v3.js` 已經係第三版，冇大問題）：
+  - 👀 **眼**（`modelKit.js` `cuteEyes`，好多舊款寵物 + 雪原／冬天／王國／Fuse／牧場寵物都用）：以前係扁平四方塊（遠睇似貼紙）→ 而家微微凸出嚟嘅橢圓眼、圓眼珠、一大一細兩粒微微發亮嘅反光，位置大細唔變。
+  - 🐯 Sumatran Tiger：黑間條以前係貼喺身邊嘅直條，喺轉角凸咗出嚟（似梳）→ 而家係包住成個身嘅圓角黑圈（`wrapBand`，`animals30.js`）。
+  - 🦏 Javan Rhino：皮摺以前係幾條獨立柱 + 背上一塊浮起嘅板（似疊積木）→ 包住身嘅深色皮摺圈 + 順滑膊頭隆起。
+  - 🦧 兩隻猩猩 + 大猩猩、🐒 Golden Snub-nosed Monkey：面同嘴以前係四方板 → 圓面、圓嘴（猴仔藍面、朝天鼻、粉紅嘴唇都圓咗）。
+### Issue #25 第 2 階段：❄️ Season Pass + Seasonal Shop（2026-11-29）
+- 開關：同 Winter Event 一齊（`SEASON_ON` = `WINTER_EVENT_ON`；11 月 29 號起）。數值全部喺 `src/data/seasonPass.js`；進度 `src/seasonXp.js`（`state.seasonPass`）；UI `src/seasonPass.js`。
+- 🎛️ 打開：右邊 🐾／⏱️ 嗰行頂多咗一粒會郁嘅 ❄️ **PASS** 掣（紅點 = 有嘢領）、**J** 掣、頂部 📜 掣（季節開緊 = 開 Season Pass；舊 Daily Quests 搬咗入 Challenges）。面板 3 個分頁：🎫 Pass、📋 Challenges、🛒 Seasonal Shop；北極光標題 + 落雪、tier 卡彈出動畫、可以領嘅發金光。
+- ⭐ **Season XP**（`SEASON_XP`）：救動物 +20、答啱題 +5、繁殖機出寵物 +10、Parade 禮物 +8、Holly Train 到 Holly Village +40（未到 +15）、月曆 +50、開寶箱 +10、完成 Challenge +100。**每 tier 300 XP**，30 tiers（9,000 XP，大約玩 8–10 日）。
+- 🎫 **Pass 獎品**（`PASS_TIERS`，全部免費）：1 🌸25 · 2 🍭150 · 3 ⚡Speed 15 分 · 4 🌸30 · 5 🧟 Zombified Chest ×2 · 6 🍭250 · 7 💰Money 20 分 · 8 🌸40 · 9 🔥 Fire Shard · **10** ☄️ Meteoric Chest ×2 · 11 🌸50 · 12 🧠IQ 30 分 · 13 🔮 Halloween Shard · 14 🍭400 · 15 😈 Demonic Chest ×2 + 🌸50 · 16 🌸60 · 17 ⏳ Time Shard · 18 🌟全部 boost 20 分 · 19 👑 Royal Chest ×5 · **20** 🌑 Eclipse Shard + 🌸75 · 21 🍭600 · 22 🌸80 · 23 🤠 Tame Shard · 24 🌟全部 boost 30 分 · 25 ☄️ Meteoric Shard + 🌸100 · 26 👑 ×10 · 27 🌸100 · 28 😈 Demonic Shard · 29 👽 Alien Shard + 🍭1,000 · **30** 🌌 Astral Reroll + 🌸150。（Pass 一共俾 680 🌸）
+- 📋 **Challenges**（每日午夜換）：舊 3 個 Daily Quests（🎟️ Skin Tokens 照俾 + ⭐100）+ 2 個 ❄️ Winter Challenges（🌸10 + ⭐100）：開 N 份 Parade 禮物、坐 Holly Train 到終點、開當日月曆（12 月先有）、開 N 個寶箱、喺雪原救 N 隻、救 N 隻。
+- 🛒 **Seasonal Shop**（🌸 Snowy Petals，每季最多 2,000 → 唔夠買晒，要揀）：
+  | 貨品 | 🌸 | | 貨品 | 🌸 |
+  |---|---|---|---|---|
+  | 👑 Royal Chest | 3 | | 🧊 Frozen Shard（🧊 FROZEN ×6） | 150 |
+  | ☕ Hot Cocoa Boost（2x 錢 10 分鐘） | 25 | | ❄️ Snowflake Trail（Luck x12） | 200 |
+  | ⛄ Snowball Speed Boost（1.5x 10 分鐘）🆕 | 15 | | ⛄ Snowman Ranger | 300 |
+  | 🎁 Golden Present 🆕 | 40 | | 🏃 Frozen Treadmill skin（跑步機 + 學生桌冰樣，可開關） | 350 |
+  | 🐧 Penguin Chick（Rare，淨係呢度有） | 50 | | 🌌 Aurora Plot skin（冰地 + 北極光，可開關） | 400 |
+  | 💎 Old Shard Pack（隨機舊 Shard）🆕 | 80 | | 🦴 Tundra Boss Skin（雪地原始人） | 500 |
+  | 🏔️ Tundra Shard（🏔️ TUNDRA 雪毛 ×4） | 100 | | 🌨️ Blizzard Luck Trail（Luck x20） | 600 |
+  | 🦊 Arctic Fox Kit（Epic）🆕 | 120 | | 🐙 **Luminous Cthulhu**（Eternal，你最勁寵物 ×1.5） | 1,000 |
+  🆕 = 小朋友話「even more」我哋加嘅 4 樣。Golden Present：🍭80–200 25%、👑 ×2 25%、全部 boost 20 分 18%、🎁 Present Shard 17%、🦌 Festive Reindeer 8%、舊 Shard 7%。
+- 🧊 新變異：**TUNDRA** ×4（`TUNDRA_MUTATION_MONEY`）、**FROZEN** ×6（`FROZEN_MONEY`）—— 之前冇 frozen 變異，新整；樣喺 `fireAura.js`。🐙 Luminous Cthulhu 同 🐉 Luminous God Dragon 計「最勁寵物」嗰陣唔計對方（唔會無限循環）。
+- 🔐 控制面板 🎉 Events →「❄️ Season Pass」：+XP、跳去 Tier 0/10/20/30、+🌸、開 Pass、重設 Pass。Console：`game.season.open('shop')`。
 ### Issue #25 第 3 階段 v2：Winter Event 改良（2026-11-29 小朋友睇完要求，branch `winter2`）
 上面 🚂 Mini Shop（`TRAIN_SHOP`）、閃 12 排就到站（`TRAIN_DODGE_GOAL`）已經冇咗，換咗做下面嘅無限火車 + 村莊交易。
 - 🎄 **大聖誕樹搬位**：由 Catch & Tame 區搬去 Safety Zoo 南面條大路中間嘅 **Christmas Plaza**（`WINTER_TREE` = x 0、z 47.5、r 4.6、h 15.5、`plazaR` 8.6，`src/hubShape.js`）：圓形石板廣場（紅綠菱形馬賽克 + 金邊 + 薄雪）、拐杖糖矮欄（門口向北，對住 Safety Zoo／出世點，兩支大拐杖糖 + 金鈴）、月曆牌喺西北邊、四角拐杖糖燈柱、兩個雪人 + 禮物堆。12 月條路兩邊嘅樹籬讓位（`hubPark.js` 睇 `WINTER_EVENT_ON`），「OWNER'S GARDEN」牌移去 x -11。由出世點望過地塊閘口見到棵樹頂。

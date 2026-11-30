@@ -117,6 +117,9 @@ import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪�
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
+import { createSeasonPass } from './seasonPass.js'; // ❄️ Season Pass + Seasonal Shop（Issue #25 第 2 階段）
+import { seasonEvent, SEASON_ON } from './seasonXp.js';
+import { createSeasonCosmetics } from './seasonCosmetics.js'; // 🏃 Frozen Treadmill／🌌 Aurora Plot skin // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { createTameStalls } from './tameStalls.js'; // 🤠 Catch & Tame 區：3 個攤位 + 傳送門（Issue #16）
 import { showLoading, loading, startBoot, finishBoot } from './loading.js'; // ⏳ 載入畫面（Issue #8）
 import { createWeapons } from './weapons.js'; // 🔫 魔法武器（Issue #11，之後 Endless Tower 都用）
@@ -241,6 +244,10 @@ luck.setToggle((kind) => togglePanel(kind));
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
+// ❄️ Season Pass + Seasonal Shop（Issue #25 第 2 階段）：季節開緊先有（SEASON_ON）；J／📜 = 開 Pass
+const seasonCosmetics = createSeasonCosmetics({ scene, hub });
+const season = createSeasonPass({ play, popup, announce, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), cosmetics: seasonCosmetics });
+season.setToggle((kind) => togglePanel(kind));
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
 const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
   scene, play, popup, announce,
@@ -458,6 +465,7 @@ document.getElementById('inventory-button').addEventListener('click', () => inve
 
 // 任務有進度：完成就提你去領代幣
 function quest(id, amount = 1) {
+  seasonEvent({ rescue: 'rescue', right: 'quizRight', pets: 'machinePet' }[id] || '', amount); // ⭐ Season Pass XP（Issue #25 第 2 階段）
   for (const q of questEvent(id, amount)) {
     popup('📜 Quest complete! Press J to claim your tokens');
     play('ding');
@@ -724,7 +732,7 @@ function togglePanel(kind) {
 }
 document.getElementById('stats-button').addEventListener('click', () => togglePanel('stats'));
 document.getElementById('index-button').addEventListener('click', () => togglePanel('index'));
-document.getElementById('quests-button').addEventListener('click', () => togglePanel('quests'));
+document.getElementById('quests-button').addEventListener('click', () => (SEASON_ON ? season.open('challenges') : togglePanel('quests'))); // ❄️ 季節開緊：Quests 喺 Season Pass 入面
 
 // 隱藏寵物（巨型寵物遮住成個 Hub 嗰陣好有用）：地塊寵物同手上／頭頂嗰隻都收埋，照樣賺錢
 let petsHidden = false;
@@ -771,7 +779,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Backquote') inventory.toggle(); // 🎒 背包
   if (e.code === 'KeyP') togglePanel('stats');
   if (e.code === 'KeyI') togglePanel('index');
-  if (e.code === 'KeyJ') togglePanel('quests'); // 📜 Quests（Issue #14：Q 讓咗俾控制面板）
+  if (e.code === 'KeyJ') (SEASON_ON ? (panelKind() === 'season' ? togglePanel('season') : season.open('pass')) : togglePanel('quests')); // 📜 Quests（Issue #14：Q 讓咗俾控制面板）
   if (e.code === 'KeyQ') togglePanel('admin'); // 🔐 控制面板（未解鎖就出密碼畫面）
   if (e.code === 'KeyH') toggleHidePets();
   if (e.code === 'KeyB' && !isPanelOpen()) toggleSideBox('pets'); // 🐾 地塊寵物
@@ -929,7 +937,7 @@ setShopActions({
     };
     if (action === 'ranger-buy' || action === 'ranger-equip') {
       const skin = RANGER_SKINS[i];
-      if ((skin.meteor || skin.tower || skin.tame || skin.winter) && !state.ownedRanger.includes(skin.id)) return; // 🌠 Meteoric Shop／😈 Witch Tower／🧢 Special's Stall 先攞得
+      if ((skin.meteor || skin.tower || skin.tame || skin.winter || skin.season) && !state.ownedRanger.includes(skin.id)) return; // 🌠 Meteoric Shop／😈 Witch Tower／🧢 Special's Stall 先攞得
       if (action === 'ranger-buy' && !buy(skin.cost)) return;
       if (!state.ownedRanger.includes(skin.id)) state.ownedRanger.push(skin.id);
       state.rangerSkin = skin.id;
@@ -2198,6 +2206,7 @@ renderer.setAnimationLoop((timestamp) => {
       setCarrying(null);
       announce(`🎉 ${animal.name} rescued!`);
       quest('rescue');
+      if (animal.biome === 10) seasonEvent('tundraRescue'); // ❄️ 冬天 Challenge：喺雪原救動物
       play('rescue');
       let extra = '<br>👉 Put it in a Happy Machine (bottom of the Hub)!';
       if (reward) extra += `<br>📖 New species in your Index! +$${short(reward)}`;
@@ -2363,6 +2372,8 @@ renderer.setAnimationLoop((timestamp) => {
   echoQuests?.update(dt, time, camera.position); // 🐾 任務攤位 + HUD 追蹤器
   meteorShop.update(dt, time); // ☄️ 舖頭水晶閃、隕石火尾
   tameStalls.update(dt, time); // 🤠 Catch & Tame：傳送門轉、NPC 郁
+  season.update(dt); // ❄️ PASS 掣紅點
+  seasonCosmetics.update(dt, time, camera.position, dayNight.blend); // 🌌 北極光
   winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active }); // 🎄 Parade 禮物、車站、火車小遊戲
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
@@ -2482,6 +2493,8 @@ if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.po
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
 if (import.meta.env.DEV) window.game.winterEvent = winter;
+if (import.meta.env.DEV) window.game.season = season; // ❄️ game.season.open('shop')
+if (import.meta.env.DEV) window.game.seasonCosmetics = seasonCosmetics;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
