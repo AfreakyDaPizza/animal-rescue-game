@@ -504,26 +504,6 @@ src/data/questions.js ← 野生動物問題
   - 🐯 Sumatran Tiger：黑間條以前係貼喺身邊嘅直條，喺轉角凸咗出嚟（似梳）→ 而家係包住成個身嘅圓角黑圈（`wrapBand`，`animals30.js`）。
   - 🦏 Javan Rhino：皮摺以前係幾條獨立柱 + 背上一塊浮起嘅板（似疊積木）→ 包住身嘅深色皮摺圈 + 順滑膊頭隆起。
   - 🦧 兩隻猩猩 + 大猩猩、🐒 Golden Snub-nosed Monkey：面同嘴以前係四方板 → 圓面、圓嘴（猴仔藍面、朝天鼻、粉紅嘴唇都圓咗）。
-### Issue #25 第 2 階段：❄️ Season Pass + Seasonal Shop（2026-11-29）
-- 開關：同 Winter Event 一齊（`SEASON_ON` = `WINTER_EVENT_ON`；11 月 29 號起）。數值全部喺 `src/data/seasonPass.js`；進度 `src/seasonXp.js`（`state.seasonPass`）；UI `src/seasonPass.js`。
-- 🎛️ 打開：右邊 🐾／⏱️ 嗰行頂多咗一粒會郁嘅 ❄️ **PASS** 掣（紅點 = 有嘢領）、**J** 掣、頂部 📜 掣（季節開緊 = 開 Season Pass；舊 Daily Quests 搬咗入 Challenges）。面板 3 個分頁：🎫 Pass、📋 Challenges、🛒 Seasonal Shop；北極光標題 + 落雪、tier 卡彈出動畫、可以領嘅發金光。
-- ⭐ **Season XP**（`SEASON_XP`）：救動物 +20、答啱題 +5、繁殖機出寵物 +10、Parade 禮物 +8、Holly Train 到 Holly Village +40（未到 +15）、月曆 +50、開寶箱 +10、完成 Challenge +100。**每 tier 300 XP**，30 tiers（9,000 XP，大約玩 8–10 日）。
-- 🎫 **Pass 獎品**（`PASS_TIERS`，全部免費）：1 🌸25 · 2 🍭150 · 3 ⚡Speed 15 分 · 4 🌸30 · 5 🧟 Zombified Chest ×2 · 6 🍭250 · 7 💰Money 20 分 · 8 🌸40 · 9 🔥 Fire Shard · **10** ☄️ Meteoric Chest ×2 · 11 🌸50 · 12 🧠IQ 30 分 · 13 🔮 Halloween Shard · 14 🍭400 · 15 😈 Demonic Chest ×2 + 🌸50 · 16 🌸60 · 17 ⏳ Time Shard · 18 🌟全部 boost 20 分 · 19 👑 Royal Chest ×5 · **20** 🌑 Eclipse Shard + 🌸75 · 21 🍭600 · 22 🌸80 · 23 🤠 Tame Shard · 24 🌟全部 boost 30 分 · 25 ☄️ Meteoric Shard + 🌸100 · 26 👑 ×10 · 27 🌸100 · 28 😈 Demonic Shard · 29 👽 Alien Shard + 🍭1,000 · **30** 🌌 Astral Reroll + 🌸150。（Pass 一共俾 680 🌸）
-- 📋 **Challenges**（每日午夜換）：舊 3 個 Daily Quests（🎟️ Skin Tokens 照俾 + ⭐100）+ 2 個 ❄️ Winter Challenges（🌸10 + ⭐100）：開 N 份 Parade 禮物、坐 Holly Train 到終點、開當日月曆（12 月先有）、開 N 個寶箱、喺雪原救 N 隻、救 N 隻。
-- 🛒 **Seasonal Shop**（🌸 Snowy Petals，每季最多 2,000 → 唔夠買晒，要揀）：
-  | 貨品 | 🌸 | | 貨品 | 🌸 |
-  |---|---|---|---|---|
-  | 👑 Royal Chest | 3 | | 🧊 Frozen Shard（🧊 FROZEN ×6） | 150 |
-  | ☕ Hot Cocoa Boost（2x 錢 10 分鐘） | 25 | | ❄️ Snowflake Trail（Luck x12） | 200 |
-  | ⛄ Snowball Speed Boost（1.5x 10 分鐘）🆕 | 15 | | ⛄ Snowman Ranger | 300 |
-  | 🎁 Golden Present 🆕 | 40 | | 🏃 Frozen Treadmill skin（跑步機 + 學生桌冰樣，可開關） | 350 |
-  | 🐧 Penguin Chick（Rare，淨係呢度有） | 50 | | 🌌 Aurora Plot skin（冰地 + 北極光，可開關） | 400 |
-  | 💎 Old Shard Pack（隨機舊 Shard）🆕 | 80 | | 🦴 Tundra Boss Skin（雪地原始人） | 500 |
-  | 🏔️ Tundra Shard（🏔️ TUNDRA 雪毛 ×4） | 100 | | 🌨️ Blizzard Luck Trail（Luck x20） | 600 |
-  | 🦊 Arctic Fox Kit（Epic）🆕 | 120 | | 🐙 **Luminous Cthulhu**（Eternal，你最勁寵物 ×1.5） | 1,000 |
-  🆕 = 小朋友話「even more」我哋加嘅 4 樣。Golden Present：🍭80–200 25%、👑 ×2 25%、全部 boost 20 分 18%、🎁 Present Shard 17%、🦌 Festive Reindeer 8%、舊 Shard 7%。
-- 🧊 新變異：**TUNDRA** ×4（`TUNDRA_MUTATION_MONEY`）、**FROZEN** ×6（`FROZEN_MONEY`）—— 之前冇 frozen 變異，新整；樣喺 `fireAura.js`。🐙 Luminous Cthulhu 同 🐉 Luminous God Dragon 計「最勁寵物」嗰陣唔計對方（唔會無限循環）。
-- 🔐 控制面板 🎉 Events →「❄️ Season Pass」：+XP、跳去 Tier 0/10/20/30、+🌸、開 Pass、重設 Pass。Console：`game.season.open('shop')`。
 ### Issue #25 第 3 階段 v2：Winter Event 改良（2026-11-29 小朋友睇完要求，branch `winter2`）
 上面 🚂 Mini Shop（`TRAIN_SHOP`）、閃 12 排就到站（`TRAIN_DODGE_GOAL`）已經冇咗，換咗做下面嘅無限火車 + 村莊交易。
 - 🎄 **大聖誕樹搬位**：由 Catch & Tame 區搬去 Safety Zoo 南面條大路中間嘅 **Christmas Plaza**（`WINTER_TREE` = x 0、z 47.5、r 4.6、h 15.5、`plazaR` 8.6，`src/hubShape.js`）：圓形石板廣場（紅綠菱形馬賽克 + 金邊 + 薄雪）、拐杖糖矮欄（門口向北，對住 Safety Zoo／出世點，兩支大拐杖糖 + 金鈴）、月曆牌喺西北邊、四角拐杖糖燈柱、兩個雪人 + 禮物堆。12 月條路兩邊嘅樹籬讓位（`hubPark.js` 睇 `WINTER_EVENT_ON`），「OWNER'S GARDEN」牌移去 x -11。由出世點望過地塊閘口見到棵樹頂。
