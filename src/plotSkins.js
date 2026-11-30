@@ -21,6 +21,12 @@ import { PI, R, M, B, bake, floorCanvas } from './plotSkinKit.js';
 import { WINTER_SKINS, giftBox, GIFT_COLS, caneStripes } from './plotSkinsWinter.js';
 import { INDEX_SKINS } from './plotSkinsIndex.js'; // 📖 Index 獎勵皮膚
 import { PLOT_SKIN_REWARDS, rewardUnlocked, rewardHint, rewardProgress, rewardList } from './data/plotSkinRewards.js';
+import { SEASON_SHOP } from './data/seasonPass.js';
+
+// 🌌 Aurora（❄️ Seasonal Shop 買，state.auroraPlot）：唔係自己一套圍欄，係 seasonCosmetics.js 喺升級樣上面鋪冰 + 北極光
+// 小朋友 2026-11-30：「one place to switch」→ 都喺呢個 chooser 著／除（hub.js applyPlotSkin → hub.plot.setAurora）
+const AURORA = { id: 'aurora', emoji: '🌌', name: 'Aurora', season: true, text: 'A polished ice floor with glowing northern lights dancing over your Safety Zoo!' };
+const auroraShop = () => SEASON_SHOP.find((x) => x.key === 'auroraPlot');
 
 const SKINS = { ...WINTER_SKINS, ...INDEX_SKINS };
 
@@ -62,15 +68,15 @@ export const plotSkinSwatch = (id) => (SKINS[id] ? { url: floorPreview(id), ring
 
 
 // ======================== hub.js 用 ========================
-export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || PLOT_SKIN_REWARDS.find((r) => r.id === id) || null;
+export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || PLOT_SKIN_REWARDS.find((r) => r.id === id) || (id === 'aurora' ? AURORA : null);
 const owned = () => (Array.isArray(state.plotSkinsOwned) ? state.plotSkinsOwned : []);
 const rewardOf = (id) => PLOT_SKIN_REWARDS.find((r) => r.id === id) || null;
 // 有咗未：商店買咗，或者 📖 Index 完成咗（即時計，唔使領；舊存檔完成咗都自動有）
-const ownedOrFree = (id) => !id || owned().includes(id) || (rewardOf(id) ? rewardUnlocked(rewardOf(id)) : false);
+const ownedOrFree = (id) => !id || (id === 'aurora' ? !!state.auroraPlot : owned().includes(id) || (rewardOf(id) ? rewardUnlocked(rewardOf(id)) : false));
 // 著緊邊款（冇 / 未有 / 唔存在 → null = 升級嗰款樣）
 export function equippedPlotSkin() {
   const id = state.plotSkinEquipped;
-  return id && SKINS[id] && ownedOrFree(id) ? id : null;
+  return id && (SKINS[id] || id === 'aurora') && ownedOrFree(id) ? id : null;
 }
 
 export function buildCosmeticPlotSkins(scene) {
@@ -169,7 +175,7 @@ let previewId = null; // 揀緊睇緊邊款（null = 升級樣）
 export const shownPlotSkin = () => (plotSkinView.active ? previewId : equippedPlotSkin());
 
 // 揀單：第一個 = 升級樣（null），之後商店 7 款，再之後 📖 Index 獎勵
-export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), ...PLOT_SKIN_REWARDS.map((r) => r.id)];
+export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), 'aurora', ...PLOT_SKIN_REWARDS.map((r) => r.id)];
 
 const CSS = `
 #panel[data-kind="plotSkins"] { background: none !important; align-items: flex-end; justify-content: center; pointer-events: none; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
@@ -227,6 +233,11 @@ function chooserHtml() {
     pic = '<div class="ps-pic def" style="--ring:#a1887f">🌿</div>';
     name = 'Upgrade look';
     text = `Your normal Safety Zoo look: <b>${ctxRef.upgradeName()}</b> (it changes when you upgrade).`;
+  } else if (id === 'aurora') {
+    pic = '<div class="ps-pic" style="--ring:#4fdcff;background-image:radial-gradient(circle at 50% 30%, rgba(105,255,190,0.9), transparent 45%),radial-gradient(circle at 30% 60%, rgba(180,120,255,0.8), transparent 40%),linear-gradient(160deg,#d8f4ff,#7cc8ee)"><span>🌌</span></div>';
+    name = info.name;
+    text = info.text;
+    tags += '<span class="ps-tag" style="background:#b3e5fc;color:#01579b">❄️ Seasonal Shop</span>';
   } else {
     pic = `<div class="ps-pic" style="--ring:${SKINS[id].ring};background-image:url(${floorPreview(id)})"><span>${info.emoji}</span></div>`;
     name = info.name;
@@ -239,7 +250,10 @@ function chooserHtml() {
   else if (id) tags += '<span class="ps-tag own">✔ Yours</span>';
   if (on === id) btn = '<button class="done" disabled>✔ Equipped</button>';
   else if (have) btn = '<button class="equip" data-ps="equip">Equip <kbd>Enter</kbd></button>';
-  else if (rewardOf(id)) {
+  else if (id === 'aurora') {
+    btn = `<button class="grey" disabled>🔒 ❄️ Seasonal Shop: 🌸 ${fmt(auroraShop()?.cost || 0)}</button>`;
+    hint = '<div class="ps-hint">Buy it in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals - then equip it right here!</div>';
+  } else if (rewardOf(id)) {
     const [got, total] = rewardProgress(rewardOf(id));
     btn = `<button class="grey" disabled>🔒 ${rewardHint(rewardOf(id))}</button>`;
     hint = `<div class="ps-hint">📖 ${got}/${total} found - rescue / hatch the rest to unlock it for FREE!</div>`;
@@ -279,6 +293,8 @@ function equip(id) {
   ctxRef.onChange();
   drawSign();
 }
+// ❄️ Seasonal Shop 買完 Aurora 即刻著（seasonPass.js）
+export const equipPlotSkin = (id) => equip(id);
 function buy(id) {
   const s = plotSkinInfo(id);
   if (!s || owned().includes(id) || !s.currency) return; // 📖 Index 獎勵唔賣
@@ -377,6 +393,11 @@ let openedAt = 0; // 啱啱用 E 開面板嗰一下唔好即刻又收埋
 // hub.js createHub 叫一次：upgradeName() = 而家升級嗰款名；onChange() = 重新套用地塊皮膚
 export function initPlotSkins(ctx) {
   ctxRef = ctx;
+  // 舊存檔：Seasonal Shop 以前自己有「Turn on」掣 → 搬過嚟 chooser（著咗 Aurora 但未著其他皮膚 → 著 Aurora）
+  if (state.auroraPlotOn) {
+    if (state.auroraPlot && !state.plotSkinEquipped) state.plotSkinEquipped = 'aurora';
+    state.auroraPlotOn = false;
+  }
   if (import.meta.env.DEV) window.__plotSkins = { equip: (id) => ((state.plotSkinsOwned = [...new Set([...owned(), ...(id ? [id] : [])])]), equip(id)), ids: Object.keys(SKINS), view: plotSkinView, preview: setPreview, rewardNames: (id) => rewardList(rewardOf(id)).map((a) => a.name) }; // 🧪 測試
   extraPanels.plotSkins = ['🎨 Plot Skins', () => {
     if (!plotSkinView.active) {

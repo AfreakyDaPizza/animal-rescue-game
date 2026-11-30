@@ -83,7 +83,7 @@ export const SEASON_SHOP = [
   { id: 'snowflakeTrail', kind: 'trail', trail: 'snowflake', emoji: '❄️', name: 'Snowflake Trail', cost: 200, text: 'Luck x12 Luck Trail with snowflakes.', once: true },
   { id: 'snowmanRanger', kind: 'ranger', skin: 'snowmanRanger', emoji: '⛄', name: 'Snowman Ranger', cost: 300, text: 'Ranger skin: be a snowman!', once: true },
   { id: 'frozenTraining', kind: 'cosmetic', key: 'frozenTraining', emoji: '🏃', name: 'Frozen Treadmill skin', cost: 350, text: 'Icy look for your Treadmill and Student Table.', once: true },
-  { id: 'auroraPlot', kind: 'cosmetic', key: 'auroraPlot', emoji: '🌌', name: 'Aurora Plot skin', cost: 400, text: 'Ice floor + northern lights over your Safety Zoo.', once: true },
+  { id: 'auroraPlot', kind: 'cosmetic', key: 'auroraPlot', emoji: '🌌', name: 'Aurora Plot skin', cost: 400, text: 'Ice floor + northern lights over your Safety Zoo. Equip it at the 🎨 Plot Skins sign!', once: true },
   { id: 'tundraBoss', kind: 'bossSkin', key: 'tundraBossSkin', emoji: '🦴', name: 'Tundra Boss Skin', cost: 500, text: 'Snowy caveman look for the Bosses.', once: true },
   { id: 'blizzardTrail', kind: 'trail', trail: 'blizzard', emoji: '🌨️', name: 'Blizzard Luck Trail', cost: 600, text: 'Luck x20! The luckiest trail.', once: true },
   // kid 2026-11-30: "more items"

@@ -9,7 +9,7 @@
 //
 // main.js：
 //   const seasonCos = createSeasonCosmetics({ scene, hub })
-//   seasonCos.setFrozenTraining(on)、seasonCos.setAuroraPlot(on)
+//   seasonCos.setFrozenTraining(on)、seasonCos.setAuroraPlot(on)（Aurora 由 hub.js applyPlotSkin 經 hub.plot.setAurora 控制）
 //   seasonCos.update(dt, time, camPos, dayNight.blend)   // 每格（夜晚北極光光啲）
 
 import * as THREE from 'three';
@@ -507,7 +507,7 @@ export function createSeasonCosmetics({ scene, hub }) {
   for (const s of hub?.stations || []) s.onTier = (station) => st.frozen && freezeStation(station);
   if (plot) plot.onSkin = () => st.aurora && iceFloorOn();
 
-  return {
+  const api = {
     setFrozenTraining(on) {
       on = !!on;
       if (on === st.frozen) return;
@@ -527,6 +527,7 @@ export function createSeasonCosmetics({ scene, hub }) {
         iceFloorOff();
       }
     },
+    // 🎨 Aurora 而家係 Plot Skins chooser 嘅一款（plotSkins.js）：applyPlotSkin 會叫 hub.plot.setAurora(on)
     // night：0 = 白天、1 = 夜晚（main.js 傳 dayNight.blend）；北極光夜晚先最光
     update(dt, time, camPos, night = 0) {
       if (st.frozen) {
@@ -571,4 +572,9 @@ export function createSeasonCosmetics({ scene, hub }) {
       return { ...st };
     },
   };
+  if (plot) {
+    plot.setAurora = (on) => api.setAuroraPlot(on);
+    applyPlotSkin(hub); // 開機時已經著咗 Aurora → 即刻鋪
+  }
+  return api;
 }

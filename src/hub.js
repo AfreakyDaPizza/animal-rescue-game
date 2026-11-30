@@ -1602,7 +1602,9 @@ function buildPlotSkins(scene) {
 // 套用地塊皮膚（plotLevel 0–10）
 export function applyPlotSkin(hub, level = state.plotLevel) {
   const skin = PLOT_SKINS[Math.min(level, PLOT_SKINS.length - 1)];
-  const cosmetic = shownPlotSkin(); // 🎨 著咗 Plot Skin：淨係換樣（圍欄 + 地板），位數／錢照跟升級
+  const shown = shownPlotSkin(); // 🎨 著咗 Plot Skin：淨係換樣（圍欄 + 地板），位數／錢照跟升級
+  const aurora = shown === 'aurora'; // 🌌 Aurora（Seasonal Shop 買）= 升級樣 + 冰地 + 北極光（seasonCosmetics.js）
+  const cosmetic = aurora ? null : shown;
   hub.plot.grassMat.color.setHex(skin.ground);
   if (WINTER_EVENT_ON && !cosmetic) hub.plot.grassMat.color.lerp(new THREE.Color(0xf2f7fc), 0.82); // 🎄 Winter Event：Safety Zoo 都鋪雪（小朋友 2026-11-29：YES）
   hub.plot.wood.color.setHex(skin.fence);
@@ -1629,6 +1631,7 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
     }
   }
   showCosmeticPlotSkin(hub.plot.cosmetic, cosmetic);
+  hub.plot.setAurora?.(aurora);
   hub.plot.onSkin?.(skin); // ❄️ Issue #25 Aurora Plot skin（seasonCosmetics.js）：升級地塊後再鋪返冰地
   return skin;
 }
@@ -1997,7 +2000,7 @@ export function updateHub(hub, dt, time, px, pz) {
   hub.plotSkinsTime = time;
   hub.plotUpgradeSpot.sign.draw(THEMES.dark, [
     { text: 'BIGGER SAFETY ZOO', size: 0.15, color: '#ffd54f' },
-    { text: `Skin: ${PLOT_SKINS[state.plotLevel].name}`, size: 0.11, color: '#80deea' },
+    { text: `Level ${state.plotLevel}: ${PLOT_SKINS[state.plotLevel].name}`, size: 0.11, color: '#80deea' }, // 🎨 換樣 = 左邊 PLOT SKINS 牌（呢度淨係睇等級）
     { text: `Pets: ${plotSlots(state.plotLevel)} (max ${plotSlots(PLOT_MAX_UPGRADES)})${plotMoneyMulti(state.plotLevel) > 1 ? ` · 👑 x${plotMoneyMulti(state.plotLevel)} money` : ''}`, size: 0.11 },
     maxedPlot
       ? { text: '★ MAX ★', size: 0.15, color: '#ffd54f' }

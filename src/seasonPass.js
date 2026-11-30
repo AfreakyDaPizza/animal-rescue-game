@@ -8,6 +8,7 @@
 //   const season = createSeasonPass({ play, popup, announce, equipRanger, cosmetics })
 //   season.setToggle((k) => togglePanel(k));  season.open('pass' | 'challenges' | 'shop')
 
+import { equipPlotSkin } from './plotSkins.js'; // 🌌 Aurora Plot skin → Plot Skins chooser
 import { state, save } from './state.js';
 import { SEASON_NAME, XP_PER_TIER, PASS_TIERS, SEASON_SHOP, SHARD_PACK, GOLDEN_PRESENT, WINTER_CHALLENGES, WINTER_CHALLENGE_PETALS, SEASON_XP } from './data/seasonPass.js';
 import { SNOWY_PETALS_MAX } from './data/winter.js';
@@ -248,6 +249,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       if (owned) {
         if (it.kind === 'ranger') b = state.rangerSkin === it.skin ? '<button class="grey" disabled>✔ Wearing</button>' : `<button class="green" data-sp-use="${it.id}">👕 Wear</button>`;
         else if (it.kind === 'trail') b = state.trail === it.trail ? `<button class="grey" data-sp-use="${it.id}">✔ On (take off)</button>` : `<button class="green" data-sp-use="${it.id}">✨ Equip</button>`;
+        else if (it.key === 'auroraPlot') b = '<button class="grey" disabled>✔ Yours! Equip at 🎨 Plot Skins</button>'; // 🎨 一個地方換皮膚（小朋友 2026-11-30）
         else if (it.kind === 'cosmetic') b = state[`${it.key}On`] ? `<button class="grey" data-sp-use="${it.id}">✔ On (turn off)</button>` : `<button class="green" data-sp-use="${it.id}">✨ Turn on</button>`;
         else b = `<button class="grey" disabled>✔ ${it.kind === 'bossSkin' ? 'Yours! (E at a Boss)' : 'Yours!'}</button>`;
       } else b = petals >= it.cost ? `<button data-sp-buy="${it.id}">🌸 ${fmt(it.cost)}</button>` : `<button class="grey" disabled>🌸 ${fmt(it.cost)}</button>`;
@@ -384,7 +386,6 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
 
   function applyCosmetics() {
     cosmetics?.setFrozenTraining?.(!!(state.frozenTraining && state.frozenTrainingOn));
-    cosmetics?.setAuroraPlot?.(!!(state.auroraPlot && state.auroraPlotOn));
   }
 
   function buyItem(it) {
@@ -402,6 +403,11 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     if (it.kind === 'bossSkin') {
       state[it.key] = true;
       return `${it.emoji} ${it.name.toUpperCase()} unlocked! Walk up to a Boss and press E`;
+    }
+    if (it.key === 'auroraPlot') {
+      state.auroraPlot = true;
+      equipPlotSkin('aurora'); // 買完即刻著；之後去 🎨 Plot Skins 牌換
+      return `${it.emoji} ${it.name} is on! Change your Safety Zoo look any time at the 🎨 PLOT SKINS sign`;
     }
     if (it.kind === 'cosmetic') {
       state[it.key] = true;
