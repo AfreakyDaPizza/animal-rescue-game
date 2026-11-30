@@ -57,6 +57,8 @@ function floorPreview(id) {
   if (!previews[id]) previews[id] = floorCanvas(150, SKINS[id].floor, false, SKINS[id].seed).toDataURL();
   return previews[id];
 }
+// 📖 Index 面板用：每款嘅細色板（地板細相 + 圈圈顏色）
+export const plotSkinSwatch = (id) => (SKINS[id] ? { url: floorPreview(id), ring: SKINS[id].ring || '#fff' } : null);
 
 
 // ======================== hub.js 用 ========================

@@ -553,7 +553,7 @@ src/data/questions.js ← 野生動物問題
   | 🍭 Candy Cane | 1,000 🍭 | 💡 Festive Lights | 150 🌸 |
   | 🎁 Present | 1,250 🍭 | 🧊 Ice Palace | 300 🌸 |
   | 🍪 Gingerbread | 1,500 🍭 | （Aurora 留俾 Seasonal Shop） | |
-  - 📖 **Index 獎勵皮膚**（唔使撳攞，跟 `state.indexFound` 即時計，舊存檔一開就有）：完成一個生態區 Index → 🌳 Rainforest Revival（Deforestation）、🐠 Coral Reef（Ocean）、🐦 Bird Sanctuary、🐧 Penguin Floe（Arctic）、📦 Rescue Depot（Smuggler's）、💎 Crystal Mine（Mining）、🍄 Enchanted Grove（Kingdom）、🦣 Mammoth Tundra（Tundra）；全部動物 → 🧭 Nature's Wild Explorer；Special Pets：🎃 Pumpkin Patch（Halloween）、☄️ Meteor Crater、😈 Hellfire（Demonic + Witch Tower 蛋）、🤠 Wild West Ranch（Catch & Tame）、👑 Royal Treasury（Royal Chest + Winter Event 寵物）。未做：Index 面板每個生態區旁邊嘅「🎨 Reward」牌仔（暫時淨係喺 Plot Skins 揀嗰度見到「Complete the X Index」）。
+  - 📖 **Index 獎勵皮膚**（唔使撳攞，跟 `state.indexFound` 即時計，舊存檔一開就有）：完成一個生態區 Index → 🌳 Rainforest Revival（Deforestation）、🐠 Coral Reef（Ocean）、🐦 Bird Sanctuary、🐧 Penguin Floe（Arctic）、📦 Rescue Depot（Smuggler's）、💎 Crystal Mine（Mining）、🍄 Enchanted Grove（Kingdom）、🦣 Mammoth Tundra（Tundra）；全部動物 → 🧭 Nature's Wild Explorer；Special Pets：🎃 Pumpkin Patch（Halloween）、☄️ Meteor Crater、😈 Hellfire（Demonic + Witch Tower 蛋）、🤠 Wild West Ranch（Catch & Tame）、👑 Royal Treasury（Royal Chest + Winter Event 寵物）。Index 面板（2026-11-30 小朋友要求）：每個生態區頭有「🎨 Reward: <skin>」牌仔（地板細色板 + 🔒 got/total／✔ Unlocked），Animals 分頁頂有 🧭 Nature's Wild Explorer，Special Pets 對應嗰幾組（Halloween / Catch & Tame 放喺組標題）都有（`rewardChip`，`src/indexPanel.js`；CSS `.ix-reward`）。
 - 🧑 **3 款聖誕護林員皮膚會郁**（`src/rangerOutfits.js`）：🎆 2026 Ranger（「2026」金↔白發光、頭頂煙花、帽波波閃）、🎁 Present Ranger（頭頂蝴蝶結擺 + 彈、絲帶尾飄、3 個細禮物圍住轉）、🧝 Elf Ranger（帽尖金鈴叮噹 + 閃、尖帽跟腳步彈、鞋鈴擺、行路留低閃粉腳印）。企定同行路都郁；最低畫質冇粒子。
 
 ### Issue #25：🎬 公告短片 Announcement Cutscenes（2026-11-30，小朋友要求）

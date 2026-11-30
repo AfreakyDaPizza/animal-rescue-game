@@ -11,6 +11,8 @@ import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDE
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { petPic } from './animalPics.js';
+import { PLOT_SKIN_REWARDS, rewardForBiome, rewardForList, rewardProgress, rewardHint } from './data/plotSkinRewards.js';
+import { plotSkinSwatch } from './plotSkins.js';
 
 const fmt = short;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -80,13 +82,24 @@ function card(a, owned, lockedText = 'Not rescued yet') {
     ${a.fact ? `<p class="ix-fact">${esc(a.fact)}</p>` : ''}
   </div>`;
 }
-function groupHtml(id, icon, title, sub, list, color, owned, lockedText) {
+// 🎨 Index 獎勵 Plot Skin 小牌（小朋友 2026-11-30：Index 要見到獎勵）：細色板 + 名 + 鎖／已解鎖
+function rewardChip(r, cls = '') {
+  if (!r) return '';
+  const [got, total] = rewardProgress(r);
+  const on = total > 0 && got >= total;
+  const sw = plotSkinSwatch(r.id);
+  return `<div class="ix-reward ${on ? 'on' : ''} ${cls}" title="${esc(rewardHint(r))}: ${esc(r.text)}">
+    <i class="ix-reward-sw" style="--ring:${sw?.ring || '#fff'};${sw ? `background-image:url(${sw.url})` : ''}"><span>${r.emoji}</span></i>
+    <span class="ix-reward-txt">🎨 Reward: <b>${esc(r.name)}</b> <small>Plot Skin</small></span>
+    <em>${on ? '✔ Unlocked! Equip at 🎨 Plot Skins' : `🔒 ${got}/${total}`}</em></div>`;
+}
+function groupHtml(id, icon, title, sub, list, color, owned, lockedText, reward = null) {
   const got = countFound(list);
   const done = got === list.length && list.length > 0;
   return `<section class="ix-sec ${done ? 'done' : ''}" id="${id}" style="--c:${color}">
     <header class="ix-sec-head">
       <span class="ix-sec-ico">${icon}</span>
-      <div class="ix-sec-txt"><b>${title}</b><small>${sub}</small></div>
+      <div class="ix-sec-txt"><b>${title}</b><small>${sub}</small>${rewardChip(reward)}</div>
       <div class="ix-sec-count">${done ? '<span class="ix-done">✅ Complete!</span>' : ''}<b>${got}<small>/${list.length}</small></b><div class="ix-bar"><i style="width:${list.length ? (got / list.length) * 100 : 0}%"></i></div></div>
     </header>
     <div class="ix-grid">${list.map((a) => card(a, owned, lockedText)).join('')}</div>
@@ -112,9 +125,10 @@ function animalTab() {
         <b>Animal Index</b>
         <p>Rescue a <b>new species</b> for a reward 💰 and complete a <b>whole biome</b> for a big bonus! Tap an animal you found to see it in 3D.</p>
         <div class="ix-jumps">${jumps}</div>
+        ${rewardChip(PLOT_SKIN_REWARDS.find((r) => r.unlock.all), 'big')}
       </div>
     </div>
-    ${biomes.map(({ biome, mb, b, list }) => groupHtml(`ix-b${mb}`, BIOME_EMOJI[mb] || '🌿', esc(biome.short), `Biome ${mb + 1} · New species <b>+$${fmt(INDEX_NEW_SPECIES_REWARD[b])}</b> · Complete <b>+$${fmt(INDEX_BIOME_COMPLETE_REWARD[b])}</b>`, list, BIOME_COLOR[mb], owned)).join('')}`;
+    ${biomes.map(({ biome, mb, b, list }) => groupHtml(`ix-b${mb}`, BIOME_EMOJI[mb] || '🌿', esc(biome.short), `Biome ${mb + 1} · New species <b>+$${fmt(INDEX_NEW_SPECIES_REWARD[b])}</b> · Complete <b>+$${fmt(INDEX_BIOME_COMPLETE_REWARD[b])}</b>`, list, BIOME_COLOR[mb], owned, undefined, rewardForBiome(mb))).join('')}`;
 }
 function specialTab() {
   const owned = ownedInfo();
@@ -129,10 +143,10 @@ function specialTab() {
   groups.forEach((g, i) => {
     if (g.group && g.group !== lastGroup) {
       const inGroup = groups.filter((x) => x.group === g.group).flatMap((x) => x.list);
-      html += `<h2 class="ix-group">${g.group} <small>${countFound(inGroup)}/${inGroup.length}</small></h2>`;
+      html += `<h2 class="ix-group">${g.group} <small>${countFound(inGroup)}/${inGroup.length}</small></h2>${rewardChip(rewardForList(inGroup), 'group')}`;
     }
     lastGroup = g.group || null;
-    html += groupHtml(`ix-s${i}`, g.icon, esc(g.title), g.how, g.list, g.color, owned, g.locked || 'Not found yet');
+    html += groupHtml(`ix-s${i}`, g.icon, esc(g.title), g.how, g.list, g.color, owned, g.locked || 'Not found yet', g.group ? null : rewardForList(g.list));
   });
   return html;
 }
