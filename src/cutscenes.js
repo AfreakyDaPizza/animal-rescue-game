@@ -458,7 +458,8 @@ function trainScene(ctx, done) {
   const P = V(0, 0, 0);
   const L = V(0, 0, 0);
   const startPath = makePath([{ a: 0, b: 2.6, keys: [[0, [30.2, 2.3, 18.5], [33.2, 2.4, 8]], [1, [30.0, 2.6, 17.5], [33.2, 2.2, 10]]] }]);
-  const endPath = makePath([{ a: 9.4, b: 13, keys: [[0, [20, 11, 22], [33, 2, 32]], [1, [15, 16, 18], [32, 1.5, 32]]] }]);
+  // 拉遠：由西北面望住月台上蓋（北面站名牌）+ 停定嘅火車（2026-11-30 拆咗鐘樓，唔再對住佢）
+  const endPath = makePath([{ a: 9.4, b: 13, keys: [[0, [25.5, 6.5, 17.5], [31.5, 2.2, 30]], [1, [21.5, 11, 12.5], [31.5, 1.8, 31]]] }]);
   let camZ = null;
   const path = (t) => {
     if (t < 2.6) return startPath(t);
@@ -519,7 +520,7 @@ function trainScene(ctx, done) {
         play('cineSting');
         showTitle({
           theme: 'train',
-          side: 'left',
+          side: 'right', // 火車 + 上蓋喺左邊／中間，標題放右邊唔好遮住
           kicker: '🚂 EVERY HOUR AT :00 FOR 10 MINUTES',
           title: 'All aboard the<br><span>Holly Train!</span>',
           sub: 'Ride, dodge and trade at the villages 🏘️',

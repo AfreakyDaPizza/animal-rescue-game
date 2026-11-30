@@ -2,9 +2,8 @@
 // 一個真係似樣嘅聖誕火車站：
 //   - 月台：紅磚邊 + 石板面 + 黃色安全線 + 中間闊石級（上車位）
 //   - 成條月台有上蓋：綠色鑄鐵柱（金色托架）+ 人字紅屋頂 + 紅白波浪簷邊 + 厚雪 + 花環彩燈 + 吊燈籠
-//   - 車站大樓：紅磚牆、石基、白色窗框（暖黃窗）、綠門 + 花環、雪屋頂、煙囪（會出煙）
-//   - 🕰️ 鐘樓：四面大鐘（行真時間）、鐘樓頂尖屋頂 + 金星 + 金鐘
-//   - 「HOLLY TRAIN STATION」大招牌、🎟️ 售票亭、📋 DEPARTURES 告示板（下一班車倒數）、長櫈、燈柱、聖誕樹盆、行李 + 禮物
+//   - （2026-11-30 小朋友：拆咗紅磚車站大樓 + 🕰️ 鐘樓）站名牌吊喺上蓋兩頭 + 西面一個獨立大招牌（綠鑄鐵柱 + 雪頂 + 金星）
+//   - 、🎟️ 售票亭、📋 DEPARTURES 告示板（下一班車倒數）、長櫈、燈柱、聖誕樹盆、行李 + 禮物
 // 用法（winterHub.js）：buildHollyStation({ root, live, bulbs, scene, swag }) → { station, update }
 //   station：{ train, boardSpot, setOpen(open), isHere(), setDepartures({ open, left, next }) }
 
@@ -164,32 +163,6 @@ function departuresBoard(w, h) {
   return { mesh, draw };
 }
 
-// 🕰️ 鐘面（canvas）
-function clockFaceTex() {
-  return canvasTex(128, 128, (ctx) => {
-    ctx.fillStyle = '#fffbe8';
-    ctx.beginPath();
-    ctx.arc(64, 64, 62, 0, PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#3e2723';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.fillStyle = '#3e2723';
-    ctx.font = 'bold 18px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ['XII', 'III', 'VI', 'IX'].forEach((n, i) => {
-      const a = (i / 4) * PI * 2 - PI / 2;
-      ctx.fillText(n, 64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46);
-    });
-    for (let i = 0; i < 12; i++) {
-      if (i % 3 === 0) continue;
-      const a = (i / 12) * PI * 2;
-      ctx.fillRect(64 + Math.cos(a) * 48 - 2, 64 + Math.sin(a) * 48 - 2, 4, 4);
-    }
-  }, false);
-}
-
 export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   const S = HOLLY_STATION;
   const TX = S.trackX;
@@ -209,7 +182,6 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   const white = M(0xfafafa, { roughness: 0.6 });
   const roofMat = new THREE.MeshStandardMaterial({ map: shingleTex(), roughness: 0.75 });
   const wood = new THREE.MeshStandardMaterial({ map: plankTex(), roughness: 0.85 });
-  const woodD = M(0x5d3a1f, { roughness: 0.85 });
   const warm = GLOW(0xffd27a, 1.25);
   const garland = M(0x1e6b35, { roughness: 0.9 });
 
@@ -350,166 +322,45 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
     live.add(p);
   }
 
-  // ================= 🏛️ 車站大樓 + 🕰️ 鐘樓 =================
-  const hx = 24.0; // 大樓中心
+  // ================= 🚂 站名（小朋友 2026-11-30：唔要紅磚大樓 + 鐘樓 → 站名放喺上蓋兩頭 + 一個獨立大招牌）=================
+  // 上蓋兩頭（北面向 -z、南面向 +z）吊住個站名牌
+  for (const [zz, face] of [[cz0 - 0.42, -1], [cz1 + 0.42, 1]]) {
+    const nm = makeSign([{ text: '🚂 HOLLY TRAIN STATION', size: 0.5 }], 4.3, 0.78, THEMES.green);
+    nm.position.set(colX, roofY - 0.45, zz);
+    nm.rotation.y = face < 0 ? PI : 0;
+    live.add(nm);
+    add(root, box(4.45, 0.94, 0.06), gold, colX, roofY - 0.45, zz - face * 0.05, false);
+    for (const s of [-1, 1]) add(root, box(0.05, 0.5, 0.05), ironD, colX + s * 1.9, roofY - 0.02, zz - face * 0.05, false);
+  }
+  // 獨立大招牌（向西 = 向 Hub 中間）：兩條綠鑄鐵柱 + 金框 + 雪頂 + 花環 + 金星
+  const hx = 24.0; // （舊大樓位置；燈柱 + 聖誕樹盆跟呢度）
   const hz = 37.2;
-  const hw = 6.2; // x 闊
-  const hd = 8.0; // z 深
-  const wallH = 4.4;
-  add(root, tiled(hw, wallH, hd, 1), brick, hx, wallH / 2, hz);
-  add(root, tiled(hw + 0.2, 0.6, hd + 0.2, 1), new THREE.MeshStandardMaterial({ map: brickTex([140, 132, 120]), roughness: 0.9 }), hx, 0.3, hz, false); // 石基
-  add(root, box(hw + 0.22, 0.2, hd + 0.22), cream, hx, wallH, hz, false); // 白簷線
-  add(root, box(hw + 0.16, 0.12, hd + 0.16), cream, hx, 2.35, hz, false); // 中間白線
-  // 屋頂：人字（沿 z），兩塊瓦 + 厚雪 + 吊雪
-  for (const s of [-1, 1]) {
-    const pl = add(root, tiled(hw / 2 + 1.0, 0.24, hd + 1.0, 1), roofMat, hx + s * (hw / 4 + 0.2), wallH + 1.05, hz);
-    pl.rotation.z = -s * 0.62;
-    const sn = add(root, rbox(hw / 2 + 0.85, 0.22, hd + 0.85, 0.4), snow, hx + s * (hw / 4 + 0.16), wallH + 1.25, hz, false);
-    sn.rotation.z = -s * 0.62;
-    for (let zz = hz - hd / 2; zz <= hz + hd / 2; zz += 0.9) add(root, rbox(0.22, 0.28 + ((zz * 7) % 3) * 0.08, 0.5, 0.45), snow, hx + s * (hw / 2 + 0.72), wallH + 0.28, zz, false); // 簷邊雪
-  }
-  // 兩頭三角牆（磚）
-  for (const zz of [hz - hd / 2 - 0.01, hz + hd / 2 + 0.01]) {
-    const tri = new THREE.Shape();
-    tri.moveTo(-hw / 2, 0);
-    tri.lineTo(hw / 2, 0);
-    tri.lineTo(0, 2.1);
-    tri.closePath();
-    const g = add(root, new THREE.ExtrudeGeometry(tri, { depth: 0.1, bevelEnabled: false }), M(0xb5523b, { roughness: 0.85 }), hx, wallH + 0.1, zz - 0.05, false);
-    g.position.z = zz - 0.05;
-  }
-  // 圓窗（南面三角牆）
-  add(root, cyl(0.55, 0.55, 0.12, 16), cream, hx, wallH + 0.9, hz + hd / 2 + 0.06, false).rotation.x = PI / 2;
-  add(root, cyl(0.42, 0.42, 0.14, 16), warm, hx, wallH + 0.9, hz + hd / 2 + 0.07, false).rotation.x = PI / 2;
-  // 煙囪（會出煙）
-  const chim = new THREE.Vector3(hx - 1.4, wallH + 3.2, hz + 2.4);
-  add(root, tiled(0.8, 2.4, 0.8, 1), brick, chim.x, wallH + 1.9, chim.z);
-  add(root, box(1.0, 0.2, 1.0), cream, chim.x, wallH + 3.15, chim.z, false);
-  add(root, rbox(0.95, 0.22, 0.95, 0.4), snow, chim.x, wallH + 3.3, chim.z, false);
-  // 西面（向 Hub 中間）：正門 + 拱窗 + 雨篷 + 招牌
-  const wx = hx - hw / 2;
-  const arched = (x, y, z, face, w = 1.0, h = 1.5) => {
-    // 窗框 + 暖黃窗 + 十字窗格 + 窗台雪（face：-1 = 向 -x、+1 = 向 +x）
-    add(root, box(0.12, h + 0.2, w + 0.2), cream, x + face * 0.04, y, z, false);
-    add(root, box(0.12, 0.3, w + 0.2), cream, x + face * 0.04, y + h / 2 + 0.2, z, false);
-    add(root, box(0.1, h, w), warm, x + face * 0.08, y, z, false);
-    add(root, box(0.12, h, 0.06), cream, x + face * 0.1, y, z, false);
-    add(root, box(0.12, 0.06, w), cream, x + face * 0.1, y + 0.15, z, false);
-    add(root, rbox(0.3, 0.12, w + 0.3, 0.4), snow, x + face * 0.15, y - h / 2 - 0.08, z, false);
-  };
-  for (const zz of [hz - 2.6, hz + 2.6]) {
-    arched(wx, 1.55, zz, -1);
-    arched(wx, 3.45, zz, -1, 0.9, 1.0);
-  }
-  arched(wx, 3.45, hz, -1, 1.2, 1.0);
-  // 門（雙門，綠 + 金把手 + 花環）
-  add(root, box(0.14, 2.5, 1.9), cream, wx - 0.05, 1.25 + 0.05, hz, false);
-  for (const s of [-1, 1]) {
-    add(root, tiled(0.1, 2.2, 0.82, 1), M(0x1b5e20, { roughness: 0.6 }), wx - 0.1, 1.15, hz + s * 0.43, false);
-    add(root, box(0.12, 0.8, 0.5), warm, wx - 0.13, 1.6, hz + s * 0.43, false);
-    add(root, sphere(0.06, 6, 5), gold, wx - 0.18, 1.1, hz + s * 0.12, false);
-  }
-  wreath(root, wx - 0.2, 2.55, hz, 0.34, -PI / 2);
-  // 石級
-  add(root, tiled(1.4, 0.16, 2.6, 1), stone, wx - 0.7, 0.08, hz);
-  add(root, tiled(0.8, 0.32, 2.4, 1), stone, wx - 0.4, 0.16, hz);
-  // 雨篷（紅白間條）
-  for (let i = 0; i < 8; i++) {
-    const a = add(root, box(1.3, 0.08, 0.36), i % 2 ? white : red, wx - 0.62, 2.95, hz - 1.26 + i * 0.36, false);
-    a.rotation.z = 0.32;
-  }
-  for (const s of [-1, 1]) {
-    add(root, box(0.08, 0.6, 0.08), ironD, wx - 1.15, 2.55, hz + s * 1.2, false);
-    add(root, sphere(0.09, 8, 6), gold, wx - 1.15, 2.88, hz + s * 1.2, false);
-  }
-  // 大招牌（門頂，向西）
-  const name = makeSign([{ text: '🚂 HOLLY TRAIN STATION', size: 0.42 }], 5.6, 0.95, THEMES.green);
-  name.position.set(wx - 0.18, wallH - 0.15, hz);
+  const wx = hx - 3.1;
+  const sx = wx - 0.4;
+  const signY = 3.3;
+  const name = makeSign([{ text: '🚂 HOLLY TRAIN STATION', size: 0.42 }, { text: 'Trains to Holly Village every hour at :00', size: 0.17, color: '#fff59d' }], 5.6, 1.3, THEMES.green);
+  name.position.set(sx - 0.08, signY, hz);
   name.rotation.y = -PI / 2;
   live.add(name);
-  add(root, box(0.12, 1.1, 5.8), gold, wx - 0.1, wallH - 0.15, hz, false);
-  // 簷邊花環 + 彩燈（西面、北面）
-  add(root, box(0.2, 0.22, hd + 0.3), garland, wx - 0.16, wallH - 0.15 + 0.7, hz, false);
-  {
-    const w1 = [];
-    for (let zz = hz - hd / 2; zz < hz + hd / 2 - 0.1; zz += 2) swag(new THREE.Vector3(wx - 0.3, wallH + 0.5, zz), new THREE.Vector3(wx - 0.3, wallH + 0.5, zz + 2), 0.3, 0.3, bulbs, w1);
-    for (let xx = hx - hw / 2; xx < hx + hw / 2 - 0.1; xx += 2.07) swag(new THREE.Vector3(xx, wallH + 0.5, hz - hd / 2 - 0.3), new THREE.Vector3(xx + 2.07, wallH + 0.5, hz - hd / 2 - 0.3), 0.3, 0.3, bulbs, w1);
+  add(root, box(0.1, 1.5, 5.85), gold, sx, signY, hz, false);
+  add(root, box(0.16, 0.16, 6.1), red, sx, signY + 0.8, hz, false);
+  add(root, rbox(0.5, 0.22, 6.2, 0.4), snow, sx, signY + 0.96, hz, false);
+  for (const s of [-1, 1]) {
+    add(root, box(0.36, 0.3, 0.36), ironD, sx, 0.15, hz + s * 2.75);
+    add(root, cyl(0.09, 0.12, signY + 1.0, 8), iron, sx, (signY + 1.0) / 2, hz + s * 2.75);
+    add(root, sphere(0.15, 8, 6), gold, sx, signY + 1.12, hz + s * 2.75, false);
+    for (let j = 0; j < 5; j++) add(root, box(0.22, 0.09, 0.22), j % 2 ? white : red, sx, 0.5 + j * 0.36, hz + s * 2.75, false).rotation.y = j * 0.35;
+    addCollider(sx, hz + s * 2.75, 0.3);
   }
-  // 東面（月台嗰邊）：售票窗 + 窗
-  add(root, box(0.12, 1.2, 1.8), cream, hx + hw / 2 + 0.04, 1.7, hz, false);
-  add(root, box(0.1, 1.0, 1.6), warm, hx + hw / 2 + 0.08, 1.7, hz, false);
-  add(root, tiled(0.6, 0.1, 2.0, 1), wood, hx + hw / 2 + 0.3, 1.15, hz, false);
-  for (const zz of [hz - 2.6, hz + 2.6]) arched(hx + hw / 2, 1.55, zz, 1);
-  // 北面（向告示板）兩隻窗
-  for (const xx of [hx - 1.4, hx + 1.4]) {
-    add(root, box(1.2, 1.7, 0.12), cream, xx, 1.6, hz - hd / 2 - 0.04, false);
-    add(root, box(1.0, 1.5, 0.1), warm, xx, 1.6, hz - hd / 2 - 0.08, false);
-    add(root, box(0.06, 1.5, 0.12), cream, xx, 1.6, hz - hd / 2 - 0.1, false);
-    add(root, rbox(1.3, 0.12, 0.3, 0.4), snow, xx, 0.72, hz - hd / 2 - 0.16, false);
-  }
-  for (let i = 0; i < 4; i++) addCollider(hx, hz - hd / 2 + 1 + i * 2, 3.2);
-
-  // ---- 🕰️ 鐘樓（大樓西北角，向西／北都見到）----
-  const tx = hx - hw / 2 + 0.9;
-  const tz = hz - hd / 2 + 0.9;
-  const TW = 2.4;
-  const TH = 9.2;
-  add(root, tiled(TW, TH, TW, 1), brick, tx, TH / 2, tz);
-  add(root, tiled(TW + 0.2, 0.6, TW + 0.2, 1), stoneDark, tx, 0.3, tz, false);
-  for (const y of [wallH, TH - 2.4, TH]) add(root, box(TW + 0.24, 0.2, TW + 0.24), cream, tx, y, tz, false);
-  // 鐘面（四面）
-  const faceMat = new THREE.MeshStandardMaterial({ map: clockFaceTex(), emissive: 0xfff3c4, emissiveIntensity: 0.45, roughness: 0.5 });
-  const hands = [];
-  const clockY = TH - 1.2;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * PI * 2;
-    const nx = Math.sin(a);
-    const nz = Math.cos(a);
-    const fx = tx + nx * (TW / 2 + 0.02);
-    const fz = tz + nz * (TW / 2 + 0.02);
-    const rim = add(root, cyl(0.95, 0.95, 0.12, 24), gold, fx, clockY, fz, false);
-    rim.rotation.set(PI / 2, 0, 0);
-    rim.rotation.y = 0;
-    rim.lookAt(fx + nx, clockY, fz + nz);
-    rim.rotateX(PI / 2);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.82, 24), faceMat);
-    face.position.set(fx + nx * 0.08, clockY, fz + nz * 0.08);
-    face.rotation.y = a;
-    live.add(face);
-    const hg = new THREE.Group();
-    hg.position.set(fx + nx * 0.11, clockY, fz + nz * 0.11);
-    hg.rotation.y = a;
-    live.add(hg);
-    const hh = new THREE.Group();
-    hg.add(hh);
-    add(hh, box(0.08, 0.42, 0.03), M(0x212121), 0, 0.18, 0, false);
-    const mh = new THREE.Group();
-    mh.position.z = 0.03;
-    hg.add(mh);
-    add(mh, box(0.05, 0.64, 0.03), M(0xb71c1c), 0, 0.29, 0, false);
-    add(hg, sphere(0.07, 8, 6), gold, 0, 0, 0.05, false);
-    hands.push({ hh, mh });
-    // 鐘下面花環
-    wreath(root, tx + nx * (TW / 2 + 0.08), TH - 2.75, tz + nz * (TW / 2 + 0.08), 0.32, a);
-  }
-  // 鐘樓頂：鐘亭（四條柱 + 金鐘）+ 尖屋頂 + 雪 + 金星
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(root, box(0.26, 1.5, 0.26), cream, tx + dx * (TW / 2 - 0.15), TH + 0.75, tz + dz * (TW / 2 - 0.15));
-  add(root, box(TW + 0.3, 0.22, TW + 0.3), cream, tx, TH + 1.55, tz, false);
-  const bellG = new THREE.Group();
-  bellG.position.set(tx, TH + 1.4, tz);
-  live.add(bellG);
-  add(bellG, cyl(0.25, 0.48, 0.65, 12), gold, 0, -0.4, 0, false);
-  add(bellG, sphere(0.1, 8, 6), gold, 0, -0.78, 0, false);
-  const spire = add(root, cyl(0.02, 1.95, 2.8, 4), roofMat, tx, TH + 3.05, tz);
-  spire.rotation.y = PI / 4;
-  const spireSnow = add(root, cyl(0.6, 1.98, 0.9, 4), snow, tx, TH + 1.98, tz, false);
-  spireSnow.rotation.y = PI / 4;
+  wreath(root, sx - 0.12, signY + 0.98, hz, 0.36, -PI / 2);
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), GLOW(0xffd54f, 2.2));
-  star.position.set(tx, TH + 4.75, tz);
+  star.position.set(sx, signY + 1.75, hz);
   star.scale.set(1, 1.5, 0.5);
   live.add(star);
-  add(root, box(0.08, 0.5, 0.08), gold, tx, TH + 4.35, tz, false);
-  addCollider(tx, tz, 1.6);
+  {
+    const w1 = [];
+    swag(new THREE.Vector3(sx - 0.15, signY + 0.72, hz - 2.75), new THREE.Vector3(sx - 0.15, signY + 0.72, hz + 2.75), 0.35, 0.3, bulbs, w1);
+  }
 
   // ================= 🎟️ 售票亭（月台石級前面）=================
   {
@@ -617,7 +468,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   train.position.set(TX, railY, stopFront);
   train.visible = false;
   scene.add(train);
-  // 蒸氣（一嚿嚿白雲）：火車 + 大樓煙囪
+  // 蒸氣（一嚿嚿白雲）：火車
   const puffMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
   const puffs = Array.from({ length: 44 }, () => {
     const sp = new THREE.Sprite(puffMat.clone());
@@ -665,24 +516,9 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   };
   station.setDepartures({ open: false, left: '--:--', next: ':00' });
   const update = (dt, time) => {
-    // 時鐘行真時間
-    const now = new Date();
-    const hA = ((now.getHours() % 12) + now.getMinutes() / 60) / 12;
-    const mA = (now.getMinutes() + now.getSeconds() / 60) / 60;
-    for (const h of hands) {
-      h.hh.rotation.z = -hA * PI * 2;
-      h.mh.rotation.z = -mA * PI * 2;
-    }
-    // 吊燈籠輕輕擺、金鐘擺、金星轉
+    // 吊燈籠輕輕擺、金星轉
     lanterns.forEach((g, i) => (g.rotation.x = Math.sin(time * 1.3 + i) * 0.06));
-    bellG.rotation.z = Math.sin(time * 2.1) * (st.phase === 'arriving' ? 0.35 : 0.06);
     star.rotation.y = time * 0.9;
-    // 大樓煙囪出煙（慢慢）
-    st.chimT -= dt;
-    if (st.chimT <= 0) {
-      st.chimT = 1.1;
-      puff(chim, 0.9, true);
-    }
     // 火車
     let speed = 0;
     if (st.phase === 'arriving') {
