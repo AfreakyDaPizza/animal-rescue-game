@@ -378,7 +378,7 @@ src/data/questions.js ← 野生動物問題
 - 繁殖機時間 `REPRODUCE_SECONDS[10] = 2400`；圖鑑：新品種 +$8M、集齊 +$250M；同時 3 隻野生（`TUNDRA_WILD_COUNT`）。
 - 🐲 Glaciernorath：冰碎轉圈、雪花漩渦、腳下結冰光圈 + 冰刺、冷霧；大約每 12 秒抬頭吼一聲（冰碎爆出嚟 + `glacierRoar` 聲，淨係喺你 40 米內先出聲，3 秒內唔會再吼）。
 - 🧊 障礙物（`src/hazards.js`）：**由天跌落嚟嘅大冰柱**（地上個影越嚟越大 → 跌 → 碎）、**地下彈出嚟嘅冰刺**（震幾下先彈）、碌緊嘅大雪球、暴風雪。冰柱喺半空／冰刺縮咗嗰陣撞唔到（`h.armed`）。
-- 🕵️ 秘密（`src/tundraSecret.js`）：左邊石崖前面有一大嚿冰磚（「Push it!」），企喺佢北邊頂住佢行 → 冰磚滑開 → 秘密冰隧道 → 盡頭一間圓形冰房：封住嘅發光冰門 +「🔮 FUSION — COMING SOON」牌。推開咗記喺 `state.tundraTunnelOpen`。**之後**要喺呢度做 Fusion（等小朋友講）。
+- 🕵️ 秘密（`src/tundraSecret.js`）：左邊石崖前面有一大嚿冰磚（「Push it!」），企喺佢北邊頂住佢行 → 冰磚滑開 → 秘密冰隧道 → 盡頭一間圓形冰房：封住嘅發光冰門 +「🔮 FUSION — COMING SOON」牌。推開咗記喺 `state.tundraTunnelOpen`。Fusion 已經做咗（見下面「Issue #25：🧬 FUSION」）。
 - ❓ 問答：加咗 39 條雪原／極地動物／保育題（`biome: 7`）。Dragon's Lair 問答而家識將寵物號碼（10）轉返地圖號碼；Halloween 寵物以前會搵唔到 Boss（`BOSSES[7]` undefined），而家用最後一個 Boss 嘅 IQ。
 - ❄️ 載入畫面同開始畫面：`winter` 主題（小朋友話第一版「very ugly」→ 重做）：星空 + 月光、北極光、三層雪山（雪頂、雪松）、山脊上 Glaciernorath 剪影（眼發藍光）、前面雪地、三層落雪；張卡係磨砂冰（頂鋪雪、底吊冰柱）、冰藍漸變標題、冰條進度條。**睇日期**：11 月 20 號至 12 月 31 號自動用（`isWinterSeason`／`WINTER_START_DAY` 喺 `balance.js`，`index.html` 開頭一段 script 同一樣），1 月 1 號自動變返綠色 nature。
 - 💧 瀑布動畫：中間流緊嘅水（貼圖向下捲）、兩邊發光結冰邊、底下水花霧、水潭漣漪、冰塵（冇 PointLight）。
@@ -386,6 +386,19 @@ src/data/questions.js ← 野生動物問題
 - 開關：`TUNDRA_ON`（`balance.js`）= false 就收埋雪原（王國後牆照拆咗、但雪原唔見；寵物照留）。
 - 測試：`game.tundra.go()`（直接去雪原）、`game.tundra.spawn('Glaciernorath')`、`game.tundra.secret`；控制面板 Teleport「8. Winter Tundra」。
 - 要小朋友答：每隻寵物每秒賺幾多（上面係我哋揀）；Fusion 喺秘密房入面點玩；雪原 Boss 追到王國閘門為止 OK 嗎。
+
+### Issue #25：🧬 FUSION（2026-11-29）
+- 小朋友：秘密冰隧道盡頭間房「make it A LOT BIGGER」+ 封住嘅門變 Fusion；**1 隻 ❄️ Glaciernorath + 1 隻 🐋 Royal Skywhale → 🦖 XENOARCH REX**（霸王龍 + 世界鯨），要勁過 🌌 Cosmic Arcadragon。
+- 🏔️ **大洞**（`src/fusionChamber.js`；`TUNDRA_CHAMBER` 喺 `src/world.js`：以前 19 × 18 米 → **61 × 52 米橢圓形**，行唔出洞壁 `inTundraChamber`）：高 27 米圓頂（吊滿冰柱 + 發光水晶 + 青苔藤）、8 條由地頂到天花嘅大冰柱（入面發光、底有青苔）、牆邊大水晶叢（冰藍／紫／綠）、青苔地 + 發光菇、天花光柱、飄浮雪粒 + 綠色孢子、入口去祭壇條路有發光水晶帶路。外面成個洞包喺一座雪山入面（`farMountains` 左邊嗰幾座讓位；雪山半徑 60，唔會伸出雪原）。
+- 🧬 **FUSION ALTAR**（洞西邊，`FUSION_ALTAR`）：三級石台（每級 0.4 米，行得上）、後面企起一個大光環（冰 + 青苔石框，入面兩層反方向轉嘅冰藍／青苔綠漩渦）、兩個石座：北 ❄️ 冰座（Glaciernorath）、南 🐋 青苔 + 金座（Royal Skywhale），地上兩條發光線駁去中間。企喺祭壇前面撳 **E**。舊「FUSION — COMING SOON」牌已經拆咗。
+- 🎛️ **面板**（`src/fusionAltar.js`，`extraPanels.fusion`）：食譜圖（未溶過 = 黑影 ???）、兩欄列出你有嘅 Glaciernorath／Royal Skywhale（自動揀最好嗰隻，撳卡換）、會保留乜 → 🧬 FUSE! → 問兩次（第二次個掣 1.5 秒先撳得）。冇嗰隻寵物就話去邊度救。
+- ⚖️ **公平規則**（小朋友未講，我哋揀）：變異 = 保留錢倍數大啲嗰隻嘅變異（唔會疊埋兩隻，太勁）；GIANT／TINY = 保留大啲嗰個；🐎 Ridable 其中一隻有就保留；其中一隻喺 Safety Zoo → Rex 直接放返入 Safety Zoo。
+- 💰 **數值**（`src/data/fusion.js`）：Xenoarch Rex **Eternal**、每隻自己抽 **$1.5B–$2B/秒**（`XENOARCH_MONEY`，同 Arcadragon 一樣唔跟重量、溶出嚟嗰陣抽完就唔變）= Cosmic Arcadragon（$500M–$1B）最多嘅 1.5–2 倍。12,000–20,000 kg，`biome: 10`（Index 新品種 +$8M）。遊戲冇「自訂稀有度」（`rarityInfo` 唔識嘅名會當 Common），所以稀有度用 Eternal，面板／Index 寫明 🌟 FUSION pet。
+- 🦖 **模型**（`src/xenoarchRex.js`，`S = 2.4`，大約 14.6 米高，大過 Glaciernorath）：霸王龍骨架（行路同 Glaciernorath 一樣）、成身菱形鱗片（上面幾行結霜冰藍，焊埋減 draw call）、三塊鯨魚背鰭（半透明 + 發光鰭骨）、兩隻座頭鯨胸鰭（前邊一粒粒凸起）、尾尾係兩瓣鯨魚尾鰭（上下拍）、喉同肚有藍鯨坑紋、白色嘴唇、額頭隆起 + 噴氣孔（每 7 秒噴雪霧）、**紫色發光眼**（白熱直瞳孔）、背上長滿青苔 + 冰晶 + 細雪松（世界鯨背上嘅細世界）、身邊 **5 個浮島**圍住轉（上面青苔草 + 細樹 + 冰晶 + 發光菇，下面石 + 冰柱）。每 12 秒吼一次（下顎向下：`rotation.x` 用負數）；聲同 Glaciernorath 共用（`roarNow` 喺 `tundraPets.js`）。
+- 🎬 **Fusion 動畫**（喺個洞入面，`playMovie`，撳任何掣跳過）：兩隻寵物由你身邊飛去石座 → 石座光柱 + 冰藍／青苔綠能量螺旋飛去光環 → 兩隻升起、轉住縮細、撞埋一齊（越嚟越震）→ 白光大爆 → Xenoarch Rex 喺祭壇彈出嚟 + 衝擊波 → 吼 → 大字「🧬 XENOARCH REX!」+ $/秒。完咗返返原位。
+- 📖 Index ✨ Special Pets 加「🧬 Fusion」組；控制面板 Pets 加「🧬 Fusion」組（俾得 Xenoarch Rex）；控制面板 Teleport「🔮 Secret Ice Chamber」而家去大洞入口。
+- 測試：`game.fusion.go()`（去祭壇）、`game.fusion.give('fire', 'eclipse')`（俾你兩隻）、`game.fusion.open()`、`game.fusion.fuse()`（唔問直接溶 + 播片）。
+- 要小朋友答：$1.5B–$2B OK 嗎？保留「最好嘅變異」呢個規則 OK 嗎？想唔想之後有更多 Fusion 食譜？
 
 ### Issue #25 續：新 Stats／Index、Reset Progress、Hide Mutations、每個地方唔同音樂（2026-11-29）
 - 小朋友：「Stats UI 同 Index UI very ugly」、「首歌 soo annoying」。

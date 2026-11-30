@@ -848,6 +848,7 @@ export function buildGlacierhornRhinoModel() {
 let roarListener = null;
 export const setRoarListener = (fn) => (roarListener = fn); // fn(model)：model 開始吼（main.js 睇近唔近先出聲）
 export const ROAR_EVERY = 12; // 秒
+export const roarNow = (model) => roarListener?.(model); // 🧬 Xenoarch Rex（xenoarchRex.js）共用同一個吼聲
 
 let glnCount = 0;
 export function buildGlaciernorathModel() {
