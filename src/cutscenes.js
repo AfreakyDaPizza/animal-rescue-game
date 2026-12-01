@@ -26,7 +26,6 @@ import { TUNDRA_ON } from './data/balance.js';
 import { SEASON_ON } from './seasonXp.js';
 import { SEASON_NAME } from './data/seasonPass.js';
 import { adminExtras } from './adminPanel.js';
-import { showWhatsNew, addNewsButton } from './whatsNew.js'; // 📣 Issue #26：聖誕更新大公告
 import './cutscenes.css';
 
 const PI = Math.PI;
@@ -682,14 +681,14 @@ function seasonCard(play, done) {
 
 // ======================== 排隊 + 控制面板 ========================
 export const CUTSCENES = [
-  { id: 'news', emoji: '📣', name: "What's New: Christmas Update" },
   { id: 'tundra', emoji: '❄️', name: 'Winter Tundra launch' },
   { id: 'xmasTree', emoji: '🎄', name: 'Christmas Tree / Winter Event' },
   { id: 'hollyTrain', emoji: '🚂', name: 'Holly Train' },
   { id: 'parade', emoji: '🎅', name: 'Santa Parade' },
   { id: 'season', emoji: '🌌', name: 'Season Pass: Frostfall' },
 ];
-const QUEUE = ['news', 'tundra', 'xmasTree', 'hollyTrain']; // 📣 公告先（Issue #26），之後先播片
+// Issue #27 小朋友：「when you join theres too many cutscenes」→ 唔再一入遊戲就排隊播；每段片等嗰樣嘢第一次發生／第一次行埋去先播（見 ready）
+const QUEUE = ['tundra', 'xmasTree', 'hollyTrain'];
 
 export function createCutscenes(ctx) {
   const { state, save, play = () => {}, announce = () => {}, closePanel = () => {}, panelKind = () => null, isCalm = () => true, inHub = () => true, winter = null } = ctx;
@@ -699,6 +698,7 @@ export function createCutscenes(ctx) {
   const seen = () => (state.cutscenesSeen ||= {});
   const isSeen = (id) => !!seen()[id];
   const winterOn = () => WINTER_EVENT_ON && !!winter?.on;
+  const near = (x, z, d) => !!ctx.camera && Math.hypot(ctx.camera.position.x - x, ctx.camera.position.z - z) < d;
   const paradeIn = () => {
     if (!winterOn() || !winter.parade) return null;
     const ps = winter.parade.status();
@@ -707,10 +707,11 @@ export function createCutscenes(ctx) {
     return ps.next ? (ps.next - Date.now()) / 1000 : null;
   };
   const ready = {
-    tundra: (o) => TUNDRA_ON && o.kingdomReady,
-    news: () => winterOn(),
-    xmasTree: () => winterOn(),
-    hollyTrain: () => winterOn() && !!winter.art?.hub,
+    tundra: (o) => TUNDRA_ON && o.kingdomReady && /Enchanted Kingdom|Winter Tundra/.test(ctx.where?.() || ''),
+    // ❄️ 第一次行入 Enchanted Kingdom／Winter Tundra
+    // 🎄 第一次行近大聖誕樹；🚂 第一次行近火車站，或者喺 Hub 嗰陣第一班火車到站
+    xmasTree: () => winterOn() && inHub() && near(WINTER_TREE.x, WINTER_TREE.z, (WINTER_TREE.plazaR || 8) + 9),
+    hollyTrain: () => winterOn() && !!winter.art?.hub && inHub() && (near(HOLLY_STATION.platformX, HOLLY_STATION.boardZ, 15) || !!winter.trainOpen?.()),
     parade: () => winterOn() && inHub() && (() => { const s = paradeIn(); return s !== null && s < 3.2 && s > 0.3 - 1.2; })(),
   };
   const SCENES = { tundra: tundraScene, xmasTree: treeScene, hollyTrain: trainScene, parade: paradeScene };
@@ -724,7 +725,6 @@ export function createCutscenes(ctx) {
   function start(id, { replay = false } = {}) {
     if (running || movie.active || ctx.busy?.()) return false;
     if (id === 'season') return showSeason(replay);
-    if (id === 'news') return showNews(replay);
     const fn = SCENES[id];
     if (!fn) return false;
     if (id === 'parade') {
@@ -755,27 +755,6 @@ export function createCutscenes(ctx) {
     }
     return true;
   }
-  // 📣 聖誕更新大公告：撳卡上面 ▶ Watch = 閂咗公告即刻播嗰段片
-  function showNews(replay) {
-    if (!winterOn() && !replay) return false;
-    running = 'news';
-    ctx.unlock?.();
-    closePanel();
-    showWhatsNew({
-      play,
-      done: (watchId) => {
-        running = null;
-        gap = 1.5;
-        calmT = 0;
-        seen().news = true;
-        save();
-        if (watchId && start(watchId, { replay: true })) return;
-        ctx.resume?.();
-      },
-    });
-    return true;
-  }
-  if (winterOn()) addNewsButton(() => start('news', { replay: true }));
   function showSeason(replay) {
     if (!SEASON_ON && !replay) return false;
     running = 'season';

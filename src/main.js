@@ -2059,6 +2059,7 @@ const cutscenes = createCutscenes({
   camera, scene, state, save, play, announce, closePanel, panelKind, winter,
   openSeason: () => season.open('pass'),
   inHub: () => whereIs(camera.position.x, camera.position.z) === 'Hub',
+  where: () => whereIs(camera.position.x, camera.position.z), // 🎬 Issue #27：Tundra 片等第一次入王國／雪原先播
   // 「得閒」先播：冇面板、冇問答、冇抱住動物、唔喺小遊戲／Boss 場，教學做完
   isCalm: () => {
     const p = camera.position;

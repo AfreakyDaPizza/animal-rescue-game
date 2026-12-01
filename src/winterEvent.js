@@ -1306,6 +1306,7 @@ export function createWinterEvent(ctx) {
       art.hub?.update?.(dt, time, pos, true);
       train.update(paused ? 0 : dt, time);
     },
+    trainOpen: () => trainStatus().open, // 🎬 Issue #27：第一班火車到站先播 Holly Train 片
     rideAgain() {
       if (trainStatus().open) train.start();
     },
