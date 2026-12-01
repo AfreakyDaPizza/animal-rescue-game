@@ -173,27 +173,45 @@ const CAL_CSS = `
 .xm-pill.green { background: linear-gradient(180deg, #2e7d32, #1b5e20); }
 .xm-say { text-align: center; font-weight: 700; margin: 0 4px 12px; color: #fff8e1; }
 .xm-say b { color: #fff59d; }
-.xm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.xm-door { position: relative; aspect-ratio: 1 / 1.1; border-radius: 12px; border: 3px solid #ffd54f; background: linear-gradient(160deg, #c62828, #7f0000);
-  color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; box-shadow: 0 3px 0 rgba(0,0,0,0.3), inset 0 0 0 2px rgba(255,255,255,0.12); overflow: hidden; padding: 2px; }
-.xm-door:nth-child(3n+2) { background: linear-gradient(160deg, #2e7d32, #0d4d12); }
-.xm-door:nth-child(3n) { background: linear-gradient(160deg, #1565c0, #0b2f6b); }
-.xm-door::before, .xm-door::after { content: ''; position: absolute; background: rgba(255,213,79,0.55); }
-.xm-door::before { left: 46%; top: 0; bottom: 0; width: 8%; }
-.xm-door::after { top: 46%; left: 0; right: 0; height: 8%; }
-.xm-door .d { position: relative; z-index: 1; font-size: clamp(16px, 3.6vw, 26px); text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
-.xm-door .r { position: relative; z-index: 1; font-size: clamp(9px, 1.5vw, 11px); line-height: 1.1; text-align: center; opacity: 0.95; text-shadow: 0 1px 2px #000; }
-.xm-door.big { border-color: #fff59d; box-shadow: 0 0 14px rgba(255,235,59,0.8), 0 3px 0 rgba(0,0,0,0.3); }
-.xm-door.big .d::after { content: '⭐'; font-size: 0.55em; margin-left: 2px; }
-.xm-door.locked { filter: saturate(0.55) brightness(0.75); }
-.xm-door.locked .r { opacity: 0.8; }
-.xm-door.open { background: linear-gradient(160deg, #fff8e1, #ffe082) !important; color: #5d4037; border-color: #ffb300; }
-.xm-door.open::before, .xm-door.open::after { display: none; }
-.xm-door.open .d { font-size: clamp(18px, 4vw, 30px); text-shadow: none; }
-.xm-door.open .r { text-shadow: none; font-weight: 800; }
-.xm-door.missed { filter: grayscale(0.85) brightness(0.55); }
-.xm-door.ready { cursor: pointer; animation: xm-wiggle 1s ease-in-out infinite; border-color: #fff; box-shadow: 0 0 18px #fff59d, 0 3px 0 rgba(0,0,0,0.3); }
-.xm-door.ready .r { font-size: clamp(10px, 1.7vw, 13px); font-weight: 900; color: #fff59d; }
+.xm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px 8px; padding-top: 4px; }
+/* 🎁 每格係一份真禮物：盒 + 蓋（有雪）+ 蝴蝶結 + 日子吊牌（Issue #26：舊嘅平面色格「bad」） */
+.xm-door { position: relative; aspect-ratio: 1 / 1.12; color: #fff; font-weight: 900; --rib: #ffd54f; --tag: #b71c1c;
+  --paper: radial-gradient(circle at 25% 25%, rgba(255,255,255,0.85) 9%, transparent 11%) 0 0 / 20px 20px, radial-gradient(circle at 75% 75%, rgba(255,255,255,0.85) 9%, transparent 11%) 0 0 / 20px 20px, linear-gradient(160deg, #e53935, #8e0000); }
+.xm-door.p1 { --paper: repeating-linear-gradient(45deg, rgba(255,213,79,0.6) 0 5px, transparent 5px 14px), linear-gradient(160deg, #43a047, #1b5e20); --rib: #e53935; --tag: #1b5e20; }
+.xm-door.p2 { --paper: radial-gradient(circle, rgba(255,255,255,0.9) 11%, transparent 13%) 0 0 / 15px 15px, linear-gradient(160deg, #1e88e5, #0d3c7a); --rib: #fafafa; --tag: #0d47a1; }
+.xm-door.p3 { --paper: repeating-linear-gradient(-45deg, #e53935 0 7px, #fff6f6 7px 14px); --rib: #2e7d32; --tag: #c62828; }
+.xm-door.p4 { --paper: linear-gradient(90deg, rgba(255,255,255,0.2) 50%, transparent 50%) 0 0 / 14px 14px, linear-gradient(0deg, rgba(0,0,0,0.18) 50%, transparent 50%) 0 0 / 14px 14px, linear-gradient(160deg, #2e7d32, #0b3d10); --rib: #ffd54f; --tag: #1b5e20; }
+.xm-door.p5 { --paper: radial-gradient(circle, rgba(255,235,59,0.95) 10%, transparent 12%) 0 0 / 17px 17px, linear-gradient(160deg, #00897b, #004d40); --rib: #e53935; --tag: #00695c; }
+.xm-door.gold { --paper: linear-gradient(135deg, #fff8c4 0%, #ffd54f 25%, #ffb300 50%, #ffe57f 70%, #ffa000 100%); --rib: #d50000; --tag: #8d4b00; filter: drop-shadow(0 0 7px rgba(255,235,59,0.95)); }
+.xm-door .bx { position: absolute; left: 9%; right: 9%; top: 37%; bottom: 3%; border-radius: 7px; background: var(--paper); box-shadow: inset 0 -8px 0 rgba(0,0,0,0.22), inset 0 3px 0 rgba(255,255,255,0.2), 0 4px 0 rgba(0,0,0,0.3); }
+.xm-door .bx::before { content: ''; position: absolute; left: 43%; width: 14%; top: 0; bottom: 0; background: var(--rib); box-shadow: inset 2px 0 0 rgba(255,255,255,0.45), inset -2px 0 0 rgba(0,0,0,0.2); }
+.xm-door.gold .bx::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.75) 45%, transparent 60%) 0 0 / 260% 100%; animation: xm-shine 2.2s linear infinite; }
+@keyframes xm-shine { from { background-position: 160% 0; } to { background-position: -110% 0; } }
+.xm-door .ld { position: absolute; left: 4%; right: 4%; top: 25%; height: 15%; border-radius: 6px; background: var(--paper); filter: brightness(1.12); box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25), 0 3px 4px rgba(0,0,0,0.35); }
+.xm-door .ld::before { content: ''; position: absolute; left: 42%; width: 16%; top: 0; bottom: 0; background: var(--rib); }
+.xm-door .ld::after { content: ''; position: absolute; left: -2%; right: -2%; top: -30%; height: 50%; background: #fff; border-radius: 10px 10px 50% 50% / 10px 10px 70% 70%; box-shadow: 0 2px 0 rgba(170,210,255,0.8); }
+.xm-door .bw { position: absolute; left: 26%; width: 48%; top: 8%; height: 21%; background: radial-gradient(circle at 50% 78%, var(--rib) 17%, transparent 19%); }
+.xm-door .bw::before, .xm-door .bw::after { content: ''; position: absolute; top: 8%; width: 50%; height: 80%; background: var(--rib); border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25), inset 0 2px 0 rgba(255,255,255,0.45); }
+.xm-door .bw::before { left: 0; transform: rotate(-24deg); }
+.xm-door .bw::after { right: 0; transform: rotate(24deg); }
+.xm-door .tag { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); z-index: 2; min-width: 44%; padding: 1px 6px; border-radius: 999px; background: #fffdf5; color: var(--tag); border: 2px solid var(--rib);
+  font-size: clamp(13px, 2.6vw, 21px); text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,0.35); line-height: 1.25; }
+.xm-door .r { position: absolute; left: 4%; right: 4%; bottom: 6%; z-index: 2; font-size: clamp(8px, 1.3vw, 11px); line-height: 1.1; text-align: center; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.xm-door.locked { filter: saturate(0.9) brightness(0.9); }
+.xm-door.locked.gold { filter: drop-shadow(0 0 7px rgba(255,235,59,0.95)); }
+.xm-door.gold .r { color: #fff59d; }
+.xm-door.missed { filter: grayscale(0.9) brightness(0.55); }
+.xm-door.ready { cursor: pointer; animation: xm-hop 1.1s ease-in-out infinite; filter: drop-shadow(0 0 10px #fff59d) drop-shadow(0 0 3px #fff); }
+.xm-door.ready .ld, .xm-door.ready .bw { animation: xm-lid 1.1s ease-in-out infinite; }
+.xm-door.ready .tag { font-size: clamp(15px, 3vw, 24px); }
+.xm-door.ready .r { color: #fff59d; font-size: clamp(10px, 1.7vw, 13px); font-weight: 900; }
+@keyframes xm-hop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 30% { transform: translateY(-7%) rotate(2deg); } 60% { transform: translateY(0) rotate(-1deg); } }
+@keyframes xm-lid { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-16%) rotate(-4deg); } }
+.xm-door.open .ld { transform: translate(22%, -38%) rotate(20deg); }
+.xm-door.open .bw { transform: translate(26%, -48%) rotate(20deg); }
+.xm-door.open .bx { filter: brightness(0.85); }
+.xm-door.open .d { position: absolute; left: 0; right: 0; top: 30%; z-index: 2; text-align: center; font-size: clamp(20px, 4.4vw, 34px); filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); }
+.xm-door.open .r { background: rgba(255,253,245,0.95); color: #5d4037; border-radius: 8px; text-shadow: none; font-weight: 800; padding: 2px; }
 @keyframes xm-wiggle { 0%, 100% { transform: rotate(-2deg) scale(1.03); } 50% { transform: rotate(2deg) scale(1.08); } }
 .xm-pop { margin-top: 12px; text-align: center; font-weight: 900; font-size: 18px; color: #fff59d; text-shadow: 0 2px 0 #000; min-height: 1.4em; }
 .xm-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -226,7 +244,7 @@ body:has(#panel:not([hidden])) #winter-banner { visibility: hidden; }
 body.mobile #winter-banner { font-size: 10px; top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); } /* 手機：頂部太多嘢 → 放喺快捷欄上面 */
 @media (orientation: landscape) { body.mobile #winter-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); } }
 body.in-movie #winter-banner, body.in-rodeo #winter-banner, body.in-halloween #winter-banner { visibility: hidden; }
-@media (max-width: 560px) { .xm-grid { gap: 4px; } .xm-door { border-width: 2px; border-radius: 8px; } .xm-door .r { display: none; } .xm-door.ready .r, .xm-door.open .r { display: block; font-size: 8px; } }
+@media (max-width: 560px) { .xm-grid { gap: 6px 4px; } .xm-door .r { display: none; } .xm-door.ready .r, .xm-door.open .r { display: block; font-size: 8px; } .xm-door .tag { border-width: 1px; padding: 0 3px; } }
 `;
 
 function calendarHtml() {
@@ -234,16 +252,18 @@ function calendarHtml() {
   const now = today();
   const doors = CALENDAR.map((rewards, i) => {
     const day = i + 1;
-    const big = CALENDAR_BIG_DAYS.includes(day) ? ' big' : '';
-    if (cs.claimed.includes(day)) return `<div class="xm-door open${big}"><span class="d">${rewardEmoji(rewards[0])}</span><span class="r">Dec ${day}<br>${rewards.map(rewardText).join(' + ')}</span></div>`;
-    if (canClaim(day)) return `<div class="xm-door ready${big}" data-cal="${day}"><span class="d">${day}</span><span class="r">🎁 OPEN!</span></div>`;
-    if (day < now) return `<div class="xm-door missed${big}"><span class="d">${day}</span><span class="r">missed</span></div>`;
-    return `<div class="xm-door locked${big}"><span class="d">${day}</span><span class="r">${big ? '⭐ BIG GIFT' : '❄️'}</span></div>`;
+    const isBig = CALENDAR_BIG_DAYS.includes(day);
+    const paper = isBig ? ' gold' : ` p${day % 6}`; // 🎁 花紙：6 款輪住；⭐ 大日子一定係金色
+    const art = '<i class="bx"></i><i class="ld"></i><i class="bw"></i>';
+    if (cs.claimed.includes(day)) return `<div class="xm-door open${paper}">${art}<span class="d">${rewardEmoji(rewards[0])}</span><span class="r">✔ Dec ${day}<br>${rewards.map(rewardText).join(' + ')}</span></div>`;
+    if (canClaim(day)) return `<div class="xm-door ready${paper}" data-cal="${day}">${art}<span class="tag">${day}</span><span class="r">🎁 OPEN!</span></div>`;
+    if (day < now) return `<div class="xm-door missed${paper}">${art}<span class="tag">${day}</span><span class="r">missed</span></div>`;
+    return `<div class="xm-door locked${paper}">${art}<span class="tag">${day}</span><span class="r">${isBig ? '⭐ BIG GIFT' : ''}</span></div>`;
   }).join('');
   const left = 31 - cs.claimed.length;
   const testing = !isWinterEventDate() ? '<div class="xm-say">🧪 Test mode: today counts as Dec ' + now + '</div>' : '';
   return `<div class="xm-cal-top"><span class="xm-pill">📅 Today: Dec ${now}</span><span class="xm-pill green">🎁 ${cs.claimed.length}/31 opened</span><span class="xm-pill">🍭 ${fmt(state.candyCanes || 0)}</span><span class="xm-pill green">🌸 ${fmt(state.snowyPetals || 0)}</span></div>
-    ${testing}<div class="xm-say">🎄 Open one gift every day in December! ⭐ Big gifts on <b>Dec 24</b> (🎅 Santa Boss Skin), <b>Dec 25</b> (🍭 Candy Cane Trail) and <b>Dec 31</b> (🎆 2026 Ranger).${left ? '' : ' You opened them ALL! 🎉'}</div>
+    ${testing}<div class="xm-say">🎄 Open one gift every day in December! ⭐ The <b>golden</b> presents are the BIG gifts - always on <b>Dec 24</b> (🎅 Santa Boss Skin), <b>Dec 25</b> (🍭 Candy Cane Trail) and <b>Dec 31</b> (🎆 2026 Ranger).${left ? '' : ' You opened them ALL! 🎉'}</div>
     <div class="xm-grid">${doors}</div><div class="xm-pop" id="xm-cal-pop"></div>`;
 }
 
