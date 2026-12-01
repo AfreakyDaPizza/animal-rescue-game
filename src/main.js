@@ -118,6 +118,7 @@ import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLL
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
+import { settingsHooks } from './statsPanel.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
@@ -250,6 +251,7 @@ const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalka
 winter.setToggle((kind) => togglePanel(kind));
 // ❄️ Season Pass + Seasonal Shop（Issue #25 第 2 階段）：季節開緊先有（SEASON_ON）；J／📜 = 開 Pass
 const seasonCosmetics = createSeasonCosmetics({ scene, hub });
+settingsHooks.frozenTraining = (on) => seasonCosmetics.setFrozenTraining(on); // ❄️ My Stats → Settings 開關（Issue #28）
 const season = createSeasonPass({ play, popup, announce, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), cosmetics: seasonCosmetics });
 season.setToggle((kind) => togglePanel(kind));
 // 🧬 Fusion Altar（Issue #25）：雪原秘密冰隧道盡頭個大洞（美術 src/fusionChamber.js，喺 tundraSecret 入面起）
