@@ -27,7 +27,7 @@ const AHEAD = 190; // 砌到前面幾遠
 const fmtM = (m) => `${Math.floor(m).toLocaleString()} m`;
 
 const CSS = `
-#ht-hud { position: fixed; inset: 0; z-index: 7; pointer-events: none; font: 900 18px/1.2 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,0.6); }
+#ht-hud { position: fixed; inset: 0; z-index: 25; pointer-events: none; font: 900 18px/1.2 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,0.6); }
 #ht-hud[hidden] { display: none; }
 #ht-hud .top { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 96vw; }
 #ht-hud .top span { padding: 6px 14px; border-radius: 999px; background: linear-gradient(180deg, rgba(198,40,40,0.92), rgba(127,0,0,0.92)); border: 3px solid #ffd54f; white-space: nowrap; }
@@ -59,6 +59,7 @@ body.mobile #ht-hud .help { bottom: calc(130px + env(safe-area-inset-bottom, 0px
 #ht-hud .stop b { font-size: clamp(22px, 4vw, 34px); }
 #ht-hurt { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 0.15s; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(255,40,0,0.45) 80%, rgba(140,0,0,0.8) 100%); }
 body.in-holly-train #hotbar-wrap, body.in-holly-train #hud-stats, body.in-holly-train #hud-location, body.in-holly-train #hud-buttons, body.in-holly-train #side-buttons, body.in-holly-train #side-box, body.in-holly-train #hud-timer, body.in-holly-train #event-banner, body.in-holly-train #hud-help, body.in-holly-train #hud-prompt, body.in-holly-train #crosshair, body.in-holly-train #tutorial, body.in-holly-train #tutorial-arrow, body.in-holly-train #sightings, body.in-holly-train #boost-chips, body.in-holly-train #winter-banner { visibility: hidden !important; }
+body.in-holly-train #touch-ui { display: none !important; } /* 手機：搖桿／JUMP／USE 會遮住 ◀ ▶（Issue #26） */
 body.in-holly-train:has(#panel:not([hidden])) #ht-hud .stop, body.in-holly-train:has(#panel:not([hidden])) #ht-hud .help { visibility: hidden; }
 `;
 

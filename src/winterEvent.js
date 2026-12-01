@@ -58,6 +58,10 @@ addSounds({
       tone(300, t + i * 0.32, 0.22, { type: 'triangle', vol: 0.12, slide: 0.75 });
     }
   },
+  // 💬 Santa 講嘢：每個字一下好細嘅低音「嘟」（Issue #26 對話泡泡）
+  santaBlip: (t, { tone }) => {
+    tone(196 + Math.random() * 40, t, 0.05, { type: 'triangle', vol: 0.05 });
+  },
   // 🎁 開禮物：紙聲 + 鐘琴
   present: (t, { arp, noise }) => {
     noise(t, 0.18, { vol: 0.18, freq: 2500, q: 0.8, type: 'bandpass' });
@@ -1058,6 +1062,176 @@ export function createWinterEvent(ctx) {
     el.textContent = flying ? `🎅 PARADE NOW! ${mmss(PARADE_SECONDS - ps.into)} left` : `⏰ Next parade in ${mmss(((ps.next || Date.now()) - Date.now()) / 1000)}`;
     el.classList.toggle('green', flying);
   }
+  // ======================== 💬 Santa 對話泡泡（Issue #26）========================
+  // 撳 E → Santa 頭頂出對話泡泡，一句句講（打字效果，3 秒自動下一句；E = 快啲）→ 最後一句「Press E to see my Track!」→ 再撳 E 開 Santa's Track
+  const bubble = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 400;
+    const ctx2 = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false }));
+    sp.renderOrder = 999;
+    sp.scale.set(0.68, 0.266, 1); // sizeAttenuation false：喺畫面上大細固定（大約畫面高度 16%），近定遠都睇得清
+    sp.visible = false;
+    scene.add(sp);
+    const wrap = (text, maxW) => {
+      const out = [];
+      for (const para of text.split('\n')) {
+        let line = '';
+        for (const w of para.split(' ')) {
+          const tryL = line ? `${line} ${w}` : w;
+          if (ctx2.measureText(tryL).width > maxW && line) {
+            out.push(line);
+            line = w;
+          } else line = tryL;
+        }
+        out.push(line);
+      }
+      return out;
+    };
+    let lastKey = '';
+    function draw(text, hint) {
+      const key = text + '|' + hint;
+      if (key === lastKey) return;
+      lastKey = key;
+      const W = cv.width;
+      const H = cv.height;
+      ctx2.clearRect(0, 0, W, H);
+      const x0 = 18, y0 = 14, w = W - 36, h = H - 92, r = 46;
+      const path = () => {
+        ctx2.beginPath();
+        ctx2.moveTo(x0 + r, y0);
+        ctx2.arcTo(x0 + w, y0, x0 + w, y0 + h, r);
+        ctx2.arcTo(x0 + w, y0 + h, x0, y0 + h, r);
+        // 尾巴（指住 Santa）
+        ctx2.lineTo(W / 2 + 46, y0 + h);
+        ctx2.lineTo(W / 2 - 10, H - 12);
+        ctx2.lineTo(W / 2 - 40, y0 + h);
+        ctx2.arcTo(x0, y0 + h, x0, y0, r);
+        ctx2.arcTo(x0, y0, x0 + w, y0, r);
+        ctx2.closePath();
+      };
+      path();
+      const g = ctx2.createLinearGradient(0, y0, 0, y0 + h);
+      g.addColorStop(0, '#fffef6');
+      g.addColorStop(1, '#f3ecd8');
+      ctx2.fillStyle = g;
+      ctx2.fill();
+      ctx2.lineWidth = 12;
+      ctx2.strokeStyle = '#c62828';
+      ctx2.stroke();
+      ctx2.lineWidth = 4;
+      ctx2.strokeStyle = '#ffd54f';
+      ctx2.stroke();
+      ctx2.fillStyle = '#3e2723';
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      let size = 52;
+      let lines;
+      do {
+        ctx2.font = `900 ${size}px "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
+        lines = wrap(text, w - 90);
+        size -= 4;
+      } while (lines.length * (size + 14) > h - (hint ? 70 : 30) && size > 26);
+      const lh = size + 14;
+      const top = y0 + (h - (hint ? 52 : 0)) / 2 - ((lines.length - 1) * lh) / 2;
+      lines.forEach((l, i) => ctx2.fillText(l, W / 2, top + i * lh));
+      if (hint) {
+        ctx2.font = '900 34px "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
+        ctx2.fillStyle = '#b71c1c';
+        ctx2.fillText(hint, W / 2, y0 + h - 38);
+      }
+      tex.needsUpdate = true;
+    }
+    return { sp, draw };
+  })();
+  const talk = { on: false, lines: [], i: 0, shown: 0, wait: 0, blip: 0 };
+  const GREETINGS = [
+    'Ho ho ho! Welcome back, Ranger! 🎅',
+    'Brrr! Chilly today! My reindeer LOVE the snow! 🦌',
+    'Ho ho ho! Have you been a good Ranger this year? 😄',
+    'Rudolph says hi! His nose is extra shiny today! 🔴',
+    'Ho ho ho! I just fed my reindeer some carrots! 🥕',
+  ];
+  function santaLines() {
+    const ts = trackState();
+    const ps = paradeStatus();
+    const next = ps.next || paradeTimes(1)[0];
+    const when = `${clockText(next)} (in ${mmss((next - Date.now()) / 1000)})`;
+    if (!ts.met) {
+      return [
+        "Ho ho ho! Hello, Ranger! I'm Santa! 🎅",
+        'Every :00 and :30 on the clock I fly the SANTA PARADE over the Hub! 🛷',
+        "I throw presents everywhere! Look for the golden light beams and walk through the presents! 🎁",
+        "Every present you open fills up my Santa's Track - big gifts and Christmas pets! 🐹🐧",
+        `My next parade is at ${when}. See you up there!`,
+      ];
+    }
+    const nextTier = SANTA_TRACK.find((t) => ts.presents < t.at);
+    const lines = [GREETINGS[Math.floor(Math.random() * GREETINGS.length)]];
+    if (trackReady()) lines.push('You have a gift waiting on my Track! Go claim it! 🎁');
+    else if (nextTier) lines.push(`Open ${nextTier.at - ts.presents} more Parade present${nextTier.at - ts.presents === 1 ? '' : 's'} for your next gift! 🎁`);
+    else lines.push('You finished my WHOLE track! You are my best helper! ⭐');
+    lines.push(`Next parade: ${when}! 🛷`);
+    return lines;
+  }
+  const LAST_LINE = "Press E to see my Track! 🎄";
+  function startTalk() {
+    talk.lines = [...santaLines(), LAST_LINE];
+    talk.on = true;
+    talk.i = 0;
+    talk.shown = 0;
+    talk.wait = 0;
+    trackState().met = true;
+    save();
+    play('hoho');
+  }
+  const endTalk = () => {
+    talk.on = false;
+    bubble.sp.visible = false;
+  };
+  const lineDone = () => talk.shown >= [...talk.lines[talk.i]].length;
+  const atLast = () => talk.i >= talk.lines.length - 1;
+  function talkNext() {
+    if (!lineDone()) return void (talk.shown = 999);
+    if (!atLast()) {
+      talk.i++;
+      talk.shown = 0;
+      talk.wait = 0;
+    }
+  }
+  const santaHead = new THREE.Vector3();
+  function updateTalk(dt, pos) {
+    const sl = P.sleigh;
+    if (!talk.on || !sl) return;
+    const ps = paradeStatus();
+    const away = ps.into > 0 && ps.into < PARADE_SECONDS;
+    if (away || !pos || Math.hypot(pos.x - SANTA_REST.x, pos.z - SANTA_REST.z) > 7.5 || !$('panel').hidden) return endTalk();
+    const santa = sl.userData.santa || sl;
+    const box = new THREE.Box3().setFromObject(santa);
+    box.getCenter(santaHead);
+    santaHead.y = box.max.y + 0.55;
+    bubble.sp.position.copy(santaHead);
+    bubble.sp.visible = true;
+    const chars = [...talk.lines[talk.i]];
+    if (talk.shown < chars.length) {
+      const before = Math.floor(talk.shown);
+      talk.shown = Math.min(chars.length, talk.shown + dt * 38);
+      talk.blip -= dt;
+      if (Math.floor(talk.shown) > before && talk.blip <= 0) {
+        play('santaBlip');
+        talk.blip = 0.07;
+      }
+    } else if (!atLast()) {
+      talk.wait += dt;
+      if (talk.wait > 3) talkNext();
+    }
+    const done = lineDone();
+    const hint = !done ? '' : atLast() ? '' : `▶ E  (${talk.i + 1}/${talk.lines.length})`;
+    bubble.draw(chars.slice(0, Math.floor(talk.shown)).join(''), hint);
+  }
   const near = (pos, x, z, d) => Math.hypot(pos.x - x, pos.z - z) < d;
   // 🔐 控制面板 🎉 Events →「🎄 Winter Event」
   adminExtras.winter = {
@@ -1084,9 +1258,11 @@ export function createWinterEvent(ctx) {
         const ps = paradeStatus();
         const away = ps.into > 0 && ps.into < PARADE_SECONDS;
         const ready = trackReady() ? " - 🎁 a gift is ready!" : '';
-        if (away) return { prompt: `<kbd>E</kbd> 🎄 Santa's Track${ready} (🎅 Santa is on the Parade! Back in ${mmss(PARADE_SECONDS - ps.into)})`, action: () => toggle(trackState().met ? 'santaTrack' : 'santaTalk') };
-        if (!trackState().met) return { prompt: '<kbd>E</kbd> 🎅 Talk to Santa', action: () => ((trackState().met = true), save(), toggle('santaTalk')) };
-        return { prompt: `<kbd>E</kbd> 🎅 Talk to Santa: 🎄 Santa's Track${ready}`, action: () => toggle('santaTrack') };
+        if (away) return { prompt: `<kbd>E</kbd> 🎄 Santa's Track${ready} (🎅 Santa is on the Parade! Back in ${mmss(PARADE_SECONDS - ps.into)})`, action: () => toggle('santaTrack') };
+        // 💬 Issue #26：講嘢用頭頂對話泡泡，講完先撳 E 睇 Track
+        if (!talk.on) return { prompt: `<kbd>E</kbd> 🎅 Talk to Santa${ready}`, action: startTalk };
+        if (lineDone() && atLast()) return { prompt: `<kbd>E</kbd> 🎄 See Santa's Track${ready}`, action: () => (endTalk(), toggle('santaTrack')) };
+        return { prompt: '<kbd>E</kbd> 💬 Next', action: talkNext };
       }
       if (near(pos, WINTER_TREE.x, WINTER_TREE.z, WINTER_TREE.r + 3.2)) {
         return { prompt: `<kbd>E</kbd> 🎄 Open the Christmas Calendar${calendarReady() ? ' - 🎁 a gift is ready!' : ''}`, action: () => toggle('xmasCal') };
@@ -1104,6 +1280,7 @@ export function createWinterEvent(ctx) {
       updateStation(dt);
       updateBanner(dt);
       updateSantaSign(dt);
+      updateTalk(dt, pos); // 💬 Santa 對話泡泡
       updatePanelClock(dt);
       art.hub?.update?.(dt, time, pos, true);
       train.update(paused ? 0 : dt, time);
