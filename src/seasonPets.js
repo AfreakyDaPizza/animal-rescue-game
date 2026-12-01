@@ -1,7 +1,7 @@
 // ❄️ Seasonal Shop 寵物模型（Issue #25 第 2 階段）：方塊（Roblox）風格，同 winterPets.js／tundraPets.js 一樣嘅做法
 //   🐧 Penguin Chick（Rare）：灰色絨毛企鵝 BB，黑頭白面罩、細翼、紅頸巾，搖搖擺擺咁行
 //   🦊 Arctic Fox Kit（Epic）：雪白北極狐 BB，大鬆毛尾、尖耳、黑鼻，冰晶閃粉；企定會撲嚟撲去
-//   🐙 Luminous Cthulhu（Eternal）v2：浮喺半空嘅宇宙八爪魚（小朋友 2026-11-30 話舊款「very ugly」）
+//   🐙 Luminous Cthulhu（Eternal）v3：企起身嘅翼魔怪獸（八爪魚頭 + 觸手鬍鬚 + 蝙蝠翼 + 閃電紋；Issue #26 小朋友：「it's a monster」）
 //   🦅 Frostfall Phoenix（Eternal，Season Pass tier 30 大獎）：北極光翼嘅冰鳳凰
 // 全部面向 -z。每個回傳 Group：userData.animate(time, moving)、userData.height、userData.move
 // 發光位全部用 emissive（冇 PointLight），Bloom 會令佢哋閃
@@ -238,219 +238,258 @@ function buildArcticFoxKit() {
   return g;
 }
 
-// ================= 🐙 Luminous Cthulhu（Eternal）v2 =================
-// 小朋友 2026-11-30：「very ugly」→ 成隻重做：浮喺半空嘅宇宙八爪魚
-//   大圓頭（深紫藍 + 發光螺旋斑點）、一對大發光眼、頭頂皇冠鰭、兩邊魷魚鰭（會撥）、
-//   8 條粗觸手（每條 10 節 pivot，波浪 + 尾尖捲起，每節一圈發光吸盤環）、腳下光圈 + 宇宙光環 + 星星
+// ================= 🐙 Luminous Cthulhu（Eternal）v3 =================
+// 小朋友 Issue #26（2026-12-01）：「the Cthulhu is very very ugly it's a monster btw」+ #25 嗰張參考圖
+// → 唔再係浮喺半空嘅八爪魚，而係一隻企起身行路嘅大怪獸：
+//   八爪魚頭（後面脹大嘅 mantle）、面下一排觸手「鬍鬚」、兇狠斜眼（發白藍光）、
+//   好大隻嘅胸膊同手臂、發光大爪、肩膊尖刺、背脊一對大蝙蝠翼（發光翼骨邊），
+//   深藍皮膚上面一條條白藍閃電紋（會閃），腳下藍色光圈 + 電火花
 function buildLuminousCthulhu() {
   const g = new THREE.Group();
-  const float = pivot(g, 0, 2.3, 0); // 浮喺半空（animate 上下）
-  const body = pivot(float); // 郁嗰陣向前傾
-  const SKIN = new THREE.MeshStandardMaterial({ color: 0x5b3fe0, emissive: 0x2a1080, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.05 });
-  const SKIN_D = new THREE.MeshStandardMaterial({ color: 0x3a26a8, emissive: 0x1a0a60, emissiveIntensity: 0.3, roughness: 0.35 });
-  const BELLY = new THREE.MeshStandardMaterial({ color: 0x8f7cff, emissive: 0x4a30c0, emissiveIntensity: 0.35, roughness: 0.3 });
-  const TEAL = glowMat(0x40fff0, 1.6, { roughness: 0.2 });
-  const MAG = glowMat(0xff4fd8, 1.6, { roughness: 0.2 });
-  const CYAN = glowMat(0x7fd8ff, 1.8, { roughness: 0.2 });
-  const EYE = glowMat(0x9ffff0, 1.6, { roughness: 0.1 });
-  const PUPIL = material(0x07051a, { roughness: 0.2 });
-  const IRIS = glowMat(0xffd24a, 1.6, { roughness: 0.15 }); // 金色虹膜
-  const FIN = new THREE.MeshStandardMaterial({ color: 0x6a4cff, emissive: 0x7a3cff, emissiveIntensity: 0.9, roughness: 0.3, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
-  const RING = glowMat(0x5ff7ff, 1.4, { roughness: 0.2 });
+  const rig = pivot(g); // 成隻（行路上下彈）
+  const SKIN = new THREE.MeshStandardMaterial({ color: 0x1d2c78, emissive: 0x0a1446, emissiveIntensity: 0.45, roughness: 0.42, metalness: 0.05 });
+  const SKIN_D = new THREE.MeshStandardMaterial({ color: 0x111a4c, emissive: 0x060c2e, emissiveIntensity: 0.4, roughness: 0.5 });
+  const SKIN_L = new THREE.MeshStandardMaterial({ color: 0x2c47b0, emissive: 0x10238a, emissiveIntensity: 0.4, roughness: 0.38 });
+  const VEIN = glowMat(0xb8f2ff, 2.2, { roughness: 0.2 }); // ⚡ 閃電紋
+  const CLAW = glowMat(0xeafcff, 2.6, { roughness: 0.15 });
+  const EYE = glowMat(0xffffff, 3.2, { roughness: 0.1 });
+  const EYE_HALO = glowMat(0x6fd8ff, 2.2, { roughness: 0.1 });
+  const MEMB = new THREE.MeshStandardMaterial({ color: 0x141d58, emissive: 0x2140c8, emissiveIntensity: 0.35, roughness: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.93 });
 
-  // ---- 頭（mantle）：向後傾嘅大圓頭 ----
-  const head = pivot(body, 0, 3.0, 0.1);
-  head.rotation.x = 0.28; // 頂向後
-  ball(head, 1.55, 1.95, 1.6, 0, 0, 1.0, 0.15, SKIN);
-  // 頭頂一圈圈發光弧紋（好似星雲）
-  for (let i = 0; i < 3; i++) {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(1.2 - i * 0.32, 0.045, 6, 40, PI * 1.25), i === 1 ? MAG : TEAL);
-    arc.position.set(0, 2.1 - i * 0.05 + i * 0.25, 0.25);
-    arc.rotation.set(-PI / 2 + 0.25, 0, PI * (0.9 + i * 0.4));
-    arc.castShadow = false;
-    head.add(arc);
-  }
-  // 面（前面）：下半截闊啲、淺色
-  ball(body, 1.45, 1.15, 1.35, 0, 0, 2.55, -0.05, SKIN);
-  ball(body, 1.0, 0.75, 0.8, 0, 0, 2.2, -0.62, BELLY);
-  // 發光斑點：頭表面螺旋排（青／粉紅）
-  const spots = [];
-  for (let i = 0; i < 46; i++) {
-    const k = i / 46;
-    const th = i * 2.399; // 黃金角
-    const ph = 0.25 + k * 2.2; // 由頂向下
-    const nx = Math.sin(ph) * Math.cos(th);
-    const nz = Math.sin(ph) * Math.sin(th);
-    const ny = Math.cos(ph);
-    if (nz < -0.55 && ny < 0.2) continue; // 唔好擋塊面
-    const m = i % 3 === 0 ? MAG : TEAL;
-    const r = 0.08 + hash(i) * 0.1;
-    const sp = ball(head, r * 1.6, r * 1.6, r * 0.6, 0, nx * 1.55, 1.0 + ny * 1.94, 0.15 + nz * 1.6, m);
-    sp.lookAt(new THREE.Vector3(nx * 4, 1.0 + ny * 4, 0.15 + nz * 4));
-    sp.castShadow = false;
-    spots.push(sp);
-  }
-  // 頭頂皇冠鰭（5 支發光尖刺，中間最高）
-  const crest = pivot(head, 0, 2.55, 0.45);
-  crest.scale.setScalar(1.45);
-  [[-0.6, 0.7, -0.45], [-0.3, 1.0, -0.2], [0, 1.3, 0], [0.3, 1.0, 0.2], [0.6, 0.7, 0.45]].forEach(([x, h, rz], i) => {
-    const sp = cone(crest, 0.17, h, i === 2 ? MAG : FIN, x, h / 2 - 0.15, Math.abs(x) * 0.2, 0.2, rz, 6);
-    cone(crest, 0.07, 0.25, CYAN, x + Math.sin(-rz) * h * 0.5, h - 0.1, Math.abs(x) * 0.2 + 0.08, 0.2, rz, 6);
-    sp.castShadow = false;
-  });
-  // 兩邊魷魚鰭（會撥）
-  const fins = [-1, 1].map((s) => {
-    const f = pivot(head, s * 1.35, 1.3, 0.35);
-    const shape = [[0, 0], [0.9, 0.55], [1.55, 0.25], [1.75, -0.25], [1.2, -0.55], [0.4, -0.35]];
-    const fin = slab(f, shape.map(([x, y]) => [x * s, y]), 0.06, 0x6a4cff, { plane: 'front', bevel: 0.02, key: `cthFin${s}`, extra: FIN });
-    fin.material = FIN;
-    fin.rotation.y = s * 0.5;
-    // 鰭邊發光條
-    for (let i = 0; i < 4; i++) ball(f, 0.06, 0.06, 0.06, 0, s * (0.5 + i * 0.35), 0.35 - i * 0.12, s * -0.25 * i * 0.3, i % 2 ? MAG : CYAN);
-    return { f, s };
-  });
-  // 👀 大眼：發光眼白 + 直立瞳孔 + 眼眉骨
-  const eyes = [-1, 1].map((s) => {
-    const e = pivot(body, s * 0.62, 2.95, -1.0);
-    ball(e, 0.46, 0.5, 0.3, 0, 0, 0, 0, SKIN_D); // 眼窩
-    ball(e, 0.4, 0.44, 0.22, 0, 0, 0, -0.09, EYE);
-    ball(e, 0.26, 0.3, 0.06, 0, 0, 0, -0.27, IRIS);
-    const pu = ball(e, 0.08, 0.24, 0.06, 0, 0, 0, -0.31, PUPIL);
-    ball(e, 0.06, 0.06, 0.03, 0, s * -0.12, 0.15, -0.35, glowMat(0xffffff, 3)); // 反光
-    const brow = mbox(body, 0.75, 0.14, 0.3, SKIN_D, s * 0.62, 3.42, -1.0, 0.4);
-    brow.rotation.z = s * -0.22;
-    return { e, pu };
-  });
-  // 口附近一圈短鬚觸手（4 條細）
-  const whiskers = [];
-  for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * 0.32;
-    const w = pivot(body, x, 1.95, -0.95);
-    for (let k = 0; k < 3; k++) {
-      const seg = ball(w, 0.1 - k * 0.022, 0.18, 0.1 - k * 0.022, 0, 0, -0.16 - k * 0.3, 0, k === 2 ? TEAL : SKIN);
-      seg.castShadow = false;
+  // 由 a 去 b 嘅一條棒（xy 平面），z = 前後
+  const rod = (parent, a, b, thick, mat, z = 0, depth = thick) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const m = mbox(parent, len + thick * 0.6, thick, depth, mat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z, 0.45);
+    m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    m.castShadow = false;
+    return m;
+  };
+  // ⚡ 一條之字閃電（喺 parent 嘅 xy 平面，z 前面）
+  let boltSeed = 1;
+  const bolt = (parent, x, y, z, len, ang = -PI / 2, segs = 4, width = 0.07) => {
+    let px = x;
+    let py = y;
+    const step = len / segs;
+    for (let i = 0; i < segs; i++) {
+      const jitter = (hash(boltSeed++) - 0.5) * 1.3;
+      const a = ang + jitter;
+      const nx = px + Math.cos(a) * step;
+      const ny = py + Math.sin(a) * step;
+      rod(parent, [px, py], [nx, ny], width, VEIN, z, 0.05);
+      px = nx;
+      py = ny;
     }
-    whiskers.push({ w, ph: i * 0.9 });
-  }
+  };
+  // 發光尖爪（錐形）
+  const clawCone = (parent, x, y, z, r, h, rx, rz) => {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), CLAW);
+    c.position.set(x, y, z);
+    c.rotation.set(rx, 0, rz);
+    c.castShadow = false;
+    parent.add(c);
+    return c;
+  };
 
-  // 🐙 8 條大觸手：一條 10 節 pivot 鏈；每節係一粒膠囊（重疊，所以睇落係一條順滑嘅觸手，唔係一粒粒波波）
-  const N = 10;
-  const SEG = 0.42;
+  // ================= 🦵 腳 =================
+  const hips = pivot(rig, 0, 2.65, 0.1);
+  mbox(hips, 1.7, 0.75, 1.1, SKIN_D, 0, 0, 0, 0.3);
+  const legs = [-1, 1].map((s) => {
+    const hip = pivot(hips, s * 0.62, -0.05, 0);
+    mbox(hip, 1.02, 1.35, 1.08, SKIN, 0, -0.62, 0, 0.38); // 大髀（粗）
+    bolt(hip, s * 0.12, -0.2, -0.56, 1.0, -PI / 2, 3, 0.06);
+    bolt(hip, -s * 0.1, -0.25, 0.56, 0.9, -PI / 2, 3, 0.05); // 後面
+    const knee = pivot(hip, 0, -1.25, 0);
+    ball(knee, 0.42, 0.38, 0.42, 0, 0, 0, 0, SKIN_D);
+    mbox(knee, 0.82, 1.2, 0.86, SKIN, 0, -0.58, 0.08, 0.38); // 小腿
+    bolt(knee, 0, -0.15, -0.36, 0.9, -PI / 2, 3, 0.05);
+    const ankle = pivot(knee, 0, -1.15, 0.12);
+    mbox(ankle, 0.92, 0.36, 1.3, SKIN_D, 0, -0.08, -0.25, 0.3); // 大腳板
+    for (let k = -1; k <= 1; k++) clawCone(ankle, k * 0.3, -0.1, -0.98, 0.1, 0.5, -PI / 2 + 0.25, 0);
+    clawCone(ankle, 0, 0, 0.42, 0.08, 0.35, PI / 2 - 0.3, 0); // 後爪
+    return { hip, knee, ankle, s };
+  });
+
+  // ================= 💪 身 =================
+  const torso = pivot(rig, 0, 2.9, 0.1);
+  torso.rotation.x = -0.18; // 向前寒背
+  mbox(torso, 1.55, 1.05, 1.05, SKIN, 0, 0.45, 0, 0.35); // 肚
+  for (let r = 0; r < 3; r++) for (const s of [-1, 1]) mbox(torso, 0.48, 0.28, 0.12, SKIN_L, s * 0.27, 0.15 + r * 0.33, -0.55, 0.45); // 腹肌
+  mbox(torso, 2.5, 1.55, 1.45, SKIN, 0, 1.55, 0.05, 0.3); // 大胸
+  for (const s of [-1, 1]) {
+    const pec = mbox(torso, 1.05, 0.85, 0.3, SKIN_L, s * 0.58, 1.7, -0.68, 0.45); // 胸肌
+    pec.rotation.y = s * 0.12;
+  }
+  // 胸口發光核心 + 由核心射出嘅閃電
+  ball(torso, 0.26, 0.26, 0.12, 0, 0, 1.55, -0.86, EYE).castShadow = false;
+  ball(torso, 0.4, 0.4, 0.08, 0, 0, 1.55, -0.83, EYE_HALO).castShadow = false;
+  [0.3, 1.2, 2.0, 2.8, -0.6].forEach((a, i) => bolt(torso, Math.cos(a) * 0.3, 1.55 + Math.sin(a) * 0.3, -0.85, 0.9 + (i % 2) * 0.3, a, 3, 0.055));
+  bolt(torso, -0.35, 0.95, -0.62, 0.8, -PI / 2 - 0.3, 3, 0.05);
+  bolt(torso, 0.35, 0.95, -0.62, 0.8, -PI / 2 + 0.3, 3, 0.05);
+  for (let i = 0; i < 4; i++) cone(torso, 0.16, 0.6 - i * 0.08, SKIN_D, 0, 2.15 - i * 0.48, 0.78, PI / 2 - 0.6, 0, 5).castShadow = false; // 背脊尖刺
+  // 背脊都有閃電（由後面睇都見到）
+  bolt(torso, -0.55, 2.1, 0.8, 1.3, -PI / 2 - 0.25, 4, 0.06);
+  bolt(torso, 0.55, 2.1, 0.8, 1.3, -PI / 2 + 0.25, 4, 0.06);
+  bolt(torso, -0.3, 0.9, 0.55, 0.7, -PI / 2, 3, 0.05);
+  bolt(torso, 0.3, 0.9, 0.55, 0.7, -PI / 2, 3, 0.05);
+
+  // ================= 🦇 翼（背脊）=================
+  // 翼形（右邊 s=1；x 向外，y 向上）：翼骨由手腕 W 散開，翼尖之間係弧形凹位
+  const W = [2.1, 2.5];
+  const tips = [[3.9, 2.3], [3.85, 0.45], [2.75, -0.95], [1.05, -1.25]];
+  const scallops = [[3.35, 1.45], [3.0, -0.05], [1.85, -0.45]];
+  const wings = [-1, 1].map((s) => {
+    const root = pivot(torso, s * 0.55, 2.0, 0.72);
+    const w = pivot(root);
+    const pts = [[0, -0.2], [0.25, 0.95], [1.3, 2.25], [W[0] + 0.45, 3.0], tips[0], scallops[0], tips[1], scallops[1], tips[2], scallops[2], tips[3], [0.45, -0.45]];
+    const memb = slab(w, pts.map(([x, y]) => [x * s, y]), 0.04, 0x141d58, { plane: 'front', bevel: 0, smooth: false, key: `cthWing3_${s}`, extra: MEMB });
+    memb.material = MEMB;
+    memb.castShadow = false;
+    // 翼骨（深色）+ 發光邊
+    const bones = [[[0.25, 0.95], [1.3, 2.25]], [[1.3, 2.25], W], ...tips.map((t) => [W, t])];
+    bones.forEach(([a, b], i) => {
+      rod(w, [a[0] * s, a[1]], [b[0] * s, b[1]], i < 2 ? 0.2 : 0.12, SKIN_D, 0.02);
+      rod(w, [a[0] * s, a[1]], [b[0] * s, b[1]], i < 2 ? 0.07 : 0.05, VEIN, -0.07, 0.03);
+      rod(w, [a[0] * s, a[1]], [b[0] * s, b[1]], i < 2 ? 0.07 : 0.05, VEIN, 0.1, 0.03); // 背面都發光
+    });
+    [[2.6, 1.4, -0.4], [2.2, 0.4, -1.0], [1.4, 0.6, -1.6]].forEach(([x, y, a]) => bolt(w, x * s, y, -0.05, 0.9, s > 0 ? a : PI - a, 3, 0.04)); // 翼膜電紋
+    clawCone(w, (W[0] + 0.45) * s, 3.12, 0, 0.08, 0.38, 0, -s * 0.5); // 翼頂細爪
+    return { root, s };
+  });
+
+  // ================= 💪 手 =================
+  const arms = [-1, 1].map((s) => {
+    const sh = pivot(torso, s * 1.42, 1.95, 0.05);
+    ball(sh, 0.72, 0.62, 0.72, 0, 0, 0.05, 0, SKIN_L); // 肩膊
+    for (let k = 0; k < 3; k++) cone(sh, 0.13, 0.55 - k * 0.1, SKIN_D, s * (0.1 + k * 0.22), 0.6 - k * 0.12, 0.1 - k * 0.1, 0, -s * (0.35 + k * 0.25), 5).castShadow = false;
+    const up = pivot(sh, s * 0.15, -0.15, 0);
+    mbox(up, 0.78, 1.35, 0.82, SKIN, 0, -0.62, 0, 0.38); // 上臂
+    bolt(up, 0, -0.2, -0.42, 0.95, -PI / 2, 3, 0.05);
+    bolt(up, 0, -0.25, 0.43, 0.9, -PI / 2, 3, 0.05); // 後面
+    const el = pivot(up, 0, -1.25, 0);
+    el.rotation.x = -0.45; // 手肘向前屈
+    mbox(el, 0.92, 1.3, 1.0, SKIN, 0, -0.6, 0, 0.38); // 前臂（大）
+    for (let k = 0; k < 3; k++) cone(el, 0.1, 0.42, SKIN_D, s * 0.48, -0.25 - k * 0.38, 0.1, 0, -s * PI / 2, 5).castShadow = false; // 外側尖刺
+    bolt(el, s * 0.1, -0.15, -0.52, 1.0, -PI / 2, 3, 0.06);
+    const wr = pivot(el, 0, -1.25, 0);
+    mbox(wr, 0.95, 0.6, 0.85, SKIN_D, 0, -0.2, 0, 0.35); // 手掌
+    ball(wr, 0.42, 0.36, 0.4, 0, 0, -0.32, -0.12, EYE_HALO).castShadow = false; // 發光拳頭
+    for (let k = 0; k < 4; k++) clawCone(wr, (k - 1.5) * 0.24, -0.62, -0.32, 0.075, 0.6, -0.5, (k - 1.5) * 0.12); // 4 隻大爪
+    clawCone(wr, s * -0.5, -0.4, -0.25, 0.07, 0.45, -0.3, s * 0.9); // 拇指爪
+    return { sh, up, el, s };
+  });
+
+  // ================= 🐙 頭 =================
+  const neck = pivot(torso, 0, 2.3, -0.3);
+  mbox(neck, 0.9, 0.5, 0.8, SKIN_D, 0, 0.05, 0.05, 0.4);
+  const head = pivot(neck, 0, 0.35, 0);
+  ball(head, 1.0, 1.3, 1.12, 0, 0, 1.0, 0.45, SKIN).rotation.x = 0.55; // 八爪魚頭（向後脹）
+  ball(head, 0.78, 0.82, 0.62, 0, 0, 0.7, 1.05, SKIN_L).rotation.x = 0.7; // 頭後面再脹多舊
+  ball(head, 0.86, 0.66, 0.72, 0, 0, 0.42, -0.4, SKIN); // 面
+  bolt(head, -0.1, 2.05, 0.0, 1.0, -PI / 2 - 0.5, 3, 0.05); // 頭頂發光紋
+  bolt(head, 0.15, 1.95, -0.1, 0.9, -PI / 2 + 0.6, 3, 0.05);
+  [[-0.55, 1.3, -0.62], [0.55, 1.25, -0.6], [0.0, 1.55, -0.55], [-0.75, 0.95, -0.2], [0.75, 0.9, -0.2]].forEach(([x, y, z], i) => {
+    ball(head, 0.07, 0.07, 0.04, 0, x, y, z, i % 2 ? VEIN : EYE_HALO).castShadow = false;
+  });
+  for (const s of [-1, 1]) mbox(head, 0.62, 0.18, 0.32, SKIN_D, s * 0.34, 0.83, -0.92, 0.4).rotation.z = s * 0.38; // 眉骨（向中間壓低 = 好惡）
+  // 👀 兇狠斜眼（發光）
+  const eyes = [-1, 1].map((s) => {
+    const e = pivot(head, s * 0.36, 0.62, -1.04);
+    e.rotation.z = s * 0.32;
+    mbox(e, 0.5, 0.2, 0.06, EYE_HALO, 0, 0, 0.02, 0.45).castShadow = false;
+    mbox(e, 0.38, 0.11, 0.07, EYE, 0, 0, -0.02, 0.45).castShadow = false;
+    return e;
+  });
+  // 面下觸手「鬍鬚」：6 條，每條 5–6 節
+  const SEG = 0.36;
   const capGeos = new Map();
   const cap = (r) => {
     const k = r.toFixed(3);
     if (!capGeos.has(k)) {
-      const geo = new THREE.CapsuleGeometry(r, SEG * 1.05, 4, 12);
-      geo.rotateX(PI / 2);
-      geo.translate(0, 0, SEG / 2);
+      const geo = new THREE.CapsuleGeometry(r, SEG * 1.05, 4, 10);
+      geo.translate(0, -SEG / 2, 0);
       capGeos.set(k, geo);
     }
     return capGeos.get(k);
   };
-  const tentacles = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2 + PI / 8;
-    const base = pivot(body, Math.sin(a) * 0.95, 1.75, Math.cos(a) * 0.95);
-    base.rotation.y = a; // 本地 +z 向外
+  const beard = [-0.6, -0.36, -0.12, 0.12, 0.36, 0.6].map((x, i) => {
+    const base = pivot(head, x, 0.28, -0.82 + Math.abs(x) * 0.45);
+    base.rotation.z = x * 0.35;
     const chain = [];
     let parent = base;
-    for (let k = 0; k < N; k++) {
-      const p = pivot(parent, 0, 0, k === 0 ? 0 : SEG);
-      const r = 0.34 * (1 - k / (N + 0.8)) + 0.04;
-      const seg = new THREE.Mesh(cap(r), SKIN);
-      seg.castShadow = k < 6;
-      p.add(seg);
-      // 下面一排發光吸盤 + 每 3 節一圈光環
-      const suck = ball(p, r * 0.42, 0.035, r * 0.42, 0, 0, -r * 0.92, SEG / 2, k % 3 === 1 ? MAG : CYAN);
-      suck.castShadow = false;
-      // 上面一條發光線（沿住觸手）
-      const line = mbox(p, 0.06, 0.04, SEG * 1.3, TEAL, 0, r * 0.97, SEG / 2, 0.1);
-      line.castShadow = false;
-      if (k % 3 === 1) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.03, 0.03, 6, 18), RING);
-        ring.position.z = SEG / 2;
-        ring.castShadow = false;
-        p.add(ring);
-      }
+    const len = Math.abs(x) < 0.2 ? 7 : Math.abs(x) < 0.4 ? 6 : 5;
+    for (let k = 0; k < len; k++) {
+      const p = pivot(parent, 0, k === 0 ? 0 : -SEG, 0);
+      const r = 0.17 * (1 - k / (len + 1.2)) + 0.035;
+      const m = new THREE.Mesh(cap(r), k === len - 1 ? VEIN : SKIN_L);
+      m.castShadow = k < 3;
+      p.add(m);
+      if (k % 2 === 1) ball(p, r * 0.5, r * 0.5, 0.03, 0, 0, -SEG / 2, -r * 0.9, VEIN).castShadow = false; // 發光吸盤
       chain.push(p);
       parent = p;
     }
-    // 尾尖發光
-    ball(parent, 0.1, 0.1, 0.1, 0, 0, 0, SEG + 0.02, i % 2 ? MAG : TEAL);
-    tentacles.push({ base, chain, ph: i * 0.85, a });
-  }
-  // 中間下面發光核心
-  const core = ball(body, 0.45, 0.3, 0.45, 0, 0, 1.6, 0, glowMat(0xff7cf0, 2.0));
-  core.castShadow = false;
+    return { chain, ph: i * 0.8 };
+  });
 
-  // 🌌 宇宙光環：一圈斜斜嘅光環 + 頭後面一個大光圈
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.05, 8, 64), new THREE.MeshBasicMaterial({ color: 0x40fff0, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
-  halo.position.y = 3.3;
-  halo.rotation.x = PI / 2 - 0.35;
-  halo.castShadow = false;
-  float.add(halo);
-  const halo2 = halo.clone();
-  halo2.material = halo.material.clone();
-  halo2.material.color.set(0xff8cf0);
-  halo2.scale.setScalar(1.12);
-  halo2.rotation.x = PI / 2 + 0.25;
-  float.add(halo2);
-  // 星星
-  const stars = sparkleCloud(float, 70, { color: 0xbff8ff, size: 0.11, r: 3.6, h: 6, y0: -0.5, speed: 0.12, swirl: 0.35 });
-  const stars2 = sparkleCloud(float, 40, { color: 0xff9cf2, size: 0.1, r: 2.8, h: 5, y0: 0.3, speed: 0.17, swirl: -0.45 });
-  const ring = glowRing(g, 3.4, 0x7c4dff, 0.55);
+  // ✨ 電火花 + 腳下光圈
+  const sparks = sparkleCloud(rig, 60, { color: 0xbff4ff, size: 0.12, r: 2.6, h: 6.5, y0: 0.2, speed: 0.22, swirl: 0.6 });
+  const ring = glowRing(g, 3.3, 0x2f6bff, 0.6);
 
   let lastT = 0;
-  let swim = 0;
+  let walk = 0;
+  let phase = 0;
   g.userData.animate = (t, moving) => {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
-    swim += (moving - swim) * Math.min(1, dt * 3);
-    // 浮：上下 + 郁嗰陣一下下「噴」（觸手收埋再撐開）
-    const pulse = Math.sin(t * 2.6);
-    float.position.y = 2.3 + Math.sin(t * 1.1) * 0.22 + swim * pulse * 0.18;
-    body.rotation.x = swim * -0.22;
-    body.rotation.z = Math.sin(t * 0.7) * 0.04;
-    tentacles.forEach(({ chain, ph, a }) => {
-      const spread = 0.62 + swim * (0.2 + pulse * 0.3); // 郁：開合推進
-      chain.forEach((p, k) => {
-        const kk = k / (N - 1);
-        // 第 0 節：向外 + 向下；中間一路向下垂，尾段向外捲起（好似問號）
-        const wave = Math.sin(t * 1.7 - k * 0.55 + ph) * (0.1 + kk * 0.2);
-        if (k === 0) p.rotation.x = spread + Math.sin(t * 1.3 + ph) * 0.12;
-        else if (k < 5) p.rotation.x = 0.16 + wave;
-        else p.rotation.x = -0.34 * (1 - swim * 0.4) + wave + Math.sin(t * 0.9 + ph) * 0.08;
-        p.rotation.y = Math.sin(t * 1.1 + ph + k * 0.4) * 0.08 * (1 + kk);
-      });
+    walk += (moving - walk) * Math.min(1, dt * 4);
+    phase += dt * (2.2 + walk * 4.5);
+    const sw = Math.sin(phase);
+    const breathe = Math.sin(t * 1.6);
+    // 🦵 行路：重重咁一步步
+    legs.forEach(({ hip, knee, ankle, s }) => {
+      const a = sw * s * 0.55 * walk;
+      hip.rotation.x = -a;
+      knee.rotation.x = Math.max(0, s * Math.cos(phase)) * 0.7 * walk;
+      ankle.rotation.x = a * 0.4;
     });
-    whiskers.forEach(({ w, ph }) => (w.rotation.x = Math.sin(t * 2.2 + ph) * 0.25));
-    fins.forEach(({ f, s }) => (f.rotation.z = s * Math.sin(t * 2.0) * (0.25 + swim * 0.2)));
-    crest.rotation.z = Math.sin(t * 0.9) * 0.05;
-    // 眼：周圍望 + 眨眼
-    const look = Math.sin(t * 0.45) * 0.07;
-    const blink = (t % 5.3) < 0.12 ? 0.15 : 1;
-    eyes.forEach(({ e, pu }) => {
-      pu.position.x = look;
-      e.scale.y = blink;
+    rig.position.y = Math.abs(Math.cos(phase)) * 0.18 * walk + breathe * 0.03;
+    rig.rotation.z = sw * 0.05 * walk;
+    torso.rotation.x = -0.18 - walk * 0.1 + breathe * 0.025;
+    torso.scale.set(1 + breathe * 0.015, 1, 1 + breathe * 0.02);
+    // 💪 手：行路擺；企定就慢慢郁
+    arms.forEach(({ sh, up, el, s }) => {
+      sh.rotation.x = sw * s * 0.5 * walk + Math.sin(t * 1.1 + s) * 0.06 * (1 - walk);
+      sh.rotation.z = s * (0.32 + breathe * 0.04);
+      el.rotation.x = -0.45 - walk * 0.25 + Math.sin(t * 1.3 + s) * 0.08;
+      up.rotation.y = s * 0.15;
     });
-    // 發光閃
-    TEAL.emissiveIntensity = 1.4 + Math.sin(t * 2.3) * 0.6;
-    MAG.emissiveIntensity = 1.4 + Math.sin(t * 2.3 + 2) * 0.6;
-    CYAN.emissiveIntensity = 1.6 + Math.sin(t * 3.1) * 0.5;
-    RING.emissiveIntensity = 1.1 + Math.sin(t * 1.7 + 1) * 0.5;
-    EYE.emissiveIntensity = 2.2 + Math.sin(t * 1.5) * 0.4;
-    FIN.emissiveIntensity = 0.7 + Math.sin(t * 1.9) * 0.25;
-    halo.rotation.z = t * 0.3;
-    halo2.rotation.z = -t * 0.22;
-    halo.material.opacity = 0.55 + Math.sin(t * 2) * 0.2;
-    halo2.material.opacity = 0.45 + Math.sin(t * 2 + 1.5) * 0.2;
-    ring.material.opacity = 0.45 + Math.sin(t * 2) * 0.12;
-    stars(t);
-    stars2(t);
+    // 🦇 翼：慢慢扑；行路扑大啲
+    wings.forEach(({ root, s }) => {
+      const f = Math.sin(t * (1.6 + walk * 1.8)) * (0.2 + walk * 0.18);
+      root.rotation.y = s * (-0.55 + f);
+      root.rotation.z = s * (0.18 + f * 0.4);
+      root.rotation.x = -0.12;
+    });
+    // 🐙 頭 + 觸手鬍鬚
+    head.rotation.y = Math.sin(t * 0.5) * 0.22 * (1 - walk * 0.6);
+    head.rotation.x = Math.sin(t * 0.8) * 0.05;
+    beard.forEach(({ chain, ph }) => chain.forEach((p, k) => {
+      p.rotation.x = 0.12 + Math.sin(t * 2.1 - k * 0.6 + ph) * (0.12 + k * 0.05) - walk * 0.15;
+      p.rotation.z = Math.sin(t * 1.5 + ph + k * 0.4) * 0.12;
+    }));
+    // ⚡ 閃電紋：閃下閃下，間中好光一下
+    const flash = (t * 0.7) % 3 < 0.12 ? 2.5 : 0;
+    VEIN.emissiveIntensity = 1.7 + Math.sin(t * 9) * 0.25 + hash(Math.floor(t * 14)) * 0.6 + flash;
+    CLAW.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.4 + flash * 0.4;
+    EYE_HALO.emissiveIntensity = 2.0 + Math.sin(t * 2.2) * 0.5;
+    const blink = (t % 6.1) < 0.12 ? 0.15 : 1;
+    eyes.forEach((e) => (e.scale.y = blink));
+    MEMB.emissiveIntensity = 0.3 + Math.sin(t * 1.4) * 0.08 + flash * 0.15;
+    ring.material.opacity = 0.5 + Math.sin(t * 2) * 0.12 + flash * 0.1;
+    sparks(t);
   };
   g.userData.move = 'walk';
-  g.userData.height = 7.6;
-  g.scale.setScalar(1.15);
+  g.userData.height = 7.8;
+  g.scale.setScalar(1.1);
   return g;
 }
 
