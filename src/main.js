@@ -118,6 +118,7 @@ import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLL
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
+import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
 import { createSeasonPass } from './seasonPass.js'; // ❄️ Season Pass + Seasonal Shop（Issue #25 第 2 階段）
@@ -1115,6 +1116,8 @@ function currentInteraction() {
   if (whereIs(pos.x, pos.z) !== 'Hub') return ridePickInteraction();
   const winterAct = winter.interaction(pos); // 🎄 聖誕樹月曆、🚂 Holly Train Station
   if (winterAct) return winterAct;
+  const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
+  if (ownerAct) return ownerAct;
   const luckAct = luck.interaction(pos); // 🍀 Luck Machine
   if (luckAct) return luckAct;
   const ranchAct = ranch.interaction(pos); // 🎪 牧場小遊戲
@@ -2079,6 +2082,17 @@ const cutscenes = createCutscenes({
   resume,
 });
 
+// 👔 Owner 幫手（Issue #27）：自動收 Happy Machine 嘅寵物（每次之後瞓 1 分鐘）+ 撳 E 聽升級建議
+const ownerHelper = createOwnerHelper({
+  scene, hub, owner: park.owner, play, popup,
+  collect: (machine) => {
+    const pets = collectPet(machine);
+    if (pets.length) afterCollect(pets);
+    return pets;
+  },
+  busy: () => intro.active || movie.active || endingRunning,
+});
+
 // ================= 主迴圈 =================
 
 let pausedSince = 0; // 幾時開始暫停（0 = 冇暫停）
@@ -2376,6 +2390,7 @@ renderer.setAnimationLoop((timestamp) => {
   season.update(dt); // ❄️ PASS 掣紅點
   seasonCosmetics.update(dt, time, camera.position, dayNight.blend); // 🌌 北極光
   winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active }); // 🎄 Parade 禮物、車站、火車小遊戲
+  ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）
@@ -2489,6 +2504,7 @@ function giveTame() {
   popup('🤠 Got every Special\'s Stall item!');
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
+if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;

@@ -603,3 +603,7 @@ Object.assign(TOWER_ENEMIES, {
 });
 // Which boss comes on floor 5, 10, 15... (goes round and round). 'king' = 👑 Zombie King, 'giant' = 😵 GIANT animal
 export const TOWER_BOSS_ORDER = ['king', 'rider', 'giant', 'witch', 'vampiro', 'pumpkinBros', 'banshee'];
+
+// ---- 👔 Owner helper (Issue #27): after you beat the 🔬 Laboratory boss, the Owner collects pets from your Happy Machines ----
+export const OWNER_REST_SECONDS = 60; // after each pet he collects, he naps on his hammock this long (kid: "rest for 1 minute each time")
+export const OWNER_WALK_SPEED = 4.5; // how fast he walks to the machines (metres per second)

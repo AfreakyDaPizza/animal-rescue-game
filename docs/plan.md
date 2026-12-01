@@ -580,3 +580,13 @@ src/data/questions.js ← 野生動物問題
 - 📣 **What's New 公告**（`src/whatsNew.js`；`cutscenes.js` 排隊第一個 `news`，`state.cutscenesSeen.news`）：落雪 + 彩燈全畫面，大標題「THE CHRISTMAS UPDATE IS HERE!」，7 張卡一張張彈出（Winter Tundra、Fusion Altar、Christmas Calendar、Santa Parade、Holly Train、Season Pass + Shop、Royal Chest + 新變異），有片嘅卡有 ▶ Watch（閂公告即刻播嗰段片）；右邊 📣 掣（`#side-news-btn`）隨時再開。控制面板 Cutscenes 列表都有。
 - 🎄🛷 **聖誕樹 + Santa 雪橇搬位**（小朋友喺 Issue 揀咗地圖 A：「the tree was blocking the way」「Santa was blocking the train」，要擺埋一齊）：`WINTER_TREE` → (11, 50.5)，`plazaR` 8.6 → 7，新加 `gateA`（門口方向，向西北對住 Safety Zoo；圍欄、大拐杖糖、月曆牌、邊石缺口都跟佢）；`SANTA_REST` → (22, 48)（廣場東邊、火車站南面）；火車站獨立大招牌 `hz` 37.2 → 32.5 讓位。南路回復原狀（樹籬 z 44–58、燈柱、Owner's Garden 牌 x -7.5，`hubPark.js` 嘅 `plazaOnRoad`）；雪人／禮物堆改為跟住棵樹擺；沿牆嘅樹避開廣場同 Santa。地圖 `docs/issue26-hub-map.png`。
 - 📣 What's New 第 2 版（小朋友：「include everything in one like say more」）：12 張卡，每張 2–4 點：Tundra、Fusion、Calendar、Santa Parade + Track、Holly Train、Christmas Pets、Season 1、Seasonal Shop、Royal Chest、新變異、Plot Skins、新畫面 + 音樂。
+
+### Issue #27（2026-12-01）：短片唔好一入就播、公告去 Discord、👔 Owner 幫手
+- 🎬 **短片**：小朋友「when you join theres too many cutscenes」→ 唔再一入遊戲排隊播；每段等第一次發生先播：❄️ `tundra` = 第一次入 Enchanted Kingdom／Winter Tundra（`ctx.where()`）、🎄 `xmasTree` = 第一次行近大聖誕樹（`plazaR` + 9 米）、🚂 `hollyTrain` = 第一次行近火車站（15 米）或者喺 Hub 時第一班車到站（`winter.trainOpen()`）、🎅 `parade`／🌌 `season` 照舊。
+- 📣 **What's New 拆咗**（「NOT SHOW IN GAME BRUV」）：`src/whatsNew.js` 刪咗、📣 掣冇咗；公告全文（Discord 格式，< 2000 字）貼咗喺 Issue #27 俾小朋友 copy 去 Discord。
+- 👔 **Owner 幫手**（`src/ownerHelper.js`；對話泡泡抽咗做 `src/speechBubble.js`）：打贏 🔬 Laboratory Boss（`state.labBossDefeated`）之後：
+  - 有 Happy Machine 好咗 → Owner 由吊床起身、沿 x -12.8 條路行去部機前面（`OWNER_WALK_SPEED` 4.5）、舉手收（`collectPet` + `afterCollect`，入你背包、有 Skin Tokens）→ 行返吊床瞓 `OWNER_REST_SECONDS` 60 秒（`balance.js`，小朋友可以改）。頭頂細牌：💤 倒數／😎 Waiting for pets／🐾 Going to collect!／😴 Nap time!
+  - 喺佢隔籬撳 E → 藍邊對話泡泡一句句講（第一次多兩句多謝 + 講佢會幫你），建議：有機好咗、有動物未放入機、而家買得起嘅升級（跑步機／學生桌／Happy Machines／Safety Zoo，平嘅先）或者要儲幾多錢、Safety Zoo 有空位（Equip Best）、下一個 Boss 要幾多 Speed／IQ。`state.ownerMet`。
+  - 未打贏：行近吊床提示「Beat the 🔬 Laboratory boss and he will work for you!」。播緊片（intro／movie／結局）佢唔郁。
+  - 測試：`game.owner.wake()`、`.talk()`、`.advice()`、`.why()`、`.W`。
+
