@@ -560,6 +560,7 @@ function openPresent() {
   if (l.id === 'royalChest') return { text: `🎁 ${giveWinterReward({ gear: 'royalChest', n: 1 })}`, big: true };
   if (l.id === 'shard') return { text: `🎁 ${giveWinterReward({ gear: 'shard_present', n: 1 })}`, big: true };
   if (l.id === 'reindeer') return { text: `🎁 ${giveWinterReward({ pet: 'Festive Reindeer' })}`, big: true, mythic: true };
+  if (l.id === 'mouse') return { text: `🎁 ${giveWinterReward({ pet: 'Candy Cane Mouse' })}`, big: true }; // 🐭 Issue #26
   if (l.id === 'ranger') {
     if ((state.ownedRanger || []).includes('presentRanger')) return { text: giveWinterReward({ canes: l.canesIfOwned }) };
     return { text: `🎁 ${giveWinterReward({ ranger: 'presentRanger' })}`, big: true };

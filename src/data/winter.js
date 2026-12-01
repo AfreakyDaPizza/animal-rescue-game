@@ -86,12 +86,13 @@ export const PARADE_PRESENTS = 26; // how many presents Santa drops in one parad
 export const PRESENT_STAY_SECONDS = 240; // a present on the ground disappears after this long (4 minutes)
 // What is inside a present? weight = how often (they add up to 100, so weight = % chance)
 export const PRESENT_LOOT = [
-  { id: 'canes', weight: 53, min: 10, max: 30 }, // 🍭 Candy Canes (the most common)
+  { id: 'canes', weight: 49, min: 10, max: 30 }, // 🍭 Candy Canes (the most common; 53 → 49 so the 🐭 mouse fits and Reindeer stays 5%)
   { id: 'boost', weight: 12, minutes: 5 }, // ⚡ a random boost
   { id: 'petals', weight: 12, min: 3, max: 8 }, // 🌸 Snowy Petals
   { id: 'iq', weight: 8, percent: 5, min: 500 }, // 🧠 +5% of your IQ (at least 500)
   { id: 'royalChest', weight: 6 }, // 👑 Royal Chest
   { id: 'reindeer', weight: 5 }, // 🦌 Festive Reindeer (Mythic) - kid: "very rare 5%"
+  { id: 'mouse', weight: 4 }, // 🐭 Candy Cane Mouse (Rare pet, Issue #26)
   { id: 'shard', weight: 2.5 }, // 🎁 Present Shard (the new PRESENT mutation)
   { id: 'ranger', weight: 1.5, canesIfOwned: 150 }, // 🎁 Present Ranger skin (have it already = 150 Candy Canes)
 ];
@@ -144,6 +145,8 @@ export const TRAIN_TRADE_POOL = [
   { id: 'ginger', kind: 'pet', pet: 'Gingerbread Pup', emoji: '🍪', name: 'Gingerbread Pup (Rare pet)', cost: 600, weight: 8, text: 'A cookie puppy with icing socks!' },
   { id: 'hamster', kind: 'pet', pet: 'Elf Hamster', emoji: '🐹', name: 'Elf Hamster (Epic pet)', cost: 1400, weight: 6, text: "Santa's tiniest helper!" },
   { id: 'fox', kind: 'pet', pet: 'Snow Fox', emoji: '🦊', name: 'Snow Fox (Legendary pet)', cost: 3500, weight: 3, text: 'A snowy fox with a cosy scarf!' },
+  { id: 'gingerMouse', kind: 'pet', pet: 'Gingerbread Mouse', emoji: '🐭', name: 'Gingerbread Mouse (Epic pet)', cost: 1200, weight: 7, text: 'A cookie mouse with icing! 🍪' },
+  { id: 'jingleMouse', kind: 'pet', pet: 'Jingle Bell Mouse', emoji: '🐭', name: 'Jingle Bell Mouse (Legendary pet)', cost: 3200, weight: 3, text: 'Santa hat, golden bell and a lantern! 🔔' },
   { id: 'reindeer', kind: 'pet', pet: 'Festive Reindeer', emoji: '🦌', name: 'Festive Reindeer (Mythic pet)', cost: 6000, weight: 1.5, text: 'Very rare in the shops!' },
   { id: 'chest', kind: 'chest', emoji: '🎁', name: 'Random Pet Chest', cost: 300, weight: 12, text: 'A random Zombified, Meteoric, Demonic or Royal Chest!' },
   { id: 'royal', kind: 'gear', gear: 'royalChest', emoji: '👑', name: 'Royal Chest', cost: 700, weight: 8, text: 'Jokur to The Golden Tyrant!' },
@@ -193,6 +196,13 @@ export const WINTER_PETS = [
     fact: 'A snowy fox with a cosy red scarf. Real Arctic Foxes turn white in winter and can hear lemmings moving under the snow!' },
   { name: 'Nutcracker Penguin', rarity: 'Mythic', kg: [20, 35], emoji: '🐧', from: 'track', status: 'Endangered (real African Penguin)',
     fact: 'A penguin soldier from the Nutcracker ballet! Real African Penguins are Endangered - overfishing took much of their food.' },
+  // 🐭 Christmas mice (Issue #26)
+  { name: 'Candy Cane Mouse', rarity: 'Rare', kg: [0.3, 0.6], emoji: '🐭', from: 'parade', status: 'Endangered (real Salt Marsh Harvest Mouse)',
+    fact: 'A stripy candy cane mouse with a mint bow! The real Salt Marsh Harvest Mouse is Endangered - it only lives in the salty marshes around San Francisco Bay, and many of them were built over.' },
+  { name: 'Gingerbread Mouse', rarity: 'Epic', kg: [0.4, 0.8], emoji: '🐭', from: 'train', status: 'Least Concern (real Harvest Mouse)',
+    fact: 'A gingerbread cookie mouse with icing and gumdrop buttons! Real Harvest Mice weigh only about 6 grams and weave round nests out of grass, high up on the stalks.' },
+  { name: 'Jingle Bell Mouse', rarity: 'Legendary', kg: [0.5, 1.0], emoji: '🐭', from: 'train', status: 'Least Concern (real Wood Mouse)',
+    fact: 'A jolly mouse in a Santa hat with a big golden bell and a glowing lantern! Real Wood Mice hide seeds and nuts for the winter - and they can jump really high when they are scared.' },
 ].map((p) => ({ ...p, biome: 10, winter: true, magical: true }));
 export const ROYAL_PETS = [
   { name: 'Jokur', rarity: 'Common', kg: [8, 16], emoji: '🃏', status: MAGIC,
