@@ -26,6 +26,7 @@ import { TUNDRA_ON } from './data/balance.js';
 import { SEASON_ON } from './seasonXp.js';
 import { SEASON_NAME } from './data/seasonPass.js';
 import { adminExtras } from './adminPanel.js';
+import { showWhatsNew, addNewsButton } from './whatsNew.js'; // 📣 Issue #26：聖誕更新大公告
 import './cutscenes.css';
 
 const PI = Math.PI;
@@ -681,13 +682,14 @@ function seasonCard(play, done) {
 
 // ======================== 排隊 + 控制面板 ========================
 export const CUTSCENES = [
+  { id: 'news', emoji: '📣', name: "What's New: Christmas Update" },
   { id: 'tundra', emoji: '❄️', name: 'Winter Tundra launch' },
   { id: 'xmasTree', emoji: '🎄', name: 'Christmas Tree / Winter Event' },
   { id: 'hollyTrain', emoji: '🚂', name: 'Holly Train' },
   { id: 'parade', emoji: '🎅', name: 'Santa Parade' },
   { id: 'season', emoji: '🌌', name: 'Season Pass: Frostfall' },
 ];
-const QUEUE = ['tundra', 'xmasTree', 'hollyTrain'];
+const QUEUE = ['news', 'tundra', 'xmasTree', 'hollyTrain']; // 📣 公告先（Issue #26），之後先播片
 
 export function createCutscenes(ctx) {
   const { state, save, play = () => {}, announce = () => {}, closePanel = () => {}, panelKind = () => null, isCalm = () => true, inHub = () => true, winter = null } = ctx;
@@ -706,6 +708,7 @@ export function createCutscenes(ctx) {
   };
   const ready = {
     tundra: (o) => TUNDRA_ON && o.kingdomReady,
+    news: () => winterOn(),
     xmasTree: () => winterOn(),
     hollyTrain: () => winterOn() && !!winter.art?.hub,
     parade: () => winterOn() && inHub() && (() => { const s = paradeIn(); return s !== null && s < 3.2 && s > 0.3 - 1.2; })(),
@@ -721,6 +724,7 @@ export function createCutscenes(ctx) {
   function start(id, { replay = false } = {}) {
     if (running || movie.active || ctx.busy?.()) return false;
     if (id === 'season') return showSeason(replay);
+    if (id === 'news') return showNews(replay);
     const fn = SCENES[id];
     if (!fn) return false;
     if (id === 'parade') {
@@ -751,6 +755,27 @@ export function createCutscenes(ctx) {
     }
     return true;
   }
+  // 📣 聖誕更新大公告：撳卡上面 ▶ Watch = 閂咗公告即刻播嗰段片
+  function showNews(replay) {
+    if (!winterOn() && !replay) return false;
+    running = 'news';
+    ctx.unlock?.();
+    closePanel();
+    showWhatsNew({
+      play,
+      done: (watchId) => {
+        running = null;
+        gap = 1.5;
+        calmT = 0;
+        seen().news = true;
+        save();
+        if (watchId && start(watchId, { replay: true })) return;
+        ctx.resume?.();
+      },
+    });
+    return true;
+  }
+  if (winterOn()) addNewsButton(() => start('news', { replay: true }));
   function showSeason(replay) {
     if (!SEASON_ON && !replay) return false;
     running = 'season';
