@@ -359,7 +359,7 @@ export function buildSecretBeach(scene) {
     side: THREE.BackSide,
     fog: false,
     uniforms: { uTime: time, uSky: { value: 0 } },
-    vertexShader: `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`, // .xyww：永遠喺最遠（Issue #29 低畫質縮短可視距離）
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uSky; varying vec3 vDir;
       ${SHORE_GLSL}

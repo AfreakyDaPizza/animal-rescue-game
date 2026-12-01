@@ -328,6 +328,81 @@ function applyQuality() {
   }
   scene.traverse((o) => o.material && (o.material.needsUpdate = true)); // 開／熄影要重新整物料
 }
+// ⚡ Issue #29「Mobile too laggy」：
+//   1) 低／最低畫質：鏡頭可視距離跟住霧（霧外面本身睇唔到，唔使畫）→ 遠處生態區、實驗室、Halloween 世界唔再畫
+//   2) 遠處嘅 PointLight／SpotLight 唔計（每盞燈都會令每件嘢慢啲；以前 Hub 都計緊 Halloween 世界嗰 10 盞燈）
+//      用 layers（唔郁 visible，費事同遊戲自己開關燈打交）；低畫質最多計最近 2 盞
+const FAR_DEFAULT = camera.far;
+let perfT = 0;
+let perfLights = [];
+let perfLightsT = 0;
+function perfCull(dt, cams) {
+  perfT -= dt;
+  if (perfT > 0) return;
+  perfT = 0.5;
+  const low = quality.level <= 1;
+  const fogFar = scene.fog?.far;
+  const far = low && fogFar ? Math.max(120, Math.min(FAR_DEFAULT, fogFar + 30)) : FAR_DEFAULT;
+  for (const c of cams) {
+    if (c && Math.abs(c.far - far) > 4) {
+      c.far = far;
+      c.updateProjectionMatrix();
+    }
+  }
+  // 3) 低畫質：成組都喺 DETAIL_DIST 米外嘅嘢收埋（layers，唔郁 visible）；🔬 實驗室入面嘅細節（labLive）離遠就收
+  perfDetailT -= 0.5;
+  if (perfDetailT <= 0) {
+    perfDetailT = 1.5;
+    const pos = camera.position;
+    for (const c of scene.children) {
+      if (c.isLight || c.isCamera || (c.isMesh && c.frustumCulled === false)) continue;
+      let off = false;
+      if (low) {
+        _perfBox.setFromObject(c);
+        if (!_perfBox.isEmpty()) {
+          _perfBox.getBoundingSphere(_perfS);
+          off = _perfS.center.distanceTo(pos) - _perfS.radius > DETAIL_DIST;
+        }
+      }
+      if (off !== perfDetailOff.has(c)) setDetail(c, !off);
+    }
+    const labLive = lab.building?.children[0];
+    if (labLive) {
+      const off = low && !!lab.building.visible && Math.hypot(pos.x - LAB_CENTER.x, pos.z - LAB_CENTER.z) > 45;
+      if (off !== perfDetailOff.has(labLive)) setDetail(labLive, !off);
+    }
+  }
+  perfLightsT -= 0.5;
+  if (perfLightsT <= 0) {
+    perfLightsT = 3; // 每 3 秒重新搵一次燈（有啲燈係之後先加）
+    perfLights = [];
+    scene.traverse((o) => (o.isPointLight || o.isSpotLight) && perfLights.push(o));
+  }
+  const p = camera.position;
+  const near = [];
+  for (const l of perfLights) {
+    l.getWorldPosition(_perfV);
+    const d = _perfV.distanceTo(p);
+    const reach = (l.distance || 60) + 25;
+    if (d < reach && l.intensity > 0) near.push([d, l]);
+    else l.layers.set(31); // 唔計
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  near.forEach(([, l], i) => l.layers.set(low && i >= 2 ? 31 : 0));
+}
+const _perfV = new THREE.Vector3();
+const _perfBox = new THREE.Box3();
+const _perfS = new THREE.Sphere();
+const DETAIL_DIST = 110; // 低畫質：幾遠以外嘅嘢唔畫
+const LAB_CENTER = { x: (LAB.minX + LAB.maxX) / 2, z: (LAB.minZ + LAB.maxZ) / 2 };
+const perfDetailOff = new Set();
+let perfDetailT = 0;
+function setDetail(g, on) {
+  g.traverse((o) => o.layers.set(on ? 0 : 31));
+  if (on) perfDetailOff.delete(g);
+  else perfDetailOff.add(g);
+  perfLightsT = 0; // 燈嘅 layers 重新計
+}
 // 自動：每 3 秒量一次畫面幾順（每秒幾多格），太慢就降一級
 let fpsFrames = 0;
 let fpsTime = 0;
@@ -655,8 +730,8 @@ function enableMobile() {
     onAdmin: () => togglePanel('admin'), // 同 Q 掣一樣
     adminUnlocked,
   });
-  if (quality.auto && quality.level > 1) {
-    quality.level = 1;
+  if (quality.auto && quality.level > 0) {
+    quality.level = 0; // Issue #29「Mobile too laggy」：手機一開始就用最低（冇影、細解像度）；夠順嘅話自己撳 G 調高
     applyQuality();
   }
 }
@@ -2417,6 +2492,7 @@ renderer.setAnimationLoop((timestamp) => {
   else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
+  perfCull(dt, [camera, thirdPerson.view]); // ⚡ Issue #29：低畫質縮短可視距離 + 遠處燈唔計
   if (!booted) {
     booted = true;
     requestAnimationFrame(() => finishBoot()); // 第一格（編譯 shader 最慢）畫完先淡出

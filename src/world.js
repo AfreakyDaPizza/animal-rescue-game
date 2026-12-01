@@ -514,7 +514,7 @@ function addSky(scene) {
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      vertexShader: `varying vec3 vPos; void main() { vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      vertexShader: `varying vec3 vPos; void main() { vPos = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`, // .xyww：天空永遠喺最遠嗰層（Issue #29：低畫質縮短可視距離都唔會切走個天）
       fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunColor; uniform float sunAmt;
         uniform vec3 moonDir; uniform float moonAmt; varying vec3 vPos;
         void main() {

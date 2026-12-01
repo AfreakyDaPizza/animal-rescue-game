@@ -236,7 +236,7 @@ const CAL_CSS = `
 #panel[data-kind="hollyShop"] #panel-title { background: repeating-linear-gradient(-45deg, #2e7d32 0 22px, #388e3c 22px 44px); border-bottom-color: #0d3b12; color: #fff; }
 #panel[data-kind="xmasCal"] #panel-close, #panel[data-kind="hollyShop"] #panel-close { background: linear-gradient(180deg, #ffd54f, #ffb300); color: #4e342e; box-shadow: 0 4px 0 #8d6e00; }
 body:has(#panel:not([hidden])) #winter-banner { visibility: hidden; }
-#winter-banner { position: fixed; left: 50%; transform: translateX(-50%); top: 104px; z-index: 5; pointer-events: none; display: flex; gap: 6px; font: 800 13px/1.2 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; }
+#winter-banner { position: fixed; left: 50%; transform: translateX(-50%); top: 104px; z-index: 5; pointer-events: none; display: flex; align-items: flex-start; gap: 6px; font: 800 13px/1.2 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; }
 #winter-banner span { padding: 3px 10px; border-radius: 999px; color: #fff; background: linear-gradient(180deg, rgba(198,40,40,0.92), rgba(127,0,0,0.92)); border: 2px solid #ffd54f; text-shadow: 0 1px 2px #000; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
 #winter-banner span.green { background: linear-gradient(180deg, rgba(46,125,50,0.92), rgba(13,60,18,0.92)); }
 #winter-banner span.live { animation: xm-glow 0.9s ease-in-out infinite alternate; }

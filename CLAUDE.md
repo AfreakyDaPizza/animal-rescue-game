@@ -83,6 +83,7 @@
 - 2026-11-30：Issue #25 🎬 公告短片：拆咗舊 Kingdom 開門片；新 `src/cutscenes.js`（❄️ Tundra 開幕 → 🎄 聖誕樹亮燈 → 🚂 Holly Train 到站排隊播，🎅 第一次 Parade、🌌 第一次開 Season Pass），每段睇一次（`state.cutscenesSeen`），⏭ Skip，控制面板 Events「🎬 Cutscenes」重播，測試 `game.cutscenes.play(id)`。詳情 `docs/plan.md`「公告短片」。
 - 2026-12-01：Issue #26（聖誕更新執漏）：Santa 頭頂對話泡泡（E 一句句，講完 E 開 Track）、月曆禮物重畫（24/25/31 金色）、Luminous Cthulhu v3 翼魔怪獸、3 隻聖誕老鼠（`src/xmasMice.js`）、📣 What's New 公告（`src/whatsNew.js`，`cutscenes.js` 排隊第一個 `news`）、Holly Train 手機掣唔再被遮。聖誕樹 + Santa 雪橇搬去 Hub 東南（小朋友揀 A：`WINTER_TREE` (11, 50.5) + `gateA`、`SANTA_REST` (22, 48)，南路回復原狀）。詳情 `docs/plan.md`「Issue #26」。
 - 2026-12-01：Issue #27：短片改為第一次發生／行近先播（唔再一入遊戲排隊）；What's New 拆咗（公告文字貼喺 Issue 俾小朋友 copy 去 Discord）；👔 Owner 幫手（`src/ownerHelper.js`，`src/speechBubble.js`）：打贏實驗室 Boss 後自動收 Happy Machine 寵物（之後瞓 `OWNER_REST_SECONDS` 60 秒）+ 撳 E 聽升級建議。
+- 2026-12-01：Issue #29（手機好卡）：`main.js` 嘅 `perfCull`：遠處 PointLight 唔計（layers）、低畫質可視距離跟霧 + 110 米外細節唔畫 + 實驗室入面細節離遠唔畫；天空 shader `.xyww`；手機預設最低畫質；修好手機頂部橫額拉長變大膠囊。詳情 `docs/plan.md`「Issue #29」。
 
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。

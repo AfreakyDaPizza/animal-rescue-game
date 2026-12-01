@@ -590,3 +590,13 @@ src/data/questions.js ← 野生動物問題
   - 未打贏：行近吊床提示「Beat the 🔬 Laboratory boss and he will work for you!」。播緊片（intro／movie／結局）佢唔郁。
   - 測試：`game.owner.wake()`、`.talk()`、`.advice()`、`.why()`、`.W`。
 
+### Issue #29（2026-12-01）：「Mobile too laggy」
+量度（Hub，向住聖誕樹）：每格 1,524 個 draw call、112 萬三角形、10 盞 PointLight 開住（大部分喺 Halloween／地獄世界，隔幾千米都照計）。
+- 💡 **遠處燈唔計**（`perfCull` 喺 `main.js`）：每 0.5 秒睇每盞 PointLight／SpotLight，離鏡頭遠過 `distance + 25` 就唔計（用 `layers.set(31)`，唔郁 `visible`）；低／最低畫質最多計最近 2 盞。Hub 由 10 盞 → 1 盞。
+- 🔭 **低畫質縮短可視距離**：畫質 ≤ 低（手機）時鏡頭 `far` = 霧嘅距離 + 30（最少 120）——霧外面本身睇唔到。天空（`world.js`）同 Secret Beach 星空 shader 改用 `.xyww`，永遠喺最遠，唔會俾切。
+- 🧩 **低畫質遠處細節**：成組喺 110 米（`DETAIL_DIST`）外嘅嘢唔畫（layers）；🔬 實驗室入面嘅細節（`labLive`，~430 件）離實驗室 45 米外唔畫。
+- 📱 手機自動畫質由「最低」開始（冇影、細解像度）；想靚啲自己撳 G。
+- 🐛 手機頂部「Parade／Train／Gift」條橫額（`#winter-banner`）同時有 `top`（hud.css）同 `bottom`（winterEvent.js 舊 CSS）→ 拉到 240px 高，三粒標籤變咗遮住角色嘅紅綠紅大膠囊 → `bottom: auto` + `align-items: flex-start`。
+- 結果（手機模式，同一個位）：1,524 → 668 draw calls、112 萬 → 58 萬三角形；出世點 1,019 → 539。
+- 未做（大工程）：Hub 好多細嘢冇焊埋（`bakeStatic`），全部世界一開始就砌晒（記憶體／載入時間）；要再快就要逐個系統合併／遲啲先砌。
+
