@@ -436,7 +436,7 @@ src/data/questions.js ← 野生動物問題
   | 10 | 👑 2 | 21 | 🎁 Present Shard | | |
   | 11 | 🏃 Treadmill boost 20 分鐘 | 22 | 🍭 500 | | |
   已經有嘅皮膚／Trail 再攞 = 🍭 500。
-- 🎅 **Santa Parade**（每 30 分鐘：本地時間 :00、:30）：Santa 雪橇（4 隻馴鹿，帶頭嗰隻紅鼻發光）由天邊飛入嚟、喺 Hub 上面兜圈 `PARADE_SECONDS` 120 秒、一路拋 `PARADE_PRESENTS` 26 份禮物（同一場每部機位置一樣；落地有金色光柱）。行過禮物 = 開；禮物留 `PRESENT_STAY_SECONDS` 240 秒（最後 20 秒閃）。執咗邊份記喺 `state.winterParade`（重新載入唔會再執）。開始有大字 + Ho ho ho + 雪橇鈴（近先聽到）。禮物內容（`PRESENT_LOOT`，%）：🍭 10–30 粒 53%、⚡ 隨機 boost 5 分鐘 12%、🌸 3–8 粒 12%、🧠 +5% IQ（最少 500）8%、👑 Royal Chest 6%、🦌 Festive Reindeer 5%（小朋友講嘅 5%）、🎁 Present Shard 2.5%、🎁 Present Ranger 1.5%（有咗 = 🍭 150）。
+- 🎅 **Santa Parade**（每 30 分鐘：本地時間 :00、:30）：Santa 雪橇（4 隻馴鹿，帶頭嗰隻紅鼻發光）由天邊飛入嚟、喺 Hub 上面兜圈 `PARADE_SECONDS` 120 秒、一路拋 `PARADE_PRESENTS` 26 份禮物（同一場每部機位置一樣；落地有金色光柱）。行過禮物 = 開；禮物留 `PRESENT_STAY_SECONDS` 240 秒（最後 20 秒閃）。執咗邊份記喺 `state.winterParade`（重新載入唔會再執）。開始有大字 + Ho ho ho + 雪橇鈴（近先聽到）。禮物內容（`PRESENT_LOOT`，%）：🍭 10–30 粒 49%（Issue #26 由 53% 減，讓位俾 🐭）、⚡ 隨機 boost 5 分鐘 12%、🌸 3–8 粒 12%、🧠 +5% IQ（最少 500）8%、👑 Royal Chest 6%、🦌 Festive Reindeer 5%（小朋友講嘅 5%）、🎁 Present Shard 2.5%、🎁 Present Ranger 1.5%（有咗 = 🍭 150）、🐭 Candy Cane Mouse 4%（Issue #26）。
 - 🚂 **Holly Train**（每個鐘 :00 開 `TRAIN_OPEN_MINUTES` 10 分鐘，火車開入站；告示板倒數下一班）：喺月台撳 E 上車 → 閃避小遊戲（`src/hollyTrain.js`，自己一個 scene：雪林 + 3 條路軌）：A／D 或者 ← →（手機：兩邊大 ◀ ▶ 掣）轉路軌；3 粒 ❤️（`TRAIN_HEARTS`）；閃過 `TRAIN_DODGE_GOAL` 12 排（之後間中兩條路軌有嘢）→ 慢慢停喺 Holly Village → 開 🛍️ **Mini Shop**（嗰班車開住期間可以再開／再坐）。每閃一個 +3 🍭（`TRAIN_DODGE_CANES`）。撞晒 3 粒 ❤️ = 返站（車仲喺度可以再試）。
   | Mini Shop（`TRAIN_SHOP`） | 🍭 |
   |---|---|
@@ -570,3 +570,12 @@ src/data/questions.js ← 野生動物問題
 - 排隊：`tundra` → `xmasTree` → `hollyTrain`，每段之間最少 4 秒（`GAP`），要「得閒」1.5 秒先播（教學做完、冇面板／問答、冇抱動物、唔喺小遊戲／Boss 場／Halloween）。Parade 優先；Parade 20 秒內就嚟開始就唔開其他片。播完返返原本個位置。
 - 重播：控制面板 🎉 Events →「🎬 Cutscenes」（✔ = 睇過；「Mark all as not seen」）。測試：`game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')`、`game.cutscenes.reset()`、`game.movie.timeScale`。
 - `winterEvent.js` 加咗 `winter.parade`（`status()`、`sleighAt`、`sleigh`、`startIn(秒)`）俾 Parade 片跟住影。
+
+### Issue #26：聖誕更新執漏（2026-12-01，小朋友開嘅 [Bug] Issue）
+- 🚂 **Holly Train 手機掣**：◀ ▶ 被手機搖桿／JUMP／USE（`#touch-ui`，z-index 20）遮住 → 坐火車期間收埋 `#touch-ui`（`body.in-holly-train`），火車 HUD z-index 7 → 25。
+- 💬 **Santa 對話泡泡**：撳 E → Santa 頭頂出對話泡泡（3D sprite，`sizeAttenuation: false` 所以喺畫面大細固定），一個個字打出嚟（有細「嘟」聲 `santaBlip`），每句 3 秒自動下一句，E = 快啲／下一句；最後一句「Press E to see my Track!」→ 再撳 E 開 🎄 Santa's Track。第一次見講 Parade + Track 點玩；之後打招呼（隨機）+ 幾多份禮物到下一份獎 + 下一場 Parade 時間。行開 7.5 米或者開面板就收。Parade 緊（Santa 唔喺度）照舊直接開 Track。舊 `santaTalk` 面板仲喺度（`game.winter.talk()`）但 E 唔再用。
+- 🎁 **月曆禮物重畫**：每格係一份真禮物（盒 + 有雪嘅蓋 + 蝴蝶結 + 日子吊牌），6 款花紙輪住（`p0`–`p5`：紅白點、綠金斜紋、藍雪點、拐杖糖紋、綠格、湖水綠金點）；⭐ 大日子 **Dec 24 / 25 / 31 固定**係閃金禮物（紅絲帶 + 反光掃過 + 發光）；今日嗰份會跳、蓋郁郁；開咗嘅蓋歪埋一邊、獎品彈出嚟。小朋友講「the golden ones day is random」：其實大日子一直都係 24/25/31，以前淨係多粒細星分唔出 → 而家成份金色；已經喺 Issue 問佢係咪想要隨機日子。
+- 🐙 **Luminous Cthulhu v3**（`seasonPets.js`）：小朋友「very very ugly it's a monster」+ #25 參考圖 → 企起身行路嘅翼魔：八爪魚頭、6 條觸手鬍鬚、兇狠斜眼、大胸膊 + 發光爪、肩膊／前臂尖刺、背脊一對蝙蝠翼（發光翼骨，兩面都發光）、全身白藍閃電紋（會閃，間中大閃）、腳下藍光圈 + 電火花。
+- 🐭 **3 隻聖誕老鼠**（`src/xmasMice.js`，`WINTER_PETS` 加咗，`WINTER_MODELS` 包埋）：🍭 Candy Cane Mouse（Rare，Parade 禮物 4%）、🍪 Gingerbread Mouse（Epic，Holly Train 村莊交易 1,200 🍭，weight 7）、🔔 Jingle Bell Mouse（Legendary，村莊交易 3,200 🍭，weight 3）。圖案（斜紋、糖霜邊、雪花冷衫）用 canvas 貼圖畫喺圓身上（用方塊貼會凸出嚟）。稀有度／價錢係我哋定，問咗小朋友。
+- 📣 **What's New 公告**（`src/whatsNew.js`；`cutscenes.js` 排隊第一個 `news`，`state.cutscenesSeen.news`）：落雪 + 彩燈全畫面，大標題「THE CHRISTMAS UPDATE IS HERE!」，7 張卡一張張彈出（Winter Tundra、Fusion Altar、Christmas Calendar、Santa Parade、Holly Train、Season Pass + Shop、Royal Chest + 新變異），有片嘅卡有 ▶ Watch（閂公告即刻播嗰段片）；右邊 📣 掣（`#side-news-btn`）隨時再開。控制面板 Cutscenes 列表都有。
+- 🎄🛷 **聖誕樹 + Santa 雪橇搬位**：未搬 —— 已經搬過兩次小朋友都唔鍾意，Hub 又冇一個位擺得落兩樣而唔撞嘢 → 喺 Issue 貼咗地圖（`docs/issue26-hub-map.png`）問小朋友揀 A（火車站隔籬，東南面）／B（吊床隔籬，西南面）／其他。
