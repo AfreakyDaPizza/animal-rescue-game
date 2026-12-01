@@ -272,7 +272,8 @@ function buildPlaza(root) {
   const n = 48;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * PI * 2;
-    if (Math.abs(Math.cos(a)) * (plazaR + 0.1) < 2.6) continue; // 南北條路入口唔要邊石
+    const gd = Math.atan2(Math.sin(a - (WINTER_TREE.gateA ?? -PI / 2)), Math.cos(a - (WINTER_TREE.gateA ?? -PI / 2)));
+    if (Math.abs(gd) * (plazaR + 0.1) < 2.6) continue; // 門口唔要邊石
     const b = add(root, box(1.16, 0.16, 0.34), i % 2 ? curb : M(0x9b9186, { roughness: 0.9 }), x + Math.cos(a) * (plazaR + 0.1), 0.08, z + Math.sin(a) * (plazaR + 0.1), false);
     b.rotation.y = -a + PI / 2;
   }
@@ -357,14 +358,15 @@ function buildTree(root, live, bulbs) {
   });
   // 一圈拐杖糖矮欄（北面留門口：向住 Safety Zoo／出世點）
   const R2 = r + 1.5;
+  const gateA = WINTER_TREE.gateA ?? -PI / 2; // 門口方向
   const caneR = M(0xe53935, { roughness: 0.5 });
   const caneW = M(0xfafafa, { roughness: 0.5 });
   const ropeM = M(GOLD, { metalness: 0.5, roughness: 0.4 });
   const posts = 20;
   let prev = null;
   for (let i = 0; i <= posts; i++) {
-    const a = -PI / 2 + (i / posts) * PI * 2; // 由正北開始轉一圈
-    const open = i === 0 || i === posts || i === 1 || i === posts - 1; // 北面（-z）門口
+    const a = gateA + (i / posts) * PI * 2; // 由門口開始轉一圈
+    const open = i === 0 || i === posts || i === 1 || i === posts - 1; // 門口（gateA）
     const px = x + Math.cos(a) * R2;
     const pz = z + Math.sin(a) * R2;
     if (open && i !== 1 && i !== posts - 1) {
@@ -383,9 +385,11 @@ function buildTree(root, live, bulbs) {
     prev = i === posts - 1 ? null : cur;
   }
   // 門口兩支大拐杖糖（有鈎、掛金鈴）
+  const gpx = -Math.sin(gateA); // 門口嘅橫向
+  const gpz = Math.cos(gateA);
   for (const s of [-1, 1]) {
-    const gx = x + s * 1.75;
-    const gz = z - R2 + 0.15;
+    const gx = x + Math.cos(gateA) * (R2 - 0.15) + s * 1.75 * gpx;
+    const gz = z + Math.sin(gateA) * (R2 - 0.15) + s * 1.75 * gpz;
     for (let k = 0; k < 9; k++) add(root, box(0.3, 0.3, 0.3), k % 2 ? caneW : caneR, gx, 0.15 + k * 0.3, gz).rotation.y = k * 0.3;
     [[0, 2.95], [s * -0.2, 3.2], [s * -0.48, 3.28], [s * -0.72, 3.12], [s * -0.8, 2.86]].forEach(([dx, yy], i) => add(root, box(0.28, 0.28, 0.28), i % 2 ? caneW : caneR, gx + dx, yy, gz));
     add(root, sphere(0.13, 10, 8), M(GOLD, { metalness: 0.6, roughness: 0.3, emissive: 0x6d4300, emissiveIntensity: 0.4 }), gx + s * -0.8, 2.58, gz, false);
@@ -394,7 +398,7 @@ function buildTree(root, live, bulbs) {
   }
   // 「CHRISTMAS CALENDAR」牌：廣場西北邊，斜斜向住行過嚟嘅人（出世點嗰邊）
   const sign = makeSign([{ text: '🎄 CHRISTMAS CALENDAR', size: 0.3 }, { text: 'A gift every day in December!', size: 0.18 }, { text: 'Walk up and press E', size: 0.17, color: '#ffe082' }], 4.4, 1.7, THEMES.red);
-  const sa = -PI / 2 - 0.78; // 西北
+  const sa = gateA - 0.78; // 門口左邊
   const sr = R2 + 1.45;
   const sx = x + Math.cos(sa) * sr;
   const sz = z + Math.sin(sa) * sr;
@@ -569,7 +573,7 @@ export function buildWinterHub({ scene }) {
   const ringS = PLOT.maxZ + 1.5;
   for (const z of [2.5, 7.5, 12.6]) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
   for (let z = ringS + 3; z < HUB.cz + HUB.r - 4; z += 5.5) {
-    if (Math.abs(z - WINTER_TREE.z) < WINTER_TREE.plazaR + 1.5) continue; // 🎄 廣場嗰段唔要（廣場自己有一圈）
+    if (Math.abs(WINTER_TREE.x) < WINTER_TREE.plazaR && Math.abs(z - WINTER_TREE.z) < WINTER_TREE.plazaR + 1.5) continue; // 🎄 廣場喺條路上面先要讓位
     for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
   }
   // 🎄 廣場四角拐杖糖燈柱（避開南北條路）
@@ -580,12 +584,17 @@ export function buildWinterHub({ scene }) {
   for (const x of [-22, -12, 12, 22]) candyLamp(root, x, 12.6, 1);
 
   // 5) 雪人 + 禮物堆
-  // 雪人：廣場東西兩邊（向住廣場入口）
-  snowman(root, 9.9, 40.8, 1.05, PI * 0.78);
-  snowman(root, -9.9, 40.8, 0.95, PI * 1.22, 0x1b5e20);
+  // 雪人：廣場門口兩邊（面向行過嚟嘅人）
+  const snowAt = [];
+  for (const [da, sc, col] of [[0.62, 1.05, undefined], [-0.62, 0.95, 0x1b5e20]]) {
+    const a = (WINTER_TREE.gateA ?? -PI / 2) + da;
+    const sx = WINTER_TREE.x + Math.cos(a) * (WINTER_TREE.plazaR + 1.3);
+    const sz = WINTER_TREE.z + Math.sin(a) * (WINTER_TREE.plazaR + 1.3);
+    snowman(root, sx, sz, sc, Math.atan2(-(sx - WINTER_TREE.x), -(sz - WINTER_TREE.z)), col); // 面向外（迎住行過嚟嘅人）
+    snowAt.push([sx, sz, sc * 0.78]);
+  }
   snowman(root, 12.6, 15.5, 0.9, PI * 0.6, 0xb71c1c);
-  addCollider(9.9, 40.8, 0.8);
-  addCollider(-9.9, 40.8, 0.75);
+  for (const [sx, sz, cr] of snowAt) addCollider(sx, sz, cr);
   addCollider(12.6, 15.5, 0.7);
   const pile = (x, z, n, seed) => {
     const r = seeded(seed);
@@ -597,7 +606,7 @@ export function buildWinterHub({ scene }) {
     }
   };
   pile(-4.8, 12.6, 4, 3);
-  pile(11.4, 47.5, 3, 9);
+  pile(WINTER_TREE.x + Math.cos(0.5) * (WINTER_TREE.plazaR + 1.1), WINTER_TREE.z + Math.sin(0.5) * (WINTER_TREE.plazaR + 1.1) - 1.5, 3, 9); // 廣場東南
   pile(-9.6, 54.2, 3, 12);
 
   // 6) 🎄 聖誕樹（喺 Christmas Plaza 中間）

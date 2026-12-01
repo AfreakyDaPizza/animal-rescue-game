@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA } from './hubShape.js';
+import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE, SANTA_REST } from './hubShape.js';
 import { GYM_PORTAL } from './labShape.js';
 import { addCollider } from './world.js';
 import { buildAnimalModel } from './animalModels.js';
@@ -399,7 +399,8 @@ export function buildHubPark(root, live) {
   // ---- 區域牌 ----
   zoneSign(live, -19.5, 14.6, '🏃 TRAINING ZONE', THEMES.orange, -19.5, 40);
   zoneSign(live, 17.3, 13.2, '🛍️ SHOP STREET', THEMES.blue, 17.3, 40);
-  zoneSign(live, WINTER_EVENT_ON ? -11 : -7.5, 46, '🌴 OWNER\'S GARDEN', THEMES.green, 0, 46);
+  const plazaOnRoad = WINTER_EVENT_ON && Math.abs(WINTER_TREE.x) < WINTER_TREE.plazaR; // 🎄 聖誕廣場喺南路上面（2026-12-01 起唔係）
+  zoneSign(live, plazaOnRoad ? -11 : -7.5, 46, '🌴 OWNER\'S GARDEN', THEMES.green, 0, 46);
   // 😊 Happy Machines 大牌：一行機後面，高高咁面向地塊
   const sx = MACHINE_ROW.x - 3.2;
   const szc = (mz[0] + mz[mz.length - 1]) / 2;
@@ -421,7 +422,7 @@ export function buildHubPark(root, live) {
 
   // 路兩邊嘅矮樹籬（去大門條路）
   for (const s of [-1, 1]) {
-    if (WINTER_EVENT_ON) hedge(root, s * 3.2, 56.6, s * 3.2, 58.5, true); // 🎄 樹籬讓位俾 Christmas Plaza（winterHub.js）
+    if (plazaOnRoad) hedge(root, s * 3.2, 56.6, s * 3.2, 58.5, true); // 🎄 樹籬讓位俾 Christmas Plaza（winterHub.js）
     else hedge(root, s * 3.2, 44, s * 3.2, 58, true);
   }
   // 圍牆內邊種一圈樹（只喺下半部分，避開大門、吊床、右邊 Catch & Tame、左邊 Happy Machines／圖書館）
@@ -433,6 +434,8 @@ export function buildHubPark(root, live) {
     if (Math.abs(tx) < 7) continue; // 大門
     if (tx > TAME_AREA.minX - 1 && tz < TAME_AREA.maxZ + 2) continue; // 🤠 Catch & Tame
     if (Math.hypot(tx - HAMMOCK.x, tz - HAMMOCK.z) < 6) continue;
+    if (WINTER_EVENT_ON && Math.hypot(tx - WINTER_TREE.x, tz - WINTER_TREE.z) < WINTER_TREE.plazaR + 3) continue; // 🎄 聖誕廣場
+    if (WINTER_EVENT_ON && Math.abs(tx - SANTA_REST.x) < 6 && tz > SANTA_REST.z - 12 && tz < SANTA_REST.z + 5) continue; // 🛷 Santa
     tree(root, tx, tz, 0.85 + ((i * 37) % 10) / 25, i % 3 === 0 ? 1 : i % 5 === 0 ? 2 : 0);
   }
 

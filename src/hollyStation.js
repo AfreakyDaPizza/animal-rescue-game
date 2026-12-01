@@ -334,7 +334,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   }
   // 獨立大招牌（向西 = 向 Hub 中間）：兩條綠鑄鐵柱 + 金框 + 雪頂 + 花環 + 金星
   const hx = 24.0; // （舊大樓位置；燈柱 + 聖誕樹盆跟呢度）
-  const hz = 37.2;
+  const hz = 32.5; // 2026-12-01：37.2 → 32.5，讓位俾 Santa（SANTA_REST 搬咗去火車站南面）
   const wx = hx - 3.1;
   const sx = wx - 0.4;
   const signY = 3.3;
