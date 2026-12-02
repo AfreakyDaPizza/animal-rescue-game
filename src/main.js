@@ -36,8 +36,13 @@ import { state, save, SAVE_KEY } from './state.js';
 import { account, uploadSave } from './account.js';
 import './saveToast.js'; // 💾 「Saved!」提示
 import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
-import { adminUnlocked, gateWhere } from './adminGate.js';
-import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse // 🔐 打啱過密碼先有手機 🛠️ 掣
+import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
+import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
+import { createAaWorld } from './aaWorld.js'; // 📢 Admin Abuse 天氣 + 地上嘅禮物
+import { giveWinterReward } from './winterEvent.js';
+import { GOLDEN_PRESENT, SHARD_PACK } from './data/seasonPass.js';
+import { COSMIC_WEATHER_CHANCE } from './data/balance.js';
+import { renderHotbar } from './hud.js';
 import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
@@ -2164,6 +2169,25 @@ const cutscenes = createCutscenes({
 });
 
 // 📢 ADMIN ABUSE（Issue #31）：逢星期日 30 分鐘預先錄好嘅活動（src/adminAbuse.js）
+const aaWorld = createAaWorld({
+  scene, camera, play, popup, announce, isWalkable, giveWinterReward, addGear, renderHotbar, rescue,
+  cosmicChance: COSMIC_WEATHER_CHANCE,
+  addCosmic: (w) => {
+    w.mutation = addMutation(w, 'cosmic');
+    addFireAura(w.model, 'cosmic');
+  },
+  // 🎁 Golden Present（唔會開到 Reindeer —— 小朋友：「that doesnt drop reindeers」）
+  openGolden: () => {
+    const pool = GOLDEN_PRESENT.filter((x) => x.kind !== 'reindeer');
+    let r = Math.random() * pool.reduce((n, x) => n + x.weight, 0);
+    const g = pool.find((x) => (r -= x.weight) < 0) || pool[0];
+    if (g.kind === 'canes') return giveWinterReward({ canes: g.min + Math.floor(Math.random() * (g.max - g.min + 1)) });
+    if (g.kind === 'royalChest') return giveWinterReward({ gear: 'royalChest', n: g.n });
+    if (g.kind === 'boost') return giveWinterReward({ boost: 'all', minutes: g.minutes });
+    if (g.kind === 'shard') return giveWinterReward({ gear: 'shard_present', n: 1 });
+    return giveWinterReward({ gear: SHARD_PACK[Math.floor(Math.random() * SHARD_PACK.length)], n: 1 });
+  },
+});
 const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
 const aa = createAdminAbuse({
   play,
@@ -2186,6 +2210,18 @@ const aa = createAdminAbuse({
     parade: (s, { left }) => winter.parade?.startIn?.(-(s.dur - left)),
     train: () => adminExtras.winter?.train?.(),
     eclipse: (s) => forceEvent('eclipse', AA_LENGTH - s.at, state.aa.start + s.at * 1000),
+    cosmic: (s, { end }) => aaWorld.weather('cosmic', end),
+    blossom: (s, { end }) => {
+      aaWorld.weather('blossom', end);
+      aaWorld.spawnPickups('blossom', s, end);
+    },
+    superSanta: (s, { end, left }) => {
+      aaWorld.weather('superSanta', end);
+      winter.parade?.startIn?.(-(s.dur - left)); // Santa 飛出嚟掉 Petals
+    },
+    present: (s) => aaWorld.spawnPickups('present', s),
+    tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
+    goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
   },
 });
 adminExtras.aa = {
@@ -2391,10 +2427,12 @@ renderer.setAnimationLoop((timestamp) => {
     dayNight.forceDusk = location === BIOMES[3].name; // Issue #2：Arctic Meltdown 永遠係黃昏天（夜晚照樣入夜）
     updateDayNight(dayNight, dt);
     aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
+    aaWorld.update(dt, time, pos, aa.active);
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
+    aaWorld.applySky(sky.uniforms); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom 天氣
     tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
@@ -2626,7 +2664,9 @@ function giveTame() {
   popup('🤠 Got every Special\'s Stall item!');
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
-if (import.meta.env.DEV) window.game.aa = aa; // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
+if (import.meta.env.DEV) window.game.aa = aa;
+if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
+if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

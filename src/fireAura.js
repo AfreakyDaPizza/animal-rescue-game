@@ -318,6 +318,7 @@ const MAT = {
   eyeRim: new THREE.MeshBasicMaterial({ color: 0x1b1b1b }),
   eyePupil: new THREE.MeshBasicMaterial({ color: 0x0d0d0d }),
   blush: new THREE.MeshBasicMaterial({ color: 0xff80ab, transparent: true, opacity: 0.75, depthWrite: false }),
+  planet: new THREE.MeshBasicMaterial({ color: 0xffffff }), // 🌌 Cosmic 細星球（顏色喺 instanceColor）
 };
 // ⏳ 時鐘光環零件（全部共用）：圈、12 格刻度（焊埋一個形狀）、針（原點喺針尾）
 const clockRingGeo = new THREE.TorusGeometry(1, 0.07, 8, 56);
@@ -1027,6 +1028,56 @@ const BUILD = {
         awayDir(e); // 星雲放喺寵物後面（以鏡頭計）
         neb.position.set(e.c.x + _dir.x * e.R * 0.8, e.c.y + e.H * 0.1, e.c.z + _dir.z * e.R * 0.8);
         neb.scale.setScalar(e.R * 2.8 * (1 + 0.06 * Math.sin(t * 1.3 + e.seed * 4)));
+      },
+    };
+  },
+
+  // 🌌 COSMIC（Issue #31 Admin Abuse「Cosmic Weather」）：腳底一個慢慢轉嘅螺旋銀河 + 三粒細星球圍住寵物轉
+  cosmic(e) {
+    const N = 70;
+    const gal = cloud(e, N, 'glow', true, { colors: pal(0xb388ff, 0x7c4dff, 0x18ffff, 0xff80ab, 0xffd740, 0xffffff), center: V(0, 0, 0), radius: e.bound });
+    const disc = new THREE.Group();
+    disc.position.set(e.c.x, e.minY + e.H * 0.08, e.c.z);
+    disc.rotation.x = 0.12;
+    const spin = new THREE.Group();
+    disc.add(spin);
+    for (let i = 0; i < N; i++) {
+      const S = gal.seeds;
+      const arm = i % 2;
+      const u = Math.pow(S[i * 4], 0.7); // 0 = 中間、1 = 外面
+      const a = arm * Math.PI + u * 4.2 + (S[i * 4 + 1] - 0.5) * 0.5;
+      const r = e.R * (0.15 + 1.35 * u);
+      gal.pos.set([Math.cos(a) * r, (S[i * 4 + 2] - 0.5) * e.s * 0.08, Math.sin(a) * r], i * 3);
+      gal.size[i] = e.s * (0.1 + 0.28 * (1 - u) * S[i * 4 + 3] + (i < 4 ? 0.3 : 0));
+    }
+    gal.geo.attributes.position.needsUpdate = true;
+    gal.geo.attributes.aSize.needsUpdate = true;
+    gal.geo.attributes.aColor.needsUpdate = true;
+    spin.add(gal.pts);
+    const planets = instanced(e, eyeBallGeo, MAT.planet, 3);
+    planets.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([0.7, 0.45, 1, 0.3, 0.9, 1, 1, 0.75, 0.3]), 3);
+    const neb = new THREE.Sprite(MAT.nebula);
+    neb.renderOrder = 1;
+    e.g.add(neb, disc, planets);
+    return {
+      anchor: gal.pts,
+      secondary: [planets, neb],
+      update(t, mul) {
+        spin.rotation.y = -t * 0.5;
+        const S = gal.seeds;
+        const n = cnt(N, mul);
+        for (let i = 0; i < n; i++) gal.alpha[i] = 0.45 + 0.55 * Math.abs(Math.sin(t * (0.8 + 2 * S[i * 4 + 1]) + S[i * 4 + 2] * 30));
+        gal.geo.setDrawRange(0, n);
+        gal.geo.attributes.aAlpha.needsUpdate = true;
+        for (let k = 0; k < 3; k++) {
+          const a = t * (0.7 + k * 0.35) + k * 2.1 + e.seed * 6;
+          const r = e.R * (1.05 + k * 0.22);
+          setInst(planets, k, e.c.x + Math.cos(a) * r, e.minY + e.H * (0.35 + 0.25 * k) + Math.sin(t * 1.3 + k) * e.s * 0.1, e.c.z + Math.sin(a) * r, 0, t, 0, e.s * (0.09 + 0.04 * k));
+        }
+        planets.instanceMatrix.needsUpdate = true;
+        awayDir(e);
+        neb.position.set(e.c.x + _dir.x * e.R * 0.7, e.c.y, e.c.z + _dir.z * e.R * 0.7);
+        neb.scale.setScalar(e.R * 2.4 * (1 + 0.08 * Math.sin(t * 1.1 + e.seed * 4)));
       },
     };
   },
@@ -1772,6 +1823,7 @@ const SKIN = {
   tame: { color: 0xffa726, rim: 1.7, tint: 0.14, pow: 1.9 },
   alien: { color: 0x76ff03, rim: 2.0, tint: 0.22, pow: 1.6 },
   present: { color: 0x00e676, rim: 1.7, tint: 0.12, pow: 1.9, stars: 0.35 },
+  cosmic: { color: 0x7c4dff, rim: 2.0, tint: 0.22, dark: 0.15, pow: 1.6, stars: 1.0 }, // 🌌 Issue #31
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }

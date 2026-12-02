@@ -12,6 +12,7 @@
 //   winter.update(dt, time, { pos, feetY, inHub, paused })
 //   winter.train.active / winter.train.scene / winter.train.view   // 小遊戲玩緊：main.js 用佢個 scene + 鏡頭畫
 
+import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Super Santa
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import {
@@ -550,6 +551,7 @@ function rollLoot() {
 const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 // 開一份禮物 → { text, big }
 function openPresent() {
+  if (aaWeather.superSanta) return { text: `🌸 SUPER SANTA! ${giveWinterReward({ petals: randInt(5, 100) })}`, big: true }; // 📢 Admin Abuse（Issue #31）：一疊 5–100 Petals
   const l = rollLoot();
   if (l.id === 'canes') return { text: giveWinterReward({ canes: randInt(l.min, l.max) }) };
   if (l.id === 'petals') return { text: giveWinterReward({ petals: randInt(l.min, l.max) }) };

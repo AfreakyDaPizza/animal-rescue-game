@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { short } from './format.js';
 import { addFireAura } from './fireAura.js';
-import { animalsInBiome, formatKg, kgScale, findAnimal } from './data/animals.js';
-import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT } from './data/balance.js';
+import { animalsInBiome, formatKg, kgScale, findAnimal, addMutation, itemMoney } from './data/animals.js';
+import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Cosmic Weather
+import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, COSMIC_WEATHER_CHANCE } from './data/balance.js';
 import { TUNDRA, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
 import { buildAnimalModel } from './animalModels.js';
@@ -94,7 +95,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   const label = makeLabel([
     { text: animal.name },
     { text: `${special ? '★ ' : ''}${rarity}${special ? ' ★' : ''}${sizeMul && sizeMul !== 1 ? ` · 🔥 x${sizeMul}` : ''}`, color: info.color },
-    { text: `${formatKg(kg)} · $${short(petMoney(kg, petBiomeOf(biome), rarity))}/s`, color: '#76ff03' },
+    { text: `${formatKg(kg)} · $${short(itemMoney({ name: animal.name, kg, biome: petBiomeOf(biome), rarity }))}/s`, color: '#76ff03' }, // 📢 固定 $/秒 嘅寵物（Christmas Bros…）都顯示啱
   ]);
   label.position.y = model.userData.height * sizeK + 0.8;
   group.add(label);
@@ -124,8 +125,13 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   rescue.scene.add(group);
 
   // ❄️ reach：好大隻嘅（例如 Glaciernorath）遠啲都借得（大約佢一半高）
+  const cosmicRoll = Math.random() * 100; // 📢 Cosmic Weather（固定隨機：同一個 seed 同一個結果）
   const entry = { seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, target: home.clone(), wait: Math.random() * 3 };
   rescue.wild.push(entry);
+  if (aaWeather.cosmic && cosmicRoll < COSMIC_WEATHER_CHANCE) {
+    entry.mutation = addMutation(entry, 'cosmic');
+    addFireAura(model, 'cosmic');
+  }
   return entry;
 }
 

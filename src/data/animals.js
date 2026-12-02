@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY } from './balance.js';
+import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY } from './balance.js';
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -16,7 +16,8 @@ import { LUMINOUS_DRAGON_BEST_MULT } from './tame.js'; // 🐉 Luminous God Drag
 import { state } from '../state.js';
 import { WINTER_PETS, ROYAL_PETS } from './winter.js'; // 🎄 Winter Event pets + 👑 Royal Chest pets（Issue #25 第 3 階段）
 export { WINTER_PETS, ROYAL_PETS };
-import { SEASON_PETS, LUMINOUS_CTHULHU, LUMINOUS_CTHULHU_BEST_MULT, FROSTFALL_PHOENIX, FROSTFALL_PHOENIX_BEST_MULT, OP_PET_MONEY } from './seasonPass.js'; // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
+import { SEASON_PETS, LUMINOUS_CTHULHU, LUMINOUS_CTHULHU_BEST_MULT, FROSTFALL_PHOENIX, FROSTFALL_PHOENIX_BEST_MULT, OP_PET_MONEY } from './seasonPass.js';
+import { AA_PETS, AA_PET_MONEY } from './adminAbuse.js'; // 📢 Admin Abuse 寵物（Issue #31） // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
 export { SEASON_PETS, LUMINOUS_CTHULHU };
 import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
 export { FUSION_ALTAR_PETS, XENOARCH_REX };
@@ -223,7 +224,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
@@ -247,7 +248,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -261,6 +262,7 @@ const MUTATION_INFO = {
   alien: { emoji: '👽', name: 'ALIEN', color: '#76ff03', money: ALIEN_MONEY }, // Issue #21：🛸 Alien Mothership 繁殖機；樣喺 fireAura.js BUILD.alien
   tundra: { emoji: '🏔️', name: 'TUNDRA', color: '#b3e5fc', money: TUNDRA_MUTATION_MONEY }, // ❄️ Issue #25 Season Shop：Tundra Shard（雪毛、背脊積雪）；樣喺 fireAura.js BUILD.tundra
   frozen: { emoji: '🧊', name: 'FROZEN', color: '#4fc3f7', money: FROZEN_MONEY }, // ❄️ Issue #25 Season Shop：Frozen Shard（凍喺發光冰入面）；樣喺 fireAura.js BUILD.frozen
+  cosmic: { emoji: '🌌', name: 'COSMIC', color: '#7c4dff', money: COSMIC_MONEY }, // 📢 Issue #31：Cosmic Weather（Admin Abuse）；樣喺 fireAura.js BUILD.cosmic（螺旋銀河 + 細星球）
   present: { emoji: '🎁', name: 'PRESENT', color: '#ff5252', money: PRESENT_MONEY }, // 🎄 Issue #25：Santa Parade 禮物 → Present Shard；樣喺 fireAura.js BUILD.present（包裝紙 + 絲帶 + 蝴蝶結）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];
@@ -301,8 +303,8 @@ function fixedMoney(item) {
     return Math.max(LUMINOUS_DRAGON_MIN_MONEY, best * BEST_MULT[item.name]);
   }
   // 💪 Penguin Chick／Arctic Fox Kit（小朋友 2026-11-30「OP」）：每隻第一次計就抽一個固定 $/秒，存喺 item.money
-  if (OP_PET_MONEY[item.name]) {
-    const [lo, hi] = OP_PET_MONEY[item.name];
+  if (OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name]) {
+    const [lo, hi] = OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name];
     item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
     return item.money;
   }
