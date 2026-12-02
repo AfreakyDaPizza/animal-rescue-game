@@ -606,3 +606,18 @@ src/data/questions.js ← 野生動物問題
 - 🎉 Parade 禮物彩紙：物料都 dispose（以前每開一份漏一個 PointsMaterial）。
 - 同 Issue #29 嘅改動一齊：手機最低畫質、遠處燈／細節唔畫。
 - 📱 2026-12-02 下晝 小朋友補充「And the tracks and the Christmas tree」（行去火車路軌／聖誕樹都當機）→ 因為 Issue #27 改咗短片「第一次行近先播」，佢一行埋去就播 3D 公告片（砌多架火車／恐龍、鏡頭飛過成個 Hub）。手機版（`state.device === 'mobile'`）唔播 3D 公告片（tundra／xmasTree／hollyTrain／parade），淨係出公告字 + 記低睇過；控制面板重播照播。
+
+### Issue #31（2026-12-02）：📢 ADMIN ABUSE（小朋友：每個星期日；「each AA there's a script and fun events」）
+- **時間**：星期日（本地時間）第一次入遊戲、冇短片播緊（等 4 秒）就開始，30 分鐘（`AA_LENGTH`）。每個存檔（帳號）自己計：`state.aa = { key, date, start, got, snow }`；reload 照計返過咗幾耐繼續（動物再出、活動接返、對白唔再講）；完咗唔會再嚟；Reset Progress 保留 `state.aa`（唔可以 reset 再玩）。
+- **劇本**：`src/adminAbuse.js` 嘅 `AA_SCRIPTS`（日期 → 劇本，冇嗰日就用之前最近嗰份）。第一份 `'2026-12-06'` = 小朋友 Issue #31 寫嘅。step：`say`（Afreaky 講嘢，喺日夜時間下面，有聲）、`boost`（`luck/size/machine/money/treadmill/table/speed`，`aaMult` 喺 `src/aaBoost.js`，同其他活動／Boost 相乘）、`spawn`（`{ name, biome, size, muts, count, needSpeed }`，`extra` 動物唔計上限）、`act`（main.js handlers：parade、train、eclipse、cosmic、blossom、superSanta、present、tameShards、goldPresents、boss）。
+- **右下角** `#event-dock`：📢 Admin Abuse 計時 + 隨機活動牌 + 🎄 牌（全部由頂部中間搬落嚟）。
+- 🌌 **COSMIC 變異** ×7（`COSMIC_MONEY`；樣 `fireAura.js` BUILD.cosmic：螺旋銀河 + 細星球）；**Cosmic Weather**：天紫 + 星星，新出野生動物 `COSMIC_WEATHER_CHANCE`=25% 係 COSMIC（`aaWeather.cosmic`）。
+- 🌸 **Blossom Weather**：花瓣 + Hub 6 棵櫻花樹，撞落去 = 👑 Royal Chest（每棵一次）。🌸 **Super Santa**：Parade 禮物 = 5–100 Snowy Petals（季度上限照計）。🎁 **Giant Present**（Hub）：100 🌸 + Yeti Cub + $100M + 500 🍭。🤠 5 Tame Shards（森林）、🎁 10 Golden Presents（Hub，冇 Reindeer）。全部 `src/aaWorld.js`，執咗記 `state.aa.got`。
+- 新寵物（`src/data/adminAbuse.js` + 模型 `src/aaPets.js`）：🎅 **Christmas Bros**（Mythic，$300M–500M/秒，Smuggler's 出）、⛄ **Good Snowman**（Mythic，$100M–150M/秒，打贏雪人）。
+- ☃️ **Evil Snowman Boss**（`src/snowBoss.js`，場地 `src/snowArenaShape.js` x 2400）：手拍（紅圈）→ 攰咗打手 `HAND_HITS`=20 → 斷手 + 跌帽 + 溶 → 掟雪球（中咗慢）→ 瞓覺打頭 `HEAD_HITS`=40（每次瞓 5 秒）→ 溶 → 跳落窿返 Hub + Good Snowman。10 分鐘；南邊有出口。進度 `state.aa.snow`。測試 `game.snow.debug.*`。
+- 🌑 **Eclipse 修好**：天空 shader 自己個太陽唔再同日蝕分開（以前天上兩個太陽）；低畫質／手機 `camera.far` 短過 300 米都睇到日蝕。Admin Abuse 可以開長過 3 分鐘（`forceEvent(id, duration, start)`）。
+- 🧹 **HUD**：彈出字同大字公告搬上頂部、細啲，會自動排喺 Admin Abuse 對白下面（`--aa-bottom`）。
+- 🔐 **控制面板**：新密碼（只存 SHA-256），要喺 ❄️ 冰洞（雪原秘密隧道盡頭 Fusion 大洞）撳 Q 先出密碼格；舊解鎖作廢（`adminUnlocked2`）。🎉 Events →「📢 Admin Abuse」：Start now／+1／+5 分鐘／Stop／Reset。
+- 測試：`game.aa.start()／skip(秒)／stop()／reset()／status()`、`game.aaWorld`、`game.spawnPet(name, biome)`。
+- **未做（等小朋友講）**：「before 3pm 要等到 3pm 先玩 pt 2 Christmas event」、Ranger Gym 真係閂？、12 月 15 號嗰場嘅劇本。
+

@@ -85,6 +85,7 @@
 - 2026-12-01：Issue #27：短片改為第一次發生／行近先播（唔再一入遊戲排隊）；What's New 拆咗（公告文字貼喺 Issue 俾小朋友 copy 去 Discord）；👔 Owner 幫手（`src/ownerHelper.js`，`src/speechBubble.js`）：打贏實驗室 Boss 後自動收 Happy Machine 寵物（之後瞓 `OWNER_REST_SECONDS` 60 秒）+ 撳 E 聽升級建議。
 - 2026-12-01：Issue #29（手機好卡）：`main.js` 嘅 `perfCull`：遠處 PointLight 唔計（layers）、低畫質可視距離跟霧 + 110 米外細節唔畫 + 實驗室入面細節離遠唔畫；天空 shader `.xyww`；手機預設最低畫質；修好手機頂部橫額拉長變大膠囊。詳情 `docs/plan.md`「Issue #29」。
 - 2026-12-02：Issue #30（手機開禮物當機）：`src/thumbRenderer.js`：手機影細相（寵物／皮膚／商店／縮圖）借用主 renderer，唔再開新 WebGL context；月曆手機版唔用濾鏡動畫；彩紙物料 dispose。小朋友話唔好閂 Issue。
+- 2026-12-02：Issue #31 📢 Admin Abuse（逢星期日 30 分鐘劇本，`src/adminAbuse.js` `AA_SCRIPTS` 按日期；`state.aa`；加成 `src/aaBoost.js`；天氣／地上禮物 `src/aaWorld.js`；☃️ Evil Snowman `src/snowBoss.js` 場地 x 2400；新寵物 Christmas Bros／Good Snowman；🌌 COSMIC 變異）、Eclipse 修好、HUD 活動牌搬右下角、控制面板新密碼要喺冰洞打。詳情 `docs/plan.md`「Issue #31」。
 
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。
