@@ -600,3 +600,9 @@ src/data/questions.js ← 野生動物問題
 - 結果（手機模式，同一個位）：1,524 → 668 draw calls、112 萬 → 58 萬三角形；出世點 1,019 → 539。
 - 未做（大工程）：Hub 好多細嘢冇焊埋（`bakeStatic`），全部世界一開始就砌晒（記憶體／載入時間）；要再快就要逐個系統合併／遲啲先砌。
 
+### Issue #30（2026-12-02）：「Mobile is too laggy… can't even claim the Christmas presents without crashing」（小朋友：唔好閂）
+- 📱 **唔再開新 WebGL context 影細相**：寵物相（`animalPics.js`）、皮膚相（`skinPics.js`）、商店預覽（castle／echo／echoQuest／meteor）、跑步機／繁殖機縮圖（`hub.js`）以前每批都 `new THREE.WebGLRenderer`（= 新 WebGL context）。手機（尤其 iPhone）context 好少又食記憶體 → 開禮物 → 快捷欄／背包要影新相 → 再開 context → 當機。新 `src/thumbRenderer.js`：`makeThumbRenderer()` 喺手機（`state.device === 'mobile'`）借用遊戲本身嘅 renderer，影落 render target、讀返 pixel（線性 → sRGB 查表）、放落普通 2D canvas（`toDataURL` 照用）；電腦照舊開自己嘅 renderer。`main.js`：`setMainRenderer(renderer, { share })`。手機模式測試：開 Index 影 65 張相，新 WebGL context = 0。
+- 🎁 月曆手機版：唔用 `drop-shadow` 濾鏡同反光動畫（`body.mobile .xm-door …`）。
+- 🎉 Parade 禮物彩紙：物料都 dispose（以前每開一份漏一個 PointsMaterial）。
+- 同 Issue #29 嘅改動一齊：手機最低畫質、遠處燈／細節唔畫。
+

@@ -4,6 +4,7 @@
 // 未救過嘅動物：影黑色剪影（唔會講個名）
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { buildAnimalModel } from './animalModels.js';
 import { findAnimal } from './data/animals.js';
 import { rarityInfo } from './data/balance.js';
@@ -63,7 +64,7 @@ const black = new THREE.MeshBasicMaterial({ color: 0x1b2430 });
 
 function setup() {
   if (renderer) return;
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(W * 2, H * 2, false); // 影大啲再縮細，清楚啲
   renderer.outputColorSpace = THREE.SRGBColorSpace;

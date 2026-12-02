@@ -2,6 +2,7 @@
 // 5 部繁殖機、有圍欄嘅地塊（Plot）、動物圖鑑檯
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { short } from './format.js';
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25
 import { PLOT, LIBRARY, MACHINE_ROW, MACHINE_SIGN, plotNorthZ } from './hubShape.js';
@@ -2274,7 +2275,7 @@ export function getMachineThumbnails() {
   if (machineThumbs) return machineThumbs;
   const W = 320;
   const H = 220;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = makeThumbRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
@@ -2317,7 +2318,7 @@ export function getTierThumbnails(kind) {
   if (thumbnails[kind]) return thumbnails[kind];
   const W = 320;
   const H = 220;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = makeThumbRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();

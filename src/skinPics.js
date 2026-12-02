@@ -2,6 +2,7 @@
 // 同 animalPics.js 一樣：一個細細嘅離屏 renderer，每格畫面最多影幾張，影過就記住；未影好先顯示色塊
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { buildAvatar, applyRangerSkin } from './thirdPerson.js';
 import { RANGER_SKINS, PET_SKINS, applyPetSkin, animateSkins } from './skins.js';
 import { buildAnimalModel } from './animalModels.js';
@@ -73,7 +74,7 @@ function shootPet(id) {
 
 function setup() {
   if (renderer) return;
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(W * 2, H * 2, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

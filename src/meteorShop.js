@@ -14,6 +14,7 @@
 //   giveCrystals(n)  // 測試用（window.game.crystals）
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { state, save } from './state.js';
 import { INDEX_NEW_SPECIES_REWARD, rarityInfo, METEOR_OPEN_DATE, METEOR_SHOP_ON } from './data/balance.js';
 
@@ -247,7 +248,7 @@ const pics = {};
 function picture(key, build, cam = [-1.2, 1.4, -2.4], look = [0, 0.45, 0]) {
   if (pics[key] !== undefined) return pics[key];
   try {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    const r = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(240, 200, false);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0, 0);

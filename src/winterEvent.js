@@ -244,6 +244,11 @@ body:has(#panel:not([hidden])) #winter-banner { visibility: hidden; }
 body.mobile #winter-banner { font-size: 10px; top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); } /* 手機：頂部太多嘢 → 放喺快捷欄上面 */
 @media (orientation: landscape) { body.mobile #winter-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); } }
 body.in-movie #winter-banner, body.in-rodeo #winter-banner, body.in-halloween #winter-banner { visibility: hidden; }
+/* 📱 Issue #30：手機唔用 drop-shadow 濾鏡同反光動畫（食記憶體），用 box-shadow 代替 */
+body.mobile .xm-door, body.mobile .xm-door.gold, body.mobile .xm-door.ready, body.mobile .xm-door.locked.gold { filter: none; }
+body.mobile .xm-door.gold .bx::after { animation: none; display: none; }
+body.mobile .xm-door.gold .bx, body.mobile .xm-door.ready .bx { box-shadow: 0 0 10px rgba(255,235,59,0.9), inset 0 -8px 0 rgba(0,0,0,0.22); }
+body.mobile .xm-door.ready .ld, body.mobile .xm-door.ready .bw { animation: none; }
 @media (max-width: 560px) { .xm-grid { gap: 6px 4px; } .xm-door .r { display: none; } .xm-door.ready .r, .xm-door.open .r { display: block; font-size: 8px; } .xm-door .tag { border-width: 1px; padding: 0 3px; } }
 `;
 
@@ -995,7 +1000,7 @@ export function createWinterEvent(ctx) {
       b.pts.geometry.attributes.position.needsUpdate = true;
       b.pts.material.opacity = Math.max(0, 1 - b.t / 1.4);
     }
-    P.bursts = P.bursts.filter((b) => (b.t < 1.4 ? true : (b.pts.removeFromParent(), b.pts.geometry.dispose(), false)));
+    P.bursts = P.bursts.filter((b) => (b.t < 1.4 ? true : (b.pts.removeFromParent(), b.pts.geometry.dispose(), b.pts.material.dispose(), false))); // Issue #30：物料都要收（以前每開一份禮物漏一個）
   }
 
   // ---- 🛷 Santa 休息位個牌（喺雪橇隔籬，向住 Hub 中間）----

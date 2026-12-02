@@ -119,6 +119,7 @@ import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Tra
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
 import { settingsHooks } from './statsPanel.js';
+import { setMainRenderer } from './thumbRenderer.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
@@ -133,6 +134,7 @@ import { createReaper } from './reaperBoss.js'; // 🐉 Pumpkin Reaper Dragon（
 startBoot(); // 第一次開網頁嘅載入畫面：JS 載完 → 換真動物知識；起好第一格畫面就淡出
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+setMainRenderer(renderer, { share: () => state.device === 'mobile' }); // 📱 Issue #30：手機影細相借用呢個 renderer（唔再開新 WebGL context → 開禮物唔會當機）
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // 之後畫質系統會再調
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;

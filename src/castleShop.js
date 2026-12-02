@@ -13,6 +13,7 @@
 //   const stall = buildCastleShopStall(parent, x, y, z, ry)           // 3D 攤位 → stall.update(t, quality)
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { state, save } from './state.js';
 import { extraPanels } from './hud.js';
 import { RANGER_SKINS } from './skins.js';
@@ -46,7 +47,7 @@ function renderPics(skins) {
   if (!need.length) return;
   let r = null;
   try {
-    r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(180, 210, false);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0, 0);

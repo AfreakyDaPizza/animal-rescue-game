@@ -14,6 +14,7 @@
 //   ql.interaction(pos) → { prompt, action } | null
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { ECHO_QUESTS } from './data/balance.js';
 import { questline, isQuestlineOpen, questlineLockText, questlineToday, questComplete, rewardList, msToMidnight } from './questline.js';
 import { HW_X, RUINS } from './halloweenShape.js';
@@ -164,7 +165,7 @@ let echoPic = null;
 function echoPicture() {
   if (echoPic !== null) return echoPic;
   try {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    const r = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(240, 200, false);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0, 0);

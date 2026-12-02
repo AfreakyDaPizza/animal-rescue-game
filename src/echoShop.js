@@ -13,6 +13,7 @@
 //   giveCandyCorn(n)                        // 測試用（window.game.candy）
 
 import * as THREE from 'three';
+import { makeThumbRenderer } from './thumbRenderer.js'; // 📱 Issue #30：手機唔再開新 WebGL context 影相
 import { state, save } from './state.js';
 import { ZOMBIE_CHEST_COST, ZOMBIE_CHEST_CANDY, ZOMBIE_CHEST_DROPS, rarityInfo } from './data/balance.js';
 import { findAnimal } from './data/animals.js';
@@ -468,7 +469,7 @@ let chestPic = null;
 function chestPicture() {
   if (chestPic) return chestPic;
   try {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    const r = makeThumbRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(240, 200, false);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0, 0);
