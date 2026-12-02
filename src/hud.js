@@ -220,7 +220,7 @@ export function popup(text) {
   const kind = /\$/.test(text) ? 'money' : /speed/i.test(text) ? 'speed' : /\bIQ\b/.test(text) ? 'iq' : '';
   el.className = `popup${/^\+/.test(text) ? ' gain' : ''}${kind ? ` ${kind}` : ''}`;
   el.textContent = text;
-  el.style.top = `${Math.min(4, $('popups').childElementCount) * 46}px`; // 🎮 HUD v2：同時有幾個就排落去，唔好疊埋一齊
+  el.style.top = `${Math.min(2, $('popups').childElementCount) * (document.body.classList.contains('mobile') ? 26 : 34)}px`; // 🎮 HUD v2：同時有幾個就排落去，唔好疊埋一齊（Issue #31：細啲、最多 3 行）
   $('popups').appendChild(el);
   setTimeout(() => el.remove(), 1200);
 }

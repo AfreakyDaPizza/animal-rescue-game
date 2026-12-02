@@ -135,7 +135,10 @@ export function updateEclipse(ec, dt, time, ctx) {
   }
   // 天上：跟住鏡頭；align 0 = 太陽月亮分開，1 = 啱啱好重疊
   ec.sky.visible = true;
-  eclipseSkyPos(ctx.camera, ec.sky.position);
+  // Issue #31：低畫質／手機嘅可視距離（camera.far）可以短過 300 米 → 日蝕畫唔到；放近啲、縮細（望落一樣大）
+  const dist = Math.min(SKY_DIST, (ctx.camera.far || 500) * 0.8);
+  ec.sky.position.copy(ctx.camera.position).addScaledVector(DIR, dist);
+  ec.sky.scale.setScalar(dist / SKY_DIST);
   ec.sky.lookAt(ctx.camera.position);
   const sep = (1 - ec.align) * 70;
   ec.sunBall.position.set(sep / 2, 0, 0);
@@ -213,6 +216,13 @@ export function applyEclipseSky(ec, scene, skyUniforms, hemi, sun) {
   scene.fog.color.copy(scene.background);
   skyUniforms.bottom.value.copy(scene.background);
   skyUniforms.top.value.lerp(ECL_TOP, k);
+  // Issue #31「fix it and the cutscene」：天空 shader 自己都有個太陽／月亮（另一個方向）→ 天上有兩個太陽，月亮遮唔住
+  // 日蝕期間：天空個太陽搬去日蝕嗰度、慢慢收埋（淨係得日蝕嗰個）
+  if (skyUniforms.sunDir) {
+    skyUniforms.sunDir.value.lerp(DIR, k).normalize();
+    skyUniforms.sunAmt.value *= 1 - k;
+    skyUniforms.moonAmt.value *= 1 - k;
+  }
   hemi.intensity *= 1 - 0.5 * k;
   sun.intensity *= 1 - 0.65 * k;
 }

@@ -479,3 +479,14 @@ body.mobile #zone-title span { font-size: clamp(30px, 9vmin, 48px); }
 @media (prefers-reduced-motion: reduce) {
   .st-delta { display: none; }
 }
+
+/* ---------------- 🧹 Issue #31（小朋友：「make the HUD more clean and organised… nothing covering the player screen」）----------------
+   彈出字、大字公告由畫面中間搬去頂部（天空嗰度），細啲；活動牌、🎄 牌、📢 Admin Abuse 計時喺右下角（adminAbuse.js #event-dock） */
+#popups { top: max(calc(env(safe-area-inset-top, 0px) + 150px), calc(var(--aa-bottom, 0px) + 46px)); } /* 📢 Admin Abuse 對白喺上面就推落啲 */
+.popup { font-size: 16px; padding: 4px 14px; }
+.popup.gain { font-size: 18px; padding: 4px 14px; }
+#announce { top: max(calc(env(safe-area-inset-top, 0px) + 96px), calc(var(--aa-bottom, 0px) + 6px)); font-size: clamp(16px, 1.7vw, 21px); padding: 5px 26px 6px; max-width: min(700px, calc(100vw - 32px)); }
+body.mobile #popups { top: max(calc(env(safe-area-inset-top, 0px) + 112px), calc(var(--aa-bottom, 0px) + 34px)); }
+body.mobile .popup { font-size: 12.5px; padding: 3px 10px; }
+body.mobile .popup.gain { font-size: 14px; }
+body.mobile #announce { top: max(calc(env(safe-area-inset-top, 0px) + 72px), calc(var(--aa-bottom, 0px) + 4px)); font-size: clamp(14px, 4vmin, 19px); padding: 5px 16px 6px; }

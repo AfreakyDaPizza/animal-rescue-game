@@ -6,7 +6,9 @@
 //   換另一個帳號：自己一份，照玩到（小朋友：「SEPERATE ACCOUNTS WORK」）
 // 控制面板 🎉 Events →「📢 Admin Abuse」：即刻開始（測試／Dec 15 嗰場）、跳前 1 分鐘、停、重設
 //
-// 劇本（SCRIPT）：at = 開始後幾多秒
+// 每場 Admin Abuse 有自己嘅劇本（小朋友：「EACH AA THERES A SCRIPT AND FUN EVENTS」）→ AA_SCRIPTS（日期 → 劇本）
+//   嗰個星期日有自己嘅劇本就用嗰份；冇就用最近嗰份（之前嘅）
+// 劇本：at = 開始後幾多秒
 //   say：Afreaky 講嘢（dur 秒）
 //   boost：{ kind, x } 由 at 開始 dur 秒（'rest' = 去到完場）；kind 見 aaBoost.js（同種嘅會相乘）
 //   spawn：出動物 { name, biome（地圖號碼）, size, muts, count, needSpeed }
@@ -24,7 +26,8 @@ const AF = 'Afreaky';
 // 地圖號碼（data/biomeList.js）
 const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, KINGDOM = 6;
 
-export const SCRIPT = [
+// 🎄 2026-12-06（星期日）：第一場 Admin Abuse（Issue #31）
+const AA_DEC_6 = [
   { at: 0, say: 'Welcome to our first ADMIN ABUSE!!!', dur: 3 },
   { at: 3, say: "Let's get started with some animal luck and some events.", dur: 2 },
   { at: 5, boost: { kind: 'luck', x: 2 }, dur: 120 },
@@ -82,7 +85,17 @@ export const SCRIPT = [
   { at: 1396, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
   { at: 1396, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 10 } },
 ];
-SCRIPT.forEach((s, i) => (s.i = i));
+export const AA_SCRIPTS = {
+  '2026-12-06': AA_DEC_6,
+};
+for (const steps of Object.values(AA_SCRIPTS)) steps.forEach((s, i) => (s.i = i));
+// 揀劇本：嗰日有就用嗰日，冇就用最近（之前）嗰份，再冇就第一份
+export function scriptFor(date) {
+  const dates = Object.keys(AA_SCRIPTS).sort();
+  const pick = dates.filter((d) => d <= date).pop() || dates[0];
+  return AA_SCRIPTS[pick];
+}
+export const SCRIPT = AA_DEC_6; // 舊名（其他檔案用）
 
 const BOOST_LABEL = {
   luck: (x) => `🍀 ${x}x Animal Luck`,
@@ -104,6 +117,7 @@ export function createAdminAbuse(ctx) {
   let joinedAt = 0;
   let resumed = false;
 
+  const steps = () => scriptFor(state.aa?.date || dayKey());
   const run = () => state.aa && state.aa.start && (now() - state.aa.start) / 1000 < AA_LENGTH ? state.aa : null;
   const elapsed = () => (run() ? (now() - state.aa.start) / 1000 : -1);
 
@@ -164,6 +178,10 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     el.innerHTML = `<span class="aa-who">${AF}:</span><span></span>`;
     el.lastChild.textContent = text;
     sayBox.prepend(el);
+    // 🧹 最多同時 2 句（舊嗰句即刻收），唔好遮住畫面
+    const old = [...sayBox.querySelectorAll('.aa-line')].slice(2);
+    old.forEach((x) => x.remove());
+    lines = lines.filter((l) => !old.includes(l.el));
     lines.push({ el, until: now() + Math.max(2, dur) * 1000 + 1500 }); // 多 1.5 秒睇得切
     ctx.play?.('ding');
   }
@@ -173,6 +191,9 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     el.textContent = text;
     sayBox.appendChild(el);
     lines.push({ el, until: now() + 6000 });
+    const old = [...sayBox.querySelectorAll('.aa-spawn')].slice(0, -3); // 最多 3 行
+    old.forEach((x) => x.remove());
+    lines = lines.filter((l) => !old.includes(l.el));
   }
 
   const fmt = (sec) => {
@@ -187,7 +208,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
       return;
     }
     const rows = [];
-    for (const s of SCRIPT) {
+    for (const s of steps()) {
       if ((!s.boost && !(s.act && s.dur)) || t < s.at || t >= endOf(s)) continue;
       if (s.act && ctx.handlers?.[s.act] == null) continue; // 未整好嘅活動唔顯示
       const label = s.boost ? BOOST_LABEL[s.boost.kind](s.boost.x) : s.label;
@@ -205,7 +226,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
   function applyMult(t) {
     for (const k in aaMult) aaMult[k] = 1;
     if (t < 0) return;
-    for (const s of SCRIPT) if (s.boost && t >= s.at && t < endOf(s)) aaMult[s.boost.kind] *= s.boost.x;
+    for (const s of steps()) if (s.boost && t >= s.at && t < endOf(s)) aaMult[s.boost.kind] *= s.boost.x;
   }
 
   // ---------- 做一個 step ----------
@@ -233,15 +254,22 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
   }
 
   function start(key = dayKey()) {
-    state.aa = { key, start: now() };
+    state.aa = { key, date: dayKey(), start: now() };
     save();
     fired = new Set();
     resumed = true;
     ctx.onStart?.();
   }
 
+  let lastBottom = -1;
   function update() {
     grabWinter();
+    // 公告／彈出字要喺對白下面（hud.css 用 --aa-bottom）
+    const bottom = sayBox.childElementCount ? Math.round(sayBox.getBoundingClientRect().bottom) : 0;
+    if (bottom !== lastBottom) {
+      lastBottom = bottom;
+      document.documentElement.style.setProperty('--aa-bottom', `${bottom}px`);
+    }
     // 舊對白：過咗時間就收
     if (lines.length) {
       const t = now();
@@ -261,7 +289,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     // reload 之後第一格：之前做過嘅 step 用「resume」模式補返（動物再出、活動接返；對白唔再講）
     const first = !resumed;
     resumed = true;
-    for (const s of SCRIPT) {
+    for (const s of steps()) {
       if (fired.has(s.i) || t < s.at) continue;
       if (s.act && ctx.handlers?.[s.act] && ctx.handlers[s.act].ready && !ctx.handlers[s.act].ready()) continue; // 等得閒先開（例如 Boss）
       fired.add(s.i);
