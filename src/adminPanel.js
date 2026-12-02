@@ -25,7 +25,7 @@ import { RANGER_SKINS, PET_SKINS } from './skins.js';
 import { setBossSkinAll } from './cowboyBossSkin.js'; // 🎅 Santa／🤠 Cowboy／☄️／😈 全部一個 function 換
 import { TRAILS } from './data/luck.js'; // 🌈 Luck Trails（Issue #25：加咗 🍭 Candy Cane Trail）
 import { toolFlags, renderHotbar } from './hud.js';
-import { adminUnlocked, unlockAdmin, checkPassword, gateHtml } from './adminGate.js'; // 🔐 Issue #14 密碼
+import { adminUnlocked, unlockAdmin, checkPassword, gateHtml, lockedHtml, gateWhere } from './adminGate.js'; // 🔐 Issue #14 密碼
 
 const $ = (id) => document.getElementById(id);
 const fmt = short; // K／M／B／T（src/format.js）
@@ -412,11 +412,23 @@ function cutscenesHtml() {
   'Replay an announcement cutscene. ✔ = this player saw it already. Christmas ones need the Winter Event ON.');
 }
 
+// ---------- 📢 Admin Abuse（Issue #31，src/adminAbuse.js）----------
+function aaHtml() {
+  const a = adminExtras.aa;
+  if (!a) return '';
+  const st = a.status();
+  const now = st.active ? `RUNNING · ${Math.floor(st.elapsed / 60)}:${String(st.elapsed % 60).padStart(2, '0')} / 30:00` : st.key ? `done (${st.key})` : 'not played yet';
+  return section('📢 Admin Abuse', `<p>Now: <b>${now}</b></p>
+    <div class="pet-actions admin-wrap"><button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60">⏩ +1 min</button><button data-admin="aa" data-v="skip300">⏩ +5 min</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button></div>`,
+  'It starts by itself every Sunday the first time you join (once per account). Use this for the Dec 15 one or to test.');
+}
+
 // ---------- 🎉 Events ----------
 function eventsHtml() {
   const biomes = BIOMES.map((b, i) => [i, b.name]);
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
+    ${aaHtml()}
     ${cutscenesHtml()}
     ${winterHtml()}
     ${seasonHtml()}
@@ -454,6 +466,7 @@ function safetyHtml() {
 export function adminHtml() {
   if (!actions) return '';
   if (!adminUnlocked()) {
+    if (!gateWhere.inChamber()) return `<div class="admin admin-locked">${lockedHtml()}</div>`; // 📢 Issue #31：要喺 ❄️ 冰洞先打得密碼
     setTimeout(() => $('admin-pass')?.focus(), 30); // 一打開就可以打字
     return `<div class="admin admin-locked">${gateHtml()}</div>`;
   }
@@ -547,6 +560,7 @@ $('panel-body').addEventListener('click', (e) => {
       }
       location.reload();
       return;
+    case 'aa': adminExtras.aa?.admin(d.v); if (d.v === 'start') return; break; // 📢 Issue #31
     case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬
     case 'cineReset': adminExtras.cutscenes?.reset(); break;
     case 'wparade': adminExtras.winter?.parade(); return;

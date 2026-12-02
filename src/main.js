@@ -11,7 +11,7 @@ import { createAmbience, updateAmbience, setAmbienceQuality } from './ambience.j
 import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世動畫（一次）
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
-import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER } from './world.js';
+import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
 import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
@@ -35,8 +35,9 @@ import { initSideBoxes, toggleSideBox, updateSideBoxes, sideBoxOpen } from './si
 import { state, save, SAVE_KEY } from './state.js';
 import { account, uploadSave } from './account.js';
 import './saveToast.js'; // 💾 「Saved!」提示
-import { setAdminActions } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
-import { adminUnlocked } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
+import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
+import { adminUnlocked, gateWhere } from './adminGate.js';
+import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse // 🔐 打啱過密碼先有手機 🛠️ 掣
 import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
@@ -1188,6 +1189,7 @@ function currentInteraction() {
   const w = nearestAnimal(rescue);
   if (w) {
     if (rescue.carrying) return { prompt: '🙌 Your hands are full - take your animal to the Hub first' };
+    if (w.needSpeed && state.speed < w.needSpeed) return { prompt: `🤡 You need ${short(w.needSpeed)} Speed to borrow this ${w.animal.name}!` }; // 📢 Admin Abuse 嘅「troll」
     return { prompt: `<kbd>E</kbd> Borrow ${w.animal.name} (${formatKg(w.kg)})`, action: () => borrowAnimal(w) };
   }
   const skinAct = cowboyBossSkins.interaction(pos, rescue.carrying) || demonicBossSkins.interaction(pos, rescue.carrying) || bossSkins.interaction(pos, rescue.carrying); // 🦹 Boss 隔籬：換隕石／惡魔皮膚
@@ -2161,6 +2163,45 @@ const cutscenes = createCutscenes({
   resume,
 });
 
+// 📢 ADMIN ABUSE（Issue #31）：逢星期日 30 分鐘預先錄好嘅活動（src/adminAbuse.js）
+const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
+const aa = createAdminAbuse({
+  play,
+  isCalm: () => !!state.tutorialDone && !movie.active && !intro.active && startScreen.hidden && !loading.active && !document.getElementById('device-chooser') && !endingRunning && !cutscenes.running,
+  spawn: (sp, seed) => {
+    const animal = findAnimal(sp.name);
+    if (!animal) return null; // 未整好嘅寵物（之後加）
+    const w = spawnAnimal(rescue, sp.biome, animal, null, null, { seed, sizeMul: sp.size && sp.size !== 1 ? sp.size : null, extra: true });
+    if (!w) return null; // 救咗喇
+    for (const m of sp.muts || []) {
+      if (!mutationInfo(m)) continue;
+      w.mutation = addMutation(w, m);
+      addFireAura(w.model, m);
+    }
+    if (sp.needSpeed) w.needSpeed = sp.needSpeed;
+    return w;
+  },
+  spawnText: (sp, n) => `✨ ${n > 1 ? `${n}x ` : ''}${sp.size > 1 ? 'HUGE ' : sp.size < 1 ? 'TINY ' : ''}${(sp.muts || []).map((m) => mutationInfo(m)?.name).filter(Boolean).map((x) => `${x} `).join('')}${sp.name} spawned in ${aaBiomeName(sp.biome)}!`,
+  handlers: {
+    parade: (s, { left }) => winter.parade?.startIn?.(-(s.dur - left)),
+    train: () => adminExtras.winter?.train?.(),
+    eclipse: (s) => forceEvent('eclipse', AA_LENGTH - s.at, state.aa.start + s.at * 1000),
+  },
+});
+adminExtras.aa = {
+  status: () => aa.status(),
+  admin: (v) => {
+    if (v === 'start') {
+      togglePanel('admin');
+      aa.start();
+    } else if (v === 'skip60') aa.skip(60);
+    else if (v === 'skip300') aa.skip(300);
+    else if (v === 'stop') aa.stop();
+    else if (v === 'reset') aa.reset();
+  },
+};
+gateWhere.inChamber = () => !!state.tundraTunnelOpen && inTundraChamber(camera.position.x, camera.position.z) && player.feetY > KINGDOM_Y - 3; // 🔐 Issue #31：要喺 ❄️ 冰洞先打得密碼
+
 // 👔 Owner 幫手（Issue #27）：自動收 Happy Machine 嘅寵物（每次之後瞓 1 分鐘）+ 撳 E 聽升級建議
 const ownerHelper = createOwnerHelper({
   scene, hub, owner: park.owner, play, popup,
@@ -2349,6 +2390,7 @@ renderer.setAnimationLoop((timestamp) => {
     updateBossSigns(state.speed, state.iq);
     dayNight.forceDusk = location === BIOMES[3].name; // Issue #2：Arctic Meltdown 永遠係黃昏天（夜晚照樣入夜）
     updateDayNight(dayNight, dt);
+    aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2584,6 +2626,7 @@ function giveTame() {
   popup('🤠 Got every Special\'s Stall item!');
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
+if (import.meta.env.DEV) window.game.aa = aa; // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

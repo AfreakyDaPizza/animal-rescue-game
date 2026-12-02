@@ -4,8 +4,12 @@
 // 解鎖記兩個位：state.adminUnlocked（跟存檔、雲端）+ localStorage 旗（還原舊存檔之後都仲記得）
 import { state, save } from './state.js';
 
-const PASS_HASH = 'c77eff1e419861abca680fab8f5a3f3973070000ba78a41d1fd23cbc05543cb1';
-const FLAG_KEY = 'animal-rescue-admin-unlocked';
+// 📢 Issue #31（2026-12-02）：小朋友換咗新密碼 + 「reset the whole thing」→ 新嘅解鎖記錄（舊嘅 adminUnlocked／舊旗唔再計，人人要重新打）
+// 而且要搵到 ❄️ 冰洞（雪原秘密冰隧道盡頭嘅 Fusion 大洞）先會出密碼畫面（gateWhere.inChamber 由 main.js 設定）
+const PASS_HASH = '877a819b49d0dde80924127e9f5376634874124f92d03b77171d91d332ae8635';
+const FLAG_KEY = 'animal-rescue-admin-unlocked-v2';
+const STATE_KEY = 'adminUnlocked2';
+export const gateWhere = { inChamber: () => false };
 
 // ---------- SHA-256（純 JavaScript，同步）----------
 const K = [];
@@ -59,10 +63,10 @@ export const checkPassword = (text) => {
 
 // 解鎖咗未：localStorage 有旗但存檔冇（例如還原咗舊存檔）→ 補返落存檔
 export function adminUnlocked() {
-  if (state.adminUnlocked) return true;
+  if (state[STATE_KEY]) return true;
   try {
     if (localStorage.getItem(FLAG_KEY) === '1') {
-      state.adminUnlocked = true;
+      state[STATE_KEY] = true;
       save();
       return true;
     }
@@ -73,13 +77,23 @@ export function adminUnlocked() {
 }
 
 export function unlockAdmin() {
-  state.adminUnlocked = true;
+  state[STATE_KEY] = true;
   save();
   try {
     localStorage.setItem(FLAG_KEY, '1');
   } catch {
     // 存唔到旗都算，存檔已經記住
   }
+}
+
+// 未解鎖又唔喺冰洞：鎖住（唔出密碼格）
+export function lockedHtml() {
+  return `<div class="admin-gate">
+    <div class="gate-ring"><span>🔒</span></div>
+    <p class="gate-kicker">RANGER HQ // SECURE TERMINAL</p>
+    <h3 class="gate-title">TERMINAL LOCKED</h3>
+    <p class="gate-msg" role="status">This terminal can't be opened from here. Find the secret place to type the code.</p>
+  </div>`;
 }
 
 // 密碼畫面（喺面板入面畫）；denied = 啱啱打錯

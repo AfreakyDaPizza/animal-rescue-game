@@ -8,7 +8,7 @@ import { account, uploadSave } from './account.js';
 
 export async function resetProgress() {
   backupNow('Before Reset Progress');
-  if (!wipeSave({ device: state.device || null })) return false;
+  if (!wipeSave({ device: state.device || null, aa: state.aa || null })) return false; // 📢 Issue #31：Reset 唔可以再玩多次 Admin Abuse
   if (account.enabled && account.user) {
     try {
       await Promise.race([uploadSave(true), new Promise((ok) => setTimeout(ok, 6000))]);

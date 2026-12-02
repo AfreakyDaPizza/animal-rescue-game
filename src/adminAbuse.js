@@ -1,0 +1,303 @@
+// 📢 ADMIN ABUSE（Issue #31，小朋友 2026-12-02）
+// 逢星期日（本地時間）第一次入遊戲（冇短片播緊、得閒）就開始一場 30 分鐘、預先錄好嘅 Admin Abuse：
+//   Afreaky 講嘢（喺日夜時間下面，有聲）、開活動／Boost（全部疊埋）、出指定動物（細細行字話你知喺邊）
+// 冇伺服器：每個存檔（帳號）自己計時間 —— state.aa = { key: 嗰日, start: 開始時間（毫秒）}
+//   中途 reload：照計返由 start 起過咗幾耐，繼續玩；完咗再 reload 都唔會再嚟（同一日、同一個存檔）
+//   換另一個帳號：自己一份，照玩到（小朋友：「SEPERATE ACCOUNTS WORK」）
+// 控制面板 🎉 Events →「📢 Admin Abuse」：即刻開始（測試／Dec 15 嗰場）、跳前 1 分鐘、停、重設
+//
+// 劇本（SCRIPT）：at = 開始後幾多秒
+//   say：Afreaky 講嘢（dur 秒）
+//   boost：{ kind, x } 由 at 開始 dur 秒（'rest' = 去到完場）；kind 見 aaBoost.js（同種嘅會相乘）
+//   spawn：出動物 { name, biome（地圖號碼）, size, muts, count, needSpeed }
+//   act：其他活動（parade／train／eclipse／cosmic／blossom／boss…），main.js 俾 handlers；未有 handler 嘅就跳過
+// 測試：game.aa.start()、game.aa.skip(秒)、game.aa.stop()、game.aa.reset()、game.aa.status()
+
+import { state, save } from './state.js';
+import { aaMult } from './aaBoost.js';
+
+export const AA_LENGTH = 30 * 60; // 30 分鐘
+export const AA_DAY = 0; // 0 = 星期日（小朋友：「EVERY SUNDAY」）
+const REST = 'rest';
+const AF = 'Afreaky';
+
+// 地圖號碼（data/biomeList.js）
+const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, KINGDOM = 6;
+
+export const SCRIPT = [
+  { at: 0, say: 'Welcome to our first ADMIN ABUSE!!!', dur: 3 },
+  { at: 3, say: "Let's get started with some animal luck and some events.", dur: 2 },
+  { at: 5, boost: { kind: 'luck', x: 2 }, dur: 120 },
+  { at: 5, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
+  { at: 5, boost: { kind: 'machine', x: 3 }, dur: 11 },
+  { at: 5, boost: { kind: 'size', x: 2 }, dur: 120 },
+  { at: 5, say: 'There you go!', dur: 2 },
+  { at: 7, say: 'Hmm what should I spawn?', dur: 3 },
+  { at: 10, spawn: { name: 'Royal Skywhale', biome: KINGDOM } },
+  { at: 10, spawn: { name: 'Octophant', biome: KINGDOM, count: 2 } },
+  { at: 10, spawn: { name: 'Okapi', biome: FOREST, size: 3 } },
+  { at: 13, say: "Lol it's so BIG, hmm lemme give you some speed boost and some MORE SPAWNS!", dur: 3 },
+  { at: 16, boost: { kind: 'machine', x: 10 }, dur: 300 }, // 3x 停 → 10x 5 分鐘
+  { at: 19, spawn: { name: 'Sumatran Tiger', biome: SMUGGLERS, muts: ['spectral', 'phantom', 'present'] } },
+  { at: 20, spawn: { name: "Spix's Macaw", biome: BIRD, size: 3 } },
+  { at: 21, spawn: { name: 'BloodBloom', biome: FOREST } },
+  { at: 21, say: 'WOAH! Get THAT BLOODBLOOM', dur: 3 },
+  { at: 125, boost: { kind: 'treadmill', x: 3 }, dur: 600 }, // 2x 運氣完咗之後
+  { at: 125, boost: { kind: 'speed', x: 1.5 }, dur: 600 }, // 2x 巨型完咗之後
+  { at: 125, boost: { kind: 'luck', x: 5 }, dur: 300 },
+  { at: 245, boost: { kind: 'size', x: 3 }, dur: 180 }, // 2 分鐘之後 3x 巨型
+  { at: 425, act: 'train', dur: 600, label: '🚂 Holly Train' }, // 3x 巨型之後
+  { at: 425, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
+  { at: 425, say: 'Yoooo NEW WEATHER!!!', dur: 2 },
+  { at: 725, act: 'blossom', dur: 300, label: '🌸 Blossom Weather' },
+  { at: 725, say: 'Run over the Sakura trees TO GET A ROYAL CHEST!', dur: 4 },
+  { at: 730, spawn: { name: 'Glaciernorath', biome: FOREST, size: 3, muts: ['astral', 'spectral', 'frozen', 'cosmic'], needSpeed: 100e9 } },
+  { at: 730, say: "HAHA it's a troll... Chill OUT dude!", dur: 5 },
+  { at: 735, say: "You'll need 100B speed to get that.", dur: 3 },
+  { at: 738, say: 'After this there will be a new event for 10 minutes!', dur: 5 },
+  { at: 744, act: 'boss', dur: 600, label: '☃️ Evil Snowman' },
+  { at: 1345, say: 'Phew that was close!', dur: 3 },
+  { at: 1348, say: "If you didn't defeat it in time, you won't get the pet 😢 ...", dur: 3 },
+  { at: 1351, act: 'cosmic', dur: REST, label: '🌌 Cosmic Weather' },
+  { at: 1351, boost: { kind: 'treadmill', x: 5 }, dur: REST },
+  { at: 1351, boost: { kind: 'table', x: 5 }, dur: REST },
+  { at: 1351, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
+  { at: 1351, spawn: { name: 'Cheetah', biome: BIRD, size: 3, limited: true } },
+  { at: 1351, say: 'GO GET THAT LIMITED!!!', dur: 3 },
+  { at: 1356, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1356, act: 'blossom', dur: REST, label: '🌸 Blossom Weather' },
+  { at: 1356, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1356, act: 'train', dur: 600, label: '🚂 Holly Train' },
+  { at: 1356, boost: { kind: 'machine', x: 100 }, dur: REST },
+  { at: 1360, act: 'present', label: '🎁 Giant Present' },
+  { at: 1360, say: 'GUYS get that present.. Anyways let me give you a surprise...', dur: 5 },
+  { at: 1366, act: 'superSanta', dur: 300, label: '🌸 Super Santa' },
+  { at: 1366, spawn: { name: 'Christmas Bros', biome: SMUGGLERS } },
+  { at: 1380, say: "Well AA's almost ending.. check the Christmas event area to see what I added!!!", dur: 5 },
+  { at: 1386, say: 'Well guys enjoy the last bit of the event BYE!', dur: 5 },
+  { at: 1386, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1392, say: 'Oh yeah btw the ranger gym is closed for another thing coming soon', dur: 3 },
+  { at: 1396, spawn: { name: 'Kitsune Of Runes', biome: FOREST } },
+  { at: 1396, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
+  { at: 1396, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
+  { at: 1396, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 10 } },
+];
+SCRIPT.forEach((s, i) => (s.i = i));
+
+const BOOST_LABEL = {
+  luck: (x) => `🍀 ${x}x Animal Luck`,
+  size: (x) => `🦣 ${x}x Giant Pets`,
+  machine: (x) => `⚙️ ${x}x Happy Machine`,
+  money: (x) => `💰 ${x}x Money`,
+  treadmill: (x) => `🏃 ${x}x Treadmill`,
+  table: (x) => `📚 ${x}x Student Table`,
+  speed: (x) => `⚡ ${x}x Speed`,
+};
+const endOf = (s) => Math.min(AA_LENGTH, s.dur === REST ? AA_LENGTH : s.at + (s.dur || 0)); // 最多去到完場
+
+const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD（本地）
+
+// ctx：{ play, isCalm(), spawn(step, n), handlers: { act: (step, { resume }) => … }, popup }
+export function createAdminAbuse(ctx) {
+  const now = () => Date.now();
+  let fired = new Set(); // 呢次載入已經做咗嘅 step
+  let joinedAt = 0;
+  let resumed = false;
+
+  const run = () => state.aa && state.aa.start && (now() - state.aa.start) / 1000 < AA_LENGTH ? state.aa : null;
+  const elapsed = () => (run() ? (now() - state.aa.start) / 1000 : -1);
+
+  // ---------- HUD ----------
+  const css = document.createElement('style');
+  css.textContent = `
+#aa-say { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 12; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(560px, 92vw); }
+#aa-say .aa-line { display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; border-radius: 14px; font: 700 15px/1.3 Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif; color: #fff;
+  background: linear-gradient(180deg, rgba(49,27,146,0.92), rgba(26,35,126,0.88)); border: 2px solid #ffd740; box-shadow: 0 4px 16px rgba(0,0,0,0.35), 0 0 16px rgba(255,215,64,0.35); text-shadow: 0 1px 2px #000; animation: aa-pop 0.35s cubic-bezier(.2,1.6,.4,1); }
+#aa-say .aa-who { color: #ffd740; font-weight: 800; white-space: nowrap; }
+#aa-say .aa-who::before { content: '📢 '; }
+#aa-say .aa-spawn { padding: 2px 10px; border-radius: 999px; font: 600 12px/1.3 Fredoka, system-ui, sans-serif; color: #e1f5fe; background: rgba(13,27,62,0.72); border: 1px solid rgba(128,216,255,0.5); animation: aa-pop 0.3s ease-out; }
+@keyframes aa-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#event-dock { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; max-width: 270px; }
+#aa-dock { min-width: 210px; padding: 8px 10px; border-radius: 14px; font: 600 12.5px/1.35 Fredoka, system-ui, sans-serif; color: #e3f2fd;
+  background: linear-gradient(180deg, rgba(20,30,70,0.86), rgba(12,20,50,0.82)); border: 1.5px solid rgba(255,215,64,0.7); box-shadow: 0 4px 14px rgba(0,0,0,0.3); backdrop-filter: blur(6px); }
+#aa-dock .aa-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; color: #ffd740; font-size: 13.5px; margin-bottom: 3px; }
+#aa-dock .aa-row { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+#aa-dock .aa-row b { font-variant-numeric: tabular-nums; color: #fff59d; font-weight: 700; }
+body.mobile #event-dock { right: calc(8px + env(safe-area-inset-right, 0px)); top: calc(104px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: 34vw; gap: 4px; }
+body.mobile #aa-dock { min-width: 0; font-size: 10px; padding: 4px 7px; border-radius: 10px; }
+body.mobile #aa-dock .aa-head { font-size: 11px; margin-bottom: 1px; }
+body.mobile #aa-say { top: calc(46px + env(safe-area-inset-top, 0px)); max-width: 52vw; gap: 3px; }
+body.mobile #aa-say .aa-line { font-size: 11.5px; padding: 3px 9px; border-radius: 10px; }
+body.mobile #aa-say .aa-spawn { font-size: 10px; padding: 1px 8px; }
+body.in-rodeo #event-dock, body.in-rodeo #aa-say .aa-spawn { display: none; }
+/* 隨機活動牌 + 🎄 Winter 細牌：由頂部中間搬落右下角（唔遮住角色） */
+html body #event-dock #event-banner { position: static !important; inset: auto !important; transform: none !important; max-width: 270px !important; margin: 0; padding: 5px 12px; border-radius: 12px; font-size: 12px; line-height: 1.3; text-align: right; white-space: normal; }
+html body #event-dock #event-banner.live { padding: 6px 12px; font-size: 12px; }
+html body #event-dock #winter-banner { position: static !important; inset: auto !important; transform: none !important; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+html body.mobile #event-dock #event-banner { max-width: 46vw !important; font-size: 10.5px; padding: 3px 8px; }
+html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; font-size: 10px; }
+`;
+  document.head.appendChild(css);
+  const sayBox = document.createElement('div');
+  sayBox.id = 'aa-say';
+  document.body.appendChild(sayBox);
+  // 📍 右下角：活動計時（Issue #31：「THE EVENTS … WILL BE ANOTHER PLACE」→ 隨機活動牌都搬埋落嚟）
+  const dock = document.createElement('div');
+  dock.id = 'event-dock';
+  const aaDock = document.createElement('div');
+  aaDock.id = 'aa-dock';
+  aaDock.hidden = true;
+  dock.appendChild(aaDock);
+  const banner = document.getElementById('event-banner');
+  if (banner) dock.appendChild(banner);
+  document.body.appendChild(dock);
+  const grabWinter = () => {
+    const wb = document.getElementById('winter-banner');
+    if (wb && wb.parentNode !== dock) dock.appendChild(wb);
+  };
+  grabWinter();
+
+  let lines = []; // { el, until }
+  function say(text, dur = 3) {
+    const el = document.createElement('div');
+    el.className = 'aa-line';
+    el.innerHTML = `<span class="aa-who">${AF}:</span><span></span>`;
+    el.lastChild.textContent = text;
+    sayBox.prepend(el);
+    lines.push({ el, until: now() + Math.max(2, dur) * 1000 + 1500 }); // 多 1.5 秒睇得切
+    ctx.play?.('ding');
+  }
+  function note(text) {
+    const el = document.createElement('div');
+    el.className = 'aa-spawn';
+    el.textContent = text;
+    sayBox.appendChild(el);
+    lines.push({ el, until: now() + 6000 });
+  }
+
+  const fmt = (sec) => {
+    const s = Math.max(0, Math.ceil(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  let lastDock = '';
+  function renderDock(t) {
+    if (t < 0) {
+      if (!aaDock.hidden) aaDock.hidden = true;
+      lastDock = '';
+      return;
+    }
+    const rows = [];
+    for (const s of SCRIPT) {
+      if ((!s.boost && !(s.act && s.dur)) || t < s.at || t >= endOf(s)) continue;
+      if (s.act && ctx.handlers?.[s.act] == null) continue; // 未整好嘅活動唔顯示
+      const label = s.boost ? BOOST_LABEL[s.boost.kind](s.boost.x) : s.label;
+      rows.push(`<div class="aa-row"><span>${label}</span><b>${fmt(endOf(s) - t)}</b></div>`);
+    }
+    const html = `<div class="aa-head"><span>📢 ADMIN ABUSE</span><span>${fmt(AA_LENGTH - t)}</span></div><div class="aa-rows">${rows.join('')}</div>`;
+    if (html !== lastDock) {
+      aaDock.innerHTML = html;
+      lastDock = html;
+    }
+    aaDock.hidden = false;
+  }
+
+  // ---------- 加成（每格由劇本計返，reload 都啱）----------
+  function applyMult(t) {
+    for (const k in aaMult) aaMult[k] = 1;
+    if (t < 0) return;
+    for (const s of SCRIPT) if (s.boost && t >= s.at && t < endOf(s)) aaMult[s.boost.kind] *= s.boost.x;
+  }
+
+  // ---------- 做一個 step ----------
+  function doStep(s, resume) {
+    if (s.say) {
+      if (!resume) say(s.say, s.dur);
+      return;
+    }
+    if (s.spawn) {
+      const n = s.spawn.count || 1;
+      const got = [];
+      for (let k = 0; k < n; k++) {
+        const w = ctx.spawn?.(s.spawn, `aa-${state.aa.key}-${s.i}-${k}`);
+        if (w) got.push(w);
+      }
+      if (got.length && !resume) note(ctx.spawnText?.(s.spawn, got.length) || `✨ ${s.spawn.name} spawned!`);
+      return;
+    }
+    if (s.act) {
+      const h = ctx.handlers?.[s.act];
+      if (!h) return;
+      const left = endOf(s) - elapsed();
+      h(s, { resume, left, end: state.aa.start + endOf(s) * 1000 });
+    }
+  }
+
+  function start(key = dayKey()) {
+    state.aa = { key, start: now() };
+    save();
+    fired = new Set();
+    resumed = true;
+    ctx.onStart?.();
+  }
+
+  function update() {
+    grabWinter();
+    // 舊對白：過咗時間就收
+    if (lines.length) {
+      const t = now();
+      lines = lines.filter((l) => (l.until > t ? true : (l.el.remove(), false)));
+    }
+    // 開場：星期日、今日未玩過、得閒（冇短片）、入咗遊戲最少 4 秒
+    const today = dayKey();
+    if (!run() && new Date().getDay() === AA_DAY && state.aa?.key !== today && ctx.isCalm?.()) {
+      joinedAt ||= now();
+      if (now() - joinedAt > 4000) start(today);
+    } else if (!ctx.isCalm?.()) joinedAt = 0;
+
+    const t = elapsed();
+    applyMult(t);
+    renderDock(t);
+    if (t < 0) return;
+    // reload 之後第一格：之前做過嘅 step 用「resume」模式補返（動物再出、活動接返；對白唔再講）
+    const first = !resumed;
+    resumed = true;
+    for (const s of SCRIPT) {
+      if (fired.has(s.i) || t < s.at) continue;
+      if (s.act && ctx.handlers?.[s.act] && ctx.handlers[s.act].ready && !ctx.handlers[s.act].ready()) continue; // 等得閒先開（例如 Boss）
+      fired.add(s.i);
+      const late = t - s.at > 5; // 錯過咗（reload／暫停）
+      if (s.say && late) continue;
+      if (s.act && s.dur && endOf(s) <= t) continue; // 已經完咗
+      doStep(s, first || late);
+    }
+  }
+
+  const api = {
+    update,
+    get active() { return !!run(); },
+    elapsed,
+    start: () => start(`admin-${dayKey()}-${now()}`),
+    skip: (sec = 60) => {
+      if (!run()) return;
+      state.aa.start -= sec * 1000;
+      save();
+    },
+    stop: () => {
+      if (!state.aa) return;
+      state.aa.start = now() - AA_LENGTH * 1000 - 1;
+      save();
+      applyMult(-1);
+      renderDock(-1);
+    },
+    reset: () => {
+      state.aa = null;
+      save();
+      applyMult(-1);
+      renderDock(-1);
+    },
+    status: () => ({ active: !!run(), elapsed: Math.round(elapsed()), key: state.aa?.key ?? null, mult: { ...aaMult } }),
+    say,
+    note,
+  };
+  return api;
+}

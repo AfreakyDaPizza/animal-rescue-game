@@ -2,6 +2,7 @@
 // 每次揀邊個活動係「固定隨機」：同一個時段，邊部電腦玩都係同一個活動
 
 import { METEOR_OPEN_DATE, METEOR_EVENT_ON } from './data/balance.js';
+import { aaMult } from './aaBoost.js';
 const SLOT_MS = 15 * 60 * 1000;
 
 export const EVENTS = [
@@ -24,8 +25,10 @@ export const boost = { size: 1, money: 1, train: 1, bossSpeed: 1, machine: 1, ec
 
 // 測試用：game.forceEvent('frenzy') 即刻開始一個活動
 let forced = null;
-export function forceEvent(id) {
-  forced = { ev: EVENTS.find((e) => e.id === id), start: Date.now() };
+// 📢 Admin Abuse（Issue #31）：可以指定幾耐（秒）同由幾時開始（毫秒）
+export function forceEvent(id, duration = null, start = Date.now()) {
+  const ev = EVENTS.find((e) => e.id === id);
+  forced = { ev: duration ? { ...ev, duration } : ev, start };
 }
 
 // ☄️ METEORIC：另外擲一次「固定隨機」骰仔（18%，上一格係 METEORIC 就唔會再嚟）→ 實際大約 15%（每 6–7 個時段一次）
@@ -87,6 +90,10 @@ export function updateEvents() {
   boost.machine = s.active && s.ev.id === 'eclipse' ? 20 : 1; // Eclipse：繁殖機 ×20
   boost.eclipse = s.active && s.ev.id === 'eclipse';
   boost.meteor = s.active && s.ev.id === 'meteor'; // ☄️ METEORIC（meteorEvent.js）
+  // 📢 Admin Abuse（Issue #31）：同上面嘅活動疊埋（相乘）
+  boost.size *= aaMult.size;
+  boost.money *= aaMult.money;
+  boost.machine *= aaMult.machine;
   if (s.active && s.ev.id === 'giant' && !out.started) {
     const tick = Math.floor(s.into / 30);
     if (tick !== lastTick) {
