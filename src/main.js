@@ -38,7 +38,9 @@ import './saveToast.js'; // 💾 「Saved!」提示
 import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
 import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
 import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
-import { createAaWorld } from './aaWorld.js'; // 📢 Admin Abuse 天氣 + 地上嘅禮物
+import { createAaWorld } from './aaWorld.js';
+import { createSnowBoss } from './snowBoss.js'; // ☃️ Admin Abuse Evil Snowman
+import { SNOW_ARENA_NAME } from './snowArenaShape.js'; // 📢 Admin Abuse 天氣 + 地上嘅禮物
 import { giveWinterReward } from './winterEvent.js';
 import { GOLDEN_PRESENT, SHARD_PACK } from './data/seasonPass.js';
 import { COSMIC_WEATHER_CHANCE } from './data/balance.js';
@@ -1116,6 +1118,8 @@ setPetActions({
 
 function currentInteraction() {
   const pos = camera.position;
+  const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
+  if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
   const secretAct = tundraSecretSpot?.interaction(pos); // 🧊 Winter Tundra 秘密房
   if (secretAct) return secretAct;
   // 🎃 Halloween 傳送門：Hub 中間（未開就話幾時開）；Halloween 世界出生點嗰道返 Hub
@@ -1599,6 +1603,7 @@ function swingBat() {
 // 撳滑鼠左鍵（拎住鎚仔）都打得爛玻璃艙；拎住球棒就揮棒
 window.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || isPaused() || !player.controls.isLocked) return;
+  if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
   if (selectedHotbarItem()?.item.weapon) return; // 🔫 射嘢：weapons.js 自己聽滑鼠
   if (halloween.inside && hwWorld && fishingPress(fishing, camera.position, fishUI)) return; // 🎣 click = 拋竿／上鈎／收線
   if (selectedHotbarItem()?.item.bat) {
@@ -2188,6 +2193,38 @@ const aaWorld = createAaWorld({
     return giveWinterReward({ gear: SHARD_PACK[Math.floor(Math.random() * SHARD_PACK.length)], n: 1 });
   },
 });
+// ☃️ Evil Snowman（Admin Abuse 第 744 秒，src/snowBoss.js）
+const snowBoss = createSnowBoss({
+  scene, camera, play, popup, announce,
+  say: (t, d) => aa.say(t, d),
+  feetY: () => player.feetY,
+  teleport: (x, z, rotY) => {
+    flashScreen();
+    teleportPlayer(player, x, z);
+    player.feetY = 0;
+    camera.rotation.set(0, rotY, 0, 'YXZ');
+  },
+  goHome: () => {
+    flashScreen();
+    teleportPlayer(player, HUB_SPAWN.x, HUB_SPAWN.z);
+    player.feetY = 0;
+  },
+  win: () => {
+    flashScreen();
+    teleportPlayer(player, HUB_SPAWN.x, HUB_SPAWN.z);
+    player.feetY = 0;
+    announce('⛄ YOU BEAT THE EVIL SNOWMAN! A GOOD SNOWMAN joined you!');
+    setTimeout(() => popup(giveWinterReward({ pet: 'Good Snowman' })), 1200);
+    play('upgrade');
+    save();
+  },
+});
+function swingSnowBat() {
+  batSwing = 0.25;
+  play('swoosh');
+  if (snowBoss.hit(camera.position)) popup('🏏 SMACK!');
+}
+const inSnowFight = () => snowBoss.active && whereIs(camera.position.x, camera.position.z) === SNOW_ARENA_NAME;
 const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
 const aa = createAdminAbuse({
   play,
@@ -2220,6 +2257,7 @@ const aa = createAdminAbuse({
       winter.parade?.startIn?.(-(s.dur - left)); // Santa 飛出嚟掉 Petals
     },
     present: (s) => aaWorld.spawnPickups('present', s),
+    boss: Object.assign((s, { end }) => snowBoss.start(end), { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active }),
     tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
   },
@@ -2428,6 +2466,7 @@ renderer.setAnimationLoop((timestamp) => {
     updateDayNight(dayNight, dt);
     aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
     aaWorld.update(dt, time, pos, aa.active);
+    snowBoss.update(dt, time, pos); // ☃️
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2459,12 +2498,13 @@ renderer.setAnimationLoop((timestamp) => {
   setHolding(rescue, sel?.kind === 'tool' || sel?.kind === 'gear' || vacuumOut || hwEggs?.isCarrying() ? null : sel?.item.name ?? null, sel?.item.mutation ?? null, !!sel?.item.flipped, !!sel?.item.rideable);
   // 鎚仔／球棒：第一身拎喺手，第三身拎喺右手
   const showTool = sel?.kind === 'tool' && !rescue.carrying && !sel.item.weapon && !sel.item.ride; // 🔫 武器模型喺 weapons.js；🐎 Ride 格冇嘢拎
-  const bat = !!sel?.item.bat;
+  const snowBat = inSnowFight(); // ☃️ 雪人場地：自動拎住球棒
+  const bat = !!sel?.item.bat || snowBat;
   handHammer.visible = avatarHammer.visible = showTool && !bat; // ✋ 喺 handHold 隻手度（第一身／第三身 handHold.update 揀）
   handHold.tool = showTool && !bat;
-  handBat.visible = showTool && bat && thirdPerson.zoom === 0;
+  handBat.visible = ((showTool && bat) || snowBat) && thirdPerson.zoom === 0;
   handHold.setGear(sel?.kind === 'gear' && !rescue.carrying && !vacuumOut && !hwEggs?.isCarrying() ? sel.item.gear : null); // 💎 🧰
-  avatarBat.visible = showTool && bat;
+  avatarBat.visible = (showTool && bat) || snowBat;
   batSwing = Math.max(0, batSwing - dt);
   const k = batSwing > 0 ? Math.sin((1 - batSwing / 0.25) * Math.PI) : 0; // 揮棒
   handBat.rotation.set(-0.5 - k * 1.6, 0, 0.4 + k * 0.6);
@@ -2666,6 +2706,7 @@ function giveTame() {
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
+if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)

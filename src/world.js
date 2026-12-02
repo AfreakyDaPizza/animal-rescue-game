@@ -26,6 +26,7 @@ import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf } from './data/b
 import { HUB, HUB_WALL_H } from './hubShape.js';
 import { fenceMat, roundBox } from './fences.js'; // 🪵 圍牆裝飾
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
+import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
 import { beach } from './secretBeach.js';
 import { inHalloween, hwWalkable, hwZoneAt } from './halloweenShape.js'; // 🎃 Halloween 世界（好遠嘅西邊）
 import { inHell } from './hellShape.js'; // 🔥 Halloween World 2
@@ -80,6 +81,7 @@ export function biomeRect(i) {
 // 玩家而家喺邊？（Hub 或者第幾個生態區）
 export function whereIs(x, z) {
   if (inRodeo(x)) return 'Catch & Tame'; // 🤠 無限地圖（src/rodeo.js）
+  if (inSnowArena(x, z)) return SNOW_ARENA_NAME; // ☃️ Issue #31
   if (inHalloween(x, z)) return hwZoneAt(x, z); // 🎃 Halloween 世界：'🎃 Spawn Ruins'、'Pumpkin Graveyard'…（halloweenShape.js）
   // Hub 大門外面（Issue #2）：前院、實驗室、圓形 Boss Arena（好遠，經傳送門去）
   if (z > ARENA.z - ARENA.r - 5) return 'Boss Arena';
@@ -167,6 +169,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   // 🎃 Halloween 世界：自己一套範圍（夜晚閘、普通地圖都唔理）
   // 🔥 Hell（Halloween World 2）：高過你嘅熔岩石當牆（唔係會行咗入石入面跌落熔岩）
   if (inHalloween(x, z)) return hwWalkable(x, z, radius) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius) && (!inHell(x, z) || !platformWall(x, z, radius, feetY));
+  if (inSnowArena(x, z)) return Math.hypot(x - SNOW_ARENA.x, z - SNOW_ARENA.z) <= SNOW_ARENA.r - radius; // ☃️ Snow Arena（雪人 Boss 唔擋路，佢隻手拍落嚟先危險）
   if (gate.locked && z < 0.8) return false; // 閘口落咗，入唔到通道
   if (platformWall(x, z, radius, feetY)) return false;
   const r = radius + WALL_THICKNESS / 2; // 牆有一半厚度企喺地圖入面
