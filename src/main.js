@@ -2269,6 +2269,10 @@ adminExtras.aa = {
     if (v === 'start') {
       togglePanel('admin');
       aa.start();
+    } else if (v === 'boss') { // ☃️ Issue #32：直接跳去雪人 Boss（未開始就開始）
+      togglePanel('admin');
+      if (!aa.active) aa.start();
+      aa.skip(Math.max(0, 742 - aa.elapsed()));
     } else if (v === 'skip60') aa.skip(60);
     else if (v === 'skip300') aa.skip(300);
     else if (v === 'stop') aa.stop();

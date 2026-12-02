@@ -419,7 +419,7 @@ function aaHtml() {
   const st = a.status();
   const now = st.active ? `RUNNING · ${Math.floor(st.elapsed / 60)}:${String(st.elapsed % 60).padStart(2, '0')} / 30:00` : st.key ? `done (${st.key})` : 'not played yet';
   return section('📢 Admin Abuse', `<p>Now: <b>${now}</b></p>
-    <div class="pet-actions admin-wrap"><button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60">⏩ +1 min</button><button data-admin="aa" data-v="skip300">⏩ +5 min</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button></div>`,
+    <div class="pet-actions admin-wrap"><button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60">⏩ +1 min</button><button data-admin="aa" data-v="skip300">⏩ +5 min</button><button data-admin="aa" data-v="boss" class="sell">☃️ Go to the Evil Snowman</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button></div>`,
   'It starts by itself every Sunday the first time you join (once per account). Use this for the Dec 15 one or to test.');
 }
 
@@ -560,7 +560,7 @@ $('panel-body').addEventListener('click', (e) => {
       }
       location.reload();
       return;
-    case 'aa': adminExtras.aa?.admin(d.v); if (d.v === 'start') return; break; // 📢 Issue #31
+    case 'aa': adminExtras.aa?.admin(d.v); if (d.v === 'start' || d.v === 'boss') return; break; // 📢 Issue #31
     case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬
     case 'cineReset': adminExtras.cutscenes?.reset(); break;
     case 'wparade': adminExtras.winter?.parade(); return;
