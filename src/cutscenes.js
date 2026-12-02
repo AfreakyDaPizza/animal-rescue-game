@@ -727,6 +727,14 @@ export function createCutscenes(ctx) {
     if (id === 'season') return showSeason(replay);
     const fn = SCENES[id];
     if (!fn) return false;
+    // 📱 Issue #30（小朋友：去聖誕樹、路軌就當機）：手機唔播 3D 公告片（要砌多一架火車／一隻恐龍、鏡頭飛過成個 Hub → 記憶體爆），淨係出公告字
+    if (!replay && state.device === 'mobile') {
+      seen()[id] = true;
+      save();
+      gap = GAP;
+      if (AFTER[id]) announce(AFTER[id]);
+      return true;
+    }
     if (id === 'parade') {
       if (!winterOn() || !winter.parade) return false;
       if (replay) winter.parade.startIn(2.5); // 控制面板：開一場就嚟起飛嘅 Parade

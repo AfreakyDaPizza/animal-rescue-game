@@ -605,4 +605,4 @@ src/data/questions.js ← 野生動物問題
 - 🎁 月曆手機版：唔用 `drop-shadow` 濾鏡同反光動畫（`body.mobile .xm-door …`）。
 - 🎉 Parade 禮物彩紙：物料都 dispose（以前每開一份漏一個 PointsMaterial）。
 - 同 Issue #29 嘅改動一齊：手機最低畫質、遠處燈／細節唔畫。
-
+- 📱 2026-12-02 下晝 小朋友補充「And the tracks and the Christmas tree」（行去火車路軌／聖誕樹都當機）→ 因為 Issue #27 改咗短片「第一次行近先播」，佢一行埋去就播 3D 公告片（砌多架火車／恐龍、鏡頭飛過成個 Hub）。手機版（`state.device === 'mobile'`）唔播 3D 公告片（tundra／xmasTree／hollyTrain／parade），淨係出公告字 + 記低睇過；控制面板重播照播。
