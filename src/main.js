@@ -1122,6 +1122,7 @@ function currentInteraction() {
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
   const secretAct = tundraSecretSpot?.interaction(pos); // 🧊 Winter Tundra 秘密房
   if (secretAct) return secretAct;
+  if (!adminUnlocked() && gateWhere.inChamber()) return { prompt: '<kbd>E</kbd> 🔐 Use the secret Ranger terminal', action: () => togglePanel('admin') }; // 📢 Issue #32：手機冇 Q 掣 → 冰洞入面撳 E／USE 都開到密碼格
   // 🎃 Halloween 傳送門：Hub 中間（未開就話幾時開）；Halloween 世界出生點嗰道返 Hub
   if (hubPortal?.near(pos)) {
     if (!isHalloweenOpen()) return { prompt: `🔒 🎃 The Halloween World opens in ${halloweenCountdown()}` };
