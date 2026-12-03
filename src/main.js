@@ -57,7 +57,7 @@ import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.
 import { askQuestion, isQuizOpen, finishQuiz } from './quiz.js';
 import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds, musicDebug, forceMusic, musicMeter } from './sound.js';
 import { createIntro, updateIntro } from './intro.js';
-import { createTutorial, startTutorial, updateTutorial } from './tutorial.js';
+import { createTutorial, startTutorial, updateTutorial, tutorialMark } from './tutorial.js';
 import { createThirdPerson, updateThirdPerson, zoomCamera, applyRangerSkin } from './thirdPerson.js';
 import { questEvent, claimQuest, PET_TOKENS } from './quests.js';
 import { RANGER_SKINS, PET_SKINS, OLD_HUB_EXPANSION_COSTS, applyPetSkin, animateSkins } from './skins.js';
@@ -668,7 +668,7 @@ const startScreen = document.getElementById('start');
 startScreen.hidden = true;
 document.body.classList.add('intro');
 const intro = createIntro(scene, camera);
-const tutorial = createTutorial(scene, { camera, rescue, hub });
+const tutorial = createTutorial(scene, { camera, rescue, hub, seasonOn: SEASON_ON });
 updateBossSigns(state.speed, state.iq);
 intro.onDone = () => {
   document.body.classList.remove('intro');
@@ -983,6 +983,7 @@ const hubActions = {
   openPets: () => togglePanel('pets'),
   openSell: () => togglePanel('sell'),
   saveProgress() {
+    tutorialMark('save'); // 📚 教學（Issue #31）
     save();
     play('coin');
     if (!account.enabled) return popup('💾 Saved on this computer!');

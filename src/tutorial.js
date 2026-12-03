@@ -5,9 +5,24 @@
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import { PLOT } from './hub.js';
+import { LUCK_MACHINE } from './hubShape.js';
 import { play } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
+// 面板開過未（Issue #31 新步驟用）：開咗面板遊戲會暫停、教學唔會檢查 → 用 MutationObserver 記低「開過」
+// 唔係面板嘅動作（例如 💾 存檔）：main.js 叫 tutorialMark('save')
+const marks = {};
+export const tutorialMark = (id) => (marks[id] = true);
+const panelOpen = (kind) => !!marks[`panel:${kind}`];
+function watchPanel() {
+  const el = $('panel');
+  if (!el) return;
+  const check = () => {
+    if (!el.hidden && el.dataset.kind) marks[`panel:${el.dataset.kind}`] = true;
+  };
+  new MutationObserver(check).observe(el, { attributes: true, attributeFilter: ['hidden', 'data-kind'] });
+}
+const spot = (v, dz = 1.2) => (v ? new THREE.Vector3(v.x, 0, v.z + dz) : null);
 
 // 每一步：text = 任務；target(ctx) = 箭咀指住邊度；done(ctx) = 做完未
 const STEPS = [
@@ -71,6 +86,32 @@ const STEPS = [
     target: () => new THREE.Vector3(PLOT.gateX, 0, PLOT.gateZ - 1),
     done: () => state.pets.some((p) => p.onPlot),
   },
+  // 📢 Issue #31（小朋友 2026-12-03：「update the tutorial… like the save stall sell stall skin shop seasonal and the trail」）
+  {
+    text: 'Too many pets? The 💰 <b>Sell Stall</b> buys pets you don\'t need. Walk there and press <kbd>E</kbd> to open it.',
+    target: (ctx) => spot(ctx.hub.sellSpot),
+    done: () => panelOpen('sell'),
+  },
+  {
+    text: 'Close that, then go to the 💾 <b>Save Stall</b> next door and press <kbd>E</kbd> to save your game. With an account you can play on any computer!',
+    target: (ctx) => spot(ctx.hub.saveSpot),
+    done: () => marks.save,
+  },
+  {
+    text: 'The 🛍️ <b>Skin Shop</b> has cool looks for your Ranger and your pets! You get 🎟️ Skin Tokens from every new pet. Press <kbd>E</kbd> to look inside.',
+    target: (ctx) => spot(ctx.hub.shopSpot),
+    done: () => panelOpen('shop'),
+  },
+  {
+    text: '❄️ Press <kbd>J</kbd> (or the ❄️ PASS button) to open the <b>Season Pass</b>: free rewards, Challenges and the 🌸 <b>Seasonal Shop</b>!',
+    skip: (ctx) => !ctx.seasonOn,
+    done: () => panelOpen('season'),
+  },
+  {
+    text: '🍀 The <b>Luck Machine</b> gives you <b>Trails</b>! A Trail follows you and gives you LUCK, so rarer animals spawn. Walk there and press <kbd>E</kbd>.',
+    target: () => new THREE.Vector3(LUCK_MACHINE.x + 2.4, 0, LUCK_MACHINE.z),
+    done: () => panelOpen('luck'),
+  },
   {
     text: '🏆 Tutorial complete! Use money to upgrade, rescue harder animals in further biomes, and fill your 📖 Index (<kbd>I</kbd>). Save all the animals!',
     start: () => {
@@ -98,6 +139,7 @@ export function createTutorial(scene, deps) {
   arrow.visible = false;
   scene.add(arrow);
 
+  watchPanel();
   $('tutorial-skip').addEventListener('click', () => finish(t, true));
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyK' && t.active) finish(t, true);
@@ -118,7 +160,9 @@ export function startTutorial(t) {
 }
 
 function enterStep(t) {
+  while (STEPS[t.step]?.skip?.(t) && t.step < STEPS.length - 1) t.step += 1; // 唔啱用嘅步驟（例如冇 Season Pass）跳過
   const step = STEPS[t.step];
+  for (const k of Object.keys(marks)) delete marks[k]; // 每一步重新計（之前開過嘅面板唔算）
   step.start?.(t);
   $('tutorial-step').textContent = `Tutorial ${t.step + 1} / ${STEPS.length}`;
   $('tutorial-text').innerHTML = step.text;
