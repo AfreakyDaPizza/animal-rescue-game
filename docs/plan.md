@@ -617,7 +617,7 @@ src/data/questions.js ← 野生動物問題
 - ☃️ **Evil Snowman Boss**（`src/snowBoss.js`，場地 `src/snowArenaShape.js` x 2400）：手拍（紅圈）→ 攰咗打手 `HAND_HITS`=20 → 斷手 + 跌帽 + 溶 → 掟雪球（中咗慢）→ 瞓覺打頭 `HEAD_HITS`=40（每次瞓 5 秒）→ 溶 → 跳落窿返 Hub + Good Snowman。10 分鐘；南邊有出口。進度 `state.aa.snow`。測試 `game.snow.debug.*`。
 - 🌑 **Eclipse 修好**：天空 shader 自己個太陽唔再同日蝕分開（以前天上兩個太陽）；低畫質／手機 `camera.far` 短過 300 米都睇到日蝕。Admin Abuse 可以開長過 3 分鐘（`forceEvent(id, duration, start)`）。
 - 🧹 **HUD**：彈出字同大字公告搬上頂部、細啲，會自動排喺 Admin Abuse 對白下面（`--aa-bottom`）。
-- 🔐 **控制面板**：新密碼（只存 SHA-256），要喺 ❄️ 冰洞（雪原秘密隧道盡頭 Fusion 大洞）撳 Q 先出密碼格；舊解鎖作廢（`adminUnlocked2`）。🎉 Events →「📢 Admin Abuse」：Start now／+1／+5 分鐘／Stop／Reset。
+- 🔐 **控制面板**：新密碼（只存 SHA-256），要喺 ❄️ 冰洞（雪原秘密隧道盡頭 Fusion 大洞）撳 Q 先出密碼格；舊解鎖作廢（`adminUnlocked2`）。**2026-12-03**：朋友用 AI 插件（Sider）破解咗（舊密碼寫咗喺 public Issue）→ 換隨機密碼（淨係私下話小朋友知，唔好寫喺 GitHub），再作廢一次（`adminUnlocked3`）。網頁冇辦法禁止瀏覽器插件；遊戲全部喺瀏覽器行，識改 code 嘅人始終改得到，真係要鎖實要伺服器。🎉 Events →「📢 Admin Abuse」：Start now／+1／+5 分鐘／Stop／Reset。
 - 測試：`game.aa.start()／skip(秒)／stop()／reset()／status()`、`game.aaWorld`、`game.spawnPet(name, biome)`。
 - **未做（等小朋友講）**：「before 3pm 要等到 3pm 先玩 pt 2 Christmas event」、Ranger Gym 真係閂？、12 月 15 號嗰場嘅劇本。
 

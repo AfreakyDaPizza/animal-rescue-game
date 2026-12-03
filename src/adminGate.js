@@ -6,9 +6,11 @@ import { state, save } from './state.js';
 
 // 📢 Issue #31（2026-12-02）：小朋友換咗新密碼 + 「reset the whole thing」→ 新嘅解鎖記錄（舊嘅 adminUnlocked／舊旗唔再計，人人要重新打）
 // 而且要搵到 ❄️ 冰洞（雪原秘密冰隧道盡頭嘅 Fusion 大洞）先會出密碼畫面（gateWhere.inChamber 由 main.js 設定）
-const PASS_HASH = '877a819b49d0dde80924127e9f5376634874124f92d03b77171d91d332ae8635';
-const FLAG_KEY = 'animal-rescue-admin-unlocked-v2';
-const STATE_KEY = 'adminUnlocked2';
+// 🔐 2026-12-03（Issue #31）：朋友用 AI 插件（Sider）破解咗 —— 舊密碼喺 public Issue 寫咗出嚟，而且係出名嘅英文長字。
+// 換做隨機密碼（淨係私下話俾小朋友知，唔好寫喺 GitHub），舊解鎖再作廢（v3）
+const PASS_HASH = 'e6fb0fdcd0ae35ff585b55bc6a872ff9099c398fc9cde9a07ecce44210182388';
+const FLAG_KEY = 'animal-rescue-admin-unlocked-v3';
+const STATE_KEY = 'adminUnlocked3';
 export const gateWhere = { inChamber: () => false };
 
 // ---------- SHA-256（純 JavaScript，同步）----------
