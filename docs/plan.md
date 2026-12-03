@@ -613,7 +613,7 @@ src/data/questions.js ← 野生動物問題
 - **右下角** `#event-dock`：📢 Admin Abuse 計時 + 隨機活動牌 + 🎄 牌（全部由頂部中間搬落嚟）。
 - 🌌 **COSMIC 變異** ×7（`COSMIC_MONEY`；樣 `fireAura.js` BUILD.cosmic：螺旋銀河 + 細星球）；**Cosmic Weather**：天紫 + 星星，新出野生動物 `COSMIC_WEATHER_CHANCE`=25% 係 COSMIC（`aaWeather.cosmic`）。
 - 🌸 **Blossom Weather**：花瓣 + Hub 6 棵櫻花樹，撞落去 = 👑 Royal Chest（每棵一次）。🌸 **Super Santa**：Parade 禮物 = 5–100 Snowy Petals（季度上限照計）。🎁 **Giant Present**（Hub）：100 🌸 + Yeti Cub + $100M + 500 🍭。🤠 5 Tame Shards（森林）、🎁 10 Golden Presents（Hub，冇 Reindeer）。全部 `src/aaWorld.js`，執咗記 `state.aa.got`。
-- 新寵物（`src/data/adminAbuse.js` + 模型 `src/aaPets.js`）：🎅 **Christmas Bros**（Mythic，$300M–500M/秒，Smuggler's 出）、⛄ **Good Snowman**（Mythic，$100M–150M/秒，打贏雪人）。
+- 新寵物（`src/data/adminAbuse.js` + 模型 `src/aaPets.js`）：🎅 **Christmas Bros**（Mythic，$30M–50M/秒（2026-12-03 小朋友話太勁，由 $300M–500M 減），Smuggler's 出）、⛄ **Good Snowman**（Mythic，$10M–15M/秒，打贏雪人）。
 - ☃️ **Evil Snowman Boss**（`src/snowBoss.js`，場地 `src/snowArenaShape.js` x 2400）：手拍（紅圈）→ 攰咗打手 `HAND_HITS`=20 → 斷手 + 跌帽 + 溶 → 掟雪球（中咗慢）→ 瞓覺打頭 `HEAD_HITS`=40（每次瞓 5 秒）→ 溶 → 跳落窿返 Hub + Good Snowman。10 分鐘；南邊有出口。進度 `state.aa.snow`。測試 `game.snow.debug.*`。
 - 🌑 **Eclipse 修好**：天空 shader 自己個太陽唔再同日蝕分開（以前天上兩個太陽）；低畫質／手機 `camera.far` 短過 300 米都睇到日蝕。Admin Abuse 可以開長過 3 分鐘（`forceEvent(id, duration, start)`）。
 - 🧹 **HUD**：彈出字同大字公告搬上頂部、細啲，會自動排喺 Admin Abuse 對白下面（`--aa-bottom`）。

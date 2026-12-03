@@ -11,7 +11,8 @@ export const AA_PETS = [
 ];
 
 // 每隻第一次計就抽一個固定 $/秒（同 Penguin Chick 一樣嘅做法）
+// 2026-12-03 小朋友：「too op… 300m - 500m?????」→ 細 10 倍。想改就改呢度（30e6 = $30M）
 export const AA_PET_MONEY = {
-  'Christmas Bros': [300e6, 500e6],
-  'Good Snowman': [100e6, 150e6],
+  'Christmas Bros': [30e6, 50e6],
+  'Good Snowman': [10e6, 15e6],
 };
