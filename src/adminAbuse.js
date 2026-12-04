@@ -28,62 +28,65 @@ const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, KINGDOM = 6;
 
 // 🎄 2026-12-06（星期日）：第一場 Admin Abuse（Issue #31）
 const AA_DEC_6 = [
-  { at: 0, say: 'Welcome to our first ADMIN ABUSE!!!', dur: 3 },
-  { at: 3, say: "Let's get started with some animal luck and some events.", dur: 2 },
-  { at: 5, boost: { kind: 'luck', x: 2 }, dur: 120 },
-  { at: 5, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
-  { at: 5, boost: { kind: 'machine', x: 3 }, dur: 11 },
-  { at: 5, boost: { kind: 'size', x: 2 }, dur: 120 },
-  { at: 5, say: 'There you go!', dur: 2 },
-  { at: 7, say: 'Hmm what should I spawn?', dur: 3 },
-  { at: 10, spawn: { name: 'Royal Skywhale', biome: KINGDOM } },
-  { at: 10, spawn: { name: 'Octophant', biome: KINGDOM, count: 2 } },
-  { at: 10, spawn: { name: 'Okapi', biome: FOREST, size: 3 } },
-  { at: 13, say: "Lol it's so BIG, hmm lemme give you some speed boost and some MORE SPAWNS!", dur: 3 },
-  { at: 16, boost: { kind: 'machine', x: 10 }, dur: 300 }, // 3x 停 → 10x 5 分鐘
-  { at: 19, spawn: { name: 'Sumatran Tiger', biome: SMUGGLERS, muts: ['spectral', 'phantom', 'present'] } },
-  { at: 20, spawn: { name: "Spix's Macaw", biome: BIRD, size: 3 } },
-  { at: 21, spawn: { name: 'BloodBloom', biome: FOREST } },
-  { at: 21, say: 'WOAH! Get THAT BLOODBLOOM', dur: 3 },
-  { at: 125, boost: { kind: 'treadmill', x: 3 }, dur: 600 }, // 2x 運氣完咗之後
-  { at: 125, boost: { kind: 'speed', x: 1.5 }, dur: 600 }, // 2x 巨型完咗之後
-  { at: 125, boost: { kind: 'luck', x: 5 }, dur: 300 },
-  { at: 245, boost: { kind: 'size', x: 3 }, dur: 180 }, // 2 分鐘之後 3x 巨型
-  { at: 425, act: 'train', dur: 600, label: '🚂 Holly Train' }, // 3x 巨型之後
-  { at: 425, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
-  { at: 425, say: 'Yoooo NEW WEATHER!!!', dur: 2 },
-  { at: 725, act: 'blossom', dur: 300, label: '🌸 Blossom Weather' },
-  { at: 725, say: 'Run over the Sakura trees TO GET A ROYAL CHEST!', dur: 4 },
-  { at: 730, spawn: { name: 'Glaciernorath', biome: FOREST, size: 3, muts: ['astral', 'spectral', 'frozen', 'cosmic'], needSpeed: 100e9 } },
-  { at: 730, say: "HAHA it's a troll... Chill OUT dude!", dur: 5 },
-  { at: 735, say: "You'll need 100B speed to get that.", dur: 3 },
-  { at: 738, say: 'After this there will be a new event for 10 minutes!', dur: 5 },
-  { at: 744, act: 'boss', dur: 600, label: '☃️ Evil Snowman' },
-  { at: 1345, say: 'Phew that was close!', dur: 3 },
-  { at: 1348, say: "If you didn't defeat it in time, you won't get the pet 😢 ...", dur: 3 },
-  { at: 1351, act: 'cosmic', dur: REST, label: '🌌 Cosmic Weather' },
-  { at: 1351, boost: { kind: 'treadmill', x: 5 }, dur: REST },
-  { at: 1351, boost: { kind: 'table', x: 5 }, dur: REST },
-  { at: 1351, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
-  { at: 1351, spawn: { name: 'Cheetah', biome: BIRD, size: 3, limited: true } },
-  { at: 1351, say: 'GO GET THAT LIMITED!!!', dur: 3 },
-  { at: 1356, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
-  { at: 1356, act: 'blossom', dur: REST, label: '🌸 Blossom Weather' },
-  { at: 1356, boost: { kind: 'luck', x: 6 }, dur: REST },
-  { at: 1356, act: 'train', dur: 600, label: '🚂 Holly Train' },
-  { at: 1356, boost: { kind: 'machine', x: 100 }, dur: REST },
-  { at: 1360, act: 'present', label: '🎁 Giant Present' },
-  { at: 1360, say: 'GUYS get that present.. Anyways let me give you a surprise...', dur: 5 },
-  { at: 1366, act: 'superSanta', dur: 300, label: '🌸 Super Santa' },
-  { at: 1366, spawn: { name: 'Christmas Bros', biome: SMUGGLERS } },
-  { at: 1380, say: "Well AA's almost ending.. check the Christmas event area to see what I added!!!", dur: 5 },
-  { at: 1386, say: 'Well guys enjoy the last bit of the event BYE!', dur: 5 },
-  { at: 1386, boost: { kind: 'money', x: 5 }, dur: REST },
-  { at: 1392, say: 'Oh yeah btw the ranger gym is closed for another thing coming soon', dur: 3 },
-  { at: 1396, spawn: { name: 'Kitsune Of Runes', biome: FOREST } },
-  { at: 1396, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
-  { at: 1396, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
-  { at: 1396, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 10 } },
+  // 2026-12-05 Issue #33（小朋友：「it just spawns everything one by one… the rest of the admin abuse is broken」）
+  // → 重新排時間：動物分開出（好似真人 admin 一隻隻 spawn）、成 30 分鐘都有嘢發生；次序同 Issue #31 劇本一樣
+  { at: 0, say: 'Welcome to our first ADMIN ABUSE!!!', dur: 4 },
+  { at: 5, say: "Let's get started with some animal luck and some events.", dur: 4 },
+  { at: 10, boost: { kind: 'luck', x: 2 }, dur: 120 },
+  { at: 10, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
+  { at: 10, boost: { kind: 'machine', x: 3 }, dur: 80 },
+  { at: 10, boost: { kind: 'size', x: 2 }, dur: 120 },
+  { at: 11, say: 'There you go!', dur: 3 },
+  { at: 18, say: 'Hmm what should I spawn?', dur: 4 },
+  { at: 25, spawn: { name: 'Royal Skywhale', biome: KINGDOM } },
+  { at: 45, spawn: { name: 'Octophant', biome: KINGDOM } },
+  { at: 60, spawn: { name: 'Octophant', biome: KINGDOM } },
+  { at: 80, spawn: { name: 'Okapi', biome: FOREST, size: 3 } },
+  { at: 84, say: "Lol it's so BIG, hmm lemme give you some speed boost and some MORE SPAWNS!", dur: 5 },
+  { at: 90, boost: { kind: 'machine', x: 10 }, dur: 300 }, // 3x 停 → 10x 5 分鐘
+  { at: 130, boost: { kind: 'treadmill', x: 3 }, dur: 600 }, // 2x 運氣完咗之後
+  { at: 130, boost: { kind: 'speed', x: 1.5 }, dur: 600 }, // 2x 巨型完咗之後
+  { at: 130, boost: { kind: 'luck', x: 5 }, dur: 300 },
+  { at: 160, spawn: { name: 'Sumatran Tiger', biome: SMUGGLERS, muts: ['spectral', 'phantom', 'present'] } },
+  { at: 200, spawn: { name: "Spix's Macaw", biome: BIRD, size: 3 } },
+  { at: 240, spawn: { name: 'BloodBloom', biome: FOREST } },
+  { at: 241, say: 'WOAH! Get THAT BLOODBLOOM', dur: 4 },
+  { at: 250, boost: { kind: 'size', x: 3 }, dur: 180 }, // 2 分鐘之後 3x 巨型
+  { at: 430, act: 'train', dur: 600, label: '🚂 Holly Train' }, // 3x 巨型之後
+  { at: 430, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
+  { at: 431, say: 'Yoooo NEW WEATHER!!!', dur: 4 },
+  { at: 730, act: 'blossom', dur: 300, label: '🌸 Blossom Weather' },
+  { at: 731, say: 'Run over the Sakura trees TO GET A ROYAL CHEST!', dur: 5 },
+  { at: 770, spawn: { name: 'Glaciernorath', biome: FOREST, size: 3, muts: ['astral', 'spectral', 'frozen', 'cosmic'], needSpeed: 100e9 } },
+  { at: 771, say: "HAHA it's a troll... Chill OUT dude!", dur: 5 },
+  { at: 777, say: "You'll need 100B speed to get that.", dur: 4 },
+  { at: 782, say: 'After this there will be a new event for 10 minutes!', dur: 5 },
+  { at: 790, act: 'boss', dur: 600, label: '☃️ Evil Snowman' },
+  { at: 1392, say: 'Phew that was close!', dur: 4 },
+  { at: 1397, say: "If you didn't defeat it in time, you won't get the pet 😢 ...", dur: 4 },
+  { at: 1405, act: 'cosmic', dur: REST, label: '🌌 Cosmic Weather' },
+  { at: 1405, boost: { kind: 'treadmill', x: 5 }, dur: REST },
+  { at: 1405, boost: { kind: 'table', x: 5 }, dur: REST },
+  { at: 1405, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
+  { at: 1420, spawn: { name: 'Cheetah', biome: BIRD, size: 3, limited: true } },
+  { at: 1421, say: 'GO GET THAT LIMITED!!!', dur: 4 },
+  { at: 1440, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1441, act: 'blossom', dur: REST, label: '🌸 Blossom Weather' },
+  { at: 1441, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1441, act: 'train', dur: REST, label: '🚂 Holly Train' },
+  { at: 1441, boost: { kind: 'machine', x: 100 }, dur: REST },
+  { at: 1470, act: 'present', label: '🎁 Giant Present' },
+  { at: 1471, say: 'GUYS get that present.. Anyways let me give you a surprise...', dur: 5 },
+  { at: 1480, act: 'superSanta', dur: 300, label: '🌸 Super Santa' },
+  { at: 1510, spawn: { name: 'Christmas Bros', biome: SMUGGLERS } },
+  { at: 1570, say: "Well AA's almost ending.. check the Christmas event area to see what I added!!!", dur: 5 },
+  { at: 1620, say: 'Well guys enjoy the last bit of the event BYE!', dur: 5 },
+  { at: 1620, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1650, say: 'Oh yeah btw the ranger gym is closed for another thing coming soon', dur: 4 },
+  { at: 1680, spawn: { name: 'Kitsune Of Runes', biome: FOREST } },
+  { at: 1700, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
+  { at: 1720, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
+  { at: 1740, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 10 } },
 ];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
@@ -182,7 +185,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     const old = [...sayBox.querySelectorAll('.aa-line')].slice(2);
     old.forEach((x) => x.remove());
     lines = lines.filter((l) => !old.includes(l.el));
-    lines.push({ el, until: now() + Math.max(2, dur) * 1000 + 1500 }); // 多 1.5 秒睇得切
+    lines.push({ el, until: now() + Math.max(3, dur) * 1000 + 2500 }); // 多 2.5 秒睇得切（Issue #33）
     ctx.play?.('ding');
   }
   function note(text) {
@@ -190,8 +193,8 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     el.className = 'aa-spawn';
     el.textContent = text;
     sayBox.appendChild(el);
-    lines.push({ el, until: now() + 6000 });
-    const old = [...sayBox.querySelectorAll('.aa-spawn')].slice(0, -3); // 最多 3 行
+    lines.push({ el, until: now() + 8000 });
+    const old = [...sayBox.querySelectorAll('.aa-spawn')].slice(0, -4); // 最多 4 行
     old.forEach((x) => x.remove());
     lines = lines.filter((l) => !old.includes(l.el));
   }
@@ -230,7 +233,14 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
   }
 
   // ---------- 做一個 step ----------
+  // 📢 Issue #33：每個 Boost／活動開始同完咗都出一行細字（成場都知道發生緊乜）
+  const stepLabel = (s) => (s.boost ? BOOST_LABEL[s.boost.kind](s.boost.x) : s.label);
+  const ended = new Set();
   function doStep(s, resume) {
+    if (s.boost) {
+      if (!resume) note(`${stepLabel(s)} started!${s.dur === REST ? ' (until the end)' : ` (${fmt(s.dur)})`}`);
+      return;
+    }
     if (s.say) {
       if (!resume) say(s.say, s.dur);
       return;
@@ -250,6 +260,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
       if (!h) return;
       const left = endOf(s) - elapsed();
       h(s, { resume, left, end: state.aa.start + endOf(s) * 1000 });
+      if (!resume && s.label) note(`${s.label}${s.dur ? ' started!' : ' appeared!'}`);
     }
   }
 
@@ -289,6 +300,14 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     // reload 之後第一格：之前做過嘅 step 用「resume」模式補返（動物再出、活動接返；對白唔再講）
     const first = !resumed;
     resumed = true;
+    // 完咗嘅 Boost／活動：出「ended」
+    for (const s of steps()) {
+      if (!(s.boost || (s.act && s.dur)) || ended.has(s.i) || !fired.has(s.i)) continue;
+      const e = endOf(s);
+      if (e >= AA_LENGTH || t < e) continue;
+      ended.add(s.i);
+      if (t - e < 5 && (s.boost || ctx.handlers?.[s.act])) note(`⏹️ ${stepLabel(s)} ended`);
+    }
     for (const s of steps()) {
       if (fired.has(s.i) || t < s.at) continue;
       if (s.act && ctx.handlers?.[s.act] && ctx.handlers[s.act].ready && !ctx.handlers[s.act].ready()) continue; // 等得閒先開（例如 Boss）
@@ -304,6 +323,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     update,
     get active() { return !!run(); },
     elapsed,
+    actAt: (act) => steps().find((x) => x.act === act)?.at ?? 0, // 某個活動喺第幾秒（控制面板「Go to the Evil Snowman」用）
     start: () => start(`admin-${dayKey()}-${now()}`),
     skip: (sec = 60) => {
       if (!run()) return;
