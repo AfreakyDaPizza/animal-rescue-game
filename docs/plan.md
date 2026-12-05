@@ -653,3 +653,4 @@ src/data/questions.js ← 野生動物問題
 - ☃️ Evil Snowman：冇出口（打贏或者夠鐘先返 Hub）。
 - 🎄 小遊戲 2：Tree Decorator（`src/treeDecorator.js`）：你 + 3 個機械人各一棵樹，120 秒，地上跌裝飾（🔴 1 分、🍬 2 分、⭐ 5 分），最多拎 5 件，返自己棵樹（門口嗰棵）撳 E／Click／HANG 掛。小遊戲而家 2 個，R 轉得。每個遊戲有 `show(on)`（雪仗嘅雪堡 collider 跟住加／減）。
 - 🛷 小遊戲 3：Santa Driver（`src/santaDriver.js`）：喺大圓場入面 3 條圓形跑道兜圈，A/D／◀ ▶ 轉線，閃煤炭／Grinch 陷阱／壞雪人，執 🎁（+25 米），3 粒心，越行越快；名次跟米數（`SD_PLACES` 1500／800／350）。玩緊 `lockMove`（main.js 唔郁 WASD），玩家每格擺喺雪橇上面（ctx.place）。冇人玩雪橇自己兜圈閃嘢。
+- 🤠 小遊戲 4：Tundra Catch & Tame（`src/tundraTame.js`）：大圓場入面 9 隻雪地動物（Penguin Chick、Arctic Fox Kit、Emperor Penguin、Snowy Owl 2 分、⭐ Mitten Bunny 3 分），行近會走；Click／🪢 LASSO 向前拋（`TT_RANGE` 7 米、`TT_ANGLE` 32°，冇升級），對 3 個機械人，90 秒。4 個小遊戲齊晒（未做：第一名 0.1% 小遊戲寵物，等小朋友講樣）。

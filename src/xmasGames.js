@@ -22,6 +22,7 @@ import { short as fmt } from './format.js';
 import { createSnowballFight } from './snowballFight.js';
 import { createTreeDecorator } from './treeDecorator.js';
 import { createSantaDriver } from './santaDriver.js';
+import { createTundraTame } from './tundraTame.js';
 
 export const MINI_ROTATE_MIN = 30;
 export const MINI_REROLL_COST = 100000;
@@ -94,6 +95,7 @@ export function createXmasGames(ctx) {
     createSnowballFight({ root: field, scene, camera, play, popup, field: F }),
     createTreeDecorator({ root: field, camera, play, popup, field: F }),
     createSantaDriver({ root: field, camera, play, popup, field: F, place: (x, z, rotY) => ctx.place?.(x, z, rotY) }),
+    createTundraTame({ root: field, camera, play, popup, field: F }),
   ];
   const showOnly = (g) => games.forEach((x) => x.show?.(x === g));
   const S = GATE;
