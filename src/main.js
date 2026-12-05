@@ -116,13 +116,15 @@ import { questline } from './questline.js';
 import { createMeteorShop, giveCrystals, isMeteorOpen } from './meteorShop.js'; // ☄️ Meteoric Shop（Issue #10）
 import { startBoostChips } from './boosts.js'; // ⚡ Meteoric Shop 嘅 Boosts（左邊細 chip 倒數）
 import { createCosmicLanding, updateCosmicLanding } from './cosmicLanding.js'; // 🦸 Cosmic Meteor Ranger 超級英雄落地
-import { createChests, giveChests } from './chests.js'; // 🧰 寶箱：買咗入背包，快捷欄撳滑鼠開（2026-10-22）
+import { createChests, giveChests, giveChestReward } from './chests.js'; // 🧰 寶箱：買咗入背包，快捷欄撳滑鼠開（2026-10-22）
 import { isChestGear } from './data/gears.js';
 import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Boss Skin（Issue #10）
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
+import { petPic } from './animalPics.js';
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
@@ -256,6 +258,8 @@ tameStalls.setToggle((kind) => togglePanel(kind));
 // 🍀 Luck Machine（Issue #21）：Hub 圍牆邊，買／裝備 Luck Trail
 const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
+const santaRng = createSantaRng({ scene, play, popup, announce, giveChestReward, renderHotbar, petPic });
+santaRng.setToggle((kind) => togglePanel(kind));
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
@@ -871,7 +875,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Backquote') inventory.toggle(); // 🎒 背包
   if (e.code === 'KeyP') togglePanel('stats');
-  if (e.code === 'KeyI') togglePanel('index');
+  if (e.code === 'KeyI') (santaRng.near(camera.position) && panelKind() !== 'index' ? togglePanel('santaRng') : togglePanel('index')); // 🎰 喺 Santa RNG 隔籬 = 機會率
   if (e.code === 'KeyJ') (SEASON_ON ? (panelKind() === 'season' ? togglePanel('season') : season.open('pass')) : togglePanel('quests')); // 📜 Quests（Issue #14：Q 讓咗俾控制面板）
   if (e.code === 'KeyQ') togglePanel('admin'); // 🔐 控制面板（未解鎖就出密碼畫面）
   if (e.code === 'KeyH') toggleHidePets();
@@ -1210,6 +1214,8 @@ function currentInteraction() {
   if (winterAct) return winterAct;
   const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
   if (ownerAct) return ownerAct;
+  const santaAct = santaRng.interaction(pos); // 🎰 Santa RNG Machine
+  if (santaAct) return santaAct;
   const luckAct = luck.interaction(pos); // 🍀 Luck Machine
   if (luckAct) return luckAct;
   const ranchAct = ranch.interaction(pos); // 🎪 牧場小遊戲
@@ -2546,6 +2552,7 @@ renderer.setAnimationLoop((timestamp) => {
   // 🍀 Luck Trail：跟住你隻腳（第三身用公仔位置；第一身用鏡頭下面）
   luckFeet.set(camera.position.x, player.feetY, camera.position.z);
   if (thirdPerson.avatar.g.visible) luckFeet.copy(thirdPerson.avatar.g.position);
+  santaRng.update(frozen ? 0 : dt, time, camera.position);
   luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active);
   if (!inMovie) updateFishing(fishing, dt, time, { inside: halloween.inside, pos: camera.position, third: thirdPerson.zoom > 0, ui: fishUI, paused: isPaused() }); // 🎣 要喺 updateThirdPerson 之後（改手臂）
   handHold.update({ time, third: thirdPerson.zoom > 0, show: !inMovie, walking: player.walking }); // ✋ 要喺 updateThirdPerson（擺好右手）之後

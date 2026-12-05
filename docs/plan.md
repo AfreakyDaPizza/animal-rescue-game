@@ -627,3 +627,8 @@ src/data/questions.js ← 野生動物問題
 - ✅ **天氣活動入隨機時間表**（`events.js`）：🌌 COSMIC WEATHER、🌸 BLOSSOM WEATHER（Hub 6 棵櫻花樹 → Royal Chest，記 `state.weatherGot`）、🍀 SPAWN LUCK（`SPAWN_LUCK_EVENT`=3，`eventMult.luck`）、🌑 Eclipse 唔再 adminOnly。
 - ⏳ 未做（次序）：Hub 聖誕區擴大（O=）+ 聖誕樹／Santa 搬位 + 🎰 Santa RNG 機（E 抽、I 睇機會／升級，每 5 抽加價，20 隻新聖誕動物 + 15 隻舊動物）+ Machine Bros（Fusion + RNG 機可愛版）；中間小遊戲每 30 分鐘換（雪原 Catch & Tame、Snowball Fight、Santa Driver、Tree Decorator；E 玩、R 換 $100K；第一名 0.1% 小遊戲寵物）；雪原 Icrohe NPC、瀑布秘密房 Yeti → Yeti 打 Mammoth 短片 → Humpyeti（第 9 隻）、雪原裝飾（冰封 King Mammoth、彩色光）；🚂 Jolly Train（取代 Holly Train 小遊戲）→ Snowy Bunker 生存模式（職業、40 種冰怪、物資、Minecraft 背包…）；改善行路動畫。
 - ❓ 等答：Jolly Train 要寫實槍（AKM、AWM…）→ 之前家長決定用魔法武器，要家長批；20 隻新動物名；Jolly Train 時間 :25–:50。
+
+### Issue #33：🎰 Santa RNG Machine（2026-12-05）
+- `src/santaRng.js`（部機 `SANTA_RNG` (-7, 52) 喺 Hub 南面入口隔籬），數值 `src/data/santaRng.js`，寵物模型 `src/santaPets.js`（20 隻新聖誕動物 + 15 隻舊雪地動物）。
+- E = 抽（$50K 起，每 5 次 ×1.08），I（喺部機隔籬）= 機會率 + 🍀 Luck 升級（x1→x3）；手機行近出「📊 Chances」掣。`state.santaRng = { spins, luck }`。測試 `game` 冇 hook，用 `santaRng.debug`。
+- 未做：Machine Bros（fuse + RNG）— fuse 機 Issue #16 拆咗，要問小朋友。
