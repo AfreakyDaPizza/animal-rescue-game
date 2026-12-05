@@ -17,6 +17,7 @@ import { playMovie, once, shake, movie } from './movie.js';
 import { addSounds } from './sound.js';
 import { KINGDOM_Y, KINGDOM_RECT, TUNDRA_RECT } from './world.js';
 import { WINTER_TREE, HOLLY_STATION, SANTA_REST, HUB } from './hubShape.js';
+import { HOLLY_TRAIN_ON } from './data/winter.js';
 import { buildGlaciernorathModel } from './tundraPets.js';
 import { buildHollyTrain, glowTexture } from './winterModels.js';
 import { petPic } from './animalPics.js';
@@ -711,7 +712,7 @@ export function createCutscenes(ctx) {
     // ❄️ 第一次行入 Enchanted Kingdom／Winter Tundra
     // 🎄 第一次行近大聖誕樹；🚂 第一次行近火車站，或者喺 Hub 嗰陣第一班火車到站
     xmasTree: () => winterOn() && inHub() && near(WINTER_TREE.x, WINTER_TREE.z, (WINTER_TREE.plazaR || 8) + 9),
-    hollyTrain: () => winterOn() && !!winter.art?.hub && inHub() && (near(HOLLY_STATION.platformX, HOLLY_STATION.boardZ, 15) || !!winter.trainOpen?.()),
+    hollyTrain: () => HOLLY_TRAIN_ON && winterOn() && !!winter.art?.hub && inHub() && (near(HOLLY_STATION.platformX, HOLLY_STATION.boardZ, 15) || !!winter.trainOpen?.()),
     parade: () => winterOn() && inHub() && (() => { const s = paradeIn(); return s !== null && s < 3.2 && s > 0.3 - 1.2; })(),
   };
   const SCENES = { tundra: tundraScene, xmasTree: treeScene, hollyTrain: trainScene, parade: paradeScene };

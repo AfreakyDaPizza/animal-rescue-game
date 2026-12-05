@@ -16,7 +16,7 @@ import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Super Santa
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import {
-  WINTER_EVENT_ON, CALENDAR, CALENDAR_BIG_DAYS, CALENDAR_CATCH_UP, calendarDay, SEASON, isWinterEventDate,
+  WINTER_EVENT_ON, HOLLY_TRAIN_ON, CALENDAR, CALENDAR_BIG_DAYS, CALENDAR_CATCH_UP, calendarDay, SEASON, isWinterEventDate,
   PARADE_EVERY_MINUTES, PARADE_SECONDS, PARADE_PRESENTS, PRESENT_STAY_SECONDS, PRESENT_LOOT,
   TRAIN_OPEN_MINUTES, TRAIN_TRADE_POOL, TRAIN_VILLAGE_ITEMS, TRAIN_CHEST_POOL, SNOWY_PETALS_MAX, SANTA_TRACK,
 } from './data/winter.js';
@@ -31,7 +31,7 @@ import { findTrail } from './data/luck.js';
 import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
 import { addSounds } from './sound.js';
-import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH, SANTA_REST } from './hubShape.js';
+import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH, SANTA_REST, XMAS_SQUARE } from './hubShape.js';
 import { dynamicSign, THEMES } from './signs.js';
 import { short as fmt } from './format.js';
 import { createHollyTrainGame } from './hollyTrain.js';
@@ -528,8 +528,10 @@ function presentSpots(key, isWalkable) {
   while (out.length < PARADE_PRESENTS && guard++ < 2000) {
     const a = rand() * PI * 2;
     const d = Math.sqrt(rand()) * (HUB.r - 3);
-    const x = HUB.cx + Math.cos(a) * d;
-    const z = HUB.cz + Math.sin(a) * d;
+    const inSq = rand() < 0.5; // 🎄 Issue #33：一半跌喺 Christmas Square（Parade 喺嗰度上面飛）
+    const Q = XMAS_SQUARE;
+    const x = inSq ? Q.minX + 10 + rand() * (Q.maxX - Q.minX - 13) : HUB.cx + Math.cos(a) * d;
+    const z = inSq ? Q.minZ + 3 + rand() * (Q.maxZ - Q.minZ - 6) : HUB.cz + Math.sin(a) * d;
     if (z < 2.5) continue;
     if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 2) continue;
     if (Math.abs(x - SANTA_REST.x) < 3 && z > SANTA_REST.z - 9.5 && z < SANTA_REST.z + 3) continue; // 🛷 雪橇 + 鹿
@@ -1028,6 +1030,7 @@ export function createWinterEvent(ctx) {
   let trainAnnounced = null;
   let boardT = 0;
   function updateStation(dt) {
+    if (!HOLLY_TRAIN_ON) return; // 🚂 Issue #33：Holly Train 收咗
     const ts = trainStatus();
     const station = art.hub?.station;
     if (station && stationOpen !== ts.open) {
@@ -1064,7 +1067,7 @@ export function createWinterEvent(ctx) {
     const parade = ps.into < PARADE_SECONDS
       ? `<span class="live">🎅 SANTA PARADE! ${mmss(PARADE_SECONDS - ps.into)}</span>`
       : `<span>🎅 Parade in ${mmss(((ps.next || now) - now) / 1000)}</span>`;
-    const tr = ts.open ? `<span class="green live">🚂 Holly Train open ${mmss(ts.left)}</span>` : `<span class="green">🚂 Train at ${clockText(ts.next)}</span>`;
+    const tr = !HOLLY_TRAIN_ON ? '' : ts.open ? `<span class="green live">🚂 Holly Train open ${mmss(ts.left)}</span>` : `<span class="green">🚂 Train at ${clockText(ts.next)}</span>`;
     const cal = calendarReady() ? '<span class="live">🎄 Gift ready!</span>' : '';
     const trk = trackReady() ? '<span class="green live">🎅 Santa\'s Track gift!</span>' : '';
     const html = parade + tr + cal + trk;
@@ -1296,7 +1299,7 @@ export function createWinterEvent(ctx) {
         return { prompt: `<kbd>E</kbd> 🎄 Open the Christmas Calendar${calendarReady() ? ' - 🎁 a gift is ready!' : ''}`, action: () => toggle('xmasCal') };
       }
       const spot = art.hub?.station?.boardSpot || { x: HOLLY_STATION.platformX, z: HOLLY_STATION.boardZ };
-      if (near(pos, spot.x, spot.z, 4)) {
+      if (HOLLY_TRAIN_ON && near(pos, spot.x, spot.z, 4)) {
         const ts = trainStatus();
         if (!ts.open) return { prompt: `🚂 The next Holly Train comes at ${clockText(ts.next)} (in ${mmss((ts.next - Date.now()) / 1000)})` };
         return { prompt: '<kbd>E</kbd> 🚂 Board the Holly Train! An endless snowy ride - dodge, grab 🍭 and trade at villages', action: () => train.start() };
@@ -1313,9 +1316,9 @@ export function createWinterEvent(ctx) {
       art.hub?.update?.(dt, time, pos, true);
       train.update(paused ? 0 : dt, time);
     },
-    trainOpen: () => trainStatus().open, // 🎬 Issue #27：第一班火車到站先播 Holly Train 片
+    trainOpen: () => HOLLY_TRAIN_ON && trainStatus().open, // 🎬 Issue #27：第一班火車到站先播 Holly Train 片
     rideAgain() {
-      if (trainStatus().open) train.start();
+      if (HOLLY_TRAIN_ON && trainStatus().open) train.start();
     },
     // 🎬 公告短片（src/cutscenes.js）：Parade 狀態 + 雪橇（第一次見 Parade 嗰段片跟住佢影）
     parade: { status: () => paradeStatus(), sleighAt, get sleigh() { return P.sleigh; }, startIn: (sec) => (forcedParade = Date.now() + sec * 1000) },

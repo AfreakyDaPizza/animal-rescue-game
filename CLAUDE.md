@@ -87,6 +87,7 @@
 - 2026-12-02：Issue #30（手機開禮物當機）：`src/thumbRenderer.js`：手機影細相（寵物／皮膚／商店／縮圖）借用主 renderer，唔再開新 WebGL context；月曆手機版唔用濾鏡動畫；彩紙物料 dispose。小朋友話唔好閂 Issue。
 - 2026-12-02：Issue #31 📢 Admin Abuse（逢星期日 30 分鐘劇本，`src/adminAbuse.js` `AA_SCRIPTS` 按日期；`state.aa`；加成 `src/aaBoost.js`；天氣／地上禮物 `src/aaWorld.js`；☃️ Evil Snowman `src/snowBoss.js` 場地 x 2400；新寵物 Christmas Bros／Good Snowman；🌌 COSMIC 變異）、Eclipse 修好、HUD 活動牌搬右下角、控制面板新密碼要喺冰洞打。詳情 `docs/plan.md`「Issue #31」。
 - 2026-12-05：Issue #33（Sunday update，分階段）：Admin Abuse 重新排時間 + 開始／完咗細字；Evil Snowman 開場短片（🍕 Afreaky + Owner）+ 新招式（震波圈、橫掃、冰刺）；Cosmic／Blossom／Spawn Luck／Eclipse 入隨機活動。其餘（RNG 機、小遊戲、Jolly Train、Yeti…）未做，詳情 `docs/plan.md`「Issue #33」。小朋友要寫實槍 → 要家長批。
+- 2026-12-05：Issue #33：🎰 Santa RNG Machine（`src/santaRng.js`，E 抽／I 機會率 + 升級）；❄️ Christmas Square（Hub 東面「O=」，`XMAS_SQUARE`／`src/xmasSquare.js`，聖誕樹 + Santa 搬咗入去）；🚂 Holly Train 收咗（`HOLLY_TRAIN_ON`）。
 
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。

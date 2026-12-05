@@ -127,7 +127,7 @@ import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issu
 import { petPic } from './animalPics.js';
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
-import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
+import { WINTER_EVENT_ON, HOLLY_TRAIN_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
 import { settingsHooks } from './statsPanel.js';
 import { setMainRenderer } from './thumbRenderer.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
@@ -1483,7 +1483,7 @@ setAdminActions({
     { id: 'expedition', group: 'halloween', emoji: '🗺️', name: 'World Expedition map', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
     // 🎄 Issue #25：聖誕區（Catch & Tame 個位）、Holly Train Station、雪原 Boss、秘密冰隧道／房
     { id: 'xmas', group: 'winter', emoji: '🎄', name: 'Christmas Tree (Calendar)', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
-    { id: 'station', group: 'winter', emoji: '🚂', name: 'Holly Train Station', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
+    { id: 'station', group: 'winter', emoji: '🚂', name: 'Holly Train Station', locked: !HOLLY_TRAIN_ON ? 'Removed (Issue #33) - the Jolly Train is coming' : WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
     { id: 'tundraBoss', group: 'winter', emoji: '🦣', name: 'Ice Mammoth (Tundra Boss)', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : '' },
     { id: 'tundraTunnel', group: 'winter', emoji: '🧊', name: 'Secret Ice Tunnel', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
     { id: 'tundraChamber', group: 'winter', emoji: '🔮', name: 'Secret Ice Chamber', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },

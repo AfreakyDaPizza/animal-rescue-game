@@ -54,9 +54,20 @@ export const HW_PORTAL_SPOT = { x: 0, z: 44 };
 // 🎄 大聖誕樹（聖誕月曆喺樹下撳 E）；🚂 Holly Train Station（路軌沿住東邊圍牆，南北走向）
 // 2026-11-29 小朋友：棵樹搬去好啲嘅位 → Safety Zoo 南面條大路中間嘅 🎄 Christmas Plaza（由出世點望過地塊閘口就見到）
 // 2026-12-01 Issue #26 小朋友揀咗地圖 A：「the tree was blocking the way」→ 搬去南路東邊、火車站南面嘅雪地（唔再擋路），Santa 喺佢隔籬
-export const WINTER_TREE = { x: 11, z: 50.5, r: 4.6, h: 15.5, plazaR: 7.0, gateA: -Math.PI / 2 - 0.4 }; // r = 樹腳最闊半徑，h = 連星幾高，plazaR = 圓形廣場半徑，gateA = 門口方向（向西北：Safety Zoo／出世點嗰邊）
+// 🎄 Issue #33（2026-12-05）小朋友：「the hub was like an O and on the event side will be bigger by a lot like O=」
+// → 12 月 Hub 東面（以前 Holly Train Station 嗰度）開個大窿，駁住一個好大嘅長方形 ❄️ Christmas Square（src/xmasSquare.js）
+//   openZ0…openZ1 = 圓牆拆咗嘅一段；聖誕樹、Santa、🎰 Santa RNG 都搬咗入去
+export const XMAS_SQUARE = { minX: 30, maxX: 112, minZ: 4, maxZ: 44, openZ0: 9, openZ1: 39 };
+// 喺 Christmas Square 入面（m = 離牆幾多米）；圓牆仲喺度嗰兩截（z 4–9、39–44）要喺個圓外面先算
+export const inXmasSquare = (x, z, m = 0) => {
+  const S = XMAS_SQUARE;
+  if (x > S.maxX - m || z < S.minZ + m || z > S.maxZ - m) return false;
+  if (z > S.openZ0 + m && z < S.openZ1 - m) return x > S.minX;
+  return x > S.minX && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r + m;
+};
+export const WINTER_TREE = { x: 70, z: 24, r: 4.6, h: 15.5, plazaR: 7.0, gateA: Math.PI }; // r = 樹腳最闊半徑，h = 連星幾高，plazaR = 圓形廣場半徑，gateA = 門口方向（向西：Hub 嗰邊）
 export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, boardZ: 31 }; // 月台 x 28.4–31.2；車站細屋喺月台南面；上車位 (platformX, boardZ)
-export const PARADE_PATH = { cx: 0, cz: 24, r: 16, y: 10.5 }; // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
+export const PARADE_PATH = { cx: 70, cz: 24, r: 16, y: 10.5 }; // Issue #33：喺 Christmas Square 上面兜 // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
 // 🛷 Santa 冇 Parade 嗰陣喺度休息（雪橇 + 鹿，車頭向 -z）；撳 E 同佢講嘢 → 🎄 Santa's Track
 // 2026-12-01 Issue #26：「Santa was blocking the train」→ 搬去聖誕樹廣場東邊（火車站南面）
-export const SANTA_REST = { x: 22, z: 48 }; // 雪橇中心；鹿喺前面（-z）去到 z ≈ 40.5
+export const SANTA_REST = { x: 98, z: 37 }; // 雪橇中心；鹿喺前面（-z）去到 z ≈ 40.5

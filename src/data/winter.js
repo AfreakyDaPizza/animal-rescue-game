@@ -26,6 +26,8 @@ export const isWinterEventDate = (d = new Date()) =>
 // Checked once when the game loads (the snowy Hub is built at the start). The Hub changes back after a reload in January.
 export const WINTER_EVENT_ON = (() => forced() ?? isWinterEventDate())();
 export const winterForced = () => forced();
+// 🚂 Issue #33 小朋友：「removing the train mini game」→ Holly Train 收埋（之後由 Jolly Train 取代）
+export const HOLLY_TRAIN_ON = false;
 // Which Calendar day is it today? (1-31). When testing early (not December) it uses today's date number.
 // Before December (early start) no door is open yet - except when testing with Force ON.
 export const calendarDay = (d = new Date()) => (d.getMonth() === WINTER_EVENT_MONTH || forced() ? Math.min(31, d.getDate()) : 0);

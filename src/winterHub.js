@@ -15,7 +15,9 @@
 //   winter.station  → { setOpen(bool), setBoardText(lines), train, boardSpot: { x, z }, isHere() }
 
 import * as THREE from 'three';
-import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST } from './hubShape.js';
+import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST, XMAS_SQUARE } from './hubShape.js';
+import { HOLLY_TRAIN_ON } from './data/winter.js';
+import { buildXmasSquare } from './xmasSquare.js'; // 🎄 Issue #33
 import { addCollider, addPlatform, bakeStatic } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
@@ -523,6 +525,7 @@ export function buildWinterHub({ scene }) {
     const ab = a0 + ((a1 - a0) * (i + 1)) / segs;
     const mid = ptAt((aa + ab) / 2);
     if (mid.z > HUB.cz && Math.abs(mid.x) < 5) continue; // 大門頂
+    if (mid.x > 0 && mid.z > XMAS_SQUARE.openZ0 - 1 && mid.z < XMAS_SQUARE.openZ1 + 1) continue; // 🎄 Christmas Square 個大窿（Issue #33）
     const wire = [];
     swag(ptAt(aa), ptAt(ab), 0.55, 0.42, bulbs, wire);
     wires.push(wire);
@@ -613,8 +616,9 @@ export function buildWinterHub({ scene }) {
   buildPlaza(root);
   const tree = buildTree(root, live, bulbs);
   buildSantaCorner(root); // 🛷 Santa 休息位
+  const square = buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }); // 🎄 Issue #33：Hub 東面嘅 Christmas Square
   // 7) 🚂 車站
-  const S = buildHollyStation({ root, live, bulbs, scene, swag });
+  const S = HOLLY_TRAIN_ON ? buildHollyStation({ root, live, bulbs, scene, swag }) : { update() {}, station: null }; // 🚂 Issue #33：Holly Train 收咗
 
   // 燈泡 + 電線
   const twinkle = bulbSet(live, bulbs);
@@ -659,7 +663,7 @@ export function buildWinterHub({ scene }) {
         if (orig.emissive) snowy.emissive.copy(orig.emissive);
       }
     }
-    const near = inHub || (camPos && inHubXZ(camPos.x, camPos.z, 25) && camPos.y < 40);
+    const near = inHub || (camPos && (inHubXZ(camPos.x, camPos.z, 25) || (camPos.x > HUB.r && camPos.x < XMAS_SQUARE.maxX + 20 && camPos.z > -10 && camPos.z < 60)) && camPos.y < 40);
     live.visible = true;
     snowPts.visible = !!near;
     if (!near) return S.update(dt, time); // 火車照行（唔見都要轉狀態）
@@ -668,6 +672,7 @@ export function buildWinterHub({ scene }) {
     tree.star.rotation.y = time * 0.6;
     tree.halo.material.opacity = 0.6 + Math.sin(time * 2.0) * 0.15;
     S.update(dt, time);
+    square.update(dt, time);
     if (time - lastSnow < 1 / 40) return;
     const step = Math.min(0.2, time - lastSnow);
     lastSnow = time;

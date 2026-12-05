@@ -18,7 +18,7 @@ import { rarityInfo, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 import { SANTA_PETS, SANTA_OLD, SANTA_WEIGHT, SANTA_ROLL_COST, SANTA_COST_UP, SANTA_ROLL_SECONDS, SANTA_LUCK_LEVELS } from './data/santaRng.js';
 
-export const SANTA_RNG = { x: -7, z: 52 };
+export const SANTA_RNG = { x: 46, z: 40 }; // 🎄 Christmas Square 南牆邊（Issue #33）
 const ACT = 4;
 const $ = (id) => document.getElementById(id);
 const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...extra });
@@ -50,7 +50,7 @@ function pick() {
 function buildMachine(scene) {
   const g = new THREE.Group();
   g.position.set(SANTA_RNG.x, 0, SANTA_RNG.z);
-  g.lookAt(0, 0, 24); // 面向 Hub 中心（+z = 前面）
+  g.lookAt(SANTA_RNG.x, 0, 24); // 面向廣場中間條路（+z = 前面）
   const add = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);

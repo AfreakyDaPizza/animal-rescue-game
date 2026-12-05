@@ -23,7 +23,8 @@ import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
 import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf } from './data/biomeList.js';
 
 // ---- 地圖尺寸（想改大細就改呢度）----
-import { HUB, HUB_WALL_H } from './hubShape.js';
+import { HUB, HUB_WALL_H, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #33：12 月先有 Christmas Square
 import { fenceMat, roundBox } from './fences.js'; // 🪵 圍牆裝飾
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
 import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
@@ -88,6 +89,7 @@ export function whereIs(x, z) {
   if (labStatus.gone && x >= GYM.minX && x <= GYM.maxX && z >= GYM.minZ && z <= GYM.maxZ) return 'Gym'; // 實驗室爆咗：原位係 Gym
   if (z > LAB_DOOR_Z + 0.5 && !labStatus.gone) return 'Laboratory';
   if (x > BEACH.minX && z > BEACH.minZ && z < BEACH.maxZ) return 'Secret Beach';
+  if (WINTER_EVENT_ON && inXmasSquare(x, z, -0.5)) return 'Hub'; // 🎄 Christmas Square 都算 Hub（Issue #33）
   if (z > STEM.maxZ && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return 'Outside the Park';
   if (z > STEM.maxZ) return 'Hub';
   if (inTundra(x, z)) return BIOMES[TUNDRA].name; // ❄️ Issue #25（連秘密隧道）
@@ -183,7 +185,8 @@ export function isWalkable(x, z, radius, feetY = 0) {
   const inKingdom = kingdom.open && (inRect(biomeRect(6)) || inRect(KINGDOM_DOOR));
   // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
   const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inTundraChamber(x, z, r))));
-  if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow) return false;
+  const inSquare = WINTER_EVENT_ON && inXmasSquare(x, z, r); // 🎄 Issue #33：Hub 東面嘅 Christmas Square
+  if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow && !inSquare) return false;
   return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
 }
 
@@ -225,11 +228,41 @@ export function buildWorld(scene) {
     const [x1, z1] = arc(a0 + ((a1 - a0) * i) / SEGMENTS);
     const [x2, z2] = arc(a0 + ((a1 - a0) * (i + 1)) / SEGMENTS);
     if (Math.abs((x1 + x2) / 2) < 3.2 && z1 > HUB.cz) continue; // 大門口
+    if (WINTER_EVENT_ON && (x1 + x2) / 2 > 0 && (z1 + z2) / 2 > XMAS_SQUARE.openZ0 && (z1 + z2) / 2 < XMAS_SQUARE.openZ1) continue; // 🎄 去 Christmas Square 嘅大窿
     addWall(staticRoot, x1, z1, x2, z2, wallMaterial, 0.15);
     const mx = (x1 + x2) / 2;
     const mz = (z1 + z2) / 2;
     const d = Math.hypot(HUB.cx - mx, HUB.cz - mz);
     decorateWall(staticRoot, x1, z1, x2, z2, (HUB.cx - mx) / d, (HUB.cz - mz) / d, wallMaterial, i);
+  }
+
+  // 🎄 Issue #33：Christmas Square 三幅牆（北、東、南）+ 雪地；西面駁住 Hub 個圓
+  if (WINTER_EVENT_ON) {
+    const Q = XMAS_SQUARE;
+    const edgeX = (z) => HUB.cx + Math.sqrt(Math.max(0, HUB.r ** 2 - (z - HUB.cz) ** 2)) - 0.6; // 圓牆喺呢個 z 嘅 x
+    const walls = [
+      [edgeX(Q.minZ), Q.minZ, Q.maxX, Q.minZ, 0, 1],
+      [Q.maxX, Q.minZ, Q.maxX, Q.maxZ, -1, 0],
+      [Q.maxX, Q.maxZ, edgeX(Q.maxZ), Q.maxZ, 0, -1],
+    ];
+    for (const [x1, z1, x2, z2, nx, nz] of walls) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const n = Math.ceil(len / 6);
+      for (let i = 0; i < n; i++) {
+        const ax = x1 + ((x2 - x1) * i) / n;
+        const az = z1 + ((z2 - z1) * i) / n;
+        const bx = x1 + ((x2 - x1) * (i + 1)) / n;
+        const bz = z1 + ((z2 - z1) * (i + 1)) / n;
+        addWall(staticRoot, ax, az, bx, bz, wallMaterial, 0.15);
+        decorateWall(staticRoot, ax, az, bx, bz, nx, nz, wallMaterial, i + 7);
+      }
+    }
+    const fw = Q.maxX - (HUB.r - 6);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(fw, 1, Q.maxZ - Q.minZ + 1), new THREE.MeshStandardMaterial({ map: noiseTexture(0xf1f6fc, 0.035, fw / 4, (Q.maxZ - Q.minZ) / 4), roughness: 0.95 }));
+    floor.position.set(Q.maxX - fw / 2, -0.52, (Q.minZ + Q.maxZ) / 2);
+    floor.receiveShadow = true;
+    floor.userData.noSnow = true;
+    scene.add(floor);
   }
 
   // 雲：而家喺 ambience.js（會飄、跟天空變色）

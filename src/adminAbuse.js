@@ -52,7 +52,7 @@ const AA_DEC_6 = [
   { at: 240, spawn: { name: 'BloodBloom', biome: FOREST } },
   { at: 241, say: 'WOAH! Get THAT BLOODBLOOM', dur: 4 },
   { at: 250, boost: { kind: 'size', x: 3 }, dur: 180 }, // 2 分鐘之後 3x 巨型
-  { at: 430, act: 'train', dur: 600, label: '🚂 Holly Train' }, // 3x 巨型之後
+  // 🚂 Holly Train（430 秒）：Issue #33 小朋友話拆咗個火車小遊戲 → 刪咗
   { at: 430, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
   { at: 431, say: 'Yoooo NEW WEATHER!!!', dur: 4 },
   { at: 730, act: 'blossom', dur: 300, label: '🌸 Blossom Weather' },
@@ -73,7 +73,6 @@ const AA_DEC_6 = [
   { at: 1440, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
   { at: 1441, act: 'blossom', dur: REST, label: '🌸 Blossom Weather' },
   { at: 1441, boost: { kind: 'luck', x: 6 }, dur: REST },
-  { at: 1441, act: 'train', dur: REST, label: '🚂 Holly Train' },
   { at: 1441, boost: { kind: 'machine', x: 100 }, dur: REST },
   { at: 1470, act: 'present', label: '🎁 Giant Present' },
   { at: 1471, say: 'GUYS get that present.. Anyways let me give you a surprise...', dur: 5 },

@@ -632,3 +632,9 @@ src/data/questions.js ← 野生動物問題
 - `src/santaRng.js`（部機 `SANTA_RNG` (-7, 52) 喺 Hub 南面入口隔籬），數值 `src/data/santaRng.js`，寵物模型 `src/santaPets.js`（20 隻新聖誕動物 + 15 隻舊雪地動物）。
 - E = 抽（$50K 起，每 5 次 ×1.08），I（喺部機隔籬）= 機會率 + 🍀 Luck 升級（x1→x3）；手機行近出「📊 Chances」掣。`state.santaRng = { spins, luck }`。測試 `game` 冇 hook，用 `santaRng.debug`。
 - 未做：Machine Bros（fuse + RNG）— fuse 機 Issue #16 拆咗，要問小朋友。
+
+### Issue #33：❄️ Christmas Square（Hub「O=」，2026-12-05）
+- 12 月（`WINTER_EVENT_ON`）Hub 東面圓牆 z 9–39 拆咗，駁住 `XMAS_SQUARE`（x 30–112、z 4–44，`src/hubShape.js`，`inXmasSquare`）。牆／地板／行路／`whereIs`（= 'Hub'）喺 `src/world.js`；裝飾 `src/xmasSquare.js`（winterHub.js 叫）。
+- 搬咗：🎄 聖誕樹 `WINTER_TREE` (70, 24)、🛷 Santa `SANTA_REST` (98, 37)、🎅 Parade 喺廣場上面兜（`PARADE_PATH`），一半禮物跌喺廣場；🎰 Santa RNG (46, 40)。
+- 🚂 Holly Train 收咗（`HOLLY_TRAIN_ON = false` 喺 `src/data/winter.js`；12/6 AA 劇本嘅兩段 train 刪咗）。之後 Jolly Train 取代。
+- 廣場中間留咗位俾之後嘅小遊戲。
