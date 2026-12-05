@@ -83,16 +83,21 @@ const BLOSSOM_LOW = new THREE.Color(0xffc1e3);
 export function createAaWorld(ctx) {
   const { scene, camera } = ctx;
   const ends = {}; // 天氣 → 幾時完（毫秒）
+  const evEnds = {}; // 平時隨機天氣（events.js）
   const pickups = []; // { id, kind, group, x, z, r, onPick }
   const k = { cosmic: 0, blossom: 0 };
   const stars = skyParticles(260, 0xd1c4e9, 0.35, true);
   const petals = skyParticles(220, 0xf48fb1, 0.3, false);
   scene.add(stars.pts, petals.pts);
 
-  const got = () => (state.aa.got ??= []);
-  const has = (id) => !!state.aa && got().includes(id);
+  // 執過嘅記錄：Admin Abuse 嘅記喺 state.aa.got；平時隨機天氣（id 'ev-…'，Issue #33）記喺 state.weatherGot（最多 60 個）
+  const isEv = (id) => id.startsWith('ev-');
+  const got = (id) => (isEv(id) ? (state.weatherGot ??= []) : (state.aa.got ??= []));
+  const has = (id) => (isEv(id) ? (state.weatherGot || []).includes(id) : !!state.aa && got(id).includes(id));
   function mark(id) {
-    got().push(id);
+    const list = got(id);
+    list.push(id);
+    if (isEv(id) && list.length > 60) list.splice(0, list.length - 60);
     save();
   }
 
@@ -144,16 +149,18 @@ export function createAaWorld(ctx) {
   }
 
   const api = {
-    weather(kind, endMs) {
-      ends[kind] = Math.max(ends[kind] || 0, endMs);
+    // source：'aa'（Admin Abuse，完咗就收）或者 'ev'（平時隨機天氣，Issue #33）
+    weather(kind, endMs, source = 'aa') {
+      const map = source === 'ev' ? evEnds : ends;
+      map[kind] = Math.max(map[kind] || 0, endMs);
       if (kind === 'cosmic') {
         // 而家喺度嘅野生動物都擲一次骰
         for (const w of ctx.rescue.wild) if (!w.mutation?.includes?.('cosmic') && Math.random() * 100 < ctx.cosmicChance) ctx.addCosmic(w);
       }
     },
     // kind：'blossom'（櫻花樹）、'present'（巨型禮物）、'tameShards'、'goldPresents'；s = 劇本 step（用 s.i 做 id）；untilMs：幾時收（櫻花樹跟天氣）
-    spawnPickups(kind, s, untilMs = Infinity) {
-      const tag = `${state.aa.key}-${s.i}`;
+    spawnPickups(kind, s, untilMs = Infinity, tagOverride = null) {
+      const tag = tagOverride || `${state.aa.key}-${s.i}`;
       withSeed(tag, () => {
         const used = [];
         if (kind === 'blossom') {
@@ -215,10 +222,10 @@ export function createAaWorld(ctx) {
       const now = Date.now();
       if (!aaActive) {
         for (const kk in ends) delete ends[kk];
-        while (pickups.length) removePickup(pickups[0]);
+        for (const p of [...pickups]) if (!isEv(p.id)) removePickup(p); // 平時天氣嘅櫻花樹唔收
       }
-      aaWeather.cosmic = (ends.cosmic || 0) > now;
-      aaWeather.blossom = (ends.blossom || 0) > now;
+      aaWeather.cosmic = Math.max(ends.cosmic || 0, evEnds.cosmic || 0) > now;
+      aaWeather.blossom = Math.max(ends.blossom || 0, evEnds.blossom || 0) > now;
       aaWeather.superSanta = (ends.superSanta || 0) > now;
       for (const kk of ['cosmic', 'blossom']) k[kk] += ((aaWeather[kk] ? 1 : 0) - k[kk]) * Math.min(1, dt * 0.8);
       // 粒子跟住鏡頭

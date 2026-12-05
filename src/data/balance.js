@@ -50,17 +50,17 @@ export const RARITIES = [
 export const LUCKY_RARITIES = ['Legendary', 'Mythic', 'Eternal']; // 🍀 trail luck multiplies these chances
 export const rarityInfo = (name) => RARITIES.find((r) => r.name === name) || RARITIES[0];
 // 🍀 而家幾多運氣（luckMachine.js 喺開機／換 trail 時設定；Discord bot 冇 trail = 1）
-import { aaMult } from '../aaBoost.js'; // 📢 Admin Abuse 運氣（Issue #31）
+import { aaMult, eventMult } from '../aaBoost.js'; // 📢 Admin Abuse 運氣（Issue #31）
 let rarityLuck = 1;
 export const setRarityLuck = (x) => (rarityLuck = Math.max(1, x || 1));
 export const getRarityLuck = () => rarityLuck;
 // 有運氣時每款稀有度嘅機會（%，加埋 = 100）
-export function rarityChances(luck = rarityLuck * aaMult.luck) {
+export function rarityChances(luck = rarityLuck * aaMult.luck * eventMult.luck) {
   const w = RARITIES.map((r) => r.chance * (LUCKY_RARITIES.includes(r.name) ? luck : 1));
   const total = w.reduce((a, b) => a + b, 0);
   return RARITIES.map((r, i) => ({ name: r.name, chance: (w[i] / total) * 100 }));
 }
-export function randomRarity(luck = rarityLuck * aaMult.luck) {
+export function randomRarity(luck = rarityLuck * aaMult.luck * eventMult.luck) {
   let roll = Math.random() * 100;
   for (const r of rarityChances(luck)) {
     roll -= r.chance;

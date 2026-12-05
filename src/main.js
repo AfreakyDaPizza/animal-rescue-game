@@ -2034,6 +2034,12 @@ function handleEvents() {
     else if (['giant', 'rare', 'troll'].includes(prev)) respawnWild(); // 由巨型轉去其他活動：變返正常
     if (started.id === 'troll') setTimeout(() => popup('🤡 The Bosses are 1,000,000x FASTER! Rescue if you dare...'), 3200);
     if (started.id === 'eclipse') startEclipseIntro();
+    // 🌌🌸 平時隨機天氣（Issue #33）：用 Admin Abuse 嗰套天氣（aaWorld.js）
+    if (started.id === 'cosmic' || started.id === 'blossom') {
+      const endMs = Date.now() + status.left * 1000;
+      aaWorld.weather(started.id, endMs, 'ev');
+      if (started.id === 'blossom') aaWorld.spawnPickups('blossom', { i: 0 }, endMs, `ev-${status.key}`);
+    }
   }
   if (started) lastEventId = started.id;
   if (tick) respawnWild(false, `${tag}-t${tickNo}`); // Giant Pets：每 30 秒換一批

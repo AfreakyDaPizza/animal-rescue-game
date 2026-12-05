@@ -2,7 +2,7 @@
 // 每次揀邊個活動係「固定隨機」：同一個時段，邊部電腦玩都係同一個活動
 
 import { METEOR_OPEN_DATE, METEOR_EVENT_ON } from './data/balance.js';
-import { aaMult } from './aaBoost.js';
+import { aaMult, eventMult } from './aaBoost.js';
 const SLOT_MS = 15 * 60 * 1000;
 
 export const EVENTS = [
@@ -16,8 +16,13 @@ export const EVENTS = [
   // Issue #10 小朋友 2026-10-21：METEORIC（隕石雨）—— 比其他活動少啲機會（大約每 6–7 次一次），見 eventForSlot
   { id: 'meteor', emoji: '☄️', name: 'METEORIC', desc: 'Blue meteors crashed! Grab the glowing ☄️ Meteoric Crystals!', duration: 300 },
   // Issue #14（2026-10-23）：Eclipse 返嚟，但淨係 Admin 面板（🎉 Events）開得（adminOnly：唔會入隨機時間表，所以以前嘅時間表冇變）
-  { id: 'eclipse', emoji: '🌑', name: 'ECLIPSE', desc: 'Happy Machines are 20x faster! Eclipse lasers give pets the 🌑 ECLIPSE mutation (x6 money)... but don\'t get hit!', duration: 180, adminOnly: true },
+  // Issue #33（2026-12-05 小朋友：「all of the weather events like the cosmic, spawn luck, blossom will have a chance to appear including eclipse as well」）→ Eclipse 返入隨機時間表
+  { id: 'eclipse', emoji: '🌑', name: 'ECLIPSE', desc: 'Happy Machines are 20x faster! Eclipse lasers give pets the 🌑 ECLIPSE mutation (x6 money)... but don\'t get hit!', duration: 180 },
+  { id: 'cosmic', emoji: '🌌', name: 'COSMIC WEATHER', desc: 'The sky turns purple! Wild animals can spawn with the 🌌 COSMIC mutation (x7 money)!', duration: 300 },
+  { id: 'blossom', emoji: '🌸', name: 'BLOSSOM WEATHER', desc: 'Sakura trees grew in the Hub! Run into one to get a 👑 Royal Chest!', duration: 300 },
+  { id: 'luck', emoji: '🍀', name: 'SPAWN LUCK', desc: 'Legendary, Mythic and Eternal animals are 3x more likely to spawn!', duration: 300 },
 ];
+export const SPAWN_LUCK_EVENT = 3; // 🍀 SPAWN LUCK 活動：運氣 ×幾多
 // （秘密拉桿同 BIG PET FRENZY：2026-10-15 小朋友叫刪走）
 
 // 而家生效嘅加成（其他檔案讀呢度）
@@ -90,6 +95,9 @@ export function updateEvents() {
   boost.machine = s.active && s.ev.id === 'eclipse' ? 20 : 1; // Eclipse：繁殖機 ×20
   boost.eclipse = s.active && s.ev.id === 'eclipse';
   boost.meteor = s.active && s.ev.id === 'meteor'; // ☄️ METEORIC（meteorEvent.js）
+  boost.cosmic = s.active && s.ev.id === 'cosmic'; // 🌌（aaWorld.js 天氣，main.js handleEvents 開）
+  boost.blossom = s.active && s.ev.id === 'blossom'; // 🌸
+  eventMult.luck = s.active && s.ev.id === 'luck' ? SPAWN_LUCK_EVENT : 1; // 🍀
   // 📢 Admin Abuse（Issue #31）：同上面嘅活動疊埋（相乘）
   boost.size *= aaMult.size;
   boost.money *= aaMult.money;
