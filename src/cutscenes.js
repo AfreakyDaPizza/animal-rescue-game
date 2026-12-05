@@ -549,7 +549,7 @@ function paradeScene(ctx, done) {
   const LEN = lead + 12.5;
   const S = V(0, 0, 0);
   const S2 = V(0, 0, 0);
-  const camP = V(SANTA_REST.x - 9, 3, SANTA_REST.z - 12);
+  const camP = V(SANTA_REST.x - 12, 4, SANTA_REST.z - 16);
   const camL = V(SANTA_REST.x, 1.3, SANTA_REST.z - 3);
   const tgtP = V(0, 0, 0);
   const tgtL = V(0, 0, 0);
@@ -562,7 +562,7 @@ function paradeScene(ctx, done) {
     let k = 4;
     if (into < 0.6) {
       shot = 0;
-      tgtP.set(SANTA_REST.x - 9 + t * 0.2, 3, SANTA_REST.z - 12 + t * 0.3); // 雪橇前面側邊：見到 Santa 同啲鹿
+      tgtP.set(SANTA_REST.x - 12 + t * 0.2, 4, SANTA_REST.z - 16 + t * 0.3); // 雪橇前面側邊：見到 Santa 同啲鹿
       tgtL.set(SANTA_REST.x, 1.3, SANTA_REST.z - 3);
     } else if (into < 6.5) {
       // 跟住起飛：喺雪橇後面側邊

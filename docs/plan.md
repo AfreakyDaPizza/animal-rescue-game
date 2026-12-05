@@ -645,3 +645,9 @@ src/data/questions.js ← 野生動物問題
 - ❄️ Snowball Fight（`src/snowballFight.js`）：你 + 5 個機械人，90 秒，執發光雪球堆，click／手機 THROW 擲，最多中人贏。
 - 獎（暫定，小朋友冇講）：`MINI_REWARDS` 第 1：120 🍭 + 30 🌸、第 2：80 + 20、第 3：50 + 12、其他：25 + 6。
 - 未做：Santa Driver、Tree Decorator、Tundra Catch & Tame；第一名 0.1% 小遊戲寵物（未有寵物）。測試 `game.xmasGames.debug.start()/.skip()`。
+
+### Issue #34 留言（2026-12-05 夜）
+- 🎰 Santa RNG：大 1.6 倍（`SCALE`）、搬去廣場入口北邊（`SANTA_RNG` (50, 8.5) 喺 hubShape.js）、拐杖糖塔、霓虹環、跑馬燈、全息投影器；🔮 轉緊時部機前面（`HOLO_FWD`）閃過藍色全息寵物，出結果變真色轉圈，平時頭獎全息。
+- 🎮 小遊戲搬入 Hub：Hub 東半邊大圓場 `MINI_FIELD` (22.5, 28) r 10.5（`src/miniFieldShape.js`，圍牆兩邊都行唔過），西邊門口 + 大屏幕；冇人玩嗰陣機械人自己打雪仗（`demo()`）。廣場個舞台拆咗。
+- 🛷 Santa 大 1.4 倍（`SANTA_REST.s`）、搬去廣場入口南邊 (50, 39.5)；❄️ Season Pass 大牌 `SEASON_BOARD` (40.5, 32) 撳 E 開 Pass。
+- ☃️ Evil Snowman：冇出口（打贏或者夠鐘先返 Hub）。

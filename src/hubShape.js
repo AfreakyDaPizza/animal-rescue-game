@@ -67,7 +67,9 @@ export const inXmasSquare = (x, z, m = 0) => {
 };
 export const WINTER_TREE = { x: 70, z: 24, r: 4.6, h: 15.5, plazaR: 7.0, gateA: Math.PI }; // r = 樹腳最闊半徑，h = 連星幾高，plazaR = 圓形廣場半徑，gateA = 門口方向（向西：Hub 嗰邊）
 export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, boardZ: 31 }; // 月台 x 28.4–31.2；車站細屋喺月台南面；上車位 (platformX, boardZ)
+export const SEASON_BOARD = { x: 40.5, z: 32 }; // ❄️ Season Pass 大牌（Santa 隔籬，Issue #34：「the season pass will also show there」）
+export const SANTA_RNG = { x: 50, z: 8.5 }; // 🎰 Santa RNG（廣場入口北邊，面向 +z）
 export const PARADE_PATH = { cx: 70, cz: 24, r: 16, y: 10.5 }; // Issue #33：喺 Christmas Square 上面兜 // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
 // 🛷 Santa 冇 Parade 嗰陣喺度休息（雪橇 + 鹿，車頭向 -z）；撳 E 同佢講嘢 → 🎄 Santa's Track
 // 2026-12-01 Issue #26：「Santa was blocking the train」→ 搬去聖誕樹廣場東邊（火車站南面）
-export const SANTA_REST = { x: 98, z: 37 }; // 雪橇中心；鹿喺前面（-z）去到 z ≈ 40.5
+export const SANTA_REST = { x: 50, z: 39.5, s: 1.4 }; // Issue #34 小朋友：「make the santa bigger and put it at the start」→ 廣場入口南邊，大 1.4 倍（s） // 雪橇中心；鹿喺前面（-z）去到 z ≈ 40.5

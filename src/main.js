@@ -122,7 +122,7 @@ import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Bo
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
-import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
 import { petPic } from './animalPics.js';
@@ -1216,6 +1216,7 @@ function currentInteraction() {
   if (winterAct) return winterAct;
   const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
   if (ownerAct) return ownerAct;
+  if (WINTER_EVENT_ON && SEASON_ON && Math.hypot(pos.x - SEASON_BOARD.x, pos.z - SEASON_BOARD.z) < 4.2) return { prompt: '<kbd>E</kbd> ❄️ Open the Season Pass', action: () => season.open('pass') }; // Issue #34
   const gameAct = xmasGames.interaction(pos); // 🎮 小遊戲舞台
   if (gameAct) return gameAct;
   const santaAct = santaRng.interaction(pos); // 🎰 Santa RNG Machine
@@ -2506,7 +2507,7 @@ renderer.setAnimationLoop((timestamp) => {
     aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
     aaWorld.update(dt, time, pos, aa.active);
     snowBoss.update(dt, time, pos); // ☃️
-    xmasGames.update(frozen ? 0 : dt, time); // 🎮
+    xmasGames.update(frozen ? 0 : dt, time, pos); // 🎮
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色

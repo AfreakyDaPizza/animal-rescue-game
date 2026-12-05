@@ -13,13 +13,19 @@ import * as THREE from 'three';
 import { state, save } from './state.js';
 import { extraPanels } from './hud.js';
 import { addCollider } from './world.js';
+import { SANTA_RNG } from './hubShape.js';
 import { findAnimal } from './data/animals.js';
+import { buildAnimalModel } from './animalModels.js';
 import { rarityInfo, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 import { SANTA_PETS, SANTA_OLD, SANTA_WEIGHT, SANTA_ROLL_COST, SANTA_COST_UP, SANTA_ROLL_SECONDS, SANTA_LUCK_LEVELS } from './data/santaRng.js';
 
-export const SANTA_RNG = { x: 46, z: 40 }; // 🎄 Christmas Square 南牆邊（Issue #33）
-const ACT = 4;
+export { SANTA_RNG }; // 位置喺 hubShape.js（Issue #34：廣場入口北邊）
+const SCALE = 1.6; // 部機放大（Issue #34）
+const ACT = 7.5;
+const HOLO_Y = 3.3; // 全息寵物喺幾高（部機前面，同眼一樣高，Issue #34：要睇得到）
+const HOLO_FWD = 4.6; // 喺部機前面幾遠
+const HOLO_H = 2.6; // 全息寵物幾高（米）
 const $ = (id) => document.getElementById(id);
 const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...extra });
 const GLOW = (color, k = 1.3) => M(color, { emissive: color, emissiveIntensity: k });
@@ -80,8 +86,40 @@ function buildMachine(scene) {
     b.rotation.set(i, i * 2, 0);
     gifts.push(b);
   }
-  // 金星
-  const star = add(new THREE.OctahedronGeometry(0.45, 0), GLOW(0xffd54f, 1.6), 0, 6.0, 0);
+  // 🔮 全息投影器（Issue #34：「when rolling pets itll show a hologram of it」）：罩頂一隻發光碟 + 向上嘅光錐
+  add(new THREE.CylinderGeometry(0.55, 0.7, 0.3, 24), M(0x37474f, { metalness: 0.7, roughness: 0.3 }), 0, 5.72, 0);
+  const star = add(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24), GLOW(0x80d8ff, 2.2), 0, 5.89, 0);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.4, 2.4, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 7.1;
+  g.add(beam);
+  // 兩條拐杖糖塔（兩邊）+ 發光頂
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 10; k++) add(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 10), M(k % 2 ? 0xfafafa : 0xe53935), sx * 1.75, 0.3 + k * 0.42, -0.6);
+    add(new THREE.SphereGeometry(0.3, 12, 10), GLOW(sx < 0 ? 0x69f0ae : 0xff8a80, 1.8), sx * 1.75, 4.6, -0.6);
+  }
+  // 兩條霓虹環（圍住玻璃罩轉）
+  const rings = [0xff4081, 0x40c4ff].map((c, i) => {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1.6 + i * 0.12, 0.05, 8, 48), GLOW(c, 2.2));
+    r.position.y = 4.3;
+    g.add(r);
+    return r;
+  });
+  // 跑馬燈（招牌四圍）
+  const marquee = [];
+  const mq = [0xffd54f, 0xff5252, 0x69f0ae, 0x40c4ff];
+  for (let i = 0; i < 18; i++) {
+    const t = i / 18;
+    const per = 2 * (3.4 + 1.0);
+    let d = t * per;
+    let mx;
+    let my;
+    if (d < 3.4) [mx, my] = [-1.7 + d, 3.85];
+    else if ((d -= 3.4) < 1.0) [mx, my] = [1.7, 3.85 - d];
+    else if ((d -= 1.0) < 3.4) [mx, my] = [1.7 - d, 2.85];
+    else [mx, my] = [-1.7, 2.85 + (d - 3.4)];
+    const b = add(new THREE.SphereGeometry(0.07, 8, 6), GLOW(mq[i % 4], 2), mx, my, 1.2);
+    marquee.push(b);
+  }
   // 拐杖糖拉桿（右邊）
   const lever = new THREE.Group();
   lever.position.set(1.45, 2.2, 0);
@@ -111,6 +149,7 @@ function buildMachine(scene) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sign = add(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), 0, 3.45, 1.16);
+  add(new THREE.BoxGeometry(3.5, 1.1, 0.12), M(0x4a0d0d), 0, 3.35, 1.1); // 招牌底板（跑馬燈貼住）
   sign.position.y = 3.35;
   sign.position.z = 1.17;
   // 地上嘅光圈
@@ -118,9 +157,10 @@ function buildMachine(scene) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.05;
   g.add(ring);
+  g.scale.setScalar(SCALE); // Issue #34：「cooler and better and bigger」
   scene.add(g);
-  addCollider(SANTA_RNG.x, SANTA_RNG.z, 2.1);
-  return { g, eyes, mouth, gifts, star, lever, ring };
+  addCollider(SANTA_RNG.x, SANTA_RNG.z, 2.1 * SCALE);
+  return { g, eyes, mouth, gifts, star, lever, ring, rings, marquee, beam };
 }
 
 // ---------- 面板 + 抽獎畫面 CSS ----------
@@ -135,12 +175,12 @@ const CSS = `
 .srng-row small { color: var(--rc); font-weight: 800; }
 .srng-new { font-size: 10px; background: #ffd54f; color: #4a0d0d; border-radius: 6px; padding: 0 4px; }
 .srng-up { margin: 10px auto; display: block; }
-#santa-roll { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(circle, rgba(0,0,0,0.35), rgba(0,0,0,0.6)); }
+#santa-roll { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); pointer-events: none; } /* Issue #34：唔遮住部機上面嘅全息寵物 */
 #santa-roll .box { min-width: 260px; padding: 18px 26px; border-radius: 22px; text-align: center; color: #fff; font: 800 22px/1.25 Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif;
   background: linear-gradient(180deg, #c62828, #6d0f0f); border: 4px solid #ffd54f; box-shadow: 0 0 40px rgba(255,213,79,0.6); }
 #santa-roll .reel { font-size: 30px; min-height: 40px; }
 #santa-roll .rar { font-size: 16px; color: var(--rc); text-shadow: 0 0 12px var(--rc); }
-#santa-roll img { width: 120px; height: 120px; object-fit: contain; display: block; margin: 6px auto; }
+#santa-roll img { width: 72px; height: 72px; object-fit: contain; display: block; margin: 6px auto; }
 #santa-roll.reveal .box { animation: srng-pop 0.4s cubic-bezier(.2,1.6,.4,1); }
 @keyframes srng-pop { from { transform: scale(0.5); } to { transform: scale(1); } }
 #santa-chances-btn { position: fixed; right: 14px; bottom: calc(200px + env(safe-area-inset-bottom, 0px)); z-index: 8; padding: 8px 14px; border-radius: 999px; font: 800 14px Fredoka, system-ui, sans-serif; color: #fff; background: #c62828; border: 2px solid #ffd54f; }
@@ -153,6 +193,47 @@ export function createSantaRng(ctx) {
   document.head.appendChild(css);
   const m = buildMachine(scene);
   let toggle = () => {};
+
+  // ---- 🔮 全息寵物（Issue #34）----
+  // 轉緊：一隻隻寵物用藍色全息樣閃過；出結果：真色寵物轉圈；平時：頭獎（Eternal）全息慢慢轉
+  const holoRoot = new THREE.Group();
+  holoRoot.position.set(SANTA_RNG.x, HOLO_Y, SANTA_RNG.z + HOLO_FWD); // 部機面向 +z
+  scene.add(holoRoot);
+  // 地上嘅投影圈
+  const holoPad = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  holoPad.rotation.x = -Math.PI / 2;
+  holoPad.position.set(SANTA_RNG.x, 0.07, SANTA_RNG.z + HOLO_FWD);
+  scene.add(holoPad);
+  const holoMat = new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const holoCache = new Map();
+  function petModel(name, holo) {
+    const key = `${name}|${holo ? 'h' : 'r'}`;
+    if (holoCache.has(key)) return holoCache.get(key);
+    const info = findAnimal(name);
+    if (!info) return null;
+    const pet = buildAnimalModel(info);
+    const wrap = new THREE.Group();
+    wrap.add(pet);
+    const b = new THREE.Box3().setFromObject(pet);
+    const sz = b.getSize(new THREE.Vector3());
+    const k = HOLO_H / Math.max(sz.y, sz.x * 0.7, sz.z * 0.7, 0.01);
+    pet.scale.multiplyScalar(k);
+    pet.position.y = -b.min.y * k - (HOLO_H / 2);
+    if (holo) pet.traverse((o) => o.isMesh && (o.material = holoMat));
+    wrap.userData.pet = pet;
+    wrap.visible = false;
+    holoRoot.add(wrap);
+    holoCache.set(key, wrap);
+    return wrap;
+  }
+  let shown = null;
+  function showModel(name, holo) {
+    const w = petModel(name, holo);
+    if (shown && shown !== w) shown.visible = false;
+    shown = w;
+    if (w) w.visible = true;
+  }
+  const topPrize = santaPool()[0]?.name;
   let rolling = null; // { t, result, names }
   let wasNear = false;
 
@@ -237,7 +318,10 @@ export function createSantaRng(ctx) {
       rolling = null;
     }, 1800);
     rolling.done = true;
+    showModel(a.name, false); // 真色寵物
+    revealT = 0;
   }
+  let revealT = -1;
 
   return {
     setToggle(fn) {
@@ -251,8 +335,25 @@ export function createSantaRng(ctx) {
     },
     update(dt, time, pos) {
       // 部機動畫
-      m.star.rotation.y = time * 1.5;
-      m.star.position.y = 6 + Math.sin(time * 2) * 0.12;
+      m.star.material.emissiveIntensity = 1.8 + Math.sin(time * 6) * 0.5;
+      m.beam.material.opacity = (rolling ? 0.28 : 0.14) + Math.sin(time * 9) * 0.04;
+      m.rings[0].rotation.set(Math.PI / 2 + Math.sin(time * 0.9) * 0.5, time * (rolling ? 4 : 0.8), 0);
+      m.rings[1].rotation.set(Math.PI / 2 - Math.sin(time * 0.7) * 0.5, -time * (rolling ? 5 : 1), 0.3);
+      const chase = Math.floor(time * (rolling ? 16 : 6));
+      m.marquee.forEach((b, i) => (b.visible = (i + chase) % 3 !== 0));
+      // 全息：平時 = 頭獎慢慢轉；出咗結果 = 真色轉圈（1.8 秒後變返）
+      if (!rolling) {
+        if (topPrize && (!shown || shown !== holoCache.get(`${topPrize}|h`))) showModel(topPrize, true);
+        holoMat.opacity = 0.42 + Math.sin(time * 7) * 0.08;
+      } else holoMat.opacity = 0.6 + Math.sin(time * 20) * 0.15;
+      holoRoot.rotation.y += dt * (rolling && !rolling.done ? 3 : 0.8);
+      holoRoot.position.y = HOLO_Y + Math.sin(time * 1.6) * 0.15;
+      holoPad.material.opacity = (rolling ? 0.9 : 0.55) + Math.sin(time * 5) * 0.15;
+      if (rolling?.done) {
+        revealT += dt;
+        holoRoot.scale.setScalar(Math.min(1, 0.4 + revealT * 2.5) * (1 + Math.sin(Math.min(revealT * 6, Math.PI)) * 0.15));
+        shown?.userData.pet.userData.animate?.(time, false);
+      } else holoRoot.scale.setScalar(1);
       m.ring.material.opacity = 0.35 + Math.sin(time * 3) * 0.15;
       const blink = (time % 4) < 0.12;
       m.eyes.forEach((e) => (e.scale.y = blink ? 0.15 : 1));
@@ -271,6 +372,7 @@ export function createSantaRng(ctx) {
           const a = rolling.names[Math.floor(Math.random() * rolling.names.length)];
           overlay.querySelector('.reel').textContent = `${a.emoji} ${a.name}`;
           overlay.querySelector('.rar').textContent = '';
+          showModel(a.name, true);
           play('click');
         }
         if (rolling.t >= SANTA_ROLL_SECONDS) reveal();

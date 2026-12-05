@@ -86,7 +86,6 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
 
   // ---- 場地：雪堡（幾幅矮雪牆）+ 雪球堆 ----
   const group = new THREE.Group();
-  group.visible = false;
   root.add(group);
   const snowM = M(0xeef6ff, { roughness: 0.9 });
   const iceM = M(0xb3e5fc, { roughness: 0.4 });
@@ -103,12 +102,12 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
       addCollider(F.x + x + Math.cos(rot) * t, F.z + z - Math.sin(rot) * t, 0.5);
     }
   };
-  const FORTS = [[0, 0, 6, 0], [-12, -10, 5, 0.6], [12, -10, 5, -0.6], [-12, 10, 5, -0.6], [12, 10, 5, 0.6], [0, -20, 7, 0], [0, 20, 7, 0], [-22, 0, 6, PI2()], [22, 0, 6, PI2()]];
+  const FORTS = [[0, 0, 3.4, 0], [-5.2, -4.6, 2.6, 0.7], [5.2, -4.6, 2.6, -0.7], [-5.2, 4.6, 2.6, -0.7], [5.2, 4.6, 2.6, 0.7]]; // Hub 入面嘅細啲場（r 10.5）
   function PI2() {
     return Math.PI / 2;
   }
   for (const f of FORTS) fortAt(...f);
-  const PILES = [[-6, -6], [6, 6], [-6, 6], [6, -6], [-20, -16], [20, 16], [-20, 16], [20, -16], [0, -28], [0, 28]];
+  const PILES = [[-2.6, -2.6], [2.6, 2.6], [-2.6, 2.6], [2.6, -2.6], [0, -7.5], [0, 7.5], [-7.5, 0], [7.5, 0]];
   const pileGlow = GLOW(0xb3e5fc, 0.8);
   const piles = PILES.map(([x, z]) => {
     const m = new THREE.Group();
@@ -177,7 +176,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
     // 去一個雪堡後面（遠離最近嘅敵人）或者隨機位
     for (let k = 0; k < 10; k++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * (F.r - 4);
+      const r = Math.sqrt(Math.random()) * (F.r - 1.8);
       const x = F.x + Math.cos(a) * r;
       const z = F.z + Math.sin(a) * r;
       if (!forts.some((f) => Math.hypot(f.x - x, f.z - z) < 1.4)) {
@@ -189,7 +188,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
   }
 
   function scores() {
-    return [me, ...bots].map((p) => ({ name: p.name, score: p.score, me: p === me })).sort((a, b) => b.score - a.score || (a.me ? -1 : 1));
+    return [me, ...bots].map((p) => ({ name: p.name, score: p.score, me: p === me })).sort((a, b) => b.score - a.score || (a.me ? 1 : b.me ? -1 : 0)); // 同分：機械人排前
   }
   function renderHud() {
     const left = Math.max(0, SB_SECONDS - state.t);
@@ -227,28 +226,31 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
     name: 'Snowball Fight',
     emoji: '❄️',
     how: `Grab glowing snowball piles and throw them at the bots! Most hits in ${SB_SECONDS} seconds wins.`,
-    arrive: { x: F.x, z: F.z + F.r - 6, rotY: 0 },
-    start() {
-      group.visible = true;
-      hud.hidden = false;
+    arrive: { x: F.x - F.r + 4.5, z: F.z + 1.5, rotY: -Math.PI / 2 }, // 西邊入場，望住場中間（+x）
+    // 冇人玩嗰陣：機械人自己打（Hub 見到）
+    demo() {
+      this.start(true);
+    },
+    start(demo = false) {
+      hud.hidden = demo;
       me.score = 0;
       bots.forEach((b, i) => {
         const a = (i / bots.length) * Math.PI * 2 + 0.4;
-        b.x = F.x + Math.cos(a) * (F.r - 8);
-        b.z = F.z + Math.sin(a) * (F.r - 8) - 4;
+        b.x = F.x + Math.cos(a) * (F.r * 0.72);
+        b.z = F.z + Math.sin(a) * (F.r * 0.72);
         b.score = 0;
         b.cd = 2 + Math.random() * 2;
         b.stun = 0;
         pickSpot(b);
       });
       piles.forEach((p) => ((p.back = 0), (p.m.visible = true)));
-      state = { t: -3, ammo: SB_START_BALLS, done: false };
+      balls.splice(0).forEach((b) => group.remove(b.m));
+      state = demo ? { t: 0, ammo: 0, done: false, demo: true } : { t: -3, ammo: SB_START_BALLS, done: false };
       lastMe.copy(camera.position);
-      big('3', 1);
+      if (!demo) big('3', 1);
     },
     stop() {
       state = null;
-      group.visible = false;
       hud.hidden = true;
       balls.splice(0).forEach((b) => group.remove(b.m));
       puffs.splice(0).forEach((p) => group.remove(p.m));
@@ -259,6 +261,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
       if (!state) return null;
       const prevT = state.t;
       state.t += dt;
+      if (state.demo) state.t = Math.min(state.t, 1); // 示範：永遠唔完
       if (prevT < 0) {
         if (Math.ceil(-state.t) !== Math.ceil(-prevT)) {
           big(state.t >= 0 ? '❄️ GO! ❄️' : String(Math.ceil(-state.t)), 1);
@@ -272,7 +275,8 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
       meVel.copy(mePos).sub(lastMe).divideScalar(Math.max(dt, 1e-3));
       if (meVel.length() > 12) meVel.set(0, 0, 0);
       lastMe.copy(mePos);
-      const live = state.t >= 0 && state.t < SB_SECONDS;
+      const live = state.demo || (state.t >= 0 && state.t < SB_SECONDS);
+      const playing = !state.demo;
       // 執雪球
       for (const p of piles) {
         if (p.back > 0) {
@@ -281,7 +285,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
           continue;
         }
         p.m.children[0].position.y = 0.5 + Math.sin(time * 3) * 0.08;
-        if (live && Math.hypot(mePos.x - p.x, mePos.z - p.z) < 1.7 && state.ammo < SB_MAX_BALLS) {
+        if (playing && live && Math.hypot(mePos.x - p.x, mePos.z - p.z) < 1.7 && state.ammo < SB_MAX_BALLS) {
           state.ammo = Math.min(SB_MAX_BALLS, state.ammo + SB_PILE_BALLS);
           p.back = 8;
           p.m.visible = false;
@@ -289,7 +293,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
         }
       }
       // 機械人
-      const targets = [{ who: me, p: mePos, v: meVel }, ...bots.map((b) => ({ who: b, p: new THREE.Vector3(b.x, 1.2, b.z), v: new THREE.Vector3(b.vx, 0, b.vz) }))];
+      const targets = [...(playing ? [{ who: me, p: mePos, v: meVel }] : []), ...bots.map((b) => ({ who: b, p: new THREE.Vector3(b.x, 1.2, b.z), v: new THREE.Vector3(b.vx, 0, b.vz) }))];
       for (const b of bots) {
         b.stun = Math.max(0, b.stun - dt);
         const dx = b.tx - b.x;
@@ -343,7 +347,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
         s.m.position.addScaledVector(s.v, dt);
         s.life -= dt;
         const p = s.m.position;
-        let gone = p.y < 0.05 || s.life <= 0 || hitsFort(p) || Math.hypot(p.x - F.x, p.z - F.z) > F.r + 3;
+        let gone = p.y < 0.05 || s.life <= 0 || hitsFort(p) || Math.hypot(p.x - F.x, p.z - F.z) > F.r - 0.2; // 撞到圍牆
         if (!gone) {
           for (const b of bots) {
             if (b === s.owner) continue;
@@ -358,7 +362,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
               break;
             }
           }
-          if (!gone && s.owner !== me && Math.hypot(p.x - mePos.x, p.z - mePos.z) < 0.6 && p.y < camera.position.y + 0.3) {
+          if (!gone && playing && s.owner !== me && Math.hypot(p.x - mePos.x, p.z - mePos.z) < 0.6 && p.y < camera.position.y + 0.3) {
             gone = true;
             if (live) s.owner.score += 1;
             splat.style.opacity = '1';
@@ -382,6 +386,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
           puffs.splice(i, 1);
         }
       }
+      if (!playing) return null;
       renderHud();
       if (state.t >= SB_SECONDS && !state.done) {
         state.done = true;

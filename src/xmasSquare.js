@@ -9,7 +9,7 @@
 // 用法：buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) → { update(dt, time) }
 
 import * as THREE from 'three';
-import { HUB, HUB_WALL_H, XMAS_SQUARE as Q, WINTER_TREE, SANTA_REST } from './hubShape.js';
+import { HUB, HUB_WALL_H, XMAS_SQUARE as Q, WINTER_TREE, SANTA_REST, SEASON_BOARD, SANTA_RNG } from './hubShape.js';
 import { addCollider } from './world.js';
 import { makeSign, THEMES } from './signs.js';
 import { M, GLOW, add, box, rbox, cyl, snowman, wreath, GOLD, seeded } from './winterModels.js';
@@ -96,7 +96,7 @@ export function buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) {
   // 4) 拐杖糖燈柱（兩邊，沿住主路）
   for (let x = GATE_X + 6; x < WINTER_TREE.x - WINTER_TREE.plazaR - 2; x += 7) {
     candyLamp(root, x, MID - 3.6, 1);
-    candyLamp(root, x, MID + 3.6, -1);
+    if (Math.abs(x - SANTA_REST.x) > 4.8) candyLamp(root, x, MID + 3.6, -1); // 🛷 Santa 地氈讓位
   }
 
   // 5) 細聖誕樹（有燈 + 星）：四角 + 沿牆
@@ -128,16 +128,14 @@ export function buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) {
   for (const [x, z] of corners) tree(x, z, 1.15);
   for (let x = GATE_X + 18; x < Q.maxX - 10; x += 16) {
     if (Math.abs(x - SANTA_REST.x) < 7) continue;
-    tree(x, Q.minZ + 3.2, 0.9);
-    if (Math.abs(x - 46) > 5) tree(x, Q.maxZ - 3.2, 0.9); // 🎰 Santa RNG 個位留空
+    if (Math.abs(x - SANTA_RNG.x) > 6) tree(x, Q.minZ + 3.2, 0.9); // 🎰 Santa RNG 個位留空
+    tree(x, Q.maxZ - 3.2, 0.9);
   }
 
   // 6) 雪人 + 雪堆 + 禮物堆
   snowman(root, GATE_X + 9, MID - 7, 1.0, -PI / 2, 0xc62828);
-  snowman(root, GATE_X + 9, MID + 7, 1.0, -PI / 2, 0x1b5e20);
   snowman(root, Q.maxX - 8, MID, 1.3, -PI / 2);
   addCollider(GATE_X + 9, MID - 7, 0.9);
-  addCollider(GATE_X + 9, MID + 7, 0.9);
   addCollider(Q.maxX - 8, MID, 1.1);
   for (let i = 0; i < 22; i++) {
     const x = Q.minX + 8 + rand() * (Q.maxX - Q.minX - 12);
@@ -154,6 +152,27 @@ export function buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) {
       add(root, box(s + 0.02, s + 0.02, 0.1), gold, b.position.x, b.position.y, b.position.z, false).rotation.y = b.rotation.y;
     }
     addCollider(gx, gz, 1.4);
+  }
+
+  // 6b) ❄️ Season Pass 大牌（Issue #34）：冰藍框 + 發光雪花；撳 E 開 Pass（main.js）
+  {
+    const B = SEASON_BOARD;
+    const g = new THREE.Group();
+    g.position.set(B.x, 0, B.z);
+    root.add(g);
+    const ice = M(0x81d4fa, { roughness: 0.3, metalness: 0.2 });
+    for (const s of [-1, 1]) {
+      add(g, rbox(0.5, 4.6, 0.5, 0.25), ice, s * 2.3, 2.3, 0);
+      add(g, new THREE.OctahedronGeometry(0.42, 0), GLOW(0xe1f5fe, 1.6), s * 2.3, 4.9, 0, false);
+    }
+    add(g, rbox(5.0, 2.6, 0.3, 0.12), M(0x0d47a1), 0, 3.0, 0);
+    const sign = makeSign([{ text: '❄️ SEASON PASS', size: 0.4 }, { text: '30 tiers of rewards!', size: 0.24 }, { text: 'Press E', size: 0.22 }], 4.6, 2.2, THEMES.ice);
+    sign.position.set(0, 3.0, -0.17);
+    sign.rotation.y = PI; // 向住 -z（中間條路）
+    g.add(sign);
+    add(g, rbox(5.4, 0.3, 1.4, 0.3), snow, 0, 0.15, 0, false);
+    addCollider(B.x - 2.3, B.z, 0.4);
+    addCollider(B.x + 2.3, B.z, 0.4);
   }
 
   // 7) 落雪（Hub 嗰份只係圓形範圍）

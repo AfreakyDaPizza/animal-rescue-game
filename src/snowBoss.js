@@ -113,6 +113,7 @@ function buildArena() {
   inner.position.y = 2.6;
   exit.add(ring, inner);
   exit.position.set(SNOW_EXIT.x, 0, SNOW_EXIT.z - 4);
+  exit.visible = false; // 🚫 Issue #34：冇出口
   g.add(exit);
   // 雪花
   const n = 500;
@@ -1104,12 +1105,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
         if (inside) ctx.goHome();
         return;
       }
-      // 南邊出口
-      if (Math.hypot(pos.x - SNOW_EXIT.x, pos.z - (SNOW_EXIT.z - 4)) < 2.8) {
-        finish('🏠 You left the Snow Arena.');
-        ctx.goHome();
-        return;
-      }
+      // 🚫 Issue #34 小朋友：「make it so you cant leave the snowman boss fight」→ 冇出口（打贏或者夠鐘先返 Hub）
       updateFight(dt, time, pos);
       // 雪花
       const P = built?.snowPos;

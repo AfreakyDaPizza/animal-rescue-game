@@ -534,7 +534,7 @@ function presentSpots(key, isWalkable) {
     const z = inSq ? Q.minZ + 3 + rand() * (Q.maxZ - Q.minZ - 6) : HUB.cz + Math.sin(a) * d;
     if (z < 2.5) continue;
     if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 2) continue;
-    if (Math.abs(x - SANTA_REST.x) < 3 && z > SANTA_REST.z - 9.5 && z < SANTA_REST.z + 3) continue; // 🛷 雪橇 + 鹿
+    if (Math.abs(x - SANTA_REST.x) < 3 * (SANTA_REST.s || 1) && z > SANTA_REST.z - 15 && z < SANTA_REST.z + 5) continue; // 🛷 雪橇 + 鹿
     if (x > 20 && x < 28.5 && z > 32 && z < 42.5) continue; // 🚂 車站大樓
     if (x > HOLLY_STATION.platformX - 2 && z > HOLLY_STATION.z0 - 1 && z < HOLLY_STATION.z1 + 1) continue;
     if (isWalkable && !isWalkable(x, z, 0.7)) continue;
@@ -860,6 +860,7 @@ export function createWinterEvent(ctx) {
     if (!P.sleigh && (art.mod || time > 20)) {
       P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
       scene.add(P.sleigh);
+      P.sleigh.scale.multiplyScalar(SANTA_REST.s || 1); // Issue #34：大 Santa
     }
     const sl = P.sleigh;
     if (!sl) return null;
@@ -1009,7 +1010,8 @@ export function createWinterEvent(ctx) {
 
   // ---- 🛷 Santa 休息位個牌（喺雪橇隔籬，向住 Hub 中間）----
   const santaSign = dynamicSign(3.2, 1.5);
-  santaSign.mesh.position.set(SANTA_REST.x - 3.6, 2.35, SANTA_REST.z + 0.4);
+  santaSign.mesh.position.set(SANTA_REST.x - 3.6 * (SANTA_REST.s || 1), 2.35 * (SANTA_REST.s || 1), SANTA_REST.z + 0.4 * (SANTA_REST.s || 1));
+  santaSign.mesh.scale.setScalar(SANTA_REST.s || 1);
   santaSign.mesh.rotation.y = -PI / 2;
   scene.add(santaSign.mesh);
   let santaSignT = 0;
@@ -1239,7 +1241,7 @@ export function createWinterEvent(ctx) {
     if (!talk.on || !sl) return;
     const ps = paradeStatus();
     const away = ps.into > 0 && ps.into < PARADE_SECONDS;
-    if (away || !pos || Math.hypot(pos.x - SANTA_REST.x, pos.z - SANTA_REST.z) > 7.5 || !$('panel').hidden) return endTalk();
+    if (away || !pos || Math.hypot(pos.x - SANTA_REST.x, pos.z - SANTA_REST.z) > 7.5 * (SANTA_REST.s || 1) || !$('panel').hidden) return endTalk();
     const santa = sl.userData.santa || sl;
     const box = new THREE.Box3().setFromObject(santa);
     box.getCenter(santaHead);
@@ -1285,7 +1287,7 @@ export function createWinterEvent(ctx) {
     },
     interaction(pos) {
       if (train.active) return null;
-      if (near(pos, SANTA_REST.x, SANTA_REST.z - 1.5, 4.6)) {
+      if (near(pos, SANTA_REST.x, SANTA_REST.z - 1.5 * (SANTA_REST.s || 1), 4.6 * (SANTA_REST.s || 1))) {
         const ps = paradeStatus();
         const away = ps.into > 0 && ps.into < PARADE_SECONDS;
         const ready = trackReady() ? " - 🎁 a gift is ready!" : '';

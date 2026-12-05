@@ -1,7 +1,7 @@
 // 🎮 CHRISTMAS MINI GAMES（Issue #33，小朋友 2026-12-05）
 // 「the mini game will be in the middle each 30 min it rotates a game … you can press e to play the mini game or press r to
 //   re roll mini game which costs 100k also you get a new Christmas mini game pet for a very low chance when you get first (0.1%)」
-// - ❄️ Christmas Square 入面一個圓形舞台（MINI_STAGE）+ 大牌：而家輪到邊個遊戲、仲有幾耐換
+// - Hub 東半邊一個好大嘅圓形雪場（MINI_FIELD，src/miniFieldShape.js；Issue #34 搬入 Hub）+ 門口頂大屏幕：而家輪到邊個遊戲、仲有幾耐換；冇人玩嗰陣機械人自己打
 // - 每 MINI_ROTATE_MIN 分鐘（真實時鐘）輪一個；撳 R（$MINI_REROLL_COST）= 自己轉第二個（到下一輪為止）
 // - 撳 E = 玩：傳送去好遠嘅 🎮 小遊戲場地（MINI_FIELD，src/miniFieldShape.js），玩完自動返舞台
 // - 名次獎：🍭 Candy Canes + 🌸 Snowy Petals（MINI_REWARDS）；第一名有 MINI_PET_CHANCE 機會攞小遊戲寵物（未做好就唔出）
@@ -21,7 +21,6 @@ import { addCanes, addPetals } from './winterCurrency.js';
 import { short as fmt } from './format.js';
 import { createSnowballFight } from './snowballFight.js';
 
-export const MINI_STAGE = { x: 50, z: 12.5, r: 3.6 };
 export const MINI_ROTATE_MIN = 30;
 export const MINI_REROLL_COST = 100000;
 export const MINI_REWARDS = [
@@ -31,7 +30,7 @@ export const MINI_REWARDS = [
   { canes: 25, petals: 6 }, // 其他
 ];
 export const MINI_PET_CHANCE = 0.001; // 0.1%
-const ACT = 6.5;
+const ACT = 5;
 const PI = Math.PI;
 const SLOT_MS = MINI_ROTATE_MIN * 60 * 1000;
 const localMs = (now = Date.now()) => now - new Date(now).getTimezoneOffset() * 60000;
@@ -43,62 +42,54 @@ export function createXmasGames(ctx) {
   const field = new THREE.Group();
   scene.add(field);
 
-  // ---- 🎮 場地底：雪地 + 一圈雪林 + 圍欄 ----
+  // ---- 🏟️ 大圓場（Hub 東半邊，Issue #34「very big and should show in hub」）----
+  const W = 1.6; // 圍牆高
   {
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(F.r + 30, 64), new THREE.MeshStandardMaterial({ map: noiseTexture(0xf1f6fc, 0.04, 18, 18), roughness: 0.95 }));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(F.r, 64), new THREE.MeshStandardMaterial({ map: noiseTexture(0xeaf4fd, 0.05, 5, 5), roughness: 0.9 }));
     floor.rotation.x = -PI / 2;
-    floor.position.set(F.x, 0.01, F.z);
+    floor.position.set(F.x, 0.06, F.z);
     floor.receiveShadow = true;
     field.add(floor);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(F.r - 0.4, F.r + 0.3, 72), new THREE.MeshBasicMaterial({ color: 0x81d4fa, side: THREE.DoubleSide }));
-    ring.rotation.x = -PI / 2;
-    ring.position.set(F.x, 0.03, F.z);
-    field.add(ring);
-    const rand = seeded(330);
-    const leaf = M(0x1f6b3a, { roughness: 0.85 });
-    const snowM = M(0xf6faff, { roughness: 0.95 });
-    const wood = M(0x8d6e63);
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * PI * 2 + rand() * 0.05;
-      const r = F.r + 4 + rand() * 18;
-      const x = F.x + Math.cos(a) * r;
-      const z = F.z + Math.sin(a) * r;
-      const s = 0.9 + rand() * 0.9;
-      add(field, cyl(0.25 * s, 0.32 * s, 1.2 * s, 6), wood, x, 0.6 * s, z);
-      for (let k = 0; k < 3; k++) {
-        add(field, new THREE.ConeGeometry((2.1 - k * 0.55) * s, 1.9 * s, 7), leaf, x, (1.6 + k * 1.2) * s, z);
-        add(field, new THREE.ConeGeometry((1.9 - k * 0.55) * s, 0.4 * s, 7), snowM, x, (1.9 + k * 1.2) * s, z, false);
+    const lines = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.6, 48), new THREE.MeshBasicMaterial({ color: 0x4fc3f7 }));
+    lines.rotation.x = -PI / 2;
+    lines.position.set(F.x, 0.08, F.z);
+    field.add(lines);
+    const wallM = M(0xf4f9ff, { roughness: 0.9 });
+    const capM = M(0x81d4fa, { roughness: 0.35 });
+    const n = 56;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2;
+      const x = F.x + Math.cos(a) * F.r;
+      const z = F.z + Math.sin(a) * F.r;
+      const seg = add(field, rbox((2 * PI * F.r) / n + 0.12, W, 1.1, 0.2), wallM, x, W / 2, z);
+      seg.rotation.y = -a + PI / 2;
+      add(field, rbox((2 * PI * F.r) / n + 0.14, 0.22, 1.25, 0.4), capM, x, W, z, false).rotation.y = -a + PI / 2;
+      if (i % 4 === 0) {
+        for (let k = 0; k < 6; k++) add(field, box(0.3, 0.42, 0.3), M(k % 2 ? 0xfafafa : 0x1e88e5), x, W + 0.2 + k * 0.42, z, false).rotation.y = k * 0.3;
+        add(field, new THREE.SphereGeometry(0.22, 10, 8), GLOW([0xff5252, 0x69f0ae, 0xffd54f, 0x40c4ff][(i / 4) % 4], 1.8), x, W + 2.85, z, false);
       }
     }
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * PI * 2;
-      add(field, box(0.25, 1.1, 0.25), M(i % 2 ? 0xe53935 : 0xfafafa), F.x + Math.cos(a) * (F.r + 0.6), 0.55, F.z + Math.sin(a) * (F.r + 0.6));
-    }
   }
+  // 入口（西邊，向住 Hub 中間）：拐杖糖拱門 + 頂上大屏幕
+  const GATE = { x: F.x - F.r - 1.6, z: F.z };
+  {
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 16; k++) add(field, box(0.6, 0.6, 0.6), M(k % 2 ? 0xfafafa : 0xe53935), F.x - F.r - 0.2, 0.3 + k * 0.6, F.z + s * 3).rotation.y = k * 0.3;
+      add(field, new THREE.OctahedronGeometry(0.55, 0), GLOW(0xffd54f, 1.6), F.x - F.r - 0.2, 10.2, F.z + s * 3, false);
+      addCollider(F.x - F.r - 0.2, F.z + s * 3, 0.5);
+    }
+    add(field, rbox(0.5, 4.6, 9.8, 0.1), M(0x0d2b4f), F.x - F.r - 0.05, 7.4, F.z); // 屏幕框
+  }
+  const sign = dynamicSign(9.2, 4.2);
+  sign.mesh.position.set(F.x - F.r - 0.34, 7.4, F.z);
+  sign.mesh.rotation.y = -PI / 2; // 向住 -x（Hub 中間）
+  field.add(sign.mesh);
+  const holo = add(field, new THREE.IcosahedronGeometry(0.8, 0), GLOW(0x80d8ff, 1.4), F.x - F.r - 0.2, 11.6, F.z, false);
+  const ringGlow = add(field, new THREE.TorusGeometry(F.r + 0.05, 0.1, 8, 96), GLOW(0x80d8ff, 1.6), F.x, 0.12, F.z, false);
+  ringGlow.rotation.x = PI / 2;
 
   const games = [createSnowballFight({ root: field, scene, camera, play, popup, field: F })];
-
-  // ---- 舞台（Christmas Square 入面）----
-  const S = MINI_STAGE;
-  const stage = new THREE.Group();
-  stage.position.set(S.x, 0, S.z);
-  scene.add(stage);
-  add(stage, cyl(S.r, S.r + 0.3, 0.5, 32), M(0x1565c0, { roughness: 0.6 }), 0, 0.25, 0);
-  add(stage, cyl(S.r - 0.4, S.r - 0.4, 0.06, 32), M(0xe3f2fd, { roughness: 0.4 }), 0, 0.53, 0, false);
-  const ringGlow = add(stage, new THREE.TorusGeometry(S.r + 0.15, 0.09, 8, 48), GLOW(0x80d8ff, 1.6), 0, 0.5, 0, false);
-  ringGlow.rotation.x = PI / 2;
-  // 兩條柱 + 大牌（向住廣場中間條路 +z）
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 9; k++) add(stage, box(0.45, 0.6, 0.45), M(k % 2 ? 0xfafafa : 0x1e88e5), s * 3.2, 0.3 + k * 0.6, -1.6).rotation.y = k * 0.3;
-    add(stage, new THREE.OctahedronGeometry(0.4, 0), GLOW(0xffd54f, 1.5), s * 3.2, 5.8, -1.6, false);
-  }
-  const sign = dynamicSign(6.4, 2.4);
-  sign.mesh.position.set(0, 4.3, -1.6);
-  stage.add(sign.mesh);
-  const holo = add(stage, new THREE.IcosahedronGeometry(0.7, 0), GLOW(0x80d8ff, 1.4), 0, 1.9, 0.6, false);
-  snowman(stage, -2.2, 1.4, 0.55, 0.4, 0x1565c0);
-  addCollider(S.x - 3.2, S.z - 1.6, 0.4);
-  addCollider(S.x + 3.2, S.z - 1.6, 0.4);
+  const S = GATE;
 
   const gs = () => (state.xmasGames ??= { slot: -1, idx: 0, played: 0 });
   function currentIdx() {
@@ -113,11 +104,13 @@ export function createXmasGames(ctx) {
   let endT = 0;
   let result = null;
   let signT = 0;
+  let demoOn = null; // 示範緊邊個遊戲
 
   function startGame() {
     if (game) return;
     game = current();
     result = null;
+    demoOn = null;
     ctx.teleport(game.arrive.x, game.arrive.z, game.arrive.rotY);
     game.start();
     document.body.classList.add('in-minigame');
@@ -136,7 +129,8 @@ export function createXmasGames(ctx) {
     game.stop();
     game = null;
     document.body.classList.remove('in-minigame');
-    ctx.goHome(S.x, S.z + S.r + 2.5, PI);
+    ctx.goHome(S.x - 1.5, S.z, PI / 2); // 門口出面，望住 Hub 中間
+    current().demo?.();
   }
 
   function reroll() {
@@ -179,9 +173,9 @@ export function createXmasGames(ctx) {
     click() {
       if (game && !result) game.click();
     },
-    update(dt, time) {
+    update(dt, time, pos) {
       holo.rotation.y = time * 1.2;
-      holo.position.y = 1.9 + Math.sin(time * 2) * 0.15;
+      holo.position.y = 11.6 + Math.sin(time * 2) * 0.15;
       ringGlow.material.emissiveIntensity = 1.2 + Math.sin(time * 3) * 0.5;
       signT -= dt;
       if (signT <= 0) {
@@ -193,7 +187,18 @@ export function createXmasGames(ctx) {
           { text: `Next game in ${mmss(leftSec())} · E play · R re-roll`, size: 0.2 },
         ]);
       }
-      if (!game) return;
+      if (!game) {
+        // 冇人玩：機械人自己打（近先計，慳電）
+        if (!demoOn) {
+          demoOn = current();
+          demoOn.demo?.();
+        } else if (demoOn !== current()) {
+          demoOn.stop();
+          demoOn = null;
+        }
+        if (demoOn && pos && Math.hypot(pos.x - F.x, pos.z - F.z) < 90) demoOn.update(dt, time);
+        return;
+      }
       if (result) {
         endT -= dt;
         game.update(dt, time);
