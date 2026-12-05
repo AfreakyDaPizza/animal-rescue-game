@@ -438,12 +438,49 @@ function applyLocomotion(avatar, a, { feetY, held, t }) {
     arz = 0.08;
   }
 
+  // 🚶 Issue #33 小朋友：「improve the walking animation」→ 保留 Minecraft 款鐘擺，但加：
+  //   膝頭：隻腳向前擺嗰陣屈（抬腳），跑步屈多啲；手踭：行路少少屈，跑步屈好多；
+  //   上身：膊頭同步伐反方向輕輕扭；髖少少左右擺；跑步彈得高啲；跳起縮腳
+  const c = Math.cos(a.phase);
+  const kneeAmt = mix(0.55, 1.15, r) * m;
+  let lk = -Math.max(0, c) * kneeAmt - 0.12 * r * m; // 負數 = 小腿向後屈
+  let rk = -Math.max(0, -c) * kneeAmt - 0.12 * r * m;
+  let el = (mix(0.18, 1.25, r) + Math.abs(s) * 0.12) * m; // 正數 = 前臂向前屈
+  let er = el;
+  let twist = s * mix(0.09, 0.16, r) * m;
+  let sway = s * 0.035 * m * (1 - r * 0.5);
+  bob = Math.abs(c) * mix(0.05, 0.1, r) * m;
+  if (air > 0.001) {
+    lk = mix(lk, -0.75, air);
+    rk = mix(rk, -0.45, air);
+    el = mix(el, 0.35, air);
+    er = el;
+    twist *= 1 - air;
+    sway *= 1 - air;
+    bob *= 1 - air;
+  }
+  if (held) {
+    el = 0;
+    er = 0;
+    twist *= 0.4;
+  }
+
   L.rotation.set(lx, 0, llz);
   R.rotation.set(rx, 0, rlz);
   AL.rotation.set(alx, 0, alz);
   AR.rotation.set(arx, 0, arz);
-  head.rotation.set(hx, hy, 0);
+  if (avatar.knees?.length === 2) {
+    avatar.knees[0].rotation.x = lk;
+    avatar.knees[1].rotation.x = rk;
+  }
+  if (avatar.elbows?.length === 2) {
+    avatar.elbows[0].rotation.x = el;
+    avatar.elbows[1].rotation.x = er;
+  }
+  if (avatar.torso) avatar.torso.rotation.y = twist;
+  head.rotation.set(hx, hy - twist * 0.8, 0); // 個頭望返前面（唔跟身扭）
   g.rotation.x = lean;
+  g.rotation.z = sway;
   g.position.y = feetY + bob;
 }
 
