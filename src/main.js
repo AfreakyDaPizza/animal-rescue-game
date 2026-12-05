@@ -123,6 +123,7 @@ import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic B
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
 import { petPic } from './animalPics.js';
@@ -1127,6 +1128,8 @@ function currentInteraction() {
   const pos = camera.position;
   const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
+  const yetiAct = yetiQuest.interaction(pos); // 🦍 Yeti 冰洞／🧊 Icrohe
+  if (yetiAct) return yetiAct;
   const secretAct = tundraSecretSpot?.interaction(pos); // 🧊 Winter Tundra 秘密房
   if (secretAct) return secretAct;
   if (!adminUnlocked() && gateWhere.inChamber()) return { prompt: '<kbd>E</kbd> 🔐 Use the secret Ranger terminal', action: () => togglePanel('admin') }; // 📢 Issue #32：手機冇 Q 掣 → 冰洞入面撳 E／USE 都開到密碼格
@@ -2239,6 +2242,15 @@ const snowBoss = createSnowBoss({
     save();
   },
 });
+// 🦍 Issue #33：雪原 Yeti 任務（瀑布冰洞、Icrohe、短片、Humpyeti）+ King Mammoth + wisps
+const yetiQuest = createYetiQuest({
+  scene, camera, play, popup, announce, placePlayer,
+  flash: () => flashScreen(),
+  hideBoss: (on) => {
+    const b = bosses.find((x) => x.biome === TUNDRA);
+    if (b) b.group.visible = !on;
+  },
+});
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
   scene, camera, play, popup, announce,
@@ -2512,6 +2524,7 @@ renderer.setAnimationLoop((timestamp) => {
     aaWorld.update(dt, time, pos, aa.active);
     snowBoss.update(dt, time, pos); // ☃️
     xmasGames.update(frozen ? 0 : dt, time, pos); // 🎮
+    yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2758,7 +2771,8 @@ if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
-if (import.meta.env.DEV) window.game.xmasGames = xmasGames; // 🎮 game.xmasGames.debug.start()
+if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
+if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
 if (import.meta.env.DEV) window.game.winterEvent = winter;

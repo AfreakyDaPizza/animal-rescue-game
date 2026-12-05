@@ -206,6 +206,9 @@ export const TUNDRA_ANIMALS = [
     fact: 'A rhino made of glowing blue ice with a giant crystal horn! Real Black Rhinos are Critically Endangered, but rangers have helped them come back.' },
   { name: 'Glaciernorath', emoji: '🐲', kg: [5000, 9000], rarity: 'Eternal', status: FROSTY,
     fact: 'The ice king of the Winter Tundra! When it roars, everything freezes. Not real - but real glaciers are melting fast because of climate change.' },
+  // 🐋 Issue #33：放咗 Yeti 先會喺雪原出（needsYeti；state.yetiFreed）
+  { name: 'Humpyeti', emoji: '🐋', kg: [900, 1600], rarity: 'Legendary', status: FROSTY, needsYeti: true,
+    fact: 'Half humpback whale, half yeti - it "swims" through deep snow and sprays snowflakes! Not real - but real Humpback Whales sing songs that travel for many kilometres, and they came back after people stopped hunting them.' },
 ].map((p) => ({ ...p, biome: 10, magical: true, tundra: true }));
 ANIMALS.push(...TUNDRA_ANIMALS);
 
@@ -222,7 +225,7 @@ export const FUSE_PETS = [
     fact: 'Panda head, elephant trunk, eagle wings, turtle shell and tiger stripes - all endangered animals in one!' },
 ];
 
-export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_PETS : ANIMALS).filter((a) => a.biome === biome); // 7–9 = 🎃 Halloween、10 = ❄️ Winter Tundra（寵物號碼；地圖號碼用 petBiomeOf 轉）
+export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_PETS : ANIMALS).filter((a) => a.biome === biome && (!a.needsYeti || state.yetiFreed)); // 🐋 Humpyeti：放咗 Yeti 先出 // 7–9 = 🎃 Halloween、10 = ❄️ Winter Tundra（寵物號碼；地圖號碼用 petBiomeOf 轉）
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
