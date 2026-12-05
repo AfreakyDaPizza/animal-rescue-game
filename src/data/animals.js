@@ -17,7 +17,8 @@ import { state } from '../state.js';
 import { WINTER_PETS, ROYAL_PETS } from './winter.js'; // 🎄 Winter Event pets + 👑 Royal Chest pets（Issue #25 第 3 階段）
 export { WINTER_PETS, ROYAL_PETS };
 import { SEASON_PETS, LUMINOUS_CTHULHU, LUMINOUS_CTHULHU_BEST_MULT, FROSTFALL_PHOENIX, FROSTFALL_PHOENIX_BEST_MULT, OP_PET_MONEY } from './seasonPass.js';
-import { AA_PETS, AA_PET_MONEY } from './adminAbuse.js'; // 📢 Admin Abuse 寵物（Issue #31） // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
+import { AA_PETS, AA_PET_MONEY } from './adminAbuse.js'; // 📢 Admin Abuse 寵物（Issue #31）
+import { SANTA_PETS } from './santaRng.js'; // 🎰 Santa RNG Machine 新聖誕動物（Issue #33） // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
 export { SEASON_PETS, LUMINOUS_CTHULHU };
 import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
 export { FUSION_ALTAR_PETS, XENOARCH_REX };
@@ -225,7 +226,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
