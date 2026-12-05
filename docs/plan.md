@@ -621,3 +621,9 @@ src/data/questions.js ← 野生動物問題
 - 測試：`game.aa.start()／skip(秒)／stop()／reset()／status()`、`game.aaWorld`、`game.spawnPet(name, biome)`。
 - **未做（等小朋友講）**：「before 3pm 要等到 3pm 先玩 pt 2 Christmas event」、Ranger Gym 真係閂？、12 月 15 號嗰場嘅劇本。
 
+### Issue #33（2026-12-05）：「Sunday update」（好大，分階段做）
+- ✅ **Admin Abuse 重新排時間**（`AA_DEC_6` 喺 `src/adminAbuse.js`）：小朋友話「spawns everything one by one… the rest is broken」= 頭 26 秒出晒動物，之後 7 分鐘冇字 → 動物分開出、每個 Boost／活動開始同完都有細字（`stepLabel`、`ended`）、對白顯示耐啲、細字最多 4 行。Boss 改喺第 790 秒（`aa.actAt('boss')`）。
+- ✅ **☃️ Evil Snowman**：開場短片（`playIntro`：🍕 Afreaky 薄餅笑臉 + Owner 行入雪林 → 地震 → 雪人撞穿地 → 打飛 Owner）；新招式輪住嚟 `PATTERN`（拍、拍、掃、冰刺、拍、懶拍）：拍有蓄力 + 💥 震波圈（跳過）、🌀 橫掃（跳過）、🧊 冰刺一行；❄️ 雪花粒子（`createSnowFx`）。測試 `game.snow.debug.attack('sweep'|'spikes'|'slam'|'lazy', pos)`。
+- ✅ **天氣活動入隨機時間表**（`events.js`）：🌌 COSMIC WEATHER、🌸 BLOSSOM WEATHER（Hub 6 棵櫻花樹 → Royal Chest，記 `state.weatherGot`）、🍀 SPAWN LUCK（`SPAWN_LUCK_EVENT`=3，`eventMult.luck`）、🌑 Eclipse 唔再 adminOnly。
+- ⏳ 未做（次序）：Hub 聖誕區擴大（O=）+ 聖誕樹／Santa 搬位 + 🎰 Santa RNG 機（E 抽、I 睇機會／升級，每 5 抽加價，20 隻新聖誕動物 + 15 隻舊動物）+ Machine Bros（Fusion + RNG 機可愛版）；中間小遊戲每 30 分鐘換（雪原 Catch & Tame、Snowball Fight、Santa Driver、Tree Decorator；E 玩、R 換 $100K；第一名 0.1% 小遊戲寵物）；雪原 Icrohe NPC、瀑布秘密房 Yeti → Yeti 打 Mammoth 短片 → Humpyeti（第 9 隻）、雪原裝飾（冰封 King Mammoth、彩色光）；🚂 Jolly Train（取代 Holly Train 小遊戲）→ Snowy Bunker 生存模式（職業、40 種冰怪、物資、Minecraft 背包…）；改善行路動畫。
+- ❓ 等答：Jolly Train 要寫實槍（AKM、AWM…）→ 之前家長決定用魔法武器，要家長批；20 隻新動物名；Jolly Train 時間 :25–:50。
