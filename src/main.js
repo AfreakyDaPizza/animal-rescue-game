@@ -2254,7 +2254,11 @@ const xmasGames = WINTER_EVENT_ON ? createXmasGames({
     player.feetY = 0;
     camera.rotation.set(0, rotY, 0, 'YXZ');
   },
-}) : { active: false, interaction: () => null, reroll: () => false, click() {}, update() {} };
+  place: (x, z, rotY) => { // 🛷 每格擺返玩家喺雪橇上面（冇閃）
+    teleportPlayer(player, x, z);
+    camera.rotation.set(0, rotY, 0, 'YXZ');
+  },
+}) : { active: false, lockMove: () => false, interaction: () => null, reroll: () => false, click() {}, update() {} };
 function swingSnowBat() {
   batSwing = 0.25;
   play('swoosh');
@@ -2401,7 +2405,7 @@ renderer.setAnimationLoop((timestamp) => {
 
     if (fling) updateFling(dt);
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
-    else if (!rodeo.active && !ranch.active && !winter.train.active) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
+    else if (!rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
     if (gymStation?.kind === 'trampoline' && player.grounded) {
       player.vy = jumpVelocity(Math.max(3.2, jumpHeight() * 1.35));

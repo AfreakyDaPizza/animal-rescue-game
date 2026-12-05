@@ -652,3 +652,4 @@ src/data/questions.js ← 野生動物問題
 - 🛷 Santa 大 1.4 倍（`SANTA_REST.s`）、搬去廣場入口南邊 (50, 39.5)；❄️ Season Pass 大牌 `SEASON_BOARD` (40.5, 32) 撳 E 開 Pass。
 - ☃️ Evil Snowman：冇出口（打贏或者夠鐘先返 Hub）。
 - 🎄 小遊戲 2：Tree Decorator（`src/treeDecorator.js`）：你 + 3 個機械人各一棵樹，120 秒，地上跌裝飾（🔴 1 分、🍬 2 分、⭐ 5 分），最多拎 5 件，返自己棵樹（門口嗰棵）撳 E／Click／HANG 掛。小遊戲而家 2 個，R 轉得。每個遊戲有 `show(on)`（雪仗嘅雪堡 collider 跟住加／減）。
+- 🛷 小遊戲 3：Santa Driver（`src/santaDriver.js`）：喺大圓場入面 3 條圓形跑道兜圈，A/D／◀ ▶ 轉線，閃煤炭／Grinch 陷阱／壞雪人，執 🎁（+25 米），3 粒心，越行越快；名次跟米數（`SD_PLACES` 1500／800／350）。玩緊 `lockMove`（main.js 唔郁 WASD），玩家每格擺喺雪橇上面（ctx.place）。冇人玩雪橇自己兜圈閃嘢。

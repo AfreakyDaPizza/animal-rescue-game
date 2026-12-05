@@ -21,6 +21,7 @@ import { addCanes, addPetals } from './winterCurrency.js';
 import { short as fmt } from './format.js';
 import { createSnowballFight } from './snowballFight.js';
 import { createTreeDecorator } from './treeDecorator.js';
+import { createSantaDriver } from './santaDriver.js';
 
 export const MINI_ROTATE_MIN = 30;
 export const MINI_REROLL_COST = 100000;
@@ -92,6 +93,7 @@ export function createXmasGames(ctx) {
   const games = [
     createSnowballFight({ root: field, scene, camera, play, popup, field: F }),
     createTreeDecorator({ root: field, camera, play, popup, field: F }),
+    createSantaDriver({ root: field, camera, play, popup, field: F, place: (x, z, rotY) => ctx.place?.(x, z, rotY) }),
   ];
   const showOnly = (g) => games.forEach((x) => x.show?.(x === g));
   const S = GATE;
@@ -128,7 +130,8 @@ export function createXmasGames(ctx) {
     const pet = addPetals(rw.petals);
     gs().played += 1;
     save();
-    setTimeout(() => popup(`🏅 #${res.place} of ${res.players}! +${rw.canes} 🍭 Candy Canes${pet ? ` +${pet} 🌸 Petals` : ''}`), 300);
+    const head = res.byDistance ? `🛷 ${res.score} m - prize level ${res.place}` : `🏅 #${res.place} of ${res.players}`;
+    setTimeout(() => popup(`${head}! +${rw.canes} 🍭 Candy Canes${pet ? ` +${pet} 🌸 Petals` : ''}`), 300);
     if (res.place === 1) play('upgrade');
   }
   function leave() {
@@ -165,6 +168,7 @@ export function createXmasGames(ctx) {
     get active() {
       return !!game;
     },
+    lockMove: () => !!game && !!game.lockMove?.(), // 🛷 坐喺雪橇：main.js 唔郁 WASD
     near: (pos) => Math.hypot(pos.x - S.x, pos.z - S.z) < ACT,
     interaction(pos) {
       if (game) return result ? null : game.interaction?.(pos) || null; // 玩緊：交俾個遊戲（例如 🎄 掛裝飾）
