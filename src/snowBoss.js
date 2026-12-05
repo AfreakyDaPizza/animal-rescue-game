@@ -29,7 +29,8 @@ const BALL_R = 2.6;
 const BOSS = { x: A.x, z: A.z - 40 }; // 雪人企喺北邊，望住南邊（+z）
 const SNOW = 0xf2f7ff;
 const S = 1.3; // 雪人有幾大（小朋友：「very very very big」）
-const SLEEP_SINK = -(15 + 19 * Math.cos(1.48) - 5.5) * S; // 瞓覺：成個沉落去，個頭啱啱貼地
+const HALF = -17 * S; // Issue #33：淨係腰以上喺地面（下面嗰粒雪球埋喺地底）
+const SLEEP_TILT = 1.12; // 瞓覺：上身向前倒幾多（個頭啱啱貼地）
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
 const glow = (color, k = 1.5) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.4 });
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -88,6 +89,15 @@ function buildArena() {
   holeGlow.rotation.x = -Math.PI / 2;
   holeGlow.position.set(BOSS.x, 0.06, BOSS.z);
   g.add(holeGlow);
+  // 撞爛嘅雪塊（一圈，雪人由地底爆出嚟）
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + (i % 3) * 0.1;
+    const r = 10.5 + (i % 4) * 1.2;
+    const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2 + (i % 3) * 0.6, 0), mat(i % 2 ? 0xe3edf7 : 0xcfdeec, { flatShading: true }));
+    chunk.position.set(BOSS.x + Math.cos(a) * r, 0.4, BOSS.z + Math.sin(a) * r);
+    chunk.rotation.set(i, i * 2, i * 3);
+    g.add(chunk);
+  }
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 8 + (i % 3) * 3), new THREE.MeshBasicMaterial({ color: 0x546e7a }));
@@ -117,73 +127,127 @@ function buildArena() {
 }
 
 // ---------------- 雪人 ----------------
+// Issue #33（小朋友：「the snowman is soo ugly… make it only his half body appears」）：
+//   凹凸唔平嘅雪球、深眼窩 + 發光紅眼、嬲眉、冰柱牙、彎紅蘿蔔、膊頭冰刺、爛頸巾；淨係腰以上喺地面（HALF）
+function lumpy(r, ws = 28, hs = 20, amt = 0.07, seed = 1) {
+  const geo = new THREE.SphereGeometry(r, ws, hs);
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = v.clone().normalize();
+    const k = 1 + amt * (Math.sin(n.x * 5.1 + seed) * Math.cos(n.y * 4.3 - seed) + 0.6 * Math.sin(n.z * 7.7 + n.x * 3.1 + seed * 2));
+    v.copy(n).multiplyScalar(r * k);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const ICE = () => new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x4fc3f7, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 });
 function buildSnowman() {
   const g = new THREE.Group();
   g.position.set(BOSS.x, 0, BOSS.z);
   g.scale.setScalar(S);
-  const body = mat(SNOW);
-  const base = new THREE.Mesh(new THREE.SphereGeometry(9, 28, 20), body);
+  const body = new THREE.MeshStandardMaterial({ color: SNOW, roughness: 0.95, flatShading: true });
+  const base = new THREE.Mesh(lumpy(9, 30, 20, 0.08, 1), body);
   base.position.y = 8;
   g.add(base);
   const upper = new THREE.Group(); // 腰：瞓覺時成個向前倒
   upper.position.y = 15;
   g.add(upper);
-  const mid = new THREE.Mesh(new THREE.SphereGeometry(7, 26, 18), body);
+  const mid = new THREE.Mesh(lumpy(7.4, 28, 18, 0.08, 2), body);
   mid.position.y = 7.5;
   upper.add(mid);
-  for (let i = 0; i < 3; i++) { // 炭鈕
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), mat(0x212121));
-    b.position.set(0, 10 - i * 2.6, 6.6 - Math.abs(i - 1) * 0.3);
+  for (let i = 0; i < 3; i++) { // 炭鈕（凹凸石頭）
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), mat(0x1c1c1c));
+    b.position.set(0, 10.2 - i * 2.7, 7 - Math.abs(i - 1) * 0.35);
     upper.add(b);
   }
-  // 爛頸巾（黑紫色）
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(5.4, 1.1, 10, 28), mat(0x4a148c));
+  // 膊頭冰刺
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.9 - k * 0.12, 3.6 - k * 0.5, 6), ICE());
+    sp.position.set(s * (5.2 + k * 0.6), 11.5 + k * 0.3, -1.5 + k * 1.1);
+    sp.rotation.z = -s * (0.6 + k * 0.1);
+    upper.add(sp);
+  }
+  // 爛頸巾（深紫 + 兩條巾尾）
+  const scarfMat = mat(0x4a148c, { roughness: 0.8 });
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(5.6, 1.3, 10, 30), scarfMat);
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 13.4;
   upper.add(scarf);
+  for (const s of [-1, 1]) {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6, 0.6), scarfMat);
+    tail.position.set(s * 2.4, 10.4, 5.6);
+    tail.rotation.z = s * 0.18;
+    upper.add(tail);
+  }
   const head = new THREE.Group();
-  head.position.y = 19;
+  head.position.y = 19.2;
   upper.add(head);
-  head.add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 18), body));
-  // 嬲爆嘅眼（紅光）+ 眉
-  const eyeMat = glow(0xff1744, 2.2);
+  head.add(new THREE.Mesh(lumpy(5.8, 26, 18, 0.07, 3), body));
+  // 深眼窩 + 發光紅眼 + 嬲眉
+  const eyeMat = glow(0xff1744, 2.4);
+  const socketMat = mat(0x263238);
   const eyes = [-1, 1].map((s) => {
-    const e = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.6), eyeMat);
-    e.position.set(s * 2, 1.2, 5.05);
+    const sock = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 10), socketMat);
+    sock.scale.set(1.1, 0.8, 0.45);
+    sock.position.set(s * 2.1, 1.2, 5.05);
+    head.add(sock);
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10), eyeMat);
+    e.scale.set(1.1, 0.75, 0.5);
+    e.position.set(s * 2.1, 1.1, 5.55);
     head.add(e);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 0.6), mat(0x1a1a1a));
-    brow.position.set(s * 2, 2.4, 5);
-    brow.rotation.z = s * -0.45;
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(3, 0.75, 0.9), mat(0x1a1a1a));
+    brow.position.set(s * 2.1, 2.55, 5.25);
+    brow.rotation.z = s * -0.5;
     head.add(brow);
     return e;
   });
-  // 炭粒咧牙嘴（向下彎 = 嬲）
-  for (let i = 0; i < 7; i++) {
-    const a = (i - 3) * 0.28;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7 + (i % 2) * 0.5, 0.6), mat(0x212121));
-    m.position.set(Math.sin(a) * 3.2, -1.8 + Math.abs(a) * 0.8, 5);
-    head.add(m);
+  // 咧開嘅嘴 + 冰柱牙
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.45, 8, 20, Math.PI), mat(0x1a1a1a));
+  mouth.position.set(0, -2.7, 4.9);
+  head.add(mouth);
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * (0.12 + i * 0.152);
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.1, 5), ICE());
+    t.position.set(Math.cos(a) * 2.6, -2.7 + Math.sin(a) * 2.6 - 0.6, 5.2);
+    t.rotation.z = Math.PI;
+    head.add(t);
   }
-  // 紅蘿蔔鼻
+  // 彎彎嘅紅蘿蔔鼻（一節節）
   const nose = new THREE.Group();
-  nose.position.set(0, 0, 5);
-  const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.9, 6, 10).rotateX(Math.PI / 2).translate(0, 0, 3), mat(0xff6f00));
-  nose.add(carrot);
+  nose.position.set(0, 0, 5.3);
+  const carrotMat = mat(0xff6f00, { roughness: 0.6 });
+  let prevZ = 0;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.85 - i * 0.2, 0.95 - i * 0.2, 1.8, 10).rotateX(Math.PI / 2), carrotMat);
+    seg.position.set(0, -i * 0.25, prevZ + 0.9);
+    nose.add(seg);
+    prevZ += 1.6;
+  }
   head.add(nose);
   // 兩頂帽（疊住）：大高帽 + 細高帽（斷手時跌咗）
   const hats = new THREE.Group();
-  hats.position.y = 4.6;
+  hats.position.y = 4.8;
   head.add(hats);
   const hat1 = new THREE.Group();
   hat1.add(new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 0.6, 28), mat(0x111111)));
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 7, 28), mat(0x111111));
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 7, 28), mat(0x111111));
   crown.position.y = 3.8;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.65, 1.2, 28), glow(0xd50000, 0.6));
+  crown.rotation.z = 0.06;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(4.75, 4.75, 1.2, 28), glow(0xd50000, 0.8));
   band.position.y = 1;
   hat1.add(crown, band);
+  for (let k = 0; k < 3; k++) { // 帽邊積雪
+    const cap = new THREE.Mesh(lumpy(1.4, 10, 8, 0.15, 5 + k), body);
+    cap.scale.set(1.6, 0.5, 1.2);
+    cap.position.set(-3 + k * 3, 7.4, (k - 1) * 0.8);
+    hat1.add(cap);
+  }
   hats.add(hat1);
   const hat2 = new THREE.Group();
-  hat2.position.y = 7.6;
+  hat2.position.y = 7.9;
   hat2.rotation.z = 0.25;
   hat2.add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.4, 20), mat(0x311b92)));
   const crown2 = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.2, 4, 20), mat(0x311b92));
@@ -193,27 +257,38 @@ function buildSnowman() {
   // 肩膊（隻手喺世界座標，條樹枝手臂每格由肩膊拉去隻手）
   const shoulders = [-1, 1].map((s) => {
     const o = new THREE.Object3D();
-    o.position.set(s * 6.5, 9, 0);
+    o.position.set(s * 6.8, 9.5, 0);
     upper.add(o);
     return o;
   });
   return { g, base, upper, mid, head, eyes, eyeMat, nose, hats, hat1, hat2, shoulders, body };
 }
+// ✋ 雪球手：凹凸手掌 + 四隻粗手指 + 手指公 + 指節冰晶
 function buildHand() {
   const g = new THREE.Group();
-  const fist = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 6), mat(SNOW));
-  fist.position.y = 1.7;
+  const handMat = new THREE.MeshStandardMaterial({ color: SNOW, roughness: 0.95, flatShading: true });
+  const fist = new THREE.Mesh(lumpy(3.1, 16, 12, 0.1, 9), handMat);
+  fist.scale.set(1.15, 0.7, 1.1);
+  fist.position.y = 2;
   g.add(fist);
-  for (let i = 0; i < 4; i++) { // 手指
-    const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 1.6), mat(0xe3ecf7));
-    f.position.set(-2.1 + i * 1.4, 1.3, 3.3);
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 1.6, 4, 8), handMat);
+    f.rotation.x = Math.PI / 2 - 0.35;
+    f.position.set(-2.1 + i * 1.4, 1.1, 3.2);
     g.add(f);
+    const ice = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), ICE());
+    ice.position.set(-2.1 + i * 1.4, 2.4, 2.3);
+    g.add(ice);
   }
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.8, 1.4, 4, 8), handMat);
+  thumb.rotation.z = 1.1;
+  thumb.position.set(3.4, 1.4, 1.4);
+  g.add(thumb);
   const target = new THREE.Mesh(new THREE.RingGeometry(CRUSH_R - 0.8, CRUSH_R, 40), new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   target.rotation.x = -Math.PI / 2;
   const fill = new THREE.Mesh(new THREE.CircleGeometry(CRUSH_R, 40), new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   fill.rotation.x = -Math.PI / 2;
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1, 8), mat(0x5d4037));
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, 1, 7), mat(0x4e342e, { flatShading: true }));
   return { g, fist, target, fill, arm, state: 'rest', t: 0, pos: new THREE.Vector3(), from: new THREE.Vector3(), aim: new THREE.Vector3(), lazy: false, gone: false };
 }
 
@@ -241,37 +316,75 @@ function label(text, color = '#fff') {
   return sp;
 }
 
-// 🍕 Afreaky（Issue #33：「a small pizza with a smiley face」）：企起嘅圓薄餅 + 笑臉 + 細腳
+// 🍕 Afreaky（Issue #33）v2（小朋友：「the pizza is just straight up just ugly」）：
+//   厚厚嘅焦脆餅邊、融化芝士（滴落嚟）、辣肉腸、大大對可愛眼（有反光）、面紅紅、張開口笑、白手套細手、紅波鞋
 function buildPizza() {
   const g = new THREE.Group();
   const body = new THREE.Group();
-  body.position.y = 1.15;
+  body.position.y = 1.35;
   g.add(body);
-  const crust = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.22, 28).rotateX(Math.PI / 2), mat(0xd9a05b, { roughness: 0.7 }));
-  const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.24, 28).rotateX(Math.PI / 2), mat(0xffd54f, { roughness: 0.5 }));
-  body.add(crust, cheese);
-  for (const [x, y] of [[-0.4, 0.38], [0.42, 0.32], [0.05, -0.45], [-0.45, -0.25], [0.48, -0.3]]) {
-    const pep = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14).rotateX(Math.PI / 2), mat(0xc62828));
+  const crust = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.17, 12, 32), mat(0xd08a3c, { roughness: 0.75 }));
+  const dough = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.16, 32).rotateX(Math.PI / 2), mat(0xe8b56a));
+  const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.2, 32).rotateX(Math.PI / 2), mat(0xffd54f, { roughness: 0.35 }));
+  cheese.position.z = 0.02;
+  body.add(crust, dough, cheese);
+  for (const [x, len] of [[-0.45, 0.25], [0.1, 0.35], [0.5, 0.2]]) { // 芝士滴落嚟
+    const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, len, 4, 8), mat(0xffd54f, { roughness: 0.35 }));
+    drip.position.set(x, -0.78 - len / 2, 0.08);
+    body.add(drip);
+  }
+  for (const [x, y] of [[-0.48, 0.42], [0.5, 0.38], [-0.55, -0.28], [0.52, -0.32], [0.02, 0.6]]) {
+    const pep = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 16).rotateX(Math.PI / 2), mat(0xc62828, { roughness: 0.5 }));
     pep.position.set(x, y, 0.13);
     body.add(pep);
   }
   for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0x1a1a1a));
-    eye.position.set(s * 0.2, 0.12, 0.14);
-    body.add(eye);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), mat(0xffffff, { roughness: 0.2 }));
+    white.scale.set(1, 1.15, 0.5);
+    white.position.set(s * 0.24, 0.14, 0.15);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), mat(0x1a1a1a, { roughness: 0.2 }));
+    pupil.scale.set(1, 1.1, 0.5);
+    pupil.position.set(s * 0.24, 0.12, 0.23);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    shine.position.set(s * 0.24 + 0.04, 0.18, 0.28);
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a80, transparent: true, opacity: 0.7 }));
+    blush.scale.set(1.2, 0.6, 0.3);
+    blush.position.set(s * 0.45, -0.12, 0.16);
+    body.add(white, pupil, shine, blush);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 6, 16, Math.PI), mat(0x1a1a1a));
-  smile.rotation.z = Math.PI;
-  smile.position.set(0, -0.05, 0.14);
+  const smile = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16, Math.PI, Math.PI), mat(0x5d1a1a));
+  smile.position.set(0, -0.14, 0.14);
   body.add(smile);
+  const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.09, 12, Math.PI, Math.PI), mat(0xff5252));
+  tongue.position.set(0.03, -0.27, 0.145);
+  body.add(tongue);
+  // 戴白手套嘅細手
+  const arms = [-1, 1].map((s) => {
+    const a = new THREE.Group();
+    a.position.set(s * 0.95, -0.05, 0);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 8), mat(0x6d4c41));
+    stick.position.y = -0.2;
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xffffff));
+    glove.position.y = -0.45;
+    a.add(stick, glove);
+    a.rotation.z = s * 0.6;
+    body.add(a);
+    return a;
+  });
   const legs = [-1, 1].map((s) => {
-    const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), mat(0x5d4037));
-    l.position.set(s * 0.25, 0.25, 0);
+    const l = new THREE.Group();
+    l.position.set(s * 0.28, 0.55, 0);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 8), mat(0x6d4c41));
+    stick.position.y = -0.22;
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.16, 4, 8).rotateX(Math.PI / 2), mat(0xe53935));
+    shoe.position.set(0, -0.48, 0.06);
+    l.add(stick, shoe);
     g.add(l);
     return l;
   });
   g.userData.body = body;
   g.userData.legs = legs;
+  g.userData.arms = arms;
   return g;
 }
 
@@ -444,7 +557,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
     playIntro(() => {
       if (!fight) return;
-      man.g.position.y = 0;
+      man.g.position.y = HALF;
       fight.phase = p.hand >= HAND_HITS ? 'insane' : 'slam';
       fight.t = 0;
       ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
@@ -493,7 +606,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
         const k = Math.min(1, t / 4.2);
         if (!flyV) {
           og.position.lerpVectors(P0, P1, k);
-          og.rotation.y = Math.PI;
+          og.rotation.y = 0; // 向前行（唔好 moonwalk）
           animateRig(ownerRig, dt, t, t < 4.2 ? 1 : 0);
         }
         pizza.position.set(P1.x + 2.4 + (P0.x - P1.x) * (1 - k), Math.abs(Math.sin(t * 9)) * 0.35 * (t < 4.2 ? 1 : 0.3), P0.z + (P1.z - P0.z) * k);
@@ -509,7 +622,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
         // 撞穿雪地
         if (t > 6.6) {
           const r = Math.min(1, (t - 6.6) / 1.2);
-          man.g.position.y = -50 * S * (1 - r * r * (3 - 2 * r));
+          man.g.position.y = lerp(-50 * S, HALF, r * r * (3 - 2 * r));
           if (once('burst')) {
             ctx.play?.('boom');
             setTimeout(() => ctx.play?.('roar'), 500);
@@ -813,10 +926,10 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     if (f.phase === 'intro') {
       // 撞穿雪地升出嚟
       const k = ease(f.t / 2.6);
-      man.g.position.y = lerp(-50 * S, 0, k) + Math.sin(f.t * 30) * (1 - k) * 0.6;
+      man.g.position.y = lerp(-50 * S, HALF, k) + Math.sin(f.t * 30) * (1 - k) * 0.6;
       shake = Math.max(shake, (1 - k) * 0.5);
       if (f.t > 2.6) {
-        man.g.position.y = 0;
+        man.g.position.y = HALF;
         f.phase = p.hand >= HAND_HITS ? 'insane' : 'slam';
         f.t = 0;
       }
@@ -855,8 +968,8 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       const down = ease(f.t / 0.9);
       const up = ease((f.t - 0.9 - SLEEP_SECONDS) / 1);
       const k = down * (1 - up);
-      man.upper.rotation.x = k * 1.48;
-      man.g.position.y = SLEEP_SINK * k;
+      man.upper.rotation.x = k * SLEEP_TILT;
+      man.g.position.y = HALF;
       if (f.t > 0.9 && f.t < 0.95) {
         shake = 0.9;
         ctx.play?.('slam');
@@ -875,7 +988,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       const k = ease(f.t / 4);
       man.g.scale.set(S * (1 + k * 0.5), S * (1 - k * 0.97), S * (1 + k * 0.5));
       man.body.color.lerpColors(new THREE.Color(0xc7d2de), new THREE.Color(0x81d4fa), k);
-      man.g.position.y = 0;
+      man.g.position.y = HALF;
       man.upper.rotation.x = 0;
       if (f.t > 4.2) {
         man.g.visible = false;
