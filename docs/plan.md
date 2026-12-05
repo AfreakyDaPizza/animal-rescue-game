@@ -651,3 +651,4 @@ src/data/questions.js ← 野生動物問題
 - 🎮 小遊戲搬入 Hub：Hub 東半邊大圓場 `MINI_FIELD` (22.5, 28) r 10.5（`src/miniFieldShape.js`，圍牆兩邊都行唔過），西邊門口 + 大屏幕；冇人玩嗰陣機械人自己打雪仗（`demo()`）。廣場個舞台拆咗。
 - 🛷 Santa 大 1.4 倍（`SANTA_REST.s`）、搬去廣場入口南邊 (50, 39.5)；❄️ Season Pass 大牌 `SEASON_BOARD` (40.5, 32) 撳 E 開 Pass。
 - ☃️ Evil Snowman：冇出口（打贏或者夠鐘先返 Hub）。
+- 🎄 小遊戲 2：Tree Decorator（`src/treeDecorator.js`）：你 + 3 個機械人各一棵樹，120 秒，地上跌裝飾（🔴 1 分、🍬 2 分、⭐ 5 分），最多拎 5 件，返自己棵樹（門口嗰棵）撳 E／Click／HANG 掛。小遊戲而家 2 個，R 轉得。每個遊戲有 `show(on)`（雪仗嘅雪堡 collider 跟住加／減）。

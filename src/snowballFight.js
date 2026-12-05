@@ -8,7 +8,7 @@
 //   → { id, name, emoji, how, start(), update(dt, time, pos) → null 或者 { place, players, score }, click(), stop() }
 
 import * as THREE from 'three';
-import { addCollider } from './world.js';
+import { colliders } from './world.js';
 import { M, GLOW, add, box, rbox, seeded } from './winterModels.js';
 
 export const SB_SECONDS = 90;
@@ -37,7 +37,7 @@ body.mobile #sb-hud .throw { display: flex; }
 #sb-splat { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 30%, rgba(240,248,255,0.85) 75%); }
 `;
 
-function buildKid(color, rand) {
+export function buildKid(color, rand) {
   const g = new THREE.Group();
   const skin = M([0xffcc99, 0xe0ac69, 0x8d5524, 0xf1c27d][Math.floor(rand() * 4)]);
   const coat = M(color, { roughness: 0.7 });
@@ -90,6 +90,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
   const snowM = M(0xeef6ff, { roughness: 0.9 });
   const iceM = M(0xb3e5fc, { roughness: 0.4 });
   const forts = [];
+  const fortCols = [];
   const fortAt = (x, z, w, rot) => {
     const h = 1.25;
     const m = add(group, rbox(w, h, 0.9, 0.25), snowM, F.x + x, h / 2, F.z + z);
@@ -99,7 +100,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
     const n = Math.ceil(w / 0.9);
     for (let i = 0; i <= n; i++) {
       const t = (i / n - 0.5) * w;
-      addCollider(F.x + x + Math.cos(rot) * t, F.z + z - Math.sin(rot) * t, 0.5);
+      fortCols.push({ x: F.x + x + Math.cos(rot) * t, z: F.z + z - Math.sin(rot) * t, r: 0.5 }); // 輪到呢個遊戲先加（show）
     }
   };
   const FORTS = [[0, 0, 3.4, 0], [-5.2, -4.6, 2.6, 0.7], [5.2, -4.6, 2.6, -0.7], [-5.2, 4.6, 2.6, -0.7], [5.2, 4.6, 2.6, 0.7]]; // Hub 入面嘅細啲場（r 10.5）
@@ -228,6 +229,16 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
     how: `Grab glowing snowball piles and throw them at the bots! Most hits in ${SB_SECONDS} seconds wins.`,
     arrive: { x: F.x - F.r + 4.5, z: F.z + 1.5, rotY: -Math.PI / 2 }, // 西邊入場，望住場中間（+x）
     // 冇人玩嗰陣：機械人自己打（Hub 見到）
+    // 輪到／唔輪到呢個遊戲：雪堡 + 機械人收埋，雪堡唔再擋路
+    show(on) {
+      group.visible = on;
+      for (const c of fortCols) {
+        const i = colliders.indexOf(c);
+        if (on && i < 0) colliders.push(c);
+        if (!on && i >= 0) colliders.splice(i, 1);
+      }
+      if (!on) this.stop();
+    },
     demo() {
       this.start(true);
     },

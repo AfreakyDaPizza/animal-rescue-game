@@ -20,6 +20,7 @@ import { M, GLOW, add, box, rbox, cyl, seeded, snowman } from './winterModels.js
 import { addCanes, addPetals } from './winterCurrency.js';
 import { short as fmt } from './format.js';
 import { createSnowballFight } from './snowballFight.js';
+import { createTreeDecorator } from './treeDecorator.js';
 
 export const MINI_ROTATE_MIN = 30;
 export const MINI_REROLL_COST = 100000;
@@ -88,7 +89,11 @@ export function createXmasGames(ctx) {
   const ringGlow = add(field, new THREE.TorusGeometry(F.r + 0.05, 0.1, 8, 96), GLOW(0x80d8ff, 1.6), F.x, 0.12, F.z, false);
   ringGlow.rotation.x = PI / 2;
 
-  const games = [createSnowballFight({ root: field, scene, camera, play, popup, field: F })];
+  const games = [
+    createSnowballFight({ root: field, scene, camera, play, popup, field: F }),
+    createTreeDecorator({ root: field, camera, play, popup, field: F }),
+  ];
+  const showOnly = (g) => games.forEach((x) => x.show?.(x === g));
   const S = GATE;
 
   const gs = () => (state.xmasGames ??= { slot: -1, idx: 0, played: 0 });
@@ -111,6 +116,7 @@ export function createXmasGames(ctx) {
     game = current();
     result = null;
     demoOn = null;
+    showOnly(game);
     ctx.teleport(game.arrive.x, game.arrive.z, game.arrive.rotY);
     game.start();
     document.body.classList.add('in-minigame');
@@ -130,7 +136,7 @@ export function createXmasGames(ctx) {
     game = null;
     document.body.classList.remove('in-minigame');
     ctx.goHome(S.x - 1.5, S.z, PI / 2); // 門口出面，望住 Hub 中間
-    current().demo?.();
+    demoOn = null; // 下一格重新開示範
   }
 
   function reroll() {
@@ -161,7 +167,8 @@ export function createXmasGames(ctx) {
     },
     near: (pos) => Math.hypot(pos.x - S.x, pos.z - S.z) < ACT,
     interaction(pos) {
-      if (game || Math.hypot(pos.x - S.x, pos.z - S.z) > ACT) return null;
+      if (game) return result ? null : game.interaction?.(pos) || null; // 玩緊：交俾個遊戲（例如 🎄 掛裝飾）
+      if (Math.hypot(pos.x - S.x, pos.z - S.z) > ACT) return null;
       const g = current();
       return { prompt: `<kbd>E</kbd> ${g.emoji} Play ${g.name} · <kbd>R</kbd> re-roll ($${fmt(MINI_REROLL_COST)})`, action: startGame };
     },
@@ -189,12 +196,10 @@ export function createXmasGames(ctx) {
       }
       if (!game) {
         // 冇人玩：機械人自己打（近先計，慳電）
-        if (!demoOn) {
+        if (demoOn !== current()) {
           demoOn = current();
+          showOnly(demoOn);
           demoOn.demo?.();
-        } else if (demoOn !== current()) {
-          demoOn.stop();
-          demoOn = null;
         }
         if (demoOn && pos && Math.hypot(pos.x - F.x, pos.z - F.z) < 90) demoOn.update(dt, time);
         return;
