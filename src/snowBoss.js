@@ -14,6 +14,9 @@ import * as THREE from 'three';
 import { state, save } from './state.js';
 import { moveOpts } from './player.js';
 import { SNOW_ARENA as A, SNOW_ARRIVE, SNOW_EXIT } from './snowArenaShape.js';
+import { playMovie, once, shake as movieShake } from './movie.js'; // 🎬 Issue #33 開場短片
+import { buildOwner } from './owner.js';
+import { animateRig } from './bosses.js';
 
 export const HAND_HITS = 20;
 export const HEAD_HITS = 40;
@@ -238,6 +241,89 @@ function label(text, color = '#fff') {
   return sp;
 }
 
+// 🍕 Afreaky（Issue #33：「a small pizza with a smiley face」）：企起嘅圓薄餅 + 笑臉 + 細腳
+function buildPizza() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 1.15;
+  g.add(body);
+  const crust = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.22, 28).rotateX(Math.PI / 2), mat(0xd9a05b, { roughness: 0.7 }));
+  const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.24, 28).rotateX(Math.PI / 2), mat(0xffd54f, { roughness: 0.5 }));
+  body.add(crust, cheese);
+  for (const [x, y] of [[-0.4, 0.38], [0.42, 0.32], [0.05, -0.45], [-0.45, -0.25], [0.48, -0.3]]) {
+    const pep = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14).rotateX(Math.PI / 2), mat(0xc62828));
+    pep.position.set(x, y, 0.13);
+    body.add(pep);
+  }
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0x1a1a1a));
+    eye.position.set(s * 0.2, 0.12, 0.14);
+    body.add(eye);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 6, 16, Math.PI), mat(0x1a1a1a));
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.05, 0.14);
+  body.add(smile);
+  const legs = [-1, 1].map((s) => {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), mat(0x5d4037));
+    l.position.set(s * 0.25, 0.25, 0);
+    g.add(l);
+    return l;
+  });
+  g.userData.body = body;
+  g.userData.legs = legs;
+  return g;
+}
+
+// ❄️ 雪花爆開嘅粒子（撞地、震波、冰刺、雪人撞穿地）
+function createSnowFx(scene) {
+  const N = 600;
+  const pos = new Float32Array(N * 3);
+  const vel = new Float32Array(N * 3);
+  const life = new Float32Array(N);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.95, depthWrite: false }));
+  pts.frustumCulled = false;
+  scene.add(pts);
+  let next = 0;
+  for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
+  return {
+    pts,
+    burst(x, y, z, n = 60, speed = 10, up = 8) {
+      for (let k = 0; k < n; k++) {
+        const i = next;
+        next = (next + 1) % N;
+        const a = Math.random() * Math.PI * 2;
+        const v = speed * (0.3 + Math.random() * 0.7);
+        pos.set([x + (Math.random() - 0.5), y + Math.random(), z + (Math.random() - 0.5)], i * 3);
+        vel.set([Math.cos(a) * v, up * (0.4 + Math.random() * 0.8), Math.sin(a) * v], i * 3);
+        life[i] = 1.2 + Math.random() * 0.8;
+      }
+    },
+    update(dt) {
+      for (let i = 0; i < N; i++) {
+        if (life[i] <= 0) continue;
+        life[i] -= dt;
+        vel[i * 3 + 1] -= 18 * dt;
+        pos[i * 3] += vel[i * 3] * dt;
+        pos[i * 3 + 1] = Math.max(0.1, pos[i * 3 + 1] + vel[i * 3 + 1] * dt);
+        pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        if (life[i] <= 0) pos[i * 3 + 1] = -999;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+    dispose() {
+      scene.remove(pts);
+      geo.dispose();
+    },
+  };
+}
+const waveMat = () => new THREE.MeshBasicMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+const spikeGeo = new THREE.ConeGeometry(1.1, 4.5, 6).translate(0, 2.25, 0);
+const spikeMat = new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x26c6da, emissiveIntensity: 0.6, roughness: 0.2, transparent: true, opacity: 0.92 });
+const crackMat = new THREE.MeshBasicMaterial({ color: 0x4dd0e1, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+
 // ctx：{ scene, camera, play, popup, announce, say(text, dur), teleport(x, z, rotY), goHome(), win(), feetY() }
 export function createSnowBoss(ctx) {
   const { scene } = ctx;
@@ -250,6 +336,10 @@ export function createSnowBoss(ctx) {
   let slowT = 0;
   let shake = 0;
   let tiredLabel = null;
+  let fx = null; // ❄️ 粒子
+  const waves = []; // 💥 震波圈（要跳過）
+  const spikes = []; // 🧊 冰刺
+  let sweepHit = false;
 
   // HUD：下面中間，快捷欄上面
   const css = document.createElement('style');
@@ -260,6 +350,7 @@ export function createSnowBoss(ctx) {
 #snow-hud .bar i { display: block; height: 100%; background: linear-gradient(90deg, #40c4ff, #e1f5fe); border-radius: 99px; transition: width 0.2s; }
 #snow-hud .tip { font-size: 12px; font-weight: 600; color: #b3e5fc; margin-top: 3px; }
 #snow-crush { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0) 40%, rgba(179,229,252,0.85)); opacity: 0; transition: opacity 0.25s; }
+body.movie #snow-hud, body.movie #event-dock, body.movie #aa-say { visibility: hidden; }
 body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 0px)); min-width: 220px; font-size: 12px; padding: 5px 10px; }
 `;
   document.head.appendChild(css);
@@ -288,13 +379,20 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     tiredLabel = label('😴 HIT THE HAND!', '#80d8ff');
     tiredLabel.visible = false;
     scene.add(tiredLabel);
+    fx = createSnowFx(scene);
   }
   function teardown() {
     if (!built) return;
     scene.remove(built.g, man.g, tiredLabel);
-    for (const h of hands) scene.remove(h.g, h.target, h.fill, h.arm);
+    for (const h of hands) scene.remove(h.g, h.target, h.fill, h.arm, ...(h.arc ? [h.arc] : []));
     for (const b of balls) scene.remove(b.mesh, b.ring);
     balls.length = 0;
+    for (const w of waves) scene.remove(w.mesh);
+    waves.length = 0;
+    for (const sp of spikes) scene.remove(sp.mesh, sp.crack);
+    spikes.length = 0;
+    fx?.dispose();
+    fx = null;
     built = null;
     man = null;
     hands = [];
@@ -341,14 +439,107 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       restPos(h, h.pos);
     }
     built.holeGlow.material.opacity = 0;
-    fight = { phase: 'intro', t: 0, end: endMs, slams: 0, turn: 0, cool: 1.5, ballT: 0 };
+    fight = { phase: 'cutscene', t: 0, end: endMs, slams: 0, turn: 0, cool: 1.5, ballT: 0 };
     if (p.hand >= HAND_HITS) applyBroken();
     ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
-    ctx.play?.('rumble');
-    setTimeout(() => ctx.play?.('roar'), 1200);
-    ctx.say?.('YOO whats THAT !!!', 3);
-    setTimeout(() => ctx.say?.('AVOID the ATTACKS AND when he\'s resting ATTACK IT WITH THE BAT!', 5), 3200);
+    playIntro(() => {
+      if (!fight) return;
+      man.g.position.y = 0;
+      fight.phase = p.hand >= HAND_HITS ? 'insane' : 'slam';
+      fight.t = 0;
+      ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
+      ctx.say?.('YOO whats THAT !!!', 3);
+      setTimeout(() => ctx.say?.('AVOID the ATTACKS AND when he\'s resting ATTACK IT WITH THE BAT!', 5), 3200);
+    });
     return true;
+  }
+
+  // 🎬 開場短片（Issue #33）：🍕 Afreaky 同 Owner 行入雪林 → 地震、裂紋 → 巨型雪人撞穿雪地 → 一巴掌打飛 Owner 上天
+  function playIntro(done) {
+    const owner = buildOwner();
+    const ownerRig = { rig: owner.rig || owner, runPhase: 0 };
+    const og = owner.g || owner;
+    const pizza = buildPizza();
+    og.scale.setScalar(1.2);
+    pizza.scale.setScalar(1.3);
+    scene.add(og, pizza);
+    const P0 = new THREE.Vector3(A.x - 2, 0, A.z + 34);
+    const P1 = new THREE.Vector3(A.x - 2, 0, A.z + 6);
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const hand = hands.find((h) => !h.gone) || hands[0];
+    man.g.position.y = -50 * S;
+    let flyV = null;
+    const cleanup = () => {
+      scene.remove(og, pizza);
+      done();
+    };
+    playMovie(ctx.camera, {
+      length: 13.5,
+      skipText: 'Click or press any key to skip ▶',
+      shots: [
+        [0, 4.2, { p: V(A.x + 4, 2.6, A.z + 18), l: V(A.x - 1, 1.4, A.z + 34) }, { p: V(A.x + 5, 2.4, A.z - 1), l: V(A.x - 1, 1.4, A.z + 9) }], // 喺前面影：見到 🍕 個笑臉
+        [4.2, 6.6, { p: V(A.x + 14, 4, A.z + 12), l: V(BOSS.x, 2, BOSS.z + 8) }, { p: V(A.x + 12, 3.5, A.z + 10), l: V(BOSS.x, 2, BOSS.z + 8) }],
+        [6.6, 9.4, { p: V(A.x + 4, 2, A.z + 14), l: V(BOSS.x, 30, BOSS.z) }, { p: V(A.x + 6, 3, A.z + 18), l: V(BOSS.x, 40, BOSS.z) }],
+        [9.4, 13.5, { p: V(A.x + 18, 8, A.z + 26), l: V(A.x - 2, 6, A.z + 6) }, { p: V(A.x + 20, 12, A.z + 30), l: V(A.x - 2, 26, A.z + 0) }],
+      ],
+      captions: [
+        [0.3, '🍕 Afreaky and the Owner go for a walk in the snowy forest...'],
+        [4.4, 'Wait... what is that rumbling?! 😨'],
+        [6.8, '☃️ A GIANT EVIL SNOWMAN smashes through the snow!!'],
+        [9.6, '💥 BONK! The Owner got sent flying into the sky!'],
+      ],
+      update(t, dt) {
+        // 行路
+        const k = Math.min(1, t / 4.2);
+        if (!flyV) {
+          og.position.lerpVectors(P0, P1, k);
+          og.rotation.y = Math.PI;
+          animateRig(ownerRig, dt, t, t < 4.2 ? 1 : 0);
+        }
+        pizza.position.set(P1.x + 2.4 + (P0.x - P1.x) * (1 - k), Math.abs(Math.sin(t * 9)) * 0.35 * (t < 4.2 ? 1 : 0.3), P0.z + (P1.z - P0.z) * k);
+        pizza.rotation.y = Math.PI + Math.sin(t * 3) * 0.2;
+        pizza.userData.legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 12 + i * Math.PI) * 0.6 * (t < 4.2 ? 1 : 0)));
+        // 地震 + 裂紋 + 雪花
+        if (t > 4.2 && t < 6.6) {
+          movieShake(0.25);
+          if (once('rumble')) ctx.play?.('rumble');
+          if (Math.random() < 0.35) fx.burst(BOSS.x + (Math.random() - 0.5) * 16, 0, BOSS.z + (Math.random() - 0.5) * 16, 8, 4, 6);
+          pizza.userData.body.rotation.z = Math.sin(t * 30) * 0.15; // 驚到震
+        }
+        // 撞穿雪地
+        if (t > 6.6) {
+          const r = Math.min(1, (t - 6.6) / 1.2);
+          man.g.position.y = -50 * S * (1 - r * r * (3 - 2 * r));
+          if (once('burst')) {
+            ctx.play?.('boom');
+            setTimeout(() => ctx.play?.('roar'), 500);
+            movieShake(1.2);
+            fx.burst(BOSS.x, 0, BOSS.z, 260, 22, 26);
+          }
+        }
+        // 一巴掌打飛 Owner
+        if (t > 8.4) {
+          const r = Math.min(1, (t - 8.4) / 1);
+          const from = restPos(hand, new THREE.Vector3());
+          hand.pos.lerpVectors(from, V(og.position.x + 2, 2.5, og.position.z - 1), r < 0.7 ? r / 0.7 : 1 - (r - 0.7) / 0.3 * 0.5);
+          hand.g.position.copy(hand.pos);
+          if (r > 0.65 && !flyV) {
+            flyV = V(-6, 32, -10);
+            ctx.play?.('slam');
+            movieShake(0.8);
+            fx.burst(og.position.x, 1.5, og.position.z, 60, 10, 10);
+          }
+        }
+        if (flyV) {
+          og.position.addScaledVector(flyV, dt);
+          flyV.y -= 6 * dt;
+          og.rotation.x += dt * 9;
+          og.rotation.z += dt * 6;
+        }
+        fx.update(dt);
+      },
+      onDone: cleanup,
+    });
   }
   function finish(text) {
     fight = null;
@@ -393,6 +584,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
           ctx.popup('❄️ SPLAT! A snowball hit you - you are SLOWER for 3 seconds!');
           ctx.play?.('hit');
         } else ctx.play?.('poof');
+        fx?.burst(b.to.x, 0.5, b.to.z, 14, 6, 6);
         scene.remove(b.mesh, b.ring);
         balls.splice(i, 1);
       }
@@ -416,19 +608,24 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     } else if (h.state === 'aim') {
       const T = h.lazy ? 1.4 : 1.1;
       if (!h.lazy && h.t < 0.6) h.aim.lerp(clampToReach(new THREE.Vector3(pos.x, 0, pos.z)), Math.min(1, dt * 4)); // 跟住你一陣先鎖定
-      h.pos.set(h.aim.x, aimH + Math.sin(h.t * 20) * 0.3, h.aim.z);
+      const windUp = Math.min(1, h.t / T); // 蓄力：越嚟越高、越震
+      h.pos.set(h.aim.x + Math.sin(h.t * 37) * 0.25 * windUp, aimH + windUp * 3 + Math.sin(h.t * 20) * 0.3, h.aim.z + Math.cos(h.t * 31) * 0.25 * windUp);
+      h.g.rotation.x = -0.5 * windUp;
       tOpacity = 0.6 + 0.4 * Math.abs(Math.sin(h.t * 10));
       if (h.t >= T) [h.state, h.t] = ['slam', 0];
     } else if (h.state === 'slam') {
       const T = h.lazy ? 0.35 : 0.18;
       const k = Math.min(1, h.t / T);
-      h.pos.set(h.aim.x, lerp(aimH, 0, k * k), h.aim.z);
+      h.pos.set(h.aim.x, lerp(aimH + 3, 0, k * k), h.aim.z);
+      h.g.rotation.x = -0.5 * (1 - k);
       tOpacity = 1;
       if (k >= 1) {
         h.state = h.lazy ? 'tired' : 'stuck';
         h.t = 0;
         shake = h.lazy ? 0.4 : 0.8;
         ctx.play?.('slam');
+        fx.burst(h.aim.x, 0.5, h.aim.z, h.lazy ? 40 : 90, 12, 10);
+        if (!h.lazy) spawnWave(h.aim.x, h.aim.z); // 💥 震波圈：跳過佢
         if (Math.hypot(pos.x - h.aim.x, pos.z - h.aim.z) < CRUSH_R && ctx.feetY() < 3 && stun <= 0) {
           stun = 2;
           crushFx.style.opacity = '1';
@@ -441,6 +638,32 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       const T = h.state === 'tired' ? 7 : 0.6;
       h.pos.set(h.aim.x, 0, h.aim.z);
       if (h.t >= T) [h.state, h.t, h.from] = ['back', 0, h.pos.clone()];
+    } else if (h.state === 'sweepPrep' || h.state === 'sweep') {
+      // 🌀 橫掃：隻手貼地由一邊掃去另一邊（跳過佢）
+      const R = 26;
+      const T = h.state === 'sweepPrep' ? 1.0 : 1.5;
+      const k = Math.min(1, h.t / T);
+      const a = h.state === 'sweepPrep' ? h.a0 : lerp(h.a0, -h.a0, k * k * (3 - 2 * k));
+      const target = new THREE.Vector3(BOSS.x + Math.sin(a) * R, h.state === 'sweepPrep' ? lerp(9, 1.6, k) : 1.6, BOSS.z + Math.cos(a) * R);
+      if (h.state === 'sweepPrep') h.pos.lerp(target, Math.min(1, dt * 6));
+      else h.pos.copy(target);
+      h.arc.visible = true;
+      h.arc.material.opacity = h.state === 'sweepPrep' ? 0.3 + 0.4 * Math.abs(Math.sin(h.t * 12)) : 0.25;
+      if (h.state === 'sweep') {
+        if (Math.random() < 0.6) fx.burst(h.pos.x, 0.3, h.pos.z, 4, 5, 4);
+        if (!sweepHit && Math.hypot(pos.x - h.pos.x, pos.z - h.pos.z) < 4.5 && ctx.feetY() < 1.3 && stun <= 0) {
+          sweepHit = true;
+          stun = 1.2;
+          crushFx.style.opacity = '1';
+          setTimeout(() => (crushFx.style.opacity = '0'), 500);
+          ctx.popup('🌀 SWEPT! Jump over his hand next time!');
+          ctx.play?.('hit');
+        }
+      }
+      if (h.t >= T) {
+        if (h.state === 'sweepPrep') [h.state, h.t] = ['sweep', 0];
+        else [h.state, h.t, h.from, h.arc.visible] = ['back', 0, h.pos.clone(), false];
+      }
     } else if (h.state === 'back') {
       const k = ease(h.t / 0.9);
       h.pos.lerpVectors(h.from, rest, k);
@@ -485,6 +708,91 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     } else h.aim.copy(clampToReach(new THREE.Vector3(pos.x, 0, pos.z)));
   }
 
+  // 🌀 開始橫掃（地上一條藍色弧線預告）
+  function startSweep(h) {
+    if (h.gone) h = hands.find((x) => !x.gone) || h;
+    h.state = 'sweepPrep';
+    h.t = 0;
+    h.a0 = (h.side < 0 ? -1 : 1) * 1.15;
+    sweepHit = false;
+    if (!h.arc) {
+      h.arc = new THREE.Mesh(new THREE.RingGeometry(24.5, 27.5, 48, 1, Math.PI / 2 - 1.15, 2.3), new THREE.MeshBasicMaterial({ color: 0x40c4ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+      h.arc.rotation.x = -Math.PI / 2;
+      h.arc.position.set(BOSS.x, 0.12, BOSS.z);
+      scene.add(h.arc);
+    }
+    ctx.play?.('swoosh');
+  }
+  // 🧊 冰刺：由雪人向你嗰度一行爆出嚟（地上先有裂紋）
+  function startSpikes(pos) {
+    const dx = pos.x - BOSS.x;
+    const dz = pos.z - BOSS.z;
+    const d = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < 14; i++) {
+      const r = 14 + i * 4.2;
+      if (r > 72) break;
+      const x = BOSS.x + (dx / d) * r + (Math.random() - 0.5) * 1.2;
+      const z = BOSS.z + (dz / d) * r + (Math.random() - 0.5) * 1.2;
+      const mesh = new THREE.Mesh(spikeGeo, spikeMat);
+      mesh.position.set(x, -5, z);
+      mesh.rotation.y = Math.random() * 3;
+      const crack = new THREE.Mesh(new THREE.CircleGeometry(1.6, 12), crackMat);
+      crack.rotation.x = -Math.PI / 2;
+      crack.position.set(x, 0.11, z);
+      scene.add(mesh, crack);
+      spikes.push({ mesh, crack, x, z, t: -0.9 - i * 0.09, hit: false });
+    }
+    ctx.play?.('crystal');
+  }
+  function spawnWave(x, z) {
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), waveMat());
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.2, z);
+    scene.add(mesh);
+    waves.push({ mesh, x, z, r: 1, hit: false });
+  }
+  function updateHazards(dt, pos) {
+    const fy = ctx.feetY();
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const w = waves[i];
+      w.r += dt * 22;
+      w.mesh.scale.setScalar(w.r);
+      w.mesh.material.opacity = Math.max(0, 0.85 * (1 - w.r / 22));
+      const d = Math.hypot(pos.x - w.x, pos.z - w.z);
+      if (!w.hit && Math.abs(d - w.r) < 1.3 && fy < 0.7 && stun <= 0) {
+        w.hit = true;
+        slowT = Math.max(slowT, 2);
+        ctx.popup('💥 The shockwave got you! JUMP over the rings!');
+        ctx.play?.('hit');
+      }
+      if (w.r > 22) {
+        scene.remove(w.mesh);
+        w.mesh.geometry.dispose();
+        waves.splice(i, 1);
+      }
+    }
+    for (let i = spikes.length - 1; i >= 0; i--) {
+      const sp = spikes[i];
+      sp.t += dt;
+      sp.crack.material.opacity = sp.t < 0 ? 0.4 + 0.4 * Math.abs(Math.sin(sp.t * 14)) : 0.5;
+      const up = sp.t < 0 ? 0 : sp.t < 0.15 ? sp.t / 0.15 : sp.t < 1.1 ? 1 : Math.max(0, 1 - (sp.t - 1.1) / 0.4);
+      sp.mesh.position.y = -4.6 + up * 4.6;
+      if (sp.t >= 0 && sp.t < 0.05) fx.burst(sp.x, 0.3, sp.z, 10, 6, 9);
+      if (!sp.hit && sp.t > 0 && sp.t < 0.4 && Math.hypot(pos.x - sp.x, pos.z - sp.z) < 1.9 && fy < 2.5) {
+        sp.hit = true;
+        slowT = Math.max(slowT, 3);
+        ctx.popup('🧊 Ice spike! You are SLOWER for 3 seconds!');
+        ctx.play?.('hit');
+      }
+      if (sp.t > 1.6) {
+        scene.remove(sp.mesh, sp.crack);
+        sp.crack.geometry.dispose();
+        spikes.splice(i, 1);
+      }
+    }
+    fx?.update(dt);
+  }
+
   // ---- 頭（瞓覺）----
   const headWorld = () => {
     const v = new THREE.Vector3();
@@ -514,14 +822,19 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       }
     } else if (f.phase === 'slam') {
       f.cool -= dt;
-      const busy = hands.some((h) => h.state !== 'rest');
+      const busy = hands.some((h) => h.state !== 'rest') || spikes.length > 0;
+      // 雪人郁吓郁吓（左右擺、個頭點吓點吓）
+      man.upper.rotation.z = Math.sin(time * 0.9) * 0.05;
       if (!busy && f.cool <= 0) {
-        f.slams++;
-        const lazy = f.slams % 4 === 0; // 每拍 3 下 → 第 4 下係懶拍
+        // Issue #33（「the attack animation and the attack skills are very bad」）→ 招式輪住嚟：拍、拍、掃、冰刺、拍、懶拍
+        const PATTERN = ['slam', 'slam', 'sweep', 'spikes', 'slam', 'lazy'];
+        const kind = PATTERN[f.slams++ % PATTERN.length];
         const h = hands[f.turn++ % 2];
-        slamWith(h, pos, lazy);
-        f.cool = lazy ? 1 : 0.5;
-        if (lazy) ctx.play?.('yawn');
+        if (kind === 'sweep') startSweep(h);
+        else if (kind === 'spikes') startSpikes(pos);
+        else slamWith(h, pos, kind === 'lazy');
+        f.cool = kind === 'lazy' ? 1 : 0.6;
+        if (kind === 'lazy') ctx.play?.('yawn');
       }
     } else if (f.phase === 'insane' || f.phase === 'barrage') {
       man.g.position.x = BOSS.x + Math.sin(time * 40) * 0.25;
@@ -583,6 +896,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     }
     for (const h of hands) updateHand(h, dt, pos);
     updateBalls(dt, pos);
+    updateHazards(dt, pos);
     // 攰咗嗰隻手嘅牌
     const tired = hands.find((h) => h.state === 'tired' && !h.gone);
     tiredLabel.visible = !!tired && p.hand < HAND_HITS;
@@ -704,6 +1018,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       hand: (n = 20) => ((prog().hand = n), n >= HAND_HITS && fight && (applyBroken(), (fight.phase = 'insane'), (fight.t = 0))),
       head: (n = 40) => ((prog().head = n), n >= HEAD_HITS && fight && ((fight.phase = 'melt'), (fight.t = 0))),
       phase: (ph) => fight && ((fight.phase = ph), (fight.t = 0)),
+      attack: (kind, pos) => (kind === 'sweep' ? startSweep(hands[0]) : kind === 'spikes' ? startSpikes(pos) : slamWith(hands[0], pos, kind === 'lazy')),
       get fight() { return fight; },
       get hands() { return hands; },
     },
