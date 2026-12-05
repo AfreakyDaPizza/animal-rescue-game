@@ -1,0 +1,36 @@
+// ❄️ SNOWY BUNKER（Issue #33，小朋友 2026-12-05；家長 2026-12-05 批咗寫實槍）
+// 冇 THREE、冇 import：world.js（isWalkable／whereIs）、bunker.js、city.js 都用
+//
+// 地圖（-z 係「上」）：
+//   🏠 Bunker 大堂 BUNKER_LOBBY（x 6000）：Jolly Train 由 Hub 載你嚟；Frozen Shop、Class Stall、3 個難度台、返程火車站
+//   🏙️ 結冰城市 CITY（x 8000）：由 z = 0 向 -z 一路跑，終點 Safe Zone 喺 z = -km × 1000
+//      條路（城市走廊）闊 CITY.halfW × 2；兩邊係大廈、店舖，入得去搜物資
+//      地圖分段（CHUNK 米一段），跑到邊起到邊（city.js）
+
+export const BUNKER_LOBBY = { x: 6000, z: 0, r: 46 };
+export const BUNKER_NAME = '❄️ Snowy Bunker';
+export const inBunkerLobby = (x, z) => Math.hypot(x - BUNKER_LOBBY.x, z - BUNKER_LOBBY.z) < BUNKER_LOBBY.r + 30;
+
+// 大堂入面嘅位（相對 BUNKER_LOBBY，世界座標）
+const L = BUNKER_LOBBY;
+export const LOBBY_ARRIVE = { x: L.x, z: L.z + 30, rotY: 0 }; // 落車企喺南面，望住北面 3 個難度台
+export const LOBBY_TRAIN = { x: L.x, z: L.z + 38, trackX0: L.x - 60, trackX1: L.x + 60 }; // 🚂 返程月台（南面，路軌東西行）
+export const LOBBY_PADS = [ // 3 個難度台（北面一排）
+  { mode: 'easy', x: L.x - 16, z: L.z - 22 },
+  { mode: 'medium', x: L.x, z: L.z - 26 },
+  { mode: 'hard', x: L.x + 16, z: L.z - 22 },
+];
+export const LOBBY_SHOP = { x: L.x - 26, z: L.z + 4 }; // 🧊 Frozen Shop（西面，面向 +x）
+export const LOBBY_CLASSES = { x: L.x + 26, z: L.z + 4 }; // 🎭 Class Stall（東面，面向 -x）
+
+export const CITY = { x: 8000, z0: 0, halfW: 70 };
+export const CITY_NAME = '🏙️ Frozen City';
+export const CHUNK = 60; // 一段幾長（米）
+export const RUN_MODES = {
+  easy: { km: 1, name: 'Easy', emoji: '🟢', color: '#43a047', monsterMul: 1, levelMul: 1 },
+  medium: { km: 5, name: 'Medium', emoji: '🟡', color: '#fbc02d', monsterMul: 1.5, levelMul: 1.6 },
+  hard: { km: 10, name: 'Hard', emoji: '🔴', color: '#e53935', monsterMul: 2.2, levelMul: 2.4 },
+};
+export const RUN_MODE_ORDER = ['easy', 'medium', 'hard'];
+export const finishZ = (mode) => CITY.z0 - RUN_MODES[mode].km * 1000;
+export const inCity = (x, z) => Math.abs(x - CITY.x) < CITY.halfW + 40 && z < CITY.z0 + 80 && z > CITY.z0 - 10200;

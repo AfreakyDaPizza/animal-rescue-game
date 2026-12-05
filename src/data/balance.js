@@ -112,6 +112,7 @@ export const PHANTOM_MONEY = 5; // 🟣 PHANTOM pets (from a Halloween Shard) ea
 export const METEORIC_MONEY = 5; // ☄️ METEORIC pets (from a Meteoric Shard) earn this many times more money
 export const ASTRAL_MONEY = 8; // 🌌 ASTRAL pets earn this many times more money
 export const COSMIC_MONEY = 7; // 🌌 COSMIC (Issue #31 Admin Abuse Cosmic Weather): pets earn this many times more money
+export const AURORA_MONEY = 9; // 🌌 AURORA (Issue #33 Snowy Bunker Frozen Shop: Aurora Shard): pets earn this many times more money
 export const COSMIC_WEATHER_CHANCE = 25; // 🌌 Cosmic Weather: % chance a wild animal spawns with the COSMIC mutation
 export const DEMONIC_MONEY = 10; // 😈 DEMONIC pets (Demonic Shard / Witch Tower) earn this many times more money
 export const TIME_MONEY = 6; // ⏳ TIME pets (cute googly eyes + clock halo, from a Time Shard) earn this many times more money - change it if you like!

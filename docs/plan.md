@@ -663,3 +663,20 @@ src/data/questions.js ← 野生動物問題
 - 🐋 Humpyeti（Legendary，`needsYeti`，`animalsInBiome` 放咗 Yeti 先出），喺 Tundra 組。
 - 🦣 右邊崖壁結冰 King Mammoth（×6 + 金冠）、✨ 90 粒七彩 wisps。
 - 測試：`game.yeti.fall()/go()/free()/icrohe()/king()/reset()`。
+
+### Issue #33：🚂 Jolly Train + ❄️ Snowy Bunker 生存模式（2026-12-05 夜）
+- 家長 2026-12-05 批咗**寫實槍**（AKM、AWM…）：淨係喺 Snowy Bunker 用，目標淨係冰怪（冇人、冇動物、冇血：冰怪碎冰／溶）。Halloween 魔法武器唔郁。
+- 小朋友中途加：「make the reloads, aims, the guns more cooler + add melees」、「make custom guns but make it look good not like the halloweens」、「add icey mutants into the family and bosses」。
+- 🚂 **Jolly Train**（`src/bunker/jollyTrain.js`）：Christmas Square 東邊車站 `JOLLY_STATION`（`hubShape.js`；樣借 `hollyStation.js`，而家收 opts）、每個鐘 **:25–:50** 停站，E 上車。冬天 banner 有時間。控制面板 Events → ❄️ Snowy Bunker（Force Jolly Train、直接去、+1000 冰球、解鎖全部職業）。
+- ❄️ **Snowy Bunker**（`src/bunker/`，API 分工見 `src/bunker/API.md`）：自己一個 scene + 鏡頭（main.js 見 `bunker.active` 就畫佢；轉頭照用 Hub 滑鼠）。
+  - 🏠 大堂 `lobby.js`：3 個難度台（🟢 Easy 1 km／🟡 Medium 5 km／🔴 Hard 10 km）、🧊 Frozen Shop、🎭 Class Stall、🚂 返程月台。
+  - 🏙️ 結冰城市 `city.js` + `cityArt.js`：一段段起（60 米），入得去嘅大廈／店舖（槍舖、藥房、超市、貨倉）、梯、天台、Boss 箱（打低 Boss 先開到），終點 Safe Zone。
+  - 🧊 40 種冰怪 `monsters.js`／`monsterModels.js`／`data/iceMonsters.js`（含 Icy Mutant 家族 5 隻 + 6 個 Mini-boss，其中 Glacial Abomination、Cryo Mutant Overlord 係變種），越遠越勁，跌 ❄️ Ice Balls（`state.iceBalls`）。
+  - 🔫 寫實槍 + 🔪 近戰 + 🔧 配件 `gunHand.js`／`gunModels.js`／`data/bunkerGuns.js`：右鍵瞄準（紅點／全息／4x／8x 鏡）、換彈動畫、後座力、彈殼；彈藥有限。
+  - 🎒 Minecraft 款背包 `inventoryUI.js`：盔甲 4 格、副手、27 + 9 格、Shift-click 即搬、R 自動排、合成 + 📖 配方書（`items.js` 嘅 `RECIPES`）。
+  - 🏃 `fps.js`：跑（Shift）、跳、攀（Space 貼住矮牆）、爬梯、滑鏟（跑緊撳 C）。肚餓（`HUNGER_DRAIN`）唔會自己回血 → 繃帶／Med Kit（撳住左鍵用）。
+  - 🎭 10 個職業 `data/bunkerClasses.js`（F = 技能）：Starter（免費）、Speedy 60、Healer 150、Ninja 250（二段跳、毒鏢）、Builder 350（廢料起牆）、Gunsmith 450、Snowy Boulder 600（雪球彈 3 下先溶）、Armoured Golem 750、Necronemesis 1000（靈魂召喚靈狼）、Flamethrower 1400（最勁、換油好慢）。暫定價錢，小朋友可以改。
+  - 🧊 Frozen Shop `data/frozenShop.js`：🌠 **Aurora Shard**（新變異 AURORA ×9，`AURORA_MONEY`，樣喺 `fireAura.js` BUILD.aurora）、Frozen Shard、🎁 Christmas Crate、下一局用嘅 Perk（Med／Ammo／Food／Armour Pack、Lucky Charm）。
+  - 🏁 終點獎 `RUN_REWARDS`（冰球 + 🍭 + 🌸 + Christmas Crate，Hard 30% Aurora Shard）；暈低 / 放棄 = 冰球留一半。
+  - 📻 對講機教學（第一次詳細：背包清咗但 Hub 嘢唔會唔見）。
+  - 測試：`game.bunker.start('easy')`、`.dist(900)`、`.god = true`、`.give('awm')`、`.ice(5000)`、`.win()`、`.die()`；`game.jolly.force = true`。

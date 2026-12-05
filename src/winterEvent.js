@@ -12,6 +12,7 @@
 //   winter.update(dt, time, { pos, feetY, inHub, paused })
 //   winter.train.active / winter.train.scene / winter.train.view   // 小遊戲玩緊：main.js 用佢個 scene + 鏡頭畫
 
+import { jollyStatus } from './bunker/jollyTrain.js'; // 🚂 Issue #33
 import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Super Santa
 import * as THREE from 'three';
 import { state, save } from './state.js';
@@ -1069,7 +1070,8 @@ export function createWinterEvent(ctx) {
     const parade = ps.into < PARADE_SECONDS
       ? `<span class="live">🎅 SANTA PARADE! ${mmss(PARADE_SECONDS - ps.into)}</span>`
       : `<span>🎅 Parade in ${mmss(((ps.next || now) - now) / 1000)}</span>`;
-    const tr = !HOLLY_TRAIN_ON ? '' : ts.open ? `<span class="green live">🚂 Holly Train open ${mmss(ts.left)}</span>` : `<span class="green">🚂 Train at ${clockText(ts.next)}</span>`;
+    const js = jollyStatus(); // 🚂 Issue #33 Jolly Train
+    const tr = !HOLLY_TRAIN_ON ? (js.open ? `<span class="green live">🚂 Jolly Train here ${mmss(js.left)}</span>` : `<span class="green">🚂 Jolly Train at ${clockText(js.next)}</span>`) : ts.open ? `<span class="green live">🚂 Holly Train open ${mmss(ts.left)}</span>` : `<span class="green">🚂 Train at ${clockText(ts.next)}</span>`;
     const cal = calendarReady() ? '<span class="live">🎄 Gift ready!</span>' : '';
     const trk = trackReady() ? '<span class="green live">🎅 Santa\'s Track gift!</span>' : '';
     const html = parade + tr + cal + trk;

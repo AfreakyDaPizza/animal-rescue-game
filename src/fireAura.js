@@ -1032,6 +1032,56 @@ const BUILD = {
     };
   },
 
+  // 🌠 AURORA（Issue #33 Snowy Bunker Frozen Shop：Aurora Shard）：頭頂三條郁緊嘅北極光簾（綠 → 青 → 紫）+ 細雪光點慢慢跌
+  aurora(e) {
+    const N = 96;
+    const cur = cloud(e, N, 'glow', true, { colors: pal(0x69f0ae, 0x64ffda, 0x18ffff, 0x40c4ff, 0xb388ff, 0xea80fc), center: V(0, 0, 0), radius: e.bound });
+    const hold = new THREE.Group();
+    hold.position.set(e.c.x, e.minY + e.H * 1.05, e.c.z);
+    hold.add(cur.pts);
+    const flakes = cloud(e, 26, 'glow', true, { colors: pal(0xffffff, 0xb2ebf2), center: V(0, 0, 0), radius: e.bound });
+    const fall = new THREE.Group();
+    fall.position.set(e.c.x, e.minY, e.c.z);
+    fall.add(flakes.pts);
+    e.g.add(hold, fall);
+    return {
+      anchor: cur.pts,
+      secondary: [flakes.pts],
+      update(t, mul) {
+        const S = cur.seeds;
+        const n = cnt(N, mul);
+        for (let i = 0; i < n; i++) {
+          const band = i % 3; // 三條簾
+          const u = S[i * 4] * 2 - 1; // -1..1 沿住簾
+          const x = u * e.R * 1.5;
+          const z = (band - 1) * e.R * 0.45 + Math.sin(u * 3 + t * 0.9 + band * 2) * e.R * 0.35;
+          const y = S[i * 4 + 1] * e.H * 0.55 + Math.sin(u * 5 - t * 1.6 + band) * e.H * 0.06;
+          cur.pos.set([x, y, z], i * 3);
+          cur.size[i] = e.s * (0.12 + 0.22 * S[i * 4 + 2]) * (1 - S[i * 4 + 1] * 0.5);
+          cur.alpha[i] = (0.25 + 0.6 * Math.max(0, Math.sin(t * (0.6 + S[i * 4 + 3]) + u * 4 + band * 1.7))) * (1 - S[i * 4 + 1] * 0.6);
+        }
+        cur.geo.setDrawRange(0, n);
+        cur.geo.attributes.position.needsUpdate = true;
+        cur.geo.attributes.aSize.needsUpdate = true;
+        cur.geo.attributes.aAlpha.needsUpdate = true;
+        const F = flakes.seeds;
+        for (let i = 0; i < 26; i++) {
+          const k = (t * (0.12 + F[i * 4] * 0.1) + F[i * 4 + 1]) % 1;
+          const a = F[i * 4 + 2] * Math.PI * 2 + t * 0.3;
+          const r = e.R * (0.4 + 0.9 * F[i * 4 + 3]);
+          flakes.pos.set([Math.cos(a) * r, e.H * (1.1 - k * 1.1), Math.sin(a) * r], i * 3);
+          flakes.size[i] = e.s * 0.08;
+          flakes.alpha[i] = Math.sin(k * Math.PI) * 0.9;
+        }
+        flakes.geo.attributes.position.needsUpdate = true;
+        flakes.geo.attributes.aSize.needsUpdate = true;
+        flakes.geo.attributes.aAlpha.needsUpdate = true;
+        hold.position.set(e.c.x, e.minY + e.H * 1.05, e.c.z);
+        fall.position.set(e.c.x, e.minY, e.c.z);
+      },
+    };
+  },
+
   // 🌌 COSMIC（Issue #31 Admin Abuse「Cosmic Weather」）：腳底一個慢慢轉嘅螺旋銀河 + 三粒細星球圍住寵物轉
   cosmic(e) {
     const N = 70;
@@ -1824,6 +1874,7 @@ const SKIN = {
   alien: { color: 0x76ff03, rim: 2.0, tint: 0.22, pow: 1.6 },
   present: { color: 0x00e676, rim: 1.7, tint: 0.12, pow: 1.9, stars: 0.35 },
   cosmic: { color: 0x7c4dff, rim: 2.0, tint: 0.22, dark: 0.15, pow: 1.6, stars: 1.0 }, // 🌌 Issue #31
+  aurora: { color: 0x64ffda, rim: 2.1, tint: 0.2, pow: 1.6, stars: 0.6 }, // 🌠 Issue #33
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }

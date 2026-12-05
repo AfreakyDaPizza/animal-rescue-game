@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY } from './balance.js';
+import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY } from './balance.js';
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -253,7 +253,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -268,6 +268,7 @@ const MUTATION_INFO = {
   tundra: { emoji: '🏔️', name: 'TUNDRA', color: '#b3e5fc', money: TUNDRA_MUTATION_MONEY }, // ❄️ Issue #25 Season Shop：Tundra Shard（雪毛、背脊積雪）；樣喺 fireAura.js BUILD.tundra
   frozen: { emoji: '🧊', name: 'FROZEN', color: '#4fc3f7', money: FROZEN_MONEY }, // ❄️ Issue #25 Season Shop：Frozen Shard（凍喺發光冰入面）；樣喺 fireAura.js BUILD.frozen
   cosmic: { emoji: '🌌', name: 'COSMIC', color: '#7c4dff', money: COSMIC_MONEY }, // 📢 Issue #31：Cosmic Weather（Admin Abuse）；樣喺 fireAura.js BUILD.cosmic（螺旋銀河 + 細星球）
+  aurora: { emoji: '🌠', name: 'AURORA', color: '#64ffda', money: AURORA_MONEY }, // ❄️ Issue #33：Snowy Bunker Frozen Shop 嘅 Aurora Shard；樣喺 fireAura.js BUILD.aurora（頭頂北極光簾 + 綠藍閃光）
   present: { emoji: '🎁', name: 'PRESENT', color: '#ff5252', money: PRESENT_MONEY }, // 🎄 Issue #25：Santa Parade 禮物 → Present Shard；樣喺 fireAura.js BUILD.present（包裝紙 + 絲帶 + 蝴蝶結）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];

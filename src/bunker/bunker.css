@@ -1,0 +1,117 @@
+/* ❄️ Snowy Bunker HUD + 面板（深藍磨砂玻璃，同 panels.css 一樣風格） */
+#bk-hud { position: fixed; inset: 0; z-index: 24; pointer-events: none; font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,.55); }
+#bk-hud[hidden] { display: none !important; }
+body.in-bunker #hud-timer, body.in-bunker #event-banner, body.in-bunker #hud-buttons, body.in-bunker #side-buttons, body.in-bunker #side-box, body.in-bunker #hud-stats,
+body.in-bunker #hud-location, body.in-bunker #hotbar-wrap, body.in-bunker #hud-help, body.in-bunker #hud-carry, body.in-bunker #hud-prompt, body.in-bunker #crosshair,
+body.in-bunker #tutorial, body.in-bunker #tutorial-arrow, body.in-bunker #sightings, body.in-bunker #boss-bar, body.in-bunker #lab-arrow, body.in-bunker #winter-banner, body.in-bunker #event-dock,
+body.in-bunker #mobile-controls .hub-only { display: none !important; }
+#bk-hud .glass { background: linear-gradient(160deg, rgba(20,40,80,.78), rgba(8,18,40,.82)); border: 1.5px solid rgba(160,210,255,.35); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(8px); }
+
+/* 左下：血 + 肚餓 */
+#bk-vitals { position: absolute; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; width: 250px; display: grid; gap: 7px; }
+#bk-vitals .row { display: grid; grid-template-columns: 24px 1fr 46px; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+#bk-vitals .bar { height: 13px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; position: relative; }
+#bk-vitals .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transition: width .15s; }
+#bk-vitals .hp i { background: linear-gradient(90deg, #ff5252, #ff8a80); }
+#bk-vitals .hp.low i { animation: bkPulse .6s infinite alternate; }
+#bk-vitals .food i { background: linear-gradient(90deg, #ffa726, #ffe082); }
+#bk-vitals .armour i { background: linear-gradient(90deg, #90a4ae, #e3f2fd); }
+#bk-vitals .cls { font-size: 13px; opacity: .9; display: flex; justify-content: space-between; }
+@keyframes bkPulse { to { filter: brightness(1.7); } }
+
+/* 頂中：距離 Safe Zone */
+#bk-progress { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, 70vw); padding: 8px 14px; text-align: center; }
+#bk-progress .t { font-weight: 800; font-size: 16px; letter-spacing: .5px; }
+#bk-progress .track { margin-top: 6px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
+#bk-progress .track i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4fc3f7, #69f0ae); border-radius: 99px; }
+#bk-progress .stats { margin-top: 5px; font-size: 13px; display: flex; justify-content: center; gap: 14px; opacity: .95; }
+
+/* 右下：彈藥 */
+#bk-ammo { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 10px 16px; text-align: right; min-width: 150px; }
+#bk-ammo .n { font-size: 34px; font-weight: 800; line-height: 1; }
+#bk-ammo .n small { font-size: 17px; opacity: .75; }
+#bk-ammo .name { font-size: 13px; opacity: .85; margin-top: 3px; }
+#bk-ammo .rl { color: #ffd54f; font-size: 13px; font-weight: 700; }
+#bk-ammo.empty .n { color: #ff8a80; }
+
+/* 右中：技能 */
+#bk-ability { position: absolute; right: 18px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); width: 70px; height: 70px; display: grid; place-items: center; font-size: 30px; pointer-events: auto; cursor: pointer; overflow: hidden; }
+#bk-ability .cd { position: absolute; inset: 0; background: rgba(0,0,0,.55); transform-origin: bottom; }
+#bk-ability .k { position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-weight: 800; background: #ffd54f; color: #3e2723; border-radius: 5px; padding: 0 4px; text-shadow: none; }
+#bk-ability .souls { position: absolute; left: 4px; top: 2px; font-size: 12px; font-weight: 800; }
+#bk-ability.ready { box-shadow: 0 0 0 2px #ffd54f, 0 0 18px rgba(255,213,79,.6); }
+
+/* 準星 */
+#bk-cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#bk-cross i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0,0,0,.9); border-radius: 1px; }
+#bk-cross i:nth-child(1), #bk-cross i:nth-child(2) { width: 2px; height: 8px; left: -1px; }
+#bk-cross i:nth-child(3), #bk-cross i:nth-child(4) { height: 2px; width: 8px; top: -1px; }
+#bk-cross .dot { width: 3px !important; height: 3px !important; left: -1.5px !important; top: -1.5px !important; border-radius: 50%; }
+#bk-cross.hide i { opacity: 0; }
+#bk-hit { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; opacity: 0; transition: opacity .12s; }
+#bk-hit::before, #bk-hit::after { content: ''; position: absolute; left: 12px; top: 0; width: 2px; height: 26px; background: #fff; transform: rotate(45deg); box-shadow: 0 0 3px #000; }
+#bk-hit::after { transform: rotate(-45deg); }
+#bk-hit.on { opacity: 1; }
+#bk-hit.head::before, #bk-hit.head::after { background: #ff5252; }
+#bk-hit.kill::before, #bk-hit.kill::after { background: #ffd54f; width: 3px; }
+
+/* 狙擊鏡 */
+#bk-scope { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; background: radial-gradient(circle at center, transparent 0 calc(min(42vw, 42vh)), #000 calc(min(42vw, 42vh) + 2px)); }
+#bk-scope::before { content: ''; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 1.5px; background: rgba(0,0,0,.85); }
+#bk-scope::after { content: ''; position: absolute; top: 50%; left: 8%; right: 8%; height: 1.5px; background: rgba(0,0,0,.85); }
+#bk-scope.on { opacity: 1; }
+
+/* 受傷紅邊 + 凍 */
+#bk-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 50%, rgba(255,30,30,.45) 85%, rgba(140,0,0,.75)); transition: opacity .2s; }
+#bk-frost { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(170,225,255,.5) 80%, rgba(220,245,255,.85)); transition: opacity .4s; }
+
+/* 對講機 */
+#bk-radio { position: absolute; left: 16px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); width: min(440px, 80vw); padding: 12px 16px 12px 70px; font-size: 16px; line-height: 1.35; min-height: 58px; pointer-events: auto; }
+#bk-radio[hidden] { display: none; }
+#bk-radio .ic { position: absolute; left: 12px; top: 10px; font-size: 38px; animation: bkTalk .25s infinite alternate; }
+#bk-radio .who { font-weight: 800; color: #80d8ff; font-size: 13px; letter-spacing: 1px; }
+#bk-radio .more { position: absolute; right: 12px; bottom: 6px; font-size: 11px; opacity: .7; }
+@keyframes bkTalk { to { transform: rotate(-6deg) translateY(-2px); } }
+
+/* 提示 + 細字 */
+#bk-prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 7px 14px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+#bk-prompt[hidden] { display: none; }
+#bk-prompt kbd { background: #ffd54f; color: #3e2723; border-radius: 6px; padding: 0 6px; font-family: inherit; text-shadow: none; }
+#bk-feed { position: absolute; right: 18px; top: 90px; display: grid; gap: 4px; justify-items: end; }
+#bk-feed div { padding: 4px 10px; border-radius: 99px; background: rgba(8,18,40,.7); font-size: 13px; font-weight: 700; animation: bkFeed 3s forwards; }
+@keyframes bkFeed { 0% { opacity: 0; transform: translateX(20px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+#bk-use { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); width: 160px; height: 8px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; }
+#bk-use i { position: absolute; inset: 0 auto 0 0; background: #69f0ae; }
+#bk-use[hidden] { display: none; }
+#bk-lobby-top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 18px; font-weight: 800; font-size: 16px; display: flex; gap: 16px; }
+#bk-lobby-top[hidden], #bk-progress[hidden], #bk-ammo[hidden], #bk-vitals[hidden], #bk-ability[hidden] { display: none; }
+#bk-giveup { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 16px; pointer-events: auto; cursor: pointer; padding: 6px 12px; font: 700 13px/1 inherit; color: #fff; }
+#bk-giveup[hidden] { display: none; }
+
+/* 手機掣 */
+#bk-touch { position: absolute; right: 16px; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(3, 62px); gap: 10px; pointer-events: auto; }
+#bk-touch[hidden] { display: none; }
+#bk-touch button { width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(10,30,60,.6); color: #fff; font: 800 13px/1 inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+#bk-touch button.fire { background: rgba(198,40,40,.75); width: 74px; height: 74px; }
+
+/* 面板（大堂：Shop、Classes、結果） */
+.bk-panel { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(3,10,25,.55); font-family: 'Fredoka', system-ui, sans-serif; color: #fff; }
+.bk-panel[hidden] { display: none; }
+.bk-panel .card { width: min(900px, 94vw); max-height: 88vh; overflow: auto; padding: 18px 20px 20px; border-radius: 18px; background: linear-gradient(160deg, rgba(22,46,92,.95), rgba(8,18,40,.97)); border: 1.5px solid rgba(160,210,255,.35); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.bk-panel h2 { margin: 0 0 4px; font-size: 26px; }
+.bk-panel .sub { opacity: .8; margin-bottom: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.bk-panel .close { float: right; font-size: 20px; background: rgba(255,255,255,.12); border: 0; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.bk-panel .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bk-panel .item { padding: 12px; border-radius: 14px; background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.12); display: grid; gap: 6px; align-content: start; }
+.bk-panel .item .top { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+.bk-panel .item .top .e { font-size: 30px; }
+.bk-panel .item .d { font-size: 13px; opacity: .85; line-height: 1.3; min-height: 34px; }
+.bk-panel .item .stats { font-size: 12px; opacity: .9; display: flex; gap: 8px; flex-wrap: wrap; }
+.bk-panel .item button { margin-top: 4px; padding: 9px; border-radius: 10px; border: 0; font: 800 14px/1 inherit; cursor: pointer; color: #fff; background: linear-gradient(180deg, #29b6f6, #0277bd); }
+.bk-panel .item button:disabled { background: #455a64; cursor: default; opacity: .8; }
+.bk-panel .item button.on { background: linear-gradient(180deg, #66bb6a, #2e7d32); }
+.bk-panel .item.sel { border-color: #69f0ae; box-shadow: 0 0 0 2px rgba(105,240,174,.4); }
+.bk-panel .rewards { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.bk-panel .rewards div { padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 18px; }
+.bk-panel .big { font-size: 34px; font-weight: 900; text-align: center; margin: 6px 0; }
+.bk-panel .ok { display: block; margin: 14px auto 0; padding: 12px 28px; border-radius: 12px; border: 0; font: 800 17px/1 inherit; color: #fff; background: linear-gradient(180deg, #66bb6a, #2e7d32); cursor: pointer; }

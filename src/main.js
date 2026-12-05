@@ -39,6 +39,9 @@ import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret R
 import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
 import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
 import { createAaWorld } from './aaWorld.js';
+import { createBunker } from './bunker/bunker.js'; // ❄️ Issue #33 Snowy Bunker 生存模式（自己一個 scene）
+import { createJollyTrain } from './bunker/jollyTrain.js'; // 🚂 Issue #33 Jolly Train（:25–:50）
+import { JOLLY_STATION } from './hubShape.js';
 import { createSnowBoss } from './snowBoss.js'; // ☃️ Admin Abuse Evil Snowman
 import { SNOW_ARENA_NAME } from './snowArenaShape.js'; // 📢 Admin Abuse 天氣 + 地上嘅禮物
 import { giveWinterReward } from './winterEvent.js';
@@ -580,7 +583,7 @@ const riding = createRiding({
   togglePanel: (kind) => togglePanel(kind),
   blocked: () => {
     const { x, z } = camera.position;
-    return intro.active || movie.active || !!fling || sitting || endingRunning || !!rodeo?.active || ranch?.active || winter.train.active
+    return intro.active || movie.active || !!fling || sitting || endingRunning || !!bunker?.active || !!rodeo?.active || ranch?.active || winter.train.active
       || whereIs(x, z) === 'Boss Arena' || inTowerArena(x, z) || inReaperHall(x, z)
       || !!trainingStationAt(hub, x, z) || !!gymStationAt(x, z);
   },
@@ -803,12 +806,31 @@ player.controls.addEventListener('unlock', () => {
   save();
 });
 
+// ❄️ Snowy Bunker（Issue #33，src/bunker/bunker.js）：自己一個 scene + 鏡頭；Jolly Train（src/bunker/jollyTrain.js）載你去
+const bunker = createBunker({
+  mainCamera: camera, controls: player.controls, play, popup, announce, showLoading,
+  isMobile: () => mobileOn,
+  quietUnlock: () => {
+    if (player.controls.isLocked) quietUnlock = true;
+    player.controls.unlock();
+  },
+  relock: () => {
+    if (!player.controls.isLocked) player.controls.lock();
+  },
+  goHome: () => {
+    teleportPlayer(player, JOLLY_STATION.platformX - 3, JOLLY_STATION.boardZ);
+    faceTo(Math.PI / 2);
+  },
+});
+const jolly = createJollyTrain({ winter, bunker, announce, play });
+
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
 const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
 const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean' };
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
+  if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
   if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
@@ -1128,6 +1150,8 @@ function currentInteraction() {
   const pos = camera.position;
   const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
+  const jollyAct = WINTER_EVENT_ON ? jolly.interaction(pos) : null; // 🚂 Jolly Train → ❄️ Snowy Bunker
+  if (jollyAct) return jollyAct;
   const yetiAct = yetiQuest.interaction(pos); // 🦍 Yeti 冰洞／🧊 Icrohe
   if (yetiAct) return yetiAct;
   const secretAct = tundraSecretSpot?.interaction(pos); // 🧊 Winter Tundra 秘密房
@@ -2314,6 +2338,16 @@ const aa = createAdminAbuse({
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
   },
 });
+adminExtras.bunker = { // ❄️ Issue #33 控制面板
+  jollyForced: () => jolly.force,
+  ice: () => short(state.iceBalls || 0),
+  admin(v) {
+    if (v === 'jolly') jolly.force = !jolly.force;
+    if (v === 'go') { togglePanel('admin'); bunker.enter(); }
+    if (v === 'ice') { state.iceBalls = (state.iceBalls || 0) + 1000; save(); }
+    if (v === 'classes') { bunker.debug.unlockAll(); }
+  },
+};
 adminExtras.aa = {
   status: () => aa.status(),
   admin: (v) => {
@@ -2417,7 +2451,7 @@ renderer.setAnimationLoop((timestamp) => {
 
     if (fling) updateFling(dt);
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
-    else if (!rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
+    else if (!bunker.active && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
     if (gymStation?.kind === 'trampoline' && player.grounded) {
       player.vy = jumpVelocity(Math.max(3.2, jumpHeight() * 1.35));
@@ -2614,8 +2648,10 @@ renderer.setAnimationLoop((timestamp) => {
     if (d > max) viewCam.position.set(ARENA.x + (dx / d) * max, viewCam.position.y, ARENA.z + (dz / d) * max);
   }
   avoidCameraClip(fight, viewCam.position);
-  renderPass.camera = plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
-  renderPass.scene = winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
+  bunker.update(dt, time, { paused: isPaused() }); // ❄️ Snowy Bunker（自己個 scene）
+  if (WINTER_EVENT_ON) jolly.update(dt); // 🚂
+  renderPass.camera = bunker.active ? bunker.view : plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  renderPass.scene = bunker.active ? bunker.scene : winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
   const heldModel = rescue.holding?.model;
   if (heldModel) heldModel.visible = !petsHidden && !inMovie; // 播片時唔好喺鏡頭前面見到手上隻寵物
@@ -2669,6 +2705,7 @@ renderer.setAnimationLoop((timestamp) => {
   const quake = inMovie ? null : meteorShake(meteor) || reaper.shake() || tower.shake(); // ☄️ 隕石撞落地／🐉 Boss 爆地板：震下畫面
   if (quake) viewCam.position.add(quake);
   if (quality.bloom) composer.render();
+  else if (bunker.active) renderer.render(bunker.scene, bunker.view); // ❄️
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
   else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quake) viewCam.position.sub(quake);
@@ -2766,6 +2803,7 @@ if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, ki
 if (import.meta.env.DEV) window.game.aa = aa;
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
 if (import.meta.env.DEV) window.game.snow = snowBoss;
+if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)

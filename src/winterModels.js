@@ -510,7 +510,7 @@ function carriage(parent, z0, color, wheels, lights) {
   return L;
 }
 
-export function buildHollyTrain() {
+export function buildHollyTrain(plateText = 'HOLLY EXPRESS') {
   const root = new THREE.Group();
   const wheels = [];
   const lights = [];
@@ -583,7 +583,7 @@ export function buildHollyTrain() {
     add(E, box(0.08, 0.14, 3.2), M(0x1e6b35, { roughness: 0.9 }), s * 0.96, 2.4, 2.1, false); // 綠花環條
   }
   // 名牌「HOLLY EXPRESS」（金底紅字）
-  const plate = makePlate('HOLLY EXPRESS');
+  const plate = makePlate(plateText);
   for (const s of [-1, 1]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), plate);
     p.position.set(s * 1.17, 1.38, 5.0);

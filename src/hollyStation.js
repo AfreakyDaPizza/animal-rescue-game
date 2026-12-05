@@ -86,7 +86,7 @@ const shingleTex = (c1 = '#a3201c', c2 = '#7f1512') => canvasTex(64, 64, (ctx) =
 const tiled = (w, h, d, unit) => tiledBox(w, h, d, unit);
 
 // 📋 DEPARTURES 告示板（深藍底 + 金框 + 琥珀色點陣字）
-function departuresBoard(w, h) {
+function departuresBoard(DEST, w, h) {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = Math.round((640 * h) / w);
@@ -132,8 +132,8 @@ function departuresBoard(w, h) {
     const rowY = [168, 232];
     const amber = '#ffb300';
     const rows = open
-      ? [[clock || 'NOW', 'HOLLY VILLAGE', 'BOARDING', '#69f0ae'], [next || '', 'HOLLY VILLAGE', 'ON TIME', amber]]
-      : [[next || '', 'HOLLY VILLAGE', 'ON TIME', amber], [next ? '' : '', 'SNOWY PEAKS', '❄ EXPRESS', '#80d8ff']];
+      ? [[clock || 'NOW', DEST[0], 'BOARDING', '#69f0ae'], [next || '', DEST[0], 'ON TIME', amber]]
+      : [[next || '', DEST[0], 'ON TIME', amber], [next ? '' : '', DEST[1], DEST[2], '#80d8ff']];
     rows.forEach(([tm, to, stt, col], i) => {
       ctx.font = '800 30px "Courier New", monospace';
       ctx.fillStyle = amber;
@@ -163,8 +163,12 @@ function departuresBoard(w, h) {
   return { mesh, draw };
 }
 
-export function buildHollyStation({ root, live, bulbs, scene, swag }) {
-  const S = HOLLY_STATION;
+// 🚂 Issue #33：Jolly Train 借用同一個車站（opts：S = 位置、title／subtitle／dest／plate = 字、signX／signZ = 大招牌位）
+export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {}) {
+  const S = opts.S || HOLLY_STATION;
+  const TITLE = opts.title || '🚂 HOLLY TRAIN STATION';
+  const SUBTITLE = opts.subtitle || 'Trains to Holly Village every hour at :00';
+  const DEST = opts.dest || ['HOLLY VILLAGE', 'SNOWY PEAKS', '❄ EXPRESS'];
   const TX = S.trackX;
   const z0 = S.z0;
   const z1 = S.z1;
@@ -325,7 +329,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   // ================= 🚂 站名（小朋友 2026-11-30：唔要紅磚大樓 + 鐘樓 → 站名放喺上蓋兩頭 + 一個獨立大招牌）=================
   // 上蓋兩頭（北面向 -z、南面向 +z）吊住個站名牌
   for (const [zz, face] of [[cz0 - 0.42, -1], [cz1 + 0.42, 1]]) {
-    const nm = makeSign([{ text: '🚂 HOLLY TRAIN STATION', size: 0.5 }], 4.3, 0.78, THEMES.green);
+    const nm = makeSign([{ text: TITLE, size: 0.5 }], 4.3, 0.78, THEMES.green);
     nm.position.set(colX, roofY - 0.45, zz);
     nm.rotation.y = face < 0 ? PI : 0;
     live.add(nm);
@@ -333,12 +337,12 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
     for (const s of [-1, 1]) add(root, box(0.05, 0.5, 0.05), ironD, colX + s * 1.9, roofY - 0.02, zz - face * 0.05, false);
   }
   // 獨立大招牌（向西 = 向 Hub 中間）：兩條綠鑄鐵柱 + 金框 + 雪頂 + 花環 + 金星
-  const hx = 24.0; // （舊大樓位置；燈柱 + 聖誕樹盆跟呢度）
-  const hz = 32.5; // 2026-12-01：37.2 → 32.5，讓位俾 Santa（SANTA_REST 搬咗去火車站南面）
+  const hx = opts.signX ?? 24.0; // （舊大樓位置；燈柱 + 聖誕樹盆跟呢度）
+  const hz = opts.signZ ?? 32.5; // 2026-12-01：37.2 → 32.5，讓位俾 Santa（SANTA_REST 搬咗去火車站南面）
   const wx = hx - 3.1;
   const sx = wx - 0.4;
   const signY = 3.3;
-  const name = makeSign([{ text: '🚂 HOLLY TRAIN STATION', size: 0.42 }, { text: 'Trains to Holly Village every hour at :00', size: 0.17, color: '#fff59d' }], 5.6, 1.3, THEMES.green);
+  const name = makeSign([{ text: TITLE, size: 0.42 }, { text: SUBTITLE, size: 0.17, color: '#fff59d' }], 5.6, 1.3, THEMES.green);
   name.position.set(sx - 0.08, signY, hz);
   name.rotation.y = -PI / 2;
   live.add(name);
@@ -391,7 +395,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   }
 
   // ================= 📋 DEPARTURES 告示板（向西北：由 Hub 中間行過嚟就見到）=================
-  const board = departuresBoard(3.8, 2.4);
+  const board = departuresBoard(DEST, 3.8, 2.4);
   const bx = 25.4;
   const bz = 20.6;
   const boardG = new THREE.Group();
@@ -455,7 +459,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }) {
   potTree(wx - 1.4, hz + 1.4);
 
   // ================= 🚂 火車（到站／開走）=================
-  const train = buildHollyTrain();
+  const train = buildHollyTrain(opts.plate);
   const clip = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -(north + 0.2)), new THREE.Plane(new THREE.Vector3(0, 0, -1), south - 0.2)];
   train.traverse((o) => {
     if (!o.isMesh) return;

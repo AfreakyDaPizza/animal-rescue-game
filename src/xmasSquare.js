@@ -9,7 +9,7 @@
 // 用法：buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) → { update(dt, time) }
 
 import * as THREE from 'three';
-import { HUB, HUB_WALL_H, XMAS_SQUARE as Q, WINTER_TREE, SANTA_REST, SEASON_BOARD, SANTA_RNG } from './hubShape.js';
+import { HUB, HUB_WALL_H, XMAS_SQUARE as Q, WINTER_TREE, SANTA_REST, SEASON_BOARD, SANTA_RNG, JOLLY_STATION } from './hubShape.js';
 import { addCollider } from './world.js';
 import { makeSign, THEMES } from './signs.js';
 import { M, GLOW, add, box, rbox, cyl, snowman, wreath, GOLD, seeded } from './winterModels.js';
@@ -124,9 +124,9 @@ export function buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) {
     add(root, new THREE.OctahedronGeometry(0.35 * s, 0), GLOW(0xffd54f, 1.5), x, 5.6 * s, z, false);
     addCollider(x, z, 0.9 * s);
   };
-  const corners = [[Q.maxX - 4, Q.minZ + 4], [Q.maxX - 4, Q.maxZ - 4], [GATE_X + 5, Q.minZ + 3.5], [GATE_X + 5, Q.maxZ - 3.5]];
+  const corners = [[GATE_X + 5, Q.minZ + 3.5], [GATE_X + 5, Q.maxZ - 3.5]]; // 🚂 東面兩個角讓咗俾 Jolly Train 站（JOLLY_STATION）
   for (const [x, z] of corners) tree(x, z, 1.15);
-  for (let x = GATE_X + 18; x < Q.maxX - 10; x += 16) {
+  for (let x = GATE_X + 18; x < JOLLY_STATION.platformX - 6; x += 16) {
     if (Math.abs(x - SANTA_REST.x) < 7) continue;
     if (Math.abs(x - SANTA_RNG.x) > 6) tree(x, Q.minZ + 3.2, 0.9); // 🎰 Santa RNG 個位留空
     tree(x, Q.maxZ - 3.2, 0.9);
@@ -134,17 +134,15 @@ export function buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) {
 
   // 6) 雪人 + 雪堆 + 禮物堆
   snowman(root, GATE_X + 9, MID - 7, 1.0, -PI / 2, 0xc62828);
-  snowman(root, Q.maxX - 8, MID, 1.3, -PI / 2);
   addCollider(GATE_X + 9, MID - 7, 0.9);
-  addCollider(Q.maxX - 8, MID, 1.1);
   for (let i = 0; i < 22; i++) {
-    const x = Q.minX + 8 + rand() * (Q.maxX - Q.minX - 12);
+    const x = Q.minX + 8 + rand() * (JOLLY_STATION.platformX - 4 - Q.minX - 8);
     const z = rand() < 0.5 ? Q.minZ + 0.8 + rand() * 1.5 : Q.maxZ - 0.8 - rand() * 1.5;
     const k = 0.6 + rand() * 0.9;
     add(root, new THREE.SphereGeometry(k, 10, 6, 0, PI * 2, 0, PI / 2), snow, x, 0, z, false).scale.set(1.6, 0.6, 1);
   }
   const giftCols = [0xe53935, 0x43a047, 0x1e88e5, 0xfdd835, 0x8e24aa];
-  for (const [gx, gz] of [[WINTER_TREE.x + 10, Q.minZ + 7], [WINTER_TREE.x - 10, Q.maxZ - 7], [Q.maxX - 6, Q.minZ + 10]]) {
+  for (const [gx, gz] of [[WINTER_TREE.x + 10, Q.minZ + 7], [WINTER_TREE.x - 10, Q.maxZ - 7]]) {
     for (let i = 0; i < 6; i++) {
       const s = 0.5 + rand() * 0.5;
       const b = add(root, box(s, s, s), M(giftCols[i % giftCols.length], { roughness: 0.6 }), gx + (rand() - 0.5) * 2.2, s / 2 + (i > 3 ? 0.6 : 0), gz + (rand() - 0.5) * 2.2);

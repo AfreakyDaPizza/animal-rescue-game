@@ -214,7 +214,8 @@ export function updateHud(dayNight, location) {
 }
 
 // 彈出「+5 Speed」，飄上去然後消失
-export function popup(text) {
+export function popup(text, opts = {}) {
+  if (document.body.classList.contains('in-bunker') && !opts.bunker) return; // ❄️ Issue #33
   const el = document.createElement('div');
   // 唔同顏色：💰 錢 金色、⚡ Speed 藍、🧠 IQ 粉紅（加數就彈一彈）
   const kind = /\$/.test(text) ? 'money' : /speed/i.test(text) ? 'speed' : /\bIQ\b/.test(text) ? 'iq' : '';
@@ -228,7 +229,9 @@ export function popup(text) {
 // 大字提示（例如入夜）
 // 稀有動物：用稀有度顏色 + 閃光（見 style.css #announce.rare）
 const RARE_WORDS = [['ETERNAL', '#18ffff'], ['MYTHIC', '#ff4081'], ['LEGENDARY', '#ffca28']];
-export function announce(text) {
+// ❄️ Issue #33：喺 Snowy Bunker 入面淨係顯示 Bunker 自己嘅（{ bunker: true }），Hub 嘅公告（入夜、稀有動物…）唔好遮住畫面
+export function announce(text, opts = {}) {
+  if (document.body.classList.contains('in-bunker') && !opts.bunker) return;
   const el = $('announce');
   el.textContent = text;
   const rare = RARE_WORDS.find(([w]) => text.toUpperCase().includes(w));

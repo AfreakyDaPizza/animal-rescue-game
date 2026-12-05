@@ -15,7 +15,7 @@
 //   winter.station  → { setOpen(bool), setBoardText(lines), train, boardSpot: { x, z }, isHere() }
 
 import * as THREE from 'three';
-import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST, XMAS_SQUARE } from './hubShape.js';
+import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST, XMAS_SQUARE, JOLLY_STATION } from './hubShape.js';
 import { HOLLY_TRAIN_ON } from './data/winter.js';
 import { buildXmasSquare } from './xmasSquare.js'; // 🎄 Issue #33
 import { addCollider, addPlatform, bakeStatic } from './world.js';
@@ -627,6 +627,11 @@ export function buildWinterHub({ scene }) {
   const square = buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }); // 🎄 Issue #33：Hub 東面嘅 Christmas Square
   // 7) 🚂 車站
   const S = HOLLY_TRAIN_ON ? buildHollyStation({ root, live, bulbs, scene, swag }) : { update() {}, station: null }; // 🚂 Issue #33：Holly Train 收咗
+  // 🚂 Issue #33：Jolly Train（:25–:50 到站，載你去 ❄️ Snowy Bunker；時間表 + 上車喺 src/bunker/jollyTrain.js）
+  const J = buildHollyStation({ root, live, bulbs, scene, swag }, {
+    S: JOLLY_STATION, title: '🚂 JOLLY TRAIN', subtitle: 'To the ❄️ Snowy Bunker • every hour :25 - :50', dest: ['SNOWY BUNKER', 'FROZEN CITY', '❄ SURVIVAL'],
+    plate: 'JOLLY EXPRESS', signX: JOLLY_STATION.platformX - 7.5, signZ: JOLLY_STATION.boardZ + 9,
+  });
 
   // 燈泡 + 電線
   const twinkle = bulbSet(live, bulbs);
@@ -674,12 +679,13 @@ export function buildWinterHub({ scene }) {
     const near = inHub || (camPos && (inHubXZ(camPos.x, camPos.z, 25) || (camPos.x > HUB.r && camPos.x < XMAS_SQUARE.maxX + 20 && camPos.z > -10 && camPos.z < 60)) && camPos.y < 40);
     live.visible = true;
     snowPts.visible = !!near;
-    if (!near) return S.update(dt, time); // 火車照行（唔見都要轉狀態）
+    if (!near) return S.update(dt, time), J.update(dt, time); // 火車照行（唔見都要轉狀態）
     groundMat.emissiveIntensity = 0.4 + Math.sin(time * 1.7) * 0.15;
     twinkle(time);
     tree.star.rotation.y = time * 0.6;
     tree.halo.material.opacity = 0.6 + Math.sin(time * 2.0) * 0.15;
     S.update(dt, time);
+    J.update(dt, time);
     square.update(dt, time);
     if (time - lastSnow < 1 / 40) return;
     const step = Math.min(0.2, time - lastSnow);
@@ -694,5 +700,5 @@ export function buildWinterHub({ scene }) {
     }
     snowGeo.attributes.position.needsUpdate = true;
   };
-  return { update, tree: { x: WINTER_TREE.x, z: WINTER_TREE.z, r: WINTER_TREE.r }, station: S.station };
+  return { update, tree: { x: WINTER_TREE.x, z: WINTER_TREE.z, r: WINTER_TREE.r }, station: S.station, jolly: J.station };
 }

@@ -412,6 +412,15 @@ function cutscenesHtml() {
   'Replay an announcement cutscene. ✔ = this player saw it already. Christmas ones need the Winter Event ON.');
 }
 
+// ---------- 🚂 Jolly Train + ❄️ Snowy Bunker（Issue #33，src/bunker/）----------
+function bunkerHtml() {
+  const b = adminExtras.bunker;
+  if (!b) return '';
+  return section('❄️ Snowy Bunker', `<p>Jolly Train: <b>${b.jollyForced() ? 'FORCED HERE' : 'normal (:25 – :50)'}</b> · ❄️ ${b.ice()} Ice Balls</p>
+    <div class="pet-actions admin-wrap"><button data-admin="bunker" data-v="jolly" class="sell">🚂 Jolly Train: ${b.jollyForced() ? 'back to normal' : 'force it here'}</button><button data-admin="bunker" data-v="go" class="sell">❄️ Go to the Snowy Bunker</button><button data-admin="bunker" data-v="ice">❄️ +1,000 Ice Balls</button><button data-admin="bunker" data-v="classes">🎭 Unlock all classes</button></div>`,
+  'The Jolly Train stops at the Christmas Square (east side) from :25 to :50 every hour.');
+}
+
 // ---------- 📢 Admin Abuse（Issue #31，src/adminAbuse.js）----------
 function aaHtml() {
   const a = adminExtras.aa;
@@ -428,6 +437,7 @@ function eventsHtml() {
   const biomes = BIOMES.map((b, i) => [i, b.name]);
   return `${section('🎉 Start an event', `<div class="admin-grid">${EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${(e.desc || '').replace(/"/g, '&quot;')}">${e.emoji} ${e.name}</button>`).join('')}</div>
     <div class="admin-grid"><button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button></div>`, 'Each event runs for its normal time, then the clock events come back.')}
+    ${bunkerHtml()}
     ${aaHtml()}
     ${cutscenesHtml()}
     ${winterHtml()}
@@ -560,6 +570,7 @@ $('panel-body').addEventListener('click', (e) => {
       }
       location.reload();
       return;
+    case 'bunker': adminExtras.bunker?.admin(d.v); if (d.v === 'go') return; break; // ❄️ Issue #33
     case 'aa': adminExtras.aa?.admin(d.v); if (d.v === 'start' || d.v === 'boss') return; break; // 📢 Issue #31
     case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬
     case 'cineReset': adminExtras.cutscenes?.reset(); break;
