@@ -123,6 +123,7 @@ import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic B
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
 import { petPic } from './animalPics.js';
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
@@ -883,6 +884,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT' && !isPanelOpen()) toggleSideBox('timers'); // ⏱️ 繁殖機時間
   if (e.code === 'KeyE' && panelKind() === 'shop') return togglePanel('shop'); // 再撳 E 收埋商店
   if (e.code === 'KeyE' && ['pets', 'sell', 'portal', 'fuse', 'admin', 'statue', 'vacuum', 'rods', 'echo', 'echoQuests', 'meteor', 'expedition', 'witch', 'tower', 'lasso', 'flute', 'special'].includes(panelKind())) return togglePanel(panelKind()); // 再撳 E 收埋
+  if (e.code === 'KeyR' && !isPanelOpen() && xmasGames.reroll(camera.position)) return; // 🎮 小遊戲舞台：R = 轉遊戲
   if (e.code === 'KeyG') cycleQuality();
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && !isPanelOpen()) toggleShiftLock(); // Issue #18：開住面板撳 Shift 唔好鎖滑鼠（會撳唔到面板）
   if (e.code === 'Escape' && player.controls.dragLook && player.controls.isLocked && !player.controls.freeMode) player.controls.unlock(); // Discord：冇滑鼠鎖，Esc 自己暫停
@@ -1214,6 +1216,8 @@ function currentInteraction() {
   if (winterAct) return winterAct;
   const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
   if (ownerAct) return ownerAct;
+  const gameAct = xmasGames.interaction(pos); // 🎮 小遊戲舞台
+  if (gameAct) return gameAct;
   const santaAct = santaRng.interaction(pos); // 🎰 Santa RNG Machine
   if (santaAct) return santaAct;
   const luckAct = luck.interaction(pos); // 🍀 Luck Machine
@@ -1611,6 +1615,7 @@ function swingBat() {
 // 撳滑鼠左鍵（拎住鎚仔）都打得爛玻璃艙；拎住球棒就揮棒
 window.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || isPaused() || !player.controls.isLocked) return;
+  if (xmasGames.active) return xmasGames.click(); // 🎮 小遊戲：click = 擲雪球
   if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
   if (selectedHotbarItem()?.item.weapon) return; // 🔫 射嘢：weapons.js 自己聽滑鼠
   if (halloween.inside && hwWorld && fishingPress(fishing, camera.position, fishUI)) return; // 🎣 click = 拋竿／上鈎／收線
@@ -2233,6 +2238,22 @@ const snowBoss = createSnowBoss({
     save();
   },
 });
+// 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
+const xmasGames = WINTER_EVENT_ON ? createXmasGames({
+  scene, camera, play, popup, announce,
+  teleport: (x, z, rotY) => {
+    flashScreen();
+    teleportPlayer(player, x, z);
+    player.feetY = 0;
+    camera.rotation.set(0, rotY, 0, 'YXZ');
+  },
+  goHome: (x, z, rotY) => {
+    flashScreen();
+    teleportPlayer(player, x, z);
+    player.feetY = 0;
+    camera.rotation.set(0, rotY, 0, 'YXZ');
+  },
+}) : { active: false, interaction: () => null, reroll: () => false, click() {}, update() {} };
 function swingSnowBat() {
   batSwing = 0.25;
   play('swoosh');
@@ -2476,7 +2497,7 @@ renderer.setAnimationLoop((timestamp) => {
       save();
     }
     updateTutorial(tutorial, time);
-    document.body.classList.toggle('in-rodeo', !!rodeo?.active || winter.train.active); // 🚂 Holly Train 小遊戲都收埋 // 🤠 Catch & Tame：收埋 Hub 用嘅牌（教學、日夜、活動、操作說明）
+    document.body.classList.toggle('in-rodeo', !!rodeo?.active || winter.train.active || xmasGames.active); // 🚂 Holly Train 小遊戲都收埋 // 🤠 Catch & Tame：收埋 Hub 用嘅牌（教學、日夜、活動、操作說明）
     const it = currentInteraction();
     setPrompt(it?.prompt ?? null);
     updateBossSigns(state.speed, state.iq);
@@ -2485,6 +2506,7 @@ renderer.setAnimationLoop((timestamp) => {
     aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
     aaWorld.update(dt, time, pos, aa.active);
     snowBoss.update(dt, time, pos); // ☃️
+    xmasGames.update(frozen ? 0 : dt, time); // 🎮
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2731,6 +2753,7 @@ if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
+if (import.meta.env.DEV) window.game.xmasGames = xmasGames; // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)
 if (import.meta.env.DEV) window.game.winterEvent = winter;

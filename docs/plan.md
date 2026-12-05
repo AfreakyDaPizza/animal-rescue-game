@@ -638,3 +638,10 @@ src/data/questions.js ← 野生動物問題
 - 搬咗：🎄 聖誕樹 `WINTER_TREE` (70, 24)、🛷 Santa `SANTA_REST` (98, 37)、🎅 Parade 喺廣場上面兜（`PARADE_PATH`），一半禮物跌喺廣場；🎰 Santa RNG (46, 40)。
 - 🚂 Holly Train 收咗（`HOLLY_TRAIN_ON = false` 喺 `src/data/winter.js`；12/6 AA 劇本嘅兩段 train 刪咗）。之後 Jolly Train 取代。
 - 廣場中間留咗位俾之後嘅小遊戲。
+
+### Issue #33：🎮 Christmas 小遊戲（2026-12-05，第 1 個：❄️ Snowball Fight）
+- 舞台 `MINI_STAGE` (50, 12.5) 喺 Christmas Square（`src/xmasGames.js`）：每 30 分鐘（真實時鐘）輪一個，E 玩、R 轉（$100K，`MINI_REROLL_COST`，只係呢一輪），`state.xmasGames`。
+- 場地 `MINI_FIELD` (3200, 0) r 36（`src/miniFieldShape.js`，world.js 行路／位置名「🎮 Mini Game」）。
+- ❄️ Snowball Fight（`src/snowballFight.js`）：你 + 5 個機械人，90 秒，執發光雪球堆，click／手機 THROW 擲，最多中人贏。
+- 獎（暫定，小朋友冇講）：`MINI_REWARDS` 第 1：120 🍭 + 30 🌸、第 2：80 + 20、第 3：50 + 12、其他：25 + 6。
+- 未做：Santa Driver、Tree Decorator、Tundra Catch & Tame；第一名 0.1% 小遊戲寵物（未有寵物）。測試 `game.xmasGames.debug.start()/.skip()`。
