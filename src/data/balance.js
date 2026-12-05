@@ -31,8 +31,11 @@ export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_
 export const WEIGHT_BONUS = 0.1;
 // 💰 All pets' money per second × this (kid, Issue #14 2026-11-07: "money per sec should be downgraded"). 1 = old amount, 0.5 = half
 export const PET_MONEY_MULT = 0.5;
+// Issue #33 (kid 2026-12-05: "buff the biome eternals in the furthest 2 biome"): Eternal pets from the
+// Enchanted Kingdom (pet biome 6) and the Winter Tundra (pet biome 10) earn this many times more money
+export const FAR_ETERNAL_MONEY = 5;
 export const petMoney = (kg, biome, rarity = 'Common') =>
-  Math.max(1, Math.round(BIOME_BASE_MONEY[biome] * (1 + Math.sqrt(kg) * WEIGHT_BONUS) * rarityInfo(rarity).money * PET_MONEY_MULT));
+  Math.max(1, Math.round(BIOME_BASE_MONEY[biome] * (1 + Math.sqrt(kg) * WEIGHT_BONUS) * rarityInfo(rarity).money * PET_MONEY_MULT * (rarity === 'Eternal' && (biome === 6 || biome === 10) ? FAR_ETERNAL_MONEY : 1)));
 
 // ---- 稀有度（原稿：Mythic 2%、Legendary 15%，其餘 83% 係 Common／Rare／Epic）----
 // chance：出現機會（%）；money：賺錢倍數；reproduce：繁殖時間倍數（越稀有越耐）

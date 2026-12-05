@@ -2,7 +2,8 @@
 // animals.js 出動物、Discord bot 預測邊隻會出（discord-bot/）都用呢度，保證兩邊一樣
 
 import { animalsInBiome, randomKg } from './data/animals.js';
-import { randomRarity } from './data/balance.js';
+import { randomRarity, getRarityLuck, LUCKY_RARITIES } from './data/balance.js';
+import { aaMult, eventMult } from './aaBoost.js';
 import { petBiomeOf } from './data/biomeList.js';
 
 // 固定隨機：同一個 seed 永遠出同一串數（F5 唔會換過；小朋友 2026-10-11）
@@ -28,9 +29,12 @@ export function rollWild(biome, animal = null, kg = null, rarity = null, sizeMul
     }
     // 有固定稀有度嘅（Biome 7、8 魔法動物）：越稀有越少出
     const WEIGHT = { Common: 40, Rare: 25, Epic: 15, Legendary: 8, Mythic: 3, Eternal: 1 };
-    const total = pool.reduce((n, a) => n + (a.rarity ? WEIGHT[a.rarity] : 10), 0);
+    // 🍀 運氣（Luck Trail、Admin Abuse、SPAWN LUCK 活動）都計：Legendary／Mythic／Eternal 易出啲（Issue #33：生態區 1–6 都固定稀有度咗）
+    const luck = getRarityLuck() * aaMult.luck * eventMult.luck;
+    const w = (a) => (a.rarity ? WEIGHT[a.rarity] * (LUCKY_RARITIES.includes(a.rarity) ? luck : 1) : 10);
+    const total = pool.reduce((n, a) => n + w(a), 0);
     let roll = Math.random() * total;
-    animal = pool.find((a) => (roll -= a.rarity ? WEIGHT[a.rarity] : 10) < 0) || pool[0];
+    animal = pool.find((a) => (roll -= w(a)) < 0) || pool[0];
   }
   // Giant Pets 活動：變大 3 倍（重量都 ×3）
   sizeMul = sizeMul ?? (sizeBoost > 1 ? sizeBoost : null);
