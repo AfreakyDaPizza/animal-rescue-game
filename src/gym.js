@@ -37,6 +37,7 @@ export const gym = {
   doorOpen: 0,
   stations: [],
   bounce: 0, // 彈床張網凹落去幾多（main.js 每次彈就設 1）
+  broken: false, // 🏚️ Issue #33：壓爛咗（gymRuins.js 設定）→ gym.open 永遠 false、正常 Gym 收埋，顯示廢墟
 };
 
 // 呢個檔所有座標都係「設計座標」（大門向 +x）；撞嘢、石台要轉做世界座標（Gym 成座轉咗 90° 搬去實驗室個位）
@@ -132,8 +133,14 @@ export function buildGym(scene) {
   frame.position.set(GYM_SHIFT.x, 0, GYM_SHIFT.z);
   holder.add(frame);
   const still = new THREE.Group();
+  // 🏚️ Issue #33：Gym 俾人壓爛咗（gymRuins.js）→ 收埋 body（成座正常 Gym），淨係留門外去秘密沙灘嘅傳送門（portalBox）
+  const body = new THREE.Group();
+  frame.add(body);
   const live = new THREE.Group();
-  frame.add(live);
+  body.add(live);
+  const portalStill = new THREE.Group();
+  const portalBox = new THREE.Group();
+  frame.add(portalBox);
   scene.add(holder);
   gym.holder = holder;
   holder.visible = false;
@@ -147,11 +154,13 @@ export function buildGym(scene) {
   buildPunchBag(still, live, updates, -37, 94);
   buildRower(still, live, updates, -57.5, 95);
   buildDecor(still, live, updates);
-  buildPortal(still, live, updates);
-  bakeStatic(still, frame);
+  buildPortal(portalStill, portalBox, updates);
+  bakeStatic(still, body);
+  bakeStatic(portalStill, portalBox);
 
   return (dt, time, worldPos) => {
-    gym.open = isGymOpen();
+    gym.open = !gym.broken && isGymOpen(); // 🏚️ 壓爛咗：唔開（機、門、入面全部停）
+    body.visible = !gym.broken;
     if (!holder.visible) return;
     const pos = gymToLocal(worldPos.x, worldPos.z);
     const near = gym.open && Math.abs(pos.z - GYM_DOOR_Z) < 9 && pos.x > GYM.maxX - 9 && pos.x < GYM.maxX + 12;

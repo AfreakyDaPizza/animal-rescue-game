@@ -49,6 +49,7 @@ const DEFAULTS = {
   isotopeAngelClaimed: false, // 👼 Issue #18：跳菇 Parkour 上咗最高嗰個浮島，攞咗 Isotope Angel（每個存檔一次）
   kingdomIslandBest: 0, // 🏝️ Issue #18：Kingdom Parkour 最高去到第幾個島
   collabSeen: false, // 睇咗秘密結局 THE COLLAB
+  collabRangerSaved: false, // 🥷 Issue #33：喺壓爛咗嘅 Gym 救咗 Collab Ranger（之後坐喺鎚仔石台；gymRuins.js）
   labBossDefeated: false, // 打贏咗 Mutated Scientist Poacher
   labRewardPaid: false, // Owner 俾咗 $1000 未
   labEndingSeen: false, // 睇咗結局動畫未（實驗室爆炸、見到 Gym）

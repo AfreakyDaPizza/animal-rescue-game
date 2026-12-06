@@ -127,6 +127,7 @@ import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; /
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
+import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
@@ -1210,6 +1211,9 @@ function currentInteraction() {
     play('magic');
     announce(`🦏 WHOOSH! +$${short(money)} and ${short(speed)} Speed... but your IQ is now 0! 🧠❌`);
   } };
+  const ruinsAct = gymRuins.interaction(pos); // 🏚️ Issue #33：壓爛咗嘅 Gym 救 Collab Ranger／佢坐喺鎚仔石台
+  if (ruinsAct) return ruinsAct;
+  if (gym.present && gym.broken && nearGymDoor(pos.x, pos.z)) return { prompt: gymRuins.doorPrompt() };
   // 💪 Gym 未開門
   if (gym.present && !gym.open && nearGymDoor(pos.x, pos.z)) {
     return { prompt: `🚧 The GYM opens on ${gymOpenDateText()}! (in ${gymCountdown()})` };
@@ -2145,7 +2149,7 @@ function afterEscape() {
   labStatus.gone = true;
   teleportPlayer(player, GYM_FRONT.x, GYM_FRONT.z);
   camera.rotation.set(0, Math.PI - 0.35, 0, 'YXZ'); // 望向 Gym 大門（+z），少少望住左邊嘅傳送門
-  announce(isGymOpen() ? '💪 The RANGER GYM is open! Go in and train!' : `💪 The RANGER GYM opens on ${gymOpenDateText()}!`);
+  announce(gym.broken ? '🏚️ Oh no! The RANGER GYM got CRUSHED... and someone is trapped in the rubble!' : isGymOpen() ? '💪 The RANGER GYM is open! Go in and train!' : `💪 The RANGER GYM opens on ${gymOpenDateText()}!`);
   setTimeout(() => popup('🌀 Walk to the glowing portal and press E to visit the SECRET BEACH 🏖️'), 2600);
   play('day');
   resume();
@@ -2276,6 +2280,7 @@ const yetiQuest = createYetiQuest({
     if (b) b.group.visible = !on;
   },
 });
+const gymRuins = createGymRuins({ scene, play, popup, announce, placePlayer }); // 🏚️ Issue #33（要喺 buildGym 之後）
 const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
@@ -2418,7 +2423,7 @@ renderer.setAnimationLoop((timestamp) => {
   // 💪 Gym：打完 Boss（實驗室爆炸）先見到；GYM_OPEN_DATE 到咗先行得入去
   // 小朋友 2026-10-18：實驗室爆咗就冇咗，Gym 喺原位（labStatus.gone：開機時睇存檔；爆炸動畫入面煙最濃嗰下設定）
   setGymPresent(labStatus.gone);
-  gymArea.open = gym.present && isGymOpen();
+  gymArea.open = gym.present && isGymOpen() && !gym.broken; // 🏚️ 壓爛咗就入唔到
   if (!frozen) updateGym(dt, time, pos);
   // Biome 7：NEW_BIOME_DATE 到咗先開
   // 2026-11-30 Issue #25：小朋友要拆走舊嘅 Enchanted Kingdom 開門公告片（「The countdown is over...」）→ 開咗就即刻見到；
@@ -2562,6 +2567,7 @@ renderer.setAnimationLoop((timestamp) => {
     snowBoss.update(dt, time, pos); // ☃️
     xmasGames.update(frozen ? 0 : dt, time, pos); // 🎮
     yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
+    gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2814,6 +2820,7 @@ if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.po
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
+if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/reset()
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)

@@ -689,3 +689,4 @@ src/data/questions.js ← 野生動物問題
 - 🏠 Snowy Bunker 大堂細咗 + 有天花（`src/bunker/lobby.js`、`shape.js`：48 × 44 米室內、9.5 米天花、鋼樑、燈帶、喉管、防爆門）；🎭 Class Stall 重做（霓虹牌、帳篷、10 個職業海報板、櫃枱、公仔）。
 - 🎮 小遊戲場搬走：`MINI_FIELD` 而家喺 (3200, -400) 自己一個地圖（四圍松樹）；Hub 東半邊淨係留 `MINI_PORTAL` 傳送門 + 大屏幕，撳 E 傳送。
 - 🔮 Santa RNG 全息搬去部機隔籬（`HOLO_POS`）：投影台、掃描線 shader、光環、光點、名牌。
+- 🏚️ Ranger Gym 塌咗（`src/gymRuins.js`，`GYM_BROKEN = true` 開關；`gym.broken` → 唔開、入唔到，舊 code 保留）+ 🥷 Collab Ranger 困喺鐵樑下面：撳 E 8 下抬起（停手會跌返），救咗 `state.collabRangerSaved`，之後坐喺 Safety Zoo 隔籬鎚仔石台（`HAMMER_SPOT`），撳 E 講 6 句。Secret Beach 傳送門照用。測試 `game.collabRanger.go()/press()/save()/sit()/reset()`。
