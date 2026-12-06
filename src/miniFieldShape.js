@@ -4,6 +4,7 @@
 // 冇 THREE：world.js（isWalkable／whereIs）同 xmasGames.js 都用
 export const MINI_FIELD = { x: 3200, z: -400, r: 14 };
 export const MINI_FIELD_NAME = '🎮 Mini Game';
-export const MINI_PORTAL = { x: 22.5, z: 28 }; // Hub 入面嘅傳送門
+// 2026-12-06 小朋友：「put the minigame to another spot where the christmas tree was」→ 聖誕樹以前喺 Hub 嘅位（11, 50.5，搬入 Christmas Square 之前）
+export const MINI_PORTAL = { x: 11, z: 50.5 }; // Hub 入面嘅傳送門（面向 Hub 中間）
 export const inMiniMap = (x, z) => Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) < MINI_FIELD.r + 60;
 export const inMiniField = (x, z, m = 0) => Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) < MINI_FIELD.r - m;

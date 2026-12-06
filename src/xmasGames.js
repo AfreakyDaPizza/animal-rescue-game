@@ -129,7 +129,12 @@ export function createXmasGames(ctx) {
   // ---- 🎮 Hub 入面嘅傳送門（撳 E 去小遊戲場）----
   const portal = new THREE.Group();
   portal.position.set(P.x, 0, P.z);
-  portal.rotation.y = -PI / 2; // 向住 -x（Hub 中間）
+  // 面向 Hub 中間（group 嘅 +z = 前面）
+  const toC = { x: 0 - P.x, z: 24 - P.z };
+  const toL = Math.hypot(toC.x, toC.z);
+  const fx = toC.x / toL;
+  const fz = toC.z / toL;
+  portal.rotation.y = Math.atan2(fx, fz);
   scene.add(portal);
   add(portal, cyl(4.2, 4.6, 0.5, 40), M(0x1565c0, { roughness: 0.6 }), 0, 0.25, 0);
   add(portal, cyl(3.8, 3.8, 0.06, 40), M(0xe3f2fd, { roughness: 0.4 }), 0, 0.53, 0, false);
@@ -152,9 +157,9 @@ export function createXmasGames(ctx) {
   const back = dynamicSign(7.8, 3.0);
   back.mesh.position.set(0, 9.3, 0.38);
   portal.add(back.mesh);
-  addCollider(P.x, P.z - 3.4, 0.5);
-  addCollider(P.x, P.z + 3.4, 0.5);
-  const S = { x: P.x - 2, z: P.z }; // 撳 E 嘅位（傳送門前面）
+  // 兩條柱（local x ±3.4）嘅世界位置
+  for (const k of [-1, 1]) addCollider(P.x + fz * 3.4 * k, P.z - fx * 3.4 * k, 0.5);
+  const S = { x: P.x + fx * 2, z: P.z + fz * 2 }; // 撳 E 嘅位（傳送門前面）
 
   const gs = () => (state.xmasGames ??= { slot: -1, idx: 0, played: 0 });
   function currentIdx() {
@@ -222,7 +227,7 @@ export function createXmasGames(ctx) {
     game.stop();
     game = null;
     document.body.classList.remove('in-minigame');
-    ctx.goHome(P.x - 6, P.z, PI / 2); // 返 Hub 傳送門前面，望住 Hub 中間
+    ctx.goHome(P.x + fx * 6, P.z + fz * 6, Math.atan2(-fx, -fz)); // 返 Hub 傳送門前面，望住 Hub 中間
     demoOn = null; // 下一格重新開示範
   }
 
