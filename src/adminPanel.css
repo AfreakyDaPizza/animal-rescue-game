@@ -1,184 +1,271 @@
-/* 🔐 Secret Ranger Control Panel：未來感（小朋友 Issue #14）
-   深色玻璃 + 霓虹青／洋紅、等寬字標題、掃描線 + 格仔背景、會發光嘅分頁、會轉嘅邊框、全息掣
-   全部都係 #panel[data-kind="admin"] 開頭：其他面板唔受影響，亦蓋得過 style.css／polish.css／startstyle.css */
+/* 🔐 Secret Ranger Control Panel v3（Issue #33，小朋友 2026-12-06：「remake it again and make it reasonable」）
+   同 panels.css（My Stats／Index／Inventory）一樣：深藍磨砂玻璃 + Fredoka 粗圓字；加少少青色「秘密」光
+   左邊分類（手機變頂部橫向分頁）、頂部搜尋、細掣、數字 chip、「Sure?」確認
+   全部都係 #panel[data-kind="admin"] 開頭：其他面板唔受影響；密碼畫面（.admin-gate）嘅樣喺下面原封不動 */
 
 #panel[data-kind="admin"] {
   --ad-cyan: #00e5ff;
   --ad-mag: #ff2bd6;
   --ad-lime: #b2ff59;
-  --ad-ink: #e6f7ff;
-  --ad-dim: #8fb3c9;
-  --ad-glass: rgba(10, 18, 38, 0.82);
-  --ad-glass2: rgba(18, 30, 60, 0.7);
+  --ad-ink: #eef4ff;
+  --ad-dim: #9fb3d1;
   --ad-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  background: radial-gradient(ellipse at 50% 30%, rgba(0, 60, 90, 0.45), rgba(2, 4, 14, 0.85));
+  --ap-font: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
+  --ap-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
+  --ap-edge: rgba(255, 255, 255, 0.13);
+  --ap-blue: linear-gradient(180deg, #5b8cff, #3559c7);
+  --ap-green: linear-gradient(180deg, #34d39a, #12916a);
+  --ap-amber: linear-gradient(180deg, #ffb74d, #e8730c);
+  --ap-red: linear-gradient(180deg, #ff6b78, #c62838);
 }
 
-/* ---------- 卡（外框）：玻璃 + 轉動嘅霓虹邊 ---------- */
+/* ---------- 外框：深藍玻璃卡 ---------- */
 #panel[data-kind="admin"] .card.wide {
-  position: relative; isolation: isolate; color: var(--ad-ink);
-  border-radius: 18px; padding: 0 20px 18px;
+  position: relative; color: var(--ad-ink); font-family: var(--ap-font);
+  width: min(1100px, calc(100vw - 24px));
+  max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px);
+  padding: 0 16px 14px;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
-    linear-gradient(rgba(0, 229, 255, 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, rgba(0, 229, 255, 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(160deg, rgba(14, 24, 52, 0.96), rgba(6, 10, 24, 0.97));
-  backdrop-filter: blur(10px);
-  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35), 0 0 30px rgba(0, 229, 255, 0.25), 0 0 60px rgba(255, 43, 214, 0.15), 0 24px 60px rgba(0, 0, 0, 0.6);
+    radial-gradient(120% 50% at 50% 0%, rgba(64, 110, 180, 0.55) 0%, rgba(64, 110, 180, 0) 70%),
+    linear-gradient(170deg, #1c2f52 0%, #111c35 55%, #0b1326 100%);
+  border: 3px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 0 30px rgba(0, 229, 255, 0.18), 0 12px 0 rgba(0, 0, 0, 0.25), 0 24px 60px rgba(0, 0, 0, 0.55);
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
-/* 霓虹邊：青 ↔ 洋紅 慢慢變（張卡自己會捲，所以唔用 ::before 畫邊，唔係會跟住捲走） */
-#panel[data-kind="admin"] .card.wide { border: 2px solid var(--ad-cyan); animation: card-in 0.3s ease-out, ad-glow 5s ease-in-out infinite; }
-@keyframes ad-glow {
-  0%, 100% { border-color: var(--ad-cyan); box-shadow: 0 0 22px rgba(0, 229, 255, 0.45), 0 0 60px rgba(255, 43, 214, 0.12), 0 24px 60px rgba(0, 0, 0, 0.6); }
-  50% { border-color: var(--ad-mag); box-shadow: 0 0 22px rgba(255, 43, 214, 0.5), 0 0 60px rgba(0, 229, 255, 0.15), 0 24px 60px rgba(0, 0, 0, 0.6); }
+/* 解鎖咗：卡固定高度，左邊分類唔郁，右邊內容自己捲 */
+#panel[data-kind="admin"] .card.wide:has(.ap) {
+  height: calc(100vh - 40px); height: calc(100dvh - 40px); max-height: 880px;
+  display: flex; flex-direction: column; overflow: hidden;
 }
-
-/* ---------- 標題 ---------- */
+#panel[data-kind="admin"] .card.wide:has(.ap) #panel-body { flex: 1; min-height: 0; display: flex; }
+#panel[data-kind="admin"] .card.wide:has(.ap) #panel-close { flex: none; }
 #panel[data-kind="admin"] #panel-title {
-  margin: 0 -20px 12px; padding: 14px 58px 12px; border-radius: 18px 18px 0 0;
-  font-family: var(--ad-mono); font-size: 22px; font-weight: 700; letter-spacing: 3px;
-  color: var(--ad-cyan); -webkit-text-stroke: 0; filter: none;
-  text-shadow: 0 0 6px rgba(0, 229, 255, 0.9), 0 0 18px rgba(0, 229, 255, 0.5), 2px 0 0 rgba(255, 43, 214, 0.55);
-  background: linear-gradient(180deg, rgba(0, 229, 255, 0.16), rgba(10, 18, 38, 0.92));
-  border-bottom: 1px solid rgba(0, 229, 255, 0.5);
-  box-shadow: 0 1px 0 rgba(255, 43, 214, 0.35), 0 8px 24px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(8px);
+  margin: 0 -16px 10px; padding: 12px 58px; flex: none;
+  font-family: var(--ap-font); font-size: 22px; letter-spacing: 2px; color: #fff;
+  -webkit-text-stroke: 0; filter: none; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 229, 255, 0.55);
+  background: linear-gradient(180deg, #3d5fb8 0%, #22397a 100%); border-bottom: 3px solid #0f1f4a;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
-#panel[data-kind="admin"] #panel-title::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--ad-mag), var(--ad-cyan), transparent);
-  animation: ad-sweep 3s ease-in-out infinite;
+#panel[data-kind="admin"] .card button.panel-x {
+  position: absolute; top: 9px; right: 10px; float: none; margin: 0; z-index: 4;
+  width: 36px; height: 36px; border-radius: 12px; font-size: 18px;
+  background: var(--ap-red); border: 2px solid rgba(255, 255, 255, 0.7); box-shadow: 0 3px 0 #7f1420;
 }
-@keyframes ad-sweep { 0%, 100% { opacity: 0.3; transform: scaleX(0.4); } 50% { opacity: 1; transform: scaleX(1); } }
+#panel[data-kind="admin"] #panel-close {
+  margin: 10px auto 0; font-family: var(--ap-font); color: #fff; text-shadow: none;
+  background: linear-gradient(180deg, #4e6a99, #2d4370); box-shadow: 0 4px 0 #18294a; border: 1px solid rgba(255, 255, 255, 0.25);
+}
+#panel[data-kind="admin"] kbd { background: rgba(255, 255, 255, 0.16); color: #fff; border: 0; border-radius: 6px; padding: 0 6px; box-shadow: none; }
 
-/* ---------- 所有掣：全息 ---------- */
-#panel[data-kind="admin"] .card button {
-  position: relative; overflow: hidden;
-  font-family: var(--ad-mono); font-weight: 700; letter-spacing: 0.4px; text-shadow: none;
+/* ---------- 版面：上搜尋、左分類、右內容 ---------- */
+#panel[data-kind="admin"] .ap {
+  flex: 1; min-height: 0; width: 100%; text-align: left;
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px 14px;
+}
+#panel[data-kind="admin"] .ap [hidden] { display: none !important; }
+.ap-top { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+.ap-search {
+  flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--ap-edge);
+}
+.ap-search:focus-within { border-color: var(--ad-cyan); box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.2); }
+#panel[data-kind="admin"] .ap-search input {
+  flex: 1; min-width: 0; padding: 10px 0; border: 0; background: transparent; box-shadow: none;
+  font: 500 16px var(--ap-font); color: var(--ad-ink); outline: none;
+}
+.ap-nav { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; padding: 2px; }
+#panel[data-kind="admin"] .ap .ap-tab {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left;
+  background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--ad-dim);
+}
+#panel[data-kind="admin"] .ap .ap-tab:hover { background: rgba(255, 255, 255, 0.07); color: var(--ad-ink); }
+#panel[data-kind="admin"] .ap .ap-tab.active {
+  color: #fff; background: linear-gradient(135deg, rgba(91, 140, 255, 0.45), rgba(0, 229, 255, 0.18));
+  border-color: rgba(0, 229, 255, 0.55); box-shadow: 0 0 14px rgba(0, 229, 255, 0.25);
+}
+.ap-tab-emoji { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.ap-tab-text { display: flex; flex-direction: column; min-width: 0; }
+.ap-tab-text b { font-size: 15px; font-weight: 600; }
+.ap-tab-text small { font-size: 11px; font-weight: 400; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-main { min-height: 0; overflow-y: auto; padding: 0 6px 10px 2px; overscroll-behavior: contain; }
+.ap-main::-webkit-scrollbar { width: 10px; }
+.ap-main::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+.ap-results { margin: 2px 0 6px; color: var(--ad-dim); font-size: 14px; }
+#panel[data-kind="admin"] .ap-cat-h {
+  margin: 14px 0 4px; padding: 0; border: 0; font: 600 17px var(--ap-font); color: #fff; text-align: left;
+  -webkit-text-stroke: 0; text-shadow: none; filter: none;
+}
+#panel[data-kind="admin"] .ap-searching .ap-cat > .index-summary { display: none; }
+#panel[data-kind="admin"] .index-summary { margin: 2px 0 8px; color: var(--ad-dim); font-size: 14px; text-align: left; }
+#panel[data-kind="admin"] .index-summary b, #panel[data-kind="admin"] .ap p b { color: #fff; }
+
+/* ---------- 組（section）：玻璃卡 ---------- */
+#panel[data-kind="admin"] .admin-sec {
+  margin: 0 0 10px; padding: 10px 12px; border-radius: 16px;
+  background: var(--ap-glass); border: 1px solid var(--ap-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#panel[data-kind="admin"] .admin-sec h3 {
+  margin: 0 0 8px; padding: 0; border: 0; text-align: left;
+  font: 600 16px var(--ap-font); color: #fff; letter-spacing: 0.3px; text-shadow: none;
+}
+#panel[data-kind="admin"] .admin-count { float: right; font-size: 12px; font-weight: 400; color: var(--ad-dim); }
+#panel[data-kind="admin"] .admin-sec .hint {
+  margin: 8px 0 0; padding: 6px 10px; font-size: 12.5px; font-weight: 400; color: var(--ad-dim);
+  background: rgba(0, 0, 0, 0.2); border: 0; border-left: 3px solid rgba(0, 229, 255, 0.45); border-radius: 8px;
+}
+#panel[data-kind="admin"] .ap p { color: var(--ad-ink); margin: 4px 0; }
+.ap-status { font-size: 14px; }
+.ap-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
+.ap-label { flex: 0 0 104px; font-size: 13px; font-weight: 600; color: var(--ad-dim); }
+.ap-sub > .ap-btns, .ap-sub > .admin-size { flex: 1 1 260px; margin: 0; }
+
+/* ---------- 掣：細、一致 ---------- */
+#panel[data-kind="admin"] .ap button {
+  margin: 0; padding: 6px 11px; border-radius: 10px; cursor: pointer;
+  font: 600 13.5px/1.2 var(--ap-font); letter-spacing: 0.2px; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  background: var(--ap-blue); border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); transition: transform 0.08s, filter 0.12s;
+}
+#panel[data-kind="admin"] .ap button:hover { filter: brightness(1.12); }
+#panel[data-kind="admin"] .ap button:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+#panel[data-kind="admin"] .ap button:focus-visible { outline: 2px solid var(--ad-cyan); outline-offset: 2px; }
+#panel[data-kind="admin"] .ap button.grey { color: #c8d4ea; background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); text-shadow: none; }
+#panel[data-kind="admin"] .ap button.grey:hover { background: rgba(255, 255, 255, 0.14); filter: none; }
+#panel[data-kind="admin"] .ap button.sell { background: var(--ap-green); }
+#panel[data-kind="admin"] .ap button.warn { background: var(--ap-amber); }
+#panel[data-kind="admin"] .ap button.danger { background: var(--ap-red); }
+#panel[data-kind="admin"] .ap button.chip { padding: 5px 9px; border-radius: 999px; font-size: 12.5px; min-width: 2.6em; }
+.ap-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.ap-btns:first-child { margin-top: 0; }
+.ap-confirm {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 12px;
+  background: rgba(255, 82, 99, 0.16); border: 1px solid rgba(255, 107, 120, 0.6); animation: ap-pulse 1.2s ease-in-out infinite;
+}
+.ap-sure { font-weight: 600; color: #ffb3ba; font-size: 13.5px; }
+@keyframes ap-pulse { 50% { box-shadow: 0 0 14px rgba(255, 82, 99, 0.45); } }
+
+/* ---------- 一行（貨幣、工具、Boost）---------- */
+#panel[data-kind="admin"] .admin-cur {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+#panel[data-kind="admin"] .admin-cur:first-of-type { border-top: 0; }
+#panel[data-kind="admin"] .admin-cur-name { flex: 0 0 250px; display: flex; align-items: center; gap: 6px; font-size: 15px; min-width: 0; }
+#panel[data-kind="admin"] .admin-cur-name b { color: #fff; font-weight: 600; }
+.admin-cur-emoji { font-size: 20px; width: 26px; text-align: center; flex: none; }
+#panel[data-kind="admin"] .admin-cur-val {
+  margin-left: auto; padding: 2px 10px; border-radius: 999px; min-width: 4.5em; text-align: center;
+  font: 600 13px var(--ap-font); font-variant-numeric: tabular-nums; color: #b9f6ca;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(105, 240, 174, 0.35);
+}
+#panel[data-kind="admin"] .admin-cur-val.off { color: #ff8a95; border-color: rgba(255, 107, 120, 0.45); }
+#panel[data-kind="admin"] .admin-cur-btns { flex: 1 1 300px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#panel[data-kind="admin"] .admin-set { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+#panel[data-kind="admin"] .ap input:not([type="range"]) {
+  font: 500 14px var(--ap-font); color: var(--ad-ink); padding: 6px 10px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.2); outline: none; box-shadow: none;
+}
+#panel[data-kind="admin"] .admin-set input { width: 6.5em; }
+#panel[data-kind="admin"] .ap input::placeholder { color: rgba(159, 179, 209, 0.65); }
+#panel[data-kind="admin"] .ap input:focus { border-color: var(--ad-cyan); box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.2); }
+#panel[data-kind="admin"] .ap input.bad { border-color: #ff5263; animation: admin-shake 0.3s; }
+#panel[data-kind="admin"] .ap .ap-search input, #panel[data-kind="admin"] .ap .ap-search input:focus { border: 0; box-shadow: none; padding: 10px 0; background: transparent; }
+
+/* ---------- 表（Unlocks、Autosaves）---------- */
+#panel[data-kind="admin"] .admin-table { overflow-x: auto; }
+#panel[data-kind="admin"] .ap table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+#panel[data-kind="admin"] .ap td { padding: 6px 4px; color: var(--ad-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-weight: 400; vertical-align: middle; }
+#panel[data-kind="admin"] .ap td b { color: #fff; font-weight: 600; }
+
+/* ---------- 卡仔（寵物、Gear、武器、蛋、皮膚）---------- */
+#panel[data-kind="admin"] .ap .cards { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+#panel[data-kind="admin"] .ap .card-animal {
+  padding: 8px 6px; border-radius: 14px; color: var(--ad-ink);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: none;
+}
+#panel[data-kind="admin"] .ap .card-animal:hover { transform: translateY(-1px); box-shadow: 0 0 14px rgba(0, 229, 255, 0.2); border-color: rgba(0, 229, 255, 0.45); }
+#panel[data-kind="admin"] .ap .card-animal b { display: block; margin: 4px 0 2px; color: #fff; font-weight: 600; font-size: 13.5px; }
+#panel[data-kind="admin"] .ap .card-animal small { color: var(--ad-dim); font-weight: 400; font-size: 11.5px; }
+#panel[data-kind="admin"] .ap .card-animal.equipped { border-color: #69f0ae; background: rgba(105, 240, 174, 0.1); box-shadow: 0 0 0 1px #69f0ae inset; }
+#panel[data-kind="admin"] .ap .card-animal.locked { opacity: 0.78; border-style: dashed; background: rgba(0, 0, 0, 0.2); }
+#panel[data-kind="admin"] .ap .card-animal .pet-actions { justify-content: center; gap: 4px; margin-top: 6px; }
+#panel[data-kind="admin"] .ap .card-animal button { padding: 4px 9px !important; font-size: 12.5px; }
+#panel[data-kind="admin"] .admin-gear { border-color: color-mix(in srgb, var(--gc, #90a4ae) 55%, transparent) !important; }
+#panel[data-kind="admin"] .pet-pic { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.admin-weapon { --wc: #00e5ff; border-color: color-mix(in srgb, var(--wc) 60%, transparent) !important; }
+.admin-weapon-emoji { display: block; font-size: 36px; line-height: 1.3; filter: drop-shadow(0 0 10px var(--wc)); }
+.admin-skin-cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.admin-trail { display: block; height: 16px; border-radius: 8px; margin: 4px 6px 6px; box-shadow: 0 0 10px rgba(255, 255, 255, 0.25); } /* 🌈 Luck Trail 色條 */
+
+/* 🐾 Make a pet：頂部「你會得到」 */
+#panel[data-kind="admin"] .admin-pet-top {
+  position: static; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 14px; color: var(--ad-ink);
+  background: linear-gradient(135deg, rgba(124, 77, 255, 0.3), rgba(0, 229, 255, 0.12)); border: 1px solid rgba(179, 136, 255, 0.55);
+}
+#panel[data-kind="admin"] .admin-pick { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#panel[data-kind="admin"] .admin-pick .pet-pic { width: 56px; height: 48px; flex: none; border-radius: 10px; }
+#panel[data-kind="admin"] .admin-pick small { display: block; font-size: 12px; color: var(--ad-dim); }
+#panel[data-kind="admin"] .admin-pick b { font-size: 16px; color: #fff; font-weight: 600; }
+#panel[data-kind="admin"] .ap button.admin-give { padding: 9px 16px; font-size: 15px; }
+#panel[data-kind="admin"] .admin-size { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#panel[data-kind="admin"] .admin-size input[type="range"] { flex: 1 1 140px; min-width: 110px; accent-color: #b388ff; }
+#panel[data-kind="admin"] #admin-size-num { min-width: 3.2em; font-weight: 600; }
+#panel[data-kind="admin"] .admin-search-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#panel[data-kind="admin"] .admin-search-row input { flex: 1; min-width: 0; }
+#panel[data-kind="admin"] .admin-search-row span { font-size: 13px; color: var(--ad-dim); white-space: nowrap; }
+.ap-groups { margin-bottom: 8px !important; }
+
+/* 🔧 開關 */
+#panel[data-kind="admin"] .admin-flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+#panel[data-kind="admin"] .ap .admin-flag {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; font-weight: 500;
+  color: var(--ad-dim); background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); box-shadow: none; text-shadow: none;
+}
+#panel[data-kind="admin"] .ap .admin-flag small { margin-left: auto; font-weight: 600; opacity: 0.8; }
+#panel[data-kind="admin"] .ap .admin-flag.on { color: #fff; background: rgba(105, 240, 174, 0.14); border-color: rgba(105, 240, 174, 0.6); }
+#panel[data-kind="admin"] .admin-switch { flex: none; position: relative; width: 34px; height: 18px; border-radius: 999px; background: rgba(159, 179, 209, 0.4); }
+#panel[data-kind="admin"] .admin-flag.on .admin-switch { background: #2bd99f; }
+
+/* ---------- 手機／窄畫面：分類變頂部橫向分頁 ---------- */
+@media (max-width: 760px) {
+  #panel[data-kind="admin"] .card.wide { width: calc(100vw - 12px); padding: 0 10px 10px; border-radius: 18px; max-height: calc(100dvh - 12px); }
+  #panel[data-kind="admin"] .card.wide:has(.ap) { height: calc(100vh - 12px); height: calc(100dvh - 12px); }
+  #panel[data-kind="admin"] #panel-title { margin: 0 -10px 8px; padding: 10px 44px; font-size: 15px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #panel[data-kind="admin"] .card button.panel-x { top: 6px; right: 6px; width: 32px; height: 32px; font-size: 16px; }
+  #panel[data-kind="admin"] #panel-close { margin-top: 8px; padding: 6px 16px; font-size: 14px; }
+  #panel[data-kind="admin"] .ap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; }
+  .ap-nav { flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 4px; padding-bottom: 4px; scrollbar-width: none; }
+  .ap-nav::-webkit-scrollbar { display: none; }
+  #panel[data-kind="admin"] .ap .ap-tab { flex: none; width: auto; gap: 5px; padding: 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+  .ap-tab-emoji { font-size: 17px; width: auto; }
+  .ap-tab-text small { display: none; }
+  .ap-tab-text b { font-size: 13.5px; }
+  #panel[data-kind="admin"] .ap-search input { font-size: 15px; padding: 8px 0; }
+  #panel[data-kind="admin"] .admin-sec { padding: 9px 10px; }
+  #panel[data-kind="admin"] .admin-cur-name { flex: 1 1 100%; }
+  #panel[data-kind="admin"] .admin-set { margin-left: 0; }
+  .ap-label { flex: 1 1 100%; }
+  #panel[data-kind="admin"] .ap .cards { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+  #panel[data-kind="admin"] .ap button { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-confirm, .admin-gate::before, .gate-ring::after { animation: none; }
+}
+
+/* ---------- 🔐 密碼畫面（舊樣，唔郁）：佢自己嘅全息掣 ---------- */
+#panel[data-kind="admin"] .admin-gate button {
+  position: relative; overflow: hidden; font-family: var(--ad-mono); font-weight: 700; letter-spacing: 0.4px; text-shadow: none;
   color: #e9fdff; border: 1px solid rgba(0, 229, 255, 0.7); border-radius: 10px;
   background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(120, 80, 255, 0.18) 55%, rgba(255, 43, 214, 0.2));
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.25), inset 0 0 12px rgba(0, 229, 255, 0.12);
-  transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
 }
-#panel[data-kind="admin"] .card button::after { /* 掃過嘅光 */
-  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  transform: skewX(-20deg); transition: left 0.45s;
-}
-#panel[data-kind="admin"] .card button:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(135deg, rgba(0, 229, 255, 0.36), rgba(120, 80, 255, 0.26) 55%, rgba(255, 43, 214, 0.32));
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.55), 0 0 26px rgba(255, 43, 214, 0.25), inset 0 0 14px rgba(0, 229, 255, 0.2);
-}
-#panel[data-kind="admin"] .card button:hover::after { left: 120%; }
-#panel[data-kind="admin"] .card button:active { transform: translateY(1px); box-shadow: 0 0 6px rgba(0, 229, 255, 0.4); }
-#panel[data-kind="admin"] .card button.grey {
-  color: var(--ad-dim); border-color: rgba(143, 179, 201, 0.35);
-  background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
-}
-#panel[data-kind="admin"] .card button.grey:hover { color: var(--ad-ink); border-color: rgba(0, 229, 255, 0.6); background: rgba(0, 229, 255, 0.1); }
-#panel[data-kind="admin"] .card button.sell {
-  color: #fff; border-color: var(--ad-mag);
-  background: linear-gradient(135deg, rgba(255, 43, 214, 0.5), rgba(124, 77, 255, 0.45));
-  box-shadow: 0 0 14px rgba(255, 43, 214, 0.5), inset 0 0 12px rgba(255, 255, 255, 0.12);
-}
-#panel[data-kind="admin"] .card button.sell:hover { box-shadow: 0 0 22px rgba(255, 43, 214, 0.8), inset 0 0 14px rgba(255, 255, 255, 0.2); }
-#panel[data-kind="admin"] .card button.panel-x {
-  border-radius: 10px; color: #fff; border: 1px solid #ff4d6d; background: rgba(255, 23, 68, 0.25);
-  box-shadow: 0 0 12px rgba(255, 23, 68, 0.6); font-family: inherit;
-}
-#panel[data-kind="admin"] #panel-close { margin-top: 14px; }
-#panel[data-kind="admin"] kbd { font-family: var(--ad-mono); background: rgba(0, 229, 255, 0.15); color: var(--ad-cyan); border: 1px solid rgba(0, 229, 255, 0.5); box-shadow: none; }
-
-/* ---------- 分頁：發光 ---------- */
-#panel[data-kind="admin"] .admin-tabs {
-  top: 54px; gap: 6px; padding: 8px; margin: -4px 0 10px; border-radius: 12px;
-  background: rgba(6, 12, 28, 0.92); border: 1px solid rgba(0, 229, 255, 0.25);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); backdrop-filter: blur(8px);
-}
-#panel[data-kind="admin"] .admin-tabs button {
-  margin: 0; border-radius: 8px; padding: 6px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;
-  color: var(--ad-dim); background: transparent; border: 1px solid transparent; box-shadow: none;
-}
-#panel[data-kind="admin"] .admin-tabs button:hover { color: var(--ad-ink); border-color: rgba(0, 229, 255, 0.35); background: rgba(0, 229, 255, 0.08); }
-#panel[data-kind="admin"] .admin-tabs button.active {
-  color: #001018; border-color: var(--ad-cyan);
-  background: linear-gradient(135deg, var(--ad-cyan), #7c4dff 130%);
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.8), 0 0 28px rgba(0, 229, 255, 0.35);
-}
-
-/* ---------- 內容 ---------- */
-#panel[data-kind="admin"] .index-summary { color: var(--ad-dim); font-size: 14px; }
-#panel[data-kind="admin"] .index-summary b, #panel[data-kind="admin"] p b { color: var(--ad-ink); }
-#panel[data-kind="admin"] .admin-sec {
-  position: relative; margin: 12px 0; padding: 12px 14px 12px; border-radius: 12px;
-  background: linear-gradient(180deg, rgba(20, 34, 68, 0.72), rgba(10, 18, 40, 0.72));
-  border: 1px solid rgba(0, 229, 255, 0.22); box-shadow: inset 0 0 24px rgba(0, 229, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.3);
-}
-#panel[data-kind="admin"] .admin-sec::before { /* 左上角角位 */
-  content: ''; position: absolute; top: -1px; left: -1px; width: 18px; height: 18px; border-radius: 12px 0 0 0;
-  border-top: 2px solid var(--ad-cyan); border-left: 2px solid var(--ad-cyan); filter: drop-shadow(0 0 4px var(--ad-cyan));
-}
-#panel[data-kind="admin"] .admin-sec::after {
-  content: ''; position: absolute; bottom: -1px; right: -1px; width: 18px; height: 18px; border-radius: 0 0 12px 0;
-  border-bottom: 2px solid var(--ad-mag); border-right: 2px solid var(--ad-mag); filter: drop-shadow(0 0 4px var(--ad-mag));
-}
-#panel[data-kind="admin"] .admin-sec h3 {
-  margin: 0 0 10px; padding: 0 0 6px; border-bottom: 1px solid rgba(0, 229, 255, 0.2);
-  font-family: var(--ad-mono); font-size: 15px; letter-spacing: 2px; text-transform: uppercase;
-  color: var(--ad-cyan); text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
-}
-#panel[data-kind="admin"] .admin-count { float: right; font-size: 12px; color: var(--ad-dim); text-shadow: none; letter-spacing: 1px; }
-#panel[data-kind="admin"] .card .hint {
-  color: var(--ad-dim); font-weight: 400; font-size: 13px; padding: 6px 10px;
-  background: rgba(0, 229, 255, 0.05); border: 1px dashed rgba(0, 229, 255, 0.25); border-radius: 8px;
-}
-#panel[data-kind="admin"] .admin-cur { border-top: 1px dashed rgba(0, 229, 255, 0.18); }
-#panel[data-kind="admin"] .admin-cur:first-of-type { border-top: 0; }
-#panel[data-kind="admin"] .admin-cur-val {
-  font-family: var(--ad-mono); color: var(--ad-lime); background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(178, 255, 89, 0.4); text-shadow: 0 0 6px rgba(178, 255, 89, 0.6);
-}
-#panel[data-kind="admin"] input[type="search"], #panel[data-kind="admin"] input[type="number"], #panel[data-kind="admin"] .admin-set input, #panel[data-kind="admin"] .admin-gate input {
+#panel[data-kind="admin"] .admin-gate input {
   font-family: var(--ad-mono); color: var(--ad-ink); background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(0, 229, 255, 0.45); border-radius: 8px; outline: none;
 }
-#panel[data-kind="admin"] input::placeholder { color: rgba(143, 179, 201, 0.6); }
-#panel[data-kind="admin"] input:focus { border-color: var(--ad-cyan); box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.25), 0 0 14px rgba(0, 229, 255, 0.35); }
-#panel[data-kind="admin"] input.bad { border-color: #ff1744; }
-#panel[data-kind="admin"] .admin-size input[type="range"] { accent-color: var(--ad-mag); }
-#panel[data-kind="admin"] .admin-search-row span { color: var(--ad-dim); }
-#panel[data-kind="admin"] .card table td { border-bottom: 1px solid rgba(0, 229, 255, 0.12); color: var(--ad-ink); }
-#panel[data-kind="admin"] .card p { color: var(--ad-ink); }
-
-/* 卡仔（寵物、Gear、武器、蛋、皮膚） */
-#panel[data-kind="admin"] .card-animal {
-  color: var(--ad-ink); border-radius: 10px; border: 1px solid rgba(0, 229, 255, 0.25);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)); box-shadow: none;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-}
-#panel[data-kind="admin"] .card-animal:hover { border-color: rgba(0, 229, 255, 0.6); box-shadow: 0 0 14px rgba(0, 229, 255, 0.25); transform: translateY(-1px); }
-#panel[data-kind="admin"] .card-animal small { color: var(--ad-dim); font-weight: 600; }
-#panel[data-kind="admin"] .card-animal.equipped { border-color: var(--ad-lime); box-shadow: 0 0 0 1px var(--ad-lime) inset, 0 0 14px rgba(178, 255, 89, 0.3); background: rgba(178, 255, 89, 0.07); }
-#panel[data-kind="admin"] .card-animal.locked { opacity: 0.75; background: rgba(0, 0, 0, 0.25); border-style: dashed; }
-#panel[data-kind="admin"] .pet-pic { box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25); }
-#panel[data-kind="admin"] .admin-gear { border-width: 1px; }
-.admin-weapon { --wc: #00e5ff; border-color: color-mix(in srgb, var(--wc) 60%, transparent) !important; }
-.admin-weapon-emoji { display: block; font-size: 40px; line-height: 1.3; filter: drop-shadow(0 0 10px var(--wc)); }
-.admin-skin b { display: block; margin: 4px 0 2px; }
-.admin-skin-cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-
-/* 頂部「你會得到」：玻璃 */
-#panel[data-kind="admin"] .admin-pet-top {
-  top: 112px; color: var(--ad-ink); border-radius: 12px; border: 1px solid var(--ad-mag);
-  background: linear-gradient(135deg, rgba(60, 10, 70, 0.92), rgba(10, 24, 56, 0.92));
-  box-shadow: 0 0 18px rgba(255, 43, 214, 0.35); backdrop-filter: blur(8px);
-}
-#panel[data-kind="admin"] .admin-flags .admin-flag { color: var(--ad-dim); background: rgba(255, 255, 255, 0.04); border-color: rgba(143, 179, 201, 0.3); box-shadow: none; }
-#panel[data-kind="admin"] .admin-flags .admin-flag.on { color: var(--ad-ink); border-color: var(--ad-lime); background: rgba(178, 255, 89, 0.1); box-shadow: 0 0 12px rgba(178, 255, 89, 0.3); }
-#panel[data-kind="admin"] .admin-switch { background: rgba(143, 179, 201, 0.35); }
-#panel[data-kind="admin"] .admin-flag.on .admin-switch { background: var(--ad-lime); box-shadow: 0 0 8px var(--ad-lime); }
-
+#panel[data-kind="admin"] .admin-gate input:focus { border-color: var(--ad-cyan); box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.25), 0 0 14px rgba(0, 229, 255, 0.35); }
+#panel[data-kind="admin"] .admin-gate p { color: var(--ad-ink); }
 /* ---------- 🔐 密碼畫面 ---------- */
 .admin-gate { position: relative; max-width: 460px; margin: 18px auto 6px; padding: 26px 20px 20px; text-align: center; border-radius: 16px;
   background: radial-gradient(circle at 50% 0%, rgba(0, 229, 255, 0.18), transparent 60%), rgba(4, 10, 24, 0.7);
@@ -211,25 +298,7 @@
 @keyframes ad-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(5px); } 30%, 50%, 70% { transform: translateX(-10px); } 40%, 60% { transform: translateX(10px); } }
 @keyframes ad-flicker { 50% { opacity: 0.35; } }
 
-/* ---------- 手機（窄畫面）---------- */
 @media (max-width: 520px) {
-  #panel[data-kind="admin"] .card.wide { padding: 0 12px 14px; }
-  #panel[data-kind="admin"] #panel-title { margin: 0 -12px 10px; padding: 12px 48px 10px; font-size: 15px; letter-spacing: 1.5px; }
-  #panel[data-kind="admin"] .admin-tabs { top: 44px; padding: 6px; gap: 4px; }
-  #panel[data-kind="admin"] .admin-tabs button { padding: 5px 7px; font-size: 11px; letter-spacing: 0.5px; }
-  #panel[data-kind="admin"] .admin-sec { padding: 10px; }
-  #panel[data-kind="admin"] .admin-cur-name { flex: 1 1 100%; }
-  #panel[data-kind="admin"] .cards { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-  #panel[data-kind="admin"] .admin-pet-top { top: 128px; }
   .gate-ring { width: 70px; height: 70px; }
   #panel[data-kind="admin"] .gate-title { font-size: 17px; letter-spacing: 2px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  #panel[data-kind="admin"] .card.wide, .admin-gate::before, .gate-ring::after { animation: none; }
-}
-
-/* 卡仔名：其他 CSS 係深綠色，喺深色底睇唔到 */
-#panel[data-kind="admin"] .card-animal b, #panel[data-kind="admin"] .admin-pick b, #panel[data-kind="admin"] .admin-cur-name b { color: var(--ad-ink); }
-#panel[data-kind="admin"] .admin-pick small { color: var(--ad-dim); }
-#panel[data-kind="admin"] .admin-cur-val.off { color: #ff5370; border-color: rgba(255, 83, 112, 0.45); text-shadow: 0 0 6px rgba(255, 83, 112, 0.6); }
-.admin-trail { display: block; height: 18px; border-radius: 9px; margin: 4px 6px 6px; box-shadow: 0 0 10px rgba(255,255,255,0.25); } /* 🌈 Luck Trail 色條（Issue #25） */
