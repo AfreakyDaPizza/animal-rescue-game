@@ -690,3 +690,7 @@ src/data/questions.js ← 野生動物問題
 - 🎮 小遊戲場搬走：`MINI_FIELD` 而家喺 (3200, -400) 自己一個地圖（四圍松樹）；Hub 東半邊淨係留 `MINI_PORTAL` 傳送門 + 大屏幕，撳 E 傳送。
 - 🔮 Santa RNG 全息搬去部機隔籬（`HOLO_POS`）：投影台、掃描線 shader、光環、光點、名牌。
 - 🏚️ Ranger Gym 塌咗（`src/gymRuins.js`，`GYM_BROKEN = true` 開關；`gym.broken` → 唔開、入唔到，舊 code 保留）+ 🥷 Collab Ranger 困喺鐵樑下面：撳 E 8 下抬起（停手會跌返），救咗 `state.collabRangerSaved`，之後坐喺 Safety Zoo 隔籬鎚仔石台（`HAMMER_SPOT`），撳 E 講 6 句。Secret Beach 傳送門照用。測試 `game.collabRanger.go()/press()/save()/sit()/reset()`。
+
+### Issue #33 留言（2026-12-06 06:2x）
+- 📢 `AA_VERSION = 2`（`src/adminAbuse.js`）：今日玩咗舊版劇本嘅存檔（`state.aa.ver` 冇／細過）會自動再開一場新版（有介紹對白 + Krampus 短片）。
+- 🎮 小遊戲場大咗：`MINI_FIELD.r` 14 → 26；雪仗雪堡／雪球堆跟住散開 + 多 4 個雪堡；Catch & Tame 16 隻動物；Tree Decorator 樹喺 0.55r、地上最多 24 件；入場位離牆遠啲（第三身鏡頭唔會撞牆）。傳送門搬咗去 Hub (11, 50.5)（以前聖誕樹位）。

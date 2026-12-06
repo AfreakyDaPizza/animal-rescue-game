@@ -16,7 +16,7 @@ export const TT_BOTS = 3;
 export const TT_RANGE = 7;
 export const TT_ANGLE = 32; // 度
 export const TT_COOLDOWN = 0.9; // 拋完幾耐先拋得第二次
-const CRITTERS = 9;
+const CRITTERS = 16; // 大場（Issue #33）：多啲動物
 const KINDS = [
   { name: 'Penguin Chick', pts: 1, w: 30 },
   { name: 'Arctic Fox Kit', pts: 1, w: 30 },
@@ -196,7 +196,7 @@ export function createTundraTame({ root, camera, play = () => {}, popup = () => 
     name: 'Tundra Catch & Tame',
     emoji: '🤠',
     how: `Click (or 🪢 LASSO) to throw your lasso at the snow animal in front of you! ⭐ golden ones are LEGENDARY (3 points) - catch 100 for the Taiga Golem! Most points in ${TT_SECONDS} seconds wins.`,
-    arrive: { x: F.x - F.r + 4.5, z: F.z - 1.5, rotY: -PI / 2 },
+    arrive: { x: F.x - F.r + 10, z: F.z - 1.5, rotY: -PI / 2 },
     show(on) {
       group.visible = on;
       if (!on) this.stop();

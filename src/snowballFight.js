@@ -18,7 +18,7 @@ export const SB_PILE_BALLS = 6;
 export const SB_MAX_BALLS = 20;
 const SPEED = 26; // 雪球速度（米／秒）
 const GRAV = 13;
-const BOT_SPEED = 4.6;
+const BOT_SPEED = 5.4;
 const BOT_NAMES = ['Elfie', 'Frosty Fred', 'Jingle Jo', 'Pip', 'Snowy Sam'];
 const BOT_COLS = [0x2e7d32, 0x1565c0, 0x8e24aa, 0xef6c00, 0xc62828];
 const $ = (id) => document.getElementById(id);
@@ -107,10 +107,15 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
   function PI2() {
     return Math.PI / 2;
   }
-  for (const f of FORTS) fortAt(...f);
+  const K = F.r / 10.5; // 場大咗：雪堡、雪球堆跟住散開（Issue #33）
+  for (const [x, z, w, r] of FORTS) fortAt(x * K, z * K, w * Math.min(K, 1.6), r);
+  const EXTRA = K > 1.6 ? [[-8, -12, 3, 0.3], [8, 12, 3, 0.3], [12, -2, 3, 1.3], [-12, 2, 3, 1.3]] : []; // 大場：多幾個雪堡
+  for (const [x, z, w, r] of EXTRA) fortAt(x * K, z * K, w * 1.4, r);
   const PILES = [[-2.6, -2.6], [2.6, 2.6], [-2.6, 2.6], [2.6, -2.6], [0, -7.5], [0, 7.5], [-7.5, 0], [7.5, 0]];
   const pileGlow = GLOW(0xb3e5fc, 0.8);
-  const piles = PILES.map(([x, z]) => {
+  const piles = PILES.map(([x0, z0]) => {
+    const x = x0 * K;
+    const z = z0 * K;
     const m = new THREE.Group();
     m.position.set(F.x + x, 0, F.z + z);
     for (let i = 0; i < 6; i++) {
@@ -227,7 +232,7 @@ export function createSnowballFight({ root, scene, camera, play = () => {}, popu
     name: 'Snowball Fight',
     emoji: '❄️',
     how: `Grab glowing snowball piles and throw them at the bots! Most hits in ${SB_SECONDS} seconds wins.`,
-    arrive: { x: F.x - F.r + 4.5, z: F.z + 1.5, rotY: -Math.PI / 2 }, // 西邊入場，望住場中間（+x）
+    arrive: { x: F.x - F.r + 10, z: F.z + 1.5, rotY: -Math.PI / 2 }, // 西邊入場，望住場中間（+x）
     // 冇人玩嗰陣：機械人自己打（Hub 見到）
     // 輪到／唔輪到呢個遊戲：雪堡 + 機械人收埋，雪堡唔再擋路
     show(on) {

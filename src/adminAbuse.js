@@ -121,6 +121,9 @@ const BOOST_LABEL = {
 const endOf = (s) => Math.min(AA_LENGTH, s.dur === REST ? AA_LENGTH : s.at + (s.dur || 0)); // 最多去到完場
 
 const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD（本地）
+// 劇本版本：當日劇本有改（例如 2026-12-06 加咗介紹新嘢 + Krampus 短片），已經玩過嘅人可以再開一場新版
+// 2026-12-06 小朋友：「the scientist cutscene and the new admin abuse didnt change」→ 佢朝早已經玩咗舊版
+export const AA_VERSION = 2;
 
 // ctx：{ play, isCalm(), spawn(step, n), handlers: { act: (step, { resume }) => … }, popup }
 export function createAdminAbuse(ctx) {
@@ -274,7 +277,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
   }
 
   function start(key = dayKey()) {
-    state.aa = { key, date: dayKey(), start: now() };
+    state.aa = { key, date: dayKey(), start: now(), ver: AA_VERSION };
     save();
     fired = new Set();
     resumed = true;
@@ -297,7 +300,8 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     }
     // 開場：星期日、今日未玩過、得閒（冇短片）、入咗遊戲最少 4 秒
     const today = dayKey();
-    if (!run() && new Date().getDay() === AA_DAY && state.aa?.key !== today && ctx.isCalm?.()) {
+    const newVersion = state.aa?.key === today && (state.aa?.ver || 1) < AA_VERSION; // 今日玩咗舊版 → 再開一場新版
+    if (!run() && new Date().getDay() === AA_DAY && (state.aa?.key !== today || newVersion) && ctx.isCalm?.()) {
       joinedAt ||= now();
       if (now() - joinedAt > 4000) start(today);
     } else if (!ctx.isCalm?.()) joinedAt = 0;

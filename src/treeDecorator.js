@@ -11,7 +11,7 @@ import { buildKid } from './snowballFight.js';
 export const TD_SECONDS = 120;
 export const TD_BOTS = 3;
 export const TD_CARRY = 5;
-const ORN_MAX = 16; // 地上最多幾件
+const ORN_MAX = 24; // 地上最多幾件（大場多啲）
 const KINDS = [
   { id: 'ball', pts: 1, w: 70 },
   { id: 'cane', pts: 2, w: 24 },
@@ -86,7 +86,7 @@ export function createTreeDecorator({ root, camera, play = () => {}, popup = () 
   root.add(group);
 
   // 4 棵樹：你（西，近門口）+ 3 個機械人
-  const TREE_R = F.r - 2.6;
+  const TREE_R = Math.min(F.r - 2.6, F.r * 0.55); // 大場：樹唔好隔太遠
   const treeAt = (a) => [F.x + Math.cos(a) * TREE_R, F.z + Math.sin(a) * TREE_R];
   const angles = [PI, -PI / 2, 0, PI / 2];
   const players = angles.map((a, i) => {
@@ -199,7 +199,7 @@ export function createTreeDecorator({ root, camera, play = () => {}, popup = () 
     name: 'Tree Decorator',
     emoji: '🎄',
     how: `Grab decorations from the floor and press E at YOUR tree to hang them! ⭐ = 5, 🍬 = 2, 🔴 = 1. Best tree in ${TD_SECONDS} seconds wins.`,
-    arrive: { x: F.x - F.r + 4.6, z: F.z + 2.5, rotY: -PI / 2 },
+    arrive: { x: F.x - F.r + 10, z: F.z + 2.5, rotY: -PI / 2 },
     show(on) {
       group.visible = on;
       if (!on) this.stop();
