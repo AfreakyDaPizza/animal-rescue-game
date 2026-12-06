@@ -684,3 +684,8 @@ src/data/questions.js ← 野生動物問題
 - 📣 AA 劇本加咗介紹新嘢嘅對白（300–388 秒、1525 秒）；尾段 1770 秒 🎬 `krampus` 短片（`src/krampusScene.js`，場景 `KRAMPUS_LAB` x 3300：科學家整雪怪 → 玻璃艙閃電 → 😈 Krampus 升起）。Krampus 樣跟小朋友張圖（`src/krampusModel.js`）。測試 `game.krampus()`。
 - 🐾 小遊戲寵物（`src/data/miniGamePets.js` 數值、`src/miniGamePets.js` 模型）：第一名 0.1%（`MINI_PET_CHANCE`）：Tree Decorator → 🎅 Decorator Santa、Santa Driver → 🦌 Reindeero and Santa、Snowball Fight → ❄️ Snowdilo（全部 Mythic，$25M–45M/秒）；Tundra Catch & Tame 累積套中 100 隻 ⭐ Legendary（金色動物）→ 🌲 Taiga Golem（Eternal，$50M–80M/秒，`state.xmasGames.legend`）。測試 `game.xmasGames.debug.forcePet()`、`.legends(100)`。
 - 今日（12/6）已經玩咗 AA 嘅存檔：控制面板 Admin Abuse → Reset 再 Start 先見到新對白同短片。
+
+### Issue #33 留言（2026-12-06 03:30）第 1 部分
+- 🏠 Snowy Bunker 大堂細咗 + 有天花（`src/bunker/lobby.js`、`shape.js`：48 × 44 米室內、9.5 米天花、鋼樑、燈帶、喉管、防爆門）；🎭 Class Stall 重做（霓虹牌、帳篷、10 個職業海報板、櫃枱、公仔）。
+- 🎮 小遊戲場搬走：`MINI_FIELD` 而家喺 (3200, -400) 自己一個地圖（四圍松樹）；Hub 東半邊淨係留 `MINI_PORTAL` 傳送門 + 大屏幕，撳 E 傳送。
+- 🔮 Santa RNG 全息搬去部機隔籬（`HOLO_POS`）：投影台、掃描線 shader、光環、光點、名牌。

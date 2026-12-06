@@ -1,7 +1,8 @@
 // 🎮 CHRISTMAS MINI GAMES（Issue #33，小朋友 2026-12-05）
 // 「the mini game will be in the middle each 30 min it rotates a game … you can press e to play the mini game or press r to
 //   re roll mini game which costs 100k also you get a new Christmas mini game pet for a very low chance when you get first (0.1%)」
-// - Hub 東半邊一個好大嘅圓形雪場（MINI_FIELD，src/miniFieldShape.js；Issue #34 搬入 Hub）+ 門口頂大屏幕：而家輪到邊個遊戲、仲有幾耐換；冇人玩嗰陣機械人自己打
+// - 2026-12-06 小朋友：「THE MINIGAME EVENT TELEPORTS YOU TO A MAP AND PUT IT ELSEWHERE」→ 圓形雪場喺好遠自己一個地圖（MINI_FIELD）；
+//   Hub 東半邊淨係一個 🎮 傳送門（MINI_PORTAL）+ 大屏幕：而家輪到邊個遊戲、仲有幾耐換；冇人玩嗰陣機械人喺場入面自己打
 // - 每 MINI_ROTATE_MIN 分鐘（真實時鐘）輪一個；撳 R（$MINI_REROLL_COST）= 自己轉第二個（到下一輪為止）
 // - 撳 E = 玩：傳送去好遠嘅 🎮 小遊戲場地（MINI_FIELD，src/miniFieldShape.js），玩完自動返舞台
 // - 名次獎：🍭 Candy Canes + 🌸 Snowy Petals（MINI_REWARDS）；第一名有 MINI_PET_CHANCE 機會攞小遊戲寵物（未做好就唔出）
@@ -13,7 +14,7 @@
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import { XMAS_SQUARE } from './hubShape.js';
-import { MINI_FIELD as F } from './miniFieldShape.js';
+import { MINI_FIELD as F, MINI_PORTAL as P } from './miniFieldShape.js';
 import { addCollider, noiseTexture } from './world.js';
 import { dynamicSign, THEMES } from './signs.js';
 import { M, GLOW, add, box, rbox, cyl, seeded, snowman } from './winterModels.js';
@@ -35,7 +36,7 @@ export const MINI_REWARDS = [
   { canes: 50, petals: 12 },
   { canes: 25, petals: 6 }, // 其他
 ];
-const ACT = 5;
+const ACT = 6;
 const PI = Math.PI;
 const SLOT_MS = MINI_ROTATE_MIN * 60 * 1000;
 const localMs = (now = Date.now()) => now - new Date(now).getTimezoneOffset() * 60000;
@@ -100,7 +101,60 @@ export function createXmasGames(ctx) {
     createTundraTame({ root: field, camera, play, popup, field: F, onLegend: () => legendCaught() }),
   ];
   const showOnly = (g) => games.forEach((x) => x.show?.(x === g));
-  const S = GATE;
+  // ---- 🌲 場外：大雪地 + 一圈松樹（自己一個地圖，唔再喺 Hub）----
+  {
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(F.r + 70, 64), new THREE.MeshStandardMaterial({ map: noiseTexture(0xf1f6fc, 0.04, 22, 22), roughness: 0.95 }));
+    ground.rotation.x = -PI / 2;
+    ground.position.set(F.x, 0.0, F.z);
+    ground.receiveShadow = true;
+    field.add(ground);
+    const rand = seeded(606);
+    const leaf = M(0x1f6b3a, { roughness: 0.85 });
+    const snowM = M(0xf6faff, { roughness: 0.95 });
+    const wood = M(0x8d6e63);
+    for (let i = 0; i < 80; i++) {
+      const a = (i / 80) * PI * 2 + rand() * 0.05;
+      const r = F.r + 8 + rand() * 30;
+      const x = F.x + Math.cos(a) * r;
+      const z = F.z + Math.sin(a) * r;
+      const k = 1 + rand() * 1.1;
+      add(field, cyl(0.28 * k, 0.36 * k, 1.3 * k, 6), wood, x, 0.65 * k, z);
+      for (let j = 0; j < 3; j++) {
+        add(field, new THREE.ConeGeometry((2.2 - j * 0.6) * k, 2 * k, 7), leaf, x, (1.7 + j * 1.25) * k, z);
+        add(field, new THREE.ConeGeometry((2.0 - j * 0.6) * k, 0.4 * k, 7), snowM, x, (2.0 + j * 1.25) * k, z, false);
+      }
+    }
+  }
+
+  // ---- 🎮 Hub 入面嘅傳送門（撳 E 去小遊戲場）----
+  const portal = new THREE.Group();
+  portal.position.set(P.x, 0, P.z);
+  portal.rotation.y = -PI / 2; // 向住 -x（Hub 中間）
+  scene.add(portal);
+  add(portal, cyl(4.2, 4.6, 0.5, 40), M(0x1565c0, { roughness: 0.6 }), 0, 0.25, 0);
+  add(portal, cyl(3.8, 3.8, 0.06, 40), M(0xe3f2fd, { roughness: 0.4 }), 0, 0.53, 0, false);
+  const pRing = add(portal, new THREE.TorusGeometry(2.6, 0.32, 12, 48), GLOW(0x40c4ff, 2), 0, 3.4, 0, false);
+  const pSwirl = add(portal, new THREE.CircleGeometry(2.4, 40), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), 0, 3.4, 0, false);
+  const pStars = [];
+  for (let i = 0; i < 10; i++) {
+    const m = add(portal, new THREE.OctahedronGeometry(0.16, 0), GLOW(i % 2 ? 0xffd54f : 0xe1f5fe, 1.8), 0, 3.4, 0, false);
+    pStars.push(m);
+  }
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 12; k++) add(portal, box(0.55, 0.55, 0.55), M(k % 2 ? 0xfafafa : 0x1e88e5), sx * 3.4, 0.3 + k * 0.55, 0).rotation.y = k * 0.3;
+    add(portal, new THREE.OctahedronGeometry(0.45, 0), GLOW(0xffd54f, 1.6), sx * 3.4, 7.1, 0, false);
+  }
+  add(portal, rbox(8.2, 3.4, 0.4, 0.1), M(0x0d2b4f), 0, 9.3, 0.15);
+  const hubSign = dynamicSign(7.8, 3.0);
+  hubSign.mesh.position.set(0, 9.3, -0.08);
+  hubSign.mesh.rotation.y = PI;
+  portal.add(hubSign.mesh);
+  const back = dynamicSign(7.8, 3.0);
+  back.mesh.position.set(0, 9.3, 0.38);
+  portal.add(back.mesh);
+  addCollider(P.x, P.z - 3.4, 0.5);
+  addCollider(P.x, P.z + 3.4, 0.5);
+  const S = { x: P.x - 2, z: P.z }; // 撳 E 嘅位（傳送門前面）
 
   const gs = () => (state.xmasGames ??= { slot: -1, idx: 0, played: 0 });
   function currentIdx() {
@@ -168,7 +222,7 @@ export function createXmasGames(ctx) {
     game.stop();
     game = null;
     document.body.classList.remove('in-minigame');
-    ctx.goHome(S.x - 1.5, S.z, PI / 2); // 門口出面，望住 Hub 中間
+    ctx.goHome(P.x - 6, P.z, PI / 2); // 返 Hub 傳送門前面，望住 Hub 中間
     demoOn = null; // 下一格重新開示範
   }
 
@@ -215,6 +269,13 @@ export function createXmasGames(ctx) {
       if (game && !result) game.click();
     },
     update(dt, time, pos) {
+      pRing.rotation.z = time * 0.8;
+      pSwirl.material.opacity = 0.45 + Math.sin(time * 3) * 0.15;
+      pStars.forEach((m, i) => {
+        const a = time * 1.5 + (i / pStars.length) * PI * 2;
+        m.position.set(Math.cos(a) * 2.6, 3.4 + Math.sin(a) * 2.6, 0);
+        m.rotation.y = time * 3;
+      });
       holo.rotation.y = time * 1.2;
       holo.position.y = 11.6 + Math.sin(time * 2) * 0.15;
       ringGlow.material.emissiveIntensity = 1.2 + Math.sin(time * 3) * 0.5;
@@ -222,11 +283,14 @@ export function createXmasGames(ctx) {
       if (signT <= 0) {
         signT = 1;
         const g = current();
-        sign.draw(THEMES.ice, [
+        const lines = [
           { text: '🎮 MINI GAME', size: 0.3 },
           { text: `${g.emoji} ${g.name}`, size: 0.42 },
           { text: `Next game in ${mmss(leftSec())} · E play · R re-roll`, size: 0.2 },
-        ]);
+        ];
+        sign.draw(THEMES.ice, lines);
+        hubSign.draw(THEMES.ice, lines);
+        back.draw(THEMES.ice, lines);
       }
       if (!game) {
         // 冇人玩：機械人自己打（近先計，慳電）
@@ -251,6 +315,6 @@ export function createXmasGames(ctx) {
         finish(res);
       }
     },
-    debug: { start: startGame, games, skip: (sec = 85) => game?.skip?.(sec), forcePet: () => (forcePet = true), legends: (n) => ((gs().legend = n - 1), legendCaught()) }, // game.xmasGames.debug.skip()
+    debug: { portalSigns: () => [hubSign, back], start: startGame, games, skip: (sec = 85) => game?.skip?.(sec), forcePet: () => (forcePet = true), legends: (n) => ((gs().legend = n - 1), legendCaught()) }, // game.xmasGames.debug.skip()
   };
 }

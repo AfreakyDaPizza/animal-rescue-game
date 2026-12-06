@@ -509,10 +509,12 @@ export function createBunker(ctx) {
     S.where = 'lobby';
     runLights.visible = false;
     lobby.group.visible = true;
-    scene.fog.color.copy(SKY);
-    scene.background.copy(SKY);
-    scene.fog.near = 60;
-    scene.fog.far = 260;
+    // 大堂而家係室內（有天花）：霧 / 背景用 lobby.atmos（深色）
+    const atm = lobby.atmos || { color: SKY.getHex(), near: 60, far: 260 };
+    scene.fog.color.setHex(atm.color);
+    scene.background.setHex(atm.color);
+    scene.fog.near = atm.near;
+    scene.fog.far = atm.far;
     fps.place(LOBBY_ARRIVE.x, 0, LOBBY_ARRIVE.z);
     mainCamera.rotation.set(0, LOBBY_ARRIVE.rotY, 0, 'YXZ');
     hand.equip(null);
@@ -1138,7 +1140,7 @@ export function createBunker(ctx) {
     controls.sensMul = hand.aiming ? Math.max(0.25, hand.fovMul || 1) : 1;
 
     // 雪（城市自己有雪：淨係大堂用呢度嘅）
-    snow.visible = !inRun;
+    snow.visible = !inRun && !lobby?.indoor; // 室內大堂唔落雪
     const sp = snowGeo.attributes.position.array;
     for (let i = 0; i < SNOW_N; i++) {
       const s = snowSeed[i];

@@ -23,9 +23,11 @@ import { SANTA_PETS, SANTA_OLD, SANTA_WEIGHT, SANTA_ROLL_COST, SANTA_COST_UP, SA
 export { SANTA_RNG }; // 位置喺 hubShape.js（Issue #34：廣場入口北邊）
 const SCALE = 1.6; // 部機放大（Issue #34）
 const ACT = 7.5;
-const HOLO_Y = 3.3; // 全息寵物喺幾高（部機前面，同眼一樣高，Issue #34：要睇得到）
-const HOLO_FWD = 4.6; // 喺部機前面幾遠
-const HOLO_H = 2.6; // 全息寵物幾高（米）
+// 🔮 全息：2026-12-06 小朋友「SANTA RNG MACHINE SHOWS THE HOLOGRAM NEXT TO IT AND MAKE IT BETTER」
+// → 部機隔籬（右手邊）一個投影台；全息用掃描線 shader + 邊緣發光，兩條轉圈光環、向上飄嘅光點、光柱、頂上名牌
+const HOLO_Y = 3.9; // 全息寵物中心幾高
+const HOLO_H = 3.0; // 全息寵物幾高（米）
+const HOLO_POS = { x: SANTA_RNG.x + 6.4, z: SANTA_RNG.z + 1.8 }; // 投影台（部機隔籬）
 const $ = (id) => document.getElementById(id);
 const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...extra });
 const GLOW = (color, k = 1.3) => M(color, { emissive: color, emissiveIntensity: k });
@@ -197,14 +199,92 @@ export function createSantaRng(ctx) {
   // ---- 🔮 全息寵物（Issue #34）----
   // 轉緊：一隻隻寵物用藍色全息樣閃過；出結果：真色寵物轉圈；平時：頭獎（Eternal）全息慢慢轉
   const holoRoot = new THREE.Group();
-  holoRoot.position.set(SANTA_RNG.x, HOLO_Y, SANTA_RNG.z + HOLO_FWD); // 部機面向 +z
+  holoRoot.position.set(HOLO_POS.x, HOLO_Y, HOLO_POS.z);
   scene.add(holoRoot);
-  // 地上嘅投影圈
-  const holoPad = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  // 投影台：金屬底座 + 發光圈 + 光柱 + 兩條光環 + 光點
+  const stand = new THREE.Group();
+  stand.position.set(HOLO_POS.x, 0, HOLO_POS.z);
+  scene.add(stand);
+  const metal = new THREE.MeshStandardMaterial({ color: 0x37474f, metalness: 0.75, roughness: 0.3 });
+  const sMesh = (geo, mat, y) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    stand.add(m);
+    return m;
+  };
+  sMesh(new THREE.CylinderGeometry(1.5, 1.8, 0.5, 32), metal, 0.25);
+  sMesh(new THREE.CylinderGeometry(1.15, 1.35, 0.4, 32), new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.4 }), 0.7);
+  const lens = sMesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 32), GLOW(0x80d8ff, 2.4), 0.94);
+  const holoPad = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.85, 48), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   holoPad.rotation.x = -Math.PI / 2;
-  holoPad.position.set(SANTA_RNG.x, 0.07, SANTA_RNG.z + HOLO_FWD);
-  scene.add(holoPad);
-  const holoMat = new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  holoPad.position.y = 0.53;
+  stand.add(holoPad);
+  const cone = sMesh(new THREE.CylinderGeometry(1.7, 0.85, 4.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 3.25);
+  const hRings = [0x40c4ff, 0xff80ab].map((c, i) => {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1.75 + i * 0.15, 0.035, 6, 64), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    r.position.y = HOLO_Y;
+    stand.add(r);
+    return r;
+  });
+  const PN = 40;
+  const pPos = new Float32Array(PN * 3);
+  const pSeed = Array.from({ length: PN }, () => ({ a: Math.random() * Math.PI * 2, r: 0.4 + Math.random() * 1.2, p: Math.random() }));
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xb3e5fc, size: 0.09, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  parts.frustumCulled = false;
+  stand.add(parts);
+  addCollider(HOLO_POS.x, HOLO_POS.z, 1.7);
+  // 名牌（寵物名 + 稀有度）
+  const tagC = document.createElement('canvas');
+  tagC.width = 512;
+  tagC.height = 128;
+  const tagTex = new THREE.CanvasTexture(tagC);
+  tagTex.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthWrite: false }));
+  tag.scale.set(4, 1, 1);
+  tag.position.y = HOLO_Y + HOLO_H / 2 + 0.9;
+  stand.add(tag);
+  let tagKey = '';
+  function drawTag(name, rarity) {
+    const key = name + rarity;
+    if (key === tagKey) return;
+    tagKey = key;
+    const x = tagC.getContext('2d');
+    x.clearRect(0, 0, 512, 128);
+    x.fillStyle = 'rgba(8, 30, 60, 0.75)';
+    x.beginPath();
+    x.roundRect(16, 14, 480, 100, 24);
+    x.fill();
+    x.strokeStyle = rarityInfo(rarity).color;
+    x.lineWidth = 6;
+    x.stroke();
+    x.textAlign = 'center';
+    x.fillStyle = '#e1f5fe';
+    x.font = 'bold 44px Fredoka, Arial Rounded MT Bold, sans-serif';
+    x.fillText(name, 256, 62);
+    x.fillStyle = rarityInfo(rarity).color;
+    x.font = 'bold 28px Fredoka, Arial Rounded MT Bold, sans-serif';
+    x.fillText(`★ ${rarity.toUpperCase()} ★`, 256, 100);
+    tagTex.needsUpdate = true;
+  }
+  // 全息物料：掃描線（向上郁）+ 邊緣發光 + 閃
+  const holoMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x80d8ff) }, uAlpha: { value: 0.6 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; vN = normalize(normalMatrix * normal);
+        vec4 mv = viewMatrix * w; vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; uniform float uAlpha; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() { float scan = 0.55 + 0.45 * step(0.5, fract(vY * 9.0 - uTime * 1.6));
+        float rim = pow(1.0 - abs(dot(vN, vV)), 2.0);
+        float flick = 0.9 + 0.1 * sin(uTime * 40.0);
+        gl_FragColor = vec4(uColor * (0.6 + rim * 1.6), (0.25 + rim * 0.75) * scan * uAlpha * flick); }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const holoOpacity = { set value(v) { holoMat.uniforms.uAlpha.value = v; } };
   const holoCache = new Map();
   function petModel(name, holo) {
     const key = `${name}|${holo ? 'h' : 'r'}`;
@@ -228,6 +308,7 @@ export function createSantaRng(ctx) {
   }
   let shown = null;
   function showModel(name, holo) {
+    drawTag(holo && !rolling ? `🏆 Top prize: ${name}` : name, findAnimal(name)?.rarity || 'Common');
     const w = petModel(name, holo);
     if (shown && shown !== w) shown.visible = false;
     shown = w;
@@ -344,8 +425,21 @@ export function createSantaRng(ctx) {
       // 全息：平時 = 頭獎慢慢轉；出咗結果 = 真色轉圈（1.8 秒後變返）
       if (!rolling) {
         if (topPrize && (!shown || shown !== holoCache.get(`${topPrize}|h`))) showModel(topPrize, true);
-        holoMat.opacity = 0.42 + Math.sin(time * 7) * 0.08;
-      } else holoMat.opacity = 0.6 + Math.sin(time * 20) * 0.15;
+        holoOpacity.value = 0.85 + Math.sin(time * 7) * 0.08;
+      } else holoOpacity.value = 1.1 + Math.sin(time * 20) * 0.2;
+      holoMat.uniforms.uTime.value = time;
+      lens.material.emissiveIntensity = (rolling ? 3 : 2) + Math.sin(time * 6) * 0.5;
+      cone.material.opacity = (rolling ? 0.22 : 0.12) + Math.sin(time * 9) * 0.03;
+      hRings[0].rotation.set(Math.PI / 2 + Math.sin(time) * 0.3, time * (rolling ? 3 : 0.9), 0);
+      hRings[1].rotation.set(Math.PI / 2 - Math.sin(time * 0.8) * 0.3, -time * (rolling ? 3.5 : 1.1), 0);
+      for (let i = 0; i < PN; i++) {
+        const q = pSeed[i];
+        const k = (time * 0.35 + q.p) % 1;
+        pPos[i * 3] = Math.cos(q.a + time * 0.5) * q.r;
+        pPos[i * 3 + 1] = 0.9 + k * 5.2;
+        pPos[i * 3 + 2] = Math.sin(q.a + time * 0.5) * q.r;
+      }
+      pGeo.attributes.position.needsUpdate = true;
       holoRoot.rotation.y += dt * (rolling && !rolling.done ? 3 : 0.8);
       holoRoot.position.y = HOLO_Y + Math.sin(time * 1.6) * 0.15;
       holoPad.material.opacity = (rolling ? 0.9 : 0.55) + Math.sin(time * 5) * 0.15;

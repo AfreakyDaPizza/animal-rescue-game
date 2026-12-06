@@ -7,21 +7,23 @@
 //      條路（城市走廊）闊 CITY.halfW × 2；兩邊係大廈、店舖，入得去搜物資
 //      地圖分段（CHUNK 米一段），跑到邊起到邊（city.js）
 
-export const BUNKER_LOBBY = { x: 6000, z: 0, r: 46 };
+// 2026-12-06 小朋友（Issue #33）：「MAKE THE BUNKER SMALLER WITH A ROOF」→ 室內碉堡大堂（長方形，有天花）
+//   闊 halfW × 2（x），深 halfD × 2（z），天花高 ceil；r = 大約外圍半徑（舊版係 46 米圓形露天廣場）
+export const BUNKER_LOBBY = { x: 6000, z: 0, r: 30, halfW: 24, halfD: 22, ceil: 9.5 };
 export const BUNKER_NAME = '❄️ Snowy Bunker';
 export const inBunkerLobby = (x, z) => Math.hypot(x - BUNKER_LOBBY.x, z - BUNKER_LOBBY.z) < BUNKER_LOBBY.r + 30;
 
 // 大堂入面嘅位（相對 BUNKER_LOBBY，世界座標）
 const L = BUNKER_LOBBY;
-export const LOBBY_ARRIVE = { x: L.x, z: L.z + 30, rotY: 0 }; // 落車企喺南面，望住北面 3 個難度台
-export const LOBBY_TRAIN = { x: L.x, z: L.z + 38, trackX0: L.x - 60, trackX1: L.x + 60 }; // 🚂 返程月台（南面，路軌東西行）
-export const LOBBY_PADS = [ // 3 個難度台（北面一排）
-  { mode: 'easy', x: L.x - 16, z: L.z - 22 },
-  { mode: 'medium', x: L.x, z: L.z - 26 },
-  { mode: 'hard', x: L.x + 16, z: L.z - 22 },
+export const LOBBY_ARRIVE = { x: L.x, z: L.z + 7, rotY: 0 }; // 落車企喺南面，望住北面 3 個難度台
+export const LOBBY_TRAIN = { x: L.x, z: L.z + 13.5, trackX0: L.x - 34, trackX1: L.x + 34 }; // 🚂 返程月台（南面，路軌東西行，兩頭入隧道）
+export const LOBBY_PADS = [ // 3 個難度台（北面一排，後面係大閘）
+  { mode: 'easy', x: L.x - 12, z: L.z - 13 },
+  { mode: 'medium', x: L.x, z: L.z - 15 },
+  { mode: 'hard', x: L.x + 12, z: L.z - 13 },
 ];
-export const LOBBY_SHOP = { x: L.x - 26, z: L.z + 4 }; // 🧊 Frozen Shop（西面，面向 +x）
-export const LOBBY_CLASSES = { x: L.x + 26, z: L.z + 4 }; // 🎭 Class Stall（東面，面向 -x）
+export const LOBBY_SHOP = { x: L.x - 19, z: L.z + 1 }; // 🧊 Frozen Shop（西面，面向 +x）
+export const LOBBY_CLASSES = { x: L.x + 19, z: L.z + 1 }; // 🎭 Class Stall（東面，面向 -x）
 
 export const CITY = { x: 8000, z0: 0, halfW: 70 };
 export const CITY_NAME = '🏙️ Frozen City';
