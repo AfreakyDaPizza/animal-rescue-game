@@ -23,6 +23,9 @@ import { createSnowballFight } from './snowballFight.js';
 import { createTreeDecorator } from './treeDecorator.js';
 import { createSantaDriver } from './santaDriver.js';
 import { createTundraTame } from './tundraTame.js';
+import { giveChestReward } from './chests.js';
+import { renderHotbar } from './hud.js';
+import { MINI_PETS, MINI_PET_CHANCE, TAIGA_GOLEM_NEED } from './data/miniGamePets.js';
 
 export const MINI_ROTATE_MIN = 30;
 export const MINI_REROLL_COST = 100000;
@@ -32,7 +35,6 @@ export const MINI_REWARDS = [
   { canes: 50, petals: 12 },
   { canes: 25, petals: 6 }, // 其他
 ];
-export const MINI_PET_CHANCE = 0.001; // 0.1%
 const ACT = 5;
 const PI = Math.PI;
 const SLOT_MS = MINI_ROTATE_MIN * 60 * 1000;
@@ -95,7 +97,7 @@ export function createXmasGames(ctx) {
     createSnowballFight({ root: field, scene, camera, play, popup, field: F }),
     createTreeDecorator({ root: field, camera, play, popup, field: F }),
     createSantaDriver({ root: field, camera, play, popup, field: F, place: (x, z, rotY) => ctx.place?.(x, z, rotY) }),
-    createTundraTame({ root: field, camera, play, popup, field: F }),
+    createTundraTame({ root: field, camera, play, popup, field: F, onLegend: () => legendCaught() }),
   ];
   const showOnly = (g) => games.forEach((x) => x.show?.(x === g));
   const S = GATE;
@@ -135,6 +137,32 @@ export function createXmasGames(ctx) {
     const head = res.byDistance ? `🛷 ${res.score} m - prize level ${res.place}` : `🏅 #${res.place} of ${res.players}`;
     setTimeout(() => popup(`${head}! +${rw.canes} 🍭 Candy Canes${pet ? ` +${pet} 🌸 Petals` : ''}`), 300);
     if (res.place === 1) play('upgrade');
+    // 🐾 第一名：0.1% 機會攞呢個遊戲嘅寵物（Taiga Golem 唔係咁攞，要 100 隻 Legendary）
+    const mpet = MINI_PETS.find((p) => p.game === game.id && p.game !== 'tame');
+    if (res.place === 1 && mpet && (Math.random() < MINI_PET_CHANCE || forcePet)) {
+      forcePet = false;
+      givePet(mpet, `🎉 0.1% LUCK! You won a ${mpet.rarity.toUpperCase()} ${mpet.name}!`);
+    }
+  }
+  let forcePet = false;
+  function givePet(pet, text) {
+    giveChestReward({ name: pet.name, rarity: pet.rarity });
+    save();
+    renderHotbar();
+    play('magic');
+    setTimeout(() => announce(text), 1200);
+  }
+  // 🌲 Tundra Catch & Tame：套中 ⭐ Legendary 累積 TAIGA_GOLEM_NEED 隻 → Taiga Golem（一次）
+  function legendCaught() {
+    const g = gs();
+    g.legend = (g.legend || 0) + 1;
+    if (g.legend >= TAIGA_GOLEM_NEED && !g.taigaGolem) {
+      g.taigaGolem = true;
+      const pet = MINI_PETS.find((p) => p.game === 'tame');
+      givePet(pet, `🌲 ${TAIGA_GOLEM_NEED} LEGENDARIES CAUGHT! The ETERNAL TAIGA GOLEM wakes up and joins you!`);
+    }
+    save();
+    return g.legend;
   }
   function leave() {
     game.stop();
@@ -223,6 +251,6 @@ export function createXmasGames(ctx) {
         finish(res);
       }
     },
-    debug: { start: startGame, games, skip: (sec = 85) => game?.skip?.(sec) }, // game.xmasGames.debug.skip()
+    debug: { start: startGame, games, skip: (sec = 85) => game?.skip?.(sec), forcePet: () => (forcePet = true), legends: (n) => ((gs().legend = n - 1), legendCaught()) }, // game.xmasGames.debug.skip()
   };
 }

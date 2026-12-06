@@ -680,3 +680,7 @@ src/data/questions.js ← 野生動物問題
   - 🏁 終點獎 `RUN_REWARDS`（冰球 + 🍭 + 🌸 + Christmas Crate，Hard 30% Aurora Shard）；暈低 / 放棄 = 冰球留一半。
   - 📻 對講機教學（第一次詳細：背包清咗但 Hub 嘢唔會唔見）。
   - 測試：`game.bunker.start('easy')`、`.dist(900)`、`.god = true`、`.give('awm')`、`.ice(5000)`、`.win()`、`.die()`；`game.jolly.force = true`。
+### Issue #33 留言（2026-12-06）
+- 📣 AA 劇本加咗介紹新嘢嘅對白（300–388 秒、1525 秒）；尾段 1770 秒 🎬 `krampus` 短片（`src/krampusScene.js`，場景 `KRAMPUS_LAB` x 3300：科學家整雪怪 → 玻璃艙閃電 → 😈 Krampus 升起）。Krampus 樣跟小朋友張圖（`src/krampusModel.js`）。測試 `game.krampus()`。
+- 🐾 小遊戲寵物（`src/data/miniGamePets.js` 數值、`src/miniGamePets.js` 模型）：第一名 0.1%（`MINI_PET_CHANCE`）：Tree Decorator → 🎅 Decorator Santa、Santa Driver → 🦌 Reindeero and Santa、Snowball Fight → ❄️ Snowdilo（全部 Mythic，$25M–45M/秒）；Tundra Catch & Tame 累積套中 100 隻 ⭐ Legendary（金色動物）→ 🌲 Taiga Golem（Eternal，$50M–80M/秒，`state.xmasGames.legend`）。測試 `game.xmasGames.debug.forcePet()`、`.legends(100)`。
+- 今日（12/6）已經玩咗 AA 嘅存檔：控制面板 Admin Abuse → Reset 再 Start 先見到新對白同短片。

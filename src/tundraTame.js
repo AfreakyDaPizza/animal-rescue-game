@@ -41,7 +41,7 @@ const CSS = `
 body.mobile #tt-hud .throw { display: flex; }
 `;
 
-export function createTundraTame({ root, camera, play = () => {}, popup = () => {}, field }) {
+export function createTundraTame({ root, camera, play = () => {}, popup = () => {}, field, onLegend }) {
   const F = field;
   const css = document.createElement('style');
   css.textContent = CSS;
@@ -138,7 +138,10 @@ export function createTundraTame({ root, camera, play = () => {}, popup = () => 
     if (!st.demo) p.score += c.kind.pts;
     if (p.me) {
       play(c.kind.rare ? 'magic' : 'coin');
-      popup(`🪢 Caught a ${c.kind.name}! +${c.kind.pts}`);
+      if (c.kind.rare && !st.demo) {
+        const n = onLegend?.() || 0;
+        popup(`⭐ LEGENDARY ${c.kind.name}! +${c.kind.pts} (${Math.min(n, 100)}/100 for the 🌲 Taiga Golem)`);
+      } else popup(`🪢 Caught a ${c.kind.name}! +${c.kind.pts}`);
     }
   }
   function lasso() {
@@ -192,7 +195,7 @@ export function createTundraTame({ root, camera, play = () => {}, popup = () => 
     id: 'tame',
     name: 'Tundra Catch & Tame',
     emoji: '🤠',
-    how: `Click (or 🪢 LASSO) to throw your lasso at the snow animal in front of you! ⭐ golden ones = 3 points. Most points in ${TT_SECONDS} seconds wins.`,
+    how: `Click (or 🪢 LASSO) to throw your lasso at the snow animal in front of you! ⭐ golden ones are LEGENDARY (3 points) - catch 100 for the Taiga Golem! Most points in ${TT_SECONDS} seconds wins.`,
     arrive: { x: F.x - F.r + 4.5, z: F.z - 1.5, rotY: -PI / 2 },
     show(on) {
       group.visible = on;

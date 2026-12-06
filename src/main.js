@@ -126,6 +126,7 @@ import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic B
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
@@ -2275,6 +2276,7 @@ const yetiQuest = createYetiQuest({
     if (b) b.group.visible = !on;
   },
 });
+const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
   scene, camera, play, popup, announce,
@@ -2334,6 +2336,7 @@ const aa = createAdminAbuse({
     },
     present: (s) => aaWorld.spawnPickups('present', s),
     boss: Object.assign((s, { end }) => snowBoss.start(end), { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active }),
+    krampus: Object.assign((s, { resume }) => { if (!resume) krampusScene.play(); }, { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !xmasGames.active && !snowBoss.active }), // 😈 尾段短片
     tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
   },
@@ -2810,6 +2813,7 @@ if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questli
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
+if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)

@@ -144,7 +144,7 @@ export function hazardStripes() {
   return stripeTex;
 }
 
-function buildScientist() {
+export function buildScientist() {
   const g = new THREE.Group();
   const root = pivot(g, 0, 0, 0);
   const glowMat = () => new THREE.MeshStandardMaterial({ color: 0x76ff03, ...GLOW(TOXIC, 0.9) }); // 每塊發光板一份（會閃）

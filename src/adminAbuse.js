@@ -52,6 +52,13 @@ const AA_DEC_6 = [
   { at: 240, spawn: { name: 'BloodBloom', biome: FOREST } },
   { at: 241, say: 'WOAH! Get THAT BLOODBLOOM', dur: 4 },
   { at: 250, boost: { kind: 'size', x: 3 }, dur: 180 }, // 2 分鐘之後 3x 巨型
+  // 📣 Issue #33 小朋友：「make the admin abuse explain the new stuff aswell」
+  { at: 300, say: 'Have you seen the new CHRISTMAS SQUARE? Walk through the big gate on the east side of the Hub!', dur: 6 },
+  { at: 312, say: 'Try the SANTA RNG machine there - press E to roll, press I for the chances and upgrades!', dur: 6 },
+  { at: 336, say: "There's a HUGE MINI GAME ARENA in the Hub too - 4 games, a new one every 30 minutes!", dur: 6 },
+  { at: 348, say: 'Win 1st place for a tiny 0.1% chance at a SECRET mini game pet 👀', dur: 5 },
+  { at: 375, say: 'In the Winter Tundra, talk to ICROHE the ice traveller... he knows a secret about the waterfall 🤫', dur: 6 },
+  { at: 388, say: 'Free the YETI and a new Legendary animal, the HUMPYETI, will appear!', dur: 6 },
   // 🚂 Holly Train（430 秒）：Issue #33 小朋友話拆咗個火車小遊戲 → 刪咗
   { at: 430, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
   { at: 431, say: 'Yoooo NEW WEATHER!!!', dur: 4 },
@@ -78,6 +85,7 @@ const AA_DEC_6 = [
   { at: 1471, say: 'GUYS get that present.. Anyways let me give you a surprise...', dur: 5 },
   { at: 1480, act: 'superSanta', dur: 300, label: '🌸 Super Santa' },
   { at: 1510, spawn: { name: 'Christmas Bros', biome: SMUGGLERS } },
+  { at: 1525, say: 'Oh and the SEASON PASS board is right next to Santa at the start of the Christmas Square!', dur: 5 },
   { at: 1570, say: "Well AA's almost ending.. check the Christmas event area to see what I added!!!", dur: 5 },
   { at: 1620, say: 'Well guys enjoy the last bit of the event BYE!', dur: 5 },
   { at: 1620, boost: { kind: 'money', x: 5 }, dur: REST },
@@ -86,6 +94,8 @@ const AA_DEC_6 = [
   { at: 1700, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
   { at: 1720, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
   { at: 1740, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 10 } },
+  { at: 1762, say: "Wait... what's that noise?! Something is happening in a secret lab... 😨", dur: 5 },
+  { at: 1770, act: 'krampus', label: '🎬 A secret cutscene' }, // 😈 Issue #33：科學家整咗 Krampus
 ];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
