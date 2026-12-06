@@ -303,6 +303,9 @@ export function createXmasGames(ctx) {
           demoOn = current();
           showOnly(demoOn);
           demoOn.demo?.();
+          // 2026-12-06 小朋友：「the hell is this guy」→ 機械人一開始喺 (0,0,0)（Hub 北閘），要 update 先擺入場；
+          // 而 demo 淨係玩家近先 update → 即刻行一格擺好佢哋
+          demoOn.update?.(0.001, time);
         }
         if (demoOn && pos && Math.hypot(pos.x - F.x, pos.z - F.z) < 90) demoOn.update(dt, time);
         return;

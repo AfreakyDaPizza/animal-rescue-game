@@ -116,6 +116,9 @@ export function rollLoot(kind, { lucky = false, ammoFor = [], ammoMul = 1, lootM
   return out;
 }
 
+// 👀 視野（2026-12-06 Issue #33 小朋友：「add further fov」：72 → 85，睇得闊啲）
+const BUNKER_FOV = 85;
+
 export function createBunker(ctx) {
   const { mainCamera, controls, play, showLoading } = ctx;
   const popup = (t) => ctx.popup(t, { bunker: true });
@@ -126,7 +129,7 @@ export function createBunker(ctx) {
     where: 'off', // 'lobby' | 'run' | 'results'
     god: false,
     scene: new THREE.Scene(),
-    view: new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 600),
+    view: new THREE.PerspectiveCamera(BUNKER_FOV, window.innerWidth / window.innerHeight, 0.05, 600),
   };
   const scene = S.scene;
   const view = S.view;
@@ -668,6 +671,7 @@ export function createBunker(ctx) {
       city = createCity({ scene, mode, seed: Math.floor(Math.random() * 1e9) });
       mobs = createIceMonsters({ scene, play, boxesNear, raycastWorld, onShake: (k) => (R.shake = Math.max(R.shake || 0, k)) });
       mobs.onKill = onKill;
+      mobs.setArea?.({ x0: CITY.x - CITY.halfW, x1: CITY.x + CITY.halfW, zStart: CITY.z0, zEnd: finishZ(mode), mode }); // ♻️ 附近補怪
       city.onChunk = (chunk) => mobs.spawnForChunk(chunk, mode, Math.max(0, (CITY.z0 - chunk.z0) / 1000));
       city.update(CITY.z0, 0, 0);
     }, 2.4, { theme: 'winter', title: '🏙️ Frozen City', kicker: 'Survive and reach' });
@@ -1276,7 +1280,7 @@ export function createBunker(ctx) {
     }
     player.eye.copy(view.position);
     // FOV：瞄準 + 跑步
-    const fovT = 72 * (hand.fovMul || 1) * (fps.sprinting && !hand.aiming ? 1.08 : 1);
+    const fovT = BUNKER_FOV * (hand.fovMul || 1) * (fps.sprinting && !hand.aiming ? 1.08 : 1);
     view.fov += (fovT - view.fov) * Math.min(1, dt * 14);
     view.updateProjectionMatrix();
     controls.sensMul = hand.aiming ? Math.max(0.25, hand.fovMul || 1) : 1;
@@ -1510,7 +1514,7 @@ export function createBunker(ctx) {
     get city() { return city; },
     get scene() { return S.scene; },
     get mobs() { return mobs; },
-    hand, inv, fps, rollLoot,
+    hand, inv, fps, rollLoot, openShop, openClasses,
   };
   return S;
 }

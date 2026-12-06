@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { addSounds } from '../sound.js';
-import { GUNS, MELEES, gunStats } from '../data/bunkerGuns.js';
+import { GUNS, MELEES, gunStats, CAMERA_KICK } from '../data/bunkerGuns.js';
 import { ITEMS } from './items.js';
 import { buildGunModel, shellCasing, buildThrowable } from './gunModels.js';
 
@@ -546,7 +546,7 @@ export function createGunHand({ camera, scene, play = () => {} }) {
     }
     // ---- 後座力 ----
     const a = aimE();
-    const kick = s.recoil * lerp(1, 0.6, a);
+    const kick = s.recoil * (CAMERA_KICK[st.id] || 0) * lerp(1, 0.6, a); // 📷 淨係 CAMERA_KICK 入面嘅槍先彈鏡頭
     st.kickTarget.p += kick * rand(0.85, 1.15);
     st.kickTarget.y += kick * rand(-0.45, 0.45);
     st.heat = Math.min(1.6, st.heat + (s.pellets > 1 ? 0.6 : 0.18));

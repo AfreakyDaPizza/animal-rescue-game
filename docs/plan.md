@@ -694,3 +694,11 @@ src/data/questions.js ← 野生動物問題
 ### Issue #33 留言（2026-12-06 06:2x）
 - 📢 `AA_VERSION = 2`（`src/adminAbuse.js`）：今日玩咗舊版劇本嘅存檔（`state.aa.ver` 冇／細過）會自動再開一場新版（有介紹對白 + Krampus 短片）。
 - 🎮 小遊戲場大咗：`MINI_FIELD.r` 14 → 26；雪仗雪堡／雪球堆跟住散開 + 多 4 個雪堡；Catch & Tame 16 隻動物；Tree Decorator 樹喺 0.55r、地上最多 24 件；入場位離牆遠啲（第三身鏡頭唔會撞牆）。傳送門搬咗去 Hub (11, 50.5)（以前聖誕樹位）。
+
+### Issue #33 留言（2026-12-06 08:15–08:30）
+- 🧍「the hell is this guy」= 雪仗機械人（紅衫細路）企喺 (0,0,0)（Hub 北閘）：小遊戲 demo 淨係玩家近先 `update`，機械人未擺位。`xmasGames.js` 開 demo 即刻行一格擺入場。
+- 🔤 Frozen Shop 黑字：小朋友張相係舊版（未 reload）；新版（52b79f0）字已經係白色，Class Stall 都睇得清。
+- 😈 新 Mini-boss（`data/iceMonsters.js`、模型 `monsterModels.js` `FAM.krampus`／`FAM.mech`）：**KRAMPUS**（tier 3，Easy 都會出；衝、尖叫、掟雪球、叫 Evil Snowman）、**Festive Scientist Machine**（tier 4：Mutated Scientist 坐玻璃艙、聖誕燈、聖誕帽、拐杖糖大炮；三連發、震地、冰雹、冰地、叫雪人）；新普通怪 ⛄ **Evil Snowman**（tier 2，`FAM.snowman`）。共 43 種。
+- 🔫 後座力：淨係 `CAMERA_KICK`（`data/bunkerGuns.js`：Deagle、兩支散彈、Kar98k、AWM）先彈鏡頭，其他槍鏡頭唔郁（手上把槍仲有少少動畫）。
+- 👀 視野：`BUNKER_FOV` 72 → 85（`bunker.js`）。
+- ♻️ 冰怪：普通怪留咗喺後面 `RECYCLE_BEHIND` 55 米（或者 120 米外）就消失；附近 70 米唔夠一半最多隻數，每幾秒喺你前面／兩邊 30–48 米爬新嘅出嚟（`monsters.js` `updateRefill`，`mobs.setArea`）。

@@ -652,6 +652,167 @@ FAM.mutant = (d) => {
   return { g, r, hits: [{ y: 1.55, z: 0.1, r: 0.72 }, { y: 0.7, z: 0, r: 0.45 }, { y: 2.2, z: 0.6, r: d.twinHead ? 0.55 : 0.3, head: true }], height: 2.6 };
 };
 
+// 😈 KRAMPUS（2026-12-06 Issue #33 小朋友：「add more monsters like krampus himself or a festive scientist machine」）
+//   樣跟小朋友張圖（同 src/krampusModel.js 一樣）：紅色斗篷帽（白毛邊）、黑面 + 黃光嬲眼、兩粒薄荷糖角掛金鈴、
+//   紅袍（綠 + 金花紋、金雪花、紅蝴蝶結、啡皮帶）、金膊頭（紅寶石）、黑手套、拐杖糖間條腳、紅披風
+FAM.krampus = (d) => {
+  const g = new THREE.Group();
+  const red = monsterMat('dark', 0xc62828), red2 = monsterMat('dark', 0x8e1616), white = monsterMat('fur', 0xf5f5f5);
+  const black = monsterMat('dark', 0x151515), green = monsterMat('dark', 0x2e9e3e), brown = monsterMat('dark', 0x6d4c2f);
+  const gold = monsterMat('steel', 0xffc61a), gem = monsterMat('glow', 0xff1744), eye = monsterMat('glow', 0xffd600);
+  const r = { legs: [] };
+  for (const s of [-1, 1]) {
+    const leg = pivot(g, s * 0.3, 1.05, 0);
+    for (let i = 0; i < 4; i++) B(leg, i % 2 ? white : red, 0, -0.13 - i * 0.2, 0, 0.36, 0.2, 0.38); // 拐杖糖間條
+    B(leg, black, 0, -0.98, 0.07, 0.42, 0.16, 0.56); // 靴
+    r[s < 0 ? 'legL' : 'legR'] = leg;
+  }
+  const body = pivot(g, 0, 1.05, 0);
+  r.body = body;
+  B(body, red, 0, 0.62, 0, 1.0, 1.05, 0.62); // 袍
+  B(body, red2, 0, 0.05, 0.02, 1.08, 0.32, 0.66); // 袍腳
+  B(body, white, 0, -0.08, 0.02, 1.12, 0.1, 0.7); // 白毛邊
+  B(body, green, 0, 0.55, 0.315, 0.44, 0.9, 0.03); // 綠色前幅
+  for (const s of [-1, 1]) B(body, gold, s * 0.24, 0.55, 0.32, 0.05, 0.9, 0.03); // 金邊
+  for (let i = 0; i < 3; i++) B(body, gold, 0, 0.25 + i * 0.24, 0.335, 0.12, 0.12, 0.02, 0, 0, PI / 4); // 金雪花
+  B(body, brown, 0, 0.28, 0, 1.04, 0.12, 0.66); // 皮帶
+  B(body, gold, 0, 0.28, 0.335, 0.18, 0.14, 0.03);
+  B(body, red2, 0, 0.98, 0.34, 0.16, 0.12, 0.06); // 蝴蝶結
+  for (const s of [-1, 1]) B(body, red2, s * 0.14, 0.98, 0.34, 0.14, 0.18, 0.05, 0, 0, s * 0.5);
+  for (const s of [-1, 1]) {
+    B(body, gold, s * 0.6, 1.12, 0, 0.42, 0.18, 0.66); // 金膊頭
+    B(body, gem, s * 0.6, 1.12, 0.34, 0.1, 0.1, 0.03);
+  }
+  const cape = pivot(body, 0, 1.1, -0.34);
+  r.robe = null;
+  B(cape, red2, 0, -0.75, -0.04, 1.2, 1.6, 0.06);
+  B(cape, white, 0, -1.58, -0.04, 1.22, 0.12, 0.09);
+  r.tail = cape;
+  const head = pivot(body, 0, 1.2, 0);
+  r.head = head;
+  B(head, red, 0, 0.36, -0.06, 0.8, 0.8, 0.7); // 斗篷帽
+  B(head, red, 0, 0.82, -0.12, 0.5, 0.2, 0.5); // 帽頂
+  B(head, white, 0, 0.3, 0.29, 0.66, 0.62, 0.06); // 帽邊白毛
+  B(head, black, 0, 0.3, 0.3, 0.52, 0.5, 0.06); // 黑面
+  for (const s of [-1, 1]) B(head, eye, s * 0.12, 0.36, 0.34, 0.14, 0.07, 0.02, 0, 0, s * -0.35); // 嬲眼
+  B(head, black, 0, 0.16, 0.34, 0.26, 0.05, 0.02);
+  for (const s of [-1, 1]) {
+    // 🍬 薄荷糖角：一節節向外向上彎
+    let x = s * 0.24, y = 0.66, rz = -s * 0.5;
+    for (let i = 0; i < 6; i++) {
+      B(head, i % 2 ? white : red, x, y, -0.02, 0.24 - i * 0.022, 0.17, 0.24 - i * 0.022, 0, 0, rz);
+      x += s * (0.05 + i * 0.03);
+      y += 0.13 - i * 0.01;
+      rz -= s * 0.16;
+    }
+    P(head, ICO, gold, x + s * 0.02, y - 0.16, 0.02, 0.11, 0.11, 0.11); // 金鈴
+  }
+  for (const s of [-1, 1]) {
+    const arm = pivot(body, s * 0.66, 1.05, 0);
+    r[s < 0 ? 'armL' : 'armR'] = arm;
+    B(arm, red, 0, -0.32, 0, 0.3, 0.66, 0.32);
+    B(arm, gold, 0, -0.68, 0, 0.34, 0.1, 0.36);
+    B(arm, black, 0, -0.84, 0.02, 0.3, 0.26, 0.32); // 黑手套
+    P(arm, ICO, gold, 0, -0.98, 0.14, 0.06, 0.06, 0.06);
+  }
+  return { g, r, hits: [{ y: 1.6, z: 0, r: 0.55 }, { y: 0.75, z: 0, r: 0.4 }, { y: 2.6, z: 0.1, r: 0.36, head: true }], height: 3.6 };
+};
+
+// 🤖 FESTIVE SCIENTIST MACHINE：Mutated Scientist 坐喺玻璃駕駛艙，掛滿聖誕燈、戴聖誕帽，一隻手係拐杖糖大炮
+FAM.mech = (d) => {
+  const g = new THREE.Group();
+  const steel = monsterMat('steel', 0x6d7b86), dark = monsterMat('steel', 0x37434c), glass = monsterMat('crystal', 0x9be7ff);
+  const red = monsterMat('dark', 0xd32f2f), white = monsterMat('fur', 0xfafafa), skin = monsterMat('dark', 0x9ccc65), coat = monsterMat('fur', 0xeceff1);
+  const hair = monsterMat('fur', 0xe0e0e0), goggle = monsterMat('glow', 0x76ff03), hazard = monsterMat('dark', 0xffc107);
+  const lights = [0xff1744, 0x00e676, 0xffea00, 0x2979ff].map((c) => monsterMat('glow', c));
+  const r = { legs: [] };
+  for (const s of [-1, 1]) {
+    const leg = pivot(g, s * 0.62, 1.25, 0);
+    B(leg, dark, 0, -0.3, 0, 0.42, 0.6, 0.46);
+    B(leg, steel, 0, -0.8, 0.05, 0.5, 0.5, 0.56);
+    B(leg, dark, 0, -1.15, 0.14, 0.7, 0.2, 0.9); // 大腳板
+    for (let i = 0; i < 3; i++) B(leg, i % 2 ? dark : hazard, 0, -1.15, 0.6, 0.14 + 0.001 * i, 0.12, 0.02);
+    r[s < 0 ? 'legL' : 'legR'] = leg;
+  }
+  const body = pivot(g, 0, 1.25, 0);
+  r.body = body;
+  B(body, steel, 0, 0.55, 0, 1.7, 0.95, 1.2); // 機身
+  B(body, dark, 0, 0.05, 0, 1.4, 0.3, 1.0);
+  for (let i = 0; i < 5; i++) B(body, i % 2 ? dark : hazard, -0.6 + i * 0.3, 0.12, 0.505, 0.3, 0.16, 0.02); // 黃黑間條
+  // 🎄 聖誕燈：機身前面 + 兩邊一串
+  for (let i = 0; i < 9; i++) {
+    const x = -0.8 + i * 0.2;
+    const y = 0.95 - Math.sin((i / 8) * PI) * 0.18;
+    B(body, lights[i % 4], x, y, 0.61, 0.07, 0.1, 0.05);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) B(body, lights[(i + 1) % 4], s * 0.86, 0.3 + i * 0.16, -0.4 + i * 0.2, 0.05, 0.1, 0.07);
+  B(body, dark, 0, 0.6, -0.68, 0.5, 0.6, 0.2); // 背包
+  for (const s of [-1, 1]) {
+    B(body, dark, s * 0.2, 1.25, -0.7, 0.16, 0.7, 0.16); // 煙囪
+    B(body, goggle, s * 0.2, 1.62, -0.7, 0.12, 0.04, 0.12);
+  }
+  // 駕駛艙（頭）：玻璃 + 科學家
+  const head = pivot(body, 0, 1.05, 0.1);
+  r.head = head;
+  B(head, dark, 0, 0.02, 0, 0.9, 0.08, 0.8);
+  B(head, skin, 0, 0.3, 0, 0.3, 0.3, 0.28); // 科學家（變異綠面）
+  for (const s of [-1, 1]) B(head, goggle, s * 0.08, 0.34, 0.15, 0.09, 0.07, 0.02);
+  B(head, hair, 0, 0.5, -0.02, 0.38, 0.14, 0.34); // 白頭髮
+  for (const s of [-1, 1]) B(head, hair, s * 0.18, 0.42, -0.02, 0.1, 0.18, 0.3);
+  B(head, coat, 0, 0.1, 0, 0.42, 0.18, 0.3); // 白袍膊頭
+  B(head, glass, 0, 0.34, 0, 0.82, 0.62, 0.74); // 玻璃罩
+  // 🎅 聖誕帽（戴喺玻璃罩頂）
+  B(head, white, 0, 0.7, 0, 0.66, 0.12, 0.6);
+  P(head, CONE4, red, 0.04, 1.0, -0.04, 0.3, 0.55, 0.28, 0, 0, -0.35);
+  P(head, ICO, white, 0.22, 1.2, -0.04, 0.1, 0.1, 0.1);
+  for (const s of [-1, 1]) {
+    const arm = pivot(body, s * 1.0, 0.85, 0.05);
+    r[s < 0 ? 'armL' : 'armR'] = arm;
+    B(arm, dark, 0, 0, 0, 0.4, 0.4, 0.4);
+    if (s > 0) {
+      // 🍭 拐杖糖大炮
+      for (let i = 0; i < 6; i++) B(arm, i % 2 ? white : red, 0, -0.3 - i * 0.16, 0.05, 0.34, 0.16, 0.34);
+      B(arm, dark, 0, -1.3, 0.05, 0.24, 0.1, 0.24);
+      B(arm, goggle, 0, -1.36, 0.05, 0.14, 0.03, 0.14);
+    } else {
+      B(arm, steel, 0, -0.5, 0, 0.3, 0.7, 0.3);
+      for (const k of [-1, 1]) B(arm, dark, k * 0.12, -0.98, 0.06, 0.08, 0.3, 0.1, 0, 0, k * 0.3); // 鉗
+      for (let i = 0; i < 4; i++) B(arm, lights[i], 0.16, -0.25 - i * 0.16, 0.16, 0.06, 0.08, 0.06); // 燈串
+    }
+  }
+  return { g, r, hits: [{ y: 1.8, z: 0, r: 0.8 }, { y: 0.8, z: 0, r: 0.45 }, { y: 2.65, z: 0.1, r: 0.42, head: true }], height: 3.6 };
+};
+
+// ⛄ EVIL SNOWMAN：Scientist 起嘅邪惡雪人（紅眼、樹枝手、黑帽）—— Krampus 同 Scientist Machine 叫佢哋出嚟
+FAM.snowman = (d) => {
+  const g = new THREE.Group();
+  const snow = monsterMat('fur', 0xf4f8fc), shadow = monsterMat('fur', 0xd5e3ee), eye = monsterMat('glow', 0xff1744);
+  const coal = monsterMat('dark', 0x1a1a1a), carrot = monsterMat('dark', 0xef6c00), stick = monsterMat('dark', 0x5d4037);
+  const r = { legs: [] };
+  const body = pivot(g, 0, 0, 0);
+  r.body = body;
+  P(body, ICO, snow, 0, 0.5, 0, 0.6, 0.52, 0.6);
+  P(body, ICO, shadow, 0, 0.25, 0, 0.62, 0.3, 0.62);
+  P(body, ICO, snow, 0, 1.18, 0, 0.44, 0.4, 0.44);
+  for (let i = 0; i < 3; i++) B(body, coal, 0, 0.95 + i * 0.16, 0.42, 0.07, 0.07, 0.04);
+  const head = pivot(body, 0, 1.62, 0);
+  r.head = head;
+  P(head, ICO, snow, 0, 0.1, 0, 0.32, 0.3, 0.32);
+  for (const s of [-1, 1]) B(head, eye, s * 0.11, 0.17, 0.28, 0.08, 0.05, 0.03, 0, 0, s * -0.4);
+  P(head, CONE4, carrot, 0, 0.08, 0.38, 0.06, 0.24, 0.06, PI / 2, 0, 0);
+  for (let i = 0; i < 5; i++) B(head, coal, -0.12 + i * 0.06, -0.04 - Math.sin((i / 4) * PI) * -0.03, 0.29, 0.04, 0.04, 0.03);
+  B(head, coal, 0, 0.36, 0, 0.42, 0.04, 0.42); // 帽
+  B(head, coal, 0, 0.5, 0, 0.28, 0.28, 0.28);
+  B(head, eye, 0, 0.4, 0.145, 0.29, 0.05, 0.01);
+  for (const s of [-1, 1]) {
+    const arm = pivot(body, s * 0.4, 1.2, 0);
+    r[s < 0 ? 'armL' : 'armR'] = arm;
+    B(arm, stick, s * 0.25, -0.05, 0, 0.55, 0.06, 0.06, 0, 0, s * -0.5);
+    B(arm, stick, s * 0.48, 0.12, 0, 0.18, 0.05, 0.05, 0, 0, s * 0.6);
+  }
+  return { g, r, hits: [{ y: 0.5, z: 0, r: 0.55 }, { y: 1.18, z: 0, r: 0.42 }, { y: 1.72, z: 0, r: 0.3, head: true }], height: 2.2, float: true };
+};
+
 // ---------- 原型 cache + clone ----------
 const PROTOS = new Map();
 function collectRig(src, dst, srcRig) {

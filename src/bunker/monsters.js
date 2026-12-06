@@ -37,9 +37,19 @@ const SLEEP_DIST = 85; // 再遠就唔郁（慳 CPU）
 const HIDE_DIST = 170; // 再遠就收埋
 const AGGRO_DIST = 30;
 const LOSE_DIST = 110;
-const BEHIND_DESPAWN = 150; // 喺玩家後面（+z）幾遠就清走
-const FAR_DESPAWN = 260; // 離玩家幾遠就清走（要大過 SPAWN_AHEAD + 一段長，唔係啱出就俾人清走）
-const SPAWN_AHEAD = 160; // 前面段嘅冰怪：玩家行到幾近先放出嚟（霧 + HIDE_DIST 遮住，唔會見到佢彈出嚟）
+const BEHIND_DESPAWN = 150; // 喺玩家後面（+z）幾遠就清走（Boss 用呢個）
+const FAR_DESPAWN = 170; // 離玩家幾遠就清走（要大過 SPAWN_AHEAD + 一段長，唔係啱出就俾人清走）
+const SPAWN_AHEAD = 100; // 前面段嘅冰怪：玩家行到幾近先放出嚟（霧 + HIDE_DIST 遮住，唔會見到佢彈出嚟）
+// ♻️ 2026-12-06 Issue #33 小朋友：「monsters despawn when theyre too far and new ones appear nearby u」
+//   普通冰怪留咗喺後面 RECYCLE_BEHIND 米（或者離你 RECYCLE_FAR 米）就消失；
+//   附近（REFILL_NEAR 米內）唔夠 REFILL_SHARE × 最多隻數，就每 REFILL_EVERY 秒喺你附近（REFILL_MIN–MAX 米）由冰地爬一堆新嘅出嚟
+const RECYCLE_BEHIND = 55;
+const RECYCLE_FAR = 120;
+const REFILL_NEAR = 70;
+const REFILL_SHARE = 0.5;
+const REFILL_EVERY = [2.5, 4.5];
+const REFILL_MIN = 30;
+const REFILL_MAX = 48;
 const MAX_PROJ = 60;
 const PLAYER_R = 0.45;
 
@@ -394,7 +404,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       iceBalls: Math.max(1, Math.round(def.iceBalls * (1 + 0.3 * (lv - 1)))),
       boss: !!def.boss,
       size,
-      radius: (model.quad ? 0.55 : 0.45) * size * (def.family === 'golem' || def.family === 'yeti' ? 1.4 : 1),
+      radius: (model.quad ? 0.55 : 0.45) * size * (def.family === 'golem' || def.family === 'yeti' || def.family === 'mech' ? 1.4 : 1),
       height: model.height * size,
       pos: new THREE.Vector3(x, 0, z),
       home: new THREE.Vector3(x, 0, z),
@@ -525,6 +535,71 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       }
     }
     return out;
+  }
+
+  // ---------- ♻️ 喺玩家附近補怪（見檔頭 RECYCLE_／REFILL_） ----------
+  // bunker.js：mobs.setArea({ x0, x1, zStart, zEnd, mode })：街嘅闊度 + 起點／終點（終點 Safe Zone 附近唔出）
+  let area = null;
+  let refillT = 4;
+  function pickDef(mode, p, bossOk = false) {
+    const rules = MONSTER_MODE_RULES[mode] || MONSTER_MODE_RULES.easy;
+    const maxTier = Math.round(lerp(rules.tier0, rules.tier1, p));
+    const minTier = Math.max(1, maxTier - 2);
+    const pool = ICE_MONSTER_LIST.filter((d) => !d.boss && d.tier <= maxTier && d.tier >= minTier);
+    let total = 0;
+    const w = pool.map((d) => (total += d.weight * (d.tier === maxTier ? 1.3 : 1)));
+    const r = Math.random() * total;
+    return pool[w.findIndex((x) => r <= x)] || pool[pool.length - 1];
+  }
+  function spotFree(x, z) {
+    if (!area) return false;
+    if (x < area.x0 + 3 || x > area.x1 - 3) return false;
+    if (z > area.zStart - 15 || z < area.zEnd + 45) return false; // 起點同 Safe Zone 附近唔出
+    for (const b of boxesNear(x, z, 2)) {
+      if (b.y0 > 2.2 || b.y1 < 0.4) continue;
+      if (x > b.x0 - 1.2 && x < b.x1 + 1.2 && z > b.z0 - 1.2 && z < b.z1 + 1.2) return false;
+    }
+    return true;
+  }
+  function updateRefill(dt, player) {
+    if (!area || !player.alive) return;
+    refillT -= dt;
+    if (refillT > 0) return;
+    const rules = MONSTER_MODE_RULES[area.mode] || MONSTER_MODE_RULES.easy;
+    refillT = rand(REFILL_EVERY[0], REFILL_EVERY[1]) / Math.sqrt(Math.max(0.4, rules.density));
+    const P = player.pos;
+    let near = 0;
+    let alive = 0;
+    for (const m of list) {
+      if (m.dead || m.boss) continue;
+      alive++;
+      if (Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < REFILL_NEAR) near++;
+    }
+    const cap = maxActive();
+    if (alive >= cap || near >= Math.round(cap * REFILL_SHARE)) return;
+    // 位：前面（-z）同兩邊多啲，唔喺正後面
+    let x = 0, z = 0, ok = false;
+    for (let t = 0; t < 10 && !ok; t++) {
+      const a = rand(-1.9, 1.9); // 0 = 正前面
+      const r = rand(REFILL_MIN, REFILL_MAX);
+      x = P.x + Math.sin(a) * r;
+      z = P.z - Math.cos(a) * r;
+      ok = spotFree(x, z);
+    }
+    if (!ok) return;
+    const p = clamp((area.zStart - P.z) / Math.max(1, area.zStart - area.zEnd), 0, 1);
+    const def = pickDef(area.mode, p);
+    if (!def) return;
+    const level = lerp(rules.level0, rules.level1, p) + rand(-0.15, 0.25);
+    const n = Math.min(cap - alive, Math.round(rand(def.pack[0], def.pack[1] + 0.49)));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * PI * 2;
+      const rr = i ? rand(1.5, 3.5) : 0;
+      const sx = x + Math.cos(a) * rr, sz = z + Math.sin(a) * rr;
+      if (i && !spotFree(sx, sz)) continue;
+      const m = spawn(def.id, sx, sz, { level });
+      if (m) burst(m.pos.clone().setY(0.4), def.glow || 0x80deea, 8, 4, 0.45); // 由冰地爬出嚟
+    }
   }
 
   // ---------- 打／死 ----------
@@ -982,7 +1057,8 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       const d = Math.hypot(dx, dz);
       const dy = player.pos.y - m.pos.y;
       // 喺後面好遠 → 清走（city 都拆咗嗰段）
-      if (m.pos.z - pz > BEHIND_DESPAWN || d > FAR_DESPAWN) {
+      const recycle = !m.boss && (m.pos.z - pz > RECYCLE_BEHIND || (d > RECYCLE_FAR && !(pz - m.pos.z > 0 && d < FAR_DESPAWN)));
+      if (recycle || m.pos.z - pz > BEHIND_DESPAWN || d > FAR_DESPAWN) {
         kill(m, { silent: true });
         list.splice(i, 1);
         continue;
@@ -1164,6 +1240,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       if (beams[i].left <= 0) { root.remove(beams[i].mesh); beams.splice(i, 1); }
     }
     updatePending(pz); // 要喺清走後面／太遠嗰啲之後（唔係 MONSTER_MAX_ACTIVE 會俾舊怪佔住）
+    updateRefill(dt, player);
     updateProjs(dt, player);
     updateIcicles(dt, player);
     updateTeles(dt, time);
@@ -1175,6 +1252,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
     list.length = 0;
     pending.length = 0;
     lastPz = null;
+    refillT = 4;
     for (let i = projs.length - 1; i >= 0; i--) killProj(i);
     for (const t of [...teles]) endTele(t);
     for (const z of zones) root.remove(z.mesh);
@@ -1196,6 +1274,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
     damage,
     inRadius,
     onKill: null,
+    setArea(a) { area = a; refillT = 4; },
     burst, // bunker.js 都可以用：mobs.burst(pos, color, n, speed, size)
     get boss() {
       return bossRef && !bossRef.dead ? { name: bossRef.name, hp: Math.max(0, bossRef.hp), maxHp: bossRef.maxHp, monster: bossRef } : null;

@@ -25,6 +25,10 @@ export const AMMO_TYPES = {
   fuel: { name: 'Flame Fuel', emoji: '⛽', stack: 300, box: 60 },
 };
 
+// 📷 鏡頭後座力（2026-12-06 Issue #33 小朋友：「Dont add recoil to all guns」）
+//   淨係呢度有嘅槍先會「彈」個鏡頭（數字 = recoil 嘅幾多倍）；其他槍鏡頭唔郁，只係手上把槍有少少動畫
+export const CAMERA_KICK = { deagle: 0.5, pump: 0.5, doubleBarrel: 0.5, kar98k: 0.45, awm: 0.45 };
+
 export const GUNS = {
   // ---- 手槍 ----
   glock: { name: 'G17 Pistol', ammo: 'pistolAmmo', mag: 17, rpm: 420, auto: false, damage: 22, headMult: 2, spread: 0.022, adsSpread: 0.006, range: 70, reload: 1.4, reloadStyle: 'mag', zoom: 1.2, recoil: 0.028, adsTime: 0.14, rarity: 'Common', weight: 30, slots: ['scope', 'mag', 'muzzle'], sound: 'pistol', desc: 'Light, quick and reliable.' },
