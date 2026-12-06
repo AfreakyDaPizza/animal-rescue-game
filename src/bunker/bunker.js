@@ -142,8 +142,9 @@ export function createBunker(ctx) {
   // 城市燈（跟住玩家，影先清楚）
   const runHemi = new THREE.HemisphereLight(0xd6e6ff, 0x6b7f99, 1.05);
   const runSun = new THREE.DirectionalLight(0xfff1e0, 1.4);
-  runSun.castShadow = true;
-  runSun.shadow.mapSize.set(2048, 2048);
+  // ⚡ 2026-12-06「too laggy」：城市 mesh 冇 receiveShadow，影係白做（每格多畫一次 2048 影圖）→ 熄咗
+  runSun.castShadow = false;
+  runSun.shadow.mapSize.set(1024, 1024);
   Object.assign(runSun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 160 });
   runSun.shadow.bias = -0.0006;
   const runLights = new THREE.Group();
@@ -228,6 +229,7 @@ export function createBunker(ctx) {
   const touchBtn = { fire: false, aim: false };
   const gameKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'ControlLeft', 'KeyE', 'KeyF', 'KeyR', 'KeyQ', 'KeyG', 'KeyI', 'KeyP', 'KeyJ', 'KeyH', 'KeyB', 'KeyT', 'KeyM', 'KeyK', 'Tab', 'Backquote',
     'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   // capture：main.js 嘅快捷鍵（P、I、Q、Shift lock…）喺 Bunker 入面唔好做嘢
   window.addEventListener('keydown', (e) => {
     if (!S.active || panelOpen()) return;
@@ -235,8 +237,10 @@ export function createBunker(ctx) {
     e.stopImmediatePropagation();
     if (e.code === 'Tab') e.preventDefault();
     if (inv.isOpen) {
-      if (e.code === 'Tab' || e.code === 'Backquote' || (e.code === 'KeyE' && !e.repeat)) closeInv();
-      return; // 背包自己聽 R / F / 1–9
+      // 2026-12-06 Issue #33：唔使撳 ✕：E／Tab／`（同 Esc，inventoryUI 自己聽）再撳就閂；撳 WASD 行開都閂，即刻行得
+      const walk = MOVE_KEYS.has(e.code) && !e.repeat;
+      if (e.code === 'Tab' || e.code === 'Backquote' || (e.code === 'KeyE' && !e.repeat) || walk) closeInv();
+      if (!walk) return; // 背包自己聽 R / F / 1–9
     }
     if (!e.repeat) pressed.add(e.code);
     keys.add(e.code);
@@ -245,15 +249,46 @@ export function createBunker(ctx) {
     keys.delete(e.code);
     if (S.active && gameKeys.has(e.code)) e.stopImmediatePropagation();
   }, true);
+  // 2026-12-06 Issue #33「you cant rotate your camera in the 1 km zombie game」：
+  //   Bunker 入面 Shift = 跑（main.js 嘅 Shift Lock 收咗），所以喺 Hub 熄咗 Shift Lock（freeMode）或者滑鼠鎖唔見咗
+  //   （例如閂背包時鎖唔返）就冇辦法再鎖滑鼠 → 滑鼠轉唔到鏡頭、又射唔到。而家：撳畫面就鎖返；入大堂／開局都會鎖。
+  const grabMouse = () => {
+    if (controls.virtual || ctx.isMobile?.()) return;
+    controls.freeMode = false;
+    if (!controls.isLocked) controls.lock();
+  };
+  const onBunkerUi = (t) => !!t?.closest?.('button, input, a, #bk-radio, .bk-panel, #loading-screen, .bi-root');
   window.addEventListener('mousedown', (e) => {
     if (!S.active || inv.isOpen || panelOpen()) return;
-    if (!controls.isLocked && !controls.virtual) return;
+    if (!controls.isLocked && !controls.virtual) {
+      if (S.where === 'off' || controls.dragLook || onBunkerUi(e.target) || !document.getElementById('start')?.hidden) return;
+      e.stopImmediatePropagation();
+      grabMouse();
+      return;
+    }
     e.stopImmediatePropagation();
     if (e.button === 0) {
       mouseL = true;
       mouseLPressed = true;
     }
     if (e.button === 2) mouseR = true;
+  }, true);
+  // 卡機（城市好重，FPS 低）時 Chrome 會將幾下 mousemove 合埋一下：movementX 大過 MouseLook 嘅 MAX_MOUSE_JUMP（250）
+  //   就會當「假大跳」丟咗 → 轉唔到頭。呢度用 getCoalescedEvents() 拆返逐下（逐下細 = 真嘅郁），自己轉。
+  window.addEventListener('mousemove', (e) => {
+    if (!S.active || !controls.isLocked || controls.virtual || controls.skip > 0) return;
+    if (Math.abs(e.movementX) <= 250 && Math.abs(e.movementY) <= 250) return; // 正常：MouseLook 自己搞
+    const parts = e.getCoalescedEvents?.() || [];
+    if (parts.length < 2) return; // 真係得一下大跳 = Chrome 假嘢，MouseLook 會丟咗佢
+    let dx = 0;
+    let dy = 0;
+    for (const p of parts) {
+      if (Math.abs(p.movementX) > 250 || Math.abs(p.movementY) > 250) continue;
+      dx += p.movementX;
+      dy += p.movementY;
+    }
+    e.stopImmediatePropagation();
+    controls.look(dx, dy, 0.0022); // = player.js MOUSE_SENSITIVITY（look() 會乘 sensMul）
   }, true);
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) mouseL = false;
@@ -289,9 +324,11 @@ export function createBunker(ctx) {
   panel.hidden = true;
   document.body.appendChild(panel);
   const panelOpen = () => !panel.hidden;
-  function showPanel(html, onClick) {
-    panel.innerHTML = `<div class="card">${html}</div>`;
+  let panelWalkAway = false; // 商店／職業攤：撳 WASD（行開）都會閂
+  function showPanel(html, onClick, cardClass = '', { walkAway = false } = {}) {
+    panel.innerHTML = `<div class="card ${cardClass}">${html}</div>`;
     panel.hidden = false;
+    panelWalkAway = walkAway;
     ctx.quietUnlock?.();
     panel.onclick = (e) => {
       if (e.target === panel || e.target.closest('.close')) return closePanel();
@@ -302,35 +339,103 @@ export function createBunker(ctx) {
     if (panel.hidden) return;
     panel.hidden = true;
     play('click');
+    if (!ctx.isMobile?.()) controls.freeMode = false;
     ctx.relock?.();
     S.afterPanel?.();
     S.afterPanel = null;
   }
+  // 2026-12-06 Issue #33「you dont need to press x just close it without the x」：Esc／E／Tab 閂；商店／職業攤撳 WASD 行開都閂
   window.addEventListener('keydown', (e) => {
     if (!S.active || panel.hidden) return;
-    if (e.code === 'Escape' || e.code === 'KeyE') {
+    const walk = panelWalkAway && MOVE_KEYS.has(e.code) && !e.repeat;
+    if (e.code === 'Escape' || e.code === 'Tab' || (e.code === 'KeyE' && !e.repeat) || walk) {
       e.stopImmediatePropagation();
+      e.preventDefault();
       closePanel();
+      if (walk) keys.add(e.code); // 即刻行得
     }
   }, true);
   const money = () => `<span>❄️ ${short(state.iceBalls || 0)} Ice Balls</span><span>🍭 ${short(state.candyCanes || 0)} Candy Canes</span>`;
 
+  // 🧊 Frozen Shop（2026-12-06 Issue #33 小朋友：「the shop ui in the bunker is ugly」→ 重做：分頁、大卡、價錢膠囊、大掣）
+  const SHOP_TABS = [
+    { id: 'all', emoji: '✨', name: 'All' },
+    { id: 'gear', emoji: '💎', name: 'Shards', hint: 'Goes to 🎒 Inventory → Gears in the Hub' },
+    { id: 'crate', emoji: '🎁', name: 'Crates', hint: 'Opens right away!' },
+    { id: 'perk', emoji: '🎒', name: 'Run Supplies', hint: 'You start your NEXT run with these' },
+  ];
+  const SHOP_TAG = { gear: '💎 Shard', crate: '🎁 Opens now', perk: '🎒 Next run' };
+  let shopTab = 'all';
   function openShop() {
     const b = B();
     const draw = () => {
-      const items = FROZEN_SHOP.map((it) => {
+      const scroll = panel.querySelector('.card')?.scrollTop || 0;
+      const ice = state.iceBalls || 0;
+      const canes = state.candyCanes || 0;
+      const list = FROZEN_SHOP.filter((it) => shopTab === 'all' || it.kind === shopTab);
+      const tabs = SHOP_TABS.map((t) => {
+        const n = t.id === 'all' ? FROZEN_SHOP.length : FROZEN_SHOP.filter((it) => it.kind === t.id).length;
+        return n ? `<button class="fs-tab ${shopTab === t.id ? 'on' : ''}" data-tab="${t.id}">${t.emoji} ${t.name} <i>${n}</i></button>` : '';
+      }).join('');
+      const ready = FROZEN_SHOP.filter((it) => it.kind === 'perk' && b.perks[it.id]);
+      const readyBar = ready.length
+        ? `<div class="fs-ready"><b>🎒 Packed for your next run:</b>${ready.map((it) => `<span>${it.emoji} ${it.name} ×${b.perks[it.id]}</span>`).join('')}</div>`
+        : '';
+      const cards = list.map((it) => {
         const have = it.kind === 'perk' ? b.perks[it.id] || 0 : 0;
         const full = it.kind === 'perk' && have >= it.max;
-        const can = (state.iceBalls || 0) >= it.ice && (state.candyCanes || 0) >= it.canes && !full;
-        const price = [it.ice ? `❄️ ${it.ice}` : '', it.canes ? `🍭 ${it.canes}` : ''].filter(Boolean).join(' + ');
-        return `<div class="item"><div class="top"><span class="e">${it.emoji}</span>${it.name}</div><div class="d">${it.desc}</div>
-          ${it.kind === 'perk' ? `<div class="stats">Ready for next run: ${have}/${it.max}</div>` : ''}
-          <button data-buy="${it.id}" ${can ? '' : 'disabled'}>${full ? 'MAX' : price}</button></div>`;
+        const needIce = Math.max(0, it.ice - ice);
+        const needCanes = Math.max(0, (it.canes || 0) - canes);
+        const can = !needIce && !needCanes && !full;
+        const price = [
+          it.ice ? `<span class="fs-cost ${needIce ? 'short' : ''}">❄️ ${short(it.ice)}</span>` : '',
+          it.canes ? `<span class="fs-cost ${needCanes ? 'short' : ''}">🍭 ${short(it.canes)}</span>` : '',
+        ].join('');
+        const pips = it.kind === 'perk'
+          ? `<div class="fs-pips" title="Packed for next run">${Array.from({ length: it.max }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}<span>${have}/${it.max} packed</span></div>`
+          : '';
+        const isNew = /^NEW!/.test(it.desc);
+        const desc = it.desc.replace(/^NEW!\s*/, '');
+        const btn = full
+          ? '<button class="fs-buy done" disabled>✔ Fully packed</button>'
+          : can
+            ? `<button class="fs-buy" data-buy="${it.id}">BUY</button>`
+            : `<button class="fs-buy" disabled>Need ${[needIce ? `❄️ ${short(needIce)}` : '', needCanes ? `🍭 ${short(needCanes)}` : ''].filter(Boolean).join(' + ')} more</button>`;
+        return `<div class="fs-card k-${it.kind} ${can ? 'can' : ''} ${full ? 'full' : ''}" data-id="${it.id}">
+          ${isNew ? '<span class="fs-new">NEW!</span>' : ''}
+          <div class="fs-icon"><span>${it.emoji}</span></div>
+          <div class="fs-name">${it.name}</div>
+          <div class="fs-tag">${SHOP_TAG[it.kind] || ''}</div>
+          <div class="fs-desc">${desc}</div>
+          ${pips}
+          <div class="fs-price">${price}</div>
+          ${btn}
+        </div>`;
       }).join('');
-      showPanel(`<button class="close">✕</button><h2>🧊 Frozen Shop</h2><div class="sub">${money()}</div><div class="grid">${items}</div>`, (e) => {
+      const hint = SHOP_TABS.find((t) => t.id === shopTab)?.hint;
+      showPanel(`<div class="fs-head">
+          <div class="fs-title"><h2>🧊 Frozen Shop</h2><div class="fs-sub">Spend the Ice Balls you get from ice monsters!</div></div>
+          <div class="fs-wallet"><span class="fs-coin ice">❄️ <b>${short(ice)}</b><small>Ice Balls</small></span><span class="fs-coin cane">🍭 <b>${short(canes)}</b><small>Candy Canes</small></span></div>
+          <button class="close" aria-label="Close">✕</button>
+        </div>
+        <div class="fs-tabs">${tabs}</div>
+        ${hint ? `<div class="fs-hint">${hint}</div>` : ''}
+        ${readyBar}
+        <div class="fs-grid">${cards}</div>`, (e) => {
+        const tab = e.target.closest('[data-tab]')?.dataset.tab;
+        if (tab && tab !== shopTab) {
+          shopTab = tab;
+          play('click');
+          return draw();
+        }
         const id = e.target.closest('[data-buy]')?.dataset.buy;
-        if (id) buy(id) && draw();
-      });
+        if (id && buy(id)) {
+          draw();
+          panel.querySelector(`.fs-card[data-id="${id}"]`)?.classList.add('bought');
+        }
+      }, 'fs-shop', { walkAway: true });
+      const c = panel.querySelector('.card');
+      if (c) c.scrollTop = scroll;
     };
     draw();
   }
@@ -405,7 +510,7 @@ export function createBunker(ctx) {
           save();
           draw();
         }
-      });
+      }, '', { walkAway: true });
     };
     draw();
   }
@@ -443,6 +548,16 @@ export function createBunker(ctx) {
     lucky: false, bestZ: 0,
   };
   const cls = () => BUNKER_CLASSES[B().cls] || BUNKER_CLASSES.starter;
+  // ⚡ 手機或者畫質揀咗「低／最低」（G 掣，main.js 存喺 localStorage）
+  const lowQuality = () => {
+    if (ctx.isMobile?.()) return true;
+    try {
+      const q = localStorage.getItem('animal-rescue-quality');
+      return q !== null && +q <= 1;
+    } catch {
+      return false;
+    }
+  };
 
   // 撞嘢：城市 / 大堂 + 自己起嘅牆
   const boxesNear = (x, z, r) => {
@@ -497,6 +612,7 @@ export function createBunker(ctx) {
     S.active = true;
     document.body.classList.add('in-bunker', 'in-rodeo');
     toLobby();
+    grabMouse(); // Hub 熄咗 Shift Lock 都要鎖返滑鼠（Bunker 入面 Shift = 跑）
     play('whistle');
     if (!B().visited) {
       B().visited = true;
@@ -515,6 +631,8 @@ export function createBunker(ctx) {
     scene.background.setHex(atm.color);
     scene.fog.near = atm.near;
     scene.fog.far = atm.far;
+    view.far = 600;
+    view.updateProjectionMatrix();
     fps.place(LOBBY_ARRIVE.x, 0, LOBBY_ARRIVE.z);
     mainCamera.rotation.set(0, LOBBY_ARRIVE.rotY, 0, 'YXZ');
     hand.equip(null);
@@ -565,12 +683,20 @@ export function createBunker(ctx) {
         }
       }
     }
+    // 🎚️ 難度（shape.js RUN_MODES）：Easy 開局多啲彈、繃帶、食物
+    const rm = RUN_MODES[mode];
+    start.push(...(rm.startBonus || []).map((s) => ({ ...s })));
+    if (rm.ammoMags) {
+      const gun = start.find((s) => GUNS[s.id]);
+      if (gun) start.push({ id: GUNS[gun.id].ammo, n: GUNS[gun.id].mag * rm.ammoMags });
+    }
     R.lucky = !!b.perks.luckyCharm;
     b.perks = {};
     for (const s of start) if (GUNS[s.id] && s.ammo == null) s.ammo = GUNS[s.id].mag;
     inv.reset(start);
     inv.select(0);
-    Object.assign(R, { hp: c.hp, maxHp: c.hp, food: 100, iceBalls: 0, kills: 0, souls: 0, cd: 0, regenLeft: 0, slowT: 0, slowMul: 1, hurtT: 0, invuln: 2, use: null, buff: {}, startedAt: performance.now(), bestZ: CITY.z0 });
+    const hp0 = c.hp + (RUN_MODES[mode].hpBonus || 0);
+    Object.assign(R, { hp: hp0, maxHp: hp0, food: 100, iceBalls: 0, kills: 0, souls: 0, cd: 0, regenLeft: 0, slowT: 0, slowMul: 1, hurtT: 0, invuln: 2, use: null, buff: {}, startedAt: performance.now(), bestZ: CITY.z0 });
     clearRunStuff();
     S.where = 'run';
     player.alive = true;
@@ -578,11 +704,17 @@ export function createBunker(ctx) {
     const atm = city.atmosphere || {};
     scene.fog.color.setHex(atm.fog ?? SKY.getHex());
     scene.background.setHex(atm.sky ?? atm.fog ?? SKY.getHex());
+    // ⚡ 效能（Issue #33「too laggy」）：霧收近啲 + 鏡頭 far 跟霧（霧外面嘅段、冰怪唔使畫）；手機／低畫質再近啲
+    const low = lowQuality();
     scene.fog.near = atm.near ?? 35;
-    scene.fog.far = atm.far ?? 175;
+    scene.fog.far = Math.min(atm.far ?? 175, low ? 140 : 190);
+    view.far = scene.fog.far + 10;
+    view.updateProjectionMatrix();
+    mobs.hideDist = low ? 95 : 140;
     const sp = city.start || { x: CITY.x, z: CITY.z0 + 8 };
     fps.place(sp.x, sp.y || 0, sp.z);
     mainCamera.rotation.set(0, sp.rotY || 0, 0, 'YXZ');
+    grabMouse();
     inv.showHotbar(true);
     equipSelected(true);
     H.giveup.hidden = false;
@@ -700,19 +832,29 @@ export function createBunker(ctx) {
   }
 
   // ---------- 背包 ----------
+  let invAt = null; // 開箱嗰陣企喺邊（行開／俾怪撞開 > INV_WALK_AWAY 米就自動閂）
+  const INV_WALK_AWAY = 3;
   function openInv(chest) {
     if (S.where !== 'run') return;
     ctx.quietUnlock?.();
     inv.open(chest);
+    invAt = chest ? { x: fps.pos.x, z: fps.pos.z } : null;
     hand.equip(null);
   }
-  function closeInv() {
-    inv.close();
-  }
-  inv.onClose = () => {
+  // 2026-12-06 Issue #33「you cant rotate your camera」：以前用 E／Tab 閂背包淨係 inv.close()，冇叫 onClose →
+  //   滑鼠鎖冇鎖返、又冇「Click to play」畫面 → 成局轉唔到鏡頭、射唔到。而家點樣閂都會鎖返滑鼠。
+  function afterInvClose() {
+    invAt = null;
+    controls.freeMode = false;
     ctx.relock?.();
     equipSelected(true);
-  };
+  }
+  function closeInv() {
+    if (!inv.isOpen) return;
+    inv.close();
+    afterInvClose();
+  }
+  inv.onClose = afterInvClose; // ✕／Esc（inventoryUI 自己閂咗先叫）
   inv.onSelect = () => equipSelected();
   inv.onChange = () => equipSelected();
   inv.onUse = (i) => {
@@ -1153,9 +1295,13 @@ export function createBunker(ctx) {
     snowGeo.attributes.position.needsUpdate = true;
 
     // 互動
+    if (inv.isOpen && invAt && Math.hypot(fps.pos.x - invAt.x, fps.pos.z - invAt.z) > INV_WALK_AWAY) closeInv(); // 行開／撞開咗：閂箱
     const it = frozen || inv.isOpen ? null : interaction();
-    H.prompt.hidden = !it;
+    // 滑鼠冇鎖住（電腦）：話佢知撳一下畫面就轉得頭
+    const needClick = !it && !frozen && !inv.isOpen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    H.prompt.hidden = !it && !needClick;
     if (it) H.prompt.innerHTML = it.prompt;
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
     if (pressed.has('KeyE') && it?.action && !frozen) {
       if (!H.radio.hidden && S.where === 'run' && !it) radioNext();
       else it.action();
@@ -1276,7 +1422,7 @@ export function createBunker(ctx) {
     R.slowT = Math.max(0, R.slowT - dt);
     if (R.slowT <= 0) R.slowMul = 1;
     // 肚餓（跑步餓快啲）；0 = 慢慢扣血
-    R.food = Math.max(0, R.food - dt * HUNGER_DRAIN * (fps.sprinting ? 1.8 : 1) * (c.hungerMul || 1));
+    R.food = Math.max(0, R.food - dt * HUNGER_DRAIN * (fps.sprinting ? 1.8 : 1) * (c.hungerMul || 1) * (RUN_MODES[R.mode].hungerMul ?? 1));
     if (R.food <= 0) player.hurt(STARVE_DAMAGE * dt, { kind: 'hunger' }), (R.hurtT = Math.max(R.hurtT, 0.15));
     // 回血：淨係 Healer（同 Warm Tea）
     if (c.regen && R.food > 20) R.hp = Math.min(R.maxHp, R.hp + c.regen * dt);
@@ -1362,6 +1508,7 @@ export function createBunker(ctx) {
     die: () => die('test'),
     get R() { return R; },
     get city() { return city; },
+    get scene() { return S.scene; },
     get mobs() { return mobs; },
     hand, inv, fps, rollLoot,
   };

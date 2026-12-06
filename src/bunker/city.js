@@ -34,7 +34,7 @@ const FRONT = 17; // 大廈前面（離中線）
 const FH = 4; // 一層幾高
 const T = 0.35; // 牆厚
 const PI = Math.PI;
-const AHEAD = 6; // 前面起幾多段
+const AHEAD = 4; // 前面起幾多段（2026-12-06「too laggy」：6 → 4；霧 + 鏡頭 far 大約 200 米，再遠都睇唔到）
 const BEHIND = 2; // 後面留幾多段
 
 // ---------------- 📦 物資箱模型 ----------------

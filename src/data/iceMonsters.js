@@ -80,9 +80,16 @@ export const ICE_MONSTER_LIST = [
 export const ICE_MONSTERS = Object.fromEntries(ICE_MONSTER_LIST.map((m) => [m.id, m]));
 
 // 每個難度：一開始最高 tier、去到終點最高 tier、level（血／傷害）由幾多去到幾多
+// 2026-12-06 Issue #33 小朋友：「bunker games too lagyy + kinda too hard」→ 易啲（尤其 Easy），Hard 照樣難。
+//   🎚️ 想調難度就改呢度（冰怪）同 src/bunker/shape.js 嘅 RUN_MODES（玩家血、肚餓、開局多送啲嘢）
+//   density：每個出怪位有幾大機會出（以前 easy 0.55 / medium 0.8 / hard 1.0）
+//   maxActive：同一時間最多幾多隻（Boss 唔計；以前全部 40）→ 少啲 = 易啲 + 冇咁卡
+//   damageMul：冰怪打你 × 幾多；hpMul：冰怪血 × 幾多
+//   attackRate：冰怪出招快慢（1 = 原本；0.75 = 每招之間等耐 33%）
+//   aggroMul：幾遠會見到你（以前全部 30 米 × 1）
 export const MONSTER_MODE_RULES = {
-  easy: { tier0: 1, tier1: 3, boss: [3], level0: 1, level1: 2.2, density: 0.55 },
-  medium: { tier0: 2, tier1: 4, boss: [3, 4], level0: 1.2, level1: 3.2, density: 0.8 },
-  hard: { tier0: 2, tier1: 5, boss: [3, 4, 5], level0: 1.5, level1: 4.6, density: 1.0 },
+  easy: { tier0: 1, tier1: 3, boss: [3], level0: 1, level1: 1.9, density: 0.4, maxActive: 22, damageMul: 0.6, hpMul: 0.85, attackRate: 0.7, aggroMul: 0.75 },
+  medium: { tier0: 2, tier1: 4, boss: [3, 4], level0: 1.1, level1: 2.9, density: 0.65, maxActive: 30, damageMul: 0.8, hpMul: 0.95, attackRate: 0.85, aggroMul: 0.9 },
+  hard: { tier0: 2, tier1: 5, boss: [3, 4, 5], level0: 1.5, level1: 4.6, density: 0.9, maxActive: 36, damageMul: 1.0, hpMul: 1.0, attackRate: 1.0, aggroMul: 1.0 },
 };
-export const MONSTER_MAX_ACTIVE = 40; // 同一時間最多幾多隻（Boss 唔計）
+export const MONSTER_MAX_ACTIVE = 40; // 冇講 maxActive 嘅難度用呢個（Boss 唔計）

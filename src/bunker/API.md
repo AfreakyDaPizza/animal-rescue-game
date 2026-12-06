@@ -34,7 +34,8 @@ city.dispose()
 import { createIceMonsters, ICE_MONSTERS } from './monsters.js';
 const mobs = createIceMonsters({ scene, play, boxesNear, raycastWorld });
 mobs.spawn(typeId, x, z, { level })      → monster
-mobs.spawnForChunk(chunk, mode, distanceKm)  // 揀邊啲冰怪（越遠越勁），佢自己 spawn
+mobs.spawnForChunk(chunk, mode, distanceKm)  // 揀邊啲冰怪（越遠越勁），佢自己 spawn；段太遠（> SPAWN_AHEAD 160 米）先排隊，玩家行近先出
+mobs.hideDist = 140                          // 幾遠就收埋（bunker.js 跟畫質設）；難度數值喺 data/iceMonsters.js MONSTER_MODE_RULES
 mobs.update(dt, time, player)
 //   player = { pos(Vector3 腳), eye(Vector3), alive, hurt(amount, { from, kind }), slow(seconds, mult), stealth: 0..1 }
 mobs.raycast(origin, dir, max) → { monster, dist, point, head: bool } | null

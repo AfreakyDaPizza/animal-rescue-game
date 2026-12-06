@@ -28,10 +28,13 @@ export const LOBBY_CLASSES = { x: L.x + 19, z: L.z + 1 }; // 🎭 Class Stall（
 export const CITY = { x: 8000, z0: 0, halfW: 70 };
 export const CITY_NAME = '🏙️ Frozen City';
 export const CHUNK = 60; // 一段幾長（米）
+// 🎚️ 2026-12-06 Issue #33「kinda too hard」：玩家嗰邊嘅難度喺度調（冰怪嗰邊喺 src/data/iceMonsters.js 嘅 MONSTER_MODE_RULES）
+//   hpBonus：開局多幾多血（加落職業血度）；hungerMul：肚餓快慢（1 = 原本，0.6 = 慢 40%）
+//   ammoMags：開局槍多送幾多個彈匣；startBonus：開局多送嘅嘢（id 見 src/bunker/items.js）
 export const RUN_MODES = {
-  easy: { km: 1, name: 'Easy', emoji: '🟢', color: '#43a047', monsterMul: 1, levelMul: 1 },
-  medium: { km: 5, name: 'Medium', emoji: '🟡', color: '#fbc02d', monsterMul: 1.5, levelMul: 1.6 },
-  hard: { km: 10, name: 'Hard', emoji: '🔴', color: '#e53935', monsterMul: 2.2, levelMul: 2.4 },
+  easy: { km: 1, name: 'Easy', emoji: '🟢', color: '#43a047', monsterMul: 1, levelMul: 1, hpBonus: 40, hungerMul: 0.6, ammoMags: 3, startBonus: [{ id: 'bandage', n: 3 }, { id: 'medkit', n: 1 }, { id: 'beans', n: 2 }] },
+  medium: { km: 5, name: 'Medium', emoji: '🟡', color: '#fbc02d', monsterMul: 1.5, levelMul: 1.6, hpBonus: 20, hungerMul: 0.8, ammoMags: 2, startBonus: [{ id: 'bandage', n: 2 }, { id: 'beans', n: 1 }] },
+  hard: { km: 10, name: 'Hard', emoji: '🔴', color: '#e53935', monsterMul: 2.2, levelMul: 2.4, hpBonus: 0, hungerMul: 1, ammoMags: 0, startBonus: [] },
 };
 export const RUN_MODE_ORDER = ['easy', 'medium', 'hard'];
 export const finishZ = (mode) => CITY.z0 - RUN_MODES[mode].km * 1000;

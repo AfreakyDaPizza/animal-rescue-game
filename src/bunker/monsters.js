@@ -38,6 +38,8 @@ const HIDE_DIST = 170; // 再遠就收埋
 const AGGRO_DIST = 30;
 const LOSE_DIST = 110;
 const BEHIND_DESPAWN = 150; // 喺玩家後面（+z）幾遠就清走
+const FAR_DESPAWN = 260; // 離玩家幾遠就清走（要大過 SPAWN_AHEAD + 一段長，唔係啱出就俾人清走）
+const SPAWN_AHEAD = 160; // 前面段嘅冰怪：玩家行到幾近先放出嚟（霧 + HIDE_DIST 遮住，唔會見到佢彈出嚟）
 const MAX_PROJ = 60;
 const PLAYER_R = 0.45;
 
@@ -385,9 +387,9 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       def,
       name: def.name,
       level: lv,
-      maxHp: Math.round(def.hp * (1 + 0.35 * (lv - 1))),
+      maxHp: Math.round(def.hp * (1 + 0.35 * (lv - 1)) * (modeRules.hpMul ?? 1)),
       hp: 0,
-      dmg: Math.round(def.damage * (1 + 0.2 * (lv - 1))),
+      dmg: Math.max(1, Math.round(def.damage * (1 + 0.2 * (lv - 1)) * (modeRules.damageMul ?? 1))),
       speed: def.speed,
       iceBalls: Math.max(1, Math.round(def.iceBalls * (1 + 0.3 * (lv - 1)))),
       boss: !!def.boss,
@@ -446,7 +448,37 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
   }
 
   // 由 chunk 揀冰怪（越遠越勁）
+  // 2026-12-06 Issue #33「when you go further theres no monsters spawning」：city.js 喺前面 6 段（360 米外）先起新段，
+  //   以前即刻 spawn → 下一格 update 見佢哋 > 260 米就當「太遠」清走晒 → 頭 4 段之後冇怪。
+  //   而家：段太遠就排隊（pending），玩家行到 SPAWN_AHEAD 米內先放出嚟。
+  const pending = [];
+  let lastPz = null;
+  // 🎚️ 難度（data/iceMonsters.js MONSTER_MODE_RULES）：spawnForChunk 嗰陣記低；spawn（連叫細佬）、出招、發現玩家都用
+  let modeRules = MONSTER_MODE_RULES.easy;
+  let hideDist = HIDE_DIST; // ⚡ bunker.js 跟畫質設（低畫質早啲收埋遠處冰怪，每隻 ~20 個 draw call）
+  const maxActive = () => modeRules.maxActive ?? MONSTER_MAX_ACTIVE;
+  const chunkAhead = (chunk, pz) => pz - Math.max(chunk.z0, chunk.z1); // 正數 = 喺玩家前面幾遠（-z 係前）
   function spawnForChunk(chunk, mode = 'easy', distanceKm = 0) {
+    modeRules = MONSTER_MODE_RULES[mode] || MONSTER_MODE_RULES.easy;
+    if (lastPz === null || chunkAhead(chunk, lastPz) > SPAWN_AHEAD) {
+      pending.push({ chunk, mode, distanceKm });
+      return [];
+    }
+    return spawnChunkNow(chunk, mode, distanceKm);
+  }
+  function updatePending(pz) {
+    lastPz = pz;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const p = pending[i];
+      const ahead = chunkAhead(p.chunk, pz);
+      if (pz - Math.min(p.chunk.z0, p.chunk.z1) < -BEHIND_DESPAWN) pending.splice(i, 1); // 成段喺後面好遠（例如傳送咗）：唔使出
+      else if (ahead <= SPAWN_AHEAD) {
+        pending.splice(i, 1);
+        spawnChunkNow(p.chunk, p.mode, p.distanceKm);
+      }
+    }
+  }
+  function spawnChunkNow(chunk, mode = 'easy', distanceKm = 0) {
     const rules = MONSTER_MODE_RULES[mode] || MONSTER_MODE_RULES.easy;
     const km = RUN_MODES[mode]?.km || 1;
     const p = clamp(distanceKm / km, 0, 1);
@@ -469,12 +501,12 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       return pool[pool.length - 1];
     };
     for (const s of chunk.spawns || []) {
-      if (alive >= MONSTER_MAX_ACTIVE) break;
+      if (alive >= maxActive()) break;
       if (Math.random() > rules.density) continue;
       const def = pick(s.tier);
       if (!def) continue;
       const n = Math.round(rand(def.pack[0], def.pack[1] + 0.49));
-      for (let i = 0; i < n && alive < MONSTER_MAX_ACTIVE; i++) {
+      for (let i = 0; i < n && alive < maxActive(); i++) {
         const a = Math.random() * PI * 2;
         const rr = i ? rand(1.5, 3.5) : 0;
         const m = spawn(def.id, s.x + Math.cos(a) * rr, s.z + Math.sin(a) * rr, { level: baseLevel + rand(-0.15, 0.25) });
@@ -864,7 +896,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
         if (hitTime(a.dur - 0.02) && m.def.summon) {
           const minions = list.filter((o) => !o.dead && o.summoner === m).length;
           const cap = m.boss ? 6 : 3;
-          const n = Math.min(2 + (m.boss ? 1 : 0), cap - minions, MONSTER_MAX_ACTIVE + 6 - list.filter((o) => !o.dead).length);
+          const n = Math.min(2 + (m.boss ? 1 : 0), cap - minions, maxActive() + 6 - list.filter((o) => !o.dead).length);
           for (let i = 0; i < n; i++) {
             const ang = m.yaw + (i - (n - 1) / 2) * 0.9;
             const s = spawn(m.def.summon, m.pos.x + Math.sin(ang) * 2.5 * m.size, m.pos.z + Math.cos(ang) * 2.5 * m.size, { level: Math.max(1, m.level - 0.5) });
@@ -950,13 +982,13 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       const d = Math.hypot(dx, dz);
       const dy = player.pos.y - m.pos.y;
       // 喺後面好遠 → 清走（city 都拆咗嗰段）
-      if (m.pos.z - pz > BEHIND_DESPAWN || d > 260) {
+      if (m.pos.z - pz > BEHIND_DESPAWN || d > FAR_DESPAWN) {
         kill(m, { silent: true });
         list.splice(i, 1);
         continue;
       }
       if (m.boss && d < bossD) { bossD = d; bossRef = m; }
-      m.obj.visible = d < HIDE_DIST;
+      m.obj.visible = d < hideDist;
       if (d > SLEEP_DIST && !m.aggro) continue; // 💤
 
       // 狀態：毒、冷卻
@@ -968,11 +1000,11 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
         if (m.poison.left <= 0) m.poison = null;
         if (m.hp <= 0) { kill(m); continue; }
       }
-      for (const k in m.cd) m.cd[k] -= dt;
+      for (const k in m.cd) m.cd[k] -= dt * (modeRules.attackRate ?? 1); // 🎚️ Easy 出招慢啲
 
       // 發現玩家
       const stealth = clamp(player.stealth || 0, 0, 1);
-      if (!m.aggro && player.alive && d < AGGRO_DIST * (m.boss ? 1.6 : 1) * (1 - 0.6 * stealth)) {
+      if (!m.aggro && player.alive && d < AGGRO_DIST * (modeRules.aggroMul ?? 1) * (m.boss ? 1.6 : 1) * (1 - 0.6 * stealth)) {
         m.aggro = true;
         if (m.boss || m.def.tier >= 4) sfx('iceRoar', m, player);
         else if (m.def.family === 'wolf') sfx('iceHowl', m, player);
@@ -1131,6 +1163,7 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
       beams[i].left -= dt;
       if (beams[i].left <= 0) { root.remove(beams[i].mesh); beams.splice(i, 1); }
     }
+    updatePending(pz); // 要喺清走後面／太遠嗰啲之後（唔係 MONSTER_MAX_ACTIVE 會俾舊怪佔住）
     updateProjs(dt, player);
     updateIcicles(dt, player);
     updateTeles(dt, time);
@@ -1140,6 +1173,8 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
   function clear() {
     for (const m of list) kill(m, { silent: true });
     list.length = 0;
+    pending.length = 0;
+    lastPz = null;
     for (let i = projs.length - 1; i >= 0; i--) killProj(i);
     for (const t of [...teles]) endTele(t);
     for (const z of zones) root.remove(z.mesh);
@@ -1168,6 +1203,8 @@ export function createIceMonsters({ scene, play = () => {}, boxesNear = () => []
     get count() {
       return list.filter((m) => !m.dead).length;
     },
+    get hideDist() { return hideDist; },
+    set hideDist(v) { hideDist = v; },
     clear,
     dispose() {
       clear();
