@@ -51,3 +51,12 @@ export const OCEAN = { x: 1000, z: -400 };
 export const DIVE_HOLE = { x: PIER.x0 - 4, z: PIER.z }; // 村入面冰面上嘅潛水洞（碼頭尾再出啲）
 export const DIVE_SPOT = { x: PIER.x0 + 1.2, z: PIER.z }; // 碼頭尾跳水台：撳 E 落水
 export const PIER_BACK = { x: PIER.x0 + 6.5, z: PIER.z, rotY: -Math.PI / 2 }; // 出水之後企喺碼頭尾（望住村 = +x）
+
+// 💥 第 3a 階段：同 Gunner 搵 Bunker（src/dimension/bunkerHunt/）—— 三個地方都擺喺好遠（互相睇唔到）
+export const VILLAGE_TRAIN = { x: STATION.x + 13, z: STATION.z - 5.1 }; // 🚂 村月台嘅 Holly Train 車頭（面向 +x）
+export const STATION_BOARD = { x: STATION.x, z: STATION.z - 1.2 }; // 喺月台邊撳 E 上車
+export const STATION_BACK = { x: STATION.x - 4, z: STATION.z + 0.2, rotY: Math.PI }; // 坐車返嚟：企喺月台（望住村 = +z）
+export const GROUNDS = { x: 3000, z: -400 }; // 🌲 Bunker Grounds 中心（本地 ±320 米）
+export const GROUNDS_STATION = { x: 0, z: 262 }; // 森林入面嘅月台（本地座標，南邊）
+export const RIDE = { x: -3000, z: 0 }; // 🚂 火車小遊戲（路軌向 -z，一段段循環）
+export const BUNKER_AT = { x: 6000, z: 0 }; // 💥 Bunker 入面（每次入去先起，出返嚟就拆）

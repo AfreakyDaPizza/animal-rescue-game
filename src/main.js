@@ -833,6 +833,7 @@ const dim = createKrampusDimension({
   hubScene: scene,
   hubView: () => (thirdPerson.zoom > 0 ? thirdPerson.view : camera), // 入場動畫由你而家睇緊嘅位置飛入漩渦
   hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 },
+  equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), // 🛒 Gunner's Shop 買皮膚即刻着
   goHome: () => {
     // 返嚟：企喺 Hub 傳送門前面 6.5 米，背住道門（望住 Hub 中心）
     const P = KRAMPUS_PORTAL;
@@ -853,7 +854,7 @@ const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secre
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
-  if (dim.active) return dim.where === 'lab' ? 'boss' : dim.where === 'dive' ? 'ocean' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地；🤿 潛水 = 海
+  if (dim.active) return dim.where === 'lab' || dim.where === 'bunker' ? 'boss' : dim.where === 'dive' ? 'ocean' : dim.where === 'train' ? 'christmas' : dim.where === 'grounds' ? 'forest' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地；🤿 潛水 = 海；💥 第 3a 階段：🚂 火車 = 聖誕歌、🌲 森林 = forest、Bunker 入面 = boss
   if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
@@ -1958,7 +1959,7 @@ async function onHazardHit(h) {
 // Boss 撞到你：唔使答問題，直接彈飛返 Hub（小朋友 2026-10-15）；抱住嘅動物走返去生態區
 // ---- Eclipse 日蝕 ----
 function startEclipseIntro() {
-  if (intro.active || movie.active) return; // 播緊其他片：淨係變天
+  if (intro.active || movie.active || dim.busy || bunker.active) return; // 播緊其他片／喺 Krampus' Dimension 或者 Snowy Bunker 入面：淨係變天（唔好搶鏡頭）
   player.controls.unlock();
   closePanel();
   // Issue #14：片段郁鏡頭 = 郁玩家（第一身鏡頭就係玩家位置）。以前播完冇擺返玩家，
@@ -2397,6 +2398,13 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     if (v === 'dive') { togglePanel('admin'); dim.dive(); }
     if (v === 'key') { dim.giveKey(); }
     if (v === 'resetDive') { dim.resetDive(); }
+    // 💥 第 3a 階段：Bunker Hunt
+    if (v === 'huntGear') { dim.hunt.gear(); }
+    if (v === 'huntLoot') { dim.hunt.loot(); }
+    if (v === 'huntBounty') { dim.hunt.bounty(); }
+    if (v === 'huntGo') { togglePanel('admin'); dim.hunt.go(); }
+    if (v === 'huntNear') { togglePanel('admin'); dim.hunt.nearest(); }
+    if (v === 'huntReset') { dim.hunt.reset(); }
   },
   dive: () => ({ ...(state.krampusDim || {}) }),
 };

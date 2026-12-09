@@ -4,6 +4,7 @@
 //   bunker finding youll have to find gunner besides the house」
 // 第 2 階段（潛水）：🤿 Rud 用 dive/rud.js，撳 E 傾偈 → Dive Shop；碼頭尾 DIVE_SPOT 撳 E 落水（dimension.js + dive/）
 // 第 1 階段：🌊 Rud（碼頭）、💥 Gunner（佢屋側邊）、🚂 Holly Train 月台、🌲 去 The Wilderness 嘅閘 = 全部「coming soon」；⬅ 返 Hub 傳送門
+// 第 3a 階段：💥 Gunner 短片 + 🚂 Holly Train 上車去 Bunker Grounds（dimension.js + bunkerHunt/），月台停住嘅火車喺 bunkerHunt/hunt.js 起
 // 樣：方塊雪屋（窗有暖光）、街燈、結冰噴水池廣場、松樹、圍欄、結冰嘅海 + 木碼頭、紅紫 Krampus 天空（kit.js krampusSky）
 //
 // const v = buildVillage(scene)
@@ -341,7 +342,7 @@ export function buildVillage(scene) {
   for (const x of [ST.x - 8, ST.x, ST.x + 8]) B.box('dark', x - 0.15, x + 0.15, 0.5, 4.2, ST.z + 1.6, ST.z + 1.9, 0x8b1e2e);
   B.box('roof', ST.x - 10, ST.x + 10, 4.2, 4.5, ST.z - 1.8, ST.z + 2.6, 0xffffff);
   B.box('glow', ST.x - 9.5, ST.x + 9.5, 4.1, 4.2, ST.z - 1.2, ST.z - 1.0, WARM);
-  const stSign = plainSign(6.4, 1.3, ['🚂 HOLLY TRAIN', 'Coming soon...'], { bg: '#3a0d14', border: '#ffd24d', color: '#fff3d0' });
+  const stSign = plainSign(6.4, 1.3, ['🚂 HOLLY TRAIN', 'To the Bunker Grounds!'], { bg: '#3a0d14', border: '#ffd24d', color: '#fff3d0' });
   stSign.position.set(ST.x, 3.3, ST.z + 1.55);
   stSign.rotation.y = PI;
   group.add(stSign);
@@ -436,7 +437,7 @@ export function buildVillage(scene) {
     ],
   });
   // NPC 頭頂嘅牌
-  for (const [n, text, color] of [[npcs[0], "🤿 Rud's Dive Shop", '#7fdcff'], [npcs[1], '💥 Bunker Hunt — coming soon', '#ffb35c']]) {
+  for (const [n, text, color] of [[npcs[0], "🤿 Rud's Dive Shop", '#7fdcff'], [npcs[1], '💥 Bunker Hunt', '#ffb35c']]) {
     const s = plainSign(3.6, 0.7, [text], { bg: '#10141f', border: color, glow: 1.4 });
     s.position.set(n.x, n.tagY || 3.35, n.z);
     group.add(s);
@@ -445,7 +446,7 @@ export function buildVillage(scene) {
 
   const spots = [
     { id: 'dive', x: DIVE_SPOT.x, z: DIVE_SPOT.z, r: 2.6, prompt: '🤿 Dive into the ice hole!', name: '🤿 Dive Hole', lines: [] }, // dimension.js 自己處理
-    { id: 'train', x: ST.x, z: ST.z, r: 6, prompt: '🚂 Holly Train', lines: ['🚂 The Holly Train is not running yet...', 'Soon it will take you to the snowy forest where the bunker is hidden! (Coming soon!)'], name: '🚂 Station Sign' },
+    { id: 'train', x: ST.x, z: ST.z, r: 6, prompt: '🚂 Holly Train', lines: [], name: '🚂 Holly Train' }, // dimension.js 自己處理（上車）
     { id: 'wild', x: 0, z: WZ + 2, r: 4.5, prompt: '🌲 The Wilderness', lines: ['🌲 The gate is locked tight. Something is howling out there...', 'The Wilderness opens soon! (Coming soon!)'], name: '🌲 Wilderness Gate' },
   ];
 

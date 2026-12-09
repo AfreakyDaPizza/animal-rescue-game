@@ -110,3 +110,49 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 
 測試（console，DEV）：`game.dim.dive()`、`game.dim.surface()`、`game.dim.rud()`（企喺 Rud 前面）、`game.dim.shop()`、
 `game.dim.dv.tp(100)`（去 100 米深）、`dv.cave()`／`dv.inCave()`（秘密洞外／入面）、`dv.spawn('Aurora Manta')`、`dv.catchNow()`、`dv.key()`、`dv.air(5)`、`game.dim.giveKey()`、`game.dim.resetDive()`。
+
+---
+
+## 💥 第 3a 階段：同 Gunner 搵 Bunker（`bunkerHunt/`）
+
+流程：村 💥 Gunner（佢屋側邊）撳 E → 第一次：🎬 故事短片（`bunkerHunt/gunnerScene.js`，可以 ⏭ Skip；全息 😈 Krampus + 🧪 Dr Toxin + Bunker 地圖）→ 送 📡 Signal Detector + 🪏 Shovel
+→ 村月台（`STATION`）撳 E → 🚂 坐 Holly Train（`S.where = 'train'`，`bunkerHunt/ride.js`：三條路軌，A/D 轉線、SPACE 跳、S/C 踎；撞到 = 震 + 慢，唔會輸）
+→ 🌲 Bunker Grounds（`'grounds'`，`bunkerHunt/grounds.js`，640 × 640 米雪林）：F 拎 📡 → ??% → 100% = 發光鏟 + 光柱 → 撳 E／左撳掘 `DIG_HITS` 下 → hatch → E 入去
+→ 💥 Bunker 入面（`'bunker'`，`bunkerHunt/bunkerMap.js` 起、出返嚟就 dispose）：🪏 打爛 📦🛢️🎁🖥️🔒 = ⚡ Cores + 💾 Chips；👑 Boss（`bunkerHunt/fighters.js`）死 = 🎯 +1 Bounty + 💳 卡
+→ 🧭 箭咀 → 讀卡機（E）→ 寶庫門開 → 💰 大獎 → 🪏 打爛 💻 秘密面板 → ⚠️ 自爆倒數 → 🪜 梯（E）→ 出返森林 → 💥 爆炸 → 火山口（等下一輪先返嚟）
+→ 森林月台撳 E → 🚂 短啲嘅火車返村。每 30 分鐘（真鐘）20 個 Bunker 換晒位置（`huntEpoch`）。
+
+| 檔 | 做咩 |
+|---|---|
+| `bunkerHunt/hunt.js` | 主控：存檔 `huntSave()`、每輪 Bunker 位置、火車／森林／Bunker 每格、📡、🪏、戰利品、Boss 事件、卡／寶庫／面板／自爆、爆炸、HUD、飛埋嚟嘅 ⚡💾、彈出字 |
+| `bunkerHunt/grounds.js` | 森林：高度表（`groundAt` 同畫出嚟嘅三角形一樣）、5×5 塊地形、樹／石 InstancedMesh、結冰小溪、廢墟、舊木屋、月台 + 火車、hatch／火山口／發光鏟／爆炸 |
+| `bunkerHunt/ride.js` | 火車小遊戲（借 `winterModels.js` 嘅 `buildHollyTrain`／`buildTrainObstacle`／`buildTrainScenery`，冇改 Hub 個 Holly Train） |
+| `bunkerHunt/bunkerMap.js` | Bunker 入面：一格格 20 米房（入口、房、走廊、Boss 房、寶物房、寶庫），10 個主題 `THEMES`、戰利品 InstancedMesh、寶庫門 + 讀卡機、💻 面板、💰 大獎、BFS 路（箭咀） |
+| `bunkerHunt/fighters.js` | Boss（swing／slam 紅圈／throw 冰球／一半血大叫 + 叫小冰怪）+ 小冰怪；模型 `src/bunker/monsterModels.js` |
+| `bunkerHunt/tools.js` | 第一身 📡（canvas 螢幕 ??%）+ 🪏（揮／掘動畫） |
+| `bunkerHunt/gunnerScene.js` | 🎬 Gunner 短片 |
+| `bunkerHunt/hunt.css` | HUD |
+| `../data/bunkerHunt.js` | **小朋友改數字**：Bunker 數目、重設分鐘、📡 距離、掘幾下、血、鏟、戰利品、Boss、寶庫、自爆秒數、火車、20 款 `BUNKER_TYPES`、`THEME_MINIONS` |
+
+地方（`shape.js`）：`GROUNDS`（x +3000）、`RIDE`（x −3000）、`BUNKER_AT`（x +6000）、`VILLAGE_TRAIN`、`STATION_BACK`。
+`src/bunker/fps.js` 加咗 `opts.groundAt(x, z)`（有起伏嘅地；落斜貼地）；`fx.js` 嘅 `burst` 加咗 `floor`（山上嘅粒子）。
+燈：唔加新燈。Bunker 入面借 `playerLight`（頭燈）、`fountainLight`（Boss 房／自爆紅閃）、`portalLight`（寶庫），出返嚟還原。
+
+```js
+const hunt = createBunkerHunt({ scene, view, mainCamera, controls, play, hudRoot, isMobile, renderer, compileTarget, fps, face, fx, snow, sky, lights, gunner,
+  banner, toast, fade(fn, label), setWhere(w), setPlace(t), backToVillage(), locked })
+hunt.board('grounds' | 'village'), hunt.update(dt, time, input, pressed, keys), hunt.prompt（{ html, action, dig }）
+hunt.cutscene(onDone), hunt.cine, hunt.cineUpdate(dt, time, pressed), hunt.stop(), hunt.goGrounds(), hunt.nearest(), hunt.resetNow()
+```
+dimension.js：`S.anim.kind = 'fade'`（黑幕轉場）、`huntFrame()`／`cineFrame()`、`dim.hunt`（控制面板：`gear() loot() bounty() go() nearest() reset() stats()`）。
+🛒 **Gunner's Shop**（Part 3b）：同 Gunner 傾完偈開 `bunkerHunt/gunnerShopUI.js`（`dim.openGunnerShop`，可以換）。貨品／價錢／`buy()` 喺 `src/data/gunnerShop.js`；圖示 `rewardModels.js gunnerIconUrl` + `gearArt.js gearIconUrl`；買 Ranger 皮膚即刻着（`ctx.equipRanger`）、地塊皮膚 `equipPlotSkin`。
+Bunker 執到嘅 ⚡／💾 乘 `coreMult(state)`／`chipMult(state)`；打贏 Boss 用 `addBountyPoints(state, BOUNTY_PER_BOSS)`（100 分自動送 Experiment）；`huntSave()` 會叫 `gunnerSave(state)`。
+音樂（`main.js musicFor`）：🚂 = `christmas`、🌲 = `forest`、Bunker 入面 = `boss`。
+
+存檔（`state.krampusDim` 加多）：`gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides`。
+每個 Bunker 入面做到邊（打爛咗邊啲、Boss、卡、寶庫）淨係記喺記憶體（重設或者重新載入就清）。
+
+控制面板「😈 Krampus' Dimension」：📡 Give detector + shovel、⚡💾 +500、🎯 +10 Bounty、🌲 Go to the Bunker Grounds、📍 Teleport to the nearest bunker、🔄 Reset the bunkers now。
+
+測試（console，DEV）：`game.dim.gunner()`（企喺 Gunner 前面）、`game.dim.huntGo()`、`game.dim.train()`，
+`game.dim.h.finishRide()`、`h.found()`（去最近 Bunker + 100%）、`h.dig()`、`h.enter()`、`h.tpBoss()`、`h.killBoss()`、`h.card()`、`h.reader()`、`h.vault()`、`h.panel()`、`h.smash()`、`h.ladder()`、`h.escape()`、`h.hp(5)`、`h.resetNow()`。

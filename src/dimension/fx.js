@@ -1,19 +1,19 @@
 // 😈 Krampus' Dimension 粒子（Issue #38）：一個 Points 包晒所有爆開嘅嘢（冰碎、火花、蒸氣、綠色檢查點）→ 1 個 draw call
 // const fx = createBurstFx(scene, 360)
-// fx.burst(x, y, z, { n, color: [r, g, b]（可以 > 1 = 發光）, speed, up, life, gravity, size })
+// fx.burst(x, y, z, { n, color: [r, g, b]（可以 > 1 = 發光）, speed, up, life, gravity, floor（地面高度，預設 0.05）})
 // fx.update(dt)
 
 import * as THREE from 'three';
 import { dotTexture } from './kit.js';
 
-export function createBurstFx(scene, N = 360) {
+export function createBurstFx(scene, N = 360, { size = 0.32 } = {}) {
   const pos = new Float32Array(N * 3);
   const col = new Float32Array(N * 3);
-  const P = Array.from({ length: N }, () => ({ life: 0, max: 1, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r: 1, gg: 1, b: 1 }));
+  const P = Array.from({ length: N }, () => ({ life: 0, max: 1, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r: 1, gg: 1, b: 1, floor: 0.05 }));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.PointsMaterial({ size: 0.32, map: dotTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mat = new THREE.PointsMaterial({ size, map: dotTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
   scene.add(pts);
@@ -21,7 +21,7 @@ export function createBurstFx(scene, N = 360) {
   let alive = 0;
   return {
     points: pts,
-    burst(x, y, z, { n = 20, color = [1, 1, 1], speed = 4, up = 2, life = 0.9, gravity = 9, spread = 0.3 } = {}) {
+    burst(x, y, z, { n = 20, color = [1, 1, 1], speed = 4, up = 2, life = 0.9, gravity = 9, spread = 0.3, floor = null } = {}) {
       for (let i = 0; i < n; i++) {
         const p = P[next];
         next = (next + 1) % N;
@@ -34,6 +34,7 @@ export function createBurstFx(scene, N = 360) {
         p.vz = Math.sin(a) * s;
         p.vy = up * (0.4 + Math.random() * 0.9);
         p.g = gravity;
+        p.floor = floor ?? 0.05; // 地面（Bunker Grounds 有山：傳入嗰度嘅地面高度）
         p.max = life * (0.6 + Math.random() * 0.6);
         p.life = p.max;
         p.r = color[0];
@@ -57,8 +58,8 @@ export function createBurstFx(scene, N = 360) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;
-        if (p.y < 0.05 && p.g > 0) {
-          p.y = 0.05;
+        if (p.y < p.floor && p.g > 0) {
+          p.y = p.floor;
           p.vy *= -0.3;
           p.vx *= 0.6;
           p.vz *= 0.6;

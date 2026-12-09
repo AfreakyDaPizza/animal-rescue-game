@@ -13,6 +13,8 @@
 // 存檔：state.krampusDim = { labDone, runs, bestTime, phewSeen, visits }；state.krampusDimEarly（控制面板提早開）
 // 🤿 第 2 階段（潛水）：Rud 撳 E → 對白 → Dive Shop（dive/diveShop.js）→ startDive()：跳落冰洞（anim 'dive'）→ S.where = 'dive'（diveFrame + dive/dive.js）
 //   → 游返入洞／⬆ Surface／R／冇 air → anim 'surface' → finishSurface() 企返碼頭。存檔加 suit、net、dives… 見 dive/dive.js diveSave()
+// 💥 第 3a 階段（Bunker Hunt）：Gunner 撳 E → 第一次播短片（bunkerHunt/gunnerScene.js）→ 送 📡 + 🪏 → 村月台撳 E 上 🚂 Holly Train
+//   → S.where = 'train' → 'grounds'（森林）→ 'bunker'（入面）；全部由 bunkerHunt/hunt.js 主理（huntFrame 叫 hunt.update），轉場用 anim 'fade'（黑幕）
 // 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
 
 import * as THREE from 'three';
@@ -31,6 +33,9 @@ import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
 import { DIVE_HINT_AFTER, DIVE_SUITS } from '../data/dive.js';
 import { createDive, diveSave } from './dive/dive.js'; // 🤿 第 2 階段：潛水
 import { createDiveShop } from './dive/diveShop.js';
+import { createBunkerHunt, huntSave } from './bunkerHunt/hunt.js'; // 💥 第 3a 階段：Bunker Hunt
+import { addBountyPoints } from '../data/gunnerShop.js';
+import { createGunnerShop } from './bunkerHunt/gunnerShopUI.js'; // 🛒 Part 3b：Gunner's Shop 面板
 
 addSounds({
   kdPortalIn: (t, { tone, noise, arp }) => {
@@ -65,6 +70,7 @@ addSounds({
 
 const PI = Math.PI;
 const FOV = 80;
+const HUNT_PLACES = new Set(['train', 'grounds', 'bunker']); // 💥 第 3a 階段（bunkerHunt/hunt.js 主理）
 const DIM_FAR = 420; // 村霧最遠 ~265 米；天空用 .xyww 唔受 far 影響
 const ZX = LAB.zExit;
 const REASON = {
@@ -92,6 +98,7 @@ export function dimSave() {
   d.phewSeen ??= false;
   d.visits ??= 0;
   diveSave(); // 🤿 第 2 階段：suit、net、dives、caught、firstFisch、secretKey、rudMet、hintSeen、bestDepth、diveBoost…
+  huntSave(); // 💥 第 3a 階段：gunnerMet、detector、shovel、cores、chips、bounty、huntEpoch、raided、dug…
   return d;
 }
 
@@ -147,6 +154,23 @@ export function createKrampusDimension(ctx) {
       scene, view, mainCamera, play, hudRoot: hud, isMobile: ctx.isMobile, renderer: ctx.renderer, compileTarget: ctx.compileTarget,
       lights: { hemi, sun, playerLight, fountainLight, portalLight },
       banner, toast: (t, sec) => toast(t, sec),
+    });
+    // 💥 Bunker Hunt（森林第一次上車先起）
+    W.hunt = createBunkerHunt({
+      scene, view, mainCamera, controls, play, hudRoot: hud, isMobile: ctx.isMobile, renderer: ctx.renderer, compileTarget: ctx.compileTarget,
+      fps, face, fx, snow, sky, lights: { hemi, sun, playerLight, fountainLight, portalLight },
+      gunner: village.npcs.find((n) => n.id === 'gunner'),
+      banner, toast: (t, sec) => toast(t, sec),
+      fade: (fn, label) => startFade(fn, label),
+      setWhere: (w) => { S.where = w; },
+      setPlace: (t) => { if (H.place.textContent !== t) H.place.textContent = t; },
+      backToVillage: () => {
+        view.far = DIM_FAR;
+        view.updateProjectionMatrix();
+        W.sky.visible = true;
+      },
+      get locked() { return !!S.anim || !!S.pausedNow; },
+      get god() { return S.god; },
     });
     return W;
   }
@@ -212,6 +236,7 @@ export function createKrampusDimension(ctx) {
       vec3 col = mix(vec3(0.03, 0.35, 0.48), vec3(0.5, 1.2, 1.4), w * 0.45);
       gl_FragColor = vec4(col, uO);
     }`);
+  const fadeMat = overlayMat('uniform float uO; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, uO); }'); // 💥 第 3a 階段：轉場黑幕
   const quad = new THREE.PlaneGeometry(1, 1);
   // Hub 同 Dimension 各自一塊（唔好一塊片喺兩個 scene 之間搬嚟搬去：每次都要重新編譯 shader，好卡）
   const warpHubMat = warpMat.clone();
@@ -219,14 +244,17 @@ export function createKrampusDimension(ctx) {
   const warpDim = new THREE.Mesh(quad, warpMat);
   const dayMesh = new THREE.Mesh(quad, dayMat);
   const waterMesh = new THREE.Mesh(quad, waterMat);
-  for (const m of [warpHub, warpDim, dayMesh, waterMesh]) {
+  const fadeMesh = new THREE.Mesh(quad, fadeMat);
+  for (const m of [warpHub, warpDim, dayMesh, waterMesh, fadeMesh]) {
     m.frustumCulled = false;
     m.renderOrder = 10000;
     m.visible = false;
   }
   ctx.hubScene.add(warpHub);
-  scene.add(warpDim, dayMesh, waterMesh);
+  scene.add(warpDim, dayMesh, waterMesh, fadeMesh);
+  fadeMesh.renderOrder = 10001;
   let warpO = 0;
+  let fadeO = 0; // ⬛ 轉場黑幕
   let waterO = 0; // 🌊 落水／出水水紋
   const setWarp = (o) => {
     if (S.noWarp) o = 0;
@@ -238,8 +266,9 @@ export function createKrampusDimension(ctx) {
     warpHub.visible = inHub && warpO > 0.003;
     warpDim.visible = !inHub && warpO > 0.003;
     waterMesh.visible = !inHub && waterO > 0.003;
+    fadeMesh.visible = !inHub && fadeO > 0.003;
     if (inHub) dayMesh.visible = false;
-    for (const m of [warpHub, warpDim, dayMesh, waterMesh]) {
+    for (const m of [warpHub, warpDim, dayMesh, waterMesh, fadeMesh]) {
       if (!m.visible) continue;
       cam.updateMatrixWorld();
       const d = Math.max(0.2, (cam.near || 0.1) * 3);
@@ -257,6 +286,18 @@ export function createKrampusDimension(ctx) {
       u.uAspect.value = cam.aspect || 1.6;
     }
     waterMat.uniforms.uO.value = waterO;
+    fadeMat.uniforms.uO.value = fadeO;
+  }
+  // ⬛ 黑幕轉場（💥 第 3a 階段）：0–0.4 變黑 → fn()（換地方）→ 0.5–0.95 變返
+  function startFade(fn, label) {
+    if (S.anim) {
+      // 已經播緊動畫：遲少少先做
+      later(0.3, () => startFade(fn, label));
+      return;
+    }
+    S.anim = { kind: 'fade', t: 0, hub: false, fn };
+    keys.clear();
+    if (label) toast(label, 1.4);
   }
   const H = {
     vig: $('.kd-vig'), frost: $('.kd-frost'), top: $('.kd-top'), fill: $('.kd-top .fill'), me: $('.kd-top .me'), mon: $('.kd-top .mon'),
@@ -313,14 +354,15 @@ export function createKrampusDimension(ctx) {
     if (!S.busy) return;
     if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch')) return;
     if (!controls.isLocked && !controls.virtual) {
-      if (shop?.isOpen) return; // 🛒 開緊 Dive Shop：唔好鎖滑鼠
+      if (shop?.isOpen || gShop?.isOpen) return; // 🛒 開緊 Dive Shop／Gunner's Shop：唔好鎖滑鼠
       if (controls.dragLook || !document.getElementById('start')?.hidden || e.target?.closest?.('button, input, a, .panel, #loading-screen')) return;
       e.stopImmediatePropagation();
       grabMouse();
       return;
     }
     e.stopImmediatePropagation();
-    if (e.button === 0 && (talk || (S.where === 'dive' && !ctx.isMobile?.()))) pressed.add('KeyE'); // 🤿 水底：左撳 = 拋網（手機用 USE 掣）
+    if (e.button === 0 && (talk || W?.hunt.cine || (S.where === 'dive' && !ctx.isMobile?.()))) pressed.add('KeyE'); // 🤿 水底：左撳 = 拋網（手機用 USE 掣）
+    else if (e.button === 0 && (S.where === 'grounds' || S.where === 'bunker')) pressed.add('Swing'); // 🪏 左撳 = 揮鏟 / 掘
   }, true);
   window.addEventListener('mouseup', (e) => { if (S.busy) e.stopImmediatePropagation(); }, true);
   window.addEventListener('wheel', (e) => { if (S.busy) e.stopImmediatePropagation(); }, { capture: true, passive: true });
@@ -334,6 +376,7 @@ export function createKrampusDimension(ctx) {
   });
   H.home.addEventListener('click', () => {
     if (S.where === 'dive') { surfaceReq = true; return; } // 🤿 水底：⬆ Surface
+    if (W?.hunt.cine) return;
     if (S.active && !S.anim) leave();
   });
   let surfaceReq = false;
@@ -343,6 +386,8 @@ export function createKrampusDimension(ctx) {
     onDive: () => startDive(),
     onClose: () => grabMouse(),
   });
+  // 🛒 Gunner's Shop（Part 3b）：同 Gunner 傾完偈開
+  const gShop = createGunnerShop({ root: hud, play, onClose: () => grabMouse(), equipRanger: (skin) => ctx.equipRanger?.(skin) });
 
   // ---------- 🌀 入 ----------
   // ⚡ 第一次入：喺入場動畫嗰 1.5 秒入面喺背景編譯晒 Dimension 啲 shader（compileAsync），轉場唔會卡
@@ -504,11 +549,12 @@ export function createKrampusDimension(ctx) {
   function interaction() {
     if (S.where !== 'village' || !W) return null;
     const { x, z } = fps.pos;
-    if (shop.isOpen) return null;
+    if (shop.isOpen || gShop.isOpen) return null;
     if (talk) return { prompt: '<kbd>E</kbd> Next', action: talkNext };
     for (const n of W.village.npcs) {
       if (Math.hypot(x - n.x, z - n.z) >= 3.4) continue;
       if (n.id === 'rud') return { prompt: '<kbd>E</kbd> 💬 Talk to Rud 🤿', action: () => talkRud(n) };
+      if (n.id === 'gunner') return { prompt: `<kbd>E</kbd> 💬 Talk to Gunner 💥${huntSave().gunnerMet ? '' : ' <small>(story!)</small>'}`, action: () => talkGunner(n) };
       return { prompt: `<kbd>E</kbd> 💬 Talk to ${n.name.replace(/^\S+\s/, '')}`, action: () => talkStart(n) };
     }
     for (const s of W.village.spots) {
@@ -516,6 +562,11 @@ export function createKrampusDimension(ctx) {
       if (s.id === 'dive') {
         if (!diveSave().rudMet) return { prompt: '<kbd>E</kbd> 🤿 Dive in?', action: () => toast('🤿 Talk to Rud first! He is standing at the start of the pier.', 3) };
         return { prompt: `<kbd>E</kbd> 🤿 Dive in! <small>(${DIVE_SUITS[diveSave().suit | 0]?.name || 'Wetsuit'})</small>`, action: () => startDive() };
+      }
+      if (s.id === 'train') {
+        // 🚂 第 3a 階段：上車去 Bunker Grounds（隨時坐得）
+        if (!huntSave().gunnerMet) return { prompt: '<kbd>E</kbd> 🚂 Holly Train', action: () => toast("🚂 The Holly Train goes to the Bunker Grounds. Talk to 💥 Gunner first! (He's next to his house)", 3.6) };
+        return { prompt: '<kbd>E</kbd> 🚂 Ride to the Bunker Grounds!', action: () => W.hunt.board('grounds') };
       }
       return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
     }
@@ -617,22 +668,75 @@ export function createKrampusDimension(ctx) {
     if (!d.secretKey && d.dives === DIVE_HINT_AFTER && !d.hintSeen) later(4.5, () => toast('🤿 Rud waves at you... he wants to tell you a secret! 🤫', 4));
   }
 
+  // ---------- 💥 Gunner（第 3a 階段）----------
+  function gunnerLines() {
+    const d = huntSave();
+    const tips = [
+      '📡 Pull out your detector and walk where the % goes UP. At 100%, DIG! 🪏',
+      'Smack EVERYTHING in a bunker. Crates, barrels, presents, computers... Cores and Chips inside! ⚡💾',
+      'Bosses show a RED circle before a big attack. Jump or run out of it! 💥',
+      'Every 30 minutes Krampus and Dr Toxin dig 20 NEW bunkers. Keep hunting!',
+      'After the boss, grab the 💳 keycard and follow the arrow to the secret panel. Smash it, then RUN!',
+    ];
+    return [
+      d.bounty ? `🎯 ${d.bounty} Bounty Point${d.bounty === 1 ? '' : 's'}! You're a real bunker buster, Ranger!` : 'Ready to bust some bunkers, Ranger? 💥',
+      tips[(d.bossesBeaten + d.rides) % tips.length],
+      '🛒 Want to see my SHOP? Spend your ⚡ Cores, 💾 Chips and 🎯 Bounty Points!',
+    ];
+  }
+  function talkGunner(n) {
+    const d = huntSave();
+    if (!d.gunnerMet) {
+      talkEnd();
+      keys.clear();
+      document.body.classList.add('kdh-cine-on');
+      W.hunt.cutscene(() => {
+        document.body.classList.remove('kdh-cine-on');
+        d.gunnerMet = true;
+        d.detector = true;
+        d.shovel = true;
+        save();
+        play('kdhItem');
+        banner('📡 SIGNAL DETECTOR!', '+ 🪏 SHOVEL • Ride the 🚂 Holly Train to the Bunker Grounds!', { color: '#ffe08a', glow: 'rgba(255,190,60,.9)', time: 3.6 });
+        later(3.8, () => { if (S.where === 'village') toast('🚂 The Holly Train station is at the south-east end of the village. Press E on the platform!', 5); });
+      });
+      return;
+    }
+    // 🛒 Part 3b：講完嘢開 Gunner's Shop（dim.openGunnerShop 可以換做其他面板）
+    talkStart(n, gunnerLines(), () => {
+      if (typeof S.openGunnerShop === 'function') {
+        keys.clear();
+        if (controls.isLocked) controls.unlock();
+        S.openGunnerShop();
+      }
+    });
+  }
+
   // ---------- ⬅ 出 ----------
   function leave() {
     if (!S.active || S.anim) return;
     if (S.where === 'dive') return surface('button');
+    if (W.hunt.cine) return;
     const pp = W.village.portal;
     const inLab = S.where === 'lab';
+    const here = HUNT_PLACES.has(S.where); // 💥 火車／森林／Bunker：喺你前面開個漩渦
+    view.getWorldDirection(_v);
     S.anim = {
       kind: 'out', t: 0, hub: false,
       p0: view.position.clone(), q0: view.quaternion.clone(),
-      c: inLab ? new THREE.Vector3(fps.pos.x, 2, fps.pos.z - 4) : new THREE.Vector3(pp.x, 2.85, pp.z),
+      c: inLab ? new THREE.Vector3(fps.pos.x, 2, fps.pos.z - 4) : here ? view.position.clone().addScaledVector(_v, 4) : new THREE.Vector3(pp.x, 2.85, pp.z),
     };
     talkEnd();
     play('kdPortalOut');
   }
   function finishLeave() {
     if (S.where === 'dive') W.dive.stop();
+    W?.hunt.stop(); // 💥 收埋森林／拆 Bunker、還原燈
+    gShop.close(true);
+    view.far = DIM_FAR;
+    view.updateProjectionMatrix();
+    fadeO = 0;
+    document.body.classList.remove('kdh-cine-on');
     if (W) W.sky.visible = true;
     shop.close(true);
     S.active = false;
@@ -775,6 +879,17 @@ export function createKrampusDimension(ctx) {
           S.anim = null;
         }
       }
+    } else if (a.kind === 'fade') {
+      // ⬛ 轉場（💥 第 3a 階段）
+      fadeO = a.t < 0.4 ? smooth(0, 0.4, a.t) : 1 - smooth(0.5, 0.95, a.t);
+      if (a.t >= 0.4 && !a.done) {
+        a.done = true;
+        a.fn?.();
+      }
+      if (a.t > 0.95) {
+        fadeO = 0;
+        S.anim = null;
+      }
     } else if (a.kind === 'flash') {
       // 村 → 再跑一次 Lab（短閃光）
       setWarp(a.t < 0.5 ? smooth(0, 0.5, a.t) : 1 - smooth(0.5, 1.2, a.t));
@@ -813,9 +928,12 @@ export function createKrampusDimension(ctx) {
 
     // 🤿 水底：自己一套（dive/dive.js）
     if (S.where === 'dive') return diveFrame(dt, time, frozen);
+    // 💥 第 3a 階段：Gunner 短片 / 火車 / 森林 / Bunker（bunkerHunt/hunt.js）
+    if (L.hunt.cine) return cineFrame(dt, time, frozen);
+    if (HUNT_PLACES.has(S.where)) return huntFrame(dt, time, frozen);
 
     // ---- 輸入 ----
-    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen;
+    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen || gShop.isOpen;
     const y = yaw();
     const input = {
       fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
@@ -950,7 +1068,7 @@ export function createKrampusDimension(ctx) {
 
     // ---- 互動（E）----
     const it = frozen || S.anim ? null : interaction();
-    const needClick = !it && !frozen && !shop.isOpen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    const needClick = !it && !frozen && !shop.isOpen && !gShop.isOpen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !it && !needClick;
     if (it) H.prompt.innerHTML = it.prompt;
     else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
@@ -1097,6 +1215,103 @@ export function createKrampusDimension(ctx) {
     placeOverlays(view, false, time);
   }
 
+  // ---------- 💥 第 3a 階段每格 ----------
+  function cineFrame(dt, time, frozen) {
+    const L = W;
+    L.village.update(frozen ? 0 : dt, time, null, view.position);
+    if (!frozen) L.hunt.cineUpdate(dt, time, pressed);
+    for (const el of [H.prompt, H.use, H.home, H.top]) el.hidden = true;
+    H.bubble.hidden = true;
+    H.vig.style.opacity = '0';
+    H.frost.style.opacity = '0';
+    dayMesh.visible = false;
+    L.sky.material.uniforms.uTime.value = time;
+    L.sky.position.copy(view.position);
+    L.snow.update(time, view.position.x, view.position.y - 2, view.position.z);
+    L.fx.update(frozen ? 0 : dt);
+    pressed.clear();
+    placeOverlays(view, false, time);
+  }
+  function huntFrame(dt, time, frozen) {
+    const L = W;
+    S.pausedNow = frozen;
+    const lock = frozen || !!S.anim;
+    const out = S.anim?.kind === 'out' && S.anim.t < 1.1; // 出場動畫擁有鏡頭
+    const input = {
+      fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
+      side: lock ? 0 : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0),
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || (ctx.isMobile?.() && Math.hypot(touchInput.x, touchInput.y) > 0.85),
+      jumpPressed: !lock && (pressed.has('Space') || (touchInput.jump && !S.jumpWas)),
+      crouch: !lock && (keys.has('KeyC') || keys.has('ControlLeft')),
+      yaw: yaw(),
+    };
+    S.jumpWas = touchInput.jump;
+    if (!lock && Math.hypot(touchInput.x, touchInput.y) > 0.1) {
+      input.fwd = touchInput.y;
+      input.side = touchInput.x;
+    }
+    if (!frozen && !out) L.hunt.update(dt, time, input, lock ? NO_KEYS : pressed, keys);
+    const it = frozen || S.anim ? null : L.hunt.prompt;
+    const needClick = !it && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.() && S.where !== 'train';
+    H.prompt.hidden = !it && !needClick;
+    if (it) H.prompt.innerHTML = it.html;
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
+    if (pressed.has('KeyE') && it?.action && !lock) it.action();
+    H.use.hidden = !ctx.isMobile?.() || !it?.action || !!it.dig;
+    H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
+    setHome('⬅ Back to Hub');
+    H.top.hidden = true;
+    H.bubble.hidden = true;
+    H.vig.style.opacity = '0';
+    H.frost.style.opacity = '0';
+    dayMesh.visible = false;
+    L.fx.update(frozen ? 0 : dt);
+    controls.sensMul = 1;
+    pressed.clear();
+    placeOverlays(view, false, time);
+  }
+  // 💥 控制面板 / 測試：未入 Dimension 就先入村，再去森林
+  function prepHunt(then) {
+    const d = dimSave();
+    d.labDone = true;
+    d.gunnerMet = d.detector = d.shovel = true;
+    save();
+    const go = () => {
+      if (S.where === 'dive') {
+        W.dive.stop();
+        W.sky.visible = true;
+      }
+      if (S.where === 'lab') W.chasers.hide();
+      talkEnd();
+      then();
+    };
+    if (!S.active) {
+      enter();
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? go() : setTimeout(wait, 200));
+      setTimeout(wait, 300);
+      return;
+    }
+    go();
+  }
+  const huntAdmin = {
+    gear() { const d = huntSave(); d.gunnerMet = d.detector = d.shovel = true; save(); },
+    loot() { const d = huntSave(); d.cores += 500; d.chips += 500; save(); },
+    bounty() { huntSave(); addBountyPoints(state, 10); save(); },
+    go() { prepHunt(() => W.hunt.goGrounds()); },
+    nearest() { prepHunt(() => W.hunt.nearest()); },
+    reset() {
+      if (W) W.hunt.resetNow();
+      else {
+        const d = huntSave();
+        d.huntSalt++;
+        d.raided = [];
+        d.dug = [];
+        save();
+      }
+    },
+    stats: () => ({ ...huntSave() }),
+  };
+
   // ---------- 測試 / 控制面板 ----------
   function goVillage() {
     dimSave().labDone = true;
@@ -1165,10 +1380,20 @@ export function createKrampusDimension(ctx) {
   S.dive = goDive;
   S.resetDive = resetDive;
   S.giveKey = giveKey;
+  S.hunt = huntAdmin; // 💥 第 3a 階段（控制面板）：gear() loot() bounty() go() nearest() reset() stats()
+  S.openGunnerShop = () => gShop.open(); // 🛒 Part 3b：Gunner's Shop（bunkerHunt/gunnerShopUI.js）
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
     // 🤿 第 2 階段：game.dim.dive()、surface()、shop()、rud()、dv.tp(100)、dv.cave()、dv.inCave()、dv.spawn('Aurora Manta')、dv.catchNow()、dv.key()、dv.air(5)、giveKey()、resetDive()
     dive: goDive, resetDive, giveKey,
+    // 💥 第 3a 階段：game.dim.gunner()（企喺 Gunner 前面）、huntGo()、train()、h.finishRide()、h.found()、h.dig()、h.enter()、h.tpBoss()、h.killBoss()、
+    //   h.card()、h.reader()、h.vault()、h.panel()、h.smash()、h.ladder()、h.escape()、h.hp(5)、h.resetNow()
+    gunner: () => { if (S.where === 'village') { fps.place(14.6, 0, -391.2); face(-PI / 2); } },
+    huntGo: () => huntAdmin.go(),
+    train: () => prepHunt(() => W.hunt.board('grounds')),
+    get h() { return W?.hunt.debug; },
+    gshop: () => gShop.open(), // 🛒 Gunner's Shop
+    get hunt() { return W?.hunt; },
     surface: () => surface('button'),
     shop: () => { if (S.where === 'village') openShop(); },
     rud: () => { if (S.where === 'village') { fps.place(-35, 0, -409.2); face(Math.PI / 2); } },

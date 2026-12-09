@@ -1,0 +1,124 @@
+/* 💥 Bunker Hunt HUD（Issue #38 第 3a 階段）：喺 #kd-hud 入面（同一套紅紫磨砂玻璃） */
+#kd-hud .kdh { position: absolute; inset: 0; pointer-events: none; }
+#kd-hud .kdh[hidden], #kd-hud .kdh [hidden] { display: none !important; }
+
+/* 右上：⚡ 💾 🎯 */
+#kd-hud .kdh-stats { position: absolute; right: 14px; top: calc(58px + env(safe-area-inset-top, 0px)); display: flex; gap: 12px; padding: 7px 14px; font-weight: 800; font-size: 16px; }
+#kd-hud .kdh-stats span { display: inline-block; transition: transform .15s; }
+#kd-hud .kdh-stats span.bump { animation: kdhBump .35s; }
+@keyframes kdhBump { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #ffe066; } 100% { transform: scale(1); } }
+
+/* 頂：重設倒數 / 火車進度 */
+#kd-hud .kdh-timer { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); padding: 7px 16px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+#kd-hud .kdh-timer b { color: #ffe08a; }
+#kd-hud .kdh-timer span { opacity: .5; margin: 0 4px; }
+#kd-hud .kdh-ride { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 82vw); padding: 8px 16px 10px; text-align: center; }
+#kd-hud .kdh-ride .t { font-weight: 800; font-size: 15px; letter-spacing: .5px; }
+#kd-hud .kdh-ride .track { position: relative; margin: 9px 10px 4px; height: 12px; border-radius: 99px; background: rgba(255,255,255,.13); }
+#kd-hud .kdh-ride .track i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #ff5a5a, #ffd54f, #69f0ae); box-shadow: 0 0 12px rgba(255,210,80,.55); }
+#kd-hud .kdh-ride .me, #kd-hud .kdh-ride .end { position: absolute; top: 50%; transform: translate(-50%, -55%); font-size: 20px; }
+#kd-hud .kdh-ride .end { left: 100%; }
+#kd-hud .kdh-ride .sub { margin-top: 4px; font-size: 13px; display: flex; justify-content: center; gap: 14px; opacity: .92; }
+
+/* 📡 偵測器（大圈 %） */
+#kd-hud .kdh-det { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); --h: #40c4ff; --k: 0; }
+#kd-hud .kdh-det .ring { width: 116px; height: 116px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(6,16,26,.88) 58%, transparent 60%), conic-gradient(var(--h) calc(var(--k) * 360deg), rgba(255,255,255,.12) 0);
+  box-shadow: 0 0 calc(10px + var(--k) * 30px) var(--h), inset 0 0 0 2px rgba(255,255,255,.15); }
+#kd-hud .kdh-det .ring b { font-size: 32px; font-weight: 900; color: var(--h); line-height: 1; }
+#kd-hud .kdh-det .ring small { font-size: 12px; font-weight: 700; margin-top: 4px; opacity: .95; }
+#kd-hud .kdh-det .ring.ping { animation: kdhPing .25s; }
+@keyframes kdhPing { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* ❤️ 血 */
+#kd-hud .kdh-hp { position: absolute; left: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; width: min(280px, 46vw); }
+#kd-hud .kdh-hp .bar { flex: 1; height: 14px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+#kd-hud .kdh-hp .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff4f6d, #ff8a65); transition: width .15s; }
+#kd-hud .kdh-hp .n { font-weight: 800; min-width: 30px; text-align: right; }
+#kd-hud .kdh-hp.low { animation: kdhLow .6s infinite alternate; }
+@keyframes kdhLow { to { box-shadow: 0 0 22px rgba(255,40,60,.9); } }
+
+/* 👑 Boss 血 */
+#kd-hud .kdh-boss { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, 78vw); text-align: center; }
+#kd-hud .kdh-boss .name { font-weight: 900; font-size: 19px; letter-spacing: 1px; color: #ffd0d0; text-shadow: 0 0 12px rgba(255,40,60,.9), 0 2px 2px rgba(0,0,0,.6); }
+#kd-hud .kdh-boss .bar { position: relative; margin-top: 5px; height: 16px; border-radius: 6px; background: rgba(20,4,10,.8); border: 2px solid rgba(255,140,160,.6); overflow: hidden; }
+#kd-hud .kdh-boss .bar i { position: absolute; inset: 0 auto 0 0; }
+#kd-hud .kdh-boss .lag { background: #ffe0a0; }
+#kd-hud .kdh-boss .fill { background: linear-gradient(90deg, #b71c1c, #ff5252); box-shadow: 0 0 10px rgba(255,60,60,.8); }
+
+/* ✅ 任務 */
+#kd-hud .kdh-obj { position: absolute; left: 14px; top: calc(62px + env(safe-area-inset-top, 0px)); padding: 9px 13px; font-size: 13.5px; font-weight: 600; line-height: 1.55; max-width: 52vw; }
+#kd-hud .kdh-obj .h { font-weight: 800; font-size: 14.5px; margin-bottom: 3px; color: #ffe0e0; }
+#kd-hud .kdh-obj .done { opacity: .6; text-decoration: line-through; }
+
+/* ⚠️ 自爆 */
+#kd-hud .kdh-alarm { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); text-align: center; display: none; }
+#kd-hud .kdh-alarm.on { display: block; }
+#kd-hud .kdh-alarm b { display: block; font-size: clamp(22px, 4vw, 34px); font-weight: 900; color: #ff6b6b; letter-spacing: 2px; text-shadow: 0 0 16px rgba(255,0,0,.9); animation: kdhBlink .5s infinite alternate; }
+#kd-hud .kdh-alarm span { display: block; font-size: clamp(44px, 9vw, 84px); font-weight: 900; color: #fff; text-shadow: 0 0 24px rgba(255,40,40,.95), 0 4px 0 rgba(0,0,0,.5); }
+#kd-hud .kdh-alarm small { font-size: 16px; font-weight: 800; color: #ffe0e0; }
+@keyframes kdhBlink { to { opacity: .45; } }
+#kd-hud .kdh-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(255,0,30,.65) 100%); }
+#kd-hud .kdh-alarmfx { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(255,20,20,.55) 100%); }
+#kd-hud .kdh.alarm .kdh-alarmfx { animation: kdhSiren 1s infinite; }
+@keyframes kdhSiren { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+/* 彈出字 */
+#kd-hud .kdh-pop { position: absolute; left: 0; top: 0; font-weight: 900; font-size: 20px; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 10px rgba(0,0,0,.4); will-change: transform; }
+#kd-hud .kdh-pop.loot { color: #ffe08a; font-size: 19px; }
+#kd-hud .kdh-pop.dmg { color: #cfefff; font-size: 24px; }
+#kd-hud .kdh-pop.crit { color: #ffd740; font-size: 30px; -webkit-text-stroke: 1px rgba(120,60,0,.6); }
+#kd-hud .kdh-pop.hurt { color: #ff6b81; font-size: 22px; }
+#kd-hud .kdh-pop.big { color: #ffe066; font-size: 30px; }
+#kd-hud .kdh-pop.dig { color: #e8d3b9; font-size: 20px; }
+#kd-hud .kdh-pop.cocoa { color: #ffd0a8; font-size: 20px; }
+
+/* 📱 手機掣 */
+#kd-hud .kdh-btns { position: absolute; right: 18px; bottom: calc(240px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
+#kd-hud .kdh-btns button, #kd-hud .kdh-ridebtns button { pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(80,20,90,.72); color: #fff; font: 800 26px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; }
+#kd-hud .kdh-btns button small, #kd-hud .kdh-ridebtns button small { font-size: 10px; margin-top: 2px; }
+#kd-hud .kdh-btns .det { width: 66px; height: 66px; }
+#kd-hud .kdh-btns .swing { width: 84px; height: 84px; background: rgba(150,40,40,.75); }
+#kd-hud .kdh-ridebtns { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; padding: 0 18px; }
+#kd-hud .kdh-ridebtns button { width: 78px; height: 78px; }
+#kd-hud .kdh[data-where="train"] ~ .kd-prompt { display: none; }
+
+/* 🎬 Gunner 短片 */
+#kd-hud .kdh-cine { position: absolute; inset: 0; pointer-events: none; }
+#kd-hud .kdh-cine .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s ease; }
+#kd-hud .kdh-cine .bar.top { top: 0; }
+#kd-hud .kdh-cine .bar.bot { bottom: 0; }
+#kd-hud .kdh-cine.on .bar { height: 13vh; }
+#kd-hud .kdh-cine .sub { position: absolute; left: 50%; bottom: calc(1.2vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(760px, 90vw); text-align: center; pointer-events: auto; opacity: 0; transition: opacity .5s .3s; }
+#kd-hud .kdh-cine.on .sub { opacity: 1; }
+#kd-hud .kdh-cine .who { font-weight: 900; font-size: 17px; color: #ffb35c; letter-spacing: .5px; }
+#kd-hud .kdh-cine .txt { font-size: clamp(16px, 2.3vw, 22px); font-weight: 700; line-height: 1.35; min-height: 2.6em; color: #fff; }
+#kd-hud .kdh-cine .more { font-size: 12px; font-weight: 700; opacity: .7; }
+#kd-hud .kdh-cine .skip { position: absolute; right: 16px; top: calc(13vh + 12px + env(safe-area-inset-top, 0px)); pointer-events: auto; padding: 7px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(0,0,0,.55); color: #fff; font: 800 14px Fredoka, system-ui, sans-serif; cursor: pointer; }
+body.kdh-cine-on #kd-hud .kd-place, body.kdh-cine-on #kd-hud .kd-home, body.kdh-cine-on #kd-hud .kd-prompt, body.kdh-cine-on #kd-hud .kd-use { display: none !important; }
+
+@media (max-width: 640px) {
+  #kd-hud .kdh-stats { font-size: 14px; gap: 8px; padding: 6px 10px; }
+  #kd-hud .kdh-obj { font-size: 12px; top: calc(56px + env(safe-area-inset-top, 0px)); }
+  #kd-hud .kdh-det .ring { width: 96px; height: 96px; }
+  #kd-hud .kdh-det .ring b { font-size: 26px; }
+  #kd-hud .kdh-timer { font-size: 12px; top: calc(100px + env(safe-area-inset-top, 0px)); }
+  #kd-hud .kdh-obj { top: calc(104px + env(safe-area-inset-top, 0px)); }
+}
+
+/* 🛒 Gunner's Shop（gunnerShopUI.js）：用 Rud's Dive Shop 個 .kds 樣，紅橙色 */
+#kd-hud .kds.kdgs { background: linear-gradient(160deg, rgba(96,34,16,.84), rgba(36,10,8,.9)); border-color: rgba(255,170,90,.45); }
+#kd-hud .kdgs header { flex-wrap: wrap; }
+#kd-hud .kdgs header .canes { background: rgba(255,170,60,.2); border-color: rgba(255,190,90,.6); }
+#kd-hud .kdgs .bounty { margin: 0 0 10px; font-size: 14px; }
+#kd-hud .kdgs .bounty .bar { height: 10px; margin-top: 5px; border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden; }
+#kd-hud .kdgs .bounty .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb300, #69f0ae); }
+#kd-hud .kdgs .tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+#kd-hud .kdgs .tabs button { flex: 1; padding: 8px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 800 15px Fredoka, system-ui, sans-serif; cursor: pointer; }
+#kd-hud .kdgs .tabs button.on { background: rgba(255,170,60,.32); border-color: #ffb74d; }
+#kd-hud .kdgs .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+@media (max-width: 620px) { #kd-hud .kdgs .grid { grid-template-columns: 1fr; } }
+#kd-hud .kdgs .item .em { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+#kd-hud .kdgs .item .em img { width: 48px; height: 48px; object-fit: contain; }
+#kd-hud .kdgs .item .nm .lv { display: inline; font-size: 11px; opacity: .8; }
+#kd-hud .kdgs .item button { min-width: 92px; }

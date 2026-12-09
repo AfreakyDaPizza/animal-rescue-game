@@ -752,3 +752,22 @@ src/data/questions.js ← 野生動物問題
 - 💗 「Icey Heart」（第 3 階段 Gunner 嘅店，未做）：hook = `state.krampusDim.diveBoost`（寵物運氣 + 🍭 倍數，最多 5）。
 - 存檔 `state.krampusDim` 加：`suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`。API：`src/dimension/API.md`「第 2 階段」。
 - 控制面板 😈 Krampus' Dimension：🌊 Start a dive、🍭 +1,000 Candy Canes、🗝️ Give the key、🔄 Reset dive progress。測試：`game.dim.dive()`／`surface()`／`rud()`／`shop()`／`dv.tp(100)`／`dv.cave()`／`dv.spawn(name)`／`dv.catchNow()`／`dv.air(5)`。
+
+## Issue #38 第 3a 階段：💥 Krampus' Dimension Bunker Hunt（2026-12-10）
+- 小朋友：「then theres the 2nd part bunker finding youll have to find gunner besides the house when interacting with him a cutscene starts he said he built this world for people to live but krampus and dr toxin came here to destroy and dug some hidden bunkers so you'll get the signal dectector and you'll have to ride the holly train (can ride anytime ) avoid the obstacles to the bunker ground ( you'll be in a forest with hills and slopes the maps gigantic and each 30minutes resets all 20 bunkers) and then pull out your signal the signal will tell you how close you are at ??% and at 100% a shovel will appear and you dig to see the bunker, go inside ( 20 different variations) and then you'll see a lot of loot which you can smack it with your shovel to get cores and chips defeat the boss to earn a keycard and follow the arrow to the secret panel get the big loot and smash the panel and you can get out and it explodes. … each boss you defeat youll get one bounty points」
+- 參考片（Roblox「Steal an Egg」Bunker 更新）：淨係跟玩法類型，全部樣係原創。
+- 🎬 **Gunner 短片**（第一次撳 E，`bunkerHunt/gunnerScene.js`，⏭ Skip 得）：9 個鏡頭 + 黑邊字幕；Gunner 講「我起呢個世界俾人住」→ 投影機彈出 😈 Krampus（紅色全息，用 Bunker 冰怪 Krampus 模型）同 🧪 **Dr Toxin**（綠色全息，原創：瘦高、實驗袍、防毒面具 + 兩個大圓眼鏡、背住兩罐毒、左手變異大爪）→ 全息地圖紅點 = Bunker → 送 📡 Signal Detector + 🪏 Shovel。之後撳 E = 小貼士 + 「🛒 Shop — coming soon」（Part 3b hook `dim.openGunnerShop`）。
+- ❓ **要問小朋友**：Dr Toxin 係咪實驗室嗰隻 Mutated Scientist Poacher？（而家當係另一個人，淨係喺短片出現）
+- 🚂 **Holly Train**（隨時坐得，村月台撳 E）：三條路軌，A/D（手機 ◀ ▶）轉線、SPACE 跳、S/C 踎（手機 ⬆ ⬇）。障礙物：低樹枝（踎）、倒咗嘅大樹（跳）、雪人／冰磚／石／禮物堆／冰怪（轉線）、雪堆（轉線或跳）。撞到 = 震 + 慢 1.6 秒（唔會輸）。去程 900 米、返程 420 米（24 米／秒）；冇撞過 = 🏆 Perfect +10 ⚡（`TRAIN_RIDE`）。
+- 🌲 **Bunker Grounds**：640 × 640 米雪林（山、斜坡、兩條結冰小溪、5 個廢墟（Krampus／Dr T 嘅警告牌、毒桶）、4 間冇人住嘅舊木屋、南邊月台 + 停住嘅火車、四邊高山）。2,200 棵樹（手機一半）。
+- 📡 **Detector**：F（手機 📡 掣）拎出／收埋；最近未搵到嘅 Bunker：170 米外 = 0%，3.2 米內 = 100%（`DETECTOR_RANGE`／`DETECTOR_DIG_DIST`）；越近嘟得越快、色由藍變紅、「🔥 warmer / ❄️ colder」；100% = 發光金鏟 + 光柱 → E／左撳掘 5 下（`DIG_HITS`）→ hatch。
+- ⏲️ 每 30 分鐘（真鐘，`HUNT_RESET_MINUTES`）20 個 Bunker 全部返嚟、換晒位置；炸咗嘅 = 火山口（等下一輪）。頂部「🔄 Bunkers reset in mm:ss • 💥 x/20 left」。
+- 💥 **20 款 Bunker**（`BUNKER_TYPES`）= 10 個主題 × 2（細／大）：🎒 Krampus' Storage、🧪 Dr Toxin's Lab、🛡️ Frozen Armoury、🍬 Candy Factory、🧊 Ice Cave、⚡ Generator Room、🧸 Broken Toy Workshop、⛏️ Coal Mine、🔮 Snow Globe Vault、💾 Server Farm。每款自己佈局（seed）、房數 4–7、Boss、裝飾。
+- 📦 戰利品（`LOOT`，數值係我揀）：Crate 2 下 2–4 ⚡ 0–1 💾、Barrel 2 下 1–3 ⚡ 1–2 💾、Frozen Present 1 下 1–3 ⚡ 0–2 💾、Computer 3 下 0–1 ⚡ 3–5 💾、Mini Safe 4 下 4–7 ⚡ 2–4 💾；木箱 12% 有 ☕ Hot Cocoa +30 ❤️。
+- 👑 **Boss**（520 血 × `hpMul` 0.8–1.5，用 Snowy Bunker 冰怪模型放大到 ~4.3 米）：🪓 揮（舉高先劈）、💥 震地（紅圈，跳得過）、🧊 掟冰球（地上紅圈）、😡 一半血大叫 + 快啲 + 叫 2 隻小冰怪。每個 Bunker 仲有 2–4 隻小冰怪（60 血）。打中：閃白、彈後、火花、數字（15% CRIT ×2）；冰怪死 = 碎開（冇血）。
+- 🎯 每打贏一隻 Boss = +1 Bounty Point（`BOUNTY_PER_BOSS`）+ 10–18 ⚡ + 💳 Keycard → 🧭 金色箭咀帶路：讀卡機 → 寶庫門開 → 💰 大獎 30–50 ⚡ + 20–35 💾 → 💻 秘密面板打 6 下 → ⚠️ 自爆 45 秒 → 🪜 爬梯走 → 外面 💥 大爆炸（火球、衝擊波、個蓋飛上天、煙）→ 火山口。時間到都只係「BOOM! You got blasted out!」（照樣當炸咗，冇懲罰）。
+- ❤️ 你 100 血，4 秒冇俾人打就回血；暈低 = 彈返出去（拎咗嘅嘢照留，Bunker 仲喺度，可以再入去）。
+- 存檔 `state.krampusDim` 加：`gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides`。API：`src/dimension/API.md`「第 3a 階段」。
+- 控制面板 😈 Krampus' Dimension：📡 Give detector + shovel、⚡💾 +500、🎯 +10 Bounty、🌲 Go to the Bunker Grounds、📍 Teleport to the nearest bunker、🔄 Reset the bunkers now。測試：`game.dim.gunner()`、`game.dim.huntGo()`、`game.dim.train()`、`game.dim.h.*`。
+- 🛒 Gunner's Shop 面板（`bunkerHunt/gunnerShopUI.js`，同 Gunner 傾完偈開；貨品同價錢係 Part 3b `src/data/gunnerShop.js`）：🎯／⚡／💾 三個分頁、🎯 100 分送 Experiment 進度條、買皮膚即刻着。Bunker 嘅 ⚡／💾 乘 Multi Core／Multi Chips；Boss 用 `addBountyPoints`。
+- 修咗：隨機 🌑 Eclipse 活動開場片喺 Krampus' Dimension／Snowy Bunker 入面會搶鏡頭（`startEclipseIntro` 而家 `dim.busy`／`bunker.active` 就淨係變天）。

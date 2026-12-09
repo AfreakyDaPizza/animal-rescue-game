@@ -171,7 +171,9 @@ export function createFps() {
     if (hitWall && F.sliding > 0) F.sliding = Math.min(F.sliding, 0.15);
 
     // 樓梯：自動踏上
-    const g = groundUnder(F.pos.x, F.pos.z, R, F.pos.y, boxes);
+    let g = groundUnder(F.pos.x, F.pos.z, R, F.pos.y, boxes);
+    // 🌲 有起伏嘅地（Krampus' Dimension Bunker Grounds）：opts.groundAt(x, z) → 地面高度
+    if (opts.groundAt) g = Math.max(g, opts.groundAt(F.pos.x, F.pos.z));
     F.pos.y += F.vel.y * dt;
     const ceil = ceilingAbove(F.pos.x, F.pos.z, R, F.pos.y + H - 0.4, boxes);
     if (F.pos.y + H > ceil && F.vel.y > 0) {
@@ -190,6 +192,10 @@ export function createFps() {
       F.onGround = true;
       F.jumpsLeft = opts.doubleJump ? 1 : 0;
       F.fallFrom = F.pos.y;
+    } else if (opts.groundAt && F.onGround && F.vel.y <= 0.01 && F.pos.y - g < 0.9) {
+      // 落斜：貼住地行（唔好一路「跌」落山）
+      F.pos.y = g;
+      F.vel.y = 0;
     } else if (F.pos.y > g + 0.05) {
       if (F.onGround && F.vel.y <= 0) {
         // 行出邊：開始跌
