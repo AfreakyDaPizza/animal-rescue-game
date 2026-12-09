@@ -1215,7 +1215,7 @@ function currentInteraction() {
     play('magic');
     announce(`🦏 WHOOSH! +$${short(money)} and ${short(speed)} Speed... but your IQ is now 0! 🧠❌`);
   } };
-  const ruinsAct = gymRuins.interaction(pos); // 🏚️ Issue #33：壓爛咗嘅 Gym 救 Collab Ranger／佢坐喺鎚仔石台
+  const ruinsAct = gymRuins.interaction(pos); // 🏚️ Issue #33／#38：❄️ Ice Forge + 救 Collab Ranger／同佢傾偈（長櫈或者周圍行緊）
   if (ruinsAct) return ruinsAct;
   if (gym.present && gym.broken && nearGymDoor(pos.x, pos.z)) return { prompt: gymRuins.doorPrompt() };
   // 💪 Gym 未開門
@@ -2155,7 +2155,7 @@ function afterEscape() {
   labStatus.gone = true;
   teleportPlayer(player, GYM_FRONT.x, GYM_FRONT.z);
   camera.rotation.set(0, Math.PI - 0.35, 0, 'YXZ'); // 望向 Gym 大門（+z），少少望住左邊嘅傳送門
-  announce(gym.broken ? '🏚️ Oh no! The RANGER GYM got CRUSHED... and someone is trapped in the rubble!' : isGymOpen() ? '💪 The RANGER GYM is open! Go in and train!' : `💪 The RANGER GYM opens on ${gymOpenDateText()}!`);
+  announce(gym.broken ? (gymRuins.forge.isOpen() ? '❄️ The ICE FORGE is here!' : '❄️ The ICE FORGE is being built here! Opens on Sunday!') + (state.collabRangerSaved ? '' : ' ...and someone is trapped under a beam!') : isGymOpen() ? '💪 The RANGER GYM is open! Go in and train!' : `💪 The RANGER GYM opens on ${gymOpenDateText()}!`);
   setTimeout(() => popup('🌀 Walk to the glowing portal and press E to visit the SECRET BEACH 🏖️'), 2600);
   play('day');
   resume();
@@ -2828,7 +2828,8 @@ if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
-if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/reset()
+if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
+if (import.meta.env.DEV) window.game.iceForge = gymRuins.debug.forge; // ❄️ game.iceForge.open()/lock()/go()（Issue #38）
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()
 if (import.meta.env.DEV) window.game.winter = winter.debug; // 🎄 測試：game.winter.parade()、.train()、.ride()、.shop()、.calendar()、.canes(5000)

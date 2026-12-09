@@ -10,12 +10,17 @@
 //   const ownerHelper = createOwnerHelper({ scene, hub, owner: park.owner, play, popup, collect: (m) => {...}, busy: () => movie.active || intro.active })
 //   ownerHelper.interaction(pos)   // E 掣
 //   ownerHelper.update(dt, time, { pos, paused })
+// Issue #38（2026-12-09）小朋友：「MAKE THE SECRET RANGER AND THE OWNER SOMETIMES ROAM AROUND」
+//   → 冇嘢做嗰陣（未打贏實驗室 Boss，或者瞓夠 + 冇機要收）有時起身沿路網（src/npcRoam.js）喺 Owner's Garden／Happy Machines 前面行一圈，
+//     企定四圍望、見到你揮手，之後返吊床瞓；行緊有機好咗就先行返吊床再去收（收寵物、瞓 1 分鐘照舊）
 
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import { HAMMOCK, lieOnHammock, standUp } from './hubPark.js';
 import { animateRig } from './bosses.js';
 import { createTalk } from './speechBubble.js';
+import { createRoamer } from './npcRoam.js';
+import { isWalkable } from './world.js';
 import { addSounds } from './sound.js';
 import { BOSSES, upgradeCost, MAX_TRAINING_LEVEL, MACHINE_LEVELS, plotUpgradeCost, PLOT_MAX_UPGRADES, plotSlots, OWNER_REST_SECONDS, OWNER_WALK_SPEED } from './data/balance.js';
 
@@ -99,7 +104,7 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
   // ---- 狀態 ----
   // mode: 'rest'（瞓吊床）→ 'go'（行去部機）→ 'claim'（收緊）→ 'back'（行返吊床）→ 'rest'
   const W = { mode: 'rest', restUntil: 0, path: [], target: -1, claimT: 0, onHammock: true };
-  const lying = () => W.mode === 'rest';
+  const lying = () => W.mode === 'rest' && W.onHammock;
   let ticks = 0;
   let lastPaused = null;
   const wakeSpot = () => ({ x: HAMMOCK.x + 2.2, z: HAMMOCK.z - 2.4 });
@@ -113,6 +118,73 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
     return best;
   };
   const active = () => !!state.labBossDefeated;
+
+  // 🚶 周圍行（Issue #38）：吊床 ⇄ Owner's Garden ⇄ Happy Machines 前面條行人路 ⇄ 地塊南面
+  //   避開 Krampus 傳送門（西南 x -33…-21、z 37…50）同去大門條路兩邊嘅樹籬
+  const ROAM_NODES = {
+    home: wakeSpot(), // 吊床前面（起身／瞓返落去嗰度）
+    lane: { x: -12.8, z: 46 }, // 同收寵物條路一樣
+    garden: { x: -9.6, z: 48.4 }, // Owner's Garden 草地（避開 Krampus 傳送門 x -16…-3、z 50…59）
+    machines: { x: -12.8, z: 34 }, // Happy Machines 前面
+    machinesN: { x: -12.8, z: 22 },
+    plotS: { x: -6, z: 35.2 }, // 地塊南面
+    south: { x: 0, z: 35.4 }, // 地塊南面（去大門條路路口）
+  };
+  const roam = createRoamer({
+    g: owner.g, nodes: ROAM_NODES, home: 'home', speed: 2.3, rest: [45, 100], pause: [3, 7], trips: [1, 3],
+    edges: [['home', 'lane'], ['lane', 'garden'], ['lane', 'machines'], ['machines', 'machinesN'], ['machines', 'plotS'], ['plotS', 'south']],
+    walkable: (x, z, r) => isWalkable(x, z, r),
+  });
+  // 由吊床起身去行
+  function leaveHammock() {
+    const ws = wakeSpot();
+    standUp(owner, ws.x, ws.z, Math.PI);
+    W.onHammock = false;
+    owner.arms[0].rotation.x = owner.arms[1].rotation.x = 0;
+    play('ownerYawn');
+  }
+  // 行完返到吊床：瞓返落去（唔重新計 1 分鐘）
+  function lieBack() {
+    lieOnHammock(owner);
+    W.onHammock = true;
+  }
+  // 企定／行路嘅姿勢（行路用 animateRig；企定就望下周圍、揮手）
+  function poseRoam(dt, time, s) {
+    animateRig(rig, dt, time, s.moving);
+    owner.head.rotation.y = s.moving ? 0 : s.look || 0;
+    if (s.mode === 'wave' || (talk.on && !s.moving)) {
+      owner.arms[1].rotation.x = -2.7;
+      owner.arms[1].rotation.z = 0.3 + Math.sin(time * 8) * 0.4;
+    } else owner.arms[1].rotation.z = 0;
+  }
+  // 吊床模式（rest）入面：冇嘢做嗰陣先周圍行；回傳 true = 而家唔喺吊床（行緊／企緊）
+  function roamTick(dt, time, pos, wantHome) {
+    const s = roam.S;
+    if (s.mode === 'home') {
+      if (!W.onHammock) lieBack();
+      if (wantHome) return false;
+      roam.update(dt, time, pos);
+      if (s.mode === 'home') return false;
+      leaveHammock();
+    } else {
+      if (W.onHammock) leaveHammock(); // 例如測試 game.owner.roam() 由外面叫咗起身
+      if (wantHome) roam.goHome();
+    }
+    if (talk.on && s.mode !== 'walk') {
+      // 講緊嘢：企定望住你
+      const want = Math.atan2(-(pos.x - owner.g.position.x), -(pos.z - owner.g.position.z));
+      owner.g.rotation.y += Math.atan2(Math.sin(want - owner.g.rotation.y), Math.cos(want - owner.g.rotation.y)) * Math.min(1, dt * 6);
+      poseRoam(dt, time, { mode: 'idle', moving: 0, look: 0 });
+      return true;
+    }
+    roam.update(dt, time, pos);
+    if (s.mode === 'home') {
+      lieBack();
+      return false;
+    }
+    poseRoam(dt, time, s);
+    return true;
+  }
 
   function startJob(i) {
     const m = hub.machines[i];
@@ -216,7 +288,8 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
     interaction(pos) {
       if (busy()) return null;
       if (!active()) {
-        if (Math.hypot(pos.x - HAMMOCK.x, pos.z - HAMMOCK.z) < 5) return { prompt: '💤 The Owner is napping... Beat the 🔬 Laboratory boss and he will work for you!' };
+        if (W.onHammock && Math.hypot(pos.x - HAMMOCK.x, pos.z - HAMMOCK.z) < 5) return { prompt: '💤 The Owner is napping... Beat the 🔬 Laboratory boss and he will work for you!' };
+        if (!W.onHammock && nearOwner(pos, 3)) return { prompt: '👋 The Owner is out for a walk! Beat the 🔬 Laboratory boss and he will work for you!' };
         return null;
       }
       if (!nearOwner(pos, lying() ? 4.6 : 3.6)) return null;
@@ -230,10 +303,16 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
       if (busy()) {
         talk.end();
         status.visible = false;
+        // 電影會自己擺 Owner，完咗會叫 lieOnHammock → 當佢返咗吊床
+        if (roam.S.mode !== 'home' && W.mode === 'rest') {
+          roam.stop();
+          W.onHammock = true;
+        }
         return;
       }
       if (!active()) {
         status.visible = false;
+        if (!paused && W.mode === 'rest') roamTick(dt, time, pos || owner.g.position, false); // 未開工：都會周圍行吓
         return;
       }
       status.visible = !talk.on; // 講緊嘢就收埋細牌（唔好疊埋泡泡）
@@ -244,15 +323,21 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
       if (paused) return;
       const now = Date.now();
       if (W.mode === 'rest') {
-        if (!W.onHammock) backToHammock();
         const left = (W.restUntil - now) / 1000;
         if (left > 0) {
-          status.userData.set(`💤 ${mmss(left)}`, '#455a64');
+          if (!W.onHammock && roam.S.mode === 'home') backToHammock();
+          if (roamTick(dt, time, pos || owner.g.position, true)) status.userData.set('🏡 Going back for a nap', '#455a64'); // 瞓緊嘅時間唔出去行
+          else status.userData.set(`💤 ${mmss(left)}`, '#455a64');
           return;
         }
         const i = readyMachine();
         if (i < 0) {
-          status.userData.set('😎 Waiting for pets', '#0277bd');
+          const out = roamTick(dt, time, pos || owner.g.position, false); // 冇嘢做：有時周圍行
+          status.userData.set(out ? '🚶 Taking a walk' : '😎 Waiting for pets', '#0277bd');
+          return;
+        }
+        if (roamTick(dt, time, pos || owner.g.position, true)) {
+          status.userData.set('🐾 Pets are ready! Going back...', '#2e7d32'); // 行緊：先行返吊床前面
           return;
         }
         if (talk.on) return; // 講緊嘢就等陣先去
@@ -295,6 +380,11 @@ export function createOwnerHelper({ scene, hub, owner, play = () => {}, popup = 
         return W;
       },
       wake: () => (W.restUntil = 0),
+      roam: (target) => roam.go(target), // 🚶 即刻起身去行（node：lane/garden/machines/machinesN/plotS/south）
+      home: () => roam.goHome(),
+      get roamer() {
+        return roam.S;
+      },
       why: () => ({ busy: busy(), active: active(), ready: readyMachine(), hubMachines: hub.machines?.length, ticks, lastPaused, panel: document.getElementById("panel")?.hidden === false ? document.getElementById("panel").dataset.kind : null }),
       talk: startTalk,
       advice,

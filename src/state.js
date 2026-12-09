@@ -56,6 +56,7 @@ const DEFAULTS = {
   beachFinaleSeen: null, // 去過秘密沙灘睇 Owner 俾錢嗰段未（null = 舊存檔，跟 labEndingSeen）
   crazyReadyAt: 0, // 🤪 秘密沙灘個瘋狂寵物掣幾時再撳得（毫秒）
   gymEarly: false, // 🔐 秘密控制台：提早開 Gym
+  iceForgeEarly: false, // ❄️ Issue #38：提早開 Ice Forge（src/iceForge.js；正常 2026-12-13 星期日先開）
   soulDust: 0, // 💀 Halloween：捉鬼得嘅 Soul Dust
   hwShards: 0, // 🔮 Halloween Shard（可以疊）
   vacuumLevel: 0, // 🧹 Ghost Vacuum 等級（0 = 未有，1–5）

@@ -565,7 +565,7 @@ export function buildWinterHub({ scene }) {
     const berry = GLOW(0xe53935, 0.6);
     for (const sgn of [-1, 1]) {
       add(root, rbox(2.8, 0.22, 6.8, 0.4), drift, sgn * 6.8, 0.11, 4.4);
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 0; i++) { // Issue #38 小朋友：「AT THE START OF THE HUB THERES TOO MUCH DECORATIONS」→ 唔再放雪堆（淨係留平嘅雪）
         const x = sgn * (5.9 + r() * 1.8);
         const z = 1.6 + r() * 5.6;
         const k = 0.5 + r() * 0.5;
@@ -582,7 +582,7 @@ export function buildWinterHub({ scene }) {
 
   // 4) 拐杖糖燈柱：入口條路 + 去大門條路 + 上面條橫路
   const ringS = PLOT.maxZ + 1.5;
-  for (const z of [2.5, 7.5, 12.6]) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
+  for (const z of [12.6]) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s); // Issue #38：入口少啲（以前 z 2.5／7.5／12.6）
   for (let z = ringS + 3; z < HUB.cz + HUB.r - 4; z += 5.5) {
     if (Math.abs(WINTER_TREE.x) < WINTER_TREE.plazaR && Math.abs(z - WINTER_TREE.z) < WINTER_TREE.plazaR + 1.5) continue; // 🎄 廣場喺條路上面先要讓位
     for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
@@ -592,7 +592,7 @@ export function buildWinterHub({ scene }) {
     const lr = WINTER_TREE.plazaR - 0.6;
     candyLamp(root, WINTER_TREE.x + Math.cos(a) * lr, WINTER_TREE.z + Math.sin(a) * lr, Math.cos(a) > 0 ? -1 : 1);
   }
-  for (const x of [-22, -12, 12, 22]) candyLamp(root, x, 12.6, 1);
+  for (const x of [-22, 22]) candyLamp(root, x, 12.6, 1); // Issue #38：上面條橫路少啲（以前 4 支）
 
   // 5) 雪人 + 禮物堆
   // 雪人：廣場門口兩邊（面向行過嚟嘅人）
@@ -604,9 +604,8 @@ export function buildWinterHub({ scene }) {
     snowman(root, sx, sz, sc, Math.atan2(-(sx - WINTER_TREE.x), -(sz - WINTER_TREE.z)), col); // 面向外（迎住行過嚟嘅人）
     snowAt.push([sx, sz, sc * 0.78]);
   }
-  snowman(root, 12.6, 15.5, 0.9, PI * 0.6, 0xb71c1c);
+  // Issue #38：入口前面嗰個雪人拎走咗（太多裝飾）
   for (const [sx, sz, cr] of snowAt) addCollider(sx, sz, cr);
-  addCollider(12.6, 15.5, 0.7);
   const pile = (x, z, n, seed) => {
     const r = seeded(seed);
     for (let i = 0; i < n; i++) {
@@ -616,9 +615,8 @@ export function buildWinterHub({ scene }) {
       live.add(p);
     }
   };
-  pile(-4.8, 12.6, 4, 3);
   pile(WINTER_TREE.x + Math.cos(0.5) * (WINTER_TREE.plazaR + 1.1), WINTER_TREE.z + Math.sin(0.5) * (WINTER_TREE.plazaR + 1.1) - 1.5, 3, 9); // 廣場東南
-  pile(-9.6, 54.2, 3, 12);
+  // pile(-9.6, 54.2)：Issue #38 Krampus 傳送門搬咗嚟呢度附近 (-9.3, 56.5) → 拎走
 
   // 6) 🎄 聖誕樹（喺 Christmas Plaza 中間）
   buildPlaza(root);

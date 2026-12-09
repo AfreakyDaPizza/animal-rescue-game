@@ -414,7 +414,7 @@ export function buildHubPark(root, live) {
   lab.rotation.y = Math.PI / 2; // 面向 +x（地塊）
   live.add(lab);
 
-  flowerBeds(live);
+  // flowerBeds(live); // Issue #38 小朋友：「AT THE START OF THE HUB THERES TOO MUCH DECORATIONS」→ 出世點兩邊花圃拆咗，入口開揚啲
   buildStatues(root);
   buildHammock(root, live);
   buildGate(root, live);
