@@ -1008,7 +1008,7 @@ const hubActions = {
     save();
   },
   placePet(pet) {
-    if (!placePet(hub, pet)) return;
+    if (!placePet(hub, pet)) return pet.needsMachine && (popup(`⚙️ This pet needs to go in a Happy Machine first!`), play('click')); // ⚙️ Issue #38
     popup(`+$${short(itemMoney(pet))} / sec`);
     play('coin');
     save();
@@ -1120,6 +1120,7 @@ initSideBoxes({
 setPetActions({
   equip(pet) {
     if (placePet(hub, pet)) play('coin');
+    else if (pet.needsMachine) popup('⚙️ This pet needs to go in a Happy Machine first!'); // ⚙️ Issue #38
     save();
   },
   unequip(pet) {

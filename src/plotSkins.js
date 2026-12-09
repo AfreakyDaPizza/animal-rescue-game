@@ -177,13 +177,78 @@ export const shownPlotSkin = () => (plotSkinView.active ? previewId : equippedPl
 // 揀單：第一個 = 升級樣（null），之後商店 7 款，再之後 📖 Index 獎勵
 export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), 'aurora', ...PLOT_SKIN_REWARDS.map((r) => r.id)];
 
+// 🗂️ Issue #38 第 10 點（小朋友：「MAKE THE PLOT SKIN UI HAVE SORTS LIKE CHRISTMAS, BIOME ETC」）
+// 分類全部跟資料計（唔使手寫）：data/plotSkins.js 嘅 winter／currency，data/plotSkinRewards.js 嘅 unlock
+// 「升級樣」（null）永遠喺最前，所有分類都有（隨時除返皮膚）
+const isShop = (id) => !!PLOT_SKIN_SHOP.find((s) => s.id === id) || id === 'aurora';
+const CATS = [
+  { id: 'all', emoji: '🌈', name: 'All', has: () => true },
+  { id: 'mine', emoji: '✔', name: 'Mine', has: (id) => ownedOrFree(id) },
+  { id: 'xmas', emoji: '🎄', name: 'Christmas', has: (id) => id === 'aurora' || !!plotSkinInfo(id)?.winter || id === 'royal' }, // 👑 Royal Treasury = Royal Chest + 🎄 Winter 寵物
+  { id: 'biome', emoji: '🌍', name: 'Biome', has: (id) => !!rewardOf(id) && (rewardOf(id).unlock.biome !== undefined || rewardOf(id).unlock.all) },
+  { id: 'special', emoji: '✨', name: 'Special', has: (id) => !!rewardOf(id)?.unlock.lists },
+  { id: 'shop', emoji: '🛒', name: 'Shop', has: isShop },
+  { id: 'index', emoji: '📖', name: 'Index', has: (id) => !!rewardOf(id) },
+];
+const SORTS = [
+  { id: 'default', name: '⭐ Normal' },
+  { id: 'owned', name: '✔ Mine first' },
+  { id: 'price', name: '💰 Cheapest' },
+  { id: 'name', name: '🔤 A-Z' },
+];
+let cat = 'all';
+let sortBy = 'default';
+// 價錢排序：🍭／🌸／$ 唔同貨幣冇得直接比 → 先按貨幣（🌸 → 🍭 → $），同一種再按價；Index 獎勵（免費但要集齊）放最尾
+const CUR_ORDER = { petals: 0, canes: 1, money: 2 };
+function priceKey(id) {
+  if (id === 'aurora') return [0, auroraShop()?.cost || 0];
+  const s = PLOT_SKIN_SHOP.find((x) => x.id === id);
+  if (s) return [CUR_ORDER[s.currency] ?? 3, s.cost];
+  const r = rewardOf(id);
+  if (r) {
+    const [got, total] = rewardProgress(r);
+    return [4, total - got]; // 差得越少越前
+  }
+  return [5, 0];
+}
+const nameOf = (id) => (id ? plotSkinInfo(id)?.name || id : '');
+// 揀緊嗰個分類 + 排序之後嘅清單（null = 升級樣，永遠第一）
+function filtered() {
+  const c = CATS.find((x) => x.id === cat) || CATS[0];
+  const base = catalog().filter((id) => id && c.has(id));
+  const order = catalog();
+  const cmp = {
+    default: (a, b) => order.indexOf(a) - order.indexOf(b),
+    owned: (a, b) => ownedOrFree(b) - ownedOrFree(a) || order.indexOf(a) - order.indexOf(b),
+    price: (a, b) => {
+      const [x1, y1] = priceKey(a);
+      const [x2, y2] = priceKey(b);
+      return x1 - x2 || y1 - y2;
+    },
+    name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
+  }[sortBy];
+  return [null, ...base.sort(cmp)];
+}
+const catCount = (c) => catalog().filter((id) => id && c.has(id)).length;
+
 const CSS = `
 #panel[data-kind="plotSkins"] { background: none !important; align-items: flex-end; justify-content: center; pointer-events: none; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-#panel[data-kind="plotSkins"] .card.wide { pointer-events: auto; width: min(760px, calc(100vw - 24px)); max-height: none; overflow: visible; padding: 8px 12px 10px; margin: 0; background: linear-gradient(180deg, rgba(20,40,30,0.88), rgba(10,22,18,0.92)); border: 3px solid #ffd54f; border-radius: 18px; box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+#panel[data-kind="plotSkins"] .card.wide { pointer-events: auto; width: min(780px, calc(100vw - 24px)); max-height: none; overflow: visible; padding: 8px 12px 10px; margin: 0; color: #eef4ff; background: radial-gradient(120% 60% at 50% 0%, rgba(64,110,180,0.5) 0%, rgba(64,110,180,0) 70%), linear-gradient(170deg, rgba(28,47,82,0.94) 0%, rgba(17,28,53,0.95) 55%, rgba(11,19,38,0.96) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 3px solid rgba(255,255,255,0.32); border-radius: 18px; box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 10px 30px rgba(0,0,0,0.5); }
+#panel[data-kind="plotSkins"] .card.wide button { margin: 0; font-family: inherit; }
+.ps-cats { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ps-chips { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 3px; }
+.ps-chips::-webkit-scrollbar { display: none; }
+.ps-chip { flex: 0 0 auto; display: inline-flex; gap: 4px; align-items: center; padding: 4px 10px !important; border-radius: 999px !important; font-weight: 800 !important; font-size: 13px !important; color: #dce8ff !important; cursor: pointer; background: linear-gradient(160deg, rgba(255,255,255,0.11), rgba(255,255,255,0.04)) !important; border: 1.5px solid rgba(255,255,255,0.18) !important; box-shadow: none !important; white-space: nowrap; touch-action: manipulation; }
+.ps-chip small { font-size: 10.5px; padding: 0 5px; border-radius: 999px; background: rgba(0,0,0,0.3); color: #9fb3d1; }
+.ps-chip:hover { filter: brightness(1.2); }
+.ps-chip.on { color: #2b1d00 !important; background: linear-gradient(180deg, #ffe082, #ffb300) !important; border-color: #fff3c4 !important; box-shadow: 0 0 14px rgba(255,193,7,0.45) !important; }
+.ps-chip.on small { background: rgba(255,255,255,0.45); color: #5d4037; }
+.ps-sort { flex: 0 0 auto; padding: 4px 11px !important; border-radius: 999px !important; font-weight: 800 !important; font-size: 12.5px !important; color: #fff !important; cursor: pointer; white-space: nowrap; background: linear-gradient(180deg, #26c6da, #00838f) !important; border: 1.5px solid rgba(255,255,255,0.35) !important; box-shadow: 0 3px 0 #005662 !important; touch-action: manipulation; }
+.ps-sort:active { transform: translateY(2px); box-shadow: 0 1px 0 #005662 !important; }
 #panel[data-kind="plotSkins"] #panel-title { font-size: 20px; margin: 0 0 4px; padding: 3px 14px; background: linear-gradient(180deg, #e53935 0%, #8e0000 100%); border-bottom-color: #1b5e20; display: inline-block; }
 #panel[data-kind="plotSkins"] #panel-close { margin-top: 8px; }
 .ps-bal { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
-.ps-pill { display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; color: #fff; background: linear-gradient(180deg, #c62828, #8e0000); border: 2px solid #ffd54f; }
+.ps-pill { display: inline-flex; gap: 4px; align-items: center; padding: 2px 10px; border-radius: 999px; font-weight: 800; font-size: 12.5px; color: #fff; background: linear-gradient(180deg, #c62828, #8e0000); border: 1.5px solid rgba(255,255,255,0.35); }
 .ps-pill.green { background: linear-gradient(180deg, #2e7d32, #1b5e20); }
 .ps-pill.blue { background: linear-gradient(180deg, #1565c0, #0d3c7a); }
 .ps-row { display: flex; align-items: center; gap: 10px; }
@@ -204,14 +269,19 @@ const CSS = `
 .ps-act button.grey { background: #cfd8dc; color: #546e7a; border-color: #90a4ae; cursor: default; }
 .ps-act button.done { background: #fff; border-color: #2e7d32; color: #2e7d32; cursor: default; }
 .ps-hint { font-size: 11.5px; color: #ffe0b2; margin-top: 4px; }
-.ps-dots { display: flex; gap: 5px; justify-content: center; margin-top: 7px; }
-.ps-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.3); }
-.ps-dots i.on { background: #ffd54f; }
-.ps-dots i.eq { box-shadow: 0 0 0 2px #69f0ae; }
-.ps-keys { font-size: 11px; opacity: 0.7; text-align: center; margin-top: 4px; color: #fff; }
+.ps-strip { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.ps-count { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: #9fb3d1; min-width: 34px; text-align: center; }
+.ps-dots { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; padding: 4px 2px 5px; scroll-behavior: smooth; }
+.ps-th { flex: 0 0 auto; position: relative; width: 38px; height: 38px; padding: 0 !important; border-radius: 50% !important; border: 3px solid var(--ring, #fff) !important; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,0.35) !important; touch-action: manipulation; }
+.ps-th span { position: absolute; right: -5px; bottom: -5px; font-size: 15px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+.ps-th i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 13px; border-radius: 50%; background: rgba(8,14,30,0.55); }
+.ps-th.def { background: linear-gradient(135deg, #81c784, #2e7d32) !important; --ring: #a1887f; font-size: 17px; }
+.ps-th.on { outline: 3px solid #ffd54f; outline-offset: 2px; transform: scale(1.08); }
+.ps-th.eq::after { content: '✔'; position: absolute; left: -5px; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: #69f0ae; color: #0d3c1a; font-size: 10px; font-weight: 900; display: grid; place-items: center; }
+.ps-keys { font-size: 11px; opacity: 0.7; text-align: center; margin-top: 4px; color: #9fb3d1; }
 body.mobile .ps-keys { display: none; }
 body:has(#panel[data-kind="plotSkins"]:not([hidden])) #hud-prompt { visibility: hidden; }
-@media (max-width: 560px) { .ps-arrow { width: 46px; height: 46px; font-size: 20px; } .ps-pic { width: 56px; height: 56px; } .ps-name { font-size: 16px; } .ps-text { display: none; } }
+@media (max-width: 560px) { .ps-cats { flex-wrap: wrap; } .ps-chips { flex-basis: 100%; order: 2; } .ps-sort { order: 1; margin-left: auto; } .ps-chip { font-size: 12px !important; padding: 3px 8px !important; } .ps-th { width: 32px; height: 32px; } .ps-arrow { width: 46px; height: 46px; font-size: 20px; } .ps-pic { width: 56px; height: 56px; } .ps-name { font-size: 16px; } .ps-text { display: none; } }
 `;
 const balance = (cur) => (cur === 'canes' ? state.candyCanes || 0 : cur === 'petals' ? state.snowyPetals || 0 : state.money || 0);
 const priceText = (s) => (s.currency === 'money' ? `💰 $${fmt(s.cost)}` : `${PLOT_SKIN_CURRENCY[s.currency].emoji} ${fmt(s.cost)}`);
@@ -219,7 +289,7 @@ const priceText = (s) => (s.currency === 'money' ? `💰 $${fmt(s.cost)}` : `${P
 let ctxRef = { upgradeName: () => 'Grass Field', onChange() {} };
 let msg = '';
 function chooserHtml() {
-  const list = catalog();
+  const list = filtered();
   const id = previewId;
   const on = equippedPlotSkin();
   const info = plotSkinInfo(id);
@@ -262,30 +332,66 @@ function chooserHtml() {
     btn = `<button class="grey" disabled>🔒 ${priceText(info)}</button>`;
     hint = `<div class="ps-hint">Need ${info.currency === 'money' ? '$' : ''}${fmt(info.cost - balance(info.currency))} more. ${PLOT_SKIN_CURRENCY[info.currency].where}</div>`;
   }
-  const dots = list.map((x) => `<i class="${x === id ? 'on' : ''}${x === on ? ' eq' : ''}"></i>`).join('');
-  return `<div class="ps-bal"><span class="ps-pill">🍭 ${fmt(state.candyCanes || 0)}</span><span class="ps-pill green">🌸 ${fmt(state.snowyPetals || 0)}</span><span class="ps-pill blue">💰 $${fmt(state.money || 0)}</span></div>
+  // 🗂️ 分類 chips + 排序掣 + 一行細相（撳一下就睇嗰款）
+  const chips = CATS.map((c) => {
+    const n = catCount(c);
+    return `<button class="ps-chip ${c.id === cat ? 'on' : ''}" data-ps="cat" data-cat="${c.id}">${c.emoji} ${c.name} <small>${n}</small></button>`;
+  }).join('');
+  const sortName = SORTS.find((x) => x.id === sortBy).name;
+  const thumb = (x) => {
+    const lock = x && !ownedOrFree(x);
+    const cls = `ps-th ${x === id ? 'on' : ''} ${x === on ? 'eq' : ''} ${lock ? 'lock' : ''}`;
+    const title = x ? plotSkinInfo(x)?.name : 'Upgrade look';
+    if (!x) return `<button class="${cls} def" data-ps="pick" data-id="" title="${title}">🌿</button>`;
+    const bg = x === 'aurora' ? 'radial-gradient(circle at 50% 30%, rgba(105,255,190,0.9), transparent 50%),linear-gradient(160deg,#d8f4ff,#7cc8ee)' : `url(${floorPreview(x)}) center / cover`;
+    return `<button class="${cls}" data-ps="pick" data-id="${x}" title="${title}" style="--ring:${x === 'aurora' ? '#4fdcff' : SKINS[x].ring};background:${bg}"><span>${plotSkinInfo(x)?.emoji || ''}</span>${lock ? '<i>🔒</i>' : ''}</button>`;
+  };
+  const dots = list.map(thumb).join('');
+  const pos = Math.max(0, list.indexOf(id));
+  return `<div class="ps-cats"><div class="ps-chips">${chips}</div><button class="ps-sort" data-ps="sort" title="Change the order">🔃 ${sortName}</button></div>
+    <div class="ps-bal"><span class="ps-pill">🍭 ${fmt(state.candyCanes || 0)}</span><span class="ps-pill green">🌸 ${fmt(state.snowyPetals || 0)}</span><span class="ps-pill blue">💰 $${fmt(state.money || 0)}</span></div>
     <div class="ps-row"><button class="ps-arrow" data-ps="prev" title="Previous">◀</button>
     <div class="ps-mid">${pic}<div class="ps-info"><div class="ps-name">${name}${tags}</div><div class="ps-text">${text}</div>
     <div class="ps-act">${btn}</div>${hint}${msg ? `<div class="ps-hint" style="color:#b9f6ca">${msg}</div>` : ''}</div></div>
     <button class="ps-arrow" data-ps="next" title="Next">▶</button></div>
-    <div class="ps-dots">${dots}</div><div class="ps-keys">◀ ▶ / A D: look at skins · Enter: equip · E: close · Skins only change the look - pet slots &amp; money stay the same!</div>`;
+    <div class="ps-strip"><small class="ps-count">${pos + 1}/${list.length}</small><div class="ps-dots">${dots}</div></div><div class="ps-keys">◀ ▶ / A D: look at skins · ▲ ▼ / W S: change group · Enter: equip · E: close · Skins only change the look - pet slots &amp; money stay the same!</div>`;
 }
 function rerender() {
   const body = document.getElementById('panel-body');
   if (!body || panelKind() !== 'plotSkins') return;
+  const chipsX = body.querySelector('.ps-chips')?.scrollLeft || 0; // 手機：chips 一行可以左右碌，重畫後留返原位
   body.innerHTML = chooserHtml();
+  const chipRow = body.querySelector('.ps-chips');
+  if (chipRow) chipRow.scrollLeft = chipsX;
+  // 細相一行：揀緊嗰款碌返入畫面中間
+  const strip = body.querySelector('.ps-dots');
+  const on = strip?.querySelector('.on');
+  if (on) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2;
 }
 function setPreview(id) {
   previewId = id;
   ctxRef.onChange();
 }
 function step(d) {
-  const list = catalog();
+  const list = filtered();
   const i = list.indexOf(previewId);
   msg = '';
   setPreview(list[(i + d + list.length) % list.length]);
   play('click');
   rerender();
+}
+// 🗂️ 換分類：睇緊嗰款唔喺新分類入面 → 跳去新分類第一款皮膚（冇就升級樣）
+function setCat(c) {
+  cat = c;
+  msg = '';
+  const list = filtered();
+  if (!list.includes(previewId) || (previewId === null && c !== 'all' && c !== 'mine')) setPreview(list[1] ?? null);
+  play('click');
+  rerender();
+}
+function stepCat(d) {
+  const i = CATS.findIndex((x) => x.id === cat);
+  setCat(CATS[(i + d + CATS.length) % CATS.length].id);
 }
 function equip(id) {
   state.plotSkinEquipped = id;
@@ -418,12 +524,24 @@ export function initPlotSkins(ctx) {
     const k = b.dataset.ps;
     if (k === 'prev') step(-1);
     else if (k === 'next') step(1);
-    else act();
+    else if (k === 'cat') setCat(b.dataset.cat);
+    else if (k === 'sort') {
+      sortBy = SORTS[(SORTS.findIndex((x) => x.id === sortBy) + 1) % SORTS.length].id;
+      play('click');
+      rerender();
+    } else if (k === 'pick') {
+      msg = '';
+      setPreview(b.dataset.id || null);
+      play('click');
+      rerender();
+    } else act();
   });
   window.addEventListener('keydown', (e) => {
     if (panelKind() !== 'plotSkins') return;
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') step(-1);
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') step(1);
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') stepCat(-1);
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') stepCat(1);
     else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) act();
     else if (e.code === 'KeyE' && !e.repeat && performance.now() - openedAt > 250) {
       // 收埋，同埋唔好俾 main.js 再處理呢一下 E（唔係佢會即刻再開返個牌）；呢個 listener 喺 createHub 加，早過 main.js 嗰個

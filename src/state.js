@@ -85,6 +85,32 @@ const DEFAULTS = {
 
 export const state = load();
 
+// ⚙️ Issue #38 第 9 點（小朋友：「EVERY PET YOU GET HAS TO GO INTO THE HAPPY MACHINE」）
+// 新攞到嘅寵物（寶箱、商店、小遊戲、Fusion…）要先入 Happy Machine 先可以放 Safety Zoo。
+// 做法：載入時已經有嘅寵物全部當「見過」（舊存檔照舊，唔使入機）；之後 state.pets 入面出現
+// 未見過嘅寵物 → 標 needsMachine: true。Happy Machine 收返出嚟嘅寵物用 trustPet() 登記（唔使再入機）。
+// 唔使改晒十幾個俾寵物嘅檔：save()、updateHub、背包都會叫 markNewPets()。
+let seenPets = new WeakSet(state.pets || []);
+let seenList = state.pets;
+export const trustPet = (pet) => (seenPets.add(pet), pet);
+export function markNewPets() {
+  if (state.pets !== seenList) {
+    // 成個 list 換咗（理論上淨係載入／重設先會）：當全部見過
+    seenList = state.pets;
+    seenPets = new WeakSet(state.pets || []);
+    return false;
+  }
+  let any = false;
+  for (const p of state.pets || []) {
+    if (seenPets.has(p)) continue;
+    seenPets.add(p);
+    p.needsMachine = true;
+    p.onPlot = false;
+    any = true;
+  }
+  return any;
+}
+
 function load() {
   let raw = null;
   try {
@@ -124,6 +150,7 @@ let frozen = false; // 返去自動備份之後：唔好再存（就嚟重新載
 
 export function save() {
   if (frozen) return;
+  markNewPets(); // ⚙️ Issue #38：新寵物存檔前一定標好 needsMachine
   state.savedAt = Date.now(); // 帳號系統（account.js）比較雲端同本機邊份新
   const json = JSON.stringify(state);
   const changed = json.replace(/"savedAt":\d+/, '') !== lastJson.replace(/"savedAt":\d+/, '');

@@ -394,7 +394,7 @@ const slotIcon = (it) => (it.kind === 'tool' ? (it.item.weapon ? WEAPONS[it.item
 let lastHotbar = '';
 export function renderHotbar() {
   const items = hotbarItems();
-  const key = selected + JSON.stringify(items.map((x) => x && x.kind + x.item.name + (x.item.count || '') + (x.item.mutation || ''))) + (items[selected]?.item.ride ? hotbarHooks.rideLabel?.() : ''); // 🐎 Ride／Dismount 字會變
+  const key = selected + JSON.stringify(items.map((x) => x && x.kind + x.item.name + (x.item.count || '') + (x.item.mutation || '') + (x.item.needsMachine ? '⚙' : ''))) + (items[selected]?.item.ride ? hotbarHooks.rideLabel?.() : ''); // 🐎 Ride／Dismount 字會變
   if (key === lastHotbar) return;
   lastHotbar = key;
 
@@ -406,7 +406,7 @@ export function renderHotbar() {
     slot.className = `slot ${it ? it.kind : ''} ${i === selected ? 'selected' : ''}`;
     slot.dataset.i = i;
     if (it) slot.style.setProperty('--rc', it.kind === 'tool' ? '#ffd600' : it.kind === 'gear' ? gearInfo(it.item.gear).color : rarityInfo(it.item.rarity).color); // 稀有度框（hud.css 用 --rc 畫框 + 底光）
-    slot.innerHTML = `<span class="num">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="count">x${it.item.count}</span>` : ''}`;
+    slot.innerHTML = `<span class="num">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}${it?.item.needsMachine ? '<span class="slot-machine" title="Needs Happy Machine">⚙️</span>' : ''}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="count">x${it.item.count}</span>` : ''}`;
     slot.addEventListener('click', () => {
       if (hotbarHooks.onSlotClick?.(i)) return;
       selectSlot(i);
@@ -426,7 +426,7 @@ export function renderHotbar() {
     : it?.kind === 'gear'
     ? `${gearInfo(it.item.gear).emoji} ${it.item.name}${it.item.count > 1 ? ` x${it.item.count}` : ''} - ${gearInfo(it.item.gear).chest ? (document.body.classList.contains('mobile') ? 'tap USE to open one (tap lots!)' : 'click or press E to open one (spam it!)') : gearInfo(it.item.gear).tool ? 'walk up to an animal in a biome and press E to put it on a leash!' : gearInfo(it.item.gear).ride ? 'press E or click to pick a pet to put a saddle on!' : 'press E or click to pick a pet to mutate!'}`
     : it
-    ? `${it.item.flipped ? '🙃 ' : ''}${mutationList(it.item).length ? `${mutationText(it.item)} ` : ''}${it.item.rarity || 'Common'} ${it.item.name} · ${formatKg(kgOf(it.item))} · $${fmt(itemMoney(it.item))}/s - ${it.kind === 'rescued' ? 'put me in a Happy Machine!' : 'put me in your Safety Zoo!'}`
+    ? `${it.item.flipped ? '🙃 ' : ''}${mutationList(it.item).length ? `${mutationText(it.item)} ` : ''}${it.item.rarity || 'Common'} ${it.item.name} · ${formatKg(kgOf(it.item))} · $${fmt(itemMoney(it.item))}/s - ${it.kind === 'rescued' ? 'put me in a Happy Machine!' : it.item.needsMachine ? '⚙️ NEW! Put me in a Happy Machine first!' : 'put me in your Safety Zoo!'}`
     : items.some(Boolean) ? '' : (document.body.classList.contains('mobile') ? 'Rescued animals and pets go here · tap 🎒 for your Inventory' : 'Rescued animals and pets go here · press ` for your Inventory');
 }
 
@@ -486,7 +486,7 @@ function petsHtml() {
     return `<div class="card-animal ${p.onPlot ? 'equipped' : ''}" style="border-color:${r.color}">
       ${petPic(p.name, { rarity: p.rarity })}<b>${p.name}</b>
       <small style="color:${r.color === '#cfd8dc' ? '#78909c' : r.color}">${r.name}${sizeText(p.sizeMul) ? ` · ${sizeText(p.sizeMul)}` : ''}${p.flipped ? ' · 🙃' : ''}</small>${mutationTags(p)}
-      <span class="kg">⚖️ ${formatKg(kgOf(p))} · 💰 $${fmt(itemMoney(p))}/s</span><p>${p.where || (p.onPlot ? '🌿 In your Safety Zoo' : '🎒 In your backpack')}</p>${buttons}</div>`;
+      <span class="kg">⚖️ ${formatKg(kgOf(p))} · 💰 $${fmt(itemMoney(p))}/s</span><p>${p.where || (p.onPlot ? '🌿 In your Safety Zoo' : p.needsMachine ? '⚙️ Needs a Happy Machine first' : '🎒 In your backpack')}</p>${buttons}</div>`;
   };
   // 賺得最多排最前
   const pets = state.pets.map((p, i) => ({ p, i })).sort((a, b) => itemMoney(b.p) - itemMoney(a.p));
@@ -497,6 +497,7 @@ function petsHtml() {
     </div>
     <div class="cards">${pets.map(({ p, i }) => card(p, `<div class="card-buttons">
         ${p.onPlot ? `<button data-action="unequip" data-i="${i}" class="grey">Unequip</button>`
+          : p.needsMachine ? `<button data-action="equip" data-i="${i}" class="grey" title="Put it in a Happy Machine first">⚙️ Machine first</button>` // ⚙️ Issue #38
           : `<button data-action="equip" data-i="${i}" ${used >= slots ? 'disabled title="Safety Zoo is full"' : ''}>Equip</button>`}
         <button data-action="sell" data-i="${i}" class="sell">${confirmSell === i ? 'Sure? Sell!' : `Sell $${fmt(sellPrice(p))}`}</button>
       </div>`)).join('')}

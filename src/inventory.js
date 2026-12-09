@@ -8,7 +8,7 @@
 // 🎒 背包 v3（Issue #33，小朋友：「change the inventroy in the main hub」，要好似 Snowy Bunker 個背包咁）：
 //   Minecraft 款格仔（框 = 稀有度顏色）、右邊資料卡（滑鼠指住／撳咗就顯示）、🔍 搵、🔃 排序、面板底自己一行快捷欄（拖入拖出／撳兩下）
 
-import { state, save } from './state.js';
+import { state, save, markNewPets } from './state.js';
 import { short as fmt } from './format.js';
 import { ANIMALS, findAnimal, kgOf, formatKg, itemMoney, sizeText, mutationInfo, mutationList, applyMutation } from './data/animals.js';
 import { rarityInfo } from './data/balance.js';
@@ -90,7 +90,7 @@ function sparks(color) {
 
 const mutChips = (p) => mutationList(p).map((m) => `<span class="inv-mut" style="--m:${mutationInfo(m).color}">${mutationInfo(m).emoji} ${mutationInfo(m).name} <small>x${mutationInfo(m).money}</small></span>`).join('');
 const colorOf = (e) => (e.kind === 'gear' ? gearInfo(e.type).color : rarityInfo(e.item.rarity).color);
-const whereOf = (e) => (e.kind === 'rescued' ? '💗 Rescued - put me in a Happy Machine!' : e.onPlot ? '🌿 In your Safety Zoo' : '🎒 In your backpack');
+const whereOf = (e) => (e.kind === 'rescued' ? '💗 Rescued - put me in a Happy Machine!' : e.item.needsMachine ? '⚙️ NEW pet! Put me in a Happy Machine first, then I can go in your Safety Zoo.' : e.onPlot ? '🌿 In your Safety Zoo' : '🎒 In your backpack');
 
 // ---- 一格（Minecraft 款）----
 function cellHtml(e) {
@@ -114,7 +114,7 @@ function cellHtml(e) {
   return `<div class="${cls}" data-key="${e.key}" style="--rc:${colorOf(e)}" title="${e.item.name}">
     ${pet && burst?.pet === e.item ? sparks(burst.color) : ''}
     ${slot !== null ? `<span class="inv-slot-num">${slotNum(slot)}</span>` : ''}
-    ${e.onPlot ? '<span class="inv-where-badge">🌿</span>' : e.kind === 'rescued' ? '<span class="inv-where-badge">💗</span>' : ''}
+    ${e.onPlot ? '<span class="inv-where-badge">🌿</span>' : e.kind === 'rescued' ? '<span class="inv-where-badge">💗</span>' : e.item.needsMachine ? '<span class="inv-where-badge" title="Needs Happy Machine">⚙️</span>' : ''}
     <div class="inv-pic">${e.kind === 'gear' ? gearIcon(e.type) : petPic(e.item.name, { rarity: e.item.rarity })}</div>
     ${muts ? `<span class="inv-muts">${muts}</span>` : ''}
     ${e.item.sizeMul && e.item.sizeMul !== 1 ? `<span class="inv-size">${e.item.sizeMul > 1 ? 'BIG' : 'tiny'}</span>` : ''}
@@ -177,7 +177,7 @@ function hotbarRowHtml() {
       const icon = !it ? '' : lock ? `<span class="inv-tool">${toolEmoji(it)}</span>` : it.kind === 'gear' ? gearIcon(it.item.gear) : petPic(it.item.name, { rarity: it.item.rarity });
       const cls = ['inv-hslot', it ? 'full' : 'empty', lock ? 'locked' : '', i === sel ? 'selected' : '', picked && picked === it?.key ? 'inv-picked' : '', focusKey && focusKey === it?.key ? 'inv-focus' : ''].join(' ');
       return `<div class="${cls}" data-i="${i}" ${it ? `data-key="${it.key}"` : ''} ${color ? `style="--rc:${color}"` : ''} title="${it ? it.item.name : 'Empty slot'}">
-        <span class="inv-hnum">${slotNum(i)}</span>${icon}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="inv-count">${it.item.count}</span>` : ''}${lock ? '<span class="inv-lock">🔒</span>' : ''}
+        <span class="inv-hnum">${slotNum(i)}</span>${icon}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="inv-count">${it.item.count}</span>` : ''}${lock ? '<span class="inv-lock">🔒</span>' : ''}${it?.item.needsMachine ? '<span class="inv-lock" title="Needs Happy Machine">⚙️</span>' : ''}
       </div>`;
     })
     .join('');
@@ -206,6 +206,7 @@ function gridHtml() {
 }
 
 function inventoryHtml() {
+  markNewPets(); // ⚙️ Issue #38：新寵物即刻見到「⚙️」
   const animals = petEntries(false);
   const endangered = petEntries(true);
   const stacks = gearStacks();

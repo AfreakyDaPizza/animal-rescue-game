@@ -490,3 +490,6 @@ body.mobile #popups { top: max(calc(env(safe-area-inset-top, 0px) + 112px), calc
 body.mobile .popup { font-size: 12.5px; padding: 3px 10px; }
 body.mobile .popup.gain { font-size: 14px; }
 body.mobile #announce { top: max(calc(env(safe-area-inset-top, 0px) + 72px), calc(var(--aa-bottom, 0px) + 4px)); font-size: clamp(14px, 4vmin, 19px); padding: 5px 16px 6px; }
+
+/* ⚙️ Issue #38：新寵物要先入 Happy Machine（快捷欄角標） */
+.slot .slot-machine { position: absolute; right: 1px; top: 1px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }

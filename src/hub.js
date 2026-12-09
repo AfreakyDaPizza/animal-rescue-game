@@ -23,7 +23,7 @@ import { boost } from './events.js';
 import { boostMult } from './boosts.js'; // ⚡ Meteoric Shop 買嘅加成
 import { applyPetSkin, activePetSkin } from './skins.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { state } from './state.js';
+import { state, markNewPets, trustPet } from './state.js';
 import { buildAnimalModel, flipUpsideDown } from './animalModels.js';
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
 import { kgOf, formatKg, itemMoney, kgScale, findAnimal, mutationList, mutationText, mutationInfo, sizeText, addMutation, hasMutation } from './data/animals.js';
@@ -1832,6 +1832,7 @@ export function trainingStationAt(hub, px, pz) {
 // 每格畫面：訓練、賺錢、機器倒數、寵物行路、動畫
 // 回傳 { trained: { station, amount } | null, earned: number }
 export function updateHub(hub, dt, time, px, pz) {
+  if (markNewPets()) syncPlot(hub); // ⚙️ Issue #38：新寵物標 needsMachine（萬一放咗上地塊就拎返落嚟）
   const result = { trained: null, earned: 0 };
   for (const update of hub.animators) update(dt, time); // 圖書館、攤位嘅小動畫
 
@@ -2075,11 +2076,11 @@ export function hubInteraction(hub, px, pz, selected, actions) {
     if (d > INTERACT_DISTANCE + 0.8) continue;
     const status = machineStatus(m.index);
     if (status.kind === 'empty') {
-      const item = selected?.kind === 'rescued' ? selected.item : state.borrowed[0];
+      const item = selected?.kind === 'rescued' || selected?.item?.needsMachine ? selected.item : machineQueue()[0]; // ⚙️ Issue #38：新寵物都入得
       const second = item && secondFor(item);
       const third = item && thirdFor(item, second);
       if (item) options.push({ dist: d, prompt: `<kbd>E</kbd> Put ${[item, second, third].filter(Boolean).map((a) => a.name).join(' + ')} in the Happy Machine`, action: () => actions.fillMachine(m, item) });
-      else options.push({ dist: d, prompt: 'This machine is empty - rescue an animal from a biome first!' });
+      else options.push({ dist: d, prompt: 'This machine is empty - rescue an animal or get a new pet first!' });
     } else if (status.kind === 'working') {
       const rec = state.machines[m.index];
       const lv = MACHINE_LEVELS[state.machineLevel - 1];
@@ -2095,10 +2096,11 @@ export function hubInteraction(hub, px, pz, selected, actions) {
   // 地塊閘口
   const gate = near(PLOT.gateX, PLOT.gateZ);
   if (gate < INTERACT_DISTANCE + 1) {
-    const pet = selected?.kind === 'pet' ? selected.item : state.pets.find((p) => !p.onPlot);
+    const pet = selected?.kind === 'pet' ? selected.item : state.pets.find((p) => !p.onPlot && !p.needsMachine) || state.pets.find((p) => !p.onPlot);
     const used = petsOnPlot();
     const slots = plotSlots(state.plotLevel);
-    if (pet && used >= slots) options.push({ dist: gate, prompt: `🚫 Safety Zoo full (${used}/${slots})! Upgrade your Safety Zoo or unequip a pet with the 🐾 button (B)` });
+    if (pet?.needsMachine) options.push({ dist: gate, prompt: `⚙️ ${pet.name} needs to go in a Happy Machine first!`, action: () => actions.placePet(pet) }); // ⚙️ Issue #38（action 出 popup）
+    else if (pet && used >= slots) options.push({ dist: gate, prompt: `🚫 Safety Zoo full (${used}/${slots})! Upgrade your Safety Zoo or unequip a pet with the 🐾 button (B)` });
     else if (pet) options.push({ dist: gate, prompt: `<kbd>E</kbd> Put ${pet.name} in your Safety Zoo (${used}/${slots})`, action: () => actions.placePet(pet) });
     else options.push({ dist: gate, prompt: `Safety Zoo: ${used}/${slots} pets. Get pets from the Happy Machines!` });
   }
@@ -2164,7 +2166,7 @@ export function upgradeStation(station) {
 
 // 繁殖要幾耐（秒）：生態區 × 稀有度 × 繁殖機等級
 export const reproduceSeconds = (item) =>
-  Math.round(REPRODUCE_SECONDS[item.biome] * rarityInfo(item.rarity).reproduce * MACHINE_LEVELS[state.machineLevel - 1].timeFactor);
+  Math.round((REPRODUCE_SECONDS[item.biome] ?? REPRODUCE_SECONDS[REPRODUCE_SECONDS.length - 1]) * rarityInfo(item.rarity).reproduce * MACHINE_LEVELS[state.machineLevel - 1].timeFactor);
 
 function applyMachineLook(m, level) {
   m.nature.visible = level === 2;
@@ -2197,18 +2199,29 @@ export function upgradeMachines(hub) {
 }
 
 // La Combination：放第二隻（等緊機嘅下一隻）
-export const secondFor = (item) => (MACHINE_LEVELS[state.machineLevel - 1].double ? state.borrowed.find((b) => b !== item) : null);
+export const secondFor = (item) => (MACHINE_LEVELS[state.machineLevel - 1].double ? machineQueue().find((b) => b !== item) || null : null);
 // ⚡ Godfall（Issue #37）：放第三隻
-export const thirdFor = (item, second) => (second && MACHINE_LEVELS[state.machineLevel - 1].triple ? state.borrowed.find((b) => b !== item && b !== second) || null : null);
+export const thirdFor = (item, second) => (second && MACHINE_LEVELS[state.machineLevel - 1].triple ? machineQueue().find((b) => b !== item && b !== second) || null : null);
+
+// ⚙️ Issue #38：等緊入 Happy Machine 嘅嘢 = 救返嚟嘅動物（state.borrowed）+ 新攞到未入過機嘅寵物（needsMachine）
+export function machineQueue() {
+  markNewPets();
+  return [...state.borrowed, ...state.pets.filter((p) => p.needsMachine)];
+}
+// 由等候 list 拎走（救返嚟嘅喺 borrowed；新寵物喺 state.pets）
+function takeFromQueue(a) {
+  const list = state.borrowed.includes(a) ? state.borrowed : state.pets;
+  const i = list.indexOf(a);
+  if (i >= 0) list.splice(i, 1);
+}
 
 export function fillMachine(machine, item) {
   const second = secondFor(item);
   const third = thirdFor(item, second);
-  state.borrowed.splice(state.borrowed.indexOf(item), 1);
-  if (second) state.borrowed.splice(state.borrowed.indexOf(second), 1);
-  if (third) state.borrowed.splice(state.borrowed.indexOf(third), 1);
+  for (const a of [item, second, third]) if (a) takeFromQueue(a);
   const total = Math.max(reproduceSeconds(item), second ? reproduceSeconds(second) : 0, third ? reproduceSeconds(third) : 0);
-  const pick = (a) => ({ name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, sizeMul: a.sizeMul, ...(a.mutation ? { mutation: a.mutation } : {}), ...(a.flipped ? { flipped: true } : {}) }); // 變異、倒轉都帶入機
+  // 變異、倒轉都帶入機；⚙️ Issue #38：新寵物成隻抄落 pet（皮、鞍、uid… 全部保留），收嘅時候原隻還返
+  const pick = (a) => ({ name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, sizeMul: a.sizeMul, ...(a.mutation ? { mutation: a.mutation } : {}), ...(a.flipped ? { flipped: true } : {}), ...(a.needsMachine ? { pet: { ...a, needsMachine: undefined, onPlot: false } } : {}) });
   state.machines[machine.index] = { ...pick(item), second: second ? pick(second) : null, ...(third ? { third: pick(third) } : {}), total, endsAt: Date.now() + total * 1000 };
   return [second, third].filter(Boolean);
 }
@@ -2222,7 +2235,9 @@ export function collectPet(machine) {
   state.machines[machine.index] = null;
   const level = MACHINE_LEVELS[state.machineLevel - 1];
   return [m, m.second, m.third].filter(Boolean).map((a) => {
-    const pet = { name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, onPlot: false };
+    const pet = a.pet ? { ...a.pet, onPlot: false } : { name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, onPlot: false }; // ⚙️ Issue #38：新寵物原隻還返
+    delete pet.needsMachine;
+    trustPet(pet); // 入過機：唔使再入
     if (a.sizeMul) pet.sizeMul = a.sizeMul; // 巨型入、巨型出（之前會變返細）
     if (a.mutation) pet.mutation = a.mutation;
     if (a.flipped) pet.flipped = true;
@@ -2254,6 +2269,8 @@ export function collectPet(machine) {
 export const petsOnPlot = () => state.pets.filter((p) => p.onPlot).length;
 
 export function placePet(hub, pet) {
+  markNewPets();
+  if (pet.needsMachine) return false; // ⚙️ Issue #38：未入過 Happy Machine 唔放得（main.js 出 popup）
   if (petsOnPlot() >= plotSlots(state.plotLevel)) return false;
   pet.onPlot = true;
   syncPlot(hub);
@@ -2268,7 +2285,8 @@ export function unequipPet(hub, pet) {
 
 // 自動揀賺得最多嘅寵物放上地塊（放到滿為止）
 export function equipBest(hub) {
-  const best = [...state.pets].sort((a, b) => itemMoney(b) - itemMoney(a)).slice(0, plotSlots(state.plotLevel));
+  markNewPets();
+  const best = state.pets.filter((p) => !p.needsMachine).sort((a, b) => itemMoney(b) - itemMoney(a)).slice(0, plotSlots(state.plotLevel));
   for (const p of state.pets) p.onPlot = best.includes(p);
   syncPlot(hub);
 }
