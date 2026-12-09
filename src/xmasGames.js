@@ -24,6 +24,7 @@ import { createSnowballFight } from './snowballFight.js';
 import { createTreeDecorator } from './treeDecorator.js';
 import { createSantaDriver } from './santaDriver.js';
 import { createTundraTame } from './tundraTame.js';
+import { buildMiniPortal } from './miniPortalArt.js';
 import { giveChestReward } from './chests.js';
 import { renderHotbar } from './hud.js';
 import { MINI_PETS, MINI_PET_CHANCE, TAIGA_GOLEM_NEED } from './data/miniGamePets.js';
@@ -136,29 +137,19 @@ export function createXmasGames(ctx) {
   const fz = toC.z / toL;
   portal.rotation.y = Math.atan2(fx, fz);
   scene.add(portal);
-  add(portal, cyl(4.2, 4.6, 0.5, 40), M(0x1565c0, { roughness: 0.6 }), 0, 0.25, 0);
-  add(portal, cyl(3.8, 3.8, 0.06, 40), M(0xe3f2fd, { roughness: 0.4 }), 0, 0.53, 0, false);
-  const pRing = add(portal, new THREE.TorusGeometry(2.6, 0.32, 12, 48), GLOW(0x40c4ff, 2), 0, 3.4, 0, false);
-  const pSwirl = add(portal, new THREE.CircleGeometry(2.4, 40), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), 0, 3.4, 0, false);
-  const pStars = [];
-  for (let i = 0; i < 10; i++) {
-    const m = add(portal, new THREE.OctahedronGeometry(0.16, 0), GLOW(i % 2 ? 0xffd54f : 0xe1f5fe, 1.8), 0, 3.4, 0, false);
-    pStars.push(m);
-  }
-  for (const sx of [-1, 1]) {
-    for (let k = 0; k < 12; k++) add(portal, box(0.55, 0.55, 0.55), M(k % 2 ? 0xfafafa : 0x1e88e5), sx * 3.4, 0.3 + k * 0.55, 0).rotation.y = k * 0.3;
-    add(portal, new THREE.OctahedronGeometry(0.45, 0), GLOW(0xffd54f, 1.6), sx * 3.4, 7.1, 0, false);
-  }
-  add(portal, rbox(8.2, 3.4, 0.4, 0.1), M(0x0d2b4f), 0, 9.3, 0.15);
-  const hubSign = dynamicSign(7.8, 3.0);
-  hubSign.mesh.position.set(0, 9.3, -0.08);
-  hubSign.mesh.rotation.y = PI;
-  portal.add(hubSign.mesh);
-  const back = dynamicSign(7.8, 3.0);
-  back.mesh.position.set(0, 9.3, 0.38);
-  portal.add(back.mesh);
+  // Issue #38 小朋友：「MAKE THE MINIGAME PORTAL LOOK BETTER」→ 街機 + 拐杖糖拱門 + 漩渦門（src/miniPortalArt.js）
+  // 樣嘅大細／位移（如果隔籬要讓位，改呢兩個；colliders 跟住）
+  const ART_X = 0;
+  const ART_S = 1;
+  const artG = new THREE.Group();
+  artG.position.x = ART_X;
+  artG.scale.setScalar(ART_S);
+  portal.add(artG);
+  const art = buildMiniPortal(artG, games);
+  const hubSign = art.back;
+  const back = art.front;
   // 兩條柱（local x ±3.4）嘅世界位置
-  for (const k of [-1, 1]) addCollider(P.x + fz * 3.4 * k, P.z - fx * 3.4 * k, 0.5);
+  for (const k of [-1, 1]) addCollider(P.x + fz * (ART_X + 3.6 * ART_S * k), P.z - fx * (ART_X + 3.6 * ART_S * k), 0.8); // 兩部街機（門柱）
   const S = { x: P.x + fx * 2, z: P.z + fz * 2 }; // 撳 E 嘅位（傳送門前面）
 
   const gs = () => (state.xmasGames ??= { slot: -1, idx: 0, played: 0 });
@@ -274,13 +265,7 @@ export function createXmasGames(ctx) {
       if (game && !result) game.click();
     },
     update(dt, time, pos) {
-      pRing.rotation.z = time * 0.8;
-      pSwirl.material.opacity = 0.45 + Math.sin(time * 3) * 0.15;
-      pStars.forEach((m, i) => {
-        const a = time * 1.5 + (i / pStars.length) * PI * 2;
-        m.position.set(Math.cos(a) * 2.6, 3.4 + Math.sin(a) * 2.6, 0);
-        m.rotation.y = time * 3;
-      });
+      if (!pos || Math.hypot(pos.x - P.x, pos.z - P.z) < 120) art.update(Math.min(dt, 0.1), time, currentIdx()); // 🎮 傳送門動畫（近先郁）
       holo.rotation.y = time * 1.2;
       holo.position.y = 11.6 + Math.sin(time * 2) * 0.15;
       ringGlow.material.emissiveIntensity = 1.2 + Math.sin(time * 3) * 0.5;

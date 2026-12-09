@@ -70,7 +70,7 @@ export const HOLLY_STATION = { platformX: 29.8, trackX: 33.2, z0: 21, z1: 41, bo
 export const JOLLY_STATION = { platformX: 103, trackX: 108.6, z0: 6, z1: 42, boardZ: 24 }; // 🚂 Jolly Train（Issue #33）：Christmas Square 東邊牆，路軌南北行；上車位 (platformX, boardZ)；src/bunker/jollyStation.js
 export const SEASON_BOARD = { x: 40.5, z: 32 }; // ❄️ Season Pass 大牌（Santa 隔籬，Issue #34：「the season pass will also show there」）
 export const SANTA_RNG = { x: 50, z: 8.5 }; // 🎰 Santa RNG（廣場入口北邊，面向 +z）
-export const PARADE_PATH = { cx: 70, cz: 24, r: 16, y: 10.5 }; // Issue #33：喺 Christmas Square 上面兜 // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
+export const PARADE_PATH = { cx: 70, cz: 24, r: 12.5, y: 10.5 }; // Issue #38：Christmas Hall 有屋頂 + 牆上火車架 → 半徑 16 → 12.5（唔撞架；天花 17 米）。Issue #33：喺 Christmas Square 上面兜 // 🎅 Santa 雪橇喺 Hub 上面兜圈（2026-11-29 小朋友：飛低啲、睇得清楚；半徑細過去聖誕樹嘅距離）
 // 🛷 Santa 冇 Parade 嗰陣喺度休息（雪橇 + 鹿，車頭向 -z）；撳 E 同佢講嘢 → 🎄 Santa's Track
 // 2026-12-01 Issue #26：「Santa was blocking the train」→ 搬去聖誕樹廣場東邊（火車站南面）
 export const SANTA_REST = { x: 50, z: 39.5, s: 1.4 }; // Issue #34 小朋友：「make the santa bigger and put it at the start」→ 廣場入口南邊，大 1.4 倍（s） // 雪橇中心；鹿喺前面（-z）去到 z ≈ 40.5

@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST, XMAS_SQUARE, JOLLY_STATION } from './hubShape.js';
 import { HOLLY_TRAIN_ON } from './data/winter.js';
-import { buildXmasSquare } from './xmasSquare.js'; // 🎄 Issue #33
+import { buildXmasSquare, HALL } from './xmasSquare.js'; // 🎄 Issue #33（Issue #38：變咗室內 Christmas Hall）
 import { addCollider, addPlatform, bakeStatic } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
@@ -654,7 +654,9 @@ export function buildWinterHub({ scene }) {
   const seeds = Array.from({ length: SN }, () => {
     const a = rand() * PI * 2;
     const rr = Math.sqrt(rand()) * (HUB.r + 4);
-    return { x: HUB.cx + Math.cos(a) * rr, z: Math.max(-2, HUB.cz + Math.sin(a) * rr), y: rand() * 26, s: 0.5 + rand() * 0.9, p: rand() * 6 };
+    let x = HUB.cx + Math.cos(a) * rr;
+    if (x > HALL.fx - 1.4) x = 2 * (HALL.fx - 1.4) - x; // 🏠 Issue #38：Christmas Hall 有屋頂，入面唔落雪
+    return { x, z: Math.max(-2, HUB.cz + Math.sin(a) * rr), y: rand() * 26, s: 0.5 + rand() * 0.9, p: rand() * 6 };
   });
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
