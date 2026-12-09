@@ -11,6 +11,8 @@
 //   → 之後再入：直接去村（村入面喺 Lab 出口撳 E 可以再跑一次）
 //   → 村嘅 ⬅ Back to Hub 傳送門：出場動畫 → ctx.goHome()（Hub 傳送門前面）
 // 存檔：state.krampusDim = { labDone, runs, bestTime, phewSeen, visits }；state.krampusDimEarly（控制面板提早開）
+// 🤿 第 2 階段（潛水）：Rud 撳 E → 對白 → Dive Shop（dive/diveShop.js）→ startDive()：跳落冰洞（anim 'dive'）→ S.where = 'dive'（diveFrame + dive/dive.js）
+//   → 游返入洞／⬆ Surface／R／冇 air → anim 'surface' → finishSurface() 企返碼頭。存檔加 suit、net、dives… 見 dive/dive.js diveSave()
 // 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
 
 import * as THREE from 'three';
@@ -24,8 +26,11 @@ import { createBurstFx, createSnowFx } from './fx.js';
 import { buildLab } from './lab.js';
 import { buildVillage } from './village.js';
 import { createChasers } from './chasers.js';
-import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN } from './shape.js';
+import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK } from './shape.js';
 import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
+import { DIVE_HINT_AFTER, DIVE_SUITS } from '../data/dive.js';
+import { createDive, diveSave } from './dive/dive.js'; // 🤿 第 2 階段：潛水
+import { createDiveShop } from './dive/diveShop.js';
 
 addSounds({
   kdPortalIn: (t, { tone, noise, arp }) => {
@@ -86,6 +91,7 @@ export function dimSave() {
   d.bestTime ??= 0;
   d.phewSeen ??= false;
   d.visits ??= 0;
+  diveSave(); // 🤿 第 2 階段：suit、net、dives、caught、firstFisch、secretKey、rudMet、hintSeen、bestDepth、diveBoost…
   return d;
 }
 
@@ -136,6 +142,12 @@ export function createKrampusDimension(ctx) {
     const chasers = createChasers(scene, lab);
     const near = boxGrid([...lab.boxes, ...village.boxes]);
     W = { sky, hemi, sun, playerLight, fountainLight, portalLight, fx, snow, lab, village, chasers, near };
+    // 🤿 潛水（海底第一次同 Rud 傾偈先起：dive.warm()）
+    W.dive = createDive({
+      scene, view, mainCamera, play, hudRoot: hud, isMobile: ctx.isMobile, renderer: ctx.renderer, compileTarget: ctx.compileTarget,
+      lights: { hemi, sun, playerLight, fountainLight, portalLight },
+      banner, toast: (t, sec) => toast(t, sec),
+    });
     return W;
   }
 
@@ -192,20 +204,30 @@ export function createKrampusDimension(ctx) {
       gl_FragColor = vec4(col, uO);
     }`);
   const dayMat = overlayMat('uniform float uO; void main(){ gl_FragColor = vec4(2.2, 2.2, 2.3, uO); }');
+  // 🌊 落水／出水：藍綠色 + 一圈圈水紋
+  const waterMat = overlayMat(/* glsl */ `uniform float uTime; uniform float uO; uniform float uAspect; varying vec2 vUv;
+    void main() {
+      vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+      float w = 0.5 + 0.5 * sin(length(p) * 28.0 - uTime * 10.0 + sin(p.x * 9.0 + uTime * 3.0));
+      vec3 col = mix(vec3(0.03, 0.35, 0.48), vec3(0.5, 1.2, 1.4), w * 0.45);
+      gl_FragColor = vec4(col, uO);
+    }`);
   const quad = new THREE.PlaneGeometry(1, 1);
   // Hub 同 Dimension 各自一塊（唔好一塊片喺兩個 scene 之間搬嚟搬去：每次都要重新編譯 shader，好卡）
   const warpHubMat = warpMat.clone();
   const warpHub = new THREE.Mesh(quad, warpHubMat);
   const warpDim = new THREE.Mesh(quad, warpMat);
   const dayMesh = new THREE.Mesh(quad, dayMat);
-  for (const m of [warpHub, warpDim, dayMesh]) {
+  const waterMesh = new THREE.Mesh(quad, waterMat);
+  for (const m of [warpHub, warpDim, dayMesh, waterMesh]) {
     m.frustumCulled = false;
     m.renderOrder = 10000;
     m.visible = false;
   }
   ctx.hubScene.add(warpHub);
-  scene.add(warpDim, dayMesh);
+  scene.add(warpDim, dayMesh, waterMesh);
   let warpO = 0;
+  let waterO = 0; // 🌊 落水／出水水紋
   const setWarp = (o) => {
     if (S.noWarp) o = 0;
     warpO = o;
@@ -215,8 +237,9 @@ export function createKrampusDimension(ctx) {
   function placeOverlays(cam, inHub, time) {
     warpHub.visible = inHub && warpO > 0.003;
     warpDim.visible = !inHub && warpO > 0.003;
+    waterMesh.visible = !inHub && waterO > 0.003;
     if (inHub) dayMesh.visible = false;
-    for (const m of [warpHub, warpDim, dayMesh]) {
+    for (const m of [warpHub, warpDim, dayMesh, waterMesh]) {
       if (!m.visible) continue;
       cam.updateMatrixWorld();
       const d = Math.max(0.2, (cam.near || 0.1) * 3);
@@ -228,11 +251,12 @@ export function createKrampusDimension(ctx) {
       m.scale.set(w, h, 1);
       m.updateMatrixWorld();
     }
-    for (const u of [warpMat.uniforms, warpHubMat.uniforms]) {
+    for (const u of [warpMat.uniforms, warpHubMat.uniforms, waterMat.uniforms]) {
       u.uO.value = warpO;
       u.uTime.value = time;
       u.uAspect.value = cam.aspect || 1.6;
     }
+    waterMat.uniforms.uO.value = waterO;
   }
   const H = {
     vig: $('.kd-vig'), frost: $('.kd-frost'), top: $('.kd-top'), fill: $('.kd-top .fill'), me: $('.kd-top .me'), mon: $('.kd-top .mon'),
@@ -245,6 +269,7 @@ export function createKrampusDimension(ctx) {
     H.banner.querySelector('small').textContent = small;
     H.banner.style.setProperty('--c', color);
     H.banner.style.setProperty('--g', glow);
+    H.banner.classList.toggle('long', [...big].length > 14); // 長字（例如寵物名）細啲，手機唔會出界
     H.banner.classList.remove('shake');
     void H.banner.offsetWidth;
     H.banner.classList.add('show');
@@ -286,15 +311,16 @@ export function createKrampusDimension(ctx) {
   };
   window.addEventListener('mousedown', (e) => {
     if (!S.busy) return;
-    if (e.target?.closest?.('#kd-hud button, .kd-bubble')) return;
+    if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch')) return;
     if (!controls.isLocked && !controls.virtual) {
+      if (shop?.isOpen) return; // 🛒 開緊 Dive Shop：唔好鎖滑鼠
       if (controls.dragLook || !document.getElementById('start')?.hidden || e.target?.closest?.('button, input, a, .panel, #loading-screen')) return;
       e.stopImmediatePropagation();
       grabMouse();
       return;
     }
     e.stopImmediatePropagation();
-    if (e.button === 0 && talk) pressed.add('KeyE');
+    if (e.button === 0 && (talk || (S.where === 'dive' && !ctx.isMobile?.()))) pressed.add('KeyE'); // 🤿 水底：左撳 = 拋網（手機用 USE 掣）
   }, true);
   window.addEventListener('mouseup', (e) => { if (S.busy) e.stopImmediatePropagation(); }, true);
   window.addEventListener('wheel', (e) => { if (S.busy) e.stopImmediatePropagation(); }, { capture: true, passive: true });
@@ -307,7 +333,15 @@ export function createKrampusDimension(ctx) {
     pressed.add('KeyE');
   });
   H.home.addEventListener('click', () => {
+    if (S.where === 'dive') { surfaceReq = true; return; } // 🤿 水底：⬆ Surface
     if (S.active && !S.anim) leave();
+  });
+  let surfaceReq = false;
+  // 🛒 Rud's Dive Shop
+  const shop = createDiveShop({
+    root: hud, play,
+    onDive: () => startDive(),
+    onClose: () => grabMouse(),
   });
 
   // ---------- 🌀 入 ----------
@@ -316,7 +350,7 @@ export function createKrampusDimension(ctx) {
   function warm() {
     if (warmed || !ctx.renderer?.compileAsync) return;
     warmed = true;
-    const tmp = [...W.chasers.list.map((m) => m.obj), warpDim, dayMesh].filter((o) => !o.visible);
+    const tmp = [...W.chasers.list.map((m) => m.obj), warpDim, dayMesh, waterMesh].filter((o) => !o.visible);
     for (const o of tmp) o.visible = true;
     view.updateMatrixWorld();
     // 用返真正畫嘅 render target（bloom 開咗 = composer 嘅 RT；冇 tone mapping）→ shader 先對得上
@@ -441,23 +475,26 @@ export function createKrampusDimension(ctx) {
 
   // 💬 對話泡泡
   let talk = null;
-  function talkStart(who) {
-    talk = { who, i: 0, typed: 0 };
+  function talkStart(who, lines = who.lines, onDone = null) {
+    talk = { who, lines, onDone, i: 0, typed: 0 };
     H.bubble.hidden = false;
     H.bubble.querySelector('.who').textContent = who.name;
     play('kdTalk');
   }
   function talkNext() {
     if (!talk) return;
-    const line = talk.who.lines[talk.i] || '';
+    const line = talk.lines[talk.i] || '';
     if (talk.typed < line.length) {
       talk.typed = 1e9;
       return;
     }
     talk.i++;
     talk.typed = 0;
-    if (talk.i >= talk.who.lines.length) talkEnd();
-    else play('kdTalk');
+    if (talk.i >= talk.lines.length) {
+      const done = talk.onDone;
+      talkEnd();
+      done?.();
+    } else play('kdTalk');
   }
   function talkEnd() {
     talk = null;
@@ -467,9 +504,21 @@ export function createKrampusDimension(ctx) {
   function interaction() {
     if (S.where !== 'village' || !W) return null;
     const { x, z } = fps.pos;
+    if (shop.isOpen) return null;
     if (talk) return { prompt: '<kbd>E</kbd> Next', action: talkNext };
-    for (const n of W.village.npcs) if (Math.hypot(x - n.x, z - n.z) < 3.4) return { prompt: `<kbd>E</kbd> 💬 Talk to ${n.name.replace(/^\S+\s/, '')}`, action: () => talkStart(n) };
-    for (const s of W.village.spots) if (Math.hypot(x - s.x, z - s.z) < s.r) return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
+    for (const n of W.village.npcs) {
+      if (Math.hypot(x - n.x, z - n.z) >= 3.4) continue;
+      if (n.id === 'rud') return { prompt: '<kbd>E</kbd> 💬 Talk to Rud 🤿', action: () => talkRud(n) };
+      return { prompt: `<kbd>E</kbd> 💬 Talk to ${n.name.replace(/^\S+\s/, '')}`, action: () => talkStart(n) };
+    }
+    for (const s of W.village.spots) {
+      if (Math.hypot(x - s.x, z - s.z) >= s.r) continue;
+      if (s.id === 'dive') {
+        if (!diveSave().rudMet) return { prompt: '<kbd>E</kbd> 🤿 Dive in?', action: () => toast('🤿 Talk to Rud first! He is standing at the start of the pier.', 3) };
+        return { prompt: `<kbd>E</kbd> 🤿 Dive in! <small>(${DIVE_SUITS[diveSave().suit | 0]?.name || 'Wetsuit'})</small>`, action: () => startDive() };
+      }
+      return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
+    }
     if (Math.hypot(x - LAB_AGAIN.x, z - LAB_AGAIN.z) < 4.5) {
       return {
         prompt: `<kbd>E</kbd> 🏃 Run the Frozen Lab again${dimSave().bestTime ? ` (best ${dimSave().bestTime}s)` : ''}`,
@@ -482,9 +531,96 @@ export function createKrampusDimension(ctx) {
     return null;
   }
 
+  // ---------- 🤿 Rud + 潛水（第 2 階段）----------
+  function rudLines() {
+    const d = diveSave();
+    if (!d.rudMet) {
+      return [
+        "Ahoy there! I'm Rud, the best ice diver in this whole village! 🌊",
+        'Under the ice there is a whole frozen ocean full of CHRISTMAS PETS! 🐟🎄',
+        'Jump into the glowing hole at the end of my pier. WASD to swim, SPACE swims up, SHIFT swims down.',
+        'Watch your AIR bar! 🫧 Bubble vents give you more air. Swim back UP into the hole before it runs out!',
+        'Aim at a pet and press E to throw your net. Stop the line in the GREEN to catch it! 🥅',
+        'Your first pet will be a FISCH, a little Christmas fish. They love the water right under the hole! 🐟',
+        "Buy better suits and nets from me with 🍭 Candy Canes. Ready? Let's dive!",
+      ];
+    }
+    if (d.secretKey && !d.keyTalked) {
+      return [
+        'Wait... is that... THE SECRET CHRISTMAS KEY?! 🗝️',
+        'Shh shh shh! 🤫 Keep it safe. One day it will open a very special FUSION... 🧬',
+        "I can't say more. Not yet! (Coming soon!)",
+      ];
+    }
+    if (!d.secretKey && d.dives >= DIVE_HINT_AFTER && !d.hintSeen) {
+      return [
+        'Psst... come closer. I trust you now. 🤫',
+        "Long ago, Santa's sleigh sank all the way down into THE ABYSS, the deepest and darkest part of the ocean.",
+        'They say a SECRET CHRISTMAS KEY is still inside it... Look for a RED glow between giant ice pillars.',
+        "Shh! Don't tell ANYONE. Not even Gunner! 🤐",
+      ];
+    }
+    if (!d.firstFisch) return ['Still looking for your first Fisch? They swim right under the hole! 🐟'];
+    const tips = [
+      'Back for more? The deep is calling! 🌊',
+      'The Abyssal Icejaw lives in the darkest part of The Abyss... only the bravest divers ever see it. 🐉',
+      'A better net makes the green zone bigger. Trust me! 🥅',
+      'Deeper water eats your air faster. A better suit helps! 🫧',
+    ];
+    if (d.hintSeen && !d.secretKey) tips.push('Remember... the red glow down in The Abyss. 🤫');
+    return [tips[(d.dives + (d.caught || 0)) % tips.length]];
+  }
+  function talkRud(n) {
+    W.dive.warm(); // ⚡ 起海底 + 背景編譯 shader（傾偈嗰陣做，落水唔會卡）
+    talkStart(n, rudLines(), () => {
+      const d = diveSave();
+      if (!d.rudMet) d.rudMet = true;
+      else if (d.secretKey && !d.keyTalked) d.keyTalked = true;
+      else if (!d.secretKey && d.dives >= DIVE_HINT_AFTER && !d.hintSeen) d.hintSeen = true;
+      save();
+      openShop();
+    });
+  }
+  function openShop() {
+    keys.clear();
+    shop.open();
+    if (controls.isLocked) controls.unlock();
+  }
+  // 🤿 跳落水：去碼頭尾 → 跳 → 撲通！→ 藍綠閃 → 水底
+  function startDive() {
+    if (!S.active || S.anim || S.where !== 'village') return;
+    shop.close(true);
+    talkEnd();
+    W.dive.warm();
+    grabMouse();
+    S.anim = { kind: 'dive', t: 0, hub: false, p0: view.position.clone(), q0: view.quaternion.clone() };
+    keys.clear();
+  }
+  function surface(reason) {
+    if (S.anim || S.where !== 'dive') return;
+    S.anim = { kind: 'surface', t: 0, hub: false, reason };
+    play(reason === 'air' ? 'kdAirLow' : 'kdBlub');
+  }
+  function finishSurface(reason) {
+    const sum = W.dive.summary;
+    W.dive.stop();
+    S.where = 'village';
+    W.sky.visible = true;
+    fps.place(PIER_BACK.x, 0.45, PIER_BACK.z);
+    face(PIER_BACK.rotY);
+    W.fx.burst(DIVE_HOLE.x, 0.2, DIVE_HOLE.z, { n: 50, color: [1.4, 2.2, 2.6], speed: 4, up: 6, life: 1.1 });
+    play('kdSplash');
+    const caught = sum.pets.length ? `🎣 ${sum.pets.join('')}` : 'no pets this time';
+    banner(reason === 'air' ? '🫧 OUT OF AIR!' : '🌊 DIVE OVER!', `${reason === 'air' ? 'Rud pulled you up! • ' : ''}${caught} • 🍭 +${sum.canes} • ${Math.round(sum.depth)} m deep${sum.key ? ' • 🗝️ KEY!' : ''}`, { color: reason === 'air' ? '#ffb3c0' : '#b3f5ff', glow: 'rgba(60,200,255,.85)', time: 3.6 });
+    if (sum.pets.length) later(3.8, () => toast('⚙️ New pets go in a Happy Machine back at the Hub first!', 4));
+    const d = diveSave();
+    if (!d.secretKey && d.dives === DIVE_HINT_AFTER && !d.hintSeen) later(4.5, () => toast('🤿 Rud waves at you... he wants to tell you a secret! 🤫', 4));
+  }
+
   // ---------- ⬅ 出 ----------
   function leave() {
     if (!S.active || S.anim) return;
+    if (S.where === 'dive') return surface('button');
     const pp = W.village.portal;
     const inLab = S.where === 'lab';
     S.anim = {
@@ -496,6 +632,9 @@ export function createKrampusDimension(ctx) {
     play('kdPortalOut');
   }
   function finishLeave() {
+    if (S.where === 'dive') W.dive.stop();
+    if (W) W.sky.visible = true;
+    shop.close(true);
     S.active = false;
     S.where = 'off';
     S.renderScene = scene;
@@ -577,6 +716,65 @@ export function createKrampusDimension(ctx) {
           S.anim = null;
         }
       }
+    } else if (a.kind === 'dive') {
+      // 🤿 0–0.55：飛去碼頭尾；0.55–1.15：跳高 + 向前拋落個洞；1.15：撲通！→ 1.3 轉去水底；1.3–2.0：水紋散
+      const top = new THREE.Vector3(DIVE_HOLE.x + 4.6, 2.1, DIVE_HOLE.z);
+      const hole = new THREE.Vector3(DIVE_HOLE.x, -1.2, DIVE_HOLE.z);
+      if (!a.switched) {
+        if (a.t < 0.55) {
+          const k = smooth(0, 0.55, a.t);
+          view.position.lerpVectors(a.p0, top, k);
+          _m.lookAt(view.position, hole, UP);
+          _q.setFromRotationMatrix(_m);
+          view.quaternion.copy(a.q0).slerp(_q, k);
+        } else {
+          const k = smooth(0.55, 1.2, a.t);
+          view.position.lerpVectors(top, hole, k);
+          view.position.y += Math.sin(k * PI) * 2.2;
+          _v.copy(hole).setY(-6);
+          _m.lookAt(view.position, _v, UP);
+          _q.setFromRotationMatrix(_m);
+          view.quaternion.slerp(_q, Math.min(1, dt * 6));
+          view.fov = FOV + 18 * k;
+          view.updateProjectionMatrix();
+        }
+        if (a.t >= 1.08 && !a.splash) {
+          a.splash = true;
+          play('kdSplash');
+          W.fx.burst(DIVE_HOLE.x, 0.1, DIVE_HOLE.z, { n: 70, color: [1.4, 2.2, 2.6], speed: 5, up: 7, life: 1.2 });
+        }
+        waterO = smooth(1.0, 1.3, a.t);
+        if (a.t >= 1.3) {
+          a.switched = true;
+          S.where = 'dive';
+          W.sky.visible = false;
+          W.snow.points.visible = false;
+          W.dive.start();
+          mainCamera.rotation.set(-0.55, 0, 0, 'YXZ'); // 望住前面（-z）少少向下
+          view.fov = FOV + 10;
+          banner('🌊 UNDER THE ICE!', diveSave().firstFisch ? 'Find rare pets! Watch your air 🫧' : 'Find your first pet: a FISCH! 🐟', { color: '#b3f5ff', glow: 'rgba(60,200,255,.9)', time: 2.6 });
+        }
+      } else {
+        waterO = 1 - smooth(1.3, 2.0, a.t);
+        if (a.t > 2.0) {
+          waterO = 0;
+          S.anim = null;
+        }
+      }
+    } else if (a.kind === 'surface') {
+      // ⬆ 0–0.55：水紋蓋晒 → 返碼頭 → 0.55–1.25：散
+      if (a.t < 0.55) waterO = smooth(0, 0.55, a.t);
+      else {
+        if (!a.done) {
+          a.done = true;
+          finishSurface(a.reason);
+        }
+        waterO = 1 - smooth(0.55, 1.25, a.t);
+        if (a.t > 1.25) {
+          waterO = 0;
+          S.anim = null;
+        }
+      }
     } else if (a.kind === 'flash') {
       // 村 → 再跑一次 Lab（短閃光）
       setWarp(a.t < 0.5 ? smooth(0, 0.5, a.t) : 1 - smooth(0.5, 1.2, a.t));
@@ -600,7 +798,7 @@ export function createKrampusDimension(ctx) {
       return;
     }
     const L = W;
-    const animOwnsCam = S.anim && S.anim.kind === 'out' && S.anim.t < 1.1;
+    const animOwnsCam = S.anim && ((S.anim.kind === 'out' && S.anim.t < 1.1) || (S.anim.kind === 'dive' && !S.anim.switched));
     const frozen = paused;
     // ⏲️ 遲啲做嘅嘢
     if (!frozen) {
@@ -613,8 +811,11 @@ export function createKrampusDimension(ctx) {
       }
     }
 
+    // 🤿 水底：自己一套（dive/dive.js）
+    if (S.where === 'dive') return diveFrame(dt, time, frozen);
+
     // ---- 輸入 ----
-    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim;
+    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen;
     const y = yaw();
     const input = {
       fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
@@ -739,7 +940,7 @@ export function createKrampusDimension(ctx) {
       const n = talk.who;
       if (Math.hypot(fps.pos.x - n.x, fps.pos.z - n.z) > 7.5) talkEnd();
       else {
-        const line = n.lines[talk.i] || '';
+        const line = talk.lines[talk.i] || '';
         const before = Math.floor(talk.typed);
         talk.typed += dt * 48;
         H.bubble.querySelector('.txt').textContent = line.slice(0, Math.floor(talk.typed));
@@ -749,13 +950,14 @@ export function createKrampusDimension(ctx) {
 
     // ---- 互動（E）----
     const it = frozen || S.anim ? null : interaction();
-    const needClick = !it && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    const needClick = !it && !frozen && !shop.isOpen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !it && !needClick;
     if (it) H.prompt.innerHTML = it.prompt;
     else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
     if (pressed.has('KeyE') && it?.action) it.action();
     H.use.hidden = !ctx.isMobile?.() || !it;
     H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
+    setHome('⬅ Back to Hub');
 
     // ---- 鏡頭 ----
     if (!animOwnsCam) {
@@ -841,6 +1043,60 @@ export function createKrampusDimension(ctx) {
     placeOverlays(view, false, time);
   }
 
+  // ---------- 🤿 水底每格 ----------
+  let homeLabel = '';
+  const setHome = (t) => {
+    if (homeLabel !== t) H.home.textContent = homeLabel = t;
+  };
+  const NO_KEYS = new Set();
+  function diveFrame(dt, time, frozen) {
+    const L = W;
+    const lock = frozen || !!(S.anim && S.anim.kind === 'surface');
+    const stick = Math.hypot(touchInput.x, touchInput.y) > 0.1;
+    const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
+    const input = {
+      fwd: lock ? 0 : stick ? touchInput.y : k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'),
+      side: lock ? 0 : stick ? touchInput.x : k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'),
+      up: !lock && (keys.has('Space') || touchInput.jump),
+      down: !lock && (keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('ControlLeft') || keys.has('KeyC')),
+      lock,
+      surface: !lock && (surfaceReq || pressed.has('KeyR')),
+    };
+    surfaceReq = false;
+    if (!frozen) {
+      const res = L.dive.update(dt, time, input, lock ? NO_KEYS : pressed);
+      if (res && !S.anim) surface(res);
+    }
+    // 鏡頭：跟潛水員 + 輕輕搖
+    L.dive.worldPos(view.position);
+    view.quaternion.copy(mainCamera.quaternion);
+    view.rotateZ(Math.sin(time * 0.8) * 0.018);
+    view.position.y += Math.sin(time * 1.1) * 0.04;
+    view.fov += (FOV + 6 - view.fov) * Math.min(1, dt * 3);
+    view.updateProjectionMatrix();
+    // HUD
+    const pr = S.anim ? null : L.dive.prompt;
+    const needClick = !pr && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    H.prompt.hidden = !pr && !needClick;
+    if (pr) H.prompt.innerHTML = pr;
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
+    H.use.hidden = !ctx.isMobile?.() || !pr || L.dive.locked;
+    H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
+    setHome('⬆ Surface');
+    H.top.hidden = true;
+    H.vig.style.opacity = '0';
+    R.frostK = 0;
+    H.frost.style.opacity = '0';
+    dayMesh.visible = false;
+    const z = L.dive.zone;
+    H.place.textContent = `🌊 Under the Ice • ${z.emoji} ${z.name}`;
+    L.sky.position.copy(view.position);
+    L.snow.points.visible = false;
+    controls.sensMul = L.dive.locked ? 0.35 : 1; // 捉緊：鏡頭慢啲（唔好俾隻寵物走出畫面）
+    pressed.clear();
+    placeOverlays(view, false, time);
+  }
+
   // ---------- 測試 / 控制面板 ----------
   function goVillage() {
     dimSave().labDone = true;
@@ -872,8 +1128,53 @@ export function createKrampusDimension(ctx) {
   S.village = goVillage;
   S.lab = goLab;
   S.reset = reset;
+  // 🤿 潛水（控制面板 + 測試）：未入 Dimension 就先入村
+  function goDive() {
+    dimSave().labDone = true;
+    diveSave().rudMet = true;
+    save();
+    if (!S.active) {
+      enter();
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? startDive() : setTimeout(wait, 200));
+      setTimeout(wait, 300);
+      return;
+    }
+    if (S.where === 'lab') toVillage(true);
+    if (S.where === 'village') startDive();
+  }
+  function resetDive() {
+    const d = dimSave();
+    if (S.where === 'dive') {
+      W.dive.stop();
+      S.where = 'village';
+      S.anim = null;
+      waterO = 0;
+      W.sky.visible = true;
+      fps.place(PIER_BACK.x, 0.45, PIER_BACK.z);
+      face(PIER_BACK.rotY);
+    }
+    for (const k of ['suit', 'net', 'dives', 'caught', 'firstFisch', 'secretKey', 'rudMet', 'hintSeen', 'keyTalked', 'bestDepth', 'diveCaught']) delete d[k];
+    diveSave();
+    save();
+  }
+  function giveKey() {
+    const d = diveSave();
+    d.secretKey = true;
+    save();
+  }
+  S.dive = goDive;
+  S.resetDive = resetDive;
+  S.giveKey = giveKey;
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
+    // 🤿 第 2 階段：game.dim.dive()、surface()、shop()、rud()、dv.tp(100)、dv.cave()、dv.inCave()、dv.spawn('Aurora Manta')、dv.catchNow()、dv.key()、dv.air(5)、giveKey()、resetDive()
+    dive: goDive, resetDive, giveKey,
+    surface: () => surface('button'),
+    shop: () => { if (S.where === 'village') openShop(); },
+    rud: () => { if (S.where === 'village') { fps.place(-35, 0, -409.2); face(Math.PI / 2); } },
+    get dv() { return W?.dive.debug; },
+    get dive2() { return W?.dive; },
+    get shopOpen() { return shop.isOpen; },
     set god(v) { S.god = !!v; },
     get god() { return S.god; },
     tp(z, x = 0) {

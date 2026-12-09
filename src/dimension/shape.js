@@ -45,3 +45,9 @@ export const FORGE_PLOT = { x: 30, z: -418 }; // 🔨 留俾之後嘅 Forger（�
 export const RETURN_PORTAL = { x: -8.5, z: -351.5, rotY: Math.PI }; // ⬅ 返 Hub 傳送門（村口入咗少少，門面向 -z = 村入面）
 export const VILLAGE_ARRIVE = { x: -8.5, z: -356.5, rotY: -0.17 }; // 由 Hub 嚟（做完 Lab 之後）企喺傳送門前面，望住廣場（-z）
 export const LAB_AGAIN = { x: 0, z: -304 }; // 喺出口大閘外面撳 E：再跑一次 Frozen Lab
+
+// 🌊 第 2 階段：冰下海底（src/dimension/dive/ocean.js）—— 擺喺好遠（村喺鏡頭 far 之外），本地 (0, 0, 0) = 潛水洞
+export const OCEAN = { x: 1000, z: -400 };
+export const DIVE_HOLE = { x: PIER.x0 - 4, z: PIER.z }; // 村入面冰面上嘅潛水洞（碼頭尾再出啲）
+export const DIVE_SPOT = { x: PIER.x0 + 1.2, z: PIER.z }; // 碼頭尾跳水台：撳 E 落水
+export const PIER_BACK = { x: PIER.x0 + 6.5, z: PIER.z, rotY: -Math.PI / 2 }; // 出水之後企喺碼頭尾（望住村 = +x）

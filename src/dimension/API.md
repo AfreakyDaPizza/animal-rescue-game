@@ -72,3 +72,41 @@ ch.nearest, ch.atWard, ch.hide(), ch.list
 const v = buildVillage(scene)
 v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘）, v.portal, v.portalLocal(x, z), v.wardMat, v.update(dt, time, pos)
 ```
+
+---
+
+## 🤿 第 2 階段：同 Rud 潛水（`dive/`）
+
+流程：村碼頭頭 🤿 Rud（`dive/rud.js`，會郁）撳 E → 對白（第一次講解；潛咗 `DIVE_HINT_AFTER` 次之後講秘密；搵到鑰匙之後「shh!」）→ 🛒 **Rud's Dive Shop**（`dive/diveShop.js`）→ 🌊 START DIVE（或者碼頭尾 `DIVE_SPOT` 撳 E）
+→ 跳落冰洞動畫（`anim.kind = 'dive'`：撲通 + 水紋）→ `S.where = 'dive'` → 水底（`dive/ocean.js` 喺 `OCEAN` x +1000，本地 (0,0,0) = 洞口）
+→ 游返入洞口／⬆ Surface 掣／R／冇晒 air → `anim.kind = 'surface'` → 企返碼頭尾（`PIER_BACK`）+ 今次潛水總結。
+
+| 檔 | 做咩 |
+|---|---|
+| `dive/ocean.js` | 海底地形（`floorY(x, z)`）、冰面 + 洞口、光柱、石、拐杖糖／冰晶珊瑚、沉船、沉咗嘅聖誕樹、海草（InstancedMesh + shader 搖）、水母、🎁 禮物、🍭 浮拐杖糖、🫧 氣泡泉、🛷🗝️ 秘密洞、泡泡 + 海雪（1 個 Points）、水底天（跟鏡頭） |
+| `dive/dive.js` | 游水、air、深度、野生寵物（pool 重用模型）、🥅 捉寵物小遊戲、俾寵物、禮物／拐杖糖、鑰匙、水底 HUD、第一身網、`diveSave()`、`diveBoost()` |
+| `dive/diveShop.js` | Dive Shop 面板（Suits／Nets 順序買、統計、🗝️、START DIVE） |
+| `dive/dive.css` | 水底 HUD + Dive Shop（冰藍磨砂玻璃） |
+| `dive/divePets.js` | 12 隻潛水寵物模型 `DIVE_MODELS` |
+| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_NETS`、`DIVE_ZONES`、`DIVE_SPAWNS`、`DIVE_CATCH`、air／🍭 數值、`DIVE_KEY_FUSION`（TODO） |
+
+```js
+const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights: { hemi, sun, playerLight, fountainLight, portalLight } })
+dv.warm()            // 起海底 + compileAsync（同 Rud 傾偈時叫）
+dv.start() / dv.stop()
+dv.update(dt, time, { fwd, side, up, down, lock, surface }, pressed) → null | 'surface' | 'air'
+dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji], canes, key, depth }）, dv.worldPos(v)
+```
+- 燈：**唔加新燈**（加燈 = 全部物料重新編譯）。潛水時借 `playerLight`（頭燈，越深越光）、`fountainLight`（秘密洞紅光）、`portalLight`（洞口光柱），`stop()` 還原顏色／距離。
+- 寵物：`state.pets.push({ name, biome: 10, kg, rarity, onPlot: false })` → `state.js markNewPets()` 自動標 `needsMachine`（要先入 Happy Machine）；新物種俾 `INDEX_NEW_SPECIES_REWARD[10]`。
+- 🐟 `firstFisch` 未 true 之前：野生淨係出 Fisch（Rud 話第一隻一定係 Fisch）。🐉 Abyssal Icejaw 淨係 The Abyss（深過 80 米）、最多 1 隻。
+- 💗 **Icey Heart hook**（第 3 階段 Gunner 嘅店）：設 `state.krampusDim.diveBoost`（例如 1.5，最多 `DIVE_BOOST_MAX`）→ 寵物運氣 × 同 🍭 ×。`diveBoost()` 喺 `dive.js` export。
+- 🗝️ `state.krampusDim.secretKey = true`。開邊個 Fusion：**等小朋友決定**（`DIVE_KEY_FUSION` TODO，`data/dive.js`）。
+
+存檔（`state.krampusDim` 加多）：`suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`。
+
+控制面板「😈 Krampus' Dimension」：🌊 Start a dive、🍭 +1,000 Candy Canes、🗝️ Give the key、🔄 Reset dive progress（`dim.dive()`／`dim.giveKey()`／`dim.resetDive()`）。
+音樂：`musicFor` → 潛水 = `ocean`。
+
+測試（console，DEV）：`game.dim.dive()`、`game.dim.surface()`、`game.dim.rud()`（企喺 Rud 前面）、`game.dim.shop()`、
+`game.dim.dv.tp(100)`（去 100 米深）、`dv.cave()`／`dv.inCave()`（秘密洞外／入面）、`dv.spawn('Aurora Manta')`、`dv.catchNow()`、`dv.key()`、`dv.air(5)`、`game.dim.giveKey()`、`game.dim.resetDive()`。

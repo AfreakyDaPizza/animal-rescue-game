@@ -2,7 +2,7 @@
 #kd-hud { position: fixed; inset: 0; z-index: 24; pointer-events: none; font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,.55); }
 #kd-hud[hidden] { display: none !important; }
 #kd-hud .glass { background: linear-gradient(160deg, rgba(60,18,70,.78), rgba(18,8,32,.84)); border: 1.5px solid rgba(255,140,200,.35); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(8px); }
-body.in-dim #mobile-controls .hub-only, body.in-dim #time-shard-tracker, body.in-dim #eq-tracker, body.in-dim #aa-dock, body.in-dim #hw-arrow-hud, body.in-dim #event-dock, body.in-dim #winter-banner { display: none !important; }
+body.in-dim #mobile-controls .hub-only, body.in-dim #boost-chips, body.in-dim #time-shard-tracker, body.in-dim #eq-tracker, body.in-dim #aa-dock, body.in-dim #hw-arrow-hud, body.in-dim #event-dock, body.in-dim #winter-banner { display: none !important; }
 
 /* 頂：離出口幾遠 */
 #kd-hud .kd-top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 80vw); padding: 8px 16px 10px; text-align: center; }
@@ -24,6 +24,7 @@ body.in-dim #mobile-controls .hub-only, body.in-dim #time-shard-tracker, body.in
 #kd-hud .kd-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 #kd-hud .kd-banner b { display: block; font-size: clamp(40px, 9vw, 92px); font-weight: 900; letter-spacing: 2px; color: var(--c, #fff); text-shadow: 0 0 24px var(--g, rgba(255,60,90,.8)), 0 5px 0 rgba(0,0,0,.45); -webkit-text-stroke: 2px rgba(0,0,0,.35); }
 #kd-hud .kd-banner small { display: block; margin-top: 6px; font-size: clamp(15px, 2.4vw, 22px); font-weight: 700; color: #ffe9f2; }
+#kd-hud .kd-banner.long b { font-size: clamp(30px, 6.2vw, 76px); }
 #kd-hud .kd-banner.shake b { animation: kdShake .4s; }
 @keyframes kdShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px) rotate(-2deg); } 50% { transform: translateX(9px) rotate(2deg); } 75% { transform: translateX(-5px); } }
 

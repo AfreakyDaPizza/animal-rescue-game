@@ -851,7 +851,7 @@ const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secre
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
-  if (dim.active) return dim.where === 'lab' ? 'boss' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地
+  if (dim.active) return dim.where === 'lab' ? 'boss' : dim.where === 'dive' ? 'ocean' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地；🤿 潛水 = 海
   if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
@@ -2390,7 +2390,13 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     if (v === 'lab') { togglePanel('admin'); dim.lab(); }
     if (v === 'leave') { togglePanel('admin'); dim.leaveNow(); }
     if (v === 'reset') { dim.reset(); }
+    // 🤿 第 2 階段：潛水
+    if (v === 'canes') { state.candyCanes = (state.candyCanes || 0) + 1000; save(); }
+    if (v === 'dive') { togglePanel('admin'); dim.dive(); }
+    if (v === 'key') { dim.giveKey(); }
+    if (v === 'resetDive') { dim.resetDive(); }
   },
+  dive: () => ({ ...(state.krampusDim || {}) }),
 };
 adminExtras.aa = {
   status: () => aa.status(),

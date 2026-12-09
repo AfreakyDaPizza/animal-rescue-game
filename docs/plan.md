@@ -735,3 +735,20 @@ src/data/questions.js ← 野生動物問題
 - 做完 Lab 之後再入 = 直接去村；喺 Lab 出口外面撳 E 可以再跑（記最快時間 `bestTime`）。⬅ Back to Hub 傳送門 → 出場動畫 → 企返 Hub 傳送門前面。
 - 存檔 `state.krampusDim = { labDone, runs, bestTime, phewSeen, visits }`。API：`src/dimension/API.md`。測試：`game.dim.enter()`／`village()`／`lab()`／`tp(z)`／`win()`／`god = true`／`leave()`／`reset()`。
 - 要問小朋友：幾時開（日期）？Lab 難唔難（冰怪速度、障礙物數量）？
+
+## Issue #38 第 2 階段：🤿 Krampus' Dimension 潛水（2026-12-09）
+- 小朋友：「first part of there you can go swimming in the cold ocean use candy canes to buy better swim suit for more air and a net upgrader so you dive down find custom christmas pets and try and find the secret christmas key to do the fusion shh! … at the surface you'll meet rud who will help you through the dive and tell you the secret key … your first pet which is a fisch … the best pet in the dive is the abyssal icejaw」
+- 🤿 **Rud**（碼頭頭，`src/dimension/dive/rud.js`，會呼吸、揮手、望住你）：撳 E → 第一次講解（WASD 游、SPACE 上、SHIFT 落、空氣、氣泡泉、拋網、第一隻 Fisch）→ 🛒 **Rud's Dive Shop**（`dive/diveShop.js`）。潛咗 2 次（`DIVE_HINT_AFTER`）之後佢細細聲講秘密：Santa 架雪橇沉咗喺 The Abyss，搵紅光 🤫。
+- 🛒 用 🍭 Candy Canes 順序買（`src/data/dive.js`，**數值係我揀，小朋友可以改**）：
+  - 🤿 Swim Suits（air 秒 / 游水速度）：Wetsuit 免費 45s/5.0 → Thermal Suit 150 🍭 70s/5.6 → Ice Diver Suit 500 🍭 100s/6.3 → Abyss Suit 1,200 🍭 140s/7.0 → Aurora Suit 3,000 🍭 200s/8.0
+  - 🥅 Nets（捉得幾遠 / 綠色位 + / 針慢 / 🍀 運氣）：Rope Net 免費 4m → Candy Net 200 🍭 5m +3% -10% ×1.15 → Tinsel Net 600 🍭 6m +5% -18% ×1.35 → Frost Net 1,500 🍭 7m +7% -25% ×1.6 → Aurora Net 4,000 🍭 8.5m +10% -32% ×2.0（失手次數 2→4）
+  - 參考：一次潛水大約攞到 150–350 🍭（14 份沉咗嘅禮物 15–40 🍭、46 條浮拐杖糖各 3 🍭）。
+- 🌊 **水底**（`dive/ocean.js`，喺 Dimension scene 入面 x +1000）：冰面 + 光柱、海底光紋、海草（掛住聖誕波，會搖）、拐杖糖珊瑚、冰晶珊瑚、沉船、沉咗嘅聖誕樹、發光水母、泡泡、海雪；越深越黑（霧 + 水底天 + 頭燈）。4 區：🫧 Icy Shallows（0–22 米）、🍬 Candy Reef（22–45）、❄️ Frozen Trench（45–80）、🌑 The Abyss（80+，最深 ~110 米）。
+- 🫧 Air：跟 suit；越深用得越快（`DIVE_AIR_DEPTH_DRAIN`，100 米 = 1.6 倍）；4 個氣泡泉 + 洞口補 air；冇晒 → 「OUT OF AIR! Rud pulled you up!」返碼頭（冇懲罰，捉咗嘅寵物照留）。
+- 🐟 野生寵物按深度出（`DIVE_SPAWNS`）；網嘅 🍀 運氣 × Icey Heart 令 Epic 以上多啲。**第一隻一定係 Fisch**（`firstFisch` 之前淨係出 Fisch）。🐉 Abyssal Icejaw 淨係 The Abyss、權重 0.6（好少）。
+- 🥅 捉：瞄準 + E／左撳 → 針左右走，喺綠色位撳 E／Space／撳個條（`DIVE_CATCH`：Common 1 下 … Eternal 4 下、綠位越細、針越快）；失手太多次 = 走甩。捉到 → 入背包（要先入 Happy Machine），新物種有 Index 獎金；Legendary 以上大字 + 金光。
+- 🗝️ **Secret Christmas Key**：The Abyss 盡頭一圈冰柱入面（得一條紅光裂縫游得入去），沉咗嘅雪橇 + 開咗嘅寶箱，鑰匙喺上面轉；撳 E → 大字 + 金光 + 1,000 🍭（`DIVE_KEY_CANES`），`state.krampusDim.secretKey = true`。
+- ❓ **要問小朋友**：個鑰匙開邊個 Fusion？（「to do the fusion」）而家淨係記低（`DIVE_KEY_FUSION` TODO 喺 `src/data/dive.js`），**冇自己作 Fusion 結果**。
+- 💗 「Icey Heart」（第 3 階段 Gunner 嘅店，未做）：hook = `state.krampusDim.diveBoost`（寵物運氣 + 🍭 倍數，最多 5）。
+- 存檔 `state.krampusDim` 加：`suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`。API：`src/dimension/API.md`「第 2 階段」。
+- 控制面板 😈 Krampus' Dimension：🌊 Start a dive、🍭 +1,000 Candy Canes、🗝️ Give the key、🔄 Reset dive progress。測試：`game.dim.dive()`／`surface()`／`rud()`／`shop()`／`dv.tp(100)`／`dv.cave()`／`dv.spawn(name)`／`dv.catchNow()`／`dv.air(5)`。

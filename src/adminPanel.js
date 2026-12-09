@@ -432,8 +432,11 @@ function bunkerHtml() {
 function krampusDimHtml() {
   const k = adminExtras.krampusDim;
   if (!k) return '';
+  const dv = k.dive?.() || {};
   return section("😈 Krampus' Dimension", `<p class="ap-status">Portal: <b>${k.open() ? (k.early() ? 'UNLOCKED EARLY' : 'OPEN') : 'LOCKED (coming soon)'}</b> · Frozen Lab: <b>${k.labDone() ? '✅ escaped' : 'not done yet'}</b></p>
-    ${btns(`<button data-admin="kdim" data-v="early" class="sell">${k.early() ? '🔒 Lock the portal again' : '🔓 Unlock the portal early'}</button><button data-admin="kdim" data-v="go">🌀 Enter the Dimension</button><button data-admin="kdim" data-v="lab">❄️ Run the Frozen Lab</button><button data-admin="kdim" data-v="village">🏘️ Skip to the Snowy Village</button>${k.active() ? '<button data-admin="kdim" data-v="leave">⬅ Back to the Hub</button>' : ''}<button data-admin="kdim" data-v="reset" class="grey">🔄 Reset Dimension progress</button>`)}`,
+    ${btns(`<button data-admin="kdim" data-v="early" class="sell">${k.early() ? '🔒 Lock the portal again' : '🔓 Unlock the portal early'}</button><button data-admin="kdim" data-v="go">🌀 Enter the Dimension</button><button data-admin="kdim" data-v="lab">❄️ Run the Frozen Lab</button><button data-admin="kdim" data-v="village">🏘️ Skip to the Snowy Village</button>${k.active() ? '<button data-admin="kdim" data-v="leave">⬅ Back to the Hub</button>' : ''}<button data-admin="kdim" data-v="reset" class="grey">🔄 Reset Dimension progress</button>`)}
+    <p class="ap-status">🤿 Diving: <b>${dv.dives || 0}</b> dives · <b>${dv.caught || 0}</b> pets caught · Suit #${(dv.suit || 0) + 1} · Net #${(dv.net || 0) + 1} · 🗝️ Key: <b>${dv.secretKey ? 'FOUND' : 'not yet'}</b></p>
+    ${btns(`<button data-admin="kdim" data-v="dive">🌊 Start a dive</button><button data-admin="kdim" data-v="canes">🍭 +1,000 Candy Canes</button><button data-admin="kdim" data-v="key">🗝️ Give the Secret Christmas Key</button><button data-admin="kdim" data-v="resetDive" class="grey">🔄 Reset dive progress</button>`)}`,
   "The portal is next to the Mini Game portal (south side of the Hub). Enter / Skip work even when it's locked.");
 }
 
@@ -698,7 +701,10 @@ $('panel-body').addEventListener('click', (e) => {
       break;
     case 'kdim': // 😈 Issue #38
       adminExtras.krampusDim?.admin(d.v);
-      if (['go', 'lab', 'village', 'leave'].includes(d.v)) return;
+      if (['go', 'lab', 'village', 'leave', 'dive'].includes(d.v)) return;
+      if (d.v === 'canes') toast('🍭 +1,000 Candy Canes');
+      if (d.v === 'key') toast('🗝️ You have the Secret Christmas Key!');
+      if (d.v === 'resetDive') toast('🔄 Dive progress reset (suit, net, key, Rud)');
       if (d.v === 'early') toast(adminExtras.krampusDim?.early() ? "😈 Krampus' Dimension portal unlocked!" : "🔒 Krampus' Dimension portal locked again");
       if (d.v === 'reset') toast("🔄 Krampus' Dimension progress reset");
       break;

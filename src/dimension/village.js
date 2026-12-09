@@ -2,6 +2,7 @@
 // 小朋友：「after run far away later you'll find a village and thats where you start the playing the pt 2 event … first part of there you
 //   can go swimming in the cold ocean … at the surface you'll meet rud who will help you through the dive … then theres the 2nd part
 //   bunker finding youll have to find gunner besides the house」
+// 第 2 階段（潛水）：🤿 Rud 用 dive/rud.js，撳 E 傾偈 → Dive Shop；碼頭尾 DIVE_SPOT 撳 E 落水（dimension.js + dive/）
 // 第 1 階段：🌊 Rud（碼頭）、💥 Gunner（佢屋側邊）、🚂 Holly Train 月台、🌲 去 The Wilderness 嘅閘 = 全部「coming soon」；⬅ 返 Hub 傳送門
 // 樣：方塊雪屋（窗有暖光）、街燈、結冰噴水池廣場、松樹、圍欄、結冰嘅海 + 木碼頭、紅紫 Krampus 天空（kit.js krampusSky）
 //
@@ -12,7 +13,8 @@
 
 import * as THREE from 'three';
 import { createBuilder, plainSign, vortexMaterial, rng } from './kit.js';
-import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB } from './shape.js';
+import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB, DIVE_SPOT } from './shape.js';
+import { buildRud } from './dive/rud.js'; // 🤿 第 2 階段：新 Rud（會郁）
 
 const PI = Math.PI;
 const WARM = [2.6, 1.55, 0.55]; // 窗／燈暖光（> 1 = bloom）
@@ -412,17 +414,14 @@ export function buildVillage(scene) {
 
   // ================= 🧍 NPC =================
   const npcs = [];
+  // 🤿 Rud（dive/rud.js：面向 -z → 轉多半個圈面向村）；對白喺 dimension.js（第一次講解 → 秘密提示 → Dive Shop）
   const rud = buildRud();
   rud.g.position.set(RUD.x, 0, RUD.z);
-  rud.g.rotation.y = RUD.rotY;
+  rud.g.rotation.y = RUD.rotY + PI;
   group.add(rud.g);
   npcs.push({
-    id: 'rud', name: '🌊 Rud the Diver', x: RUD.x, z: RUD.z, rig: rud, baseRot: RUD.rotY, headY: 2.55,
-    lines: [
-      "Ahoy there! I'm Rud, the best ice diver in this whole village! 🌊",
-      'The cold ocean is full of secrets... glowing fish, sunken treasure, maybe even something BIG. 🐋',
-      "Soon I'll take you diving with me! Bring a warm coat. (Coming soon!)",
-    ],
+    id: 'rud', name: '🌊 Rud the Diver', x: RUD.x, z: RUD.z, rig: rud, baseRot: RUD.rotY + PI, headY: 3.15, tagY: 4.15,
+    lines: ["Ahoy there! I'm Rud, the best ice diver in this whole village! 🌊"],
   });
   const gun = buildGunner();
   gun.g.position.set(GUNNER.x, 0, GUNNER.z);
@@ -437,14 +436,15 @@ export function buildVillage(scene) {
     ],
   });
   // NPC 頭頂嘅牌
-  for (const [n, text, color] of [[npcs[0], '🌊 Diving — coming soon', '#7fdcff'], [npcs[1], '💥 Bunker Hunt — coming soon', '#ffb35c']]) {
+  for (const [n, text, color] of [[npcs[0], "🤿 Rud's Dive Shop", '#7fdcff'], [npcs[1], '💥 Bunker Hunt — coming soon', '#ffb35c']]) {
     const s = plainSign(3.6, 0.7, [text], { bg: '#10141f', border: color, glow: 1.4 });
-    s.position.set(n.x, 3.35, n.z);
+    s.position.set(n.x, n.tagY || 3.35, n.z);
     group.add(s);
     n.tag = s;
   }
 
   const spots = [
+    { id: 'dive', x: DIVE_SPOT.x, z: DIVE_SPOT.z, r: 2.6, prompt: '🤿 Dive into the ice hole!', name: '🤿 Dive Hole', lines: [] }, // dimension.js 自己處理
     { id: 'train', x: ST.x, z: ST.z, r: 6, prompt: '🚂 Holly Train', lines: ['🚂 The Holly Train is not running yet...', 'Soon it will take you to the snowy forest where the bunker is hidden! (Coming soon!)'], name: '🚂 Station Sign' },
     { id: 'wild', x: 0, z: WZ + 2, r: 4.5, prompt: '🌲 The Wilderness', lines: ['🌲 The gate is locked tight. Something is howling out there...', 'The Wilderness opens soon! (Coming soon!)'], name: '🌲 Wilderness Gate' },
   ];
@@ -469,6 +469,21 @@ export function buildVillage(scene) {
       for (const n of npcs) {
         const d = pos ? Math.hypot(pos.x - n.x, pos.z - n.z) : 99;
         const rig = n.rig;
+        if (rig.animate) {
+          // 🤿 Rud：自己嘅動畫（呼吸、揮手、蛙鞋）+ 你行近就望住你（佢面向 -z）
+          rig.animate(time + 3);
+          if (d < 9 && pos) {
+            tmp.set(pos.x, 0, pos.z);
+            rig.g.worldToLocal(tmp);
+            n.lookK = THREE.MathUtils.clamp(Math.atan2(-tmp.x, -tmp.z), -0.9, 0.9);
+          } else n.lookK = (n.lookK || 0) * 0.95;
+          rig.head.rotation.y = n.lookK + Math.sin(time * 0.6) * 0.1;
+          if (n.tag) {
+            n.tag.position.y = n.tagY + Math.sin(time * 1.6 + n.x) * 0.06;
+            if (camPos) n.tag.rotation.y = Math.atan2(camPos.x - n.x, camPos.z - n.z);
+          }
+          continue;
+        }
         // 呼吸 + 你行近就轉頭望你 + 揮手
         rig.body.position.y = rig.bodyY + Math.sin(time * 2 + n.x) * 0.03;
         let want = 0;
@@ -522,52 +537,6 @@ function person({ skin = 0xf1c7a0 } = {}) {
   armR.position.set(0.52, 1.95, 0);
   body.add(armL, armR);
   return { g, body, bodyY: 0, head, armL, armR };
-}
-
-// 🌊 Rud：潛水員（橙黃乾衣、銅潛水頭盔、氧氣樽、蛙鞋、手揸燈籠）
-function buildRud() {
-  const p = person({ skin: 0xe8b48c });
-  const suit = M(0xff9f1c, { rough: 0.5 });
-  const suitDark = M(0x1f3b57, { rough: 0.6 });
-  const brass = M(0xd9a441, { rough: 0.3, metal: 0.8 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55, emissive: 0x1a5a70 });
-  // 腳 + 蛙鞋
-  for (const s of [-1, 1]) {
-    bx(p.body, 0.32, 0.95, 0.36, suitDark, s * 0.2, 0.55, 0);
-    bx(p.body, 0.42, 0.1, 0.9, M(0x1fd1c1), s * 0.22, 0.05, 0.22);
-  }
-  bx(p.body, 0.86, 1.0, 0.5, suit, 0, 1.5, 0);
-  bx(p.body, 0.9, 0.12, 0.54, suitDark, 0, 1.12, 0); // 腰帶
-  for (const s of [-1, 1]) bx(p.body, 0.1, 0.95, 0.53, suitDark, s * 0.25, 1.5, 0); // 孭帶
-  // 氧氣樽（背）
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.0, 10), M(0xffd23f, { rough: 0.35, metal: 0.4 }));
-  tank.position.set(0, 1.55, -0.42);
-  p.body.add(tank);
-  bx(p.body, 0.14, 0.18, 0.14, M(0x444444), 0, 2.1, -0.42);
-  // 手
-  for (const [arm, s] of [[p.armL, -1], [p.armR, 1]]) {
-    bx(arm, 0.28, 0.9, 0.3, suit, s * 0.02, -0.4, 0);
-    bx(arm, 0.3, 0.22, 0.32, M(0x1f3b57), s * 0.02, -0.92, 0);
-  }
-  // 頭盔（銅色大方頭 + 玻璃面罩 + 螺絲）
-  bx(p.head, 0.86, 0.82, 0.84, brass, 0, 0.32, 0);
-  bx(p.head, 0.56, 0.48, 0.06, glass, 0, 0.32, 0.43);
-  bx(p.head, 0.66, 0.08, 0.08, brass, 0, 0.6, 0.44);
-  bx(p.head, 0.66, 0.08, 0.08, brass, 0, 0.04, 0.44);
-  for (const s of [-1, 1]) {
-    bx(p.head, 0.06, 0.4, 0.4, glass, s * 0.44, 0.32, 0);
-    bx(p.head, 0.12, 0.12, 0.12, brass, s * 0.47, 0.62, 0.3);
-  }
-  bx(p.head, 0.28, 0.12, 0.28, brass, 0, 0.8, 0);
-  bx(p.head, 0.18, 0.18, 0.06, M(0x000000, { glow: [0.4, 1.6, 2.4] }), 0, 0.32, 0.46).scale.set(0.5, 0.5, 1);
-  // 左手揸住燈籠
-  const lantern = new THREE.Group();
-  lantern.position.set(0, -1.05, 0.15);
-  p.armL.add(lantern);
-  bx(lantern, 0.3, 0.38, 0.3, M(0x2b2630, { metal: 0.6 }), 0, -0.2, 0);
-  bx(lantern, 0.22, 0.28, 0.32, M(0, { glow: [3, 2.2, 0.8] }), 0, -0.2, 0);
-  p.armL.rotation.x = -0.25;
-  return p;
 }
 
 // 💥 Gunner：賞金獵人（長褸、冷帽、發光護目鏡、頸巾、大背囊）
