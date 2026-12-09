@@ -97,6 +97,8 @@
 - 2026-12-09：Issue #38 第 2 階段 🤿 Krampus' Dimension 潛水：Rud（`src/dimension/dive/rud.js`）→ Rud's Dive Shop（`dive/diveShop.js`，🍭 買 Suit／Net，數值 `src/data/dive.js`）→ 跳落冰洞 → 水底（`dive/ocean.js` 喺 x +1000、`dive/dive.js`：air、深度 4 區、野生潛水寵物、🥅 捉寵物小遊戲、第一隻一定 Fisch、Icejaw 淨係 Abyss、🗝️ 秘密鑰匙 `state.krampusDim.secretKey`）。鑰匙開邊個 Fusion 等小朋友決定（`DIVE_KEY_FUSION` TODO）；Icey Heart hook = `state.krampusDim.diveBoost`。詳情 `docs/plan.md`「Issue #38 第 2 階段」。
 - 2026-12-10：Issue #38 第 3a 階段 💥 Bunker Hunt（`src/dimension/bunkerHunt/`，API 見 `src/dimension/API.md`「第 3a 階段」）：Gunner 短片（全息 Krampus + 原創 🧪 Dr Toxin，送 📡 Detector + 🪏 Shovel）→ 村月台 🚂 Holly Train 避障礙物（`S.where = 'train'`）→ 🌲 Bunker Grounds（640 米雪林 x +3000，每 30 分鐘真鐘 20 個 Bunker 換位）→ 📡 ??% → 掘 → 💥 Bunker 入面（20 款 = 10 主題 × 2，x +6000；戰利品 ⚡ Cores／💾 Chips、Boss + 小冰怪、💳 卡 → 寶庫 → 💻 面板 → 自爆 → 爆炸）。數值 `src/data/bunkerHunt.js`；存檔 `state.krampusDim.cores/chips/bounty…`；`src/bunker/fps.js` 加 `opts.groundAt`。🛒 Gunner's Shop 面板 `bunkerHunt/gunnerShopUI.js`（數據係 Part 3b `src/data/gunnerShop.js`）。詳情 `docs/plan.md`「Issue #38 第 3a 階段」。
 
+- 2026-12-10：Issue #38 第 4 階段 🌲 THE WILDERNESS（`src/dimension/wilderness/`，數值 `src/data/wilderness.js`）：村尾閘 → 黑森林入場動畫 → 600 米冰原、🧔 Mr Survivo 送 🏏 Bat、冰怪（紅色預警、碎冰）、跌 ⚡💾🍭🌸🔥 Fire Summoner Ore → 召喚圈 5 隻 Boss（Krampus／Evil Snowman 新樣／Dr Toxin Yeti 機甲／Titan Peaks／Aurora King）→ 大獎 + 🔥 Fire Ore Gear（用途等小朋友講）。測試 `game.dim.w.*`；詳情 `docs/plan.md`「Issue #38 第 4 階段」。
+
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。
 - `npm run dev` → 瀏覽器開 http://localhost:5180（固定 5180，因為 5173 俾另一個項目用緊）。

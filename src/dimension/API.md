@@ -156,3 +156,43 @@ Bunker 執到嘅 ⚡／💾 乘 `coreMult(state)`／`chipMult(state)`；打贏 B
 
 測試（console，DEV）：`game.dim.gunner()`（企喺 Gunner 前面）、`game.dim.huntGo()`、`game.dim.train()`，
 `game.dim.h.finishRide()`、`h.found()`（去最近 Bunker + 100%）、`h.dig()`、`h.enter()`、`h.tpBoss()`、`h.killBoss()`、`h.card()`、`h.reader()`、`h.vault()`、`h.panel()`、`h.smash()`、`h.ladder()`、`h.escape()`、`h.hp(5)`、`h.resetNow()`。
+
+---
+
+## 🌲 第 4 階段：THE WILDERNESS（`wilderness/`）
+
+流程：村尾 🌲 Wilderness 閘（兩扇木門行近自己打開）→ 行入去（或者撳 E）→ ⬛ 黑幕 → 🎬 入場動畫（鏡頭自己行入黑森林、濃霧散開、狼嚎、大字「🌲 THE WILDERNESS」；第一次 7.5 秒、之後 4.2 秒，E／左撳／Space 跳過）
+→ `S.where = 'wild'`（`wildFrame` 叫 `wild.update`）→ 🏕️ Mr Survivo 營地（第一次傾偈：講解 + 送 🏏 Candy Cane Bat，冇鏟就再送 🪏）
+→ 👾 打冰怪（1 🪏 / 2 🏏 / 3 🔨，左撳／F 揮）→ 每隻跌一樣：⚡ / 💾 / 🍭 / 🌸 / 稀有 🔥 Fire Summoner Ore
+→ 🗿 中間召喚圈：祭壇放 5 粒 = 輪盤揀隨機 Boss（😈 Krampus 最常見）；或者企喺某個雕像前面 = 指定嗰隻（貴少少）
+→ ⚡ 閃電 + 地裂 + 大字 → Boss 由地底升起 + 🌌 極光牆（出唔到）→ 打贏 = 💥 大爆炸 + 🏆 大獎卡 + 🔥 Fire Ore（Gear）+ 煙花
+→ 營地南邊 ⬅ 木拱門行入去 = 返村（`WILD_BACK`）。暈低 = 返營地（嘢照留；打緊 Boss = Boss 返入雕像 + 退返礦石）。
+
+| 檔 | 做咩 |
+|---|---|
+| `wilderness/wilderness.js` | 主控：存檔 `wildSave()`、入場動畫、HUD、第一身武器（鏟／棒／鎚 + 揮動畫 + 打中停一停）、出怪（最多 14 隻，手機 9）、跌嘢 + 飛埋嚟、血／暈低、Mr Survivo、召喚（礦石飛、輪盤、閃電、地裂）、Boss 大獎、燈／霧 |
+| `wilderness/wildMap.js` | 600 × 600 米冰原：高度表 + 5 × 5 塊地形、石崖（雪頂 + 藍冰面 + 冰柱）、發光冰水晶、8 個結冰湖、樹／石 InstancedMesh、入口黑森林、召喚圈（石地、符文圈 + 五角星、5 個 Boss 石像 + 放礦凹位、祭壇火盆、火炬石）、極光牆、營地（營火、帳篷、牌）、返村拱門、冷藍北極光天空 |
+| `wilderness/wildFoes.js` | 冰怪 AI（閒逛 → ❗ → 追；melee 扇形 / leap 撲 / slam 震地 / throw 掟雪球，全部有紅色預警 + 閃紅光）、打中（閃白、彈後、向後仰）、碎冰（InstancedMesh 220 舊）、Boss AI（swipe / slam / charge / volley / rain / rings / beam / summon / blink，一半血 😡 第 2 階段）|
+| `wilderness/wildModels.js` | 5 隻 Boss 模型 + 動畫（`buildWildBoss(kind)`）、雕像（`buildStatueGeo`）、🧔 Mr Survivo、🏏 棒、🪏 鏟、🔥 礦石；`mergeStatic` 每個關節 merge |
+| `wilderness/wild.css` | HUD（武器欄、目標、大字卡、大獎卡、手機掣）；血條／Boss 條／彈出字用返 `bunkerHunt/hunt.css` 嘅 `.kdh-*` |
+| `../data/wilderness.js` | **小朋友改數字**：地圖大細、血、武器、冰怪表、跌嘢機會、召喚價錢、Boss 血／大獎／寵物機會 |
+
+```js
+const wild = createWilderness({ scene, view, mainCamera, controls, play, hudRoot, isMobile, renderer, compileTarget, fps, face, fx, snow, sky, lights,
+  banner, toast, fade, setWhere, setPlace, backToVillage, talk(npc, lines, onDone), talking, locked, god })
+wild.enter()、wild.goNow()（冇動畫）、wild.update(dt, time, input, pressed, keys)、wild.prompt、wild.npc、wild.cine、wild.fighting、wild.bossKind、wild.stop()
+```
+- 地方（`shape.js`）：`WILD`（x −6000, z −3000；本地 (0,0) = 召喚圈）、`WILD_ENTRY`、`WILD_GATE`、`WILD_SURVIVO`、`WILD_BACK`。
+- 燈：唔加新燈。`fountainLight` = 祭壇火（橙）、`portalLight` = 營火、`playerLight` = Boss 自己顏色光；`stop()` 還原。天空：自己一個（Krampus 天空收埋）。
+- 武器：🪏 = `state.krampusDim.shovel`（Gunner 送 / Mr Survivo 後備）、🏏 = `bat`、🔨 = `state.gears` 有 `plasmaHammer`（Gunner's Shop 買）。
+- 跌嘢：⚡／💾 乘 `coreMult`／`chipMult`；🍭 `addCanes`；🌸 `addPetals`（今季滿咗 → 換 🍭 ×12）；🔥 `fireOre`。
+- Boss 大獎：⚡💾🍭🌸 一大袋 + 🔥 Fire Ore Gear（`gears.js` `fireOre`，**用途等小朋友講，TODO**）+ 機會 👑 Royal Chest / 🧪 #102 蛋 / 💥 Eternal Bounty Experiment（`grantBountyReward`）。
+- 音樂：`main.js musicFor` → Wilderness = `arctic`、打 Boss = `boss`（`dim.wildBoss`）。
+
+存檔（`state.krampusDim` 加多）：`survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins: { krampus, … }, wildWeapon`。
+
+控制面板「😈 Krampus' Dimension」：🌲 Go to The Wilderness、🔥 +20 ore、🏏 Bat + Shovel、🔨 Plasma Hammer、召喚 5 隻 Boss（`dim.wild.*`）。
+
+測試（console，DEV）：`game.dim.wildGo()`（有動畫）、`game.dim.wildNow()`、`game.dim.w.survivo()`、`w.center()`、`w.ore(20)`、`w.summon('krampus'|'snowman'|'toxin'|'titan'|'aurora')`、`w.altar()`、
+`w.hurtBoss(0.55)`、`w.killBoss()`、`w.bossMove('beam')`、`w.spawn('snowWolf', 8)`、`w.killAll()`、`w.hp(5)`、`w.weapon('hammer')`、`w.hammer()`、`w.intro()`。
+`w.adv(秒)` = 唔使等畫面直接推遊戲時間（headless 測試好用）、`w.talk()`／`w.met()`（Mr Survivo）、`game.dim.enterNow()` + `game.dim.W.wild.goNow()` = 冇動畫即刻入。

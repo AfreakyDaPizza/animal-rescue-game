@@ -58,7 +58,7 @@ const DEFAULTS = {
   gymEarly: false, // 🔐 秘密控制台：提早開 Gym
   iceForgeEarly: false, // ❄️ Issue #38：提早開 Ice Forge（src/iceForge.js；正常 2026-12-13 星期日先開）
   krampusDimEarly: false, // 😈 Issue #38：提早開 Krampus' Dimension 傳送門（src/data/krampusDim.js KRAMPUS_DIM_OPEN_DATE）
-  krampusDim: null, // 😈 Issue #38：{ labDone, runs, bestTime, phewSeen, visits, + 🤿 潛水：suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught, + 💥 Bunker Hunt：gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides }（dimension.js dimSave() + dive/dive.js diveSave() + bunkerHunt/hunt.js huntSave()）
+  krampusDim: null, // 😈 Issue #38：{ labDone, runs, bestTime, phewSeen, visits, + 🤿 潛水：suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught, + 💥 Bunker Hunt：gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides, + 🌲 Wilderness：survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins, wildWeapon }（dimension.js dimSave() + dive/dive.js diveSave() + bunkerHunt/hunt.js huntSave() + wilderness/wilderness.js wildSave()）
   soulDust: 0, // 💀 Halloween：捉鬼得嘅 Soul Dust
   hwShards: 0, // 🔮 Halloween Shard（可以疊）
   vacuumLevel: 0, // 🧹 Ghost Vacuum 等級（0 = 未有，1–5）

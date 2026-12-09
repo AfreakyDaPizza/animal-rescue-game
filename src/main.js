@@ -854,6 +854,7 @@ const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secre
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
+  if (dim.active && dim.where === 'wild') return dim.wildBoss ? 'boss' : 'arctic'; // 🌲 Issue #38 第 4 階段：The Wilderness = 冰原；召喚咗 Boss = boss
   if (dim.active) return dim.where === 'lab' || dim.where === 'bunker' ? 'boss' : dim.where === 'dive' ? 'ocean' : dim.where === 'train' ? 'christmas' : dim.where === 'grounds' ? 'forest' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地；🤿 潛水 = 海；💥 第 3a 階段：🚂 火車 = 聖誕歌、🌲 森林 = forest、Bunker 入面 = boss
   if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
@@ -2246,7 +2247,7 @@ const cutscenes = createCutscenes({
     camera.rotation.set(b.rotX || 0, b.rotY, 0, 'YXZ');
   },
   unlock: () => player.controls.unlock(),
-  busy: () => intro.active || endingRunning,
+  busy: () => intro.active || endingRunning || dim.busy || bunker.active, // 😈 Krampus' Dimension／Snowy Bunker 入面唔播 Hub 公告片（主鏡頭仲喺 Hub，會以為你喺 Hub）
   resume,
 });
 
@@ -2405,6 +2406,12 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     if (v === 'huntGo') { togglePanel('admin'); dim.hunt.go(); }
     if (v === 'huntNear') { togglePanel('admin'); dim.hunt.nearest(); }
     if (v === 'huntReset') { dim.hunt.reset(); }
+    // 🌲 第 4 階段：The Wilderness
+    if (v === 'wildGo') { togglePanel('admin'); dim.wild.go(); }
+    if (v === 'wildOre') { dim.wild.ore(20); }
+    if (v === 'wildGear') { dim.wild.gear(); }
+    if (v === 'wildHammer') { dim.wild.hammer(); }
+    if (v.startsWith('wildBoss:')) { togglePanel('admin'); dim.wild.summon(v.slice(9)); }
   },
   dive: () => ({ ...(state.krampusDim || {}) }),
 };

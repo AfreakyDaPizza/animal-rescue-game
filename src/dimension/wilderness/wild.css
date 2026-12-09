@@ -1,0 +1,69 @@
+/* 🌲 The Wilderness HUD（Issue #38 第 4 階段）：用 bunkerHunt/hunt.css 嘅 .kdh-* 樣，加多啲 */
+#kd-hud .kdw .kdw-stats { gap: 10px; }
+#kd-hud .kdw .kdw-stats .o b { color: #ffb35c; }
+#kd-hud .kdw-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+/* 🎯 目標（左上，地方名下面） */
+#kd-hud .kdw-goal { position: absolute; left: 14px; top: calc(62px + env(safe-area-inset-top, 0px)); padding: 8px 13px; font-size: 14px; font-weight: 700; max-width: min(420px, 60vw); line-height: 1.35; }
+#kd-hud .kdw-goal b { color: #ffd36b; }
+
+/* ⚔️ 武器欄（底中間） */
+#kd-hud .kdw-weapons { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+#kd-hud .kdw-weapons button { position: relative; width: 74px; height: 70px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(14,22,40,.72); color: #fff; font: 700 11px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; backdrop-filter: blur(6px); }
+#kd-hud .kdw-weapons button .e { font-size: 28px; line-height: 1; }
+#kd-hud .kdw-weapons button small { font-size: 10px; opacity: .85; white-space: nowrap; }
+#kd-hud .kdw-weapons button kbd { position: absolute; left: 5px; top: 3px; font: 800 11px Fredoka, system-ui, sans-serif; opacity: .7; }
+#kd-hud .kdw-weapons button.on { border-color: #ffd36b; background: rgba(120,70,20,.78); box-shadow: 0 0 16px rgba(255,190,60,.7); transform: translateY(-4px); }
+#kd-hud .kdw-weapons button.locked { opacity: .45; }
+
+/* 👑 Boss 階段 */
+#kd-hud .kdw .kdw-phase { margin-top: 3px; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ffd0d0; opacity: .85; }
+
+/* 🎬 大字卡（入場 + 召喚 + 贏） */
+#kd-hud .kdw-title { position: absolute; inset: 0; pointer-events: none; }
+#kd-hud .kdw-title .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s ease; }
+#kd-hud .kdw-title .bar.top { top: 0; }
+#kd-hud .kdw-title .bar.bot { bottom: 0; }
+#kd-hud .kdw-title.cine .bar { height: 12vh; }
+#kd-hud .kdw-title .big, #kd-hud .kdw-title .small { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(1.4); transition: opacity .5s, transform .8s cubic-bezier(.2,.9,.3,1.2); }
+#kd-hud .kdw-title .big { top: 36%; font: 900 clamp(34px, 7vw, 78px) Fredoka, system-ui, sans-serif; letter-spacing: 3px; color: #eaf6ff; text-shadow: 0 0 22px rgba(90,200,255,.95), 0 0 50px rgba(90,160,255,.6), 0 5px 0 rgba(0,0,0,.55); }
+#kd-hud .kdw-title .small { top: calc(36% + clamp(44px, 8.5vw, 96px)); font: 800 clamp(15px, 2.4vw, 24px) Fredoka, system-ui, sans-serif; letter-spacing: 4px; color: #bfe6ff; text-transform: uppercase; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+#kd-hud .kdw-title.on .big, #kd-hud .kdw-title.on .small { opacity: 1; transform: scale(1); }
+#kd-hud .kdw-title.boss .big { color: #ffe0c8; text-shadow: 0 0 24px rgba(255,90,30,.95), 0 0 60px rgba(255,40,20,.6), 0 5px 0 rgba(0,0,0,.55); }
+#kd-hud .kdw-title.boss .small { color: #ffb38a; }
+#kd-hud .kdw-title.win .big { color: #fff3c4; text-shadow: 0 0 24px rgba(255,200,40,.95), 0 0 60px rgba(255,160,20,.6), 0 5px 0 rgba(0,0,0,.55); }
+#kd-hud .kdw-title .skip { position: absolute; right: 18px; bottom: calc(12vh + 12px); font: 700 13px Fredoka, system-ui, sans-serif; color: #fff; opacity: 0; transition: opacity .4s; }
+#kd-hud .kdw-title.cine .skip { opacity: .75; }
+body.kdw-cine #kd-hud .kd-place, body.kdw-cine #kd-hud .kd-home, body.kdw-cine #kd-hud .kd-prompt, body.kdw-cine #kd-hud .kd-use { display: none !important; }
+
+/* 🏆 Boss 大獎卡 */
+#kd-hud .kdw-reward { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 88vw); padding: 18px 20px 16px; text-align: center; pointer-events: auto;
+  background: linear-gradient(160deg, rgba(80,50,10,.9), rgba(30,14,40,.92)); border: 2px solid rgba(255,210,90,.7); box-shadow: 0 0 40px rgba(255,190,60,.55); }
+#kd-hud .kdw-reward.pop { animation: kdwPop .55s cubic-bezier(.2,1.4,.4,1); }
+@keyframes kdwPop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+#kd-hud .kdw-reward .h { font: 900 26px Fredoka, system-ui, sans-serif; color: #ffe066; text-shadow: 0 0 14px rgba(255,190,40,.9); }
+#kd-hud .kdw-reward .who { font-weight: 800; font-size: 14px; margin: 4px 0 10px; opacity: .85; }
+#kd-hud .kdw-reward .it { font-weight: 800; font-size: 17px; padding: 5px 8px; margin: 4px 0; border-radius: 10px; background: rgba(255,255,255,.08); }
+#kd-hud .kdw-reward .it small { font-size: 11px; opacity: .75; }
+#kd-hud .kdw-reward .ok { margin-top: 12px; padding: 9px 24px; border-radius: 14px; border: 2px solid #ffd36b; background: rgba(255,170,40,.35); color: #fff; font: 900 17px Fredoka, system-ui, sans-serif; cursor: pointer; }
+
+/* 📱 手機 */
+#kd-hud .kdw-btns { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+#kd-hud .kdw-btns .sw { width: 62px; height: 62px; }
+#kd-hud .kdw-btns .swing { width: 88px; height: 88px; background: rgba(150,40,40,.78); }
+#kd-hud .kdh-pop.alert { color: #ff5252; font-size: 30px; }
+@media (max-width: 640px) {
+  #kd-hud .kdw-weapons button { width: 58px; height: 56px; }
+  #kd-hud .kdw-weapons button .e { font-size: 22px; }
+  #kd-hud .kdw-weapons button small { display: none; }
+  #kd-hud .kdw-goal { font-size: 12px; top: calc(104px + env(safe-area-inset-top, 0px)); }
+  #kd-hud .kdw .kdh-hp { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+/* 窄 / 矮畫面：武器欄搬去右下角（唔好壓住左下嘅血條） */
+@media (max-width: 900px), (max-height: 520px) {
+  #kd-hud .kdw-weapons { left: auto; right: 12px; transform: none; gap: 6px; }
+  #kd-hud .kdw-weapons button { width: 56px; height: 52px; }
+  #kd-hud .kdw-weapons button .e { font-size: 21px; }
+  #kd-hud .kdw-weapons button small { display: none; }
+  #kd-hud .kdw-weapons button.on { transform: translateY(-3px); }
+}

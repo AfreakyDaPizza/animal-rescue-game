@@ -60,3 +60,10 @@ export const GROUNDS = { x: 3000, z: -400 }; // 🌲 Bunker Grounds 中心（本
 export const GROUNDS_STATION = { x: 0, z: 262 }; // 森林入面嘅月台（本地座標，南邊）
 export const RIDE = { x: -3000, z: 0 }; // 🚂 火車小遊戲（路軌向 -z，一段段循環）
 export const BUNKER_AT = { x: 6000, z: 0 }; // 💥 Bunker 入面（每次入去先起，出返嚟就拆）
+
+// 🌲 第 4 階段：THE WILDERNESS（src/dimension/wilderness/）—— 擺喺好遠；本地 (0, 0) = 召喚圈（5 個雕像 + 祭壇）
+export const WILD = { x: -6000, z: -3000 };
+export const WILD_ENTRY = { x: 0, z: 238 }; // 本地：森林入口（Mr Survivo 營地，喺南邊）
+export const WILD_GATE = { x: 0, z: 262 }; // 本地：返村嘅木拱門（行入去 = 返 Snowy Village）
+export const WILD_SURVIVO = { x: 5.5, z: 236, rotY: -2.3 }; // 本地：Mr Survivo（營火隔籬，面向入口條路）
+export const WILD_BACK = { x: 0, z: WILDERNESS.z + 5, rotY: Math.PI }; // 由 Wilderness 返嚟：企喺村閘裏面（望住村 = +z）

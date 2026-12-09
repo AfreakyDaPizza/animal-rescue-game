@@ -4,6 +4,7 @@
 //   bunker finding youll have to find gunner besides the house」
 // 第 2 階段（潛水）：🤿 Rud 用 dive/rud.js，撳 E 傾偈 → Dive Shop；碼頭尾 DIVE_SPOT 撳 E 落水（dimension.js + dive/）
 // 第 1 階段：🌊 Rud（碼頭）、💥 Gunner（佢屋側邊）、🚂 Holly Train 月台、🌲 去 The Wilderness 嘅閘 = 全部「coming soon」；⬅ 返 Hub 傳送門
+// 第 4 階段：🌲 Wilderness 閘開咗（兩扇木門行近自己打開；dimension.js 行入去 → wilderness/wilderness.js）
 // 第 3a 階段：💥 Gunner 短片 + 🚂 Holly Train 上車去 Bunker Grounds（dimension.js + bunkerHunt/），月台停住嘅火車喺 bunkerHunt/hunt.js 起
 // 樣：方塊雪屋（窗有暖光）、街燈、結冰噴水池廣場、松樹、圍欄、結冰嘅海 + 木碼頭、紅紫 Krampus 天空（kit.js krampusSky）
 //
@@ -353,20 +354,31 @@ export function buildVillage(scene) {
   // 路軌盡頭嘅路障
   B.box('hazard', 58, 58.4, 0, 1.2, ST.z - 6.8, ST.z - 3.4, 0xffffff, { col: true });
 
-  // ================= 🌲 The Wilderness 閘（coming soon）=================
+  // ================= 🌲 The Wilderness 閘（第 4 階段開咗：行近兩扇木門自己打開，行入去 = 入場動畫）=================
   const WZ = WILDERNESS.z;
   for (const s of [-1, 1]) {
     B.box('wood', s * 4 - 0.4, s * 4 + 0.4, 0, 4.5, WZ - 0.4, WZ + 0.4, 0x6b4a33, { col: true });
     B.box('snow', s * 4 - 0.5, s * 4 + 0.5, 4.5, 4.7, WZ - 0.5, WZ + 0.5, 0xffffff);
+    B.box('glow', s * 4 - 0.42, s * 4 + 0.42, 3.0, 3.15, WZ - 0.42, WZ + 0.42, [0.5, 2.2, 1.0]);
   }
   B.box('wood', -4.5, 4.5, 3.6, 4.2, WZ - 0.3, WZ + 0.3, 0x6b4a33);
-  // 閂住嘅木閘 + 鐵鏈
-  for (let x = -3.4; x <= 3.4; x += 0.85) B.box('wood', x - 0.18, x + 0.18, 0, 3.0, WZ - 0.15, WZ + 0.15, 0x8e6a4c);
-  B.box('wood', -3.6, 3.6, 0.8, 1.1, WZ + 0.1, WZ + 0.3, 0x7a5a40);
-  B.box('wood', -3.6, 3.6, 2.1, 2.4, WZ + 0.1, WZ + 0.3, 0x7a5a40);
-  B.box('dark', -0.3, 0.3, 1.3, 1.9, WZ + 0.3, WZ + 0.5, 0x8a8f99);
-  B.solid({ x0: -4, x1: 4, y0: 0, y1: 4, z0: WZ - 0.3, z1: WZ + 0.3 });
-  const wSign = plainSign(5.8, 1.3, ['🌲 THE WILDERNESS', 'Coming soon...'], { bg: '#0e2416', border: '#8dff9f', color: '#e3ffe8' });
+  // 兩扇木門（會打開，唔 merge）
+  const gateDoors = [-1, 1].map((s) => {
+    const hinge = new THREE.Group();
+    hinge.position.set(s * 3.6, 0, WZ);
+    const db = createBuilder();
+    for (let k = 0; k < 4; k++) {
+      const x0 = -s * (0.05 + k * 0.88);
+      db.box('wood', Math.min(x0, x0 - s * 0.8), Math.max(x0, x0 - s * 0.8), 0, 3.0 - (k % 2) * 0.2, -0.15, 0.15, 0x8e6a4c);
+    }
+    db.box('wood', -s * 3.55 < 0 ? -s * 3.55 : 0, -s * 3.55 < 0 ? 0 : -s * 3.55, 0.8, 1.1, 0.1, 0.3, 0x7a5a40);
+    db.box('wood', -s * 3.55 < 0 ? -s * 3.55 : 0, -s * 3.55 < 0 ? 0 : -s * 3.55, 2.1, 2.4, 0.1, 0.3, 0x7a5a40);
+    db.build(hinge);
+    group.add(hinge);
+    return { hinge, s };
+  });
+  let gateOpen = 0;
+  const wSign = plainSign(5.8, 1.3, ['🌲 THE WILDERNESS', '🧔 Mr Survivo is waiting...'], { bg: '#0e2416', border: '#8dff9f', color: '#e3ffe8' });
   wSign.position.set(0, 4.95, WZ + 0.35);
   group.add(wSign);
   fence(-62, WZ, -4.4, WZ);
@@ -447,7 +459,7 @@ export function buildVillage(scene) {
   const spots = [
     { id: 'dive', x: DIVE_SPOT.x, z: DIVE_SPOT.z, r: 2.6, prompt: '🤿 Dive into the ice hole!', name: '🤿 Dive Hole', lines: [] }, // dimension.js 自己處理
     { id: 'train', x: ST.x, z: ST.z, r: 6, prompt: '🚂 Holly Train', lines: [], name: '🚂 Holly Train' }, // dimension.js 自己處理（上車）
-    { id: 'wild', x: 0, z: WZ + 2, r: 4.5, prompt: '🌲 The Wilderness', lines: ['🌲 The gate is locked tight. Something is howling out there...', 'The Wilderness opens soon! (Coming soon!)'], name: '🌲 Wilderness Gate' },
+    { id: 'wild', x: 0, z: WZ + 2, r: 4.5, prompt: '🌲 The Wilderness', lines: [], name: '🌲 Wilderness Gate' }, // dimension.js 自己處理（第 4 階段：入 The Wilderness）
   ];
 
   // ================= 每格 =================
@@ -465,6 +477,10 @@ export function buildVillage(scene) {
     },
     update(dt, time, pos, camPos = pos) {
       portalMat.uniforms.uTime.value = time;
+      // 🌲 Wilderness 木門：行近就打開
+      const want = pos && Math.abs(pos.x) < 9 && Math.abs(pos.z - WZ) < 9 ? 1 : 0;
+      gateOpen += (want - gateOpen) * Math.min(1, dt * 3);
+      for (const d of gateDoors) d.hinge.rotation.y = -d.s * gateOpen * 1.45;
       wardMat.uniforms.uTime.value = time;
       wardMat.uniforms.uPulse.value = Math.max(0, wardMat.uniforms.uPulse.value - dt);
       for (const n of npcs) {

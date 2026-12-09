@@ -15,6 +15,8 @@
 //   → 游返入洞／⬆ Surface／R／冇 air → anim 'surface' → finishSurface() 企返碼頭。存檔加 suit、net、dives… 見 dive/dive.js diveSave()
 // 💥 第 3a 階段（Bunker Hunt）：Gunner 撳 E → 第一次播短片（bunkerHunt/gunnerScene.js）→ 送 📡 + 🪏 → 村月台撳 E 上 🚂 Holly Train
 //   → S.where = 'train' → 'grounds'（森林）→ 'bunker'（入面）；全部由 bunkerHunt/hunt.js 主理（huntFrame 叫 hunt.update），轉場用 anim 'fade'（黑幕）
+// 🌲 第 4 階段（The Wilderness）：村尾 Wilderness 閘行入去 → wilderness/wilderness.js（黑幕 → 行入黑森林動畫）→ S.where = 'wild'（wildFrame）
+//   → 🧔 Mr Survivo（對話泡泡用返呢度嘅 talkStart）→ 打冰怪、🔥 礦石、🗿 召喚 Boss → 拱門返村
 // 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
 
 import * as THREE from 'three';
@@ -28,7 +30,7 @@ import { createBurstFx, createSnowFx } from './fx.js';
 import { buildLab } from './lab.js';
 import { buildVillage } from './village.js';
 import { createChasers } from './chasers.js';
-import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK } from './shape.js';
+import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK, WILDERNESS } from './shape.js';
 import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
 import { DIVE_HINT_AFTER, DIVE_SUITS } from '../data/dive.js';
 import { createDive, diveSave } from './dive/dive.js'; // 🤿 第 2 階段：潛水
@@ -36,6 +38,7 @@ import { createDiveShop } from './dive/diveShop.js';
 import { createBunkerHunt, huntSave } from './bunkerHunt/hunt.js'; // 💥 第 3a 階段：Bunker Hunt
 import { addBountyPoints } from '../data/gunnerShop.js';
 import { createGunnerShop } from './bunkerHunt/gunnerShopUI.js'; // 🛒 Part 3b：Gunner's Shop 面板
+import { createWilderness, wildSave } from './wilderness/wilderness.js'; // 🌲 第 4 階段：The Wilderness
 
 addSounds({
   kdPortalIn: (t, { tone, noise, arp }) => {
@@ -99,6 +102,7 @@ export function dimSave() {
   d.visits ??= 0;
   diveSave(); // 🤿 第 2 階段：suit、net、dives、caught、firstFisch、secretKey、rudMet、hintSeen、bestDepth、diveBoost…
   huntSave(); // 💥 第 3a 階段：gunnerMet、detector、shovel、cores、chips、bounty、huntEpoch、raided、dug…
+  wildSave(); // 🌲 第 4 階段：survivoMet、bat、fireOre、wildVisits、wildKills、oreFound、bossesSummoned、bossWins、wildWeapon
   return d;
 }
 
@@ -169,6 +173,24 @@ export function createKrampusDimension(ctx) {
         view.updateProjectionMatrix();
         W.sky.visible = true;
       },
+      get locked() { return !!S.anim || !!S.pausedNow; },
+      get god() { return S.god; },
+    });
+    // 🌲 The Wilderness（第一次行入閘先起地圖）
+    W.wild = createWilderness({
+      scene, view, mainCamera, controls, play, hudRoot: hud, isMobile: ctx.isMobile, renderer: ctx.renderer, compileTarget: ctx.compileTarget,
+      fps, face, fx, snow, sky, lights: { hemi, sun, playerLight, fountainLight, portalLight },
+      banner, toast: (t, sec) => toast(t, sec),
+      fade: (fn, label) => startFade(fn, label),
+      setWhere: (w) => { S.where = w; },
+      setPlace: (t) => { if (H.place.textContent !== t) H.place.textContent = t; },
+      backToVillage: () => {
+        view.far = DIM_FAR;
+        view.updateProjectionMatrix();
+        W.sky.visible = true;
+      },
+      talk: (npc, lines, onDone) => talkStart(npc, lines, onDone),
+      get talking() { return !!talk; },
       get locked() { return !!S.anim || !!S.pausedNow; },
       get god() { return S.god; },
     });
@@ -362,7 +384,7 @@ export function createKrampusDimension(ctx) {
     }
     e.stopImmediatePropagation();
     if (e.button === 0 && (talk || W?.hunt.cine || (S.where === 'dive' && !ctx.isMobile?.()))) pressed.add('KeyE'); // 🤿 水底：左撳 = 拋網（手機用 USE 掣）
-    else if (e.button === 0 && (S.where === 'grounds' || S.where === 'bunker')) pressed.add('Swing'); // 🪏 左撳 = 揮鏟 / 掘
+    else if (e.button === 0 && (S.where === 'grounds' || S.where === 'bunker' || S.where === 'wild')) pressed.add('Swing'); // 🪏 左撳 = 揮鏟 / 掘 / 🌲 揮武器
   }, true);
   window.addEventListener('mouseup', (e) => { if (S.busy) e.stopImmediatePropagation(); }, true);
   window.addEventListener('wheel', (e) => { if (S.busy) e.stopImmediatePropagation(); }, { capture: true, passive: true });
@@ -447,6 +469,7 @@ export function createKrampusDimension(ctx) {
   // ---------- ❄️ Frozen Lab ----------
   function startLab() {
     const L = build();
+    if (L.wild.on) L.wild.stop(); // 🌲 由 Wilderness 直接嚟（控制面板）
     timers.length = 0;
     S.where = 'lab';
     L.lab.reset();
@@ -505,6 +528,10 @@ export function createKrampusDimension(ctx) {
   // ---------- 🏘️ 村 ----------
   function toVillage(arrive) {
     const L = build();
+    if (L.wild.on) {
+      L.wild.stop(); // 🌲 由 Wilderness 直接嚟（控制面板）
+      L.sky.visible = true;
+    }
     timers.length = 0;
     S.where = 'village';
     L.chasers.hide();
@@ -563,6 +590,7 @@ export function createKrampusDimension(ctx) {
         if (!diveSave().rudMet) return { prompt: '<kbd>E</kbd> 🤿 Dive in?', action: () => toast('🤿 Talk to Rud first! He is standing at the start of the pier.', 3) };
         return { prompt: `<kbd>E</kbd> 🤿 Dive in! <small>(${DIVE_SUITS[diveSave().suit | 0]?.name || 'Wetsuit'})</small>`, action: () => startDive() };
       }
+      if (s.id === 'wild') return { prompt: '<kbd>E</kbd> 🌲 Enter THE WILDERNESS', action: () => W.wild.enter() }; // 🌲 第 4 階段
       if (s.id === 'train') {
         // 🚂 第 3a 階段：上車去 Bunker Grounds（隨時坐得）
         if (!huntSave().gunnerMet) return { prompt: '<kbd>E</kbd> 🚂 Holly Train', action: () => toast("🚂 The Holly Train goes to the Bunker Grounds. Talk to 💥 Gunner first! (He's next to his house)", 3.6) };
@@ -719,7 +747,7 @@ export function createKrampusDimension(ctx) {
     if (W.hunt.cine) return;
     const pp = W.village.portal;
     const inLab = S.where === 'lab';
-    const here = HUNT_PLACES.has(S.where); // 💥 火車／森林／Bunker：喺你前面開個漩渦
+    const here = HUNT_PLACES.has(S.where) || S.where === 'wild'; // 💥 火車／森林／Bunker／🌲 Wilderness：喺你前面開個漩渦
     view.getWorldDirection(_v);
     S.anim = {
       kind: 'out', t: 0, hub: false,
@@ -732,6 +760,7 @@ export function createKrampusDimension(ctx) {
   function finishLeave() {
     if (S.where === 'dive') W.dive.stop();
     W?.hunt.stop(); // 💥 收埋森林／拆 Bunker、還原燈
+    W?.wild.stop(); // 🌲 收埋 Wilderness（打緊 Boss = 退返礦石）
     gShop.close(true);
     view.far = DIM_FAR;
     view.updateProjectionMatrix();
@@ -930,6 +959,7 @@ export function createKrampusDimension(ctx) {
     if (S.where === 'dive') return diveFrame(dt, time, frozen);
     // 💥 第 3a 階段：Gunner 短片 / 火車 / 森林 / Bunker（bunkerHunt/hunt.js）
     if (L.hunt.cine) return cineFrame(dt, time, frozen);
+    if (S.where === 'wild') return wildFrame(dt, time, frozen); // 🌲 第 4 階段
     if (HUNT_PLACES.has(S.where)) return huntFrame(dt, time, frozen);
 
     // ---- 輸入 ----
@@ -1052,6 +1082,8 @@ export function createKrampusDimension(ctx) {
     if (S.where === 'village' && !frozen && !S.anim) {
       const [lx, lz] = L.village.portalLocal(fps.pos.x, fps.pos.z);
       if (Math.abs(lx) < 1.7 && Math.abs(lz) < 0.85) leave();
+      // 🌲 行入 Wilderness 閘 = 入去（第 4 階段）
+      else if (Math.abs(fps.pos.x - WILDERNESS.x) < 3.4 && fps.pos.z < WILDERNESS.z + 1.1) L.wild.enter();
     }
     L.village.update(frozen ? 0 : dt, time, fps.pos, view.position);
     if (talk) {
@@ -1270,6 +1302,100 @@ export function createKrampusDimension(ctx) {
     pressed.clear();
     placeOverlays(view, false, time);
   }
+  // ---------- 🌲 第 4 階段每格（The Wilderness）----------
+  function wildFrame(dt, time, frozen) {
+    const L = W;
+    S.pausedNow = frozen;
+    const lock = frozen || !!S.anim;
+    const out = S.anim?.kind === 'out' && S.anim.t < 1.1;
+    const input = {
+      fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
+      side: lock ? 0 : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0),
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || (ctx.isMobile?.() && Math.hypot(touchInput.x, touchInput.y) > 0.85),
+      jumpPressed: !lock && (pressed.has('Space') || (touchInput.jump && !S.jumpWas)),
+      crouch: !lock && (keys.has('KeyC') || keys.has('ControlLeft')),
+      yaw: yaw(),
+    };
+    S.jumpWas = touchInput.jump;
+    if (!lock && Math.hypot(touchInput.x, touchInput.y) > 0.1) {
+      input.fwd = touchInput.y;
+      input.side = touchInput.x;
+    }
+    // 💬 傾緊偈：E = 下一句（唔好揮武器）
+    const tp = talk ? new Set([...pressed].filter((k) => k !== 'KeyE' && k !== 'Swing')) : pressed;
+    if (!frozen && !out) L.wild.update(dt, time, input, lock ? NO_KEYS : tp, keys);
+    const it = frozen || S.anim || L.wild.cine ? null : talk ? { html: '<kbd>E</kbd> Next', action: talkNext } : L.wild.prompt;
+    const needClick = !it && !frozen && !L.wild.cine && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    H.prompt.hidden = !it && !needClick;
+    if (it) H.prompt.innerHTML = it.html;
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
+    if (pressed.has('KeyE') && it?.action && !lock) it.action();
+    H.use.hidden = !ctx.isMobile?.() || !it?.action;
+    H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked) || L.wild.cine;
+    setHome('⬅ Back to Hub');
+    H.top.hidden = true;
+    H.vig.style.opacity = '0';
+    H.frost.style.opacity = '0';
+    dayMesh.visible = false;
+    // 💬 Mr Survivo 對話泡泡
+    if (talk) {
+      const n = talk.who;
+      if (Math.hypot(fps.pos.x - n.x, fps.pos.z - n.z) > 7.5) talkEnd();
+      else {
+        const line = talk.lines[talk.i] || '';
+        const before = Math.floor(talk.typed);
+        talk.typed += dt * 48;
+        H.bubble.querySelector('.txt').textContent = line.slice(0, Math.floor(talk.typed));
+        if (Math.floor(talk.typed) > before && Math.floor(talk.typed) % 4 === 0 && talk.typed < line.length) play('kdTalk');
+        _v.set(n.x, (n.headY || 2.6) + 1.0, n.z).project(view);
+        H.bubble.style.visibility = _v.z < 1 ? 'visible' : 'hidden';
+        H.bubble.style.left = `${THREE.MathUtils.clamp((_v.x * 0.5 + 0.5) * window.innerWidth, 190, window.innerWidth - 190)}px`;
+        H.bubble.style.top = `${THREE.MathUtils.clamp((-_v.y * 0.5 + 0.5) * window.innerHeight, 150, window.innerHeight - 60)}px`;
+      }
+    }
+    L.fx.update(frozen ? 0 : dt);
+    controls.sensMul = 1;
+    pressed.clear();
+    placeOverlays(view, false, time);
+  }
+  // 🌲 控制面板 / 測試：未入 Dimension 就先入村，再去 Wilderness
+  function prepWild(then) {
+    const d = dimSave();
+    d.labDone = true;
+    save();
+    const go = () => {
+      if (S.where === 'dive') {
+        W.dive.stop();
+        W.sky.visible = true;
+      }
+      if (HUNT_PLACES.has(S.where)) W.hunt.stop();
+      if (S.where === 'lab') W.chasers.hide();
+      talkEnd();
+      then();
+    };
+    if (!S.active) {
+      enter();
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? go() : setTimeout(wait, 200));
+      setTimeout(wait, 300);
+      return;
+    }
+    go();
+  }
+  const wildAdmin = {
+    go() { prepWild(() => (S.where === 'wild' ? null : W.wild.enter())); },
+    goNow() { prepWild(() => W.wild.goNow()); },
+    ore(n = 20) { const d = wildSave(); d.fireOre += n; save(); },
+    gear() { const d = wildSave(); d.survivoMet = d.bat = d.shovel = true; save(); },
+    hammer() { state.gears ??= []; if (!state.gears.some((g) => g.type === 'plasmaHammer')) state.gears.push({ type: 'plasmaHammer' }); save(); },
+    summon(kind) {
+      prepWild(() => {
+        if (S.where !== 'wild') W.wild.goNow();
+        setTimeout(() => W.wild.debug.summon(kind), 300);
+      });
+    },
+    stats: () => ({ ...wildSave() }),
+  };
+
   // 💥 控制面板 / 測試：未入 Dimension 就先入村，再去森林
   function prepHunt(then) {
     const d = dimSave();
@@ -1282,6 +1408,7 @@ export function createKrampusDimension(ctx) {
         W.sky.visible = true;
       }
       if (S.where === 'lab') W.chasers.hide();
+      if (S.where === 'wild') W.wild.stop(); // 🌲
       talkEnd();
       then();
     };
@@ -1354,7 +1481,7 @@ export function createKrampusDimension(ctx) {
       setTimeout(wait, 300);
       return;
     }
-    if (S.where === 'lab') toVillage(true);
+    if (S.where === 'lab' || S.where === 'wild') toVillage(true);
     if (S.where === 'village') startDive();
   }
   function resetDive() {
@@ -1382,6 +1509,8 @@ export function createKrampusDimension(ctx) {
   S.giveKey = giveKey;
   S.hunt = huntAdmin; // 💥 第 3a 階段（控制面板）：gear() loot() bounty() go() nearest() reset() stats()
   S.openGunnerShop = () => gShop.open(); // 🛒 Part 3b：Gunner's Shop（bunkerHunt/gunnerShopUI.js）
+  S.wild = wildAdmin; // 🌲 第 4 階段（控制面板）：go() goNow() ore(n) gear() hammer() summon(kind) stats()
+  Object.defineProperty(S, 'wildBoss', { get: () => (S.where === 'wild' && W?.wild.fighting ? W.wild.bossKind || 'summon' : null) }); // 🎵 main.js musicFor
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
     // 🤿 第 2 階段：game.dim.dive()、surface()、shop()、rud()、dv.tp(100)、dv.cave()、dv.inCave()、dv.spawn('Aurora Manta')、dv.catchNow()、dv.key()、dv.air(5)、giveKey()、resetDive()
@@ -1392,6 +1521,12 @@ export function createKrampusDimension(ctx) {
     huntGo: () => huntAdmin.go(),
     train: () => prepHunt(() => W.hunt.board('grounds')),
     get h() { return W?.hunt.debug; },
+    // 🌲 第 4 階段：game.dim.wildGo()（有動畫）、wildNow()、w.survivo()、w.center()、w.ore(20)、w.summon('krampus'|'snowman'|'toxin'|'titan'|'aurora')、
+    //   w.altar()、w.hurtBoss(0.55)、w.killBoss()、w.bossMove('beam')、w.spawn('snowWolf')、w.killAll()、w.hp(5)、w.weapon('hammer')、w.intro()
+    wildGo: () => wildAdmin.go(),
+    wildNow: () => wildAdmin.goNow(),
+    get w() { return W?.wild.debug; },
+    get wild() { return W?.wild; },
     gshop: () => gShop.open(), // 🛒 Gunner's Shop
     get hunt() { return W?.hunt; },
     surface: () => surface('button'),

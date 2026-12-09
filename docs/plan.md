@@ -771,3 +771,26 @@ src/data/questions.js ← 野生動物問題
 - 控制面板 😈 Krampus' Dimension：📡 Give detector + shovel、⚡💾 +500、🎯 +10 Bounty、🌲 Go to the Bunker Grounds、📍 Teleport to the nearest bunker、🔄 Reset the bunkers now。測試：`game.dim.gunner()`、`game.dim.huntGo()`、`game.dim.train()`、`game.dim.h.*`。
 - 🛒 Gunner's Shop 面板（`bunkerHunt/gunnerShopUI.js`，同 Gunner 傾完偈開；貨品同價錢係 Part 3b `src/data/gunnerShop.js`）：🎯／⚡／💾 三個分頁、🎯 100 分送 Experiment 進度條、買皮膚即刻着。Bunker 嘅 ⚡／💾 乘 Multi Core／Multi Chips；Boss 用 `addBountyPoints`。
 - 修咗：隨機 🌑 Eclipse 活動開場片喺 Krampus' Dimension／Snowy Bunker 入面會搶鏡頭（`startEclipseIntro` 而家 `dim.busy`／`bunker.active` 就淨係變天）。
+
+## Issue #38 第 4 階段：🌲 Krampus' Dimension THE WILDERNESS（2026-12-10）
+- 小朋友：「nex for the third part .... THE WILDERNESS go to thew wilderness and when you go to there a animation appears you go to the woods and you reach to a new zone it looks like the tundra biome but a lot bigger and monsters are there you'll see Mr survivo … each kill gives you either core, chips, candy canes, snowy petals or the new rare one which is the fire summoner ore in the middle put five of these on the statues to summon BOSSES there are 5 teh most common is krampus, Dr toxin ( the evil mutated scientist ) in a yeti machine, evil snowman ( make the evil snowman cooler please), titan peaks and auroa king fight them to get insane stuff and youll get the fire ore in your gears and it does something in the tundra biome in the biome section (ill tell you later)」+「Make This event very cool without bugs」
+- 🌲 **入口**：村尾 Wilderness 閘開咗（兩扇木門行近自己打開）→ 行入去 → 黑幕 → 🎬 鏡頭自己行入黑森林（濃霧散開、風聲、狼嚎）→ 大字「🌲 THE WILDERNESS」。第一次 7.5 秒、之後 4.2 秒，E／左撳跳過。
+- 🗺️ **地圖**（`wilderness/wildMap.js`）：600 × 600 米（Tundra 生態區大好多），樣跟 ❄️ Winter Tundra：厚雪、深灰藍石崖（雪頂 + 藍冰面 + 冰柱）、發光冰水晶、8 個結冰湖、1,700 棵雪松、冷藍北極光天空 + 落雪。中間 🗿 召喚圈：石地、發光符文圈 + 五角星、5 個 Boss 石像（Boss 模型變石頭）、祭壇火盆、火炬石。南邊 🏕️ 營地（營火、帳篷）+ ⬅ 返村木拱門。
+- 🧔 **Mr Survivo**（原創：皮草大褸、灰鬍、帽上護目鏡、紅頸巾、雪鞋、大背囊 + 睡袋 + 冰斧、油燈）：第一次講解 + 送 🏏 **Candy Cane Bat**（冇鏟就再送一把 🪏）。
+- ⚔️ **武器**（1 / 2 / 3，左撳／F 揮；手機 ⚔️ SWING + 🔄 GEAR）：🪏 Shovel 26 傷害、🏏 Bat 34（打飛啲）、🔨 Plasma Hammer 58 + 前面 5.5 米震地圈（要喺 Gunner's Shop 買）。15–20% CRIT ×2，打中「停一停」。數值 `WILD_WEAPONS`（我揀）。
+- 👾 **冰怪**（Snowy City 嗰批，13 種，`WILD_MONSTERS`）：越近中間越勁。每招有預警：地上紅扇形／紅圈慢慢填滿 + 隻怪閃紅光；撲（跳起）、震地、掟雪球；打中閃白 + 彈後 + 向後仰；打散 = 碎冰飛開彈地。同時最多 14 隻（手機 9）。
+- 🎁 **跌嘢**（每隻一樣，`WILD_DROPS`）：⚡ 30、💾 26、🍭 24、🌸 12（今季滿咗 → 🍭 ×12）、🔥 Fire Summoner Ore 8（中間 ×1.6）。
+- 🗿 **召喚**（我揀咗兩樣都有）：祭壇放 **5** 粒 = 輪盤隨機（😈 Krampus 36、⛄ Snowman 24、🧪 Dr Toxin 18、⛰️ Titan 13、👑 Aurora 9 → Krampus 最常見）；或者企喺雕像前面 = 指定嗰隻（5 / 6 / 8 / 9 / 11 粒）。⚡ 閃電、地裂、大字、Boss 由地底升起、🌌 極光牆圍住。
+- 👑 **5 隻 Boss**（3–4 招 + 一半血 😡 第 2 階段加招）：
+  - 😈 Krampus（飄住、放大）：樺樹枝揮、衝、詛咒波連發、叫雪人；第 2 階段 + 煤炭雨。2,600 血。
+  - ⛄ The Evil Snowman（**更型版**：冰晶雪球身、冰刺皇冠、紅煤炭嬲眼 + 發光鋸齒口、冰柱鼻、冰拳、冰膊甲、飄住冰碎、會飄嘅頸巾；`snowBoss.js` 冇改）：雪球連發、滾雪球衝、轉圈震波環（跳！）、揮；第 2 階段 + 冰柱雨 + 震地。3,000 血。
+  - 🧪 Dr Toxin 揸 Yeti 機甲（白毛裝甲雪人機甲，心口玻璃艙坐住 Dr Toxin、背後毒罐、導彈箱）：震地、綠光掃射（跳過條光！）、毒球、揮、叫孢子蟲；第 2 階段 + 導彈雨 + 衝。3,600 血。
+  - ⛰️ Titan Peaks（花崗岩巨人、金皇冠、琥珀眼、膊頭係雪山）：大拳、跳起震地、擲大石、震波環；第 2 階段 + 落石雨 + 叫冰石人。4,200 血。
+  - 👑 The Aurora King（飄住冰王、極光水晶皇冠、極光披風、權杖）：揮、極光碎片、極光光束、光柱雨、瞬移；第 2 階段 + 震波環 + 叫極光狼。4,800 血。
+- 🏆 **大獎**（`WILD_BOSSES.rewards`）：一大袋 ⚡💾🍭🌸 + 🔥 **Fire Ore**（Gear，`gears.js fireOre`）+ 35% 👑 Royal Chest + 15% 🧪 #102 蛋 + 4–10% 💥 Eternal Bounty Experiment。大獎卡 + 煙花。
+- ❤️ 100 血，4 秒冇俾人打就回血（營地 ×3）；暈低 = 返營地（嘢照留）；打緊 Boss 暈低 = Boss 返入雕像、礦石退返。
+- ❓ **要問小朋友**：🔥 Fire Ore 喺 ❄️ Tundra 生態區做咩？（TODO：`src/data/gears.js` `fireOre`，而家冇用）
+- 存檔 `state.krampusDim` 加：`survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins, wildWeapon`。API：`src/dimension/API.md`「第 4 階段」。
+- 控制面板 😈 Krampus' Dimension：🌲 Go to The Wilderness、🔥 +20 ore、🏏 Bat + Shovel、🔨 Plasma Hammer、5 個召喚掣。測試：`game.dim.wildGo()`、`game.dim.wildNow()`、`game.dim.w.*`。
+- 修咗：Hub 嘅公告短片（例如 🎅 Santa Parade）喺 Krampus' Dimension／Snowy Bunker 入面會播（`main.js` cutscenes `busy` 加 `dim.busy || bunker.active`）。
+- headless 測試：`game.dim.w.adv(秒)` 直接推遊戲時間（唔使等畫面）。

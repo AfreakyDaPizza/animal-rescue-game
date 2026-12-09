@@ -105,6 +105,16 @@ export const GEARS = {
     mutate: () => null,
     canUse: () => false,
   },
+  // 🌲 Issue #38 第 4 階段 The Wilderness：打贏召喚 Boss 送嘅 🔥 Fire Ore（小朋友：「youll get the fire ore in your gears and it does something
+  //    in the tundra biome in the biome section (ill tell you later)」）
+  //    TODO（等小朋友講）：喺 ❄️ Tundra 生態區做咩？而家冇用（canUse = false），淨係擺喺 🎒 Gears
+  fireOre: {
+    name: 'Fire Ore', emoji: '🔥', color: '#ff6d00', rarity: 'Legendary', art: 'fire',
+    desc: () => 'A burning ore from the bosses of The Wilderness. It does something special in the ❄️ Tundra biome... (coming soon!)',
+    where: "Beat a summoned boss in 🌲 The Wilderness (Krampus' Dimension)",
+    mutate: () => null,
+    canUse: () => false,
+  },
 };
 export const isChestGear = (type) => !!GEARS[type]?.chest;
 export const isToolGear = (type) => !!GEARS[type]?.tool; // 🪢 Leash：拎喺手用，唔會用完
