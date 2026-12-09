@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { short } from './format.js';
 import { buildGuardianRig } from './enchantedModels.js';
 import { buildIceMammothRig } from './tundraBoss.js'; // ❄️ Issue #25
+import { buildYetiRig } from './yetiModels.js'; // 🦍 Issue #38：打贏 Mammoth 之後 Yeti 做雪原 Boss
+import { state } from './state.js';
+import { setBossSkinAll } from './cowboyBossSkin.js';
 import { TUNDRA, mapBiomeOf } from './data/biomeList.js';
 import { boost } from './events.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -264,16 +267,49 @@ const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100,
 // 開場動畫用：攞一個 Boss 公仔
 export const buildBossRig = (i) => BUILDERS[i]();
 
+// 🦍 Issue #38（小朋友：「AFTER THE FIGHT THE YETI SHOULD REPLACE THE MAMMOTHS BOSS PLACE」）：
+// state.yetiFreed 之後，雪原 Boss 由 Ice Mammoth（俾 Yeti 掟入崖壁結咗冰，yetiQuest.js）變做 Yeti。
+// Speed／IQ／追人規則全部照舊（balance.js BOSSES[TUNDRA]），淨係換樣 + 名（BOSSES 個 object 改 name：牌、Stats、問答、Lab 傳送門全部跟住變）
+export const YETI_BOSS_NAME = 'Yeti';
+const MAMMOTH_NAME = BOSSES[TUNDRA].name;
+const RIG_TOP = { mammoth: { label: 4.7, stars: 4.0 }, yeti: { label: 6.3, stars: 5.0 } };
+function yetiBossRig() {
+  const rig = buildYetiRig();
+  rig.root.scale.setScalar(0.75); // 頭頂 ≈ 12 米（Mammoth ≈ 11 米），捉人距離唔變（跟 group.scale）
+  rig.yeti = true;
+  return rig;
+}
+const tundraRig = () => (state.yetiFreed ? yetiBossRig() : BUILDERS[TUNDRA]());
+function bossLines(b) {
+  return [{ text: `BOSS: ${b.info.name}`, color: '#ff5252' }, { text: `${short(b.info.speed)} Speed`, color: '#ffeb3b' }];
+}
+// 換雪原 Boss 個樣（放咗 Yeti 嗰一刻、或者 game.yeti.reset()）：皮膚先除、換完再着返
+function swapTundraRig(b) {
+  const skin = state.bossSkins?.[b.biome] || 'normal';
+  setBossSkinAll(b, 'normal');
+  b.rig.g.removeFromParent();
+  b.rig = tundraRig();
+  b.rig.g.scale.setScalar(1.1);
+  b.group.add(b.rig.g);
+  b.info.name = state.yetiFreed ? YETI_BOSS_NAME : MAMMOTH_NAME;
+  const top = RIG_TOP[state.yetiFreed ? 'yeti' : 'mammoth'];
+  b.label.position.y = top.label;
+  b.stars.position.y = top.stars;
+  b.label.userData.setLines?.(bossLines(b));
+  setBossSkinAll(b, skin);
+}
+
 export function createBosses(scene) {
   return BOSSES.map((info, biome) => {
     const rect = biomeRect(biome);
-    const rig = BUILDERS[biome]();
+    const rig = biome === TUNDRA ? tundraRig() : BUILDERS[biome](); // 🦍 放咗 Yeti 嘅存檔：一開波就係 Yeti
+    if (biome === TUNDRA) info.name = state.yetiFreed ? YETI_BOSS_NAME : MAMMOTH_NAME;
     const group = new THREE.Group();
     rig.g.scale.setScalar(1.1);
     group.add(rig.g);
 
     const label = makeLabel([{ text: `BOSS: ${info.name}`, color: '#ff5252' }, { text: `${short(info.speed)} Speed`, color: '#ffeb3b' }], 1.1);
-    label.position.y = 4.7;
+    label.position.y = rig.yeti ? RIG_TOP.yeti.label : 4.7;
     group.add(label);
 
     // 暈咗時頭頂轉圈嘅星星
@@ -284,7 +320,7 @@ export function createBosses(scene) {
       star.position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
       stars.add(star);
     }
-    stars.position.y = 4.0;
+    stars.position.y = rig.yeti ? RIG_TOP.yeti.stars : 4.0;
     stars.visible = false;
     group.add(stars);
 
@@ -313,7 +349,7 @@ export function createBosses(scene) {
       : new THREE.Vector3(0, 0, biome === 5 ? rect.maxZ - 8 : rect.minZ + 4);
     group.position.copy(home);
     if (biome === 6) group.scale.setScalar(3); // 小朋友：最後個生態區嘅 Boss 要大隻啲（Enchanted Royal Guardian，大約 10 米高）
-    if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth：大約 9 米高（rig 本身已經好大隻）
+    if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth／🦍 Yeti：大約 11–12 米高（rig 本身已經好大隻）
     scene.add(group);
     return { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
   });
@@ -355,6 +391,7 @@ export function updateBosses(bosses, dt, time, player) {
     }
   }
   for (const b of bosses) {
+    if (b.biome === TUNDRA && !!state.yetiFreed !== !!b.rig.yeti) swapTundraRig(b); // 🦍 Issue #38
     const pos = b.group.position;
     const inBiome = player.z <= b.rect.maxZ && player.z >= b.rect.minZ;
     const dist = Math.hypot(player.x - pos.x, player.z - pos.z);

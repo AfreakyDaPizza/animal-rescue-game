@@ -189,7 +189,7 @@ function buildSanta(b) {
   b.group.updateMatrixWorld(true);
   const parts = [];
   const hidden = [];
-  const quad = b.biome === 7; // ❄️ Ice Mammoth（四隻腳）
+  const quad = b.biome === 7 && !rig.yeti; // ❄️ Ice Mammoth（四隻腳；🦍 Issue #38：Yeti 係兩隻腳）
   const hat = rig.head ? hatOn(rig.head, hidden, quad ? 0.8 : 1) : null;
   if (hat) parts.push(hat.hat, hat.beard);
   if (quad) blanket(rig, parts);

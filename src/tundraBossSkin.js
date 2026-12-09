@@ -255,7 +255,7 @@ function buildTundra(b) {
   b.group.updateMatrixWorld(true);
   const parts = [];
   const hidden = [];
-  const quad = b.biome === 7; // ❄️ Ice Mammoth
+  const quad = b.biome === 7 && !rig.yeti; // ❄️ Ice Mammoth（🦍 Issue #38：Yeti 做 Boss 之後係兩隻腳）
   let breath = null;
   if (rig.head && !quad) breath = headDecor(rig.head, hidden, parts);
   if (quad) mammothPelt(rig, parts, hidden);

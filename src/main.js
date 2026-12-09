@@ -1525,7 +1525,7 @@ setAdminActions({
     // 🎄 Issue #25：聖誕區（Catch & Tame 個位）、Holly Train Station、雪原 Boss、秘密冰隧道／房
     { id: 'xmas', group: 'winter', emoji: '🎄', name: 'Christmas Tree (Calendar)', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
     { id: 'station', group: 'winter', emoji: '🚂', name: 'Holly Train Station', locked: !HOLLY_TRAIN_ON ? 'Removed (Issue #33) - the Jolly Train is coming' : WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
-    { id: 'tundraBoss', group: 'winter', emoji: '🦣', name: 'Ice Mammoth (Tundra Boss)', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : '' },
+    { id: 'tundraBoss', group: 'winter', emoji: state.yetiFreed ? '🦍' : '🦣', name: state.yetiFreed ? 'Yeti (Tundra Boss)' : 'Ice Mammoth (Tundra Boss)', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : '' },
     { id: 'tundraTunnel', group: 'winter', emoji: '🧊', name: 'Secret Ice Tunnel', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
     { id: 'tundraChamber', group: 'winter', emoji: '🔮', name: 'Secret Ice Chamber', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
     { id: 'hell', group: 'halloween', emoji: '🔥', name: 'Hell (World 2)', locked: !(isHalloweenOpen() || state.halloweenEarly) ? 'Open Halloween early first (Unlocks tab)' : state.world2Unlocked ? '' : 'Unlock World 2 first (Unlocks tab)' },
@@ -1561,7 +1561,7 @@ setAdminActions({
     if (id === 'tundraBoss' || id === 'tundraTunnel' || id === 'tundraChamber') {
       if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
       const mam = bosses.find((b) => b.biome === TUNDRA);
-      const spot = id === 'tundraBoss' && mam ? { x: mam.home.x, z: mam.home.z + 14, rot: 0, text: '🦣 The Ice Mammoth!' }
+      const spot = id === 'tundraBoss' && mam ? { x: mam.home.x, z: mam.home.z + 14, rot: 0, text: state.yetiFreed ? '🦍 The Yeti!' : '🦣 The Ice Mammoth!' }
         : id === 'tundraTunnel' ? { x: TUNDRA_TUNNEL.maxX - 3, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧊 The Secret Ice Tunnel!' }
           : { x: TUNDRA_CHAMBER.maxX - 8, z: TUNDRA_TUNNEL_Z, rot: Math.PI / 2, text: '🧬 The Fusion Chamber!' };
       travel(spot.x, spot.z, spot.rot, spot.text);

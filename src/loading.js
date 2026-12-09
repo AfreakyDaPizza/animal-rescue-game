@@ -48,7 +48,7 @@ const THEMES = {
 const TIPS = {
   winter: [
     '❄️ The WINTER TUNDRA is right at the end of the Enchanted Kingdom - just keep walking!',
-    '🦣 The Ice Mammoth needs 1B Speed and 1.5B IQ. Train hard!',
+    '❄️ The Tundra boss needs 1B Speed and 1.5B IQ. Train hard!',
     '🧊 Watch out for falling icicles: run when you see the shadow!',
     '🐲 Glaciernorath is the rarest Tundra pet. It roars like a king!',
     '👀 Some ice blocks in the Tundra can be pushed... what is behind them?',
