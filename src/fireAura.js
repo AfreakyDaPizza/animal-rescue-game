@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { unmergeWithin } from './animalMerge.js'; // ⚡ Issue #38
 
 const TAU = Math.PI * 2;
 const fract = (x) => x - Math.floor(x);
@@ -2171,6 +2172,7 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   model.userData.fireAuras ??= {};
   if (model.userData.fireAuras[kind]) return;
   if (model.userData.noFireAura || model.userData.inner?.userData.noFireAura) return; // Royal Skywhale：小朋友唔要佢身邊有圈火
+  unmergeWithin(model); // ⚡ Issue #38：焊咗零件嘅動物（animalMerge.js）拆返先（特效要用原本零件搵個頭、量大細），下一格會再焊過
   // 量大細時唔計之前嘅特效（每層都用返寵物本身嘅大細，唔會一層大過一層）
   const prev = Object.values(model.userData.fireAuras);
   prev.forEach((g) => model.remove(g));

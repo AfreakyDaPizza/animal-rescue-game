@@ -25,6 +25,9 @@ import { applyPetSkin, activePetSkin } from './skins.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { state, markNewPets, trustPet } from './state.js';
 import { buildAnimalModel, flipUpsideDown } from './animalModels.js';
+import { queueAnimalMerge, beyondView } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件、好遠唔使郁
+import { disposeLabels } from './animals.js';
+import { buildTracked, releaseTracked } from './animalTrack.js'; // ⚡ Issue #38：拎走嘅寵物放返 GPU 記憶
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
 import { kgOf, formatKg, itemMoney, kgScale, findAnimal, mutationList, mutationText, mutationInfo, sizeText, addMutation, hasMutation } from './data/animals.js';
 import { trainingGain, trainingGainLabel, upgradeCost, REPRODUCE_SECONDS, rarityInfo, MACHINE_LEVELS, MAX_TRAINING_LEVEL, plotSlots, plotUpgradeCost, PLOT_MAX_UPGRADES, SELL_SECONDS, plotMoneyMulti, PLOT_ROYAL_LEVEL, PLOT_ROYAL_SLOTS, PLOT_ROYAL_MONEY, PLOT_FUTURE_LEVEL, PLOT_FUTURE_SLOTS, PLOT_FUTURE_MONEY, PLOT_GODFALL_LEVEL, PLOT_GODFALL_MONEY } from './data/balance.js';
@@ -1664,7 +1667,7 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
 
 // 寵物喺地塊入面：行路嘅喺草地行；識飛嘅雀同海洋動物喺上面飛圈（小朋友話魚都要飛！）
 function addPetToPlot(plot, scene, pet) {
-  const model = buildAnimalModel(findAnimal(pet.name));
+  const model = buildTracked(() => buildAnimalModel(findAnimal(pet.name)));
   const move = model.userData.move === 'walk' ? 'walk' : 'fly'; // 游水嘅都飛
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   // 用返真實大細（之前縮到最多 2.4 米，大象變到好細），再跟重量放大縮細；
@@ -1731,6 +1734,7 @@ function addPetToPlot(plot, scene, pet) {
   const spot = randomPlotSpot();
   g.position.set(spot.x, 0, spot.z);
   scene.add(g);
+  queueAnimalMerge(model); // ⚡ Issue #38：焊零件（樣子一樣、draw call 少好多）
   plot.pets.push({
     pet, group: g, model, move, aura, target: randomPlotSpot(), wait: Math.random() * 3,
     // 飛圈用
@@ -1888,21 +1892,25 @@ export function updateHub(hub, dt, time, px, pz) {
     // 入面放住嘅動物模型
     const name = status.kind === 'empty' ? null : status.first;
     if (name !== m.insideName) {
-      if (m.inside) m.group.remove(m.inside);
+      if (m.inside) {
+        m.group.remove(m.inside);
+        releaseTracked(m.inside); // ⚡ Issue #38：放返 GPU 記憶
+      }
       m.inside = null;
       m.insideName = name;
       if (name) {
-        const model = buildAnimalModel(findAnimal(name));
+        const model = buildTracked(() => buildAnimalModel(findAnimal(name)));
         const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
         model.scale.multiplyScalar(1.3 / Math.max(size.x, size.y, size.z));
         model.position.y = 0.7;
         m.group.add(model);
         m.inside = model;
+        queueAnimalMerge(model); // ⚡ Issue #38：焊零件（樣子一樣、draw call 少好多）
       }
     }
     if (m.inside) {
       m.inside.rotation.y = time * 0.8;
-      m.inside.userData.animate(time, 0);
+      if (!beyondView(m.x, 0, m.z)) m.inside.userData.animate(time, 0); // ⚡ 好遠睇唔到：唔使郁
     }
 
     if (status.kind === 'empty') {
@@ -1941,6 +1949,8 @@ export function updateHub(hub, dt, time, px, pz) {
   // 地塊：寵物行嚟行去 + 牌
   const plotCenterX = PLOT.cx;
   const plotCenterZ = PLOT.cz;
+  // ⚡ Issue #38：好遠（鏡頭可視距離 + 150 米以外，例如喺生態區深處、雪原、Halloween）：寵物點都畫唔到 → 唔使郁手腳（佢哋嘅動畫跟時間計，返嚟即刻啱返）
+  const plotFar = beyondView(plotCenterX, 0, plotCenterZ) && beyondView(plotCenterX, 60, plotCenterZ);
   for (const p of hub.plot.pets) {
     if (p.aura) {
       p.aura.rotation.y = time * 0.8;
@@ -1961,10 +1971,10 @@ export function updateHub(hub, dt, time, px, pz) {
         plotCenterZ + Math.sin(p.angle) * p.radius,
       );
       p.group.rotation.y = Math.PI - p.angle; // 頭向住飛緊嘅方向
-      p.model.userData.animate(time, 1);
+      if (!plotFar) p.model.userData.animate(time, 1);
       continue;
     }
-    p.model.userData.animate(time, p.wait > 0 ? 0 : 1);
+    if (!plotFar) p.model.userData.animate(time, p.wait > 0 ? 0 : 1);
     if (p.wait > 0) {
       p.wait -= dt;
       continue;
@@ -2310,8 +2320,20 @@ export function upgradePlot(hub) {
 }
 
 // 換咗寵物皮膚：成個地塊嘅寵物重新整過
+// ⚡ Issue #38：地塊寵物拎走咗：佢自己嘅名牌字圖、稀有度光圈、閃粉、模型自己整嘅 geometry／圖放返 GPU 記憶（共用嘅唔放，animalTrack.js）
+function disposePlotPet(e) {
+  disposeLabels(e.group);
+  releaseTracked(e.group);
+  e.aura?.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+  });
+}
 export function refreshPlotPets(hub) {
-  for (const e of hub.plot.pets) hub.scene.remove(e.group);
+  for (const e of hub.plot.pets) {
+    hub.scene.remove(e.group);
+    disposePlotPet(e);
+  }
   hub.plot.pets = [];
   syncPlot(hub);
 }
@@ -2322,6 +2344,7 @@ function syncPlot(hub) {
   plot.pets = plot.pets.filter((entry) => {
     if (entry.pet.onPlot && state.pets.includes(entry.pet)) return true;
     hub.scene.remove(entry.group);
+    disposePlotPet(entry);
     return false;
   });
   for (const pet of state.pets) {

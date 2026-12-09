@@ -51,6 +51,7 @@ import { renderHotbar } from './hud.js';
 import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
+import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
   unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall,
@@ -259,6 +260,7 @@ fight.onDefeat = () => {
 };
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
+setMergeRenderer(renderer, scene, camera); // ⚡ Issue #38：焊好嘅動物用嘅新 shader 喺背景編譯（animalMerge.js）
 const meteorShop = createMeteorShop({ scene, camera, openShop: () => togglePanel('meteor'), teleport: (x, z) => teleportPlayer(player, x, z), resume, popup, announce, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) }); // ☄️ Hub 圖書館隔籬
 // 🤠 Catch & Tame 區（Issue #16）：Hub 右邊 3 個攤位 + 傳送門；rodeo（rodeo.js）起好咗就由佢開揀地圖
 let rodeo = null; // createRodeo(ctx)（rodeo.js）
@@ -2653,6 +2655,7 @@ renderer.setAnimationLoop((timestamp) => {
   handBat.rotation.set(-0.5 - k * 1.6, 0, 0.4 + k * 0.6);
   avatarBat.rotation.set(-0.35 - k * 2.2, 0, -0.25);
   if (!frozen) updateRescue(rescue, dt, time, player.walking);
+  tickAnimalMerge(); // ⚡ Issue #38：焊排緊隊嘅動物 + 安全網
   riding.update(dt, time, { frozen }); // 🐎 坐騎跟住你 + 🪢 拖住嘅動物、條繩
   // 拎住寵物／抱住動物：第三身，寵物頂喺頭上
   const inMovie = intro.active || movie.active;
@@ -2758,12 +2761,15 @@ renderer.setAnimationLoop((timestamp) => {
   const quake = inMovie ? null : meteorShake(meteor) || reaper.shake() || tower.shake(); // ☄️ 隕石撞落地／🐉 Boss 爆地板：震下畫面
   if (quake) viewCam.position.add(quake);
   // ⚡ Issue #38：畫之前暫時收埋點都睇唔到嘅嘢（太遠／完全喺霧入面），畫完即刻擺返（src/areaCull.js）
-  if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(quality.bloom ? renderPass.camera : plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
+  const mainCam = plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  const drawCam = quality.bloom ? renderPass.camera : mainCam;
+  setAnimalViewer(drawCam); // ⚡ Issue #38：好遠嘅動物／寵物唔使郁手腳（animals.js、hub.js 下一格用）
+  if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(drawCam);
   if (quality.bloom) composer.render();
   else if (dim.showing) renderer.render(dim.renderScene, dim.view); // 😈
   else if (bunker.active) renderer.render(bunker.scene, bunker.view); // ❄️
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
-  else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
+  else renderer.render(scene, mainCam);
   areaCull.end();
   flatSinglePass();
   if (quake) viewCam.position.sub(quake);
@@ -2864,6 +2870,7 @@ if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
 if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
+if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

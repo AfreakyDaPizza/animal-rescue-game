@@ -17,8 +17,11 @@ import { boost } from './events.js';
 import { applyPetSkin, activePetSkin } from './skins.js';
 import { makeLabel } from './signs.js';
 import { state } from './state.js';
+import { queueAnimalMerge, setMergeBuilder, beyondView } from './animalMerge.js'; // ⚡ Issue #38：焊零件（樣子一樣、draw call 少好多）
+import { buildTracked, releaseTracked } from './animalTrack.js'; // ⚡ Issue #38：拎走嘅動物放返 GPU 記憶
 
 export { buildAnimalModel };
+setMergeBuilder((name) => buildAnimalModel(findAnimal(name))); // animalMerge.js 用後備模型試動畫
 
 const BORROW_DISTANCE = 3.5; // 行到幾近先借得
 
@@ -46,6 +49,8 @@ export function spawnAnimal(rescue, biome, animal = null, kg = null, rarity = nu
   rescue.wild = rescue.wild.filter((w) => {
     if (!drop.includes(w)) return true;
     rescue.scene.remove(w.group);
+    disposeLabels(w.group);
+    releaseTracked(w.group);
     return false;
   });
   if (seed && state.takenSpawns.includes(seed)) return null; // 已經救咗
@@ -60,6 +65,33 @@ export function spawnAnimal(rescue, biome, animal = null, kg = null, rarity = nu
   }
 }
 
+// ⚡ Issue #38：每個稀有度一套光圈／光柱（以前每隻動物新整一套，拎走都冇放返 GPU 記憶）
+const wildFxCache = new Map();
+let ringGeo = null;
+function wildFx(rarity, special, info) {
+  const key = `${rarity}|${special}`;
+  let fx = wildFxCache.get(key);
+  if (!fx) {
+    ringGeo ??= new THREE.RingGeometry(1.6, 1.9, 40);
+    fx = {
+      ringGeo,
+      ringMat: new THREE.MeshBasicMaterial({ color: info.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+      beamGeo: new THREE.CylinderGeometry(special ? 1.2 : 0.4, special ? 1.2 : 0.4, special ? 80 : 30, 12, 1, true),
+      beamMat: new THREE.MeshBasicMaterial({ color: special ? info.color : 0xffd54f, transparent: true, opacity: special ? 0.35 : 0.18, depthWrite: false, fog: false }),
+    };
+    wildFxCache.set(key, fx);
+  }
+  return fx;
+}
+// ⚡ Issue #38：動物拎走咗：頭頂名牌（每隻自己一張 512 闊嘅字圖）放返 GPU 記憶（以前每晚 20 幾張咁累積落去）
+export function disposeLabels(group) {
+  group?.traverse((o) => {
+    if (!o.isSprite || !o.userData.setLines) return;
+    o.material.map?.dispose();
+    o.material.dispose();
+  });
+}
+
 function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
 
   ({ animal, kg, rarity, sizeMul } = rollWild(biome, animal, kg, rarity, sizeMul, boost.size)); // 揀邊隻、幾重、稀有度（src/spawnRoll.js）
@@ -68,26 +100,21 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   const rect = biomeRect(biome);
 
   const group = new THREE.Group();
-  const model = buildAnimalModel(animal);
+  const model = buildTracked(() => buildAnimalModel(animal));
   // Giant Pets ×3、Big Pet Frenzy ×10000（畫面上最大 60 米，大過成條生態區；再大鏡頭會鑽咗入隻動物個身入面乜都睇唔到）
   const baseH = model.userData.height || 1;
   const sizeK = Math.min(kgScale({ name: animal.name, kg }) * (sizeMul || 1), 60 / baseH);
   model.scale.multiplyScalar(sizeK); // 越重越大隻
   group.add(model);
 
-  // 腳下發光嘅圈，遠遠都見到
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(1.6, 1.9, 40),
-    new THREE.MeshBasicMaterial({ color: info.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
-  );
+  // 腳下發光嘅圈，遠遠都見到（⚡ Issue #38：同稀有度共用 geometry／物料 —— 閃同轉色本身全部一樣，唔使每隻新整一份）
+  const fx = wildFx(rarity, special, info);
+  const ring = new THREE.Mesh(fx.ringGeo, fx.ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.05;
   group.add(ring);
   // 一條光柱，喺入口都望到動物喺邊
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(special ? 1.2 : 0.4, special ? 1.2 : 0.4, special ? 80 : 30, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: special ? info.color : 0xffd54f, transparent: true, opacity: special ? 0.35 : 0.18, depthWrite: false, fog: false }),
-  );
+  const beam = new THREE.Mesh(fx.beamGeo, fx.beamMat);
   beam.position.y = special ? 40 : 15; // Legendary／Mythic 有條好高嘅彩色光柱，喺 Hub 都望到
   group.add(beam);
 
@@ -123,6 +150,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   }
   group.position.copy(home);
   rescue.scene.add(group);
+  queueAnimalMerge(model); // ⚡ 下一格先焊（變異特效加完先）
 
   // ❄️ reach：好大隻嘅（例如 Glaciernorath）遠啲都借得（大約佢一半高）
   const cosmicRoll = Math.random() * 100; // 📢 Cosmic Weather（固定隨機：同一個 seed 同一個結果）
@@ -153,7 +181,7 @@ export function nearestAnimal(rescue) {
 
 // 一個縮細咗、拎喺手（畫面右下角）嘅模型
 function handModel(animal, flipped = false) {
-  const model = buildAnimalModel(animal);
+  const model = buildTracked(() => buildAnimalModel(animal));
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   const realMax = Math.max(size.x, size.y, size.z); // 真實大細（頭頂 show 寵物要用）
   model.scale.multiplyScalar(0.4 / realMax);
@@ -175,9 +203,12 @@ function handModel(animal, flipped = false) {
 // 借！動物由生態區消失，出現喺玩家手上
 export function borrow(rescue, w) {
   rescue.scene.remove(w.group);
+  disposeLabels(w.group);
+  releaseTracked(w.group);
   rescue.wild = rescue.wild.filter((x) => x !== w);
   const held = handModel(w.animal);
   rescue.camera.add(held);
+  queueAnimalMerge(held.userData.inner);
   rescue.carrying = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: held };
 }
 
@@ -185,6 +216,8 @@ export function borrow(rescue, w) {
 export function loseAnimal(rescue) {
   const { animal, kg, rarity, seed, sizeMul, mutation, model } = rescue.carrying;
   model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
+  disposeLabels(model); // 🪢 拖住嘅係成隻野生動物（有名牌）
+  releaseTracked(model);
   rescue.carrying = null;
   const w = spawnAnimal(rescue, mapBiomeOf(animal.biome), animal, kg, rarity, { seed, sizeMul }); // ❄️ 寵物號碼 → 地圖號碼
   if (w && mutation) { // Issue #18：走返去都要保留變異（例如 🌑 Eclipse）
@@ -198,6 +231,8 @@ export function loseAnimal(rescue) {
 export function deliver(rescue) {
   const { animal, kg, rarity, seed, sizeMul, mutation, model } = rescue.carrying;
   model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
+  disposeLabels(model); // 🪢 拖住嘅係成隻野生動物（有名牌）
+  releaseTracked(model);
   rescue.carrying = null;
   if (seed) state.takenSpawns = [...state.takenSpawns, seed].slice(-60); // F5 都唔會再出
 
@@ -221,7 +256,10 @@ export function setHolding(rescue, name, mutation = null, flipped = false, ridea
   const show = rescue.carrying ? null : name;
   const key = show && (mutation || flipped || rideable) ? `${show}#${mutation || ''}${flipped ? '#flip' : ''}${rideable ? '#ride' : ''}` : show; // 🔥 Fire／🌑 Eclipse／🙃 倒轉／🐎 有馬鞍嘅寵物要換過模型
   if ((rescue.holding?.key ?? rescue.holding?.name ?? null) === key) return;
-  if (rescue.holding) rescue.holding.model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
+  if (rescue.holding) {
+    rescue.holding.model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
+    releaseTracked(rescue.holding.model);
+  }
   rescue.holding = null;
   if (show) {
     const model = handModel(findAnimal(show), flipped);
@@ -229,6 +267,7 @@ export function setHolding(rescue, name, mutation = null, flipped = false, ridea
     if (rideable) addSaddle(model.userData.inner); // 🐎 Issue #16
     if (mutation) addFireAura(model, mutation);
     rescue.camera.add(model);
+    queueAnimalMerge(model.userData.inner);
     rescue.holding = { name: show, key, model };
   }
 }
@@ -255,7 +294,9 @@ export function updateRescue(rescue, dt, time, walking = false) {
         moving = 1;
       }
     }
-    w.model.userData.animate(time, moving);
+    // 好遠：唔使郁手腳（動畫跟時間計，行返近即刻啱返；佢照樣喺度行嚟行去）
+    const gp = w.group.position;
+    if (!beyondView(gp.x, gp.y, gp.z)) w.model.userData.animate(time, moving); // ⚡ Issue #38（150 米餘位：60 米巨型動物都計埋）
     w.ring.material.opacity = 0.5 + Math.sin(time * 4) * 0.3;
     if (w.rarity === 'Mythic') {
       // Mythic 嘅光柱同圈會轉彩虹色
