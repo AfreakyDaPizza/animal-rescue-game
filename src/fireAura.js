@@ -11,6 +11,7 @@
 //    + 頭頂一個金色時鐘光環（刻度 + 慢慢行嘅針，永遠面向鏡頭）+ 地上一個轉緊嘅時鐘圈 + 金色／青色星光
 // 🤠 Tame（小朋友 Issue #16）：可愛牛仔！頭上一頂細牛仔帽（跟住個頭郁、啵一聲彈出嚟、搖下搖下）
 //    + 一個轉緊嘅套索繩圈圍住隻寵物（有個繩結，斜斜咁轉）+ 地上一陣陣沙塵 + 金色／橙色星星
+// ⚔️ Godfall（小朋友 Issue #37）：頭頂破碎金光環 + 碎片、金色神聖碎晶繞圈、天降淡神光、金光點跌落嚟、地上金符文圈
 //
 // 效能（地塊可以有好多隻寵物）：
 // - 粒子全部用 THREE.Points（每種一個 draw call），物料／貼圖／形狀全部共用；分身、隕石、水晶、角、翼用 InstancedMesh
@@ -711,6 +712,39 @@ const ALIEN_MAT = {
   light: new THREE.MeshBasicMaterial({ color: 0xb2ff59 }),
   beam: additiveBasic({ color: 0x76ff03, opacity: 0.2, side: THREE.DoubleSide }),
   ground: additiveBasic({ color: 0x76ff03, map: tex('glow'), opacity: 0.45 }),
+};
+
+// ⚔️ Godfall 用（Issue #37）：破碎金光環（有缺口）、斷出嚟嘅碎片、金色神聖碎晶、天降神光
+const godHaloGeo = new THREE.TorusGeometry(1, 0.11, 8, 48, TAU - 1.0);
+const godFragGeo = new THREE.TorusGeometry(1, 0.1, 6, 5, 0.3);
+const godSpikeGeo = (() => {
+  // 光環外面一圈尖刺（焊埋一個形狀），淨係喺未斷嗰段
+  const parts = [];
+  for (let k = 0; k < 11; k++) {
+    const a = ((k + 0.5) / 11) * (TAU - 1.0);
+    const c = new THREE.ConeGeometry(0.06, k % 2 ? 0.2 : 0.32, 4);
+    c.translate(0, 1.08 + (k % 2 ? 0.1 : 0.16), 0);
+    c.rotateZ(a - Math.PI / 2);
+    c.deleteAttribute('uv');
+    parts.push(c);
+  }
+  return mergeGeometries(parts, false);
+})();
+const godShardGeo = new THREE.OctahedronGeometry(1, 0).scale(0.55, 1.3, 0.55);
+const godBeamGeo = new THREE.CylinderGeometry(0.55, 1, 1, 20, 1, true).translate(0, 0.5, 0);
+const GOD_MAT = {
+  gold: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.78, 0.16) }), // 少少 >1 → 有少少 bloom，但仲係金色（唔會變白）
+  shard: new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb300, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4, flatShading: true }),
+  glow: new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffd54f, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+  sigil: additiveBasic({ color: 0xffd740, map: tex('runes'), opacity: 0.55, side: THREE.DoubleSide }),
+  beam: additiveBasic({ color: 0xffe9a8, opacity: 0.1, side: THREE.DoubleSide, map: canvasTex(32, (ctx, n) => {
+    const g = ctx.createLinearGradient(0, 0, 0, n); // 上面淡、下面光（CylinderGeometry uv.v = 0 喺底）
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+    g.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, n, n);
+  }) }),
 };
 
 const BUILD = {
@@ -1491,6 +1525,105 @@ const BUILD = {
       },
     };
   },
+  // ⚔️ GODFALL（小朋友 Issue #37）：一個跌落凡間嘅神 —— 頭頂一個破碎金光環（有缺口 + 尖刺，兩塊碎片浮喺缺口隔籬）
+  // + 幾粒金色神聖碎晶圍住隻寵物慢慢轉 + 天上照落嚟一道淡淡神光 + 金光點慢慢跌落嚟 + 地上一個轉緊嘅金色符文圈
+  godfall(e) {
+    const head = findHead(e);
+    const hr = Math.min(Math.max(0.32 * e.s, head.w * 0.8), 0.5 * e.s);
+    const haloY = Math.max(e.maxY, head.top) + hr * 0.5;
+    const halo = new THREE.Group();
+    const tilt = new THREE.Group(); // 斜少少：一睇就知「爛咗、跌咗落嚟」
+    tilt.rotation.set(Math.PI / 2 - 0.32, 0, 0.22);
+    halo.add(tilt);
+    const ring = new THREE.Mesh(godHaloGeo, GOD_MAT.gold);
+    const spikes = new THREE.Mesh(godSpikeGeo, GOD_MAT.gold);
+    const frags = [0, 1].map(() => new THREE.Mesh(godFragGeo, GOD_MAT.gold));
+    tilt.add(ring, spikes, ...frags);
+    halo.scale.setScalar(hr);
+    halo.position.set(head.x, haloY, head.z + head.d * 0.5);
+    const shine = new THREE.Sprite(GOD_MAT.glow);
+    shine.scale.setScalar(hr * 3.2);
+    shine.position.copy(halo.position);
+    // 碎晶（InstancedMesh：一個 draw call）
+    const NS = 5;
+    const shards = instanced(e, godShardGeo, GOD_MAT.shard, NS);
+    // 地上符文圈 + 神光
+    const sigil = new THREE.Mesh(unitPlane, GOD_MAT.sigil);
+    sigil.position.set(e.c.x, e.minY + (0.03 + e.layer * 0.008) * e.s, e.c.z);
+    sigil.renderOrder = 1;
+    const beam = new THREE.Mesh(godBeamGeo, GOD_MAT.beam);
+    beam.position.set(e.c.x, e.minY, e.c.z);
+    beam.scale.set(e.R * 0.5, e.H + 3 * e.s, e.R * 0.5);
+    beam.renderOrder = 2;
+    const motes = cloud(e, 28, 'glow', true, { colors: pal(0xffd740, 0xffe082, 0xfff8e1, 0xffc400) });
+    const stars = cloud(e, 10, 'star', true, { colors: pal(0xffffff, 0xffe57f) });
+    e.g.add(halo, shine, shards, sigil, beam, motes.pts, stars.pts);
+    const born = { t: null };
+    return {
+      anchor: motes.pts,
+      secondary: [sigil, beam, stars.pts],
+      update(t, mul, lod = 0) {
+        if (born.t == null && t > 0) born.t = t;
+        const pop = born.t == null ? 0.001 : popIn(t - born.t);
+        // 光環：慢慢轉、浮下浮下；兩塊碎片喺缺口隔籬飄
+        halo.position.y = haloY + Math.sin(t * 1.5 + e.seed * 5) * 0.05 * e.s;
+        halo.scale.setScalar(hr * pop);
+        tilt.rotation.y = Math.sin(t * 0.7 + e.seed * 3) * 0.12;
+        ring.rotation.z = spikes.rotation.z = t * 0.35;
+        frags.forEach((f, k) => {
+          const a = t * 0.35 - 0.3 - k * 0.38;
+          const d = 1 + 0.18 + 0.1 * Math.sin(t * 1.4 + k * 2);
+          f.position.set(Math.cos(a) * (d - 1), Math.sin(a) * (d - 1), Math.sin(t * 1.2 + k) * 0.12);
+          f.rotation.z = a + Math.sin(t * 2 + k) * 0.08;
+        });
+        shine.position.y = halo.position.y;
+        shine.scale.setScalar(hr * 3.2 * pop * (0.9 + 0.12 * Math.sin(t * 2.5)));
+        // 碎晶：喺身邊一圈慢慢轉、上下浮、自己轉
+        for (let k = 0; k < NS; k++) {
+          const a = t * 0.55 + (k / NS) * TAU + e.seed * TAU;
+          const rr = e.R * (1.0 + 0.08 * Math.sin(t + k));
+          const y = e.minY + e.H * (0.35 + 0.25 * ((k * 0.37) % 1)) + Math.sin(t * 1.8 + k * 1.7) * 0.08 * e.s;
+          const sc = 0.12 * e.s * pop;
+          setInst(shards, k, e.c.x + Math.cos(a) * rr, y, e.c.z + Math.sin(a) * rr, 0.3, t * 1.4 + k, 0.2, sc);
+        }
+        shards.instanceMatrix.needsUpdate = true;
+        GOD_MAT.shard.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 3);
+        if (lod < 2) {
+          sigil.scale.setScalar(e.R * 2.4 * pop);
+          sigil.rotation.y = t * 0.25;
+          GOD_MAT.beam.opacity = 0.09 + 0.03 * Math.sin(t * 1.6);
+        }
+        // 金光點：由頭頂上面慢慢跌落嚟（打圈飄），近地面淡出
+        const n = cnt(28, mul);
+        const S = motes.seeds;
+        const top = e.maxY + 1.6 * e.s;
+        for (let i = 0; i < n; i++) {
+          const u = fract(t * 0.18 * (0.6 + S[i * 4 + 1] * 0.8) + S[i * 4 + 2]);
+          const ang = S[i * 4] * TAU + u * 2.5;
+          const rr = e.R * (0.25 + 0.75 * S[i * 4 + 3]);
+          motes.pos[i * 3] = e.c.x + Math.cos(ang) * rr;
+          motes.pos[i * 3 + 1] = top - u * (top - e.minY);
+          motes.pos[i * 3 + 2] = e.c.z + Math.sin(ang) * rr;
+          motes.size[i] = 0.09 * e.s * (0.7 + 0.5 * Math.abs(Math.sin(t * 6 + i)));
+          motes.alpha[i] = smooth(0, 0.12, u) * (1 - smooth(0.8, 1, u)) * 0.95;
+        }
+        flush(motes, n);
+        // 閃閃星：喺光環附近一閃一閃
+        const ns = cnt(10, mul);
+        const T = stars.seeds;
+        for (let i = 0; i < ns; i++) {
+          const u = fract(t * 0.5 * (0.5 + T[i * 4 + 1]) + T[i * 4 + 2]);
+          const ang = T[i * 4] * TAU;
+          stars.pos[i * 3] = halo.position.x + Math.cos(ang) * hr * 1.6;
+          stars.pos[i * 3 + 1] = haloY + (T[i * 4 + 3] - 0.3) * hr * 1.4;
+          stars.pos[i * 3 + 2] = halo.position.z + Math.sin(ang) * hr * 1.6;
+          stars.size[i] = 0.16 * e.s * Math.sin(Math.PI * u);
+          stars.alpha[i] = Math.sin(Math.PI * u);
+        }
+        flush(stars, ns);
+      },
+    };
+  },
   // 🏔️ TUNDRA（Issue #25 Seasonal Shop）：好似喺暴風雪行咗一日 —— 背脊／頭頂積住一嚿嚿雪（跟住寵物真正嘅形，用射線搵表面）
   // + 兩邊白色霜毛（尖尖一撮撮）+ 慢慢飄落嘅雪花 + 前面呼白氣 + 腳下一圈雪地
   tundra(e) {
@@ -1875,6 +2008,7 @@ const SKIN = {
   present: { color: 0x00e676, rim: 1.7, tint: 0.12, pow: 1.9, stars: 0.35 },
   cosmic: { color: 0x7c4dff, rim: 2.0, tint: 0.22, dark: 0.15, pow: 1.6, stars: 1.0 }, // 🌌 Issue #31
   aurora: { color: 0x64ffda, rim: 2.1, tint: 0.2, pow: 1.6, stars: 0.6 }, // 🌠 Issue #33
+  godfall: { color: 0xffc940, rim: 2.2, tint: 0.2, pow: 1.5, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }

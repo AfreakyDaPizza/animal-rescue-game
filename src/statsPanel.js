@@ -138,7 +138,7 @@ function machinesHtml() {
   const slots = state.machines.map((m, i) => {
     if (!m) return `<div class="st-mach empty"><span class="st-mach-n">${i + 1}</span><b>Empty</b><small>Put a rescued animal in!</small></div>`;
     const left = secsLeft(m);
-    return `<div class="st-mach ${left ? '' : 'ready'}"><span class="st-mach-n">${i + 1}</span><b>${findAnimal(m.name)?.emoji || '🐾'} ${esc(m.name)}${m.second ? ` + ${esc(m.second.name)}` : ''}</b><small data-ends="${m.endsAt}">${left ? `⏳ ${clock(left)}` : '✨ READY!'}</small></div>`;
+    return `<div class="st-mach ${left ? '' : 'ready'}"><span class="st-mach-n">${i + 1}</span><b>${findAnimal(m.name)?.emoji || '🐾'} ${esc(m.name)}${m.second ? ` + ${esc(m.second.name)}` : ''}${m.third ? ` + ${esc(m.third.name)}` : ''}</b><small data-ends="${m.endsAt}">${left ? `⏳ ${clock(left)}` : '✨ READY!'}</small></div>`;
   }).join('');
   const waiting = state.borrowed.length
     ? `<p class="st-more">🎒 Waiting for a machine: ${state.borrowed.map((a) => `${findAnimal(a.name)?.emoji || '🐾'} ${esc(a.name)}`).join(' · ')}</p>`

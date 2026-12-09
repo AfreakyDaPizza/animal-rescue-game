@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { short } from './format.js';
 import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
-import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY } from './data/balance.js';
+import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY, GODFALL_MONEY } from './data/balance.js';
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { petPic } from './animalPics.js';
@@ -185,7 +185,7 @@ function machinesTab() {
       const got = level >= i + 1;
       const faster = lv.timeFactor < 1 ? `⏱️ ${Math.round((1 - lv.timeFactor) * 100)}% faster` : '⏱️ Normal speed';
       const lines = got
-        ? `<span>${faster}</span>${lv.double ? `<span>👯 2 pets at once · 🦣 ${Math.round(lv.giantChance * 100)}% GIANT</span>` : ''}${lv.quiz ? '<span>❓ Answer questions to speed up</span>' : ''}${lv.meteoricChance ? `<span>☄️ ${Math.round(lv.meteoricChance * 100)}% METEORIC (x${METEORIC_MONEY})</span>` : ''}${lv.alienChance ? `<span>👽 ${Math.round(lv.alienChance * 100)}% ALIEN (x${ALIEN_MONEY})</span>` : ''}`
+        ? `<span>${faster}</span>${lv.double ? `<span>${lv.triple ? '👯 3' : '👯 2'} pets at once · 🦣 ${Math.round(lv.giantChance * 100)}% GIANT</span>` : ''}${lv.quiz ? '<span>❓ Answer questions to speed up</span>' : ''}${lv.meteoricChance ? `<span>☄️ ${Math.round(lv.meteoricChance * 100)}% METEORIC (x${METEORIC_MONEY})</span>` : ''}${lv.alienChance ? `<span>👽 ${Math.round(lv.alienChance * 100)}% ALIEN (x${ALIEN_MONEY})</span>` : ''}${lv.godfallChance ? `<span>⚔️ ${Math.round(lv.godfallChance * 100)}% GODFALL (x${GODFALL_MONEY})</span>` : ''}`
         : `<span>🔒 $${fmt(lv.cost)} to unlock</span>`;
       return tierCard(pics[i], lv.name, got, level === i + 1, `Lv ${i + 1}`, lines);
     }).join('')}</div>`;

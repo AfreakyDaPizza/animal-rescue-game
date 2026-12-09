@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildKrampusRig, krampusFx } from '../krampusModel.js'; // 😈 Issue #37
 
 const PI = Math.PI;
 const BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
@@ -655,67 +656,18 @@ FAM.mutant = (d) => {
 // 😈 KRAMPUS（2026-12-06 Issue #33 小朋友：「add more monsters like krampus himself or a festive scientist machine」）
 //   樣跟小朋友張圖（同 src/krampusModel.js 一樣）：紅色斗篷帽（白毛邊）、黑面 + 黃光嬲眼、兩粒薄荷糖角掛金鈴、
 //   紅袍（綠 + 金花紋、金雪花、紅蝴蝶結、啡皮帶）、金膊頭（紅寶石）、黑手套、拐杖糖間條腳、紅披風
+//   2026-12-09 Issue #37「make the krampus more cooler」：直接用返 src/krampusModel.js 嘅 buildKrampusRig（面向 +z）
+//   → 彎彎大角（火光角尖）、火光眼尾、符文裂紋、鐵鏈、樺樹枝、流星錘、詛咒聖誕波光環、黑煙、火星；縮到 0.68 倍
+//   額外動畫（披風／鐵鏈／光環／火星）喺 animateMonster 尾叫 krampusFx
+const KRAMPUS_S = 0.68;
 FAM.krampus = (d) => {
   const g = new THREE.Group();
-  const red = monsterMat('dark', 0xc62828), red2 = monsterMat('dark', 0x8e1616), white = monsterMat('fur', 0xf5f5f5);
-  const black = monsterMat('dark', 0x151515), green = monsterMat('dark', 0x2e9e3e), brown = monsterMat('dark', 0x6d4c2f);
-  const gold = monsterMat('steel', 0xffc61a), gem = monsterMat('glow', 0xff1744), eye = monsterMat('glow', 0xffd600);
-  const r = { legs: [] };
-  for (const s of [-1, 1]) {
-    const leg = pivot(g, s * 0.3, 1.05, 0);
-    for (let i = 0; i < 4; i++) B(leg, i % 2 ? white : red, 0, -0.13 - i * 0.2, 0, 0.36, 0.2, 0.38); // 拐杖糖間條
-    B(leg, black, 0, -0.98, 0.07, 0.42, 0.16, 0.56); // 靴
-    r[s < 0 ? 'legL' : 'legR'] = leg;
-  }
-  const body = pivot(g, 0, 1.05, 0);
-  r.body = body;
-  B(body, red, 0, 0.62, 0, 1.0, 1.05, 0.62); // 袍
-  B(body, red2, 0, 0.05, 0.02, 1.08, 0.32, 0.66); // 袍腳
-  B(body, white, 0, -0.08, 0.02, 1.12, 0.1, 0.7); // 白毛邊
-  B(body, green, 0, 0.55, 0.315, 0.44, 0.9, 0.03); // 綠色前幅
-  for (const s of [-1, 1]) B(body, gold, s * 0.24, 0.55, 0.32, 0.05, 0.9, 0.03); // 金邊
-  for (let i = 0; i < 3; i++) B(body, gold, 0, 0.25 + i * 0.24, 0.335, 0.12, 0.12, 0.02, 0, 0, PI / 4); // 金雪花
-  B(body, brown, 0, 0.28, 0, 1.04, 0.12, 0.66); // 皮帶
-  B(body, gold, 0, 0.28, 0.335, 0.18, 0.14, 0.03);
-  B(body, red2, 0, 0.98, 0.34, 0.16, 0.12, 0.06); // 蝴蝶結
-  for (const s of [-1, 1]) B(body, red2, s * 0.14, 0.98, 0.34, 0.14, 0.18, 0.05, 0, 0, s * 0.5);
-  for (const s of [-1, 1]) {
-    B(body, gold, s * 0.6, 1.12, 0, 0.42, 0.18, 0.66); // 金膊頭
-    B(body, gem, s * 0.6, 1.12, 0.34, 0.1, 0.1, 0.03);
-  }
-  const cape = pivot(body, 0, 1.1, -0.34);
+  const { g: k, r } = buildKrampusRig();
+  k.scale.setScalar(KRAMPUS_S);
+  g.add(k);
   r.robe = null;
-  B(cape, red2, 0, -0.75, -0.04, 1.2, 1.6, 0.06);
-  B(cape, white, 0, -1.58, -0.04, 1.22, 0.12, 0.09);
-  r.tail = cape;
-  const head = pivot(body, 0, 1.2, 0);
-  r.head = head;
-  B(head, red, 0, 0.36, -0.06, 0.8, 0.8, 0.7); // 斗篷帽
-  B(head, red, 0, 0.82, -0.12, 0.5, 0.2, 0.5); // 帽頂
-  B(head, white, 0, 0.3, 0.29, 0.66, 0.62, 0.06); // 帽邊白毛
-  B(head, black, 0, 0.3, 0.3, 0.52, 0.5, 0.06); // 黑面
-  for (const s of [-1, 1]) B(head, eye, s * 0.12, 0.36, 0.34, 0.14, 0.07, 0.02, 0, 0, s * -0.35); // 嬲眼
-  B(head, black, 0, 0.16, 0.34, 0.26, 0.05, 0.02);
-  for (const s of [-1, 1]) {
-    // 🍬 薄荷糖角：一節節向外向上彎
-    let x = s * 0.24, y = 0.66, rz = -s * 0.5;
-    for (let i = 0; i < 6; i++) {
-      B(head, i % 2 ? white : red, x, y, -0.02, 0.24 - i * 0.022, 0.17, 0.24 - i * 0.022, 0, 0, rz);
-      x += s * (0.05 + i * 0.03);
-      y += 0.13 - i * 0.01;
-      rz -= s * 0.16;
-    }
-    P(head, ICO, gold, x + s * 0.02, y - 0.16, 0.02, 0.11, 0.11, 0.11); // 金鈴
-  }
-  for (const s of [-1, 1]) {
-    const arm = pivot(body, s * 0.66, 1.05, 0);
-    r[s < 0 ? 'armL' : 'armR'] = arm;
-    B(arm, red, 0, -0.32, 0, 0.3, 0.66, 0.32);
-    B(arm, gold, 0, -0.68, 0, 0.34, 0.1, 0.36);
-    B(arm, black, 0, -0.84, 0.02, 0.3, 0.26, 0.32); // 黑手套
-    P(arm, ICO, gold, 0, -0.98, 0.14, 0.06, 0.06, 0.06);
-  }
-  return { g, r, hits: [{ y: 1.6, z: 0, r: 0.55 }, { y: 0.75, z: 0, r: 0.4 }, { y: 2.6, z: 0.1, r: 0.36, head: true }], height: 3.6 };
+  const S = KRAMPUS_S;
+  return { g, r, hits: [{ y: 2.4 * S, z: 0, r: 0.85 * S }, { y: 0.8 * S, z: 0, r: 0.55 * S }, { y: 3.8 * S, z: 0.1, r: 0.55 * S, head: true }], height: 3.7 };
 };
 
 // 🤖 FESTIVE SCIENTIST MACHINE：Mutated Scientist 坐喺玻璃駕駛艙，掛滿聖誕燈、戴聖誕帽，一隻手係拐杖糖大炮
@@ -828,7 +780,7 @@ function collectRig(src, dst, srcRig) {
   const at = (path) => path.reduce((o, i) => o.children[i], dst);
   const out = { legs: [] };
   for (const [k, v] of Object.entries(srcRig)) {
-    if (k === 'legs') out.legs = v.map((l) => at(pathOf(l)));
+    if (Array.isArray(v)) out[k] = v.map((l) => at(pathOf(l))); // legs、capeSegs、chains…
     else if (v && v.isObject3D) out[k] = at(pathOf(v));
   }
   return out;
@@ -935,4 +887,5 @@ export function animateMonster(m, dt, time) {
   rot(r.jaw, on && (k === 'scream' || k === 'bite') ? Math.max(0, up) * 0.5 : 0);
   rot(r.head, k === 'scream' && on ? -Math.max(0, up) * 0.4 : Math.sin(time * 0.9 + m.seed) * 0.06);
   rot(r.head2, k === 'scream' && on ? -Math.max(0, up) * 0.4 : Math.sin(time * 1.3 + m.seed + 2) * 0.12);
+  if (r.capeSegs) krampusFx(r, time, mv, on && (k === 'scream' || k === 'summon') ? 1 : 0); // 😈 Krampus 披風／鐵鏈／光環／火星
 }

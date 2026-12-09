@@ -90,6 +90,7 @@
 - 2026-12-05：Issue #33：🎰 Santa RNG Machine（`src/santaRng.js`，E 抽／I 機會率 + 升級）；❄️ Christmas Square（Hub 東面「O=」，`XMAS_SQUARE`／`src/xmasSquare.js`，聖誕樹 + Santa 搬咗入去）；🚂 Holly Train 收咗（`HOLLY_TRAIN_ON`）。
 
 - 2026-12-05（夜）：Issue #33 🚂 Jolly Train（:25–:50，Christmas Square 東邊，`src/bunker/jollyTrain.js`）→ ❄️ Snowy Bunker 生存模式（`src/bunker/`，分工 + API 見 `src/bunker/API.md`；自己一個 scene，`bunker.active`）：大堂（3 難度、Frozen Shop、Class Stall）、結冰城市 1/5/10 km、40 種冰怪（含 Icy Mutants）、寫實槍 + 近戰 + 配件（**家長 2026-12-05 批咗寫實槍，淨係 Bunker，目標淨係冰怪**）、Minecraft 款背包 + 合成、10 職業、🌠 AURORA 變異。`state.iceBalls`、`state.bunker`。詳情 `docs/plan.md`「Jolly Train + Snowy Bunker」。
+- 2026-12-09：Issue #37：Krampus 重做（`krampusModel.js` 同 Bunker 共用）、Hub 鎖住嘅 Krampus' Dimension 傳送門（`src/krampusPortal.js`）、跑步機／學生桌 Lv20 Titan Peaks + Lv21 Starfall Heights、繁殖機 Lv8 Godfall（3 隻、⚔️ GODFALL 變異）、地塊 Lv13 Godfall、3 條新 Trail。詳情 `docs/plan.md`「Issue #37」。
 
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。

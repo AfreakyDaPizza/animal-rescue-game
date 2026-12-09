@@ -14,6 +14,9 @@ import { buildMagicLibrary, buildSellStall, buildSaveStall } from './hubBuilding
 import { addFireAura } from './fireAura.js';
 import { buildInferno, animateInferno, infernoTexture } from './inferno.js';
 import { buildAlienTier, animateAlienTier, alienTexture, buildMothership, animateMothership, futurePlotPiece, buildFutureHalo, animateFutureHalo, buildFutureFence, animateFutureFence } from './alien.js'; // 🛸 Issue #21
+import { buildGodfallMachine, animateGodfallMachine, setGodfallFilled, godfallPlotPiece, buildGodfallFence, buildGodfallHalo, animateGodfallFence, animateGodfallHalo } from './godfall.js'; // ⚔️ Issue #37
+import { buildTitanTier, animateTitanTier, titanTexture, TITAN_LOOK } from './titanPeaks.js'; // ⛰️ Lv20（Issue #37）
+import { buildStarfallTier, animateStarfallTier, starfallTexture, STARFALL_LOOK } from './starfall.js'; // 🌠 Lv21（Issue #37）
 import { buildShadowTier, animateShadowTier, shadowTexture, updatePhantoms, SHADOW_LOOK } from './shadowRealm.js'; // 💀 Lv19（Issue #21）
 import { buildPrehistoric, animatePrehistoric, prehistoricTexture } from './prehistoric.js'; // Lv16 Prehistoric Age（Issue #14）
 import { boost } from './events.js';
@@ -24,7 +27,7 @@ import { state } from './state.js';
 import { buildAnimalModel, flipUpsideDown } from './animalModels.js';
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
 import { kgOf, formatKg, itemMoney, kgScale, findAnimal, mutationList, mutationText, mutationInfo, sizeText, addMutation, hasMutation } from './data/animals.js';
-import { trainingGain, trainingGainLabel, upgradeCost, REPRODUCE_SECONDS, rarityInfo, MACHINE_LEVELS, MAX_TRAINING_LEVEL, plotSlots, plotUpgradeCost, PLOT_MAX_UPGRADES, SELL_SECONDS, plotMoneyMulti, PLOT_ROYAL_LEVEL, PLOT_ROYAL_SLOTS, PLOT_ROYAL_MONEY, PLOT_FUTURE_LEVEL, PLOT_FUTURE_SLOTS, PLOT_FUTURE_MONEY } from './data/balance.js';
+import { trainingGain, trainingGainLabel, upgradeCost, REPRODUCE_SECONDS, rarityInfo, MACHINE_LEVELS, MAX_TRAINING_LEVEL, plotSlots, plotUpgradeCost, PLOT_MAX_UPGRADES, SELL_SECONDS, plotMoneyMulti, PLOT_ROYAL_LEVEL, PLOT_ROYAL_SLOTS, PLOT_ROYAL_MONEY, PLOT_FUTURE_LEVEL, PLOT_FUTURE_SLOTS, PLOT_FUTURE_MONEY, PLOT_GODFALL_LEVEL, PLOT_GODFALL_MONEY } from './data/balance.js';
 import { plotGroundTexture } from './hubFloor.js'; // 🐾 地塊地面紋理（Issue #8）
 import { buildCosmeticPlotSkins, showCosmeticPlotSkin, animateCosmeticPlotSkin, shownPlotSkin, buildPlotSkinsSign, initPlotSkins, tickPlotSkins } from './plotSkins.js'; // 🎨 Plot Skins 商店（Issue #25）
 
@@ -71,6 +74,10 @@ export const TIERS = [
   { name: 'Alien Mothership', base: 0x3a0f5c, trim: 0xce93d8, metal: 0.5, glow: 0x76ff03, emissive: 0x1a0530, extra: 'alien' },
   // Lv19（Issue #21，小朋友 2026-11-14）：💀 Shadow Realm —— 黑色裂地機身 + 血紅裂紋、骷髏海盜爪、骨刺框、幽靈（shadowRealm.js）
   { name: 'Shadow Realm', base: 0x141018, trim: 0x2b2b2b, metal: 0.6, glow: 0xff1744, emissive: 0x200000, extra: 'shadow' },
+  // Lv20（Issue #37）：⛰️ Titan Peaks —— 花崗岩金礦脈機身、雪山、泰坦石頭人頭、兩隻石拳揸住石門、浮島、老鷹（titanPeaks.js）
+  { name: 'Titan Peaks', base: 0x3c3a42, trim: 0xffc107, metal: 0.7, glow: 0xffab00, emissive: 0x1a1000, extra: 'titan' },
+  // Lv21（Issue #37）：🌠 Starfall Heights —— 深藍星空機身、水晶尖塔、流星劃落嚟爆開、星座環、夜空（starfall.js）
+  { name: 'Starfall Heights', base: 0x0d1b4a, trim: 0xfff3c4, metal: 0.8, glow: 0xffe9a8, emissive: 0x0a1030, extra: 'starfall' },
 ].map((t, i) => ({ ...t, minLevel: i + 1 }));
 export const tierOf = (level) => Math.min(TIERS.length, Math.max(1, level)) - 1;
 
@@ -116,15 +123,18 @@ export function applyTier(station, level = state[station.levelKey]) {
   station.sparkles.visible = index >= 3; // Golden Steel 起：有閃粉
   for (const [name, group] of Object.entries(station.extras)) group.visible = name === tier.extra;
   // 🛸 Lv18 外星螢幕框頂有天線，個名牌升高少少唔好撞埋（Issue #21 小朋友 2026-11-13）
-  if (station.title) station.title.position.y = station.titleY + (tier.extra === 'alien' ? 1.25 : tier.extra === 'shadow' ? 1.7 : 0);
-  station.tierLabel.position.y = tier.extra === 'shadow' ? station.titleY + 2.35 : tier.extra === 'alien' ? station.titleY + 0.62 : 6.1; // 💀 Lv19：「★ 名 ★」喺名牌上面；🛸 Lv18：喺名牌下面（上面有綠蛋）；唔好疊埋
+  const peak = tier.extra === 'titan' || tier.extra === 'starfall'; // ⛰️🌠 Lv20/21：石門橫樑頂喺原本名牌位，名牌升高
+  if (station.title) station.title.position.y = station.titleY + (tier.extra === 'alien' ? 1.25 : tier.extra === 'shadow' ? 1.7 : peak ? 1.3 : 0);
+  station.tierLabel.position.y = tier.extra === 'shadow' ? station.titleY + 2.35 : peak ? station.titleY + 1.95 : tier.extra === 'alien' ? station.titleY + 0.62 : 6.1; // 💀 Lv19：「★ 名 ★」喺名牌上面；🛸 Lv18：喺名牌下面（上面有綠蛋）；唔好疊埋
   // Astral：機身變星空；Prehistoric：化石石頭；Inferno：機身變火山石 + 發光熔岩裂紋，金屬邊發橙光
   const starry = tier.extra === 'astral' ? starTexture() : null;
   const fossil = tier.extra === 'prehistoric' ? prehistoricTexture() : null;
   const fiery = tier.extra === 'inferno' ? infernoTexture() : null;
   const alien = tier.extra === 'alien' ? alienTexture() : null; // 🛸 Issue #21
   const shadow = tier.extra === 'shadow' ? shadowTexture() : null; // 💀 Lv19
-  const skin = starry || fossil || fiery || alien || shadow;
+  const titan = tier.extra === 'titan' ? titanTexture() : null; // ⛰️ Lv20
+  const starfall = tier.extra === 'starfall' ? starfallTexture() : null; // 🌠 Lv21
+  const skin = starry || fossil || fiery || alien || shadow || titan || starfall;
   if (station.baseMat.map !== skin) {
     station.baseMat.map = skin;
     station.baseMat.emissiveMap = skin;
@@ -133,17 +143,18 @@ export function applyTier(station, level = state[station.levelKey]) {
   if (skin) {
     station.baseMat.color.setHex(0xffffff);
     station.baseMat.emissive.setHex(0xffffff);
-    station.baseMat.emissiveIntensity = fiery ? 0.9 : fossil ? 0.12 : shadow ? 0.45 : 0.6;
+    station.baseMat.emissiveIntensity = fiery ? 0.9 : fossil ? 0.12 : shadow ? 0.45 : titan ? 0.4 : 0.6;
   } else station.baseMat.emissiveIntensity = 1;
-  station.trimMat.emissive.setHex(fiery ? 0xff5a00 : alien ? 0x4a148c : shadow ? 0x3a0000 : 0x000000);
+  station.trimMat.emissive.setHex(fiery ? 0xff5a00 : alien ? 0x4a148c : shadow ? 0x3a0000 : titan ? 0x4a2a00 : starfall ? 0x2a3a8a : 0x000000);
   // 💀 Shadow Realm：跑步帶變血紅、扶手變骨白；學生桌變烏木、黑板暗紅（小朋友：「change the treadmills tread colour and the handle」）
+  const look = shadow ? SHADOW_LOOK : titan ? TITAN_LOOK : starfall ? STARFALL_LOOK : null; // ⛰️🌠 Issue #37 都換色
   if (station.beltMat) {
-    station.beltMat.color.setHex(shadow ? SHADOW_LOOK.belt : 0xffffff);
-    station.beltMat.emissive.setHex(shadow ? SHADOW_LOOK.beltGlow : 0x000000);
+    station.beltMat.color.setHex(look ? look.belt : 0xffffff);
+    station.beltMat.emissive.setHex(look ? look.beltGlow : 0x000000);
   }
-  if (station.gripMat) station.gripMat.color.setHex(shadow ? SHADOW_LOOK.grip : 0x263238);
-  if (station.woodMat) station.woodMat.color.setHex(shadow ? SHADOW_LOOK.wood : 0xb98a5e);
-  if (station.boardMat) station.boardMat.color.setHex(shadow ? SHADOW_LOOK.board : 0xffffff);
+  if (station.gripMat) station.gripMat.color.setHex(look ? look.grip : 0x263238);
+  if (station.woodMat) station.woodMat.color.setHex(look ? look.wood : 0xb98a5e);
+  if (station.boardMat) station.boardMat.color.setHex(look ? look.board : 0xffffff);
   station.trimMat.emissiveIntensity = fiery ? 0.7 : 1;
   station.stageGlow.color.setHex(tier.glow || 0x90a4ae);
   station.stageGlow.emissive.setHex(tier.glow || 0x000000);
@@ -449,6 +460,10 @@ function addFancyBits(station, group, y) {
   buildAlienTier(make('alien'), station.kind);
   // ---- 💀 Shadow Realm（Lv19，Issue #21）：見 shadowRealm.js ----
   buildShadowTier(make('shadow'), station.kind);
+  // ---- ⛰️ Titan Peaks（Lv20，Issue #37）：見 titanPeaks.js ----
+  buildTitanTier(make('titan'), station.kind);
+  // ---- 🌠 Starfall Heights（Lv21，Issue #37）：見 starfall.js ----
+  buildStarfallTier(make('starfall'), station.kind);
 
   // ---- Mountain Magic：細雪山、魔法水晶、紫色魔法陣 ----
   const mountain = make('mountain');
@@ -742,6 +757,8 @@ function animateExtras(station, time) {
   if (e.prehistoric.visible) animatePrehistoric(e.prehistoric, time);
   if (e.alien?.visible) animateAlienTier(e.alien, station, time);
   if (e.shadow?.visible) animateShadowTier(e.shadow, station, time);
+  if (e.titan?.visible) animateTitanTier(e.titan, station, time);
+  if (e.starfall?.visible) animateStarfallTier(e.starfall, station, time);
   if (e.astral.visible) {
     const u = e.astral.userData;
     u.galaxy.rotation.y = time * 0.35;
@@ -1374,6 +1391,9 @@ function buildMachine(scene, index, x, z, yaw = 0) {
   const mothership = buildMothership();
   mothership.visible = false;
   g.add(mothership);
+  const godfall = buildGodfallMachine(); // ⚔️ Godfall（Lv8，Issue #37）：godfall.js
+  godfall.visible = false;
+  g.add(godfall);
 
   // 進度燈（綠色光圈）
   const light = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0x000000, emissiveIntensity: 1.5 });
@@ -1395,14 +1415,14 @@ function buildMachine(scene, index, x, z, yaw = 0) {
     hearts.push({ heart, phase: i / 4 });
   }
   const front = { x: -Math.sin(yaw), z: -Math.cos(yaw) }; // 正面方向（firstHatch.js、教學箭咀用）
-  return { index, x, z, front, group: g, glass, sign, light, hearts, inside: null, insideName: null, nature, mountain, combo, dragon, meteorLair, mothership, rune, orb, pink };
+  return { index, x, z, front, group: g, glass, sign, light, hearts, inside: null, insideName: null, nature, mountain, combo, dragon, meteorLair, mothership, godfall, rune, orb, pink };
 }
 
 export function machineStatus(i) {
   const m = state.machines[i];
   if (!m) return { kind: 'empty' };
   const left = (m.endsAt - Date.now()) / 1000;
-  const name = m.second ? `${m.name} + ${m.second.name}` : m.name;
+  const name = [m.name, m.second?.name, m.third?.name].filter(Boolean).join(' + '); // ⚡ Godfall：3 隻
   if (left > 0) return { kind: 'working', name, first: m.name, left, total: m.total ?? REPRODUCE_SECONDS[m.biome] * rarityInfo(m.rarity).reproduce };
   return { kind: 'ready', name, first: m.name };
 }
@@ -1494,6 +1514,7 @@ export const PLOT_SKINS = [
   { name: 'Rainbow Paradise', ground: 0xb2ebf2, fence: 0xff4081, deco: 'rainbow' },
   { name: 'Royal Kingdom', ground: 0x4a2c6e, fence: 0xffc107, deco: 'royal' }, // 小朋友 2026-10-17：+2 隻位、錢 x1.5
   { name: 'Futuristic', ground: 0x1c2541, fence: 0xeceff1, deco: 'future' }, // 🛸 Issue #21：+2 隻位、錢 x3、未來感圍欄 + 全息光環
+  { name: 'Godfall', ground: 0xe9dfc6, fence: 0xfff8e1, deco: 'godfall' }, // ⚔️ Issue #37：錢再 x3（godfall.js）
 ];
 
 function buildPlotSkins(scene) {
@@ -1585,6 +1606,10 @@ function buildPlotSkins(scene) {
     } else piece(g, new THREE.BoxGeometry(0.04, 0.8, 0.5), M(0xc62828), 0, 1.6, 0.27); // 紅色旗
   });
   // 🛸 Futuristic（Issue #21）：銀色燈柱 + 發光燈條 + 全息光環
+  make('godfall', (g, i) => godfallPlotPiece(piece, g, i)); // ⚔️ Issue #37
+  groups.godfall.add(buildGodfallHalo(PLOT.cx, PLOT.cz, PLOT.r));
+  groups.godfall.userData.fence = buildGodfallFence(PLOT.cx, PLOT.cz, PLOT.r, Math.atan2(PLOT.gateZ - PLOT.cz, PLOT.gateX - PLOT.cx), PLOT.gateWidth / 2 + 0.3);
+  groups.godfall.add(groups.godfall.userData.fence);
   make('future', (g, i) => futurePlotPiece(piece, g, i));
   groups.future.add(buildFutureHalo(PLOT.cx, PLOT.cz, PLOT.r));
   groups.future.userData.fence = buildFutureFence(PLOT.cx, PLOT.cz, PLOT.r, Math.atan2(PLOT.gateZ - PLOT.cz, PLOT.gateX - PLOT.cx), PLOT.gateWidth / 2 + 0.3);
@@ -1613,13 +1638,13 @@ export function applyPlotSkin(hub, level = state.plotLevel) {
   const c = new THREE.Color(skin.fence);
   const hsl = c.getHSL({});
   hub.plot.trim.color.copy(c).offsetHSL(0, 0, hsl.l > 0.45 ? -0.28 : 0.22);
-  const GEMS = { flowers: 0xff80ab, beach: 0x4dd0e1, bamboo: 0xc6ff00, snow: 0x80d8ff, candy: 0xff4081, jungle: 0x76ff03, lava: 0xff6d00, crystal: 0xea80fc, gold: 0xffd740, rainbow: 0x18ffff, royal: 0xffd740, future: 0x18ffff };
+  const GEMS = { flowers: 0xff80ab, beach: 0x4dd0e1, bamboo: 0xc6ff00, snow: 0x80d8ff, candy: 0xff4081, jungle: 0x76ff03, lava: 0xff6d00, crystal: 0xea80fc, gold: 0xffd740, rainbow: 0x18ffff, royal: 0xffd740, future: 0x18ffff, godfall: 0xffd740 };
   const g = GEMS[skin.deco] ?? 0xfff176;
   hub.plot.gem.color.setHex(g);
   hub.plot.gem.emissive.setHex(g);
   for (const [name, g] of Object.entries(hub.plot.skins)) g.visible = !cosmetic && name === skin.deco;
   // 🛸 Futuristic 有自己一套未來感圍欄 → 收埋原本嘅木圍欄（焊埋咗，靠材質 visible）
-  const ownFence = skin.deco === 'future' || !!cosmetic;
+  const ownFence = skin.deco === 'future' || skin.deco === 'godfall' || !!cosmetic;
   for (const m of [hub.plot.wood, hub.plot.trim, hub.plot.gem, hub.plot.leaf]) if (m) m.visible = !ownFence; // leaf = 圍欄上面嘅藤葉
   // 🎨 Winter 鋪雪會將焊埋咗嘅 mesh 換做複製物料 → 逐個 mesh 收埋／跟返顏色
   for (const m of hub.plot.baked?.children || []) {
@@ -1974,6 +1999,11 @@ export function updateHub(hub, dt, time, px, pz) {
     if (m.dragon.visible) animateDragonLair(m, time);
     if (m.meteorLair.visible) animateDragonLair(m, time, m.meteorLair);
     if (m.mothership.visible) animateMothership(m.mothership, time + m.index);
+    if (m.godfall.visible) {
+      const rec = state.machines[m.index];
+      setGodfallFilled(m.godfall, rec ? [rec, rec.second, rec.third].filter(Boolean).length : 0);
+      animateGodfallMachine(m.godfall, time + m.index);
+    }
     if (m.mountain.visible) {
       m.rune.rotation.z = time * 0.6;
       m.orb.position.y = 2.6 + Math.sin(time * 2 + m.index) * 0.2;
@@ -1996,6 +2026,10 @@ export function updateHub(hub, dt, time, px, pz) {
   const maxedPlot = state.plotLevel >= PLOT_MAX_UPGRADES;
   if (hub.plot.skins.future?.visible) animateFutureHalo(hub.plot.skins.future.children.find((c) => c.userData.rings), time); // 🛸 Futuristic 全息光環
   if (hub.plot.skins.future?.visible) animateFutureFence(hub.plot.skins.future.userData.fence, time);
+  if (hub.plot.skins.godfall?.visible) {
+    animateGodfallHalo(hub.plot.skins.godfall.children.find((c) => c.userData.sigil), time); // ⚔️ Issue #37
+    animateGodfallFence(hub.plot.skins.godfall.userData.fence, time);
+  }
   animateCosmeticPlotSkin(hub.plot.cosmetic, time); // 🎨 Festive Lights 燈泡、Ice Palace 水晶
   tickPlotSkins(time - (hub.plotSkinsTime ?? time)); // 🎨 揀皮膚鏡頭
   hub.plotSkinsTime = time;
@@ -2005,7 +2039,7 @@ export function updateHub(hub, dt, time, px, pz) {
     { text: `Pets: ${plotSlots(state.plotLevel)} (max ${plotSlots(PLOT_MAX_UPGRADES)})${plotMoneyMulti(state.plotLevel) > 1 ? ` · 👑 x${plotMoneyMulti(state.plotLevel)} money` : ''}`, size: 0.11 },
     maxedPlot
       ? { text: '★ MAX ★', size: 0.15, color: '#ffd54f' }
-      : { text: `${state.plotLevel + 1 === PLOT_FUTURE_LEVEL ? `🛸 +${PLOT_FUTURE_SLOTS} pets & x${PLOT_FUTURE_MONEY} money` : state.plotLevel + 1 === PLOT_ROYAL_LEVEL ? `👑 +${PLOT_ROYAL_SLOTS} pets & x${PLOT_ROYAL_MONEY} money` : '+1 pet'}: $${fmt(plotUpgradeCost(state.plotLevel))}`, size: 0.14, color: state.money >= plotUpgradeCost(state.plotLevel) ? '#69f0ae' : '#ff8a80' },
+      : { text: `${state.plotLevel + 1 === PLOT_GODFALL_LEVEL ? `⚔️ x${PLOT_GODFALL_MONEY} MORE money` : state.plotLevel + 1 === PLOT_FUTURE_LEVEL ? `🛸 +${PLOT_FUTURE_SLOTS} pets & x${PLOT_FUTURE_MONEY} money` : state.plotLevel + 1 === PLOT_ROYAL_LEVEL ? `👑 +${PLOT_ROYAL_SLOTS} pets & x${PLOT_ROYAL_MONEY} money` : '+1 pet'}: $${fmt(plotUpgradeCost(state.plotLevel))}`, size: 0.14, color: state.money >= plotUpgradeCost(state.plotLevel) ? '#69f0ae' : '#ff8a80' },
     { text: maxedPlot ? 'Full size!' : 'Press E', size: 0.11, color: '#cfd8dc' },
   ]);
 
@@ -2042,7 +2076,8 @@ export function hubInteraction(hub, px, pz, selected, actions) {
     if (status.kind === 'empty') {
       const item = selected?.kind === 'rescued' ? selected.item : state.borrowed[0];
       const second = item && secondFor(item);
-      if (item) options.push({ dist: d, prompt: `<kbd>E</kbd> Put ${item.name}${second ? ` + ${second.name}` : ''} in the Happy Machine`, action: () => actions.fillMachine(m, item) });
+      const third = item && thirdFor(item, second);
+      if (item) options.push({ dist: d, prompt: `<kbd>E</kbd> Put ${[item, second, third].filter(Boolean).map((a) => a.name).join(' + ')} in the Happy Machine`, action: () => actions.fillMachine(m, item) });
       else options.push({ dist: d, prompt: 'This machine is empty - rescue an animal from a biome first!' });
     } else if (status.kind === 'working') {
       const rec = state.machines[m.index];
@@ -2081,7 +2116,7 @@ export function hubInteraction(hub, px, pz, selected, actions) {
   if (pu < INTERACT_DISTANCE) {
     const cost = plotUpgradeCost(state.plotLevel);
     if (state.plotLevel >= PLOT_MAX_UPGRADES) options.push({ dist: pu, prompt: `★ Your Safety Zoo is MAX size: ${plotSlots(state.plotLevel)} pets!` });
-    else if (state.money >= cost) options.push({ dist: pu, prompt: state.plotLevel + 1 === PLOT_FUTURE_LEVEL ? `<kbd>E</kbd> 🛸 Upgrade to FUTURISTIC: +${PLOT_FUTURE_SLOTS} pets & x${PLOT_FUTURE_MONEY} money for $${fmt(cost)}` : state.plotLevel + 1 === PLOT_ROYAL_LEVEL ? `<kbd>E</kbd> 👑 Upgrade to the ROYAL KINGDOM: +${PLOT_ROYAL_SLOTS} pets & x${PLOT_ROYAL_MONEY} money for $${fmt(cost)}` : `<kbd>E</kbd> Upgrade Safety Zoo to ${plotSlots(state.plotLevel) + 1} pets for $${fmt(cost)}`, action: actions.upgradePlot });
+    else if (state.money >= cost) options.push({ dist: pu, prompt: state.plotLevel + 1 === PLOT_GODFALL_LEVEL ? `<kbd>E</kbd> ⚔️ Upgrade to GODFALL: x${PLOT_GODFALL_MONEY} more money (x${PLOT_FUTURE_MONEY * PLOT_GODFALL_MONEY} in total) for $${fmt(cost)}` : state.plotLevel + 1 === PLOT_FUTURE_LEVEL ? `<kbd>E</kbd> 🛸 Upgrade to FUTURISTIC: +${PLOT_FUTURE_SLOTS} pets & x${PLOT_FUTURE_MONEY} money for $${fmt(cost)}` : state.plotLevel + 1 === PLOT_ROYAL_LEVEL ? `<kbd>E</kbd> 👑 Upgrade to the ROYAL KINGDOM: +${PLOT_ROYAL_SLOTS} pets & x${PLOT_ROYAL_MONEY} money for $${fmt(cost)}` : `<kbd>E</kbd> Upgrade Safety Zoo to ${plotSlots(state.plotLevel) + 1} pets for $${fmt(cost)}`, action: actions.upgradePlot });
     else options.push({ dist: pu, prompt: `💰 Need $${fmt(cost)} to make your Safety Zoo bigger` });
   }
 
@@ -2137,12 +2172,14 @@ function applyMachineLook(m, level) {
   m.dragon.visible = level === 5;
   m.meteorLair.visible = level === 6;
   m.mothership.visible = level === 7;
-  m.pink.color.setHex([0xec407a, 0x66bb6a, 0x9575cd, 0xffc107, 0xd84315, 0x2979ff, 0x76ff03][level - 1]);
+  m.godfall.visible = level === 8;
+  m.pink.color.setHex([0xec407a, 0x66bb6a, 0x9575cd, 0xffc107, 0xd84315, 0x2979ff, 0x76ff03, 0xffc940][level - 1] ?? 0xffc940);
   // 🛸 母艦：玻璃罩變綠色發光（其他等級返返淺藍）
   const alienGlass = level === 7;
-  m.glass.material.color.setHex(alienGlass ? 0xb2ff59 : 0xb3e5fc);
-  m.glass.material.emissive.setHex(alienGlass ? 0x1b3a0a : 0x000000);
-  m.glass.material.opacity = alienGlass ? 0.42 : 0.3;
+  const godGlass = level === 8; // ⚔️ Godfall：金色玻璃
+  m.glass.material.color.setHex(alienGlass ? 0xb2ff59 : godGlass ? 0xfff3c4 : 0xb3e5fc);
+  m.glass.material.emissive.setHex(alienGlass ? 0x1b3a0a : godGlass ? 0x3a2a00 : 0x000000);
+  m.glass.material.opacity = alienGlass ? 0.42 : godGlass ? 0.4 : 0.3;
 }
 
 export function applyMachineLevel(hub) {
@@ -2160,25 +2197,30 @@ export function upgradeMachines(hub) {
 
 // La Combination：放第二隻（等緊機嘅下一隻）
 export const secondFor = (item) => (MACHINE_LEVELS[state.machineLevel - 1].double ? state.borrowed.find((b) => b !== item) : null);
+// ⚡ Godfall（Issue #37）：放第三隻
+export const thirdFor = (item, second) => (second && MACHINE_LEVELS[state.machineLevel - 1].triple ? state.borrowed.find((b) => b !== item && b !== second) || null : null);
 
 export function fillMachine(machine, item) {
   const second = secondFor(item);
+  const third = thirdFor(item, second);
   state.borrowed.splice(state.borrowed.indexOf(item), 1);
   if (second) state.borrowed.splice(state.borrowed.indexOf(second), 1);
-  const total = Math.max(reproduceSeconds(item), second ? reproduceSeconds(second) : 0);
+  if (third) state.borrowed.splice(state.borrowed.indexOf(third), 1);
+  const total = Math.max(reproduceSeconds(item), second ? reproduceSeconds(second) : 0, third ? reproduceSeconds(third) : 0);
   const pick = (a) => ({ name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, sizeMul: a.sizeMul, ...(a.mutation ? { mutation: a.mutation } : {}), ...(a.flipped ? { flipped: true } : {}) }); // 變異、倒轉都帶入機
-  state.machines[machine.index] = { ...pick(item), second: second ? pick(second) : null, total, endsAt: Date.now() + total * 1000 };
-  return second;
+  state.machines[machine.index] = { ...pick(item), second: second ? pick(second) : null, ...(third ? { third: pick(third) } : {}), total, endsAt: Date.now() + total * 1000 };
+  return [second, third].filter(Boolean);
 }
 
 export const newlyMeteoric = new WeakSet(); // 啱啱喺 Meteoric Dragon's Lair 變咗 ☄️ 嘅寵物
+export const newlyGodfall = new WeakSet(); // ⚡ 啱啱喺 Godfall 繁殖機變咗 GODFALL（Issue #37）
 export const newlyAlien = new WeakSet(); // 👽 啱啱喺 Alien Mothership 變咗 ALIEN 嘅寵物（Issue #21）
 // 攞寵物：回傳一個 list（La Combination 可能有兩隻）；La Combination 有 20% 機會變大 1–10 倍
 export function collectPet(machine) {
   const m = state.machines[machine.index];
   state.machines[machine.index] = null;
   const level = MACHINE_LEVELS[state.machineLevel - 1];
-  return [m, m.second].filter(Boolean).map((a) => {
+  return [m, m.second, m.third].filter(Boolean).map((a) => {
     const pet = { name: a.name, biome: a.biome, kg: a.kg, rarity: a.rarity, onPlot: false };
     if (a.sizeMul) pet.sizeMul = a.sizeMul; // 巨型入、巨型出（之前會變返細）
     if (a.mutation) pet.mutation = a.mutation;
@@ -2192,6 +2234,11 @@ export function collectPet(machine) {
     if (level.alienChance && !hasMutation(pet, 'alien') && Math.random() < level.alienChance) {
       pet.mutation = addMutation(pet, 'alien');
       newlyAlien.add(pet);
+    }
+    // ⚡ Issue #37：Godfall 繁殖機有機會出 GODFALL（×GODFALL_MONEY 錢）；唔再出 Meteoric／Alien
+    if (level.godfallChance && !hasMutation(pet, 'godfall') && Math.random() < level.godfallChance) {
+      pet.mutation = addMutation(pet, 'godfall');
+      newlyGodfall.add(pet);
     }
     if (level.giantChance && Math.random() < level.giantChance) {
       const extra = Math.max(1.5, Math.round((1 + Math.random() * 9) * 10) / 10);

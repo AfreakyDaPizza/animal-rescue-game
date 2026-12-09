@@ -702,3 +702,11 @@ src/data/questions.js ← 野生動物問題
 - 🔫 後座力：淨係 `CAMERA_KICK`（`data/bunkerGuns.js`：Deagle、兩支散彈、Kar98k、AWM）先彈鏡頭，其他槍鏡頭唔郁（手上把槍仲有少少動畫）。
 - 👀 視野：`BUNKER_FOV` 72 → 85（`bunker.js`）。
 - ♻️ 冰怪：普通怪留咗喺後面 `RECYCLE_BEHIND` 55 米（或者 120 米外）就消失；附近 70 米唔夠一半最多隻數，每幾秒喺你前面／兩邊 30–48 米爬新嘅出嚟（`monsters.js` `updateRefill`，`mobs.setArea`）。
+
+## Issue #37（2026-12-08）：Krampus' Dimension + Krampus design change
+- 😈 **Krampus 重做**（`src/krampusModel.js`，新 `buildKrampusRig()`／`krampusFx()`；Bunker `FAM.krampus` 共用同一個樣，0.68 倍）：保留小朋友張圖全部元素，加火尖拐杖糖大角、白熱眼 + 火尾、發光裂紋、尖金膊甲、鐵鏈 + 金鈴／拐杖糖鈎、發光煤袋、樺樹枝、拖住詛咒聖誕波、5 粒浮游詛咒波、煙圈 + 火花、爛披風（背後發光雪花）；短片吼叫／Bunker 尖叫時 Rage 8 秒。
+- 🔒 **Krampus' Dimension 傳送門**（`src/krampusPortal.js`，Hub (9.8, 38.6) 面向西，Safety Zoo 同 Mini Game 傳送門之間）：鎖住、行埋去彈「🔒 Krampus' Dimension is locked... coming soon!」，唔傳送。測試 `game.krampusPortal`。
+- ⛰️ **Lv20 Titan Peaks**（`src/titanPeaks.js`）$400B、10M–15M/秒；🌠 **Lv21 Starfall Heights**（`src/starfall.js`）$1T、15M–25M/秒（`TITAN_*`／`STARFALL_*` 喺 balance.js；共用小工具 `src/tierKit.js`）。
+- ⚔️ **繁殖機 Lv8 Godfall**（`src/godfall.js`）$75B：一次放 3 隻（`triple`，機記錄有 `third`）、50% 出 ⚔️ GODFALL（`GODFALL_MONEY` ×12，樣喺 `fireAura.js` `BUILD.godfall`）、唔再出 Meteoric／Alien。機會率同倍數係我揀，問咗小朋友。
+- ⚔️ **地塊 Lv13 Godfall**：$75B（`PLOT_GODFALL_COST`）、錢再 ×3（Futuristic ×3 → 總共 ×9）。
+- ✨ 3 條新 Trail（`src/data/luck.js`）：Moonbloom 5T（Luck ×22）、Godfall 7.5T（×25）、Titan Peaks 15T（×30）；Luck 數係我揀。

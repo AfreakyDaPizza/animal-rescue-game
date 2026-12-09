@@ -13,6 +13,10 @@ export const TRAILS = [
   { id: 'red', name: 'Red Trail', luck: 12, cost: 50000000000, colors: ['#ff8a80', '#d50000'] },
   { id: 'galaxy', name: 'Galaxy Trail', luck: 15, cost: 200000000000, colors: ['#18ffff', '#7c4dff', '#311b92', '#ea80fc'], stars: true },
   { id: 'rainbow', name: 'Rainbow Trail', luck: 18, cost: 1000000000000, colors: ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9'], rainbow: true },
+  // Issue #37 (kid 2026-12-08): 3 new trails
+  { id: 'moonbloom', name: 'Moonbloom Trail', luck: 22, cost: 5000000000000, colors: ['#f8bbd0', '#e1bee7', '#b39ddb', '#c5cae9'], stars: true },
+  { id: 'godfall', name: 'Godfall Trail', luck: 25, cost: 7500000000000, colors: ['#ffffff', '#fff59d', '#ffd600', '#ff8f00'], stars: true },
+  { id: 'titanpeaks', name: 'Titan Peaks Trail', luck: 30, cost: 15000000000000, colors: ['#eceff1', '#90a4ae', '#ffca28', '#5d4037'], stars: true },
   // 🎄 Winter Event (Issue #25): NOT for sale - you get it on Dec 25 in the 🎄 Christmas Calendar (event: true)
   // ❄️ Seasonal Shop (Issue #25 Stage 2): bought with 🌸 Snowy Petals, not money
   { id: 'snowflake', name: 'Snowflake Trail', luck: 12, cost: 0, event: true, where: '❄️ Seasonal Shop (200 🌸)', colors: ['#ffffff', '#e1f5fe', '#81d4fa', '#ffffff'], stars: true },

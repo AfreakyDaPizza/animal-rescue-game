@@ -53,7 +53,7 @@ import {
 } from './animals.js';
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
-  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien,
+  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall,
 } from './hub.js';
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
@@ -131,6 +131,7 @@ import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + �
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
+import { createKrampusPortal } from './krampusPortal.js'; // 😈 Krampus' Dimension 傳送門（Issue #37，鎖住：Coming soon）
 import { petPic } from './animalPics.js';
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
@@ -221,6 +222,7 @@ const hub = createHub(scene);
   state.machines.forEach((m) => {
     fix(m);
     fix(m?.second);
+    fix(m?.third);
   });
   state.indexFound = state.indexFound.map((n) => (n === 'Enchanted Sunlion' ? 'Celestial Sunlion' : n));
 }
@@ -267,6 +269,7 @@ const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
 const santaRng = createSantaRng({ scene, play, popup, announce, giveChestReward, renderHotbar, petPic });
 santaRng.setToggle((kind) => togglePanel(kind));
+const krampusPortal = createKrampusPortal({ scene, popup, play }); // 😈 Hub 南路東邊；行埋去淨係彈「locked」
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
@@ -959,8 +962,8 @@ const hubActions = {
     save();
   },
   fillMachine(machine, item) {
-    const second = fillMachine(machine, item);
-    popup(`💗 ${item.name}${second ? ` + ${second.name}` : ''} ${second ? 'are' : 'is'} in the machine!`);
+    const more = fillMachine(machine, item); // 第 2、3 隻（La Combination／⚡ Godfall）
+    popup(`💗 ${[item, ...more].map((a) => a.name).join(' + ')} ${more.length ? 'are' : 'is'} in the machine!`);
     play('pop');
     save();
   },
@@ -2101,10 +2104,12 @@ function afterCollect(pets) {
   // Issue #14：繁殖機唔再出 🔥 Fire；☄️ Meteoric Dragon's Lair 有機會出 ☄️ Meteoric
   const meteoric = pets.find((p) => newlyMeteoric.has(p));
   const alien = pets.find((p) => newlyAlien.has(p)); // 👽 Issue #21
-  if (alien) announce(`👽👽 ALIEN MUTATION! A tiny UFO follows your ${alien.name}: x${mutationInfo('alien').money} money! 🛸`);
+  const godfall = pets.find((p) => newlyGodfall.has(p)); // ⚡ Issue #37
+  if (godfall) announce(`⚔️⚔️ GODFALL MUTATION! Your ${godfall.name} shines with the power of a fallen god: x${mutationInfo('godfall').money} money! ⚔️`);
+  else if (alien) announce(`👽👽 ALIEN MUTATION! A tiny UFO follows your ${alien.name}: x${mutationInfo('alien').money} money! 🛸`);
   else if (meteoric) announce(`☄️☄️ METEORIC MUTATION! Your ${meteoric.name} glows blue: x${mutationInfo('meteoric').money} money! 🐉`);
-  else announce(giant ? `🔥 GIANT x${giant.sizeMul} ${giant.name}!` : `🎉 You got ${pets.map((p) => `a ${p.name}`).join(' and ')}!`);
-  play(giant || meteoric || alien ? 'tierUp' : 'ding');
+  else announce(giant ? `🔥 GIANT x${giant.sizeMul} ${giant.name}!` : `🎉 You got ${pets.map((p) => `a ${p.name}`).join(' and ')}!`); // 3 隻都用 and
+  play(giant || meteoric || alien || godfall ? 'tierUp' : 'ding');
   popup('Put it in your Safety Zoo to earn money!');
   save();
 }
@@ -2636,6 +2641,7 @@ renderer.setAnimationLoop((timestamp) => {
   luckFeet.set(camera.position.x, player.feetY, camera.position.z);
   if (thirdPerson.avatar.g.visible) luckFeet.copy(thirdPerson.avatar.g.position);
   santaRng.update(frozen ? 0 : dt, time, camera.position);
+  krampusPortal.update(frozen ? 0 : dt, time, camera.position, player.feetY);
   luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active);
   if (!inMovie) updateFishing(fishing, dt, time, { inside: halloween.inside, pos: camera.position, third: thirdPerson.zoom > 0, ui: fishUI, paused: isPaused() }); // 🎣 要喺 updateThirdPerson 之後（改手臂）
   handHold.update({ time, third: thirdPerson.zoom > 0, show: !inMovie, walking: player.walking }); // ✋ 要喺 updateThirdPerson（擺好右手）之後
@@ -2819,6 +2825,7 @@ if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questli
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
+if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/reset()
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
