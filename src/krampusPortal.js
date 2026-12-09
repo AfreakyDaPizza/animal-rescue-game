@@ -5,7 +5,7 @@
 //     門頂一個 Krampus 頭 + 兩隻好大嘅彎角、尖刺；門入面係暗紅／紫色漩渦（shader）；
 //     兩條鐵鏈打交叉封住道門，中間一把金色大鎖 + 「LOCKED · Coming soon」牌；
 //     地上一圈會轉嘅符文、兩個火盆、飄出嚟嘅火星（Points）；只有 1 盞細 PointLight。
-// 位置：Hub 南面條大路東邊、Safety Zoo 同 Mini Game 傳送門中間嘅空草地，面向西（大路）。
+// 位置：Hub 西南面圍牆邊（繁殖機一行嘅西南、Luck Machine 南面），背脊貼牆，面向 Hub 中心（Issue #38）。
 //
 // 用法（main.js）：const krampusPortal = createKrampusPortal({ scene, popup, play });
 //                  每格：krampusPortal.update(dt, time, camera.position, feetY)
@@ -15,7 +15,11 @@ import * as THREE from 'three';
 import { addPlatform, bakeStatic } from './world.js';
 
 // 門口中心（地面）；rotY = -π/2 → 門面（local +z）向西（world -x）
-export const KRAMPUS_PORTAL = { x: 9.8, z: 38.6, rotY: -Math.PI / 2 };
+// Issue #38（小朋友 2026-12-09：「PUT THE KRAMPUS PORTAL STICK TO THE WALL」）：搬去 Hub 西南面圍牆，背脊貼牆、面向 Hub 中心
+// （圓形 Hub 中心 (0, 24) 半徑 38；角度 144°、離中心 33.8 米 → 後面兩個角啱啱喺牆入面）
+const WALL_A = (144 * Math.PI) / 180;
+const WALL_R = 33.8;
+export const KRAMPUS_PORTAL = { x: WALL_R * Math.cos(WALL_A), z: 24 + WALL_R * Math.sin(WALL_A), rotY: Math.atan2(-Math.cos(WALL_A), -Math.sin(WALL_A)) };
 export const KRAMPUS_PORTAL_LOCKED_TEXT = "🔒 Krampus' Dimension is locked... coming soon!";
 
 const DAIS1 = 0.25; // 第一級台面
@@ -426,14 +430,19 @@ export function createKrampusPortal({ scene, popup, play }) {
   live.add(chain);
 
   // ---------- 碰撞：兩級台（行得上）+ 成道門係一幅牆（過唔到）----------
-  const rect = (hw, hd) => {
-    const [ax, az] = toWorld(-hw, -hd);
-    const [bx, bz] = toWorld(hw, hd);
-    return { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
+  // 道門打斜擺（貼住圓形圍牆）→ 石台只係支持直角長方形，所以將每塊切做一條條 0.6 米嘅窄條，每條包住佢斜咗之後嘅範圍
+  const rects = (hw, hd, step = 0.6) => {
+    const out = [];
+    for (let x0 = -hw; x0 < hw - 1e-6; x0 += step) {
+      const x1 = Math.min(hw, x0 + step);
+      const cs = [toWorld(x0, -hd), toWorld(x1, -hd), toWorld(x0, hd), toWorld(x1, hd)];
+      out.push({ minX: Math.min(...cs.map((c) => c[0])), maxX: Math.max(...cs.map((c) => c[0])), minZ: Math.min(...cs.map((c) => c[1])), maxZ: Math.max(...cs.map((c) => c[1])) });
+    }
+    return out;
   };
-  addPlatform(rect(5.5, 3.1), DAIS1);
-  addPlatform(rect(4.7, 2.1), DAIS2);
-  addPlatform(rect(PILLAR_X + PILLAR_W / 2 + 0.3, 1.15), 14); // 柱 + 漩渦 + 鐵鏈：高到跳唔上
+  for (const r of rects(5.5, 3.1)) addPlatform(r, DAIS1);
+  for (const r of rects(4.7, 2.1)) addPlatform(r, DAIS2);
+  for (const r of rects(PILLAR_X + PILLAR_W / 2 + 0.3, 1.15, 0.4)) addPlatform(r, 14); // 柱 + 漩渦 + 鐵鏈：高到跳唔上
   for (const s of [-1, 1]) {
     const [fx, fz] = toWorld(s * 4.7, 2.45);
     addPlatform({ minX: fx - 0.5, maxX: fx + 0.5, minZ: fz - 0.5, maxZ: fz + 0.5 }, 2.4); // 火盆

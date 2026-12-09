@@ -20,6 +20,7 @@ import { addCollider } from './world.js';
 import { makeSign, makeLabel, THEMES } from './signs.js';
 import { LUCK_MACHINE } from './hubShape.js';
 import { TRAILS, findTrail, trailLuck } from './data/luck.js';
+import { createDnaTrail, updateDnaTrail, hideDnaTrail } from './fancyTrails.js'; // 🧬 Issue #38
 import { setRarityLuck, rarityChances, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 
@@ -199,7 +200,7 @@ function createTrail(scene) {
   stars.frustumCulled = false;
   stars.visible = false;
   scene.add(stars);
-  return { mesh, stars, pts: [], colors: [], id: null };
+  return { mesh, stars, dna: createDnaTrail(scene), pts: [], colors: [], id: null };
 }
 
 function paletteFor(trail) {
@@ -216,6 +217,7 @@ function paletteFor(trail) {
 function updateTrail(T, trail, feet, show, time) {
   if (!trail || !show) {
     T.mesh.visible = T.stars.visible = false;
+    hideDnaTrail(T.dna);
     T.pts.length = 0;
     T.age = [];
     return;
@@ -238,6 +240,8 @@ function updateTrail(T, trail, feet, show, time) {
   const n = T.pts.length;
   T.mesh.visible = n > 2;
   T.stars.visible = n > 2 && !!trail.stars;
+  if (trail.dna) updateDnaTrail(T.dna, trail, T.pts, time); // 🧬 DNA 螺旋（Issue #38）
+  else hideDnaTrail(T.dna);
   if (n <= 2) return;
   const pos = T.mesh.geometry.attributes.position.array;
   const col = T.mesh.geometry.attributes.color.array;
@@ -258,7 +262,7 @@ function updateTrail(T, trail, feet, show, time) {
     const mid = p.y + 0.75 + wave;
     pos.set([p.x, p.y + lo, p.z, p.x, p.y + hi, p.z, p.x - dz * half, mid, p.z + dx * half, p.x + dz * half, mid, p.z - dx * half], i * 12);
     const c = T.paint(t, time);
-    const a = i >= n ? 0 : Math.min(1, (1 - t) * 1.2);
+    const a = (i >= n ? 0 : Math.min(1, (1 - t) * 1.2)) * (trail.dna ? 0.28 : 1); // 🧬 DNA trail：底下條光帶淡啲，螺旋做主角
     col.set([c.r, c.g, c.b, a * 0.7, c.r, c.g, c.b, a, c.r, c.g, c.b, a * 0.8, c.r, c.g, c.b, a * 0.8], i * 16);
     sp.set([p.x + Math.sin(i * 12.9 + time) * 0.25, p.y + 0.4 + ((i * 0.37 + time * 0.5) % 0.8), p.z + Math.cos(i * 7.3 + time) * 0.25], i * 3);
   }
