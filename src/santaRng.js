@@ -19,6 +19,7 @@ import { buildAnimalModel } from './animalModels.js';
 import { rarityInfo, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 import { SANTA_PETS, SANTA_OLD, SANTA_WEIGHT, SANTA_ROLL_COST, SANTA_COST_UP, SANTA_ROLL_SECONDS, SANTA_LUCK_LEVELS } from './data/santaRng.js';
+import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
 
 export { SANTA_RNG }; // 位置喺 hubShape.js（Issue #34：廣場入口北邊）
 const SCALE = 1.6; // 部機放大（Issue #34）
@@ -299,7 +300,10 @@ export function createSantaRng(ctx) {
     const k = HOLO_H / Math.max(sz.y, sz.x * 0.7, sz.z * 0.7, 0.01);
     pet.scale.multiplyScalar(k);
     pet.position.y = -b.min.y * k - (HOLO_H / 2);
-    if (holo) pet.traverse((o) => o.isMesh && (o.material = holoMat));
+    if (holo) {
+      pet.traverse((o) => o.isMesh && (o.material = holoMat));
+      mergeHierarchy(pet, { attrs: ['position', 'normal'] }); // ⚡ Issue #38：全息寵物唔會郁 → 成隻焊埋（300 幾次 draw call → 幾次，樣一樣）
+    }
     wrap.userData.pet = pet;
     wrap.visible = false;
     holoRoot.add(wrap);

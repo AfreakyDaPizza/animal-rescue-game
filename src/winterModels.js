@@ -359,6 +359,12 @@ export function buildSleigh() {
   // 金色小鈴喺韁繩上
   for (let k = 0; k < 6; k++) add(root, sphere(0.07, 8, 6), gold, (k % 2 ? 0.3 : -0.3), 1.25, -2.0 - k * 0.9, false);
 
+  // ⚡ Issue #38：每隻腳／個頭／Santa 隻手入面嘅細件都係跟住個轉軸一齊郁 → 轉軸入面都焊埋（樣一樣，少好多 draw call）
+  for (const d of deer) {
+    for (const l of d.userData.legs) mergeStatic(l);
+    mergeStatic(d.userData.head);
+  }
+  mergeStatic(s.userData.arm);
   for (const d of deer) mergeStatic(d, new Set([...d.userData.legs, d.userData.head]));
   mergeStatic(s, new Set([s.userData.arm]));
   mergeStatic(sleigh, new Set([s]));

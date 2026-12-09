@@ -9,6 +9,7 @@ import { addPlatform, addCollider, bakeStatic, kingdom, KINGDOM_Y, KINGDOM_PET_H
 import { TUNDRA_ON } from './data/balance.js'; // ❄️ Issue #25
 import { buildSkywhaleModel, buildCrystalButterfly, buildRune } from './enchantedModels.js';
 import { buildParkour, inParkourZone } from './kingdomParkour.js'; // 🍄 Issue #18：跳菇上浮島 → 👼 Isotope Angel
+import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
 import { forestFloor, forestPaths, glowStream, forestTree, grassTuft, glowFlower, rockBase, pulseMats, castleWalls, royalCarpet, flowerBed, hedgeRing, crownStatue, bannerPole } from './enchantedArt.js'; // 🌳 Issue #19：魔法森林新美術
 
 export const kingdomView = { group: null, reveal: false }; // reveal：開門動畫俾人睇住先
@@ -228,6 +229,7 @@ export function enchanted(staticRoot, rect, rand, live) {
     add(g, new THREE.CylinderGeometry(4.1 * s, 4.1 * s, 0.8 * s, 7), mat(0x7e57c2), 0, 0.4 * s, 0);
     if (i % 2) strangeTree(g, 0, 0, 0.8 * s, rand);
     else crystalTree(g, 0, 0, 0.8 * s, rand);
+    mergeHierarchy(g); // ⚡ Issue #38：成個島一齊郁、入面唔郁 → 按物料焊埋（樣一樣，draw call 少好多）
     const y = 18 + rand() * 26;
     let x = (rand() * 2 - 1) * (half - 8);
     const z = rect.minZ + 10 + rand() * (d - 20);

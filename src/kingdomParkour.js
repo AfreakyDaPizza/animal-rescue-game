@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import { platforms, isWalkable, KINGDOM_Y } from './world.js';
+import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
 import { GRAVITY, moveOpts, walkSpeed, updatePlayer } from './player.js';
 import { boostMult } from './boosts.js';
 import { addSounds } from './sound.js';
@@ -258,6 +259,7 @@ export function buildParkour(view, deco) {
   // 浮島（企得上去）
   PARKOUR_ISLANDS.forEach((isl, i) => {
     const b = buildIsland(isl, i, deco);
+    if (!b.last) mergeHierarchy(b.g); // ⚡ Issue #38：浮島唔郁 → 按物料焊埋（牌照留低）
     b.g.position.set(isl.x, isl.h, isl.z);
     view.add(b.g);
     if (b.last) Object.assign(b, buildFinal(b.g));

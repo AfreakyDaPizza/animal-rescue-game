@@ -148,6 +148,7 @@ import { createTameStalls } from './tameStalls.js'; // 🤠 Catch & Tame 區：3
 import { showLoading, loading, startBoot, finishBoot } from './loading.js'; // ⏳ 載入畫面（Issue #8）
 import { createWeapons } from './weapons.js'; // 🔫 魔法武器（Issue #11，之後 Endless Tower 都用）
 import { createReaper } from './reaperBoss.js'; // 🐉 Pumpkin Reaper Dragon（Issue #11）
+import { skipHiddenMatrices, createAreaCull, createFlatSinglePass } from './areaCull.js'; // ⚡ Issue #38：唔改樣，淨係唔做睇唔到嘅工夫
 
 startBoot(); // 第一次開網頁嘅載入畫面：JS 載完 → 換真動物知識；起好第一格畫面就淡出
 
@@ -162,6 +163,9 @@ renderer.toneMappingExposure = 1.1;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
+skipHiddenMatrices(scene); // ⚡ Issue #38：收埋咗嘅嘢唔使每格計位置
+const areaCull = createAreaCull(scene); // ⚡ Issue #38：太遠／喺畫面外好遠嘅嘢唔畫（樣子唔變）
+const flatSinglePass = createFlatSinglePass(scene); // ⚡ Issue #38：平面嘅半透明雙面物料一次過畫（樣子唔變）
 scene.background = new THREE.Color(0x87ceeb); // 天空藍
 scene.fog = new THREE.Fog(0xcfeaff, 70, 220); // 遠處慢慢變淡
 
@@ -373,23 +377,13 @@ function perfCull(dt, cams) {
       c.updateProjectionMatrix();
     }
   }
-  // 3) 低畫質：成組都喺 DETAIL_DIST 米外嘅嘢收埋（layers，唔郁 visible）；🔬 實驗室入面嘅細節（labLive）離遠就收
+  // 3) 低畫質：成組都喺 DETAIL_DIST 米外嘅嘢唔畫 → Issue #38 搬咗去 areaCull（每格畫之前收、畫完擺返；唔使每 1.5 秒成個場景 traverse 一次）
+  //    🔬 實驗室入面嘅細節（labLive）離遠就收
+  areaCull.detailDist = low ? DETAIL_DIST : Infinity;
   perfDetailT -= 0.5;
   if (perfDetailT <= 0) {
     perfDetailT = 1.5;
     const pos = camera.position;
-    for (const c of scene.children) {
-      if (c.isLight || c.isCamera || (c.isMesh && c.frustumCulled === false)) continue;
-      let off = false;
-      if (low) {
-        _perfBox.setFromObject(c);
-        if (!_perfBox.isEmpty()) {
-          _perfBox.getBoundingSphere(_perfS);
-          off = _perfS.center.distanceTo(pos) - _perfS.radius > DETAIL_DIST;
-        }
-      }
-      if (off !== perfDetailOff.has(c)) setDetail(c, !off);
-    }
     const labLive = lab.building?.children[0];
     if (labLive) {
       const off = low && !!lab.building.visible && Math.hypot(pos.x - LAB_CENTER.x, pos.z - LAB_CENTER.z) > 45;
@@ -415,8 +409,6 @@ function perfCull(dt, cams) {
   near.forEach(([, l], i) => l.layers.set(low && i >= 2 ? 31 : 0));
 }
 const _perfV = new THREE.Vector3();
-const _perfBox = new THREE.Box3();
-const _perfS = new THREE.Sphere();
 const DETAIL_DIST = 110; // 低畫質：幾遠以外嘅嘢唔畫
 const LAB_CENTER = { x: (LAB.minX + LAB.maxX) / 2, z: (LAB.minZ + LAB.maxZ) / 2 };
 const perfDetailOff = new Set();
@@ -2720,10 +2712,14 @@ renderer.setAnimationLoop((timestamp) => {
 
   const quake = inMovie ? null : meteorShake(meteor) || reaper.shake() || tower.shake(); // ☄️ 隕石撞落地／🐉 Boss 爆地板：震下畫面
   if (quake) viewCam.position.add(quake);
+  // ⚡ Issue #38：畫之前暫時收埋點都睇唔到嘅嘢（太遠／完全喺霧入面），畫完即刻擺返（src/areaCull.js）
+  if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(quality.bloom ? renderPass.camera : plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quality.bloom) composer.render();
   else if (bunker.active) renderer.render(bunker.scene, bunker.view); // ❄️
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
   else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
+  areaCull.end();
+  flatSinglePass();
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
   perfCull(dt, [camera, thirdPerson.view]); // ⚡ Issue #29：低畫質縮短可視距離 + 遠處燈唔計
@@ -2817,6 +2813,7 @@ function giveTame() {
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
+if (import.meta.env.DEV) window.game.areaCull = areaCull; // ⚡ game.areaCull.stats、.debug()、.enabled = false（比較）
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
 if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });

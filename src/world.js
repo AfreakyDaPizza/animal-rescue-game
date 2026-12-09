@@ -511,17 +511,13 @@ function addGate(scene) {
   const g = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({ color: 0x455a64, metalness: 0.7, roughness: 0.4 });
   const width = STEM.maxX - STEM.minX;
-  for (let x = STEM.minX + 0.5; x <= STEM.maxX - 0.5; x += 0.8) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.15, 6, 0.15), metal);
-    bar.position.set(x, 3, 0);
-    bar.castShadow = true;
-    g.add(bar);
-  }
-  for (const y of [1.2, 3.5, 5.8]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.25, 0.2), metal);
-    beam.position.set(0, y, 0);
-    g.add(beam);
-  }
+  // ⚡ Issue #38：65 條鐵枝 + 3 條橫樑以前係 68 件（連影 ≈ 250 次 draw call，日頭收埋喺地底都照畫）→ 焊埋做 2 件，樣一樣
+  const bars = [];
+  for (let x = STEM.minX + 0.5; x <= STEM.maxX - 0.5; x += 0.8) bars.push(new THREE.BoxGeometry(0.15, 6, 0.15).translate(x, 3, 0));
+  const barMesh = new THREE.Mesh(mergeGeometries(bars), metal);
+  barMesh.castShadow = true;
+  g.add(barMesh);
+  g.add(new THREE.Mesh(mergeGeometries([1.2, 3.5, 5.8].map((y) => new THREE.BoxGeometry(width, 0.25, 0.2).translate(0, y, 0))), metal));
   const sign = makeSign([{ text: 'CLOSED AT NIGHT', size: 0.36 }, { text: 'Come back in the morning!', size: 0.24 }], 6, 1.6, THEMES.dark);
   sign.position.set(0, 2.4, 0.15);
   g.add(sign);
