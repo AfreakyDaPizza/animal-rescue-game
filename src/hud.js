@@ -65,7 +65,7 @@ function updateEventBanner() {
     el.innerHTML = `<b>${s.ev.emoji} ${s.ev.name}! · ${formatTime(s.left)}</b><br>${s.ev.desc}`;
   } else {
     el.className = 'hud-box';
-    el.textContent = `🎉 Next event in ${formatTime(s.next)}${s.nextAt ? ` (at ${s.nextAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})` : ''}`;
+    el.textContent = `🎉 Next event in ${formatTime(s.next)}${s.nextAt ? ` (at ${s.nextAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })})` : ''}`;
   }
 }
 

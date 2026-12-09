@@ -23,7 +23,7 @@ export function jollyStatus(now = Date.now(), force = false) {
   if (min >= JOLLY_FROM) nextD.setHours(nextD.getHours() + 1);
   return { open, left, next: nextD.getTime(), key: `${d.getHours()}` };
 }
-const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); // 英文時間（Issue #38）
 
 export function createJollyTrain({ winter, bunker, announce, play }) {
   const J = { force: false };

@@ -310,7 +310,7 @@ export function createPhantomExpress({ scene, teleport, showLoading, popup, anno
       const mins = new Date(now + (st.boarding ? 0 : st.next));
       timetable.draw(st.boarding ? THEMES.green : THEMES.purple, st.boarding
         ? [{ text: '🚂 PHANTOM EXPRESS', size: 0.3 }, { text: 'BOARDING NOW!', size: 0.26 }, { text: `Leaves in ${fmt(st.left)}`, size: 0.24 }]
-        : [{ text: '🚂 PHANTOM EXPRESS', size: 0.3 }, { text: `Next train in ${fmt(st.next)}`, size: 0.24 }, { text: `Arrives at ${mins.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · stays 30 min`, size: 0.16 }]);
+        : [{ text: '🚂 PHANTOM EXPRESS', size: 0.3 }, { text: `Next train in ${fmt(st.next)}`, size: 0.24 }, { text: `Arrives at ${mins.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · stays 30 min`, size: 0.16 }]);
     }
     // HUD 倒數
     const panelOpen = !document.getElementById('panel').hidden;

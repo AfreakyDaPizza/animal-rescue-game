@@ -53,7 +53,7 @@ export const dayCycle = (dn) => Math.floor((Date.now() + dn.offset) / (CYCLE * 1
 export function nextNightClock(dn) {
   const now = Date.now() + dn.offset;
   const next = Math.ceil(now / (CYCLE * 1000)) * CYCLE * 1000;
-  return new Date(next).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return new Date(next).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
 // blend：0 = 白天，1 = 夜晚

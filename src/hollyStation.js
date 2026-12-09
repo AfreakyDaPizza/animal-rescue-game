@@ -367,9 +367,13 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {})
   }
 
   // ================= 🎟️ 售票亭（月台石級前面）=================
+  // Issue #38 小朋友：「bro why is this here ?」→ 售票亭同 DEPARTURES 牌以前寫死咗 Holly Train 站嘅位，
+  // Jolly Train 借用呢個車站時佢哋留咗喺 Christmas Hall 門口；而家跟住車站（S）移
+  const offX = S.platformX - HOLLY_STATION.platformX;
+  const offZ = S.boardZ - HOLLY_STATION.boardZ;
   {
-    const bx = 25.0;
-    const bz = 27.0; // 上車石級前面（西北）
+    const bx = 25.0 + offX;
+    const bz = 27.0 + offZ; // 上車石級前面（西北）
     const g = new THREE.Group();
     g.position.set(bx, 0, bz);
     root.add(g);
@@ -396,8 +400,8 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {})
 
   // ================= 📋 DEPARTURES 告示板（向西北：由 Hub 中間行過嚟就見到）=================
   const board = departuresBoard(DEST, 3.8, 2.4);
-  const bx = 25.4;
-  const bz = 20.6;
+  const bx = 25.4 + offX;
+  const bz = 20.6 + offZ;
   const boardG = new THREE.Group();
   boardG.position.set(bx, 0, bz);
   boardG.rotation.y = -PI / 2 - 0.45;
@@ -496,7 +500,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {})
   const LEAVE = 3.8;
   const DIST = 32;
   const chimneyWorld = new THREE.Vector3();
-  const fmtClock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const fmtClock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); // 遊戲字一律英文（Issue #38：以前跟電腦語言出「下午7:26」）
   const station = {
     train,
     boardSpot: { x: S.platformX, z: S.boardZ },

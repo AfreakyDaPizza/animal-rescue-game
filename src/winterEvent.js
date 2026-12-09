@@ -441,7 +441,7 @@ function buyShop(it, { play, popup, announce }) {
 const localMs = (now) => now - new Date(now).getTimezoneOffset() * 60000;
 const PARADE_MS = PARADE_EVERY_MINUTES * 60000;
 const HOUR = 3600000;
-const clockText = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clockText = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const mmss = (sec) => {
   const s = Math.max(0, Math.ceil(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
