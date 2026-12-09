@@ -30,6 +30,7 @@ import { TUNDRA_MODELS } from './tundraPets.js'; // ❄️ Biome 8 Winter Tundra
 import { AA_MODELS } from './aaPets.js';
 import { SANTA_MODELS } from './santaPets.js'; // 🎰 Issue #33 // 📢 Admin Abuse 寵物（Issue #31）
 import { DIVE_MODELS } from './dimension/dive/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
+import { BOUNTY_MODELS } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Krampus' Dimension Gunner 嘅店 Bounty Experiments
 import { FUSION_MODELS } from './xenoarchRex.js'; // 🧬 Fusion Altar：Xenoarch Rex（Issue #25）
 const ENCHANTED_MODELS = {
   'Royal Skywhale': buildSkywhaleModel,
@@ -940,7 +941,7 @@ const MODELS = {
 };
 
 export function buildAnimalModel(animal) {
-  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || ANIMALS_30[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || TRACK_MODELS[animal.name] || FUSION_MODELS[animal.name] || AA_MODELS[animal.name] || SANTA_MODELS[animal.name] || YETI_MODELS[animal.name] || MINI_GAME_MODELS[animal.name] || DIVE_MODELS[animal.name] || MODELS[animal.name] || fallback)();
+  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || ANIMALS_30[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || TRACK_MODELS[animal.name] || FUSION_MODELS[animal.name] || AA_MODELS[animal.name] || SANTA_MODELS[animal.name] || YETI_MODELS[animal.name] || MINI_GAME_MODELS[animal.name] || DIVE_MODELS[animal.name] || BOUNTY_MODELS[animal.name] || MODELS[animal.name] || fallback)();
   g.userData.height *= g.scale.y;
   g.userData.move ??= 'walk';
   g.userData.animalName = animal.name; // 👻 Spectral 分身形狀 cache 用

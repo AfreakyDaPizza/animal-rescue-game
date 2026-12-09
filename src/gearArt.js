@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { gearInfo } from './data/gears.js';
 import { mutationInfo } from './data/animals.js';
+import { GUNNER_GEAR_STYLES, GUNNER_GEAR_MOTIFS } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 Gunner 嘅店：📜 Wanted Shard、🔨 Plasma Hammer、🧪 #102 蛋
 
 // body：[亮, 中, 暗]；glow：外光；accent：圖案顏色
 const STYLES = {
@@ -37,6 +38,7 @@ const STYLES = {
   present: { body: ['#ffcdd2', '#ff1744', '#7f0000'], glow: '#ff5252', accent: '#ffd54f', motif: 'gift' }, // 🎁 Present Shard（Issue #25）
   tundra: { body: ['#ffffff', '#9fd3f0', '#3d6e8f'], glow: '#e1f5fe', accent: '#ffffff', motif: 'snowcap' }, // 🏔️ Tundra Shard（Issue #25 Seasonal Shop）
   frozen: { body: ['#e1f5fe', '#29b6f6', '#01579b'], glow: '#4fc3f7', accent: '#e1f5fe', motif: 'ice', alpha: 0.85 }, // 🧊 Frozen Shard（Issue #25 Seasonal Shop）
+  ...GUNNER_GEAR_STYLES, // 💥 Issue #38：樣喺 src/dimension/bunkerHunt/rewardModels.js（model = 手上自己個 3D）
 };
 
 // 呢個 Gear 用邊個樣（冇 = null → 用 emoji）
@@ -970,6 +972,8 @@ MOTIFS.leash = {
   },
 };
 
+Object.assign(MOTIFS, GUNNER_GEAR_MOTIFS); // 💥 Issue #38 Gunner 嘅店
+
 // 光環（橢圓）：from–to 角度（後半 / 前半分開畫，似圍住水晶）
 function ring(c, st, from, to) {
   c.save();
@@ -1048,6 +1052,7 @@ function glowMaterial(color, emissive, intensity, opacity = 1) {
 export function buildShardModel(type) {
   const st = styleOf(type);
   if (!st) return null;
+  if (st.model) return st.model(); // 💥 Issue #38：🔨 Plasma Hammer／🧪 #102 蛋有自己嘅 3D
   if (st.motif === 'leash') return buildLeashModel();
   const g = new THREE.Group();
   const spin = new THREE.Group();

@@ -87,6 +87,24 @@ export const GEARS = {
     mutate: () => null,
     canUse: () => false,
   },
+  // 💥 Issue #38 🔫 Gunner 嘅店（Krampus' Dimension；價錢 data/gunnerShop.js，樣 src/dimension/bunkerHunt/rewardModels.js）
+  // 🧪 Experiment #102 Egg：寶箱流程開（chests.js CHEST_TYPES.experiment102Egg）→ 孵出 🧪 Experiment #102（Mythic 冰龍長毛象）
+  experiment102Egg: {
+    name: 'Experiment #102 Egg', emoji: '🧪', color: '#4fc3f7', rarity: 'Mythic', chest: true, art: 'egg102',
+    desc: () => 'Put it in your hotbar and click to open it! It hatches 🧪 Experiment #102, a MYTHIC Ice Dragon Mammoth!',
+    where: "Buy it in 🔫 Gunner's Shop (Krampus' Dimension)",
+    mutate: () => null,
+    canUse: () => false,
+  },
+  // 🔨 Plasma Hammer：唔會用完（tool）；拎喺手，喺生態區行近野生動物撳 E → 一鎚打飛佢返 Hub（= 救援）
+  //    TODO（main.js，同 🪢 Leash 一樣接）：rewardModels.js 嘅 createPlasmaFling 做飛行動畫，落地叫 rescue 完成
+  plasmaHammer: {
+    name: 'Plasma Hammer', emoji: '🔨', color: '#b388ff', rarity: 'Legendary', art: 'plasmaHammer', tool: true,
+    desc: () => 'Hold it and press E next to an animal in a biome: SMASH! It flies all the way back to your Hub!',
+    where: "Buy it in 🔫 Gunner's Shop (Krampus' Dimension)",
+    mutate: () => null,
+    canUse: () => false,
+  },
 };
 export const isChestGear = (type) => !!GEARS[type]?.chest;
 export const isToolGear = (type) => !!GEARS[type]?.tool; // 🪢 Leash：拎喺手用，唔會用完
@@ -96,8 +114,8 @@ export const isToolGear = (type) => !!GEARS[type]?.tool; // 🪢 Leash：拎喺�
 // 點解每個變異一個 type（唔係一個 type + mutation 欄）：state.gears 仍然係 { type }，背包疊埋、快捷欄 key 'gear:<type>' 全部照用，唔使改舊存檔
 // ☄️ meteoric 同 🌌 astral 已經有 meteoricShard／astralReroll（mutation 欄），唔再整多一粒
 // 將來 MUTATIONS 加新變異 → 自動有新 Shard（樣用變異顏色，想要專屬樣喺 gearArt.js STYLES 加）
-const SHARD_RARITY = { fire: 'Epic', eclipse: 'Legendary', spectral: 'Epic', phantom: 'Legendary', demonic: 'Mythic', time: 'Mythic', tame: 'Legendary', alien: 'Mythic', present: 'Legendary', tundra: 'Legendary', frozen: 'Mythic' };
-const SHARD_WHERE = { demonic: 'Win it in the 🧙 Witch Tower', time: 'Falls from the sky every few minutes - walk over it!', tame: "Buy it at ⭐ Special's Stall (🤠 Tame Tokens)", alien: 'Pets from the 🛸 Alien Mothership machine have a 50% chance to be ALIEN', present: 'Find it in a 🎅 Santa Parade present or the 🎄 Christmas Calendar', tundra: 'Buy it in the ❄️ Seasonal Shop (100 🌸)', frozen: 'Buy it in the ❄️ Seasonal Shop (150 🌸)' }; // 😈 Demonic Shard（Issue #11）；⏳ Time Shard（src/timeShard.js）
+const SHARD_RARITY = { fire: 'Epic', eclipse: 'Legendary', spectral: 'Epic', phantom: 'Legendary', demonic: 'Mythic', time: 'Mythic', tame: 'Legendary', alien: 'Mythic', present: 'Legendary', tundra: 'Legendary', frozen: 'Mythic', wanted: 'Mythic' };
+const SHARD_WHERE = { demonic: 'Win it in the 🧙 Witch Tower', time: 'Falls from the sky every few minutes - walk over it!', tame: "Buy it at ⭐ Special's Stall (🤠 Tame Tokens)", alien: 'Pets from the 🛸 Alien Mothership machine have a 50% chance to be ALIEN', present: 'Find it in a 🎅 Santa Parade present or the 🎄 Christmas Calendar', tundra: 'Buy it in the ❄️ Seasonal Shop (100 🌸)', frozen: 'Buy it in the ❄️ Seasonal Shop (150 🌸)', wanted: "Buy it in 🔫 Gunner's Shop with 🎯 Bounty Points (Krampus' Dimension)" }; // 😈 Demonic Shard（Issue #11）；⏳ Time Shard（src/timeShard.js）
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 for (const m of MUTATIONS) {
   if (Object.values(GEARS).some((g) => g.mutation === m)) continue;

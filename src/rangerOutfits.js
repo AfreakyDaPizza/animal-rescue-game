@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from './rangerTextures.js';
+import { bountyOutfits } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 Gunner 嘅店：🤠 Bounty Ranger、🤖 Core Bot Ranger
 
 const PI = Math.PI;
 const SKIN = 0xf5c99b;
@@ -2100,6 +2101,9 @@ OUTFITS.frostfallChampion = {
     particles(k, { n: 14, colors: [0x84ffff, 0xd1b3ff, 0xffffff], mode: 'spark', speed: 0.5, size: 0.08, c: [0, 1.2, 0], r: [0.7, 1.0, 0.5] });
   },
 };
+
+// 💥 Issue #38 🔫 Gunner 嘅店：🤠 Bounty Ranger、🤖 Core Bot Ranger（樣喺 src/dimension/bunkerHunt/rewardModels.js，用呢度嘅工具砌）
+Object.assign(OUTFITS, bountyOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt, gloves, boots, cape, particles, hair, SKIN }));
 
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
 function genericOutfit(skin) {

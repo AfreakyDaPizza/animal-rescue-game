@@ -31,6 +31,7 @@ import { rollDemonicChest, DEMONIC_CHEST_DROPS } from './data/demonic.js';
 import { seasonEvent } from './seasonXp.js';
 import { buildRoyalChest } from './winterPets.js'; // 👑 Royal Chest（Issue #25）
 import { rollRoyalChest, ROYAL_CHEST_DROPS } from './data/winter.js';
+import { buildExperiment102Egg, rollExperiment102Egg } from './dimension/bunkerHunt/rewardModels.js'; // 🧪 Issue #38 Gunner 嘅店
 import { makeLabel } from './signs.js';
 import { candyCorn } from './echoPetModels.js';
 import { play } from './sound.js';
@@ -74,6 +75,11 @@ export const CHEST_TYPES = {
   royalChest: {
     name: 'Royal Chest', build: buildRoyalChest, glow: 0xffd54f, label: '👑', debris: 0x4a148c, where: 'Santa Parade presents and the 🎄 Christmas Calendar',
     roll: (forced) => (forced ? { ...ROYAL_CHEST_DROPS.find((x) => x.name === forced) } : rollRoyalChest()),
+  },
+  // 🧪 Experiment #102 Egg（Issue #38 🔫 Gunner 嘅店）：一定孵出 Experiment #102（Mythic 冰龍長毛象）
+  experiment102Egg: {
+    name: 'Experiment #102 Egg', build: buildExperiment102Egg, glow: 0x18ffff, label: '🧪', debris: 0xb3e5fc, where: "🔫 Gunner's Shop",
+    roll: () => rollExperiment102Egg(),
   },
 };
 

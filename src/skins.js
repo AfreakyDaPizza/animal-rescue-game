@@ -39,6 +39,9 @@ export const RANGER_SKINS = [
   // 🏆 Issue #25 Season Pass tier 30 大獎（season: true，唔賣）：冰晶盔甲 + 冰刺皇冠 + 北極光披風（rangerOutfits.js OUTFITS.frostfallChampion）
   { id: 'frostfallChampion', name: 'Frostfall Champion', cost: 0, season: true, where: '🎫 Season Pass Tier 30', shirt: 0x1e4f8f, pants: 0x163a6e, skin: 0xf2d3b8, hat: 0xe3f2fd, shoes: 0xb3e5fc, metal: true },
   { id: 'elfRanger', name: 'Elf Ranger', cost: 0, winter: true, where: '🚂 Holly Train Mini Shop', shirt: 0x2e9e44, pants: 0xd32f2f, skin: 0xf5c99b, hat: 0x2e9e44, shoes: 0xc62828 },
+  // 💥 Issue #38 🔫 Gunner 嘅店（Krampus' Dimension；價錢 data/gunnerShop.js）：season: true = Skin Shop 唔賣、要攞咗先著得（where 顯示喺邊度買）；樣喺 rewardModels.js bountyOutfits
+  { id: 'bountyRanger', name: 'Bounty Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (🎯 Bounty)", shirt: 0x5a3a22, pants: 0x3e4a5c, skin: 0xf5c99b, hat: 0x2b2420, shoes: 0x3e2716 },
+  { id: 'coreBotRanger', name: 'Core Bot Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (⚡ Cores)", shirt: 0x1f2a36, pants: 0x455a64, skin: 0x90a4ae, hat: 0xb0bec5, shoes: 0x263238, metal: true },
 ];
 
 export const PET_SKINS = [

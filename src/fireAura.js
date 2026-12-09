@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { unmergeWithin } from './animalMerge.js'; // ⚡ Issue #38
+import { buildWantedAura } from './dimension/bunkerHunt/rewardModels.js'; // 📜 Issue #38 Gunner 嘅店：WANTED 變異
 
 const TAU = Math.PI * 2;
 const fract = (x) => x - Math.floor(x);
@@ -1995,6 +1996,9 @@ function setHidden(e, hide) {
 // ＋ 變暗（dark：Eclipse／Demonic 黑化）＋ 星星（stars：Astral 身上有閃閃星空）＋ 閃動（flicker：Spectral／Phantom 鬼咁閃）
 // 做法：將寵物每件零件嘅物料換做一份「加咗 shader」嘅副本（共用 cache，唔會加 draw call、唔加燈）；
 // 原本物料記喺 mesh.userData.mutOrig，Hide Mutations 會換返原本。疊咗幾種變異：顏色會輪住轉。
+// 📜 WANTED（Issue #38 🔫 Gunner 嘅店 Wanted Shard）：頭頂 WANTED 海報 + 轉緊嘅警長星 + 地上金繩圈（樣喺 rewardModels.js）
+BUILD.wanted = (e) => buildWantedAura(e, { cloud, flush, cnt, pal, popIn });
+
 const SKIN = {
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.5, pow: 2.6 },
@@ -2010,6 +2014,7 @@ const SKIN = {
   cosmic: { color: 0x7c4dff, rim: 2.0, tint: 0.22, dark: 0.15, pow: 1.6, stars: 1.0 }, // 🌌 Issue #31
   aurora: { color: 0x64ffda, rim: 2.1, tint: 0.2, pow: 1.6, stars: 0.6 }, // 🌠 Issue #33
   godfall: { color: 0xffc940, rim: 2.2, tint: 0.2, pow: 1.5, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
+  wanted: { color: 0xffb300, rim: 1.8, tint: 0.12, pow: 1.8, stars: 0.3 }, // 📜 Issue #38：金色警長邊
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }
