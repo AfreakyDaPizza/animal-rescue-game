@@ -712,7 +712,7 @@ src/data/questions.js ← 野生動物問題
 - ✨ 3 條新 Trail（`src/data/luck.js`）：Moonbloom 5T（Luck ×22）、Godfall 7.5T（×25）、Titan Peaks 15T（×30）；Luck 數係我揀。
 
 ## Issue #38（2026-12-09）第 2、7、11 項（其餘項目由另一個 session 做）
-- 🔒 Krampus' Dimension 傳送門：先搬去西南牆，之後小朋友 10:34 話「next to the minigame」→ 而家喺東南牆、Mini Game 傳送門隔籬（`WALL_A` 53°／`WALL_R` 33.8，約 (20.3, 51.0)），背脊貼牆、面向 Hub 中心；斜擺所以石台切做 0.6 米窄條（`rects`）。
+- 🔒 Krampus' Dimension 傳送門：先搬去西南牆，之後小朋友 10:34 話「next to the minigame」→ 東南牆 Mini Game 隔籬（53°）→ 10:51「NOT that close」→ 而家喺南門大路西邊、同 Mini Game 隔住條路約 20 米（`WALL_A` 106°／`WALL_R` 33.8，約 (-9.3, 56.5)；東邊再遠會撞 1 月返嚟嘅 Catch & Tame 圍欄 z = 45），背脊貼牆、面向 Hub 中心；斜擺所以石台切做 0.6 米窄條（`rects`）。
 - 🧬 新 Trail 變 DNA 螺旋（`src/fancyTrails.js`，`luck.js` 每條有 `dna: { a, b, rung, fx, radius, twist, spin }`）：兩條轉緊嘅發光珠 + 梯級；Moonbloom 飄花瓣、Godfall 金光環、Titan Peaks 石碎。底下原本條光帶淡咗（×0.28）。
 - 📸 新 Krampus 相放咗喺 `docs/pics/`（Issue 留言用 raw 連結）。
 
