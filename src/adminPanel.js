@@ -14,6 +14,7 @@ import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.j
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
+import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
 import { RARITIES, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES } from './data/biomeList.js';
@@ -300,7 +301,7 @@ function trailsSection() {
 }
 
 // ---------- 🐾 Pets ----------
-const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS];
+const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS, ...DIVE_PETS];
 const findRarity = () => allPets().find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
@@ -314,6 +315,7 @@ const GROUPS = [
   ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
   ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
   ['fusion', '🧬 Fusion', () => FUSION_ALTAR_PETS], // 🧬 Issue #25：Fusion Altar（Xenoarch Rex）
+  ['dive', '🌊 Dive', () => DIVE_PETS], // 🌊 Krampus' Dimension 潛水寵物
   ['tame', '🤠 Catch & Tame', () => [...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]], // Issue #14（2026-11-07）
   ['kingdom', '👼 Kingdom', () => KINGDOM_PETS], // Issue #18：跳菇 Parkour 獎品
   ['fuse', '🧪 Fuse', () => FUSE_PETS],

@@ -7,6 +7,7 @@ import { state } from './state.js';
 import { short } from './format.js';
 import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
+import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY, GODFALL_MONEY } from './data/balance.js';
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
@@ -56,6 +57,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '🎫', title: 'Season Pass', list: SEASON_PETS.filter((a) => a.from === 'pass'), how: 'Reach the right tier in the ❄️ Season Pass: Snowball Seal (8), Frost Lynx (15), Yeti Cub (22) and the GRAND prize Frostfall Phoenix (30)!', color: '#b388ff' },
   { icon: '❄️', title: 'Seasonal Shop', list: SEASON_PETS.filter((a) => a.from !== 'pass'), how: 'Buy them in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals!', color: '#80d8ff' },
   { icon: '👑', title: 'Royal Chest', list: ROYAL_PETS, how: 'Open a 👑 Royal Chest from your hotbar! (Santa Parade presents, the Christmas Calendar, the Holly Train)', color: '#ffd54f' },
+  { icon: '🌊', title: 'Dive', list: DIVE_PETS, how: "Dive into the icy Christmas ocean in 😈 Krampus' Dimension with 🤿 Rud and find them! The first one is 🐟 Fisch - the deepest is the 🐉 Abyssal Icejaw!", color: '#4fc3f7', locked: 'Not found yet' },
   { icon: '👼', title: 'Kingdom Parkour', list: KINGDOM_PETS, how: 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!', color: '#fff176' },
   ...[['savanna', '🦒', 'Savanna'], ['desert', '🐪', 'Desert'], ['taiga', '🌲', 'Taiga']].map(([map, icon, title]) => ({ icon, title, list: TAME_ANIMALS.filter((a) => a.map === map), how: 'Go through the Catch & Tame portal, lasso wild animals and tame them with your flute!', color: '#a1887f', locked: 'Not tamed yet', group: '🤠 Catch & Tame' })),
 ];

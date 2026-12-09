@@ -721,3 +721,8 @@ src/data/questions.js ← 野生動物問題
 - 📺 跑步機片：Lv20 多 10 條（`TITAN_VIDEOS` 高山動物）、Lv21 再多 10 條（`STARFALL_VIDEOS` 夜空／夜行動物）；`videosFor(level)` 喺 `src/videos.js`，`createVideoScreen(w, h, list)`。
 - 🏃 Frozen Treadmill skin（Seasonal Shop）拎走：唔再賣、買咗都唔再生效（`setFrozenTraining` 永遠 off、My Stats 開關收埋）。冇退 🌸。
 - 😈 Issue #38 留言（10:34）「make the krampus dont have legs like the krampus from the first photo」：Krampus 冇咗腳，長袍下面變一條向後拖嘅紅白拐杖糖「鬼尾」（7 節，會擺），成隻飄高 0.75 米上下浮（`krampusModel.js` `r.tailSegs`；Bunker `FAM.krampus` 加 `float: true`）。相：`docs/pics/krampus-38-no-legs.png`。
+
+## Issue #38：😈 Krampus' Dimension Part 2 準備（潛水寵物 + Rud 模型，2026-12-09）
+- 成個 Dimension 由另一個 session（animal-rescue-game-1e）做（`src/dimension/`）；呢度先整獨立嘅模型同數值，玩法之後接。
+- 🌊 12 隻潛水寵物（`src/dimension/dive/divePets.js` 模型 `DIVE_MODELS`、`src/data/divePets.js` 數值 `DIVE_PETS`／`DIVE_PET_MONEY`，`biome: 10`、`dive: true`）：🐟 Fisch、🦐 Candy Cane Shrimp（Common $2–4M）；🪼 Jingle Jellyfish、🦀 Gingerbread Crab、🦭 Elf Seal Pup（Rare $5–9M）；🐡 Ornament Pufferfish、❄️ Snowflake Seahorse（Epic $12–20M）；🐢 Present Turtle、🐙 Wreath Octopus（Legendary $30–50M）；🐋 Frosty Narwhal Calf、🌠 Aurora Manta（Mythic $90–140M）；🐉 Abyssal Icejaw（Eternal $1.2–1.6B，參考小朋友張圖嘅原創方塊冰晶龍鰻）。Index「🌊 Dive」組、控制面板 Pets「🌊 Dive」組。未有地方攞到（等潛水玩法）。
+- 🤿 Rud（`src/dimension/dive/rud.js` `buildRud()`）：橙紅潛水衣、額頭潛水鏡、呼吸管、蛙鞋、氣樽、聖誕帽、白鬍鬚、網。

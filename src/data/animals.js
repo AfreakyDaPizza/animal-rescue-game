@@ -23,6 +23,8 @@ import { SANTA_PETS } from './santaRng.js'; // 🎰 Santa RNG Machine 新聖誕�
 export { SEASON_PETS, LUMINOUS_CTHULHU };
 import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
 export { FUSION_ALTAR_PETS, XENOARCH_REX };
+import { DIVE_PETS, DIVE_PET_MONEY } from './divePets.js'; // 🌊 Krampus' Dimension 潛水寵物（Part 2）
+export { DIVE_PETS };
 
 // 🤠 Catch & Tame 寵物（Issue #16）：淨係 ⭐ Special's Stall 用 🤠 Tame Tokens 買到（唔喺生態區、蛋、寶箱出）
 // 模型喺 src/luminousDragon.js；$/秒 = 你「最勁嗰隻其他寵物」嘅 LUMINOUS_DRAGON_BEST_MULT 倍（見下面 fixedMoney）
@@ -230,7 +232,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name) || DIVE_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
@@ -313,6 +315,12 @@ function fixedMoney(item) {
   // 💪 Penguin Chick／Arctic Fox Kit（小朋友 2026-11-30「OP」）：每隻第一次計就抽一個固定 $/秒，存喺 item.money
   if (OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name] || MINI_PET_MONEY[item.name]) {
     const [lo, hi] = OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name] || MINI_PET_MONEY[item.name];
+    item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
+    return item.money;
+  }
+  // 🌊 潛水寵物：每隻第一次計就抽一個固定 $/秒（data/divePets.js 嘅 DIVE_PET_MONEY）
+  if (DIVE_PET_MONEY[item.name]) {
+    const [lo, hi] = DIVE_PET_MONEY[item.name];
     item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
     return item.money;
   }
