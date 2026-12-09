@@ -447,11 +447,17 @@ export function buildWildMap(scene, { mobile = false } = {}) {
       g.push(b);
     }
     runeRing.add(new THREE.Mesh(mergeGeometries(g), runeMat));
-    // 五角星（連住 5 個雕像）
+    // 五邊形 + 由祭壇射去 5 個雕像嘅光線（唔用五角星：兒童遊戲，避開「pentagram」）
     const star = [];
     for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * PI * 2 - PI / 2;
+      const spoke = new THREE.PlaneGeometry(0.45, 14).rotateX(-PI / 2).rotateY(-a + PI / 2);
+      spoke.translate(Math.cos(a) * 9.5, 0, Math.sin(a) * 9.5);
+      star.push(spoke);
+    }
+    for (let k = 0; k < 5; k++) {
       const a0 = (k / 5) * PI * 2 - PI / 2;
-      const a1 = (((k + 2) % 5) / 5) * PI * 2 - PI / 2;
+      const a1 = (((k + 1) % 5) / 5) * PI * 2 - PI / 2;
       const x0 = Math.cos(a0) * 17, z0 = Math.sin(a0) * 17, x1 = Math.cos(a1) * 17, z1 = Math.sin(a1) * 17;
       const len = Math.hypot(x1 - x0, z1 - z0);
       const p = new THREE.PlaneGeometry(0.45, len).rotateX(-PI / 2).rotateY(-Math.atan2(z1 - z0, x1 - x0) + PI / 2);
