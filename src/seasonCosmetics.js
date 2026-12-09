@@ -509,7 +509,7 @@ export function createSeasonCosmetics({ scene, hub }) {
 
   const api = {
     setFrozenTraining(on) {
-      on = !!on;
+      on = false; // Issue #38：小朋友話拎走跑步機／學生桌皮膚 → 永遠熄（買咗都唔再有效）
       if (on === st.frozen) return;
       st.frozen = on;
       for (const s of hub?.stations || []) (on ? freezeStation(s) : thawStation(s));

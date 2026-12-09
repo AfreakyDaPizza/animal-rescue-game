@@ -687,6 +687,268 @@ export const VIDEOS = [
   },
 ];
 
+// ---- 🏔️ Lv20 Titan Peaks（Issue #38，小朋友：「THE TREADMILL AT THAT LEVEL GIVE 10 MORE VIDS」）：高山動物真知識 ----
+export const TITAN_VIDEOS = [
+  {
+    title: 'Snow Leopard Super Jump',
+    caption: 'Snow leopards can leap up to about 15 metres in one jump - and use their long fluffy tail like a scarf!',
+    colors: ['#eceff1', '#78909c'],
+    draw(ctx, t) {
+      const k = (t * 0.5) % 1;
+      emoji(ctx, '🏔️', 110, 230, 120);
+      emoji(ctx, '🏔️', 530, 230, 120);
+      emoji(ctx, '🐆', 130 + k * 400, 150 - Math.sin(k * Math.PI) * 90, 80, Math.sin(k * Math.PI * 2) * 0.2);
+      bigText(ctx, `${Math.min(15, Math.floor(t * 3))} m`, 320, 300, '#37474f');
+    },
+  },
+  {
+    title: 'Mountain Goats Climb Walls',
+    caption: 'Ibex goats climb almost straight-up dam walls to lick the salt off the stones!',
+    colors: ['#d7ccc8', '#6d4c41'],
+    draw(ctx, t) {
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(380, 50, 90, 300);
+      const up = (t * 22) % 250;
+      emoji(ctx, '🐐', 420, 320 - up, 60, -0.3);
+      emoji(ctx, '🧂', 430, 70, 40, Math.sin(t * 3) * 0.3);
+      emoji(ctx, '😮', 160, 180 + bounce(t, 3, 10), 80);
+    },
+  },
+  {
+    title: 'Yak Fur Coat',
+    caption: 'Yaks live high in the Himalayas. Their thick hair keeps them warm even at -40 degrees!',
+    colors: ['#e3f2fd', '#90a4ae'],
+    draw(ctx, t) {
+      for (let i = 0; i < 10; i++) emoji(ctx, '❄️', (i * 70 + t * 40) % 640, (i * 37 + t * 60) % 372, 26, t);
+      emoji(ctx, '🐃', 320, 190 + Math.sin(t * 2) * 5, 150);
+      emoji(ctx, '🧥', 520, 130 + bounce(t, 3, 12), 60);
+      bigText(ctx, '-40°', 130, 110, '#0d47a1');
+    },
+  },
+  {
+    title: 'Biggest Wings in the Mountains',
+    caption: 'The Andean condor has wings about 3 metres wide. It can glide for hours without flapping!',
+    colors: ['#b3e5fc', '#4fc3f7'],
+    draw(ctx, t) {
+      emoji(ctx, '🏔️', 320, 300, 160);
+      emoji(ctx, '🦅', 320 + Math.cos(t * 0.8) * 200, 110 + Math.sin(t * 1.6) * 30, 90, Math.sin(t * 0.8) * 0.3);
+      emoji(ctx, '☁️', (t * 30) % 640, 70, 60);
+      bigText(ctx, '3 m', 540, 300, '#01579b');
+    },
+  },
+  {
+    title: 'The Hay-Making Pika',
+    caption: 'Pikas are tiny mountain animals that gather piles of grass and flowers in summer to eat all winter!',
+    colors: ['#dcedc8', '#8bc34a'],
+    draw(ctx, t) {
+      const n = Math.min(8, Math.floor(t));
+      for (let i = 0; i < n; i++) emoji(ctx, '🌾', 420 + (i % 4) * 40, 270 - Math.floor(i / 4) * 40, 40);
+      emoji(ctx, '🐭', 200 + Math.sin(t * 3) * 80, 260, 70);
+      emoji(ctx, '🌸', 200 + Math.sin(t * 3) * 80 + 30, 240, 30);
+      emoji(ctx, '☀️', 560, 80, 60, t * 0.5);
+    },
+  },
+  {
+    title: 'Gentle Mountain Gorillas',
+    caption: 'Mountain gorillas live in misty mountain forests. Thanks to rangers, their numbers have gone UP to over 1,000!',
+    colors: ['#c8e6c9', '#2e7d32'],
+    draw(ctx, t) {
+      emoji(ctx, '🦍', 260, 190 + bounce(t, 2, 8), 140);
+      emoji(ctx, '👮', 470, 200, 70);
+      emoji(ctx, '📈', 470, 100 + bounce(t, 3, 10), 60);
+      bigText(ctx, `${Math.min(1000, Math.floor(t * 200)).toLocaleString('en-US')}+`, 130, 80, '#1b5e20');
+    },
+  },
+  {
+    title: 'Red Panda Snow Socks',
+    caption: 'Red pandas have furry feet - like built-in snow socks - to stay warm on cold mountain branches!',
+    colors: ['#ffccbc', '#e64a19'],
+    draw(ctx, t) {
+      emoji(ctx, '🌲', 140, 180, 160);
+      emoji(ctx, '🦝', 320, 170 + Math.sin(t * 2) * 10, 110, Math.sin(t * 2) * 0.1);
+      emoji(ctx, '🧦', 480, 150 + bounce(t, 4, 15), 60, Math.sin(t * 5) * 0.3);
+      emoji(ctx, '🧦', 540, 170 + bounce(t + 0.3, 4, 15), 60, Math.sin(t * 5) * 0.3);
+    },
+  },
+  {
+    title: 'Markhor Corkscrew Horns',
+    caption: 'The markhor is a wild goat with twisty corkscrew horns that can grow over 1.5 metres long!',
+    colors: ['#fff3e0', '#a1887f'],
+    draw(ctx, t) {
+      emoji(ctx, '🐐', 300, 200, 140);
+      emoji(ctx, '🌀', 270, 80, 60, t * 3);
+      emoji(ctx, '🌀', 340, 80, 60, -t * 3);
+      bigText(ctx, '1.5 m', 520, 110, '#4e342e');
+    },
+  },
+  {
+    title: 'Air Is Thin Up High',
+    caption: 'On top of Mount Everest there is only about one third of the oxygen at sea level. Climbers bring oxygen tanks!',
+    colors: ['#e1f5fe', '#0288d1'],
+    draw(ctx, t) {
+      emoji(ctx, '🏔️', 320, 230, 220);
+      emoji(ctx, '🧗', 320, 120 + Math.sin(t) * 8, 50);
+      emoji(ctx, '🫁', 140, 120 + bounce(t, 2, 10), 60);
+      bigText(ctx, '8,849 m', 520, 80, '#01579b');
+    },
+  },
+  {
+    title: 'Golden Eagle Eyes',
+    caption: 'A golden eagle can spot a rabbit from about 3 kilometres away. That is like seeing an ant from a 10-storey building!',
+    colors: ['#fff8e1', '#ffb300'],
+    draw(ctx, t) {
+      emoji(ctx, '🦅', 140, 120 + Math.sin(t * 2) * 10, 100);
+      emoji(ctx, '👀', 140, 40, 40);
+      emoji(ctx, '🐇', 540, 300, 30 + Math.min(40, t * 6));
+      ctx.strokeStyle = 'rgba(255,111,0,0.6)';
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.moveTo(190, 140);
+      ctx.lineTo(530, 290);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      bigText(ctx, '3 km', 380, 120, '#e65100');
+    },
+  },
+];
+
+// ---- 🌠 Lv21 Starfall Heights（Issue #38，小朋友：「IN THE BEST TREADMILL THERE WILL BE 10 MORE VIDS」）：夜空 + 夜行動物真知識 ----
+export const STARFALL_VIDEOS = [
+  {
+    title: 'Beetles Use the Milky Way',
+    caption: 'Dung beetles roll their ball in a straight line by looking at the Milky Way at night!',
+    colors: ['#0d1b4a', '#000428'],
+    draw(ctx, t) {
+      for (let i = 0; i < 18; i++) emoji(ctx, '✨', (i * 83) % 640, 30 + ((i * 41) % 150), 16, 0, 0.5 + 0.5 * Math.sin(t * 3 + i));
+      const x = 80 + ((t * 50) % 480);
+      emoji(ctx, '🪲', x, 290, 50);
+      emoji(ctx, '🟤', x + 45, 292, 40, t * 4);
+      emoji(ctx, '🌌', 320, 120, 90);
+    },
+  },
+  {
+    title: 'Shooting Stars Are Tiny!',
+    caption: 'Most shooting stars are space dust smaller than a grain of sand, burning up high in the sky!',
+    colors: ['#1a237e', '#000000'],
+    draw(ctx, t) {
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.6 + i / 3) % 1;
+        emoji(ctx, '🌠', 600 - k * 500, 40 + k * 200 + i * 20, 50, 0, 1 - k);
+      }
+      emoji(ctx, '⏳', 150, 290, 50);
+      emoji(ctx, '🔍', 220 + Math.sin(t * 2) * 15, 280, 50);
+      bigText(ctx, 'tiny!', 480, 300, '#ffe082');
+    },
+  },
+  {
+    title: 'Owls Can Turn Their Heads',
+    caption: 'Owls can turn their heads about 270 degrees - almost all the way round!',
+    colors: ['#283593', '#0d1b4a'],
+    draw(ctx, t) {
+      emoji(ctx, '🌕', 520, 90, 90);
+      emoji(ctx, '🦉', 280, 190, 140, Math.sin(t * 1.5) * 1.2);
+      bigText(ctx, `${Math.min(270, Math.floor(t * 60))}°`, 520, 280, '#fff59d');
+    },
+  },
+  {
+    title: 'Fireflies Glow Cold',
+    caption: 'Fireflies make light inside their bodies. Almost none of it turns into heat, so their glow is cool!',
+    colors: ['#1b5e20', '#00150a'],
+    draw(ctx, t) {
+      for (let i = 0; i < 9; i++) {
+        const on = Math.sin(t * 3 + i * 1.7) > 0.3;
+        emoji(ctx, '✨', 70 + ((i * 113 + t * 20) % 520), 80 + ((i * 67) % 220) + Math.sin(t + i) * 15, 30, 0, on ? 1 : 0.15);
+      }
+      emoji(ctx, '🪲', 320, 200 + bounce(t, 3, 12), 60);
+      emoji(ctx, '🧊', 500, 290, 40);
+    },
+  },
+  {
+    title: 'Bats See With Sound',
+    caption: 'Many bats shout tiny squeaks and listen for the echo to find bugs in the dark. This is called echolocation!',
+    colors: ['#311b92', '#000000'],
+    draw(ctx, t) {
+      emoji(ctx, '🦇', 160 + Math.sin(t * 2) * 30, 180 + Math.sin(t * 4) * 20, 90);
+      for (let i = 0; i < 3; i++) {
+        const r = ((t * 120 + i * 60) % 180) + 20;
+        ctx.strokeStyle = `rgba(179,136,255,${1 - r / 200})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(200, 180, r, -0.5, 0.5);
+        ctx.stroke();
+      }
+      emoji(ctx, '🦟', 480, 170 + Math.sin(t * 6) * 10, 40);
+    },
+  },
+  {
+    title: 'Baby Turtles Follow the Moon',
+    caption: 'Baby sea turtles hatch at night and crawl toward the bright sea, lit by the Moon and stars. Bright beach lights can confuse them!',
+    colors: ['#0d47a1', '#3e2723'],
+    draw(ctx, t) {
+      emoji(ctx, '🌕', 520, 70, 80);
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(0, 120, 640, 60);
+      for (let i = 0; i < 4; i++) emoji(ctx, '🐢', 120 + i * 110, 300 - ((t * 25 + i * 20) % 130), 40);
+      emoji(ctx, '🥚', 80, 320, 30);
+    },
+  },
+  {
+    title: 'Glowworm Caves',
+    caption: 'In New Zealand, glowworms light up cave ceilings like a starry sky to catch flying bugs on sticky threads!',
+    colors: ['#004d40', '#000000'],
+    draw(ctx, t) {
+      for (let i = 0; i < 30; i++) emoji(ctx, '•', (i * 47) % 640, 40 + ((i * 29) % 120), 20 + (i % 3) * 6, 0, 0.4 + 0.6 * Math.abs(Math.sin(t + i)));
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = 'rgba(178,255,255,0.5)';
+        ctx.beginPath();
+        ctx.moveTo(80 + i * 95, 60);
+        ctx.lineTo(80 + i * 95, 150 + Math.sin(t * 2 + i) * 20);
+        ctx.stroke();
+      }
+      emoji(ctx, '🐛', 320, 280 + bounce(t, 3, 10), 70);
+      emoji(ctx, '🇳🇿', 540, 300, 40);
+    },
+  },
+  {
+    title: 'Huge Tarsier Eyes',
+    caption: 'Each eye of a tarsier is as big as its whole brain! Huge eyes help it hunt at night.',
+    colors: ['#4e342e', '#1b0000'],
+    draw(ctx, t) {
+      emoji(ctx, '🐒', 280, 210, 140);
+      emoji(ctx, '👁️', 250, 110 + bounce(t, 4, 8), 50);
+      emoji(ctx, '👁️', 310, 110 + bounce(t, 4, 8), 50);
+      emoji(ctx, '🧠', 500, 150, 50);
+      bigText(ctx, '=', 440, 155, '#ffcc80');
+    },
+  },
+  {
+    title: 'The Kiwi Smells Its Dinner',
+    caption: 'The kiwi is a night bird with nostrils at the very tip of its long beak, so it can sniff out worms underground!',
+    colors: ['#33691e', '#1b2e05'],
+    draw(ctx, t) {
+      emoji(ctx, '🌙', 540, 70, 60);
+      emoji(ctx, '🥝', 230, 210, 110, Math.sin(t * 2) * 0.1);
+      emoji(ctx, '👃', 320, 260, 36);
+      emoji(ctx, '🪱', 400 + Math.sin(t * 3) * 20, 320, 50);
+    },
+  },
+  {
+    title: 'Starlight Is Old',
+    caption: 'Light from stars takes years to reach us. Some stars you see tonight look the way they did hundreds of years ago!',
+    colors: ['#000428', '#004e92'],
+    draw(ctx, t) {
+      emoji(ctx, '⭐', 110, 90, 70, t * 0.3);
+      const k = (t * 0.25) % 1;
+      emoji(ctx, '💫', 110 + k * 380, 90 + k * 170, 40);
+      emoji(ctx, '👀', 520, 280, 70);
+      bigText(ctx, `${Math.min(500, Math.floor(t * 80))} yrs`, 330, 80, '#bbdefb');
+    },
+  },
+];
+
+// 跑步機等級 → 片單：Lv20 多 10 條、Lv21 再多 10 條（Issue #38）
+export const videosFor = (level) => (level >= 21 ? [...VIDEOS, ...TITAN_VIDEOS, ...STARFALL_VIDEOS] : level >= 20 ? [...VIDEOS, ...TITAN_VIDEOS] : VIDEOS);
+
 function bigText(ctx, text, x, y, color) {
   ctx.font = '900 44px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
@@ -761,7 +1023,7 @@ function narrate(video, index, muted) {
   }
 }
 
-function drawVideo(ctx, video, t, index) {
+function drawVideo(ctx, video, t, index, total = VIDEOS.length) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, video.colors[0]);
   g.addColorStop(1, video.colors[1]);
@@ -781,7 +1043,7 @@ function drawVideo(ctx, video, t, index) {
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'right';
   ctx.font = '700 18px sans-serif';
-  ctx.fillText(`${index + 1}/${VIDEOS.length}`, W - 14, 23);
+  ctx.fillText(`${index + 1}/${total}`, W - 14, 23);
 
   // 右邊：好似短片 app 嘅掣
   emoji(ctx, '❤️', W - 36, 100, 30);
@@ -809,7 +1071,8 @@ function drawVideo(ctx, video, t, index) {
 }
 
 // 一個播片屏幕（3D 平面）
-export function createVideoScreen(width, height) {
+// list：() => 而家嘅片單（跑步機等級越高越多片，Issue #38）
+export function createVideoScreen(width, height, list = () => VIDEOS) {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -818,6 +1081,7 @@ export function createVideoScreen(width, height) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
 
+  const L = () => list() || VIDEOS;
   const screen = { mesh, index: 0, t: 0, slide: 0, prev: 0, slideDir: 1, redraw: 0, watching: false, spoken: -1, muted: false };
 
   // 玩家企喺跑步機睇緊片：開始／停止讀片（main.js 每格叫）
@@ -826,7 +1090,7 @@ export function createVideoScreen(width, height) {
     screen.muted = muted;
     if (on === screen.watching) return;
     screen.watching = on;
-    if (on) narrate(VIDEOS[screen.index], screen.index, muted);
+    if (on) narrate(L()[screen.index % L().length], screen.index, muted);
     else stopNarration();
     screen.spoken = on ? screen.index : -1;
   };
@@ -834,7 +1098,7 @@ export function createVideoScreen(width, height) {
   screen.next = (dir) => {
     if (screen.slide > 0) return false; // 碌緊就等等
     screen.prev = screen.index;
-    screen.index = (screen.index + dir + VIDEOS.length) % VIDEOS.length;
+    screen.index = (screen.index + dir + L().length) % L().length;
     screen.slide = 1;
     screen.slideDir = dir;
     screen.t = 0;
@@ -849,7 +1113,7 @@ export function createVideoScreen(width, height) {
     if (screen.t > VIDEO_LENGTH && screen.slide === 0 && !talking) screen.next(1);
     if (screen.watching && screen.spoken !== screen.index && screen.slide === 0) {
       screen.spoken = screen.index;
-      narrate(VIDEOS[screen.index], screen.index, screen.muted);
+      narrate(L()[screen.index % L().length], screen.index, screen.muted);
     }
     if (!nearby) return;
     screen.redraw -= dt;
@@ -861,12 +1125,12 @@ export function createVideoScreen(width, height) {
       const offset = (1 - screen.slide) * H * screen.slideDir;
       ctx.save();
       ctx.translate(0, -offset);
-      drawVideo(ctx, VIDEOS[screen.prev], 0, screen.prev);
+      drawVideo(ctx, L()[screen.prev % L().length], 0, screen.prev, L().length);
       ctx.translate(0, H * screen.slideDir);
-      drawVideo(ctx, VIDEOS[screen.index], 0, screen.index);
+      drawVideo(ctx, L()[screen.index % L().length], 0, screen.index, L().length);
       ctx.restore();
     } else {
-      drawVideo(ctx, VIDEOS[screen.index], screen.t, screen.index);
+      drawVideo(ctx, L()[screen.index % L().length], screen.t, screen.index, L().length);
     }
     // 提示可以碌
     ctx.font = '700 15px sans-serif';

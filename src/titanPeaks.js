@@ -12,6 +12,10 @@
 
 import * as THREE from 'three';
 import { PI, M, glowMat, additive, add, bake, mergeChildren, dotTexture, makePoints } from './tierKit.js';
+import { TITAN_ROAR_EVERY, TITAN_ROAR_SECONDS } from './data/balance.js';
+import { addBoostFor, findBoost } from './boosts.js';
+import { popup } from './hud.js';
+import { play } from './sound.js';
 
 const AMBER = 0xffab00;
 const GOLD = 0xffc107;
@@ -430,8 +434,11 @@ export function buildTitanTier(group, kind = 'treadmill') {
 export function animateTitanTier(group, station, time) {
   const u = group.userData;
   // 捏拳：每 7 秒一次
-  const ph = time % 7;
-  const squeeze = ph < 0.6 ? Math.sin((ph / 0.6) * PI) : 0;
+  // 🦁 吼緊（Issue #38）：2.4 秒，頭震 + 放大、拳捏實、眼爆光、震波
+  const rk = R.roarAt >= 0 ? (time - R.roarAt) / 2.4 : 2;
+  const roar = rk >= 0 && rk < 1 ? Math.sin(rk * PI) : 0;
+  const ph = roar > 0 ? (time - R.roarAt) % 0.8 : time % 7;
+  const squeeze = Math.max(roar, ph < 0.6 ? Math.sin((ph / 0.6) * PI) : 0);
   const flare = Math.max(squeeze, 0.5 + 0.5 * Math.sin(time * 1.3));
   station.baseMat.emissiveIntensity = 0.3 + flare * 0.3; // 金礦脈一下下光
   u.runeGlow.emissiveIntensity = 1.3 + flare * 1.5;
@@ -443,7 +450,10 @@ export function animateTitanTier(group, station, time) {
   u.gem.rotation.y = time * 1.5;
   // 泰坦頭：慢慢擰、點下頭
   u.head.rotation.y = Math.sin(time * 0.3) * 0.12;
-  u.head.rotation.x = Math.sin(time * 0.5) * 0.03 - squeeze * 0.05;
+  u.head.rotation.x = Math.sin(time * 0.5) * 0.03 - squeeze * 0.05 - roar * 0.25; // 吼：抬頭
+  u.head.rotation.z = roar * Math.sin(time * 40) * 0.05; // 吼：震
+  u.head.scale.setScalar(1 + roar * 0.12);
+  if (roar) u.eye.emissiveIntensity = 2 + roar * 8;
   // 石拳：輕輕擺 + 捏實
   u.fists.forEach((arm, i) => {
     const s = i ? 1 : -1;
@@ -503,3 +513,24 @@ export function animateTitanTier(group, station, time) {
   });
   u.motes.geometry.attributes.position.needsUpdate = true;
 }
+
+// ================= 🦁 泰坦吼（Issue #38，小朋友：「THE TITAN ROARS AT YOU GIVE A BOOST」）=================
+// 練緊 Lv20 Titan Peaks 跑步機／學生桌：每 TITAN_ROAR_EVERY 秒泰坦吼一聲 → 隨機 boost TITAN_ROAR_SECONDS 秒
+// hub.js updateHub 每格叫：updateTitanRoar(dt, time, station 或 null)
+const R = { timer: 0, roarAt: -1 };
+export function updateTitanRoar(dt, time, station) {
+  if (!station) return; // 落咗機：計時停（唔歸零，行開一陣返嚟照計）
+  R.timer += dt;
+  if (R.timer < TITAN_ROAR_EVERY) return;
+  R.timer = 0;
+  R.roarAt = time;
+  play('roar');
+  const ids = ['speed', 'money', 'treadmill', 'iq', 'table'];
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  addBoostFor(id, TITAN_ROAR_SECONDS);
+  const b = findBoost(id);
+  popup(`🏔️ The TITAN ROARS at you! ${b.emoji} ${b.name} for ${TITAN_ROAR_SECONDS === 60 ? '1 minute' : `${TITAN_ROAR_SECONDS} s`}!`);
+}
+// 測試：import('/src/titanPeaks.js').then(m => m.titanDebug.now())（要企喺 Lv20 跑步機／學生桌上面）
+export const titanDebug = { now: () => (R.timer = 1e9), get state() { return R; } };
+if (import.meta.env?.DEV && typeof window !== 'undefined') window.__titan = titanDebug; // 測試：__titan.now()

@@ -9,13 +9,13 @@ import { PLOT, LIBRARY, MACHINE_ROW, MACHINE_SIGN, plotNorthZ } from './hubShape
 import { addCollider, addFenceRing, bakeStatic } from './world.js';
 import { fencePost, fenceRails, archZ } from './fences.js'; // 🪵 靚啲嘅圍欄
 import { makeSign, dynamicSign, signOnPosts, makeLabel, THEMES } from './signs.js';
-import { createVideoScreen } from './videos.js';
+import { createVideoScreen, videosFor } from './videos.js';
 import { buildMagicLibrary, buildSellStall, buildSaveStall } from './hubBuildings.js';
 import { addFireAura } from './fireAura.js';
 import { buildInferno, animateInferno, infernoTexture } from './inferno.js';
 import { buildAlienTier, animateAlienTier, alienTexture, buildMothership, animateMothership, futurePlotPiece, buildFutureHalo, animateFutureHalo, buildFutureFence, animateFutureFence } from './alien.js'; // 🛸 Issue #21
 import { buildGodfallMachine, animateGodfallMachine, setGodfallFilled, godfallPlotPiece, buildGodfallFence, buildGodfallHalo, animateGodfallFence, animateGodfallHalo } from './godfall.js'; // ⚔️ Issue #37
-import { buildTitanTier, animateTitanTier, titanTexture, TITAN_LOOK } from './titanPeaks.js'; // ⛰️ Lv20（Issue #37）
+import { buildTitanTier, animateTitanTier, titanTexture, TITAN_LOOK, updateTitanRoar } from './titanPeaks.js'; // ⛰️ Lv20（Issue #37）
 import { buildStarfallTier, animateStarfallTier, starfallTexture, STARFALL_LOOK } from './starfall.js'; // 🌠 Lv21（Issue #37）
 import { buildShadowTier, animateShadowTier, shadowTexture, updatePhantoms, SHADOW_LOOK } from './shadowRealm.js'; // 💀 Lv19（Issue #21）
 import { buildPrehistoric, animatePrehistoric, prehistoricTexture } from './prehistoric.js'; // Lv16 Prehistoric Age（Issue #14）
@@ -838,7 +838,7 @@ function buildTreadmill(scene, x, z) {
   add(g, new THREE.CylinderGeometry(0.09, 0.09, 0.35, 10), new THREE.MeshStandardMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.8 }), 1.0, 2.35, -2.2);
   // 大屏幕：播短片
   add(g, rbox(3.4, 2.15, 0.2), dark, 0, 3.35, -2.75);
-  station.video = createVideoScreen(3.15, 1.83);
+  station.video = createVideoScreen(3.15, 1.83, () => videosFor(state.treadmillLevel)); // Issue #38：Lv20／Lv21 各多 10 條片
   station.video.mesh.position.set(0, 3.35, -2.64);
   g.add(station.video.mesh);
   for (const s of [-1, 1]) add(g, rbox(0.18, 1.2, 0.18), station.trimMat, s * 1.4, 2.4, -2.8);
@@ -1849,6 +1849,7 @@ export function updateHub(hub, dt, time, px, pz) {
 
   // 👻 Shadow Realm：企喺 Lv19 機練緊 → 幽靈飄過嚟俾隨機 1 分鐘 boost
   if (dt > 0 && Number.isFinite(px)) updatePhantoms(hub.scene, dt, time, station && TIERS[tierOf(state[station.levelKey])].extra === 'shadow' ? station : null, px, pz);
+  if (dt > 0) updateTitanRoar(dt, time, station && TIERS[tierOf(state[station.levelKey])].extra === 'titan' ? station : null); // 🏔️ Issue #38：泰坦吼 → boost
 
   // 地塊賺錢：每秒一次
   hub.moneyTimer += dt;

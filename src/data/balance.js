@@ -153,6 +153,10 @@ export const SHADOW_TRAINING_COST = 150000000000;
 // Lv20 🏔️ Titan Peaks (Issue #37, kid 2026-12-08): costs $400B, gives 10M–15M per second
 export const TITAN_GAIN = [10000000, 15000000];
 export const TITAN_TRAINING_COST = 400000000000;
+// 🏔️ Issue #38 (kid 2026-12-09): while you train on a Titan Peaks machine, the TITAN ROARS at you every this many seconds
+// and gives you a random boost for TITAN_ROAR_SECONDS seconds. (Starfall Heights has NO boosts.)
+export const TITAN_ROAR_EVERY = 45;
+export const TITAN_ROAR_SECONDS = 60;
 // Lv21 🌠 Starfall Heights (Issue #37, kid 2026-12-08): costs $1T, gives 15M–25M per second
 export const STARFALL_GAIN = [15000000, 25000000];
 export const STARFALL_TRAINING_COST = 1000000000000;

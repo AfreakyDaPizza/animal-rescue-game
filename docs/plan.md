@@ -715,3 +715,8 @@ src/data/questions.js ← 野生動物問題
 - 🔒 Krampus' Dimension 傳送門搬去 Hub 西南面圍牆（`KRAMPUS_PORTAL` 由 `WALL_A` 144°／`WALL_R` 33.8 計），背脊貼牆、面向 Hub 中心；斜擺所以石台切做 0.6 米窄條（`rects`）。
 - 🧬 新 Trail 變 DNA 螺旋（`src/fancyTrails.js`，`luck.js` 每條有 `dna: { a, b, rung, fx, radius, twist, spin }`）：兩條轉緊嘅發光珠 + 梯級；Moonbloom 飄花瓣、Godfall 金光環、Titan Peaks 石碎。底下原本條光帶淡咗（×0.28）。
 - 📸 新 Krampus 相放咗喺 `docs/pics/`（Issue 留言用 raw 連結）。
+
+## Issue #38 留言（2026-12-09 10:13）：Titan Peaks 泰坦吼 + 多 20 條片 + 拎走跑步機皮膚
+- 🦁 練緊 Lv20 Titan Peaks 跑步機／學生桌：每 `TITAN_ROAR_EVERY` 45 秒泰坦吼（抬頭、震、眼爆光、拳捏、震波）→ 隨機 boost `TITAN_ROAR_SECONDS` 60 秒（`updateTitanRoar` 喺 `src/titanPeaks.js`；落機計時停唔歸零；測試 `__titan.now()`）。Lv21 Starfall Heights 冇 boost。
+- 📺 跑步機片：Lv20 多 10 條（`TITAN_VIDEOS` 高山動物）、Lv21 再多 10 條（`STARFALL_VIDEOS` 夜空／夜行動物）；`videosFor(level)` 喺 `src/videos.js`，`createVideoScreen(w, h, list)`。
+- 🏃 Frozen Treadmill skin（Seasonal Shop）拎走：唔再賣、買咗都唔再生效（`setFrozenTraining` 永遠 off、My Stats 開關收埋）。冇退 🌸。
