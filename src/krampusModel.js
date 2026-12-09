@@ -159,14 +159,10 @@ export function buildKrampusRig({ light = false } = {}) {
   const g = new THREE.Group();
   const r = { legs: [], capeSegs: [], chains: [], orbs: [] };
 
-  // ---- 腳（紅白間條）+ 尖頭黑靴 ----
+  // ---- 冇腳（Issue #38 小朋友：「make the krampus dont have legs like the krampus from the first photo」）----
+  // 張圖：長袍下面收窄變一條紅白拐杖糖間條嘅「鬼尾」，佢係飄住嘅。legL／legR 留返空 pivot（舊動畫 code 照用得）
   for (const s of [-1, 1]) {
     const l = pivot(g, s * 0.34, 1.5, 0);
-    for (let i = 0; i < 6; i++) box(l, 0.38, 0.25, 0.4, i % 2 ? WHITE : RED, 0, -0.12 - i * 0.25, 0);
-    box(l, 0.48, 0.26, 0.66, BLACK, 0, -1.4, 0.1); // 靴
-    box(l, 0.5, 0.1, 0.5, GOLD, 0, -1.25, 0.02); // 靴口金邊
-    box(l, 0.12, 0.12, 0.04, GOLD, 0, -1.38, 0.44); // 靴扣
-    shape(l, CONE4, BLACK, 0, -1.45, 0.52, 0.13, 0.32, 0.12, PI / 2, 0, 0); // 尖頭（向前翹）
     r.legs.push(l);
     r[s < 0 ? 'legL' : 'legR'] = l;
   }
@@ -183,6 +179,31 @@ export function buildKrampusRig({ light = false } = {}) {
     box(body, 0.52, 0.12, 0.92, WHITE, s * 0.42, -0.72, 0); // 白毛邊
     for (let k = 0; k < 3; k++) box(body, 0.14, 0.22 + ((k + (s > 0 ? 1 : 0)) % 3) * 0.12, 0.06, RED2, s * (0.25 + k * 0.17), -0.86 - ((k + (s > 0 ? 1 : 0)) % 3) * 0.06, -0.38); // 後面破布條
   }
+  // 下擺中間補返（以前開叉見到腳）
+  box(body, 0.36, 0.95, 0.86, RED, 0, -0.25, 0);
+  box(body, 0.38, 0.12, 0.9, WHITE, 0, -0.72, 0);
+  // 👻 鬼尾：一節節收窄、向後彎、紅白拐杖糖間條，尾尖白毛 + 破布條（會擺）
+  const tail = pivot(body, 0, -0.78, 0);
+  r.tail = tail;
+  let seg = tail;
+  const TN = 7; // 尾有幾多節
+  for (let i = 0; i < TN; i++) {
+    const k = i / (TN - 1);
+    const w = 1.3 * (1 - k * 0.72);
+    const d = 0.86 * (1 - k * 0.6);
+    const sp = pivot(seg, 0, i ? -0.27 : 0, 0);
+    sp.rotation.x = i ? 0.2 + k * 0.16 : 0; // 越落越向後彎（好似張圖咁拖去後面）
+    box(sp, w, 0.27, d, i % 2 ? WHITE : RED, 0, -0.13, 0);
+    if (i % 2 === 0 && i > 0) box(sp, w * 0.35, 0.28, 0.04, GOLD, 0, -0.13, d / 2 + 0.01); // 前面金帶
+    r.tailSegs = r.tailSegs || [];
+    r.tailSegs.push(sp);
+    seg = sp;
+  }
+  // 尾尖：白毛 + 三條破布條（發少少火光邊）
+  box(seg, 0.42, 0.18, 0.4, WHITE, 0, -0.34, 0);
+  for (let k = 0; k < 3; k++) box(seg, 0.1, 0.32 + (k % 2) * 0.14, 0.06, k === 1 ? RED2 : RED, (k - 1) * 0.13, -0.55 - (k % 2) * 0.07, 0);
+  shape(seg, ICO, EMBER, 0, -0.5, 0.18, 0.05);
+
   // 綠色 + 金色花紋片 + 金雪花
   for (const s of [-1, 1]) {
     box(body, 0.32, 1.5, 0.06, GREEN, s * 0.42, 0.7, 0.42);
@@ -399,6 +420,7 @@ export function buildKrampusRig({ light = false } = {}) {
     g.add(l);
     r.light = l;
   }
+  g.position.y = 0.75; // 冇腳：成隻飄高少少，鬼尾唔會插落地
   return { g, r };
 }
 let octa = null;
@@ -436,6 +458,11 @@ export function krampusFx(r, t, moving = 0, rage = 0) {
     });
   }
   if (r.smoke) r.smoke.rotation.y = -t * 0.5;
+  // 👻 鬼尾：好似火焰／布咁一節節擺（郁緊就拖後啲）
+  r.tailSegs?.forEach((sp, i) => {
+    sp.rotation.z = Math.sin(t * 2.1 - i * 0.7) * (0.04 + i * 0.025);
+    sp.rotation.x = (i ? 0.2 + (i / 6) * 0.16 : 0) + mv * 0.12 + Math.sin(t * 1.7 - i * 0.5) * 0.04; // 正數 = 向後拖
+  });
   // 共用嘢（物料、火星 geometry）每個時間只計一次
   if (t === lastFxT) return;
   lastFxT = t;
@@ -475,7 +502,7 @@ export function buildKrampusModel() {
     eyeM.userData.lastSet = eyeM.emissiveIntensity;
     // 呼吸：心口脹、身微微郁
     const br = Math.sin(t * 1.6);
-    body.position.y = 1.5 + br * 0.05;
+    body.position.y = 1.5 + br * 0.05 + Math.sin(t * 1.3) * 0.12; // 冇腳：飄住上下浮
     body.scale.set(1 + br * 0.015, 1 + br * 0.02, 1 + br * 0.02);
     // 頭：慢慢左右睇、壓低（嚇人）
     head.rotation.y = Math.sin(t * 0.45) * 0.25;

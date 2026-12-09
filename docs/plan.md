@@ -720,3 +720,4 @@ src/data/questions.js ← 野生動物問題
 - 🦁 練緊 Lv20 Titan Peaks 跑步機／學生桌：每 `TITAN_ROAR_EVERY` 45 秒泰坦吼（抬頭、震、眼爆光、拳捏、震波）→ 隨機 boost `TITAN_ROAR_SECONDS` 60 秒（`updateTitanRoar` 喺 `src/titanPeaks.js`；落機計時停唔歸零；測試 `__titan.now()`）。Lv21 Starfall Heights 冇 boost。
 - 📺 跑步機片：Lv20 多 10 條（`TITAN_VIDEOS` 高山動物）、Lv21 再多 10 條（`STARFALL_VIDEOS` 夜空／夜行動物）；`videosFor(level)` 喺 `src/videos.js`，`createVideoScreen(w, h, list)`。
 - 🏃 Frozen Treadmill skin（Seasonal Shop）拎走：唔再賣、買咗都唔再生效（`setFrozenTraining` 永遠 off、My Stats 開關收埋）。冇退 🌸。
+- 😈 Issue #38 留言（10:34）「make the krampus dont have legs like the krampus from the first photo」：Krampus 冇咗腳，長袍下面變一條向後拖嘅紅白拐杖糖「鬼尾」（7 節，會擺），成隻飄高 0.75 米上下浮（`krampusModel.js` `r.tailSegs`；Bunker `FAM.krampus` 加 `float: true`）。相：`docs/pics/krampus-38-no-legs.png`。

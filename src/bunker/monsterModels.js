@@ -667,7 +667,7 @@ FAM.krampus = (d) => {
   g.add(k);
   r.robe = null;
   const S = KRAMPUS_S;
-  return { g, r, hits: [{ y: 2.4 * S, z: 0, r: 0.85 * S }, { y: 0.8 * S, z: 0, r: 0.55 * S }, { y: 3.8 * S, z: 0.1, r: 0.55 * S, head: true }], height: 3.7 };
+  return { g, r, hits: [{ y: 2.4 * S, z: 0, r: 0.85 * S }, { y: 0.8 * S, z: 0, r: 0.55 * S }, { y: 3.8 * S, z: 0.1, r: 0.55 * S, head: true }], height: 3.7, float: true }; // Issue #38：冇腳，飄住
 };
 
 // 🤖 FESTIVE SCIENTIST MACHINE：Mutated Scientist 坐喺玻璃駕駛艙，掛滿聖誕燈、戴聖誕帽，一隻手係拐杖糖大炮
