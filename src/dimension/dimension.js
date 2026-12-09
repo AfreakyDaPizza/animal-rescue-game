@@ -1,0 +1,898 @@
+// 😈 KRAMPUS' DIMENSION 主控（Issue #38 第 1 階段）—— API 見 src/dimension/API.md
+// 小朋友：「for the krampus portal thingy when you go in theres an animation you go in into the portal and when you go to the dimension
+//   you'll see the frozen lab, so there you'll have to dodge obstacles and run to the exit after run far away later you'll find a village
+//   and thats where you start the playing the pt 2 event. so theyll chase you to the snowy village」
+//
+// 好似 Snowy Bunker：自己一個 THREE.Scene + 鏡頭；main.js 見到 dim.showing 就畫 dim.renderScene / dim.view。
+// 轉頭照用 Hub 嘅滑鼠（ctx.controls 轉 ctx.mainCamera），呢度每格抄方向；行路用 Bunker 嘅 createFps（WASD、Shift 跑、Space 跳）。
+//
+// 流程：Hub 傳送門（krampusPortal.js onEnter）→ dim.enter() → 🌀 入場動畫（喺 Hub 個 scene 飛入漩渦、轉、紫紅閃光）
+//   → 第一次：❄️ Frozen Lab（lab.js 障礙物 + chasers.js 冰怪追）→ 出口大閘 → 雪地 → 🏮 村口 → 🏘️ Snowy Village（village.js）
+//   → 之後再入：直接去村（村入面喺 Lab 出口撳 E 可以再跑一次）
+//   → 村嘅 ⬅ Back to Hub 傳送門：出場動畫 → ctx.goHome()（Hub 傳送門前面）
+// 存檔：state.krampusDim = { labDone, runs, bestTime, phewSeen, visits }；state.krampusDimEarly（控制面板提早開）
+// 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
+
+import * as THREE from 'three';
+import './dimension.css';
+import { state, save } from '../state.js';
+import { addSounds } from '../sound.js';
+import { touchInput } from '../player.js';
+import { createFps } from '../bunker/fps.js';
+import { krampusSky, mats, boxGrid } from './kit.js';
+import { createBurstFx, createSnowFx } from './fx.js';
+import { buildLab } from './lab.js';
+import { buildVillage } from './village.js';
+import { createChasers } from './chasers.js';
+import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN } from './shape.js';
+import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
+
+addSounds({
+  kdPortalIn: (t, { tone, noise, arp }) => {
+    noise(t, 1.6, { vol: 0.35, freq: 600, q: 0.5, type: 'bandpass' });
+    tone(90, t, 1.5, { type: 'sawtooth', vol: 0.08, slide: 4 });
+    tone(180, t + 0.2, 1.3, { type: 'sine', vol: 0.12, slide: 3 });
+    arp(t + 1.2, [1568, 1175, 880, 659], 0.06, { type: 'triangle', vol: 0.08 });
+  },
+  kdPortalOut: (t, { tone, noise, arp }) => {
+    noise(t, 1.2, { vol: 0.3, freq: 900, q: 0.6, type: 'bandpass' });
+    tone(400, t, 1.1, { type: 'sine', vol: 0.12, slide: 0.3 });
+    arp(t + 0.9, [523, 659, 784, 1046], 0.07, { type: 'triangle', vol: 0.1 });
+  },
+  kdFrozen: (t, { tone, noise, arp }) => {
+    noise(t, 0.35, { vol: 0.3, freq: 2500, type: 'bandpass', q: 0.7 });
+    arp(t, [2637, 2093, 1568, 1319, 1046], 0.035, { type: 'triangle', vol: 0.1 });
+    tone(220, t + 0.1, 0.5, { type: 'square', vol: 0.05, slide: 0.5 });
+  },
+  kdRun: (t, { tone }) => {
+    for (let i = 0; i < 3; i++) tone(440, t + i * 0.22, 0.16, { type: 'square', vol: 0.07, slide: 1.02 });
+    tone(587, t + 0.66, 0.5, { type: 'square', vol: 0.08 });
+  },
+  kdVillage: (t, { arp }) => {
+    arp(t, [523, 659, 784, 1046, 1318], 0.1, { type: 'triangle', vol: 0.15 });
+    arp(t + 0.55, [1568, 2093], 0.12, { type: 'sine', vol: 0.08 });
+  },
+  kdTalk: (t, { tone }) => tone(660 + Math.random() * 200, t, 0.05, { type: 'square', vol: 0.025 }),
+  kdBeat: (t, { tone }) => { tone(70, t, 0.14, { type: 'sine', vol: 0.25 }); tone(62, t + 0.2, 0.16, { type: 'sine', vol: 0.2 }); },
+  kdStep: (t, { noise }) => noise(t, 0.06, { vol: 0.05, freq: 1400, type: 'lowpass' }),
+  kdJump: (t, { noise }) => noise(t, 0.1, { vol: 0.06, freq: 700, type: 'lowpass' }),
+});
+
+const PI = Math.PI;
+const FOV = 80;
+const DIM_FAR = 420; // 村霧最遠 ~265 米；天空用 .xyww 唔受 far 影響
+const ZX = LAB.zExit;
+const REASON = {
+  hammer: 'The Ice Hammer got you! Watch it swing.',
+  door: 'Squished by a Blast Door! Wait for the green light.',
+  laser: 'Zapped by a freeze laser! Wait for it to blink off.',
+  icicle: 'An icicle landed on you! Keep moving!',
+  fan: 'The spinning blades got you! JUMP over them!',
+  steam: 'Freezing steam! Go around it.',
+  fell: 'You fell into the ice pit! Jump across!',
+  caught: 'The ice monsters caught you! Sprint with SHIFT!',
+};
+const smooth = (a, b, x) => {
+  const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// ---------- 存檔 ----------
+export function dimSave() {
+  if (!state.krampusDim || typeof state.krampusDim !== 'object') state.krampusDim = {};
+  const d = state.krampusDim;
+  d.labDone ??= false;
+  d.runs ??= 0;
+  d.bestTime ??= 0;
+  d.phewSeen ??= false;
+  d.visits ??= 0;
+  return d;
+}
+
+export function createKrampusDimension(ctx) {
+  const { mainCamera, controls, play } = ctx;
+  const S = {
+    active: false, // 喺 Dimension 入面（畫 dim.scene）
+    where: 'off', // 'lab' | 'village'
+    anim: null, // 入場／出場動畫
+    god: false,
+    scene: new THREE.Scene(),
+    view: new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.05, DIM_FAR),
+    renderScene: null,
+    get busy() { return S.active || !!S.anim; },
+    get showing() { return S.active || (S.anim && S.anim.hub); },
+  };
+  const scene = S.scene;
+  const view = S.view;
+  scene.add(view);
+  S.renderScene = scene;
+  window.addEventListener('resize', () => {
+    view.aspect = window.innerWidth / window.innerHeight;
+    view.updateProjectionMatrix();
+  });
+
+  // ---------- 世界（第一次入先起，之後一直重用）----------
+  let W = null;
+  function build() {
+    if (W) return W;
+    const sky = krampusSky();
+    scene.add(sky);
+    scene.fog = new THREE.Fog(0x0a1724, 6, 75);
+    const hemi = new THREE.HemisphereLight(0x9cc8ff, 0x1b2433, 1.0);
+    const sun = new THREE.DirectionalLight(0xbfd8ff, 0.6);
+    sun.position.set(-30, 60, -20);
+    scene.add(hemi, sun, sun.target);
+    const playerLight = new THREE.PointLight(0x9fdcff, 7, 16, 1.6); // Lab 入面跟住你（冇影）
+    const fountainLight = new THREE.PointLight(0x7fdcff, 10, 22, 1.5);
+    fountainLight.position.set(VILLAGE.square.x, 5.5, VILLAGE.square.z);
+    const portalLight = new THREE.PointLight(0xb388ff, 8, 14, 1.6);
+    scene.add(playerLight, fountainLight, portalLight);
+    const fx = createBurstFx(scene, 420);
+    const snow = createSnowFx(scene, ctx.isMobile?.() ? 600 : 1100, { size: 0.1 });
+    const lab = buildLab(scene, fx);
+    const village = buildVillage(scene);
+    const pp = village.portal;
+    portalLight.position.set(pp.x - Math.sin(pp.rotY) * -1.5, 3, pp.z - Math.cos(pp.rotY) * -1.5);
+    const chasers = createChasers(scene, lab);
+    const near = boxGrid([...lab.boxes, ...village.boxes]);
+    W = { sky, hemi, sun, playerLight, fountainLight, portalLight, fx, snow, lab, village, chasers, near };
+    return W;
+  }
+
+  // ---------- 玩家 ----------
+  const fps = createFps();
+  const boxesNear = (x, z, r) => {
+    const list = W.near(x, z, r);
+    if (z > ZX - 4 || S.where === 'village') return list.concat(W.lab.dynBoxes());
+    return list;
+  };
+  const R = {
+    cp: 0, frozenT: 0, fallT: 0, fallV: 0, invuln: 0, hits: 0, startT: 0, shake: 0, roll: 0,
+    exitOpened: false, outside: false, dayT: 0, introT: 0, whooshCd: 0, beatCd: 0, roarCd: 0, reason: '', frostK: 0,
+  };
+  const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const yaw = () => {
+    _e.setFromQuaternion(mainCamera.quaternion, 'YXZ');
+    return _e.y;
+  };
+  const face = (rotY) => mainCamera.rotation.set(0, rotY, 0, 'YXZ');
+
+  // ---------- HUD ----------
+  const $ = (s) => hud.querySelector(s);
+  const hud = document.createElement('div');
+  hud.id = 'kd-hud';
+  hud.hidden = true;
+  hud.innerHTML = `
+    <div class="kd-vig"></div><div class="kd-frost"></div>
+    <div class="kd-top glass"><div class="t">❄️ ESCAPE THE FROZEN LAB!</div>
+      <div class="track"><i class="fill"></i>${CHECKPOINTS.slice(1).map((z, i) => `<b class="cp" data-i="${i + 1}" style="left:${((CHECKPOINTS[0] - z) / (CHECKPOINTS[0] - ZX)) * 100}%">🚩</b>`).join('')}<span class="door">🚪</span><span class="mon">👹</span><span class="me">🏃</span></div>
+      <div class="sub"></div></div>
+    <div class="kd-place glass"></div>
+    <div class="kd-banner"><b></b><small></small></div>
+    <div class="kd-toast glass"></div>
+    <div class="kd-prompt glass" hidden></div>
+    <div class="kd-bubble" hidden><div class="who"></div><div class="txt"></div><div class="more">E / tap ▸</div></div>
+    <button class="kd-use" hidden>✋<br>USE</button>
+    <button class="kd-home glass" hidden>⬅ Back to Hub</button>`;
+  document.body.appendChild(hud);
+  // 🌀 閃光層：用 WebGL 喺鏡頭前面擺一塊片（唔用 DOM 半透明層：手機／軟件合成好慢）
+  const overlayMat = (frag) => new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uO: { value: 0 }, uAspect: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: frag, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+  });
+  const warpMat = overlayMat(/* glsl */ `uniform float uTime; uniform float uO; uniform float uAspect; varying vec2 vUv;
+    void main() {
+      vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+      float r = length(p); float a = atan(p.y, p.x);
+      float arms = 0.5 + 0.5 * sin(a * 5.0 + r * 18.0 - uTime * 9.0);
+      vec3 col = mix(vec3(0.16, 0.0, 0.25), vec3(1.6, 0.1, 0.35), arms * smoothstep(0.9, 0.1, r));
+      col = mix(col, vec3(0.7, 0.1, 1.4), 0.5 * (1.0 - arms) * smoothstep(0.0, 0.6, r));
+      col += vec3(2.5, 2.0, 2.4) * smoothstep(0.28, 0.0, r) * uO;
+      gl_FragColor = vec4(col, uO);
+    }`);
+  const dayMat = overlayMat('uniform float uO; void main(){ gl_FragColor = vec4(2.2, 2.2, 2.3, uO); }');
+  const quad = new THREE.PlaneGeometry(1, 1);
+  // Hub 同 Dimension 各自一塊（唔好一塊片喺兩個 scene 之間搬嚟搬去：每次都要重新編譯 shader，好卡）
+  const warpHubMat = warpMat.clone();
+  const warpHub = new THREE.Mesh(quad, warpHubMat);
+  const warpDim = new THREE.Mesh(quad, warpMat);
+  const dayMesh = new THREE.Mesh(quad, dayMat);
+  for (const m of [warpHub, warpDim, dayMesh]) {
+    m.frustumCulled = false;
+    m.renderOrder = 10000;
+    m.visible = false;
+  }
+  ctx.hubScene.add(warpHub);
+  scene.add(warpDim, dayMesh);
+  let warpO = 0;
+  const setWarp = (o) => {
+    if (S.noWarp) o = 0;
+    warpO = o;
+  };
+  // 每格：擺喺而家畫緊嗰個鏡頭前面（入場頭段 / 出場尾段 = Hub、其他 = Dimension）
+  const _fw = new THREE.Vector3();
+  function placeOverlays(cam, inHub, time) {
+    warpHub.visible = inHub && warpO > 0.003;
+    warpDim.visible = !inHub && warpO > 0.003;
+    if (inHub) dayMesh.visible = false;
+    for (const m of [warpHub, warpDim, dayMesh]) {
+      if (!m.visible) continue;
+      cam.updateMatrixWorld();
+      const d = Math.max(0.2, (cam.near || 0.1) * 3);
+      const h = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov || 70) / 2) * 1.15;
+      const w = h * (cam.aspect || 1.6);
+      cam.getWorldDirection(_fw);
+      cam.getWorldPosition(m.position).addScaledVector(_fw, d);
+      cam.getWorldQuaternion(m.quaternion);
+      m.scale.set(w, h, 1);
+      m.updateMatrixWorld();
+    }
+    for (const u of [warpMat.uniforms, warpHubMat.uniforms]) {
+      u.uO.value = warpO;
+      u.uTime.value = time;
+      u.uAspect.value = cam.aspect || 1.6;
+    }
+  }
+  const H = {
+    vig: $('.kd-vig'), frost: $('.kd-frost'), top: $('.kd-top'), fill: $('.kd-top .fill'), me: $('.kd-top .me'), mon: $('.kd-top .mon'),
+    sub: $('.kd-top .sub'), place: $('.kd-place'), banner: $('.kd-banner'), toast: $('.kd-toast'), prompt: $('.kd-prompt'), bubble: $('.kd-bubble'),
+    use: $('.kd-use'), home: $('.kd-home'), cps: [...hud.querySelectorAll('.kd-top .cp')],
+  };
+  let bannerTimer = 0;
+  function banner(big, small = '', { color = '#ffffff', glow = 'rgba(255,60,90,.85)', time = 2.2, shake = false } = {}) {
+    H.banner.querySelector('b').textContent = big;
+    H.banner.querySelector('small').textContent = small;
+    H.banner.style.setProperty('--c', color);
+    H.banner.style.setProperty('--g', glow);
+    H.banner.classList.remove('shake');
+    void H.banner.offsetWidth;
+    H.banner.classList.add('show');
+    if (shake) H.banner.classList.add('shake');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => H.banner.classList.remove('show'), time * 1000);
+  }
+  let toastTimer = 0;
+  function toast(text, time = 3.2) {
+    H.toast.textContent = text;
+    H.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => H.toast.classList.remove('show'), time * 1000);
+  }
+  const timers = [];
+  const later = (sec, fn) => timers.push({ t: sec, fn });
+
+  // ---------- 輸入（同 Bunker 一樣：capture，main.js 嘅快捷鍵喺入面唔好做嘢）----------
+  const keys = new Set();
+  const pressed = new Set();
+  const gameKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'ControlLeft', 'KeyE', 'KeyF', 'KeyR', 'KeyG', 'KeyI', 'KeyP', 'KeyJ', 'KeyH', 'KeyB', 'KeyT', 'KeyM', 'KeyK', 'Tab', 'Backquote',
+    'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  window.addEventListener('keydown', (e) => {
+    if (!S.busy || !gameKeys.has(e.code)) return;
+    e.stopImmediatePropagation();
+    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+    if (!e.repeat) pressed.add(e.code);
+    keys.add(e.code);
+  }, true);
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+    if (S.busy && gameKeys.has(e.code)) e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('blur', () => keys.clear());
+  const grabMouse = () => {
+    if (controls.virtual || ctx.isMobile?.()) return;
+    controls.freeMode = false;
+    if (!controls.isLocked) controls.lock();
+  };
+  window.addEventListener('mousedown', (e) => {
+    if (!S.busy) return;
+    if (e.target?.closest?.('#kd-hud button, .kd-bubble')) return;
+    if (!controls.isLocked && !controls.virtual) {
+      if (controls.dragLook || !document.getElementById('start')?.hidden || e.target?.closest?.('button, input, a, .panel, #loading-screen')) return;
+      e.stopImmediatePropagation();
+      grabMouse();
+      return;
+    }
+    e.stopImmediatePropagation();
+    if (e.button === 0 && talk) pressed.add('KeyE');
+  }, true);
+  window.addEventListener('mouseup', (e) => { if (S.busy) e.stopImmediatePropagation(); }, true);
+  window.addEventListener('wheel', (e) => { if (S.busy) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+  H.use.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pressed.add('KeyE');
+  });
+  H.bubble.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pressed.add('KeyE');
+  });
+  H.home.addEventListener('click', () => {
+    if (S.active && !S.anim) leave();
+  });
+
+  // ---------- 🌀 入 ----------
+  // ⚡ 第一次入：喺入場動畫嗰 1.5 秒入面喺背景編譯晒 Dimension 啲 shader（compileAsync），轉場唔會卡
+  let warmed = false;
+  function warm() {
+    if (warmed || !ctx.renderer?.compileAsync) return;
+    warmed = true;
+    const tmp = [...W.chasers.list.map((m) => m.obj), warpDim, dayMesh].filter((o) => !o.visible);
+    for (const o of tmp) o.visible = true;
+    view.updateMatrixWorld();
+    // 用返真正畫嘅 render target（bloom 開咗 = composer 嘅 RT；冇 tone mapping）→ shader 先對得上
+    const r = ctx.renderer;
+    const before = r.getRenderTarget();
+    r.setRenderTarget(ctx.compileTarget?.() || null);
+    r.compileAsync(scene, view).catch(() => {});
+    r.setRenderTarget(before);
+    for (const o of tmp) o.visible = false;
+  }
+
+  function enter({ lab = false } = {}) {
+    if (S.busy) return false;
+    build();
+    warm();
+    const from = ctx.hubView?.() || mainCamera;
+    const P = ctx.hubPortal;
+    S.anim = {
+      kind: 'in', t: 0, hub: true, forceLab: lab,
+      p0: from.getWorldPosition(new THREE.Vector3()), q0: from.getWorldQuaternion(new THREE.Quaternion()), fov0: from.fov || 75,
+      c: new THREE.Vector3(P.x, P.y ?? 4.6, P.z), f: new THREE.Vector3(Math.sin(P.rotY), 0, Math.cos(P.rotY)),
+    };
+    S.renderScene = ctx.hubScene;
+    view.fov = S.anim.fov0;
+    // ⚡ 喺 Hub 飛入漩渦嗰陣用返 Hub 鏡頭嘅 far（唔係會畫埋好遠嘅 Halloween 世界等等 → 好卡）
+    view.far = Math.min(from.far || 300, 300);
+    view.position.copy(S.anim.p0);
+    view.quaternion.copy(S.anim.q0);
+    view.updateProjectionMatrix();
+    play('kdPortalIn');
+    keys.clear();
+    grabMouse();
+    return true;
+  }
+  function switchIn(forceLab) {
+    build();
+    view.far = DIM_FAR;
+    view.updateProjectionMatrix();
+    dimSave().visits++;
+    save();
+    S.active = true;
+    S.renderScene = scene;
+    document.body.classList.add('in-bunker', 'in-dim');
+    hud.hidden = false;
+    if (dimSave().labDone && !forceLab) toVillage(true);
+    else startLab();
+  }
+
+  // ---------- ❄️ Frozen Lab ----------
+  function startLab() {
+    const L = build();
+    timers.length = 0;
+    S.where = 'lab';
+    L.lab.reset();
+    Object.assign(R, { cp: 0, frozenT: 0, fallT: 0, invuln: 1.5, hits: 0, startT: performance.now(), exitOpened: false, outside: false, dayT: 0, introT: 0, frostK: 0 });
+    fps.place(0, 0, CHECKPOINTS[0] + 2);
+    face(0);
+    L.chasers.start(CHECKPOINTS[0], 3.6);
+    talkEnd();
+    later(0.9, () => {
+      banner('RUN!', 'Ice monsters are coming! Reach the EXIT!', { color: '#ff5a7a', shake: true });
+      play('kdRun');
+      play('kdRoar');
+      R.shake = 0.6;
+      for (const m of L.chasers.list) L.fx.burst(m.x, 1.2, m.z, { n: 24, color: [1.0, 1.8, 2.6], speed: 5, up: 5, life: 1 });
+    });
+    if (!dimSave().labDone) later(3.4, () => toast('🏃 SHIFT = sprint • SPACE = jump • Dodge the traps!', 4.5));
+  }
+  function hit(reason) {
+    if (R.frozenT > 0 || R.fallT > 0 || S.god) return;
+    R.hits++;
+    R.frozenT = LAB_FROZEN_SECONDS;
+    R.reason = reason;
+    R.shake = 1;
+    play('kdFrozen');
+    banner('🥶 FROZEN!', REASON[reason] || '', { color: '#bff4ff', glow: 'rgba(80,200,255,.9)', time: 1.6, shake: true });
+    W.fx.burst(fps.pos.x, fps.pos.y + 1.2, fps.pos.z, { n: 36, color: [1.2, 2.0, 2.6], speed: 5, up: 5, life: 1 });
+  }
+  function respawn() {
+    const z = CHECKPOINTS[R.cp];
+    fps.place(0, 0, z - 1.5);
+    face(0);
+    R.invuln = 1.2;
+    W.chasers.start(z);
+    W.lab.exit.set(R.exitOpened);
+  }
+  function finishLab() {
+    const d = dimSave();
+    S.where = 'village';
+    const secs = (performance.now() - R.startT) / 1000;
+    const best = !d.bestTime || secs < d.bestTime;
+    if (best) d.bestTime = Math.round(secs * 10) / 10;
+    d.labDone = true;
+    d.runs++;
+    save();
+    play('kdVillage');
+    banner('🏘️ SNOWY VILLAGE', `You escaped in ${secs.toFixed(1)} s${best ? ' • NEW BEST!' : ''}${R.hits ? ` • frozen ${R.hits}×` : ' • not frozen once! 🏆'}`, { color: '#ffe08a', glow: 'rgba(255,190,60,.85)', time: 3.4 });
+    W.village.wardMat.uniforms.uPulse.value = 1.5;
+    later(2.6, () => {
+      toast(d.phewSeen ? '😮‍💨 Phew! Safe again...' : "😮‍💨 Phew! They can't follow you into the village...", 4);
+      d.phewSeen = true;
+      save();
+    });
+    later(4, () => W.lab.exit.set(false));
+  }
+
+  // ---------- 🏘️ 村 ----------
+  function toVillage(arrive) {
+    const L = build();
+    timers.length = 0;
+    S.where = 'village';
+    L.chasers.hide();
+    L.lab.reset();
+    L.lab.exit.set(false);
+    if (arrive) {
+      fps.place(VILLAGE_ARRIVE.x, 0, VILLAGE_ARRIVE.z);
+      face(VILLAGE_ARRIVE.rotY);
+      banner('🏘️ SNOWY VILLAGE', "Krampus' Dimension", { color: '#ffe08a', glow: 'rgba(255,190,60,.85)', time: 2.4 });
+    }
+    talkEnd();
+  }
+
+  // 💬 對話泡泡
+  let talk = null;
+  function talkStart(who) {
+    talk = { who, i: 0, typed: 0 };
+    H.bubble.hidden = false;
+    H.bubble.querySelector('.who').textContent = who.name;
+    play('kdTalk');
+  }
+  function talkNext() {
+    if (!talk) return;
+    const line = talk.who.lines[talk.i] || '';
+    if (talk.typed < line.length) {
+      talk.typed = 1e9;
+      return;
+    }
+    talk.i++;
+    talk.typed = 0;
+    if (talk.i >= talk.who.lines.length) talkEnd();
+    else play('kdTalk');
+  }
+  function talkEnd() {
+    talk = null;
+    H.bubble.hidden = true;
+  }
+
+  function interaction() {
+    if (S.where !== 'village' || !W) return null;
+    const { x, z } = fps.pos;
+    if (talk) return { prompt: '<kbd>E</kbd> Next', action: talkNext };
+    for (const n of W.village.npcs) if (Math.hypot(x - n.x, z - n.z) < 3.4) return { prompt: `<kbd>E</kbd> 💬 Talk to ${n.name.replace(/^\S+\s/, '')}`, action: () => talkStart(n) };
+    for (const s of W.village.spots) if (Math.hypot(x - s.x, z - s.z) < s.r) return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
+    if (Math.hypot(x - LAB_AGAIN.x, z - LAB_AGAIN.z) < 4.5) {
+      return {
+        prompt: `<kbd>E</kbd> 🏃 Run the Frozen Lab again${dimSave().bestTime ? ` (best ${dimSave().bestTime}s)` : ''}`,
+        action: () => {
+          S.anim = { kind: 'flash', t: 0, hub: false };
+          play('kdPortalIn');
+        },
+      };
+    }
+    return null;
+  }
+
+  // ---------- ⬅ 出 ----------
+  function leave() {
+    if (!S.active || S.anim) return;
+    const pp = W.village.portal;
+    const inLab = S.where === 'lab';
+    S.anim = {
+      kind: 'out', t: 0, hub: false,
+      p0: view.position.clone(), q0: view.quaternion.clone(),
+      c: inLab ? new THREE.Vector3(fps.pos.x, 2, fps.pos.z - 4) : new THREE.Vector3(pp.x, 2.85, pp.z),
+    };
+    talkEnd();
+    play('kdPortalOut');
+  }
+  function finishLeave() {
+    S.active = false;
+    S.where = 'off';
+    S.renderScene = scene;
+    hud.hidden = true;
+    document.body.classList.remove('in-bunker', 'in-dim');
+    W?.chasers.hide();
+    controls.sensMul = 1;
+    keys.clear();
+    talkEnd();
+    save();
+    ctx.goHome?.();
+  }
+
+  // ---------- 每格 ----------
+  const _v = new THREE.Vector3();
+  const _q = new THREE.Quaternion();
+  const _m = new THREE.Matrix4();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const fogIn = new THREE.Color(0x0a1724);
+  const fogOut = new THREE.Color(0x4b2150);
+  const hemiSkyIn = new THREE.Color(0x9cc8ff);
+  const hemiSkyOut = new THREE.Color(0xd7b8ff);
+  const hemiGrIn = new THREE.Color(0x1b2433);
+  const hemiGrOut = new THREE.Color(0x3a2a4a);
+  const sunIn = new THREE.Color(0xbfd8ff);
+  const sunOut = new THREE.Color(0xffb3c8);
+  let lastStep = 0;
+
+  function updateAnim(dt, time) {
+    const a = S.anim;
+    a.t += dt;
+    if (a.kind === 'in') {
+      // 0–0.75：轉身望住漩渦 + 拉埋去；0.75–1.45：衝入去、轉、闊角；1.45：轉場；1.45–2.3：閃光散
+      if (a.t < 1.45) {
+        const k1 = smooth(0, 0.75, a.t);
+        const k2 = smooth(0.75, 1.45, a.t);
+        const stop = a.c.clone().addScaledVector(a.f, 2.6);
+        view.position.lerpVectors(a.p0, stop, k1 * k1);
+        view.position.lerp(a.c.clone().addScaledVector(a.f, -2), k2);
+        _m.lookAt(view.position, a.c.clone().addScaledVector(a.f, -6), UP);
+        _q.setFromRotationMatrix(_m);
+        view.quaternion.copy(a.q0).slerp(_q, smooth(0, 0.6, a.t));
+        view.rotateZ(k2 * k2 * PI * 2.2);
+        view.fov = a.fov0 + (110 - a.fov0) * k2 * k2;
+        view.updateProjectionMatrix();
+        view.updateMatrixWorld(); // 畫 Hub scene 嗰陣 view 唔喺嗰個 scene 入面 → renderer 唔會幫佢更新
+        setWarp(Math.min(1, smooth(0.45, 1.4, a.t) * 1.05));
+        ctx.onWarp?.(a.t);
+      } else {
+        if (a.hub) {
+          a.hub = false;
+          switchIn(a.forceLab);
+          R.roll = 1.4;
+          view.fov = 125;
+        }
+        setWarp(1 - smooth(1.45, 2.4, a.t));
+        if (a.t > 2.4) {
+          setWarp(0);
+          S.anim = null;
+        }
+      }
+    } else if (a.kind === 'out') {
+      if (a.t < 1.1) {
+        const k = smooth(0, 1.1, a.t);
+        view.position.lerpVectors(a.p0, a.c, k * k);
+        view.quaternion.copy(a.q0);
+        view.rotateZ(-k * k * PI * 2);
+        view.fov = FOV + 60 * k * k;
+        view.updateProjectionMatrix();
+        setWarp(smooth(0.3, 1.05, a.t));
+      } else {
+        if (S.active) {
+          finishLeave();
+          ctx.announce?.("😈 Back from Krampus' Dimension!", { bunker: true });
+        }
+        setWarp(1 - smooth(1.1, 1.9, a.t));
+        if (a.t > 1.9) {
+          setWarp(0);
+          S.anim = null;
+        }
+      }
+    } else if (a.kind === 'flash') {
+      // 村 → 再跑一次 Lab（短閃光）
+      setWarp(a.t < 0.5 ? smooth(0, 0.5, a.t) : 1 - smooth(0.5, 1.2, a.t));
+      if (a.t >= 0.5 && !a.done) {
+        a.done = true;
+        startLab();
+        R.roll = 0.8;
+      }
+      if (a.t > 1.2) {
+        setWarp(0);
+        S.anim = null;
+      }
+    }
+  }
+
+  function update(dt, time, { paused } = {}) {
+    dt = Math.min(Math.max(0, dt), 0.05);
+    if (S.anim && !(paused && S.anim.kind !== 'in' && S.anim.kind !== 'out')) updateAnim(dt, time);
+    if (!S.active) {
+      placeOverlays(S.anim?.hub ? view : ctx.hubView?.() || mainCamera, true, time);
+      return;
+    }
+    const L = W;
+    const animOwnsCam = S.anim && S.anim.kind === 'out' && S.anim.t < 1.1;
+    const frozen = paused;
+    // ⏲️ 遲啲做嘅嘢
+    if (!frozen) {
+      for (let i = timers.length - 1; i >= 0; i--) {
+        if ((timers[i].t -= dt) <= 0) {
+          const fn = timers[i].fn;
+          timers.splice(i, 1);
+          fn();
+        }
+      }
+    }
+
+    // ---- 輸入 ----
+    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim;
+    const y = yaw();
+    const input = {
+      fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
+      side: lock ? 0 : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0),
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || (ctx.isMobile?.() && Math.hypot(touchInput.x, touchInput.y) > 0.85),
+      jumpPressed: !lock && (pressed.has('Space') || (touchInput.jump && !S.jumpWas)),
+      crouch: !lock && (keys.has('KeyC') || keys.has('ControlLeft')),
+      yaw: y,
+    };
+    S.jumpWas = touchInput.jump;
+    if (!lock && Math.hypot(touchInput.x, touchInput.y) > 0.1) {
+      input.fwd = touchInput.y;
+      input.side = touchInput.x;
+    }
+
+    // ---- 郁 ----
+    if (!frozen) {
+      if (R.fallT > 0) {
+        // 🕳️ 跌落坑
+        R.fallV += 22 * dt;
+        fps.pos.y -= R.fallV * dt;
+        R.fallT -= dt;
+        if (R.fallT <= 0) {
+          R.frozenT = 0.5;
+          R.frostK = 1;
+        }
+      } else if (R.frozenT <= 0) {
+        const ev = fps.update(dt, input, boxesNear, { speedMul: 1 });
+        for (const e of ev) {
+          if (e === 'step' && time - lastStep > 0.18) {
+            lastStep = time;
+            play('kdStep');
+          } else if (e === 'jump') play('kdJump');
+        }
+        // ➡️ 傳送帶
+        if (S.where === 'lab' && fps.onGround) {
+          const push = L.lab.conveyorAt(fps.pos.x, fps.pos.z);
+          if (push) fps.pos.z += push * dt;
+        }
+        // 🕳️ 坑：腳踩落去（冇跳）
+        if (S.where === 'lab' && L.lab.pitAt(fps.pos.x, fps.pos.z) && fps.pos.y < 0.2 && !S.god) {
+          R.fallT = 0.55;
+          R.fallV = 2;
+          R.hits++;
+          R.reason = 'fell';
+          play('kdFrozen');
+          banner('🥶 FROZEN!', REASON.fell, { color: '#bff4ff', glow: 'rgba(80,200,255,.9)', time: 1.6, shake: true });
+        }
+      } else {
+        R.frozenT -= dt;
+        R.frostK = 1;
+        if (R.frozenT <= 0) respawn();
+      }
+      R.invuln = Math.max(0, R.invuln - dt);
+    }
+
+    // ---- Lab：障礙物、冰怪、檢查點、出口 ----
+    const p = { x: fps.pos.x, y: fps.pos.y, z: fps.pos.z, vx: fps.vel.x, vz: fps.vel.z };
+    const res = L.lab.update(frozen ? 0 : dt, time, p);
+    if (S.where === 'lab' && !frozen) {
+      if (res.hit && R.invuln <= 0) hit(res.hit);
+      for (const ev of res.events) {
+        if (ev === 'swing') { if (R.whooshCd <= 0) { play('kdWhoosh'); R.whooshCd = 0.4; } }
+        else if (ev === 'door') play('kdDoor');
+        else if (ev === 'laser') play('kdLaserOn');
+        else if (ev === 'steam') play('kdSteam');
+        else if (ev === 'icicle') play('kdIcicle');
+      }
+      R.whooshCd -= dt;
+      if (L.lab.nearMiss > 0.55 && R.frozenT <= 0) R.shake = Math.max(R.shake, L.lab.nearMiss * 0.35);
+      const caught = L.chasers.update(dt, time, p, play);
+      if (caught && R.invuln <= 0 && R.frozenT <= 0 && R.fallT <= 0) hit('caught');
+      // 🚩 檢查點
+      for (let i = R.cp + 1; i < CHECKPOINTS.length; i++) {
+        if (fps.pos.z < CHECKPOINTS[i] && R.frozenT <= 0 && R.fallT <= 0) {
+          R.cp = i;
+          if (L.lab.flags[i].reach()) {
+            play('kdCheckpoint');
+            banner('🚩 CHECKPOINT!', `${SECTIONS[i]?.name || ''} • ${CHECKPOINTS.length - 1 - i ? `${CHECKPOINTS.length - 1 - i} more to go` : 'last one!'}`, { color: '#9dffb9', glow: 'rgba(60,255,140,.8)', time: 1.6 });
+          }
+        }
+      }
+      // 🚪 出口
+      if (!R.exitOpened && fps.pos.z < ZX + 18) {
+        R.exitOpened = true;
+        L.lab.exit.set(true);
+        play('kdExit');
+        banner('🚪 THE EXIT IS OPENING!', 'Keep running!', { color: '#b9ffcf', glow: 'rgba(80,255,150,.8)', time: 2 });
+      }
+      if (!R.outside && fps.pos.z < ZX - 1.6) {
+        R.outside = true;
+        R.dayT = 0.7;
+        toast('☀️ Daylight! Run to the village gate!', 3);
+      }
+      if (fps.pos.z < VILLAGE.gateZ - 0.8) finishLab();
+      // ❤️ 冰怪好近：紅邊 + 心跳
+      const dn = L.chasers.nearest;
+      const danger = dn < 9 ? 1 - dn / 9 : 0;
+      H.vig.style.opacity = String(danger * 0.9);
+      R.beatCd -= dt;
+      if (danger > 0.25 && R.beatCd <= 0) {
+        play('kdBeat');
+        R.beatCd = 0.9 - danger * 0.4;
+      }
+      R.roarCd -= dt;
+      if (dn < 14 && R.roarCd <= 0) {
+        play('kdRoar');
+        R.roarCd = 4 + Math.random() * 3;
+      }
+    } else {
+      H.vig.style.opacity = '0';
+      if (L.chasers.active && !frozen) L.chasers.update(dt, time, p, play); // 停喺結界、縮細消失
+    }
+
+    // ---- 🏘️ 村 ----
+    if (S.where === 'village' && !frozen && !S.anim) {
+      const [lx, lz] = L.village.portalLocal(fps.pos.x, fps.pos.z);
+      if (Math.abs(lx) < 1.7 && Math.abs(lz) < 0.85) leave();
+    }
+    L.village.update(frozen ? 0 : dt, time, fps.pos, view.position);
+    if (talk) {
+      const n = talk.who;
+      if (Math.hypot(fps.pos.x - n.x, fps.pos.z - n.z) > 7.5) talkEnd();
+      else {
+        const line = n.lines[talk.i] || '';
+        const before = Math.floor(talk.typed);
+        talk.typed += dt * 48;
+        H.bubble.querySelector('.txt').textContent = line.slice(0, Math.floor(talk.typed));
+        if (Math.floor(talk.typed) > before && Math.floor(talk.typed) % 4 === 0 && talk.typed < line.length) play('kdTalk');
+      }
+    }
+
+    // ---- 互動（E）----
+    const it = frozen || S.anim ? null : interaction();
+    const needClick = !it && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    H.prompt.hidden = !it && !needClick;
+    if (it) H.prompt.innerHTML = it.prompt;
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
+    if (pressed.has('KeyE') && it?.action) it.action();
+    H.use.hidden = !ctx.isMobile?.() || !it;
+    H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
+
+    // ---- 鏡頭 ----
+    if (!animOwnsCam) {
+      view.position.set(fps.pos.x, fps.pos.y + fps.eyeY, fps.pos.z);
+      view.quaternion.copy(mainCamera.quaternion);
+      const hs = Math.hypot(fps.vel.x, fps.vel.z);
+      if (fps.onGround && hs > 0.5) {
+        view.position.y += Math.sin(fps.bob * 2) * 0.04 * Math.min(1, hs / 6);
+        view.position.x += Math.cos(fps.bob) * 0.025 * Math.min(1, hs / 6) * Math.cos(y);
+      }
+      if (R.roll > 0.001) {
+        view.rotateZ(R.roll);
+        R.roll *= Math.max(0, 1 - dt * 3.2);
+      }
+      if (R.shake > 0) {
+        view.position.x += (Math.random() - 0.5) * R.shake * 0.3;
+        view.position.y += (Math.random() - 0.5) * R.shake * 0.3;
+        R.shake = Math.max(0, R.shake - dt * 2.4);
+      }
+      const fovT = FOV * (fps.sprinting ? 1.1 : 1);
+      view.fov += (fovT - view.fov) * Math.min(1, dt * (view.fov > 100 ? 3 : 10));
+      view.updateProjectionMatrix();
+    }
+
+    // ---- 霧 / 燈：入面冷藍、出面紅紫 ----
+    const out = smooth(ZX + 2, ZX - 14, fps.pos.z);
+    scene.fog.color.copy(fogIn).lerp(fogOut, out);
+    scene.fog.near = 6 + 30 * out;
+    scene.fog.far = 75 + (ctx.isMobile?.() ? 140 : 190) * out;
+    L.hemi.color.copy(hemiSkyIn).lerp(hemiSkyOut, out);
+    L.hemi.groundColor.copy(hemiGrIn).lerp(hemiGrOut, out);
+    L.hemi.intensity = 1.0 + 0.1 * out;
+    L.sun.color.copy(sunIn).lerp(sunOut, out);
+    L.sun.intensity = 0.55 + 0.4 * out;
+    L.playerLight.intensity = 7 * (1 - out); // ⚡ 唔好轉 visible：燈數一變，所有物料都要重新編譯 shader
+    L.playerLight.position.set(fps.pos.x, fps.pos.y + 4.5, fps.pos.z - 2);
+    const vil = fps.pos.z < ZX - 20 ? 1 : 0;
+    L.fountainLight.intensity = 10 * vil;
+    L.portalLight.intensity = 8 * vil;
+    L.sky.material.uniforms.uTime.value = time;
+    L.sky.position.copy(view.position);
+    L.snow.points.visible = out > 0.02; // Lab 入面唔落雪（貼住鏡頭嘅雪點會變白色一大嚿）
+    L.snow.points.material.opacity = 0.9 * out;
+    L.snow.update(time, view.position.x, fps.pos.y, view.position.z);
+    L.fx.update(frozen ? 0 : dt);
+
+    // ---- HUD ----
+    const inLab = S.where === 'lab';
+    H.top.hidden = !inLab;
+    if (inLab) {
+      const span = CHECKPOINTS[0] - ZX;
+      const f = THREE.MathUtils.clamp((CHECKPOINTS[0] - fps.pos.z) / span, 0, 1);
+      H.fill.style.width = `${f * 100}%`;
+      H.me.style.left = `${f * 100}%`;
+      let front = -Infinity;
+      for (const m of L.chasers.list) if (m.obj.visible) front = Math.max(front, -m.z);
+      H.mon.hidden = front === -Infinity;
+      if (front !== -Infinity) H.mon.style.left = `${THREE.MathUtils.clamp((CHECKPOINTS[0] + front) / span, 0, 1) * 100}%`;
+      H.cps.forEach((el) => el.classList.toggle('on', +el.dataset.i <= R.cp));
+      const secs = (performance.now() - R.startT) / 1000;
+      const left = Math.max(0, Math.round(fps.pos.z - ZX));
+      H.sub.innerHTML = `<span>🚪 ${R.outside ? 'Run to the gate!' : `${left} m to the exit`}</span><span>⏱️ ${secs.toFixed(0)}s</span><span>🥶 ${R.hits}</span>`;
+    }
+    const sec = SECTIONS.find((s) => fps.pos.z <= s.z0 && fps.pos.z > s.z1);
+    H.place.textContent = inLab ? (R.outside ? '🌨️ Outside the Frozen Lab' : `❄️ Frozen Lab • ${sec?.name || ''}`) : "🏘️ Snowy Village • Krampus' Dimension";
+    // 凍住：霜邊；日光：白閃
+    R.frostK = Math.max(0, R.frostK - dt * 1.6);
+    H.frost.style.opacity = String(R.frozenT > 0 || R.fallT > 0 ? 1 : R.frostK);
+    R.dayT = Math.max(0, R.dayT - dt * 1.2);
+    dayMat.uniforms.uO.value = R.dayT * 0.6;
+    dayMesh.visible = R.dayT > 0.003;
+    // 泡泡跟住 NPC 個頭
+    if (talk) {
+      const n = talk.who;
+      _v.set(n.x, (n.headY || 2.6) + 1.0, n.z).project(view);
+      const vis = _v.z < 1;
+      H.bubble.style.visibility = vis ? 'visible' : 'hidden';
+      H.bubble.style.left = `${THREE.MathUtils.clamp((_v.x * 0.5 + 0.5) * window.innerWidth, 190, window.innerWidth - 190)}px`;
+      H.bubble.style.top = `${THREE.MathUtils.clamp((-_v.y * 0.5 + 0.5) * window.innerHeight, 150, window.innerHeight - 60)}px`;
+    }
+    controls.sensMul = 1;
+    pressed.clear();
+    placeOverlays(view, false, time);
+  }
+
+  // ---------- 測試 / 控制面板 ----------
+  function goVillage() {
+    dimSave().labDone = true;
+    save();
+    if (!S.active) return enter();
+    toVillage(true);
+  }
+  function goLab() {
+    if (!S.active) return enter({ lab: true });
+    startLab();
+  }
+  function reset() {
+    state.krampusDim = null;
+    dimSave();
+    save();
+  }
+  // 唔使動畫即刻出返去（控制面板／出事）
+  function leaveNow() {
+    if (!S.active) return;
+    S.anim = null;
+    setWarp(0);
+    finishLeave();
+  }
+
+  S.enter = enter;
+  S.leave = leave;
+  S.leaveNow = leaveNow;
+  S.update = update;
+  S.village = goVillage;
+  S.lab = goLab;
+  S.reset = reset;
+  S.debug = {
+    enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
+    set god(v) { S.god = !!v; },
+    get god() { return S.god; },
+    tp(z, x = 0) {
+      fps.place(x, 0, z);
+      for (let i = 0; i < CHECKPOINTS.length; i++) if (z < CHECKPOINTS[i]) R.cp = Math.max(R.cp, i);
+    },
+    win() { if (S.where === 'lab') finishLab(); },
+    get anim() { return S.anim; },
+    get view() { return view; },
+    warp: (o) => setWarp(o),
+    set noWarp(v) { S.noWarp = !!v; },
+    // 唔使動畫即刻入（測試）
+    enterNow(lab = false) { if (!S.busy) switchIn(lab); },
+    get R() { return R; },
+    get W() { return W; },
+    get fps() { return fps; },
+    get where() { return S.where; },
+    keys,
+    save: dimSave,
+  };
+  return S;
+}

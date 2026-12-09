@@ -7,7 +7,8 @@
 //     地上一圈會轉嘅符文、兩個火盆、飄出嚟嘅火星（Points）；只有 1 盞細 PointLight。
 // 位置：Hub 南面圍牆邊、南門大路西邊（Mini Game 傳送門喺條路東邊），背脊貼牆，面向 Hub 中心（Issue #38）。
 //
-// 用法（main.js）：const krampusPortal = createKrampusPortal({ scene, popup, play });
+// 用法（main.js）：const krampusPortal = createKrampusPortal({ scene, popup, play, isOpen, onEnter });
+//   Issue #38：isOpen() = true（到咗 KRAMPUS_DIM_OPEN_DATE 或者 state.krampusDimEarly）→ 鐵鏈 + 大鎖收埋，行入漩渦叫 onEnter()（src/dimension/）
 //                  每格：krampusPortal.update(dt, time, camera.position, feetY)
 // 唔郁嘅部分用 bakeStatic 焊埋（Winter Event 會自動喺上面鋪雪；發光嘅唔鋪：noSnow）
 
@@ -31,7 +32,7 @@ const PILLAR_X = 3.4; // 柱中心
 const PILLAR_W = 1.8;
 const TOP = 8.6; // 門口頂（柱頂）
 
-export function createKrampusPortal({ scene, popup, play }) {
+export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter = null }) {
   const P = KRAMPUS_PORTAL;
   const cos = Math.cos(P.rotY);
   const sin = Math.sin(P.rotY);
@@ -454,12 +455,26 @@ export function createKrampusPortal({ scene, popup, play }) {
   let msgCd = 0;
   let flare = 0;
   let shake = 0;
+  let wasOpen = false;
   function update(dt, time, pos, feetY = 0) {
     msgCd = Math.max(0, msgCd - dt);
     const [lx, lz] = toLocal(pos.x, pos.z);
     const far = Math.abs(lx) > 80 || Math.abs(lz) > 80;
+    // 😈 Issue #38：開咗 → 收埋鐵鏈同大鎖
+    const open = !!isOpen?.();
+    if (open !== wasOpen) {
+      wasOpen = open;
+      chain.visible = !open;
+      lock.visible = !open;
+    }
+    // 開咗：行入漩渦 = 入 Krampus' Dimension
+    if (open && onEnter && !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3 && msgCd <= 0) {
+      msgCd = 2.5;
+      flare = 1;
+      onEnter();
+    }
     // 撞到道門：彈訊息（唔傳送）
-    if (!far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3 && msgCd <= 0) {
+    if (!open && !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3 && msgCd <= 0) {
       msgCd = 3.5;
       flare = 1;
       shake = 1;
@@ -470,7 +485,7 @@ export function createKrampusPortal({ scene, popup, play }) {
     flare = Math.max(0, flare - dt * 0.8);
     shake = Math.max(0, shake - dt * 1.5);
     vortexMat.uniforms.uTime.value = time;
-    vortexMat.uniforms.uFlare.value = flare;
+    vortexMat.uniforms.uFlare.value = flare + (open ? 0.35 + 0.15 * Math.sin(time * 2.6) : 0); // 開咗：亮啲、一閃一閃
     const pulse = 0.75 + 0.25 * Math.sin(time * 2.2);
     runeMat.color.setScalar(1.4 + 1.2 * pulse + flare);
     runeGlow.color.setRGB(1.4 + 1.2 * pulse + flare, 0.1, 0.15);

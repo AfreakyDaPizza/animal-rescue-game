@@ -131,7 +131,9 @@ import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + �
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
-import { createKrampusPortal } from './krampusPortal.js'; // 😈 Krampus' Dimension 傳送門（Issue #37，鎖住：Coming soon）
+import { createKrampusPortal, KRAMPUS_PORTAL } from './krampusPortal.js'; // 😈 Krampus' Dimension 傳送門（Issue #37，鎖住：Coming soon）
+import { createKrampusDimension } from './dimension/dimension.js'; // 😈 Issue #38 Krampus' Dimension（自己一個 scene：Frozen Lab + Snowy Village）
+import { isKrampusDimOpen } from './data/krampusDim.js'; // 😈 Issue #38 幾時開（KRAMPUS_DIM_OPEN_DATE／state.krampusDimEarly）
 import { petPic } from './animalPics.js';
 import { createLuckMachine } from './luckMachine.js'; // 🍀 Luck Machine + Trails（Issue #21）
 import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪替：🐂 機械牛／🪢 Lasso Toss／🐴 Horseshoe Toss（Issue #21）
@@ -273,7 +275,7 @@ const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
 const santaRng = createSantaRng({ scene, play, popup, announce, giveChestReward, renderHotbar, petPic });
 santaRng.setToggle((kind) => togglePanel(kind));
-const krampusPortal = createKrampusPortal({ scene, popup, play }); // 😈 Hub 南路東邊；行埋去淨係彈「locked」
+const krampusPortal = createKrampusPortal({ scene, popup, play, isOpen: () => isKrampusDimOpen(state), onEnter: () => enterKrampusDim() }); // 😈 Hub 南路西邊；未開：行埋去彈「locked」；開咗（Issue #38）：行入漩渦 = 入 Krampus' Dimension
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
@@ -580,7 +582,7 @@ const riding = createRiding({
   togglePanel: (kind) => togglePanel(kind),
   blocked: () => {
     const { x, z } = camera.position;
-    return intro.active || movie.active || !!fling || sitting || endingRunning || !!bunker?.active || !!rodeo?.active || ranch?.active || winter.train.active
+    return intro.active || movie.active || !!fling || sitting || endingRunning || !!bunker?.active || !!dim?.busy || !!rodeo?.active || ranch?.active || winter.train.active
       || whereIs(x, z) === 'Boss Arena' || inTowerArena(x, z) || inReaperHall(x, z)
       || !!trainingStationAt(hub, x, z) || !!gymStationAt(x, z);
   },
@@ -821,6 +823,27 @@ const bunker = createBunker({
 });
 const jolly = createJollyTrain({ winter, bunker, announce, play });
 
+// 😈 Krampus' Dimension（Issue #38，src/dimension/）：Hub 傳送門（krampusPortal.js onEnter）→ 入場動畫 → 自己一個 scene（同 Bunker 一樣）
+const dim = createKrampusDimension({
+  mainCamera: camera, controls: player.controls, play, popup, announce, showLoading, renderer,
+  compileTarget: () => (quality.bloom ? composer.renderTarget1 : null), // ⚡ 預先編譯 shader 用（同 composer 一樣嘅 RT）
+  isMobile: () => mobileOn,
+  hubScene: scene,
+  hubView: () => (thirdPerson.zoom > 0 ? thirdPerson.view : camera), // 入場動畫由你而家睇緊嘅位置飛入漩渦
+  hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 },
+  goHome: () => {
+    // 返嚟：企喺 Hub 傳送門前面 6.5 米，背住道門（望住 Hub 中心）
+    const P = KRAMPUS_PORTAL;
+    teleportPlayer(player, P.x + Math.sin(P.rotY) * 6.5, P.z + Math.cos(P.rotY) * 6.5);
+    faceTo(P.rotY + Math.PI);
+  },
+});
+function enterKrampusDim() {
+  if (dim.busy || bunker.active || movie.active || intro.active || loading.active || endingRunning || rodeo?.active || ranch?.active || winter.train.active) return;
+  krampusPortal.debug.flare();
+  dim.enter();
+}
+
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
 const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
@@ -828,6 +851,7 @@ const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secre
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
+  if (dim.active) return dim.where === 'lab' ? 'boss' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地
   if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
@@ -2354,6 +2378,20 @@ adminExtras.bunker = { // ❄️ Issue #33 控制面板
     if (v === 'classes') { bunker.debug.unlockAll(); }
   },
 };
+adminExtras.krampusDim = { // 😈 Issue #38 控制面板
+  early: () => !!state.krampusDimEarly,
+  open: () => isKrampusDimOpen(state),
+  labDone: () => !!state.krampusDim?.labDone,
+  active: () => dim.active,
+  admin(v) {
+    if (v === 'early') { state.krampusDimEarly = !state.krampusDimEarly; save(); }
+    if (v === 'go') { togglePanel('admin'); if (dim.active) dim.lab(); else dim.enter({ lab: !state.krampusDim?.labDone ? true : false }); }
+    if (v === 'village') { togglePanel('admin'); dim.village(); }
+    if (v === 'lab') { togglePanel('admin'); dim.lab(); }
+    if (v === 'leave') { togglePanel('admin'); dim.leaveNow(); }
+    if (v === 'reset') { dim.reset(); }
+  },
+};
 adminExtras.aa = {
   status: () => aa.status(),
   admin: (v) => {
@@ -2457,7 +2495,7 @@ renderer.setAnimationLoop((timestamp) => {
 
     if (fling) updateFling(dt);
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
-    else if (!bunker.active && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
+    else if (!bunker.active && !dim.busy && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
     if (gymStation?.kind === 'trampoline' && player.grounded) {
       player.vy = jumpVelocity(Math.max(3.2, jumpHeight() * 1.35));
@@ -2657,9 +2695,10 @@ renderer.setAnimationLoop((timestamp) => {
   }
   avoidCameraClip(fight, viewCam.position);
   bunker.update(dt, time, { paused: isPaused() }); // ❄️ Snowy Bunker（自己個 scene）
+  dim.update(dt, time, { paused: isPaused() }); // 😈 Krampus' Dimension（自己個 scene；入場動畫嗰陣用 Hub scene）
   if (WINTER_EVENT_ON) jolly.update(dt); // 🚂
-  renderPass.camera = bunker.active ? bunker.view : plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
-  renderPass.scene = bunker.active ? bunker.scene : winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
+  renderPass.camera = dim.showing ? dim.view : bunker.active ? bunker.view : plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
+  renderPass.scene = dim.showing ? dim.renderScene : bunker.active ? bunker.scene : winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
   const heldModel = rescue.holding?.model;
   if (heldModel) heldModel.visible = !petsHidden && !inMovie; // 播片時唔好喺鏡頭前面見到手上隻寵物
@@ -2715,6 +2754,7 @@ renderer.setAnimationLoop((timestamp) => {
   // ⚡ Issue #38：畫之前暫時收埋點都睇唔到嘅嘢（太遠／完全喺霧入面），畫完即刻擺返（src/areaCull.js）
   if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(quality.bloom ? renderPass.camera : plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
   if (quality.bloom) composer.render();
+  else if (dim.showing) renderer.render(dim.renderScene, dim.view); // 😈
   else if (bunker.active) renderer.render(bunker.scene, bunker.view); // ❄️
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
   else renderer.render(scene, plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam);
@@ -2825,6 +2865,7 @@ if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
+if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
 if (import.meta.env.DEV) window.game.iceForge = gymRuins.debug.forge; // ❄️ game.iceForge.open()/lock()/go()（Issue #38）
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()

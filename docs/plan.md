@@ -726,3 +726,12 @@ src/data/questions.js ← 野生動物問題
 - 成個 Dimension 由另一個 session（animal-rescue-game-1e）做（`src/dimension/`）；呢度先整獨立嘅模型同數值，玩法之後接。
 - 🌊 12 隻潛水寵物（`src/dimension/dive/divePets.js` 模型 `DIVE_MODELS`、`src/data/divePets.js` 數值 `DIVE_PETS`／`DIVE_PET_MONEY`，`biome: 10`、`dive: true`）：🐟 Fisch、🦐 Candy Cane Shrimp（Common $2–4M）；🪼 Jingle Jellyfish、🦀 Gingerbread Crab、🦭 Elf Seal Pup（Rare $5–9M）；🐡 Ornament Pufferfish、❄️ Snowflake Seahorse（Epic $12–20M）；🐢 Present Turtle、🐙 Wreath Octopus（Legendary $30–50M）；🐋 Frosty Narwhal Calf、🌠 Aurora Manta（Mythic $90–140M）；🐉 Abyssal Icejaw（Eternal $1.2–1.6B，參考小朋友張圖嘅原創方塊冰晶龍鰻）。Index「🌊 Dive」組、控制面板 Pets「🌊 Dive」組。未有地方攞到（等潛水玩法）。
 - 🤿 Rud（`src/dimension/dive/rud.js` `buildRud()`）：橙紅潛水衣、額頭潛水鏡、呼吸管、蛙鞋、氣樽、聖誕帽、白鬍鬚、網。
+
+## Issue #38：😈 Krampus' Dimension 第 1 階段（2026-12-09）
+- 🔓 Hub 傳送門開：`state.krampusDimEarly`（控制面板 🎉 Events →「😈 Krampus' Dimension」）或者到咗 `KRAMPUS_DIM_OPEN_DATE`（`src/data/krampusDim.js`，**而家 2099-01-01 = 鎖住，等小朋友揀日子**）。開咗：鐵鏈 + 大鎖收埋、漩渦亮啲，行入去 = 入場動畫（飛入漩渦、轉、紫紅閃光、呼呼聲）。
+- 🏃 第一次：❄️ **Frozen Lab** 逃走（`src/dimension/lab.js`，約 300 米，4 段：Cryo Hall、Laser Lab、Generator Core、Escape Hall）：冰錘擺、Blast Door 開埋、激光閃、低激光要跳、冰柱跌（地上紅圈）、地上刀扇要跳、坑要跳、傳送帶推你返轉頭、凍氣噴口。4 支 🚩 檢查點；撞到／俾冰怪捉到 = 🥶 FROZEN!，返上一個檢查點（冇 Game Over）。冰怪（Bunker 嘅 Snow Wolf、Frostbite、Ice Skeleton、Yeti Brute）喺後面追（`src/dimension/chasers.js`，數值 `LAB_CHASE`：平時 5.8 米／秒，跑步 8 走得甩）。
+- 🚪 出口大閘升起 → 雪地 → 🏮 村口結界（冰怪停低、吼、縮細消失）→ 「Phew! They can't follow you into the village...」→ 🏘️ **Snowy Village**（`src/dimension/village.js`）：雪屋、街燈、結冰噴水池廣場、聖誕樹、結冰海 + 木碼頭。
+- Coming soon（之後嘅階段由呢度開始）：🌊 Rud（碼頭，潛水）、💥 Gunner（佢屋側邊，Bunker Hunt）、🚂 Holly Train 月台、🌲 The Wilderness 閘；撳 E 傾偈。🔨 Forger 留咗位（`FORGE_PLOT`）。
+- 做完 Lab 之後再入 = 直接去村；喺 Lab 出口外面撳 E 可以再跑（記最快時間 `bestTime`）。⬅ Back to Hub 傳送門 → 出場動畫 → 企返 Hub 傳送門前面。
+- 存檔 `state.krampusDim = { labDone, runs, bestTime, phewSeen, visits }`。API：`src/dimension/API.md`。測試：`game.dim.enter()`／`village()`／`lab()`／`tp(z)`／`win()`／`god = true`／`leave()`／`reset()`。
+- 要問小朋友：幾時開（日期）？Lab 難唔難（冰怪速度、障礙物數量）？

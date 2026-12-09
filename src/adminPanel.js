@@ -428,6 +428,15 @@ function bunkerHtml() {
   'The Jolly Train stops at the Christmas Square (east side) from :25 to :50 every hour.');
 }
 
+// 😈 Krampus' Dimension（Issue #38，src/dimension/）
+function krampusDimHtml() {
+  const k = adminExtras.krampusDim;
+  if (!k) return '';
+  return section("😈 Krampus' Dimension", `<p class="ap-status">Portal: <b>${k.open() ? (k.early() ? 'UNLOCKED EARLY' : 'OPEN') : 'LOCKED (coming soon)'}</b> · Frozen Lab: <b>${k.labDone() ? '✅ escaped' : 'not done yet'}</b></p>
+    ${btns(`<button data-admin="kdim" data-v="early" class="sell">${k.early() ? '🔒 Lock the portal again' : '🔓 Unlock the portal early'}</button><button data-admin="kdim" data-v="go">🌀 Enter the Dimension</button><button data-admin="kdim" data-v="lab">❄️ Run the Frozen Lab</button><button data-admin="kdim" data-v="village">🏘️ Skip to the Snowy Village</button>${k.active() ? '<button data-admin="kdim" data-v="leave">⬅ Back to the Hub</button>' : ''}<button data-admin="kdim" data-v="reset" class="grey">🔄 Reset Dimension progress</button>`)}`,
+  "The portal is next to the Mini Game portal (south side of the Hub). Enter / Skip work even when it's locked.");
+}
+
 // 📢 Admin Abuse（Issue #31，src/adminAbuse.js）
 function aaHtml() {
   const a = adminExtras.aa;
@@ -446,6 +455,7 @@ function eventsHtml() {
     ${winterHtml()}
     ${seasonHtml()}
     ${bunkerHtml()}
+    ${krampusDimHtml()}
     ${section('🐉 Halloween bosses and trains', btns('<button data-admin="reaper">🐉 Wake the Pumpkin Reaper Dragon</button><button data-admin="train">🚂 Phantom Express now</button>'), 'The dragon wakes in 5 seconds at the Abandoned Manor door.')}
     ${cutscenesHtml()}`;
 }
@@ -685,6 +695,12 @@ $('panel-body').addEventListener('click', (e) => {
       if (d.v === 'ice') toast('❄️ +1,000 Ice Balls');
       if (d.v === 'classes') toast('🎭 Every class unlocked!');
       if (d.v === 'jolly') toast(adminExtras.bunker?.jollyForced() ? '🚂 The Jolly Train is here now!' : '🚂 Jolly Train back to normal');
+      break;
+    case 'kdim': // 😈 Issue #38
+      adminExtras.krampusDim?.admin(d.v);
+      if (['go', 'lab', 'village', 'leave'].includes(d.v)) return;
+      if (d.v === 'early') toast(adminExtras.krampusDim?.early() ? "😈 Krampus' Dimension portal unlocked!" : "🔒 Krampus' Dimension portal locked again");
+      if (d.v === 'reset') toast("🔄 Krampus' Dimension progress reset");
       break;
     case 'aa': // 📢 Issue #31
       adminExtras.aa?.admin(d.v);
