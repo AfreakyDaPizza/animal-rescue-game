@@ -78,13 +78,14 @@ v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘
 ## 🤿 第 2 階段：同 Rud 潛水（`dive/`）
 
 流程：村碼頭頭 🤿 Rud（`dive/rud.js`，會郁）撳 E → 對白（第一次講解；潛咗 `DIVE_HINT_AFTER` 次之後講秘密；搵到鑰匙之後「shh!」）→ 🛒 **Rud's Dive Shop**（`dive/diveShop.js`）→ 🌊 START DIVE（或者碼頭尾 `DIVE_SPOT` 撳 E）
-→ 跳落冰洞動畫（`anim.kind = 'dive'`：撲通 + 水紋）→ `S.where = 'dive'` → 水底（`dive/ocean.js` 喺 `OCEAN` x +1000，本地 (0,0,0) = 洞口）
+→ 跳落冰洞動畫（`anim.kind = 'dive'`：撲通 + 水紋）→ `S.where = 'dive'` → 水底 **2D 側面版**（2026-12-10 小朋友「make it 2d for the fishing」；`dive/ocean.js` 喺 `OCEAN` x +1000，本地 (0,0) = 洞口，玩嘅平面 z = 0，向 +x 越游越深）
 → 游返入洞口／⬆ Surface 掣／R／冇晒 air → `anim.kind = 'surface'` → 企返碼頭尾（`PIER_BACK`）+ 今次潛水總結。
 
 | 檔 | 做咩 |
 |---|---|
-| `dive/ocean.js` | 海底地形（`floorY(x, z)`）、冰面 + 洞口、光柱、石、拐杖糖／冰晶珊瑚、沉船、沉咗嘅聖誕樹、海草（InstancedMesh + shader 搖）、水母、🎁 禮物、🍭 浮拐杖糖、🫧 氣泡泉、🛷🗝️ 秘密洞、泡泡 + 海雪（1 個 Points）、水底天（跟鏡頭） |
-| `dive/dive.js` | 游水、air、深度、野生寵物（pool 重用模型）、🥅 捉寵物小遊戲、俾寵物、禮物／拐杖糖、鑰匙、水底 HUD、第一身網、`diveSave()`、`diveBoost()` |
+| `dive/ocean.js` | 2D 海底：輪廓 `floorY(x)`（`PTS` 表：Shallows x -60→30、Reef →100、Trench →150、Abyss →200）、實心石 `rects`、地形切面（z +4.5）+ 後面山坡、背景水色 shader + 2 層遠山剪影（parallax）、厚冰面 + 洞口 + 碼頭、光柱、石、珊瑚、沉船、聖誕樹、海草（中間層 + 前景）、水母、🐠 魚群、🎁、🍭、🫧 氣泡泉、Trench 石柱、🛷🗝️ 秘密洞（盡頭大石 + 紅光裂縫，入面黑幕入咗先淡出）、泡泡 + 海雪 + 呼吸泡（1 個 Points） |
+| `dive/diver.js` | 2D 潛水員模型（套裝色跟 suit、拎 🥅 網、手腳游水動畫、轉身） |
+| `dive/dive.js` | 2D 游水（WASD／方向鍵／手機搖桿 = 上下左右）、側面鏡頭 `camera(view, dt)`（跟住 + 望前少少，捉緊拉近）、air、深度、新地帶大字卡、野生寵物（pool 重用模型，側面游）、🥅 捉寵物小遊戲、俾寵物、禮物／拐杖糖、鑰匙、水底 HUD（目標圈、冇 air 箭咀）、`diveSave()`、`diveBoost()` |
 | `dive/diveShop.js` | Dive Shop 面板（Suits／Nets 順序買、統計、🗝️、START DIVE） |
 | `dive/dive.css` | 水底 HUD + Dive Shop（冰藍磨砂玻璃） |
 | `dive/divePets.js` | 12 隻潛水寵物模型 `DIVE_MODELS` |
@@ -94,7 +95,8 @@ v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘
 const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights: { hemi, sun, playerLight, fountainLight, portalLight } })
 dv.warm()            // 起海底 + compileAsync（同 Rud 傾偈時叫）
 dv.start() / dv.stop()
-dv.update(dt, time, { fwd, side, up, down, lock, surface }, pressed) → null | 'surface' | 'air'
+dv.update(dt, time, { fwd, side, up, down, lock, surface }, pressed) → null | 'surface' | 'air'   // 2D：上 = fwd + up − down，左右 = side
+dv.camera(view, dt)  // diveFrame 每格叫：側面鏡頭（fov 50）
 dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji], canes, key, depth }）, dv.worldPos(v)
 ```
 - 燈：**唔加新燈**（加燈 = 全部物料重新編譯）。潛水時借 `playerLight`（頭燈，越深越光）、`fountainLight`（秘密洞紅光）、`portalLight`（洞口光柱），`stop()` 還原顏色／距離。
@@ -109,7 +111,7 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 音樂：`musicFor` → 潛水 = `ocean`。
 
 測試（console，DEV）：`game.dim.dive()`、`game.dim.surface()`、`game.dim.rud()`（企喺 Rud 前面）、`game.dim.shop()`、
-`game.dim.dv.tp(100)`（去 100 米深）、`dv.cave()`／`dv.inCave()`（秘密洞外／入面）、`dv.spawn('Aurora Manta')`、`dv.catchNow()`、`dv.key()`、`dv.air(5)`、`game.dim.giveKey()`、`game.dim.resetDive()`。
+`game.dim.dv.tp(100)`（去 100 米深）、`dv.swim(x, y)`、`dv.cave()`／`dv.inCave()`（秘密洞外／入面）、`dv.spawn('Aurora Manta')`、`dv.catchNow()`、`dv.win()`（捉緊即刻贏）、`dv.key()`、`dv.air(5)`、`game.dim.giveKey()`、`game.dim.resetDive()`。
 
 ---
 

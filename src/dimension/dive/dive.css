@@ -27,10 +27,10 @@
 #kd-hud .kdv-bag small { opacity: .7; font-weight: 600; }
 #kd-hud .kdv-bag span { margin-left: 10px; color: #ffd6de; }
 
-/* 🎯 準星 + 寵物名牌 */
-#kd-hud .kdv-ret { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 0 6px rgba(0,0,0,.5); transition: transform .15s, border-color .15s; }
-#kd-hud .kdv-ret::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
-#kd-hud .kdv-ret.on { border-color: #ffd54f; transform: scale(1.35); box-shadow: 0 0 12px rgba(255,213,79,.9); }
+/* 🎯 目標寵物：圈 + 名牌（2D：跟住隻寵物） */
+#kd-hud .kdv-ret { position: absolute; width: 80px; height: 80px; transform: translate(-50%, -50%); border-radius: 50%; border: 3px dashed #ffd54f; color: #ffd54f; box-shadow: 0 0 14px currentColor, inset 0 0 14px currentColor; animation: kdvSpin 3s linear infinite; opacity: .9; }
+#kd-hud .kdv-ret[hidden] { display: none; }
+@keyframes kdvSpin { from { transform: translate(-50%, -50%) rotate(0deg) scale(1); } 50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.08); } to { transform: translate(-50%, -50%) rotate(360deg) scale(1); } }
 #kd-hud .kdv-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 99px; background: rgba(6,22,40,.82); border: 2px solid #fff; font-weight: 700; font-size: 14px; white-space: nowrap; }
 
 /* 🥅 捉寵物 */
@@ -46,16 +46,40 @@
 #kd-hud .kdv-catch .dots em { font-style: normal; margin-left: 14px; font-size: 14px; letter-spacing: 2px; }
 #kd-hud .kdv-catch .hint { font-size: 13px; opacity: .85; margin-top: 4px; }
 #kd-hud .kdv-catch .hint kbd { background: #ffd54f; color: #3e2723; border-radius: 5px; padding: 0 5px; font-family: inherit; text-shadow: none; }
+/* 2D：放低啲（唔好遮住隻寵物） */
+#kd-hud .kdv2d .kdv-catch { top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 #kd-hud .kdv-catch.good { animation: kdvGood .35s; }
 #kd-hud .kdv-catch.bad { animation: kdvBad .35s; }
 @keyframes kdvGood { 0% { box-shadow: 0 0 0 rgba(105,240,174,0); } 40% { box-shadow: 0 0 30px rgba(105,240,174,.95); } 100% { box-shadow: 0 0 0 rgba(105,240,174,0); } }
 @keyframes kdvBad { 0%,100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 10px)); border-color: #ff5252; } 60% { transform: translateX(calc(-50% + 8px)); } }
 
-/* 📱 上 / 落 */
-#kd-hud .kdv-btns { position: absolute; right: 108px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
-#kd-hud .kdv-btns[hidden] { display: none; }
-#kd-hud .kdv-btns button { width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(10,70,100,.72); color: #fff; font: 800 22px Fredoka, system-ui, sans-serif; line-height: 1; touch-action: none; }
-#kd-hud .kdv-btns button small { display: block; font-size: 10px; }
+/* 🗺️ 新地帶大字卡 */
+#kd-hud .kdv-zone { position: absolute; left: 50%; top: max(20%, 96px); transform: translateX(-50%); text-align: center; white-space: nowrap; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 24px rgba(80,220,255,.8); }
+#kd-hud .kdv-zone[hidden] { display: none; }
+#kd-hud .kdv-zone .em { font-size: 52px; line-height: 1; }
+#kd-hud .kdv-zone .nm { font-size: clamp(30px, 6vw, 56px); font-weight: 900; letter-spacing: 3px; color: #e6fbff; }
+#kd-hud .kdv-zone .sub { display: inline-block; margin-top: 4px; padding: 4px 14px; border-radius: 99px; background: rgba(6,30,50,.6); border: 1.5px solid rgba(140,230,255,.4); font-size: 16px; font-weight: 700; text-shadow: none; }
+#kd-hud .kdv-zone.go { animation: kdvCard 3.2s ease forwards; }
+@keyframes kdvCard {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(.7); filter: blur(6px); }
+  12% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.08); filter: blur(0); }
+  20% { transform: translateX(-50%) scale(1); }
+  80% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.96); }
+}
+
+/* ⬆🫧 冇 air：箭咀 */
+#kd-hud .kdv-arrow { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; animation: kdvPulse .6s infinite alternate; }
+#kd-hud .kdv-arrow[hidden] { display: none; }
+#kd-hud .kdv-arrow i { font-style: normal; font-size: 40px; font-weight: 900; color: #69f0ae; text-shadow: 0 0 12px rgba(105,240,174,.95), 0 2px 0 #000; }
+#kd-hud .kdv-arrow b { font-size: 12px; padding: 1px 7px; border-radius: 99px; background: rgba(6,40,30,.75); border: 1.5px solid #69f0ae; white-space: nowrap; }
+@keyframes kdvPulse { from { opacity: .65; } to { opacity: 1; } }
+
+/* ⌨️ 操作提示（落水頭 9 秒） */
+#kd-hud .kdv-keys { position: absolute; left: 50%; top: calc(58px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 5px 14px; border-radius: 99px; background: rgba(6,22,40,.7); font-size: 14px; font-weight: 600; white-space: nowrap; }
+#kd-hud .kdv-keys[hidden] { display: none; }
+#kd-hud .kdv-keys kbd { background: rgba(255,255,255,.18); border-radius: 5px; padding: 0 5px; margin: 0 1px; font-family: inherit; }
+#kd-hud .kdv-depth .zn { margin-top: 8px; font-size: 10px; font-weight: 700; line-height: 1.1; opacity: .9; }
 
 /* 🛒 Rud's Dive Shop */
 #kd-hud .kds { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, 94vw); max-height: min(92vh, 720px); overflow: auto; padding: 16px 18px 18px; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.15); pointer-events: auto; backdrop-filter: blur(10px); }

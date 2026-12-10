@@ -617,9 +617,9 @@ export function createKrampusDimension(ctx) {
       return [
         "Ahoy there! I'm Rud, the best ice diver in this whole village! 🌊",
         'Under the ice there is a whole frozen ocean full of CHRISTMAS PETS! 🐟🎄',
-        'Jump into the glowing hole at the end of my pier. WASD to swim, SPACE swims up, SHIFT swims down.',
+        'Jump into the glowing hole at the end of my pier. W A S D or the arrow keys swim up, down, left and right!',
         'Watch your AIR bar! 🫧 Bubble vents give you more air. Swim back UP into the hole before it runs out!',
-        'Aim at a pet and press E to throw your net. Stop the line in the GREEN to catch it! 🥅',
+        'Swim close to a pet and press E (or click) to throw your net. Stop the line in the GREEN to catch it! 🥅',
         'Your first pet will be a FISCH, a little Christmas fish. They love the water right under the hole! 🐟',
         "Buy better suits and nets from me with 🍭 Candy Canes. Ready? Let's dive!",
       ];
@@ -635,7 +635,7 @@ export function createKrampusDimension(ctx) {
       return [
         'Psst... come closer. I trust you now. 🤫',
         "Long ago, Santa's sleigh sank all the way down into THE ABYSS, the deepest and darkest part of the ocean.",
-        'They say a SECRET CHRISTMAS KEY is still inside it... Look for a RED glow between giant ice pillars.',
+        'They say a SECRET CHRISTMAS KEY is still inside it... Swim to the very END of The Abyss and look for a RED glowing crack under the giant ice pillars.',
         "Shh! Don't tell ANYONE. Not even Gunner! 🤐",
       ];
     }
@@ -1217,19 +1217,14 @@ export function createKrampusDimension(ctx) {
       const res = L.dive.update(dt, time, input, lock ? NO_KEYS : pressed);
       if (res && !S.anim) surface(res);
     }
-    // 鏡頭：跟潛水員 + 輕輕搖
-    L.dive.worldPos(view.position);
-    view.quaternion.copy(mainCamera.quaternion);
-    view.rotateZ(Math.sin(time * 0.8) * 0.018);
-    view.position.y += Math.sin(time * 1.1) * 0.04;
-    view.fov += (FOV + 6 - view.fov) * Math.min(1, dt * 3);
-    view.updateProjectionMatrix();
+    // 🎥 2D：側面鏡頭（dive.js 跟住潛水員，向游緊嘅方向望前少少）
+    L.dive.camera(view, dt);
     // HUD
     const pr = S.anim ? null : L.dive.prompt;
     const needClick = !pr && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !pr && !needClick;
     if (pr) H.prompt.innerHTML = pr;
-    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to play';
     H.use.hidden = !ctx.isMobile?.() || !pr || L.dive.locked;
     H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
     setHome('⬆ Surface');
@@ -1242,7 +1237,6 @@ export function createKrampusDimension(ctx) {
     H.place.textContent = `🌊 Under the Ice • ${z.emoji} ${z.name}`;
     L.sky.position.copy(view.position);
     L.snow.points.visible = false;
-    controls.sensMul = L.dive.locked ? 0.35 : 1; // 捉緊：鏡頭慢啲（唔好俾隻寵物走出畫面）
     pressed.clear();
     placeOverlays(view, false, time);
   }
