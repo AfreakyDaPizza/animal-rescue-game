@@ -21,8 +21,8 @@ import { AA_PETS, AA_PET_MONEY } from './adminAbuse.js'; // 📢 Admin Abuse 寵
 import { MINI_PETS, MINI_PET_MONEY } from './miniGamePets.js'; // 🎮 Christmas 小遊戲寵物（Issue #33）
 import { SANTA_PETS } from './santaRng.js'; // 🎰 Santa RNG Machine 新聖誕動物（Issue #33） // ❄️ Seasonal Shop 寵物（Issue #25 第 2 階段）
 export { SEASON_PETS, LUMINOUS_CTHULHU };
-import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
-export { FUSION_ALTAR_PETS, XENOARCH_REX };
+import { FUSION_ALTAR_PETS, XENOARCH_REX, XENOARCH_MONEY, ULTIMATE_PET, ULTIMATE_MONEY } from './fusion.js'; // 🧬 Fusion Altar（Issue #25：Glaciernorath + Royal Skywhale）
+export { FUSION_ALTAR_PETS, XENOARCH_REX, ULTIMATE_PET };
 import { DIVE_PETS, DIVE_PET_MONEY } from './divePets.js'; // 🌊 Krampus' Dimension 潛水寵物（Part 2）
 export { DIVE_PETS };
 import { BOUNTY_PETS, BOUNTY_PET_MONEY } from './gunnerShop.js'; // 💥 Krampus' Dimension 第 3 部分：Gunner 嘅店 Bounty Experiments
@@ -354,8 +354,9 @@ function fixedMoney(item) {
     item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
     return item.money;
   }
-  if (item.name !== 'Cosmic Arcadragon' && item.name !== XENOARCH_REX) return undefined;
-  const [lo, hi] = item.name === XENOARCH_REX ? XENOARCH_MONEY : ARCADRAGON_MONEY; // 🧬 Xenoarch Rex：$1.5B–$2B（data/fusion.js）
+  if (item.name !== 'Cosmic Arcadragon' && item.name !== XENOARCH_REX && item.name !== ULTIMATE_PET) return undefined;
+  // 🧬 Xenoarch Rex（XENOARCH_MONEY）、🗝️ ULTIMATE Fusion 寵物（ULTIMATE_MONEY，Issue #38）—— 數字喺 data/fusion.js
+  const [lo, hi] = item.name === XENOARCH_REX ? XENOARCH_MONEY : item.name === ULTIMATE_PET ? ULTIMATE_MONEY : ARCADRAGON_MONEY;
   item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e6) * 1e6;
   return item.money;
 } // Fuse 寵物有自己定好嘅 money；🔥 Fire ×4、🌑 Eclipse ×6（可以疊）
@@ -365,7 +366,7 @@ function fixedMoney(item) {
 export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
   if (BEST_MULT[a.name]) return { mult: BEST_MULT[a.name] };
   const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name]
-    || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : null);
+    || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : a.name === ULTIMATE_PET ? ULTIMATE_MONEY : null);
   if (t) return { lo: t[0], hi: t[1] };
   const [k0, k1] = a.kg || [1, 1];
   const at = (kg) => itemMoney({ name: a.name, biome: a.biome, rarity, kg });

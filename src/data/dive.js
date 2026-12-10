@@ -13,6 +13,7 @@
 // Rud only sells TWO things: a SWIM SUIT and a NET. 3 of each. You buy them in order. The first one is free.
 
 import { FISCH, ABYSSAL_ICEJAW } from './divePets.js';
+import { ULTIMATE_PET } from './fusion.js'; // 🗝️ 秘密鎖匙開嘅 Fusion
 
 // 🤿 SWIM SUITS: more AIR (seconds under water), faster swimming, and a brighter head lamp for the dark Abyss.
 //   air = seconds of air · speed = metres per second · lamp = how far your lamp shines (metres)
@@ -78,10 +79,11 @@ export const DIVE_KEY_CANES = 1000; // 🗝️ bonus for finding the Secret Chri
 // 🤫 Rud tells you the secret after this many dives
 export const DIVE_HINT_AFTER = 2;
 
-// 🧬 The SECRET CHRISTMAS KEY is "to do the fusion" (kid). WHICH fusion it unlocks is still to be decided by the kid!
-//   TODO (Issue #38): when the kid picks the recipe, add it to src/data/fusion.js + src/fusionAltar.js and make it
-//   check `state.krampusDim.secretKey === true`. Until then the key is only saved (and shown in the Dive Shop).
-export const DIVE_KEY_FUSION = null;
+// 🧬 The SECRET CHRISTMAS KEY is "to do the fusion" (kid). Kid (Issue #38, 2026-12-10): "THE SECRET FUSE ROOM IS IN GUNNERS HOUSE
+//   FUSING THE ABYSAL ICEJAW, THE GLACIERNORATH AND THE GRAND YULE MAMMOTH TO MAKE THE ULTIMATE INSANE BEST PET".
+//   The key opens the frozen cellar door behind Gunner's house -> secret fusion room (src/dimension/fuseVault.js + secretFusion.js).
+//   Recipe, name and $/sec of the ULTIMATE pet: src/data/fusion.js (ULTIMATE_RECIPE, ULTIMATE_PET, ULTIMATE_MONEY).
+export const DIVE_KEY_FUSION = ULTIMATE_PET;
 
 // 💗 "Icey Heart" (sold in Gunner's shop): set state.krampusDim.diveBoost (e.g. 1.5)
 //   It multiplies 🍀 luck for rare dive pets AND the 🍭 Candy Canes you find under water.

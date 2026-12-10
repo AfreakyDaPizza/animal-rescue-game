@@ -15,6 +15,8 @@
 //   → 游返入洞／⬆ Surface／R／冇 air → anim 'surface' → finishSurface() 企返碼頭。存檔加 suit、net、dives… 見 dive/dive.js diveSave()
 // 💥 第 3a 階段（Bunker Hunt）：Gunner 撳 E → 第一次播短片（bunkerHunt/gunnerScene.js）→ 送 📡 + 🪏 → 村月台撳 E 上 🚂 Holly Train
 //   → S.where = 'train' → 'grounds'（森林）→ 'bunker'（入面）；全部由 bunkerHunt/hunt.js 主理（huntFrame 叫 hunt.update），轉場用 anim 'fade'（黑幕）
+// 🗝️ 秘密 Fusion 房（Issue #38）：Gunner 屋後面地窖門（要 Secret Christmas Key）撳 E → anim 'vault'（門打開 + 霜爆 + 黑幕）
+//   → S.where = 'vault'（秘密房，fuseVault.js）→ 祭壇撳 E = secretFusion.js 面板 → 動畫（sf.cine 擁有鏡頭）→ 樓梯底撳 E 返村
 // 🌲 第 4 階段（The Wilderness）：村尾 Wilderness 閘行入去 → wilderness/wilderness.js（黑幕 → 行入黑森林動畫）→ S.where = 'wild'（wildFrame）
 //   → 🧔 Mr Survivo（對話泡泡用返呢度嘅 talkStart）→ 打冰怪、🔥 礦石、🗿 召喚 Boss → 拱門返村
 // 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
@@ -39,6 +41,10 @@ import { createBunkerHunt, huntSave } from './bunkerHunt/hunt.js'; // 💥 第 3
 import { addBountyPoints } from '../data/gunnerShop.js';
 import { createGunnerShop } from './bunkerHunt/gunnerShopUI.js'; // 🛒 Part 3b：Gunner's Shop 面板
 import { createWilderness, wildSave } from './wilderness/wilderness.js'; // 🌲 第 4 階段：The Wilderness
+import { buildFuseVault } from './fuseVault.js'; // 🗝️ Gunner 屋秘密 Fusion 房（美術）
+import { createSecretFusion, giveFusionPets } from './secretFusion.js'; // 🗝️🧬 ULTIMATE Fusion（面板 + 溶 + 動畫）
+import { SECRET_DOOR, SECRET_DOOR_USE, SECRET_DOOR_BACK, FUSE_VAULT, VAULT_ARRIVE, VAULT_EXIT, VAULT_PEDS } from './shape.js';
+import { ULTIMATE_PET, ULTIMATE_RECIPE } from '../data/fusion.js';
 
 addSounds({
   kdPortalIn: (t, { tone, noise, arp }) => {
@@ -151,8 +157,15 @@ export function createKrampusDimension(ctx) {
     const pp = village.portal;
     portalLight.position.set(pp.x - Math.sin(pp.rotY) * -1.5, 3, pp.z - Math.cos(pp.rotY) * -1.5);
     const chasers = createChasers(scene, lab);
-    const near = boxGrid([...lab.boxes, ...village.boxes]);
-    W = { sky, hemi, sun, playerLight, fountainLight, portalLight, fx, snow, lab, village, chasers, near };
+    const vault = buildFuseVault(scene); // 🗝️ 地窖門（村）+ 秘密 Fusion 房（好遠）
+    const near = boxGrid([...lab.boxes, ...village.boxes, ...vault.boxes]);
+    W = { sky, hemi, sun, playerLight, fountainLight, portalLight, fx, snow, lab, village, chasers, near, vault };
+    // 🗝️ 秘密房借用兩盞燈（唔加新燈）：記低村入面原本嘅位 / 色 / 距離，出返嚟還原
+    W.lightHome = [fountainLight, portalLight].map((l) => ({ l, pos: l.position.clone(), color: l.color.clone(), distance: l.distance }));
+    W.sf = createSecretFusion({
+      root: hud, play, vault, scene, hub: ctx.hub, banner, toast: (t, sec) => toast(t, sec),
+      onClose: () => grabMouse(),
+    });
     // 🤿 潛水（海底第一次同 Rud 傾偈先起：dive.warm()）
     W.dive = createDive({
       scene, view, mainCamera, play, hudRoot: hud, isMobile: ctx.isMobile, renderer: ctx.renderer, compileTarget: ctx.compileTarget,
@@ -375,9 +388,14 @@ export function createKrampusDimension(ctx) {
   };
   window.addEventListener('mousedown', (e) => {
     if (!S.busy) return;
-    if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch')) return;
+    if (W?.sf.cine) { // 🧬 Fusion 動畫：撳一下 = 跳過
+      e.stopImmediatePropagation();
+      pressed.add('KeyE');
+      return;
+    }
+    if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch, .kdf')) return;
     if (!controls.isLocked && !controls.virtual) {
-      if (shop?.isOpen || gShop?.isOpen) return; // 🛒 開緊 Dive Shop／Gunner's Shop：唔好鎖滑鼠
+      if (shop?.isOpen || gShop?.isOpen || W?.sf.isOpen) return; // 🛒 開緊 Dive Shop／Gunner's Shop／🧬 Fusion 面板：唔好鎖滑鼠
       if (controls.dragLook || !document.getElementById('start')?.hidden || e.target?.closest?.('button, input, a, .panel, #loading-screen')) return;
       e.stopImmediatePropagation();
       grabMouse();
@@ -399,7 +417,7 @@ export function createKrampusDimension(ctx) {
   });
   H.home.addEventListener('click', () => {
     if (S.where === 'dive') { surfaceReq = true; return; } // 🤿 水底：⬆ Surface
-    if (W?.hunt.cine) return;
+    if (W?.hunt.cine || W?.sf.cine) return;
     if (S.active && !S.anim) leave();
   });
   let surfaceReq = false;
@@ -576,7 +594,9 @@ export function createKrampusDimension(ctx) {
   }
 
   function interaction() {
-    if (S.where !== 'village' || !W) return null;
+    if (!W || W.sf.isOpen || W.sf.cine) return null;
+    if (S.where === 'vault') return vaultInteraction();
+    if (S.where !== 'village') return null;
     const { x, z } = fps.pos;
     if (shop.isOpen || gShop.isOpen) return null;
     if (talk) return { prompt: '<kbd>E</kbd> Next', action: talkNext };
@@ -600,6 +620,11 @@ export function createKrampusDimension(ctx) {
       }
       return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
     }
+    // 🗝️ Gunner 屋後面嘅地窖門
+    if (Math.hypot(x - SECRET_DOOR_USE.x, z - SECRET_DOOR_USE.z) < 2.7) {
+      if (diveSave().secretKey) return { prompt: '<kbd>E</kbd> 🗝️ Unlock the secret cellar door!', action: openVault };
+      return { prompt: '<kbd>E</kbd> 🔒 A frozen cellar door... with a glowing keyhole?', action: () => { play('kdNope'); toast('🔒 Locked! The golden keyhole glows... It needs a very SECRET key. 🗝️ (Psst... Rud the diver knows a secret!)', 4.5); } };
+    }
     if (Math.hypot(x - LAB_AGAIN.x, z - LAB_AGAIN.z) < 4.5) {
       return {
         prompt: `<kbd>E</kbd> 🏃 Run the Frozen Lab again${dimSave().bestTime ? ` (best ${dimSave().bestTime}s)` : ''}`,
@@ -610,6 +635,107 @@ export function createKrampusDimension(ctx) {
       };
     }
     return null;
+  }
+
+  // ---------- 🗝️ 秘密 Fusion 房（Issue #38）----------
+  const VX = FUSE_VAULT.x;
+  const VZ = FUSE_VAULT.z;
+  const PED_ICON = ['🐉', '❄️', '🦣'];
+  const PED_HOW = [
+    'Dive into The Abyss with 🤿 Rud to catch one!',
+    'Rescue the Eternal ice T-rex in the ❄️ Winter Tundra!',
+    'Win one from the 🎰 Santa RNG Machine in ❄️ Christmas Square!',
+  ];
+  let ownedCache = [false, false, false];
+  let ownedT = 0;
+  let vaultLit = false; // 秘密房借咗燈
+  function vaultInteraction() {
+    const [lx, lz] = W.vault.local(fps.pos.x, fps.pos.z);
+    if (Math.hypot(lx, lz) < 4.2) return { prompt: '<kbd>E</kbd> 🧬 Use the ULTIMATE Fusion Altar', action: openFusion };
+    if (Math.hypot(lx - VAULT_EXIT.x, lz - VAULT_EXIT.z) < 2.8) return { prompt: '<kbd>E</kbd> ⬆ Go back up to the village', action: exitVault };
+    for (let i = 0; i < 3; i++) {
+      const P = VAULT_PEDS[i];
+      if (Math.hypot(lx - P.x, lz - P.z) > 2.7) continue;
+      const have = ownedCache[i];
+      return {
+        prompt: `<kbd>E</kbd> ${PED_ICON[i]} ${ULTIMATE_RECIPE[i]} ${have ? '✅' : '❌'}`,
+        action: () => toast(have ? `${PED_ICON[i]} You have a ${ULTIMATE_RECIPE[i]}! Go to the altar in the middle.` : `${PED_ICON[i]} You need a ${ULTIMATE_RECIPE[i]}. ${PED_HOW[i]}`, 4),
+      };
+    }
+    return null;
+  }
+  function openFusion() {
+    keys.clear();
+    if (controls.isLocked) controls.unlock();
+    W.sf.open();
+  }
+  // 🗝️ 開地窖門：望住道門 → 匙孔閃 → 兩扇門打開 + 霜爆 → 黑幕 → 秘密房
+  function openVault() {
+    if (S.anim) return;
+    talkEnd();
+    const tx = SECRET_DOOR.x + SECRET_DOOR.len * 0.5;
+    _e.setFromQuaternion(mainCamera.quaternion, 'YXZ');
+    S.anim = { kind: 'vault', t: 0, hub: false, yaw0: _e.y, pitch0: _e.x, yaw1: Math.atan2(-(tx - fps.pos.x), -(SECRET_DOOR.z - fps.pos.z)) };
+    keys.clear();
+    play('kdFrozen');
+  }
+  function enterVaultNow() {
+    S.where = 'vault';
+    fps.place(VX + VAULT_ARRIVE.x, 0, VZ + VAULT_ARRIVE.z);
+    face(VAULT_ARRIVE.rotY);
+    talkEnd();
+    const d = dimSave();
+    d.vaultVisits = (d.vaultVisits || 0) + 1;
+    save();
+    ownedT = 0;
+    banner('🧬 SECRET FUSION VAULT', "Gunner's secret basement • shh! 🤫", { color: '#b9f6ca', glow: 'rgba(105,240,174,.9)', time: 3 });
+    play('kdVillage');
+    if (d.vaultVisits === 1) later(3.2, () => toast(`🧬 Put a 🐉 ${ULTIMATE_RECIPE[0]}, an Eternal ❄️ ${ULTIMATE_RECIPE[1]} and a 🦣 ${ULTIMATE_RECIPE[2]} together at the altar to make the ULTIMATE pet!`, 6));
+  }
+  function exitVault() {
+    startFade(() => {
+      S.where = 'village';
+      fps.place(SECRET_DOOR_BACK.x, 0, SECRET_DOOR_BACK.z);
+      face(SECRET_DOOR_BACK.rotY);
+      W.vault.setDoor(0);
+      restoreVaultLights();
+    }, '⬆ Back to the Snowy Village');
+  }
+  function restoreVaultLights() {
+    if (!vaultLit || !W) return;
+    vaultLit = false;
+    for (const h of W.lightHome) {
+      h.l.position.copy(h.pos);
+      h.l.color.copy(h.color);
+      h.l.distance = h.distance;
+    }
+    W.sky.visible = true;
+  }
+  // 控制面板 / 測試：直接去秘密房（未入 Dimension 就先入村）
+  function goVault() {
+    const d = dimSave();
+    d.labDone = true;
+    diveSave().secretKey = true;
+    save();
+    const go = () => {
+      if (S.where === 'dive') W.dive.stop();
+      if (HUNT_PLACES.has(S.where)) W.hunt.stop();
+      if (S.where === 'wild') W.wild.stop();
+      if (S.where === 'lab') W.chasers.hide();
+      W.sky.visible = true;
+      view.far = DIM_FAR;
+      view.updateProjectionMatrix();
+      talkEnd();
+      enterVaultNow();
+    };
+    if (!S.active) {
+      enter();
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? go() : setTimeout(wait, 200));
+      setTimeout(wait, 300);
+      return;
+    }
+    if (S.anim) S.anim = null;
+    go();
   }
 
   // ---------- 🤿 Rud + 潛水（第 2 階段）----------
@@ -630,8 +756,10 @@ export function createKrampusDimension(ctx) {
     if (d.secretKey && !d.keyTalked) {
       return [
         'Wait... is that... THE SECRET CHRISTMAS KEY?! 🗝️',
-        'Shh shh shh! 🤫 Keep it safe. One day it will open a very special FUSION... 🧬',
-        "I can't say more. Not yet! (Coming soon!)",
+        "Shh shh shh! 🤫 Listen... behind 💥 Gunner's house there is an old frozen CELLAR DOOR with a golden keyhole.",
+        "That key opens it! Down the stairs is Gunner's SECRET FUSION VAULT. 🧬",
+        `Bring a 🐉 ${ULTIMATE_RECIPE[0]}, an Eternal ❄️ ${ULTIMATE_RECIPE[1]} and a 🦣 ${ULTIMATE_RECIPE[2]}... and you can make the ULTIMATE pet!`,
+        "Don't tell ANYONE. Not even Gunner... wait, it's his house. Okay, just don't tell Krampus! 🤐",
       ];
     }
     if (!d.secretKey && d.dives >= DIVE_HINT_AFTER && !d.hintSeen) {
@@ -655,6 +783,7 @@ export function createKrampusDimension(ctx) {
       'The Abyss is SO dark... the Aurora Suit has a super bright lamp! 🔦',
     ];
     if (d.hintSeen && !d.secretKey) tips.push('Remember... the red glow down in The Abyss. 🤫');
+    if (d.secretKey) tips.push("The cellar door behind Gunner's house... you know what to do. 🗝️🧬");
     return [tips[(d.dives + (d.caught || 0)) % tips.length]];
   }
   function talkRud(n) {
@@ -760,10 +889,10 @@ export function createKrampusDimension(ctx) {
   function leave() {
     if (!S.active || S.anim) return;
     if (S.where === 'dive') return surface('button');
-    if (W.hunt.cine) return;
+    if (W.hunt.cine || W.sf.cine) return;
     const pp = W.village.portal;
     const inLab = S.where === 'lab';
-    const here = HUNT_PLACES.has(S.where) || S.where === 'wild'; // 💥 火車／森林／Bunker／🌲 Wilderness：喺你前面開個漩渦
+    const here = HUNT_PLACES.has(S.where) || S.where === 'wild' || S.where === 'vault'; // 💥 火車／森林／Bunker／🌲 Wilderness：喺你前面開個漩渦
     view.getWorldDirection(_v);
     S.anim = {
       kind: 'out', t: 0, hub: false,
@@ -778,6 +907,7 @@ export function createKrampusDimension(ctx) {
     W?.hunt.stop(); // 💥 收埋森林／拆 Bunker、還原燈
     W?.wild.stop(); // 🌲 收埋 Wilderness（打緊 Boss = 退返礦石）
     gShop.close(true);
+    W?.sf.close(true); // 🧬 Fusion 面板
     view.far = DIM_FAR;
     view.updateProjectionMatrix();
     fadeO = 0;
@@ -935,6 +1065,32 @@ export function createKrampusDimension(ctx) {
         fadeO = 0;
         S.anim = null;
       }
+    } else if (a.kind === 'vault') {
+      // 🗝️ 0–0.4：轉頭望住地窖門；0.25–1.2：兩扇門打開 + 霜爆；1.3–1.8：變黑 → 秘密房；1.9–2.4：變返
+      if (a.t < 0.6) {
+        const k = smooth(0, 0.5, a.t);
+        let dy = a.yaw1 - a.yaw0;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        mainCamera.rotation.set(a.pitch0 + (-0.38 - a.pitch0) * k, a.yaw0 + dy * k, 0, 'YXZ');
+      }
+      W.vault.setDoor(smooth(0.3, 1.25, a.t));
+      if (a.t > 0.35 && !a.burst) {
+        a.burst = true;
+        play('fusionWhoosh');
+        const cx = SECRET_DOOR.x + SECRET_DOOR.len * 0.5;
+        W.fx.burst(cx, 0.9, SECRET_DOOR.z, { n: 60, color: [1.4, 2.2, 2.6], speed: 4.5, up: 5, life: 1.2 });
+        W.fx.burst(cx, 0.9, SECRET_DOOR.z, { n: 24, color: [2.6, 2.0, 0.5], speed: 2.5, up: 6, life: 1.4 });
+        R.shake = Math.max(R.shake, 0.5);
+      }
+      fadeO = a.t < 1.3 ? 0 : a.t < 1.8 ? smooth(1.3, 1.8, a.t) : 1 - smooth(1.9, 2.4, a.t);
+      if (a.t >= 1.8 && !a.done) {
+        a.done = true;
+        enterVaultNow();
+      }
+      if (a.t > 2.4) {
+        fadeO = 0;
+        S.anim = null;
+      }
     } else if (a.kind === 'flash') {
       // 村 → 再跑一次 Lab（短閃光）
       setWarp(a.t < 0.5 ? smooth(0, 0.5, a.t) : 1 - smooth(0.5, 1.2, a.t));
@@ -958,7 +1114,12 @@ export function createKrampusDimension(ctx) {
       return;
     }
     const L = W;
-    const animOwnsCam = S.anim && ((S.anim.kind === 'out' && S.anim.t < 1.1) || (S.anim.kind === 'dive' && !S.anim.switched));
+    // 🧬 Fusion 面板／動畫：放開滑鼠會彈 Hub 嘅「Play」開始畫面（= 暫停 → 動畫停咗）→ 收埋佢
+    if (L.sf.isOpen || L.sf.cine) {
+      const st = document.getElementById('start');
+      if (st && !st.hidden) st.hidden = true;
+    }
+    const animOwnsCam = (S.anim && ((S.anim.kind === 'out' && S.anim.t < 1.1) || (S.anim.kind === 'dive' && !S.anim.switched))) || !!L.sf.cine; // 🧬 Fusion 動畫擁有鏡頭
     const frozen = paused;
     // ⏲️ 遲啲做嘅嘢
     if (!frozen) {
@@ -979,7 +1140,7 @@ export function createKrampusDimension(ctx) {
     if (HUNT_PLACES.has(S.where)) return huntFrame(dt, time, frozen);
 
     // ---- 輸入 ----
-    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen || gShop.isOpen;
+    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen || gShop.isOpen || L.sf.isOpen || !!L.sf.cine;
     const y = yaw();
     const input = {
       fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
@@ -1102,6 +1263,14 @@ export function createKrampusDimension(ctx) {
       else if (Math.abs(fps.pos.x - WILDERNESS.x) < 3.4 && fps.pos.z < WILDERNESS.z + 1.1) L.wild.enter();
     }
     L.village.update(frozen ? 0 : dt, time, fps.pos, view.position);
+    // 🗝️ 地窖門 + 秘密房
+    const inVault = S.where === 'vault';
+    if (inVault && (ownedT -= dt) <= 0) {
+      ownedT = 0.5;
+      ownedCache = L.sf.owned();
+    }
+    L.vault.update(frozen ? 0 : dt, time, { pos: fps.pos, cam: view.position, hasKey: !!diveSave().secretKey, owned: ownedCache, inVault });
+    if (L.sf.cine && !frozen) L.sf.cineUpdate(dt, time, pressed);
     if (talk) {
       const n = talk.who;
       if (Math.hypot(fps.pos.x - n.x, fps.pos.z - n.z) > 7.5) talkEnd();
@@ -1116,7 +1285,7 @@ export function createKrampusDimension(ctx) {
 
     // ---- 互動（E）----
     const it = frozen || S.anim ? null : interaction();
-    const needClick = !it && !frozen && !shop.isOpen && !gShop.isOpen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    const needClick = !it && !frozen && !shop.isOpen && !gShop.isOpen && !L.sf.isOpen && !L.sf.cine && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !it && !needClick;
     if (it) H.prompt.innerHTML = it.prompt;
     else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
@@ -1126,6 +1295,13 @@ export function createKrampusDimension(ctx) {
     setHome('⬅ Back to Hub');
 
     // ---- 鏡頭 ----
+    const cv = L.sf.cine;
+    if (cv) {
+      view.position.copy(cv.p);
+      view.lookAt(cv.l);
+      view.fov += (cv.fov - view.fov) * Math.min(1, dt * 4);
+      view.updateProjectionMatrix();
+    }
     if (!animOwnsCam) {
       view.position.set(fps.pos.x, fps.pos.y + fps.eyeY, fps.pos.z);
       view.quaternion.copy(mainCamera.quaternion);
@@ -1169,6 +1345,27 @@ export function createKrampusDimension(ctx) {
     L.snow.points.material.opacity = 0.9 * out;
     L.snow.update(time, view.position.x, fps.pos.y, view.position.z);
     L.fx.update(frozen ? 0 : dt);
+    // 🗝️ 秘密房：冇雪、冇天空、借兩盞燈（極光青 + 祭壇金）、霧近啲
+    if (inVault) {
+      vaultLit = true;
+      L.snow.points.visible = false;
+      L.sky.visible = false;
+      scene.fog.color.set(0x07131f);
+      scene.fog.near = 24;
+      scene.fog.far = 70;
+      L.hemi.color.copy(hemiSkyIn);
+      L.hemi.groundColor.copy(hemiGrIn);
+      L.hemi.intensity = 1.05;
+      L.sun.intensity = 0.3;
+      L.fountainLight.position.set(VX, 6.6, VZ);
+      L.fountainLight.color.setHSL(0.46 + 0.06 * Math.sin(time * 0.4), 0.85, 0.6);
+      L.fountainLight.distance = 30;
+      L.fountainLight.intensity = 30;
+      L.portalLight.position.set(VX, 3.6, VZ);
+      L.portalLight.color.set(0xffc860);
+      L.portalLight.distance = 13;
+      L.portalLight.intensity = 9 + 3 * Math.sin(time * 2);
+    } else if (vaultLit) restoreVaultLights();
 
     // ---- HUD ----
     const inLab = S.where === 'lab';
@@ -1188,7 +1385,7 @@ export function createKrampusDimension(ctx) {
       H.sub.innerHTML = `<span>🚪 ${R.outside ? 'Run to the gate!' : `${left} m to the exit`}</span><span>⏱️ ${secs.toFixed(0)}s</span><span>🥶 ${R.hits}</span>`;
     }
     const sec = SECTIONS.find((s) => fps.pos.z <= s.z0 && fps.pos.z > s.z1);
-    H.place.textContent = inLab ? (R.outside ? '🌨️ Outside the Frozen Lab' : `❄️ Frozen Lab • ${sec?.name || ''}`) : "🏘️ Snowy Village • Krampus' Dimension";
+    H.place.textContent = inLab ? (R.outside ? '🌨️ Outside the Frozen Lab' : `❄️ Frozen Lab • ${sec?.name || ''}`) : inVault ? "🧬 Secret Fusion Vault • Gunner's house" : "🏘️ Snowy Village • Krampus' Dimension";
     // 凍住：霜邊；日光：白閃
     R.frostK = Math.max(0, R.frostK - dt * 1.6);
     H.frost.style.opacity = String(R.frozenT > 0 || R.fallT > 0 ? 1 : R.frostK);
@@ -1492,7 +1689,7 @@ export function createKrampusDimension(ctx) {
       setTimeout(wait, 300);
       return;
     }
-    if (S.where === 'lab' || S.where === 'wild') toVillage(true);
+    if (S.where === 'lab' || S.where === 'wild' || S.where === 'vault') toVillage(true);
     if (S.where === 'village') startDive(zone);
   }
   function resetDive() {
@@ -1521,6 +1718,7 @@ export function createKrampusDimension(ctx) {
   S.hunt = huntAdmin; // 💥 第 3a 階段（控制面板）：gear() loot() bounty() go() nearest() reset() stats()
   S.openGunnerShop = () => gShop.open(); // 🛒 Part 3b：Gunner's Shop（bunkerHunt/gunnerShopUI.js）
   S.wild = wildAdmin; // 🌲 第 4 階段（控制面板）：go() goNow() ore(n) gear() hammer() summon(kind) stats()
+  S.vault = { go: goVault, give: () => giveFusionPets() }; // 🗝️ 秘密 Fusion 房（控制面板）：go()、give() = 3 隻 Fusion 寵物
   Object.defineProperty(S, 'wildBoss', { get: () => (S.where === 'wild' && W?.wild.fighting ? W.wild.bossKind || 'summon' : null) }); // 🎵 main.js musicFor
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
@@ -1537,6 +1735,15 @@ export function createKrampusDimension(ctx) {
     wildGo: () => wildAdmin.go(),
     wildNow: () => wildAdmin.goNow(),
     get w() { return W?.wild.debug; },
+    // 🗝️ 秘密 Fusion 房：game.dim.vault()（直接入房，順手俾鎖匙）、game.dim.door()（企喺地窖門前面）、game.dim.give3()（3 隻 Fusion 寵物）、
+    //   game.dim.sf.fuse()（唔問直接溶 + 播片）、game.dim.sf.outcome()、game.dim.fusePanel()、game.dim.skipFuse()
+    vault: goVault,
+    give3: (muts) => giveFusionPets(muts),
+    door: () => { if (S.where === 'village') { fps.place(SECRET_DOOR_USE.x + 0.4, 0, SECRET_DOOR_USE.z); face(PI / 2); } },
+    get sf() { return W?.sf.debug; },
+    fusePanel: () => { if (S.where === 'vault') openFusion(); },
+    skipFuse: () => W?.sf.skip(),
+    altar: () => { if (S.where === 'vault') { fps.place(VX, 0, VZ + 4); face(0); } },
     get wild() { return W?.wild; },
     gshop: () => gShop.open(), // 🛒 Gunner's Shop
     get hunt() { return W?.hunt; },

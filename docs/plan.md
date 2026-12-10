@@ -808,3 +808,32 @@ src/data/questions.js ← 野生動物問題
 - 控制面板 😈 Krampus' Dimension：🌲 Go to The Wilderness、🔥 +20 ore、🏏 Bat + Shovel、🔨 Plasma Hammer、5 個召喚掣。測試：`game.dim.wildGo()`、`game.dim.wildNow()`、`game.dim.w.*`。
 - 修咗：Hub 嘅公告短片（例如 🎅 Santa Parade）喺 Krampus' Dimension／Snowy Bunker 入面會播（`main.js` cutscenes `busy` 加 `dim.busy || bunker.active`）。
 - headless 測試：`game.dim.w.adv(秒)` 直接推遊戲時間（唔使等畫面）。
+
+## Issue #38：Gunner 屋秘密 Fusion（2026-12-10）
+
+小朋友：「THE SECRET FUSE ROOM IS IN GUNNERS HOUSE FUSING THE ABYSAL ICEJAW, THE GLACIERNORATH AND THE GRAND YULE MAMMOTH TO MAKE THE ULTIMATE INSANE BEST PET」（之前：Secret Christmas Key「to do the fusion shh!」）
+
+- 🏚️ Gunner 屋後牆（x+ 面）貼地一道斜斜嘅結霜鐵地窖門（`SECRET_DOOR` 喺 `src/dimension/shape.js`），中間金色匙孔會發光。冇 🗝️ = 鎖住 + 提示「Rud the diver knows a secret」；有 = E → 轉頭望門 → 兩扇門打開 + 霜爆 → 黑幕 → 秘密房。
+- 🧬 秘密房（`FUSE_VAULT` x 400 z -1400，好遠，`S.where = 'vault'`；美術 `src/dimension/fuseVault.js`）：圓形冰 + 鐵地庫、地上發光符文圈、冰晶柱、花環 + 彩燈、天花極光、💥 Gunner 嘅木箱同危險桶、3 個石座（上面寵物全息投影：有 = 青光 ✅、未有 = 暗紅 ❌）、中間祭壇（浮住冰晶星 + 金環 + 光柱）。樓梯底撳 E 返村。借 `fountainLight`／`portalLight`（唔加新燈），出返嚟還原。
+- 玩法（`src/dimension/secretFusion.js`，同 Tundra Fusion Altar 一樣）：祭壇 E → 面板揀 1 隻 🐉 Abyssal Icejaw + 1 隻 Eternal ❄️ Glaciernorath + 1 隻 🦣 Grand Yule Mammoth（自動揀最好）→ 問兩次 → 3 隻用咗 → 動畫（全息變真身 → 升起 → 螺旋入中間 → 閃光 → 新寵物出場吼；E／click 跳過）→ 入背包（`save()` → `markNewPets` = 要先入 Happy Machine）。保留最勁變異、最大 size、Ridable。Safety Zoo 上面用咗嘅寵物會拎走模型（main.js 傳 `hub` 入 dim）。
+- 🐲 ULTIMATE 寵物：暫時叫 **Yule Leviathan Rex**（名淨係喺 `src/data/fusion.js` 嘅 `ULTIMATE_PET`，小朋友揀咗就改呢度）。Eternal、$15B–$20B/秒（`ULTIMATE_MONEY`，`fixedMoney`／`baseMoneyRange`）。模型 `src/yuleLeviathanRex.js`：Icejaw 龍鰻頭 + 開合大口 + 冰晶角/腮扇/背刺 + 鰻魚尾冰刀鰭；Glaciernorath 冰甲身 + 彎月大角；Mammoth 粗腳金環、象牙（金環 + 彩燈）、紅金鞍 + 金波波、背上冰晶聖誕樹、金鈴；金皇冠、頸圈金鈴、兩條極光絲帶、金粒、雪。喺 `FUSION_ALTAR_PETS`（Index／控制面板「🧬 Fusion」組自動有）。
+- Rud 搵到鎖匙之後嘅對白而家指去 Gunner 屋地窖門；`DIVE_KEY_FUSION = ULTIMATE_PET`。
+- 存檔：`state.krampusDim.vaultVisits`、`ultimateFusions`。
+- 控制面板 😈 Krampus' Dimension：🧬 Go to the secret fusion room、🐉❄️🦣 Give the 3 fusion pets。測試：`game.dim.vault()`、`game.dim.door()`、`game.dim.give3(['fire', null, 'eclipse'])`、`game.dim.altar()`、`game.dim.fusePanel()`、`game.dim.sf.fuse()`、`game.dim.skipFuse()`。
+- 要小朋友決定：最後個名。
+
+## Issue #38：Gunner 屋秘密 Fusion（2026-12-10）
+- 小朋友：「THE SECRET FUSE ROOM IS IN GUNNERS HOUSE FUSING THE ABYSAL ICEJAW, THE GLACIERNORATH AND THE GRAND YULE MAMMOTH TO MAKE THE ULTIMATE INSANE BEST PET」；之前講過 🗝️ Secret Christmas Key（潛水搵到，`state.krampusDim.secretKey`）係「to do the fusion shh!」。
+- 🚪 **入口**：😈 Krampus' Dimension 村 → 💥 Gunner 屋後牆（x+ 面）貼地一道斜斜嘅結霜鐵地窖門（兩扇 + 中間發光金匙孔 + 「⚠️ KEEP OUT - Gunner」牌）。
+  - 冇鎖匙：撳 E = 「🔒 Locked! … It needs a very SECRET key 🗝️（Psst… Rud the diver knows a secret!）」
+  - 有鎖匙：匙孔閃得快啲；撳 E → 轉頭望住道門 → 兩扇門向兩邊打開 + 霜 + 金粒爆 → 黑幕 → 秘密房（`S.where = 'vault'`）。
+- 🧬 **秘密房**（`src/dimension/fuseVault.js`；`FUSE_VAULT` x 400 z −1400，好遠村睇唔到）：圓形冰磚 + 鐵肋地庫、地上發光符文圈（canvas 畫）、冰晶柱、牆頂金花環 + 彩燈、花環、Gunner 嘅木箱／危險桶、天花 🌌 極光（shader）、北牆大牌「💥 GUNNER'S SECRET VAULT」、南面樓梯（樓梯底撳 E 返村，企返地窖門前面）。3 個石座（北／東南／西南）每個上面一隻全息投影（🐉 Icejaw、❄️ Glaciernorath、🦣 Mammoth；有 = 青色光、未有 = 暗紅 + ❌ 牌 + 能量管唔著），中間祭壇（浮住嘅冰晶星 + 兩個金環 + 光柱）。燈：唔加新燈，借 `fountainLight`（極光青）+ `portalLight`（祭壇金），出返去還原。
+- ⚗️ **玩法**（`src/dimension/secretFusion.js`，跟 Tundra Fusion Altar 一樣）：祭壇撳 E → 面板（3 欄，自動揀最好嗰隻）→ 🧬 FUSE! → 問兩次（第二次個掣 1.5 秒後先撳得）→ 3 隻用咗 → 🎬 動畫（3 隻由全息變真身企上石座 → 升起 → 螺旋飛入中間 → 閃光 → 新寵物出場吼一聲，E／撳一下跳過）→ 新寵物入 🎒（`save()` → `markNewPets()` = 要先入 ⚙️ Happy Machine）。
+  - 公平規則（同 Xenoarch Rex 一樣，我哋揀）：保留 3 隻入面錢倍數最大嘅變異、最大嘅大細、有一隻 Ridable 就 Ridable；用咗嘅寵物喺 Safety Zoo 就拎走地塊模型（main.js 傳 `hub` 入 Dimension）。
+  - Glaciernorath 要 Eternal（佢本身一定係 Eternal，同 Xenoarch 一樣淨係睇名，多咗一個 rarity check）。
+- 🐲 **ULTIMATE 寵物**：名暫時叫 **Yule Leviathan Rex**（`ULTIMATE_PET` 喺 `src/data/fusion.js`，**小朋友揀咗最後個名就改呢一個常數**）。Eternal、$15B–$20B/秒（`ULTIMATE_MONEY`，經 `fixedMoney`／`baseMoneyRange`，Xenoarch Rex 嘅 3–4 倍）、25–40 噸。模型 `src/yuleLeviathanRex.js`：Glaciernorath 嘅冰甲大身 + 彎月大角、Icejaw 嘅深藍龍鰻頭（會開合嘅口、兩排冰牙、腮扇、冰晶角）+ 一節節鰻魚尾 + 冰刀尾鰭、Mammoth 嘅四隻粗腳 + 金腳環 + 彎彎象牙（金環 + 彩燈）+ 紅金鞍 + 金波波 + 背上冰晶聖誕樹 + 金星 + 尾尾金鈴 + 紅頸圈金鈴、金皇冠；兩條極光絲帶圍住轉、金光粒、雪、地上金光環；行路、鰻尾擺、每 12 秒抬頭吼。
+  - 已登記：`FUSION_ALTAR_PETS`（findAnimal、Index「🧬 Fusion」組 + how 字、控制面板「🧬 Fusion」組都自動有）、`animalModels.js`（`ULTIMATE_MODELS`）。
+- 🤿 Rud 對白：搵到鎖匙之後話你知 Gunner 屋後面有道地窖門 + 要邊 3 隻；之後間中提你。`DIVE_KEY_FUSION`（`data/dive.js`）= `ULTIMATE_PET`（TODO 完咗）。
+- 存檔 `state.krampusDim` 加：`vaultVisits, ultimateFusions`。
+- 控制面板 😈 Krampus' Dimension：🧬 Go to the secret fusion room（順手俾鎖匙）、🐉❄️🦣 Give the 3 fusion pets。測試：`game.dim.vault()`、`game.dim.door()`、`game.dim.give3(['fire', null, 'eclipse'])`、`game.dim.altar()`、`game.dim.fusePanel()`、`game.dim.sf.fuse()`（唔問直接溶）、`game.dim.skipFuse()`。
+- ❓ **要問小朋友**：ULTIMATE 寵物最後叫咩名？

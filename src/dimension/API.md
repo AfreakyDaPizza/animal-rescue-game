@@ -92,7 +92,7 @@ v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘
 | `dive/diveShop.js` | Dive Shop：5 個分頁（Suits／Tanks／Fins／Nets／Lights，順序買）+ 右邊 3D 轉盤試着（`bunkerHunt/shopPreview.js`，item 有 `build()` 就用自己嘅模型）+ 🪢 起點揀地帶 + 統計 + 🗝️ |
 | `dive/dive.css` | 水底 HUD + Dive Shop（冰藍磨砂玻璃） |
 | `dive/divePets.js` | 12 隻潛水寵物模型 `DIVE_MODELS` |
-| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_TANKS`、`DIVE_FINS`、`DIVE_NETS`、`DIVE_LIGHTS`、`DIVE_ZONES`（名 + 字）、`DIVE_SPAWNS`、`DIVE_CATCH`、air／障礙物（`DIVE_HIT_*`、`DIVE_DASH_TIME`、`DIVE_CURRENT_PUSH`、`DIVE_GEYSER_LAUNCH`、`DIVE_RING_*`、`DIVE_TUNNEL_SPEED`、`DIVE_ESCAPE_*`）、🍭 數值、`DIVE_KEY_FUSION`（TODO） |
+| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_TANKS`、`DIVE_FINS`、`DIVE_NETS`、`DIVE_LIGHTS`、`DIVE_ZONES`（名 + 字）、`DIVE_SPAWNS`、`DIVE_CATCH`、air／障礙物（`DIVE_HIT_*`、`DIVE_DASH_TIME`、`DIVE_CURRENT_PUSH`、`DIVE_GEYSER_LAUNCH`、`DIVE_RING_*`、`DIVE_TUNNEL_SPEED`、`DIVE_ESCAPE_*`）、🍭 數值、`DIVE_KEY_FUSION`（= ULTIMATE_PET） |
 
 ```js
 const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights: { hemi, sun, playerLight, fountainLight, portalLight } })
@@ -107,7 +107,7 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 - 寵物：`state.pets.push({ name, biome: 10, kg, rarity, onPlot: false })` → `state.js markNewPets()` 自動標 `needsMachine`；新物種俾 `INDEX_NEW_SPECIES_REWARD[10]`。
 - 🐟 `firstFisch` 未 true 之前：野生淨係出 Fisch。🐉 Abyssal Icejaw 淨係 The Abyss（`zoneIdAt(z) === 'abyss'`）、最多 1 隻、貼近海底。
 - 💗 **Icey Heart hook**：`state.krampusDim.diveBoost`（最多 `DIVE_BOOST_MAX`）→ 寵物運氣 × 同 🍭 ×（禮物、拐杖糖、金環、鑰匙、逃走獎）。
-- 🗝️ `state.krampusDim.secretKey = true` → 3 秒後 🪨 地震（`DIVE_ESCAPE_TIME` 秒）：由裂縫游返出去 = `escaped = true` + `DIVE_ESCAPE_CANES`；夠鐘未出 = 冇 25% air（唔會輸）。開邊個 Fusion：**等小朋友決定**（`DIVE_KEY_FUSION` TODO）。
+- 🗝️ `state.krampusDim.secretKey = true` → 3 秒後 🪨 地震（`DIVE_ESCAPE_TIME` 秒）：由裂縫游返出去 = `escaped = true` + `DIVE_ESCAPE_CANES`；夠鐘未出 = 冇 25% air（唔會輸）。開 Gunner 屋後面地窖門 → 秘密 Fusion 房（見下面「🗝️ Gunner 屋秘密 Fusion 房」；`DIVE_KEY_FUSION = ULTIMATE_PET`）。
 
 存檔（`state.krampusDim` 加多）：`suit, net, tank, fins, light, zones, rings, escaped, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`（舊存檔 `suit`／`net` 照用；新 Gear 由 0 開始）。
 
@@ -125,7 +125,7 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 | `dive/diveShop.js` | Dive Shop 面板（Suits／Nets 順序買、統計、🗝️、START DIVE） |
 | `dive/dive.css` | 水底 HUD + Dive Shop（冰藍磨砂玻璃） |
 | `dive/divePets.js` | 12 隻潛水寵物模型 `DIVE_MODELS` |
-| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_NETS`、`DIVE_ZONES`、`DIVE_SPAWNS`、`DIVE_CATCH`、air／🍭 數值、`DIVE_KEY_FUSION`（TODO） |
+| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_NETS`、`DIVE_ZONES`、`DIVE_SPAWNS`、`DIVE_CATCH`、air／🍭 數值、`DIVE_KEY_FUSION`（= ULTIMATE_PET） |
 
 ```js
 const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights: { hemi, sun, playerLight, fountainLight, portalLight } })
@@ -139,7 +139,7 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 - 寵物：`state.pets.push({ name, biome: 10, kg, rarity, onPlot: false })` → `state.js markNewPets()` 自動標 `needsMachine`（要先入 Happy Machine）；新物種俾 `INDEX_NEW_SPECIES_REWARD[10]`。
 - 🐟 `firstFisch` 未 true 之前：野生淨係出 Fisch（Rud 話第一隻一定係 Fisch）。🐉 Abyssal Icejaw 淨係 The Abyss（深過 80 米）、最多 1 隻。
 - 💗 **Icey Heart hook**（第 3 階段 Gunner 嘅店）：設 `state.krampusDim.diveBoost`（例如 1.5，最多 `DIVE_BOOST_MAX`）→ 寵物運氣 × 同 🍭 ×。`diveBoost()` 喺 `dive.js` export。
-- 🗝️ `state.krampusDim.secretKey = true`。開邊個 Fusion：**等小朋友決定**（`DIVE_KEY_FUSION` TODO，`data/dive.js`）。
+- 🗝️ `state.krampusDim.secretKey = true`。開 Gunner 屋秘密 Fusion 房（`DIVE_KEY_FUSION = ULTIMATE_PET`）。
 
 存檔（`state.krampusDim` 加多）：`suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`。
 
@@ -241,3 +241,58 @@ wild.enter()、wild.goNow()（冇動畫）、wild.update(dt, time, input, presse
 測試（console，DEV）：`game.dim.wildGo()`（有動畫）、`game.dim.wildNow()`、`game.dim.w.survivo()`、`w.center()`、`w.ore(20)`、`w.summon('krampus'|'snowman'|'toxin'|'titan'|'aurora')`、`w.altar()`、
 `w.hurtBoss(0.55)`、`w.killBoss()`、`w.bossMove('beam')`、`w.spawn('snowWolf', 8)`、`w.killAll()`、`w.hp(5)`、`w.weapon('hammer')`、`w.hammer()`、`w.intro()`。
 `w.adv(秒)` = 唔使等畫面直接推遊戲時間（headless 測試好用）、`w.talk()`／`w.met()`（Mr Survivo）、`game.dim.enterNow()` + `game.dim.W.wild.goNow()` = 冇動畫即刻入。
+
+---
+
+## 🗝️ Gunner 屋秘密 Fusion 房（Issue #38，2026-12-10）
+
+流程：村 Gunner 屋後面地窖門（`SECRET_DOOR_USE` 撳 E）→ 冇 `state.krampusDim.secretKey` = 鎖住 + 提示；有 = `anim.kind = 'vault'`（轉頭、門開、霜爆、黑幕）→ `S.where = 'vault'`（主 frame 同村一樣行路；`vaultInteraction()`）→ 祭壇 E = Fusion 面板 → 動畫 → 樓梯底 E = `startFade` 返 `SECRET_DOOR_BACK`。
+
+| 檔 | 做咩 |
+|---|---|
+| `fuseVault.js` | 美術：地窖門（兩扇會開、匙孔光）+ 秘密房（`FUSE_VAULT`）+ 石座全息投影 + 祭壇；撞牆箱加入 `W.near` |
+| `secretFusion.js` / `.css` | 面板（3 欄揀寵物、問兩次）、`fuse()`、Fusion 動畫（`sf.cine` = `{ p, l, fov }`，dimension.js 擺 view）|
+| `../yuleLeviathanRex.js` | ULTIMATE 寵物模型（`ULTIMATE_MODELS`，animalModels.js 用）|
+| `../data/fusion.js` | `ULTIMATE_PET`（名）、`ULTIMATE_MONEY`、`ULTIMATE_RECIPE` |
+
+```js
+const fv = buildFuseVault(scene)   // fv.boxes, fv.setDoor(k), fv.update(dt, time, { pos, cam, hasKey, owned, inVault }), fv.pedTop(i), fv.altarTop, fv.pedestal(i, k), fv.charge(k), fv.holo(i, on), fv.local(x, z)
+const sf = createSecretFusion({ root, play, vault, scene, hub, banner, toast, onClose })  // sf.open/close/isOpen, sf.cine, sf.cineT, sf.cineUpdate(dt, time, pressed), sf.owned(), sf.skip(), sf.debug
+```
+- 燈：唔加新燈。房入面 `fountainLight`（極光青）+ `portalLight`（祭壇金），霧近啲、冇雪冇天空；離開（任何方法）主 frame 自動還原（`W.lightHome`）。
+- 存檔：`state.krampusDim.vaultVisits`、`ultimateFusions`。
+- 控制面板：🧬 Go to the secret fusion room（`dim.vault.go()`）、🐉❄️🦣 Give the 3 fusion pets（`dim.vault.give()`）。
+- 測試（DEV）：`game.dim.vault()`、`door()`、`give3(muts)`、`altar()`、`fusePanel()`、`sf.fuse()`、`sf.outcome()`、`skipFuse()`。
+
+---
+
+## 🗝️ Gunner 屋秘密 Fusion 房（Issue #38，2026-12-10）
+
+小朋友：「THE SECRET FUSE ROOM IS IN GUNNERS HOUSE FUSING THE ABYSAL ICEJAW, THE GLACIERNORATH AND THE GRAND YULE MAMMOTH TO MAKE THE ULTIMATE INSANE BEST PET」
+
+流程：村 💥 Gunner 屋後牆嘅地窖門（`SECRET_DOOR`，撳 E 嘅位 `SECRET_DOOR_USE`）→ 冇 🗝️ = toast 提示；有 = `S.anim.kind = 'vault'`（轉頭望門 → 門開 + 霜爆 → 黑幕）
+→ `S.where = 'vault'`（秘密房，`FUSE_VAULT` 世界 x 400 z −1400；本地 (0,0) = 祭壇；用返村嘅 main frame：`fps` + 撞牆 `W.near` 已經包埋 `vault.boxes`）
+→ 祭壇撳 E = 🧬 面板（`secretFusion.js`）→ 問兩次 → 🎬 動畫（`sf.cine` 有嘢 = 動畫擁有鏡頭：`animOwnsCam`、輸入 lock；E／撳一下 = 跳過）
+→ 樓梯底（`VAULT_EXIT`）撳 E = 黑幕返村（`SECRET_DOOR_BACK`）。
+
+| 檔 | 做咩 |
+|---|---|
+| `fuseVault.js` | 美術：地窖門（兩扇會開、金匙孔、發光樓梯）+ 秘密房（冰磚 + 鐵肋牆、符文圈、極光天花、冰晶柱、花環 + 彩燈、樓梯、3 個石座 + 全息投影 + 名牌、能量管、祭壇 + 冰晶星 + 金環 + 光柱） |
+| `secretFusion.js` | 面板（`.kdf`）、`fuse()`（同 `src/fusionAltar.js` 一樣規則）、動畫（`#kdf-fx` 黑邊 + 字幕 + 閃光 + 大字）、`giveFusionPets()` |
+| `secretFusion.css` | 面板 + 動畫字幕樣 |
+| `../yuleLeviathanRex.js` | 🐲 ULTIMATE 寵物模型（`ULTIMATE_MODELS`，animalModels.js 登記）|
+| `../data/fusion.js` | `ULTIMATE_PET`（名，改呢度）、`ULTIMATE_MONEY`、`ULTIMATE_RECIPE`；寵物資料喺 `FUSION_ALTAR_PETS` |
+
+```js
+const fv = buildFuseVault(scene)
+fv.boxes, fv.setDoor(k), fv.update(dt, time, { pos, cam, hasKey, owned: [bool×3], inVault })
+fv.pedTop(i), fv.altarTop, fv.star, fv.pedestal(i, k), fv.charge(k), fv.holo(i, on), fv.local(x, z), fv.toWorld(lx, lz)
+
+const sf = createSecretFusion({ root, play, vault, scene, hub, banner, toast, onClose })
+sf.open() / sf.close(silent) / sf.isOpen, sf.owned(), sf.cine（{ p, l, fov } 或 null）, sf.cineT, sf.cineUpdate(dt, time, pressed), sf.skip()
+```
+- 燈：唔加新燈。房入面借 `fountainLight`（極光青，房中間上面）+ `portalLight`（祭壇金）；`W.lightHome` 記低村嘅位／色／距離，離開（任何方法）由 `restoreVaultLights()` 還原。房入面收埋雪 + Krampus 天空。
+- 寵物：`state.pets.push(...)` + `save()` → `markNewPets()` 標 `needsMachine`；用咗嘅寵物喺地塊 → `unequipPet(ctx.hub, p)`（main.js 傳 `hub`）。
+- 存檔（`state.krampusDim` 加）：`vaultVisits, ultimateFusions`。
+- 控制面板：🧬 Go to the secret fusion room（`dim.vault.go()`，順手俾鎖匙）、🐉❄️🦣 Give the 3 fusion pets（`dim.vault.give()`）。
+- 測試（console，DEV）：`game.dim.vault()`、`game.dim.door()`（企喺地窖門前面）、`game.dim.give3(['fire', null, 'eclipse'])`、`game.dim.altar()`、`game.dim.fusePanel()`、`game.dim.sf.fuse()`（唔問直接溶 + 播片）、`game.dim.sf.outcome()`、`game.dim.skipFuse()`、`game.dim.W.sf.cineT`。

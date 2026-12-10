@@ -5,7 +5,7 @@
 // - 撳搵到咗嘅動物 → 3D 睇圖（src/indexViewer.js，hud.js 處理 data-view）
 import { state } from './state.js';
 import { short } from './format.js';
-import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, animalsInBiome } from './data/animals.js';
+import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, ULTIMATE_PET, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
@@ -57,7 +57,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '😈', title: 'Demonic Chest', list: DEMONIC_CHEST_PETS, how: 'Win a Demonic Chest in the 🧙 Witch Tower and open it from your hotbar!', color: '#ff5252' },
   { icon: '🧙', title: 'Witch Tower Eggs', list: DEMONIC_EGG_PETS, how: 'Win a Lava Bloom or Pumpkgrim egg in the 🧙 Witch Tower and hatch it at the 🪦 Egg Graveyard!', color: '#ce93d8' },
   { icon: '🤠', title: 'Catch & Tame Specials', list: TAME_PETS, how: "Tame animals in 🤠 Catch & Tame and buy it at ⭐ Special's Stall with Tame Tokens!", color: '#ffb74d' },
-  { icon: '🧬', title: 'Fusion', list: FUSION_ALTAR_PETS, how: 'Find the secret 🧬 Fusion Altar in the ❄️ Winter Tundra and fuse 1 ❄️ Glaciernorath + 1 🐋 Royal Skywhale!', color: '#69f0ae', locked: 'Not fused yet' },
+  { icon: '🧬', title: 'Fusion', list: FUSION_ALTAR_PETS, how: `🦖 Xenoarch Rex: find the secret 🧬 Fusion Altar in the ❄️ Winter Tundra and fuse 1 ❄️ Glaciernorath + 1 🐋 Royal Skywhale! 🐲 ${ULTIMATE_PET}: fuse 1 🐉 Abyssal Icejaw + 1 Eternal ❄️ Glaciernorath + 1 🦣 Grand Yule Mammoth in the secret room in 💥 Gunner's house in 😈 Krampus' Dimension (you need the 🗝️ Secret Christmas Key)!`, color: '#69f0ae', locked: 'Not fused yet' },
   { icon: '🎄', title: 'Winter Event', list: WINTER_PETS, how: '🦌 Festive Reindeer: walk through presents in the 🎅 Santa Parade (5%). 🎅 Santa: trade for it at a 🚂 Holly Train village shop with 🍭 Candy Canes! 🍪🐹🦊🐧 Gingerbread Pup, Elf Hamster, Snow Fox, Nutcracker Penguin: rewards on 🎅 Santa\'s Track (collect Parade presents, talk to Santa at his sleigh)! 🐭 Candy Cane Mouse: Santa Parade presents. 🐭 Gingerbread Mouse + Jingle Bell Mouse: 🚂 Holly Train village shops!', color: '#ff5252' },
   { icon: '🎫', title: 'Season Pass', list: SEASON_PETS.filter((a) => a.from === 'pass'), how: 'Reach the right tier in the ❄️ Season Pass: Snowball Seal (8), Frost Lynx (15), Yeti Cub (22) and the GRAND prize Frostfall Phoenix (30)!', color: '#b388ff' },
   { icon: '❄️', title: 'Seasonal Shop', list: SEASON_PETS.filter((a) => a.from !== 'pass'), how: 'Buy them in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals!', color: '#80d8ff' },

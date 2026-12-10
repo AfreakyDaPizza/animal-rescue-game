@@ -69,3 +69,14 @@ export const WILD_ENTRY = { x: 0, z: 238 }; // 本地：森林入口（Mr Surviv
 export const WILD_GATE = { x: 0, z: 262 }; // 本地：返村嘅木拱門（行入去 = 返 Snowy Village）
 export const WILD_SURVIVO = { x: 5.5, z: 236, rotY: -2.3 }; // 本地：Mr Survivo（營火隔籬，面向入口條路）
 export const WILD_BACK = { x: 0, z: WILDERNESS.z + 5, rotY: Math.PI }; // 由 Wilderness 返嚟：企喺村閘裏面（望住村 = +z）
+
+// 🗝️ Issue #38（小朋友 2026-12-10：「THE SECRET FUSE ROOM IS IN GUNNERS HOUSE」）：Gunner 屋後牆（x+ 面）貼住地有道斜斜嘅地窖門
+//   → 要 Secret Christmas Key（潛水搵到）先開 → 落樓梯 = Gunner 屋地底嘅秘密 Fusion 房（擺喺好遠，村睇唔到）。美術 fuseVault.js，玩法 secretFusion.js
+export const SECRET_DOOR = { x: GUNNER_HOUSE.x + 4.5, z: GUNNER_HOUSE.z, len: 2.6, hw: 1.25 }; // 地窖門：由屋後牆（x = 21.5）向 +x 斜落地，長 len、半闊 hw
+export const SECRET_DOOR_USE = { x: SECRET_DOOR.x + SECRET_DOOR.len + 1.4, z: SECRET_DOOR.z }; // 企喺度撳 E
+export const SECRET_DOOR_BACK = { x: SECRET_DOOR.x + SECRET_DOOR.len + 2.6, z: SECRET_DOOR.z, rotY: -Math.PI / 2 }; // 由秘密房上返嚟：背住地窖門，望住 +x
+export const FUSE_VAULT = { x: 400, z: -1400 }; // 秘密房中心（世界座標）；本地 (0, 0) = Fusion 祭壇
+export const VAULT_R = 13; // 房（圓）內半徑
+export const VAULT_ARRIVE = { x: 0, z: 10, rotY: 0 }; // 本地：落完樓梯企喺度，望住祭壇（-z）
+export const VAULT_EXIT = { x: 0, z: 12.2 }; // 本地：樓梯底：撳 E 返上村
+export const VAULT_PEDS = [-90, 30, 150].map((deg) => ({ x: Math.cos((deg * Math.PI) / 180) * 6.8, z: Math.sin((deg * Math.PI) / 180) * 6.8 })); // 3 個石座（北、東南、西南）= ULTIMATE_RECIPE 順序

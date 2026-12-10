@@ -458,6 +458,8 @@ function krampusDimHtml() {
     ${btns(`<button data-admin="kdim" data-v="early" class="sell">${k.early() ? '🔒 Lock the portal again' : '🔓 Unlock the portal early'}</button><button data-admin="kdim" data-v="go">🌀 Enter the Dimension</button><button data-admin="kdim" data-v="lab">❄️ Run the Frozen Lab</button><button data-admin="kdim" data-v="village">🏘️ Skip to the Snowy Village</button>${k.active() ? '<button data-admin="kdim" data-v="leave">⬅ Back to the Hub</button>' : ''}<button data-admin="kdim" data-v="reset" class="grey">🔄 Reset Dimension progress</button>`)}
     <p class="ap-status">🤿 Diving: <b>${dv.dives || 0}</b> dives · <b>${dv.caught || 0}</b> pets caught · Suit #${(dv.suit || 0) + 1} · Net #${(dv.net || 0) + 1} · 🗝️ Key: <b>${dv.secretKey ? 'FOUND' : 'not yet'}</b></p>
     ${btns(`<button data-admin="kdim" data-v="dive">🌊 Start a dive</button><button data-admin="kdim" data-v="canes">🍭 +1,000 Candy Canes</button><button data-admin="kdim" data-v="key">🗝️ Give the Secret Christmas Key</button><button data-admin="kdim" data-v="resetDive" class="grey">🔄 Reset dive progress</button>`)}
+    <p class="ap-status">🧬 Secret Fusion Vault (behind Gunner's house): <b>${dv.vaultVisits || 0}</b> visits · <b>${dv.ultimateFusions || 0}</b> ULTIMATE fusions</p>
+    ${btns(`<button data-admin="kdim" data-v="vaultGo">🧬 Go to the secret fusion room</button><button data-admin="kdim" data-v="vaultPets">🐉❄️🦣 Give the 3 fusion pets</button>`)}
     <p class="ap-status">💥 Bunker Hunt: 📡 <b>${dv.detector ? 'yes' : 'no'}</b> · ⚡ <b>${(dv.cores || 0).toLocaleString()}</b> Cores · 💾 <b>${(dv.chips || 0).toLocaleString()}</b> Chips · 🎯 <b>${dv.bounty || 0}</b> Bounty · 💥 <b>${dv.bunkersRaided || 0}</b> bunkers blown up</p>
     ${btns(`<button data-admin="kdim" data-v="huntGear">📡 Give detector + 🪏 shovel</button><button data-admin="kdim" data-v="huntLoot">⚡💾 +500 Cores &amp; Chips</button><button data-admin="kdim" data-v="huntBounty">🎯 +10 Bounty Points</button><button data-admin="kdim" data-v="huntGo">🌲 Go to the Bunker Grounds</button><button data-admin="kdim" data-v="huntNear">📍 Teleport to the nearest bunker</button><button data-admin="kdim" data-v="huntReset" class="grey">🔄 Reset the bunkers now</button>`)}
     <p class="ap-status">🌲 The Wilderness: 🔥 <b>${dv.fireOre || 0}</b> Fire Summoner Ore · 🏏 Bat: <b>${dv.bat ? 'yes' : 'no'}</b> · 👾 <b>${dv.wildKills || 0}</b> monsters · 👑 <b>${Object.values(dv.bossWins || {}).reduce((a, b) => a + b, 0)}</b> bosses beaten</p>
@@ -727,7 +729,8 @@ $('panel-body').addEventListener('click', (e) => {
       break;
     case 'kdim': // 😈 Issue #38
       adminExtras.krampusDim?.admin(d.v);
-      if (['go', 'lab', 'village', 'leave', 'dive', 'huntGo', 'huntNear', 'wildGo'].includes(d.v) || d.v.startsWith('wildBoss:')) return;
+      if (['go', 'lab', 'village', 'leave', 'dive', 'huntGo', 'huntNear', 'wildGo', 'vaultGo'].includes(d.v) || d.v.startsWith('wildBoss:')) return;
+      if (d.v === 'vaultPets') toast('🐉❄️🦣 Abyssal Icejaw + Glaciernorath + Grand Yule Mammoth (in your 🎒 backpack)');
       if (d.v === 'wildOre') toast('🔥 +20 Fire Summoner Ore');
       if (d.v === 'wildGear') toast('🏏 Candy Cane Bat + 🪏 Shovel!');
       if (d.v === 'wildHammer') toast('🔨 Plasma Hammer (in your 🎒 Gears)');

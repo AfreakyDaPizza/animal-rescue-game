@@ -835,6 +835,7 @@ const dim = createKrampusDimension({
   hubView: () => (thirdPerson.zoom > 0 ? thirdPerson.view : camera), // 入場動畫由你而家睇緊嘅位置飛入漩渦
   hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 },
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), // 🛒 Gunner's Shop 買皮膚即刻着
+  hub, // 🗝️ 秘密 Fusion 房：用咗嘅寵物如果喺 Safety Zoo，要拎走地塊上面個模型
   goHome: () => {
     // 返嚟：企喺 Hub 傳送門前面 6.5 米，背住道門（望住 Hub 中心）
     const P = KRAMPUS_PORTAL;
@@ -2464,6 +2465,9 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     if (v === 'wildGear') { dim.wild.gear(); }
     if (v === 'wildHammer') { dim.wild.hammer(); }
     if (v.startsWith('wildBoss:')) { togglePanel('admin'); dim.wild.summon(v.slice(9)); }
+    // 🗝️ Gunner 屋秘密 Fusion 房
+    if (v === 'vaultGo') { togglePanel('admin'); dim.vault.go(); }
+    if (v === 'vaultPets') { dim.vault.give(); }
   },
   dive: () => ({ ...(state.krampusDim || {}) }),
 };
