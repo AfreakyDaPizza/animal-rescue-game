@@ -34,6 +34,16 @@ export const PET_MONEY_MULT = 0.5;
 // Issue #33 (kid 2026-12-05: "buff the biome eternals in the furthest 2 biome"): Eternal pets from the
 // Enchanted Kingdom (pet biome 6) and the Winter Tundra (pet biome 10) earn this many times more money
 export const FAR_ETERNAL_MONEY = 5;
+// 💰 Issue #38 economy (kid 2026-12-10):
+// "MAKE BIOME PETS STRONGER" → wild biome animals (and their pets) earn this many times more money
+export const BIOME_PET_BOOST = 2;
+// "make the christmas commons and rares and epics pets not that OP" → Christmas/event Common, Rare and Epic pets
+// (Winter Event, Santa RNG, Royal Chest, Seasonal Shop) earn this much of their old money (0.3 = 30%)
+export const EVENT_LOW_RARITY_MULT = 0.3;
+// "FUSION PET STRONGER" → the old Fuse Machine pets (Rhinoblade … Endangered Combination) earn this many times more
+export const FUSE_PET_BOOST = 3;
+// "DONT MAKE MUTATIONS LIKE FIRE x4 + ECLIPSE x6 = x24 INSTEAD DO 4X + 6X = 10X" → true = stacked mutations ADD up
+export const MUTATIONS_ADD_UP = true;
 export const petMoney = (kg, biome, rarity = 'Common') =>
   Math.max(1, Math.round(BIOME_BASE_MONEY[biome] * (1 + Math.sqrt(kg) * WEIGHT_BONUS) * rarityInfo(rarity).money * PET_MONEY_MULT * (rarity === 'Eternal' && (biome === 6 || biome === 10) ? FAR_ETERNAL_MONEY : 1)));
 

@@ -36,13 +36,14 @@ export const DIVE_PETS = [
 ].map((p) => ({ ...p, biome: 10, magical: true, dive: true }));
 
 export const DIVE_PET_MONEY = {
-  [FISCH]: [2e6, 4e6],
-  'Candy Cane Shrimp': [2e6, 4e6],
-  'Jingle Jellyfish': [5e6, 9e6],
-  'Gingerbread Crab': [5e6, 9e6],
-  'Elf Seal Pup': [5e6, 9e6],
-  'Ornament Pufferfish': [12e6, 20e6],
-  'Snowflake Seahorse': [12e6, 20e6],
+  // Issue #38 (kid 2026-12-10: "CANDY CANE SHRIMP COMMON THAT MAKES 5MIL DOESNT MAKE SENSE"): Commons/Rares/Epics made much smaller
+  [FISCH]: [150e3, 300e3],
+  'Candy Cane Shrimp': [150e3, 300e3],
+  'Jingle Jellyfish': [400e3, 700e3],
+  'Gingerbread Crab': [400e3, 700e3],
+  'Elf Seal Pup': [400e3, 700e3],
+  'Ornament Pufferfish': [0.9e6, 1.5e6],
+  'Snowflake Seahorse': [0.9e6, 1.5e6],
   'Present Turtle': [30e6, 50e6],
   'Wreath Octopus': [30e6, 50e6],
   'Frosty Narwhal Calf': [90e6, 140e6],

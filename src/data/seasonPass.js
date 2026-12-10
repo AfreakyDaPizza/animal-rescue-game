@@ -111,7 +111,8 @@ export const LUMINOUS_CTHULHU_BEST_MULT = 1.5; // kid: "150% your best pet"
 export const FROSTFALL_PHOENIX = 'Frostfall Phoenix';
 export const FROSTFALL_PHOENIX_BEST_MULT = 2; // 🏆 Pass tier 30 grand reward: 2x your best pet
 // 💪 kid 2026-11-30: Penguin Chick + Arctic Fox Kit "OP" → a fixed $/sec like strong Mythics (each pet rolls once in this range)
-export const OP_PET_MONEY = { 'Penguin Chick': [40e6, 60e6], 'Arctic Fox Kit': [60e6, 90e6] };
+// Issue #38 (kid 2026-12-10: Christmas Commons/Rares/Epics "not that OP", some were better than Royal Skywhale): was 40M–60M / 60M–90M
+export const OP_PET_MONEY = { 'Penguin Chick': [8e6, 12e6], 'Arctic Fox Kit': [12e6, 18e6] };
 export const SEASON_PETS = [
   { name: 'Penguin Chick', rarity: 'Rare', kg: [2, 4], emoji: '🐧', status: 'Near Threatened (Emperor Penguin)',
     fact: 'A fluffy grey penguin chick! Emperor Penguin chicks huddle together to keep warm while their parents fish. They need sea ice, which is melting.' },

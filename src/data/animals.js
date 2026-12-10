@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY } from './balance.js';
+import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY } from './balance.js';
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -293,7 +293,12 @@ export function applyMutation(pet, id, { replace = false } = {}) {
   pet.mutation = replace ? id : addMutation(pet, id);
   return pet;
 }
-export const mutationMoneyMulti = (x) => mutationList(x).reduce((k, m) => k * (MUTATION_INFO[m].money || 1), 1);
+// Issue #38（小朋友 2026-12-10：「DONT MAKE MUTATIONS LIKE FIRE x4 + ECLIPSE x6 = x24 INSTEAD DO 4X + 6X = 10X」）：疊變異 = 加埋（MUTATIONS_ADD_UP）
+export const mutationMoneyMulti = (x) => {
+  const ms = mutationList(x);
+  if (!ms.length) return 1;
+  return MUTATIONS_ADD_UP ? ms.reduce((k, m) => k + (MUTATION_INFO[m].money || 1), 0) : ms.reduce((k, m) => k * (MUTATION_INFO[m].money || 1), 1);
+};
 export const mutationEmoji = (x) => mutationList(x).map((m) => MUTATION_INFO[m].emoji).join('');
 export const mutationText = (x) => mutationList(x).map((m) => `${MUTATION_INFO[m].emoji} ${MUTATION_INFO[m].name}`).join(' ');
 
@@ -303,7 +308,29 @@ export const sizeText = (sizeMul) => (!sizeMul || sizeMul === 1 ? '' : sizeMul <
 const BEST_MULT = { [LUMINOUS_DRAGON]: LUMINOUS_DRAGON_BEST_MULT, [LUMINOUS_CTHULHU]: LUMINOUS_CTHULHU_BEST_MULT, [FROSTFALL_PHOENIX]: FROSTFALL_PHOENIX_BEST_MULT }; // 「你最勁寵物 × N」嘅寵物
 const LUMINOUS_DRAGON_MIN_MONEY = 1000; // 🐉 冇其他寵物嗰陣最少都有 $1000/秒
 // 一隻救返嚟嘅動物／寵物每秒賺幾多（重量 × 生態區 × 稀有度）
-export const itemMoney = (item) => (item.money ?? fixedMoney(item) ?? petMoney(kgOf(item), item.biome, item.rarity)) * mutationMoneyMulti(item);
+// 💰 Issue #38 經濟：ECONOMY_VERSION 一改，舊存檔寵物記低咗嘅固定 $/秒（item.money）會按新範圍重新抽
+const ECONOMY_VERSION = 2;
+const LOW_RARITY = new Set(['Common', 'Rare', 'Epic']);
+let EVENT_NAMES = null; // 聖誕／活動寵物（Winter Event、Santa RNG、Royal Chest、Seasonal Shop）
+const isEventPet = (name) => (EVENT_NAMES ||= new Set([...WINTER_PETS, ...SANTA_PETS, ...ROYAL_PETS, ...SEASON_PETS].map((a) => a.name))).has(name);
+let BIOME_NAMES = null;
+const isBiomeAnimal = (name) => (BIOME_NAMES ||= new Set(ANIMALS.map((a) => a.name))).has(name);
+let FUSE_NAMES = null;
+const isFusePet = (name) => (FUSE_NAMES ||= new Set(FUSE_PETS.map((a) => a.name))).has(name);
+function econMult(item) {
+  if (isBiomeAnimal(item.name)) return BIOME_PET_BOOST; // 「MAKE BIOME PETS STRONGER」
+  if (isFusePet(item.name)) return FUSE_PET_BOOST; // 「FUSION PET STRONGER」
+  if (LOW_RARITY.has(item.rarity) && isEventPet(item.name)) return EVENT_LOW_RARITY_MULT; // 聖誕 Common／Rare／Epic「not that OP」
+  return 1;
+}
+export const itemMoney = (item) => {
+  if (item.money != null && item.moneyV !== ECONOMY_VERSION && !BEST_MULT[item.name] && item.name !== 'Cosmic Arcadragon') {
+    delete item.money; // 舊範圍抽嘅：用新範圍再抽一次
+  }
+  const fixed = item.money ?? fixedMoney(item);
+  if (fixed != null && item.money != null) item.moneyV = ECONOMY_VERSION;
+  return (fixed ?? petMoney(kgOf(item), item.biome, item.rarity) * econMult(item)) * mutationMoneyMulti(item);
+};
 // 🌌 Cosmic Arcadragon（Issue #10）：每隻自己有一個隨機 $/秒（5 億–10 億），第一次計就抽、存喺 item.money（之後唔變）
 // 咁樣邊度整出嚟都啱（商店買、控制面板、繁殖機生出嚟）
 function fixedMoney(item) {

@@ -7,7 +7,7 @@ export const XENOARCH_REX = 'Xenoarch Rex';
 
 // 💰 每隻 Xenoarch Rex 自己有一個隨機 $/秒（溶出嚟嗰陣抽，之後唔變），喺呢兩個數字之間：
 // $1.5B–$2B = Cosmic Arcadragon 最多（$1B）嘅 1.5–2 倍
-export const XENOARCH_MONEY = [1500000000, 2000000000];
+export const XENOARCH_MONEY = [4000000000, 5000000000]; // Issue #38 (kid: "FUSION PET STRONGER", must beat the easy Eternals): was $1.5B–$2B
 
 // 🧪 食譜：要邊兩隻寵物（順序 = 祭壇上面兩個石座：北邊冰座、南邊青苔座）
 export const FUSION_RECIPE = ['Glaciernorath', 'Royal Skywhale'];
