@@ -355,8 +355,9 @@ export function createKrampusDimension(ctx) {
   const pressed = new Set();
   const gameKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'ControlLeft', 'KeyE', 'KeyF', 'KeyR', 'KeyG', 'KeyI', 'KeyP', 'KeyJ', 'KeyH', 'KeyB', 'KeyT', 'KeyM', 'KeyK', 'Tab', 'Backquote',
     'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  const isGameKey = (c) => gameKeys.has(c) || (c === 'KeyQ' && S.where === 'dive'); // 🤿 水底：Q = 💨 Dash
   window.addEventListener('keydown', (e) => {
-    if (!S.busy || !gameKeys.has(e.code)) return;
+    if (!S.busy || !isGameKey(e.code)) return;
     e.stopImmediatePropagation();
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
     if (!e.repeat) pressed.add(e.code);
@@ -364,7 +365,7 @@ export function createKrampusDimension(ctx) {
   }, true);
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
-    if (S.busy && gameKeys.has(e.code)) e.stopImmediatePropagation();
+    if (S.busy && isGameKey(e.code)) e.stopImmediatePropagation();
   }, true);
   window.addEventListener('blur', () => keys.clear());
   const grabMouse = () => {
@@ -405,8 +406,9 @@ export function createKrampusDimension(ctx) {
   // 🛒 Rud's Dive Shop
   const shop = createDiveShop({
     root: hud, play,
-    onDive: () => startDive(),
+    onDive: (zone) => startDive(zone),
     onClose: () => grabMouse(),
+    renderer: ctx.renderer, isMobile: ctx.isMobile, // ✨ 3D 潛水員轉盤（借遊戲個 renderer）
   });
   // 🛒 Gunner's Shop（Part 3b）：同 Gunner 傾完偈開
   const gShop = createGunnerShop({ root: hud, play, onClose: () => grabMouse(), equipRanger: (skin) => ctx.equipRanger?.(skin), renderer: ctx.renderer, isMobile: ctx.isMobile }); // ✨ 3D 轉盤借遊戲個 renderer
@@ -617,11 +619,12 @@ export function createKrampusDimension(ctx) {
       return [
         "Ahoy there! I'm Rud, the best ice diver in this whole village! 🌊",
         'Under the ice there is a whole frozen ocean full of CHRISTMAS PETS! 🐟🎄',
-        'Jump into the glowing hole at the end of my pier. W A S D or the arrow keys swim up, down, left and right!',
-        'Watch your AIR bar! 🫧 Bubble vents give you more air. Swim back UP into the hole before it runs out!',
+        'Jump into the glowing hole at the end of my pier. Look around with the mouse, W A S D to swim, SPACE goes up and SHIFT goes down!',
+        'Watch your AIR bar! 🫧 Bubble vents give you more air. Swim back UP into the hole (or press R) before it runs out!',
+        'The ocean is HUGE now: 6 zones! Watch out for zappy jellyfish, swinging anchors and falling icicles. Press Q to DASH past them! 💨',
         'Swim close to a pet and press E (or click) to throw your net. Stop the line in the GREEN to catch it! 🥅',
         'Your first pet will be a FISCH, a little Christmas fish. They love the water right under the hole! 🐟',
-        "Buy better suits and nets from me with 🍭 Candy Canes. Ready? Let's dive!",
+        "Buy better suits, tanks, fins, nets and lights from me with 🍭 Candy Canes. Ready? Let's dive!",
       ];
     }
     if (d.secretKey && !d.keyTalked) {
@@ -635,7 +638,8 @@ export function createKrampusDimension(ctx) {
       return [
         'Psst... come closer. I trust you now. 🤫',
         "Long ago, Santa's sleigh sank all the way down into THE ABYSS, the deepest and darkest part of the ocean.",
-        'They say a SECRET CHRISTMAS KEY is still inside it... Swim to the very END of The Abyss and look for a RED glowing crack under the giant ice pillars.',
+        'They say a SECRET CHRISTMAS KEY is still inside it... Swim to the very END of The Abyss and look for a RED glowing crack between the giant ice pillars.',
+        'Careful... a spinning ice wheel guards the crack. And when you take the key, the cave might start to SHAKE! Swim out fast! 🪨',
         "Shh! Don't tell ANYONE. Not even Gunner! 🤐",
       ];
     }
@@ -644,7 +648,13 @@ export function createKrampusDimension(ctx) {
       'Back for more? The deep is calling! 🌊',
       'The Abyssal Icejaw lives in the darkest part of The Abyss... only the bravest divers ever see it. 🐉',
       'A better net makes the green zone bigger. Trust me! 🥅',
-      'Deeper water eats your air faster. A better suit helps! 🫧',
+      'Deeper water eats your air faster. A better suit or bigger tanks help! 🫧',
+      'Swim through the golden rings 🌟 for Candy Canes AND air!',
+      'Got hit? Bigger Air Tanks have armor, so you lose less air. 🛢️',
+      'The ice tunnel in the Frozen Trench falls down behind you. Dash! 💨',
+      "Lost in the Kelp Maze? Follow the glowing lanterns. Dead ends hide presents! 🏮",
+      'Once you reach a new zone, I can lower you there on my rope next time! 🪢',
+      'The Abyss is SO dark... a better Dive Light lets you see much further. 🔦',
     ];
     if (d.hintSeen && !d.secretKey) tips.push('Remember... the red glow down in The Abyss. 🤫');
     return [tips[(d.dives + (d.caught || 0)) % tips.length]];
@@ -666,13 +676,13 @@ export function createKrampusDimension(ctx) {
     if (controls.isLocked) controls.unlock();
   }
   // 🤿 跳落水：去碼頭尾 → 跳 → 撲通！→ 藍綠閃 → 水底
-  function startDive() {
+  function startDive(zone = 'shallows') {
     if (!S.active || S.anim || S.where !== 'village') return;
     shop.close(true);
     talkEnd();
     W.dive.warm();
     grabMouse();
-    S.anim = { kind: 'dive', t: 0, hub: false, p0: view.position.clone(), q0: view.quaternion.clone() };
+    S.anim = { kind: 'dive', t: 0, hub: false, p0: view.position.clone(), q0: view.quaternion.clone(), zone: typeof zone === 'string' ? zone : 'shallows' };
     keys.clear();
   }
   function surface(reason) {
@@ -882,8 +892,8 @@ export function createKrampusDimension(ctx) {
           S.where = 'dive';
           W.sky.visible = false;
           W.snow.points.visible = false;
-          W.dive.start();
-          mainCamera.rotation.set(-0.55, 0, 0, 'YXZ'); // 望住前面（-z）少少向下
+          W.dive.start(a.zone);
+          mainCamera.rotation.set(-0.3, 0, 0, 'YXZ'); // 望住前面（-z）少少向下（第三身鏡頭跟呢個方向）
           view.fov = FOV + 10;
           banner('🌊 UNDER THE ICE!', diveSave().firstFisch ? 'Find rare pets! Watch your air 🫧' : 'Find your first pet: a FISCH! 🐟', { color: '#b3f5ff', glow: 'rgba(60,200,255,.9)', time: 2.6 });
         }
@@ -1217,14 +1227,15 @@ export function createKrampusDimension(ctx) {
       const res = L.dive.update(dt, time, input, lock ? NO_KEYS : pressed);
       if (res && !S.anim) surface(res);
     }
-    // 🎥 2D：側面鏡頭（dive.js 跟住潛水員，向游緊嘅方向望前少少）
+    // 🎥 3D 第三身：鏡頭喺潛水員後面，方向跟滑鼠（mainCamera）
     L.dive.camera(view, dt);
+    controls.sensMul = L.dive.locked ? 0.35 : 1; // 捉緊：鏡頭慢啲（唔好俾隻寵物走出畫面）
     // HUD
     const pr = S.anim ? null : L.dive.prompt;
     const needClick = !pr && !frozen && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !pr && !needClick;
     if (pr) H.prompt.innerHTML = pr;
-    else if (needClick) H.prompt.innerHTML = '🖱️ Click to play';
+    else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
     H.use.hidden = !ctx.isMobile?.() || !pr || L.dive.locked;
     H.home.hidden = !(ctx.isMobile?.() || !controls.isLocked);
     setHome('⬆ Surface');
@@ -1234,7 +1245,7 @@ export function createKrampusDimension(ctx) {
     H.frost.style.opacity = '0';
     dayMesh.visible = false;
     const z = L.dive.zone;
-    H.place.textContent = `🌊 Under the Ice • ${z.emoji} ${z.name}`;
+    H.place.textContent = `🌊 ${z.emoji} ${z.name}`;
     L.sky.position.copy(view.position);
     L.snow.points.visible = false;
     pressed.clear();
@@ -1465,18 +1476,18 @@ export function createKrampusDimension(ctx) {
   S.lab = goLab;
   S.reset = reset;
   // 🤿 潛水（控制面板 + 測試）：未入 Dimension 就先入村
-  function goDive() {
+  function goDive(zone = 'shallows') {
     dimSave().labDone = true;
     diveSave().rudMet = true;
     save();
     if (!S.active) {
       enter();
-      const wait = () => (S.active && !S.anim && S.where === 'village' ? startDive() : setTimeout(wait, 200));
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? startDive(zone) : setTimeout(wait, 200));
       setTimeout(wait, 300);
       return;
     }
     if (S.where === 'lab' || S.where === 'wild') toVillage(true);
-    if (S.where === 'village') startDive();
+    if (S.where === 'village') startDive(zone);
   }
   function resetDive() {
     const d = dimSave();
@@ -1489,7 +1500,7 @@ export function createKrampusDimension(ctx) {
       fps.place(PIER_BACK.x, 0.45, PIER_BACK.z);
       face(PIER_BACK.rotY);
     }
-    for (const k of ['suit', 'net', 'dives', 'caught', 'firstFisch', 'secretKey', 'rudMet', 'hintSeen', 'keyTalked', 'bestDepth', 'diveCaught']) delete d[k];
+    for (const k of ['suit', 'net', 'tank', 'fins', 'light', 'zones', 'rings', 'escaped', 'dives', 'caught', 'firstFisch', 'secretKey', 'rudMet', 'hintSeen', 'keyTalked', 'bestDepth', 'diveCaught']) delete d[k];
     diveSave();
     save();
   }

@@ -75,14 +75,50 @@ v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘
 
 ---
 
-## 🤿 第 2 階段：同 Rud 潛水（`dive/`）
+## 🤿 第 2 階段：同 Rud 潛水（`dive/`）—— v3：3D + 大海 + Parkour + 更多 Gear（2026-12-10）
 
-流程：村碼頭頭 🤿 Rud（`dive/rud.js`，會郁）撳 E → 對白（第一次講解；潛咗 `DIVE_HINT_AFTER` 次之後講秘密；搵到鑰匙之後「shh!」）→ 🛒 **Rud's Dive Shop**（`dive/diveShop.js`）→ 🌊 START DIVE（或者碼頭尾 `DIVE_SPOT` 撳 E）
-→ 跳落冰洞動畫（`anim.kind = 'dive'`：撲通 + 水紋）→ `S.where = 'dive'` → 水底 **2D 側面版**（2026-12-10 小朋友「make it 2d for the fishing」；`dive/ocean.js` 喺 `OCEAN` x +1000，本地 (0,0) = 洞口，玩嘅平面 z = 0，向 +x 越游越深）
+小朋友（GitHub #38）：「make it 3d the swimming and make it biggr with parkcore to dodge and better geres」（之前 v1 = 3D 第一身 → v2 = 2D 側面 → **v3 = 3D 第三身**）
+
+流程：村碼頭頭 🤿 Rud（`dive/rud.js`，會郁）撳 E → 對白（第一次講解；潛咗 `DIVE_HINT_AFTER` 次之後講秘密；搵到鑰匙之後「shh!」）→ 🛒 **Rud's Dive Shop**（`dive/diveShop.js`）→ 🌊 START DIVE（或者 🪢 揀去過嘅地帶；碼頭尾 `DIVE_SPOT` 撳 E = 由洞口）
+→ 跳落冰洞動畫（`anim.kind = 'dive'`，`anim.zone`）→ `S.where = 'dive'` → 水底 **3D 第三身**（`dive/ocean.js` 喺 `OCEAN` x +1000，本地 (0,0,0) = 洞口，向 −z 游 = 越去越深，6 個地帶）
 → 游返入洞口／⬆ Surface 掣／R／冇晒 air → `anim.kind = 'surface'` → 企返碼頭尾（`PIER_BACK`）+ 今次潛水總結。
 
 | 檔 | 做咩 |
 |---|---|
+| `dive/ocean.js` | 3D 海：`KEYS` 表（z → 海底／天花／半闊，smoothstep）→ `floorY(x,z)`、`ceilY(x,z)`（兩邊升起做牆）；`ZONE_Z`（6 個地帶 z 範圍）、`ZONE_START`（🪢 Rud 條繩起點）、`zoneIdAt(z)`、`BOUNDS`。每個地帶一個 Group（`o.cull(camZ, far)` 開關）+ 自己嘅 Builder 合併 + 海草 InstancedMesh。靜態撞牆 `o.solids`（box／sph／cyl，10 米 z 格仔；`pushOut(v, r)`、`hits(x,y,z,r)`）。地帶美術：🫧 拐杖糖珊瑚 + 冰柱；🍬 粉紅珊瑚、聖誕樹、薑餅屋、2 道有窿糖果閘（`wallWithHoles`）；🌿 海草牆迷宮（DFS 生成，`o.maze.path` 正路有 🏮、死路有 🎁）；⚓ 3 隻沉船（船艙有 🎁）+ 冰刀輪閘（`o.wreckGate`）；❄️ 窄深坑 + 冰隧道牆（`o.tunnel`）；🌑 發光菇、巨型冰柱、盡頭石牆 🔴 裂縫 → 🛷 秘密洞（`o.cave`、`o.key`）。另外：水底天（跟鏡頭）、光柱、魚群、🎁、🍭、🫧 氣泡泉 `o.vents`、泡泡 + 海雪 + 呼吸泡（1 個 Points） |
+| `dive/obstacles.js` | 💥 障礙物（parkour）：🌟 金環（`RINGS` + 迷宮正路）、🧊 浮冰（郁嘅撞牆箱）、🌊 水流（力 + 流線 InstancedMesh）、⛲ 氣泡噴泉（一陣陣射上去）、⚡ 電水母（4 個場）、🎄 聖誕波炸彈（掂到 = 啵，9 秒後再出）、⚓ 搖錨（Shipwreck）、⚙️ 冰刀輪（閘 + 裂縫前面 + Abyss）、🧊 跌冰柱（Trench）、🧊 崩隧道（入咗就由入口崩到出口，`DIVE_TUNNEL_SPEED`；崩咗嘅段係撞牆箱，4 秒後融返）、🪨 地震落石（`quake(sec)`）。`update(dt, time, p, rad)` → `{ hit, force, launch, rings, events }` |
+| `dive/diver.js` | 3D 潛水員（第三身睇住）：`setGear({ suit, tank, fins, net, light })` 每級換樣（頭盔 6 款、氧氣樽 5 款、蛙鞋 5 款、網圈色 + 大細、燈 5 款）、游水／Dash／捉／受傷閃紅動畫 |
+| `dive/dive.js` | 3D 游水（滑鼠／手機拖 = 望；WASD／搖桿 = 向住望嘅方向游；Space／⬆ 上；Shift／C／⬇ 落；Q／💨 = Dash，衝緊唔會中）、第三身鏡頭 `camera(view, dt)`（撞牆會拉近）、air（Suit + Tank）、撞到 = 彈開 + 冇 `DIVE_HIT_AIR` 秒 air（Tank armor 減少）、新地帶大字卡 + 記低 `zones`、野生寵物（3D，pool 重用）、🥅 捉寵物小遊戲（瞄準：望住 + 網嘅距離）、🎁／🍭／🌟、🗝️ 鑰匙 → 🪨 逃走倒數（`DIVE_ESCAPE_TIME`）、HUD（目標圈、Dash 圈、冇 air 箭咀、受傷紅邊、逃走倒數）、`diveSave()`、`diveBoost()`、`suitOf/tankOf/finsOf/netOf/lightOf/gearOf` |
+| `dive/diveShop.js` | Dive Shop：5 個分頁（Suits／Tanks／Fins／Nets／Lights，順序買）+ 右邊 3D 轉盤試着（`bunkerHunt/shopPreview.js`，item 有 `build()` 就用自己嘅模型）+ 🪢 起點揀地帶 + 統計 + 🗝️ |
+| `dive/dive.css` | 水底 HUD + Dive Shop（冰藍磨砂玻璃） |
+| `dive/divePets.js` | 12 隻潛水寵物模型 `DIVE_MODELS` |
+| `../data/dive.js` | **小朋友改數字**：`DIVE_SUITS`、`DIVE_TANKS`、`DIVE_FINS`、`DIVE_NETS`、`DIVE_LIGHTS`、`DIVE_ZONES`（名 + 字）、`DIVE_SPAWNS`、`DIVE_CATCH`、air／障礙物（`DIVE_HIT_*`、`DIVE_DASH_TIME`、`DIVE_CURRENT_PUSH`、`DIVE_GEYSER_LAUNCH`、`DIVE_RING_*`、`DIVE_TUNNEL_SPEED`、`DIVE_ESCAPE_*`）、🍭 數值、`DIVE_KEY_FUSION`（TODO） |
+
+```js
+const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights: { hemi, sun, playerLight, fountainLight, portalLight } })
+dv.warm()            // 起海底 + compileAsync（同 Rud 傾偈時叫）
+dv.start(zoneId?) / dv.stop()   // zoneId 要喺 state.krampusDim.zones 入面，唔係就由洞口
+dv.update(dt, time, { fwd, side, up, down, dash, lock, surface }, pressed) → null | 'surface' | 'air'   // pressed 有 KeyQ = Dash、KeyE = 網
+dv.camera(view, dt)  // diveFrame 每格叫：第三身（方向 = mainCamera，fov 70，Dash 時 +10）
+dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji], canes, key, depth, rings, hits, zone }）, dv.worldPos(v)
+```
+- 鍵：Q 平時唔係 Dimension 嘅鍵（主遊戲 Q = 控制面板），淨係 `S.where === 'dive'` 先攔（`isGameKey`）。
+- 燈：**唔加新燈**。`playerLight` = 🔦 Dive Light（顏色／距離跟 `DIVE_LIGHTS`，越深越光）、`fountainLight` = 秘密洞紅光（近 Abyss 盡頭）或者最近嘅氣泡泉（青）、`portalLight` = 洞口光柱或者崩緊嘅隧道（紅閃）；`stop()` 還原。霧：越深越近，`DIVE_LIGHTS.see` 令深海睇得遠啲；地帶按霧距離開關。
+- 寵物：`state.pets.push({ name, biome: 10, kg, rarity, onPlot: false })` → `state.js markNewPets()` 自動標 `needsMachine`；新物種俾 `INDEX_NEW_SPECIES_REWARD[10]`。
+- 🐟 `firstFisch` 未 true 之前：野生淨係出 Fisch。🐉 Abyssal Icejaw 淨係 The Abyss（`zoneIdAt(z) === 'abyss'`）、最多 1 隻、貼近海底。
+- 💗 **Icey Heart hook**：`state.krampusDim.diveBoost`（最多 `DIVE_BOOST_MAX`）→ 寵物運氣 × 同 🍭 ×（禮物、拐杖糖、金環、鑰匙、逃走獎）。
+- 🗝️ `state.krampusDim.secretKey = true` → 3 秒後 🪨 地震（`DIVE_ESCAPE_TIME` 秒）：由裂縫游返出去 = `escaped = true` + `DIVE_ESCAPE_CANES`；夠鐘未出 = 冇 25% air（唔會輸）。開邊個 Fusion：**等小朋友決定**（`DIVE_KEY_FUSION` TODO）。
+
+存檔（`state.krampusDim` 加多）：`suit, net, tank, fins, light, zones, rings, escaped, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`（舊存檔 `suit`／`net` 照用；新 Gear 由 0 開始）。
+
+控制面板「😈 Krampus' Dimension」：🌊 Start a dive、🍭 +1,000 Candy Canes、🗝️ Give the key、🔄 Reset dive progress（`dim.dive()`／`dim.giveKey()`／`dim.resetDive()`）。
+音樂：`musicFor` → 潛水 = `ocean`。
+
+測試（console，DEV）：`game.dim.dive()`（或者 `dive('abyss')`）、`game.dim.surface()`、`game.dim.rud()`、`game.dim.shop()`、
+`dv.zone('kelp')`、`dv.tp(100)`、`dv.swim(x, y, z)`、`dv.obstacle('anchor', 0)`（去第 n 個障礙物前面：ring／floe／current／geyser／jelly／bomb／anchor／wheel／icicle／tunnel）、`dv.advance(2)`（快轉秒數）、
+`dv.cave()`／`dv.inCave()`、`dv.escape()`、`dv.spawn('Aurora Manta')`、`dv.catchNow()`、`dv.win()`、`dv.key()`、`dv.air(5)`、`dv.dash()`、`dv.gear({ suit: 5, tank: 4, fins: 4, net: 5, light: 4 })`、`dv.state`、`game.dim.giveKey()`、`game.dim.resetDive()`。
+
+---|---|
 | `dive/ocean.js` | 2D 海底：輪廓 `floorY(x)`（`PTS` 表：Shallows x -60→30、Reef →100、Trench →150、Abyss →200）、實心石 `rects`、地形切面（z +4.5）+ 後面山坡、背景水色 shader + 2 層遠山剪影（parallax）、厚冰面 + 洞口 + 碼頭、光柱、石、珊瑚、沉船、聖誕樹、海草（中間層 + 前景）、水母、🐠 魚群、🎁、🍭、🫧 氣泡泉、Trench 石柱、🛷🗝️ 秘密洞（盡頭大石 + 紅光裂縫，入面黑幕入咗先淡出）、泡泡 + 海雪 + 呼吸泡（1 個 Points） |
 | `dive/diver.js` | 2D 潛水員模型（套裝色跟 suit、拎 🥅 網、手腳游水動畫、轉身） |
 | `dive/dive.js` | 2D 游水（WASD／方向鍵／手機搖桿 = 上下左右）、側面鏡頭 `camera(view, dt)`（跟住 + 望前少少，捉緊拉近）、air、深度、新地帶大字卡、野生寵物（pool 重用模型，側面游）、🥅 捉寵物小遊戲、俾寵物、禮物／拐杖糖、鑰匙、水底 HUD（目標圈、冇 air 箭咀）、`diveSave()`、`diveBoost()` |

@@ -753,6 +753,20 @@ src/data/questions.js ← 野生動物問題
 - 存檔 `state.krampusDim` 加：`suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught`。API：`src/dimension/API.md`「第 2 階段」。
 - 控制面板 😈 Krampus' Dimension：🌊 Start a dive、🍭 +1,000 Candy Canes、🗝️ Give the key、🔄 Reset dive progress。測試：`game.dim.dive()`／`surface()`／`rud()`／`shop()`／`dv.tp(100)`／`dv.cave()`／`dv.spawn(name)`／`dv.catchNow()`／`dv.air(5)`。
 
+### Issue #38 第 2 階段 v3：🤿 潛水變返 3D + 大海 + Parkour + 更多 Gear（2026-12-10）
+- 小朋友（#38 留言）：「make it 3d the swimming and make it biggr with parkcore to dodge and better geres」。之前：v1 3D 第一身（b463a32）→ v2 2D 側面（616206c）→ **v3 3D 第三身**（鏡頭喺潛水員後面，睇到自己套 Gear；滑鼠望、WASD 向住望嘅方向游、Space 上、Shift 落、Q Dash）。
+- 🌊 海大咗好多（~830 米長、最深 ~132 米，舊 3D 版 ~260 米）：6 個地帶 🫧 Icy Shallows → 🍬 Candy Reef → 🌿 Kelp Forest Maze → ⚓ Shipwreck Graveyard → ❄️ Frozen Trench → 🌑 The Abyss；每個地帶天花跟住落（冰底 → 海草冠 → 石頂）。去過嘅地帶記低（`zones`），下次 Shop 可以揀 🪢 Rud 條繩直接落去。
+- 💥 障礙物（撞到 = 彈開 + 冇 6 秒 air，Tank armor 減少；唔會即刻輸；Dash 衝緊唔會中）：🌟 金環（+5 🍭 +4 秒 air）、🧊 浮冰、🌊 水流、⛲ 氣泡噴泉、⚡ 電水母、🎄 聖誕波炸彈（啵！）、🚧 有窿糖果閘、🌿 海草迷宮（燈籠帶路，死路有 🎁）、⚓ 搖錨、⚙️ 冰刀輪（閘 + 裂縫前面）、🧊 跌冰柱、🧊 會崩嘅冰隧道（入咗由入口崩到出口，要快！）、🪨 攞鑰匙之後地震逃走（25 秒，出到裂縫 +250 🍭）。
+- 🛒 Gear（**數值我揀，小朋友可以改** `src/data/dive.js`），每級潛水員樣都唔同，Shop 右邊 3D 轉盤試着：
+  - 🤿 Suits（air / 速度）：Wetsuit 0 → Thermal 150 → Ice Diver 500 → Abyss 1,200 → Aurora 3,000 → **Glacier King 7,500**（新，冰晶皇冠）
+  - 🫧 Tanks（新：+air / armor）：Small 0 → Twin 250 → Candy Cane 800 → Frost 2,000 → Aurora Jet 5,000
+  - 🦶 Fins（新：速度 / Dash 力 / 冷卻）：Flippers 0 → Long 200 → Candy 700 → Shark 1,800 → Jet 4,500
+  - 🥅 Nets：Rope 0 → Candy 200 → Tinsel 600 → Frost 1,500 → Aurora 4,000 → **Starfall 9,000**（新）
+  - 🔦 Lights（新：照得遠 + 深海睇得遠）：Head Lamp 0 → Candle Lantern 180 → Glow Stick 600 → Aurora 1,600 → Star Beacon 4,000
+- 舊存檔：`suit`／`net` 照用，新 Gear 由 0 開始。新存檔欄：`tank, fins, light, zones, rings, escaped`。
+- 測試：`game.dim.dv.zone('wrecks')`、`dv.obstacle('anchor')`、`dv.advance(2)`、`dv.dash()`、`dv.escape()`、`dv.gear({...})`（見 `src/dimension/API.md`）。
+- ❓ 要問小朋友：障礙物難唔難？Gear 價錢啱唔啱？個鑰匙開邊個 Fusion（仍然 TODO）？
+
 ## Issue #38 第 3a 階段：💥 Krampus' Dimension Bunker Hunt（2026-12-10）
 - 小朋友：「then theres the 2nd part bunker finding youll have to find gunner besides the house when interacting with him a cutscene starts he said he built this world for people to live but krampus and dr toxin came here to destroy and dug some hidden bunkers so you'll get the signal dectector and you'll have to ride the holly train (can ride anytime ) avoid the obstacles to the bunker ground ( you'll be in a forest with hills and slopes the maps gigantic and each 30minutes resets all 20 bunkers) and then pull out your signal the signal will tell you how close you are at ??% and at 100% a shovel will appear and you dig to see the bunker, go inside ( 20 different variations) and then you'll see a lot of loot which you can smack it with your shovel to get cores and chips defeat the boss to earn a keycard and follow the arrow to the secret panel get the big loot and smash the panel and you can get out and it explodes. … each boss you defeat youll get one bounty points」
 - 參考片（Roblox「Steal an Egg」Bunker 更新）：淨係跟玩法類型，全部樣係原創。

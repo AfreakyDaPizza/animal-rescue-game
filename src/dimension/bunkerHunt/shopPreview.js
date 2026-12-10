@@ -170,6 +170,7 @@ function caneToken() {
 
 // ---------- 每樣嘢嘅模型 ----------
 function buildFor(item, t0) {
+  if (typeof item.build === 'function') return item.build(t0); // 🤿 Rud's Dive Shop 都用呢個轉盤（item = { id, build }）
   if (item.kind === 'ranger') {
     const skin = RANGER_SKINS.find((s) => s.id === item.skin) || RANGER_SKINS[0];
     const av = buildAvatar();
