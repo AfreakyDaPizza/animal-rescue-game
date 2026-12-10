@@ -257,6 +257,9 @@
 .ix-reward.big { margin-top: 10px; padding: 4px 14px 4px 4px; font-size: 14px; border-color: #ffd54f; }
 .ix-reward.big .ix-reward-sw { width: 40px; height: 40px; }
 .ix-reward.group { margin: -4px 0 12px; }
+.ix-muts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.ix-mut { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: #8a98b3; border: 1px dashed rgba(255, 255, 255, 0.2); }
+.ix-mut.on { color: #fff; border: 1px solid var(--mc); background: color-mix(in srgb, var(--mc) 30%, rgba(0, 0, 0, 0.3)); box-shadow: 0 0 8px color-mix(in srgb, var(--mc) 40%, transparent); }
 .ix-done { display: block; font-size: 12px; font-weight: 700; color: #69f0ae; }
 .ix-bar { height: 7px; margin-top: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
 .ix-bar i { display: block; height: 100%; border-radius: 999px; background: var(--c); }

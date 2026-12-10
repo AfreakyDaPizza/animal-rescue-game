@@ -2,6 +2,7 @@
 // 解鎖規則喺 src/data/plotSkinRewards.js；呢度淨係外觀（同 plotSkinsWinter.js 一樣格式）
 // 每款 { build() → { root, anim? }, floor(ctx, rand, glowOnly), seed, look, ring }
 import * as THREE from 'three';
+import { EXTRA_INDEX_SKINS } from './plotSkinsIndex2.js'; // 🎰📢🧬 Issue #38：第 2 批
 import { PI, R, GX, GZ, PILLAR_X, M, glowM, B, RB, put, ringPoints, railsBetween, postsAt, gatePillars, greeters, archRing, circle, blob, star, rnd, inDisc } from './plotSkinKit.js';
 
 const cyl = (r1, r2, h, n = 8) => new THREE.CylinderGeometry(r1, r2, h, n);
@@ -1805,4 +1806,5 @@ export const INDEX_SKINS = {
   hellfire: { build: hellSkin, floor: hellFloor, seed: 112, look: { roughness: 0.6, glow: 1.4, glowMap: true }, ring: '#ff3d00' },
   ranch: { build: ranchSkin, floor: ranchFloor, seed: 113, look: { roughness: 0.95 }, ring: '#a87c4f' },
   royal: { build: royalSkin, floor: royalFloor, seed: 114, look: { roughness: 0.35 }, ring: '#ffc107' },
+  ...EXTRA_INDEX_SKINS,
 };

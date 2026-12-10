@@ -91,6 +91,7 @@ function ensureSkin(cos, id) {
   const built = SKINS[id].build();
   const g = new THREE.Group();
   bake(built.root, g);
+  if (built.live) g.add(built.live); // 🎰 Issue #38：會郁嘅部分（轉輪、彩紙…）唔焊
   g.add(buildFloor(id));
   g.userData.anim = built.anim || null;
   cos.root.add(g);
@@ -185,9 +186,11 @@ const isShop = (id) => !!PLOT_SKIN_SHOP.find((s) => s.id === id) || id === 'auro
 const CATS = [
   { id: 'all', emoji: '🌈', name: 'All', has: () => true },
   { id: 'mine', emoji: '✔', name: 'Mine', has: (id) => ownedOrFree(id) },
-  { id: 'xmas', emoji: '🎄', name: 'Christmas', has: (id) => id === 'aurora' || !!plotSkinInfo(id)?.winter || id === 'royal' }, // 👑 Royal Treasury = Royal Chest + 🎄 Winter 寵物
+  { id: 'xmas', emoji: '🎄', name: 'Christmas', has: (id) => id === 'aurora' || !!plotSkinInfo(id)?.winter || ['royal', 'santaRng', 'aaArena'].includes(id) }, // 👑 Royal Treasury = Royal Chest + 🎄 Winter 寵物
   { id: 'biome', emoji: '🌍', name: 'Biome', has: (id) => !!rewardOf(id) && (rewardOf(id).unlock.biome !== undefined || rewardOf(id).unlock.all) },
   { id: 'special', emoji: '✨', name: 'Special', has: (id) => !!rewardOf(id)?.unlock.lists },
+  { id: 'mutation', emoji: '🧬', name: 'Mutation', has: (id) => !!rewardOf(id)?.unlock.mutations }, // 🧬 Issue #38：集變異
+
   { id: 'shop', emoji: '🛒', name: 'Shop', has: isShop },
   { id: 'index', emoji: '📖', name: 'Index', has: (id) => !!rewardOf(id) },
 ];
@@ -331,7 +334,9 @@ function chooserHtml() {
   } else if (rewardOf(id)) {
     const [got, total] = rewardProgress(rewardOf(id));
     btn = `<button class="grey" disabled>🔒 ${rewardHint(rewardOf(id))}</button>`;
-    hint = `<div class="ps-hint">📖 ${got}/${total} found - rescue / hatch the rest to unlock it for FREE!</div>`;
+    hint = rewardOf(id).unlock.mutations
+      ? `<div class="ps-hint">🧬 ${got}/${total} different mutations on your pets - use Shards and mutation machines to unlock it for FREE!</div>`
+      : `<div class="ps-hint">📖 ${got}/${total} found - rescue / hatch the rest to unlock it for FREE!</div>`;
   } else if (balance(info.currency) >= info.cost) btn = `<button data-ps="buy">🔓 Unlock for ${priceText(info)}</button>`;
   else {
     btn = `<button class="grey" disabled>🔒 ${priceText(info)}</button>`;

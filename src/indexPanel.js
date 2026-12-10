@@ -16,7 +16,8 @@ import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDE
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { petPic } from './animalPics.js';
-import { PLOT_SKIN_REWARDS, rewardForBiome, rewardForList, rewardProgress, rewardHint } from './data/plotSkinRewards.js';
+import { PLOT_SKIN_REWARDS, rewardForBiome, rewardForList, rewardProgress, rewardHint, MUTATION_REWARDS, mutationsOwned } from './data/plotSkinRewards.js';
+import { MUTATIONS, mutationInfo } from './data/animals.js';
 import { plotSkinSwatch } from './plotSkins.js';
 
 const fmt = short;
@@ -150,6 +151,7 @@ function specialTab() {
       <div class="ix-hero-txt"><b>✨ Special Pets</b><p>Pets from eggs, chests, shops, the Witch Tower, Catch & Tame and secret places. Each one has a set rarity!</p>
       <div class="ix-jumps">${groups.map((g, i) => `<button type="button" class="ix-jump ${countFound(g.list) === g.list.length ? 'done' : ''}" data-jump="ix-s${i}" style="--c:${g.color}" title="${esc(g.title)}"><span>${g.icon}</span><b>${countFound(g.list)}/${g.list.length}</b><i style="--w:${(countFound(g.list) / g.list.length) * 100}%"></i></button>`).join('')}</div></div>
     </div>`;
+  html += mutationCard();
   let lastGroup = null;
   groups.forEach((g, i) => {
     if (g.group && g.group !== lastGroup) {
@@ -160,6 +162,22 @@ function specialTab() {
     html += groupHtml(`ix-s${i}`, g.icon, esc(g.title), g.how, g.list, g.color, owned, g.locked || 'Not found yet', g.group ? null : rewardForList(g.list));
   });
   return html;
+}
+// 🧬 Issue #38：變異獎勵卡（你啲寵物有咗幾多種唔同變異 → 🧪 Mutation Lab／🌈 Prismatic Mutation）
+function mutationCard() {
+  const got = new Set(mutationsOwned());
+  const chips = MUTATIONS.map((m) => {
+    const info = mutationInfo(m);
+    return `<span class="ix-mut ${got.has(m) ? 'on' : ''}" style="--mc:${info.color}" title="${esc(info.name)}${got.has(m) ? '' : ' (not yet)'}">${info.emoji} ${got.has(m) ? esc(info.name) : '???'}</span>`;
+  }).join('');
+  const done = got.size >= MUTATIONS.length;
+  return `<section class="ix-sec ${done ? 'done' : ''}" style="--c:#b388ff">
+    <header class="ix-sec-head">
+      <span class="ix-sec-ico">🧬</span>
+      <div class="ix-sec-txt"><b>Mutation rewards</b><small>Get pets with <b>different mutations</b> (Shards, machines, events) to unlock free Plot Skins!</small>${MUTATION_REWARDS().map((r) => rewardChip(r)).join(' ')}<div class="ix-muts">${chips}</div></div>
+      <div class="ix-sec-count">${done ? '<span class="ix-done">✅ Complete!</span>' : ''}<b>${got.size}<small>/${MUTATIONS.length}</small></b><div class="ix-bar"><i style="width:${(got.size / MUTATIONS.length) * 100}%"></i></div></div>
+    </header>
+  </section>`;
 }
 function tierCard(img, name, got, current, level, lines) {
   return `<div class="ix-tier ${got ? '' : 'locked'} ${current ? 'current' : ''}">
