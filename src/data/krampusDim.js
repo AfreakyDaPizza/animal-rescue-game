@@ -5,7 +5,7 @@
 
 // 幾時開（YYYY-MM-DD，用玩家部機嘅日期）。小朋友未揀日子 → 而家用好遠嘅日子 = 鎖住；
 // 想試：控制面板 🎉 Events →「😈 Krampus' Dimension」→ Unlock early（state.krampusDimEarly）
-export const KRAMPUS_DIM_OPEN_DATE = '2099-01-01';
+export const KRAMPUS_DIM_OPEN_DATE = '2026-12-10'; // 小朋友 2026-12-10：「release all stuff rn」
 
 export const isKrampusDimOpen = (state, now = new Date()) => !!state?.krampusDimEarly || now.toLocaleDateString('en-CA') >= KRAMPUS_DIM_OPEN_DATE;
 
