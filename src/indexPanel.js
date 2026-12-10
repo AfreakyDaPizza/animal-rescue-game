@@ -17,7 +17,7 @@ import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { petPic } from './animalPics.js';
 import { PLOT_SKIN_REWARDS, rewardForBiome, rewardForList, rewardProgress, rewardHint, MUTATION_REWARDS, mutationsOwned } from './data/plotSkinRewards.js';
-import { MUTATIONS, mutationInfo } from './data/animals.js';
+import { MUTATIONS, mutationInfo, baseMoneyRange } from './data/animals.js';
 import { plotSkinSwatch } from './plotSkins.js';
 
 const fmt = short;
@@ -73,6 +73,12 @@ const SPECIAL_GROUPS = () => [
 ];
 
 // ---------- 卡 ----------
+// 💰 Issue #38：基本 $/秒（冇變異／boost）；普通動物冇固定稀有度 → 用你最好嗰隻（冇就 Common）
+function moneyText(a, rarity) {
+  const m = baseMoneyRange(a, a.rarity || rarity || 'Common');
+  if (m.mult) return `x${m.mult} your best pet /s`;
+  return `${m.lo === m.hi ? `$${fmt(m.lo)}` : `$${fmt(m.lo)}–$${fmt(m.hi)}`}/s${a.rarity ? '' : ` (${rarity || 'Common'})`}`;
+}
 function card(a, owned, lockedText = 'Not rescued yet') {
   if (!has(a.name)) {
     return `<div class="ix-card locked">
@@ -91,6 +97,7 @@ function card(a, owned, lockedText = 'Not rescued yet') {
     <b class="ix-name">${esc(a.name)}</b>
     <div class="ix-tags">${rar ? `<span class="ix-rar">${a.rarity ? '' : 'Best: '}${rar.name}</span>` : ''}${STATUS_COLOR[a.status] ? `<span class="ix-status" style="--s:${STATUS_COLOR[a.status]}">${esc(a.status)}</span>` : ''}</div>
     ${kg ? `<span class="ix-kg">⚖️ ${kg}</span>` : ''}
+    <span class="ix-kg ix-money" title="Base money per second (no mutations or boosts)">💰 ${moneyText(a, rar?.name)}</span>
     ${a.fact ? `<p class="ix-fact">${esc(a.fact)}</p>` : ''}
   </div>`;
 }

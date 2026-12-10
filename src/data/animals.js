@@ -333,6 +333,17 @@ function fixedMoney(item) {
   return item.money;
 } // Fuse 寵物有自己定好嘅 money；🔥 Fire ×4、🌑 Eclipse ×6（可以疊）
 
+// 💰 Issue #38（小朋友 2026-12-10：「show all money per sec base the pet makes … stabilize the economy」）
+// 一種寵物嘅「基本」$/秒（冇變異、冇 boost、冇 Safety Zoo 加成）：{ lo, hi }（最輕 → 最重）；「你最勁寵物 × N」嗰啲 → { mult }
+export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
+  if (BEST_MULT[a.name]) return { mult: BEST_MULT[a.name] };
+  const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name]
+    || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : null);
+  if (t) return { lo: t[0], hi: t[1] };
+  const [k0, k1] = a.kg || [1, 1];
+  const at = (kg) => itemMoney({ name: a.name, biome: a.biome, rarity, kg });
+  return { lo: at(k0), hi: at(k1) };
+}
 // 越重越大隻：同一種動物，最輕嗰隻 ×0.8，最重嗰隻 ×1.25（小朋友：大細要跟重量）
 export function kgScale(item) {
   const [lo, hi] = findAnimal(item.name).kg;

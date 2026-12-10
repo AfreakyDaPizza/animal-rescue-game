@@ -19,7 +19,7 @@ import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension G
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Santa RNG／小遊戲／Admin Abuse 寵物都俾得
 import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg } from './data/animals.js';
+import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
 import { RARITIES, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -337,6 +337,19 @@ const matches = (a) => !search || a.name.toLowerCase().includes(search.toLowerCa
 // 小朋友 2026-11-07：跟稀有度排（Common → Eternal）；普通動物冇固定稀有度就當 Common，保持原本次序
 const rarityRank = (a) => Math.max(0, RARITIES.findIndex((r) => r.name === a.rarity));
 const sortByRarity = (list) => list.map((a, i) => [a, i]).sort((x, y) => rarityRank(x[0]) - rarityRank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+// 💰 Issue #38（小朋友：「show all money per sec base the pet makes and show me which eternals are the best from best to worst」）
+const moneyLabel = (a, rarity) => {
+  const m = baseMoneyRange(a, rarity);
+  return m.mult ? `x${m.mult} best pet/s` : m.lo === m.hi ? `$${short(m.lo)}/s` : `$${short(m.lo)}–$${short(m.hi)}/s`;
+};
+const ecoKey = (m) => (m.mult ? -1 : m.hi);
+function economyHtml() {
+  const rows = [...new Map(allPets().filter((a) => a.rarity === 'Eternal').map((a) => [a.name, a])).values()]
+    .map((a) => ({ a, m: baseMoneyRange(a, 'Eternal') }))
+    .sort((x, y) => ecoKey(y.m) - ecoKey(x.m));
+  return section('💰 Eternal ranking (base $/sec, best → worst)', `<ol class="admin-eco">${rows.map(({ a, m }) => `<li data-search="eternal money economy"><b>${esc(a.name)}</b> <span>${m.mult ? `x${m.mult} your best other pet` : moneyLabel(a, 'Eternal')}</span></li>`).join('')}</ol>`,
+    'Base money per second with no mutations, size or boosts (lightest → heaviest). Change the numbers in the data files to balance the economy!');
+}
 function petsHtml() {
   const searching = !!query.trim();
   // 🔍 頂部搜尋緊：淨係畫名啱嘅寵物（唔使影晒幾百張相）
@@ -346,7 +359,7 @@ function petsHtml() {
     : sortByRarity(GROUPS.find((g) => g[0] === group)[2]());
   const opt = (k, v, cur, label = v) => `<button data-admin="${v === cur ? 'noop' : 'set'}" data-k="${k}" data-v="${v}" class="${v === cur ? '' : 'grey'}">${label}</button>`;
   const biomes = BIOMES.map((b, i) => [i, b.name]);
-  return `${section('🎁 Make a pet', `<div class="admin-pet-top">
+  return `${economyHtml()}${section('🎁 Make a pet', `<div class="admin-pet-top">
       <div class="admin-pick">${petPic(pick.name, { rarity: findRarity() })}<div><small>You'll get</small><b id="admin-preview">${previewText()}</b></div></div>
       <button data-admin="give" class="sell admin-give">🎁 Give me this pet</button>
     </div>
@@ -363,7 +376,7 @@ function petsHtml() {
         <span id="admin-count">${list.filter(matches).length} pets</span>
       </div>
       <div class="ap-btns ap-groups">${GROUPS.map(([id, label]) => `<button data-admin="group" data-v="${id}" class="${id === group ? '' : 'grey'}">${label}</button>`).join('')}</div>`}
-      <div class="cards admin-cards" id="ap-petgrid">${list.map((a) => `<div class="card-animal ${a.name === pick.name ? 'equipped' : ''}" data-pet="${esc(a.name.toLowerCase())}" data-search="pet" ${searching || matches(a) ? '' : 'hidden'}>${petPic(a.name, { rarity: a.rarity || pick.rarity })}<b>${a.name}</b>
+      <div class="cards admin-cards" id="ap-petgrid">${list.map((a) => `<div class="card-animal ${a.name === pick.name ? 'equipped' : ''}" data-pet="${esc(a.name.toLowerCase())}" data-search="pet" ${searching || matches(a) ? '' : 'hidden'}>${petPic(a.name, { rarity: a.rarity || pick.rarity })}<b>${a.name}</b><small class="admin-money">💰 ${moneyLabel(a, a.rarity || pick.rarity)}</small>
         <button data-admin="pick" data-name="${esc(a.name)}" class="${a.name === pick.name ? '' : 'grey'}">${a.name === pick.name ? '✔ Picked' : 'Pick'}</button></div>`).join('')}</div>
       <p class="hint" id="admin-none" ${searching || list.some(matches) ? 'hidden' : ''}>No pets match. Try another word!</p>
       ${searching ? '' : btns(confirmButton('everyPet', `🎁 Give me 1 of EVERY pet in this list (${list.length})`))}`)}

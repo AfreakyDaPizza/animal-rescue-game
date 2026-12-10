@@ -591,3 +591,4 @@ body:has(.inv-picked) .inv-hslot:not(.locked) { animation: inv-hb-wait 1.1s ease
   .inv-hb-cap { display: none; }
   .inv-hb-row { max-width: 480px; }
 }
+.ix-money { color: #ffe082; font-weight: 700; } /* 💰 Issue #38：基本 $/秒 */
