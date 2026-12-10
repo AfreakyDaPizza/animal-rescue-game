@@ -12,6 +12,12 @@
 // 🤠 Tame（小朋友 Issue #16）：可愛牛仔！頭上一頂細牛仔帽（跟住個頭郁、啵一聲彈出嚟、搖下搖下）
 //    + 一個轉緊嘅套索繩圈圍住隻寵物（有個繩結，斜斜咁轉）+ 地上一陣陣沙塵 + 金色／橙色星星
 // ⚔️ Godfall（小朋友 Issue #37）：頭頂破碎金光環 + 碎片、金色神聖碎晶繞圈、天降淡神光、金光點跌落嚟、地上金符文圈
+// 🧊 Frozen：寵物本身結冰（冰藍皮膚）+ 背脊細冰晶 + 細冰柱 + 冰光點（Issue #38：拆咗大冰殼）
+// 🔮 Rune（Issue #38）：一圈紫／青發光盧恩符文貼腰轉 + 身上符文線一閃一閃 + 符文火花升上去
+//
+// Issue #38（小朋友：「MAKE MUTATIONS BETTER AND DONT MAKE THEM SO BIG LIKE THE ICE BLOCK OR ECLIPS」）：
+// - 大細用寵物零件自己量（localBox），寵物打斜都唔會量大咗；光環、星環、煙、火全部收細貼身
+// - 疊咗幾種變異：地上嘅圈／光淨係第一層畫（唔會一大堆圈疊埋）
 //
 // 效能（地塊可以有好多隻寵物）：
 // - 粒子全部用 THREE.Points（每種一個 draw call），物料／貼圖／形狀全部共用；分身、隕石、水晶、角、翼用 InstancedMesh
@@ -307,7 +313,7 @@ const MAT = {
   rock: new THREE.MeshStandardMaterial({ color: 0x1a237e, emissive: 0x2962ff, emissiveIntensity: 1.1, roughness: 0.6, flatShading: true }),
   crystal: new THREE.MeshStandardMaterial({ color: 0x80d8ff, emissive: 0x0091ea, emissiveIntensity: 0.8, roughness: 0.15, metalness: 0.2, flatShading: true, transparent: true, opacity: 0.9 }),
   starLines: new THREE.LineBasicMaterial({ color: 0xd1c4e9, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }),
-  nebula: new THREE.SpriteMaterial({ map: tex('nebula'), transparent: true, depthWrite: false, opacity: 0.8 }), // 普通混色：日頭都見到深紫色星空
+  nebula: new THREE.SpriteMaterial({ map: tex('nebula'), transparent: true, depthWrite: false, opacity: 0.6 }), // 普通混色：日頭都見到深紫色星空
   horn: new THREE.MeshBasicMaterial({ vertexColors: true }),
   wing: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
   runes: additiveBasic({ color: 0xff1744, map: tex('runes'), opacity: 0.6, side: THREE.DoubleSide }),
@@ -621,9 +627,9 @@ const PRESENT_MAT = {
 const tundraBlobGeo = new THREE.SphereGeometry(1, 10, 7);
 const tundraTuftGeo = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0);
 const TUNDRA_MAT = {
-  snow: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdff3ff, emissiveIntensity: 0.14, roughness: 0.9 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xeef6fc, emissive: 0xdff3ff, emissiveIntensity: 0.06, roughness: 0.9 }),
   frost: new THREE.MeshStandardMaterial({ color: 0xeef8ff, emissive: 0xb3e5fc, emissiveIntensity: 0.35, roughness: 0.6 }),
-  ground: new THREE.MeshBasicMaterial({ color: 0xf2f9ff, map: tex('glow'), transparent: true, opacity: 0.75, depthWrite: false }),
+  ground: new THREE.MeshBasicMaterial({ color: 0xf2f9ff, map: tex('glow'), transparent: true, opacity: 0.45, depthWrite: false }),
 };
 // 用射線搵寵物真正嘅表面（模型自己座標）：top = 由上面射落嚟（積雪）、side = 由兩邊射入嚟（霜毛）、mouth = 前面最高嗰個位（呼氣）
 const _ray = new THREE.Raycaster();
@@ -678,27 +684,13 @@ function surfaceHits(e) {
   return { top: top.slice(0, 36), side: side.slice(0, 24), mouth: m };
 }
 
-// 🧊 Frozen 用：多面體冰殼（扁扁圓圓嘅寶石形）、稜線、冰柱、冰晶
-const frozenShellGeo = (() => {
-  // 寶石形：上下尖、中間一圈大面（似一嚿冰晶），面少啲稜線先清楚
-  const g = new THREE.CylinderGeometry(0.92, 1, 1.1, 7, 1);
-  const top = new THREE.ConeGeometry(0.92, 0.6, 7).translate(0, 0.85, 0);
-  const bot = new THREE.ConeGeometry(1, 0.45, 7).rotateX(Math.PI).translate(0, -0.775, 0);
-  const merged = mergeGeometries([g.toNonIndexed(), top.toNonIndexed(), bot.toNonIndexed()]);
-  merged.deleteAttribute('uv');
-  merged.scale(1, 0.85, 1);
-  return merged;
-})();
-frozenShellGeo.computeVertexNormals();
-const frozenEdgeGeo = new THREE.EdgesGeometry(frozenShellGeo, 20);
+// 🧊 Frozen 用：冰柱、冰晶（Issue #38：拆咗以前包住成隻寵物嘅大冰殼）
 const frozenIcicleGeo = new THREE.ConeGeometry(1, 1, 6).rotateX(Math.PI).translate(0, -0.5, 0);
-const frozenSpikeGeo = new THREE.OctahedronGeometry(1, 0).scale(1, 1, 1).translate(0, 0.6, 0);
+const frozenSpikeGeo = new THREE.OctahedronGeometry(1, 0).translate(0, 0.6, 0);
 const FROZEN_MAT = {
-  shell: new THREE.MeshStandardMaterial({ color: 0xc8f0ff, emissive: 0x29b6f6, emissiveIntensity: 0.3, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, flatShading: true }),
-  edge: additiveBasic({ color: 0x80e5ff, opacity: 0.6 }),
   ice: new THREE.MeshStandardMaterial({ color: 0xd6f5ff, emissive: 0x4fc3f7, emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.85, flatShading: true }),
   crystal: new THREE.MeshStandardMaterial({ color: 0x9be7ff, emissive: 0x00b0ff, emissiveIntensity: 1.0, roughness: 0.15, flatShading: true }),
-  ground: additiveBasic({ color: 0x4fc3f7, map: tex('glow'), opacity: 0.5 }),
+  ground: additiveBasic({ color: 0x4fc3f7, map: tex('glow'), opacity: 0.3 }),
 };
 
 // 👽 Alien 用嘅形狀同物料
@@ -737,7 +729,7 @@ const godBeamGeo = new THREE.CylinderGeometry(0.55, 1, 1, 20, 1, true).translate
 const GOD_MAT = {
   gold: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.78, 0.16) }), // 少少 >1 → 有少少 bloom，但仲係金色（唔會變白）
   shard: new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffb300, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4, flatShading: true }),
-  glow: new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffd54f, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+  glow: new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffd54f, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }),
   sigil: additiveBasic({ color: 0xffd740, map: tex('runes'), opacity: 0.55, side: THREE.DoubleSide }),
   beam: additiveBasic({ color: 0xffe9a8, opacity: 0.1, side: THREE.DoubleSide, map: canvasTex(32, (ctx, n) => {
     const g = ctx.createLinearGradient(0, 0, 0, n); // 上面淡、下面光（CylinderGeometry uv.v = 0 喺底）
@@ -756,24 +748,27 @@ const BUILD = {
     const glow = new THREE.Mesh(unitPlane, MAT.fireGlow);
     glow.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
     glow.renderOrder = 1;
-    e.g.add(glow, fl.pts, em.pts);
+    if (e.layer === 0) e.g.add(glow); // 疊咗幾種變異：地上淨係畫第一層嘅光
+    e.g.add(fl.pts, em.pts);
     return {
       anchor: fl.pts,
       update(t, mul) {
         const n = cnt(36, mul);
-        for (let i = 0; i < n; i++) flameParticle(e, fl, i, t, { stops: FIRE_STOPS, big: 1.1, rise: 0.95 });
+        for (let i = 0; i < n; i++) flameParticle(e, fl, i, t, { stops: FIRE_STOPS, spread: 0.85, big: 0.72, rise: 0.78 });
         flush(fl, n, true);
         const m = cnt(20, mul);
         for (let i = 0; i < m; i++) emberParticle(e, em, i, t);
         flush(em, m);
-        glow.scale.setScalar(e.R * 2.9 * (1 + 0.06 * Math.sin(t * 9 + e.seed * 9)));
+        glow.scale.setScalar(e.R * 2.1 * (1 + 0.06 * Math.sin(t * 9 + e.seed * 9)));
       },
     };
   },
 
+  // 🌑 Eclipse（Issue #38 小朋友：「DONT MAKE THEM SO BIG」）：細細個黑太陽喺頭後面（唔再大過隻寵物）+ 短啲嘅日冕
+  // + 兩條貼住腰嘅幼光環（跟寵物闊／長）+ 腳邊少少黑紫煙 + 光點被吸入黑太陽
   eclipse(e) {
-    const D = Math.max(0.9 * e.s, e.R * 1.25);
-    const sunPos = V(e.c.x, e.maxY + D * 0.3, e.c.z + e.depth * 0.25);
+    const D = Math.min(0.62 * e.s, Math.max(0.36 * e.s, e.H * 0.42)); // 黑太陽直徑：同個頭差唔多大
+    const sunPos = V(e.c.x, e.maxY + D * 0.15, e.c.z + e.depth * 0.25);
     const sun = new THREE.Sprite(MAT.sun);
     sun.position.copy(sunPos);
     sun.scale.setScalar(D);
@@ -783,45 +778,48 @@ const BUILD = {
     rays.renderOrder = 2;
     const rings = instanced(e, ringGeo, MAT.eclipseRing, 2);
     rings.renderOrder = 3;
-    const smoke = cloud(e, 20, 'smoke', false);
-    const sparks = cloud(e, 18, 'glow', true, { colors: pal(0xffffff, 0xea80fc, 0xb388ff) });
+    const smoke = cloud(e, 14, 'smoke', false);
+    const sparks = cloud(e, 16, 'glow', true, { colors: pal(0xffffff, 0xea80fc, 0xb388ff, 0xffd740) });
     const reach = e.bound + D;
     smoke.geo.boundingSphere.radius = sparks.geo.boundingSphere.radius = reach;
     e.g.add(sun, rays, rings, smoke.pts, sparks.pts);
+    const hx = e.width * 0.46 + 0.08 * e.s; // 光環貼住身（橢圓）
+    const hz = e.depth * 0.46 + 0.08 * e.s;
     return {
       anchor: smoke.pts,
       secondary: [rays],
       update(t, mul) {
-        // 黑太陽：喺寵物後面上面（以鏡頭計），所以永遠喺佢背後
+        // 黑太陽：喺頭頂後面少少（以鏡頭計），永遠喺佢背後、唔會遮住隻寵物
         awayDir(e);
-        sunPos.set(e.c.x + _dir.x * e.R * 0.9, e.maxY + D * 0.25, e.c.z + _dir.z * e.R * 0.9);
+        sunPos.set(e.c.x + _dir.x * e.R * 0.55, e.maxY + D * 0.15 + Math.sin(t * 1.4 + e.seed * 5) * 0.03 * e.s, e.c.z + _dir.z * e.R * 0.55);
         sun.position.copy(sunPos);
         rays.position.copy(sunPos);
-        const pulse = 1 + 0.07 * Math.sin(t * 3 + e.seed * 5);
-        rays.scale.setScalar(D * 2.3 * (1 + 0.08 * Math.sin(t * 2.2 + e.seed * 3)));
+        const pulse = 1 + 0.05 * Math.sin(t * 3 + e.seed * 5);
+        rays.scale.setScalar(D * 1.75 * (1 + 0.07 * Math.sin(t * 2.2 + e.seed * 3)));
         sun.scale.setScalar(D * (1 + 0.03 * Math.sin(t * 4)));
-        setInst(rings, 0, e.c.x, e.c.y, e.c.z, Math.PI / 2, 0, t * 1.4, e.R * 1.08 * pulse);
-        setInst(rings, 1, e.c.x, e.c.y + e.H * 0.12, e.c.z, Math.PI / 2 + 0.55, 0.3, -t * 1.9, e.R * 0.95 * (2 - pulse));
+        // 一條平平貼腰、一條斜少少，反方向轉
+        setInst(rings, 0, e.c.x, e.minY + e.H * 0.45, e.c.z, Math.PI / 2, 0, t * 1.4, hx * pulse, hz * pulse, hx);
+        setInst(rings, 1, e.c.x, e.minY + e.H * 0.58, e.c.z, Math.PI / 2 + 0.35, 0.2, -t * 1.9, hx * 0.9 * (2 - pulse), hz * 0.9 * (2 - pulse), hx * 0.6);
         rings.instanceMatrix.needsUpdate = true;
-        const n = cnt(20, mul);
+        const n = cnt(14, mul);
         for (let i = 0; i < n; i++) {
-          flameParticle(e, smoke, i, t, { speed: 0.45, rise: 1.0, big: 1.0, stops: ECLIPSE_SMOKE });
-          smoke.alpha[i] *= 0.85;
+          flameParticle(e, smoke, i, t, { speed: 0.4, spread: 0.9, rise: 0.45, big: 0.55, stops: ECLIPSE_SMOKE });
+          smoke.alpha[i] *= 0.7;
         }
         flush(smoke, n, true);
         // 光點由身邊螺旋吸入黑太陽
-        const m = cnt(18, mul);
+        const m = cnt(16, mul);
         const S = sparks.seeds;
         for (let i = 0; i < m; i++) {
           const u = fract(t * (0.35 + S[i * 4 + 1] * 0.25) + S[i * 4 + 2]);
           const k = u * u;
           const a = S[i * 4] * TAU + u * 2.5;
-          const r0 = e.R * 1.45 * (1 - k);
+          const r0 = e.R * 1.05 * (1 - k);
           const y0 = e.minY + S[i * 4 + 3] * e.H;
           sparks.pos[i * 3] = e.c.x + Math.cos(a) * r0 + (sunPos.x - e.c.x) * k;
           sparks.pos[i * 3 + 1] = y0 + (sunPos.y - y0) * k;
           sparks.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r0 + (sunPos.z - e.c.z) * k;
-          sparks.size[i] = e.s * 0.12 * (1 - 0.5 * k);
+          sparks.size[i] = e.s * 0.09 * (1 - 0.5 * k);
           sparks.alpha[i] = Math.sin(Math.PI * u);
         }
         flush(sparks, m);
@@ -856,7 +854,7 @@ const BUILD = {
             const side = Math.sin(t * 1.7 + k * 2.1) * 0.12 * e.s;
             const ox = e.c.x + side;
             const oy = e.c.y + u * e.H * 0.25;
-            const oz = e.c.z + u * e.depth * 0.75;
+            const oz = e.c.z + u * e.depth * 0.55;
             // 以身體中心放大：T(o) S T(-c)
             _m.makeScale(sc, sc, sc);
             _m.setPosition(ox - e.c.x * sc, oy - e.c.y * sc, oz - e.c.z * sc);
@@ -904,11 +902,11 @@ const BUILD = {
           // 紫煙：螺旋升上去，越升越大越淡
           const u = fract(t * 0.32 * (0.8 + S[i * 4 + 1] * 0.4) + S[i * 4 + 2]);
           const ang = S[i * 4] * TAU + u * 4 + t * 0.8;
-          const rr = e.R * (0.65 + 0.5 * u);
+          const rr = e.R * (0.55 + 0.3 * u);
           smoke.pos[i * 3] = e.c.x + Math.cos(ang) * rr;
-          smoke.pos[i * 3 + 1] = e.minY + u * e.H * 1.35;
+          smoke.pos[i * 3 + 1] = e.minY + u * e.H * 1.1;
           smoke.pos[i * 3 + 2] = e.c.z + Math.sin(ang) * rr;
-          smoke.size[i] = e.s * (0.4 + 0.9 * u);
+          smoke.size[i] = e.s * (0.25 + 0.45 * u);
           smoke.alpha[i] = Math.sin(Math.PI * u) * 0.7;
         }
         flush(smoke, n);
@@ -940,7 +938,7 @@ const BUILD = {
           const k = blink / 0.5;
           ring.position.set(e.c.x, e.minY + k * e.H * 1.05, e.c.z);
           ring.rotation.set(Math.PI / 2, 0, t * 6);
-          ring.scale.setScalar(e.R * (1.15 - 0.3 * k));
+          ring.scale.setScalar(e.R * (0.95 - 0.25 * k));
           ring.material.opacity = 1 - k * 0.7;
         }
         // 寵物消失一下下（0.05–0.17 秒）
@@ -966,7 +964,7 @@ const BUILD = {
     e.g.add(rocks, crystals, pts.pts);
     const orbit = (k, time, out) => {
       const a = time * 1.5 * (1 + 0.15 * k) + (k * Math.PI) / 2;
-      const r = e.R * 1.15;
+      const r = e.R * 1.0;
       const x = Math.cos(a) * r;
       const z0 = Math.sin(a) * r;
       const inc = incl[k];
@@ -1031,10 +1029,10 @@ const BUILD = {
     const angles = [];
     for (let i = 0; i < N; i++) {
       const a = (i / N) * TAU + (stars.seeds[i * 4] - 0.5) * 0.12;
-      const r = e.R * (1.12 + 0.28 * stars.seeds[i * 4 + 1]);
+      const r = e.R * (0.95 + 0.2 * stars.seeds[i * 4 + 1]);
       angles.push(a);
       stars.pos.set([Math.cos(a) * r, (stars.seeds[i * 4 + 2] - 0.5) * e.H * 0.14, Math.sin(a) * r], i * 3);
-      stars.size[i] = e.s * (0.14 + 0.26 * Math.pow(stars.seeds[i * 4 + 3], 2));
+      stars.size[i] = e.s * (0.1 + 0.2 * Math.pow(stars.seeds[i * 4 + 3], 2));
     }
     stars.geo.attributes.position.needsUpdate = true;
     stars.geo.attributes.aSize.needsUpdate = true;
@@ -1063,7 +1061,7 @@ const BUILD = {
         stars.geo.attributes.aAlpha.needsUpdate = true;
         awayDir(e); // 星雲放喺寵物後面（以鏡頭計）
         neb.position.set(e.c.x + _dir.x * e.R * 0.8, e.c.y + e.H * 0.1, e.c.z + _dir.z * e.R * 0.8);
-        neb.scale.setScalar(e.R * 2.8 * (1 + 0.06 * Math.sin(t * 1.3 + e.seed * 4)));
+        neb.scale.setScalar(e.R * 1.8 * (1 + 0.06 * Math.sin(t * 1.3 + e.seed * 4)));
       },
     };
   },
@@ -1089,11 +1087,11 @@ const BUILD = {
         for (let i = 0; i < n; i++) {
           const band = i % 3; // 三條簾
           const u = S[i * 4] * 2 - 1; // -1..1 沿住簾
-          const x = u * e.R * 1.5;
-          const z = (band - 1) * e.R * 0.45 + Math.sin(u * 3 + t * 0.9 + band * 2) * e.R * 0.35;
-          const y = S[i * 4 + 1] * e.H * 0.55 + Math.sin(u * 5 - t * 1.6 + band) * e.H * 0.06;
+          const x = u * e.R * 1.1;
+          const z = (band - 1) * e.R * 0.32 + Math.sin(u * 3 + t * 0.9 + band * 2) * e.R * 0.25;
+          const y = S[i * 4 + 1] * e.H * 0.4 + Math.sin(u * 5 - t * 1.6 + band) * e.H * 0.05;
           cur.pos.set([x, y, z], i * 3);
-          cur.size[i] = e.s * (0.12 + 0.22 * S[i * 4 + 2]) * (1 - S[i * 4 + 1] * 0.5);
+          cur.size[i] = e.s * (0.1 + 0.16 * S[i * 4 + 2]) * (1 - S[i * 4 + 1] * 0.5);
           cur.alpha[i] = (0.25 + 0.6 * Math.max(0, Math.sin(t * (0.6 + S[i * 4 + 3]) + u * 4 + band * 1.7))) * (1 - S[i * 4 + 1] * 0.6);
         }
         cur.geo.setDrawRange(0, n);
@@ -1104,7 +1102,7 @@ const BUILD = {
         for (let i = 0; i < 26; i++) {
           const k = (t * (0.12 + F[i * 4] * 0.1) + F[i * 4 + 1]) % 1;
           const a = F[i * 4 + 2] * Math.PI * 2 + t * 0.3;
-          const r = e.R * (0.4 + 0.9 * F[i * 4 + 3]);
+          const r = e.R * (0.35 + 0.6 * F[i * 4 + 3]);
           flakes.pos.set([Math.cos(a) * r, e.H * (1.1 - k * 1.1), Math.sin(a) * r], i * 3);
           flakes.size[i] = e.s * 0.08;
           flakes.alpha[i] = Math.sin(k * Math.PI) * 0.9;
@@ -1132,7 +1130,7 @@ const BUILD = {
       const arm = i % 2;
       const u = Math.pow(S[i * 4], 0.7); // 0 = 中間、1 = 外面
       const a = arm * Math.PI + u * 4.2 + (S[i * 4 + 1] - 0.5) * 0.5;
-      const r = e.R * (0.15 + 1.35 * u);
+      const r = e.R * (0.15 + 0.95 * u);
       gal.pos.set([Math.cos(a) * r, (S[i * 4 + 2] - 0.5) * e.s * 0.08, Math.sin(a) * r], i * 3);
       gal.size[i] = e.s * (0.1 + 0.28 * (1 - u) * S[i * 4 + 3] + (i < 4 ? 0.3 : 0));
     }
@@ -1157,13 +1155,13 @@ const BUILD = {
         gal.geo.attributes.aAlpha.needsUpdate = true;
         for (let k = 0; k < 3; k++) {
           const a = t * (0.7 + k * 0.35) + k * 2.1 + e.seed * 6;
-          const r = e.R * (1.05 + k * 0.22);
+          const r = e.R * (0.9 + k * 0.14);
           setInst(planets, k, e.c.x + Math.cos(a) * r, e.minY + e.H * (0.35 + 0.25 * k) + Math.sin(t * 1.3 + k) * e.s * 0.1, e.c.z + Math.sin(a) * r, 0, t, 0, e.s * (0.09 + 0.04 * k));
         }
         planets.instanceMatrix.needsUpdate = true;
         awayDir(e);
         neb.position.set(e.c.x + _dir.x * e.R * 0.7, e.c.y, e.c.z + _dir.z * e.R * 0.7);
-        neb.scale.setScalar(e.R * 2.4 * (1 + 0.08 * Math.sin(t * 1.1 + e.seed * 4)));
+        neb.scale.setScalar(e.R * 1.7 * (1 + 0.08 * Math.sin(t * 1.1 + e.seed * 4)));
       },
     };
   },
@@ -1179,19 +1177,20 @@ const BUILD = {
     const runes = new THREE.Mesh(unitPlane, MAT.runes);
     runes.position.set(e.c.x, e.minY + (0.03 + e.layer * 0.008) * e.s, e.c.z);
     runes.renderOrder = 1;
-    e.g.add(runes, dark.pts, red.pts, horns, wings);
+    if (e.layer === 0) e.g.add(runes);
+    e.g.add(dark.pts, red.pts, horns, wings);
     const hx = e.width * 0.17;
     const hornS = e.s * 0.6;
-    const wingS = e.s;
+    const wingS = e.s * 0.75;
     return {
       anchor: red.pts,
       secondary: [wings],
       update(t, mul) {
         const n = cnt(18, mul);
-        for (let i = 0; i < n; i++) flameParticle(e, dark, i, t, { speed: 0.8, big: 0.95, stops: DARK_STOPS });
+        for (let i = 0; i < n; i++) flameParticle(e, dark, i, t, { speed: 0.8, spread: 0.85, rise: 0.7, big: 0.7, stops: DARK_STOPS });
         flush(dark, n, true);
         const m = cnt(22, mul);
-        for (let i = 0; i < m; i++) flameParticle(e, red, i, t, { speed: 1.05, spread: 0.92, big: 0.75, stops: DEMON_STOPS });
+        for (let i = 0; i < m; i++) flameParticle(e, red, i, t, { speed: 1.05, spread: 0.85, rise: 0.75, big: 0.6, stops: DEMON_STOPS });
         const k = cnt(10, mul);
         for (let j = 0; j < k; j++) emberParticle(e, red, m + j, t, { speed: 0.45, size: 0.09 });
         flush(red, m + k, true);
@@ -1209,7 +1208,7 @@ const BUILD = {
           for (const [i, side] of [[0, -1], [1, 1]]) setInst(wings, i, e.c.x + side * e.width * 0.1, e.maxY - e.H * 0.3, e.c.z + e.depth * 0.15, 0, -side * flap, side * 0.35, side * wingS, wingS, wingS, 'XYZ');
           wings.instanceMatrix.needsUpdate = true;
         }
-        runes.scale.setScalar(e.R * 2.5);
+        runes.scale.setScalar(e.R * 2.0);
         runes.rotation.y = t * 0.4;
       },
     };
@@ -1240,7 +1239,8 @@ const BUILD = {
     const haloY = Math.max(e.maxY, head.top) + hr * 1.05;
     clock.position.set(head.x, haloY, head.z + head.d * 0.3);
     const stars = cloud(e, 26, 'star', true, { colors: pal(0xffd740, 0xfff59d, 0x18ffff, 0xffffff) });
-    e.g.add(dial, clock, stars.pts);
+    if (e.layer === 0) e.g.add(dial); // 疊咗幾種變異：地上淨係第一層有圈
+    e.g.add(clock, stars.pts);
     // 搖搖眼：貼喺個頭（跟住個頭郁）
     const eyes = buildGooglyEyes(e, head);
     const born = { t: null };
@@ -1257,7 +1257,7 @@ const BUILD = {
         clock.scale.setScalar(pop);
         minHand.rotation.z = -t * 1.3;
         hourHand.rotation.z = -t * 0.11 - e.seed * 6;
-        dial.scale.setScalar(e.R * 2.4 * pop);
+        dial.scale.setScalar(e.R * 2.0 * pop);
         dial.rotation.y = -t * 0.3;
         // 星光：慢慢螺旋升，一閃一閃
         const n = cnt(26, mul);
@@ -1396,7 +1396,7 @@ const BUILD = {
     }
     // 蝴蝶結：兩個圈 + 中間個結 + 兩條尾（坐喺絲帶交叉點，即係頂）
     const bow = new THREE.Group();
-    const bowS = Math.max(0.35 * e.s, Math.min(hx, hz) * 0.85);
+    const bowS = Math.max(0.24 * e.s, Math.min(hx, hz) * 0.6);
     const inner = new THREE.Group();
     for (const sd of [-1, 1]) {
       const loop = new THREE.Mesh(presentLoopGeo, PRESENT_MAT.ribbon);
@@ -1422,7 +1422,7 @@ const BUILD = {
       const s2 = new THREE.Mesh(presentStripGeo, PRESENT_MAT.gold);
       s2.rotation.y = Math.PI / 2;
       g.add(s1, s2);
-      g.scale.setScalar(Math.max(0.16 * e.s, e.R * 0.22));
+      g.scale.setScalar(Math.max(0.11 * e.s, e.R * 0.15));
       return g;
     });
     const sparks = cloud(e, 22, 'star', true, { colors: pal(0xff1744, 0xffd54f, 0x69f0ae, 0xffffff) });
@@ -1443,7 +1443,7 @@ const BUILD = {
         // 細禮物盒：一圈慢慢轉、上上落落、自己轉
         gifts.forEach((g, k) => {
           const a = t * 0.8 + (k / 3) * TAU + e.seed * TAU;
-          g.position.set(e.c.x + Math.cos(a) * e.R * 1.15, e.minY + e.H * (0.45 + 0.25 * Math.sin(t * 1.6 + k * 2)), e.c.z + Math.sin(a) * e.R * 1.15);
+          g.position.set(e.c.x + Math.cos(a) * e.R * 1.0, e.minY + e.H * (0.45 + 0.25 * Math.sin(t * 1.6 + k * 2)), e.c.z + Math.sin(a) * e.R * 1.0);
           g.rotation.set(0.3, t * 1.5 + k, 0.2);
         });
         // 閃星：喺絲帶附近一閃一閃
@@ -1483,14 +1483,15 @@ const BUILD = {
       lights.push(l);
     }
     const beam = new THREE.Mesh(alienBeamGeo, ALIEN_MAT.beam);
-    const size = Math.max(0.35 * e.s, e.R * 0.45);
+    const size = Math.min(0.42 * e.s, Math.max(0.24 * e.s, e.R * 0.32)); // Issue #38：細隻啲，唔好大過個頭
     ufo.scale.setScalar(size);
-    const hover = e.maxY + 0.55 * e.s + size * 0.4;
+    const hover = e.maxY + 0.35 * e.s + size * 0.3;
     const glow = new THREE.Mesh(unitPlane, ALIEN_MAT.ground);
     glow.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
     glow.renderOrder = 1;
     const sparks = cloud(e, 20, 'glow', true, { colors: pal(0x76ff03, 0xb2ff59, 0x18ffff, 0xffffff) });
-    e.g.add(ufo, beam, glow, sparks.pts);
+    if (e.layer === 0) e.g.add(glow);
+    e.g.add(ufo, beam, sparks.pts);
     return {
       anchor: sparks.pts,
       secondary: [ufo, beam],
@@ -1507,9 +1508,9 @@ const BUILD = {
         // 牽引光：由飛碟照落隻寵物（圓錐，頂喺飛碟）
         const len = Math.max(0.1, uy - e.minY);
         beam.position.set((ux + e.c.x) / 2, e.minY + len / 2, (uz + e.c.z) / 2);
-        beam.scale.set(e.R * 0.9, len, e.R * 0.9);
+        beam.scale.set(e.R * 0.75, len, e.R * 0.75);
         ALIEN_MAT.beam.opacity = 0.16 + 0.08 * Math.sin(t * 5);
-        glow.scale.setScalar(e.R * 2.4 * (1 + 0.08 * Math.sin(t * 4 + e.seed * 9)));
+        glow.scale.setScalar(e.R * 2.0 * (1 + 0.08 * Math.sin(t * 4 + e.seed * 9)));
         // 綠色光點：沿住光柱升上飛碟
         const n = cnt(20, mul);
         const S = sparks.seeds;
@@ -1544,7 +1545,7 @@ const BUILD = {
     halo.scale.setScalar(hr);
     halo.position.set(head.x, haloY, head.z + head.d * 0.5);
     const shine = new THREE.Sprite(GOD_MAT.glow);
-    shine.scale.setScalar(hr * 3.2);
+    shine.scale.setScalar(hr * 2.2);
     shine.position.copy(halo.position);
     // 碎晶（InstancedMesh：一個 draw call）
     const NS = 5;
@@ -1559,7 +1560,8 @@ const BUILD = {
     beam.renderOrder = 2;
     const motes = cloud(e, 28, 'glow', true, { colors: pal(0xffd740, 0xffe082, 0xfff8e1, 0xffc400) });
     const stars = cloud(e, 10, 'star', true, { colors: pal(0xffffff, 0xffe57f) });
-    e.g.add(halo, shine, shards, sigil, beam, motes.pts, stars.pts);
+    if (e.layer === 0) e.g.add(sigil);
+    e.g.add(halo, shine, shards, beam, motes.pts, stars.pts);
     const born = { t: null };
     return {
       anchor: motes.pts,
@@ -1579,11 +1581,11 @@ const BUILD = {
           f.rotation.z = a + Math.sin(t * 2 + k) * 0.08;
         });
         shine.position.y = halo.position.y;
-        shine.scale.setScalar(hr * 3.2 * pop * (0.9 + 0.12 * Math.sin(t * 2.5)));
+        shine.scale.setScalar(hr * 2.2 * pop * (0.9 + 0.12 * Math.sin(t * 2.5)));
         // 碎晶：喺身邊一圈慢慢轉、上下浮、自己轉
         for (let k = 0; k < NS; k++) {
           const a = t * 0.55 + (k / NS) * TAU + e.seed * TAU;
-          const rr = e.R * (1.0 + 0.08 * Math.sin(t + k));
+          const rr = e.R * (0.9 + 0.06 * Math.sin(t + k));
           const y = e.minY + e.H * (0.35 + 0.25 * ((k * 0.37) % 1)) + Math.sin(t * 1.8 + k * 1.7) * 0.08 * e.s;
           const sc = 0.12 * e.s * pop;
           setInst(shards, k, e.c.x + Math.cos(a) * rr, y, e.c.z + Math.sin(a) * rr, 0.3, t * 1.4 + k, 0.2, sc);
@@ -1591,14 +1593,14 @@ const BUILD = {
         shards.instanceMatrix.needsUpdate = true;
         GOD_MAT.shard.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 3);
         if (lod < 2) {
-          sigil.scale.setScalar(e.R * 2.4 * pop);
+          sigil.scale.setScalar(e.R * 2.0 * pop);
           sigil.rotation.y = t * 0.25;
           GOD_MAT.beam.opacity = 0.09 + 0.03 * Math.sin(t * 1.6);
         }
         // 金光點：由頭頂上面慢慢跌落嚟（打圈飄），近地面淡出
         const n = cnt(28, mul);
         const S = motes.seeds;
-        const top = e.maxY + 1.6 * e.s;
+        const top = e.maxY + 0.9 * e.s;
         for (let i = 0; i < n; i++) {
           const u = fract(t * 0.18 * (0.6 + S[i * 4 + 1] * 0.8) + S[i * 4 + 2]);
           const ang = S[i * 4] * TAU + u * 2.5;
@@ -1632,18 +1634,19 @@ const BUILD = {
     const hits = surfaceHits(e);
     const blobs = instanced(e, tundraBlobGeo, TUNDRA_MAT.snow, Math.max(1, hits.top.length));
     const tufts = instanced(e, tundraTuftGeo, TUNDRA_MAT.frost, Math.max(1, hits.side.length));
-    hits.top.forEach((h, i) => setInst(blobs, i, h.x, h.y, h.z, 0, h.r * 3, 0, h.k * e.s * 0.2, h.k * e.s * 0.11, h.k * e.s * 0.18));
+    hits.top.forEach((h, i) => setInst(blobs, i, h.x, h.y, h.z, 0, h.r * 3, 0, h.k * e.s * 0.16, h.k * e.s * 0.09, h.k * e.s * 0.15));
     hits.side.forEach((h, i) => setInst(tufts, i, h.x, h.y, h.z, h.rx, 0, h.rz, e.s * 0.06, e.s * 0.2, e.s * 0.06));
     blobs.count = hits.top.length;
     tufts.count = hits.side.length;
     blobs.instanceMatrix.needsUpdate = tufts.instanceMatrix.needsUpdate = true;
     const ground = new THREE.Mesh(unitPlane, TUNDRA_MAT.ground);
     ground.position.set(e.c.x, e.minY + (0.015 + e.layer * 0.008) * e.s, e.c.z);
-    ground.scale.setScalar(e.R * 2.6);
+    ground.scale.setScalar(e.R * 2.2);
     ground.renderOrder = 1;
     const flakes = cloud(e, 26, 'star', true, { colors: pal(0xffffff, 0xe1f5fe, 0xb3e5fc) });
     const breath = cloud(e, 8, 'smoke', false, { colors: pal(0xf5fbff, 0xe3f2fd) });
-    e.g.add(ground, blobs, tufts, flakes.pts, breath.pts);
+    if (e.layer === 0) e.g.add(ground);
+    e.g.add(blobs, tufts, flakes.pts, breath.pts);
     const born = { t: null };
     const mouth = hits.mouth;
     return {
@@ -1654,7 +1657,7 @@ const BUILD = {
         const pop = born.t == null ? 0.001 : popIn(t - born.t);
         blobs.scale.setScalar(1);
         blobs.visible = tufts.visible = pop > 0.05;
-        TUNDRA_MAT.snow.emissiveIntensity = 0.12 + 0.05 * Math.sin(t * 2);
+        TUNDRA_MAT.snow.emissiveIntensity = 0.05 + 0.03 * Math.sin(t * 2);
         // 雪花：圍住隻寵物慢慢搖落嚟
         const n = cnt(26, mul);
         const S = flakes.seeds;
@@ -1682,87 +1685,82 @@ const BUILD = {
           breath.alpha[i] = on ? 0.55 * Math.sin(Math.PI * k) : 0;
         }
         flush(breath, 8);
-        ground.material.opacity = 0.75;
+        ground.material.opacity = 0.45;
         void pop;
       },
     };
   },
-  // 🧊 FROZEN（Issue #25 Seasonal Shop）：成隻凍咗喺一嚿發光冰晶入面 —— 多面體冰殼（半透明 + 發光稜線、會閃）
-  // + 冰殼底吊住冰柱 + 腳下一圈尖尖冰晶 + 冷霧 + 冰面上一閃一閃嘅光點
+  // 🧊 FROZEN（Issue #25 Seasonal Shop；Issue #38 小朋友：「DONT MAKE THEM SO BIG LIKE THE ICE BLOCK」）：
+  // 唔再焗喺一大嚿冰殼入面 —— 而家係隻寵物本身結咗冰（冰藍色皮膚 + 發光邊，見 SKIN.frozen）
+  // + 背脊／頭頂長出一撮撮細冰晶（用射線搵真正表面）+ 兩邊細霜晶 + 肚邊吊住細冰柱 + 冰面一閃一閃 + 腳邊少少冷霧
   frozen(e) {
-    const hx = Math.max(e.width * 0.62, 0.25 * e.s);
-    const hz = Math.max(e.depth * 0.62, 0.25 * e.s);
-    const hy = Math.max(e.H * 0.6, 0.25 * e.s);
-    const shell = new THREE.Group();
-    shell.position.set(e.c.x, e.minY + hy * 0.92, e.c.z);
-    const body = new THREE.Mesh(frozenShellGeo, FROZEN_MAT.shell);
-    const edges = new THREE.LineSegments(frozenEdgeGeo, FROZEN_MAT.edge);
-    body.renderOrder = 4;
-    edges.renderOrder = 5;
-    shell.add(body, edges);
-    shell.scale.set(hx, hy, hz);
-    shell.rotation.y = e.seed * TAU;
-    // 冰柱（殼嘅下半圈）+ 腳下冰晶（向外斜）
-    const icicles = instanced(e, frozenIcicleGeo, FROZEN_MAT.ice, 10);
-    const spikes = instanced(e, frozenSpikeGeo, FROZEN_MAT.crystal, 9);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU + e.seed;
-      const l = 0.18 + ((i * 37) % 10) / 10 * 0.2;
-      setInst(icicles, i, e.c.x + Math.cos(a) * hx * 0.86, e.minY + hy * 0.55, e.c.z + Math.sin(a) * hz * 0.86, 0, 0, 0, e.s * 0.06, e.s * l, e.s * 0.06);
-    }
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU + e.seed * 2 + 0.3;
-      const k = 0.7 + ((i * 53) % 10) / 20;
-      const tilt = 0.45 + ((i * 29) % 10) / 40;
-      setInst(spikes, i, e.c.x + Math.cos(a) * hx * 1.05, e.minY, e.c.z + Math.sin(a) * hz * 1.05, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt, e.s * 0.1 * k, e.s * 0.42 * k, e.s * 0.1 * k, 'ZXY');
-    }
-    icicles.instanceMatrix.needsUpdate = spikes.instanceMatrix.needsUpdate = true;
+    const hits = surfaceHits(e);
+    const tops = hits.top.filter((_, i) => i % 3 === 1).slice(0, 8);
+    if (!tops.length) tops.push(hits.top[0]);
+    const sides = hits.side.filter((_, i) => i % 3 === 2).slice(0, 8); // 高嗰行：霜晶
+    const lows = hits.side.filter((_, i) => i % 3 === 0).slice(0, 6); // 低嗰行：冰柱
+    const crystals = instanced(e, frozenSpikeGeo, FROZEN_MAT.crystal, tops.length * 2 + sides.length);
+    let k = 0;
+    tops.forEach((h, i) => {
+      for (let j = 0; j < 2; j++) {
+        const yaw = h.r * 1.7 + j * 2.6 + i;
+        const lean = 0.18 + 0.28 * j;
+        const w = e.s * (0.04 + 0.012 * ((i + j) % 3));
+        setInst(crystals, k++, h.x, h.y - w * 0.5, h.z, Math.cos(yaw) * lean, 0, Math.sin(yaw) * lean, w, w * (j ? 2.2 : 3.2), w);
+      }
+    });
+    sides.forEach((h) => {
+      const w = e.s * 0.03;
+      setInst(crystals, k++, h.x, h.y, h.z, h.rx, 0, h.rz * 0.8, w, w * 2.4, w);
+    });
+    crystals.count = k;
+    const icicles = instanced(e, frozenIcicleGeo, FROZEN_MAT.ice, Math.max(1, lows.length));
+    lows.forEach((h, i) => setInst(icicles, i, h.x, h.y - e.H * 0.08, h.z, 0, 0, 0, e.s * 0.025, e.s * (0.08 + ((i * 37) % 10) / 100), e.s * 0.025));
+    icicles.count = lows.length;
+    crystals.instanceMatrix.needsUpdate = icicles.instanceMatrix.needsUpdate = true;
+    // 閃光點：喺冰晶同身體表面
+    const spots = [...tops, ...hits.side].map((h) => [h.x, h.y, h.z]);
     const ground = new THREE.Mesh(unitPlane, FROZEN_MAT.ground);
     ground.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
-    ground.scale.setScalar(e.R * 2.8);
+    ground.scale.setScalar(e.R * 2.0);
     ground.renderOrder = 1;
-    const mist = cloud(e, 14, 'smoke', false, { colors: pal(0xe1f5fe, 0xb3e5fc) });
-    const glints = cloud(e, 16, 'star', true, { colors: pal(0xffffff, 0x80d8ff, 0x40c4ff) });
-    e.g.add(ground, shell, icicles, spikes, mist.pts, glints.pts);
+    const mist = cloud(e, 10, 'smoke', false, { colors: pal(0xe1f5fe, 0xb3e5fc) });
+    const glints = cloud(e, 14, 'star', true, { colors: pal(0xffffff, 0x80d8ff, 0xb3e5fc) });
+    if (e.layer === 0) e.g.add(ground); // 疊咗幾種變異：地上淨係畫第一層嘅圈，唔會一大堆圈
+    e.g.add(crystals, icicles, mist.pts, glints.pts);
     const born = { t: null };
     return {
       anchor: glints.pts,
-      secondary: [mist.pts, spikes],
+      secondary: [mist.pts, icicles],
       update(t, mul) {
         if (born.t == null && t > 0) born.t = t;
         const pop = born.t == null ? 0.001 : popIn(t - born.t);
-        shell.scale.set(hx * pop, hy * pop, hz * pop);
-        // 冰殼閃：稜線同發光一齊慢慢呼吸 + 一條光由下掃上去
-        const sweep = fract(t * 0.35 + e.seed);
-        FROZEN_MAT.edge.opacity = 0.45 + 0.2 * Math.sin(t * 2.2);
-        FROZEN_MAT.shell.emissiveIntensity = 0.25 + 0.15 * Math.sin(t * 2.2) + (sweep > 0.85 ? 0.35 * Math.sin(((sweep - 0.85) / 0.15) * Math.PI) : 0);
-        FROZEN_MAT.crystal.emissiveIntensity = 0.9 + 0.4 * Math.sin(t * 3);
-        // 冷霧：喺腳下慢慢散開
-        const n = cnt(14, mul);
+        crystals.visible = pop > 0.05;
+        FROZEN_MAT.crystal.emissiveIntensity = 0.7 + 0.35 * Math.sin(t * 2.4);
+        // 冷霧：喺腳邊慢慢散開（細細團）
+        const n = cnt(10, mul);
         const M2 = mist.seeds;
         for (let i = 0; i < n; i++) {
           const u = fract(t * 0.12 + M2[i * 4 + 2]);
           const a = M2[i * 4] * TAU + t * 0.1;
-          const r = e.R * (0.6 + u * 0.9);
+          const r = e.R * (0.5 + u * 0.55);
           mist.pos[i * 3] = e.c.x + Math.cos(a) * r;
-          mist.pos[i * 3 + 1] = e.minY + (0.05 + u * 0.25) * e.s;
+          mist.pos[i * 3 + 1] = e.minY + (0.04 + u * 0.15) * e.s;
           mist.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r;
-          mist.size[i] = (0.5 + u * 0.6) * e.s;
-          mist.alpha[i] = 0.35 * Math.sin(Math.PI * u);
+          mist.size[i] = (0.3 + u * 0.35) * e.s;
+          mist.alpha[i] = 0.2 * Math.sin(Math.PI * u);
         }
         flush(mist, n);
-        // 冰面光點
-        const g2 = cnt(16, mul);
+        // 冰面光點：喺表面某啲位一閃（好似陽光照落冰）
+        const g2 = cnt(14, mul);
         const G2 = glints.seeds;
         for (let i = 0; i < g2; i++) {
-          const u = fract(t * (0.5 + G2[i * 4 + 1] * 0.5) + G2[i * 4 + 2]);
-          const a = G2[i * 4] * TAU;
-          const v = (G2[i * 4 + 3] - 0.5) * 1.6;
-          const ring = Math.sqrt(Math.max(0, 1 - v * v * 0.6));
-          glints.pos[i * 3] = shell.position.x + Math.cos(a) * hx * ring * pop;
-          glints.pos[i * 3 + 1] = shell.position.y + v * hy * pop;
-          glints.pos[i * 3 + 2] = shell.position.z + Math.sin(a) * hz * ring * pop;
-          glints.size[i] = 0.16 * e.s;
+          const u = fract(t * (0.45 + G2[i * 4 + 1] * 0.5) + G2[i * 4 + 2]);
+          const sp = spots[Math.floor(G2[i * 4] * spots.length + Math.floor(t * 0.45 + G2[i * 4 + 2]) * 3) % spots.length];
+          glints.pos[i * 3] = sp[0];
+          glints.pos[i * 3 + 1] = sp[1] + 0.03 * e.s;
+          glints.pos[i * 3 + 2] = sp[2];
+          glints.size[i] = 0.14 * e.s;
           glints.alpha[i] = Math.max(0, Math.sin(Math.PI * u)) ** 3;
         }
         flush(glints, g2);
@@ -1999,9 +1997,149 @@ function setHidden(e, hide) {
 // 📜 WANTED（Issue #38 🔫 Gunner 嘅店 Wanted Shard）：頭頂 WANTED 海報 + 轉緊嘅警長星 + 地上金繩圈（樣喺 rewardModels.js）
 BUILD.wanted = (e) => buildWantedAura(e, { cloud, flush, cnt, pal, popIn });
 
+// 🔮 RUNE（Issue #38 小朋友：「LIKE A MAGICAL RUNES」）：一圈發光符文（紫／青）貼住腰慢慢轉（上下兩條幼光線夾住）
+// + 身上淡淡嘅符文線一閃一閃（SKIN.rune 嘅 glyph，喺 shader 畫）+ 細細粒符文火花由身邊升上去
+// 效能：成圈符文焊做一個形狀（一個 draw call）、全部共用；火花用 Points
+const RUNE_GLYPHS = [
+  // 每個字：幾條線（0..1，y 向下）—— 似北歐盧恩字母
+  [[0.4, 0.15, 0.4, 0.85], [0.4, 0.4, 0.66, 0.22], [0.4, 0.58, 0.66, 0.4]],
+  [[0.35, 0.85, 0.35, 0.15], [0.35, 0.15, 0.65, 0.35], [0.65, 0.35, 0.65, 0.85]],
+  [[0.4, 0.15, 0.4, 0.85], [0.4, 0.32, 0.64, 0.5], [0.64, 0.5, 0.4, 0.68]],
+  [[0.4, 0.15, 0.4, 0.85], [0.4, 0.15, 0.64, 0.33], [0.4, 0.35, 0.64, 0.53]],
+  [[0.38, 0.15, 0.38, 0.85], [0.38, 0.15, 0.62, 0.32], [0.62, 0.32, 0.38, 0.5], [0.38, 0.5, 0.64, 0.85]],
+  [[0.5, 0.15, 0.5, 0.85], [0.5, 0.45, 0.28, 0.2], [0.5, 0.45, 0.72, 0.2]],
+  [[0.5, 0.15, 0.72, 0.4], [0.72, 0.4, 0.5, 0.64], [0.5, 0.64, 0.28, 0.4], [0.28, 0.4, 0.5, 0.15], [0.4, 0.53, 0.66, 0.85], [0.6, 0.53, 0.34, 0.85]],
+  [[0.28, 0.2, 0.28, 0.8], [0.72, 0.2, 0.72, 0.8], [0.28, 0.2, 0.72, 0.8], [0.72, 0.2, 0.28, 0.8]],
+];
+// 符文貼圖：4 × 2 格，每格一個字（白色 + 光暈，顏色由 vertex color 嚟）
+const runeAtlas = canvasTex(512, (ctx, n) => {
+  const cw = n / 4;
+  const ch = n / 2;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  RUNE_GLYPHS.forEach((lines, i) => {
+    const ox = (i % 4) * cw;
+    const oy = Math.floor(i / 4) * ch;
+    // 字後面一團淡光
+    ctx.fillStyle = radial(ctx, ox + cw / 2, oy + ch / 2, cw * 0.45, [[0, 'rgba(255,255,255,0.16)'], [1, 'rgba(255,255,255,0)']]);
+    ctx.fillRect(ox, oy, cw, ch);
+    for (const [blur, width, a] of [[14, cw * 0.11, 0.55], [0, cw * 0.06, 1]]) {
+      ctx.shadowColor = 'rgba(255,255,255,1)';
+      ctx.shadowBlur = blur;
+      ctx.strokeStyle = `rgba(255,255,255,${a})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (const [x1, y1, x2, y2] of lines) {
+        ctx.moveTo(ox + x1 * cw, oy + y1 * ch);
+        ctx.lineTo(ox + x2 * cw, oy + y2 * ch);
+      }
+      ctx.stroke();
+    }
+  });
+});
+// 一圈符文（半徑 1、y = 0 喺中間）：每個字一塊向外嘅四方片，紫青相間
+const RUNE_N = 9;
+const runeBandGeo = (() => {
+  const pos = [];
+  const uv = [];
+  const col = [];
+  const idx = [];
+  const half = 0.2;
+  const cols = [lin(0xc77dff), lin(0x40e0ff), lin(0xe040fb)].map((c) => c.multiplyScalar(1.5)); // >1：有少少 bloom
+  for (let i = 0; i < RUNE_N; i++) {
+    const a = (i / RUNE_N) * TAU;
+    const tx = -Math.sin(a);
+    const tz = Math.cos(a);
+    const cx = Math.cos(a);
+    const cz = Math.sin(a);
+    const g = (i * 5) % 8;
+    const u0 = (g % 4) / 4;
+    const v1 = 1 - Math.floor(g / 4) / 2;
+    const v0 = v1 - 0.5;
+    const c = cols[i % 3];
+    const b = pos.length / 3;
+    for (const [sx, sy, u, v] of [[-1, -1, u0, v0], [1, -1, u0 + 0.25, v0], [1, 1, u0 + 0.25, v1], [-1, 1, u0, v1]]) {
+      pos.push(cx + tx * sx * half, sy * half, cz + tz * sx * half);
+      uv.push(u, v);
+      col.push(c.r, c.g, c.b);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  return geo;
+})();
+const runeLineGeo = (() => {
+  // 上下兩條幼光線（焊埋一個形狀）
+  const a = new THREE.TorusGeometry(1, 0.008, 4, 72).rotateX(Math.PI / 2).translate(0, 0.27, 0);
+  const b = new THREE.TorusGeometry(1, 0.008, 4, 72).rotateX(Math.PI / 2).translate(0, -0.27, 0);
+  a.deleteAttribute('uv');
+  b.deleteAttribute('uv');
+  return mergeGeometries([a, b], false);
+})();
+const RUNE_MAT = {
+  glyphs: new THREE.MeshBasicMaterial({ map: runeAtlas, vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false }), // 普通混色：日頭都睇得清楚
+  lines: additiveBasic({ color: 0xa98bff, opacity: 0.35 }),
+  ground: additiveBasic({ color: 0x9d6bff, map: tex('glow'), opacity: 0.35 }),
+};
+BUILD.rune = (e) => {
+  const hx = e.width * 0.5 + 0.16 * e.s; // 貼住身（橢圓，跟寵物闊同長）
+  const hz = e.depth * 0.5 + 0.16 * e.s;
+  const gs = Math.min(0.7 * e.s, Math.max(0.35 * e.s, (hx + hz) * 0.5)); // 符文大細（唔好太大）
+  const tilt = new THREE.Group();
+  tilt.position.set(e.c.x, e.minY + e.H * 0.48, e.c.z);
+  const ellipse = new THREE.Group(); // 橢圓：符文沿住身形轉
+  ellipse.scale.set(hx, gs, hz);
+  const spin = new THREE.Group();
+  const band = new THREE.Mesh(runeBandGeo, RUNE_MAT.glyphs);
+  band.renderOrder = 3;
+  const lines = new THREE.Mesh(runeLineGeo, RUNE_MAT.lines);
+  lines.renderOrder = 2;
+  spin.add(band);
+  ellipse.add(spin, lines);
+  tilt.add(ellipse);
+  const glow = new THREE.Mesh(unitPlane, RUNE_MAT.ground);
+  glow.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
+  glow.scale.setScalar(e.R * 1.8);
+  glow.renderOrder = 1;
+  const sparks = cloud(e, 18, 'star', true, { colors: pal(0xd0a8ff, 0x7df9ff, 0xffffff, 0xb388ff) });
+  if (e.layer === 0) e.g.add(glow);
+  e.g.add(tilt, sparks.pts);
+  const born = { t: null };
+  return {
+    anchor: sparks.pts,
+    secondary: [lines],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      spin.rotation.y = t * 0.6 * (e.layer % 2 ? -1 : 1);
+      tilt.rotation.set(Math.sin(t * 0.9 + e.seed * 6) * 0.08, 0, Math.cos(t * 0.7 + e.seed * 4) * 0.08);
+      tilt.position.y = e.minY + e.H * 0.48 + Math.sin(t * 1.3 + e.seed * 5) * 0.04 * e.s;
+      tilt.scale.setScalar(pop);
+      RUNE_MAT.glyphs.opacity = 0.8 + 0.2 * Math.sin(t * 2.3);
+      // 符文火花：由身邊慢慢升上去、一閃一閃、越升越細
+      const n = cnt(18, mul);
+      const S = sparks.seeds;
+      for (let i = 0; i < n; i++) {
+        const u = fract(t * 0.3 * (0.6 + S[i * 4 + 1] * 0.8) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + u * 1.5;
+        const rr = (0.75 + 0.25 * S[i * 4 + 3]) * (1 - 0.35 * u);
+        sparks.pos[i * 3] = e.c.x + Math.cos(a) * hx * rr;
+        sparks.pos[i * 3 + 1] = e.minY + e.H * (0.25 + 0.95 * u);
+        sparks.pos[i * 3 + 2] = e.c.z + Math.sin(a) * hz * rr;
+        sparks.size[i] = e.s * 0.11 * (1 - 0.5 * u) * (0.7 + 0.3 * Math.abs(Math.sin(t * 7 + i)));
+        sparks.alpha[i] = smooth(0, 0.15, u) * (1 - smooth(0.7, 1, u));
+      }
+      flush(sparks, n);
+    },
+  };
+};
+
 const SKIN = {
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
-  eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.5, pow: 2.6 },
+  eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },
   spectral: { color: 0x84ffff, rim: 2.2, tint: 0.28, pow: 1.4, flicker: 1 },
   phantom: { color: 0x7c4dff, rim: 2.2, tint: 0.26, dark: 0.1, pow: 1.5, flicker: 1 },
   meteoric: { color: 0x40c4ff, rim: 1.9, tint: 0.2, pow: 1.7, stars: 0.5 },
@@ -2011,10 +2149,13 @@ const SKIN = {
   tame: { color: 0xffa726, rim: 1.7, tint: 0.14, pow: 1.9 },
   alien: { color: 0x76ff03, rim: 2.0, tint: 0.22, pow: 1.6 },
   present: { color: 0x00e676, rim: 1.7, tint: 0.12, pow: 1.9, stars: 0.35 },
+  tundra: { color: 0xeaf6ff, rim: 1.1, tint: 0.08, pow: 2.2, stars: 0.25 }, // 🏔️ 淡淡白霜邊
+  frozen: { color: 0x8fdcff, rim: 1.6, tint: 0.3, dark: 0.12, pow: 1.6, stars: 0.6 }, // 🧊 Issue #38：冇咗大冰殼 → 隻寵物本身變冰藍色 + 閃閃冰光
   cosmic: { color: 0x7c4dff, rim: 2.0, tint: 0.22, dark: 0.15, pow: 1.6, stars: 1.0 }, // 🌌 Issue #31
   aurora: { color: 0x64ffda, rim: 2.1, tint: 0.2, pow: 1.6, stars: 0.6 }, // 🌠 Issue #33
-  godfall: { color: 0xffc940, rim: 2.2, tint: 0.2, pow: 1.5, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
+  godfall: { color: 0xffc940, rim: 1.9, tint: 0.18, pow: 1.6, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
   wanted: { color: 0xffb300, rim: 1.8, tint: 0.12, pow: 1.8, stars: 0.3 }, // 📜 Issue #38：金色警長邊
+  rune: { color: 0xb388ff, rim: 2.0, tint: 0.14, dark: 0.08, pow: 1.7, glyph: 1 }, // 🔮 Issue #38：紫色邊 + 身上符文線（glyph）
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }
@@ -2024,7 +2165,7 @@ function skinSet(kinds) {
     kinds,
     uMutCol: { value: new THREE.Color(SKIN[kinds[0]].color) },
     uMutK: { value: new THREE.Vector4() }, // rim, tint, dark, stars
-    uMutF: { value: new THREE.Vector2() }, // pow, flicker
+    uMutF: { value: new THREE.Vector3() }, // pow, flicker, glyph（🔮 符文線）
   });
   return skinSets.get(key);
 }
@@ -2045,7 +2186,7 @@ function tickSkins(time) {
     _ka.set(A.rim, A.tint, A.dark || 0, A.stars || 0);
     _kb.set(B.rim, B.tint, B.dark || 0, B.stars || 0);
     set.uMutK.value.copy(_ka).lerp(_kb, f);
-    set.uMutF.value.set(A.pow + (B.pow - A.pow) * f, (A.flicker || 0) * (1 - f) + (B.flicker || 0) * f);
+    set.uMutF.value.set(A.pow + (B.pow - A.pow) * f, (A.flicker || 0) * (1 - f) + (B.flicker || 0) * f, (A.glyph || 0) * (1 - f) + (B.glyph || 0) * f);
   }
 }
 const SKIN_FRAG_COLOR = `
@@ -2054,6 +2195,21 @@ const SKIN_FRAG_COLOR = `
     vec3 mutTinted = uMutCol * (mutL * 1.25 + 0.12);
     diffuseColor.rgb = mix(diffuseColor.rgb, mutTinted, uMutK.y) * (1.0 - uMutK.z);
   }`;
+// 🔮 符文線：寵物每件零件自己嘅座標分格（揀最正對嘅一面），有啲格畫一個盧恩字，一個個輪住亮
+const SKIN_FRAG_FUNCS = `
+float mutSeg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+}
+float mutGlyphD(vec2 f, float k) {
+  float d = mutSeg(f, vec2(0.4, 0.15), vec2(0.4, 0.85));
+  if (k < 0.5) d = min(d, min(mutSeg(f, vec2(0.4, 0.6), vec2(0.66, 0.78)), mutSeg(f, vec2(0.4, 0.42), vec2(0.66, 0.6))));
+  else if (k < 1.5) d = min(mutSeg(f, vec2(0.5, 0.15), vec2(0.5, 0.85)), min(mutSeg(f, vec2(0.5, 0.55), vec2(0.28, 0.8)), mutSeg(f, vec2(0.5, 0.55), vec2(0.72, 0.8))));
+  else if (k < 2.5) d = min(d, min(mutSeg(f, vec2(0.4, 0.68), vec2(0.64, 0.5)), mutSeg(f, vec2(0.64, 0.5), vec2(0.4, 0.32))));
+  else d = min(min(mutSeg(f, vec2(0.3, 0.2), vec2(0.3, 0.8)), mutSeg(f, vec2(0.7, 0.2), vec2(0.7, 0.8))), min(mutSeg(f, vec2(0.3, 0.2), vec2(0.7, 0.8)), mutSeg(f, vec2(0.7, 0.2), vec2(0.3, 0.8))));
+  return d;
+}`;
 const SKIN_FRAG_EMISSIVE = `
   {
     float mutFres = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
@@ -2066,7 +2222,22 @@ const SKIN_FRAG_EMISSIVE = `
       float mutTw = step(0.982, mutH) * (0.35 + 0.65 * abs(sin(uMutT * 2.5 + mutH * 80.0)));
       totalEmissiveRadiance += mix(vec3(1.0), uMutCol, 0.3) * mutTw * uMutK.w * 2.2;
     }
+    #ifdef MUT_GLYPH
+    if (uMutF.z > 0.001) {
+      vec3 mutAN = abs(vMutN);
+      vec2 mutUV = (mutAN.x > mutAN.y && mutAN.x > mutAN.z ? vMutP.zy : (mutAN.y > mutAN.z ? vMutP.xz : vMutP.xy)) * MUT_GLYPH;
+      vec2 mutCell = floor(mutUV);
+      float mutR = fract(sin(dot(mutCell, vec2(127.1, 311.7))) * 43758.5453);
+      float mutD = mutGlyphD(fract(mutUV), floor(fract(mutR * 7.13) * 4.0));
+      float mutAA = max(0.015, fwidth(mutUV.x) + fwidth(mutUV.y));
+      float mutLine = 1.0 - smoothstep(0.045, 0.045 + mutAA, mutD);
+      float mutFar = 1.0 - smoothstep(0.08, 0.25, mutAA); // 好遠（格太細）就唔畫，唔會閃到花
+      float mutOn = 0.2 + 0.8 * pow(0.5 + 0.5 * sin(uMutT * 1.6 + mutR * 40.0), 4.0);
+      totalEmissiveRadiance += mix(uMutCol, vec3(0.45, 0.95, 1.0), step(0.8, mutR)) * mutLine * mutFar * mutOn * step(0.5, mutR) * uMutF.z * 1.6;
+    }
+    #endif
   }`;
+const MUT_GLYPH_FREQ = '3.0'; // 每單位幾多格（寵物模型自己嘅單位）
 const skinCache = new Map(); // `${material.uuid}|${key}` → 加咗 shader 嘅副本
 function skinMaterial(orig, set) {
   if (!orig || !('emissive' in orig) || orig.isShaderMaterial || orig.userData.noMutSkin) return orig;
@@ -2083,12 +2254,19 @@ function skinMaterial(orig, set) {
     shader.uniforms.uMutK = set.uMutK;
     shader.uniforms.uMutF = set.uMutF;
     shader.uniforms.uMutT = skinTime;
-    shader.fragmentShader = 'uniform vec3 uMutCol;\nuniform vec4 uMutK;\nuniform vec2 uMutF;\nuniform float uMutT;\n' + shader.fragmentShader
+    // 🔮 符文線要零件自己嘅位置同方向（vertex shader 傳過嚟）；搵唔到位插就唔畫符文
+    const glyph = shader.vertexShader.includes('#include <begin_vertex>') && shader.vertexShader.includes('#include <beginnormal_vertex>');
+    if (glyph) {
+      shader.vertexShader = 'varying vec3 vMutP;\nvarying vec3 vMutN;\n' + shader.vertexShader
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvMutN = objectNormal;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMutP = transformed;');
+    }
+    shader.fragmentShader = (glyph ? `#define MUT_GLYPH ${MUT_GLYPH_FREQ}\nvarying vec3 vMutP;\nvarying vec3 vMutN;\n${SKIN_FRAG_FUNCS}\n` : '') + 'uniform vec3 uMutCol;\nuniform vec4 uMutK;\nuniform vec3 uMutF;\nuniform float uMutT;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_FRAG_COLOR}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SKIN_FRAG_EMISSIVE}`);
   };
   const base = orig.customProgramCacheKey?.() || '';
-  m.customProgramCacheKey = () => `mutskin|${base}`;
+  m.customProgramCacheKey = () => `mutskin2|${base}`;
   skinCache.set(ck, m);
   return m;
 }
@@ -2171,6 +2349,22 @@ export function setMutationFxHidden(hide) {
   return fxHidden;
 }
 
+// 寵物本身（唔計特效、收埋咗嘅零件）喺 model 自己座標嘅方框
+const _lbM = new THREE.Matrix4();
+const _lbInv = new THREE.Matrix4();
+const _lbB = new THREE.Box3();
+function localBox(model) {
+  _lbInv.copy(model.matrixWorld).invert();
+  const box = new THREE.Box3();
+  model.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes.position) return;
+    for (let p = o; p && p !== model; p = p.parent) if (p.userData.isMutationAura || p.visible === false) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    box.union(_lbB.copy(o.geometry.boundingBox).applyMatrix4(_lbM.multiplyMatrices(_lbInv, o.matrixWorld)));
+  });
+  return box;
+}
+
 export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   if (kind && kind.includes('+')) return kind.split('+').forEach((k) => addFireAura(model, k, { force })); // 疊咗幾種變異：每種一層
   if (!BUILD[kind]) return;
@@ -2182,13 +2376,20 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   const prev = Object.values(model.userData.fireAuras);
   prev.forEach((g) => model.remove(g));
   model.updateWorldMatrix(true, true); // 連埋上面嘅 group 一齊更新（上面啱啱郁咗都計啱大細）
-  const world = new THREE.Box3().setFromObject(model);
+  // Issue #38（「DONT MAKE THEM SO BIG」）：逐件零件喺 model 自己嘅座標量（唔計貼喺個頭嘅搖搖眼／帽）。
+  // 以前用世界方框再轉返嚟：寵物打斜咗，方框會大好多 → 特效大過隻寵物
+  let box = localBox(model);
+  if (box.isEmpty()) {
+    const world = new THREE.Box3().setFromObject(model);
+    if (!world.isEmpty()) {
+      // 轉做 model 自己嘅座標（之後放大縮細、搬位都跟住）
+      const corners = [];
+      for (let i = 0; i < 8; i++) corners.push(model.worldToLocal(V(i & 1 ? world.max.x : world.min.x, i & 2 ? world.max.y : world.min.y, i & 4 ? world.max.z : world.min.z)));
+      box = new THREE.Box3().setFromPoints(corners);
+    }
+  }
   prev.forEach((g) => model.add(g));
-  if (world.isEmpty()) return;
-  // 轉做 model 自己嘅座標（之後放大縮細、搬位都跟住）
-  const corners = [];
-  for (let i = 0; i < 8; i++) corners.push(model.worldToLocal(V(i & 1 ? world.max.x : world.min.x, i & 2 ? world.max.y : world.min.y, i & 4 ? world.max.z : world.min.z)));
-  const box = new THREE.Box3().setFromPoints(corners);
+  if (box.isEmpty()) return;
   const size = box.getSize(V(0, 0, 0));
   const c = box.getCenter(V(0, 0, 0));
   const layer = prev.length;

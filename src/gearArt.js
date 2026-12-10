@@ -9,6 +9,7 @@
 //   🤠 Tame：橙啡色水晶 + 入面一頂牛仔帽 + 圍住一個套索繩圈 + 金星（Issue #16）
 //   🐎 Ridable Shard：栗色水晶 + 入面一個馬鞍 + 後面一隻金色馬蹄鐵（Issue #16）
 //   🪢 Leash：唔係水晶，係一卷繩 + 皮手柄 + 金屬扣（noShard，Issue #16）
+//   🔮 Rune：紫色水晶 + 入面一個發光盧恩字 + 後面一圈紫青符文（Issue #38）
 // 兩樣嘢：
 //   gearIcon(type)：2D canvas 畫 → data URL（背包卡、快捷欄、商店、控制台用）；畫一次就記住
 //   buildShardModel(type)：3D 水晶（快捷欄揀咗 Shard 時拎喺手）
@@ -38,6 +39,7 @@ const STYLES = {
   present: { body: ['#ffcdd2', '#ff1744', '#7f0000'], glow: '#ff5252', accent: '#ffd54f', motif: 'gift' }, // 🎁 Present Shard（Issue #25）
   tundra: { body: ['#ffffff', '#9fd3f0', '#3d6e8f'], glow: '#e1f5fe', accent: '#ffffff', motif: 'snowcap' }, // 🏔️ Tundra Shard（Issue #25 Seasonal Shop）
   frozen: { body: ['#e1f5fe', '#29b6f6', '#01579b'], glow: '#4fc3f7', accent: '#e1f5fe', motif: 'ice', alpha: 0.85 }, // 🧊 Frozen Shard（Issue #25 Seasonal Shop）
+  rune: { body: ['#e8dcff', '#8c52ff', '#1f0b4d'], glow: '#b388ff', accent: '#7df9ff', motif: 'rune' }, // 🔮 Rune Shard（Issue #38）
   ...GUNNER_GEAR_STYLES, // 💥 Issue #38：樣喺 src/dimension/bunkerHunt/rewardModels.js（model = 手上自己個 3D）
 };
 
@@ -403,6 +405,60 @@ const MOTIFS = {
       c.arc(0, 0, 20, 0, Math.PI * 2);
       c.arc(9, -5, 17, 0, Math.PI * 2, true);
       c.fill('evenodd');
+      c.restore();
+    },
+  },
+  rune: {
+    // 🔮 Issue #38：後面一圈細符文（紫青相間）+ 幼光圈
+    back(c, st) {
+      c.save();
+      c.translate(128, 132);
+      c.lineCap = c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(179,136,255,0.5)';
+      c.lineWidth = 3;
+      for (const r of [94, 76]) {
+        c.beginPath();
+        c.ellipse(0, 0, r, r * 0.92, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      const glyphs = [[[0, -8, 0, 8], [0, -3, 6, -8], [0, 2, 6, -3]], [[-4, 8, -4, -8], [-4, -8, 5, -2], [5, -2, 5, 8]], [[0, -8, 0, 8], [0, -1, -6, -8], [0, -1, 6, -8]], [[-5, -7, -5, 7], [5, -7, 5, 7], [-5, -7, 5, 7], [5, -7, -5, 7]]];
+      c.shadowBlur = 10;
+      c.lineWidth = 3.2;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const col = i % 2 ? '#7df9ff' : st.glow;
+        c.save();
+        c.translate(Math.cos(a) * 85, Math.sin(a) * 85 * 0.92);
+        c.rotate(a + Math.PI / 2);
+        c.strokeStyle = col;
+        c.shadowColor = col;
+        c.beginPath();
+        for (const [x1, y1, x2, y2] of glyphs[i % 4]) {
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
+        }
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+    },
+    // 水晶入面一個發光盧恩字（ᚱ）
+    inside(c, st) {
+      c.save();
+      c.translate(0, 4);
+      c.lineCap = c.lineJoin = 'round';
+      c.shadowColor = '#ffffff';
+      c.shadowBlur = 14;
+      c.strokeStyle = st.accent;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(-7, -22);
+      c.lineTo(-7, 22);
+      c.moveTo(-7, -22);
+      c.lineTo(9, -10);
+      c.lineTo(-7, 0);
+      c.lineTo(10, 22);
+      c.stroke();
       c.restore();
     },
   },
