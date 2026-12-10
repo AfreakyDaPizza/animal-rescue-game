@@ -1,12 +1,13 @@
-// 🌊 冰下海底 v3（Issue #38；2026-12-10 小朋友：「make it 3d the swimming and make it biggr with parkcore to dodge」）
-// 3D 大海：由洞口向 -z 一路游、一路落，6 個地帶（每個樣都唔同）。淨係地形 + 美術 + 靜態撞牆；障礙物喺 obstacles.js，玩法喺 dive.js。
+// 🌊 冰下海底 v4（Issue #38；2026-12-10 小朋友：「make it 3d the swimming and make it biggr with parkcore to dodge」
+//   → 12:04 留言「first dont add obstacles」：糖果閘、海草迷宮牆、冰刀輪閘、冰隧道牆全部拆咗，成個海任游）
+// 3D 大海：由洞口向 -z 一路游、一路落，6 個地帶（每個樣都唔同）。淨係地形 + 美術 + 靜態撞牆（石、沉船、屋）；玩法喺 dive.js。
 //
 // 擺喺 Dimension 個 scene 好遠（shape.js OCEAN，x +1000）→ 村／Lab 喺鏡頭 far 之外。本地座標：洞口 (0, 0, 0)，冰底 y −1.2。
 //   z +40 → −108   🫧 Icy Shallows（沙、拐杖糖珊瑚、浮冰；冰底 −1.2，海底 −18）
-//   z −108 → −240  🍬 Candy Reef（粉紅沙、珊瑚、沉咗嘅聖誕樹 + 薑餅屋、兩道有窿嘅糖果閘）
-//   z −240 → −372  🌿 Kelp Forest Maze（海草牆迷宮，頂係海草冠 −16；死路有 🎁，發光燈籠帶路）
-//   z −372 → −508  ⚓ Shipwreck Graveyard（3 隻沉船、船艙入面有 🎁、冰刀輪閘）
-//   z −508 → −650  ❄️ Frozen Trench（窄深坑、冰柱、冰隧道牆 z −600 → −628）
+//   z −108 → −240  🍬 Candy Reef（粉紅沙、珊瑚、沉咗嘅聖誕樹 + 薑餅屋、拐杖糖拱門）
+//   z −240 → −372  🌿 Kelp Forest（一叢叢好高嘅海草，頂係海草冠 −16；中間一條發光燈籠路，🎁 散喺海草叢）
+//   z −372 → −508  ⚓ Shipwreck Graveyard（3 隻沉船、船艙入面有 🎁）
+//   z −508 → −650  ❄️ Frozen Trench（窄深坑、冰柱、發光冰晶）
 //   z −650 → −830  🌑 The Abyss（好黑；盡頭石牆紅光裂縫 → 🛷 Santa 沉咗嘅雪橇 + 🗝️）
 // 地形 = 兩塊高度圖（海底 floorY + 天花 ceilY），兩邊升起做牆；KEYS 表每段 smoothstep。
 //
@@ -17,7 +18,7 @@
 //   o.group、o.zoneGroups（{ id: Group }）、o.solids（撞牆：o.pushOut(v, r) → 有冇撞到、o.hitsSolid(x, y, z, r)）
 //   o.presents（[{ x, y, z, open }]）、o.openPresent(i)、o.pickups（[{ x, y, z, got }]）、o.takePickup(i)、o.vents（[{ x, y, z, r, top }]）
 //   o.cave（{ x0, x1, y0, y1, z0, z1, crack: {x,y,z}, chest }）、o.inCave(v)、o.key（{ x, y, z, obj }）、o.hideKey(on)
-//   o.maze（{ path: [{x,z}], ends: [...] }）、o.puff(x, y, z)、o.waterColor(y, out)、o.reset()、o.update(dt, time, cam, diver, deep, see)
+//   o.puff(x, y, z)、o.waterColor(y, out)、o.reset()、o.update(dt, time, cam, diver, deep, see)
 // 模組 export：floorY(x, z)、ceilY(x, z)、halfW(z)、zoneIdAt(z)、ZONE_Z、ZONE_START、BOUNDS、HOLE_R
 
 import * as THREE from 'three';
@@ -595,7 +596,6 @@ export function buildOcean(scene, { mobile = false } = {}) {
   }
 
   // ================= 🍬 Candy Reef =================
-  const gates = [];
   {
     const b = B.reef;
     for (let i = 0; i < (mobile ? 80 : 130); i++) {
@@ -648,30 +648,17 @@ export function buildOcean(scene, { mobile = false } = {}) {
       for (let k = 0; k < 10; k++) b.geo('glow', new THREE.SphereGeometry(0.2, 6, 4), hx - 4 + k * 0.9, y0 + 5.05, hz + 3.6, r.pick(ORN));
       solids.box(hx - 4, hx + 4, y0 - 2, y0 + 7.2, hz - 3.6, hz + 3.6);
     }
-    // 🚧 兩道糖果閘（有窿嘅牆）—— 揀一個窿游過去！
-    const candyWall = (z, holes) => {
-      const w = wallWithHoles(solids, z, 2.4, holes);
-      gates.push({ z, holes });
-      for (const [x0, x1, y0, y1] of w.boxes) {
-        // 美術：紅白間條（每 2 米一層），只畫喺地帶闊度入面
-        const a = Math.max(x0, -62);
-        const c = Math.min(x1, 62);
-        if (c <= a) continue;
-        const ya = Math.max(y0, floorY((a + c) / 2, z) - 3);
-        const yb = Math.min(y1, ceilY((a + c) / 2, z) + 1);
-        if (yb <= ya) continue;
-        let k = Math.floor(ya / 2);
-        for (let y = ya; y < yb; y += 2, k++) b.box('paint', a, c, y, Math.min(yb, y + 2), w.z0, w.z1, k % 2 ? RED : WHITE);
+    // 🍭 拐杖糖拱門（裝飾，游得過；以前係有窿嘅糖果閘）
+    for (const [ax, az] of [[-18, -152], [16, -152], [0, -208], [-30, -210], [32, -206]]) {
+      const y0 = floorY(ax, az);
+      for (const sx of [-1, 1]) {
+        const x = ax + sx * 3.2;
+        b.geo('paint', new THREE.CylinderGeometry(0.35, 0.35, 6, 8), x, y0 + 3, az, WHITE);
+        for (let k = 0; k < 5; k++) b.geo('paint', new THREE.CylinderGeometry(0.37, 0.37, 0.5, 8), x, y0 + 0.6 + k * 1.2, az, RED, { rz: 0.35 });
       }
-      // 窿口：發光框
-      for (const [cx, cy, hw, hh] of holes) {
-        for (const [dx, dy, ww, h2] of [[0, hh / 2, hw + 0.6, 0.3], [0, -hh / 2, hw + 0.6, 0.3], [hw / 2, 0, 0.3, hh], [-hw / 2, 0, 0.3, hh]]) {
-          b.box('glow', cx + dx - ww / 2, cx + dx + ww / 2, cy + dy - h2 / 2, cy + dy + h2 / 2, w.z1, w.z1 + 0.12, [2.6, 2.1, 0.5]);
-        }
-      }
-    };
-    candyWall(-152, [[-28, -14, 5, 5], [0, -20, 5, 5], [27, -11, 5, 4.5]]);
-    candyWall(-208, [[-16, -26, 4.6, 4.6], [17, -15, 4.6, 4.6], [40, -27, 4, 4]]);
+      b.geo('paint', new THREE.TorusGeometry(3.2, 0.35, 8, 20, PI), ax, y0 + 6, az, RED);
+      b.geo('glow', new THREE.IcosahedronGeometry(0.4, 0), ax, y0 + 9.4, az, [2.6, 2.1, 0.5]);
+    }
     caneArc(0, -16, -118, 0, -20, -146, 7, 2);
     caneArc(-25, -12, -160, -10, -24, -196, 7, 3);
     caneArc(20, -18, -214, 4, -28, -236, 6, 2);
@@ -680,138 +667,28 @@ export function buildOcean(scene, { mobile = false } = {}) {
     for (const [x, z] of [[-40, -118], [44, -140], [-8, -170], [-44, -196], [8, -232], [46, -222]]) addPresent(x, z);
   }
 
-  // ================= 🌿 Kelp Forest Maze =================
-  const maze = { path: [], ends: [], cells: [] };
+  // ================= 🌿 Kelp Forest（v4：冇迷宮牆，一叢叢海草任游）=================
   {
     const b = B.kelp;
-    const MX0 = -44;
-    const MZ0 = -252;
-    const CS = 11;
-    const W = 8;
-    const H = 10;
-    const MZ1 = MZ0 - H * CS;
     const mr = rng(4711);
-    // 牆：h[r][c] = 喺 row r 上面嘅橫牆（r = 0..H）、v[r][c] = col c 左邊嘅直牆（c = 0..W）
-    const hw = Array.from({ length: H + 1 }, () => Array(W).fill(true));
-    const vw = Array.from({ length: H }, () => Array(W + 1).fill(true));
-    const seen = Array.from({ length: H }, () => Array(W).fill(false));
-    const startC = 4;
-    const stack = [[0, startC]];
-    seen[0][startC] = true;
-    while (stack.length) {
-      const [rr, cc] = stack[stack.length - 1];
-      const nb = [];
-      if (rr > 0 && !seen[rr - 1][cc]) nb.push([rr - 1, cc, 'u']);
-      if (rr < H - 1 && !seen[rr + 1][cc]) nb.push([rr + 1, cc, 'd']);
-      if (cc > 0 && !seen[rr][cc - 1]) nb.push([rr, cc - 1, 'l']);
-      if (cc < W - 1 && !seen[rr][cc + 1]) nb.push([rr, cc + 1, 'r']);
-      if (!nb.length) { stack.pop(); continue; }
-      const [nr, nc, d] = nb[Math.floor(mr() * nb.length)];
-      if (d === 'u') hw[rr][cc] = false;
-      if (d === 'd') hw[rr + 1][cc] = false;
-      if (d === 'l') vw[rr][cc] = false;
-      if (d === 'r') vw[rr][cc + 1] = false;
-      seen[nr][nc] = true;
-      stack.push([nr, nc]);
+    // 🌿 好高嘅海草叢（InstancedMesh，唔撞）
+    for (let i = 0; i < (mobile ? 26 : 44); i++) {
+      const cx = mr.range(-42, 42);
+      const cz = mr.range(-250, -366);
+      if (Math.abs(cx) < 5) continue; // 中間條燈籠路留空
+      const n = 4 + Math.floor(mr() * 5);
+      const hMul = 1.6 + mr() * 1.4;
+      for (let k = 0; k < n; k++) kelpAt(cx + mr.range(-3, 3), cz + mr.range(-3, 3), 1 + mr() * 0.5, 0.8 + mr() * 0.3, hMul);
     }
-    // 打通多幾個位（唔好太難）
-    for (let i = 0; i < 9; i++) {
-      if (mr() < 0.5) {
-        const rr = 1 + Math.floor(mr() * (H - 1));
-        hw[rr][Math.floor(mr() * W)] = false;
-      } else {
-        const cc = 1 + Math.floor(mr() * (W - 1));
-        vw[Math.floor(mr() * H)][cc] = false;
-      }
+    // 🏮 中間一條發光燈籠路（帶你去下一個地帶）
+    for (let z = -250; z > -368; z -= 10) {
+      const x = Math.sin(z * 0.05) * 3;
+      const y = floorY(x, z);
+      b.geo('wood', new THREE.CylinderGeometry(0.12, 0.14, 3.2, 5), x + 3.6, y + 1.6, z, 0x5d4037);
+      b.geo('glow', new THREE.IcosahedronGeometry(0.45, 0), x + 3.6, y + 3.4, z, [1.7, 1.2, 0.3]);
     }
-    const exitC = 2 + Math.floor(mr() * 4);
-    hw[0][startC] = false; // 入口
-    hw[H][exitC] = false; // 出口
-    const cellX = (c) => MX0 + (c + 0.5) * CS;
-    const cellZ = (rr) => MZ0 - (rr + 0.5) * CS;
-    // BFS：正確路線（俾發光燈籠）
-    const prev = new Map();
-    const q = [[0, startC]];
-    prev.set('0,' + startC, null);
-    while (q.length) {
-      const [rr, cc] = q.shift();
-      if (rr === H - 1 && cc === exitC) break;
-      const go = [];
-      if (rr > 0 && !hw[rr][cc]) go.push([rr - 1, cc]);
-      if (rr < H - 1 && !hw[rr + 1][cc]) go.push([rr + 1, cc]);
-      if (cc > 0 && !vw[rr][cc]) go.push([rr, cc - 1]);
-      if (cc < W - 1 && !vw[rr][cc + 1]) go.push([rr, cc + 1]);
-      for (const [a, c2] of go) {
-        const k = a + ',' + c2;
-        if (prev.has(k)) continue;
-        prev.set(k, [rr, cc]);
-        q.push([a, c2]);
-      }
-    }
-    const onPath = new Set();
-    let cur = [H - 1, exitC];
-    while (cur) {
-      onPath.add(cur.join(','));
-      maze.path.unshift({ x: cellX(cur[1]), z: cellZ(cur[0]) });
-      cur = prev.get(cur.join(','));
-    }
-    // 牆 → 撞牆箱 + 美術
-    const T = 2.4;
-    const wallSeg = (x0, x1, z0, z1) => {
-      const xm = (x0 + x1) / 2;
-      const zm = (z0 + z1) / 2;
-      const y0 = floorY(xm, zm) - 2;
-      const y1 = ceilY(xm, zm) + 1.5;
-      solids.box(x0, x1, y0, y1, z0, z1);
-      b.box('paint', x0 + 0.3, x1 - 0.3, y0, y1, Math.min(z0, z1) + 0.3, Math.max(z0, z1) - 0.3, 0x1f4d2a);
-      // 一排排海草（遮住個芯）
-      const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-      const len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
-      const gap = mobile ? 2.6 : 1.8;
-      for (let t = 0; t <= len; t += gap) {
-        for (const side of [-1, 1]) {
-          if (mr() < 0.25) continue;
-          const x = alongX ? Math.min(x0, x1) + t : xm + side * (T / 2 - 0.1);
-          const z = alongX ? zm + side * (T / 2 - 0.1) : Math.min(z0, z1) + t;
-          kelpSpots.kelp.push([x + (mr() - 0.5) * 0.4, floorY(x, z) - 0.5, z + (mr() - 0.5) * 0.4, 1.1 + mr() * 0.5, 0.8 + mr() * 0.3, (y1 - y0) / 7.2]);
-        }
-      }
-    };
-    for (let rr = 0; rr <= H; rr++) {
-      for (let cc = 0; cc < W; cc++) {
-        if (!hw[rr][cc]) continue;
-        const z = MZ0 - rr * CS;
-        wallSeg(MX0 + cc * CS - T / 2, MX0 + (cc + 1) * CS + T / 2, z + T / 2, z - T / 2);
-      }
-    }
-    for (let rr = 0; rr < H; rr++) {
-      for (let cc = 0; cc <= W; cc++) {
-        if (!vw[rr][cc]) continue;
-        const x = MX0 + cc * CS;
-        wallSeg(x - T / 2, x + T / 2, MZ0 - rr * CS + T / 2, MZ0 - (rr + 1) * CS - T / 2);
-      }
-    }
-    // 迷宮外面兩邊：實心
-    solids.box(-90, MX0 - T / 2, -80, 0, MZ0 + 2, MZ1 - 2);
-    solids.box(-MX0 + T / 2, 90, -80, 0, MZ0 + 2, MZ1 - 2);
-    // 死路（三面牆、唔喺正路）→ 🎁；正路 → 🏮 發光燈籠
-    for (let rr = 0; rr < H; rr++) {
-      for (let cc = 0; cc < W; cc++) {
-        const walls = (hw[rr][cc] ? 1 : 0) + (hw[rr + 1][cc] ? 1 : 0) + (vw[rr][cc] ? 1 : 0) + (vw[rr][cc + 1] ? 1 : 0);
-        const x = cellX(cc);
-        const z = cellZ(rr);
-        maze.cells.push({ x, z });
-        if (onPath.has(rr + ',' + cc)) {
-          const y = floorY(x, z);
-          b.geo('wood', new THREE.CylinderGeometry(0.12, 0.14, 3.2, 5), x + 3.6, y + 1.6, z + 3.6, 0x5d4037);
-          b.geo('glow', new THREE.IcosahedronGeometry(0.45, 0), x + 3.6, y + 3.4, z + 3.6, [1.7, 1.2, 0.3]);
-        } else if (walls === 3) {
-          maze.ends.push({ x, z });
-          addPresent(x, z);
-          if (mr() < 0.5) caneArc(x - 2, floorY(x, z) + 3, z, x + 2, floorY(x, z) + 3, z, 4, 1);
-        }
-      }
-    }
+    // 🎁 海草叢入面嘅禮物
+    for (const [x, z] of [[-30, -262], [26, -280], [-14, -300], [36, -318], [-36, -338], [14, -352], [-24, -364]]) addPresent(x, z);
     // 海草冠（天花）吊落嚟嘅葉 + 發光豆
     for (let i = 0; i < (mobile ? 60 : 110); i++) {
       const x = r.range(-44, 44);
@@ -820,30 +697,24 @@ export function buildOcean(scene, { mobile = false } = {}) {
       b.geo('paint', new THREE.BoxGeometry(0.5, 1.4 + r() * 2.5, 0.12), x, y - 1, z, r.pick([0x2f7d3a, 0x3f9a46, 0x24602c]), { ry: r() * PI, rz: (r() - 0.5) * 0.4 });
       if (r() < 0.35) b.geo('glow', new THREE.SphereGeometry(0.18, 6, 4), x, y - 2.2 - r() * 1.5, z, r.pick([[0.6, 2.4, 0.9], [2.4, 2.2, 0.5]]));
     }
-    // 地下：海葵、石、發光菇
+    // 地下：海葵、管蟲、石
     for (let i = 0; i < (mobile ? 60 : 100); i++) {
-      const c = r.pick(maze.cells);
-      const x = c.x + r.range(-4, 4);
-      const z = c.z + r.range(-4, 4);
+      const x = r.range(-44, 44);
+      const z = r.range(-246, -368);
       const k = r();
       if (k < 0.4) blob(x, z, 0.4 + r() * 0.7, [0x7cb342, 0xc0ca33, 0xff7043, 0xab47bc]);
       else if (k < 0.7) tubeWorms(x, z);
       else addRock(x, z, 0.5 + r() * 1.0, { col: 0x4a5a3a });
     }
-    // 入口前面嘅大堂：海草 + 拐杖糖
     for (let i = 0; i < 18; i++) { const x = r.range(9, 40) * (r() < 0.5 ? -1 : 1); kelpAt(x, r.range(-242, -249), 1 + r() * 0.5, 1, 2.2); }
     caneArc(-6, -30, -241, 4, -32, -249, 5, 1.5);
-    // 2 個氣泡泉（正路上）
-    const pv = maze.path;
-    for (const i of [Math.floor(pv.length * 0.35), Math.floor(pv.length * 0.75)]) addVent(pv[i].x - 3, pv[i].z - 3);
-    // 出口後面
-    caneArc(cellX(exitC), -34, MZ1 - 3, cellX(exitC) * 0.5, -40, MZ1 - 14, 5, 2);
-    maze.entry = { x: cellX(startC), z: MZ0 + 2 };
-    maze.exit = { x: cellX(exitC), z: MZ1 - 2 };
+    caneArc(-20, -34, -290, -8, -36, -310, 5, 2);
+    caneArc(18, -36, -330, 6, -40, -352, 5, 2);
+    addVent(-12, -284);
+    addVent(14, -338);
   }
 
   // ================= ⚓ Shipwreck Graveyard =================
-  const wreckGate = { z: -462, wheels: [[0, -40, 9.5], [-32, -46, 9.5]], side: [44, -27, 3.4] };
   {
     const b = B.wrecks;
     const SAND = 0xa59b84;
@@ -919,37 +790,12 @@ export function buildOcean(scene, { mobile = false } = {}) {
     for (let i = 0; i < 14; i++) {
       const x = r.range(-50, 50);
       const z = r.range(-380, -500);
-      if (Math.abs(z - wreckGate.z) < 6) continue;
       const s = 1.2 + r() * 1.2;
       const y = floorY(x, z) + s / 2 - 0.2;
       b.geo('wood', new THREE.BoxGeometry(s, s, s), x, y, z, 0xa1887f, { ry: r() * PI, rz: (r() - 0.5) * 0.3 });
       solids.sph(x, y, z, s * 0.6);
     }
-    // ⚙️ 冰刀輪閘（牆 + 2 個圓窿：obstacles.js 擺轉緊嘅冰刀輪）+ 右上角秘密小窿（後面有 🎁 + 金環）
-    {
-      const z = wreckGate.z;
-      const holes = wreckGate.wheels.map(([x, y, s]) => [x, y, s, s]);
-      holes.push([wreckGate.side[0], wreckGate.side[1], wreckGate.side[2], wreckGate.side[2]]);
-      const w = wallWithHoles(solids, z, 3, holes);
-      for (const [x0, x1, y0, y1] of w.boxes) {
-        const a = Math.max(x0, -66);
-        const c = Math.min(x1, 66);
-        if (c <= a) continue;
-        const ya = Math.max(y0, floorY((a + c) / 2, z) - 3);
-        const yb = Math.min(y1, ceilY((a + c) / 2, z) + 1);
-        if (yb <= ya) continue;
-        b.box('wood', a, c, ya, yb, w.z0, w.z1, 0x5d4a3a);
-        // 鐵條 + 冰
-        for (let y = Math.ceil(ya / 3) * 3; y < yb; y += 3) b.box('dark', a, c, y - 0.2, y + 0.2, w.z1, w.z1 + 0.15, 0x37474f);
-      }
-      for (const [x, y, s] of [...wreckGate.wheels, [wreckGate.side[0], wreckGate.side[1], wreckGate.side[2]]]) {
-        const ring = new THREE.TorusGeometry(s * 0.72, 0.35, 6, 24);
-        b.geo('glow', ring, x, y, w.z1 + 0.25, s > 5 ? [0.35, 1.2, 1.5] : [1.6, 1.2, 0.3]);
-      }
-      // 牆頂告示：⚠️ 冰刀
-      b.geo('glow', new THREE.BoxGeometry(6, 1.2, 0.2), 0, -40 + 6.8, w.z1 + 0.2, [2.6, 0.7, 0.2]);
-      addPresent(wreckGate.side[0] + 2, z - 9, ceilY(wreckGate.side[0], z - 9) - 3);
-    }
+    for (const [x, z] of [[40, -462], [-8, -470]]) addPresent(x, z);
     caneArc(-10, -38, -380, 0, -42, -410, 6, 2);
     caneArc(12, -40, -440, 4, -40, -456, 5, 1.5);
     caneArc(-20, -44, -470, -6, -48, -500, 6, 2);
@@ -959,7 +805,6 @@ export function buildOcean(scene, { mobile = false } = {}) {
   }
 
   // ================= ❄️ Frozen Trench =================
-  const tunnel = { z0: -600, z1: -628, x: 0, y: -79, w: 4.6, h: 4.6 };
   {
     const b = B.trench;
     for (let i = 0; i < (mobile ? 50 : 90); i++) {
@@ -979,24 +824,6 @@ export function buildOcean(scene, { mobile = false } = {}) {
       b.geo('glow', new THREE.OctahedronGeometry(0.3 + r() * 0.5, 0), s * (w + 1.5 + r() * 2), y, z, r.pick([[0.5, 1.9, 2.6], [1.4, 0.6, 2.6], [0.6, 2.4, 1.8]]), { sy: 1.6 });
     }
     for (let i = 0; i < (mobile ? 50 : 90); i++) icicleDeco(r.range(-24, 24), r.range(-510, -648), 1 + r() * 3.5);
-    // 🧊 冰隧道牆（中間一條方隧道；obstacles.js 管崩塌）
-    {
-      const T = tunnel;
-      const w = wallWithHoles(solids, (T.z0 + T.z1) / 2, T.z0 - T.z1, [[T.x, T.y, T.w, T.h]]);
-      for (const [x0, x1, y0, y1] of w.boxes) {
-        const a = Math.max(x0, -40);
-        const c = Math.min(x1, 40);
-        if (c <= a) continue;
-        b.box('ice', a, c, Math.max(y0, -112), Math.min(y1, -52), w.z0, w.z1, 0x8fd8ff);
-      }
-      // 入口 / 出口發光框 + ⚠️
-      for (const zz of [T.z0 + 0.1, T.z1 - 0.1]) {
-        b.box('glow', T.x - T.w / 2 - 0.4, T.x + T.w / 2 + 0.4, T.y + T.h / 2, T.y + T.h / 2 + 0.35, zz - 0.1, zz + 0.1, [0.3, 1.2, 1.5]);
-        b.box('glow', T.x - T.w / 2 - 0.4, T.x + T.w / 2 + 0.4, T.y - T.h / 2 - 0.35, T.y - T.h / 2, zz - 0.1, zz + 0.1, [0.3, 1.2, 1.5]);
-      }
-      // 隧道入面地板（冰）
-      b.box('ice', T.x - T.w / 2, T.x + T.w / 2, T.y - T.h / 2 - 0.3, T.y - T.h / 2, T.z1, T.z0, 0xbfefff);
-    }
     caneArc(0, -60, -516, 0, -72, -545, 6, 2);
     caneArc(-8, -80, -560, 6, -82, -590, 6, 2);
     caneArc(0, -82, -632, 0, -92, -648, 5, 2);
@@ -1328,7 +1155,7 @@ export function buildOcean(scene, { mobile = false } = {}) {
   reset();
 
   const O = {
-    group, zoneGroups, solids, presents, pickups, vents, maze, gates, wreckGate, tunnel, ropes, cave: CAVE, inCave, waterColor,
+    group, zoneGroups, solids, presents, pickups, vents, ropes, cave: CAVE, inCave, waterColor,
     key: { x: key.position.x, y: key.position.y, z: key.position.z, obj: key },
     floorY, ceilY,
     pushOut: (v, rad) => solids.pushOut(v, rad),

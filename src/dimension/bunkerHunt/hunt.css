@@ -1,139 +1,164 @@
-/* 💥 Bunker Hunt HUD（Issue #38 第 3a 階段）：喺 #kd-hud 入面（同一套紅紫磨砂玻璃） */
-#kd-hud .kdh { position: absolute; inset: 0; pointer-events: none; }
+/* 💥 Bunker Hunt HUD v2（Issue #38）：喺 #kd-hud 入面，用 dimension.css 嘅 --kd-* token（深藍玻璃 + 拐杖糖邊）；主色 = 橙 */
+#kd-hud .kdh { position: absolute; inset: 0; pointer-events: none; --kd-acc: var(--kd-orange); }
 #kd-hud .kdh[hidden], #kd-hud .kdh [hidden] { display: none !important; }
+#kd-hud:has(.kdh:not([hidden])) .kd-place { border-left-color: var(--kd-orange); }
 
-/* 右上：⚡ 💾 🎯 */
-#kd-hud .kdh-stats { position: absolute; right: 14px; top: calc(58px + env(safe-area-inset-top, 0px)); display: flex; gap: 12px; padding: 7px 14px; font-weight: 800; font-size: 16px; }
-#kd-hud .kdh-stats span { display: inline-block; transition: transform .15s; }
+/* ---------- 右上：⚡ 💾 🎯（返 Hub 掣下面） ---------- */
+#kd-hud .kdh-stats { position: absolute; right: 12px; top: calc(54px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; padding: 5px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+#kd-hud .kdh-stats span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 7px; border-radius: 999px; background: var(--kd-chip); border: 1px solid var(--kd-chip-edge); transition: transform .15s; white-space: nowrap; }
+#kd-hud .kdh-stats span b { font-weight: 700; }
+#kd-hud .kdh-stats .c b { color: #ffcc66; }
+#kd-hud .kdh-stats .h b { color: #7fe3ff; }
+#kd-hud .kdh-stats .b b { color: #ff8aa0; }
 #kd-hud .kdh-stats span.bump { animation: kdhBump .35s; }
-@keyframes kdhBump { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #ffe066; } 100% { transform: scale(1); } }
+@keyframes kdhBump { 0% { transform: scale(1); } 40% { transform: scale(1.3); background: rgba(255,213,79,.35); } 100% { transform: scale(1); } }
 
-/* 頂：重設倒數 / 火車進度 */
-#kd-hud .kdh-timer { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); padding: 7px 16px; font-size: 15px; font-weight: 700; white-space: nowrap; }
-#kd-hud .kdh-timer b { color: #ffe08a; }
-#kd-hud .kdh-timer span { opacity: .5; margin: 0 4px; }
-#kd-hud .kdh-ride { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 82vw); padding: 8px 16px 10px; text-align: center; }
-#kd-hud .kdh-ride .t { font-weight: 800; font-size: 15px; letter-spacing: .5px; }
-#kd-hud .kdh-ride .track { position: relative; margin: 9px 10px 4px; height: 12px; border-radius: 99px; background: rgba(255,255,255,.13); }
-#kd-hud .kdh-ride .track i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #ff5a5a, #ffd54f, #69f0ae); box-shadow: 0 0 12px rgba(255,210,80,.55); }
-#kd-hud .kdh-ride .me, #kd-hud .kdh-ride .end { position: absolute; top: 50%; transform: translate(-50%, -55%); font-size: 20px; }
+/* ---------- 頂：重設倒數 ---------- */
+#kd-hud .kdh-timer { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+#kd-hud .kdh-timer b { color: var(--kd-gold); font-weight: 700; }
+#kd-hud .kdh-timer span { opacity: .45; margin: 0 6px; }
+
+/* ---------- 🚂 火車進度 ---------- */
+#kd-hud .kdh-ride { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 62vw); padding: 10px 18px 9px; text-align: center; }
+#kd-hud .kdh-ride .t { font-weight: 700; font-size: 15px; letter-spacing: 1.5px; color: #fff3d6; text-shadow: 0 0 12px rgba(255,171,64,.6), 0 2px 2px rgba(0,0,0,.5); }
+#kd-hud .kdh-ride .track { position: relative; margin: 10px 10px 4px; height: 12px; border-radius: 99px; background: rgba(0,0,0,.38); box-shadow: inset 0 1px 2px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.12); }
+#kd-hud .kdh-ride .track i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--kd-cane); box-shadow: 0 0 12px rgba(255,61,94,.55); }
+#kd-hud .kdh-ride .me, #kd-hud .kdh-ride .end { position: absolute; top: 50%; transform: translate(-50%, -58%); font-size: 21px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
 #kd-hud .kdh-ride .end { left: 100%; }
-#kd-hud .kdh-ride .sub { margin-top: 4px; font-size: 13px; display: flex; justify-content: center; gap: 14px; opacity: .92; }
+#kd-hud .kdh-ride .sub { margin-top: 5px; font-size: 13px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+#kd-hud .kdh-ride .sub span { padding: 1px 9px; border-radius: 99px; background: var(--kd-chip); }
 
-/* 📡 偵測器（大圈 %） */
+/* ---------- 📡 偵測器（大圈 %） ---------- */
 #kd-hud .kdh-det { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); --h: #40c4ff; --k: 0; }
-#kd-hud .kdh-det .ring { width: 116px; height: 116px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(circle, rgba(6,16,26,.88) 58%, transparent 60%), conic-gradient(var(--h) calc(var(--k) * 360deg), rgba(255,255,255,.12) 0);
-  box-shadow: 0 0 calc(10px + var(--k) * 30px) var(--h), inset 0 0 0 2px rgba(255,255,255,.15); }
-#kd-hud .kdh-det .ring b { font-size: 32px; font-weight: 900; color: var(--h); line-height: 1; }
-#kd-hud .kdh-det .ring small { font-size: 12px; font-weight: 700; margin-top: 4px; opacity: .95; }
+#kd-hud .kdh-det .ring { width: 118px; height: 118px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(14,24,48,.94) 57%, transparent 59%), conic-gradient(var(--h) calc(var(--k) * 360deg), rgba(255,255,255,.12) 0);
+  box-shadow: 0 0 calc(8px + var(--k) * 30px) var(--h), 0 0 0 3px rgba(10,16,34,.6), inset 0 0 0 2px rgba(255,255,255,.16); }
+#kd-hud .kdh-det .ring b { font-size: 32px; font-weight: 700; color: var(--h); line-height: 1; text-shadow: 0 0 12px var(--h); }
+#kd-hud .kdh-det .ring small { font-size: 11.5px; font-weight: 600; margin-top: 4px; color: var(--kd-ink); max-width: 90px; text-align: center; line-height: 1.15; }
 #kd-hud .kdh-det .ring.ping { animation: kdhPing .25s; }
 @keyframes kdhPing { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
-/* ❤️ 血 */
-#kd-hud .kdh-hp { position: absolute; left: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; width: min(280px, 46vw); }
-#kd-hud .kdh-hp .bar { flex: 1; height: 14px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
-#kd-hud .kdh-hp .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff4f6d, #ff8a65); transition: width .15s; }
-#kd-hud .kdh-hp .n { font-weight: 800; min-width: 30px; text-align: right; }
+/* ---------- ❤️ 血 ---------- */
+#kd-hud .kdh-hp { position: absolute; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 8px; width: min(290px, 40vw); border-radius: 999px; }
+#kd-hud .kdh-hp .lbl { width: 30px; height: 30px; flex: none; display: grid; place-items: center; font-size: 17px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ff8aa0, #c2183f); box-shadow: 0 2px 0 #7d0b27, 0 0 12px rgba(255,61,94,.55); }
+#kd-hud .kdh-hp .bar { flex: 1; height: 14px; border-radius: 99px; background: rgba(0,0,0,.4); box-shadow: inset 0 1px 2px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
+#kd-hud .kdh-hp .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #ff8aa0, #ff3d5e 55%, #d81b47); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); transition: width .15s; }
+#kd-hud .kdh-hp .n { font-weight: 700; min-width: 28px; text-align: right; font-size: 16px; }
 #kd-hud .kdh-hp.low { animation: kdhLow .6s infinite alternate; }
-@keyframes kdhLow { to { box-shadow: 0 0 22px rgba(255,40,60,.9); } }
+@keyframes kdhLow { to { box-shadow: var(--kd-shadow), 0 0 24px rgba(255,40,60,.95); border-color: #ff8aa0; } }
 
-/* 👑 Boss 血 */
-#kd-hud .kdh-boss { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, 78vw); text-align: center; }
-#kd-hud .kdh-boss .name { font-weight: 900; font-size: 19px; letter-spacing: 1px; color: #ffd0d0; text-shadow: 0 0 12px rgba(255,40,60,.9), 0 2px 2px rgba(0,0,0,.6); }
-#kd-hud .kdh-boss .bar { position: relative; margin-top: 5px; height: 16px; border-radius: 6px; background: rgba(20,4,10,.8); border: 2px solid rgba(255,140,160,.6); overflow: hidden; }
-#kd-hud .kdh-boss .bar i { position: absolute; inset: 0 auto 0 0; }
-#kd-hud .kdh-boss .lag { background: #ffe0a0; }
-#kd-hud .kdh-boss .fill { background: linear-gradient(90deg, #b71c1c, #ff5252); box-shadow: 0 0 10px rgba(255,60,60,.8); }
+/* ---------- 👑 Boss 血 ---------- */
+#kd-hud .kdh-boss { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(520px, 56vw); padding: 7px 14px 9px; text-align: center; border-radius: var(--kd-r);
+  background: linear-gradient(170deg, rgba(90,14,34,.93), rgba(36,6,18,.94)); border: 1.5px solid rgba(255,120,150,.5); box-shadow: var(--kd-shadow), 0 0 22px rgba(255,40,70,.35); }
+#kd-hud .kdh-boss .name { font-weight: 700; font-size: 17px; letter-spacing: 1px; color: #ffe1e6; text-shadow: 0 0 12px rgba(255,40,60,.9), 0 2px 2px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kd-hud .kdh-boss .bar { position: relative; margin-top: 6px; height: 15px; border-radius: 99px; background: rgba(0,0,0,.55); box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 1px rgba(255,160,180,.35); overflow: hidden; }
+#kd-hud .kdh-boss .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
+#kd-hud .kdh-boss .lag { background: #ffe9b0; }
+#kd-hud .kdh-boss .fill { background: linear-gradient(180deg, #ff8a80, #ff2d55 55%, #b5123a); box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 0 10px rgba(255,60,60,.8); }
 
-/* ✅ 任務 */
-#kd-hud .kdh-obj { position: absolute; left: 14px; top: calc(62px + env(safe-area-inset-top, 0px)); padding: 9px 13px; font-size: 13.5px; font-weight: 600; line-height: 1.55; max-width: 52vw; }
-#kd-hud .kdh-obj .h { font-weight: 800; font-size: 14.5px; margin-bottom: 3px; color: #ffe0e0; }
-#kd-hud .kdh-obj .done { opacity: .6; text-decoration: line-through; }
+/* ---------- ✅ 任務（左上，地方名下面） ---------- */
+#kd-hud .kdh-obj { position: absolute; left: 12px; top: calc(54px + env(safe-area-inset-top, 0px)); padding: 12px 14px 9px; font-size: 13.5px; font-weight: 500; line-height: 1.5; width: max-content; max-width: min(300px, 40vw); }
+#kd-hud .kdh-obj .h { font-weight: 700; font-size: 14.5px; margin-bottom: 4px; color: #ffe0b8; letter-spacing: .3px; }
+#kd-hud .kdh-obj > div:not(.h) { padding: 1px 6px; border-radius: 8px; }
+#kd-hud .kdh-obj .done { color: var(--kd-mute); text-decoration: line-through; text-decoration-color: rgba(169,189,220,.6); }
+/* 下一步（第一個未做嘅）：發光 */
+#kd-hud .kdh-obj .h + div:not(.done), #kd-hud .kdh-obj .done + div:not(.done) { background: rgba(255,171,64,.18); box-shadow: inset 3px 0 0 var(--kd-orange); font-weight: 600; }
 
-/* ⚠️ 自爆 */
-#kd-hud .kdh-alarm { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); text-align: center; display: none; }
+/* ---------- ⚠️ 自爆 ---------- */
+#kd-hud .kdh-alarm { position: absolute; top: calc(60px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); text-align: center; display: none; }
 #kd-hud .kdh-alarm.on { display: block; }
-#kd-hud .kdh-alarm b { display: block; font-size: clamp(22px, 4vw, 34px); font-weight: 900; color: #ff6b6b; letter-spacing: 2px; text-shadow: 0 0 16px rgba(255,0,0,.9); animation: kdhBlink .5s infinite alternate; }
-#kd-hud .kdh-alarm span { display: block; font-size: clamp(44px, 9vw, 84px); font-weight: 900; color: #fff; text-shadow: 0 0 24px rgba(255,40,40,.95), 0 4px 0 rgba(0,0,0,.5); }
-#kd-hud .kdh-alarm small { font-size: 16px; font-weight: 800; color: #ffe0e0; }
-@keyframes kdhBlink { to { opacity: .45; } }
+#kd-hud .kdh-alarm b { display: inline-block; padding: 3px 16px; border-radius: 999px; font-size: clamp(18px, 3vw, 26px); font-weight: 700; color: #fff; letter-spacing: 2px; background: var(--kd-red-deep); box-shadow: 0 0 22px rgba(255,0,0,.8); animation: kdhBlink .5s infinite alternate; }
+#kd-hud .kdh-alarm span { display: block; font-size: clamp(44px, 9vw, 84px); font-weight: 700; color: #fff; text-shadow: 0 0 24px rgba(255,40,40,.95), 0 4px 0 rgba(0,0,0,.5); }
+#kd-hud .kdh-alarm small { font-size: 15px; font-weight: 700; color: #ffe0e0; }
+@keyframes kdhBlink { to { opacity: .55; } }
 #kd-hud .kdh-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(255,0,30,.65) 100%); }
 #kd-hud .kdh-alarmfx { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(255,20,20,.55) 100%); }
 #kd-hud .kdh.alarm .kdh-alarmfx { animation: kdhSiren 1s infinite; }
 @keyframes kdhSiren { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
-/* 彈出字 */
-#kd-hud .kdh-pop { position: absolute; left: 0; top: 0; font-weight: 900; font-size: 20px; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 10px rgba(0,0,0,.4); will-change: transform; }
+/* ---------- 彈出字 ---------- */
+#kd-hud .kdh-pop { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 20px; white-space: nowrap; color: #fff; -webkit-text-stroke: 3px rgba(10,16,34,.7); paint-order: stroke fill; text-shadow: 0 3px 0 rgba(0,0,0,.45); will-change: transform; }
 #kd-hud .kdh-pop.loot { color: #ffe08a; font-size: 19px; }
-#kd-hud .kdh-pop.dmg { color: #cfefff; font-size: 24px; }
-#kd-hud .kdh-pop.crit { color: #ffd740; font-size: 30px; -webkit-text-stroke: 1px rgba(120,60,0,.6); }
+#kd-hud .kdh-pop.dmg { color: #d6f3ff; font-size: 24px; }
+#kd-hud .kdh-pop.crit { color: #ffd740; font-size: 30px; text-shadow: 0 0 14px rgba(255,190,40,.8), 0 3px 0 rgba(0,0,0,.45); }
 #kd-hud .kdh-pop.hurt { color: #ff6b81; font-size: 22px; }
 #kd-hud .kdh-pop.big { color: #ffe066; font-size: 30px; }
-#kd-hud .kdh-pop.dig { color: #e8d3b9; font-size: 20px; }
+#kd-hud .kdh-pop.dig { color: #f3dfc4; font-size: 20px; }
 #kd-hud .kdh-pop.cocoa { color: #ffd0a8; font-size: 20px; }
 
-/* 📱 手機掣 */
-#kd-hud .kdh-btns { position: absolute; right: 18px; bottom: calc(240px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
-#kd-hud .kdh-btns button, #kd-hud .kdh-ridebtns button { pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(80,20,90,.72); color: #fff; font: 800 26px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; }
-#kd-hud .kdh-btns button small, #kd-hud .kdh-ridebtns button small { font-size: 10px; margin-top: 2px; }
-#kd-hud .kdh-btns .det { width: 66px; height: 66px; }
-#kd-hud .kdh-btns .swing { width: 84px; height: 84px; background: rgba(150,40,40,.75); }
-#kd-hud .kdh-ridebtns { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; padding: 0 18px; }
-#kd-hud .kdh-ridebtns button { width: 78px; height: 78px; }
+/* ---------- 📱 手機掣（圓、玻璃、出招掣 = 拐杖糖紅） ---------- */
+#kd-hud .kdh-btns { position: absolute; right: 16px; bottom: calc(232px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+#kd-hud .kdh-btns button, #kd-hud .kdh-ridebtns button { pointer-events: auto; touch-action: none; border-radius: 50%; color: #fff; font: 700 26px/1 var(--kd-font); display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.22), transparent 60%), linear-gradient(180deg, rgba(40,64,112,.92), rgba(14,22,44,.92)); border: 2.5px solid var(--kd-edge-hi); box-shadow: 0 4px 0 rgba(0,0,0,.4), 0 8px 18px rgba(0,0,0,.3); }
+#kd-hud .kdh-btns button:active, #kd-hud .kdh-ridebtns button:active { transform: translateY(3px) scale(.95); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+#kd-hud .kdh-btns button small, #kd-hud .kdh-ridebtns button small { font-size: 9.5px; font-weight: 700; letter-spacing: .5px; margin-top: 3px; }
+#kd-hud .kdh-btns .det { width: 64px; height: 64px; }
+#kd-hud .kdh-btns .swing { width: 86px; height: 86px; background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.35), transparent 58%), linear-gradient(180deg, #ff6b84, #c2183f); border-color: #fff; box-shadow: 0 4px 0 #7d0b27, 0 0 20px rgba(255,61,94,.5); }
+#kd-hud .kdh-ridebtns { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; padding: 0 18px; }
+#kd-hud .kdh-ridebtns button { width: 76px; height: 76px; }
+#kd-hud .kdh-ridebtns button[data-k="jump"], #kd-hud .kdh-ridebtns button[data-k="duck"] { border-color: var(--kd-gold); }
 #kd-hud .kdh[data-where="train"] ~ .kd-prompt { display: none; }
 
-/* 🎬 Gunner 短片 */
+/* ---------- 🎬 Gunner 短片 ---------- */
 #kd-hud .kdh-cine { position: absolute; inset: 0; pointer-events: none; }
 #kd-hud .kdh-cine .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s ease; }
 #kd-hud .kdh-cine .bar.top { top: 0; }
 #kd-hud .kdh-cine .bar.bot { bottom: 0; }
 #kd-hud .kdh-cine.on .bar { height: 13vh; }
-#kd-hud .kdh-cine .sub { position: absolute; left: 50%; bottom: calc(1.2vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(760px, 90vw); text-align: center; pointer-events: auto; opacity: 0; transition: opacity .5s .3s; }
+#kd-hud .kdh-cine .sub { position: absolute; left: 50%; bottom: calc(1.4vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(760px, 90vw); text-align: center; pointer-events: auto; opacity: 0; transition: opacity .5s .3s; }
 #kd-hud .kdh-cine.on .sub { opacity: 1; }
-#kd-hud .kdh-cine .who { font-weight: 900; font-size: 17px; color: #ffb35c; letter-spacing: .5px; }
-#kd-hud .kdh-cine .txt { font-size: clamp(16px, 2.3vw, 22px); font-weight: 700; line-height: 1.35; min-height: 2.6em; color: #fff; }
-#kd-hud .kdh-cine .more { font-size: 12px; font-weight: 700; opacity: .7; }
-#kd-hud .kdh-cine .skip { position: absolute; right: 16px; top: calc(13vh + 12px + env(safe-area-inset-top, 0px)); pointer-events: auto; padding: 7px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(0,0,0,.55); color: #fff; font: 800 14px Fredoka, system-ui, sans-serif; cursor: pointer; }
+#kd-hud .kdh-cine .who { display: inline-block; padding: 1px 12px; border-radius: 999px; font-weight: 700; font-size: 15px; color: #fff; background: linear-gradient(180deg, #ff8a3d, #c43d0c); letter-spacing: .5px; margin-bottom: 4px; }
+#kd-hud .kdh-cine .txt { font-size: clamp(15px, 2.2vw, 21px); font-weight: 600; line-height: 1.35; min-height: 2.6em; color: #fff; }
+#kd-hud .kdh-cine .more { font-size: 12px; font-weight: 600; opacity: .7; }
+#kd-hud .kdh-cine .skip { position: absolute; right: 16px; top: calc(13vh + 12px + env(safe-area-inset-top, 0px)); pointer-events: auto; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--kd-edge); background: var(--kd-glass); color: #fff; font: 700 14px var(--kd-font); cursor: pointer; box-shadow: var(--kd-shadow); }
 body.kdh-cine-on #kd-hud .kd-place, body.kdh-cine-on #kd-hud .kd-home, body.kdh-cine-on #kd-hud .kd-prompt, body.kdh-cine-on #kd-hud .kd-use { display: none !important; }
 
-/* 🧰 工具欄（1 = 📡、2 = 🪏）：一次淨係拎一樣 */
-#kd-hud .kdh-tools { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
-#kd-hud .kdh-tools button { position: relative; width: 70px; height: 64px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(14,22,40,.72); color: #fff; font: 700 11px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; backdrop-filter: blur(6px); transition: transform .12s, border-color .12s, background .12s; touch-action: none; }
-#kd-hud .kdh-tools button .e { font-size: 26px; line-height: 1; }
-#kd-hud .kdh-tools button small { font-size: 10px; opacity: .85; white-space: nowrap; }
-#kd-hud .kdh-tools button kbd { position: absolute; left: 6px; top: 3px; font: 800 11px Fredoka, system-ui, sans-serif; opacity: .7; }
-#kd-hud .kdh-tools button.on { border-color: #ffd36b; background: rgba(120,70,20,.8); box-shadow: 0 0 16px rgba(255,190,60,.7); transform: translateY(-4px); }
-#kd-hud .kdh-tools button.locked { opacity: .4; }
-#kd-hud .kdh-tools button.dig { animation: kdhToolDig .5s infinite alternate; border-color: #ffd36b; }
-@keyframes kdhToolDig { to { box-shadow: 0 0 22px rgba(255,200,60,.95); transform: translateY(-6px) scale(1.06); } }
+/* ---------- 🧰 工具欄 + 🌲 武器欄（同一個樣：Hub 快捷欄嘅格仔） ---------- */
+#kd-hud .kdh-tools, #kd-hud .kdw-weapons { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 20px; pointer-events: auto;
+  background: rgba(8,14,28,.5); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+#kd-hud .kdh-tools button, #kd-hud .kdw-weapons button { --rc: rgba(255,255,255,.3); position: relative; width: 72px; height: 66px; border-radius: 14px; color: #fff; font: 600 11px var(--kd-font); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--rc) 30%, transparent), transparent 70%), linear-gradient(175deg, rgba(40,62,106,.94), rgba(12,19,38,.94));
+  border: 2px solid color-mix(in srgb, var(--rc) 80%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 0 rgba(0,0,0,.35); transition: transform .12s, border-color .12s, box-shadow .12s; }
+#kd-hud .kdh-tools button .e, #kd-hud .kdw-weapons button .e { font-size: 27px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+#kd-hud .kdh-tools button small, #kd-hud .kdw-weapons button small { font-size: 10.5px; color: var(--kd-ink); white-space: nowrap; max-width: 66px; overflow: hidden; text-overflow: ellipsis; }
+#kd-hud .kdh-tools button kbd, #kd-hud .kdw-weapons button kbd { position: absolute; left: 3px; top: 3px; min-width: 15px; height: 15px; padding: 0 3px; font: 700 10px/15px var(--kd-font); color: #dfe8f7; background: rgba(0,0,0,.5); box-shadow: none; border-radius: 5px; }
+#kd-hud .kdh-tools button:hover, #kd-hud .kdw-weapons button:hover { transform: translateY(-2px); }
+#kd-hud .kdh-tools button.on, #kd-hud .kdw-weapons button.on { --rc: var(--kd-gold); transform: translateY(-5px) scale(1.06); border-color: #fff8d6; box-shadow: 0 0 0 2.5px var(--kd-gold), 0 0 18px rgba(255,213,79,.6), 0 6px 0 rgba(0,0,0,.3); }
+#kd-hud .kdh-tools button.on kbd, #kd-hud .kdw-weapons button.on kbd { background: var(--kd-gold); color: #3e2723; }
+#kd-hud .kdh-tools button.locked, #kd-hud .kdw-weapons button.locked { opacity: .45; filter: grayscale(.6); }
+#kd-hud .kdh-tools button.dig { --rc: var(--kd-gold); animation: kdhToolDig .5s infinite alternate; }
+@keyframes kdhToolDig { to { box-shadow: 0 0 0 2.5px var(--kd-gold), 0 0 24px rgba(255,200,60,.95); transform: translateY(-6px) scale(1.08); } }
 
-@media (max-width: 640px) {
-  #kd-hud .kdh-tools button { width: 58px; height: 54px; }
-  #kd-hud .kdh-tools button .e { font-size: 22px; }
-  #kd-hud .kdh-tools button small, #kd-hud .kdh-tools button kbd { display: none; }
-  #kd-hud .kdh[data-where="bunker"] .kdh-tools { left: 14px; transform: none; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-  #kd-hud .kdh-stats { font-size: 14px; gap: 8px; padding: 6px 10px; }
-  #kd-hud .kdh-obj { font-size: 12px; top: calc(56px + env(safe-area-inset-top, 0px)); }
-  #kd-hud .kdh-det .ring { width: 96px; height: 96px; }
-  #kd-hud .kdh-det .ring b { font-size: 26px; }
-  #kd-hud .kdh-timer { font-size: 12px; top: calc(100px + env(safe-area-inset-top, 0px)); }
-  #kd-hud .kdh-obj { top: calc(104px + env(safe-area-inset-top, 0px)); }
+/* ---------- 📱 細 / 矮畫面 ---------- */
+@media (max-width: 720px), (max-height: 500px) {
+  #kd-hud .kdh-tools button, #kd-hud .kdw-weapons button { width: 54px; height: 50px; border-radius: 12px; }
+  #kd-hud .kdh-tools button .e, #kd-hud .kdw-weapons button .e { font-size: 21px; }
+  #kd-hud .kdh-tools button small, #kd-hud .kdw-weapons button small { display: none; }
+  #kd-hud .kdh-tools, #kd-hud .kdw-weapons { padding: 4px; gap: 4px; border-radius: 16px; }
+  #kd-hud .kdh-stats { font-size: 12.5px; gap: 4px; padding: 3px; top: calc(46px + env(safe-area-inset-top, 0px)); right: 10px; }
+  #kd-hud .kdh-stats span { padding: 1px 7px 1px 5px; }
+  #kd-hud .kdh-timer { font-size: 11.5px; padding: 4px 12px; max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+  #kd-hud .kdh-obj { font-size: 11.5px; line-height: 1.35; top: calc(46px + env(safe-area-inset-top, 0px)); left: 10px; padding: 9px 10px 6px; max-width: 34vw; }
+  #kd-hud .kdh-obj .h { font-size: 12px; }
+  #kd-hud .kdh-det { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  #kd-hud .kdh-det .ring { width: 88px; height: 88px; }
+  #kd-hud .kdh-det .ring b { font-size: 23px; }
+  #kd-hud .kdh-det .ring small { font-size: 9.5px; max-width: 70px; }
+  #kd-hud .kdh-hp { width: min(220px, 34vw); padding: 5px 9px 5px 6px; gap: 6px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 10px; }
+  #kd-hud .kdh-hp .lbl { width: 24px; height: 24px; font-size: 13px; }
+  #kd-hud .kdh-hp .bar { height: 11px; }
+  #kd-hud .kdh-hp .n { font-size: 13px; min-width: 22px; }
+  #kd-hud .kdh-boss { width: min(400px, 46vw); padding: 5px 10px 7px; }
+  #kd-hud .kdh-boss .name { font-size: 13px; }
+  #kd-hud .kdh-boss .bar { height: 11px; margin-top: 4px; }
+  #kd-hud .kdh-ride { width: min(400px, 44vw); padding: 7px 12px 6px; }
+  #kd-hud .kdh-ride .t { font-size: 12.5px; }
+  #kd-hud .kdh-ride .track { margin: 7px 8px 3px; height: 10px; }
+  #kd-hud .kdh-ride .sub { font-size: 11px; gap: 5px; }
+  #kd-hud .kdh-btns { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); gap: 9px; right: 12px; }
+  #kd-hud .kdh-btns .det { width: 54px; height: 54px; font-size: 22px; }
+  #kd-hud .kdh-btns .swing { width: 72px; height: 72px; font-size: 24px; }
+  #kd-hud .kdh-ridebtns button { width: 64px; height: 64px; font-size: 22px; }
+  /* Bunker 入面：工具欄搬去左下（血條上面），唔好同中間提示撞 */
+  #kd-hud .kdh[data-where="bunker"] .kdh-tools { left: 10px; transform: none; bottom: calc(50px + env(safe-area-inset-bottom, 0px)); }
 }
-
-/* 🛒 Gunner's Shop（gunnerShopUI.js）：用 Rud's Dive Shop 個 .kds 樣，紅橙色 */
-#kd-hud .kds.kdgs { background: linear-gradient(160deg, rgba(96,34,16,.84), rgba(36,10,8,.9)); border-color: rgba(255,170,90,.45); }
-#kd-hud .kdgs header { flex-wrap: wrap; }
-#kd-hud .kdgs header .canes { background: rgba(255,170,60,.2); border-color: rgba(255,190,90,.6); }
-#kd-hud .kdgs .bounty { margin: 0 0 10px; font-size: 14px; }
-#kd-hud .kdgs .bounty .bar { height: 10px; margin-top: 5px; border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden; }
-#kd-hud .kdgs .bounty .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb300, #69f0ae); }
-#kd-hud .kdgs .tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-#kd-hud .kdgs .tabs button { flex: 1; padding: 8px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 800 15px Fredoka, system-ui, sans-serif; cursor: pointer; }
-#kd-hud .kdgs .tabs button.on { background: rgba(255,170,60,.32); border-color: #ffb74d; }
-#kd-hud .kdgs .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-@media (max-width: 620px) { #kd-hud .kdgs .grid { grid-template-columns: 1fr; } }
-#kd-hud .kdgs .item .em { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
-#kd-hud .kdgs .item .em img { width: 48px; height: 48px; object-fit: contain; }
-#kd-hud .kdgs .item .nm .lv { display: inline; font-size: 11px; opacity: .8; }
-#kd-hud .kdgs .item button { min-width: 92px; }

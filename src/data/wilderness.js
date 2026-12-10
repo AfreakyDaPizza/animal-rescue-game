@@ -23,7 +23,8 @@ export const WILD_REGEN = 6; // ❤️ per second after 4 seconds with no hits
 export const WILD_WEAPONS = {
   shovel: { name: 'Shovel', emoji: '🪏', damage: 26, reach: 3.0, cooldown: 0.42, knock: 1.0, crit: 0.15 },
   bat: { name: 'Candy Cane Bat', emoji: '🏏', damage: 34, reach: 3.3, cooldown: 0.5, knock: 2.2, crit: 0.2 },
-  hammer: { name: 'Plasma Hammer', emoji: '🔨', damage: 58, reach: 3.4, cooldown: 1.05, knock: 2.8, crit: 0.1, slam: 5.5 },
+  // 🔨 2026-12-10 (Issue #38 12:32 "plasma hammer doesnt work and its very tiny"): BIG + strong: smashes everything in a big circle
+  hammer: { name: 'Plasma Hammer', emoji: '🔨', damage: 110, reach: 4.2, cooldown: 0.85, knock: 4.5, crit: 0.15, slam: 8 },
 };
 export const WILD_CRIT_MUL = 2; // a CRIT hit does x2
 
@@ -45,8 +46,11 @@ export const WILD_MONSTERS = [
   { id: 'crystalKnight', hp: 220, damage: 17, speed: 4.0, ring: 3, move: 'melee', weight: 5 },
   { id: 'mutantBrute', hp: 260, damage: 19, speed: 4.0, ring: 3, move: 'slam', weight: 4 },
 ];
-export const WILD_MAX_MONSTERS = 14; // monsters out at the same time (phones: 9)
-export const WILD_RESPAWN = 3.5; // a new monster every few seconds (when there are fewer than the max)
+// 2026-12-10 Issue #38 (12:32 "make the wilderness spwan more monsters"): 14 → 24, and they come MUCH faster + closer
+export const WILD_MAX_MONSTERS = 24; // monsters out at the same time
+export const WILD_MAX_MONSTERS_PHONE = 14; // phones (so the game stays smooth)
+export const WILD_RESPAWN = 1.2; // a new monster every few seconds (when there are fewer than the max)
+export const WILD_SPAWN_NEAR = [26, 75]; // new monsters appear this far from you (metres: closest, furthest)
 export const WILD_AGGRO = 17; // monsters notice you from this far (metres)
 
 // 🎁 DROPS: every monster you defeat drops ONE of these (weight = how often)

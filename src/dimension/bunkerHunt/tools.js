@@ -69,47 +69,78 @@ export function createTools(view) {
   }
 
   // ---------- 🪏 Shovel ----------
-  // 本地：手喺 (0,0,0)，柄向 -z 伸出去，鏟頭喺最前（z ≈ -1.0 → -1.5），D 柄喺後面 (+z)
+  // 2026-12-10 v3（Issue #38 12:12「SHOVELS KINDA WEIRD」）：以前鏟頭平放喺前面好似塊船槳、兩隻手套好大舊。
+  //   而家好似真係揸住把鏟：右手揸住紅色 D 柄（畫面右下），條柄斜斜向前、向下，鏟頭喺畫面中間下面
+  //   插向雪地，望到鏟面（有凹位、兩邊翹起、鐵邊閃光）；左手揸喺柄中間。
+  // 本地（shovel 自己）：D 柄喺 (0,0,0)，柄沿 -y 伸落去，鏟頭喺 y -1.04 → -1.44，鏟面（凹入去嗰面）向 -z
+  const SH_HAND = new THREE.Vector3(0, 0, 0); // shPivot 原點 = 右手
+  const SH_DIR = new THREE.Vector3(-0.42, -0.2, -0.9).normalize(); // 柄由右手指去鏟頭嘅方向（鏡頭座標）
   const shovel = new THREE.Group();
   {
-    shovel.add(box(0.05, 0.05, 1.36, wood, 0, 0, -0.26)); // 柄：z +0.42 → -0.94
-    shovel.add(box(0.056, 0.056, 0.05, woodDark, 0, 0, -0.62)); // 柄上兩條深色帶
-    shovel.add(box(0.056, 0.056, 0.05, woodDark, 0, 0, 0.18));
-    // D 柄（紅色，喺後面）
-    shovel.add(box(0.03, 0.03, 0.14, red, -0.055, 0, 0.47, 0, 0.35));
-    shovel.add(box(0.03, 0.03, 0.14, red, 0.055, 0, 0.47, 0, -0.35));
-    shovel.add(box(0.15, 0.035, 0.035, red, 0, 0, 0.545));
-    // 鐵頸 + 鏟頭（微微向下彎）
-    shovel.add(box(0.075, 0.075, 0.16, steelDark, 0, 0, -0.98));
+    // D 柄（紅色）+ 柄頂鐵箍
+    shovel.add(box(0.15, 0.035, 0.035, red, 0, 0, 0)); // 揸手橫條（右手揸喺度）
+    for (const s of [-1, 1]) shovel.add(box(0.028, 0.15, 0.03, red, s * 0.062, -0.07, 0, 0, 0, s * 0.32)); // D 兩邊
+    shovel.add(box(0.06, 0.05, 0.06, steelDark, 0, -0.15, 0)); // 柄頂鐵箍
+    // 木柄（兩條深色帶）
+    shovel.add(box(0.045, 0.86, 0.045, wood, 0, -0.6, 0));
+    shovel.add(box(0.05, 0.04, 0.05, woodDark, 0, -0.42, 0));
+    shovel.add(box(0.05, 0.04, 0.05, woodDark, 0, -0.78, 0));
+    // 鐵頸
+    shovel.add(box(0.07, 0.12, 0.06, steelDark, 0, -1.0, 0.005));
     const head = new THREE.Group();
-    head.position.set(0, -0.005, -1.04);
-    head.rotation.x = -0.42; // 鏟頭向下彎（望到鏟面）
-    head.scale.setScalar(1.2);
+    head.position.set(0, -1.05, 0);
+    head.rotation.x = 0.3; head.scale.setScalar(1.25); // 鏟頭向鏡頭翹起（望到成塊鏟面，唔係淨係睇到條邊）
+    // 鏟面：上面闊、下面收尖（bladeGeo 係平放向 -z 嘅形，轉返做企直向 -y）
     const blade = new THREE.Mesh(bladeGeo(), steel);
+    blade.rotation.x = PI / 2; // bladeGeo 嘅鏟尖其實喺 +z → 轉去 -y
+    blade.scale.set(1.05, 1.05, 1);
     head.add(blade);
-    head.add(box(0.33, 0.02, 0.05, steelDark, 0, 0.015, -0.02)); // 鏟頭上面嘅腳踏邊
-    for (const s of [-1, 1]) head.add(box(0.018, 0.05, 0.3, steel, s * 0.162, 0.02, -0.16, 0, 0, s * -0.25)); // 兩邊翹起
-    const glint = box(0.24, 0.01, 0.025, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 2.1, 2.5), toneMapped: false }), 0, 0.016, -0.12);
+    head.add(box(0.34, 0.035, 0.05, steelDark, 0, 0, -0.01)); // 鏟頭頂嘅腳踏邊
+    for (const s of [-1, 1]) head.add(box(0.02, 0.32, 0.05, steel, s * 0.17, -0.17, -0.025, 0, 0, s * 0.05)); // 兩邊翹起（凹位）
+    head.add(box(0.03, 0.3, 0.012, steelDark, 0, -0.17, -0.02)); // 中間嘅坑
+    const glint = box(0.25, 0.02, 0.01, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 2.1, 2.5), toneMapped: false }), 0, -0.44, -0.016); // 鏟口閃光
     head.add(glint);
-    // 掘嘢嗰陣鏟頭上面嘅泥 + 雪
+    // 掘嘢嗰陣鏟面上面嘅泥 + 雪
     const clump = new THREE.Group();
-    clump.add(box(0.2, 0.09, 0.2, dirtMat, 0, 0.055, -0.22, 0.2, 0.4));
-    clump.add(box(0.13, 0.07, 0.12, dirtMat, 0.05, 0.1, -0.18, -0.3, 0.9));
-    clump.add(box(0.12, 0.05, 0.11, snowMat, -0.05, 0.11, -0.27, 0.1, 0.2));
+    clump.add(box(0.22, 0.2, 0.1, dirtMat, 0, -0.2, -0.06, 0.2, 0.3));
+    clump.add(box(0.13, 0.12, 0.09, dirtMat, 0.05, -0.12, -0.1, -0.3, 0.9));
+    clump.add(box(0.12, 0.1, 0.07, snowMat, -0.05, -0.27, -0.11, 0.1, 0.2));
     clump.visible = false;
     head.add(clump);
     shovel.add(head);
     shovel.userData = { head, clump };
-    shovel.add(hand()); // 右手揸喺 z = 0
-    // 左手（揸前面少少，掘嗰陣先見到多啲）
-    const lh = hand();
-    lh.position.set(-0.02, 0, -0.42);
-    lh.rotation.set(0, 0, 0.6);
-    lh.children[3].visible = false; // 唔使衫袖（出晒畫面）
-    shovel.add(lh);
+    // 成把鏟轉到 SH_DIR：本地 -y → SH_DIR；鏟面闊度（本地 x）保持打橫（同地面平衡），咁鏟面就向上、望到
+    const yAx = SH_DIR.clone().negate();
+    const xAx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), yAx).normalize();
+    if (xAx.x < 0) xAx.negate();
+    const zAx = new THREE.Vector3().crossVectors(xAx, yAx).normalize();
+    shovel.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
+  }
+  // 細細隻手套 + 衫袖（衫袖由手腕伸去 `to`，鏡頭座標）
+  function gloveArm(at, to, withSleeve = true) {
+    const g = new THREE.Group();
+    g.position.copy(at);
+    g.add(box(0.085, 0.08, 0.1, glove, 0, 0, 0)); // 手掌包住條柄
+    g.add(box(0.03, 0.035, 0.09, glove, -0.05, 0.02, 0)); // 拇指
+    if (withSleeve) {
+      const d = new THREE.Vector3().subVectors(to, at);
+      const len = d.length();
+      const sl = new THREE.Group();
+      sl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
+      sl.add(box(0.09, 0.09, 0.05, gloveCuff, 0, 0, 0.06)); // 手套口（毛邊）
+      sl.add(box(0.1, 0.1, len, sleeve, 0, 0, 0.06 + len / 2)); // 衫袖
+      g.add(sl);
+    }
+    return g;
   }
   const shPivot = new THREE.Group();
   shPivot.add(shovel);
+  // 右手：揸住 D 柄，衫袖去畫面右下角
+  shPivot.add(gloveArm(SH_HAND, new THREE.Vector3(0.22, -0.32, 0.3)));
+  // 左手：揸喺柄中間，衫袖去畫面下面
+  const leftAt = SH_DIR.clone().multiplyScalar(0.5);
+  shPivot.add(gloveArm(leftAt, leftAt.clone().add(new THREE.Vector3(-0.3, -0.32, 0.4))));
+  shPivot.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   root.add(shPivot);
 
   // ---------- 📡 Detector ----------
@@ -292,9 +323,9 @@ export function createTools(view) {
       }
 
       // ---------- 🪏 ----------
-      // 拎住嘅姿勢：手喺右下角，鏟頭伸去前面、向下（指去畫面中間下面）
-      let px = 0.3 * narrow + bx + sway.x, py = -0.31 + by + sway.y - drop * 0.55, pz = -0.42;
-      let rx = -0.3 + Math.sin(time * 1.8) * 0.012, ry = 0.38 + sway.x * 1.5, rz = -0.22;
+      // 拎住嘅姿勢：右手（D 柄）喺右下角，條柄斜斜指去畫面中間下面，鏟頭向住雪地（姿勢喺 SH_DIR，呢度係郁嘅量）
+      let px = 0.4 * narrow + bx + sway.x, py = -0.3 + by + sway.y - drop * 0.55, pz = -0.56;
+      let rx = Math.sin(time * 1.8) * 0.012, ry = sway.x * 1.5, rz = 0;
       rx -= drop * 0.9;
       const head = shovel.userData.head;
       const clump = shovel.userData.clump;

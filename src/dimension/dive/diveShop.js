@@ -1,8 +1,9 @@
-// 🛒 Rud's Dive Shop v3（Issue #38；小朋友：「better geres」）：同 Rud 傾完偈就彈出嚟
-//   5 款 Gear（分頁）：🤿 Swim Suits（air + 快）、🫧 Air Tanks（多啲 air + 盔甲）、🦶 Fins（快 + 💨 Dash）、🥅 Nets（捉得易）、🔦 Lights（深海睇得遠）
-//   右邊 3D 轉盤：潛水員着住你嘅 Gear（hover／揀一樣 = 試着），借 bunkerHunt/shopPreview.js（唔開新 WebGL context）
-//   🪢 由去過嘅地帶開始（Rud 條繩）+ 統計 + 🗝️ + 🌊 START DIVE
-// 價錢喺 src/data/dive.js（DIVE_SUITS / DIVE_TANKS / DIVE_FINS / DIVE_NETS / DIVE_LIGHTS），要順序買
+// 🛒 Rud's Dive Shop v4（Issue #38；2026-12-10 12:04 小朋友：「I DONT WANT THAT MANY UPGRADES AT RUDS AND ALSO THE UI … ARE UGLY」）
+//   淨係 2 樣嘢：🤿 Swim Suit（air + 快 + 燈）同 🥅 Net（捉得易），每樣 3 級（一行 3 張卡：1 → 2 → 3，要順序買）
+//   左邊大 3D 轉盤：潛水員着住你嘅 Gear（hover／撳一張卡 = 試着），借 bunkerHunt/shopPreview.js（唔開新 WebGL context，手機都得）
+//   底：🪢 由去過嘅地帶開始（Rud 條繩）+ 🌊 START DIVE；統計一行細字 + 🗝️
+//   樣：diveShop.css（深藍磨砂玻璃 + 拐杖糖邊，用 dimension.css 嘅 --kd-* 色）
+// 價錢喺 src/data/dive.js（DIVE_SUITS / DIVE_NETS）
 //
 // const shop = createDiveShop({ root, play, onDive(zoneId), onClose, renderer, isMobile })
 //   shop.open()、shop.close()、shop.isOpen
@@ -13,10 +14,11 @@ import { addSounds } from '../../sound.js';
 import { short } from '../../format.js';
 import { spendCanes } from '../../winterCurrency.js';
 import { DIVE_PETS } from '../../data/divePets.js';
-import { DIVE_SUITS, DIVE_NETS, DIVE_TANKS, DIVE_FINS, DIVE_LIGHTS, DIVE_ZONES } from '../../data/dive.js';
+import { DIVE_SUITS, DIVE_NETS, DIVE_ZONES } from '../../data/dive.js';
 import { diveSave, gearOf } from './dive.js';
 import { buildDiver } from './diver.js';
 import { createShopPreview } from '../bunkerHunt/shopPreview.js';
+import './diveShop.css';
 
 addSounds({
   kdBuy: (t, { arp, noise }) => {
@@ -30,37 +32,30 @@ const QUOTES = [
   'Better gear = longer dives = rarer pets! 🐟',
   'The deeper you swim, the darker it gets... and the rarer the pets! 🌑',
   'Find the bubble vents to refill your air! 🫧',
-  'Fins make you faster AND give you a stronger DASH (Q)! 💨',
-  'Golden rings give Candy Canes and air. Swim through them! 🌟',
-  'Air Tanks have ARMOR: you lose less air when something bonks you. 🛢️',
-  'A Dive Light lets you see further in The Abyss. 🔦',
   'Open the sunken presents for Candy Canes! 🎁',
+  'A better net makes the green zone bigger. Trust me! 🥅',
 ];
 const CATS = [
-  { id: 'suit', key: 'suit', name: 'Suits', emoji: '🤿', list: DIVE_SUITS, tip: 'more air + faster', stat: (it) => `🫧 ${it.air}s air · 🏊 speed ${it.speed}` },
-  { id: 'tank', key: 'tank', name: 'Tanks', emoji: '🫧', list: DIVE_TANKS, tip: 'extra air + armor', stat: (it) => `🫧 +${it.air}s air · 🛡️ ${Math.round(it.armor * 100)}% armor` },
-  { id: 'fins', key: 'fins', name: 'Fins', emoji: '🦶', list: DIVE_FINS, tip: 'faster + stronger dash', stat: (it) => `🏊 +${Math.round((it.speedMul - 1) * 100)}% speed · 💨 dash ${it.dash} · ⏱️ ${it.dashCd}s` },
-  { id: 'net', key: 'net', name: 'Nets', emoji: '🥅', list: DIVE_NETS, tip: 'easier catching', stat: (it) => `📏 ${it.range}m · 🟩 +${Math.round(it.zone * 100)}% · 🍀 x${it.luck}${it.slow ? ` · 🐢 -${Math.round(it.slow * 100)}%` : ''}` },
-  { id: 'light', key: 'light', name: 'Lights', emoji: '🔦', list: DIVE_LIGHTS, tip: 'see in the dark', stat: (it) => `💡 ${it.range}m light · 👀 +${Math.round(it.see * 100)}% in the deep` },
+  { id: 'suit', name: 'Swim Suit', emoji: '🤿', list: DIVE_SUITS, tip: 'More air, faster swimming, brighter lamp', stat: (it) => [`🫧 ${it.air}s air`, `🏊 ${it.speed} m/s`, `🔦 ${it.lamp} m`] },
+  { id: 'net', name: 'Net', emoji: '🥅', list: DIVE_NETS, tip: 'Catch from further away, bigger green zone, more luck', stat: (it) => [`📏 ${it.range} m`, `🟩 +${Math.round(it.zone * 100)}%`, `🍀 x${it.luck}`] },
 ];
+const catOf = (id) => CATS.find((c) => c.id === id);
 
 export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile }) {
   const el = document.createElement('div');
-  el.className = 'kds';
+  el.className = 'rds';
   el.hidden = true;
   root.appendChild(el);
   let msgT = 0;
-  let cat = 'suit';
   let zone = 'shallows';
-  let hover = null; // { cat, i }
+  let pick = null; // { cat, i } = 試着緊
   const pv = renderer ? createShopPreview({ renderer, mobile: () => !!isMobile?.() }) : null;
   const S = { get isOpen() { return !el.hidden; } };
 
   // 🤿 試着：而家嘅 Gear + 換咗一樣
   function previewItem(gear) {
-    const sig = `${gear.suit}-${gear.tank}-${gear.fins}-${gear.net}-${gear.light}`;
     return {
-      id: `dive:${sig}`,
+      id: `dive:${gear.suit}-${gear.net}`,
       build: () => {
         const d = buildDiver({ scale: 1 });
         d.setGear(gear);
@@ -75,11 +70,11 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
         g.userData.animate = (t) => {
           const dt = Math.min(0.1, Math.max(0, t - last));
           last = t;
-          // 企喺度浮浮地，踢吓腳；每 6 秒揮一次網
-          if (t % 6 < dt) d.swing();
+          // 企喺度浮浮地，踢吓腳；每 5 秒揮一次網
+          if (t % 5 < dt) d.swing();
           d.update(dt, t, { vel, look, moving: false });
           d.group.rotation.y = -0.5;
-          d.group.position.y = Math.sin(t * 1.6) * 0.04;
+          d.group.position.y = Math.sin(t * 1.6) * 0.05;
         };
         g.userData.fit = 'tall';
         return g;
@@ -87,40 +82,50 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
     };
   }
   function showPreview() {
-    if (!pv) return;
     const g = { ...gearOf() };
     let color = '#7fe7ff';
-    if (hover) {
-      const c = CATS.find((x) => x.id === hover.cat);
-      g[c.key] = hover.i;
-      color = c.list[hover.i]?.color || color;
+    let it = null;
+    let c = null;
+    if (pick) {
+      c = catOf(pick.cat);
+      it = c.list[pick.i];
+      g[c.id] = pick.i;
+      color = it?.color || color;
     }
-    pv.show(previewItem(g), color);
-    const c = hover ? CATS.find((x) => x.id === hover.cat) : null;
-    const it = c ? c.list[hover.i] : null;
-    const nm = el.querySelector('.kds-pvname');
-    if (nm) nm.innerHTML = it ? `<b style="color:${it.color}">${it.emoji} ${it.name}</b><small>${c.stat(it)}</small>` : '<b>🤿 Your diver</b><small>Hover the gear to try it on!</small>';
+    pv?.show(previewItem(g), color);
+    const nm = el.querySelector('.rds-pvname');
+    if (nm) {
+      nm.innerHTML = it
+        ? `<b style="color:${it.color}">${it.emoji} ${it.name}</b><small>${it.desc}</small>`
+        : `<b>🤿 You</b><small>${DIVE_SUITS[g.suit].name} + ${DIVE_NETS[g.net].name}</small>`;
+    }
   }
 
-  function list() {
-    const d = diveSave();
-    const c = CATS.find((x) => x.id === cat);
-    const cur = d[c.key] | 0;
-    return c.list.map((it, i) => {
-      const owned = i <= cur;
-      const next = i === cur + 1;
-      const btn = i === cur ? '<button disabled>✅ USING</button>'
-        : owned ? '<button disabled>✔ OWNED</button>'
-          : next ? `<button data-buy="${c.id}" data-i="${i}" ${(state.candyCanes || 0) < it.price ? 'class="poor"' : ''}>🍭 ${short(it.price)}</button>`
-            : '<button disabled>🔒</button>';
-      return `<div class="item ${i === cur ? 'on' : ''} ${!owned && !next ? 'lock' : ''}" data-hov="${c.id}" data-i="${i}" style="--c:${it.color}"><span class="em">${it.emoji}</span><span class="nm"><b>${it.name}</b><small>${c.stat(it)}</small><small>${it.desc}</small></span>${btn}</div>`;
-    }).join('');
+  function card(c, it, i, cur) {
+    const owned = i <= cur;
+    const next = i === cur + 1;
+    const poor = (state.candyCanes || 0) < it.price;
+    const btn = i === cur ? '<span class="tag on">✅ USING</span>'
+      : owned ? '<span class="tag">✔ OWNED</span>'
+        : next ? `<button data-buy="${c.id}" data-i="${i}" class="buy${poor ? ' poor' : ''}">🍭 ${short(it.price)}</button>`
+          : `<span class="tag lock">🔒 ${short(it.price)}</span>`;
+    const sel = pick && pick.cat === c.id && pick.i === i;
+    return `<div class="rds-card${i === cur ? ' on' : ''}${!owned && !next ? ' locked' : ''}${sel ? ' sel' : ''}" data-cat="${c.id}" data-i="${i}" style="--c:${it.color}">
+      <span class="lv">${'★'.repeat(i + 1)}</span>
+      <span class="em">${it.emoji}</span>
+      <b class="nm">${it.name}</b>
+      <span class="st">${c.stat(it).map((x) => `<i>${x}</i>`).join('')}</span>
+      ${btn}
+    </div>`;
   }
-  function loadout() {
+  function rowsHtml() {
     const d = diveSave();
     return CATS.map((c) => {
-      const it = c.list[Math.min(d[c.key] | 0, c.list.length - 1)];
-      return `<span title="${it.name}" style="--c:${it.color}">${it.emoji}<small>${(d[c.key] | 0) + 1}/${c.list.length}</small></span>`;
+      const cur = d[c.id] | 0;
+      return `<section class="rds-row">
+        <h3>${c.emoji} ${c.name} <small>${c.tip}</small></h3>
+        <div class="rds-cards">${c.list.map((it, i) => card(c, it, i, cur)).join('<span class="arrow">›</span>')}</div>
+      </section>`;
     }).join('');
   }
   function zonesHtml() {
@@ -128,80 +133,74 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
     if (!d.zones.includes(zone)) zone = 'shallows';
     return DIVE_ZONES.map((z) => {
       const ok = d.zones.includes(z.id);
-      return `<button data-zone="${z.id}" class="${zone === z.id ? 'on' : ''}" ${ok ? '' : 'disabled'} title="${ok ? z.name : 'Reach this zone first!'}">${ok ? z.emoji : '🔒'}<small>${z.name}</small></button>`;
+      return `<button data-zone="${z.id}" class="${zone === z.id ? 'on' : ''}" ${ok ? '' : 'disabled'} title="${ok ? z.name : 'Reach this zone first!'}"><span>${ok ? z.emoji : '🔒'}</span><small>${z.name}</small></button>`;
     }).join('');
   }
 
   function render() {
     const d = diveSave();
-    const found = DIVE_PETS.filter((p) => state.indexFound?.includes(p.name)).length;
     el.innerHTML = `
-      <header><h2>🤿 RUD'S DIVE SHOP</h2><span class="canes">🍭 ${short(state.candyCanes || 0)}</span><button class="x" data-x>✕</button></header>
-      <div class="quote">🤿 <b>Rud:</b> ${QUOTES[(d.dives || 0) % QUOTES.length]}</div>
-      <div class="kds-main">
-        <div class="kds-left">
-          <div class="kds-tabs">${CATS.map((c) => `<button data-cat="${c.id}" class="${c.id === cat ? 'on' : ''}">${c.emoji}<span>${c.name}</span></button>`).join('')}</div>
-          <div class="kds-tip"></div>
-          <div class="kds-list"></div>
+      <div class="rds-panel">
+        <header>
+          <span class="rds-badge">🤿</span>
+          <div class="ttl"><h2>Rud's Dive Shop</h2><small>🤿 <b>Rud:</b> ${QUOTES[(d.dives || 0) % QUOTES.length]}</small></div>
+          <span class="rds-canes">🍭 <b></b></span>
+          <button class="rds-x" data-x aria-label="Close">✕</button>
+        </header>
+        <div class="rds-main">
+          <div class="rds-stage">
+            <canvas class="rds-pv"></canvas>
+            <div class="rds-pvname"></div>
+          </div>
+          <div class="rds-rows"></div>
         </div>
-        <div class="kds-right">
-          <canvas class="kds-pv"></canvas>
-          <div class="kds-pvname"></div>
-          <div class="kds-load"></div>
-        </div>
-      </div>
-      <div class="stats">
-        <span>🌊 ${d.dives || 0} dives</span><span>🎣 ${d.caught || 0} pets caught</span><span>📖 ${found}/${DIVE_PETS.length} dive pets found</span><span>🌑 deepest ${d.bestDepth || 0} m</span><span>🌟 ${d.rings || 0} rings</span>
-        <span class="key">${d.secretKey ? '🗝️ Secret Christmas Key: FOUND! 🤫' : '🗝️ Secret Christmas Key: ???'}</span>
-      </div>
-      <div class="kds-zones"><b>🪢 Start at:</b><div class="zl"></div></div>
-      <button class="go" data-go>🌊 START DIVE!</button>
-      <div class="msg"></div>`;
+        <footer>
+          <div class="rds-zones"><b>🪢 Start at</b><div class="zl"></div></div>
+          <button class="rds-go" data-go>🌊 START DIVE!</button>
+        </footer>
+        <div class="rds-stats"></div>
+        <div class="rds-msg"></div>
+      </div>`;
     refresh();
     if (pv) {
-      const cv = el.querySelector('.kds-pv');
-      pv.mount(cv);
+      pv.mount(el.querySelector('.rds-pv'));
       pv.start();
-      showPreview();
-    } else el.querySelector('.kds-pv').remove();
+    } else el.querySelector('.rds-pv').remove();
+    showPreview();
   }
   function refresh() {
-    const c = CATS.find((x) => x.id === cat);
-    el.querySelector('.canes').textContent = `🍭 ${short(state.candyCanes || 0)}`;
-    el.querySelectorAll('.kds-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat));
-    el.querySelector('.kds-tip').textContent = `${c.emoji} ${c.name}: ${c.tip}. Buy them in order!`;
-    el.querySelector('.kds-list').innerHTML = list();
-    el.querySelector('.kds-load').innerHTML = loadout();
-    el.querySelector('.kds-zones .zl').innerHTML = zonesHtml();
+    const d = diveSave();
+    const found = DIVE_PETS.filter((p) => state.indexFound?.includes(p.name)).length;
+    el.querySelector('.rds-canes b').textContent = short(state.candyCanes || 0);
+    el.querySelector('.rds-rows').innerHTML = rowsHtml();
+    el.querySelector('.rds-zones .zl').innerHTML = zonesHtml();
+    el.querySelector('.rds-stats').innerHTML = `<span>🌊 ${d.dives || 0} dives</span><span>🎣 ${d.caught || 0} caught</span><span>📖 ${found}/${DIVE_PETS.length} pets</span><span>🌑 ${d.bestDepth || 0} m</span><span class="key">${d.secretKey ? '🗝️ Key: FOUND 🤫' : '🗝️ Key: ???'}</span>`;
     const z = DIVE_ZONES.find((q) => q.id === zone);
-    el.querySelector('.go').textContent = zone === 'shallows' ? '🌊 START DIVE!' : `🪢 DIVE TO ${z.name.toUpperCase()}!`;
+    el.querySelector('.rds-go').textContent = zone === 'shallows' ? '🌊 START DIVE!' : `🪢 DIVE TO ${z.name.toUpperCase()}!`;
   }
 
-  function msg(text) {
-    const m = el.querySelector('.msg');
-    if (m) m.textContent = text;
+  function msg(text, bad = false) {
+    const m = el.querySelector('.rds-msg');
+    if (!m) return;
+    m.textContent = text;
+    m.classList.toggle('bad', bad);
+    m.classList.add('show');
     clearTimeout(msgT);
-    msgT = setTimeout(() => { const n = el.querySelector('.msg'); if (n) n.textContent = ''; }, 2600);
+    msgT = setTimeout(() => el.querySelector('.rds-msg')?.classList.remove('show'), 2600);
   }
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    const row = e.target.closest('.item');
-    if (!b && row) {
-      // 📱 撳一行 = 試着
-      hover = { cat: row.dataset.hov, i: +row.dataset.i };
+    const cardEl = e.target.closest('.rds-card');
+    if (!b && cardEl) {
+      // 📱 撳一張卡 = 試着
+      pick = { cat: cardEl.dataset.cat, i: +cardEl.dataset.i };
+      el.querySelectorAll('.rds-card').forEach((x) => x.classList.toggle('sel', x === cardEl));
       showPreview();
       return;
     }
     if (!b) return;
     if (b.dataset.x != null) return close();
-    if (b.dataset.cat) {
-      cat = b.dataset.cat;
-      hover = null;
-      refresh();
-      showPreview();
-      return;
-    }
     if (b.dataset.zone) {
       zone = b.dataset.zone;
       refresh();
@@ -214,17 +213,17 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
     }
     if (b.dataset.buy) {
       const d = diveSave();
-      const c = CATS.find((x) => x.id === b.dataset.buy);
+      const c = catOf(b.dataset.buy);
       const i = +b.dataset.i;
       const it = c.list[i];
       if (!spendCanes(it.price)) {
         play('kdNope');
-        return msg(`Not enough Candy Canes! You need ${short(it.price - (state.candyCanes || 0))} more 🍭`);
+        return msg(`Not enough Candy Canes! You need ${short(it.price - (state.candyCanes || 0))} more 🍭`, true);
       }
-      d[c.key] = i;
+      d[c.id] = i;
       save();
       play('kdBuy');
-      hover = null;
+      pick = null;
       refresh();
       showPreview();
       pv?.celebrate();
@@ -232,22 +231,24 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
     }
   });
   el.addEventListener('pointerover', (e) => {
-    const row = e.target.closest?.('.item');
-    if (!row || e.pointerType === 'touch') return;
-    const h = { cat: row.dataset.hov, i: +row.dataset.i };
-    if (hover && hover.cat === h.cat && hover.i === h.i) return;
-    hover = h;
+    const cardEl = e.target.closest?.('.rds-card');
+    if (!cardEl || e.pointerType === 'touch') return;
+    const h = { cat: cardEl.dataset.cat, i: +cardEl.dataset.i };
+    if (pick && pick.cat === h.cat && pick.i === h.i) return;
+    pick = h;
     showPreview();
   });
-  el.addEventListener('pointerleave', () => {
-    if (!hover) return;
-    hover = null;
+  el.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch' || !pick) return;
+    if (e.relatedTarget?.closest?.('.rds-rows')) return;
+    if (!e.target.closest?.('.rds-rows')) return;
+    pick = null;
     showPreview();
   });
   // 🖱️ 拖個轉盤
   let dragX = null;
   el.addEventListener('pointerdown', (e) => {
-    if (e.target.classList?.contains('kds-pv')) dragX = e.clientX;
+    if (e.target.classList?.contains('rds-pv')) dragX = e.clientX;
   });
   window.addEventListener('pointermove', (e) => {
     if (dragX == null) return;
@@ -261,7 +262,7 @@ export function createDiveShop({ root, play, onDive, onClose, renderer, isMobile
   });
 
   function open() {
-    hover = null;
+    pick = null;
     render();
     el.hidden = false;
   }

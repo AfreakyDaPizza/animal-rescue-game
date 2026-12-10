@@ -1,16 +1,23 @@
-// 🤿 潛水員 v3（3D，第三身鏡頭睇住佢游）：方塊（Roblox）風格，揸住 🥅 網
-// 小朋友：「better geres」→ 每級 Gear 都睇得到：
-//   🤿 Suit = 顏色 + 頭盔（面罩 → 頭罩 → 玻璃泡泡 → 銅頭盔 → 極光頭盔 → 冰晶皇冠）
-//   🫧 Tank = 背脊（1 樽 → 2 樽 → 拐杖糖樽 → 發光冰樽 → 紫色噴射樽）
-//   🦶 Fins = 腳（短 → 長 → 糖果 → 鯊魚 → 噴射）   🥅 Net = 網圈顏色 + 大細   🔦 Light = 頭燈 + 燈籠／螢光棒／極光瓶／星星
+// 🤿 潛水員 v4（3D，第三身鏡頭睇住佢游）：方塊（Roblox）風格，揸住 🥅 網
+// v4（Issue #38 12:04「I DONT WANT THAT MANY UPGRADES」）：Gear 淨係 Suit（3 級）+ Net（3 級）。
+//   每件 Suit 自帶一套樣（SUIT_LOOK）：頭盔 + 背脊氧氣樽 + 蛙鞋 + 燈
+//   0 Wetsuit = 呼吸管 + 黃色細樽 + 短蛙鞋；1 Candy Thermal = 毛毛頭罩 + 拐杖糖樽 + 糖果蛙鞋 + 腰間燈籠；
+//   2 Aurora = 極光頭盔 + 紫色噴射樽 + 噴射蛙鞋 + 心口極光瓶      🥅 Net = 網圈顏色 + 大細
 // 模型企直起（頭 +y、面向 +x）；group 轉 yaw、bank 轉側、body.rotation.z = 游水角度（−90° = 打橫向前游）。
 //
 // const d = buildDiver()
-//   d.group、d.setGear({ suit, tank, fins, net, light })（DIVE_* 嘅 index）、d.update(dt, time, { vel, look, moving, catching, dashing, hurt })
+//   d.group、d.setGear({ suit, net })（DIVE_SUITS／DIVE_NETS 嘅 index）、d.update(dt, time, { vel, look, moving, catching })
 //   d.swing()、d.glowNet(on)、d.netTip(out)（網口世界座標）、d.yaw
 
 import * as THREE from 'three';
-import { DIVE_SUITS, DIVE_TANKS, DIVE_FINS, DIVE_NETS, DIVE_LIGHTS } from '../../data/dive.js';
+import { DIVE_SUITS, DIVE_NETS } from '../../data/dive.js';
+
+// 每件 Suit 嘅樣：helmet／tank／fins／light = 下面 tier() 第幾款（舊 v3 嘅美術照用，揀最靚嗰幾款）
+const SUIT_LOOK = [
+  { helmet: 0, tank: 0, fins: 0, light: 0, trim: 0x263238, stripe: 0xffffff, glow: 0 },
+  { helmet: 1, tank: 2, fins: 2, light: 1, trim: 0x8b1e2e, stripe: 0xffffff, glow: 0 },
+  { helmet: 4, tank: 4, fins: 4, light: 3, trim: 0x1a1a2e, stripe: 0x69f0ae, glow: 1.4 },
+];
 
 const PI = Math.PI;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -86,7 +93,7 @@ export function buildDiver({ scale = 1.7 } = {}) {
   bx(head, 0.06, 0.2, 0.32, M.glass, 0.21, 0.02, 0); // 面罩
   bx(head, 0.03, 0.24, 0.36, M.trim, 0.2, 0.02, 0);
   const lampMesh = bx(head, 0.1, 0.08, 0.1, M.lamp, 0.16, 0.22, 0); // 頭燈
-  const helmets = tier(DIVE_SUITS.length);
+  const helmets = tier(6);
   for (const h of helmets) head.add(h);
   // 0：呼吸管
   bx(helmets[0], 0.06, 0.34, 0.06, M.tank, -0.1, 0.18, 0.2);
@@ -122,7 +129,7 @@ export function buildDiver({ scale = 1.7 } = {}) {
   sph(helmets[5], 0.06, M.red, 0.27, 0.38, 0, 6, 5);
 
   // ---------- 🫧 氧氣樽（背脊 = −x）----------
-  const tanks = tier(DIVE_TANKS.length);
+  const tanks = tier(5);
   for (const t of tanks) body.add(t);
   cyl(tanks[0], 0.14, 0.14, 0.62, M.tank, -0.31, 0.04, 0);
   bx(tanks[0], 0.1, 0.1, 0.1, M.trim, -0.31, 0.4, 0);
@@ -168,7 +175,7 @@ export function buildDiver({ scale = 1.7 } = {}) {
     body.add(hip);
     bx(hip, 0.17, 0.52, 0.17, M.suit, 0, -0.24, 0);
     legs.push(hip);
-    const fs = tier(DIVE_FINS.length);
+    const fs = tier(5);
     for (const f of fs) hip.add(f);
     finSets.push(fs);
     bx(fs[0], 0.42, 0.07, 0.26, M.fin, 0.12, -0.52, 0);
@@ -187,7 +194,7 @@ export function buildDiver({ scale = 1.7 } = {}) {
   }
 
   // ---------- 🔦 燈 ----------
-  const lights = tier(DIVE_LIGHTS.length);
+  const lights = tier(5);
   for (const l of lights) body.add(l);
   // 1：腰間燈籠
   bx(lights[1], 0.14, 0.18, 0.14, M.trim, 0.06, -0.32, 0.3);
@@ -239,39 +246,39 @@ export function buildDiver({ scale = 1.7 } = {}) {
     group,
     get yaw() { return yaw; },
     setYaw(a) { yaw = a; },
-    setGear({ suit = 0, tank = 0, fins = 0, net: n = 0, light = 0 } = {}) {
-      const S = DIVE_SUITS[clamp(suit, 0, DIVE_SUITS.length - 1)];
-      const F = DIVE_FINS[clamp(fins, 0, DIVE_FINS.length - 1)];
-      const N = DIVE_NETS[clamp(n, 0, DIVE_NETS.length - 1)];
-      const TK = DIVE_TANKS[clamp(tank, 0, DIVE_TANKS.length - 1)];
+    setGear({ suit = 0, net: n = 0 } = {}) {
+      suit = clamp(suit | 0, 0, DIVE_SUITS.length - 1);
+      n = clamp(n | 0, 0, DIVE_NETS.length - 1);
+      const S = DIVE_SUITS[suit];
+      const N = DIVE_NETS[n];
+      const LK = SUIT_LOOK[Math.min(suit, SUIT_LOOK.length - 1)];
       suitTier = suit;
       M.suit.color.set(S.color);
-      M.trim.color.set(suit >= 5 ? 0xc9a13b : suit >= 3 ? 0x1a1a2e : 0x263238);
-      M.stripe.color.set(suit >= 4 ? 0x69f0ae : suit >= 3 ? 0xb388ff : 0xffffff);
-      M.stripe.emissive.set(suit >= 3 ? M.stripe.color : 0x000000);
-      M.stripe.emissiveIntensity = suit >= 3 ? 1.4 : 0;
-      M.fin.color.set(F.color);
-      M.fin2.color.set(fins === 2 ? 0xffffff : fins === 1 ? 0x2e7d32 : 0xffffff);
-      M.tank.color.set(TK.color);
-      M.tank2.color.set(tank === 2 ? 0xffffff : 0xb0bec5);
+      M.trim.color.set(LK.trim);
+      M.stripe.color.set(LK.stripe);
+      M.stripe.emissive.set(LK.glow ? M.stripe.color : 0x000000);
+      M.stripe.emissiveIntensity = LK.glow;
+      M.fin.color.set(LK.fins === 2 ? 0xff4081 : LK.fins === 4 ? 0x40c4ff : 0xffd54f);
+      M.fin2.color.set(0xffffff);
+      M.tank.color.set(LK.tank === 0 ? 0xffd54f : 0xff5252);
+      M.tank2.color.set(LK.tank === 2 ? 0xffffff : 0xb0bec5);
       M.ring.color.set(N.color);
       netTier = n;
-      netHead.scale.setScalar(1 + n * 0.12);
-      M.net.color.set(n >= 3 ? N.color : 0xe0f7fa);
-      const L = DIVE_LIGHTS[clamp(light, 0, DIVE_LIGHTS.length - 1)];
-      _c.set(L.color);
+      netHead.scale.setScalar(1 + n * 0.2);
+      M.net.color.set(n >= 1 ? N.color : 0xe0f7fa);
+      _c.set(S.lampColor || '#fff3c4');
       M.lamp.color.setRGB(_c.r * 2.6, _c.g * 2.6, _c.b * 2.6);
-      lampMesh.scale.setScalar(1 + light * 0.25);
-      show(helmets, clamp(suit, 0, helmets.length - 1));
-      show(tanks, clamp(tank, 0, tanks.length - 1));
-      for (const fs of finSets) show(fs, clamp(fins, 0, fs.length - 1));
-      lights.forEach((g, k) => (g.visible = k > 0 && k <= light && (k === light || k === 1))); // 最好嗰盞（+ 燈籠）
+      lampMesh.scale.setScalar(1 + suit * 0.35);
+      show(helmets, LK.helmet);
+      show(tanks, LK.tank);
+      for (const fs of finSets) show(fs, LK.fins);
+      lights.forEach((g, k) => (g.visible = k > 0 && k === LK.light));
     },
     swing() { swingT = 0.45; },
-    glowNet(on) { M.ring.emissive.setHex(on || netTier >= 4 ? 0x8a6000 : 0x000000); },
+    glowNet(on) { M.ring.emissive.setHex(on || netTier >= 2 ? 0x8a6000 : 0x000000); },
     netTip: (out) => tip.getWorldPosition(out),
     // vel / look = 本地向量；look = 鏡頭望緊嘅方向（停低時面向）
-    update(dt, time, { vel, look, moving = false, catching = false, dashing = false, hurt = 0 } = {}) {
+    update(dt, time, { vel, look, moving = false, catching = false, dashing = false, hurt = 0 } = {}) { // dashing／hurt：v4 冇用（冇 Dash、冇障礙物），留低唔會壞
       const hs = Math.hypot(vel.x, vel.z);
       const sp = Math.hypot(hs, vel.y);
       let wantYaw = yaw;
@@ -303,7 +310,7 @@ export function buildDiver({ scale = 1.7 } = {}) {
       for (const j of jets) j.scale.set(1, jk * (0.8 + Math.random() * 0.4), 1);
       M.suit.emissive.setRGB(hurt > 0 ? 0.9 * hurt : 0, 0, 0);
       star.rotation.y = time * 2;
-      if (suitTier >= 4) M.stripe.emissiveIntensity = 1.1 + Math.sin(time * 3) * 0.4;
+      if (suitTier >= 2) M.stripe.emissiveIntensity = 1.1 + Math.sin(time * 3) * 0.4;
     },
   };
 }

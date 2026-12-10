@@ -8,7 +8,7 @@
 //   cs.start(onDone)、cs.update(dt, time, pressed) → 播緊 = true、cs.skip()、cs.active
 
 import * as THREE from 'three';
-import { GUNNER } from '../shape.js';
+import { GUNNER, STATION, VILLAGE } from '../shape.js';
 import { plainSign } from '../kit.js';
 import { buildMonster } from '../../bunker/monsterModels.js';
 import { ICE_MONSTERS } from '../../data/iceMonsters.js';
@@ -218,14 +218,14 @@ export function createGunnerScene({ scene, view, hudRoot, play, gunner }) {
   const HEAD = at(0, 2.5, 0);
   const SHOTS = [
     { who: '💥 Gunner', text: "Hey there, Ranger. So you're the one who got past the Frozen Lab... I've got a story for you.", from: at(-3.6, 2.3, 2.2), to: at(-2.6, 2.45, 1.3), look: HEAD, holo: 0 },
-    { who: '💥 Gunner', text: 'I built this whole world. A cozy, snowy place where people could live in peace. 🏘️', from: new THREE.Vector3(-30, 22, -345), to: new THREE.Vector3(10, 18, -350), look: new THREE.Vector3(0, 2, -415), holo: 0, cut: true },
+    { who: '💥 Gunner', text: 'I built this whole world. A cozy, snowy place where people could live in peace. 🏘️', from: new THREE.Vector3(-30, 22, -340), to: new THREE.Vector3(10, 18, -345), look: new THREE.Vector3(0, 2, VILLAGE.square.z - 8), holo: 0, cut: true },
     { who: '💥 Gunner', text: 'Then THEY came... KRAMPUS! 😈', from: at(-8.5, 2.0, 2.4), to: at(-6.4, 1.9, 1.5), look: at(-3.3, 1.4, 0.6), holo: 1, sting: true, cut: true },
     { who: '💥 Gunner', text: 'And his evil partner... DR TOXIN, a mutated mad scientist! 🧪', from: at(-6.4, 1.9, -1.6), to: at(-5.6, 1.7, -1.1), look: at(-3.3, 1.5, -0.7), holo: 1, sting: true },
     { who: '💥 Gunner', text: 'They want to destroy everything I built. They dug HIDDEN BUNKERS all over the snowy forest, full of stolen loot and ice monsters!', from: at(-8.6, 3.3, 2.2), to: at(-7.6, 3.0, 1.0), look: at(-3.2, 1.3, 0), holo: 2 },
     { who: '💥 Gunner', text: "Every 30 minutes they dig 20 NEW bunkers. We have to blow them up, one by one! 💥", from: at(-7.6, 3.0, 1.0), to: at(-7.2, 2.8, -1.2), look: at(-3.2, 1.3, 0), holo: 2 },
     { who: '💥 Gunner', text: 'Take this: my SIGNAL DETECTOR! 📡 It shows how close the nearest bunker is. At 100%... you DIG!', from: at(-3.4, 2.1, 1.4), to: at(-2.9, 2.0, 0.9), look: at(-1.2, 1.9, 0.2), holo: 0, item: 'det' },
     { who: '💥 Gunner', text: 'And this trusty SHOVEL. 🪏 Smash the loot for ⚡ Cores and 💾 Chips, beat the boss, grab the keycard and blow that bunker sky high!', from: at(-2.9, 2.0, 0.9), to: at(-3.2, 2.2, -0.6), look: at(-1.2, 1.9, 0.2), holo: 0, item: 'shovel' },
-    { who: '💥 Gunner', text: 'Ride the 🚂 Holly Train from the station to the Bunker Grounds. Every boss you beat gives you a 🎯 Bounty Point. Go get \'em!', from: at(-3, 3.2, 4), to: new THREE.Vector3(28, 6, -432), look: new THREE.Vector3(36, 2, -456), holo: 0 },
+    { who: '💥 Gunner', text: 'Ride the 🚂 Holly Train from the station to the Bunker Grounds. Every boss you beat gives you a 🎯 Bounty Point. Go get \'em!', from: at(-3, 3.2, 4), to: new THREE.Vector3(STATION.x - 6, 6, STATION.z + 20), look: new THREE.Vector3(STATION.x + 2, 2, STATION.z - 4), holo: 0 },
   ];
 
   const S = { active: false, i: 0, t: 0, typed: 0, onDone: null, holoK: [0, 0, 0], itemK: 0 };

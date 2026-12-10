@@ -1,53 +1,130 @@
-/* 😈 Krampus' Dimension HUD（Issue #38）：同 Bunker 一樣深色磨砂玻璃，不過係紅紫 Krampus 色 */
-#kd-hud { position: fixed; inset: 0; z-index: 24; pointer-events: none; font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,.55); }
+/* =====================================================================
+   😈 Krampus' Dimension HUD v2（Issue #38，小朋友 2026-12-10：「THE UI FOR THE KRAMPUS DIMENSION ALL ARE UGLY」）
+   同 hud.css／panels.css 一樣：深藍磨砂玻璃 + Fredoka 粗圓字；Krampus 冬天味：拐杖糖紅白邊、冰霜光、少少發光
+   ⚠️ 唔用 backdrop-filter（3D 畫面每格都郁，大塊模糊好食 FPS）
+   共用 token 全部擺喺 :root（--kd-*），hunt.css／wild.css／dive.css／gunnerShop.css／diveShop.css 都用返呢套
+   每個地方自己一隻「主色」：--kd-acc（村 = 冰藍、💥 Bunker = 橙、🌲 Wilderness = 綠、🤿 水底 = 青）
+   ===================================================================== */
+:root {
+  --kd-font: 'Fredoka', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  --kd-ink: #f1f6ff;
+  --kd-mute: #a9bddc;
+  --kd-glass: linear-gradient(170deg, rgba(34, 54, 96, 0.92) 0%, rgba(18, 29, 56, 0.92) 58%, rgba(11, 18, 37, 0.93) 100%);
+  --kd-glass-soft: linear-gradient(170deg, rgba(34, 54, 96, 0.78), rgba(11, 18, 37, 0.8));
+  --kd-chip: rgba(255, 255, 255, 0.08); /* 盒入面嘅細格 */
+  --kd-chip-edge: rgba(255, 255, 255, 0.14);
+  --kd-edge: rgba(196, 228, 255, 0.3);
+  --kd-edge-hi: rgba(230, 246, 255, 0.72);
+  --kd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 0 rgba(0, 0, 0, 0.32), 0 10px 24px rgba(0, 0, 0, 0.3);
+  --kd-r: 16px;
+  --kd-red: #ff3d5e;
+  --kd-red-deep: #b5123a;
+  --kd-gold: #ffd54f;
+  --kd-gold-deep: #b07c00;
+  --kd-frost: #8fe3ff;
+  --kd-mint: #69f0ae;
+  --kd-purple: #b388ff;
+  --kd-orange: #ffab40;
+  --kd-acc: #8fe3ff;
+  /* 🍭 拐杖糖紅白斜紋（做邊／頂帶） */
+  --kd-cane: repeating-linear-gradient(-45deg, #ff3d5e 0 7px, #fff6f6 7px 14px);
+  --kd-cane-top: repeating-linear-gradient(-45deg, #ff3d5e 0 7px, #fff6f6 7px 14px) top / 100% 4px no-repeat;
+  /* 稀有度（同 Hub 一樣） */
+  --kd-common: #b0bec5; --kd-uncommon: #69f0ae; --kd-rare: #40c4ff; --kd-epic: #b388ff; --kd-legendary: #ffd740; --kd-mythic: #ff5c8a; --kd-eternal: #7dfff1;
+}
+
+#kd-hud { position: fixed; inset: 0; z-index: 24; pointer-events: none; font-family: var(--kd-font); color: var(--kd-ink); text-shadow: 0 1px 2px rgba(0,0,0,.5); -webkit-font-smoothing: antialiased; }
 #kd-hud[hidden] { display: none !important; }
-#kd-hud .glass { background: linear-gradient(160deg, rgba(60,18,70,.78), rgba(18,8,32,.84)); border: 1.5px solid rgba(255,140,200,.35); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(8px); }
+#kd-hud * { box-sizing: border-box; }
+
+/* ---------- 共用：玻璃盒 ---------- */
+#kd-hud .glass { background: var(--kd-glass); border: 1.5px solid var(--kd-edge); border-radius: var(--kd-r); box-shadow: var(--kd-shadow); }
+/* 有拐杖糖頂帶嘅盒（標題、任務、大獎） */
+#kd-hud .kd-top, #kd-hud .kdh-ride, #kd-hud .kdh-obj, #kd-hud .kdw-goal, #kd-hud .kdw-reward { background: var(--kd-cane-top), var(--kd-glass); padding-top: 10px; }
+/* 細字 / 鍵 */
+#kd-hud kbd { display: inline-block; min-width: 1.4em; padding: 0 6px; border-radius: 7px; text-align: center; font: 700 .82em/1.5 var(--kd-font); color: #3e2723; text-shadow: none;
+  background: linear-gradient(180deg, #ffe58a, #ffc107); box-shadow: 0 2px 0 var(--kd-gold-deep), inset 0 1px 0 rgba(255,255,255,.6); vertical-align: 1px; }
+/* 共用：細格（數字膠囊） */
+#kd-hud .kd-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--kd-chip); border: 1px solid var(--kd-chip-edge); }
+/* 共用：進度條 */
+#kd-hud .kd-bar { position: relative; height: 12px; border-radius: 99px; background: rgba(0,0,0,.35); box-shadow: inset 0 1px 2px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
+
 body.in-dim #mobile-controls .hub-only, body.in-dim #boost-chips, body.in-dim #time-shard-tracker, body.in-dim #eq-tracker, body.in-dim #aa-dock, body.in-dim #hw-arrow-hud, body.in-dim #event-dock, body.in-dim #winter-banner { display: none !important; }
 
-/* 頂：離出口幾遠 */
-#kd-hud .kd-top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 80vw); padding: 8px 16px 10px; text-align: center; }
-#kd-hud .kd-top .t { font-weight: 800; font-size: 16px; letter-spacing: .6px; }
-#kd-hud .kd-top .track { position: relative; margin: 9px 4px 4px; height: 12px; border-radius: 99px; background: rgba(255,255,255,.13); }
-#kd-hud .kd-top .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #7fdcff, #b388ff, #69f0ae); box-shadow: 0 0 12px rgba(127,220,255,.6); }
-#kd-hud .kd-top .cp { position: absolute; top: 50%; transform: translate(-50%, -62%); font-size: 15px; filter: grayscale(.8) brightness(.8); transition: filter .3s; }
-#kd-hud .kd-top .cp.on { filter: none; }
-#kd-hud .kd-top .me, #kd-hud .kd-top .mon, #kd-hud .kd-top .door { position: absolute; top: 50%; transform: translate(-50%, -55%); font-size: 19px; transition: left .1s linear; }
+/* ---------- ❄️ 頂：Frozen Lab 進度 ---------- */
+#kd-hud .kd-top { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, 64vw); padding: 10px 18px 9px; text-align: center; }
+#kd-hud .kd-top .t { font-weight: 700; font-size: 15px; letter-spacing: 1.5px; color: #e6f7ff; text-shadow: 0 0 12px rgba(143,227,255,.6), 0 2px 2px rgba(0,0,0,.5); }
+#kd-hud .kd-top .track { position: relative; margin: 10px 8px 4px; height: 12px; border-radius: 99px; background: rgba(0,0,0,.38); box-shadow: inset 0 1px 2px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.12); }
+#kd-hud .kd-top .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #4fc3f7, #8fe3ff 55%, #e0fbff); box-shadow: 0 0 12px rgba(143,227,255,.75); }
+#kd-hud .kd-top .cp { position: absolute; top: 50%; transform: translate(-50%, -64%); font-size: 15px; filter: grayscale(.85) brightness(.75); transition: filter .3s, transform .3s; }
+#kd-hud .kd-top .cp.on { filter: drop-shadow(0 0 6px rgba(105,240,174,.9)); transform: translate(-50%, -70%) scale(1.15); }
+#kd-hud .kd-top .me, #kd-hud .kd-top .mon, #kd-hud .kd-top .door { position: absolute; top: 50%; transform: translate(-50%, -55%); font-size: 20px; transition: left .1s linear; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
 #kd-hud .kd-top .door { left: 100%; }
-#kd-hud .kd-top .mon { font-size: 16px; }
-#kd-hud .kd-top .sub { margin-top: 4px; font-size: 13px; opacity: .92; display: flex; justify-content: center; gap: 14px; }
+#kd-hud .kd-top .mon { font-size: 17px; filter: drop-shadow(0 0 6px rgba(255,61,94,.9)); }
+#kd-hud .kd-top .sub { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--kd-mute); display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+#kd-hud .kd-top .sub span { padding: 1px 9px; border-radius: 99px; background: var(--kd-chip); color: var(--kd-ink); }
 
-/* 左上：而家喺邊 */
-#kd-hud .kd-place { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); padding: 7px 14px; font-weight: 700; font-size: 15px; }
+/* ---------- 📍 左上：而家喺邊 ---------- */
+#kd-hud .kd-place { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: min(44vw, 380px); padding: 6px 14px 6px 12px; font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 5px solid var(--kd-acc); border-radius: 12px var(--kd-r) var(--kd-r) 12px; }
+#kd-hud .kd-place:empty { display: none; }
 
-/* 大字 */
-#kd-hud .kd-banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%) scale(.6); text-align: center; opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2,1.6,.4,1); white-space: nowrap; }
+/* ---------- 🔤 大字 ---------- */
+#kd-hud .kd-banner { position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%) scale(.6); text-align: center; opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2,1.6,.4,1); white-space: nowrap; }
 #kd-hud .kd-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#kd-hud .kd-banner b { display: block; font-size: clamp(40px, 9vw, 92px); font-weight: 900; letter-spacing: 2px; color: var(--c, #fff); text-shadow: 0 0 24px var(--g, rgba(255,60,90,.8)), 0 5px 0 rgba(0,0,0,.45); -webkit-text-stroke: 2px rgba(0,0,0,.35); }
-#kd-hud .kd-banner small { display: block; margin-top: 6px; font-size: clamp(15px, 2.4vw, 22px); font-weight: 700; color: #ffe9f2; }
-#kd-hud .kd-banner.long b { font-size: clamp(30px, 6.2vw, 76px); }
+#kd-hud .kd-banner b { display: block; font-size: clamp(36px, 8vw, 86px); font-weight: 700; letter-spacing: 2px; line-height: 1.05; color: var(--c, #fff);
+  text-shadow: 0 0 22px var(--g, rgba(255,61,94,.85)), 0 0 46px var(--g, rgba(255,61,94,.5)), 0 5px 0 rgba(10,16,34,.75); -webkit-text-stroke: 2px rgba(10,16,34,.55); paint-order: stroke fill; }
+#kd-hud .kd-banner small { display: inline-block; margin-top: 10px; padding: 5px 18px 6px; border-radius: 999px; font-size: clamp(14px, 2.1vw, 20px); font-weight: 600; color: var(--kd-ink);
+  background: var(--kd-glass); border: 1.5px solid var(--kd-edge); box-shadow: var(--kd-shadow); white-space: normal; max-width: 86vw; }
+#kd-hud .kd-banner small:empty { display: none; }
+#kd-hud .kd-banner.long b { font-size: clamp(28px, 5.6vw, 70px); }
 #kd-hud .kd-banner.shake b { animation: kdShake .4s; }
 @keyframes kdShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px) rotate(-2deg); } 50% { transform: translateX(9px) rotate(2deg); } 75% { transform: translateX(-5px); } }
 
-/* 字幕（Phew!、提示） */
-#kd-hud .kd-toast { position: absolute; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 10px 20px; font-size: 18px; font-weight: 700; opacity: 0; transition: opacity .3s; max-width: 86vw; text-align: center; }
-#kd-hud .kd-toast.show { opacity: 1; }
+/* ---------- 💬 字幕（Phew!、提示） ---------- */
+#kd-hud .kd-toast { position: absolute; left: 50%; bottom: calc(160px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 10px); padding: 9px 20px; font-size: 16.5px; font-weight: 600; opacity: 0; transition: opacity .3s, transform .3s; max-width: min(620px, 86vw); text-align: center; border-radius: 999px; border-color: var(--kd-edge-hi); }
+#kd-hud .kd-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* 凍住 / 危險 / 日光 */
+/* ---------- 凍住 / 危險 ---------- */
 #kd-hud .kd-frost { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,230,255,0) 45%, rgba(170,230,255,.4) 75%, rgba(230,250,255,.85) 100%); box-shadow: inset 0 0 70px 18px rgba(200,240,255,.6); }
 #kd-hud .kd-vig { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(255,0,40,.55) 100%); }
 
-/* 提示（撳 E） */
-#kd-hud .kd-prompt { position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 9px 18px; font-size: 17px; font-weight: 700; white-space: nowrap; }
-#kd-hud .kd-prompt kbd { display: inline-block; background: #ffd54f; color: #3e2723; border-radius: 6px; padding: 0 7px; margin-right: 6px; font-family: inherit; text-shadow: none; box-shadow: 0 2px 0 #b28704; }
+/* ---------- ⌨️ 提示（撳 E） ---------- */
+#kd-hud .kd-prompt { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 18px 8px 10px; font-size: 16px; font-weight: 600; white-space: nowrap; border-radius: 999px;
+  border-color: color-mix(in srgb, var(--kd-gold) 70%, transparent); box-shadow: var(--kd-shadow), 0 0 18px rgba(255,213,79,.35); animation: kdPrompt 1.6s ease-in-out infinite; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#kd-hud .kd-prompt kbd { font-size: 15px; min-width: 26px; line-height: 24px; margin-right: 8px; border-radius: 8px; }
+@keyframes kdPrompt { 50% { box-shadow: var(--kd-shadow), 0 0 26px rgba(255,213,79,.6); } }
 
-/* 對話泡泡（跟住 NPC 個頭） */
-#kd-hud .kd-bubble { position: absolute; left: 0; top: 0; width: min(360px, 78vw); transform: translate(-50%, -100%); padding: 12px 16px 10px; background: #fffdf7; color: #2d1b3d; border-radius: 18px; border: 3px solid #2d1b3d; text-shadow: none; box-shadow: 0 8px 22px rgba(0,0,0,.4); pointer-events: auto; }
-#kd-hud .kd-bubble::after { content: ''; position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%) rotate(45deg); width: 20px; height: 20px; background: #fffdf7; border-right: 3px solid #2d1b3d; border-bottom: 3px solid #2d1b3d; }
-#kd-hud .kd-bubble .who { font-weight: 800; font-size: 14px; color: #8e24aa; margin-bottom: 3px; }
-#kd-hud .kd-bubble .txt { font-size: 17px; line-height: 1.3; min-height: 1.3em; }
-#kd-hud .kd-bubble .more { text-align: right; font-size: 12px; font-weight: 700; color: #8e24aa; margin-top: 4px; }
+/* ---------- 💬 對話泡泡（跟住 NPC 個頭）：雪白卡 + 拐杖糖頂帶 + 名牌 ---------- */
+#kd-hud .kd-bubble { position: absolute; left: 0; top: 0; width: min(380px, 80vw); transform: translate(-50%, -100%); margin-top: -16px; padding: 22px 18px 12px; border-radius: 20px; pointer-events: auto; text-shadow: none; color: #1b2847;
+  background: var(--kd-cane-top), linear-gradient(180deg, #ffffff, #eef6ff); border: 3px solid #1b2847; box-shadow: 0 5px 0 rgba(10,16,34,.45), 0 14px 30px rgba(0,0,0,.4); }
+#kd-hud .kd-bubble::after { content: ''; position: absolute; left: 50%; bottom: -13px; transform: translateX(-50%) rotate(45deg); width: 20px; height: 20px; background: #eef6ff; border-right: 3px solid #1b2847; border-bottom: 3px solid #1b2847; border-radius: 0 0 4px 0; }
+#kd-hud .kd-bubble .who { position: absolute; left: 14px; top: -15px; padding: 3px 12px 4px; border-radius: 999px; font-weight: 700; font-size: 14px; color: #fff; white-space: nowrap;
+  background: linear-gradient(180deg, #2a4378, #1b2847); border: 2px solid #fff; box-shadow: 0 3px 0 rgba(10,16,34,.4); }
+#kd-hud .kd-bubble .txt { font-size: 17px; font-weight: 500; line-height: 1.35; min-height: 1.35em; }
+#kd-hud .kd-bubble .more { display: block; width: fit-content; margin: 8px 0 0 auto; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; background: #ff3d5e; box-shadow: 0 2px 0 #b5123a; animation: kdMore 1s ease-in-out infinite; }
+@keyframes kdMore { 50% { transform: translateX(3px); } }
 
-/* 手機：USE 掣、返 Hub 掣 */
-#kd-hud .kd-use { position: absolute; right: 22px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(80,20,90,.7); color: #fff; font: 800 15px Fredoka, system-ui, sans-serif; pointer-events: auto; }
-#kd-hud .kd-home { position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); padding: 7px 14px; color: #fff; font: 700 14px Fredoka, system-ui, sans-serif; pointer-events: auto; cursor: pointer; }
+/* ---------- 📱 USE 掣、返 Hub 掣 ---------- */
+#kd-hud .kd-round, #kd-hud .kd-use { pointer-events: auto; touch-action: none; border-radius: 50%; color: #fff; font: 700 15px/1 var(--kd-font); text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  background: radial-gradient(circle at 50% 32%, rgba(255,255,255,.22), transparent 60%), linear-gradient(180deg, rgba(40,64,112,.92), rgba(14,22,44,.92)); border: 2.5px solid var(--kd-edge-hi); box-shadow: 0 4px 0 rgba(0,0,0,.4), 0 8px 18px rgba(0,0,0,.3); }
+#kd-hud .kd-round:active, #kd-hud .kd-use:active { transform: translateY(3px) scale(.96); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+#kd-hud .kd-use { position: absolute; right: 22px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 78px; height: 78px; font-size: 14px;
+  background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.35), transparent 58%), linear-gradient(180deg, #ff6b84, #c2183f); border-color: #fff; box-shadow: 0 4px 0 #7d0b27, 0 0 20px rgba(255,61,94,.5); }
+#kd-hud .kd-home { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); padding: 6px 14px; border-radius: 999px; color: var(--kd-ink); font: 600 14px var(--kd-font); pointer-events: auto; cursor: pointer; transition: transform .12s, border-color .12s; }
+#kd-hud .kd-home:hover { transform: translateY(-2px); border-color: var(--kd-edge-hi); }
 
+/* ---------- 📱 細 / 矮畫面 ---------- */
+@media (max-width: 720px), (max-height: 500px) {
+  #kd-hud .kd-top { width: min(420px, 46vw); padding: 7px 12px 6px; }
+  #kd-hud .kd-top .t { font-size: 12.5px; letter-spacing: 1px; }
+  #kd-hud .kd-top .track { margin: 7px 6px 3px; height: 10px; }
+  #kd-hud .kd-top .sub { font-size: 11px; gap: 5px; }
+  #kd-hud .kd-place { font-size: 12.5px; padding: 5px 11px 5px 9px; max-width: 27vw; }
+  #kd-hud .kd-home { font-size: 12.5px; padding: 5px 11px; }
+  #kd-hud .kd-prompt { font-size: 14px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding: 6px 14px 6px 8px; }
+  #kd-hud .kd-toast { font-size: 14px; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; }
+  #kd-hud .kd-bubble { width: min(330px, 70vw); padding: 18px 14px 9px; }
+  #kd-hud .kd-bubble .txt { font-size: 15px; }
+  #kd-hud .kd-use { width: 68px; height: 68px; right: 16px; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+}

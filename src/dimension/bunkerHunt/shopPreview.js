@@ -249,25 +249,25 @@ function buildFor(item, t0) {
 // ---------- 主體 ----------
 export function createShopPreview({ renderer, mobile = () => false } = {}) {
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xfff1e0, 0x3a2030, 2.2));
+  scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x22314f, 2.3));
   const key = new THREE.DirectionalLight(0xffffff, 2.4);
   key.position.set(3, 6, 5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffb070, 1.6);
+  const rim = new THREE.DirectionalLight(0x9fdcff, 1.9);
   rim.position.set(-4, 3, -5);
   scene.add(rim);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
-  // 轉盤：深色石台 + 發光邊（稀有度顏色）
+  // 轉盤：深藍冰石台 + 發光邊（稀有度顏色）（UI v2：同 Dimension HUD 一樣深藍）
   const stage = new THREE.Group();
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0x2b1d24, roughness: 0.55, metalness: 0.4 });
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.22, 40), plateMat);
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0x2a4170, roughness: 0.4, metalness: 0.35, emissive: 0x0b1630 });
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.74, 0.22, 40), plateMat);
   plate.position.y = -0.11;
   const rimMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.7, 0.2), toneMapped: false });
-  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.045, 6, 48), rimMat);
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.05, 6, 48), rimMat);
   rimRing.rotation.x = PI / 2;
   rimRing.position.y = 0.005;
   const discMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.7, 0.2), transparent: true, opacity: 0.18, depthWrite: false });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.7, 40).rotateX(-PI / 2), discMat);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.56, 40).rotateX(-PI / 2), discMat);
   disc.position.y = 0.012;
   stage.add(plate, rimRing, disc);
   scene.add(stage);
@@ -297,6 +297,7 @@ export function createShopPreview({ renderer, mobile = () => false } = {}) {
     img = ctx2.createImageData(W, H);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
+    aim();
   }
 
   function frame(obj) {
@@ -323,7 +324,10 @@ export function createShopPreview({ renderer, mobile = () => false } = {}) {
     const o = current?.obj;
     const h = o?.userData.h || 2.2;
     const wide = o?.userData.fit === 'wide';
-    const dist = wide ? 7.6 : Math.max(5.2, h * 2.35 + 1.2);
+    // 近啲 = 模型大啲；不過要成個轉盤（闊 ~3.6）都入到鏡（窄長畫布時橫向 fov 好細）
+    const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(0.3, camera.aspect || 1);
+    const fitW = 1.95 / tanH + 0.9;
+    const dist = Math.max(wide ? 7.2 : Math.max(4.9, h * 2.15 + 1.0), fitW);
     camera.position.set(0, wide ? 3.6 : h * 0.62 + 0.9, dist);
     camera.lookAt(0, wide ? 0.4 : h * 0.48, 0);
   }

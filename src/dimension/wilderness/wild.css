@@ -1,23 +1,22 @@
-/* 🌲 The Wilderness HUD（Issue #38 第 4 階段）：用 bunkerHunt/hunt.css 嘅 .kdh-* 樣，加多啲 */
-#kd-hud .kdw .kdw-stats { gap: 10px; }
+/* 🌲 The Wilderness HUD v2（Issue #38）：用 hunt.css 嘅 .kdh-*（血、Boss 條、彈出字、手機掣）+ 武器欄同 🧰 工具欄一個樣；主色 = 松綠 */
+#kd-hud .kdw { --kd-acc: #7dffb0; }
+#kd-hud:has(.kdw:not([hidden])) .kd-place { border-left-color: #7dffb0; }
+#kd-hud .kdw .kdw-stats .k b { color: #ff9ab0; }
+#kd-hud .kdw .kdw-stats .p b { color: #ffc4e6; }
+#kd-hud .kdw .kdw-stats .o { background: rgba(255,120,40,.18); border-color: rgba(255,160,90,.55); }
 #kd-hud .kdw .kdw-stats .o b { color: #ffb35c; }
 #kd-hud .kdw-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 
 /* 🎯 目標（左上，地方名下面） */
-#kd-hud .kdw-goal { position: absolute; left: 14px; top: calc(62px + env(safe-area-inset-top, 0px)); padding: 8px 13px; font-size: 14px; font-weight: 700; max-width: min(420px, 60vw); line-height: 1.35; }
-#kd-hud .kdw-goal b { color: #ffd36b; }
+#kd-hud .kdw-goal { position: absolute; left: 12px; top: calc(54px + env(safe-area-inset-top, 0px)); padding: 12px 14px 8px 14px; font-size: 14px; font-weight: 500; width: max-content; max-width: min(380px, 42vw); line-height: 1.35; }
+#kd-hud .kdw-goal::before { content: '🎯 GOAL'; display: block; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #7dffb0; margin-bottom: 2px; }
+#kd-hud .kdw-goal b { color: var(--kd-gold); font-weight: 700; }
 
-/* ⚔️ 武器欄（底中間） */
-#kd-hud .kdw-weapons { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
-#kd-hud .kdw-weapons button { position: relative; width: 74px; height: 70px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(14,22,40,.72); color: #fff; font: 700 11px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; backdrop-filter: blur(6px); }
-#kd-hud .kdw-weapons button .e { font-size: 28px; line-height: 1; }
-#kd-hud .kdw-weapons button small { font-size: 10px; opacity: .85; white-space: nowrap; }
-#kd-hud .kdw-weapons button kbd { position: absolute; left: 5px; top: 3px; font: 800 11px Fredoka, system-ui, sans-serif; opacity: .7; }
-#kd-hud .kdw-weapons button.on { border-color: #ffd36b; background: rgba(120,70,20,.78); box-shadow: 0 0 16px rgba(255,190,60,.7); transform: translateY(-4px); }
-#kd-hud .kdw-weapons button.locked { opacity: .45; }
+/* ⚔️ 武器欄：樣喺 hunt.css（.kdh-tools, .kdw-weapons 一齊） */
 
 /* 👑 Boss 階段 */
-#kd-hud .kdw .kdw-phase { margin-top: 3px; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ffd0d0; opacity: .85; }
+#kd-hud .kdw .kdw-phase { display: inline-block; margin-top: 5px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #ffd0d8; background: rgba(0,0,0,.3); }
+#kd-hud .kdw .kdw-phase:empty { display: none; }
 
 /* 🎬 大字卡（入場 + 召喚 + 贏） */
 #kd-hud .kdw-title { position: absolute; inset: 0; pointer-events: none; }
@@ -26,44 +25,49 @@
 #kd-hud .kdw-title .bar.bot { bottom: 0; }
 #kd-hud .kdw-title.cine .bar { height: 12vh; }
 #kd-hud .kdw-title .big, #kd-hud .kdw-title .small { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(1.4); transition: opacity .5s, transform .8s cubic-bezier(.2,.9,.3,1.2); }
-#kd-hud .kdw-title .big { top: 36%; font: 900 clamp(34px, 7vw, 78px) Fredoka, system-ui, sans-serif; letter-spacing: 3px; color: #eaf6ff; text-shadow: 0 0 22px rgba(90,200,255,.95), 0 0 50px rgba(90,160,255,.6), 0 5px 0 rgba(0,0,0,.55); }
-#kd-hud .kdw-title .small { top: calc(36% + clamp(44px, 8.5vw, 96px)); font: 800 clamp(15px, 2.4vw, 24px) Fredoka, system-ui, sans-serif; letter-spacing: 4px; color: #bfe6ff; text-transform: uppercase; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+#kd-hud .kdw-title .big { top: 36%; font: 700 clamp(34px, 7vw, 78px) var(--kd-font); letter-spacing: 3px; color: #eaf6ff; -webkit-text-stroke: 2px rgba(10,16,34,.5); paint-order: stroke fill; text-shadow: 0 0 22px rgba(90,200,255,.95), 0 0 50px rgba(90,160,255,.6), 0 5px 0 rgba(0,0,0,.55); }
+#kd-hud .kdw-title .small { top: calc(36% + clamp(44px, 8.5vw, 96px)); font: 600 clamp(14px, 2.2vw, 22px) var(--kd-font); letter-spacing: 4px; color: #bfe6ff; text-transform: uppercase; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
 #kd-hud .kdw-title.on .big, #kd-hud .kdw-title.on .small { opacity: 1; transform: scale(1); }
 #kd-hud .kdw-title.boss .big { color: #ffe0c8; text-shadow: 0 0 24px rgba(255,90,30,.95), 0 0 60px rgba(255,40,20,.6), 0 5px 0 rgba(0,0,0,.55); }
 #kd-hud .kdw-title.boss .small { color: #ffb38a; }
 #kd-hud .kdw-title.win .big { color: #fff3c4; text-shadow: 0 0 24px rgba(255,200,40,.95), 0 0 60px rgba(255,160,20,.6), 0 5px 0 rgba(0,0,0,.55); }
-#kd-hud .kdw-title .skip { position: absolute; right: 18px; bottom: calc(12vh + 12px); font: 700 13px Fredoka, system-ui, sans-serif; color: #fff; opacity: 0; transition: opacity .4s; }
-#kd-hud .kdw-title.cine .skip { opacity: .75; }
+#kd-hud .kdw-title .skip { position: absolute; right: 16px; bottom: calc(12vh + 12px); padding: 4px 12px; border-radius: 999px; background: var(--kd-glass); border: 1.5px solid var(--kd-edge); font: 600 13px var(--kd-font); color: #fff; opacity: 0; transition: opacity .4s; }
+#kd-hud .kdw-title.cine .skip { opacity: .9; }
 body.kdw-cine #kd-hud .kd-place, body.kdw-cine #kd-hud .kd-home, body.kdw-cine #kd-hud .kd-prompt, body.kdw-cine #kd-hud .kd-use { display: none !important; }
 
 /* 🏆 Boss 大獎卡 */
-#kd-hud .kdw-reward { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 88vw); padding: 18px 20px 16px; text-align: center; pointer-events: auto;
-  background: linear-gradient(160deg, rgba(80,50,10,.9), rgba(30,14,40,.92)); border: 2px solid rgba(255,210,90,.7); box-shadow: 0 0 40px rgba(255,190,60,.55); }
+#kd-hud .kdw-reward { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 88vw); max-height: 88vh; overflow: auto; padding: 18px 20px 16px; text-align: center; pointer-events: auto;
+  border: 2px solid rgba(255,213,79,.75); box-shadow: var(--kd-shadow), 0 0 44px rgba(255,190,60,.5); }
 #kd-hud .kdw-reward.pop { animation: kdwPop .55s cubic-bezier(.2,1.4,.4,1); }
 @keyframes kdwPop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
-#kd-hud .kdw-reward .h { font: 900 26px Fredoka, system-ui, sans-serif; color: #ffe066; text-shadow: 0 0 14px rgba(255,190,40,.9); }
-#kd-hud .kdw-reward .who { font-weight: 800; font-size: 14px; margin: 4px 0 10px; opacity: .85; }
-#kd-hud .kdw-reward .it { font-weight: 800; font-size: 17px; padding: 5px 8px; margin: 4px 0; border-radius: 10px; background: rgba(255,255,255,.08); }
-#kd-hud .kdw-reward .it small { font-size: 11px; opacity: .75; }
-#kd-hud .kdw-reward .ok { margin-top: 12px; padding: 9px 24px; border-radius: 14px; border: 2px solid #ffd36b; background: rgba(255,170,40,.35); color: #fff; font: 900 17px Fredoka, system-ui, sans-serif; cursor: pointer; }
+#kd-hud .kdw-reward .h { font: 700 26px var(--kd-font); color: var(--kd-gold); text-shadow: 0 0 14px rgba(255,190,40,.9), 0 3px 0 rgba(0,0,0,.4); }
+#kd-hud .kdw-reward .who { font-weight: 600; font-size: 14px; margin: 4px 0 10px; color: var(--kd-mute); }
+#kd-hud .kdw-reward .it { font-weight: 600; font-size: 16px; padding: 6px 10px; margin: 5px 0; border-radius: 12px; background: var(--kd-chip); border: 1px solid var(--kd-chip-edge); }
+#kd-hud .kdw-reward .it small { font-size: 11px; color: var(--kd-mute); }
+#kd-hud .kdw-reward .ok { margin-top: 12px; padding: 10px 28px; border-radius: 14px; border: 0; color: #3e2723; font: 700 17px var(--kd-font); cursor: pointer; text-shadow: none;
+  background: linear-gradient(180deg, #ffe58a, #ffb300); box-shadow: 0 4px 0 var(--kd-gold-deep), 0 0 20px rgba(255,190,60,.5); }
+#kd-hud .kdw-reward .ok:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--kd-gold-deep); }
 
-/* 📱 手機 */
-#kd-hud .kdw-btns { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
-#kd-hud .kdw-btns .sw { width: 62px; height: 62px; }
-#kd-hud .kdw-btns .swing { width: 88px; height: 88px; background: rgba(150,40,40,.78); }
+/* 📱 手機掣 */
+#kd-hud .kdw-btns { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+#kd-hud .kdw-btns .sw { width: 60px; height: 60px; font-size: 22px; }
+#kd-hud .kdw-btns .swing { width: 86px; height: 86px; }
 #kd-hud .kdh-pop.alert { color: #ff5252; font-size: 30px; }
-@media (max-width: 640px) {
-  #kd-hud .kdw-weapons button { width: 58px; height: 56px; }
-  #kd-hud .kdw-weapons button .e { font-size: 22px; }
-  #kd-hud .kdw-weapons button small { display: none; }
-  #kd-hud .kdw-goal { font-size: 12px; top: calc(104px + env(safe-area-inset-top, 0px)); }
-  #kd-hud .kdw .kdh-hp { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-}
-/* 窄 / 矮畫面：武器欄搬去右下角（唔好壓住左下嘅血條） */
+
+/* 窄 / 矮畫面：武器欄搬去右下角（唔好壓住左下嘅血條）；目標細啲 */
 @media (max-width: 900px), (max-height: 520px) {
-  #kd-hud .kdw-weapons { left: auto; right: 12px; transform: none; gap: 6px; }
-  #kd-hud .kdw-weapons button { width: 56px; height: 52px; }
+  #kd-hud .kdw-weapons { left: auto; right: 10px; transform: none; }
+  #kd-hud .kdw-weapons button { width: 54px; height: 50px; }
   #kd-hud .kdw-weapons button .e { font-size: 21px; }
   #kd-hud .kdw-weapons button small { display: none; }
-  #kd-hud .kdw-weapons button.on { transform: translateY(-3px); }
+  #kd-hud .kdw-btns { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); right: 12px; }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  #kd-hud .kdw-goal { font-size: 12px; padding: 9px 10px 6px; top: calc(46px + env(safe-area-inset-top, 0px)); left: 10px; max-width: 34vw; }
+  #kd-hud .kdw-goal::before { font-size: 9.5px; }
+  #kd-hud .kdw-btns .sw { width: 50px; height: 50px; font-size: 19px; }
+  #kd-hud .kdw-btns .swing { width: 72px; height: 72px; }
+  #kd-hud .kdw-reward { padding: 12px 14px 12px; }
+  #kd-hud .kdw-reward .h { font-size: 21px; }
+  #kd-hud .kdw-reward .it { font-size: 14px; padding: 4px 8px; margin: 3px 0; }
 }

@@ -7,18 +7,63 @@
 // 第 4 階段：🌲 Wilderness 閘開咗（兩扇木門行近自己打開；dimension.js 行入去 → wilderness/wilderness.js）
 // 第 3a 階段：💥 Gunner 短片 + 🚂 Holly Train 上車去 Bunker Grounds（dimension.js + bunkerHunt/），月台停住嘅火車喺 bunkerHunt/hunt.js 起
 // 樣：方塊雪屋（窗有暖光）、街燈、結冰噴水池廣場、松樹、圍欄、結冰嘅海 + 木碼頭、紅紫 Krampus 天空（kit.js krampusSky）
+// 2026-12-10 v2（Issue #38 12:08「MAKE THE DESTINATIONS TO THE PARTS CLOSER THAT WAY THE PLAYER SEES IT AND PLAYS IT」）：
+//   成條村縮細（z -346 → -420），4 個玩嘅地方由村口／傳送門一望就見：左 🌊 Rud 碼頭、右 💥 Gunner、右後 🚂 月台、正前 🌲 閘。
+//   每個地方有 ✨ 發光光柱（beacons，好遠都見到）+ 頭頂大字牌；廣場中間 🧭 大路牌（箭咀指住 4 個地方）。噴水池矮咗（唔擋住個閘）。
 //
 // const v = buildVillage(scene)
 //   v.boxes（撞牆）、v.npcs（[{ id, name, x, z, head: Vector3, lines, look(px, pz) }]）
-//   v.spots → 撳 E 嘅地方（[{ x, z, r, prompt, id }]）、v.portal = { x, z, rotY, mat }、v.ward（村口結界）
+//   v.spots → 撳 E 嘅地方（[{ x, z, r, prompt, id }]）、v.portal = { x, z, rotY, mat }、v.ward（村口結界）、v.beacons（✨ 光柱）
 //   v.update(dt, time, playerPos)
 
 import * as THREE from 'three';
 import { createBuilder, plainSign, vortexMaterial, rng } from './kit.js';
-import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB, DIVE_SPOT } from './shape.js';
+import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB, DIVE_SPOT, DIVE_HOLE, FORGE_PLOT } from './shape.js';
 import { buildRud } from './dive/rud.js'; // 🤿 第 2 階段：新 Rud（會郁）
 
 const PI = Math.PI;
+// 🪧 清晰大字牌（1024 闊 canvas；kit.js plainSign 得 512，遠睇會矇）：漸變底 + 發光邊 + 字有影
+function hiSign(w, h, title, sub, { bg = '#0c2238', border = '#7fdcff', glow = 1.5 } = {}) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = Math.round((1024 * h) / w);
+  const g = c.getContext('2d');
+  const W = c.width;
+  const H = c.height;
+  const pad = H * 0.07;
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, bg);
+  grad.addColorStop(1, '#05080f');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.roundRect(pad, pad, W - pad * 2, H - pad * 2, H * 0.22);
+  g.fill();
+  g.lineWidth = H * 0.06;
+  g.strokeStyle = border;
+  g.shadowColor = border;
+  g.shadowBlur = H * 0.12;
+  g.stroke();
+  g.shadowBlur = 0;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const font = 'Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif';
+  g.shadowColor = 'rgba(0,0,0,.7)';
+  g.shadowOffsetY = H * 0.03;
+  g.fillStyle = '#ffffff';
+  g.font = `700 ${H * (sub ? 0.36 : 0.5)}px ${font}`;
+  g.fillText(title, W / 2, sub ? H * 0.4 : H / 2, W * 0.88);
+  if (sub) {
+    g.fillStyle = border;
+    g.font = `600 ${H * 0.21}px ${font}`;
+    g.fillText(sub, W / 2, H * 0.72, W * 0.86);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, transparent: true }));
+  m.material.color.setScalar(glow);
+  return m;
+}
 const WARM = [2.6, 1.55, 0.55]; // 窗／燈暖光（> 1 = bloom）
 const COLD = [0.4, 1.6, 2.6];
 const RED = [2.4, 0.25, 0.35];
@@ -44,7 +89,8 @@ export function buildVillage(scene) {
   B.geo('cobble', new THREE.CylinderGeometry(VILLAGE.square.r, VILLAGE.square.r, 0.03, 40), VILLAGE.square.x, 0.015, VILLAGE.square.z, 0xffffff);
   // 去碼頭嘅路 + 去 Gunner／車站
   B.box('cobble', PIER.x1 - 1, -3, 0, 0.02, PIER.z - 1.5, PIER.z + 1.5, 0xe0e0ea);
-  B.box('cobble', 3, 22, 0, 0.02, -453, -450, 0xe0e0ea);
+  B.box('cobble', 3, STATION.x - 11, 0, 0.02, STATION.z - 1.5, STATION.z + 1.5, 0xe0e0ea);
+  B.box('cobble', 3, GUNNER.x + 1, 0, 0.02, GUNNER.z - 1.5, GUNNER.z + 1.5, 0xe0e0ea);
 
   // 兩邊雪坡（Lab 出口外面條路，兩邊有雪堆 + 松樹）
   for (let z = LAB.zExit - 4; z > GZ + 2; z -= 3.5) {
@@ -78,10 +124,11 @@ export function buildVillage(scene) {
   };
   // 村外圍一圈松樹（密）
   for (let z = GZ - 2; z > VILLAGE.z1 - 6; z -= 4.5) {
+    if (Math.abs(z - (STATION.z - 5)) < 5) continue; // 路軌
     pine(VILLAGE.x1 + 2 + r() * 4, z + r() * 2, 1 + r() * 0.5);
     pine(VILLAGE.x1 + 8 + r() * 5, z + r() * 2, 1.2 + r() * 0.6);
   }
-  for (let x = VILLAGE.x0 + 22; x < VILLAGE.x1 + 10; x += 4.5) {
+  for (let x = VILLAGE.shoreX + 3; x < VILLAGE.x1 + 10; x += 4.5) {
     if (Math.abs(x) < 7) continue;
     pine(x + r() * 2, VILLAGE.z1 - 2 - r() * 3, 1 + r() * 0.6);
     pine(x + r() * 2, VILLAGE.z1 - 9 - r() * 4, 1.3 + r() * 0.6);
@@ -90,11 +137,11 @@ export function buildVillage(scene) {
   for (let i = 0; i < 40; i++) pine(r.range(-24, 24), r.range(WILDERNESS.z - 4, WILDERNESS.z - 40), 1.1 + r() * 0.9);
   // Lab 出口外兩邊
   for (let z = LAB.zExit - 6; z > GZ + 3; z -= 6) for (const s of [-1, 1]) pine(s * (12 + r() * 10), z + r() * 3, 1 + r() * 0.7);
-  for (let i = 0; i < 26; i++) pine(r.range(-60, -16), r.range(LAB.zExit - 4, GZ + 2), 1 + r() * 0.8);
+  for (let i = 0; i < 14; i++) pine(r.range(VILLAGE.shoreX + 2, -16), r.range(LAB.zExit - 4, GZ + 2), 1 + r() * 0.8);
   for (let i = 0; i < 26; i++) pine(r.range(16, 60), r.range(LAB.zExit - 4, GZ + 2), 1 + r() * 0.8);
   // 村入面幾棵
-  for (const [x, z] of [[-30, -360], [33, -362], [-48, -378], [47, -400], [-26, -470], [26, -472], [44, -430], [-6, -440], [9, -458]]) pine(x, z, 1 + r() * 0.4);
-  pine(-12, -427, 1.6, true); // 🎄 廣場大聖誕樹（有燈）
+  for (const [x, z] of [[-18, -352], [30, -352], [44, -366], [46, -394], [-18, -414], [12, -416], [40, -412], [-6, -412]]) pine(x, z, 1 + r() * 0.4);
+  pine(-13, -406, 1.6, true); // 🎄 大聖誕樹（有燈）
 
   // ================= 🏮 村口拱門 + 結界 + 圍欄 =================
   const fence = (x0, z0, x1, z1) => {
@@ -112,7 +159,7 @@ export function buildVillage(scene) {
     for (const y of [0.55, 1.15]) B.geo('wood', new THREE.BoxGeometry(0.1, 0.16, len), ax, y, az, 0x8e6a4c, { ry: ang });
     B.solid({ x0: Math.min(x0, x1) - 0.2, x1: Math.max(x0, x1) + 0.2, y0: 0, y1: 2.2, z0: Math.min(z0, z1) - 0.2, z1: Math.max(z0, z1) + 0.2 });
   };
-  fence(-62, GZ, -5, GZ);
+  fence(VILLAGE.shoreX - 1, GZ, -5, GZ);
   fence(5, GZ, 62, GZ);
   // 拱門（石柱 + 木樑 + 燈籠）
   for (const s of [-1, 1]) {
@@ -232,39 +279,32 @@ export function buildVillage(scene) {
       group.add(m);
     }
   };
-  house(-16, -366, 8, 8, 'x+', { wall: 0xf3e2cf });
-  house(-17, -386, 8, 9, 'x+', { wall: 0xe5d4f0 });
-  house(15.5, -366, 8, 8, 'x-', { wall: 0xd7e9f7 });
-  house(GUNNER_HOUSE.x, GUNNER_HOUSE.z, 9, 10, 'x-', { wall: 0x9aa4ad, metal: true, h: 4.6, sign: { text: "💥 GUNNER'S PLACE", w: 4.4 } });
-  house(16, -425, 8, 8, 'x-', { wall: 0xf7d9d0 });
-  house(-30, -440, 9, 8, 'x+', { wall: 0xe9e2c8 });
-  house(-17, -454, 8, 8, 'x+', { wall: 0xd2ecd8 });
-  house(14, -444, 7, 7, 'x-', { wall: 0xf0e0f0 });
-  house(-32, -392, 6, 6, 'z+', { wall: 0xcfe7ff, sign: { text: "🌊 RUD'S DIVE SHOP", w: 4.2 } });
+  const GH = GUNNER_HOUSE;
+  house(16, -354, 7, 7, 'x-', { wall: 0xd7e9f7 });
+  house(GH.x, GH.z, 9, 10, 'x-', { wall: 0x9aa4ad, metal: true, h: 4.6, sign: { text: "💥 GUNNER'S PLACE", w: 4.4 } });
+  house(16, -411, 7, 7, 'x-', { wall: 0xf0e0f0 });
+  house(-15, -399, 8, 8, 'x+', { wall: 0xe5d4f0 });
+  house(-14, -383, 6, 6, 'z+', { wall: 0xcfe7ff, sign: { text: "🌊 RUD'S DIVE SHOP", w: 4.2 } });
   // Gunner 屋門口：沙包 + 木箱 + 雪橇
-  for (let i = 0; i < 4; i++) B.box('paint', 18.2 - i * 0.05, 19.2, 0, 0.42 + i * 0.0, -381 + i * 0.9, -380.2 + i * 0.9, 0x8e7a55);
-  B.box('wood', 18, 19.2, 0, 1.1, -393.5, -392.3, 0x9b7247, { col: true });
-  B.box('wood', 18.1, 19.1, 1.1, 1.9, -393.3, -392.5, 0x8a6440, { col: true });
-  B.box('hazard', 18.0, 19.2, 0.5, 0.7, -393.55, -392.25, 0xffffff);
+  for (let i = 0; i < 4; i++) B.box('paint', GH.x - 5.8 - i * 0.05, GH.x - 4.8, 0, 0.42, GH.z + 3 + i * 0.9, GH.z + 3.8 + i * 0.9, 0x8e7a55);
+  B.box('wood', GH.x - 6, GH.x - 4.8, 0, 1.1, GH.z - 9.5, GH.z - 8.3, 0x9b7247, { col: true });
+  B.box('wood', GH.x - 5.9, GH.x - 4.9, 1.1, 1.9, GH.z - 9.3, GH.z - 8.5, 0x8a6440, { col: true });
+  B.box('hazard', GH.x - 6, GH.x - 4.8, 0.5, 0.7, GH.z - 9.55, GH.z - 8.25, 0xffffff);
+  // 🔨 留俾之後嘅 Forger：雪堆
+  B.geo('snow', new THREE.SphereGeometry(2.2, 8, 6), FORGE_PLOT.x, -0.6, FORGE_PLOT.z, 0xf4f8ff, { sy: 0.55 });
 
   // ================= ⛲ 廣場：結冰噴水池 =================
   const S = VILLAGE.square;
   B.geo('cobble', new THREE.CylinderGeometry(4.2, 4.4, 0.8, 20), S.x, 0.4, S.z, 0xc0c0d0);
   B.geo('ice', new THREE.CylinderGeometry(3.7, 3.7, 0.12, 20), S.x, 0.8, S.z, 0x9fe0ff);
-  B.geo('cobble', new THREE.CylinderGeometry(0.7, 0.9, 2.4, 10), S.x, 1.6, S.z, 0xc0c0d0);
-  B.geo('cobble', new THREE.CylinderGeometry(2.0, 2.0, 0.4, 16), S.x, 2.8, S.z, 0xc0c0d0);
-  B.geo('ice', new THREE.CylinderGeometry(1.8, 1.8, 0.1, 16), S.x, 3.02, S.z, 0xa8e6ff);
-  // 噴到一半結咗冰：一條條冰柱向上 + 冰花
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2;
-    B.geo('ice', new THREE.ConeGeometry(0.18, 1.8, 5), S.x + Math.cos(a) * 1.0, 3.9, S.z + Math.sin(a) * 1.0, 0xc8f2ff, { rz: Math.cos(a) * 0.5, rx: -Math.sin(a) * 0.5 });
-    B.geo('ice', new THREE.ConeGeometry(0.12, 1.6, 5), S.x + Math.cos(a) * 2.9, 1.6, S.z + Math.sin(a) * 2.9, 0xc8f2ff, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 });
+  // 噴到一半結咗冰：一圈矮冰柱 + 冰花（v2：矮咗，唔擋住後面嘅 Wilderness 閘；中間係 🧭 大路牌）
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * PI * 2;
+    B.geo('ice', new THREE.ConeGeometry(0.14, 1.3, 5), S.x + Math.cos(a) * 2.9, 1.3, S.z + Math.sin(a) * 2.9, 0xc8f2ff, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 });
   }
-  B.geo('ice', new THREE.ConeGeometry(0.4, 3.2, 6), S.x, 4.6, S.z, 0xd8f6ff);
-  B.geo('glow', new THREE.OctahedronGeometry(0.55, 0), S.x, 6.4, S.z, COLD);
   B.solid({ x0: S.x - 4.2, x1: S.x + 4.2, y0: 0, y1: 3, z0: S.z - 4.2, z1: S.z + 4.2 });
   // 廣場長櫈
-  for (const [x, z, ry] of [[-8.5, -398, PI / 2], [8.5, -398, -PI / 2], [-8.5, -412, PI / 2], [8.5, -412, -PI / 2]]) {
+  for (const [x, z, ry] of [[-6.5, S.z + 5, PI / 2], [6.5, S.z + 5, -PI / 2], [-6.5, S.z - 5, PI / 2], [6.5, S.z - 5, -PI / 2]]) {
     B.geo('wood', new THREE.BoxGeometry(2.6, 0.15, 0.8), x, 0.6, z, 0x8e6a4c, { ry });
     B.geo('wood', new THREE.BoxGeometry(2.6, 0.6, 0.12), x + Math.sin(ry) * -0.4, 1.0, z + Math.cos(ry) * -0.4, 0x8e6a4c, { ry });
     B.geo('snow', new THREE.BoxGeometry(2.6, 0.08, 0.8), x, 0.7, z, 0xffffff, { ry });
@@ -295,6 +335,7 @@ export function buildVillage(scene) {
     const x = r.range(-200, SX - 4);
     const z = r.range(-495, LAB.zExit - 10);
     if (Math.abs(z - PIER.z) < 4 && x > PIER.x0 - 3) continue;
+    if (Math.hypot(x - DIVE_HOLE.x, z - DIVE_HOLE.z) < 5) continue;
     const s = 1.5 + r() * 6;
     B.box('ice', x - s, x + s * (0.6 + r()), -0.38, -0.2 + r() * 0.15, z - s * (0.5 + r()), z + s, 0xcfeeff);
   }
@@ -325,8 +366,8 @@ export function buildVillage(scene) {
   B.box('dark', PIER.x0 + 0.2, PIER.x0 + 0.4, PD, PD + 2.4, PIER.z - PIER.hw + 0.1, PIER.z - PIER.hw + 0.3, 0x2b2630);
   B.box('glow', PIER.x0 + 0.08, PIER.x0 + 0.52, PD + 2.4, PD + 2.9, PIER.z - PIER.hw - 0.02, PIER.z - PIER.hw + 0.42, WARM);
   // 冰面上嘅潛水洞（之後 Rud 帶你落去）
-  B.geo('glow', new THREE.CircleGeometry(2.4, 18), PIER.x0 - 4, -0.3, PIER.z, [0.1, 0.9, 1.6], { rx: -PI / 2 });
-  B.geo('ice', new THREE.TorusGeometry(2.5, 0.35, 5, 18), PIER.x0 - 4, -0.28, PIER.z, 0xe0f6ff, { rx: -PI / 2 });
+  B.geo('glow', new THREE.CircleGeometry(2.4, 18), DIVE_HOLE.x, -0.3, DIVE_HOLE.z, [0.1, 0.9, 1.6], { rx: -PI / 2 });
+  B.geo('ice', new THREE.TorusGeometry(2.5, 0.35, 5, 18), DIVE_HOLE.x, -0.28, DIVE_HOLE.z, 0xe0f6ff, { rx: -PI / 2 });
   // 海邊隱形牆（碼頭嗰度開個口）
   B.solid({ x0: SX - 3, x1: SX - 1.2, y0: 0, y1: 3, z0: -500, z1: PIER.z - PIER.hw });
   B.solid({ x0: SX - 3, x1: SX - 1.2, y0: 0, y1: 3, z0: PIER.z + PIER.hw, z1: LAB.zExit });
@@ -337,8 +378,9 @@ export function buildVillage(scene) {
   B.solid({ x0: ST.x - 11, x1: ST.x + 11, y0: 0, y1: 0.5, z0: ST.z - 2.6, z1: ST.z + 2.6 });
   B.box('hazard', ST.x - 11, ST.x + 11, 0.5, 0.52, ST.z - 2.6, ST.z - 2.1, 0xffffff);
   // 路軌（沿 x）
-  for (const dz of [-4.3, -5.9]) B.box('dark', 0, 70, 0, 0.18, ST.z + dz - 0.07, ST.z + dz + 0.07, 0x5d6672);
-  for (let x = 1; x < 70; x += 1.2) B.box('wood', x - 0.2, x + 0.2, 0, 0.1, ST.z - 6.6, ST.z - 3.6, 0x5e4330);
+  for (const dz of [-4.3, -5.9]) B.box('dark', ST.x - 18, 60, 0, 0.18, ST.z + dz - 0.07, ST.z + dz + 0.07, 0x5d6672);
+  for (let x = ST.x - 17.5; x < 60; x += 1.2) B.box('wood', x - 0.2, x + 0.2, 0, 0.1, ST.z - 6.6, ST.z - 3.6, 0x5e4330);
+  B.box('hazard', ST.x - 18.6, ST.x - 18.2, 0, 1.2, ST.z - 6.8, ST.z - 3.4, 0xffffff, { col: true }); // 路軌頭嘅路障
   // 有蓋月台
   for (const x of [ST.x - 8, ST.x, ST.x + 8]) B.box('dark', x - 0.15, x + 0.15, 0.5, 4.2, ST.z + 1.6, ST.z + 1.9, 0x8b1e2e);
   B.box('roof', ST.x - 10, ST.x + 10, 4.2, 4.5, ST.z - 1.8, ST.z + 2.6, 0xffffff);
@@ -353,6 +395,7 @@ export function buildVillage(scene) {
   group.add(stSign2);
   // 路軌盡頭嘅路障
   B.box('hazard', 58, 58.4, 0, 1.2, ST.z - 6.8, ST.z - 3.4, 0xffffff, { col: true });
+  B.solid({ x0: ST.x - 19, x1: 60, y0: 0, y1: 3, z0: ST.z - 7.2, z1: ST.z - 6.8 }); // 路軌後面（唔好行去火車後面）
 
   // ================= 🌲 The Wilderness 閘（第 4 階段開咗：行近兩扇木門自己打開，行入去 = 入場動畫）=================
   const WZ = WILDERNESS.z;
@@ -381,7 +424,7 @@ export function buildVillage(scene) {
   const wSign = plainSign(5.8, 1.3, ['🌲 THE WILDERNESS', '🧔 Mr Survivo is waiting...'], { bg: '#0e2416', border: '#8dff9f', color: '#e3ffe8' });
   wSign.position.set(0, 4.95, WZ + 0.35);
   group.add(wSign);
-  fence(-62, WZ, -4.4, WZ);
+  fence(VILLAGE.shoreX - 1, WZ, -4.4, WZ);
   fence(4.4, WZ, 62, WZ);
 
   // 村邊界（隱形牆）
@@ -422,8 +465,84 @@ export function buildVillage(scene) {
     B.solid({ x0: wx - 0.6, x1: wx + 0.6, y0: 0, y1: 6, z0: wz - 0.7, z1: wz + 0.7 });
   }
 
+  // ================= 🧭 廣場大路牌（箭咀指住 4 個玩嘅地方）=================
+  // 每塊牌 = 兩面（前後都睇到）+ 尖頭（3D 箭咀），由柱向目的地伸出去
+  const post = { x: S.x, z: S.z };
+  B.box('wood', post.x - 0.22, post.x + 0.22, 0.8, 7.4, post.z - 0.22, post.z + 0.22, 0x6b4a33, { col: true });
+  B.geo('snow', new THREE.ConeGeometry(0.42, 0.5, 4), post.x, 7.65, post.z, 0xffffff, { ry: PI / 4 });
+  B.geo('glow', new THREE.OctahedronGeometry(0.42, 0), post.x, 8.3, post.z, [3, 2.4, 0.6]);
+  const DESTS = [
+    { id: 'rud', x: RUD.x, z: RUD.z, text: '🌊 DIVE', sub: 'Rud • ocean pets', bg: '#08283a', border: '#6fe3ff', col: [0.3, 1.9, 2.6], y: 6.3 },
+    { id: 'gunner', x: GUNNER.x, z: GUNNER.z, text: '💥 BUNKERS', sub: 'Gunner • hunt', bg: '#3a1a06', border: '#ffb04d', col: [2.6, 1.3, 0.3], y: 5.4 },
+    { id: 'train', x: STATION.x - 12.5, z: STATION.z, text: '🚂 TRAIN', sub: 'Holly Train', bg: '#3a0d14', border: '#ff6b81', col: [2.6, 0.5, 0.6], y: 4.5 },
+    { id: 'wild', x: WILDERNESS.x, z: WILDERNESS.z, text: '🌲 WILDERNESS', sub: 'Bosses • ore', bg: '#0b2a16', border: '#7dff9a', col: [0.5, 2.6, 0.8], y: 3.6 },
+  ];
+  for (const D of DESTS) {
+    const a = Math.atan2(D.x - post.x, D.z - post.z); // 方向（0 = +z）
+    const dx = Math.sin(a);
+    const dz = Math.cos(a);
+    const L = 3.0;
+    const cx = post.x + dx * (L / 2 + 0.25);
+    const cz = post.z + dz * (L / 2 + 0.25);
+    // 牌嘅面向：同箭咀方向垂直（ry = a - 90°）
+    const ry = a - PI / 2;
+    const sign = hiSign(L, 0.78, D.text, D.sub, { bg: D.bg, border: D.border, glow: 1.4 });
+    const nx = Math.sin(ry) * 0.045; // 牌面法線（前面 +、後面 −，貼住木板兩邊）
+    const nz = Math.cos(ry) * 0.045;
+    sign.position.set(cx + nx, D.y, cz + nz);
+    sign.rotation.y = ry;
+    group.add(sign);
+    const back = sign.clone();
+    back.rotation.y = ry + PI;
+    back.position.set(cx - nx, D.y, cz - nz);
+    group.add(back);
+    // 木板 + 尖頭
+    B.geo('wood', new THREE.BoxGeometry(L, 0.82, 0.06), cx, D.y, cz, 0x5a3d28, { ry });
+    const tip = new THREE.CylinderGeometry(0, 0.48, 0.06, 3);
+    B.geo('glow', tip, post.x + dx * (L + 0.55), D.y, post.z + dz * (L + 0.55), D.col, { rx: PI / 2, ry: a, rz: 0 });
+  }
+
   // ================= 合併 =================
   B.build(group);
+
+  // ================= ✨ 發光光柱 + 大字牌（好遠都見到每個地方）=================
+  const beamMat = (col) => new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uCol: { value: new THREE.Vector3(...col) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uCol; varying vec2 vUv;
+      void main(){
+        float up = vUv.y;
+        float fade = (1.0 - up) * (1.0 - up);
+        float band = 0.65 + 0.35 * sin(up * 40.0 - uTime * 3.0);
+        float edge = 0.55 + 0.45 * sin(vUv.x * 6.2832 * 3.0 + uTime * 0.7);
+        gl_FragColor = vec4(uCol * band, (0.07 + 0.2 * fade) * edge * smoothstep(0.0, 0.03, up));
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
+  const BEACON_AT = {
+    rud: { x: RUD.x - 1.8, z: RUD.z, h: 6.0, title: '🌊 DIVE WITH RUD', sub: 'Catch Christmas ocean pets!' },
+    gunner: { x: GUNNER.x + 1.6, z: GUNNER.z, h: 5.2, title: '💥 BUNKER HUNT', sub: 'Talk to Gunner' },
+    train: { x: STATION.x - 12.5, z: STATION.z, h: 5.4, title: '🚂 HOLLY TRAIN', sub: 'Ride to the Bunker Grounds' },
+    wild: { x: WILDERNESS.x, z: WILDERNESS.z + 1.2, h: 6.4, title: '🌲 THE WILDERNESS', sub: 'Monsters • ore • BOSSES' },
+  };
+  const beacons = DESTS.map((D) => {
+    const at = BEACON_AT[D.id];
+    const mat = beamMat(D.col);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 46, 16, 1, true), mat);
+    beam.position.set(at.x, 23, at.z);
+    beam.renderOrder = 3;
+    group.add(beam);
+    // 地上光圈
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(...D.col), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    ring.rotation.x = -PI / 2;
+    ring.position.set(at.x, 0.06, at.z);
+    group.add(ring);
+    // 大字牌（永遠面向你，浮喺地方上面）
+    const label = hiSign(5.2, 1.3, at.title, at.sub, { bg: D.bg, border: D.border, glow: 1.5 });
+    label.position.set(at.x, at.h, at.z);
+    group.add(label);
+    return { id: D.id, x: at.x, z: at.z, h: at.h, beam, ring, label, mat };
+  });
 
   // ================= 🧍 NPC =================
   const npcs = [];
@@ -448,13 +567,7 @@ export function buildVillage(scene) {
       "When the time comes, I'll need a brave Ranger like you to help me find it. (Coming soon!)",
     ],
   });
-  // NPC 頭頂嘅牌
-  for (const [n, text, color] of [[npcs[0], "🤿 Rud's Dive Shop", '#7fdcff'], [npcs[1], '💥 Bunker Hunt', '#ffb35c']]) {
-    const s = plainSign(3.6, 0.7, [text], { bg: '#10141f', border: color, glow: 1.4 });
-    s.position.set(n.x, n.tagY || 3.35, n.z);
-    group.add(s);
-    n.tag = s;
-  }
+  // NPC 頭頂嘅牌：v2 由 ✨ 光柱大字牌（beacons）代替
 
   const spots = [
     { id: 'dive', x: DIVE_SPOT.x, z: DIVE_SPOT.z, r: 2.6, prompt: '🤿 Dive into the ice hole!', name: '🤿 Dive Hole', lines: [] }, // dimension.js 自己處理
@@ -465,7 +578,7 @@ export function buildVillage(scene) {
   // ================= 每格 =================
   const tmp = new THREE.Vector3();
   const V = {
-    group, boxes: B.boxes, npcs, spots, ward, wardMat,
+    group, boxes: B.boxes, npcs, spots, ward, wardMat, beacons,
     portal: { x: RP.x, z: RP.z, rotY: RP.rotY, mat: portalMat, group: pg },
     // 傳送門本地座標（門面 +z；|lx| < 1.7 + |lz| < 0.8 = 行咗入去）
     portalLocal(x, z) {
@@ -477,6 +590,15 @@ export function buildVillage(scene) {
     },
     update(dt, time, pos, camPos = pos) {
       portalMat.uniforms.uTime.value = time;
+      // ✨ 光柱 + 大字牌（牌面向鏡頭、浮吓浮吓；行得好近就淡少少，唔好遮住 NPC）
+      for (const b of beacons) {
+        b.mat.uniforms.uTime.value = time;
+        b.label.position.y = b.h + Math.sin(time * 1.5 + b.x) * 0.12;
+        if (camPos) b.label.rotation.y = Math.atan2(camPos.x - b.x, camPos.z - b.z);
+        const d = pos ? Math.hypot(pos.x - b.x, pos.z - b.z) : 99;
+        b.ring.scale.setScalar(1 + 0.12 * Math.sin(time * 2.4 + b.z));
+        b.label.visible = d > 5.5; // 企喺 NPC 前面傾偈就收埋（唔好遮住佢個頭）
+      }
       // 🌲 Wilderness 木門：行近就打開
       const want = pos && Math.abs(pos.x) < 9 && Math.abs(pos.z - WZ) < 9 ? 1 : 0;
       gateOpen += (want - gateOpen) * Math.min(1, dt * 3);

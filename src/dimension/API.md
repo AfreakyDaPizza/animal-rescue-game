@@ -86,7 +86,7 @@ v.boxes, v.npcs（id, name, x, z, lines）, v.spots（火車站、Wilderness 閘
 | 檔 | 做咩 |
 |---|---|
 | `dive/ocean.js` | 3D 海：`KEYS` 表（z → 海底／天花／半闊，smoothstep）→ `floorY(x,z)`、`ceilY(x,z)`（兩邊升起做牆）；`ZONE_Z`（6 個地帶 z 範圍）、`ZONE_START`（🪢 Rud 條繩起點）、`zoneIdAt(z)`、`BOUNDS`。每個地帶一個 Group（`o.cull(camZ, far)` 開關）+ 自己嘅 Builder 合併 + 海草 InstancedMesh。靜態撞牆 `o.solids`（box／sph／cyl，10 米 z 格仔；`pushOut(v, r)`、`hits(x,y,z,r)`）。地帶美術：🫧 拐杖糖珊瑚 + 冰柱；🍬 粉紅珊瑚、聖誕樹、薑餅屋、2 道有窿糖果閘（`wallWithHoles`）；🌿 海草牆迷宮（DFS 生成，`o.maze.path` 正路有 🏮、死路有 🎁）；⚓ 3 隻沉船（船艙有 🎁）+ 冰刀輪閘（`o.wreckGate`）；❄️ 窄深坑 + 冰隧道牆（`o.tunnel`）；🌑 發光菇、巨型冰柱、盡頭石牆 🔴 裂縫 → 🛷 秘密洞（`o.cave`、`o.key`）。另外：水底天（跟鏡頭）、光柱、魚群、🎁、🍭、🫧 氣泡泉 `o.vents`、泡泡 + 海雪 + 呼吸泡（1 個 Points） |
-| `dive/obstacles.js` | 💥 障礙物（parkour）：🌟 金環（`RINGS` + 迷宮正路）、🧊 浮冰（郁嘅撞牆箱）、🌊 水流（力 + 流線 InstancedMesh）、⛲ 氣泡噴泉（一陣陣射上去）、⚡ 電水母（4 個場）、🎄 聖誕波炸彈（掂到 = 啵，9 秒後再出）、⚓ 搖錨（Shipwreck）、⚙️ 冰刀輪（閘 + 裂縫前面 + Abyss）、🧊 跌冰柱（Trench）、🧊 崩隧道（入咗就由入口崩到出口，`DIVE_TUNNEL_SPEED`；崩咗嘅段係撞牆箱，4 秒後融返）、🪨 地震落石（`quake(sec)`）。`update(dt, time, p, rad)` → `{ hit, force, launch, rings, events }` |
+| `dive/obstacles.js` | 🗑️ 2026-12-10 刪咗（Issue #38 12:04「first dont add obstacles」：海底冇障礙物、冇 Dash） |
 | `dive/diver.js` | 3D 潛水員（第三身睇住）：`setGear({ suit, tank, fins, net, light })` 每級換樣（頭盔 6 款、氧氣樽 5 款、蛙鞋 5 款、網圈色 + 大細、燈 5 款）、游水／Dash／捉／受傷閃紅動畫 |
 | `dive/dive.js` | 3D 游水（滑鼠／手機拖 = 望；WASD／搖桿 = 向住望嘅方向游；Space／⬆ 上；Shift／C／⬇ 落；Q／💨 = Dash，衝緊唔會中）、第三身鏡頭 `camera(view, dt)`（撞牆會拉近）、air（Suit + Tank）、撞到 = 彈開 + 冇 `DIVE_HIT_AIR` 秒 air（Tank armor 減少）、新地帶大字卡 + 記低 `zones`、野生寵物（3D，pool 重用）、🥅 捉寵物小遊戲（瞄準：望住 + 網嘅距離）、🎁／🍭／🌟、🗝️ 鑰匙 → 🪨 逃走倒數（`DIVE_ESCAPE_TIME`）、HUD（目標圈、Dash 圈、冇 air 箭咀、受傷紅邊、逃走倒數）、`diveSave()`、`diveBoost()`、`suitOf/tankOf/finsOf/netOf/lightOf/gearOf` |
 | `dive/diveShop.js` | Dive Shop：5 個分頁（Suits／Tanks／Fins／Nets／Lights，順序買）+ 右邊 3D 轉盤試着（`bunkerHunt/shopPreview.js`，item 有 `build()` 就用自己嘅模型）+ 🪢 起點揀地帶 + 統計 + 🗝️ |
@@ -228,6 +228,8 @@ wild.enter()、wild.goNow()（冇動畫）、wild.update(dt, time, input, presse
 - 地方（`shape.js`）：`WILD`（x −6000, z −3000；本地 (0,0) = 召喚圈）、`WILD_ENTRY`、`WILD_GATE`、`WILD_SURVIVO`、`WILD_BACK`。
 - 燈：唔加新燈。`fountainLight` = 祭壇火（橙）、`portalLight` = 營火、`playerLight` = Boss 自己顏色光；`stop()` 還原。天空：自己一個（Krampus 天空收埋）。
 - 武器：🪏 = `state.krampusDim.shovel`（Gunner 送 / Mr Survivo 後備）、🏏 = `bat`、🔨 = `state.gears` 有 `plasmaHammer`（Gunner's Shop 買）。
+  - 2026-12-10（Issue #38 12:32）：🔨 鎚放大（`hammerInner` ×0.85，以前 ×0.5）、`WILD_WEAPONS.hammer` 傷害 110 + 震地圈 8 米；怪多咗：`WILD_MAX_MONSTERS` 24（手機 `WILD_MAX_MONSTERS_PHONE` 14，以前 9）、`WILD_RESPAWN` 1.2 秒、`WILD_SPAWN_NEAR` 26–75 米。
+  - 🔨 喺 Hub 遊戲（main.js `plasmaSmash`）：快捷欄揀 Plasma Hammer，生態區行近野生動物撳 E／click → `createPlasmaFling` 拋物線飛返 Hub，落地 = `deliver()` 救援成功（`rescueDone()` 同抱返 Hub 共用）。
 - 跌嘢：⚡／💾 乘 `coreMult`／`chipMult`；🍭 `addCanes`；🌸 `addPetals`（今季滿咗 → 換 🍭 ×12）；🔥 `fireOre`。
 - Boss 大獎：⚡💾🍭🌸 一大袋 + 🔥 Fire Ore Gear（`gears.js` `fireOre`，**用途等小朋友講，TODO**）+ 機會 👑 Royal Chest / 🧪 #102 蛋 / 💥 Eternal Bounty Experiment（`grantBountyReward`）。
 - 音樂：`main.js musicFor` → Wilderness = `arctic`、打 Boss = `boss`（`dim.wildBoss`）。

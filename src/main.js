@@ -122,6 +122,7 @@ import { startBoostChips } from './boosts.js'; // ⚡ Meteoric Shop 嘅 Boosts�
 import { createCosmicLanding, updateCosmicLanding } from './cosmicLanding.js'; // 🦸 Cosmic Meteor Ranger 超級英雄落地
 import { createChests, giveChests, giveChestReward } from './chests.js'; // 🧰 寶箱：買咗入背包，快捷欄撳滑鼠開（2026-10-22）
 import { isChestGear } from './data/gears.js';
+import { createPlasmaFling } from './dimension/bunkerHunt/rewardModels.js'; // 🔨 Plasma Hammer：打飛動物返 Hub（Issue #38）
 import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Boss Skin（Issue #10）
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
@@ -1255,6 +1256,14 @@ function currentInteraction() {
     const near = nearestAnimal(rescue);
     if (near || whereIs(pos.x, pos.z) !== 'Hub') return riding.leashPrompt(near);
   }
+  if (gearSel?.kind === 'gear' && gearSel.item.gear === 'plasmaHammer') { // 🔨 Plasma Hammer（Issue #38）：野生動物隔籬撳 E → 一鎚打飛返 Hub = 救援成功
+    const lab3 = labInteraction(pos);
+    if (lab3) return lab3;
+    const near = nearestAnimal(rescue);
+    if (near?.needSpeed && state.speed < near.needSpeed) return { prompt: `🤡 You need ${short(near.needSpeed)} Speed to rescue this ${near.animal.name}!` };
+    if (near) return { prompt: `<kbd>E</kbd> / Click: 🔨 SMASH the ${near.animal.name} all the way to your Hub!`, action: () => plasmaSmash(near) };
+    if (whereIs(pos.x, pos.z) !== 'Hub') return { prompt: '🔨 Walk up to an animal, then press E to send it flying to your Hub!' };
+  }
   if (gearSel?.kind === 'gear' && isChestGear(gearSel.item.gear)) return { prompt: `<kbd>E</kbd> / Click: open a ${gearSel.item.name} 🧰 (x${gearSel.item.count})`, action: () => inventory.useGear(gearSel.item.gear, true) };
   if (gearSel?.kind === 'gear') return { prompt: `<kbd>E</kbd> / Click: use your ${gearSel.item.name} on a pet`, action: () => inventory.useGear(gearSel.item.gear) };
   const lab2 = labInteraction(pos);
@@ -1682,7 +1691,7 @@ window.addEventListener('mousedown', (e) => {
     swingBat();
     return;
   }
-  if (selectedHotbarItem()?.item.gear === 'leash') return currentInteraction()?.action?.(); // 🪢 click = 同 E 一樣
+  if (['leash', 'plasmaHammer'].includes(selectedHotbarItem()?.item.gear)) return currentInteraction()?.action?.(); // 🪢 🔨 click = 同 E 一樣
   if (selectedHotbarItem()?.kind === 'gear') return inventory.useGear(selectedHotbarItem().item.gear, true); // ⚙️（寶箱：撳一下開一個）
   if (!holdingHammer()) return;
   const it = labInteraction(camera.position);
@@ -1924,6 +1933,47 @@ function borrowAnimal(w) {
   setCarrying(`${w.animal.name} (${formatKg(w.kg)})`);
   announce(`You borrowed a ${formatKg(w.kg)} ${w.animal.name}!`);
   popup('Run back to the Hub! 🏃');
+}
+
+// 🎉 救援成功（抱返 Hub、🪢 拖返 Hub、🔨 打飛返 Hub 都用呢個）
+function rescueDone({ animal, reward, biomeBonus }) {
+  announce(`🎉 ${animal.name} rescued!`);
+  quest('rescue');
+  if (animal.biome === 10) seasonEvent('tundraRescue'); // ❄️ 冬天 Challenge：喺雪原救動物
+  play('rescue');
+  let extra = '<br>👉 Put it in a Happy Machine (bottom of the Hub)!';
+  if (reward) extra += `<br>📖 New species in your Index! +$${short(reward)}`;
+  if (biomeBonus) extra += `<br>🏆 Biome complete! +$${short(biomeBonus)}`;
+  showFact(animal, extra);
+  save();
+}
+
+// 🔨 Plasma Hammer（Issue #38，喺 🔫 Gunner's Shop 買）：一鎚打飛野生動物，沿住拋物線飛返 Hub，落地 = 救援成功
+//   唔使抱、Boss 唔會追（隻動物自己飛走咗）；飛緊嗰陣可以照借第二隻
+const plasmaFling = createPlasmaFling(scene);
+function plasmaSmash(w) {
+  if (!rescue.wild.includes(w)) return;
+  rescue.wild = rescue.wild.filter((x) => x !== w);
+  for (const ch of w.group.children) if (ch !== w.model) ch.visible = false; // 收埋光圈、光柱、名牌
+  const rec = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: w.group };
+  const from = w.group.position.clone();
+  const to = new THREE.Vector3(HUB_SPAWN.x + (Math.random() - 0.5) * 8, 0, HUB_SPAWN.z - 4 - Math.random() * 4);
+  const dist = from.distanceTo(to);
+  play('boom');
+  play('swoosh');
+  plasmaFling.fling(w.group, from, to, {
+    height: THREE.MathUtils.clamp(dist * 0.35, 14, 90),
+    time: THREE.MathUtils.clamp(dist / 45, 1.6, 3.4),
+    onLand: () => {
+      // deliver() 讀 rescue.carrying：借用一下（手上抱住第二隻都唔會影響）
+      const keep = rescue.carrying;
+      rescue.carrying = rec;
+      const res = deliver(rescue);
+      rescue.carrying = keep;
+      rescueDone(res);
+    },
+  });
+  announce(`🔨 SMASH! The ${formatKg(w.kg)} ${w.animal.name} is flying to your Hub!`);
 }
 
 // 🪢 Leash（Issue #16）：用條繩拖住動物返 Hub（同借一樣：Boss 會追、返到 Hub = 救援成功）
@@ -2570,17 +2620,9 @@ renderer.setAnimationLoop((timestamp) => {
 
     // 抱住動物返到 Hub = 救援成功！
     if (rescue.carrying && location === 'Hub') {
-      const { animal, reward, biomeBonus } = deliver(rescue);
+      const res = deliver(rescue);
       setCarrying(null);
-      announce(`🎉 ${animal.name} rescued!`);
-      quest('rescue');
-      if (animal.biome === 10) seasonEvent('tundraRescue'); // ❄️ 冬天 Challenge：喺雪原救動物
-      play('rescue');
-      let extra = '<br>👉 Put it in a Happy Machine (bottom of the Hub)!';
-      if (reward) extra += `<br>📖 New species in your Index! +$${short(reward)}`;
-      if (biomeBonus) extra += `<br>🏆 Biome complete! +$${short(biomeBonus)}`;
-      showFact(animal, extra);
-      save();
+      rescueDone(res);
     }
 
     const chasingBefore = bosses.some((b) => b.mode === 'chase');
@@ -2674,6 +2716,7 @@ renderer.setAnimationLoop((timestamp) => {
   if (!frozen) updateRescue(rescue, dt, time, player.walking);
   tickAnimalMerge(); // ⚡ Issue #38：焊排緊隊嘅動物 + 安全網
   riding.update(dt, time, { frozen }); // 🐎 坐騎跟住你 + 🪢 拖住嘅動物、條繩
+  if (!frozen) plasmaFling.update(dt); // 🔨 飛緊嘅動物 + 尾巴粒子
   // 拎住寵物／抱住動物：第三身，寵物頂喺頭上
   const inMovie = intro.active || movie.active;
   if (inMovie) thirdPerson.avatar.g.visible = false;
@@ -2891,6 +2934,7 @@ if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issu
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）
+if (import.meta.env.DEV) window.game.plasma = { smash: (w) => plasmaSmash(w ?? nearestAnimal(rescue)), get active() { return plasmaFling.active; }, prompt: () => currentInteraction()?.prompt }; // 🔨 測試：game.plasma.smash()（打飛最近嘅野生動物返 Hub）
 if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()

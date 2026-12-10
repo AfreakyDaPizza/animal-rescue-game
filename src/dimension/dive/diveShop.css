@@ -1,0 +1,165 @@
+/* 🛒 Rud's Dive Shop v4（Issue #38 12:04「the UI … ugly」）：深藍磨砂玻璃 + 拐杖糖邊 + 冰藍光，Fredoka。
+   色用 dimension.css 嘅 --kd-*（冇就用後備色）。手機：轉盤細啲、卡細啲、成塊可以捲。 */
+#kd-hud .rds {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto;
+  background: radial-gradient(ellipse at center, rgba(4, 12, 30, .35), rgba(2, 6, 18, .72));
+  padding: max(10px, env(safe-area-inset-top, 0px)) 12px max(10px, env(safe-area-inset-bottom, 0px));
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; color: #eef6ff; text-shadow: none;
+  animation: rdsIn .28s cubic-bezier(.2, 1.4, .4, 1);
+}
+#kd-hud .rds[hidden] { display: none !important; }
+@keyframes rdsIn { from { opacity: 0; transform: scale(.96); } }
+
+#kd-hud .rds-panel {
+  position: relative; width: min(980px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  padding: 16px 18px 14px; border-radius: 24px;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(80, 200, 255, .16), transparent 60%),
+    radial-gradient(80% 50% at 100% 100%, rgba(255, 70, 110, .12), transparent 60%),
+    linear-gradient(165deg, rgba(20, 34, 66, .94), rgba(10, 16, 34, .96));
+  border: 1.5px solid rgba(160, 225, 255, .28);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 1px rgba(0, 0, 0, .4);
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+}
+/* 🍭 拐杖糖頂邊 */
+#kd-hud .rds-panel::before {
+  content: ''; position: absolute; left: 22px; right: 22px; top: -1px; height: 6px; border-radius: 0 0 8px 8px;
+  background: repeating-linear-gradient(-45deg, #ff3b5c 0 10px, #fff 10px 20px);
+  box-shadow: 0 2px 10px rgba(255, 60, 90, .45);
+}
+
+/* ---- 頂 ---- */
+#kd-hud .rds header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+#kd-hud .rds-badge {
+  flex: none; width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; font-size: 28px;
+  background: radial-gradient(circle at 35% 28%, #8be9ff, #1a7fb8); box-shadow: 0 4px 0 #0d4a70, inset 0 2px 0 rgba(255, 255, 255, .4), 0 0 18px rgba(90, 210, 255, .45);
+}
+#kd-hud .rds .ttl { flex: 1; min-width: 0; }
+#kd-hud .rds .ttl h2 { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: .4px; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .4), 0 0 16px rgba(120, 220, 255, .45); }
+#kd-hud .rds .ttl small { display: block; font-size: 13.5px; color: #b9d4f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kd-hud .rds .ttl small b { color: #8be9ff; }
+#kd-hud .rds-canes {
+  flex: none; padding: 7px 14px; border-radius: 999px; font-size: 17px; font-weight: 700;
+  background: linear-gradient(180deg, rgba(255, 70, 100, .28), rgba(255, 70, 100, .12)); border: 1.5px solid rgba(255, 130, 150, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+#kd-hud .rds-x {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, .2); cursor: pointer;
+  background: rgba(255, 255, 255, .08); color: #fff; font: 700 18px inherit; font-family: inherit;
+}
+#kd-hud .rds-x:hover { background: rgba(255, 80, 100, .4); }
+
+/* ---- 中間：轉盤 + 兩行卡 ---- */
+#kd-hud .rds-main { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: stretch; }
+#kd-hud .rds-stage {
+  position: relative; border-radius: 20px; overflow: hidden; min-height: 300px;
+  background: radial-gradient(circle at 50% 70%, rgba(90, 210, 255, .28), transparent 62%), linear-gradient(180deg, #0c2a4a, #06142a);
+  border: 1.5px solid rgba(140, 220, 255, .3); box-shadow: inset 0 0 40px rgba(0, 0, 0, .45);
+}
+#kd-hud .rds-stage::after { /* 冰地台 */
+  content: ''; position: absolute; left: 14%; right: 14%; bottom: 52px; height: 22px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(140, 230, 255, .55), transparent 70%); pointer-events: none;
+}
+#kd-hud .rds-pv { position: absolute; inset: 0 0 46px 0; width: 100%; height: calc(100% - 46px); cursor: grab; touch-action: none; }
+#kd-hud .rds-pvname { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 10px; text-align: center; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .55)); }
+#kd-hud .rds-pvname b { display: block; font-size: 17px; font-weight: 700; text-shadow: 0 2px 0 rgba(0, 0, 0, .5); }
+#kd-hud .rds-pvname small { display: block; font-size: 12px; color: #b9d4f2; line-height: 1.25; }
+
+#kd-hud .rds-rows { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#kd-hud .rds-row h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+#kd-hud .rds-row h3 small { font-size: 12.5px; font-weight: 500; color: #9fb8d8; }
+#kd-hud .rds-cards { display: flex; align-items: stretch; gap: 6px; }
+#kd-hud .rds-cards .arrow { align-self: center; font-size: 22px; color: rgba(160, 220, 255, .5); font-weight: 700; }
+#kd-hud .rds-card {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 8px 10px; border-radius: 16px; cursor: pointer; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, rgba(255, 255, 255, .05)), rgba(255, 255, 255, .03));
+  border: 1.5px solid color-mix(in srgb, var(--c) 40%, rgba(255, 255, 255, .1));
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+#kd-hud .rds-card:hover, #kd-hud .rds-card.sel { transform: translateY(-3px); border-color: var(--c); box-shadow: 0 8px 22px rgba(0, 0, 0, .35), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent); }
+#kd-hud .rds-card.on { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c), 0 0 16px color-mix(in srgb, var(--c) 35%, transparent); }
+#kd-hud .rds-card.locked { filter: saturate(.55) brightness(.8); }
+#kd-hud .rds-card .lv { position: absolute; top: 6px; left: 8px; font-size: 10px; letter-spacing: 1px; color: var(--c); }
+#kd-hud .rds-card .em {
+  width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 65%, #fff), color-mix(in srgb, var(--c) 45%, #000));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 30%, #000), inset 0 2px 0 rgba(255, 255, 255, .35);
+}
+#kd-hud .rds-card .nm { font-size: 15px; font-weight: 700; line-height: 1.15; }
+#kd-hud .rds-card .st { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+#kd-hud .rds-card .st i { font-style: normal; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, .28); color: #d8ecff; white-space: nowrap; }
+#kd-hud .rds-card .buy, #kd-hud .rds-card .tag { margin-top: auto; min-width: 86px; padding: 6px 10px; border-radius: 12px; font: 700 14px 'Fredoka', system-ui, sans-serif; }
+#kd-hud .rds-card .buy {
+  border: 0; cursor: pointer; color: #3a1300;
+  background: linear-gradient(180deg, #ffe680, #ffb300); box-shadow: 0 3px 0 #b36b00, inset 0 1px 0 rgba(255, 255, 255, .6);
+  animation: rdsPulse 1.6s ease-in-out infinite;
+}
+#kd-hud .rds-card .buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #b36b00; }
+#kd-hud .rds-card .buy.poor { background: linear-gradient(180deg, #7b8aa3, #56637a); color: #e6ecf5; box-shadow: 0 3px 0 #38404f; animation: none; }
+@keyframes rdsPulse { 50% { box-shadow: 0 3px 0 #b36b00, 0 0 16px rgba(255, 200, 60, .65); } }
+#kd-hud .rds-card .tag { background: rgba(255, 255, 255, .08); color: #b9d4f2; }
+#kd-hud .rds-card .tag.on { background: color-mix(in srgb, var(--c) 30%, rgba(0, 0, 0, .3)); color: #fff; }
+#kd-hud .rds-card .tag.lock { color: #8fa3bf; }
+
+/* ---- 底 ---- */
+#kd-hud .rds footer { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+#kd-hud .rds-zones { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+#kd-hud .rds-zones > b { flex: none; font-size: 13px; color: #9fb8d8; }
+#kd-hud .rds-zones .zl { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+#kd-hud .rds-zones button {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 64px; padding: 5px 6px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: #fff; font-family: inherit;
+}
+#kd-hud .rds-zones button span { font-size: 18px; }
+#kd-hud .rds-zones button small { font-size: 10px; color: #b9d4f2; white-space: nowrap; }
+#kd-hud .rds-zones button.on { border-color: #8be9ff; background: rgba(90, 210, 255, .22); box-shadow: 0 0 12px rgba(90, 210, 255, .4); }
+#kd-hud .rds-zones button:disabled { opacity: .4; cursor: default; }
+#kd-hud .rds-go {
+  flex: none; padding: 13px 26px; border: 0; border-radius: 16px; cursor: pointer; font: 700 20px 'Fredoka', system-ui, sans-serif; color: #04263a; letter-spacing: .5px;
+  background: linear-gradient(180deg, #a5f3ff, #2ec5ff); box-shadow: 0 5px 0 #0b6f9c, inset 0 2px 0 rgba(255, 255, 255, .6), 0 0 26px rgba(60, 200, 255, .5);
+}
+#kd-hud .rds-go:hover { filter: brightness(1.08); }
+#kd-hud .rds-go:active { transform: translateY(3px); box-shadow: 0 2px 0 #0b6f9c; }
+#kd-hud .rds-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: #9fb8d8; }
+#kd-hud .rds-stats .key { margin-left: auto; color: #ffe27a; }
+#kd-hud .rds-msg {
+  position: absolute; left: 50%; bottom: 74px; transform: translate(-50%, 10px); padding: 8px 18px; border-radius: 999px; pointer-events: none; opacity: 0;
+  background: rgba(20, 120, 80, .92); border: 1.5px solid rgba(140, 255, 190, .6); font-weight: 700; white-space: nowrap; transition: opacity .2s, transform .2s;
+}
+#kd-hud .rds-msg.bad { background: rgba(150, 30, 50, .92); border-color: rgba(255, 140, 160, .6); }
+#kd-hud .rds-msg.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- 📱 細畫面 ---- */
+@media (max-width: 760px), (max-height: 520px) {
+  #kd-hud .rds-panel { padding: 12px 12px 10px; border-radius: 18px; }
+  #kd-hud .rds header { margin-bottom: 8px; gap: 8px; }
+  #kd-hud .rds-badge { width: 38px; height: 38px; font-size: 21px; border-radius: 12px; }
+  #kd-hud .rds .ttl h2 { font-size: 19px; }
+  #kd-hud .rds .ttl small { font-size: 11.5px; }
+  #kd-hud .rds-canes { font-size: 14px; padding: 5px 10px; }
+  #kd-hud .rds-x { width: 34px; height: 34px; }
+  #kd-hud .rds-main { grid-template-columns: minmax(150px, 34%) 1fr; gap: 10px; }
+  #kd-hud .rds-stage { min-height: 200px; }
+  #kd-hud .rds-rows { gap: 8px; }
+  #kd-hud .rds-row h3 { font-size: 14.5px; margin-bottom: 5px; }
+  #kd-hud .rds-row h3 small { display: none; }
+  #kd-hud .rds-card { padding: 6px 4px 7px; gap: 2px; border-radius: 12px; }
+  #kd-hud .rds-card .em { width: 36px; height: 36px; font-size: 20px; }
+  #kd-hud .rds-card .nm { font-size: 12px; }
+  #kd-hud .rds-card .st i { font-size: 10px; padding: 0 5px; }
+  #kd-hud .rds-card .st i:nth-child(3) { display: none; }
+  #kd-hud .rds-card .buy, #kd-hud .rds-card .tag { min-width: 0; width: 100%; padding: 4px 4px; font-size: 12px; border-radius: 9px; }
+  #kd-hud .rds-cards .arrow { font-size: 14px; }
+  #kd-hud .rds footer { margin-top: 8px; gap: 8px; }
+  #kd-hud .rds-zones > b { display: none; }
+  #kd-hud .rds-zones button { min-width: 48px; padding: 3px 4px; }
+  #kd-hud .rds-zones button small { font-size: 8.5px; }
+  #kd-hud .rds-go { padding: 10px 14px; font-size: 15px; }
+  #kd-hud .rds-stats { margin-top: 6px; font-size: 11px; gap: 4px 10px; }
+}
+@media (max-width: 520px) {
+  #kd-hud .rds-main { grid-template-columns: 1fr; }
+  #kd-hud .rds-stage { min-height: 170px; }
+}

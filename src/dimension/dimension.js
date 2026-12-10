@@ -30,7 +30,7 @@ import { createBurstFx, createSnowFx } from './fx.js';
 import { buildLab } from './lab.js';
 import { buildVillage } from './village.js';
 import { createChasers } from './chasers.js';
-import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK, WILDERNESS } from './shape.js';
+import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK, WILDERNESS, RUD, GUNNER } from './shape.js';
 import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
 import { DIVE_HINT_AFTER, DIVE_SUITS } from '../data/dive.js';
 import { createDive, diveSave } from './dive/dive.js'; // 🤿 第 2 階段：潛水
@@ -355,7 +355,7 @@ export function createKrampusDimension(ctx) {
   const pressed = new Set();
   const gameKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'ControlLeft', 'KeyE', 'KeyF', 'KeyR', 'KeyG', 'KeyI', 'KeyP', 'KeyJ', 'KeyH', 'KeyB', 'KeyT', 'KeyM', 'KeyK', 'Tab', 'Backquote',
     'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-  const isGameKey = (c) => gameKeys.has(c) || (c === 'KeyQ' && S.where === 'dive'); // 🤿 水底：Q = 💨 Dash
+  const isGameKey = (c) => gameKeys.has(c);
   window.addEventListener('keydown', (e) => {
     if (!S.busy || !isGameKey(e.code)) return;
     e.stopImmediatePropagation();
@@ -621,10 +621,10 @@ export function createKrampusDimension(ctx) {
         'Under the ice there is a whole frozen ocean full of CHRISTMAS PETS! 🐟🎄',
         'Jump into the glowing hole at the end of my pier. Look around with the mouse, W A S D to swim, SPACE goes up and SHIFT goes down!',
         'Watch your AIR bar! 🫧 Bubble vents give you more air. Swim back UP into the hole (or press R) before it runs out!',
-        'The ocean is HUGE now: 6 zones! Watch out for zappy jellyfish, swinging anchors and falling icicles. Press Q to DASH past them! 💨',
+        'The ocean is HUGE: 6 zones, each one deeper and prettier than the last! No danger down there, just pets and presents. 🎁',
         'Swim close to a pet and press E (or click) to throw your net. Stop the line in the GREEN to catch it! 🥅',
         'Your first pet will be a FISCH, a little Christmas fish. They love the water right under the hole! 🐟',
-        "Buy better suits, tanks, fins, nets and lights from me with 🍭 Candy Canes. Ready? Let's dive!",
+        "I only sell TWO things: a better 🤿 Swim Suit (more air) and a better 🥅 Net (easier catching). Pay with 🍭 Candy Canes. Ready? Let's dive!",
       ];
     }
     if (d.secretKey && !d.keyTalked) {
@@ -639,7 +639,7 @@ export function createKrampusDimension(ctx) {
         'Psst... come closer. I trust you now. 🤫',
         "Long ago, Santa's sleigh sank all the way down into THE ABYSS, the deepest and darkest part of the ocean.",
         'They say a SECRET CHRISTMAS KEY is still inside it... Swim to the very END of The Abyss and look for a RED glowing crack between the giant ice pillars.',
-        'Careful... a spinning ice wheel guards the crack. And when you take the key, the cave might start to SHAKE! Swim out fast! 🪨',
+        'Swim through the crack, find the sleigh and grab the key. Then come back and show me! 🛷',
         "Shh! Don't tell ANYONE. Not even Gunner! 🤐",
       ];
     }
@@ -648,20 +648,26 @@ export function createKrampusDimension(ctx) {
       'Back for more? The deep is calling! 🌊',
       'The Abyssal Icejaw lives in the darkest part of The Abyss... only the bravest divers ever see it. 🐉',
       'A better net makes the green zone bigger. Trust me! 🥅',
-      'Deeper water eats your air faster. A better suit or bigger tanks help! 🫧',
-      'Swim through the golden rings 🌟 for Candy Canes AND air!',
-      'Got hit? Bigger Air Tanks have armor, so you lose less air. 🛢️',
-      'The ice tunnel in the Frozen Trench falls down behind you. Dash! 💨',
-      "Lost in the Kelp Maze? Follow the glowing lanterns. Dead ends hide presents! 🏮",
+      'Deeper water eats your air faster. A better Swim Suit gives you lots more air! 🫧',
+      'Bubble vents fill your air back up. Look for the glowing bubbles! 🫧',
+      'The sunken ships in the Shipwreck Graveyard have presents inside! 🚢🎁',
       'Once you reach a new zone, I can lower you there on my rope next time! 🪢',
-      'The Abyss is SO dark... a better Dive Light lets you see much further. 🔦',
+      'The Abyss is SO dark... the Aurora Suit has a super bright lamp! 🔦',
     ];
     if (d.hintSeen && !d.secretKey) tips.push('Remember... the red glow down in The Abyss. 🤫');
     return [tips[(d.dives + (d.caught || 0)) % tips.length]];
   }
   function talkRud(n) {
     W.dive.warm(); // ⚡ 起海底 + 背景編譯 shader（傾偈嗰陣做，落水唔會卡）
-    talkStart(n, rudLines(), () => {
+    const d0 = diveSave();
+    const lines = rudLines();
+    // 🧹 v4：舊存檔買過嘅 Tank／Fins／Light 冇咗 → 退返 🍭（diveSave 搬家時加咗），Rud 講一次
+    if (d0.gearRefund > 0 && d0.rudMet) {
+      lines.unshift(`I made my shop simpler: now it's just Swim Suits and Nets! I gave you back ${d0.gearRefund.toLocaleString()} 🍭 for your old tanks, fins and lights. 🍭`);
+      d0.gearRefund = 0;
+      save();
+    }
+    talkStart(n, lines, () => {
       const d = diveSave();
       if (!d.rudMet) d.rudMet = true;
       else if (d.secretKey && !d.keyTalked) d.keyTalked = true;
@@ -1500,7 +1506,7 @@ export function createKrampusDimension(ctx) {
       fps.place(PIER_BACK.x, 0.45, PIER_BACK.z);
       face(PIER_BACK.rotY);
     }
-    for (const k of ['suit', 'net', 'tank', 'fins', 'light', 'zones', 'rings', 'escaped', 'dives', 'caught', 'firstFisch', 'secretKey', 'rudMet', 'hintSeen', 'keyTalked', 'bestDepth', 'diveCaught']) delete d[k];
+    for (const k of ['suit', 'net', 'gearRefund', 'zones', 'dives', 'caught', 'firstFisch', 'secretKey', 'rudMet', 'hintSeen', 'keyTalked', 'bestDepth', 'diveCaught']) delete d[k];
     diveSave();
     save();
   }
@@ -1522,7 +1528,7 @@ export function createKrampusDimension(ctx) {
     dive: goDive, resetDive, giveKey,
     // 💥 第 3a 階段：game.dim.gunner()（企喺 Gunner 前面）、huntGo()、train()、h.finishRide()、h.found()、h.dig()、h.enter()、h.tpBoss()、h.killBoss()、
     //   h.card()、h.reader()、h.vault()、h.panel()、h.smash()、h.ladder()、h.escape()、h.hp(5)、h.resetNow()
-    gunner: () => { if (S.where === 'village') { fps.place(14.6, 0, -391.2); face(-PI / 2); } },
+    gunner: () => { if (S.where === 'village') { fps.place(GUNNER.x - 2.6, 0, GUNNER.z); face(-PI / 2); } },
     huntGo: () => huntAdmin.go(),
     train: () => prepHunt(() => W.hunt.board('grounds')),
     get h() { return W?.hunt.debug; },
@@ -1536,7 +1542,7 @@ export function createKrampusDimension(ctx) {
     get hunt() { return W?.hunt; },
     surface: () => surface('button'),
     shop: () => { if (S.where === 'village') openShop(); },
-    rud: () => { if (S.where === 'village') { fps.place(-35, 0, -409.2); face(Math.PI / 2); } },
+    rud: () => { if (S.where === 'village') { fps.place(RUD.x + 2.6, 0, RUD.z); face(Math.PI / 2); } },
     get dv() { return W?.dive.debug; },
     get dive2() { return W?.dive; },
     get shopOpen() { return shop.isOpen; },

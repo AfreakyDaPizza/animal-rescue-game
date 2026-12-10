@@ -5,7 +5,9 @@
 //   z   0 → -300  ❄️ Frozen Lab 長走廊（闊 LAB.hw × 2），4 段：Cryo Hall、Laser Lab、Generator Core、Escape Hall
 //   z -300        出口大閘（升上去）→ 雪地小路
 //   z -344.5      🏮 村口結界（冰怪過唔到）
-//   z -346 → -480 🏘️ Snowy Village
+//   z -346 → -418 🏘️ Snowy Village（2026-12-10 v2 縮細：Issue #38 12:08「MAKE THE DESTINATIONS TO THE PARTS CLOSER」
+//                  → 入到村口／返嚟嘅傳送門一望就見晒：左邊 🌊 Rud 碼頭、右邊 💥 Gunner、右後 🚂 月台、正前面 🌲 Wilderness 閘，
+//                  全部 15–60 米內，每個都有 🧭 路牌 + 發光光柱）
 
 export const LAB = {
   hw: 7, // 走廊半闊（內）
@@ -28,22 +30,22 @@ export const SECTIONS = [
 export const WARD_Z = -344.5; // 村口結界（冰怪喺 WARD_Z + 1.5 停）
 export const VILLAGE = {
   gateZ: -346, // 村口拱門
-  x0: -62, x1: 62, // 村範圍
-  z0: -346, z1: -482,
-  square: { x: 0, z: -405, r: 13 }, // 廣場 + 結冰噴水池
-  shoreX: -40, // 海岸（x 細過呢度係結冰嘅海）
+  x0: -62, x1: 52, // 村範圍
+  z0: -346, z1: -420,
+  square: { x: 0, z: -385, r: 9 }, // 廣場 + 矮矮嘅結冰噴水池 + 🧭 大路牌（唔再擋住後面嘅 Wilderness 閘）
+  shoreX: -22, // 海岸（x 細過呢度係結冰嘅海）
 };
 
 // 🧍 NPC 同地方（第 1 階段淨係企喺度 + coming soon；之後嘅階段由度開始）
-export const RUD = { x: -37.6, z: -409.2, rotY: Math.PI / 2 }; // 🌊 碼頭頭（面向 +x = 村）
-export const PIER = { x0: -64, x1: -38, z: -405, hw: 2.2 }; // 木碼頭（沿 x 伸出海）
-export const GUNNER = { x: 17.2, z: -391.2, rotY: -Math.PI / 2 }; // 💥 企喺自己屋側邊（面向 -x = 大街）
-export const GUNNER_HOUSE = { x: 24, z: -384 };
-export const STATION = { x: 34, z: -452 }; // 🚂 Holly Train 月台（之後去 Bunker 森林）
-export const WILDERNESS = { x: 0, z: -480 }; // 🌲 去 The Wilderness 嘅閘（之後開）
-export const FORGE_PLOT = { x: 30, z: -418 }; // 🔨 留俾之後嘅 Forger（而家空地 + 雪堆）
+export const PIER = { x0: -42, x1: -20, z: -371, hw: 2.2 }; // 木碼頭（沿 x 伸出海）；村口入嚟左前面 ~20 米
+export const RUD = { x: PIER.x1 + 0.4, z: PIER.z - 4.2, rotY: Math.PI / 2 }; // 🌊 碼頭頭（面向 +x = 村）
+export const GUNNER_HOUSE = { x: 17, z: -369 }; // 💥 村口入嚟右前面第一間
+export const GUNNER = { x: GUNNER_HOUSE.x - 6.3, z: GUNNER_HOUSE.z - 7.2, rotY: -Math.PI / 2 }; // 企喺自己屋側邊（面向 -x = 大街）
+export const STATION = { x: 26, z: -398 }; // 🚂 Holly Train 月台（右邊，廣場後面）
+export const WILDERNESS = { x: 0, z: -418 }; // 🌲 去 The Wilderness 嘅閘（大街盡頭，正前面）
+export const FORGE_PLOT = { x: 36, z: -383 }; // 🔨 留俾之後嘅 Forger（而家空地 + 雪堆）
 export const RETURN_PORTAL = { x: -8.5, z: -351.5, rotY: Math.PI }; // ⬅ 返 Hub 傳送門（村口入咗少少，門面向 -z = 村入面）
-export const VILLAGE_ARRIVE = { x: -8.5, z: -356.5, rotY: -0.17 }; // 由 Hub 嚟（做完 Lab 之後）企喺傳送門前面，望住廣場（-z）
+export const VILLAGE_ARRIVE = { x: -8.5, z: -356.5, rotY: -0.1 }; // 由 Hub 嚟（做完 Lab 之後）企喺傳送門前面，望住廣場（-z）：Rud／Gunner／月台／閘全部喺畫面入面
 export const LAB_AGAIN = { x: 0, z: -304 }; // 喺出口大閘外面撳 E：再跑一次 Frozen Lab
 
 // 🌊 第 2 階段：冰下海底（src/dimension/dive/ocean.js）—— 擺喺好遠（村喺鏡頭 far 之外），本地 (0, 0, 0) = 潛水洞

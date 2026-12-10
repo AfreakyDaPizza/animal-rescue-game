@@ -24,7 +24,7 @@ import { gunnerSave, coreMult, chipMult, grantBountyReward, giveExperiment102Egg
 import { addCanes, addPetals } from '../../winterCurrency.js';
 import { WILD_BACK } from '../shape.js';
 import {
-  WILD_PLAYER_HP, WILD_REGEN, WILD_WEAPONS, WILD_MONSTERS, WILD_MAX_MONSTERS, WILD_RESPAWN, WILD_DROPS, WILD_ORE_RING_BONUS,
+  WILD_PLAYER_HP, WILD_REGEN, WILD_WEAPONS, WILD_MONSTERS, WILD_MAX_MONSTERS, WILD_MAX_MONSTERS_PHONE, WILD_SPAWN_NEAR, WILD_RESPAWN, WILD_DROPS, WILD_ORE_RING_BONUS,
   WILD_ALTAR_COST, WILD_BOSSES, WILD_BOSS_ORDER, WILD_FIRE_ORE_GEAR, WILD_ROYAL_CHEST, WILD_EGG_102,
 } from '../../data/wilderness.js';
 
@@ -205,7 +205,8 @@ export function createWilderness(ctx) {
   const hammerInner = buildPlasmaHammerModel();
   W3.hammer = new THREE.Group();
   W3.hammer.add(hammerInner);
-  hammerInner.scale.setScalar(0.5);
+  hammerInner.scale.setScalar(0.85); // 🔨 2026-12-10 小朋友：「its very tiny」→ 大鎚（以前 0.5）
+  hammerInner.position.y = 0.42; // 手揸住握把（模型握把喺 y ≈ -0.5）
   for (const k of WEAPON_IDS) {
     W3[k].traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     W3[k].visible = false;
@@ -479,7 +480,7 @@ export function createWilderness(ctx) {
       let lx, lz;
       if (near) {
         const a = Math.random() * PI * 2;
-        const r = 38 + Math.random() * 80;
+        const r = WILD_SPAWN_NEAR[0] + Math.random() * (WILD_SPAWN_NEAR[1] - WILD_SPAWN_NEAR[0]); // 近啲出：一行就撞到一大班
         lx = around.x - M.origin.x + Math.cos(a) * r;
         lz = around.z - M.origin.z + Math.sin(a) * r;
       } else {
@@ -495,7 +496,7 @@ export function createWilderness(ctx) {
     }
     return null;
   }
-  const cap = () => (mobile() ? Math.min(9, WILD_MAX_MONSTERS) : WILD_MAX_MONSTERS);
+  const cap = () => (mobile() ? Math.min(WILD_MAX_MONSTERS_PHONE, WILD_MAX_MONSTERS) : WILD_MAX_MONSTERS);
   function fillMonsters(first) {
     const n = F.monsters.filter((m) => !m.minion).length;
     for (let i = n; i < cap(); i++) {
@@ -533,7 +534,7 @@ export function createWilderness(ctx) {
     const w = WILD_WEAPONS[R.weapon];
     R.cd = w.cooldown;
     R.swingT = 0;
-    R.hitAt = R.weapon === 'hammer' ? 0.3 : R.weapon === 'bat' ? 0.11 : 0.1;
+    R.hitAt = R.weapon === 'hammer' ? 0.26 : R.weapon === 'bat' ? 0.11 : 0.1;
     R.hitDone = false;
     play('kdwSwing');
   }
@@ -606,7 +607,7 @@ export function createWilderness(ctx) {
     const bob = Math.sin(time * 9) * 0.014 * Math.min(1, hs / 6);
     // 揸喺右下角，頂部向前 + 少少向左斜（唔好遮住畫面中間）
     let px = 0.4, py = -0.5 + bob - (1 - R.equipK) * 0.5, pz = -0.7, rx = -0.55, ry = -0.15, rz = 0.3;
-    if (R.weapon === 'hammer') { px = 0.42; py = -0.55 + bob - (1 - R.equipK) * 0.5; pz = -0.8; rx = -0.45; rz = 0.25; }
+    if (R.weapon === 'hammer') { px = 0.5; py = -0.78 + bob - (1 - R.equipK) * 0.5; pz = -0.85; rx = -0.3; ry = -0.35; rz = 0.32; } // 🔨 大鎚：揸低啲、靠右，鎚頭喺右上角唔遮中間
     if (R.weapon === 'bat') { px = 0.46; py = -0.5 + bob - (1 - R.equipK) * 0.5; rx = -0.95; rz = -0.15; }
     if (R.swingT >= 0) {
       R.swingT += dt;
@@ -624,9 +625,9 @@ export function createWilderness(ctx) {
         else R.swingT = -1;
       } else {
         // 🔨 舉高（慢）→ 大力劈落 → 震 → 收返
-        if (t < 0.28) { const k = smooth(0, 1, t / 0.28); rx += 1.3 * k; py += 0.25 * k; pz += 0.1 * k; }
-        else if (t < 0.36) { const k = (t - 0.28) / 0.08; rx += 1.3 - 3.1 * k; py += 0.25 - 0.45 * k; pz -= 0.25 * k; }
-        else if (t < 0.85) { const k = (t - 0.36) / 0.49; rx += -1.8 * (1 - k); py += -0.2 * (1 - k); pz -= 0.25 * (1 - k); }
+        if (t < 0.19) { const k = smooth(0, 1, t / 0.19); rx += 1.2 * k; py += 0.2 * k; pz += 0.1 * k; }
+        else if (t < 0.26) { const k = (t - 0.19) / 0.07; rx += 1.2 - 2.9 * k; py += 0.2 - 0.4 * k; pz += 0.1 - 0.35 * k; }
+        else if (t < 0.75) { const k = (t - 0.26) / 0.49; rx += -1.7 * (1 - k); py += -0.2 * (1 - k); pz -= 0.25 * (1 - k); }
         else R.swingT = -1;
       }
       if (!R.hitDone && t >= R.hitAt) {

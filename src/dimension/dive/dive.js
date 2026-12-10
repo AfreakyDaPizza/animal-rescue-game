@@ -1,17 +1,17 @@
-// 🤿 潛水玩法 v3（Issue #38 第 2 階段；2026-12-10 小朋友：「make it 3d the swimming and make it biggr with parkcore to dodge and better geres」）
-//   3D 自由游（第三身：鏡頭喺潛水員後面）、6 個地帶、障礙物（obstacles.js）、空氣、深度、野生潛水寵物、🥅 捉寵物小遊戲、
-//   🎁 禮物、🍭 拐杖糖、🌟 金環、💨 Dash、🗝️ 秘密鑰匙 + 🪨 逃走
-// 地圖喺 ocean.js（本地座標，洞口 (0, 0, 0)，向 -z 游 = 越去越深），障礙物 obstacles.js，數值 src/data/dive.js，
+// 🤿 潛水玩法 v4（Issue #38 第 2 階段；2026-12-10 小朋友：「make it 3d the swimming and make it biggr with parkcore to dodge and better geres」
+//   → 12:04 留言：「first dont add obstacles … I DONT WANT THAT MANY UPGRADES AT RUDS」→ 冇晒障礙物、冇 Dash、Gear 淨係 Suit + Net）
+//   3D 自由游（第三身：鏡頭喺潛水員後面）、6 個地帶、空氣、深度、野生潛水寵物、🥅 捉寵物小遊戲、🎁 禮物、🍭 拐杖糖、🗝️ 秘密鑰匙
+// 地圖喺 ocean.js（本地座標，洞口 (0, 0, 0)，向 -z 游 = 越去越深），數值 src/data/dive.js，
 // 寵物模型 divePets.js（DIVE_MODELS），潛水員 diver.js。dimension.js 主控：入水／出水動畫、燈、霧切換。唔 import dimension.js。
 //
 // const dv = createDive({ scene, view, mainCamera, play, banner, toast, hudRoot, isMobile, renderer, compileTarget, lights })
 //   dv.ensure() / dv.warm()     // 起海底（+ 背景預先編譯 shader）
 //   dv.start(zoneId?)           // 落水：由洞口（或者去過嘅地帶 🪢 Rud 條繩）開始
-//   dv.update(dt, time, input, pressed) → null | 'surface' | 'air'   // input = { fwd, side, up, down, dash, lock, surface }
+//   dv.update(dt, time, input, pressed) → null | 'surface' | 'air'   // input = { fwd, side, up, down, lock, surface }
 //   dv.camera(view, dt)         // 第三身鏡頭（方向跟 mainCamera = 滑鼠／手機拖）
 //   dv.stop()                   // 出水：收埋海底 + 還原燈 / 霧
 //   dv.worldPos(v)、dv.zone、dv.depth、dv.summary、dv.prompt、dv.locked
-//   dv.debug：zone(id)、tp(depth)、swim(x, y, z)、obstacle(kind, i)、advance(sec)、cave()、inCave()、escape()、spawn(name)、catchNow()、win()、key()、air(sec)、dash()、gear({...})
+//   dv.debug：zone(id)、tp(depth)、swim(x, y, z)、advance(sec)、cave()、inCave()、spawn(name)、catchNow()、win()、key()、air(sec)、gear({ suit, net })
 
 import * as THREE from 'three';
 import { state, save } from '../../state.js';
@@ -21,15 +21,13 @@ import { rarityInfo, INDEX_NEW_SPECIES_REWARD } from '../../data/balance.js';
 import { short } from '../../format.js';
 import { DIVE_PETS, FISCH, ABYSSAL_ICEJAW } from '../../data/divePets.js';
 import {
-  DIVE_SUITS, DIVE_NETS, DIVE_TANKS, DIVE_FINS, DIVE_LIGHTS, DIVE_ZONES, DIVE_SPAWNS, DIVE_CATCH,
-  DIVE_AIR_DEPTH_DRAIN, DIVE_AIR_VENT_REFILL, DIVE_AIR_WARN, DIVE_HIT_AIR, DIVE_HIT_PUSH, DIVE_HIT_SAFE, DIVE_DASH_TIME,
-  DIVE_RING_CANES, DIVE_RING_AIR, DIVE_ESCAPE_TIME, DIVE_ESCAPE_CANES,
+  DIVE_SUITS, DIVE_NETS, DIVE_ZONES, DIVE_SPAWNS, DIVE_CATCH,
+  DIVE_AIR_DEPTH_DRAIN, DIVE_AIR_VENT_REFILL, DIVE_AIR_WARN,
   DIVE_PRESENT_CANES, DIVE_PICKUP_CANES, DIVE_KEY_CANES, DIVE_BOOST_MAX,
 } from '../../data/dive.js';
 import { addCanes } from '../../winterCurrency.js';
 import { DIVE_MODELS } from './divePets.js';
 import { buildOcean, floorY, ceilY, zoneIdAt, ZONE_Z, ZONE_START, BOUNDS, HOLE_R } from './ocean.js';
-import { createObstacles } from './obstacles.js';
 import { buildDiver } from './diver.js';
 import { OCEAN } from '../shape.js';
 import { createBurstFx } from '../fx.js';
@@ -77,31 +75,6 @@ addSounds({
     tone(196, t, 0.9, { type: 'sine', vol: 0.08, slide: 0.7 });
     arp(t + 0.05, [392, 523, 659, 784], 0.09, { type: 'sine', vol: 0.09 });
   },
-  // 💥 v3 障礙物
-  kdDash: (t, { noise, tone }) => {
-    noise(t, 0.35, { vol: 0.22, freq: 1800, type: 'bandpass', q: 0.7 });
-    tone(300, t, 0.3, { type: 'sine', vol: 0.07, slide: 2.5 });
-  },
-  kdBonk: (t, { tone, noise }) => {
-    noise(t, 0.25, { vol: 0.3, freq: 500, type: 'lowpass' });
-    tone(160, t, 0.3, { type: 'square', vol: 0.08, slide: 0.5 });
-  },
-  kdZap: (t, { tone, noise }) => {
-    noise(t, 0.3, { vol: 0.18, freq: 4000, type: 'highpass' });
-    tone(880, t, 0.2, { type: 'sawtooth', vol: 0.06, slide: 0.3 });
-  },
-  kdPop: (t, { noise, arp }) => {
-    noise(t, 0.2, { vol: 0.3, freq: 1500, type: 'bandpass', q: 0.6 });
-    arp(t + 0.04, [1318, 1568, 2093], 0.04, { type: 'triangle', vol: 0.08 });
-  },
-  kdRing: (t, { arp }) => arp(t, [1046, 1318, 1568, 2093], 0.045, { type: 'sine', vol: 0.11 }),
-  kdGeyser: (t, { noise }) => noise(t, 0.6, { vol: 0.2, freq: 900, type: 'bandpass', q: 0.4 }),
-  kdCrack: (t, { noise }) => noise(t, 0.18, { vol: 0.14, freq: 3200, type: 'highpass' }),
-  kdRumble: (t, { noise, tone }) => {
-    noise(t, 1.0, { vol: 0.3, freq: 160, type: 'lowpass' });
-    tone(55, t, 1.0, { type: 'sawtooth', vol: 0.06, slide: 0.8 });
-  },
-  kdSafe: (t, { arp }) => arp(t, [523, 659, 784, 1046, 1318, 1568], 0.07, { type: 'triangle', vol: 0.14 }),
 });
 
 const PI = Math.PI;
@@ -125,14 +98,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function diveSave() {
   if (!state.krampusDim || typeof state.krampusDim !== 'object') state.krampusDim = {};
   const d = state.krampusDim;
-  d.suit ??= 0; // DIVE_SUITS 第幾件（買咗最好嗰件）—— v1/v2 嘅存檔照用
+  migrateGearV4(d);
+  d.suit ??= 0; // DIVE_SUITS 第幾件（買咗最好嗰件）
   d.net ??= 0; // DIVE_NETS 第幾個
-  d.tank ??= 0; // 🫧 v3：DIVE_TANKS
-  d.fins ??= 0; // 🦶 v3：DIVE_FINS
-  d.light ??= 0; // 🔦 v3：DIVE_LIGHTS
   d.zones ??= ['shallows']; // 🪢 v3：去過嘅地帶（下次可以由 Rud 條繩直接落）
-  d.rings ??= 0; // 🌟 總共游過幾多個金環
-  d.escaped ??= false; // 🪨 攞咗鑰匙之後逃出秘密洞
   d.dives ??= 0; // 落過幾多次水
   d.caught ??= 0; // 總共捉咗幾多隻
   d.firstFisch ??= false; // 捉咗第一條 Fisch 未（之前野生全部係 Fisch）
@@ -143,22 +112,54 @@ export function diveSave() {
   d.diveBoost ??= 1; // 💗 Icey Heart（Gunner 嘅店）：寵物運氣 + 🍭 倍數
   d.diveCaught ??= {}; // { 寵物名: 捉咗幾多隻 }
   if (!Array.isArray(d.zones)) d.zones = ['shallows'];
-  // 舊存檔：Suit / Net 數目超出 → 夾返
+  // 保險：Suit / Net 數目超出 → 夾返
   d.suit = clamp(d.suit | 0, 0, DIVE_SUITS.length - 1);
   d.net = clamp(d.net | 0, 0, DIVE_NETS.length - 1);
   return d;
+}
+// 🧹 v4 存檔搬家（Issue #38 12:04「I DONT WANT THAT MANY UPGRADES AT RUDS」）：
+//   舊：6 件 Suit、6 個 Net、5 個 Tank、5 對 Fins、5 盞 Light → 新：3 件 Suit、3 個 Net（Tank／Fins／Light 冇咗）
+//   舊 Suit／Net 換做最接近嘅新一級（只會好啲唔會差啲：舊 1–2 → 新 1、舊 3–5 → 新 2）；
+//   俾咗錢買嘅 Tank／Fins／Light，同埋舊 Suit／Net 俾多咗嘅錢 → 全部退返 🍭（`gearRefund`，Rud 會講）
+const OLD_PRICES = {
+  suit: [0, 150, 500, 1200, 3000, 7500],
+  net: [0, 200, 600, 1500, 4000, 9000],
+  tank: [0, 250, 800, 2000, 5000],
+  fins: [0, 200, 700, 1800, 4500],
+  light: [0, 180, 600, 1600, 4000],
+};
+const OLD_TO_NEW = [0, 1, 1, 2, 2, 2];
+const paidUpTo = (prices, i) => prices.slice(0, clamp(i | 0, 0, prices.length - 1) + 1).reduce((a, b) => a + b, 0);
+function migrateGearV4(d) {
+  if ((d.gearV | 0) >= 4) return;
+  let refund = 0;
+  for (const [k, list] of [['suit', DIVE_SUITS], ['net', DIVE_NETS]]) {
+    if (d[k] == null) continue;
+    const old = clamp(Number(d[k]) | 0, 0, OLD_TO_NEW.length - 1);
+    const neu = Math.min(OLD_TO_NEW[old], list.length - 1);
+    refund += Math.max(0, paidUpTo(OLD_PRICES[k], old) - paidUpTo(list.map((it) => it.price), neu));
+    d[k] = neu;
+  }
+  for (const k of ['tank', 'fins', 'light']) {
+    if (d[k] != null) refund += paidUpTo(OLD_PRICES[k], Number(d[k]) | 0);
+    delete d[k];
+  }
+  delete d.rings; // 🌟 金環冇咗
+  delete d.escaped; // 🪨 逃走冇咗
+  if (refund > 0) {
+    state.candyCanes = (state.candyCanes || 0) + refund;
+    d.gearRefund = (d.gearRefund || 0) + refund; // Rud 下次傾偈會講（講完清零）
+  }
+  d.gearV = 4;
 }
 // 💗 Icey Heart hook
 export const diveBoost = () => clamp(Number(diveSave().diveBoost) || 1, 1, DIVE_BOOST_MAX);
 const pick = (list, k) => list[clamp(diveSave()[k] | 0, 0, list.length - 1)];
 export const suitOf = () => pick(DIVE_SUITS, 'suit');
 export const netOf = () => pick(DIVE_NETS, 'net');
-export const tankOf = () => pick(DIVE_TANKS, 'tank');
-export const finsOf = () => pick(DIVE_FINS, 'fins');
-export const lightOf = () => pick(DIVE_LIGHTS, 'light');
 export const gearOf = () => {
   const d = diveSave();
-  return { suit: d.suit | 0, tank: d.tank | 0, fins: d.fins | 0, net: d.net | 0, light: d.light | 0 };
+  return { suit: d.suit | 0, net: d.net | 0 };
 };
 export const zoneInfo = (id) => DIVE_ZONES.find((z) => z.id === id) || DIVE_ZONES[0];
 export const zoneAtZ = (z) => zoneInfo(zoneIdAt(z));
@@ -167,7 +168,6 @@ export function createDive(ctx) {
   const { scene, view, mainCamera, play } = ctx;
   const mobile = () => !!ctx.isMobile?.();
   let O = null; // 海底（ensure() 先起）
-  let OB = null; // 障礙物
   let fx = null;
   let diver = null;
   const OX = OCEAN.x;
@@ -178,8 +178,8 @@ export function createDive(ctx) {
   const vel = new THREE.Vector3();
   const D = {
     active: false, air: 45, airMax: 45, t: 0, lowCd: 0, blubCd: 0, inVent: false, refillCd: 0, puffCd: 0,
-    summary: { pets: [], canes: 0, key: false, depth: 0, rings: 0, hits: 0 }, mg: null, target: null, prompt: null, spawnCd: 0, zoneId: '', moving: false,
-    dashT: 0, dashCd: 0, safe: 0, hurt: 0, escape: null, look: new THREE.Vector3(0, 0, -1), dashDir: new THREE.Vector3(),
+    summary: { pets: [], canes: 0, key: false, depth: 0 }, mg: null, target: null, prompt: null, spawnCd: 0, zoneId: '', moving: false,
+    look: new THREE.Vector3(0, 0, -1),
   };
   const CAM = { pos: new THREE.Vector3(), dist: 8, init: true, shake: 0, far: 80 };
   const pets = [];
@@ -191,20 +191,17 @@ export function createDive(ctx) {
   hud.hidden = true;
   hud.innerHTML = `
     <div class="kdv-tint"></div>
-    <div class="kdv-hurt"></div>
     <div class="kdv-cross"></div>
     <div class="kdv-air glass"><div class="lbl">🫧 AIR</div><div class="bar"><i></i></div><div class="sec"></div></div>
-    <div class="kdv-dash glass"><div class="ring"><i></i></div><b>💨</b><small>DASH <kbd>Q</kbd></small></div>
     <div class="kdv-depth glass"><div class="num"></div><div class="gauge">${DIVE_ZONES.map((z) => `<span style="top:${(ZONE_DEPTH[z.id] / GAUGE_MAX) * 100}%">${z.emoji}</span>`).join('')}<b class="me">🤿</b></div><div class="zn"></div></div>
     <div class="kdv-bag glass"></div>
-    <div class="kdv-esc" hidden></div>
     <div class="kdv-ret" hidden></div>
     <div class="kdv-tag" hidden></div>
     <div class="kdv-arrow" hidden><i>➜</i><b>🫧</b></div>
     <div class="kdv-zone" hidden><div class="em"></div><div class="nm"></div><div class="sub"></div></div>
     <div class="kdv-keys" hidden></div>
     <div class="kdv-catch glass" hidden><div class="t"></div><div class="bar"><i class="zone"></i><i class="needle"></i></div><div class="dots"></div><div class="hint">Press <kbd>E</kbd> / click / tap when the line is in the <b>GREEN</b>!</div></div>
-    <div class="kdv-btns" hidden><button class="kdv-up">⬆<small>UP</small></button><button class="kdv-dn">⬇<small>DOWN</small></button><button class="kdv-dsh">💨<small>DASH</small></button></div>`;
+    <div class="kdv-btns" hidden><button class="kdv-up">⬆<small>UP</small></button><button class="kdv-dn">⬇<small>DOWN</small></button></div>`;
   ctx.hudRoot.appendChild(hud);
   const $ = (s) => hud.querySelector(s);
   const H = {
@@ -212,16 +209,16 @@ export function createDive(ctx) {
     bag: $('.kdv-bag'), ret: $('.kdv-ret'), tag: $('.kdv-tag'), catch: $('.kdv-catch'), catchT: $('.kdv-catch .t'), zone: $('.kdv-catch .zone'),
     needle: $('.kdv-catch .needle'), dots: $('.kdv-catch .dots'), tint: $('.kdv-tint'), arrow: $('.kdv-arrow'), arrowI: $('.kdv-arrow i'), arrowB: $('.kdv-arrow b'),
     card: $('.kdv-zone'), cardEm: $('.kdv-zone .em'), cardNm: $('.kdv-zone .nm'), cardSub: $('.kdv-zone .sub'), keys: $('.kdv-keys'),
-    dash: $('.kdv-dash'), dashRing: $('.kdv-dash .ring i'), hurt: $('.kdv-hurt'), esc: $('.kdv-esc'), btns: $('.kdv-btns'), cross: $('.kdv-cross'),
+    btns: $('.kdv-btns'), cross: $('.kdv-cross'),
   };
   H.catch.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     D.tapHit = true;
   });
-  const touch = { up: false, down: false, dash: false };
-  for (const [el, k] of [[$('.kdv-up'), 'up'], [$('.kdv-dn'), 'down'], [$('.kdv-dsh'), 'dash']]) {
+  const touch = { up: false, down: false };
+  for (const [el, k] of [[$('.kdv-up'), 'up'], [$('.kdv-dn'), 'down']]) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); touch[k] = true; });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { if (k !== 'dash') touch[k] = false; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { touch[k] = false; });
   }
 
   // ---------- 起海底 ----------
@@ -230,7 +227,6 @@ export function createDive(ctx) {
     if (O) return O;
     O = buildOcean(scene, { mobile: mobile() });
     O.group.position.set(OX, 0, OZ);
-    OB = createObstacles(O, { mobile: mobile() });
     fx = createBurstFx(O.group, mobile() ? 300 : 520);
     fx.points.visible = false;
     diver = buildDiver();
@@ -584,7 +580,7 @@ export function createDive(ctx) {
     ctx.onCatch?.(name, info.rarity);
   }
 
-  // ---------- 🗝️ 秘密鑰匙 + 🪨 逃走 ----------
+  // ---------- 🗝️ 秘密鑰匙 ----------
   function takeKey() {
     const d = diveSave();
     if (d.secretKey) return;
@@ -600,49 +596,9 @@ export function createDive(ctx) {
     fx.burst(c.x, c.y + 0.6, c.z, { n: 120, color: [2.6, 2.0, 0.5], speed: 7, up: 3, gravity: -0.5, life: 2 });
     fx.burst(c.x, c.y + 0.6, c.z, { n: 60, color: [2.4, 0.4, 0.5], speed: 4, up: 4, gravity: -0.5, life: 1.6 });
     CAM.shake = 0.9;
-    ctx.banner('🗝️ SECRET CHRISTMAS KEY!', `You found it! +${canes} 🍭 • Shh... don't tell anyone! 🤫`, { color: '#ffe066', glow: 'rgba(255,200,40,.95)', time: 3.6, shake: true });
+    ctx.banner('🗝️ SECRET CHRISTMAS KEY!', `You found it! +${canes} 🍭 • Swim home and tell Rud! 🤫`, { color: '#ffe066', glow: 'rgba(255,200,40,.95)', time: 3.6, shake: true });
     ctx.onKey?.();
-    setTimeout(() => D.active && startEscape(), 3000);
   }
-  function startEscape() {
-    D.escape = { t: DIVE_ESCAPE_TIME };
-    OB.quake(DIVE_ESCAPE_TIME);
-    play('kdRumble');
-    CAM.shake = 1;
-    ctx.banner('🪨 THE CAVE IS SHAKING!', 'Swim back out through the red crack! QUICK! 🏃', { color: '#ff8a80', glow: 'rgba(255,60,60,.9)', time: 2.6, shake: true });
-  }
-  function updateEscape(dt) {
-    const E = D.escape;
-    if (!E) return;
-    E.t -= dt;
-    E.rumble = (E.rumble || 0) - dt;
-    if (E.rumble <= 0) { play('kdRumble'); E.rumble = 1.6; }
-    CAM.shake = Math.max(CAM.shake, 0.35);
-    H.esc.hidden = false;
-    H.esc.innerHTML = `🪨 ESCAPE THE CAVE! <b>${Math.ceil(Math.max(0, E.t))}</b>s`;
-    const out = p.z > O.cave.crack.z + 1.5;
-    if (out) {
-      D.escape = null;
-      OB.quake(0);
-      H.esc.hidden = true;
-      const d = diveSave();
-      const first = !d.escaped;
-      d.escaped = true;
-      const canes = Math.round(DIVE_ESCAPE_CANES * diveBoost());
-      addCanes(canes);
-      D.summary.canes += canes;
-      save();
-      play('kdSafe');
-      ctx.banner('🏃 YOU ESCAPED!', `Phew! +${canes} 🍭${first ? ' • Now swim home and tell Rud! 🤿' : ''}`, { color: '#b9f6ca', glow: 'rgba(80,255,160,.9)', time: 3.2 });
-    } else if (E.t <= 0) {
-      D.escape = null;
-      OB.quake(0);
-      H.esc.hidden = true;
-      D.air = Math.max(1, D.air - D.airMax * 0.25);
-      ctx.toast('😮‍💨 The shaking stopped... that was scary! (you lost some air)', 4);
-    }
-  }
-
   // ---------- 🗺️ 新地帶：大字卡 ----------
   function zoneCard(z) {
     H.cardEm.textContent = z.emoji;
@@ -661,7 +617,7 @@ export function createDive(ctx) {
   function applyGear() {
     const g = gearOf();
     diver.setGear(g);
-    D.airMax = suitOf().air + tankOf().air;
+    D.airMax = suitOf().air;
   }
   function start(zoneId = 'shallows') {
     ensure();
@@ -678,15 +634,9 @@ export function createDive(ctx) {
     D.lowCd = 0;
     D.puffCd = 0.4;
     D.zoneId = '';
-    D.dashT = 0;
-    D.dashCd = 0;
-    D.safe = 1.5;
-    D.hurt = 0;
-    D.escape = null;
-    D.summary = { pets: [], canes: 0, key: false, depth: 0, rings: 0, hits: 0, zone: zoneId };
+    D.summary = { pets: [], canes: 0, key: false, depth: 0, zone: zoneId };
     for (const pet of [...pets]) removePet(pet);
     O.reset();
-    OB.reset();
     O.hideKey(!!d.secretKey);
     const s = ZONE_START[zoneId];
     p.set(s.x, s.y, s.z);
@@ -707,14 +657,12 @@ export function createDive(ctx) {
     hud.hidden = false;
     H.catch.hidden = true;
     H.card.hidden = true;
-    H.esc.hidden = true;
     H.btns.hidden = !mobile();
-    H.dash.classList.toggle('mob', mobile());
-    touch.up = touch.down = touch.dash = false;
+    touch.up = touch.down = false;
     H.keys.hidden = false;
     H.keys.innerHTML = mobile()
-      ? '🕹️ Joystick = swim • drag = look • <b>UP/DOWN</b> • <b>💨 DASH</b> • <b>USE</b> = net'
-      : '🖱️ Mouse = look • <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim • <kbd>Space</kbd> up • <kbd>Shift</kbd> down • <kbd>Q</kbd> dash • <kbd>E</kbd> / click = net • <kbd>R</kbd> = surface';
+      ? '🕹️ Joystick = swim • drag = look • <b>UP/DOWN</b> • <b>USE</b> = net'
+      : '🖱️ Mouse = look • <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim • <kbd>Space</kbd> up • <kbd>Shift</kbd> down • <kbd>E</kbd> / click = net • <kbd>R</kbd> = surface';
     clearTimeout(D.keysTimer);
     D.keysTimer = setTimeout(() => (H.keys.hidden = true), 11000);
     // 燈：借用 dimension.js 嘅 3 盞（唔加新燈 → 唔使重新編譯）
@@ -722,8 +670,8 @@ export function createDive(ctx) {
     saved.colors = ['playerLight', 'fountainLight', 'portalLight'].map((k) => [k, L[k].color.getHex(), L[k].distance, L[k].decay]);
     saved.sun = { pos: L.sun.position.clone(), target: L.sun.target.position.clone(), color: L.sun.color.getHex(), intensity: L.sun.intensity };
     saved.hemi = { color: L.hemi.color.getHex(), ground: L.hemi.groundColor.getHex(), intensity: L.hemi.intensity };
-    L.playerLight.color.set(lightOf().color);
-    L.playerLight.distance = lightOf().range;
+    L.playerLight.color.set(suitOf().lampColor);
+    L.playerLight.distance = suitOf().lamp;
     L.playerLight.decay = 1.1;
     L.fountainLight.decay = 1.3;
     L.portalLight.decay = 1.2;
@@ -733,8 +681,6 @@ export function createDive(ctx) {
     if (!O) return;
     D.active = false;
     D.mg = null;
-    D.escape = null;
-    OB.quake(0);
     for (const pet of [...pets]) removePet(pet);
     O.group.visible = false;
     fx.points.visible = false;
@@ -805,7 +751,7 @@ export function createDive(ctx) {
     const t = D.t;
     cam.position.set(OX + CAM.pos.x + Math.sin(t * 37) * sh * 0.4, CAM.pos.y + Math.cos(t * 41) * sh * 0.4 + Math.sin(t * 1.1) * 0.04, OZ + CAM.pos.z + Math.sin(t * 29) * sh * 0.3);
     cam.rotateZ(Math.sin(t * 0.8) * 0.012);
-    const fov = FOV + (D.dashT > 0 ? 10 : 0);
+    const fov = FOV;
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 8);
       cam.updateProjectionMatrix();
@@ -814,21 +760,7 @@ export function createDive(ctx) {
     diver.group.visible = CAM.dist > 1.5;
   }
 
-  // ---------- 撞到嘢 ----------
-  function getHit(kind, n) {
-    D.safe = DIVE_HIT_SAFE;
-    D.hurt = 1;
-    const lose = DIVE_HIT_AIR * (1 - tankOf().armor);
-    D.air = Math.max(0.5, D.air - lose);
-    vel.addScaledVector(n, DIVE_HIT_PUSH);
-    D.summary.hits++;
-    CAM.shake = Math.max(CAM.shake, 0.6);
-    play(kind === 'zap' ? 'kdZap' : 'kdBonk');
-    const col = kind === 'zap' ? [2.4, 2.2, 0.6] : kind === 'icicle' || kind === 'tunnel' ? [1.4, 2.2, 2.6] : [2.6, 0.6, 0.5];
-    fx.burst(p.x, p.y + 0.6, p.z, { n: 26, color: col, speed: 4, up: 2, gravity: -1, life: 0.7 });
-    const words = { zap: '⚡ ZAP!', pop: '💥 POP!', anchor: '⚓ BONK!', wheel: '⚙️ OUCH!', icicle: '🧊 CRASH!', tunnel: '🧊 CRUNCH!', rock: '🪨 BONK!' };
-    floatText(`${words[kind] || '💥 OUCH!'} −${Math.round(lose)}s 🫧`, '#ff8a80');
-  }
+  // ---------- 飄字 ----------
   function floatText(t, color) {
     const el = document.createElement('div');
     el.className = 'kdv-float';
@@ -858,7 +790,6 @@ export function createDive(ctx) {
 
     // ---- 游水（3D：鏡頭方向 + 上落）----
     const suit = suitOf();
-    const fins = finsOf();
     const lock = !!D.mg || input.lock;
     mainCamera.getWorldDirection(_f);
     _r.crossVectors(_f, UP).normalize();
@@ -867,36 +798,11 @@ export function createDive(ctx) {
     if (!lock) {
       _w.addScaledVector(_f, input.fwd || 0).addScaledVector(_r, input.side || 0).addScaledVector(UP, upK);
       if (_w.lengthSq() > 1) _w.normalize();
-      _w.multiplyScalar(suit.speed * fins.speedMul);
+      _w.multiplyScalar(suit.speed);
     }
     D.moving = _w.lengthSq() > 0.01;
-    // 💨 Dash
-    D.dashCd = Math.max(0, D.dashCd - dt);
-    const wantDash = (pressed.has('KeyQ') || input.dash || touch.dash) && !lock;
-    touch.dash = false;
-    if (wantDash && D.dashCd <= 0) {
-      D.dashT = DIVE_DASH_TIME;
-      D.dashCd = fins.dashCd;
-      D.dashDir.copy(D.moving ? _w : _f).normalize();
-      play('kdDash');
-      fx.burst(p.x, p.y, p.z, { n: 30, color: [0.9, 1.6, 1.9], speed: 3, up: 0.5, gravity: -1.5, life: 0.8 });
-      O.puff(p.x, p.y, p.z, 6);
-    } else if (wantDash && D.dashCd > 0) play('kdMiss');
-    if (D.dashT > 0) {
-      D.dashT -= dt;
-      vel.lerp(_v.copy(D.dashDir).multiplyScalar(fins.dash), 1 - Math.exp(-dt * 14));
-    } else {
-      vel.lerp(_w, 1 - Math.exp(-dt * (D.moving ? 3.4 : 1.5)));
-      if (!D.moving) vel.y += Math.sin(D.t * 1.3) * 0.06 * dt; // 浮浮地
-    }
-
-    // ---- 💥 障礙物（力、噴泉、撞）----
-    const R = OB.update(dt, time, p, RAD);
-    vel.addScaledVector(R.force, dt);
-    if (R.launch && vel.y < R.launch) vel.y = R.launch;
-    D.safe = Math.max(0, D.safe - dt);
-    D.hurt = Math.max(0, D.hurt - dt * 2);
-    if (R.hit && D.safe <= 0 && D.dashT <= 0 && !D.mg) getHit(R.hit.kind, R.hit.n);
+    vel.lerp(_w, 1 - Math.exp(-dt * (D.moving ? 3.4 : 1.5)));
+    if (!D.moving) vel.y += Math.sin(D.t * 1.3) * 0.06 * dt; // 浮浮地
     if (vel.lengthSq() > 34 * 34) vel.setLength(34);
 
     // ---- 移動 + 撞牆（快就分幾步）----
@@ -979,41 +885,6 @@ export function createDive(ctx) {
     } else if (!D.mg) {
       D.air -= dt * (1 + depth * DIVE_AIR_DEPTH_DRAIN);
     }
-    // 🌟 金環
-    if (R.rings) {
-      const canes = Math.round(DIVE_RING_CANES * R.rings * diveBoost());
-      addCanes(canes);
-      D.summary.canes += canes;
-      D.summary.rings += R.rings;
-      d.rings = (d.rings || 0) + R.rings;
-      D.air = Math.min(D.airMax, D.air + DIVE_RING_AIR * R.rings);
-      D.pickSave = true;
-      play('kdRing');
-      const g = R.ringAt;
-      fx.burst(g.x, g.y, g.z, { n: 40, color: [2.6, 2.0, 0.5], speed: 4, up: 1, gravity: -0.5, life: 0.9, spread: 2 });
-      floatText(`🌟 +${canes} 🍭  +${DIVE_RING_AIR}s 🫧`, '#ffe066');
-    }
-    // 障礙物嘅聲 / 粒子
-    for (const e of R.events) {
-      if (e === 'crack') play('kdCrack');
-      else if (e === 'geyser') { play('kdGeyser'); O.puff(p.x, p.y - 1, p.z, 6); }
-      else if (e === 'tunnelStart') {
-        play('kdRumble');
-        CAM.shake = Math.max(CAM.shake, 0.5);
-        ctx.banner('🧊 THE TUNNEL IS CRACKING!', 'SWIM FAST! (press Q to dash 💨)', { color: '#b3f5ff', glow: 'rgba(80,200,255,.9)', time: 1.8 });
-      } else if (e === 'tunnelOpen') ctx.toast('🧊 The ice tunnel froze back. Try again!', 2.5);
-      else if (e === 'current' && !D.currentTold) { D.currentTold = true; ctx.toast('🌊 A strong current! Dash (Q) or find a calmer way.', 3); }
-      else if (e.pop) {
-        play('kdPop');
-        fx.burst(e.x, e.y, e.z, { n: 60, color: [2.6, 0.5, 0.5], speed: 6, up: 1, gravity: -0.5, life: 1.0, spread: 1 });
-        fx.burst(e.x, e.y, e.z, { n: 40, color: [2.6, 2.2, 0.6], speed: 5, up: 1, gravity: -0.5, life: 1.0, spread: 1 });
-      } else if (e.shatter) {
-        if (e.rock) play('kdBonk');
-        else play('kdCrack');
-        fx.burst(e.x, e.y, e.z, { n: 22, color: e.rock ? [0.9, 0.9, 1.1] : [1.4, 2.2, 2.6], speed: 4, up: 3, gravity: 6, life: 0.8, floor: -999 });
-      } else if (e.thud) { play('kdBonk'); CAM.shake = Math.max(CAM.shake, 0.3); }
-    }
-    updateEscape(dt);
     const airK = clamp(D.air / D.airMax, 0, 1);
     if (airK < DIVE_AIR_WARN) {
       D.lowCd -= dt;
@@ -1134,13 +1005,11 @@ export function createDive(ctx) {
     diver.group.position.set(p.x, p.y - 0.15, p.z);
     if (D.mg) D.look.subVectors(D.mg.pet.pos, p).normalize();
     else D.look.copy(_f);
-    diver.update(dt, time, { vel, look: D.look, moving: D.moving || D.dashT > 0, catching: !!D.mg, dashing: D.dashT > 0, hurt: D.hurt });
+    diver.update(dt, time, { vel, look: D.look, moving: D.moving, catching: !!D.mg });
     diver.glowNet(!!D.target);
-    if (D.dashT > 0 && Math.random() < 0.5) O.puff(p.x - vel.x * 0.05, p.y, p.z - vel.z * 0.05, 1);
 
     // ---- 世界（光、霧、粒子）----
-    const light = lightOf();
-    const baseFar = (mobile() ? 72 : 92) * (1 - 0.62 * deepCam) * (1 + light.see * deepCam);
+    const baseFar = (mobile() ? 72 : 92) * (1 - 0.62 * deepCam) * (1 + suit.see * deepCam);
     CAM.far = baseFar;
     O.cull(CAM.pos.z, baseFar + 25);
     O.update(dt, time, CAM.pos, p, deepCam);
@@ -1158,9 +1027,9 @@ export function createDive(ctx) {
     L.sun.position.set(OX + p.x - 20, 60, OZ + p.z + 30);
     L.sun.target.position.set(OX + p.x, -20, OZ + p.z);
     L.sun.target.updateMatrixWorld();
-    // 🔦 頭燈（越深越光，Dive Light 越好照得越遠）
+    // 🔦 頭燈（越深越光，Suit 越好照得越遠）
     L.playerLight.intensity = 4 + 24 * deepCam;
-    L.playerLight.distance = light.range;
+    L.playerLight.distance = suit.lamp;
     L.playerLight.position.set(OX + p.x + _f.x * 2, p.y + 1.6 + _f.y * 2, OZ + p.z + _f.z * 2);
     // 🔴 秘密洞紅光 / 最近嘅氣泡泉（青色）
     const caveD = Math.hypot(p.x - O.cave.crack.x, p.y - O.cave.crack.y, p.z - O.cave.crack.z);
@@ -1181,18 +1050,11 @@ export function createDive(ctx) {
       L.fountainLight.intensity = bv ? 16 * (0.85 + 0.15 * Math.sin(time * 2)) : 0;
       if (bv) L.fountainLight.position.set(OX + bv.x, bv.y + 2.5, OZ + bv.z);
     }
-    // ☀️ 洞口光柱 / 🧊 隧道崩緊（紅）
-    if (OB.tunnelState === 'collapsing' && Math.abs(p.z - O.tunnel.z0) < 50) {
-      L.portalLight.color.setHex(0xff5040);
-      L.portalLight.distance = 26;
-      L.portalLight.intensity = 26 * (0.7 + 0.3 * Math.sin(time * 14));
-      L.portalLight.position.set(OX + O.tunnel.x, O.tunnel.y, OZ + p.z);
-    } else {
-      L.portalLight.color.setHex(0x9ff0ff);
-      L.portalLight.distance = 36;
-      L.portalLight.intensity = p.z > -70 ? 16 * (1 - deepCam) : 0;
-      L.portalLight.position.set(OX, -3, OZ);
-    }
+    // ☀️ 洞口光柱
+    L.portalLight.color.setHex(0x9ff0ff);
+    L.portalLight.distance = 36;
+    L.portalLight.intensity = p.z > -70 ? 16 * (1 - deepCam) : 0;
+    L.portalLight.position.set(OX, -3, OZ);
 
     // ---- HUD ----
     H.airFill.style.width = `${airK * 100}%`;
@@ -1203,14 +1065,9 @@ export function createDive(ctx) {
     H.me.style.top = `${clamp(depth / GAUGE_MAX, 0, 1) * 100}%`;
     const zz = zoneAtZ(p.z);
     if (H.zn.textContent !== zz.name) H.zn.textContent = zz.name;
-    const dk = D.dashCd > 0 ? 1 - D.dashCd / fins.dashCd : 1;
-    H.dashRing.style.setProperty('--k', String(dk));
-    H.dash.classList.toggle('ready', dk >= 1);
-    H.dash.classList.toggle('on', D.dashT > 0);
-    const bag = `🎣 ${D.summary.pets.length ? D.summary.pets.slice(-8).join('') : '<small>no pets yet</small>'} <span>🍭 ${short(state.candyCanes || 0)}</span>${D.summary.rings ? ` <em>🌟 ${D.summary.rings}</em>` : ''}`;
+    const bag = `🎣 ${D.summary.pets.length ? D.summary.pets.slice(-8).join('') : '<small>no pets yet</small>'} <span>🍭 ${short(state.candyCanes || 0)}</span>`;
     if (bag !== D.bagHtml) H.bag.innerHTML = D.bagHtml = bag;
     H.tint.style.opacity = String(0.12 + deepCam * 0.5);
-    H.hurt.style.opacity = String(D.hurt * 0.7);
     H.cross.classList.toggle('on', !!D.target);
     // 目標寵物：名牌 + 圈
     const t = D.mg?.pet || D.target;
@@ -1288,17 +1145,6 @@ export function createDive(ctx) {
         this.zone(id);
       },
       swim(x, y, z) { p.set(x, y, z); vel.set(0, 0, 0); CAM.init = true; },
-      // 去某個障礙物前面（kind: ring / floe / current / geyser / jelly / bomb / anchor / wheel / icicle / tunnel）
-      obstacle(kind = 'anchor', i = 0, back = 7) {
-        const l = OB.list.filter((o) => o.kind === kind);
-        const o = l[Math.min(i, l.length - 1)];
-        if (!o) return null;
-        p.set(o.x, clamp(o.y, floorY(o.x, o.z + back) + 1.5, ceilY(o.x, o.z + back) - 1.5), o.z + back);
-        vel.set(0, 0, 0);
-        D.safe = 0;
-        CAM.init = true;
-        return o;
-      },
       // ⏩ 時間快轉（冇輸入）
       advance(sec = 1, input = NO_INPUT) {
         const n = Math.ceil(sec / 0.05);
@@ -1306,7 +1152,6 @@ export function createDive(ctx) {
       },
       cave() { p.set(O.cave.crack.x, O.cave.crack.y, O.cave.crack.z + 6); vel.set(0, 0, 0); CAM.init = true; },
       inCave() { p.set(O.key.x - 2.6, O.key.y, O.key.z + 2.6); vel.set(0, 0, 0); CAM.init = true; },
-      escape: startEscape,
       spawn(name = FISCH) {
         mainCamera.getWorldDirection(_f);
         const x = p.x + _f.x * 4;
@@ -1319,10 +1164,9 @@ export function createDive(ctx) {
       win() { if (D.mg) finishCatch(true); },
       key: takeKey,
       air(sec) { D.air = sec; },
-      dash() { D.dashCd = 0; update(0.016, D.t, { ...NO_INPUT, dash: true }, new Set()); },
       gear(g = {}) {
         const dd = diveSave();
-        for (const k of ['suit', 'tank', 'fins', 'net', 'light']) if (g[k] != null) dd[k] = g[k];
+        for (const k of ['suit', 'net']) if (g[k] != null) dd[k] = g[k];
         if (diver) applyGear();
       },
       get pets() { return pets; },
@@ -1332,8 +1176,7 @@ export function createDive(ctx) {
       get vel() { return vel; },
       get cam() { return CAM; },
       get ocean() { return O; },
-      get obstacles() { return OB; },
-      get state() { return { air: D.air, airMax: D.airMax, safe: D.safe, dashT: D.dashT, dashCd: D.dashCd, zone: D.zoneId, escape: D.escape, hits: D.summary.hits, rings: D.summary.rings }; },
+      get state() { return { air: D.air, airMax: D.airMax, zone: D.zoneId }; },
       get diver() { return diver; },
     },
   };

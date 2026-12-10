@@ -97,7 +97,7 @@ export const GEARS = {
     canUse: () => false,
   },
   // 🔨 Plasma Hammer：唔會用完（tool）；拎喺手，喺生態區行近野生動物撳 E → 一鎚打飛佢返 Hub（= 救援）
-  //    TODO（main.js，同 🪢 Leash 一樣接）：rewardModels.js 嘅 createPlasmaFling 做飛行動畫，落地叫 rescue 完成
+  //    2026-12-10 接好咗（main.js 嘅 plasmaSmash）：createPlasmaFling 拋物線飛返 Hub，落地 = deliver() 救援成功
   plasmaHammer: {
     name: 'Plasma Hammer', emoji: '🔨', color: '#b388ff', rarity: 'Legendary', art: 'plasmaHammer', tool: true,
     desc: () => 'Hold it and press E next to an animal in a biome: SMASH! It flies all the way back to your Hub!',
