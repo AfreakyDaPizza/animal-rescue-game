@@ -9,6 +9,9 @@ import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, D
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
+import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Index 冇顯示嘅聖誕寵物
+import { MINI_PETS } from './data/miniGamePets.js';
+import { AA_PETS } from './data/adminAbuse.js';
 import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY, GODFALL_MONEY } from './data/balance.js';
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
@@ -58,6 +61,10 @@ const SPECIAL_GROUPS = () => [
   { icon: '🎫', title: 'Season Pass', list: SEASON_PETS.filter((a) => a.from === 'pass'), how: 'Reach the right tier in the ❄️ Season Pass: Snowball Seal (8), Frost Lynx (15), Yeti Cub (22) and the GRAND prize Frostfall Phoenix (30)!', color: '#b388ff' },
   { icon: '❄️', title: 'Seasonal Shop', list: SEASON_PETS.filter((a) => a.from !== 'pass'), how: 'Buy them in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals!', color: '#80d8ff' },
   { icon: '👑', title: 'Royal Chest', list: ROYAL_PETS, how: 'Open a 👑 Royal Chest from your hotbar! (Santa Parade presents, the Christmas Calendar, the Holly Train)', color: '#ffd54f' },
+  // 🎄 Issue #38（小朋友 2026-12-10：「IN THE INDEX IT DOESNT SHOW SOME OF THE CHRISTMAS PETS」）
+  { icon: '🎰', title: 'Santa RNG', list: SANTA_PETS, how: 'Spin the 🎰 Santa RNG Machine in the 🎄 Christmas Hall (press E to spin, I for the chances)!', color: '#ff1744', locked: 'Not rolled yet' },
+  { icon: '🎮', title: 'Christmas Mini Games', list: MINI_PETS, how: 'Win 1st place in a 🎄 Christmas mini game for a super rare 0.1% chance: Tree Decorating → Decorator Santa · Santa Driver → Reindeero and Santa · Snowball Fight → Snowdilo. 🌲 Taiga Golem: catch 100 ⭐ Legendaries in the Tundra Catch & Tame!', color: '#66bb6a', locked: 'Not won yet' },
+  { icon: '📢', title: 'Admin Abuse', list: AA_PETS, how: '📢 Admin Abuse (Sundays): 🎅 Christmas Bros show up at the end in the Smuggler\'s Compound · ⛄ Good Snowman: beat the ☃️ Evil Snowman Boss!', color: '#ffab40', locked: 'Not found yet' },
   { icon: '🌊', title: 'Dive', list: DIVE_PETS, how: "Dive into the icy Christmas ocean in 😈 Krampus' Dimension with 🤿 Rud and find them! The first one is 🐟 Fisch - the deepest is the 🐉 Abyssal Icejaw!", color: '#4fc3f7', locked: 'Not found yet' },
   { icon: '💥', title: 'Bounty Experiments', list: BOUNTY_PETS, how: "Beat Bosses in the bunkers with 🔫 Gunner in 😈 Krampus' Dimension: every 100 🎯 Bounty Points gives you #001 The Abomination, #002 Hydra Aurora or #003 Yeti Duke! 🧪 Experiment #102 hatches from an egg in Gunner's Shop.", color: '#ffb300', locked: 'Not found yet' },
   { icon: '👼', title: 'Kingdom Parkour', list: KINGDOM_PETS, how: 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!', color: '#fff176' },

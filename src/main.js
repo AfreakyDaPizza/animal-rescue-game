@@ -126,7 +126,7 @@ import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Bo
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
-import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD, XMAS_SQUARE } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
@@ -1544,6 +1544,7 @@ setAdminActions({
     { id: 'expedition', group: 'halloween', emoji: '🗺️', name: 'World Expedition map', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
     // 🎄 Issue #25：聖誕區（Catch & Tame 個位）、Holly Train Station、雪原 Boss、秘密冰隧道／房
     { id: 'xmas', group: 'winter', emoji: '🎄', name: 'Christmas Tree (Calendar)', locked: WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
+    { id: 'xmasHall', group: 'winter', emoji: '🏛️', name: 'Christmas Hall (Santa RNG, toy trains)' }, // 🏛️ Issue #38：Christmas Square 變咗 Christmas Hall
     { id: 'station', group: 'winter', emoji: '🚂', name: 'Holly Train Station', locked: !HOLLY_TRAIN_ON ? 'Removed (Issue #33) - the Jolly Train is coming' : WINTER_EVENT_ON ? '' : 'The Winter Event is off (Events tab: Force ON)' },
     { id: 'tundraBoss', group: 'winter', emoji: state.yetiFreed ? '🦍' : '🦣', name: state.yetiFreed ? 'Yeti (Tundra Boss)' : 'Ice Mammoth (Tundra Boss)', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : '' },
     { id: 'tundraTunnel', group: 'winter', emoji: '🧊', name: 'Secret Ice Tunnel', locked: !kingdom.open ? 'Unlock the Enchanted Kingdom first' : !tundra.open ? 'The Winter Tundra is closed for now' : !state.tundraTunnelOpen ? 'Open the tunnel first (Events tab)' : '' },
@@ -1577,6 +1578,7 @@ setAdminActions({
     if (id === 'tame') return travel(TAME_PORTAL.x - 6, TAME_PORTAL.z, -Math.PI / 2, '🤠 Catch & Tame!');
     if (id === 'gym') return travel(GYM_FRONT.x, GYM_FRONT.z, Math.PI, '💪 The Ranger Gym!');
     if (id === 'xmas') return travel(WINTER_TREE.x - WINTER_TREE.r - 4, WINTER_TREE.z, -Math.PI / 2, '🎄 The Christmas Tree!');
+    if (id === 'xmasHall') return travel(XMAS_SQUARE.minX + 4, (XMAS_SQUARE.openZ0 + XMAS_SQUARE.openZ1) / 2, -Math.PI / 2, '🏛️ The Christmas Hall!');
     if (id === 'station') return travel(HOLLY_STATION.platformX - 3.2, HOLLY_STATION.boardZ, -Math.PI / 2, '🚂 Holly Train Station!');
     if (id === 'tundraBoss' || id === 'tundraTunnel' || id === 'tundraChamber') {
       if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
