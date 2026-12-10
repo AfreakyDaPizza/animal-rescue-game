@@ -409,7 +409,7 @@ export function createKrampusDimension(ctx) {
     onClose: () => grabMouse(),
   });
   // 🛒 Gunner's Shop（Part 3b）：同 Gunner 傾完偈開
-  const gShop = createGunnerShop({ root: hud, play, onClose: () => grabMouse(), equipRanger: (skin) => ctx.equipRanger?.(skin) });
+  const gShop = createGunnerShop({ root: hud, play, onClose: () => grabMouse(), equipRanger: (skin) => ctx.equipRanger?.(skin), renderer: ctx.renderer, isMobile: ctx.isMobile }); // ✨ 3D 轉盤借遊戲個 renderer
 
   // ---------- 🌀 入 ----------
   // ⚡ 第一次入：喺入場動畫嗰 1.5 秒入面喺背景編譯晒 Dimension 啲 shader（compileAsync），轉場唔會卡

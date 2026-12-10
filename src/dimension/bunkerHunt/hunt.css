@@ -97,7 +97,22 @@
 #kd-hud .kdh-cine .skip { position: absolute; right: 16px; top: calc(13vh + 12px + env(safe-area-inset-top, 0px)); pointer-events: auto; padding: 7px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(0,0,0,.55); color: #fff; font: 800 14px Fredoka, system-ui, sans-serif; cursor: pointer; }
 body.kdh-cine-on #kd-hud .kd-place, body.kdh-cine-on #kd-hud .kd-home, body.kdh-cine-on #kd-hud .kd-prompt, body.kdh-cine-on #kd-hud .kd-use { display: none !important; }
 
+/* 🧰 工具欄（1 = 📡、2 = 🪏）：一次淨係拎一樣 */
+#kd-hud .kdh-tools { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+#kd-hud .kdh-tools button { position: relative; width: 70px; height: 64px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(14,22,40,.72); color: #fff; font: 700 11px Fredoka, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; backdrop-filter: blur(6px); transition: transform .12s, border-color .12s, background .12s; touch-action: none; }
+#kd-hud .kdh-tools button .e { font-size: 26px; line-height: 1; }
+#kd-hud .kdh-tools button small { font-size: 10px; opacity: .85; white-space: nowrap; }
+#kd-hud .kdh-tools button kbd { position: absolute; left: 6px; top: 3px; font: 800 11px Fredoka, system-ui, sans-serif; opacity: .7; }
+#kd-hud .kdh-tools button.on { border-color: #ffd36b; background: rgba(120,70,20,.8); box-shadow: 0 0 16px rgba(255,190,60,.7); transform: translateY(-4px); }
+#kd-hud .kdh-tools button.locked { opacity: .4; }
+#kd-hud .kdh-tools button.dig { animation: kdhToolDig .5s infinite alternate; border-color: #ffd36b; }
+@keyframes kdhToolDig { to { box-shadow: 0 0 22px rgba(255,200,60,.95); transform: translateY(-6px) scale(1.06); } }
+
 @media (max-width: 640px) {
+  #kd-hud .kdh-tools button { width: 58px; height: 54px; }
+  #kd-hud .kdh-tools button .e { font-size: 22px; }
+  #kd-hud .kdh-tools button small, #kd-hud .kdh-tools button kbd { display: none; }
+  #kd-hud .kdh[data-where="bunker"] .kdh-tools { left: 14px; transform: none; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   #kd-hud .kdh-stats { font-size: 14px; gap: 8px; padding: 6px 10px; }
   #kd-hud .kdh-obj { font-size: 12px; top: calc(56px + env(safe-area-inset-top, 0px)); }
   #kd-hud .kdh-det .ring { width: 96px; height: 96px; }

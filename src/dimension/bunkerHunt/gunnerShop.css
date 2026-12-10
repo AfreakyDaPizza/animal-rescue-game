@@ -1,0 +1,108 @@
+/* 🛒 Gunner's Shop v2（Issue #38，2026-12-10 小朋友：「make the shop ui better having a animated skin like thingy」）
+   左邊：大 3D 轉盤（shopPreview.js 畫落 .kgs-cv）+ 稀有度光 + 閃閃背景；右邊：貨品卡。手機：轉盤喺上面。 */
+#kd-hud .kgs { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(20,6,4,.55), rgba(0,0,0,.78)); backdrop-filter: blur(3px); animation: kgsIn .25s ease-out; }
+#kd-hud .kgs[hidden] { display: none !important; }
+@keyframes kgsIn { from { opacity: 0; } }
+#kd-hud .kgs-shell { width: min(1040px, 96vw); height: min(640px, 92vh); display: grid; grid-template-columns: minmax(280px, 42%) 1fr; border-radius: 22px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(96,34,16,.92), rgba(36,10,8,.95)); border: 1.5px solid rgba(255,170,90,.5); box-shadow: 0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.15); animation: kgsShell .35s cubic-bezier(.2,1.4,.4,1); }
+@keyframes kgsShell { from { transform: scale(.9) translateY(14px); opacity: 0; } }
+
+/* ---------- 左：轉盤 ---------- */
+#kd-hud .kgs-stage { --rc: #ffb300; position: relative; overflow: hidden; background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--rc) 45%, transparent), rgba(30,8,14,.0) 62%), linear-gradient(180deg, #2a0f1c, #12060c); border-right: 1.5px solid rgba(255,170,90,.3); }
+#kd-hud .kgs-rays { position: absolute; left: 50%; top: 52%; width: 160%; aspect-ratio: 1; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 26%, transparent) 0deg 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%); animation: kgsSpin 22s linear infinite; opacity: .8; }
+@keyframes kgsSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+#kd-hud .kgs-sparkles i { position: absolute; left: var(--x); top: var(--y); width: 10px; height: 10px; transform: scale(var(--s)); background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20deg, #fff 22deg 26deg, transparent 28deg 110deg, #fff 112deg 116deg, transparent 118deg 200deg, #fff 202deg 206deg, transparent 208deg 290deg, #fff 292deg 296deg, transparent 298deg);
+  filter: drop-shadow(0 0 4px var(--rc)); opacity: 0; animation: kgsTwinkle 2.6s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes kgsTwinkle { 0%, 100% { opacity: 0; transform: scale(calc(var(--s) * .4)) rotate(0); } 50% { opacity: .95; transform: scale(var(--s)) rotate(45deg); } }
+#kd-hud .kgs-cv { position: absolute; left: 0; right: 0; top: 34px; width: 100%; height: calc(100% - 215px); cursor: grab; touch-action: none; }
+#kd-hud .kgs-cv:active { cursor: grabbing; }
+#kd-hud .kgs-badge { position: absolute; left: 14px; top: 12px; padding: 4px 12px; border-radius: 99px; font-weight: 900; font-size: 13px; letter-spacing: 1.5px; color: #1a0a0a; text-shadow: none; background: var(--rc); box-shadow: 0 0 16px var(--rc), 0 0 0 2px rgba(255,255,255,.5) inset; }
+#kd-hud .kgs-kind { position: absolute; right: 14px; top: 14px; font-size: 13px; font-weight: 700; opacity: .9; }
+#kd-hud .kgs-hint { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); font-size: 12px; opacity: .65; white-space: nowrap; }
+#kd-hud .kgs-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 16px; background: linear-gradient(180deg, transparent, rgba(10,3,6,.85) 28%); }
+#kd-hud .kgs-info h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; color: #fff; text-shadow: 0 0 14px var(--rc), 0 2px 2px rgba(0,0,0,.6); }
+#kd-hud .kgs-info p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.35; opacity: .92; min-height: 3.9em; }
+#kd-hud .kgs-act .buy { width: 100%; padding: 12px; border: 0; border-radius: 14px; font: 900 19px Fredoka, system-ui, sans-serif; letter-spacing: .5px; cursor: pointer; color: #3e2723; text-shadow: none;
+  background: linear-gradient(180deg, #ffe082, #ffb300); box-shadow: 0 5px 0 #b28704, 0 0 26px rgba(255,190,60,.55); transition: transform .1s, filter .15s; animation: kgsBuyGlow 1.6s ease-in-out infinite; }
+#kd-hud .kgs-act .buy:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.08); }
+#kd-hud .kgs-act .buy:active { transform: translateY(3px); box-shadow: 0 2px 0 #b28704; }
+#kd-hud .kgs-act .buy.poor { animation: none; filter: saturate(.3) brightness(.8); }
+@keyframes kgsBuyGlow { 50% { box-shadow: 0 5px 0 #b28704, 0 0 38px rgba(255,210,90,.85); } }
+#kd-hud .kgs-act .owned { padding: 11px; border-radius: 14px; text-align: center; font-weight: 900; font-size: 18px; background: rgba(105,240,174,.16); border: 2px solid rgba(105,240,174,.7); color: #b9ffd9; }
+#kd-hud .kgs-act .bar { position: relative; height: 26px; border-radius: 10px; background: rgba(255,255,255,.12); overflow: hidden; }
+#kd-hud .kgs-act .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #3ff5ff, #b158ff, #ff4f9a); }
+#kd-hud .kgs-act .bar span { position: relative; display: block; text-align: center; line-height: 26px; font-weight: 800; }
+#kd-hud .kgs-stage.pop .kgs-badge, #kd-hud .kgs-stage.pop .kgs-info h3 { animation: kgsPop .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes kgsPop { from { transform: scale(.7); opacity: 0; } }
+#kd-hud .kgs-stage.bought::after { content: '✨ UNLOCKED! ✨'; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 30px; font-weight: 900; color: #fff; text-shadow: 0 0 18px var(--rc), 0 0 30px var(--rc); white-space: nowrap; animation: kgsUnlock 1.6s ease-out forwards; pointer-events: none; }
+@keyframes kgsUnlock { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 20% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -90%) scale(1); opacity: 0; } }
+#kd-hud .kgs-confetti { position: absolute; left: 50%; top: 45%; pointer-events: none; }
+#kd-hud .kgs-confetti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; background: var(--c); opacity: 0; }
+#kd-hud .kgs-confetti.go i { animation: kgsConf 1.2s cubic-bezier(.15,.8,.3,1) forwards; animation-delay: var(--d); }
+@keyframes kgsConf { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(540deg); } }
+
+/* ---------- 右：貨品 ---------- */
+#kd-hud .kgs-main { display: flex; flex-direction: column; min-height: 0; padding: 14px 16px 12px; }
+#kd-hud .kgs-main header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#kd-hud .kgs-main header h2 { margin: 0; flex: 1; font-size: 24px; font-weight: 900; letter-spacing: .5px; background: linear-gradient(180deg, #fff3c4, #ffb300); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+#kd-hud .kgs-main .cur { display: flex; gap: 6px; }
+#kd-hud .kgs-main .cur span { padding: 4px 10px; border-radius: 99px; background: rgba(0,0,0,.3); border: 1.5px solid rgba(255,190,120,.45); font-size: 14px; }
+#kd-hud .kgs-main .x { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; font: 800 18px Fredoka, system-ui, sans-serif; cursor: pointer; }
+#kd-hud .kgs-main .x:hover { background: rgba(255,80,80,.5); }
+#kd-hud .kgs-main .quote { margin: 8px 0; padding: 7px 12px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 14px; }
+#kd-hud .kgs-main .bounty { display: block; width: 100%; text-align: left; padding: 7px 12px 9px; border-radius: 12px; border: 1.5px solid rgba(63,245,255,.35); background: rgba(10,30,40,.45); color: #fff; font: 600 14px Fredoka, system-ui, sans-serif; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+#kd-hud .kgs-main .bounty u { text-decoration: none; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: rgba(63,245,255,.2); font-size: 12px; }
+#kd-hud .kgs-main .bounty:hover, #kd-hud .kgs-main .bounty.sel { border-color: #3ff5ff; box-shadow: 0 0 16px rgba(63,245,255,.45); }
+#kd-hud .kgs-main .bounty .bar { margin-top: 5px; height: 9px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+#kd-hud .kgs-main .bounty .bar i { display: block; height: 100%; background: linear-gradient(90deg, #3ff5ff, #b158ff, #ff4f9a); }
+#kd-hud .kgs-main .tabs { display: flex; gap: 6px; margin: 10px 0 8px; }
+#kd-hud .kgs-main .tabs button { flex: 1; padding: 8px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: #fff; font: 800 15px Fredoka, system-ui, sans-serif; cursor: pointer; transition: transform .12s, background .12s; }
+#kd-hud .kgs-main .tabs button:hover { transform: translateY(-2px); }
+#kd-hud .kgs-main .tabs button.on { background: linear-gradient(180deg, #ff8a3d, #c43d0c); border-color: #ffc38a; box-shadow: 0 0 16px rgba(255,120,40,.5); }
+#kd-hud .kgs-main .grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 9px; padding: 4px 4px 8px; align-content: start; }
+#kd-hud .kgs-card { --rc: #ffb300; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 14px; cursor: pointer; color: #fff; font: 700 13px Fredoka, system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 24%, rgba(30,10,14,.9)), rgba(20,6,10,.92)); border: 2px solid color-mix(in srgb, var(--rc) 55%, transparent);
+  transition: transform .14s cubic-bezier(.2,1.6,.4,1), box-shadow .14s, border-color .14s; animation: kgsCardIn .35s cubic-bezier(.2,1.4,.4,1) backwards; animation-delay: calc(var(--i) * 35ms); }
+@keyframes kgsCardIn { from { transform: translateY(14px) scale(.9); opacity: 0; } }
+#kd-hud .kgs-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 12px 12px 0 0; background: var(--rc); box-shadow: 0 0 10px var(--rc); }
+#kd-hud .kgs-card:hover { transform: translateY(-4px) scale(1.04); box-shadow: 0 8px 20px rgba(0,0,0,.45), 0 0 18px color-mix(in srgb, var(--rc) 60%, transparent); }
+#kd-hud .kgs-card.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--rc), 0 0 22px var(--rc); }
+#kd-hud .kgs-card .em { width: 58px; height: 58px; display: grid; place-items: center; font-size: 38px; transition: transform .2s; }
+#kd-hud .kgs-card .em img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+#kd-hud .kgs-card:hover .em { transform: rotate(-8deg) scale(1.12); }
+#kd-hud .kgs-card b { font-size: 13.5px; text-align: center; line-height: 1.15; }
+#kd-hud .kgs-card .lv { font-size: 11px; opacity: .8; }
+#kd-hud .kgs-card .pr { padding: 2px 9px; border-radius: 99px; background: rgba(255,200,60,.22); border: 1px solid rgba(255,210,100,.6); font-size: 12.5px; font-weight: 800; }
+#kd-hud .kgs-card .pr.poor { opacity: .55; }
+#kd-hud .kgs-card .pr.own { background: rgba(105,240,174,.18); border-color: rgba(105,240,174,.7); color: #c8ffe2; }
+#kd-hud .kgs-card.own { filter: saturate(.75); }
+#kd-hud .kgs-card.just { animation: kgsJust .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes kgsJust { 30% { transform: scale(1.18) rotate(-3deg); box-shadow: 0 0 30px var(--rc); } }
+#kd-hud .kgs-main .msg { min-height: 1.3em; text-align: center; font-weight: 800; color: #ffcdd2; }
+#kd-hud .kgs-main .msg.good { color: #b9ffd9; }
+#kd-hud .kgs .shake { animation: kgsShake .35s; }
+@keyframes kgsShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* ---------- 📱 手機 ---------- */
+@media (max-width: 720px), (max-height: 520px) and (max-width: 1000px) {
+  #kd-hud .kgs-shell { grid-template-columns: 1fr; grid-template-rows: minmax(210px, 40%) 1fr; height: 94vh; width: 96vw; }
+  #kd-hud .kgs-stage { border-right: 0; border-bottom: 1.5px solid rgba(255,170,90,.3); }
+  #kd-hud .kgs-cv { top: 26px; height: calc(100% - 120px); }
+  #kd-hud .kgs-hint { display: none; }
+  #kd-hud .kgs-info { padding: 6px 12px 10px; }
+  #kd-hud .kgs-info h3 { font-size: 17px; }
+  #kd-hud .kgs-info p { display: none; }
+  #kd-hud .kgs-act .buy { padding: 8px; font-size: 16px; }
+  #kd-hud .kgs-act .owned { padding: 6px; font-size: 15px; }
+  #kd-hud .kgs-main { padding: 8px 10px; }
+  #kd-hud .kgs-main header h2 { font-size: 18px; }
+  #kd-hud .kgs-main .quote { display: none; }
+  #kd-hud .kgs-main .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+  #kd-hud .kgs-card .em { width: 44px; height: 44px; font-size: 30px; }
+}
+@media (max-height: 520px) and (min-width: 721px) {
+  #kd-hud .kgs-shell { height: 96vh; }
+  #kd-hud .kgs-info p { display: none; }
+  #kd-hud .kgs-cv { height: calc(100% - 120px); }
+  #kd-hud .kgs-hint { display: none; }
+}

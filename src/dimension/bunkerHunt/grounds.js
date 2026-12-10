@@ -23,6 +23,7 @@ import { createBuilder, mats, plainSign, rng, boxGrid } from '../kit.js';
 import { GROUNDS, GROUNDS_STATION } from '../shape.js';
 import { GROUNDS_SIZE, GROUNDS_TREES, HUNT_BUNKERS } from '../../data/bunkerHunt.js';
 import { buildHollyTrain } from '../../winterModels.js';
+import { treeGeos, propGeos, iceTexture, buildToxinCamp, buildKrampusCamp } from './groundsArt.js'; // 🎨 2026-12-10 小朋友：「the map is ugly」→ 重做
 
 const PI = Math.PI;
 const HALF = GROUNDS_SIZE / 2;
@@ -70,23 +71,62 @@ function rawHeight(lx, lz) {
   const n2 = noise(lx / 52 + 3, lz / 52 + 7);
   const n3 = noise(lx / 17 + 1, lz / 17 + 9);
   let h = 26 * n1 ** 1.6 + 7 * n2 + 1.1 * n3;
+  // ⛰️ 山脊（尖少少嘅山頂線）
+  h += 8 * (1 - Math.abs(2 * noise(lx / 95 + 30, lz / 95 + 12) - 1)) ** 3;
   const r = Math.max(Math.abs(lx), Math.abs(lz));
   const e = smooth(EDGE - 30, HALF, r);
   h += e * e * 48 + e * 12 * noise(lx / 25, lz / 25);
   return h;
 }
 const ST_H = rawHeight(ST.x, ST.z);
-// 廢墟 + 舊木屋（地面整平少少）
+// 廢墟 + 🧪 Dr Toxin 營地 + 😈 Krampus 營地 + 舊木屋（地面整平少少）
 const R0 = rng(3301);
-export const RUINS = Array.from({ length: 9 }, (_, i) => {
-  for (let k = 0; k < 60; k++) {
+const RUIN_KINDS = ['toxin', 'krampus', 'ruin', 'toxin', 'krampus', 'cabin', 'ruin', 'cabin', 'toxin', 'krampus', 'cabin'];
+export const RUINS = [];
+for (let i = 0; i < RUIN_KINDS.length; i++) {
+  for (let k = 0; k < 80; k++) {
     const lx = R0.range(-EDGE + 30, EDGE - 30);
     const lz = R0.range(-EDGE + 30, EDGE - 60);
     if (Math.hypot(lx - ST.x, lz - ST.z) < 70 || streamDist(lx, lz) < 16) continue;
-    return { lx, lz, kind: i < 5 ? 'ruin' : 'cabin', rot: R0() * PI * 2 };
+    if (RUINS.some((u) => Math.hypot(u.lx - lx, u.lz - lz) < 70)) continue;
+    RUINS.push({ lx, lz, kind: RUIN_KINDS[i], rot: R0() * PI * 2 });
+    break;
   }
-  return { lx: 0, lz: 0, kind: 'ruin', rot: 0 };
-});
+}
+// 🧊 結冰湖（平地，唔近月台／營地／小溪）
+const R1 = rng(5150);
+export const PONDS = [];
+for (let k = 0; k < 400 && PONDS.length < 7; k++) {
+  const lx = R1.range(-EDGE + 40, EDGE - 40);
+  const lz = R1.range(-EDGE + 40, EDGE - 70);
+  const r = R1.range(9, 17);
+  if (Math.hypot(lx - ST.x, lz - ST.z) < 60 + r || streamDist(lx, lz) < 14 + r) continue;
+  if (RUINS.some((u) => Math.hypot(u.lx - lx, u.lz - lz) < 24 + r)) continue;
+  if (PONDS.some((p) => Math.hypot(p.lx - lx, p.lz - lz) < p.r + r + 40)) continue;
+  PONDS.push({ lx, lz, r, y: rawHeight(lx, lz) + 0.6 });
+}
+export const pondAt = (lx, lz, pad = 0) => PONDS.find((p) => Math.hypot(lx - p.lx, lz - p.lz) < p.r + pad) || null;
+// 🥾 踩出嚟嘅雪路（月台 → 森林中間 → 營地）
+const TRAILS = [
+  [[ST.x - 4, ST.z - 8], [8, 200], [-14, 130], [6, 60], [0, 0]],
+  [[0, 0], [70, -60], [120, -140]],
+  [[0, 0], [-80, -40], [-170, -70]],
+  [[-14, 130], [-90, 150], [-180, 120]],
+];
+function trailDist(lx, lz) {
+  let best = 1e9;
+  for (const t of TRAILS) {
+    for (let i = 0; i < t.length - 1; i++) {
+      const [ax, az] = t[i], [bx, bz] = t[i + 1];
+      const dx = bx - ax, dz = bz - az;
+      const L = dx * dx + dz * dz;
+      const u = Math.max(0, Math.min(1, ((lx - ax) * dx + (lz - az) * dz) / L));
+      const d = Math.hypot(lx - ax - dx * u, lz - az - dz * u);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
 function height(lx, lz) {
   let h = rawHeight(lx, lz);
   // 月台附近整平
@@ -99,6 +139,11 @@ function height(lx, lz) {
   // 小溪：挖低
   const sd = streamDist(lx, lz);
   h -= 1.7 * smooth(7.5, 2.2, sd);
+  // 湖：中間平、邊慢慢落
+  for (const p of PONDS) {
+    const d = Math.hypot(lx - p.lx, lz - p.lz);
+    if (d < p.r + 10) h += (p.y - 1.4 - h) * smooth(p.r + 10, p.r - 1, d);
+  }
   return h + 2;
 }
 
@@ -133,51 +178,80 @@ export function buildGrounds(scene, { mobile = false } = {}) {
   };
 
   // ================= 地形（5 × 5 塊）=================
+  // 🎨 一塊塊三角形（flat shading）各自一隻色：雪（光暗）、藍影凹位、石崖、森林地（松針）、小溪邊冰、踩出嚟嘅路、湖邊
   const chunks = [];
-  const snowC = new THREE.Color(0.95, 0.97, 1.0);
-  const blueC = new THREE.Color(0.78, 0.86, 0.98);
-  const rockC = new THREE.Color(0.5, 0.52, 0.6);
-  const _c = new THREE.Color();
+  const SNOW = [0.95, 0.97, 1.0], SHADE = [0.76, 0.84, 0.98], ROCK1 = [0.46, 0.46, 0.53], ROCK2 = [0.58, 0.56, 0.6], FLOOR = [0.8, 0.83, 0.88], NEEDLE = [0.47, 0.4, 0.35];
+  const ICEBANK = [0.8, 0.9, 1.0], TRAIL = [0.83, 0.82, 0.86], DIRT = [0.52, 0.44, 0.4];
+  const tmp = [0, 0, 0];
+  const mixc = (a, b, k) => { tmp[0] = a[0] + (b[0] - a[0]) * k; tmp[1] = a[1] + (b[1] - a[1]) * k; tmp[2] = a[2] + (b[2] - a[2]) * k; return tmp; };
+  function triColor(lx, lz, h, slope, seed) {
+    const n = noise(lx / 22 + 50, lz / 22 + 60);
+    const hs = hash(seed * 1.3 + 0.7, seed * 0.37 + 2.1);
+    let c = [SNOW[0], SNOW[1], SNOW[2]];
+    // 凹位 / 低地藍影
+    const low = smooth(9, 2, h) * 0.55 + smooth(0.45, 0.25, n) * 0.25;
+    c = [...mixc(c, SHADE, low)];
+    // 森林地：灰白 + 少少松針
+    const dense = noise(lx / 60 + 20, lz / 60 + 4);
+    if (dense > 0.48) {
+      c = [...mixc(c, FLOOR, Math.min(1, (dense - 0.48) * 2.2))];
+      if (hs < (dense - 0.55) * 0.12) c = [...mixc(c, NEEDLE, 0.45)];
+    }
+    // 小溪 / 湖邊：冰藍
+    const sd = streamDist(lx, lz);
+    if (sd < 9) c = [...mixc(c, ICEBANK, smooth(9, 3, sd))];
+    const p = pondAt(lx, lz, 5);
+    if (p) c = [...mixc(c, [1, 1, 1], smooth(p.r + 5, p.r + 1, Math.hypot(lx - p.lx, lz - p.lz)) * 0.7)];
+    // 踩出嚟嘅路
+    const td = trailDist(lx, lz);
+    if (td < 3.2) c = [...mixc(c, hs < 0.25 ? mixc(TRAIL, DIRT, 0.5) : TRAIL, smooth(3.2, 1.4, td))];
+    // 斜 = 石崖（有雪粉）
+    const rk = smooth(0.42, 0.7, slope);
+    if (rk > 0) {
+      const rock = hs < 0.5 ? ROCK1 : ROCK2;
+      const dust = noise(lx / 6 + 9, lz / 6 + 3) > 0.62 && slope < 0.9 ? 0.55 : 0;
+      c = [...mixc(c, mixc(rock, SNOW, dust), rk)];
+    }
+    // 每塊少少唔同（方塊感）
+    const v = 0.955 + hs * 0.07 + (n - 0.5) * 0.05;
+    return [c[0] * v, c[1] * v, c[2] * v];
+  }
   for (let cj = 0; cj < NC; cj++) {
     for (let ci = 0; ci < NC; ci++) {
-      const vs = CHUNK + 1;
-      const pos = new Float32Array(vs * vs * 3);
-      const nor = new Float32Array(vs * vs * 3);
-      const col = new Float32Array(vs * vs * 3);
-      const uv = new Float32Array(vs * vs * 2);
-      for (let j = 0; j < vs; j++) {
-        for (let i = 0; i < vs; i++) {
-          const gi = ci * CHUNK + i, gj = cj * CHUNK + j;
-          const lx = -HALF + gi * CELL, lz = -HALF + gj * CELL;
-          const k = j * vs + i;
-          const h = hAt(gi, gj);
-          pos.set([GX + lx, h, GZ + lz], k * 3);
-          const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj);
-          const nz = hAt(gi, gj - 1) - hAt(gi, gj + 1);
-          const nl = Math.hypot(nx, 2 * CELL, nz);
-          nor.set([nx / nl, (2 * CELL) / nl, nz / nl], k * 3);
-          const slope = Math.hypot(nx, nz) / (2 * CELL);
-          const sd = streamDist(lx, lz);
-          _c.copy(snowC).lerp(blueC, smooth(4, 0, h - 2) * 0.6 + smooth(9, 3, sd) * 0.5);
-          _c.lerp(rockC, smooth(0.55, 0.95, slope));
-          const v = 0.95 + hash(gi * 1.7, gj * 2.3) * 0.08;
-          col.set([_c.r * v, _c.g * v, _c.b * v], k * 3);
-          uv.set([lx / 4, lz / 4], k * 2);
-        }
-      }
-      const idx = [];
+      const nt = CHUNK * CHUNK * 2;
+      const pos = new Float32Array(nt * 9);
+      const col = new Float32Array(nt * 9);
+      const uv = new Float32Array(nt * 6);
+      let t = 0;
+      const put = (gi, gj, k) => {
+        const lx = -HALF + gi * CELL, lz = -HALF + gj * CELL;
+        pos.set([GX + lx, hAt(gi, gj), GZ + lz], k * 3);
+        uv.set([lx / 4, lz / 4], k * 2);
+      };
       for (let j = 0; j < CHUNK; j++) {
         for (let i = 0; i < CHUNK; i++) {
-          const v00 = j * vs + i, v10 = v00 + 1, v01 = v00 + vs, v11 = v01 + 1;
-          idx.push(v00, v01, v10, v10, v01, v11);
+          const gi = ci * CHUNK + i, gj = cj * CHUNK + j;
+          // 同 localGround 一樣嘅對角線：(00, 01, 10) + (10, 01, 11)
+          for (const tri of [[[0, 0], [0, 1], [1, 0]], [[1, 0], [0, 1], [1, 1]]]) {
+            let sx = 0, sz = 0, sh = 0;
+            tri.forEach(([a, b], v) => {
+              put(gi + a, gj + b, t * 3 + v);
+              sx += -HALF + (gi + a) * CELL;
+              sz += -HALF + (gj + b) * CELL;
+              sh += hAt(gi + a, gj + b);
+            });
+            const cx = sx / 3, cz = sz / 3;
+            const c = triColor(cx, cz, sh / 3, slopeAt(cx, cz), gi * 2 + (tri[2][0] === 1 && tri[2][1] === 1 ? 1 : 0) + gj * 977);
+            for (let v = 0; v < 3; v++) col.set(c, (t * 3 + v) * 3);
+            t++;
+          }
         }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setIndex(idx);
+      g.computeVertexNormals(); // 冇 index = 每塊三角形自己個法線（flat）
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, M.snow);
       mesh.matrixAutoUpdate = false;
@@ -193,7 +267,8 @@ export function buildGrounds(scene, { mobile = false } = {}) {
     return cj * NC + ci;
   };
 
-  // ================= 結冰小溪（冰帶）=================
+  // ================= 🧊 結冰小溪 + 結冰湖 =================
+  const iceMat = new THREE.MeshStandardMaterial({ map: iceTexture(), vertexColors: true, roughness: 0.12, metalness: 0.15, emissive: 0x0c2a44, emissiveIntensity: 0.6 });
   {
     const geos = [];
     for (const s of STREAMS) {
@@ -203,84 +278,102 @@ export function buildGrounds(scene, { mobile = false } = {}) {
         const lx = s.axis === 'z' ? a : t;
         const lz = s.axis === 'z' ? t : a;
         if (Math.max(Math.abs(lx), Math.abs(lz)) > EDGE + 6) continue;
+        if (pondAt(lx, lz, 2)) continue;
         pts.push([lx, lz]);
       }
       const pos = [];
       const col = [];
+      const uvs = [];
+      let along = 0;
       for (let k = 0; k < pts.length - 1; k++) {
         const [x0, z0] = pts[k];
         const [x1, z1] = pts[k + 1];
         const dx = x1 - x0, dz = z1 - z0;
         const l = Math.hypot(dx, dz) || 1;
-        const px = (-dz / l) * 2.6, pz = (dx / l) * 2.6;
+        if (l > 8) { along += l; continue; } // 跳過咗（湖）
+        const px = (-dz / l) * 2.8, pz = (dx / l) * 2.8;
         const y0 = localGround(x0, z0) + 0.14, y1 = localGround(x1, z1) + 0.14;
-        const q = [[x0 - px, y0, z0 - pz], [x0 + px, y0, z0 + pz], [x1 - px, y1, z1 - pz], [x1 + px, y1, z1 + pz]];
+        const q = [[x0 - px, y0, z0 - pz, 0, along], [x0 + px, y0, z0 + pz, 1, along], [x1 - px, y1, z1 - pz, 0, along + l], [x1 + px, y1, z1 + pz, 1, along + l]];
         for (const i of [0, 2, 1, 1, 2, 3]) {
           pos.push(GX + q[i][0], q[i][1], GZ + q[i][2]);
-          const e = i % 2 ? 0.9 : 1;
-          col.push(0.55 * e, 0.85 * e, 1.0 * e);
+          col.push(1, 1, 1);
+          uvs.push(q[i][3] * 0.7, q[i][4] / 8);
         }
+        along += l;
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       g.computeVertexNormals();
       geos.push(g);
     }
-    const ice = new THREE.Mesh(mergeGeometries(geos), M.ice);
+    // 湖：一塊圓冰（邊少少波浪）
+    for (const p of PONDS) {
+      const seg = 28;
+      const pos = [], col = [], uvs = [];
+      const rr = (a) => p.r + 0.6 + Math.sin(a * 3 + p.lx) * 0.8;
+      for (let i = 0; i < seg; i++) {
+        const a0 = (i / seg) * PI * 2, a1 = ((i + 1) / seg) * PI * 2;
+        const pts = [[0, 0], [Math.cos(a1) * rr(a1), Math.sin(a1) * rr(a1)], [Math.cos(a0) * rr(a0), Math.sin(a0) * rr(a0)]];
+        pts.forEach(([x, z], i2) => {
+          pos.push(GX + p.lx + x, p.y + 0.62, GZ + p.lz + z);
+          const e2 = i2 === 0 ? 0.88 : 1.08;
+          col.push(e2, e2, e2);
+          uvs.push((p.lx + x) / 10, (p.lz + z) / 10);
+        });
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.computeVertexNormals();
+      geos.push(g);
+    }
+    const ice = new THREE.Mesh(mergeGeometries(geos), iceMat);
     ice.matrixAutoUpdate = false;
     group.add(ice);
   }
 
-  // ================= 🌲 樹（InstancedMesh，每塊地一個）=================
-  const treeGeo = (() => {
-    const parts = [];
-    const add = (g, c, ry = 0, x = 0, y = 0, z = 0) => {
-      g = g.toNonIndexed();
-      g.rotateY(ry);
-      g.translate(x, y, z);
-      const n = g.attributes.position.count;
-      const arr = new Float32Array(n * 3);
-      const cc = new THREE.Color(c);
-      for (let i = 0; i < n; i++) cc.toArray(arr, i * 3);
-      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-      parts.push(g);
-    };
-    add(new THREE.BoxGeometry(0.55, 2.0, 0.55), 0x5a3d2b, 0, 0, 0.6, 0);
-    const tiers = [[3.4, 1.3, 1.5], [2.7, 1.2, 2.75], [2.0, 1.1, 3.9], [1.25, 1.0, 4.95]];
-    tiers.forEach(([w, h, y], k) => {
-      add(new THREE.BoxGeometry(w, h, w), k % 2 ? 0x2c6b4c : 0x1f5a3f, (k % 2) * PI / 4, 0, y + h / 2, 0);
-      add(new THREE.BoxGeometry(w * 0.86, 0.26, w * 0.86), 0xf4f9ff, (k % 2) * PI / 4, 0, y + h + 0.1, 0);
-    });
-    add(new THREE.BoxGeometry(0.6, 0.6, 0.6), 0xf4f9ff, PI / 4, 0, 6.2, 0);
-    const g = mergeGeometries(parts);
-    g.deleteAttribute('uv');
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    return g;
-  })();
+  // ================= 🌲 樹（4 款，InstancedMesh，每塊地每款一個）+ 🪨 其他零件 =================
+  const TG = treeGeos();
+  const PG = propGeos();
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
-  const rockGeo = (() => {
-    const g = new THREE.DodecahedronGeometry(1, 0).toNonIndexed();
-    g.computeVertexNormals();
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    const nor = g.attributes.normal;
-    for (let i = 0; i < n; i++) {
-      const top = nor.getY(i) > 0.55;
-      arr.set(top ? [0.96, 0.98, 1] : [0.45, 0.48, 0.56], i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    return g;
-  })();
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); // 蘑菇 / 冰晶（> 1 = bloom）
   const boxes = [];
   const treeSpots = new Map(); // 「有冇樹」格仔（10 米）：埋 Bunker 用
   const tkey = (lx, lz) => `${Math.floor(lx / 10)},${Math.floor(lz / 10)}`;
+  const markSpot = (lx, lz) => treeSpots.set(tkey(lx, lz), (treeSpots.get(tkey(lx, lz)) || []).concat([[lx, lz]]));
+  const nearCamp = (lx, lz, r) => RUINS.some((u) => Math.hypot(lx - u.lx, lz - u.lz) < r);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const tint = new THREE.Color();
+  function instanced(list, geo, mat, perChunk, tintFn) {
+    const groups = perChunk ? Array.from({ length: NC * NC }, () => []) : [list];
+    if (perChunk) for (const it of list) groups[chunkOf(it[0], it[2])].push(it);
+    groups.forEach((L, c) => {
+      if (!L.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, L.length);
+      L.forEach(([lx, y, lz, s, ry, sy = 1, tilt = 0], k) => {
+        q.setFromEuler(e.set(tilt, ry, tilt * 0.6));
+        m4.compose(v.set(GX + lx, y, GZ + lz), q, sc.set(s, s * sy, s));
+        im.setMatrixAt(k, m4);
+        if (tintFn) im.setColorAt(k, tintFn(tint, k, lx, lz));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      group.add(im);
+      if (perChunk) chunks[c].objs.push(im);
+    });
+  }
   {
     const r = rng(9090);
     const want = mobile ? Math.round(GROUNDS_TREES * 0.5) : GROUNDS_TREES;
-    const per = Array.from({ length: NC * NC }, () => []);
-    const rocks = Array.from({ length: NC * NC }, () => []);
+    const kinds = { pine: [], spruce: [], fir: [], dead: [] };
     let tries = 0;
     let placed = 0;
     while (placed < want && tries++ < want * 8) {
@@ -290,47 +383,82 @@ export function buildGrounds(scene, { mobile = false } = {}) {
       if (dense < 0.42 && r() > 0.22) continue;
       if (Math.hypot(lx - ST.x, lz - ST.z) < 34) continue;
       if (Math.abs(lx - ST.x - 5) < 6 && lz > ST.z) continue; // 路軌
-      if (streamDist(lx, lz) < 6) continue;
-      if (RUINS.some((u) => Math.hypot(lx - u.lx, lz - u.lz) < 14)) continue;
-      const s = 0.8 + r() * 0.9;
-      per[chunkOf(lx, lz)].push([lx, localGround(lx, lz) - 0.3, lz, s, r() * PI]);
-      treeSpots.set(tkey(lx, lz), (treeSpots.get(tkey(lx, lz)) || []).concat([[lx, lz]]));
-      if (Math.max(Math.abs(lx), Math.abs(lz)) < EDGE + 4) boxes.push({ x0: GX + lx - 0.45 * s, x1: GX + lx + 0.45 * s, y0: localGround(lx, lz) - 2, y1: localGround(lx, lz) + 8, z0: GZ + lz - 0.45 * s, z1: GZ + lz + 0.45 * s });
+      if (streamDist(lx, lz) < 6 || pondAt(lx, lz, 4) || trailDist(lx, lz) < 3.5) continue;
+      if (nearCamp(lx, lz, 14)) continue;
+      const hgt = localGround(lx, lz);
+      const slope = slopeAt(lx, lz);
+      // 揀款：高地多雲杉、斜坡多枯樹、密林多松樹、空曠多厚雪冷杉
+      const k = r();
+      const kind = slope > 0.6 && k < 0.45 ? 'dead' : hgt > 22 && k < 0.5 ? 'spruce' : dense > 0.6 ? (k < 0.6 ? 'pine' : 'spruce') : k < 0.45 ? 'fir' : k < 0.88 ? 'pine' : 'dead';
+      const s = (kind === 'spruce' ? 0.85 : 0.8) + r() * 0.85;
+      kinds[kind].push([lx, hgt - 0.3, lz, s, r() * PI * 2, 0.88 + r() * 0.24, kind === 'dead' ? (r() - 0.5) * 0.12 : 0]);
+      markSpot(lx, lz);
+      if (Math.max(Math.abs(lx), Math.abs(lz)) < EDGE + 4) boxes.push({ x0: GX + lx - 0.45 * s, x1: GX + lx + 0.45 * s, y0: hgt - 2, y1: hgt + 8, z0: GZ + lz - 0.45 * s, z1: GZ + lz + 0.45 * s });
       placed++;
     }
+    const green = (c, k, lx, lz) => c.setRGB(1, 1, 1).multiplyScalar(0.82 + hash(lx * 0.31, lz * 0.17) * 0.3);
+    instanced(kinds.pine, TG.pine, treeMat, true, green);
+    instanced(kinds.spruce, TG.spruce, treeMat, true, green);
+    instanced(kinds.fir, TG.fir, treeMat, true, green);
+    instanced(kinds.dead, TG.dead, treeMat, true, null);
+    // 🪨 石（細）+ 大石堆
+    const rocks = [], boulders = [];
     for (let i = 0; i < (mobile ? 160 : 300); i++) {
       const lx = r.range(-HALF + 4, HALF - 4);
       const lz = r.range(-HALF + 4, HALF - 4);
-      if (Math.hypot(lx - ST.x, lz - ST.z) < 30 || streamDist(lx, lz) < 4) continue;
+      if (Math.hypot(lx - ST.x, lz - ST.z) < 30 || streamDist(lx, lz) < 4 || pondAt(lx, lz, 1)) continue;
       const s = 0.5 + r() ** 2 * 2.6;
-      rocks[chunkOf(lx, lz)].push([lx, localGround(lx, lz) + s * 0.25, lz, s, r() * PI]);
+      rocks.push([lx, localGround(lx, lz) + s * 0.2, lz, s, r() * PI, 0.75]);
       if (s > 1.2) {
         boxes.push({ x0: GX + lx - s * 0.8, x1: GX + lx + s * 0.8, y0: localGround(lx, lz) - 1, y1: localGround(lx, lz) + s * 1.1, z0: GZ + lz - s * 0.8, z1: GZ + lz + s * 0.8 });
-        treeSpots.set(tkey(lx, lz), (treeSpots.get(tkey(lx, lz)) || []).concat([[lx, lz]]));
+        markSpot(lx, lz);
       }
     }
-    const m4 = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    const v = new THREE.Vector3();
-    const sc = new THREE.Vector3();
-    for (let c = 0; c < NC * NC; c++) {
-      for (const [list, geo, mat, isRock] of [[per[c], treeGeo, treeMat, false], [rocks[c], rockGeo, treeMat, true]]) {
-        if (!list.length) continue;
-        const im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach(([lx, y, lz, s, ry], k) => {
-          q.setFromEuler(e.set(isRock ? ry * 0.5 : 0, ry, 0));
-          if (isRock) sc.set(s * 1.2, s * 0.8, s);
-          else sc.set(s, s * (0.9 + (k % 5) * 0.06), s);
-          m4.compose(v.set(GX + lx, y, GZ + lz), q, sc);
-          im.setMatrixAt(k, m4);
-        });
-        im.instanceMatrix.needsUpdate = true;
-        im.computeBoundingSphere();
-        group.add(im);
-        chunks[c].objs.push(im);
-      }
+    for (let i = 0; i < (mobile ? 40 : 70); i++) {
+      const lx = r.range(-EDGE, EDGE);
+      const lz = r.range(-EDGE, EDGE);
+      if (slopeAt(lx, lz) < 0.3 && r() < 0.7) continue; // 多數喺斜坡
+      if (Math.hypot(lx - ST.x, lz - ST.z) < 40 || streamDist(lx, lz) < 6 || pondAt(lx, lz, 3) || nearCamp(lx, lz, 16) || trailDist(lx, lz) < 4) continue;
+      const s = 0.8 + r() * 0.9;
+      boulders.push([lx, localGround(lx, lz) - 0.3, lz, s, r() * PI * 2]);
+      boxes.push({ x0: GX + lx - 2.2 * s, x1: GX + lx + 2.2 * s, y0: localGround(lx, lz) - 1, y1: localGround(lx, lz) + 2.4 * s, z0: GZ + lz - 2.2 * s, z1: GZ + lz + 2.2 * s });
+      markSpot(lx, lz);
     }
+    instanced(rocks, PG.rock, treeMat, true, null);
+    instanced(boulders, PG.boulder, treeMat, false, null);
+    // 🌿 雪叢、🪵 倒咗嘅木、樹樁（行得過，唔撞）
+    const bushes = [], logs = [], stumps = [];
+    for (let i = 0; i < (mobile ? 260 : 520); i++) {
+      const lx = r.range(-EDGE, EDGE), lz = r.range(-EDGE, EDGE);
+      if (Math.hypot(lx - ST.x, lz - ST.z) < 20 || streamDist(lx, lz) < 3 || pondAt(lx, lz, 1) || trailDist(lx, lz) < 2) continue;
+      bushes.push([lx, localGround(lx, lz) - 0.1, lz, 0.7 + r() * 0.8, r() * PI * 2]);
+    }
+    for (let i = 0; i < (mobile ? 45 : 80); i++) {
+      const lx = r.range(-EDGE, EDGE), lz = r.range(-EDGE, EDGE);
+      if (Math.hypot(lx - ST.x, lz - ST.z) < 30 || streamDist(lx, lz) < 5 || pondAt(lx, lz, 2) || slopeAt(lx, lz) > 0.4 || nearCamp(lx, lz, 12)) continue;
+      if (r() < 0.5) stumps.push([lx, localGround(lx, lz) - 0.1, lz, 0.8 + r() * 0.5, r() * PI]);
+      else logs.push([lx, localGround(lx, lz) - 0.15, lz, 0.8 + r() * 0.4, r() * PI]);
+    }
+    instanced(bushes, PG.bush, treeMat, true, (c, k, lx, lz) => c.setRGB(1, 1, 1).multiplyScalar(0.85 + hash(lx, lz) * 0.25));
+    instanced(logs, PG.log, treeMat, false, null);
+    instanced(stumps, PG.stump, treeMat, false, null);
+    // 🍄 發光蘑菇（密林入面一叢叢）+ 💎 冰晶（石崖 / 湖邊 / 小溪邊）
+    const shrooms = [], crystals = [];
+    for (let i = 0; i < (mobile ? 70 : 140); i++) {
+      const lx = r.range(-EDGE, EDGE), lz = r.range(-EDGE, EDGE);
+      if (noise(lx / 60 + 20, lz / 60 + 4) < 0.5 || streamDist(lx, lz) < 3 || pondAt(lx, lz, 1)) continue;
+      shrooms.push([lx, localGround(lx, lz) - 0.05, lz, 0.7 + r() * 0.7, r() * PI * 2]);
+    }
+    for (let i = 0; i < (mobile ? 60 : 120); i++) {
+      const lx = r.range(-EDGE, EDGE), lz = r.range(-EDGE, EDGE);
+      const p = pondAt(lx, lz, 6);
+      if (!p && slopeAt(lx, lz) < 0.45 && streamDist(lx, lz) > 9) continue;
+      if (p && Math.hypot(lx - p.lx, lz - p.lz) < p.r + 1.5) continue;
+      if (streamDist(lx, lz) < 3.5 || Math.hypot(lx - ST.x, lz - ST.z) < 30) continue;
+      crystals.push([lx, localGround(lx, lz) - 0.1, lz, 0.7 + r() * 0.9, r() * PI * 2, 1, (r() - 0.5) * 0.3]);
+    }
+    instanced(shrooms, PG.shroom, glowMat, false, null);
+    instanced(crystals, PG.crystal, glowMat, false, null);
   }
 
   // ================= 🏚️ 廢墟 + 舊木屋 + 🚂 月台 =================
@@ -341,6 +469,19 @@ export function buildGrounds(scene, { mobile = false } = {}) {
     const [wx, wy, wz] = at(u.lx, u.lz);
     const c = Math.cos(u.rot), s = Math.sin(u.rot);
     const P = (ax, az) => [wx + ax * c - az * s, wz + ax * s + az * c];
+    if (u.kind === 'toxin' || u.kind === 'krampus') {
+      // 🧪 Dr Toxin 營地 / 😈 Krampus 營地（groundsArt.js）+ 牌
+      if (u.kind === 'toxin') buildToxinCamp(B, P, wy, u.rot, rr);
+      else buildKrampusCamp(B, P, wy, u.rot, rr);
+      const sign = plainSign(3.0, 1.2, u.kind === 'toxin' ? ['☣️ DR TOXIN CAMP', 'KEEP OUT! Toxic!'] : ["😈 KRAMPUS' CAMP", 'Naughty list only!'], u.kind === 'toxin'
+        ? { bg: '#0f2410', border: '#76ff03', color: '#dfffd0' } : { bg: '#2a0d10', border: '#ff5252', color: '#ffd0d0' });
+      const [sx2, sz2] = P(0, -9.6);
+      sign.position.set(sx2, wy + 2.0, sz2);
+      sign.rotation.y = -u.rot + PI;
+      group.add(sign);
+      B.box('wood', sx2 - 0.1, sx2 + 0.1, wy - 0.3, wy + 1.5, sz2 - 0.1, sz2 + 0.1, 0x6b4a33);
+      continue;
+    }
     if (u.kind === 'ruin') {
       // 爛石牆（四邊淨返一截截）+ 石柱 + 警告牌（Krampus／Dr Toxin 挖過）
       for (let k = 0; k < 10; k++) {
@@ -419,6 +560,73 @@ export function buildGrounds(scene, { mobile = false } = {}) {
   group.add(welcome);
   B.box('wood', sx - 7.6, sx - 7.3, sy - 0.5, sy + 2.4, sz - 9.15, sz - 8.85, 0x6b4a33, { col: true });
   B.box('wood', sx - 2.7, sx - 2.4, sy - 0.5, sy + 2.4, sz - 9.15, sz - 8.85, 0x6b4a33, { col: true });
+  // 🏮 月台細節：燈柱（暖光）、長櫈、木箱、雪人、雪路兩邊嘅細燈
+  for (const z of [sz - 3.2, sz + 3.2]) {
+    B.box('dark', sx - 10.6, sx - 10.4, sy + 0.5, sy + 3.6, z - 0.1, z + 0.1, 0x2a2d35);
+    B.box('dark', sx - 10.8, sx - 10.2, sy + 3.6, sy + 3.75, z - 0.3, z + 0.3, 0x2a2d35);
+    B.box('glow', sx - 10.75, sx - 10.25, sy + 3.0, sy + 3.55, z - 0.25, z + 0.25, [2.8, 1.8, 0.7]);
+  }
+  for (const z of [sz - 1.6, sz + 1.6]) {
+    B.box('wood', sx - 8.2, sx - 6.2, sy + 0.9, sy + 1.05, z - 0.35, z + 0.35, 0x8b6244);
+    B.box('wood', sx - 8.2, sx - 6.2, sy + 1.05, sy + 1.7, z + 0.28, z + 0.38, 0x8b6244);
+    for (const x of [sx - 8.0, sx - 6.4]) B.box('dark', x - 0.06, x + 0.06, sy + 0.5, sy + 0.9, z - 0.3, z + 0.3, 0x2a2d35);
+  }
+  for (const [x, z, s] of [[sx - 11.2, sz - 5.2, 1.0], [sx - 10.0, sz - 5.4, 0.8], [sx - 10.6, sz - 5.3, 0.7]]) {
+    const y0 = s === 0.7 ? sy + 0.5 + 1.0 : sy + 0.5;
+    B.box('wood', x - s / 2, x + s / 2, y0, y0 + s, z - s / 2, z + s / 2, 0xa0703f, { col: s > 0.75 });
+    B.box('snow', x - s / 2, x + s / 2, y0 + s, y0 + s + 0.1, z - s / 2, z + s / 2, 0xffffff);
+  }
+  {
+    // ⛄ 雪人（月台前面）
+    const x = sx - 14, z = sz - 7, y = localGround(x - GX, z - GZ);
+    B.geo('snow', new THREE.SphereGeometry(1.0, 10, 8), x, y + 0.8, z, 0xffffff);
+    B.geo('snow', new THREE.SphereGeometry(0.72, 10, 8), x, y + 2.15, z, 0xffffff);
+    B.geo('snow', new THREE.SphereGeometry(0.5, 10, 8), x, y + 3.15, z, 0xffffff);
+    B.geo('paint', new THREE.ConeGeometry(0.1, 0.5, 6), x, y + 3.15, z - 0.6, 0xff7a1a, { rx: -PI / 2 });
+    for (const dx of [-0.17, 0.17]) B.box('dark', x + dx - 0.06, x + dx + 0.06, y + 3.27, y + 3.39, z - 0.5, z - 0.42, 0x111111);
+    B.box('paint', x - 0.55, x + 0.55, y + 2.65, y + 2.85, z - 0.55, z + 0.55, 0xd32f2f);
+    B.solid({ x0: x - 1, x1: x + 1, y0: y - 1, y1: y + 3.5, z0: z - 1, z1: z + 1 });
+  }
+  // 雪路兩邊細燈籠（由月台行入森林）
+  {
+    const t = TRAILS[0];
+    for (let i = 0; i < t.length - 1 && i < 2; i++) {
+      const [ax, az] = t[i], [bx, bz] = t[i + 1];
+      const L = Math.hypot(bx - ax, bz - az);
+      for (let d = 12; d < L; d += 16) {
+        const u = d / L;
+        const nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (const side of [-1, 1]) {
+          const lx = ax + (bx - ax) * u + nx * side * 3.6, lz = az + (bz - az) * u + nz * side * 3.6;
+          const y = localGround(lx, lz);
+          B.box('wood', GX + lx - 0.09, GX + lx + 0.09, y - 0.3, y + 1.4, GZ + lz - 0.09, GZ + lz + 0.09, 0x5e4330);
+          B.box('glow', GX + lx - 0.2, GX + lx + 0.2, y + 1.4, y + 1.8, GZ + lz - 0.2, GZ + lz + 0.2, [2.8, 1.7, 0.6]);
+        }
+      }
+    }
+  }
+  // ⚠️ 警告牌（雪路邊、湖邊）
+  {
+    const signs = [
+      { at: TRAILS[0][2], lines: ['⚠️ DANGER!', 'Hidden bunkers ahead'], c: ['#2a1a06', '#ffb300', '#ffe9b0'] },
+      { at: TRAILS[0][4], lines: ['📡 USE YOUR DETECTOR', 'Walk where the % goes UP'], c: ['#0e2416', '#8dff9f', '#e3ffe8'] },
+      { at: TRAILS[1][1], lines: ['☣️ TOXIC ZONE', 'Dr Toxin was here'], c: ['#0f2410', '#76ff03', '#dfffd0'] },
+      { at: TRAILS[2][1], lines: ["😈 KRAMPUS LAND", 'Turn back, Ranger!'], c: ['#2a0d10', '#ff5252', '#ffd0d0'] },
+      { at: TRAILS[3][1], lines: ['🌲 DEEP FOREST', 'Stay on the path'], c: ['#0e2416', '#8dff9f', '#e3ffe8'] },
+      ...PONDS.slice(0, 4).map((p) => ({ at: [p.lx + p.r + 3, p.lz], lines: ['❄️ THIN ICE!', 'No skating today'], c: ['#0b2030', '#7fdcff', '#e0f6ff'] })),
+    ];
+    for (const sg of signs) {
+      const [lx, lz] = sg.at;
+      const ox = lx + 3.2, oz = lz;
+      const y = localGround(ox, oz);
+      const m = plainSign(2.6, 1.0, sg.lines, { bg: sg.c[0], border: sg.c[1], color: sg.c[2] });
+      m.position.set(GX + ox, y + 1.9, GZ + oz);
+      m.rotation.y = Math.atan2(ST.x - ox, ST.z - oz) * 0.5;
+      m.rotation.z = (hash(lx, lz) - 0.5) * 0.12; // 歪少少
+      group.add(m);
+      for (const s of [-1, 1]) B.box('wood', GX + ox + s * 1.1 - 0.08, GX + ox + s * 1.1 + 0.08, y - 0.3, y + 2.3, GZ + oz - 0.08, GZ + oz + 0.08, 0x5e4330);
+    }
+  }
   B.build(group);
   for (const b of B.boxes) boxes.push(b);
   // 停喺月台嘅火車（車頭向 -z = 入森林）
@@ -587,7 +795,8 @@ export function buildGrounds(scene, { mobile = false } = {}) {
       if (Math.hypot(lx - ST.x, lz - ST.z) < 45) return false;
       if (streamDist(lx, lz) < 8) return false;
       if (slopeAt(lx, lz) > 0.55) return false;
-      if (RUINS.some((u) => Math.hypot(lx - u.lx, lz - u.lz) < 12)) return false;
+      if (RUINS.some((u) => Math.hypot(lx - u.lx, lz - u.lz) < 14)) return false;
+      if (pondAt(lx, lz, 5)) return false;
       for (let a = -1; a <= 1; a++) {
         for (let b = -1; b <= 1; b++) {
           const list = treeSpots.get(`${Math.floor(lx / 10) + a},${Math.floor(lz / 10) + b}`);

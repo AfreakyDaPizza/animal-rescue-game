@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createBuilder, plainSign, textSign, rng, boxGrid } from '../kit.js';
 import { BUNKER_AT } from '../shape.js';
 import { LOOT, LOOT_PER_ROOM, MINIONS, PANEL_HITS } from '../../data/bunkerHunt.js';
+import { ensureBunkerMats, tbox, poster, POSTERS, pipes, vent, wallLamp, extinguisher } from './bunkerArt.js'; // 🎨 2026-12-10：牆／地紋理、水管、海報、牆燈
 
 const PI = Math.PI;
 export const C = 20; // 一格幾大
@@ -30,17 +31,19 @@ const HALL_W = 3.2; // 走廊半闊
 
 // ---------- 主題（樣）----------
 // wall / floor = 牆／地顏色，floorKey / wallKey = kit.js 物料，glow = 燈色（> 1 = bloom），light = 燈（借 fountainLight）
+// 2026-12-10：wallKey / floorKey 可以用 bunkerArt.js 嘅 bh_conc（石屎板）、bh_steel（鉚釘鐵板）、bh_tile（瓷磚）、bh_grate（防滑鐵地台）
+//   accent = 牆腳嗰條油漆帶、pipe = 水管顏色、posters = 呢個主題貼邊幾款海報（bunkerArt.js atlas 0–7）
 export const THEMES = {
-  storage: { wall: 0x8a7766, wallKey: 'wood', floor: 0x9a8f86, floorKey: 'floor', glow: [2.6, 1.5, 0.5], light: 0xffa24a, fog: 0x1a120c },
-  toxlab: { wall: 0xcfe8d6, wallKey: 'plaster', floor: 0xa9b8ad, floorKey: 'floor', glow: [0.6, 2.6, 0.5], light: 0x76ff03, fog: 0x0b1a0d },
-  armoury: { wall: 0x9fb4c8, wallKey: 'metal', floor: 0x8e9aa8, floorKey: 'floor', glow: [0.5, 1.8, 2.8], light: 0x40c4ff, fog: 0x0b1420 },
-  candy: { wall: 0xffd6e4, wallKey: 'plaster', floor: 0xf3c1d0, floorKey: 'floor', glow: [2.8, 0.7, 1.6], light: 0xff4fa0, fog: 0x200b14 },
-  icecave: { wall: 0xa8dcff, wallKey: 'ice', floor: 0xe8f4ff, floorKey: 'snow', glow: [0.5, 2.0, 2.8], light: 0x7fe8ff, fog: 0x0a1a2a },
-  generator: { wall: 0x5d6470, wallKey: 'metal', floor: 0x707884, floorKey: 'floor', glow: [2.8, 2.3, 0.4], light: 0xffd740, fog: 0x14130a },
-  toys: { wall: 0xe9d6b8, wallKey: 'plaster', floor: 0xb58a62, floorKey: 'wood', glow: [2.6, 1.8, 0.8], light: 0xffc061, fog: 0x1a120a },
-  coal: { wall: 0xa08262, wallKey: 'wood', floor: 0x7a7280, floorKey: 'cobble', glow: [2.8, 1.3, 0.3], light: 0xff8a30, fog: 0x120c08 },
-  globes: { wall: 0xd9d2f0, wallKey: 'plaster', floor: 0xc8c0e0, floorKey: 'cobble', glow: [1.6, 0.8, 2.8], light: 0xb388ff, fog: 0x140c22 },
-  servers: { wall: 0x3e4552, wallKey: 'metal', floor: 0x4a525e, floorKey: 'floor', glow: [0.4, 2.6, 1.2], light: 0x00e676, fog: 0x07140c },
+  storage: { wall: 0xb5a796, wallKey: 'bh_conc', floor: 0x9a8f86, floorKey: 'wood', glow: [2.6, 1.5, 0.5], light: 0xffa24a, fog: 0x1a120c, accent: 0xb8452c, pipe: 0x8a5a3c, posters: [0, 3, 5, 2] },
+  toxlab: { wall: 0xd8efe0, wallKey: 'bh_tile', floor: 0xb4c4b8, floorKey: 'bh_tile', glow: [0.6, 2.6, 0.5], light: 0x76ff03, fog: 0x0b1a0d, accent: 0x2e7d32, pipe: 0x5f8a50, posters: [1, 7, 4, 2] },
+  armoury: { wall: 0xa9bccd, wallKey: 'bh_steel', floor: 0x9aa6b4, floorKey: 'bh_grate', glow: [0.5, 1.8, 2.8], light: 0x40c4ff, fog: 0x0b1420, accent: 0x1565c0, pipe: 0x56606c, posters: [4, 2, 6, 0] },
+  candy: { wall: 0xffd6e4, wallKey: 'bh_tile', floor: 0xf3c1d0, floorKey: 'bh_tile', glow: [2.8, 0.7, 1.6], light: 0xff4fa0, fog: 0x200b14, accent: 0xe53935, pipe: 0xd81b60, posters: [3, 5, 2, 0] },
+  icecave: { wall: 0xa8dcff, wallKey: 'ice', floor: 0xe8f4ff, floorKey: 'snow', glow: [0.5, 2.0, 2.8], light: 0x7fe8ff, fog: 0x0a1a2a, accent: 0x4fc3f7, pipe: 0x6f9fc0, posters: [2, 6] },
+  generator: { wall: 0x767e8a, wallKey: 'bh_steel', floor: 0x808894, floorKey: 'bh_grate', glow: [2.8, 2.3, 0.4], light: 0xffd740, fog: 0x14130a, accent: 0xffb300, pipe: 0x9e7b1f, posters: [2, 4, 6, 5] },
+  toys: { wall: 0xe9d6b8, wallKey: 'plaster', floor: 0xb58a62, floorKey: 'wood', glow: [2.6, 1.8, 0.8], light: 0xffc061, fog: 0x1a120a, accent: 0xc62828, pipe: 0x7a5a3c, posters: [3, 0, 5, 4] },
+  coal: { wall: 0xa08262, wallKey: 'wood', floor: 0x7a7280, floorKey: 'cobble', glow: [2.8, 1.3, 0.3], light: 0xff8a30, fog: 0x120c08, accent: 0x4e342e, pipe: 0x5d4037, posters: [4, 2, 0] },
+  globes: { wall: 0xddd6f2, wallKey: 'bh_conc', floor: 0xc8c0e0, floorKey: 'bh_tile', glow: [1.6, 0.8, 2.8], light: 0xb388ff, fog: 0x140c22, accent: 0x6a1b9a, pipe: 0x7e57c2, posters: [6, 5, 7, 3] },
+  servers: { wall: 0x58606e, wallKey: 'bh_steel', floor: 0x5a626e, floorKey: 'bh_grate', glow: [0.4, 2.6, 1.2], light: 0x00e676, fog: 0x07140c, accent: 0x00c853, pipe: 0x37474f, posters: [6, 1, 7, 2] },
 };
 
 // ---------- 戰利品樣（共用幾何，InstancedMesh）----------
@@ -200,6 +203,7 @@ export function buildBunkerMap(scene, type) {
   const center = (c) => ({ x: OX + c.i * C, z: OZ - c.j * C });
 
   // ================= 起 =================
+  ensureBunkerMats();
   const B = createBuilder();
   const wallC = T.wall;
   const floorC = T.floor;
@@ -214,8 +218,8 @@ export function buildBunkerMap(scene, type) {
     const xw = hall && c.axis === 'z' ? HALL_W : HW;
     const zw = hall && c.axis === 'x' ? HALL_W : HW;
     // 地 + 天花
-    B.box(T.floorKey, cx - xw, cx + xw, -0.4, 0, cz - zw, cz + zw, floorC);
-    B.box('dark', cx - xw, cx + xw, hgt, hgt + 0.4, cz - zw, cz + zw, 0x2a2d35);
+    tbox(B, T.floorKey, cx - xw, cx + xw, -0.4, 0, cz - zw, cz + zw, floorC);
+    tbox(B, 'bh_steel', cx - xw, cx + xw, hgt, hgt + 0.4, cz - zw, cz + zw, 0x4a4e58);
     // 四面牆（有門就開口）
     const sidesW = [
       { dir: [0, 1], a: 'x', at: cz - zw, span: [cx - xw, cx + xw] }, // 前（-z）
@@ -228,20 +232,31 @@ export function buildBunkerMap(scene, type) {
       const door = c.links.has(nb);
       const t0 = s.at - WALL / 2, t1 = s.at + WALL / 2;
       const segs = door ? [[s.span[0], (s.span[0] + s.span[1]) / 2 - DOOR_W / 2], [(s.span[0] + s.span[1]) / 2 + DOOR_W / 2, s.span[1]]] : [s.span];
+      const inward = s.dir[1] !== 0 ? s.dir[1] : -s.dir[0]; // 向房入面係 + 定 −
       for (const [u0, u1] of segs) {
         if (u1 - u0 < 0.05) continue;
-        if (s.a === 'x') B.box(T.wallKey, u0, u1, 0, hgt, t0, t1, wallC, { col: true });
-        else B.box(T.wallKey, t0, t1, 0, hgt, u0, u1, wallC, { col: true });
+        if (s.a === 'x') tbox(B, T.wallKey, u0, u1, 0, hgt, t0, t1, wallC, { col: true });
+        else tbox(B, T.wallKey, t0, t1, 0, hgt, u0, u1, wallC, { col: true });
+        // 牆腳油漆帶 + 踢腳板
+        const f0 = s.at + inward * (WALL / 2), f1 = s.at + inward * (WALL / 2 + 0.04);
+        const lo = Math.min(f0, f1), hi = Math.max(f0, f1);
+        if (s.a === 'x') {
+          B.box('paint', u0, u1, 0.95, 1.2, lo, hi, T.accent);
+          B.box('dark', u0, u1, 0, 0.28, lo, hi + (inward > 0 ? 0.02 : 0), 0x2f333b);
+        } else {
+          B.box('paint', lo, hi, 0.95, 1.2, u0, u1, T.accent);
+          B.box('dark', lo, hi + (inward > 0 ? 0.02 : 0), 0, 0.28, u0, u1, 0x2f333b);
+        }
       }
       if (door) {
         const m = (s.span[0] + s.span[1]) / 2;
         // 門楣 + 黃黑門框
         if (s.a === 'x') {
-          B.box(T.wallKey, m - DOOR_W / 2, m + DOOR_W / 2, DOOR_H, hgt, t0, t1, wallC, { col: true });
+          tbox(B, T.wallKey, m - DOOR_W / 2, m + DOOR_W / 2, DOOR_H, hgt, t0, t1, wallC, { col: true });
           B.box('hazard', m - DOOR_W / 2 - 0.25, m - DOOR_W / 2, 0, DOOR_H, t0 - 0.05, t1 + 0.05, 0xffffff);
           B.box('hazard', m + DOOR_W / 2, m + DOOR_W / 2 + 0.25, 0, DOOR_H, t0 - 0.05, t1 + 0.05, 0xffffff);
         } else {
-          B.box(T.wallKey, t0, t1, DOOR_H, hgt, m - DOOR_W / 2, m + DOOR_W / 2, wallC, { col: true });
+          tbox(B, T.wallKey, t0, t1, DOOR_H, hgt, m - DOOR_W / 2, m + DOOR_W / 2, wallC, { col: true });
           B.box('hazard', t0 - 0.05, t1 + 0.05, 0, DOOR_H, m - DOOR_W / 2 - 0.25, m - DOOR_W / 2, 0xffffff);
           B.box('hazard', t0 - 0.05, t1 + 0.05, 0, DOOR_H, m + DOOR_W / 2, m + DOOR_W / 2 + 0.25, 0xffffff);
         }
@@ -258,15 +273,32 @@ export function buildBunkerMap(scene, type) {
         if (c.axis === 'z') B.box('glow', cx - 0.3, cx + 0.3, hgt - 0.08, hgt, cz + k * 2.5 - 1, cz + k * 2.5 + 1, glow);
         else B.box('glow', cx + k * 2.5 - 1, cx + k * 2.5 + 1, hgt - 0.08, hgt, cz - 0.3, cz + 0.3, glow);
       }
-      // 走廊兩邊水管
+      // 走廊兩邊水管 + 電線 + 牆燈
       for (const s of [-1, 1]) {
-        if (c.axis === 'z') B.geo('dark', new THREE.CylinderGeometry(0.18, 0.18, C, 8), cx + s * (HALL_W - 0.4), hgt - 0.6, cz, 0x5f6670, { rx: PI / 2 });
-        else B.geo('dark', new THREE.CylinderGeometry(0.18, 0.18, C, 8), cx, hgt - 0.6, cz + s * (HALL_W - 0.4), 0x5f6670, { rz: PI / 2 });
+        if (c.axis === 'z') {
+          B.geo('dark', new THREE.CylinderGeometry(0.18, 0.18, C, 8), cx + s * (HALL_W - 0.4), hgt - 0.6, cz, s < 0 ? T.pipe : 0x5f6670, { rx: PI / 2 });
+          B.geo('dark', new THREE.CylinderGeometry(0.06, 0.06, C, 5), cx + s * (HALL_W - 0.3), hgt - 1.05, cz, 0x1d1f24, { rx: PI / 2 });
+          wallLamp(B, 'z', cz + s * 4, cx - s * (HALL_W - WALL / 2), 2.9, s, glow);
+        } else {
+          B.geo('dark', new THREE.CylinderGeometry(0.18, 0.18, C, 8), cx, hgt - 0.6, cz + s * (HALL_W - 0.4), s < 0 ? T.pipe : 0x5f6670, { rz: PI / 2 });
+          B.geo('dark', new THREE.CylinderGeometry(0.06, 0.06, C, 5), cx, hgt - 1.05, cz + s * (HALL_W - 0.3), 0x1d1f24, { rz: PI / 2 });
+          wallLamp(B, 'x', cx + s * 4, cz - s * (HALL_W - WALL / 2), 2.9, s, glow);
+        }
+      }
+      // 地下兩條黃線
+      for (const s of [-1, 1]) {
+        if (c.axis === 'z') B.box('paint', cx + s * 1.6 - 0.06, cx + s * 1.6 + 0.06, 0.005, 0.02, cz - HW, cz + HW, 0xd4a72c);
+        else B.box('paint', cx - HW, cx + HW, 0.005, 0.02, cz + s * 1.6 - 0.06, cz + s * 1.6 + 0.06, 0xd4a72c);
       }
     } else {
-      for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) B.box('glow', cx + a - 1.2, cx + a + 1.2, hgt - 0.08, hgt, cz + b - 0.3, cz + b + 0.3, glow);
+      for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
+        B.box('glow', cx + a - 1.2, cx + a + 1.2, hgt - 0.08, hgt, cz + b - 0.3, cz + b + 0.3, glow);
+        B.box('dark', cx + a - 1.35, cx + a + 1.35, hgt - 0.14, hgt - 0.02, cz + b - 0.42, cz + b - 0.3, 0x23262d); // 燈罩邊
+        B.box('dark', cx + a - 1.35, cx + a + 1.35, hgt - 0.14, hgt - 0.02, cz + b + 0.3, cz + b + 0.42, 0x23262d);
+      }
       // 天花樑
       for (const k of [-6, 0, 6]) B.box('dark', cx + k - 0.25, cx + k + 0.25, hgt - 0.6, hgt, cz - HW, cz + HW, 0x3a3e48);
+      roomDetails(B, T, c, cx, cz, hgt, decorR);
     }
     // 裝飾 + 戰利品 + 怪
     if (c.kind === 'room' || c.kind === 'side' || c.kind === 'entry') decorate(B, T, type.theme, cx, cz, hgt, c, decorR);
@@ -563,6 +595,49 @@ export function buildBunkerMap(scene, type) {
     },
   };
   return map;
+}
+
+// ---------- 🧰 每間房嘅細節：水管、抽氣口、牆燈、海報、地下黃線、滅火筒（唔擋門）----------
+function roomDetails(B, T, c, cx, cz, h, r) {
+  const walls = [
+    { dir: [0, 1], along: 'x', at: cz - HW + WALL / 2, inward: 1 },
+    { dir: [0, -1], along: 'x', at: cz + HW - WALL / 2, inward: -1 },
+    { dir: [1, 0], along: 'z', at: cx + HW - WALL / 2, inward: -1 },
+    { dir: [-1, 0], along: 'z', at: cx - HW + WALL / 2, inward: 1 },
+  ];
+  const mid = (w) => (w.along === 'x' ? cx : cz);
+  const free = walls.filter((w) => !c.links.has(`${c.i + w.dir[0]},${c.j + w.dir[1]}`));
+  const posters = T.posters || [2];
+  free.forEach((w, k) => {
+    const m = mid(w);
+    const off = w.at + w.inward * 0.35;
+    // 水管（第一幅冇門嘅牆）
+    if (k === 0 && c.kind !== 'boss') pipes(B, w.along, m - HW + 1.2, m + HW - 1.2, off, h - 1.2, T.pipe, 0x6d7480, T.glow);
+    // 抽氣口
+    if (k === 1 || (k === 0 && c.kind === 'boss')) vent(B, w.along, m + (r() < 0.5 ? -3.5 : 3.5), w.at + w.inward * 0.01, h - 2.1, w.inward);
+    // 海報（1–2 張）
+    const n = c.kind === 'boss' ? 2 : 1 + (r() < 0.4 ? 1 : 0);
+    for (let p = 0; p < n; p++) {
+      const a = m + (n === 1 ? (r() - 0.5) * 4 : p ? 2.4 : -2.4);
+      const i = posters[Math.floor(r() * posters.length)] % POSTERS;
+      const big = c.kind === 'boss' ? 1.6 : 1;
+      const ry = w.along === 'x' ? (w.inward > 0 ? 0 : PI) : w.inward > 0 ? PI / 2 : -PI / 2;
+      const px = w.along === 'x' ? a : w.at + w.inward * 0.03;
+      const pz = w.along === 'x' ? w.at + w.inward * 0.03 : a;
+      poster(B, i, px, 2.6 * (c.kind === 'boss' ? 1.25 : 1), pz, 1.2 * big, 1.8 * big, ry);
+    }
+    // 牆燈
+    wallLamp(B, w.along, m + (k % 2 ? 5.5 : -5.5), w.at, 3.4, w.inward, T.glow);
+  });
+  // 地下黃線（離牆 1.3 米一圈）+ 去水位
+  const L = HW - 1.3;
+  B.box('paint', cx - L, cx + L, 0.005, 0.02, cz - L - 0.06, cz - L + 0.06, 0xd4a72c);
+  B.box('paint', cx - L, cx + L, 0.005, 0.02, cz + L - 0.06, cz + L + 0.06, 0xd4a72c);
+  B.box('paint', cx - L - 0.06, cx - L + 0.06, 0.005, 0.02, cz - L, cz + L, 0xd4a72c);
+  B.box('paint', cx + L - 0.06, cx + L + 0.06, 0.005, 0.02, cz - L, cz + L, 0xd4a72c);
+  tbox(B, 'bh_grate', cx + 2.2, cx + 2.9, 0.005, 0.025, cz - 2.9, cz - 2.2, 0x4a5058);
+  // 滅火筒（門口隔籬）
+  if (c.kind === 'room' && r() < 0.6) extinguisher(B, cx - HW + 1.0, cz + HW - 1.0);
 }
 
 // ---------- 裝飾（每個主題自己一套）----------

@@ -19,6 +19,7 @@ import { buildMonster, animateMonster, FLASH_MAT } from '../../bunker/monsterMod
 import { resolveCircle } from '../../bunker/collide.js';
 import { BOSS_DAMAGE, BOSS_SPEED, MINION, SHOVEL } from '../../data/bunkerHunt.js';
 import { addSounds } from '../../sound.js';
+import { dressBoss, prepPose, poseFighter, createDebris } from './bossKit.js'; // 👑 2026-12-10：Boss 加裝 + 身體動作 + 碎冰
 
 addSounds({
   kdhShatter: (t, { noise, arp }) => {
@@ -63,6 +64,7 @@ export function createFighters(scene, { play, fx, popup }) {
   scene.add(group);
   const list = [];
   let boss = null;
+  const debris = createDebris(group); // 💥 死嘅時候碎開嘅冰（一個 draw call）
 
   // ---------- 預警圈 + 冰球（pool）----------
   const ringGeo = new THREE.RingGeometry(0.86, 1, 40);
@@ -112,7 +114,7 @@ export function createFighters(scene, { play, fx, popup }) {
       def, obj: m.obj, model: m, rig: m.rig, seed: Math.random() * 10, meshes,
       anim: { phase: 0, moving: 0, atk: -1, atkKind: 'swing', crouch: 0, air: false },
       x: 0, z: 0, y: 0, vy: 0, rot: 0, hp: 100, max: 100, flash: 0, kx: 0, kz: 0, state: 'idle', t: 0, dead: false, deathT: 0,
-      scale: m.obj.scale.x,
+      scale: m.obj.scale.x, hitK: 0, hitRoll: 1, lastStep: 0,
     };
   }
   function spawnBoss(def, { x, z, hp, name, damage = 1 }) {
@@ -120,6 +122,7 @@ export function createFighters(scene, { play, fx, popup }) {
     const scale = clamp(4.3 / (b.model.height || 2), 1.1, 3.4);
     b.obj.scale.setScalar(scale);
     b.scale = scale;
+    dressBoss(b); // 👑 皇冠、角、發光眼、肩甲、胸口核心、背脊冰晶
     Object.assign(b, {
       boss: true, name, x, z, hp, max: hp, rad: 0.55 * scale + 0.2, reach: 2.6 + scale * 0.5, dmgMul: damage,
       swingCd: 1.0, slamCd: 5, throwCd: 3, enraged: false, awake: false, speed: BOSS_SPEED,
@@ -142,6 +145,7 @@ export function createFighters(scene, { play, fx, popup }) {
     Object.assign(m, { minion: true, x, z, hp: MINION.hp, max: MINION.hp, rad: 0.5, reach: 1.7, speed: MINION.speed * (0.9 + Math.random() * 0.25), atkCd: 1 + Math.random(), awake: false });
     m.obj.position.set(x, 0, z);
     m.rot = Math.random() * PI * 2;
+    prepPose(m);
     list.push(m);
     return m;
   }
@@ -158,6 +162,8 @@ export function createFighters(scene, { play, fx, popup }) {
     if (f.dead) return false;
     f.hp -= dmg;
     flash(f);
+    f.hitK = 1; // 向後仰 + 壓扁（bossKit.js poseFighter）
+    f.hitRoll = Math.random() < 0.5 ? -1 : 1;
     const dx = f.x - fromX, dz = f.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
     const kb = f.boss ? (f.state === 'slam' ? 0 : 0.5) : 1.6;
@@ -231,18 +237,29 @@ export function createFighters(scene, { play, fx, popup }) {
       f.kx *= Math.max(0, 1 - dt * 9);
       f.kz *= Math.max(0, 1 - dt * 9);
       if (f.dead) {
-        // 碎開：震 + 漲大 + 一嘢散晒
+        // 死：Boss = 向後退 → 跪低 → 震 + 發白光 → 碎開一舊舊冰；小冰怪 = 漲 + 震 → 碎開
         f.deathT += dt;
-        const T = f.boss ? 1.4 : 0.32;
-        const k = f.deathT / T;
-        f.obj.position.set(f.x + (Math.random() - 0.5) * 0.25 * k, f.y, f.z + (Math.random() - 0.5) * 0.25 * k);
-        f.obj.scale.setScalar(f.scale * (1 + 0.18 * k));
-        if (f.boss && Math.floor(f.deathT * 10) !== Math.floor((f.deathT - dt) * 10)) {
+        const T = f.boss ? 2.1 : 0.34;
+        const k = Math.min(1, f.deathT / T);
+        f.dying = k;
+        f.y = Math.max(0, f.y - dt * 6);
+        f.obj.position.set(f.x, f.y, f.z);
+        f.anim.moving = 0;
+        animateMonster(f, dt, time);
+        poseFighter(f, dt, time, fx);
+        if (f.boss && Math.floor(f.deathT * (2.5 + k * 4)) !== Math.floor((f.deathT - dt) * (2.5 + k * 4))) {
           flash(f);
-          fx?.burst(f.x, 1 + Math.random() * 3, f.z, { n: 10, color: [1.5, 2.2, 2.8], speed: 5, up: 4, life: 0.6 });
+          f.flash = 0.05; // 閃一下就得（唔好成隻白晒，睇唔到跪低）
+          fx?.burst(f.x + (Math.random() - 0.5) * f.scale, 1 + Math.random() * 2.5 * f.scale * 0.6, f.z + (Math.random() - 0.5) * f.scale, { n: 12, color: [1.5, 2.2, 2.8], speed: 5, up: 4, life: 0.6 });
+          if (k > 0.25 && Math.random() < 0.5) play?.('kdhIceHit');
         }
         if (k >= 1) {
           const n = f.boss ? 160 : 40;
+          const H = (f.model.height || 2) * f.scale;
+          debris.burst(f.x, f.z, f.boss
+            ? { n: 70, r: 0.45 * f.scale, y0: 0.4, y1: H * 0.85, size: 0.22 * f.scale, speed: 9, tint: f.def.tint, glow: f.def.glow }
+            : { n: 14, r: 0.4 * f.scale, y0: 0.3, y1: H * 0.8, size: 0.2 * f.scale, speed: 6, tint: f.def.tint, glow: f.def.glow });
+          if (f.boss) { wave(f.x, f.z, 7); wave(f.x, f.z, 4); }
           fx?.burst(f.x, f.boss ? 2.5 : 1, f.z, { n, color: [1.3, 2.1, 2.8], speed: f.boss ? 12 : 6, up: f.boss ? 10 : 5, life: f.boss ? 1.6 : 1 });
           fx?.burst(f.x, f.boss ? 2.5 : 1, f.z, { n: f.boss ? 60 : 12, color: [2.6, 2.6, 2.8], speed: f.boss ? 16 : 7, up: 6, life: 0.7 });
           play?.(f.boss ? 'kdhBossShatter' : 'kdhShatter');
@@ -264,7 +281,9 @@ export function createFighters(scene, { play, fx, popup }) {
       f.obj.rotation.y = f.rot;
       f.anim.phase += dt * (f.anim.moving ? 7 * (f.boss ? 0.75 : 1.2) : 0);
       animateMonster(f, dt, time);
+      poseFighter(f, dt, time, fx); // 👑 成隻身體：唞氣、踩地、預備出招、被打中、大叫
     }
+    debris.update(dt);
     // 衝擊波
     for (let i = waves.length - 1; i >= 0; i--) {
       const w = waves[i];
@@ -379,7 +398,15 @@ export function createFighters(scene, { play, fx, popup }) {
       return;
     }
     if (F.state === 'roar') {
+      const t0 = F.t;
       F.t += dt;
+      // 大叫：兩個衝擊波 + 由個口噴冰霧
+      if (t0 < 0.35 && F.t >= 0.35) {
+        wave(F.x, F.z, 6);
+        const hy = (F.model.height || 2) * F.scale * 0.8;
+        fx?.burst(F.x + Math.sin(F.rot) * F.scale * 0.6, hy, F.z + Math.cos(F.rot) * F.scale * 0.6, { n: 40, color: [1.4, 2.0, 2.8], speed: 7, up: 2, life: 0.9, gravity: 2 });
+      }
+      if (t0 < 0.8 && F.t >= 0.8) wave(F.x, F.z, 9);
       F.anim.atk = Math.min(1, F.t / 1.3);
       if (F.t > 1.3) {
         F.state = 'chase';
@@ -511,6 +538,7 @@ export function createFighters(scene, { play, fx, popup }) {
     for (const w of waves) { w.m.removeFromParent(); w.m.material.dispose(); }
     waves.length = 0;
     for (const r of rings) freeRing(r);
+    debris.clear();
     boss = null;
   }
 

@@ -119,7 +119,7 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 
 流程：村 💥 Gunner（佢屋側邊）撳 E → 第一次：🎬 故事短片（`bunkerHunt/gunnerScene.js`，可以 ⏭ Skip；全息 😈 Krampus + 🧪 Dr Toxin + Bunker 地圖）→ 送 📡 Signal Detector + 🪏 Shovel
 → 村月台（`STATION`）撳 E → 🚂 坐 Holly Train（`S.where = 'train'`，`bunkerHunt/ride.js`：三條路軌，A/D 轉線、SPACE 跳、S/C 踎；撞到 = 震 + 慢，唔會輸）
-→ 🌲 Bunker Grounds（`'grounds'`，`bunkerHunt/grounds.js`，640 × 640 米雪林）：F 拎 📡 → ??% → 100% = 發光鏟 + 光柱 → 撳 E／左撳掘 `DIG_HITS` 下 → hatch → E 入去
+→ 🌲 Bunker Grounds（`'grounds'`，`bunkerHunt/grounds.js`，640 × 640 米雪林）：工具欄 1 = 📡、2 = 🪏（F 轉；一次淨係拎一樣）拎 📡 → ??% → 100% = 發光鏟 + 光柱 → 撳 E／左撳掘 `DIG_HITS` 下 → hatch → E 入去
 → 💥 Bunker 入面（`'bunker'`，`bunkerHunt/bunkerMap.js` 起、出返嚟就 dispose）：🪏 打爛 📦🛢️🎁🖥️🔒 = ⚡ Cores + 💾 Chips；👑 Boss（`bunkerHunt/fighters.js`）死 = 🎯 +1 Bounty + 💳 卡
 → 🧭 箭咀 → 讀卡機（E）→ 寶庫門開 → 💰 大獎 → 🪏 打爛 💻 秘密面板 → ⚠️ 自爆倒數 → 🪜 梯（E）→ 出返森林 → 💥 爆炸 → 火山口（等下一輪先返嚟）
 → 森林月台撳 E → 🚂 短啲嘅火車返村。每 30 分鐘（真鐘）20 個 Bunker 換晒位置（`huntEpoch`）。
@@ -127,11 +127,14 @@ dv.prompt, dv.locked（捉緊）, dv.zone, dv.depth, dv.summary（{ pets: [emoji
 | 檔 | 做咩 |
 |---|---|
 | `bunkerHunt/hunt.js` | 主控：存檔 `huntSave()`、每輪 Bunker 位置、火車／森林／Bunker 每格、📡、🪏、戰利品、Boss 事件、卡／寶庫／面板／自爆、爆炸、HUD、飛埋嚟嘅 ⚡💾、彈出字 |
-| `bunkerHunt/grounds.js` | 森林：高度表（`groundAt` 同畫出嚟嘅三角形一樣）、5×5 塊地形、樹／石 InstancedMesh、結冰小溪、廢墟、舊木屋、月台 + 火車、hatch／火山口／發光鏟／爆炸 |
+| `bunkerHunt/grounds.js` | 森林：高度表（`groundAt` 同畫出嚟嘅三角形一樣；山脊、`PONDS` 結冰湖、`TRAILS` 雪路）、5×5 塊地形（flat shading，每塊三角形自己顏色：雪／藍影／石崖／松針／冰邊／雪路）、4 款樹 + 石 InstancedMesh（每塊地）、雪叢／木／樹樁／大石／發光蘑菇／冰晶、結冰小溪 + 湖（冰紋理）、廢墟、🧪 Dr Toxin 營地、😈 Krampus 營地、舊木屋、月台（燈、櫈、雪人）+ 火車、警告牌、hatch／火山口／發光鏟／爆炸 |
+| `bunkerHunt/groundsArt.js` | 森林零件：`treeGeos()`（pine／spruce／fir／dead）、`propGeos()`、`iceTexture()`、`buildToxinCamp`／`buildKrampusCamp` |
 | `bunkerHunt/ride.js` | 火車小遊戲（借 `winterModels.js` 嘅 `buildHollyTrain`／`buildTrainObstacle`／`buildTrainScenery`，冇改 Hub 個 Holly Train） |
-| `bunkerHunt/bunkerMap.js` | Bunker 入面：一格格 20 米房（入口、房、走廊、Boss 房、寶物房、寶庫），10 個主題 `THEMES`、戰利品 InstancedMesh、寶庫門 + 讀卡機、💻 面板、💰 大獎、BFS 路（箭咀） |
-| `bunkerHunt/fighters.js` | Boss（swing／slam 紅圈／throw 冰球／一半血大叫 + 叫小冰怪）+ 小冰怪；模型 `src/bunker/monsterModels.js` |
-| `bunkerHunt/tools.js` | 第一身 📡（canvas 螢幕 ??%）+ 🪏（揮／掘動畫） |
+| `bunkerHunt/bunkerMap.js` | Bunker 入面：一格格 20 米房（入口、房、走廊、Boss 房、寶物房、寶庫），10 個主題 `THEMES`（牆／地紋理、油漆帶、水管色、海報）、`roomDetails`（水管、抽氣口、牆燈、海報、黃線、滅火筒）、戰利品 InstancedMesh、寶庫門 + 讀卡機、💻 面板、💰 大獎、BFS 路（箭咀） |
+| `bunkerHunt/bunkerArt.js` | Bunker 紋理（`bh_conc`／`bh_steel`／`bh_tile`／`bh_grate`／`bh_poster` atlas，加入 kit.js `mats()`）+ `tbox`（世界 UV）、`poster`、`pipes`、`vent`、`wallLamp`、`extinguisher` |
+| `bunkerHunt/fighters.js` | Boss（swing／slam 紅圈／throw 冰球／一半血大叫 + 衝擊波 + 叫小冰怪）+ 小冰怪；模型 `src/bunker/monsterModels.js`（唔改）+ `bossKit.js` |
+| `bunkerHunt/bossKit.js` | `dressBoss`（皇冠、角、發光眼、胸口核心、肩甲、腰帶、背脊冰晶、手上冰球）、`poseFighter`（唞氣、踩地 + 塵、出招預備／衝前、被打中後仰、大叫、瞓緊、死 = 退後 → 跪低 → 白熱 → 碎）、`createDebris`（碎冰 InstancedMesh） |
+| `bunkerHunt/tools.js` | 第一身 📡（canvas 螢幕 ??%）+ 🪏（隻手揸住、鏟頭向前向下；揮 = 舉起 → 劈落 → 收；掘 = 插落 → 撬起有泥 → 甩）；`equip('detector'|'shovel'|null)` 一次一樣，換嘢有收埋／拎出動畫；鏡頭轉有 sway |
 | `bunkerHunt/gunnerScene.js` | 🎬 Gunner 短片 |
 | `bunkerHunt/hunt.css` | HUD |
 | `../data/bunkerHunt.js` | **小朋友改數字**：Bunker 數目、重設分鐘、📡 距離、掘幾下、血、鏟、戰利品、Boss、寶庫、自爆秒數、火車、20 款 `BUNKER_TYPES`、`THEME_MINIONS` |
@@ -147,7 +150,7 @@ hunt.board('grounds' | 'village'), hunt.update(dt, time, input, pressed, keys), 
 hunt.cutscene(onDone), hunt.cine, hunt.cineUpdate(dt, time, pressed), hunt.stop(), hunt.goGrounds(), hunt.nearest(), hunt.resetNow()
 ```
 dimension.js：`S.anim.kind = 'fade'`（黑幕轉場）、`huntFrame()`／`cineFrame()`、`dim.hunt`（控制面板：`gear() loot() bounty() go() nearest() reset() stats()`）。
-🛒 **Gunner's Shop**（Part 3b）：同 Gunner 傾完偈開 `bunkerHunt/gunnerShopUI.js`（`dim.openGunnerShop`，可以換）。貨品／價錢／`buy()` 喺 `src/data/gunnerShop.js`；圖示 `rewardModels.js gunnerIconUrl` + `gearArt.js gearIconUrl`；買 Ranger 皮膚即刻着（`ctx.equipRanger`）、地塊皮膚 `equipPlotSkin`。
+🛒 **Gunner's Shop**（Part 3b）：同 Gunner 傾完偈開 `bunkerHunt/gunnerShopUI.js`（`dim.openGunnerShop`，可以換；樣 `gunnerShop.css`）。左邊 ✨ 大 3D 轉盤 `bunkerHunt/shopPreview.js`（hover／揀一樣嘢 = 見到佢郁：Ranger 皮膚、地塊、Boss 皮膚、#102 蛋、Gear、⚡💾💗🍭；撳 🎯 Bounty 條 = 3 隻 Experiment 輪住出；**借遊戲個 renderer 畫落 render target 再讀返 pixel**，唔開新 WebGL context；閂舖 dispose）。貨品／價錢／`buy()` 喺 `src/data/gunnerShop.js`；圖示 `rewardModels.js gunnerIconUrl` + `gearArt.js gearIconUrl`；買 Ranger 皮膚即刻着（`ctx.equipRanger`）、地塊皮膚 `equipPlotSkin`。
 Bunker 執到嘅 ⚡／💾 乘 `coreMult(state)`／`chipMult(state)`；打贏 Boss 用 `addBountyPoints(state, BOUNTY_PER_BOSS)`（100 分自動送 Experiment）；`huntSave()` 會叫 `gunnerSave(state)`。
 音樂（`main.js musicFor`）：🚂 = `christmas`、🌲 = `forest`、Bunker 入面 = `boss`。
 

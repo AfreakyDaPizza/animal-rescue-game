@@ -170,6 +170,7 @@ export function createBunkerHunt(ctx) {
     <div class="kdh-obj glass"></div>
     <div class="kdh-alarm"><b>⚠️ SELF-DESTRUCT</b><span></span><small>RUN TO THE EXIT LADDER!</small></div>
     <div class="kdh-pops"></div>
+    <div class="kdh-tools"><button data-t="detector"><kbd>1</kbd><span class="e">📡</span><small>Detector</small></button><button data-t="shovel"><kbd>2</kbd><span class="e">🪏</span><small>Shovel</small></button></div>
     <div class="kdh-btns">
       <button class="det">📡<small>DETECTOR</small></button><button class="swing">🪏<small>SWING</small></button>
     </div>
@@ -182,11 +183,16 @@ export function createBunkerHunt(ctx) {
     det: $('.kdh-det'), detPct: $('.kdh-det b'), detSub: $('.kdh-det small'), detRing: $('.kdh-det .ring'),
     hp: $('.kdh-hp'), hpFill: $('.kdh-hp i'), hpN: $('.kdh-hp .n'), boss: $('.kdh-boss'), bossName: $('.kdh-boss .name'), bossFill: $('.kdh-boss .fill'), bossLag: $('.kdh-boss .lag'),
     obj: $('.kdh-obj'), alarm: $('.kdh-alarm'), alarmT: $('.kdh-alarm span'), hurt: $('.kdh-hurt'), alarmFx: $('.kdh-alarmfx'), pops: $('.kdh-pops'),
+    tools: $('.kdh-tools'), toolDet: $('.kdh-tools [data-t="detector"]'), toolShovel: $('.kdh-tools [data-t="shovel"]'),
     btns: $('.kdh-btns'), btnDet: $('.kdh-btns .det'), btnSwing: $('.kdh-btns .swing'), rideBtns: $('.kdh-ridebtns'),
   };
-  const touch = { det: false, swing: false, left: false, right: false, jump: false, duck: false, duckHeld: false };
+  const touch = { tool: null, det: false, swing: false, left: false, right: false, jump: false, duck: false, duckHeld: false };
   H.btnDet.addEventListener('pointerdown', (e) => { e.preventDefault(); touch.det = true; });
   H.btnSwing.addEventListener('pointerdown', (e) => { e.preventDefault(); touch.swing = true; });
+  // 🧰 工具欄：1 = 📡、2 = 🪏（撳／tap 都得）
+  for (const b of hud.querySelectorAll('.kdh-tools button')) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); touch.tool = b.dataset.t; });
+  }
   for (const b of hud.querySelectorAll('.kdh-ridebtns button')) {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -403,15 +409,15 @@ export function createBunkerHunt(ctx) {
       lights[k].decay = dec;
     }
   }
-  const fogGround = new THREE.Color(0x7a5b86);
+  const fogGround = new THREE.Color(0x6a5f92); // 🎨 2026-12-10：藍紫少少（雪地唔會成片粉紫）
   function setOutdoor(time) {
     scene.fog.color.copy(fogGround);
-    scene.fog.near = 30;
+    scene.fog.near = 38;
     scene.fog.far = mobile() ? 165 : 215;
     if (G) G.fogFar = scene.fog.far;
-    lights.hemi.color.set(0xe2c8ff);
-    lights.hemi.groundColor.set(0x4a3a5a);
-    lights.hemi.intensity = 1.15;
+    lights.hemi.color.set(0xdfe3ff);
+    lights.hemi.groundColor.set(0x4a3f66);
+    lights.hemi.intensity = 1.2;
     lights.sun.color.set(0xffd6e2);
     lights.sun.intensity = 1.0;
     lights.playerLight.intensity = 0;
@@ -823,13 +829,23 @@ export function createBunkerHunt(ctx) {
         later(6, () => (R.edgeToast = false));
       }
     }
-    // 📡 拎出 / 收埋
-    if ((pressed.has('KeyF') || touch.det) && !ctx.locked) {
+    // 🧰 換工具：1 = 📡、2 = 🪏、F = 轉（一次淨係拎一樣）
+    let wantTool = null;
+    if (!ctx.locked) {
+      if (pressed.has('Digit1') || touch.tool === 'detector') wantTool = 'detector';
+      else if (pressed.has('Digit2') || touch.tool === 'shovel') wantTool = 'shovel';
+      else if (pressed.has('KeyF') || touch.det) wantTool = R.detOn ? 'shovel' : 'detector';
+    }
+    if (wantTool === 'detector' && !R.detOn) {
       if (!d.detector) ctx.toast('📡 You need the Signal Detector! Talk to 💥 Gunner in the village.', 3);
       else {
-        R.detOn = !R.detOn;
-        play(R.detOn ? 'kdhBeep2' : 'kdhSwing');
+        R.detOn = true;
+        play('kdhBeep2');
       }
+    } else if (wantTool === 'shovel' && R.detOn) {
+      R.detOn = false;
+      play('kdhSwing');
+      if (!d.shovel) ctx.toast('🪏 You need a shovel! Talk to 💥 Gunner in the village.', 3);
     }
     tools.set({ detector: R.detOn && d.detector, shovel: d.shovel && !R.detOn });
     // 最近嘅 Bunker（已經搵到 100% 嘅：唔使拎住 📡 都照樣掘得）
@@ -847,7 +863,7 @@ export function createBunkerHunt(ctx) {
         R.found = best;
         R.digN = 0;
         play('kdhFound');
-        ctx.banner('📡 100%!', 'A bunker is RIGHT HERE! DIG! 🪏', { color: '#ffd36b', glow: 'rgba(255,170,40,.9)', time: 2.2, shake: true });
+        ctx.banner('📡 100%!', mobile() ? 'A bunker is RIGHT HERE! Tap 🪏 DIG!' : 'A bunker is RIGHT HERE! Switch to your 🪏 shovel (2) and DIG! (E / click)', { color: '#ffd36b', glow: 'rgba(255,170,40,.9)', time: 2.6, shake: true });
       }
       // 嘟嘟聲：越近越快
       R.beepT -= dt;
@@ -908,6 +924,7 @@ export function createBunkerHunt(ctx) {
     // 揮鏟（掘緊 = 掘；其他 = 雪花）
     if ((pressed.has('Swing') || touch.swing) && !ctx.locked) {
       if (it?.dig) it.action();
+      else if (R.detOn && d.shovel) { R.detOn = false; play('kdhSwing'); } // 拎住 📡 撳揮 = 換返 🪏
       else if (d.shovel && !R.detOn && tools.swing()) {
         play('kdhSwing');
         view.getWorldDirection(_f);
@@ -959,6 +976,7 @@ export function createBunkerHunt(ctx) {
       }
     }
     P.x = fps.pos.x; P.y = fps.pos.y; P.z = fps.pos.z; P.vx = fps.vel.x; P.vz = fps.vel.z;
+    if ((pressed.has('Digit1') || touch.tool === 'detector') && !ctx.locked) ctx.toast('📡 No signal down here! Use your 🪏 shovel.', 2.2);
     if ((pressed.has('Swing') || pressed.has('KeyF') || touch.swing) && !ctx.locked && !ko) swingBunker();
     map.update(dt, time);
     // 👑 入 Boss 房
@@ -1225,13 +1243,24 @@ export function createBunkerHunt(ctx) {
     if (R.where !== 'bunker') H.boss.hidden = true;
     if (R.where !== 'grounds') H.det.hidden = true;
     H.btns.hidden = !mobile() || !(R.where === 'grounds' || R.where === 'bunker');
-    H.btnDet.hidden = R.where !== 'grounds' || !d.detector;
+    H.btnDet.hidden = true; // 📡 而家用工具欄（1 / 2）
+    const showTools = (R.where === 'grounds' || R.where === 'bunker') && (d.detector || d.shovel);
+    H.tools.hidden = !showTools;
+    if (showTools) {
+      const held = tools.held;
+      H.toolDet.hidden = !d.detector;
+      H.toolShovel.hidden = !d.shovel;
+      H.toolDet.classList.toggle('on', held === 'detector');
+      H.toolShovel.classList.toggle('on', held === 'shovel');
+      H.toolDet.classList.toggle('locked', R.where === 'bunker');
+      H.toolShovel.classList.toggle('dig', R.where === 'grounds' && R.found >= 0 && held === 'detector');
+    }
     H.btnSwing.innerHTML = R.prompt?.dig ? '🪏<small>DIG!</small>' : '🪏<small>SWING</small>';
     H.rideBtns.hidden = !mobile() || R.where !== 'train';
     R.hurtFlash = Math.max(0, R.hurtFlash - dt * 2.2);
     H.hurt.style.opacity = String(Math.max(R.hurtFlash * 0.8, R.where === 'bunker' && R.hp < PLAYER_HP * 0.3 ? 0.35 + 0.15 * Math.sin(time * 6) : 0));
     drawStats();
-    for (const k of Object.keys(touch)) if (k !== 'duckHeld') touch[k] = false;
+    for (const k of Object.keys(touch)) if (k !== 'duckHeld') touch[k] = k === 'tool' ? null : false;
   }
 
   // 🎬 Gunner 短片
