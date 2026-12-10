@@ -1,12 +1,16 @@
 // 👾 The Wilderness 冰怪 + 👑 召喚 Boss（Issue #38 第 4 階段）
 // 小朋友：「the bosses and monsters need more details and better fight animations … make them look cool」
-//   → 每一招都有預警：地上紅圈／紅扇形／紅長條慢慢填滿 + 怪閃紅光，之後先打；
+//   → 每一招都有預警：地上紅圈／紅扇形／紅長條慢慢填滿 + 身後紅光暈（2026-12-10 唔再成隻變紅），之後先打；
+//     Boss v2（wildBosses.js）：出招三拍、壓扁 / 拉長、💫 短時間打太多下會企唔穩、😡 一半血變身（縮埋 → 爆光 → 吼）、
+//     輸咗跪低 → 零件一件件甩 → 爆開（真係佢身上嘅零件飛出去）；
 //     冰怪會撲（跳起）、震地、掟雪球；打中 = 閃白 + 彈後 + 企唔穩（向後仰）；打散 = 碎冰（一舊舊冰飛開、彈下、縮細消失）。
 // 冰怪模型：src/bunker/monsterModels.js（Snowy City 嗰批）；Boss 模型：wildModels.js；數值：src/data/wilderness.js
 //
 // const F = createWildFoes(scene, { play, fx, map, pop })
 //   F.spawnMonster(entry, x, z)            // entry = WILD_MONSTERS 入面一個
-//   F.spawnBoss(kind)                      // 喺祭壇出
+//   F.bossSpot(px, pz) → { x, z }         // Boss 出場位：祭壇前面、你望得到（唔會企喺祭壇後面）
+//   F.spawnBoss(kind, spot)
+//   F.light = { on, x, y, z, k, kind }     // Boss 自己嘅光（wilderness.js 用 playerLight 畫；變身 / 輸咗爆光）
 //   F.update(dt, time, P) → events         // P = { x, y, z, vx, vz, ground }
 //     events：{ type: 'hurt', dmg, kx, kz, what, big } | { type: 'dead', x, y, z, f } | { type: 'bossDead', x, y, z } | { type: 'enrage' } | { type: 'shake', k }
 //   F.hit(px, py, pz, dx, dz, weapon) → [{ f, dmg, crit, dead, x, y, z }]
@@ -57,7 +61,6 @@ const angDiff = (a, b) => {
   while (d < -PI) d += PI * 2;
   return d;
 };
-const WARN_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.45, 0.3), toneMapped: false });
 
 // Boss 招式表（phase2 = 一半血之後加多嘅招）
 const BOSS_AI = {
@@ -310,10 +313,12 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     const d = Math.hypot(dx, dz) || 1;
     if (f.isBoss) {
       f.hurtK = 1;
+      f.poise = (f.poise || 0) + Math.min(dmg, f.max * 0.04); // 一下大力都唔會即刻企唔穩：要短時間打好多下
     } else {
       f.kx += (dx / d) * 7 * knock;
       f.kz += (dz / d) * 7 * knock;
       f.tilt = 0.5;
+      f.sq = Math.max(f.sq || 0, 0.5);
       f.awake = true;
       if (f.state !== 'leapAir') {
         freeTel(f.tel);
@@ -333,6 +338,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         f.tel = null;
       } else {
         f.dead = true;
+        f.deadT = 0;
         freeTel(f.tel);
         f.tel = null;
       }
@@ -456,6 +462,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         if (k >= 1) {
           f.anim.air = false;
           f.jump = 0;
+          f.sq = 1;
           play?.('kdwLand');
           fx?.burst(f.x, f.y + 0.3, f.z, { n: 22, color: [1.5, 1.7, 2.0], speed: 5, up: 4, life: 0.7, floor: f.y });
           wave(f.x, f.y, f.z, (f.tel?.r ?? 2.1), [2.2, 0.6, 0.5], 0.4);
@@ -513,6 +520,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
   function strike(f, P, ev) {
     const e = f.entry;
     const move = f.move;
+    f.lunge = 1;
     if (move === 'melee' || move === 'bite') {
       play?.('kdwSwipe');
       f.x += Math.sin(f.rot) * 0.5;
@@ -528,6 +536,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     } else if (move === 'slam') {
       play?.('kdwSlam');
       f.anim.crouch = 0;
+      f.sq = 0.9;
       wave(f.x, f.y, f.z, 4.6, [1.4, 2.2, 2.8]);
       fx?.burst(f.x, f.y + 0.4, f.z, { n: 50, color: [1.4, 2.0, 2.8], speed: 8, up: 5, life: 0.8, floor: f.y });
       shatter(f.x, f.y + 0.2, f.z, 6, 1.4, 0xdfefff, 5);
@@ -559,20 +568,46 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
   }
 
   // ================= 👑 召喚 Boss =================
-  function spawnBoss(kind) {
+  // 揀 Boss 出場位：喺祭壇前面（你望到佢，唔會俾祭壇遮住），離你 ~15 米
+  const segDist = (cx, cz, ax, az, bx, bz) => {
+    const vx = bx - ax, vz = bz - az;
+    const L = vx * vx + vz * vz || 1e-6;
+    const k = clamp(((cx - ax) * vx + (cz - az) * vz) / L, 0, 1);
+    return Math.hypot(ax + vx * k - cx, az + vz * k - cz);
+  };
+  function bossSpot(px, pz) {
+    const c = map.center;
+    let best = null, bs = 1e9;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * PI * 2;
+      for (const R of [11, 14]) {
+        const x = c.x + Math.sin(a) * R, z = c.z + Math.cos(a) * R;
+        const dp = Math.hypot(px - x, pz - z);
+        if (dp < 9) continue;
+        const cl = segDist(c.x, c.z, px, pz, x, z);
+        const score = Math.abs(dp - 15) + (cl < 6.5 ? 50 : 0);
+        if (score < bs) { bs = score; best = { x, z }; }
+      }
+    }
+    return best || { x: c.x, z: c.z + 11 };
+  }
+  function spawnBoss(kind, spot) {
     clearBoss();
     const info = WILD_BOSSES[kind];
     const ai = BOSS_AI[kind];
     const model = buildWildBoss(kind);
     group.add(model.root);
     const c = map.center;
+    const sp = spot || { x: c.x, z: c.z + 11 };
     const b = {
       isBoss: true, kind, info, ai, model, meshes: model.meshes, name: info.name, emoji: info.emoji,
-      x: c.x, z: c.z - 6, y: c.y, hp: info.hp, max: info.hp, height: model.height, rad: ai.rad, rot: 0,
-      state: 'rise', t: 0, cd: 1.5, enraged: false, dying: false, dead: false, flash: 0, hurtK: 0, moveI: 0, A: { move: 0, atk: null, k: 0, rage: 0 },
-      dmgMul: info.damage, minions: 0, scaleK: 0, yOff: 0, spawnT: 0,
+      x: sp.x, z: sp.z, y: ground(sp.x, sp.z), hp: info.hp, max: info.hp, height: model.height, rad: ai.rad, rot: 0,
+      state: 'rise', t: 0, cd: 1.5, enraged: false, dying: false, dead: false, flash: 0, hurtK: 0, moveI: 0,
+      A: { move: 0, atk: null, k: 0, rage: 0, hurt: 0, run: 0, beam: 0, warn: 0, shot: 0 },
+      dmgMul: info.damage, minions: 0, scaleK: 0, yOff: 0, spawnT: 0, rageK: 0, poise: 0, sq: 0, glow: 0,
     };
-    b.rot = 0; // 面向南（入口）
+    // 面向你（冇你嘅位就面向中間）
+    b.rot = Math.atan2(c.x - b.x, c.z - b.z);
     model.root.position.set(b.x, b.y - b.height, b.z);
     boss = b;
     return b;
@@ -582,6 +617,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     boss.model?.root.removeFromParent(); // 輸咗嗰陣已經拆咗（model = null）
     freeTel(boss.tel);
     for (const t of boss.extraTels || []) freeTel(t);
+    if (boss.halo) { boss.halo.removeFromParent(); boss.halo.material.dispose(); }
     boss = null;
   }
   const bossHit = (b, what) => Math.round((WILD_BOSS_HITS[what] || 12) * b.dmgMul);
@@ -601,6 +637,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     b.t = 0;
     b.hitDone = false;
     b.A.atk = m;
+    b.A.shot = 0;
     b.extraTels = [];
     const fast = b.enraged ? 0.8 : 1;
     const c = map.center;
@@ -651,8 +688,16 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       b.T = 0.5;
       play?.('kdwBlink');
     } else if (m === 'roar') {
-      b.T = 1.6;
+      b.T = 1.7;
       play?.('kdwRoar');
+    } else if (m === 'rage') {
+      // 😡 變身：縮埋震 → 爆發（光 + 波）→ 仰頭大吼
+      b.T = 2.5;
+      play?.('kdwRoar');
+    } else if (m === 'stagger') {
+      b.T = 1.05;
+      play?.('kdwLand');
+      pop?.(b.x, b.y + b.height + 0.8, b.z, '💫 STAGGERED!', 'crit');
     }
   }
   function endBossMove(b, cd) {
@@ -662,82 +707,294 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     b.extraTels = [];
     b.state = 'chase';
     b.A.atk = null;
+    b.A.k = 0;
+    b.charge0 = null;
     b.cd = cd * (b.enraged ? 0.7 : 1);
   }
   const beamMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 2.0), toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   beamMesh.visible = false;
   group.add(beamMesh);
+  const _mz = new THREE.Vector3();
+  // 掟嘢嘅位：Boss 隻手／導彈箱／魔法球（冇就用心口前面）
+  function muzzleOf(b) {
+    if (b.model?.muzzle) {
+      b.model.root.updateMatrixWorld(true);
+      b.model.muzzle.getWorldPosition(_mz);
+      return _mz;
+    }
+    return _mz.set(b.x + Math.sin(b.rot) * 2, b.y + b.height * 0.7, b.z + Math.cos(b.rot) * 2);
+  }
+
+  // ================= 💥 Boss 碎開：一舊舊模型（真係佢身上嘅零件）飛出去、彈、縮細 =================
+  const debris = [];
+  function detachPiece(b, m, power) {
+    if (!m.parent) return;
+    const orig = b.meshes.find((q) => q[0] === m);
+    if (orig) m.material = orig[1];
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    m.updateWorldMatrix(true, false);
+    const ctr = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld);
+    const w = new THREE.Group();
+    w.position.copy(ctr);
+    group.add(w);
+    group.updateMatrixWorld(true);
+    w.attach(m);
+    const ox = ctr.x - b.x, oz = ctr.z - b.z;
+    const d = Math.hypot(ox, oz) || 1;
+    const sp = power * (0.6 + Math.random() * 0.8);
+    debris.push({
+      w, vx: (ox / d) * sp + (Math.random() - 0.5) * power * 0.6, vz: (oz / d) * sp + (Math.random() - 0.5) * power * 0.6,
+      vy: power * (0.5 + Math.random() * 0.9), rx: (Math.random() - 0.5) * 9, rz: (Math.random() - 0.5) * 9,
+      life: 2.2 + Math.random() * 1.2, floor: ground(ctr.x, ctr.z),
+    });
+  }
+  function updateDebris(dt) {
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const q = debris[i];
+      q.life -= dt;
+      q.vy -= 20 * dt;
+      q.w.position.x += q.vx * dt;
+      q.w.position.y += q.vy * dt;
+      q.w.position.z += q.vz * dt;
+      if (q.w.position.y < q.floor + 0.3) {
+        q.w.position.y = q.floor + 0.3;
+        q.vy = Math.abs(q.vy) * 0.3;
+        q.vx *= 0.55; q.vz *= 0.55; q.rx *= 0.5; q.rz *= 0.5;
+      }
+      q.w.rotation.x += q.rx * dt;
+      q.w.rotation.z += q.rz * dt;
+      if (q.life < 0.6) q.w.scale.setScalar(Math.max(0.001, q.life / 0.6));
+      if (q.life <= 0) {
+        q.w.removeFromParent();
+        debris.splice(i, 1);
+      }
+    }
+  }
+  function clearDebris() {
+    for (const q of debris) q.w.removeFromParent();
+    debris.length = 0;
+  }
+
+  // 💡 Boss 自己嘅光（wilderness.js 用 playerLight 畫）：變身 / 輸咗嗰陣會爆光
+  const light = { on: false, x: 0, y: 0, z: 0, k: 0, kind: null };
+
+  function dieFrame(b, dt, time, P, ev) {
+    const col = BOSS_FX[b.kind];
+    if (!b.pieces) {
+      // 細件嘅先甩（角、尖刺、配件），大件最後爆
+      setMats(b, null);
+      b.pieces = b.meshes.map((q) => q[0]).filter((m) => m.visible !== false).map((m) => {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const s = m.getWorldScale(_s).x;
+        return { m, r: m.geometry.boundingSphere.radius * s };
+      }).sort((a, z) => a.r - z.r);
+      b.popped = 0;
+      freeTel(b.tel);
+      b.tel = null;
+      beamMesh.visible = false;
+    }
+    b.deathT += dt;
+    const k = Math.min(1, b.deathT / 2.6);
+    b.A.atk = 'die';
+    b.A.k = k;
+    b.A.move = 0;
+    b.A.hurt = 0;
+    const sh = 0.08 + k * k * 0.35;
+    b.model.root.position.set(b.x + (Math.random() - 0.5) * sh, b.y + (Math.random() - 0.5) * sh * 0.4, b.z + (Math.random() - 0.5) * sh);
+    b.model.root.rotation.set(0, b.rot, 0);
+    b.model.root.scale.setScalar(1 + (k > 0.62 ? (k - 0.62) * 0.18 : 0));
+    b.model.animate(time, dt, b.A);
+    // 火花 + 閃
+    if (Math.floor(b.deathT * 5) !== Math.floor((b.deathT - dt) * 5)) {
+      fx?.burst(b.x + (Math.random() - 0.5) * 4, b.y + Math.random() * b.height, b.z + (Math.random() - 0.5) * 4, { n: 18, color: col, speed: 6, up: 5, life: 0.7 });
+      play?.('kdwSplat');
+      if (k > 0.5 && Math.floor(b.deathT * 5) % 2 === 0) { flash(b); b.flash = 0.05; }
+    }
+    if (b.deathT > 0.25 && b.deathT - dt <= 0.25) ev.push({ type: 'shake', k: 1.0 });
+    // 細件一件件甩（0.9 → 2.5 秒，甩一半）
+    const want = Math.floor(b.pieces.length * 0.5 * clamp((b.deathT - 0.9) / 1.6, 0, 1));
+    while (b.popped < want) {
+      const pc = b.pieces[b.popped++];
+      detachPiece(b, pc.m, 3 + Math.random() * 3);
+      if (b.popped % 3 === 0) {
+        _p.copy(debris[debris.length - 1]?.w.position || _p.set(b.x, b.y + 3, b.z));
+        fx?.burst(_p.x, _p.y, _p.z, { n: 8, color: col, speed: 4, up: 3, life: 0.5 });
+        play?.('kdwShatter');
+      }
+    }
+    light.on = true;
+    light.x = b.x; light.y = b.y + b.height * 0.6; light.z = b.z;
+    light.k = 0.4 + k * 1.6;
+    light.kind = b.kind;
+    if (b.deathT > 2.6) {
+      play?.('kdwBossBoom');
+      for (const [cc, n, sp] of [[col, 160, 16], [[2.8, 2.8, 2.8], 80, 20], [[1.4, 2.0, 2.8], 120, 12]]) fx?.burst(b.x, b.y + b.height * 0.5, b.z, { n, color: cc, speed: sp, up: 12, life: 1.8, floor: b.y });
+      shatter(b.x, b.y + b.height * 0.3, b.z, 70, b.height * 0.5, SHARD_TINT[b.kind], 12);
+      wave(b.x, b.y, b.z, 30, col, 1.0);
+      wave(b.x, b.y, b.z, 18, [2.8, 2.8, 2.8], 0.7);
+      // 全部零件爆開
+      setMats(b, null);
+      for (; b.popped < b.pieces.length; b.popped++) detachPiece(b, b.pieces[b.popped].m, 9 + Math.random() * 6);
+      light.k = 7;
+      ev.push({ type: 'bossDead', x: b.x, y: b.y, z: b.z, kind: b.kind });
+      ev.push({ type: 'shake', k: 2.4 });
+      b.dead = true;
+      b.model.root.removeFromParent();
+      if (b.halo) b.halo.visible = false;
+    }
+  }
+
+  // ✨ 預警光暈（取代以前成隻變紅）：佢身後一團發光 + 地上紅圖
+  let haloTex = null;
+  function haloOf(f) {
+    if (f.halo) return f.halo;
+    if (!haloTex) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const x = cv.getContext('2d');
+      const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr;
+      x.fillRect(0, 0, 64, 64);
+      haloTex = new THREE.CanvasTexture(cv);
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color(2.6, 0.45, 0.25), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    s.visible = false;
+    group.add(s);
+    f.halo = s;
+    return s;
+  }
+  // 放喺佢後面少少（由你嗰邊望過去），咁佢個樣遮住中間 → 好似發光邊
+  function placeHalo(f, P, cy, size, amt, time) {
+    const h = haloOf(f);
+    if (amt <= 0.01) { h.visible = false; return; }
+    const dx = f.x - P.x, dz = f.z - P.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const back = size * 0.25;
+    h.visible = true;
+    h.position.set(f.x + (dx / d) * back, cy, f.z + (dz / d) * back);
+    const pulse = 0.75 + 0.25 * Math.sin(time * 24);
+    h.scale.setScalar(size * (0.85 + 0.25 * amt));
+    h.material.opacity = Math.min(1, amt * pulse);
+  }
+
+  // 冰怪嘅光暈掛喺佢自己身上（佢被移走光暈都一齊走）
+  function monsterHalo(f, P, amt, time) {
+    if (amt <= 0.01) { if (f.halo) f.halo.visible = false; return; }
+    const h = haloOf(f);
+    if (h.parent !== f.obj) f.obj.add(h);
+    const dx = f.x - P.x, dz = f.z - P.z;
+    const d = Math.hypot(dx, dz) || 1;
+    // 世界方向（向後）→ 佢自己嘅座標
+    const bx = dx / d, bz = dz / d;
+    const c = Math.cos(-f.rot), s = Math.sin(-f.rot);
+    h.visible = true;
+    h.position.set((bx * c + bz * s) * 0.5, 1.0, (-bx * s + bz * c) * 0.5);
+    h.scale.setScalar(3.0 * (0.85 + 0.3 * amt));
+    h.material.opacity = Math.min(1, amt * (0.75 + 0.25 * Math.sin(time * 24)));
+  }
   function updateBoss(b, dt, time, P, ev) {
     const c = map.center;
     const col = BOSS_FX[b.kind];
     const dx = P.x - b.x, dz = P.z - b.z;
     const dist = Math.hypot(dx, dz);
-    b.A.move = 0;
-    b.A.rage = b.enraged ? 1 : 0;
+    const A = b.A;
+    A.move = 0;
+    A.run = 0;
+    A.beam = 0;
+    A.warn = 0;
+    A.air = 0;
     b.hurtK = Math.max(0, b.hurtK - dt * 5);
+    A.hurt = b.hurtK;
+    A.rage = b.rageK;
+    b.sq = Math.max(0, b.sq - dt * 4);
+    b.poise = Math.max(0, b.poise - b.max * 0.03 * dt);
+    b.glow = Math.max(0, b.glow - dt * 1.5);
     if (b.dying) {
-      // 💥 輸咗：震、閃、噴火花，之後大爆炸碎開
-      b.deathT += dt;
-      b.A.atk = 'roar';
-      b.A.k = Math.min(0.5, b.deathT * 0.4);
-      b.model.root.position.x = b.x + (Math.random() - 0.5) * 0.4 * b.deathT;
-      b.model.root.position.z = b.z + (Math.random() - 0.5) * 0.4 * b.deathT;
-      if (Math.floor(b.deathT * 8) !== Math.floor((b.deathT - dt) * 8)) {
-        flash(b);
-        fx?.burst(b.x + (Math.random() - 0.5) * 4, b.y + Math.random() * b.height, b.z + (Math.random() - 0.5) * 4, { n: 18, color: col, speed: 6, up: 5, life: 0.7 });
-        play?.('kdwSplat');
-      }
-      if (b.deathT > 2.6) {
-        play?.('kdwBossBoom');
-        for (const [cc, n, sp] of [[col, 160, 16], [[2.8, 2.8, 2.8], 80, 20], [[1.4, 2.0, 2.8], 120, 12]]) fx?.burst(b.x, b.y + b.height * 0.5, b.z, { n, color: cc, speed: sp, up: 12, life: 1.8, floor: b.y });
-        shatter(b.x, b.y + b.height * 0.3, b.z, 70, b.height * 0.5, SHARD_TINT[b.kind], 12);
-        wave(b.x, b.y, b.z, 30, col, 1.0);
-        wave(b.x, b.y, b.z, 18, [2.8, 2.8, 2.8], 0.7);
-        ev.push({ type: 'bossDead', x: b.x, y: b.y, z: b.z, kind: b.kind });
-        ev.push({ type: 'shake', k: 2.4 });
-        b.dead = true;
-        b.model.root.removeFromParent();
-      }
+      if (b.halo) b.halo.visible = false;
+      dieFrame(b, dt, time, P, ev);
       return;
     }
     if (b.state === 'rise') {
-      // 由地底升上嚟（召喚動畫）
+      // 由地底升上嚟（召喚動畫）：縮埋 → 出到嚟就吼
       b.t += dt;
       const k = Math.min(1, b.t / 2.2);
       b.yOff = -b.height * (1 - k * k * (3 - 2 * k));
-      b.A.atk = 'roar';
-      b.A.k = Math.min(0.5, k * 0.5);
+      A.atk = 'rise';
+      A.k = k * 0.3;
+      face(b, P.x, P.z, dt, 1.5);
       if (Math.random() < dt * 30) fx?.burst(b.x + (Math.random() - 0.5) * 6, b.y + 0.3, b.z + (Math.random() - 0.5) * 6, { n: 6, color: [1.6, 1.5, 1.6], speed: 4, up: 6, life: 0.8, floor: b.y });
       if (k >= 1) {
         b.yOff = 0;
+        b.sq = 0.8;
         startBossMove(b, 'roar', P);
         ev.push({ type: 'shake', k: 1.2 });
       }
       b.model.root.position.set(b.x, b.y + b.yOff, b.z);
       b.model.root.rotation.y = b.rot;
-      b.model.animate(time, dt, b.A);
+      b.model.animate(time, dt, A);
       return;
     }
-    // 😡 一半血
-    if (!b.enraged && b.hp < b.max * 0.5 && b.state === 'chase') {
+    // 😡 一半血 → 變身
+    if (!b.enraged && b.hp < b.max * 0.5 && (b.state === 'chase' || b.state === 'stagger')) {
       b.enraged = true;
-      startBossMove(b, 'roar', P);
-      ev.push({ type: 'enrage' });
-      ev.push({ type: 'shake', k: 1.0 });
-      fx?.burst(b.x, b.y + b.height * 0.6, b.z, { n: 80, color: col, speed: 9, up: 8, life: 1.2 });
-      wave(b.x, b.y, b.z, 14, col, 0.8);
+      b.poise = 0;
+      endBossMove(b, 0);
+      startBossMove(b, 'rage', P);
+    }
+    // 💫 短時間內俾人打好多下 → 企唔穩（打斷未出手嘅招）
+    if (b.poise > b.max * 0.12) {
+      const st0 = b.state;
+      const can = st0 === 'chase' || (st0 === 'swipe' && !b.hitDone) || (st0 === 'volley' && !b.fired) || (st0 === 'summon' && !b.hitDone) || (st0 === 'slam' && b.t < b.T * 0.4);
+      if (can) {
+        b.poise = 0;
+        endBossMove(b, 0);
+        startBossMove(b, 'stagger', P);
+        b.sq = 0.5;
+      }
     }
     const st = b.state;
     const fast = b.enraged ? 0.8 : 1;
     b.t += dt;
     const k = b.T ? Math.min(1, b.t / b.T) : 0;
     if (st === 'roar') {
-      b.A.k = Math.min(0.55, k * 0.55);
+      A.k = k;
       face(b, P.x, P.z, dt, 2);
-      if (b.t > 0.4 && b.t - dt <= 0.4) ev.push({ type: 'shake', k: 0.8 });
+      if (k >= 0.3 && (b.t - dt) / b.T < 0.3) {
+        ev.push({ type: 'shake', k: 0.9 });
+        wave(b.x, b.y, b.z, 10, col, 0.6);
+        fx?.burst(b.x + Math.sin(b.rot) * 1.5, b.y + b.height * 0.85, b.z + Math.cos(b.rot) * 1.5, { n: 40, color: col, speed: 8, up: 4, life: 0.8 });
+      }
       if (k >= 1) endBossMove(b, 0.8);
+    } else if (st === 'rage') {
+      A.k = k;
+      face(b, P.x, P.z, dt, 2);
+      A.warn = k < 0.38 ? k / 0.38 : 0;
+      if (k < 0.38) {
+        if (Math.random() < dt * 25) fx?.burst(b.x + (Math.random() - 0.5) * 3, b.y + Math.random() * b.height, b.z + (Math.random() - 0.5) * 3, { n: 4, color: col, speed: 2, up: 4, life: 0.6 });
+      } else if (!b.hitDone) {
+        // 💥 爆發：光 + 波 + 火花 + 震
+        b.hitDone = true;
+        ev.push({ type: 'enrage' });
+        ev.push({ type: 'shake', k: 1.6 });
+        fx?.burst(b.x, b.y + b.height * 0.6, b.z, { n: 120, color: col, speed: 11, up: 9, life: 1.3 });
+        fx?.burst(b.x, b.y + b.height * 0.6, b.z, { n: 40, color: [2.8, 2.8, 2.8], speed: 14, up: 8, life: 0.6 });
+        wave(b.x, b.y, b.z, 16, col, 0.8);
+        wave(b.x, b.y, b.z, 9, [2.8, 2.8, 2.8], 0.5);
+        shatter(b.x, b.y + 0.3, b.z, 12, 2.2, SHARD_TINT[b.kind], 8);
+        b.sq = 1;
+        b.glow = 2.5;
+      }
+      b.rageK = clamp((k - 0.36) / 0.25, 0, 1);
+      A.rage = b.rageK;
+      if (k >= 1) { b.rageK = 1; endBossMove(b, 0.6); }
+    } else if (st === 'stagger') {
+      A.k = k;
+      if (k >= 1) endBossMove(b, 0.5);
     } else if (st === 'swipe') {
-      b.A.k = Math.min(0.55, k * 0.55);
+      A.k = Math.min(0.55, k * 0.55);
       if (k < 0.6) { face(b, P.x, P.z, dt, 2.2); b.tel.rot = b.rot; }
       b.tel.k = k;
       b.tel.x = b.x;
@@ -752,20 +1009,24 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
           const a = b.rot + q * 0.4;
           fx?.burst(b.x + Math.sin(a) * R * 0.8, b.y + 0.5, b.z + Math.cos(a) * R * 0.8, { n: 12, color: col, speed: 6, up: 4, life: 0.6, floor: b.y });
         }
+        shatter(b.x + Math.sin(b.rot) * R * 0.6, b.y + 0.2, b.z + Math.cos(b.rot) * R * 0.6, 6, 1.4, 0xdfefff, 5);
         ev.push({ type: 'shake', k: 0.6 });
+        b.sq = 0.4;
       }
-      if (b.hitDone) b.A.k = 0.55 + Math.min(0.45, (b.t - b.T) * 1.2);
+      if (b.hitDone) A.k = 0.55 + Math.min(0.45, (b.t - b.T) * 1.2);
       if (b.t > b.T + 0.55) endBossMove(b, 0.9);
     } else if (st === 'slam') {
-      // 跳起（0.5 → 1）+ 落地震
+      // 縮低儲力（0 → 0.45）→ 跳起（0.45 → 1）→ 落地震 → 收
       b.tel.k = k;
       b.tel.x = b.x;
       b.tel.z = b.z;
-      b.A.k = k < 0.5 ? k * 1.1 : 0.55 + (k - 0.5) * 0.4;
+      A.k = Math.min(0.55, (k / 0.45) * 0.55);
+      A.air = k > 0.45 && !b.hitDone ? 1 : 0;
       b.yOff = k > 0.45 ? Math.sin(((k - 0.45) / 0.55) * PI) * 5 : 0;
       if (k >= 1 && !b.hitDone) {
         b.hitDone = true;
         b.yOff = 0;
+        b.sq = 1;
         play?.('kdwSlam');
         wave(b.x, b.y, b.z, 9, col, 0.6);
         wave(b.x, b.y, b.z, 12, [2.6, 2.6, 2.6], 0.5);
@@ -775,17 +1036,20 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         if (dist < 9 && P.y - P.ground < 0.6) ev.push({ type: 'hurt', dmg: bossHit(b, 'slam'), kx: dx, kz: dz, what: 'slam', big: true });
         if (b.enraged) shock(b.x, b.z, b.y, 13, col, bossHit(b, 'rings'));
       }
+      if (b.hitDone) A.k = 0.55 + Math.min(0.45, ((b.t - b.T) / 0.7) * 0.45);
       if (b.t > b.T + 0.7) endBossMove(b, 1.2);
     } else if (st === 'charge') {
       if (b.t < b.T) {
         b.tel.k = k;
-        b.A.k = k * 0.5;
+        A.k = k * 0.55;
         b.rot += clamp(angDiff(b.dir, b.rot), -dt * 6, dt * 6);
+        if (Math.random() < dt * 14) fx?.burst(b.x - Math.sin(b.rot) * 1.5, b.y + 0.2, b.z - Math.cos(b.rot) * 1.5, { n: 4, color: [1.6, 1.7, 2.0], speed: 3, up: 2, life: 0.5, floor: b.y }); // 刨地
       } else {
         // 衝！
         if (!b.charge0) { b.charge0 = { x: b.x, z: b.z }; play?.('kdwCharge'); }
-        b.A.k = 0.6;
-        b.A.move = 1;
+        A.k = 0.6;
+        A.move = 1;
+        A.run = 1;
         const sp = 26 / fast;
         b.x += Math.sin(b.dir) * sp * dt;
         b.z += Math.cos(b.dir) * sp * dt;
@@ -800,29 +1064,37 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
           b.charge0 = null;
           play?.('kdwLand');
           wave(b.x, b.y, b.z, 5, col, 0.4);
+          fx?.burst(b.x + Math.sin(b.dir) * 2, b.y + 0.3, b.z + Math.cos(b.dir) * 2, { n: 30, color: [1.6, 1.8, 2.2], speed: 7, up: 4, life: 0.7, floor: b.y });
           ev.push({ type: 'shake', k: 0.7 });
+          b.sq = 0.7;
           endBossMove(b, 1.0);
         }
       }
     } else if (st === 'volley') {
       face(b, P.x, P.z, dt, 4);
-      b.A.k = Math.min(0.55, k * 0.55);
       const gap = 0.18;
+      A.k = b.fired ? 0.55 + Math.min(0.45, ((b.t - b.T - (b.fired - 1) * gap) / 0.3) * 0.45) : Math.min(0.55, k * 0.55);
+      A.warn = b.fired ? 0 : k;
       while (b.t >= b.T + b.fired * gap && b.fired < b.n) {
         const q = b.fired - (b.n - 1) / 2;
         const lead = 0.6 + Math.random() * 0.4;
         const tx = P.x + P.vx * lead + Math.cos(b.rot) * q * 3.2;
         const tz = P.z + P.vz * lead - Math.sin(b.rot) * q * 3.2;
-        lob(b.ai.proj, b.x + Math.sin(b.rot) * 2, b.y + b.height * 0.7, b.z + Math.cos(b.rot) * 2, tx, tz, { T: 1.15, R: 2.4, dmg: bossHit(b, 'volley'), arc: 7, what: 'volley' });
+        const m = muzzleOf(b);
+        lob(b.ai.proj, m.x, m.y, m.z, tx, tz, { T: 1.15, R: 2.4, dmg: bossHit(b, 'volley'), arc: 7, what: 'volley' });
+        fx?.burst(m.x, m.y, m.z, { n: 10, color: col, speed: 4, up: 2, life: 0.4 });
         play?.('kdwThrow');
         b.fired++;
+        A.shot = b.fired;
+        A.k = 0.55;
       }
-      if (b.fired >= b.n) b.A.k = 0.75;
       if (b.t > b.T + b.n * gap + 0.5) endBossMove(b, 1.0);
     } else if (st === 'rain') {
       // 天上跌嘢：圍住你周圍一個個紅圈
-      b.A.k = Math.min(0.55, k * 0.55);
       const gap = 0.16;
+      const tEnd = b.T * 0.5 + (b.n - 1) * gap;
+      A.k = b.fired >= b.n ? 0.55 + Math.min(0.45, ((b.t - tEnd) / 0.6) * 0.45) : Math.min(0.55, k * 0.55);
+      A.warn = b.fired >= b.n ? 0 : Math.min(1, k * 1.5);
       while (b.t >= b.T * 0.5 + b.fired * gap && b.fired < b.n) {
         const near = b.fired === 0 || b.fired % 3 === 0;
         const a = Math.random() * PI * 2;
@@ -839,15 +1111,21 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       b.tel.k = k;
       b.tel.x = b.x;
       b.tel.z = b.z;
-      b.A.k = Math.min(0.55, k * 0.55);
       const gap = 0.55;
+      if (!b.fired) A.k = Math.min(0.55, k * 0.55);
+      else {
+        const ph = (b.t - b.T - (b.fired - 1) * gap) / gap;
+        A.k = ph < 0.4 ? 0.55 + (ph / 0.4) * 0.45 : b.fired < 3 ? ((ph - 0.4) / 0.6) * 0.55 : 1;
+      }
       while (b.t >= b.T + b.fired * gap && b.fired < 3) {
         play?.('kdwSlam');
         shock(b.x, b.z, b.y, 12, col, bossHit(b, 'rings'));
         wave(b.x, b.y, b.z, 4, col, 0.3);
+        fx?.burst(b.x, b.y + 0.3, b.z, { n: 30, color: [1.6, 1.8, 2.2], speed: 8, up: 4, life: 0.6, floor: b.y });
         ev.push({ type: 'shake', k: 0.6 });
         b.fired++;
-        b.A.k = 0.6;
+        b.sq = 0.7;
+        A.k = 0.55;
       }
       if (b.fired >= 3 && b.t > b.T + 3 * gap) endBossMove(b, 1.2);
     } else if (st === 'beam') {
@@ -857,11 +1135,13 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         b.tel.x = b.x;
         b.tel.z = b.z;
         b.tel.rot = b.beamA;
-        b.A.k = k * 0.5;
+        A.k = k * 0.55;
+        if (Math.random() < dt * 20) fx?.burst(b.x + Math.sin(b.rot) * 1.5, b.y + b.height * 0.7, b.z + Math.cos(b.rot) * 1.5, { n: 3, color: [2.6, 0.6, 2.0], speed: -2, up: 0, life: 0.4 });
       } else {
         freeTel(b.tel);
         b.tel = null;
-        b.A.k = 0.55;
+        A.k = 0.6;
+        A.beam = 1;
         const SW = 3.2 * fast; // 掃一圈幾耐
         const prevA = b.beamA;
         b.beamA += (b.sweepDir * PI * 2 * dt) / SW;
@@ -888,9 +1168,12 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         }
       }
     } else if (st === 'summon') {
-      b.A.k = Math.min(0.55, k * 0.55);
+      A.k = k;
+      A.warn = k < 0.55 ? k : 0;
       if (k >= 0.6 && !b.hitDone) {
         b.hitDone = true;
+        b.sq = 0.5;
+        ev.push({ type: 'shake', k: 0.5 });
         const n = b.enraged ? 3 : 2;
         for (let q = 0; q < n; q++) {
           const a = b.rot + (q - (n - 1) / 2) * 1.2;
@@ -910,6 +1193,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       if (k >= 1) endBossMove(b, 1.0);
     } else if (st === 'blink') {
       // ✨ 瞬移（Aurora King）
+      A.k = k;
       const s = k < 0.5 ? 1 - k * 2 : (k - 0.5) * 2;
       b.model.root.scale.setScalar(Math.max(0.05, s));
       if (k >= 0.5 && !b.hitDone) {
@@ -919,6 +1203,8 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         let nx = P.x + Math.cos(a) * 12, nz = P.z + Math.sin(a) * 12;
         const dc = Math.hypot(nx - c.x, nz - c.z);
         if (dc > map.barrierR - 5) { nx = c.x + ((nx - c.x) / dc) * (map.barrierR - 5); nz = c.z + ((nz - c.z) / dc) * (map.barrierR - 5); }
+        // 唔好閃去祭壇後面
+        if (segDist(c.x, c.z, P.x, P.z, nx, nz) < 5) { const pa = Math.atan2(P.x - c.x, P.z - c.z); nx = P.x + Math.sin(pa) * 12; nz = P.z + Math.cos(pa) * 12; }
         b.x = nx;
         b.z = nz;
         b.rot = Math.atan2(P.x - b.x, P.z - b.z);
@@ -930,18 +1216,29 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         endBossMove(b, 0.4);
       }
     } else {
-      // chase
+      // chase：行去你度（祭壇擋住就兜過去，唔會企喺祭壇後面）
       b.cd -= dt;
-      if (b.cd <= 0) {
+      let tx = P.x, tz = P.z;
+      const need = 3.6 + b.rad + 1.2;
+      if (dist > 4 && segDist(c.x, c.z, b.x, b.z, P.x, P.z) < need) {
+        const ab = Math.atan2(b.x - c.x, b.z - c.z), ap = Math.atan2(P.x - c.x, P.z - c.z);
+        const side = Math.sign(angDiff(ap, ab)) || 1;
+        const wa = ab + side * 0.9;
+        tx = c.x + Math.sin(wa) * (need + 1.5);
+        tz = c.z + Math.cos(wa) * (need + 1.5);
+      }
+      const blocked = tx !== P.x;
+      if (b.cd <= 0 && !blocked) {
         startBossMove(b, pickMove(b, P, dist), P);
-      } else if (dist > b.ai.reach * 0.8) {
+      } else if (dist > b.ai.reach * 0.8 || blocked) {
         const sp = b.ai.speed * (b.enraged ? 1.25 : 1);
-        face(b, P.x, P.z, dt, 3);
+        face(b, tx, tz, dt, 3);
         b.x += Math.sin(b.rot) * sp * dt;
         b.z += Math.cos(b.rot) * sp * dt;
-        b.A.move = 1;
+        A.move = 1;
       } else face(b, P.x, P.z, dt, 3);
     }
+    if (b.tel && b.tel.k > A.warn) A.warn = b.tel.k;
     // 喺極光牆入面
     const dc = Math.hypot(b.x - c.x, b.z - c.z);
     const lim = map.barrierR - b.rad - 1;
@@ -952,11 +1249,22 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     b.y = ground(b.x, b.z);
     b.model.root.position.set(b.x, b.y + b.yOff + (b.ai.fly ? 0.4 : 0), b.z);
     b.model.root.rotation.y = b.rot;
-    b.model.root.rotation.x = -b.hurtK * 0.06;
-    b.model.animate(time, dt, b.A);
-    // 預警：閃紅（舉起嗰陣）
-    if (b.flash <= 0 && b.tel && b.tel.k > 0.35 && Math.sin(time * 26) > 0.6) setMats(b, WARN_MAT);
-    else if (b.flash <= 0) setMats(b, null);
+    b.model.root.rotation.x = 0;
+    // 壓扁（落地 / 踩地）+ 預備時縮低少少
+    if (st !== 'blink') {
+      const wind = A.atk && A.k < 0.55 && st !== 'roar' && st !== 'rage' && st !== 'stagger' ? (A.k / 0.55) * 0.06 : 0;
+      const sy = 1 - wind - b.sq * 0.16 + (A.air ? 0.06 : 0);
+      const sxz = 1 + wind * 0.5 + b.sq * 0.09 - (A.air ? 0.03 : 0);
+      b.model.root.scale.set(sxz, sy, sxz);
+    }
+    b.model.animate(time, dt, A);
+    // 預警：身後發光（唔再成隻變紅）
+    placeHalo(b, P, b.y + b.yOff + b.height * 0.55, b.height * 1.15, A.warn > 0.15 ? 0.35 + A.warn * 0.55 : b.glow * 0.4, time);
+    // 光
+    light.on = true;
+    light.x = b.x; light.y = b.y + b.height * 0.7; light.z = b.z;
+    light.k = 0.6 + b.glow + A.warn * 0.4 + b.rageK * 0.3;
+    light.kind = b.kind;
   }
 
   // ================= 每格 =================
@@ -967,7 +1275,15 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       const f = monsters[i];
       if (f.flash > 0 && (f.flash -= dt) <= 0) setMats(f, null);
       if (f.dead) {
-        // 💥 碎開
+        // 💥 先脹一脹、閃白（0.12 秒）→ 先碎開
+        f.deadT = (f.deadT || 0) + dt;
+        if (f.deadT < 0.12) {
+          const k = f.deadT / 0.12;
+          f.obj.scale.set(f.scale * (1 + k * 0.22), f.scale * (1 - k * 0.12), f.scale * (1 + k * 0.22));
+          setMats(f, Math.sin(f.deadT * 90) > 0 ? FLASH_MAT : null);
+          if (f.halo) f.halo.visible = false;
+          continue;
+        }
         const y = f.y + 0.9 * f.scale;
         shatter(f.x, y, f.z, 14 + Math.round(f.scale * 6), 1.2 * f.scale, f.def.tint || 0xbfe9ff, 6);
         fx?.burst(f.x, y, f.z, { n: 36, color: [1.4, 2.1, 2.8], speed: 7, up: 5, life: 0.9, floor: f.y });
@@ -1003,12 +1319,32 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       }
       f.jump = f.state === 'leapAir' ? f.jump : Math.max(0, f.jump - dt * 2.5);
       f.tilt = Math.max(0, f.tilt - dt * 2.2);
-      f.obj.position.set(f.x, f.y + f.jump, f.z);
-      f.obj.rotation.set(-f.tilt, f.rot, 0, 'YXZ');
       f.anim.phase += dt * (f.anim.moving ? 7 * 1.1 : 0);
       animateMonster(f, dt, time);
-      // 預警閃紅
-      if (f.flash <= 0) setMats(f, f.state === 'windup' && Math.sin(f.warnT * 30) > 0.3 ? WARN_MAT : null);
+      // 🎬 Wilderness 加多層動畫：呼吸、行路左右搖、預備縮低向後 → 出手向前撲、落地壓扁、被打彈一彈
+      f.sq = Math.max(0, (f.sq || 0) - dt * 5);
+      f.lunge = Math.max(0, (f.lunge || 0) - dt * 4);
+      let sy = 1 + Math.sin(time * 2.2 + f.seed) * 0.025, sxz = 1, lean = 0;
+      const roll = Math.sin(f.anim.phase) * 0.08 * f.anim.moving;
+      if (f.state === 'windup') {
+        const w = Math.min(1, f.t / f.wT);
+        sy -= 0.12 * w;
+        sxz += 0.07 * w;
+        lean = -0.22 * w + Math.sin(time * 40) * 0.025 * w; // 向後拉 + 震（就嚟打）
+      } else if (f.state === 'leapAir') {
+        sy += 0.14;
+        sxz -= 0.06;
+        lean = 0.3;
+      } else if (f.state === 'alert') lean = -0.15;
+      lean += f.lunge * 0.35;
+      sy -= f.sq * 0.3;
+      sxz += f.sq * 0.18;
+      if (f.spawnT <= 0) f.obj.scale.set(f.scale * sxz, f.scale * sy, f.scale * sxz);
+      f.obj.position.set(f.x, f.y + f.jump, f.z);
+      f.obj.rotation.set(-f.tilt + lean, f.rot, roll, 'YXZ');
+      // ✨ 預警 = 身後紅光暈（唔再成隻變紅）+ 地上紅圖
+      if (f.flash <= 0) setMats(f, null);
+      monsterHalo(f, P, f.state === 'windup' ? 0.35 + 0.6 * Math.min(1, f.t / f.wT) : 0, time);
     }
     // 怪之間推開
     for (let i = 0; i < monsters.length; i++) {
@@ -1026,6 +1362,11 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       }
     }
     // Boss
+    if (!boss || boss.dead) {
+      light.k = Math.max(0, light.k - dt * (light.k > 1.5 ? 4 : 1.5));
+      light.on = light.k > 0.02;
+    }
+    updateDebris(dt);
     if (boss && !boss.dead) {
       if (boss.flash > 0 && (boss.flash -= dt) <= 0) setMats(boss, null);
       updateBoss(boss, dt, time, P, ev);
@@ -1116,6 +1457,9 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     beamMesh.visible = false;
   }
   function clear() {
+    clearDebris();
+    light.k = 0;
+    light.on = false;
     clearMonsters();
     clearBoss();
     clearFlying();
@@ -1128,7 +1472,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
   }
 
   return {
-    group, monsters, spawnMonster, spawnBoss, update, hit, damage, clear, clearMonsters, clearFlying, shatter,
+    group, monsters, spawnMonster, spawnBoss, bossSpot, light, update, hit, damage, clear, clearMonsters, clearFlying, shatter,
     clearBoss() { clearBoss(); clearFlying(); boss = null; },
     get boss() { return boss; },
     get alive() { return monsters.length; },

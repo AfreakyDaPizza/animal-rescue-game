@@ -796,12 +796,14 @@ export function createWilderness(ctx) {
     if (S.t > 3.9 && !S.bolted) {
       S.bolted = true;
       lightning(S.statue.x, S.statue.y + 40, S.statue.z, S.statue.x, S.statue.y + 3, S.statue.z);
-      later(0.25, () => lightning(c.x + 2, c.y + 40, c.z - 3, c.x, c.y + 0.5, c.z - 6));
+      // Boss 出場位：喺祭壇前面、你望得到嘅地方（唔會企喺祭壇後面）
+      S.spot = F.bossSpot(fps.pos.x, fps.pos.z);
+      later(0.25, () => lightning(S.spot.x + 2, c.y + 40, S.spot.z + 3, S.spot.x, M.groundAt(S.spot.x, S.spot.z) + 0.5, S.spot.z));
     }
     if (S.t > 4.2 && !S.cracked) {
       S.cracked = true;
       crackGroup.visible = true;
-      crackGroup.position.set(c.x, c.y + 0.3, c.z - 6);
+      crackGroup.position.set(S.spot.x, M.groundAt(S.spot.x, S.spot.z) + 0.3, S.spot.z);
       play('kdwSlam');
     }
     if (crackGroup.visible) {
@@ -811,10 +813,10 @@ export function createWilderness(ctx) {
     }
     if (S.t > 4.8 && !S.spawned) {
       S.spawned = true;
-      const b = F.spawnBoss(S.pick);
+      const b = F.spawnBoss(S.pick, S.spot);
       R.fight = { kind: S.pick, cost: S.cost, boss: b, t: 0 };
       R.shake = 1.2;
-      ctx.fx.burst(c.x, c.y + 0.5, c.z - 6, { n: 120, color: [2.8, 1.0, 0.2], speed: 10, up: 9, life: 1.3 });
+      ctx.fx.burst(S.spot.x, M.groundAt(S.spot.x, S.spot.z) + 0.5, S.spot.z, { n: 120, color: [2.8, 1.0, 0.2], speed: 10, up: 9, life: 1.3 });
     }
     if (S.t > 9) {
       crackGroup.visible = false;
@@ -936,13 +938,14 @@ export function createWilderness(ctx) {
     lights.portalLight.decay = 1.4;
     lights.portalLight.position.set(e.x - 3.2, e.y + 1.4, e.z + 1.8);
     lights.portalLight.intensity = Math.hypot(fps.pos.x - e.x, fps.pos.z - e.z) < 60 ? 9 + Math.sin(time * 13) * 1.2 : 0;
-    const b = F.boss;
-    if (b && !b.dead && b.model) {
-      lights.playerLight.color.setHex({ krampus: 0xff3d00, snowman: 0x4fc3f7, toxin: 0x76ff03, titan: 0xffab00, aurora: 0x69f0ae }[b.kind]);
-      lights.playerLight.distance = 22;
+    // Boss 自己嘅光（wildFoes 計：變身 / 輸咗會爆光）
+    const BL = F.light;
+    if (BL.on && BL.kind) {
+      lights.playerLight.color.setHex({ krampus: 0xff3d00, snowman: 0x4fc3f7, toxin: 0x76ff03, titan: 0xffab00, aurora: 0x69f0ae }[BL.kind]);
+      lights.playerLight.distance = 22 + Math.min(30, BL.k * 4);
       lights.playerLight.decay = 1.3;
-      lights.playerLight.position.set(b.x, b.y + b.height * 0.7, b.z);
-      lights.playerLight.intensity = 9;
+      lights.playerLight.position.set(BL.x, BL.y, BL.z);
+      lights.playerLight.intensity = 3 + BL.k * 10;
     } else lights.playerLight.intensity = 0;
     M.sky.visible = true;
     ctx.sky.visible = false;
@@ -1167,6 +1170,7 @@ export function createWilderness(ctx) {
         ctx.banner(`😡 ${b.name} IS ANGRY!`, 'New attacks! Faster! Stay out of the RED!', { color: '#ff7a7a', glow: 'rgba(255,40,40,.95)', time: 2.6, shake: true });
         flashK = Math.max(flashK, 0.5);
       } else if (e.type === 'bossDead') {
+        flashK = Math.max(flashK, 0.85);
         const kind = R.fight?.kind || e.kind;
         endFight(true);
         bossWon(kind, e.x, e.y, e.z);

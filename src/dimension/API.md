@@ -177,8 +177,10 @@ Bunker 執到嘅 ⚡／💾 乘 `coreMult(state)`／`chipMult(state)`；打贏 B
 |---|---|
 | `wilderness/wilderness.js` | 主控：存檔 `wildSave()`、入場動畫、HUD、第一身武器（鏟／棒／鎚 + 揮動畫 + 打中停一停）、出怪（最多 14 隻，手機 9）、跌嘢 + 飛埋嚟、血／暈低、Mr Survivo、召喚（礦石飛、輪盤、閃電、地裂）、Boss 大獎、燈／霧 |
 | `wilderness/wildMap.js` | 600 × 600 米冰原：高度表 + 5 × 5 塊地形、石崖（雪頂 + 藍冰面 + 冰柱）、發光冰水晶、8 個結冰湖、樹／石 InstancedMesh、入口黑森林、召喚圈（石地、符文圈 + 五角星、5 個 Boss 石像 + 放礦凹位、祭壇火盆、火炬石）、極光牆、營地（營火、帳篷、牌）、返村拱門、冷藍北極光天空 |
-| `wilderness/wildFoes.js` | 冰怪 AI（閒逛 → ❗ → 追；melee 扇形 / leap 撲 / slam 震地 / throw 掟雪球，全部有紅色預警 + 閃紅光）、打中（閃白、彈後、向後仰）、碎冰（InstancedMesh 220 舊）、Boss AI（swipe / slam / charge / volley / rain / rings / beam / summon / blink，一半血 😡 第 2 階段）|
+| `wilderness/wildFoes.js` | 冰怪 AI（閒逛 → ❗ → 追；melee 扇形 / leap 撲 / slam 震地 / throw 掟雪球，全部有紅色預警 + 身後紅光暈；預備縮低 → 撲前、落地壓扁）、打中（閃白、彈後、向後仰）、碎冰（InstancedMesh 220 舊）、Boss AI（swipe / slam / charge / volley / rain / rings / beam / summon / blink，一半血 😡 變身 `rage`；💫 短時間打太多 = `stagger`；出場位 `bossSpot()` 喺祭壇前面；輸咗零件一件件甩 → 爆；`F.light` = Boss 光）|
 | `wilderness/wildModels.js` | 5 隻 Boss 模型 + 動畫（`buildWildBoss(kind)`）、雕像（`buildStatueGeo`）、🧔 Mr Survivo、🏏 棒、🪏 鏟、🔥 礦石；`mergeStatic` 每個關節 merge |
+| `wilderness/wildBosses.js` | **Boss v2**（2026-12-10）：5 隻 Boss 模型 + 關節動畫（膝頭／手肘、會開嘅下巴、眉）。`animate(t, dt, A)`，A = `{ move, atk, k, rage 0..1, hurt, run, beam, warn, shot }`；atk 多咗 `rise`／`rage`（變身）／`stagger`／`die`。招式三拍：`k` 0–0.55 預備 → 0.55–0.65 出手 → 收招（`beats()`）。`muzzle` = 掟嘢位。Krampus 嘅 Wilderness 加件（鐵手甲、背後光環、下巴、地下符文圈）只喺呢度加，唔改 `krampusModel.js` |
+| `wilderness/wildKit.js` | 共用：形狀、物料 cache（`sm`／`gm`／`ownGlow`／`setGlow`）、`bx`／`pv`／`rod`／`crack`、`mergeStatic`、動畫曲線（`beats`、`roarCurve`）|
 | `wilderness/wild.css` | HUD（武器欄、目標、大字卡、大獎卡、手機掣）；血條／Boss 條／彈出字用返 `bunkerHunt/hunt.css` 嘅 `.kdh-*` |
 | `../data/wilderness.js` | **小朋友改數字**：地圖大細、血、武器、冰怪表、跌嘢機會、召喚價錢、Boss 血／大獎／寵物機會 |
 
