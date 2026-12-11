@@ -1,7 +1,7 @@
 // 🔮 Ice Forge 入面（Issue #38 Rune 階段）：好似 Yeti Cave／Snow Arena 咁，其實起喺好遠嘅東北面（自己一個「房」）
 // 冇 THREE：world.js（isWalkable／whereIs）同 runeForgeHall.js 都用
 // 長方形大廳：x ±W，z ±D（中心 FORGE_HALL.x/z）；門喺南邊（+z），Rune Giant 喺北邊（-z）
-export const FORGE_HALL = { x: 2400, z: -700, w: 19, d: 17, h: 16 };
+export const FORGE_HALL = { x: 2400, z: -700, w: 19, d: 17, h: 19 }; // h 16 → 19：Rune Giant v2 舉鎚舉得好高
 export const FORGE_HALL_NAME = '🔮 Ice Forge';
 const H = FORGE_HALL;
 export const inForgeHall = (x, z) => Math.abs(x - H.x) < H.w + 12 && Math.abs(z - H.z) < H.d + 12;

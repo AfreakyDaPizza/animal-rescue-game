@@ -1,10 +1,12 @@
 // ❄️🔨 ICE FORGE 入面（小朋友 Issue #38 Rune 階段）：大廳 + 🗿 Rune Giant Forger
 // 位置喺 runeForgeShape.js（好遠嘅東北面，同 Yeti Cave 一樣做法：撳 E 傳送入嚟）
 // - 冰藍石牆 + 石柱 + 符文旗、木樑天花、兩個藍色冰火大爐、細鐵砧、符文木桶、武器架、冰晶
-// - 🗿 Rune Giant Forger：好大隻、好友善嘅石巨人（發光符文、圓眼、笑口），喺大鐵砧後面一路打鐵（每 ~2.6 秒一鎚，火花 + 聲）
+// - 🗿 Rune Giant Forger v2（runeGiant.js，2026-12-11 小朋友話要「cool like the godfall stuff」）：石 + 金巨人、皇冠、背後破碎符文光環，
+//   IK 手臂揸住大鎚，每 ~2.6 秒一鎚真係打中大符文鐵砧上面嘅發光鐵錠（火花、衝擊波符文圈、鐵錠／符文一閃；玩家打鐵先有光柱）
 // - 🔨 Sacrifice Anvil：圓石台 + 冰鐵砧 + 4 枝冰晶柱 + 浮住轉嘅符文圈（送寵物返大自然 → 打 Bat／Gear；hall.sacrificeFx() 光柱 + 綠葉光點）
 // - 🗿 Golem 架：五隻 Golem 樣板（每種符文一隻）
-// 效能：唔郁嘅嘢 bake 埋（plotSkinKit bake：每隻物料一個 mesh、唔鋪雪）；最多 2 盞 PointLight；火花一個 Points
+// 效能：唔郁嘅嘢 bake 埋（plotSkinKit bake：每隻物料一個 mesh、唔鋪雪）；最多 2 盞 PointLight；火花一個 Points；爐火 additive（冇燈）
+// 大廳高 19（runeForgeShape.js，以前 16：巨人舉鎚會頂到天花）
 //
 // 用法（runeForge.js）：const hall = buildForgeHall(scene, { buildGolem })；hall.update(dt, time, pos)；hall.slam(big) 打一鎚
 
@@ -15,6 +17,7 @@ import { makeSign, makeLabel, THEMES } from './signs.js';
 import { FORGE_HALL as H, GIANT, GIANT_ANVIL, SACRIFICE_SPOT, GOLEM_PEDESTAL, FORGE_EXIT } from './runeForgeShape.js';
 import { glyphGeometry, drawGlyph, runeCircleTexture, stoneTexture, softDot } from './runeArt.js';
 import { RUNE_IDS } from './data/runeForge.js';
+import { buildRuneGiant, GIANT_STRIKE } from './runeGiant.js';
 
 const PI = Math.PI;
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -51,125 +54,6 @@ function bannerTexture(i, col) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-// 🗿 Rune Giant：模型面向 +z（望住玩家入嚟嗰邊）；回傳 { g, hammerArm, head, eyes, chestRunes, … }
-function buildGiant() {
-  const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ map: tiled(stoneTexture('#6b7a90', 41), 2, 2), roughness: 0.9, color: 0xd8e2ff });
-  const stoneD = new THREE.MeshStandardMaterial({ map: tiled(stoneTexture('#3f4a5e', 42), 2, 2), roughness: 0.95 });
-  const moss = new THREE.MeshStandardMaterial({ color: 0x6f9a3c, roughness: 1 });
-  const rune = new THREE.MeshStandardMaterial({ color: 0x6ee7ff, emissive: 0x6ee7ff, emissiveIntensity: 2.4, roughness: 0.3 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb300, emissiveIntensity: 1.3, roughness: 0.3, metalness: 0.4 });
-  const eyeM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x8fe9ff, emissiveIntensity: 3.4, roughness: 0.2 });
-  const iron = new THREE.MeshStandardMaterial({ color: 0x6d7c8c, roughness: 0.35, metalness: 0.25 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.85 });
-  const S = 1.0;
-  // 腳（跪一隻腳：左腳企、右腳跪）
-  const body = new THREE.Group();
-  g.add(body);
-  const st = new THREE.Group(); // 唔郁嘅部分（之後焊）
-  put(st, RB(1.7, 3.0, 1.8, 0.3), stoneD, -1.3, 1.5, 0);
-  put(st, RB(2.0, 0.8, 2.4, 0.25), stone, -1.3, 0.4, 0.25);
-  put(st, RB(1.7, 1.6, 2.8, 0.3), stoneD, 1.3, 0.8, -0.4); // 跪低嘅腳
-  put(st, RB(1.9, 0.7, 1.6, 0.25), stone, 1.3, 0.35, 1.1);
-  // 身
-  put(st, RB(4.6, 3.6, 2.8, 0.4), stone, 0, 4.6, 0);
-  put(st, RB(4.0, 1.2, 2.6, 0.3), stoneD, 0, 2.8, 0);
-  put(st, RB(4.8, 0.35, 2.9, 0.12), iron, 0, 3.3, 0); // 腰帶
-  put(st, RB(0.8, 0.6, 0.2, 0.08), gold, 0, 3.3, 1.47);
-  // 胸口大符文 + 細符文
-  put(st, glyphGeometry(9, 1.6, 0.12, 0.13), rune, 0, 4.9, 1.43);
-  for (const [x, y, i] of [[-1.6, 5.7, 1], [1.6, 5.7, 4], [-1.7, 3.9, 6], [1.7, 3.9, 10]]) put(st, glyphGeometry(i, 0.6, 0.1, 0.15), rune, x, y, 1.42);
-  // 膊頭（青苔 + 石）
-  for (const s of [-1, 1]) {
-    put(st, RB(1.8, 1.3, 2.4, 0.35), stoneD, s * 2.9, 6.2, 0);
-    put(st, RB(1.9, 0.3, 2.5, 0.12), moss, s * 2.9, 6.95, 0);
-    put(st, glyphGeometry(s > 0 ? 3 : 7, 0.7, 0.1, 0.15), gold, s * 2.9, 6.2, 1.22);
-  }
-  put(st, RB(4.2, 0.35, 2.7, 0.1), moss, 0, 6.5, 0);
-  // 左手：扶住鐵砧邊（唔郁）
-  put(st, RB(1.2, 2.6, 1.2, 0.3), stone, -3.2, 4.6, 0.6, 0, -0.5, 0);
-  put(st, RB(1.5, 1.2, 1.4, 0.3), stoneD, -3.0, 3.3, 1.7);
-  body.add(st);
-  // 頭（會郁）
-  const head = new THREE.Group();
-  head.position.set(0, 7.3, 0.1);
-  body.add(head);
-  put(head, RB(2.4, 2.1, 2.2, 0.4), stone, 0, 1.0, 0);
-  put(head, RB(2.6, 0.5, 2.4, 0.18), moss, 0, 2.1, 0); // 頭頂青苔
-  put(head, RB(2.5, 0.35, 0.4, 0.1), stoneD, 0, 1.55, 1.05); // 眉
-  put(head, RB(1.8, 0.9, 0.6, 0.25), stoneD, 0, 0.15, 1.0); // 石鬍
-  for (const s of [-1, 1]) put(head, RB(0.45, 0.8, 0.4, 0.12), stoneD, s * 0.75, -0.15, 0.95);
-  const eyes = [];
-  for (const s of [-1, 1]) {
-    const e = put(head, new THREE.SphereGeometry(0.26, 12, 8), eyeM, s * 0.55, 1.15, 1.08);
-    e.scale.z = 0.5;
-    eyes.push(e);
-  }
-  // 笑口（發光細弧）
-  const smile = put(head, new THREE.TorusGeometry(0.42, 0.06, 6, 14, PI * 0.8), rune, 0, 0.72, 1.12);
-  smile.rotation.z = PI + PI * 0.1;
-  put(head, glyphGeometry(11, 0.5, 0.06, 0.15), gold, 0, 1.75, 1.13); // 額頭符文
-  // 右手：揸大鎚（成隻手郁）
-  const arm = new THREE.Group();
-  arm.position.set(3.1, 6.0, 0.2);
-  body.add(arm);
-  put(arm, RB(1.3, 2.8, 1.3, 0.3), stone, 0.2, -1.3, 0);
-  put(arm, glyphGeometry(5, 0.6, 0.1, 0.15), rune, 0.2, -1.2, 0.68);
-  const fore = new THREE.Group();
-  fore.position.set(0.2, -2.6, 0);
-  arm.add(fore);
-  put(fore, RB(1.15, 2.2, 1.15, 0.3), stoneD, 0, -0.9, 0.3, 0, -0.5, 0);
-  put(fore, RB(1.4, 1.2, 1.4, 0.3), stone, 0, -1.9, 1.0);
-  // 大鎚（柄 + 鐵鎚頭 + 符文）
-  const hammer = new THREE.Group();
-  hammer.position.set(0, -1.9, 1.0);
-  fore.add(hammer);
-  put(hammer, B(0.3, 0.3, 4.2), wood, 0, 0, 1.6);
-  put(hammer, RB(1.6, 1.3, 1.3, 0.12), iron, 0, 0, 3.8);
-  put(hammer, B(1.65, 0.25, 1.35), gold, 0, 0, 3.8);
-  put(hammer, glyphGeometry(4, 0.7, 0.08, 0.16), rune, 0.83, 0, 3.8, PI / 2);
-  put(hammer, glyphGeometry(4, 0.7, 0.08, 0.16), rune, -0.83, 0, 3.8, -PI / 2);
-  // 焊：唔郁嘅身 + 頭 + 手各自焊
-  const bakeGroup = (grp) => {
-    const tmp = new THREE.Group();
-    while (grp.children.length) {
-      const c = grp.children[0];
-      if (eyes.includes(c)) {
-        grp.remove(c);
-        tmp.userData.keep ??= [];
-        tmp.userData.keep.push(c);
-        continue;
-      }
-      if (c.isGroup && c !== st) {
-        grp.remove(c);
-        tmp.userData.groups ??= [];
-        tmp.userData.groups.push(c);
-        continue;
-      }
-      grp.remove(c);
-      tmp.add(c);
-    }
-    bake(tmp, grp);
-    (tmp.userData.keep || []).forEach((c) => grp.add(c));
-    (tmp.userData.groups || []).forEach((c) => grp.add(c));
-  };
-  const stBaked = new THREE.Group();
-  bake(st, stBaked);
-  body.remove(st);
-  body.add(stBaked);
-  bakeGroup(head);
-  bakeGroup(hammer);
-  bakeGroup(fore);
-  bakeGroup(arm);
-  g.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = false;
-      o.receiveShadow = false;
-    }
-  });
-  return { g, body, head, arm, fore, hammer, eyes, rune, eyeM, gold };
 }
 
 export function buildForgeHall(scene, { buildGolem } = {}) {
@@ -295,15 +179,57 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
       put(st, new THREE.ConeGeometry(0.14, 0.4, 4), iceM, x - s * 0.25, 2.35, z - 1 + k);
     }
   }
-  // 🗿 Rune Giant 嘅大鐵砧 + 地上大符文圈
+  // 🗿 Rune Giant 嘅大符文鐵砧（Godfall 款：石台 + 金邊 + 發光符文；正中間嘅鐵錠 = 巨人個鎚打落嚟嘅位）
+  const GS = 1.35; // 巨人放大幾多倍
+  const giantPos = new THREE.Vector3(GIANT.x - H.x, 0, GIANT.z - H.z - 1.2);
   const ga = new THREE.Group();
-  ga.position.set(GIANT_ANVIL.x - H.x + 3.0, 0, GIANT_ANVIL.z - H.z - 1.6); // 擺喺巨人右手個鎚下面
-  put(ga, RB(3.4, 1.4, 2.6, 0.12), darkM, 0, 0.7, 0);
-  put(ga, RB(2.2, 1.0, 1.6, 0.1), ironM, 0, 1.9, 0);
-  put(ga, RB(5.2, 1.0, 2.2, 0.12), ironM, 0, 2.9, 0);
-  put(ga, new THREE.ConeGeometry(0.9, 1.8, 4), ironM, 3.4, 2.95, 0, 0, 0, -PI / 2);
-  put(ga, glyphGeometry(9, 0.8, 0.08, 0.15), runeM, 0, 1.9, 0.81);
+  ga.position.set(giantPos.x + GIANT_STRIKE.x * GS, 0, giantPos.z + GIANT_STRIKE.z * GS);
+  const steelM = M(0x8f9fb2, { roughness: 0.3, metalness: 0.3 });
+  const goldTrimM = M(0xffc93c, { metalness: 0.35, roughness: 0.3, emissive: 0xb06f00, emissiveIntensity: 0.55 });
+  const anvilRuneM = glowM(0x6ee7ff, 2.2);
+  put(ga, RB(4.0, 0.5, 3.0, 0.1), darkM, 0, 0.25, 0);
+  put(ga, RB(4.1, 0.12, 3.1, 0.05), goldTrimM, 0, 0.52, 0);
+  put(ga, RB(3.2, 1.0, 2.3, 0.12), pillarM, 0, 1.05, 0);
+  for (const s of [-1, 1]) put(ga, B(0.14, 1.0, 2.35), goldTrimM, s * 1.55, 1.05, 0);
+  put(ga, glyphGeometry(9, 0.75, 0.08, 0.15), anvilRuneM, 0, 1.05, 1.17);
+  put(ga, glyphGeometry(4, 0.6, 0.08, 0.15), anvilRuneM, -1.0, 1.05, 1.17);
+  put(ga, glyphGeometry(2, 0.6, 0.08, 0.15), anvilRuneM, 1.0, 1.05, 1.17);
+  put(ga, RB(2.0, 1.0, 1.4, 0.1), ironM, 0, 2.0, 0);
+  put(ga, B(2.1, 0.14, 1.5), goldTrimM, 0, 1.7, 0);
+  put(ga, B(2.1, 0.14, 1.5), goldTrimM, 0, 2.35, 0);
+  put(ga, RB(4.6, 0.9, 2.0, 0.1), steelM, -0.2, 2.95, 0);
+  put(ga, new THREE.ConeGeometry(0.85, 2.0, 4), steelM, 2.95, 3.05, 0, PI / 4, 0, -PI / 2); // 角
+  put(ga, RB(0.6, 0.7, 1.6, 0.08), steelM, -2.7, 3.0, 0); // 尾
+  for (const s of [-1, 1]) put(ga, B(4.7, 0.1, 0.1), goldTrimM, -0.2, 3.38, s * 1.0);
+  for (let i = 0; i < 5; i++) put(ga, glyphGeometry(i + 3, 0.5, 0.06, 0.15), anvilRuneM, -2.0 + i * 0.95, 2.92, 1.02);
+  put(ga, B(4.0, 0.04, 0.12), anvilRuneM, -0.2, 3.41, 0.55);
+  put(ga, B(4.0, 0.04, 0.12), anvilRuneM, -0.2, 3.41, -0.55);
   st.add(ga);
+  // 鐵錠（發光，打一下光一下）
+  const ingotM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, 0.55) });
+  const ingot = put(root, RB(1.3, 0.35, 0.8, 0.06), ingotM, ga.position.x, 3.575, ga.position.z);
+  const ingotRune = put(root, glyphGeometry(10, 0.5, 0.04, 0.16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 3.0) }), ga.position.x, 3.76, ga.position.z, 0, -PI / 2);
+  // 鐵砧上面浮住轉嘅符文圈 + 打中嗰下嘅衝擊波 + 光柱
+  const anvilRing = new THREE.Group();
+  const anvilRingM = glowM(0x8fe9ff, 2.2);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2;
+    const gm = new THREE.Mesh(glyphGeometry(i + 1, 0.5, 0.05, 0.14), anvilRingM);
+    gm.position.set(Math.cos(a) * 2.1, 0, Math.sin(a) * 2.1);
+    gm.rotation.y = -a + PI / 2;
+    anvilRing.add(gm);
+  }
+  anvilRing.position.set(ga.position.x, 5.6, ga.position.z);
+  root.add(anvilRing);
+  const shockM = new THREE.MeshBasicMaterial({ map: runeCircleTexture('#8fe9ff', 512), color: new THREE.Color(1.6, 1.6, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const shock = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shockM);
+  shock.rotation.x = -PI / 2;
+  shock.position.set(ga.position.x, 3.45, ga.position.z);
+  root.add(shock);
+  const beamM = new THREE.MeshBasicMaterial({ color: 0xbff6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.8, 12, 16, 1, true), beamM);
+  beam.position.set(ga.position.x, 3.4 + 6, ga.position.z);
+  root.add(beam);
   // 🔨 Sacrifice Anvil：兩層圓石台 + 冰鐵砧 + 4 枝冰晶柱
   const sx = SACRIFICE_SPOT.x - H.x;
   const sz = SACRIFICE_SPOT.z - H.z;
@@ -436,14 +362,22 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
       flames.push(f);
     }
   }
-  // 🗿 巨人
-  const giant = buildGiant();
-  giant.g.position.set(GIANT.x - H.x, 0, GIANT.z - H.z - 1.2);
-  giant.g.scale.setScalar(1.35); // 好大隻（大過個爐門少少都得）
+  // 🗿 巨人（runeGiant.js）
+  const giant = buildRuneGiant();
+  giant.g.position.copy(giantPos);
+  giant.g.scale.setScalar(GS);
   root.add(giant.g);
+  // 🔥 巨人後面個爐：發光符文熔岩火（additive，冇燈）
+  const forgeFlames = [];
+  const fireMs = [0xffb300, 0x6ee7ff, 0xfff1b8].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  for (let i = 0; i < 9; i++) {
+    const f = put(root, new THREE.ConeGeometry(0.55 + (i % 3) * 0.15, 2.4, 6, 1, true), fireMs[i % 3], -4 + i, 1.6, -D + 1.7);
+    f.userData.ph = i * 1.7;
+    forgeFlames.push(f);
+  }
   // 💡 燈（最多 2 盞）
   const anvilLight = new THREE.PointLight(0x9fe8ff, 40, 26, 1.6);
-  anvilLight.position.set(0, 6, GIANT_ANVIL.z - H.z);
+  anvilLight.position.set(ga.position.x - 1.5, 6, ga.position.z + 1);
   root.add(anvilLight);
   const hallLight = new THREE.PointLight(0xffe0b2, 30, 34, 1.4);
   hallLight.position.set(0, HT - 3, 6);
@@ -476,7 +410,7 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
   }
   // 🏷️ 牌
   const giantLabel = makeLabel([{ text: '🗿 RUNE GIANT FORGER', color: '#8fe9ff' }, { text: 'Press E at the big anvil', color: '#ffffff' }], 1.3);
-  giantLabel.position.set(0, 14.6, GIANT.z - H.z + 1.5);
+  giantLabel.position.set(0, 16.6, GIANT.z - H.z + 1.5);
   root.add(giantLabel);
   const sacSign = makeSign([{ text: '🔨 Sacrifice Anvil', size: 0.36 }, { text: 'Press E: forge bats & gears', size: 0.26 }], 3.2, 1.3, THEMES.ice);
   sacSign.position.set(sx + 3.9, 3.4, sz);
@@ -507,9 +441,24 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
   let cycle = 0;
   const PERIOD = 2.6;
   let flash = 0;
+  let bigFlash = 0; // 玩家打鐵先有光柱
   let quick = 0; // 玩家打嘢嗰陣：快啲、大力啲
   let onStrike = null;
-  const hit = new THREE.Vector3(GIANT_ANVIL.x - H.x + 0.2, 3.5, GIANT_ANVIL.z - H.z - 1.6);
+  const hit = new THREE.Vector3();
+  // cycle → 舉鎚高度（0 = 貼住鐵錠，1 = 最高）：慢慢舉 → 停一停（再向後少少）→ 好快打落 → 彈一彈 → 停
+  function liftAt(c) {
+    if (c < 0.62) {
+      const u = c / 0.62;
+      return u * u * (3 - 2 * u);
+    }
+    if (c < 0.7) return 1 + Math.sin(((c - 0.62) / 0.08) * PI * 0.5) * 0.06;
+    if (c < 0.8) {
+      const u = (c - 0.7) / 0.1;
+      return 1.06 * (1 - u * u);
+    }
+    if (c < 0.9) return Math.sin(((c - 0.8) / 0.1) * PI) * 0.07;
+    return 0;
+  }
   return {
     root,
     giant,
@@ -541,30 +490,21 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
       const prev = cycle;
       cycle = (cycle + dt / period) % 1;
       const wrapped = cycle < prev;
-      // 起鎚（0 → 0.7 慢慢舉高）→ 打落（0.7 → 0.8）→ 停（0.8 → 1）
-      let lift;
-      if (cycle < 0.7) lift = Math.sin((cycle / 0.7) * PI * 0.5);
-      else if (cycle < 0.8) lift = 1 - (cycle - 0.7) / 0.1;
-      else lift = 0;
-      // lift 0 = 鎚頭啱啱拍落鐵砧；1 = 舉到最高（角度用 node 計過）
-      giant.arm.rotation.x = 0.35 - lift * 2.35;
-      giant.fore.rotation.x = -lift * 0.6;
-      giant.hammer.rotation.x = -0.8 + lift * 1.3;
-      giant.body.rotation.x = -0.05 + lift * -0.06;
-      giant.head.rotation.x = 0.12 - lift * 0.15 + Math.sin(time * 0.7) * 0.03;
-      giant.head.rotation.y = Math.sin(time * 0.4) * 0.15;
-      // 眨眼
-      const blink = (time % 4.3) < 0.13;
-      giant.eyes.forEach((e) => (e.scale.y = blink ? 0.12 : 1));
+      // 頭望住玩家（左右）
+      const gx = H.x + giantPos.x;
+      const gz = H.z + giantPos.z;
+      const look = Math.max(-1, Math.min(1, Math.atan2(p.x - gx, p.z - gz) / 0.9));
+      giant.pose(liftAt(cycle), time, look);
       // 打中
       const struck = (prev < 0.8 && cycle >= 0.8) || (wrapped && prev < 0.8);
       if (struck) {
         flash = 1;
         const big = quick > 0;
+        if (big) bigFlash = 1;
         root.updateMatrixWorld(true);
-        giant.hammer.localToWorld(hit.set(0, -0.6, 3.8));
+        giant.hitWorld(hit);
         root.worldToLocal(hit);
-        burst(hit.x, hit.y, hit.z, big ? ['#ffffff', '#8fe9ff', '#ffd27a', '#6e7bff'] : ['#ffd27a', '#ff9e40', '#8fe9ff'], big ? 90 : 26, big ? 11 : 6);
+        burst(hit.x, hit.y, hit.z, big ? ['#ffffff', '#8fe9ff', '#ffd27a', '#6e7bff'] : ['#ffd27a', '#ff9e40', '#8fe9ff', '#ffffff'], big ? 90 : 34, big ? 11 : 7);
         const d = Math.hypot(p.x - (H.x + hit.x), p.z - (H.z + hit.z));
         if (d < 30) this.onClang?.(big, d);
         if (big) {
@@ -574,10 +514,30 @@ export function buildForgeHall(scene, { buildGolem } = {}) {
           f?.();
         }
       }
-      flash = Math.max(0, flash - dt * 2.5);
-      anvilLight.intensity = 28 + flash * 120 + Math.sin(time * 7) * 3;
-      giant.rune.emissiveIntensity = 2.1 + flash * 2 + Math.sin(time * 1.6) * 0.4;
-      giant.eyeM.emissiveIntensity = 2.6 + Math.sin(time * 2.2) * 0.4;
+      flash = Math.max(0, flash - dt * 2.2);
+      anvilLight.intensity = 28 + flash * 70 + bigFlash * 50 + Math.sin(time * 7) * 3;
+      giant.mats.rune.emissiveIntensity = 2.0 + flash * 2.2 + Math.sin(time * 1.6) * 0.4;
+      giant.mats.goldGlow.emissiveIntensity = 1.2 + flash * 1.2;
+      anvilRuneM.emissiveIntensity = 1.8 + flash * 3 + Math.sin(time * 2.1) * 0.3;
+      const hot = 1 + flash * 0.8 + Math.sin(time * 3) * 0.08;
+      ingotM.color.setRGB(2.2 * hot, 1.5 * hot, 0.55 * hot);
+      ingotRune.material.color.setRGB(0.6 * hot, 2.4 * hot, 3.0 * hot);
+      anvilRing.rotation.y = time * 0.4;
+      anvilRing.position.y = 5.6 + Math.sin(time * 1.3) * 0.2 + flash * 0.5;
+      anvilRingM.emissiveIntensity = 1.8 + flash * 3;
+      const sk = 1 - flash;
+      shock.scale.setScalar(1.5 + sk * 7);
+      shockM.opacity = flash * 0.9;
+      shock.visible = flash > 0.01;
+      bigFlash = Math.max(0, bigFlash - dt * 1.5);
+      beamM.opacity = bigFlash * bigFlash * 0.3;
+      beam.visible = bigFlash > 0.02;
+      for (const f of forgeFlames) {
+        const k = 0.75 + Math.sin(time * 6 + f.userData.ph) * 0.18 + Math.sin(time * 11 + f.userData.ph) * 0.08;
+        f.scale.set(1, k, 1);
+        f.position.y = 1.2 * k + 0.2;
+      }
+      if (Math.random() < dt * 6) burst((Math.random() - 0.5) * 8, 1.4, -D + 1.8, ['#ffd27a', '#8fe9ff', '#ffffff'], 2, 2.2, 1.6);
       circleM.opacity = 0.6 + flash * 0.4 + Math.sin(time * 1.2) * 0.1;
       circle.rotation.z = time * 0.05;
       // 爐火
