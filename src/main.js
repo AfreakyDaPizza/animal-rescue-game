@@ -57,6 +57,7 @@ import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
 import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
+import { verifyMotionMerges, motionMergeStats, motionMergeAB } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
   unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall,
@@ -2982,6 +2983,7 @@ renderer.setAnimationLoop((timestamp) => {
   const mainCam = plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   const drawCam = quality.bloom ? renderPass.camera : mainCam;
   setAnimalViewer(drawCam); // ⚡ Issue #38：好遠嘅動物／寵物唔使郁手腳（animals.js、hub.js 下一格用）
+  verifyMotionMerges(); // ⚡ Issue #38 lag v3：焊埋嘅裝飾有冇俾人改過（改咗呢格即刻拆返，畫面唔會錯）
   if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(drawCam);
   if (quality.bloom) composer.render();
   else if (dim.showing) renderer.render(dim.renderScene, dim.view); // 😈
@@ -3091,6 +3093,7 @@ if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
+if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB }); // ⚡ Issue #38 lag v3
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

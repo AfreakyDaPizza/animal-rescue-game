@@ -23,6 +23,7 @@ import { GRAVITY, moveOpts, walkSpeed, updatePlayer } from './player.js';
 import { boostMult } from './boosts.js';
 import { addSounds } from './sound.js';
 import { buildIsotopeAngel } from './isotopeAngel.js';
+import { queueAnimalMerge } from './animalMerge.js'; // ⚡ Issue #38 lag v3
 import { state, save } from './state.js';
 import { ISOTOPE_ANGEL, findAnimal, randomKg } from './data/animals.js';
 import { INDEX_NEW_SPECIES_REWARD } from './data/balance.js';
@@ -237,6 +238,9 @@ function buildFinal(island) {
   angel.rotation.y = Math.PI; // 面向閘門（+z）
   g.add(angel);
   P.angel = angel;
+  // ⚡ Issue #38 lag v3：100 幾件零件 → 用動物焊法（animalMerge.js）焊埋，樣子同動作一樣
+  angel.userData.animalName ??= 'Isotope Angel';
+  queueAnimalMerge(angel);
   return { ring, beamM };
 }
 

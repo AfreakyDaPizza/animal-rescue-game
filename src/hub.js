@@ -32,6 +32,7 @@ import { addSaddle } from './saddle.js'; // 🐎 Issue #16
 import { kgOf, formatKg, itemMoney, kgScale, findAnimal, mutationList, mutationText, mutationInfo, sizeText, addMutation, hasMutation } from './data/animals.js';
 import { trainingGain, trainingGainLabel, upgradeCost, REPRODUCE_SECONDS, rarityInfo, MACHINE_LEVELS, MAX_TRAINING_LEVEL, plotSlots, plotUpgradeCost, PLOT_MAX_UPGRADES, SELL_SECONDS, plotMoneyMulti, PLOT_ROYAL_LEVEL, PLOT_ROYAL_SLOTS, PLOT_ROYAL_MONEY, PLOT_FUTURE_LEVEL, PLOT_FUTURE_SLOTS, PLOT_FUTURE_MONEY, PLOT_GODFALL_LEVEL, PLOT_GODFALL_MONEY } from './data/balance.js';
 import { plotGroundTexture } from './hubFloor.js'; // 🐾 地塊地面紋理（Issue #8）
+import { queueMotionMerge, tickMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾入面唔郁嘅零件焊埋
 import { buildCosmeticPlotSkins, showCosmeticPlotSkin, animateCosmeticPlotSkin, shownPlotSkin, buildPlotSkinsSign, initPlotSkins, tickPlotSkins } from './plotSkins.js'; // 🎨 Plot Skins 商店（Issue #25）
 
 const INTERACT_DISTANCE = 2.8;
@@ -654,6 +655,8 @@ function addFancyBits(station, group, y) {
   group.add(station.tierLabel);
 
   station.extras = extras;
+  // ⚡ Issue #38 lag v3：每級裝飾入面唔郁嘅零件焊埋（升到嗰級、見到先做；樣子一樣）
+  for (const g of Object.values(extras)) queueMotionMerge(g, (t) => animateExtras(station, t));
 }
 
 // 加料特效嘅動畫
@@ -1397,6 +1400,17 @@ function buildMachine(scene, index, x, z, yaw = 0) {
   const godfall = buildGodfallMachine(); // ⚔️ Godfall（Lv8，Issue #37）：godfall.js
   godfall.visible = false;
   g.add(godfall);
+  // ⚡ Issue #38 lag v3：每部機嘅升級裝飾 100 幾件零件（×2 有影）→ 唔郁嘅焊埋（龍翼、尾、隕石等等照郁）
+  // scenarios：部機入面有冇動物（龍蛋）／Godfall 放咗幾多隻
+  for (const lair of [dragon, meteorLair]) queueMotionMerge(lair, (t, inside) => animateDragonLair({ index, inside }, t, lair), { scenarios: [null, true] });
+  queueMotionMerge(mothership, (t) => animateMothership(mothership, t + index));
+  queueMotionMerge(godfall, (t, n) => {
+    setGodfallFilled(godfall, n);
+    animateGodfallMachine(godfall, t + index);
+  }, { scenarios: [0, 1, 2, 3] });
+  queueMotionMerge(nature, null); // 🌿 成舊一齊擺（root 郁唔緊要）
+  queueMotionMerge(combo, null, { movers: [...helix.map((h) => h.dot), ...gems] }); // 👑 DNA 波波同愛心寶石喺 updateHub 郁
+  queueMotionMerge(mountain, null, { movers: [rune, orb] }); // ⛰️ 符文圈同水晶球喺 updateHub 郁
 
   // 進度燈（綠色光圈）
   const light = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0x000000, emissiveIntensity: 1.5 });
@@ -1625,6 +1639,17 @@ function buildPlotSkins(scene) {
   });
   arch.position.set(PLOT.cx, 0, PLOT.cz + 3.5); // 圓形地塊（Issue #17）：南邊個圓窄咗，拱門入返啲
   groups.rainbow.add(arch);
+  // ⚡ Issue #38 lag v3：圍欄裝飾 16 個位 × 幾件 → 唔郁嘅焊埋（Godfall／Futuristic 會郁嘅照郁）
+  for (const [name, g] of Object.entries(groups)) {
+    const anim = name === 'godfall' ? (t) => {
+      animateGodfallHalo(g.children.find((c) => c.userData.sigil), t);
+      animateGodfallFence(g.userData.fence, t);
+    } : name === 'future' ? (t) => {
+      animateFutureHalo(g.children.find((c) => c.userData.rings), t);
+      animateFutureFence(g.userData.fence, t);
+    } : null;
+    queueMotionMerge(g, anim);
+  }
   return groups;
 }
 
@@ -2044,6 +2069,7 @@ export function updateHub(hub, dt, time, px, pz) {
   }
   animateCosmeticPlotSkin(hub.plot.cosmetic, time); // 🎨 Festive Lights 燈泡、Ice Palace 水晶
   tickPlotSkins(time - (hub.plotSkinsTime ?? time)); // 🎨 揀皮膚鏡頭
+  tickMotionMerge(time); // ⚡ Issue #38 lag v3
   hub.plotSkinsTime = time;
   hub.plotUpgradeSpot.sign.draw(THEMES.dark, [
     { text: 'BIGGER SAFETY ZOO', size: 0.15, color: '#ffd54f' },

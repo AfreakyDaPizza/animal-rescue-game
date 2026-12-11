@@ -225,6 +225,7 @@ const jobs = new Map(); // 試緊嘅款式
 // 編譯 shader 用（main.js setMergeRenderer）；compiled = 已經編譯好嘅「骨焊法」shader 款式
 let gfx = null;
 export const setMergeRenderer = (renderer, scene, camera) => (gfx = { renderer, scene, camera });
+export const mergeGfx = () => gfx; // motionMerge.js（Issue #38 lag v3）都用嚟喺背景編譯 shader
 const compiled = new Set();
 const compiling = new Map(); // 款式 → 編譯緊嘅 Promise
 const progKey = (p) => {

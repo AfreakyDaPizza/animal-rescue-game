@@ -607,6 +607,43 @@ src/data/questions.js ← 野生動物問題
 - 同 Issue #29 嘅改動一齊：手機最低畫質、遠處燈／細節唔畫。
 - 📱 2026-12-02 下晝 小朋友補充「And the tracks and the Christmas tree」（行去火車路軌／聖誕樹都當機）→ 因為 Issue #27 改咗短片「第一次行近先播」，佢一行埋去就播 3D 公告片（砌多架火車／恐龍、鏡頭飛過成個 Hub）。手機版（`state.device === 'mobile'`）唔播 3D 公告片（tundra／xmasTree／hollyTrain／parade），淨係出公告字 + 記低睇過；控制面板重播照播。
 
+### Issue #38：lag v3（2026-12-11 小朋友：「its still laggy」「AND STILL LAGGY」，手機同電腦、成日都卡、多動物時更卡）
+**量度**（無畫面 Chromium，淨係睇數量唔睇 fps；「滿級存檔」= 22 隻變異寵物喺 Safety Zoo、跑步機／學生桌最高級、Happy Machine Lv6、地塊 Lv13）：
+- CPU：遊戲自己啲 JS 唔夠每格 2%；其餘幾乎全部係 three.js 每個 draw call 嘅工夫（`uniformMatrix4fv`、`bindVertexArray`…）→ **卡嘅主因係 draw call 太多**，唔係邏輯。
+- 記憶體：geometry／texture／heap 去完唔同地方會升（世界係行近先砌），但企定冇再升，冇見到漏。setInterval 5 個、rAF 每格 2 個（正常）。
+- 最大嘅「食 draw call」（每格，高畫質）：
+  | 邊樣 | 之前 | 點解 |
+  |---|---|---|
+  | 🧬 5 部 Happy Machine 升級裝飾（Lv5–8） | ~1,400（Lv6：每部 234 + 影 216） | 每部 130–150 件細零件，每件畫兩次（畫面 + 影）；有部分會郁（龍翼、尾、隕石）所以之前冇焊 |
+  | 🏃 跑步機／📚 學生桌每級裝飾 | ~350 | 同上 |
+  | 🐾 Safety Zoo 圍欄皮膚（Lv13 Godfall） | ~290 | 16 個位 × 幾件 |
+  | 🧍 自己個護林員公仔（第三身） | 174（90 + 影 84） | 102 件零件 —— **未改**（見下面） |
+  | 👹 生態區門口 6 隻 Boss | ~300（喺 Hub 望落生態區） | 另一個 session 改緊 `bosses.js` —— **未改** |
+  | ✨ 22 隻寵物嘅變異特效 | ~220 | 已經有 LOD —— 未改 |
+  | 🐋 王國 Royal Skywhale／👼 Isotope Angel | 212 + 134（望到王國嗰陣） | 冇用動物焊法 |
+- 生 26 隻野生動物（入夜／Giant Pets 每 30 秒）：`spawnAll` 大約 45 毫秒（電腦）→ 一下細卡；未改（見下面）。
+
+**改咗**（全部樣子一樣：同一格用焊咗 vs 原本零件各畫一次比較像素，960×540 入面最多 1–4 粒像素有 ≤ 1–2 色階嘅分別）：
+- 🆕 `src/motionMerge.js`：「會郁嘅裝飾」焊法。`queueMotionMerge(root, animate, { scenarios, movers })` —— 第一次見到先試行 `animate()` 三百幾次（分幾格做，每格 ≤ 2 毫秒），搵出邊件會郁；
+  會郁嘅做「骨」（同 `animalMerge.js` 一樣，成舊同物料嘅零件焊做一舊 SkinnedMesh，GPU 跟骨郁），唔郁嘅按物料焊埋；原本零件留喺 layer 30（其他代碼照搵到）。
+  安全網 `verifyMotionMerges()`（`main.js` 每格畫之前叫）：唔郁嘅零件／骨有任何嘢俾人改過（換樣、收埋、加嘢）→ 嗰格即刻拆返、記低、遲啲再焊（最多 6 次）。第一次用嘅骨 shader 喺背景編譯（`mergeGfx()` 借 animalMerge 個 renderer）。
+- `hub.js`：5 部機嘅 Nature／Mountain／La Combination／Dragon's Lair／Meteoric／Alien／Godfall 裝飾、跑步機／學生桌每級裝飾、地塊皮膚（Godfall／Futuristic 會郁嘅照郁）都交俾 motionMerge；`tickMotionMerge(time)` 喺 `updateHub` 尾。
+- `enchanted.js` Royal Skywhale、`kingdomParkour.js` Isotope Angel：補 `animalName` + `queueAnimalMerge`（動物焊法）。
+- 開發 console：`game.motionMerge()`（幾多舊焊咗）、`game.motionMergeAB(false)` 用返原本零件畫（比較用，下一格安全網會自己拆返再焊）。
+
+**結果**（同一個版本、同一時間、滿級存檔、高畫質，每格 draw call）：
+- Happy Machine 前面 2,780 → 1,544（-44%）；Safety Zoo 4,443 → 3,411（-23%）；跑步機 3,452 → 2,669（-23%）；Hub 出世點 3,201 → 2,643（-17%）；Biome 1 2,721 → 1,949。
+- 每部 Lv6 機：畫面 234 → 59、影 216 → 30。Lv5 Dragon's Lair 133 → ~40 件、Lv8 Godfall 136 → ~60。
+- 王國望住 Isotope Angel／Skywhale：664 → 584。
+- 最低畫質（手機預設，冇影）：Happy Machine 前面 1,356 → 740（-45%）；Safety Zoo 1,792 → 1,384；跑步機 765 → 617；王國 901 → 683。生態區入面冇改（± 幾十係野生動物／Boss 行嚟行去）。
+
+**未做（要小朋友揀／大工程）**：
+- 🌫️ 霧外面嘅嘢：高／中畫質霧喺 220 米已經全白，但鏡頭照畫到 500 米（王國喺 Biome 4 都照畫，一千幾個 draw call）。唔畫會令遠處山／城堡嘅剪影消失（霧色同天空唔完全一樣）→ 改唔改要小朋友揀。
+- 🧍 自己個公仔（174 個 draw call，永遠喺度）：可以用同樣嘅骨焊法，但佢俾好多系統郁（皮膚、拎嘢、姿勢、坐騎），風險大，冇做。
+- 👹 6 隻生態區 Boss（~300）：另一個 session 改緊 `bosses.js`，佢哋改完可以用 `queueMotionMerge`／動物焊法。
+- 🦋 王國 50 隻水晶蝴蝶（250 個 draw call）：翼係半透明（要排次序），唔可以就咁焊。
+- 🐾 `spawnAll` 一次過起 26 隻動物（~45 毫秒）：可以分幾格起，但會改到公告／Admin Abuse 嘅次序，冇做。
+
 ### Issue #31（2026-12-02）：📢 ADMIN ABUSE（小朋友：每個星期日；「each AA there's a script and fun events」）
 - **時間**：星期日（本地時間）第一次入遊戲、冇短片播緊（等 4 秒）就開始，30 分鐘（`AA_LENGTH`）。每個存檔（帳號）自己計：`state.aa = { key, date, start, got, snow }`；reload 照計返過咗幾耐繼續（動物再出、活動接返、對白唔再講）；完咗唔會再嚟；Reset Progress 保留 `state.aa`（唔可以 reset 再玩）。
 - **劇本**：`src/adminAbuse.js` 嘅 `AA_SCRIPTS`（日期 → 劇本，冇嗰日就用之前最近嗰份）。第一份 `'2026-12-06'` = 小朋友 Issue #31 寫嘅。step：`say`（Afreaky 講嘢，喺日夜時間下面，有聲）、`boost`（`luck/size/machine/money/treadmill/table/speed`，`aaMult` 喺 `src/aaBoost.js`，同其他活動／Boost 相乘）、`spawn`（`{ name, biome, size, muts, count, needSpeed }`，`extra` 動物唔計上限）、`act`（main.js handlers：parade、train、eclipse、cosmic、blossom、superSanta、present、tameShards、goldPresents、boss）。

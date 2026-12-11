@@ -10,6 +10,7 @@ import { TUNDRA_ON } from './data/balance.js'; // ❄️ Issue #25
 import { buildSkywhaleModel, buildCrystalButterfly, buildRune } from './enchantedModels.js';
 import { buildParkour, inParkourZone } from './kingdomParkour.js'; // 🍄 Issue #18：跳菇上浮島 → 👼 Isotope Angel
 import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
+import { queueAnimalMerge } from './animalMerge.js'; // ⚡ Issue #38 lag v3
 import { forestFloor, forestPaths, glowStream, forestTree, grassTuft, glowFlower, rockBase, pulseMats, castleWalls, royalCarpet, flowerBed, hedgeRing, crownStatue, bannerPole } from './enchantedArt.js'; // 🌳 Issue #19：魔法森林新美術
 
 export const kingdomView = { group: null, reveal: false }; // reveal：開門動畫俾人睇住先
@@ -250,6 +251,9 @@ export function enchanted(staticRoot, rect, rand, live) {
   const whaleG = new THREE.Group();
   whaleG.add(whale);
   view.add(whaleG);
+  // ⚡ Issue #38 lag v3：200 幾件零件 → 用動物焊法（animalMerge.js）焊埋，樣子同動作一樣（Biome 4–8 都望到佢）
+  whale.userData.animalName ??= 'Royal Skywhale';
+  queueAnimalMerge(whale);
   // 水晶蝴蝶（多啲）
   const butterflies = Array.from({ length: 50 }, (_, i) => { // 少啲（唔好遮住動物）
     const b = buildCrystalButterfly([0xea80fc, 0x80d8ff, 0xffe57f, 0xb9f6ca, 0xb388ff][i % 5]);
