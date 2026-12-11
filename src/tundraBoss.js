@@ -5,126 +5,184 @@
 // legs = 後腳、arms = 前腳，四隻腳行路）；g.userData.extra(t) 郁冰光、鼻、雪花
 
 import * as THREE from 'three';
-import { box, pivot } from './modelKit.js';
+import { part, pivot } from './bossModels.js';
 
+// 🦣 v2（Issue #38 2026-12-11，小朋友想 Boss 好似 Rune Giant 咁型）：方塊 → 圓潤雕塑（橢圓球身、隆起膊頭、粗毛腳）、
+//   毛紋理、毛毛流蘇、彎彎冰牙（一條漸幼嘅管）、冰羽同發光冰晶；每個關節每種物料焊做一個 mesh（快好多）
+//   ⚠️ 皮膚規矩：torso／head 第一個 mesh = 身／頭殼；頭頂冰羽冠 = head 入面 position.y > 0.28 嘅 mesh（戴帽會收埋）
 const PI = Math.PI;
-const glowMat = (color, k) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3 });
+const TAU = PI * 2;
+function furTex(base, light, dark) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = base;
+  x.fillRect(0, 0, 64, 64);
+  let s = 77;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 140; i++) {
+    x.fillStyle = r() < 0.5 ? light : dark;
+    x.fillRect(r() * 64, r() * 64, 1, 3 + r() * 6);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
 const iceMat = (color, k = 0.4) => new THREE.MeshStandardMaterial({ color, emissive: 0x2196f3, emissiveIntensity: k, roughness: 0.15, flatShading: true, transparent: true, opacity: 0.95 });
-const shardGeo = new THREE.OctahedronGeometry(1, 0);
-function shard(parent, x, y, z, w, len, m, rx = 0, ry = 0, rz = 0) {
-  const mesh = new THREE.Mesh(shardGeo, m);
-  mesh.scale.set(w, len, w * 0.7);
-  mesh.position.set(x, y, z);
-  mesh.rotation.set(rx, ry, rz);
-  mesh.castShadow = true;
-  parent.add(mesh);
-  return mesh;
+let MM = null;
+function mammothMats() {
+  if (MM) return MM;
+  MM = {
+    fur: new THREE.MeshStandardMaterial({ map: furTex('#2c3e8f', 'rgba(110,140,230,0.35)', 'rgba(10,15,50,0.4)'), roughness: 0.95 }), // 深藍毛
+    fur2: new THREE.MeshStandardMaterial({ map: furTex('#3a2f7a', 'rgba(150,120,230,0.3)', 'rgba(15,8,40,0.4)'), roughness: 0.95 }), // 紫藍毛
+    skin: new THREE.MeshStandardMaterial({ color: 0x6a3fa0, roughness: 0.6 }), // 紫色皮
+    skin2: new THREE.MeshStandardMaterial({ color: 0x55308a, roughness: 0.65 }),
+    claw: new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.35, metalness: 0.3 }),
+    brow: new THREE.MeshStandardMaterial({ color: 0x1a1040, roughness: 0.8 }),
+    snow: new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.08 }),
+    feather: iceMat(0xeaf4ff, 0.2), // 白色冰羽
+    featherB: iceMat(0x64b5f6, 0.6), // 冰藍冰羽（會閃）
+    tusk: iceMat(0xdff3ff, 0.5),
+    eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.25, 2.3) }), // 發藍光嘅眼
+    socket: new THREE.MeshStandardMaterial({ color: 0x150a30, roughness: 0.8 }),
+  };
+  return MM;
 }
-function mbox(parent, w, h, d, m, x, y, z, round = 0.25) {
-  const mesh = box(parent, w, h, d, 0xffffff, x, y, z, round);
-  mesh.material = m;
-  return mesh;
+// 一條漸幼嘅管（冰牙）：pts = 中線，r0 → r1
+function taperTube(pts, r0, r1) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const seg = 16;
+  const rad = 10;
+  const geo = new THREE.TubeGeometry(curve, seg, 1, rad, false);
+  const pos = geo.attributes.position;
+  const c = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    const u = i / seg;
+    curve.getPointAt(u, c);
+    const r = r0 + (r1 - r0) * u;
+    for (let j = 0; j <= rad; j++) {
+      const k = i * (rad + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
+const FEATHER = () => new THREE.OctahedronGeometry(1, 0);
 
 export function buildIceMammothRig() {
-  const FUR = 0x2c3e8f; // 深藍毛
-  const FUR2 = 0x3a2f7a; // 紫藍毛
-  const SKIN = 0x6a3fa0; // 紫色皮（臉、腳）
-  const SKIN2 = 0x55308a;
-  const CLAW = 0x263238;
-  const feather = iceMat(0xeaf4ff, 0.2); // 白色冰羽
-  const featherB = iceMat(0x64b5f6, 0.6); // 冰藍冰羽
-  const tuskM = iceMat(0xdff3ff, 0.5);
-  const eyeM = glowMat(0x40c4ff, 3.2);
+  const M = mammothMats();
   const g = new THREE.Group();
   const root = pivot(g, 0, 0, 0);
   const BODY_Y = 2.2;
+  const feather = (P, x, y, z, w, len, blue, rx = 0, ry = 0, rz = 0) => P.put(blue ? 'featherB' : 'feather', FEATHER(), x, y, z, rx, ry, rz, [w, len, w * 0.7]);
 
-  // 腳：粗、紫色腳板、黑色大爪，上面一圈冰羽（似張圖嘅「靴」）
-  const leg = (parent, x, z) => {
-    const hip = pivot(parent, x, BODY_Y - 0.3, z);
+  // 腳：粗毛腳 + 毛毛流蘇 + 紫色大腳板 + 黑爪 + 一圈冰羽（似張圖嘅「靴」）
+  const leg = (x, z) => {
+    const hip = pivot(root, x, BODY_Y - 0.3, z);
     const inner = pivot(hip); // animateRig 右前腳有 -0.2 偏差：喺入面抵銷（見下面）
-    box(inner, 0.8, 1.0, 0.85, FUR, 0, -0.45, 0, 0.3);
-    box(inner, 0.75, 0.75, 0.8, SKIN, 0, -1.25, 0, 0.3);
-    for (let c = -1; c <= 1; c++) box(inner, 0.2, 0.22, 0.3, CLAW, c * 0.24, -1.6, -0.38, 0.4);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * PI * 2;
-      shard(inner, Math.cos(a) * 0.45, -0.85, Math.sin(a) * 0.45, 0.16, 0.38, i % 2 ? featherB : feather, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6);
+    part().ell('fur', 0.52, 0.6, 0.54, 0, -0.15, 0).cyl('fur', 0.45, 0.4, 0.95, 0, -0.75, 0, 0, 0, 0, 16).to(inner, M); // 1) 毛腳
+    const P = part();
+    P.cyl('skin', 0.42, 0.47, 0.42, 0, -1.47, 0, 0, 0, 0, 16);
+    P.ell('skin', 0.47, 0.16, 0.49, 0, -1.7, -0.02, 0, 0, 0, 16);
+    for (let c = -1; c <= 1; c++) P.ell('claw', 0.11, 0.1, 0.13, c * 0.23, -1.72, -0.44, 0, 0, 0, 10);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      P.cone('fur2', 0.11, 0.4, Math.cos(a) * 0.43, -1.25, Math.sin(a) * 0.43, PI + Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25, 5);
     }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.3;
+      feather(P, Math.cos(a) * 0.47, -1.0, Math.sin(a) * 0.47, 0.15, 0.36, i % 2, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6);
+    }
+    P.to(inner, M);
     return { hip, inner };
   };
-  const back = [leg(root, -0.75, 1.0), leg(root, 0.75, 1.0)];
-  const front = [leg(root, -0.8, -0.9), leg(root, 0.8, -0.9)];
+  const back = [leg(-0.75, 1.0), leg(0.75, 1.0)];
+  const front = [leg(-0.8, -0.9), leg(0.8, -0.9)];
   front[1].inner.rotation.x = 0.2; // animateRig 將 arms[1] 推前 -0.2：抵銷返（企定時四隻腳都直）
 
-  // 身：大大嚿毛（深藍）+ 紫藍肚 + 背上一層雪
+  // 身：大大嚿毛（橢圓）+ 膊頭隆起 + 紫藍肚 + 毛流蘇 + 背上一層雪 + 冰羽
   const torso = pivot(root, 0, BODY_Y, 0);
-  box(torso, 2.2, 1.9, 3.0, FUR, 0, 0.35, 0.05, 0.4);
-  box(torso, 1.9, 0.6, 2.6, FUR2, 0, -0.5, 0.05, 0.4);
-  box(torso, 1.4, 0.18, 1.8, 0xf4f9ff, 0, 1.32, 0.35, 0.4);
-  box(torso, 1.5, 0.7, 1.0, FUR2, 0, 1.1, -0.8, 0.45); // 膊頭隆起
-  // 膊頭同背脊：一大束冰羽（白 + 冰藍），向後瞓
-  for (let i = 0; i < 16; i++) {
-    const s = i % 2 ? 1 : -1;
-    const row = Math.floor(i / 2);
-    shard(torso, s * (0.35 + (row % 3) * 0.3), 1.25 + (row < 4 ? 0.25 : 0), -1.1 + row * 0.3, 0.2, 0.55 - row * 0.02, row % 3 === 1 ? featherB : feather, 0.9, 0, s * -0.5);
+  part().ell('fur', 1.18, 1.05, 1.62, 0, 0.3, 0.1, 0, 0, 0, 22).ell('fur', 0.98, 0.78, 0.9, 0, 0.92, -0.7, 0, 0, 0, 18).to(torso, M); // 1) 身
+  const D = part();
+  D.ell('fur2', 1.02, 0.55, 1.42, 0, -0.38, 0.1, 0, 0, 0, 18);
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU;
+    D.cone('fur2', 0.16, 0.55, Math.cos(a) * 1.02, -0.7, 0.1 + Math.sin(a) * 1.45, PI + Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.3, 5);
   }
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) shard(torso, s * 1.15, 0.6 - i * 0.05, -0.9 + i * 0.6, 0.18, 0.5, i % 2 ? featherB : feather, 0.3, 0, s * -1.2);
+  D.ell('snow', 0.78, 0.16, 1.05, 0, 1.3, 0.45, 0.05, 0, 0, 16);
+  D.ell('snow', 0.55, 0.12, 0.5, 0, 1.62, -0.7, 0, 0, 0, 14);
+  // 膊頭同背脊：一大束冰羽（白 + 冰藍），向後瞓
+  for (let i = 0; i < 18; i++) {
+    const sd = i % 2 ? 1 : -1;
+    const row = Math.floor(i / 2);
+    feather(D, sd * (0.3 + (row % 3) * 0.28), 1.45 + (row < 4 ? 0.25 : -0.05) - row * 0.03, -1.15 + row * 0.3, 0.2, 0.58 - row * 0.02, row % 3 === 1, 0.95, 0, sd * -0.5);
+  }
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) feather(D, sd * 1.15, 0.65 - i * 0.05, -0.9 + i * 0.6, 0.18, 0.5, i % 2, 0.3, 0, sd * -1.2);
+  D.to(torso, M);
   // 尾
-  const tail = pivot(torso, 0, 0.6, 1.55);
-  box(tail, 0.2, 0.7, 0.2, FUR2, 0, -0.35, 0.05, 0.4);
-  shard(tail, 0, -0.8, 0.05, 0.15, 0.3, featherB);
+  const tail = pivot(torso, 0, 0.6, 1.6);
+  part().cap('fur2', 0.12, 0.5, 0, -0.35, 0.05).put('featherB', FEATHER(), 0, -0.82, 0.05, 0, 0, 0, [0.16, 0.3, 0.12]).to(tail, M);
 
-  // 頭：紫色大臉、發光藍眼、嬲嬲眉、尖牙、長鼻、頭頂一束冰羽、兩隻好大嘅彎冰牙
+  // 頭：紫色大臉、發光藍眼、嬲嬲眉、尖牙、長鼻、冰羽鬃毛、兩隻好大嘅彎冰牙
   const head = pivot(root, 0, BODY_Y + 0.75, -1.75);
-  box(head, 1.5, 1.35, 1.2, FUR, 0, 0.1, 0.1, 0.4);
-  box(head, 1.2, 1.0, 0.5, SKIN, 0, -0.05, -0.5, 0.35); // 紫臉（凸出嚟）
-  box(head, 0.95, 0.4, 0.4, SKIN2, 0, -0.45, -0.65, 0.35); // 嘴唇
-  box(head, 0.36, 0.26, 0.16, SKIN2, 0, 0.02, -0.78, 0.35); // 鼻樑
-  // 冰羽大鬃毛：兩圈大冰羽圍住塊臉（白 + 冰藍），好似張圖
+  part().ell('fur', 0.78, 0.72, 0.68, 0, 0.12, 0.1, 0, 0, 0, 18).to(head, M); // 1) 頭殼
+  const F = part();
+  F.ell('skin', 0.6, 0.52, 0.32, 0, -0.02, -0.42, 0, 0, 0, 16); // 紫臉
+  F.ell('skin2', 0.48, 0.2, 0.24, 0, -0.44, -0.56, 0, 0, 0, 14); // 嘴唇
+  F.ell('skin2', 0.42, 0.1, 0.12, 0, 0.33, -0.66, 0, 0, 0, 12); // 眉骨
+  for (const sd of [-1, 1]) {
+    F.ell('socket', 0.17, 0.1, 0.06, sd * 0.32, 0.17, -0.7, 0, 0, sd * -0.15, 10);
+    F.box('brow', 0.46, 0.12, 0.12, sd * 0.32, 0.36, -0.75, 0, 0, sd * 0.35, 0.4); // 嬲嬲眉
+    F.put('tusk', FEATHER(), sd * 0.27, -0.6, -0.74, PI, 0, 0, [0.06, 0.15, 0.05]); // 細尖牙
+    F.ell('fur2', 0.13, 0.46, 0.42, sd * 0.8, 0.02, 0.15, 0, 0, sd * -0.2, 12); // 大耳
+    F.ell('skin2', 0.05, 0.32, 0.3, sd * 0.86, 0.0, 0.12, 0, 0, sd * -0.2, 10);
+  }
+  // 冰羽鬃毛：兩圈圍住塊臉；上面嗰啲放喺「帽」mesh（戴聖誕帽會收埋）
+  const UP = part();
   for (let ring = 0; ring < 2; ring++) {
     const n = ring ? 12 : 14;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * PI * 2 + ring * 0.2;
+      const a = (i / n) * TAU + ring * 0.2;
       const r = ring ? 1.05 : 0.85;
       const len = (ring ? 0.75 : 0.6) * (a > PI * 1.2 && a < PI * 1.8 ? 0.6 : 1); // 下面短啲
-      shard(head, Math.cos(a) * r, 0.05 + Math.sin(a) * r * 0.9, -0.2 + ring * 0.3, 0.24, len, (i + ring) % 3 === 0 ? featherB : feather, ring ? -0.5 : -0.3, 0, a - PI / 2);
+      const y = 0.05 + Math.sin(a) * r * 0.9;
+      feather(y > 0.45 ? UP : F, Math.cos(a) * r, y, -0.2 + ring * 0.3, 0.24, len, (i + ring) % 3 === 0, ring ? -0.5 : -0.3, 0, a - PI / 2);
     }
-  }
-  for (const s of [-1, 1]) {
-    mbox(head, 0.3, 0.16, 0.06, eyeM, s * 0.32, 0.18, -0.76, 0.3);
-    box(head, 0.44, 0.13, 0.12, 0x1a1040, s * 0.32, 0.36, -0.76, 0.3).rotation.z = s * 0.35; // 嬲嬲眉
-    shard(head, s * 0.28, -0.58, -0.86, 0.06, 0.16, tuskM, PI); // 細尖牙
-    box(head, 0.18, 0.55, 0.5, FUR2, s * 0.8, 0.05, 0.15, 0.4); // 耳
   }
   // 頭頂冰羽冠
   for (let i = 0; i < 9; i++) {
     const a = (i / 8 - 0.5) * 2.2;
-    shard(head, Math.sin(a) * 0.5, 0.85 - Math.abs(a) * 0.1, 0.15, 0.17, 0.5 - Math.abs(a) * 0.06, i % 3 === 1 ? featherB : feather, -0.5, 0, -a * 0.6);
+    feather(UP, Math.sin(a) * 0.5, 0.95 - Math.abs(a) * 0.1, 0.15, 0.17, 0.5 - Math.abs(a) * 0.06, i % 3 === 1, -0.5, 0, -a * 0.6);
   }
+  // 彎冰牙：一條漸幼嘅管，向前向下再彎向上、向內 + 尖
+  for (const sd of [-1, 1]) {
+    const pts = [[sd * 0.48, -0.5, -0.55], [sd * 0.62, -1.0, -0.95], [sd * 0.62, -1.18, -1.55], [sd * 0.46, -0.85, -2.05], [sd * 0.24, -0.32, -2.16]];
+    F.put('tusk', taperTube(pts, 0.15, 0.05));
+    F.put('tusk', FEATHER(), sd * 0.24, -0.25, -2.16, -0.2, 0, 0, [0.05, 0.12, 0.05]);
+  }
+  F.to(head, M);
+  UP.to(head, M, [0, 0.42, 0]);
+  const eyes = pivot(head, 0, 0.17, -0.74);
+  part().ell('eye', 0.13, 0.065, 0.04, -0.32, 0, 0, 0, 0, 0.15, 10).ell('eye', 0.13, 0.065, 0.04, 0.32, 0, 0, 0, 0, -0.15, 10).to(eyes, M);
   // 長鼻（5 節，會擺）
   const trunk = [];
-  let tp = pivot(head, 0, -0.35, -0.6);
+  let tp = pivot(head, 0, -0.3, -0.66);
   for (let i = 0; i < 5; i++) {
     const p = pivot(tp, 0, i === 0 ? 0 : -0.3, 0);
-    box(p, 0.38 - i * 0.05, 0.34, 0.38 - i * 0.05, i % 2 ? SKIN2 : SKIN, 0, -0.15, 0, 0.4);
+    const w = 0.21 - i * 0.025;
+    const T = part().ell(i % 2 ? 'skin2' : 'skin', w, 0.2, w, 0, -0.15, 0, 0, 0, 0, 12);
+    T.ring('skin2', w * 0.98, w * 0.98, 0.025, 0, -0.04, 0);
+    if (i === 4) T.ell('skin2', w * 1.15, 0.08, w * 1.15, 0, -0.33, 0, 0, 0, 0, 10);
+    T.to(p, M);
     trunk.push(p);
     tp = p;
   }
-  // 彎冰牙：一節節向前向上再向內彎
-  for (const s of [-1, 1]) {
-    let p = pivot(head, s * 0.5, -0.55, -0.55);
-    p.rotation.set(-2.45, 0, s * -0.25); // 先向前向下，再彎向上、向內
-    for (let i = 0; i < 7; i++) {
-      const q = pivot(p, 0, i === 0 ? 0 : 0.36, 0);
-      q.rotation.x = i === 0 ? 0 : 0.36;
-      q.rotation.z = s * 0.07;
-      mbox(q, 0.27 - i * 0.025, 0.42, 0.27 - i * 0.025, tuskM, 0, 0.18, 0, 0.35);
-      p = q;
-    }
-    shard(p, 0, 0.42, 0, 0.09, 0.22, tuskM);
-  }
-
   // ---- 冰霜光環：雪花轉圈 + 冷霧（同 Boss 一齊郁） ----
   const N = 60;
   const pos = new Float32Array(N * 3);
@@ -142,8 +200,10 @@ export function buildIceMammothRig() {
   head.add(breath);
 
   g.userData.extra = (t) => {
-    eyeM.emissiveIntensity = 2.6 + Math.sin(t * 4) * 0.8;
-    featherB.emissiveIntensity = 0.5 + Math.sin(t * 2) * 0.25;
+    const k = 0.85 + Math.sin(t * 4) * 0.2;
+    M.eye.color.setRGB(0.3 * k, 1.25 * k, 2.3 * k);
+    M.featherB.emissiveIntensity = 0.5 + Math.sin(t * 2) * 0.25;
+    eyes.scale.y = (t % 4.1) < 0.12 ? 0.2 : 1;
     trunk.forEach((p, i) => (p.rotation.x = -0.12 - Math.sin(t * 1.8 - i * 0.5) * 0.14 - i * 0.04));
     trunk.forEach((p, i) => (p.rotation.z = Math.sin(t * 1.3 - i * 0.4) * 0.08));
     tail.rotation.z = Math.sin(t * 2.5) * 0.3;
