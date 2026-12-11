@@ -319,7 +319,7 @@ function label(text, color = '#fff') {
 
 // 🍕 Afreaky（Issue #33）v2（小朋友：「the pizza is just straight up just ugly」）：
 //   厚厚嘅焦脆餅邊、融化芝士（滴落嚟）、辣肉腸、大大對可愛眼（有反光）、面紅紅、張開口笑、白手套細手、紅波鞋
-function buildPizza() {
+export function buildPizza() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   body.position.y = 1.35;

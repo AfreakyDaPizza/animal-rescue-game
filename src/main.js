@@ -39,6 +39,9 @@ import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret R
 import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
 import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
 import { createAaWorld } from './aaWorld.js';
+import { createAaStory } from './aaStory.js'; // 📖 Issue #38：12-13 Admin Abuse 劇本（地圖崩塌 → 實驗室任務 → Krampus → 短片）
+import { AA_LAB_NAME, inAaLab } from './aaLabShape.js';
+import { STARFALL_WILD_CHANCE } from './data/balance.js'; // ⭐ Starfall Heights
 import { createBunker } from './bunker/bunker.js'; // ❄️ Issue #33 Snowy Bunker 生存模式（自己一個 scene）
 import { createJollyTrain } from './bunker/jollyTrain.js'; // 🚂 Issue #33 Jolly Train（:25–:50）
 import { JOLLY_STATION } from './hubShape.js';
@@ -647,7 +650,7 @@ const dayNight = createDayNight({ scene, hemi, sun, sky }, () => {
   gate.locked = true;
   play('night');
   setTimeout(() => popup('🌙 Night bonus: Happy Machines are 10x faster!'), 3500);
-  if (camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active) { // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
+  if (camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !inAaLab(camera.position.x, camera.position.z)) { // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
     if (rescue.carrying) {
       loseAnimal(rescue);
       setCarrying(null);
@@ -854,13 +857,14 @@ function enterKrampusDim() {
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
 const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
-const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra' };
+const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra', [AA_LAB_NAME]: 'lab' }; // 🧪 Issue #38 爛咗嘅實驗室
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
   if (dim.active && dim.where === 'wild') return dim.wildBoss ? 'boss' : 'arctic'; // 🌲 Issue #38 第 4 階段：The Wilderness = 冰原；召喚咗 Boss = boss
   if (dim.active) return dim.where === 'lab' || dim.where === 'bunker' ? 'boss' : dim.where === 'dive' ? 'ocean' : dim.where === 'train' ? 'christmas' : dim.where === 'grounds' ? 'forest' : 'tundra'; // 😈 Krampus' Dimension：Lab 逃走 = 緊張；村 = 雪地；🤿 潛水 = 海；💥 第 3a 階段：🚂 火車 = 聖誕歌、🌲 森林 = forest、Bunker 入面 = boss
-  if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle) return 'boss'; // 🐉 Reaper、🗼 塔 Boss 都係
+  if (bosses.some((b) => b.mode === 'chase') || labBattle || reaper.battle || tower.battle || aaStory?.battle) return 'boss'; // 😈 Issue #38：打 Krampus 都係
+  if (aaStory?.tremor) return 'boss'; // 📳 地震（崩塌前）；🐉 Reaper、🗼 塔 Boss 上面都係
   if (location === 'Catch & Tame') return 'tame'; // 🤠
   if (inHalloween(pos.x, pos.z)) return inHell(pos.x, pos.z) || inTowerArena(pos.x, pos.z) ? 'hell' : inGhostWorld(pos.x, pos.z) ? 'ghost' : 'spooky';
   if (PLACE_MUSIC[location]) return PLACE_MUSIC[location];
@@ -1178,6 +1182,8 @@ setPetActions({
 
 function currentInteraction() {
   const pos = camera.position;
+  const storyAct = aaStory.interaction(pos); // 📖 Issue #38：12-13 Admin Abuse 實驗室任務
+  if (storyAct) return storyAct;
   const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
   const titanAct = titan.interaction(pos); // 🏔️ Issue #38：打石
@@ -1699,6 +1705,7 @@ window.addEventListener('mousedown', (e) => {
   if (xmasGames.active) return xmasGames.click(); // 🎮 小遊戲：click = 擲雪球
   if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
   if (titan.click(camera.position)) return; // 🏔️ Issue #38：Titan Peaks 石陣隔籬 click = 打石
+  if (aaStory.batOut && aaStory.click()) return; // 📖 Issue #38：實驗室任務 click = 揮棒（打牆、冰、Krampus）
   if (selectedHotbarItem()?.item.weapon) return; // 🔫 射嘢：weapons.js 自己聽滑鼠
   if (halloween.inside && hwWorld && fishingPress(fishing, camera.position, fishUI)) return; // 🎣 click = 拋竿／上鈎／收線
   if (selectedHotbarItem()?.item.bat) {
@@ -2171,7 +2178,7 @@ function handleEvents() {
     if (started.id === 'eclipse') startEclipseIntro();
     if (started.id === 'titan') titan.start(Date.now() + status.left * 1000, `ev-${status.key}`); // 🏔️ Issue #38
     // 🌌🌸 平時隨機天氣（Issue #33）：用 Admin Abuse 嗰套天氣（aaWorld.js）
-    if (started.id === 'cosmic' || started.id === 'blossom') {
+    if (started.id === 'cosmic' || started.id === 'blossom' || started.id === 'starfall') { // ⭐ Issue #38：Starfall Heights
       const endMs = Date.now() + status.left * 1000;
       aaWorld.weather(started.id, endMs, 'ev');
       if (started.id === 'blossom') aaWorld.spawnPickups('blossom', { i: 0 }, endMs, `ev-${status.key}`);
@@ -2321,8 +2328,13 @@ const cutscenes = createCutscenes({
 
 // 📢 ADMIN ABUSE（Issue #31）：逢星期日 30 分鐘預先錄好嘅活動（src/adminAbuse.js）
 const aaWorld = createAaWorld({
-  scene, camera, play, popup, announce, isWalkable, giveWinterReward, addGear, renderHotbar, rescue,
+  scene, camera, play, popup, announce, isWalkable, giveWinterReward, addGear, renderHotbar, rescue, ambience,
   cosmicChance: COSMIC_WEATHER_CHANCE,
+  starfallChance: STARFALL_WILD_CHANCE, // ⭐ Issue #38
+  addStarfall: (w) => {
+    w.mutation = addMutation(w, 'starfall');
+    addFireAura(w.model, 'starfall');
+  },
   addCosmic: (w) => {
     w.mutation = addMutation(w, 'cosmic');
     addFireAura(w.model, 'cosmic');
@@ -2445,8 +2457,53 @@ const aa = createAdminAbuse({
     boss: Object.assign((s, { end }) => snowBoss.start(end), { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active }),
     krampus: Object.assign((s, { resume }) => { if (!resume) krampusScene.play(); }, { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !xmasGames.active && !snowBoss.active }), // 😈 尾段短片
     tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
+    starfall: (s, { end }) => aaWorld.weather('starfall', end), // ⭐ Issue #38：Starfall Heights（成個天變星空 + 🌟 STARFALL 變異）
+    tremor: (s, { resume }) => { if (!resume) aaStory.tremorWarn(); }, // 📳 崩塌前細細震
+    collapse: Object.assign((s, { resume }) => aaStory.begin(resume), { ready: () => aaStory.ready() }), // 💥 地圖崩塌 → 📖 實驗室任務（aaStory.js；個鐘停住等你做完）
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
     titanPeaks: (s, { end, resume }) => titan.start(end, `aa-${state.aa?.key}-${s.at}`, { quiet: resume }), // 🏔️ Issue #38
+  },
+});
+// 📖 Issue #38：12-13 Admin Abuse 劇本（src/aaStory.js；act 'collapse'）—— 崩塌 → 實驗室任務 → Krampus → 短片 → 修好地圖
+let aaKick = false;
+const aaStory = createAaStory({
+  scene, camera, play, popup, announce, isWalkable, placePlayer,
+  canvas: renderer.domElement,
+  say: (t, d) => aa.say(t, d),
+  hold: (on) => aa.hold(on),
+  flash: () => flashScreen(),
+  clearWeather: () => aaWorld.clearWeather(),
+  skinId: () => state.rangerSkin,
+  swingAnim: () => {
+    batSwing = 0.25;
+    play('swoosh');
+  },
+  // 喺其他地方（Krampus' Dimension／Snowy Bunker／小遊戲）：先叫你返嚟；true = 可以開始
+  goHomeFirst: () => {
+    if (dim.active) {
+      dim.leaveNow();
+      return false;
+    }
+    if (bunker.active) {
+      if (!aaKick) {
+        aaKick = true;
+        bunker.leave();
+      }
+      return false;
+    }
+    aaKick = false;
+    if (intro.active || endingRunning || fling || rodeo?.active || ranch?.active || winter.train.active || xmasGames.active || snowBoss.active || loading.active) return false;
+    if (rescue.carrying) {
+      const animal = loseAnimal(rescue);
+      setCarrying(null);
+      popup(`🐾 The ${animal.name} ran back to its biome!`);
+    }
+    riding.knockOff?.();
+    if (inHalloween(camera.position.x, camera.position.z)) {
+      stopFishing(fishing);
+      halloween.sky = 0;
+    }
+    return true;
   },
 });
 adminExtras.bunker = { // ❄️ Issue #33 控制面板
@@ -2515,6 +2572,20 @@ adminExtras.aa = {
       togglePanel('admin');
       if (!aa.active) aa.start();
       aa.skip(Math.max(0, aa.actAt('boss') - 2 - aa.elapsed()));
+    } else if (v === 'starfall' || v === 'collapse' || v === 'titan') { // ⭐💥⛰️ Issue #38：跳去 12-13 劇本嘅某一段
+      togglePanel('admin');
+      if (!aa.active) aa.start();
+      if (v === 'titan' && state.aa && aaStory.active) aaStory.finish();
+      if (aa.held) aa.hold(false);
+      const at = aa.actAt(v === 'titan' ? 'titanPeaks' : v);
+      if (v === 'collapse' && state.aa) state.aa.story = null;
+      aa.skip(Math.max(0, at - 2 - aa.elapsed()));
+    } else if (v === 'mission' || v === 'cutscene') { // 🧪🎬 直接去實驗室任務／尾段短片
+      togglePanel('admin');
+      if (!aa.active) aa.start();
+      aa.skip(Math.max(0, aa.actAt('collapse') - aa.elapsed()));
+      if (v === 'mission') aaStory.mission('wall');
+      else aaStory.reveal();
     } else if (v === 'skip60') aa.skip(60);
     else if (v === 'skip300') aa.skip(300);
     else if (v === 'stop') aa.stop();
@@ -2715,7 +2786,7 @@ renderer.setAnimationLoop((timestamp) => {
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
-    aaWorld.applySky(sky.uniforms); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom 天氣
+    aaWorld.applySky(sky.uniforms, hemi, sun); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom／⭐ Starfall 天氣
     runeForge.applySky(sky.uniforms); // 🌌 Rune Sky（Issue #38）
     tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
@@ -2743,7 +2814,7 @@ renderer.setAnimationLoop((timestamp) => {
   setHolding(rescue, sel?.kind === 'tool' || sel?.kind === 'gear' || vacuumOut || hwEggs?.isCarrying() ? null : sel?.item.name ?? null, sel?.item.mutation ?? null, !!sel?.item.flipped, !!sel?.item.rideable);
   // 鎚仔／球棒：第一身拎喺手，第三身拎喺右手
   const showTool = sel?.kind === 'tool' && !rescue.carrying && !sel.item.weapon && !sel.item.ride; // 🔫 武器模型喺 weapons.js；🐎 Ride 格冇嘢拎
-  const snowBat = inSnowFight(); // ☃️ 雪人場地：自動拎住球棒
+  const snowBat = inSnowFight() || aaStory.batOut; // ☃️ 雪人場地：自動拎住球棒；📖 Issue #38 實驗室任務都係
   const bat = !!sel?.item.bat || snowBat;
   handHammer.visible = avatarHammer.visible = showTool && !bat; // ✋ 喺 handHold 隻手度（第一身／第三身 handHold.update 揀）
   handHold.tool = showTool && !bat;
@@ -2783,6 +2854,7 @@ renderer.setAnimationLoop((timestamp) => {
   if (thirdPerson.avatar.g.visible) luckFeet.copy(thirdPerson.avatar.g.position);
   santaRng.update(frozen ? 0 : dt, time, camera.position);
   krampusPortal.update(frozen ? 0 : dt, time, camera.position, player.feetY);
+  aaStory.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 📖 Issue #38（短片入面都要郁）
   luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active);
   if (!inMovie) updateFishing(fishing, dt, time, { inside: halloween.inside, pos: camera.position, third: thirdPerson.zoom > 0, ui: fishUI, paused: isPaused() }); // 🎣 要喺 updateThirdPerson 之後（改手臂）
   handHold.update({ time, third: thirdPerson.zoom > 0, show: !inMovie, walking: player.walking }); // ✋ 要喺 updateThirdPerson（擺好右手）之後
@@ -2804,6 +2876,7 @@ renderer.setAnimationLoop((timestamp) => {
     if (d > max) viewCam.position.set(ARENA.x + (dx / d) * max, viewCam.position.y, ARENA.z + (dz / d) * max);
   }
   avoidCameraClip(fight, viewCam.position);
+  if (!inMovie && viewCam !== camera) aaStory.clampView(viewCam, camera.position); // 🧪 實驗室：第三身鏡頭唔好穿牆
   bunker.update(dt, time, { paused: isPaused() }); // ❄️ Snowy Bunker（自己個 scene）
   dim.update(dt, time, { paused: isPaused() }); // 😈 Krampus' Dimension（自己個 scene；入場動畫嗰陣用 Hub scene）
   if (WINTER_EVENT_ON) jolly.update(dt); // 🚂
@@ -2817,6 +2890,7 @@ renderer.setAnimationLoop((timestamp) => {
   updateAmbience(ambience, frozen ? 0 : dt, time, camera.position, whereIs(camera.position.x, camera.position.z), dayNight.blend, dayNight.dusk, sky);
   // 🎃 Halloween 世界：恐怖天空、好近嘅霧、行雷（要喺 updateAmbience 之後，唔係霧會俾佢蓋返）
   applyHalloweenSky({ scene, skyUniforms: sky.uniforms, hemi, sun, dt, camPos: camera.position, playSound: play });
+  aaStory.applySky(scene, sky.uniforms, hemi, sun); // 📖 Issue #38：實驗室入面暗啲、崩塌塵霧、短片 Krampus 天
   // 🐉 Pumpkin Reaper Dragon + 🔫 武器（要喺 updateThirdPerson、applyHalloweenSky 之後）
   reaper.update(dt, time, { paused: isPaused(), frozen, inHw: inHalloween(camera.position.x, camera.position.z), view: viewCam });
   if (!isPaused() && !inMovie && !loading.active) reaper.autoEnter(camera.position);
@@ -2969,6 +3043,7 @@ if (import.meta.env.DEV) window.game.aa = aa;
 if (import.meta.env.DEV) window.game.titan = titan.debug; // 🏔️ game.titan.start()／.rise()／.smash()／.finish()／.status()／.stop()
 if (import.meta.env.DEV) window.game.areaCull = areaCull; // ⚡ game.areaCull.stats、.debug()、.enabled = false（比較）
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
+if (import.meta.env.DEV) window.game.aaStory = aaStory; // 📖 Issue #38：game.aaStory.collapse()／mission('shards')／reveal()／win()／state()
 if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()

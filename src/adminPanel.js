@@ -498,9 +498,9 @@ function aaHtml() {
   const a = adminExtras.aa;
   if (!a) return '';
   const st = a.status();
-  const now = st.active ? `RUNNING · ${Math.floor(st.elapsed / 60)}:${String(st.elapsed % 60).padStart(2, '0')} / 30:00` : st.key ? `done (${st.key})` : 'not played yet';
+  const now = st.active ? `RUNNING · ${Math.floor(st.elapsed / 60)}:${String(st.elapsed % 60).padStart(2, '0')} / 30:00${st.held ? ' · ⏸️ story' : ''} · script ${st.date}` : st.key ? `done (${st.key})` : 'not played yet';
   return section('📢 Admin Abuse', `<p class="ap-status">Now: <b>${now}</b></p>
-    ${btns(`<button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60" class="chip">⏩ +1 min</button><button data-admin="aa" data-v="skip300" class="chip">⏩ +5 min</button><button data-admin="aa" data-v="boss">☃️ Go to the Evil Snowman</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button>`)}`,
+    ${btns(`<button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60" class="chip">⏩ +1 min</button><button data-admin="aa" data-v="skip300" class="chip">⏩ +5 min</button><button data-admin="aa" data-v="boss">☃️ Go to the Evil Snowman</button><button data-admin="aa" data-v="starfall">⭐ Go to Starfall Heights</button><button data-admin="aa" data-v="collapse">💥 Go to the map collapse</button><button data-admin="aa" data-v="mission">🧪 Go to the lab mission</button><button data-admin="aa" data-v="cutscene">🎬 Go to the ending cutscene</button><button data-admin="aa" data-v="titan">⛰️ Go to Titan Peaks</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button>`)}`,
   'It starts by itself every Sunday the first time you join (once per account). Use this to test.');
 }
 
@@ -785,7 +785,7 @@ $('panel-body').addEventListener('click', (e) => {
     }
     case 'aa': // 📢 Issue #31
       adminExtras.aa?.admin(d.v);
-      if (d.v === 'start' || d.v === 'boss') return;
+      if (['start', 'boss', 'starfall', 'collapse', 'mission', 'cutscene', 'titan'].includes(d.v)) return;
       toast({ skip60: '⏩ Admin Abuse +1 min', skip300: '⏩ Admin Abuse +5 min', stop: '⏹️ Admin Abuse stopped', reset: '🔄 Admin Abuse can play again' }[d.v]);
       break;
     case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬

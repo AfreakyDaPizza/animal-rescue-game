@@ -13,7 +13,8 @@
 //   boost：{ kind, x } 由 at 開始 dur 秒（'rest' = 去到完場）；kind 見 aaBoost.js（同種嘅會相乘）
 //   spawn：出動物 { name, biome（地圖號碼）, size, muts, count, needSpeed }
 //   act：其他活動（parade／train／eclipse／cosmic／blossom／boss…），main.js 俾 handlers；未有 handler 嘅就跳過
-// 測試：game.aa.start()、game.aa.skip(秒)、game.aa.stop()、game.aa.reset()、game.aa.status()
+// 測試：game.aa.start()、game.aa.skip(秒)、game.aa.stop()、game.aa.reset()、game.aa.status()、game.aa.hold(true/false)
+// ⏸️ state.aa.holdAt：劇情（aaStory.js）做緊 → 個鐘停（elapsed 唔郁、加成照開），release 之後 start 向後推返停咗嘅時間
 
 import { state, save } from './state.js';
 import { aaMult } from './aaBoost.js';
@@ -24,7 +25,7 @@ const REST = 'rest';
 const AF = 'Afreaky';
 
 // 地圖號碼（data/biomeList.js）
-const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, KINGDOM = 6;
+const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, MOUNTAIN = 5, KINGDOM = 6;
 
 // 🎄 2026-12-06（星期日）：第一場 Admin Abuse（Issue #31）
 const AA_DEC_6 = [
@@ -97,8 +98,79 @@ const AA_DEC_6 = [
   { at: 1762, say: "Wait... what's that noise?! Something is happening in a secret lab... 😨", dur: 5 },
   { at: 1770, act: 'krampus', label: '🎬 A secret cutscene' }, // 😈 Issue #33：科學家整咗 Krampus
 ];
+// ⭐ 2026-12-13（星期日）：第二場 Admin Abuse（Issue #38，小朋友 2026-12-11）—— 有劇情！
+// ⭐ Starfall Heights（成個天變星空 + 🌟 STARFALL 變異）→ 中段 📳 成個地圖震、崩塌（act 'collapse' → aaStory.js）
+// → 🧪 實驗室任務（Gunner、☢️ 碎片、🥷 秘密 Ranger、🪪 Keycard、😈 Krampus）→ 🎬 Snowy Village → Godfall／Starfall 兩個新生態區 → 地圖修好
+// → ⛰️ Titan Peaks（act 'titanPeaks'，titanEvent.js）→ 尾段
+// ⏸️ 劇情做緊嗰陣 Admin Abuse 個鐘停（aa.hold）：玩幾耐都得，做完先繼續數
+const AA_DEC_13 = [
+  { at: 0, say: 'Welcome to ADMIN ABUSE number 2!!!', dur: 4 },
+  { at: 5, say: "Today is a BIG one... I've got a STORY for you guys 👀", dur: 5 },
+  { at: 12, boost: { kind: 'luck', x: 3 }, dur: 180 },
+  { at: 12, boost: { kind: 'size', x: 2 }, dur: 150 },
+  { at: 12, boost: { kind: 'machine', x: 5 }, dur: 150 },
+  { at: 13, say: 'Here, have some luck, giant pets and Happy Machine boosts!', dur: 4 },
+  { at: 25, spawn: { name: 'Royal Skywhale', biome: KINGDOM } },
+  { at: 42, spawn: { name: 'Okapi', biome: FOREST, size: 3 } },
+  { at: 55, say: 'Now look UP at the sky... 🌌', dur: 4 },
+  { at: 60, act: 'starfall', dur: 600, label: '⭐ Starfall Heights' },
+  { at: 61, say: 'STARFALL HEIGHTS!!! The WHOLE SKY is full of stars! ⭐', dur: 5 },
+  { at: 68, say: 'Wild animals can spawn with the new 🌟 STARFALL mutation - x7 money!', dur: 6 },
+  { at: 80, boost: { kind: 'luck', x: 5 }, dur: 300 },
+  { at: 110, spawn: { name: 'Snow Leopard', biome: MOUNTAIN, muts: ['starfall'] } },
+  { at: 111, say: 'A STARFALL Snow Leopard on the mountain! GO GO GO!', dur: 4 },
+  { at: 150, say: 'Have you been inside the new ICE FORGE yet? The old Ranger Gym spot! 🔮', dur: 6 },
+  { at: 162, say: 'Forge runes with the RUNE GIANT and collect MINI RUNE GOLEMS - they follow you and give boosts!', dur: 6 },
+  { at: 180, boost: { kind: 'treadmill', x: 3 }, dur: 600 },
+  { at: 180, boost: { kind: 'table', x: 3 }, dur: 600 },
+  { at: 200, spawn: { name: "Spix's Macaw", biome: BIRD, size: 2, muts: ['starfall'] } },
+  { at: 240, say: "KRAMPUS' DIMENSION is open too - the portal on the south road of the Hub! 😈", dur: 6 },
+  { at: 252, say: 'Dive with Rud, hunt bunkers with Gunner and fight bosses in THE WILDERNESS!', dur: 6 },
+  { at: 300, act: 'blossom', dur: 180, label: '🌸 Blossom Weather' },
+  { at: 301, say: 'Blossom trees in the Hub! Run into them for ROYAL CHESTS 👑', dur: 5 },
+  { at: 330, spawn: { name: 'BloodBloom', biome: FOREST, muts: ['starfall'] } },
+  { at: 360, say: 'The 🌌 RUNE SKY comes every hour at :50 - grab the falling runes!', dur: 5 },
+  { at: 420, boost: { kind: 'money', x: 3 }, dur: 300 },
+  { at: 450, spawn: { name: 'Royal Skywhale', biome: KINGDOM, size: 2, muts: ['starfall'] } },
+  { at: 451, say: 'A GIANT STARFALL Royal Skywhale?! 😱', dur: 4 },
+  { at: 480, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 5 } },
+  { at: 540, say: 'Hmm... do you guys feel that? 🤔', dur: 4 },
+  { at: 600, say: 'The ground is... SHAKING?! Something is wrong with my admin powers!', dur: 5 },
+  { at: 630, act: 'tremor', label: '📳 Earthquake' },
+  { at: 690, act: 'collapse', label: '💥 The map is collapsing!' }, // 📖 aaStory.js：崩塌 → 實驗室任務 → 短片（個鐘停住）
+  // ---- 劇情完：地圖修好，繼續 ----
+  { at: 696, say: 'PHEW!!! You beat KRAMPUS and I fixed the map! Thank you, rangers! 🙏', dur: 6 },
+  { at: 704, say: 'And did you SEE those two new biomes? GODFALL and STARFALL! Go explore them!', dur: 6 },
+  { at: 712, boost: { kind: 'luck', x: 10 }, dur: 300 },
+  { at: 712, boost: { kind: 'money', x: 5 }, dur: 300 },
+  { at: 712, act: 'starfall', dur: 300, label: '⭐ Starfall Heights' },
+  { at: 713, say: 'A reward for saving the map: 10x LUCK, 5x MONEY and the STARFALL sky again!', dur: 6 },
+  { at: 740, spawn: { name: 'Glaciernorath', biome: FOREST, size: 2, muts: ['starfall'], needSpeed: 1e9 } },
+  { at: 741, say: 'A GIANT STARFALL GLACIERNORATH! You need 1B speed for that one 😎', dur: 5 },
+  { at: 800, say: "Wait... I'm getting a WARNING from the mountains... ⛰️", dur: 5 },
+  { at: 808, say: 'A NEW EVENT: TITAN PEAKS! Go to the biome I warn you about and break the rocks!', dur: 6 },
+  { at: 820, act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' },
+  { at: 1430, say: 'Did you get the MOUNTAIN TITAN?! 🏔️', dur: 4 },
+  { at: 1440, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1440, boost: { kind: 'machine', x: 50 }, dur: REST },
+  { at: 1440, boost: { kind: 'treadmill', x: 5 }, dur: REST },
+  { at: 1440, boost: { kind: 'table', x: 5 }, dur: REST },
+  { at: 1441, act: 'starfall', dur: REST, label: '⭐ Starfall Heights' },
+  { at: 1442, say: 'Starfall Heights until the END! Get those STARFALL pets!', dur: 5 },
+  { at: 1470, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
+  { at: 1471, say: '10 GOLDEN PRESENTS in the Hub - go find them! 🎁', dur: 5 },
+  { at: 1500, spawn: { name: 'Cheetah', biome: BIRD, size: 3, limited: true } },
+  { at: 1501, say: 'GO GET THAT LIMITED!!!', dur: 4 },
+  { at: 1560, act: 'present', label: '🎁 Giant Present' },
+  { at: 1561, say: 'And one GIANT PRESENT in the middle of the Hub 👀', dur: 5 },
+  { at: 1620, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1621, say: "AA's almost over... thanks for saving the map today, rangers!", dur: 5 },
+  { at: 1680, spawn: { name: 'Kitsune Of Runes', biome: FOREST, muts: ['starfall'] } },
+  { at: 1740, say: 'Krampus said he will come back... stay ready! See you next Sunday! BYE! 👋', dur: 6 },
+];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
+  '2026-12-13': AA_DEC_13,
 };
 for (const steps of Object.values(AA_SCRIPTS)) steps.forEach((s, i) => (s.i = i));
 // 揀劇本：嗰日有就用嗰日，冇就用最近（之前）嗰份，再冇就第一份
@@ -133,8 +205,10 @@ export function createAdminAbuse(ctx) {
   let resumed = false;
 
   const steps = () => scriptFor(state.aa?.date || dayKey());
-  const run = () => state.aa && state.aa.start && (now() - state.aa.start) / 1000 < AA_LENGTH ? state.aa : null;
-  const elapsed = () => (run() ? (now() - state.aa.start) / 1000 : -1);
+  // ⏸️ Issue #38（12-13 劇本）：state.aa.holdAt = 個鐘幾時停咗（劇情做緊）→ 停喺嗰一秒，release 之後 start 向後推
+  const clock = () => (state.aa?.holdAt || now());
+  const run = () => state.aa && state.aa.start && (clock() - state.aa.start) / 1000 < AA_LENGTH ? state.aa : null;
+  const elapsed = () => (run() ? (clock() - state.aa.start) / 1000 : -1);
 
   // ---------- HUD ----------
   const css = document.createElement('style');
@@ -229,6 +303,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
       const label = s.boost ? BOOST_LABEL[s.boost.kind](s.boost.x) : s.label;
       rows.push(`<div class="aa-row"><span>${label}</span><b>${fmt(endOf(s) - t)}</b></div>`);
     }
+    if (state.aa?.holdAt) rows.unshift('<div class="aa-row"><span>📖 Story mission!</span><b>⏸️</b></div>'); // 劇情做緊：個鐘等你
     const html = `<div class="aa-head"><span>📢 ADMIN ABUSE</span><span>${fmt(AA_LENGTH - t)}</span></div><div class="aa-rows">${rows.join('')}</div>`;
     if (html !== lastDock) {
       aaDock.innerHTML = html;
@@ -276,8 +351,9 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     }
   }
 
-  function start(key = dayKey()) {
-    state.aa = { key, date: dayKey(), start: now(), ver: AA_VERSION };
+  // date：用邊日嘅劇本（控制面板「Start」= 最新嗰份，咁平日都試到新劇本）
+  function start(key = dayKey(), date = dayKey()) {
+    state.aa = { key, date, start: now(), ver: AA_VERSION };
     save();
     fired = new Set();
     resumed = true;
@@ -337,14 +413,27 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     get active() { return !!run(); },
     elapsed,
     actAt: (act) => steps().find((x) => x.act === act)?.at ?? 0, // 某個活動喺第幾秒（控制面板「Go to the Evil Snowman」用）
-    start: () => start(`admin-${dayKey()}-${now()}`),
+    start: (date = Object.keys(AA_SCRIPTS).sort().pop()) => start(`admin-${dayKey()}-${now()}`, date),
+    // ⏸️ 劇情：停／開個鐘（aaStory.js）
+    hold(on) {
+      if (!state.aa) return;
+      if (on && !state.aa.holdAt) state.aa.holdAt = now();
+      if (!on && state.aa.holdAt) {
+        state.aa.start += now() - state.aa.holdAt;
+        state.aa.holdAt = null;
+      }
+      save();
+    },
+    get held() { return !!state.aa?.holdAt; },
     skip: (sec = 60) => {
       if (!run()) return;
+      if (state.aa.holdAt && sec > 0) return; // 劇情做緊：唔好跳過（用控制面板嘅 story 掣）
       state.aa.start -= sec * 1000;
       save();
     },
     stop: () => {
       if (!state.aa) return;
+      state.aa.holdAt = null;
       state.aa.start = now() - AA_LENGTH * 1000 - 1;
       save();
       applyMult(-1);
@@ -356,7 +445,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
       applyMult(-1);
       renderDock(-1);
     },
-    status: () => ({ active: !!run(), elapsed: Math.round(elapsed()), key: state.aa?.key ?? null, mult: { ...aaMult } }),
+    status: () => ({ active: !!run(), elapsed: Math.round(elapsed()), key: state.aa?.key ?? null, date: state.aa?.date ?? null, held: !!state.aa?.holdAt, story: state.aa?.story?.phase ?? null, mult: { ...aaMult } }),
     say,
     note,
   };

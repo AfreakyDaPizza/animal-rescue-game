@@ -31,6 +31,7 @@ import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; 
 import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 Issue #33 Yeti 冰洞
 import { MINI_FIELD, MINI_FIELD_NAME, inMiniMap } from './miniFieldShape.js'; // 🎮 Issue #33 小遊戲場（自己一個地圖）
 import { FORGE_HALL_NAME, inForgeHall, forgeHallWalkable } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面（好遠嘅東北面）
+import { AA_LAB_NAME, inAaLab, aaLabWalkable } from './aaLabShape.js'; // 🧪 12-13 Admin Abuse 劇本：爛咗嘅實驗室（好遠嘅東面）
 import { beach } from './secretBeach.js';
 import { inHalloween, hwWalkable, hwZoneAt } from './halloweenShape.js'; // 🎃 Halloween 世界（好遠嘅西邊）
 import { inHell } from './hellShape.js'; // 🔥 Halloween World 2
@@ -89,6 +90,7 @@ export function whereIs(x, z) {
   if (inYetiCave(x, z)) return YETI_CAVE_NAME; // 🧊 Issue #33
   if (inMiniMap(x, z)) return MINI_FIELD_NAME; // 🎮 Issue #33
   if (inForgeHall(x, z)) return FORGE_HALL_NAME; // 🔮 Issue #38
+  if (inAaLab(x, z)) return AA_LAB_NAME; // 🧪 12-13 Admin Abuse
   if (inHalloween(x, z)) return hwZoneAt(x, z); // 🎃 Halloween 世界：'🎃 Spawn Ruins'、'Pumpkin Graveyard'…（halloweenShape.js）
   // Hub 大門外面（Issue #2）：前院、實驗室、圓形 Boss Arena（好遠，經傳送門去）
   if (z > ARENA.z - ARENA.r - 5) return 'Boss Arena';
@@ -181,6 +183,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (inYetiCave(x, z)) return Math.hypot(x - YETI_CAVE.x, z - YETI_CAVE.z) <= YETI_CAVE.r - 1.5 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🧊 Yeti 冰洞
   if (inMiniMap(x, z)) return Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) <= MINI_FIELD.r - 0.9 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🎮 小遊戲場
   if (inForgeHall(x, z)) return forgeHallWalkable(x, z, radius) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🔮 Ice Forge 入面
+  if (inAaLab(x, z)) return aaLabWalkable(x, z, radius); // 🧪 12-13 Admin Abuse：爛咗嘅實驗室
   if (gate.locked && z < 0.8) return false; // 閘口落咗，入唔到通道
   if (platformWall(x, z, radius, feetY)) return false;
   const r = radius + WALL_THICKNESS / 2; // 牆有一半厚度企喺地圖入面

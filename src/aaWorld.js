@@ -1,6 +1,7 @@
 // 📢 Admin Abuse 世界嘢（Issue #31）：天氣 + 地上執得嘅嘢
 //   🌌 Cosmic Weather：天空變紫、身邊有閃閃星星；呢段時間出嘅野生動物有 COSMIC_WEATHER_CHANCE% 機會係 🌌 COSMIC（animals.js 讀 aaWeather.cosmic）
 //   🌸 Blossom Weather：粉紅花瓣跌落嚟；Hub 出 6 棵櫻花樹，行過（撞落去）= 👑 Royal Chest（每棵一次）
+//   ⭐ Starfall Heights（Issue #38，12-13 Admin Abuse）：成個天變星空 + 流星（aaStarfall.js）；新出嘅野生動物有 STARFALL_WILD_CHANCE% 係 🌟 STARFALL
 //   🌸 Super Santa：Santa Parade 嘅禮物變做一疊 5–100 🌸 Snowy Petals（winterEvent.js 讀 aaWeather.superSanta）
 //   🎁 Giant Present（Hub）：100 🌸 + ❄️ Yeti Cub + $100M + 500 🍭
 //   🤠 5 粒 Tame Shard（森林）、🎁 10 份 Golden Present（Hub，唔會開到 Reindeer）
@@ -12,6 +13,7 @@ import { state, save } from './state.js';
 import { aaWeather } from './aaBoost.js';
 import { HUB } from './hubShape.js';
 import { biomeRect } from './world.js';
+import { createStarfallSky, applyStarfallSky } from './aaStarfall.js'; // ⭐ Issue #38：Starfall Heights 星空
 
 // ---- 模型 ----
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
@@ -85,7 +87,8 @@ export function createAaWorld(ctx) {
   const ends = {}; // 天氣 → 幾時完（毫秒）
   const evEnds = {}; // 平時隨機天氣（events.js）
   const pickups = []; // { id, kind, group, x, z, r, onPick }
-  const k = { cosmic: 0, blossom: 0 };
+  const k = { cosmic: 0, blossom: 0, starfall: 0 };
+  const starSky = createStarfallSky(scene, camera, ctx.ambience); // ⭐
   const stars = skyParticles(260, 0xd1c4e9, 0.35, true);
   const petals = skyParticles(220, 0xf48fb1, 0.3, false);
   scene.add(stars.pts, petals.pts);
@@ -157,6 +160,9 @@ export function createAaWorld(ctx) {
         // 而家喺度嘅野生動物都擲一次骰
         for (const w of ctx.rescue.wild) if (!w.mutation?.includes?.('cosmic') && Math.random() * 100 < ctx.cosmicChance) ctx.addCosmic(w);
       }
+      if (kind === 'starfall' && ctx.addStarfall) {
+        for (const w of ctx.rescue.wild) if (!w.mutation?.includes?.('starfall') && Math.random() * 100 < ctx.starfallChance) ctx.addStarfall(w);
+      }
     },
     // kind：'blossom'（櫻花樹）、'present'（巨型禮物）、'tameShards'、'goldPresents'；s = 劇本 step（用 s.i 做 id）；untilMs：幾時收（櫻花樹跟天氣）
     spawnPickups(kind, s, untilMs = Infinity, tagOverride = null) {
@@ -227,7 +233,9 @@ export function createAaWorld(ctx) {
       aaWeather.cosmic = Math.max(ends.cosmic || 0, evEnds.cosmic || 0) > now;
       aaWeather.blossom = Math.max(ends.blossom || 0, evEnds.blossom || 0) > now;
       aaWeather.superSanta = (ends.superSanta || 0) > now;
-      for (const kk of ['cosmic', 'blossom']) k[kk] += ((aaWeather[kk] ? 1 : 0) - k[kk]) * Math.min(1, dt * 0.8);
+      aaWeather.starfall = Math.max(ends.starfall || 0, evEnds.starfall || 0) > now;
+      for (const kk of ['cosmic', 'blossom', 'starfall']) k[kk] += ((aaWeather[kk] ? 1 : 0) - k[kk]) * Math.min(1, dt * 0.8);
+      starSky.update(dt, time, k.starfall); // ⭐
       // 粒子跟住鏡頭
       const c = camera.position;
       stars.pts.visible = k.cosmic > 0.01;
@@ -265,7 +273,8 @@ export function createAaWorld(ctx) {
       }
     },
     // 天空顏色（main.js 喺其他天空之後叫）
-    applySky(skyU) {
+    applySky(skyU, hemi, sun) {
+      applyStarfallSky(k.starfall, scene, skyU, hemi, sun); // ⭐ Starfall Heights
       if (k.cosmic > 0.001) {
         scene.background.lerp(COSMIC_LOW, k.cosmic * 0.45);
         scene.fog.color.copy(scene.background);
@@ -279,6 +288,10 @@ export function createAaWorld(ctx) {
       }
     },
     get pickups() { return pickups; },
+    // 即刻收晒 Admin Abuse 天氣（地圖崩塌嗰陣）
+    clearWeather() {
+      for (const kk in ends) delete ends[kk];
+    },
   };
   return api;
 }

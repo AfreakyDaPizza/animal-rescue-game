@@ -679,7 +679,7 @@ function person({ skin = 0xf1c7a0 } = {}) {
 }
 
 // 💥 Gunner：賞金獵人（長褸、冷帽、發光護目鏡、頸巾、大背囊）
-function buildGunner() {
+export function buildGunner() {
   const p = person({ skin: 0xd9a27c });
   const coat = M(0x6b4a2f, { rough: 0.9 });
   const coatDark = M(0x4a321f, { rough: 0.9 });

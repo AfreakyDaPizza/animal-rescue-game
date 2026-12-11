@@ -2137,6 +2137,99 @@ BUILD.rune = (e) => {
   };
 };
 
+// 🌟 STARFALL（Issue #38 12-13 Admin Abuse「⭐ Starfall Heights」；小朋友：變異要細細粒、靚）：
+// 背脊上面一個細細嘅金白星環（七粒四角星慢慢轉、一閃一閃）+ 間中一粒細流星斜斜跌落隻寵物度「叮」一聲散開星光 + 身邊幾粒星塵
+// 效能：全部一個 Points（34 粒）+ 地上一塊淡光（第一層先有）
+const STARFALL_MAT = { ground: additiveBasic({ color: 0x4f6dff, map: tex('glow'), opacity: 0.3 }) };
+const SF_HALO = 7;
+const SF_TRAIL = 9;
+const SF_BURST = 8;
+const SF_DUST = 10;
+const SF_N = SF_HALO + SF_TRAIL + SF_BURST + SF_DUST;
+const SF_GOLD = lin(0xffe082);
+const SF_WHITE = lin(0xffffff);
+const SF_BLUE = lin(0x9ec5ff);
+BUILD.starfall = (e) => {
+  const sp = cloud(e, SF_N, 'star', true);
+  const glow = new THREE.Mesh(unitPlane, STARFALL_MAT.ground);
+  glow.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
+  glow.scale.setScalar(e.R * 1.6);
+  glow.renderOrder = 1;
+  if (e.layer === 0) e.g.add(glow);
+  e.g.add(sp.pts);
+  const hr = Math.min(e.R * 0.55, 0.42 * e.s); // 星環半徑（細細個）
+  const hy = e.maxY + 0.16 * e.s; // 星環高度
+  const period = 2.6 + e.seed * 1.4; // 幾耐跌一粒流星
+  const born = { t: null };
+  const setP = (i, x, y, z, size, a, c) => {
+    sp.pos[i * 3] = x;
+    sp.pos[i * 3 + 1] = y;
+    sp.pos[i * 3 + 2] = z;
+    sp.size[i] = size;
+    sp.alpha[i] = a;
+    sp.col[i * 3] = c.r;
+    sp.col[i * 3 + 1] = c.g;
+    sp.col[i * 3 + 2] = c.b;
+  };
+  return {
+    anchor: sp.pts,
+    secondary: [],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const S = sp.seeds;
+      // ① 星環：打斜少少、慢慢轉，粒粒一閃一閃（金白相間）
+      for (let i = 0; i < SF_HALO; i++) {
+        const a = (i / SF_HALO) * TAU + t * 0.7;
+        const tw = 0.55 + 0.45 * Math.abs(Math.sin(t * (1.6 + S[i * 4] * 2) + i * 1.7));
+        setP(i, e.c.x + Math.cos(a) * hr * pop, hy + Math.sin(a) * hr * 0.22 + Math.sin(t * 1.4 + e.seed * 5) * 0.03 * e.s, e.c.z + Math.sin(a) * hr * pop, e.s * (i % 2 ? 0.13 : 0.19) * tw * pop, 0.95 * tw, i % 2 ? SF_WHITE : SF_GOLD);
+      }
+      // ② 細流星：由斜上面跌落背脊（period 秒一次，0.55 秒跌落嚟），尾巴越後越淡
+      const u = fract((t + e.seed * 9) / period);
+      const fallT = u * period; // 今次跌咗幾耐（秒）
+      const dir = e.seed * TAU;
+      const sx = e.c.x + Math.cos(dir) * e.R * 1.8;
+      const sz = e.c.z + Math.sin(dir) * e.R * 1.8;
+      const sy = e.maxY + e.H * 1.3 + 0.6 * e.s;
+      const ex = e.c.x;
+      const ez = e.c.z;
+      const ey = e.maxY;
+      const k = Math.min(1, fallT / 0.55);
+      const flying = fallT < 0.55;
+      for (let j = 0; j < SF_TRAIL; j++) {
+        const i = SF_HALO + j;
+        const kk = Math.max(0, k - j * 0.045);
+        const on = flying && kk > 0 ? 1 - j / SF_TRAIL : 0;
+        setP(i, sx + (ex - sx) * kk, sy + (ey - sy) * kk, sz + (ez - sz) * kk, e.s * (0.17 - j * 0.014), on * 0.95, j < 2 ? SF_WHITE : j < 5 ? SF_GOLD : SF_BLUE);
+      }
+      // ③ 撞落去：一圈細星光散開（0.7 秒）
+      const b = (fallT - 0.55) / 0.7;
+      for (let j = 0; j < SF_BURST; j++) {
+        const i = SF_HALO + SF_TRAIL + j;
+        const on = b > 0 && b < 1 ? 1 - b : 0;
+        const a = (j / SF_BURST) * TAU + e.seed * 3;
+        const r = e.s * 0.45 * Math.sqrt(Math.max(0, b));
+        setP(i, ex + Math.cos(a) * r, ey + 0.05 * e.s + Math.sin(b * Math.PI) * 0.15 * e.s, ez + Math.sin(a) * r, e.s * 0.12 * on, on, j % 2 ? SF_GOLD : SF_WHITE);
+      }
+      // ④ 星塵：身邊慢慢升、一閃一閃
+      const n = cnt(SF_DUST, mul);
+      for (let j = 0; j < SF_DUST; j++) {
+        const i = SF_HALO + SF_TRAIL + SF_BURST + j;
+        if (j >= n) {
+          sp.alpha[i] = 0;
+          continue;
+        }
+        const uu = fract(t * 0.22 * (0.6 + S[i * 4 + 1] * 0.8) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + uu;
+        const rr = e.R * (0.6 + 0.4 * S[i * 4 + 3]);
+        setP(i, e.c.x + Math.cos(a) * rr, e.minY + e.H * (0.15 + uu), e.c.z + Math.sin(a) * rr, e.s * 0.08 * (0.6 + 0.4 * Math.abs(Math.sin(t * 6 + i))), Math.sin(uu * Math.PI) * 0.85, j % 3 ? SF_BLUE : SF_GOLD);
+      }
+      flush(sp, SF_N, true);
+      glow.material.opacity = 0.22 + 0.08 * Math.sin(t * 1.7);
+    },
+  };
+};
+
 const SKIN = {
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },
@@ -2155,7 +2248,8 @@ const SKIN = {
   aurora: { color: 0x64ffda, rim: 2.1, tint: 0.2, pow: 1.6, stars: 0.6 }, // 🌠 Issue #33
   godfall: { color: 0xffc940, rim: 1.9, tint: 0.18, pow: 1.6, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
   wanted: { color: 0xffb300, rim: 1.8, tint: 0.12, pow: 1.8, stars: 0.3 }, // 📜 Issue #38：金色警長邊
-  rune: { color: 0xb388ff, rim: 2.0, tint: 0.14, dark: 0.08, pow: 1.7, glyph: 1 }, // 🔮 Issue #38：紫色邊 + 身上符文線（glyph）
+  rune: { color: 0xb388ff, rim: 2.0, tint: 0.14, dark: 0.08, pow: 1.7, glyph: 1 },
+  starfall: { color: 0x8fb4ff, rim: 1.9, tint: 0.16, dark: 0.08, pow: 1.7, stars: 1.1 }, // 🌟 Issue #38（12-13 Admin Abuse）：淡藍星光邊 + 身上閃閃星 // 🔮 Issue #38：紫色邊 + 身上符文線（glyph）
 };
 const skinTime = { value: 0 };
 const skinSets = new Map(); // 'fire+time' → { uniforms, kinds }

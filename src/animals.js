@@ -5,7 +5,7 @@ import { short } from './format.js';
 import { addFireAura } from './fireAura.js';
 import { animalsInBiome, formatKg, kgScale, findAnimal, addMutation, itemMoney } from './data/animals.js';
 import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Cosmic Weather
-import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, COSMIC_WEATHER_CHANCE } from './data/balance.js';
+import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, COSMIC_WEATHER_CHANCE, STARFALL_WILD_CHANCE } from './data/balance.js';
 import { RUNE_WILD_CHANCE } from './data/runeForge.js'; // 🔮 Issue #38 Rune Sky
 import { TUNDRA, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
@@ -160,6 +160,11 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   if (aaWeather.cosmic && cosmicRoll < COSMIC_WEATHER_CHANCE) {
     entry.mutation = addMutation(entry, 'cosmic');
     addFireAura(model, 'cosmic');
+  }
+  // ⭐ Starfall Heights（Issue #38 12-13 Admin Abuse，aaWorld.js 設 aaWeather.starfall）：新出嘅野生動物有 STARFALL_WILD_CHANCE% 係 🌟 STARFALL
+  if (aaWeather.starfall && Math.random() * 100 < STARFALL_WILD_CHANCE) {
+    entry.mutation = addMutation(entry, 'starfall');
+    addFireAura(model, 'starfall');
   }
   // 🌌 Rune Sky（Issue #38 Ice Forge，runeSky.js 設 aaWeather.rune）：新出嘅野生動物有 RUNE_WILD_CHANCE% 係 🔮 RUNE
   if (aaWeather.rune && Math.random() * 100 < RUNE_WILD_CHANCE) {
