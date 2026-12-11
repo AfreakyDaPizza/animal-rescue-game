@@ -17,7 +17,7 @@ import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { bakeStatic } from './world.js';
 import { state } from './state.js';
 
-export const ICE_FORGE_OPEN_DATE = '2026-12-13'; // 星期日（本地時間 00:00 開）
+export const ICE_FORGE_OPEN_DATE = '2026-12-11'; // 小朋友 2026-12-11：「open the forge」（本來星期日 12-13）
 export const forgeFlags = { debug: false }; // game.iceForge.open()：唔理日子即刻開（唔存檔）
 
 const openDate = () => {
