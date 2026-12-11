@@ -897,3 +897,40 @@ src/data/questions.js ← 野生動物問題
 - 💾 存檔 `state.aa.story = { phase: 'collapse'|'mission'|'reveal'|'done', step, wall, ice, got, keycard, door, missionAt }`；reload 照 step 擺返你（短片中途 reload = 去下一步；打緊 Krampus = 由門口再嚟）。
 - 🔐 控制面板 🎉 Events →「📢 Admin Abuse」：Start（最新劇本）、⭐ Go to Starfall Heights、💥 Go to the map collapse、🧪 Go to the lab mission、🎬 Go to the ending cutscene、⛰️ Go to Titan Peaks。測試（DEV）：`game.aaStory.collapse()`、`.mission('shards')`（'wall'／'gunner'／'shards'／'ranger'／'door'／'boss'／'talk'）、`.shards()`、`.win()`、`.reveal()`、`.skip()`、`.state()`、`.kr().debug.dizzy()`／`.god()`；`game.aa.hold(true/false)`。
 - ❓ 要問小朋友：Krampus 24 下啱唔啱？任務 10 分鐘先出 Skip 掣 OK 唔 OK？STARFALL ×7 同 Cosmic 一樣，要唔要高啲？
+## Issue #38：Godfall + Starfall 生態區（2026-12-11）
+- 小朋友（Issue #38，今個星期日 Admin Abuse 故事）：片完「you return to hub and see it completely different you spawned in the godfall biome and between the starfalls biome ( make it show the two biomes and make them look PEAK)」→ 兩個新生態區 **⚔️ Biome 9 Godfall** 同 **🌠 Biome 10 Starfall**，兩個中間係 **🌗 Celestial Crossroads**。主題跟返遊戲入面已有嘅 Godfall（繁殖機 Lv8、地塊 Lv13、⚔️ GODFALL 變異）同 Starfall Heights（跑步機 Lv21）。
+- 🗺️ 位置（全部喺 `src/data/biomeList.js`）：Hub **西牆**（頂嗰條路西頭，z ≈ 10.5，`HUB_WEST_GATE`）開咗一道閘 → 東西向大道 `CROSSROADS`（x -128…-38，z 0…24）。北面 `GODFALL_RECT`（x -160…-40，z 0…-176），南面 `STARFALL_RECT`（x -160…-40，z 24…200），兩道閘門喺 x = -100 面對面（`GODFALL_GATE`、`STARFALL_GATE`）。Hub 門外南面森林西邊讓咗位俾 Starfall（`hubPark.js`：Starfall 入面唔種樹、草地由 Starfall 東邊開始）。
+- 🔓 解鎖：`state.newBiomesOpen`（`celestial.open`，`world.js`）。未開：Hub 西閘兩扇門關住，牌寫「🔒 SEALED · Something is coming…」；開咗：兩扇門向外打開，牌變「🌗 CELESTIAL CROSSROADS」。Admin Abuse 故事（`src/aaStory.js` `playReveal()`，返 Hub 嗰段片一開始）設 `state.newBiomesOpen = true` + save（main.js 每格同步）；控制面板 🔓 Progress「⚔️🌠 Godfall + Starfall」Open／Close；Teleport：🌗 Crossroads、9. Godfall、10. Starfall、兩個 Boss。
+- 🎬 俾故事片／Titan agent 用嘅位（`biomeList.js` export）：
+  - `BETWEEN_BIOMES_SPAWN = { x: -100, z: 12, y: 0, rotY: π/2 }`：大道正中「日月羅盤」上面，望西（右手 Godfall 閘、左手 Starfall 閘、前面日月紀念碑）。
+  - `GODFALL_BIOME_SPAWN = { x: -100, z: -14, rotY: 0 }`（入閘望北）、`STARFALL_BIOME_SPAWN = { x: -100, z: 38, rotY: π }`（入閘望南）。
+  - `TITAN_PEAKS_SITE = { x: -100, z: -62, r: 18, biome: 8 }`：Godfall 大道中間一個空嘅雲石圓場（半徑 18 米入面冇裝飾、冇樹；外圈 12 條柱喺 r + 5）。
+- ⚔️ **Godfall**（`src/godfallArt.js`）：金色草原 + 金邊雲石大道、兩邊柱廊（有啲斷咗、跌咗落地）、插喺發光大坑嘅巨型聖劍（約 42 米高，劍身金色血槽 + 符文、翼形護手、寶石，劍首有轉緊嘅光環 + 兩層符文圈；`GOD_SWORD`）、5 個天上斷咗嘅神聖光環（慢慢轉）、5 個飄浮小島（金光瀑布）、7 條由天射落嚟嘅光柱、地上發光符文、跌落地嘅巨型神像頭、地底伸出嚟托住金球嘅大手、入閘兩邊跪低嘅天使、4 座廢墟神殿、46 棵金葉樹、四周白金懸崖 + 遠處雲石尖塔、Boss 後面光之王座。入咗去天空變金色（`applyCelestialLight`，夜晚都係光）。
+- 🌠 **Starfall**（`src/starfallArt.js`）：永遠夜晚（星空 1,800 粒、星雲、帶環紫色星球、月亮，跟住鏡頭、`.xyww` 永遠喺最遠）、星光青苔地（自己有光點）、六角水晶磚路、11 叢水晶尖塔 + 60 米高 Starfall Spire（4 個光環）、5 個流星大坑（流星由天飛落嚟撞落去：閃光、衝擊波、火花；`STAR_CRATERS`）+ 天上劃過嘅流星、5 個星座光環、44 棵星光樹（發光葉 + 垂落光絲 + 星光果）、110 粒飄浮星碎（1 件 InstancedMesh）、四周深藍水晶懸崖、Boss 後面月牙石拱。大道南牆頂有一幅 70 米高「夜幕」（星 + 極光 shader），企喺大道一邊白天一邊夜晚。
+- 🌗 **Crossroads**（`src/celestialWorld.js`）：北半金色雲石磚、南半星光青苔，中間金／白／藍三條光帶；「日月羅盤」地磚；北邊金燈籠、南邊水晶燈；西頭日月紀念碑（半個太陽 + 半個月亮，外圈光環轉）；兩個路牌。
+- ⚡ 效能：唔郁嘅嘢每 60 米一格焊埋（`celestialKit.js` `makeChunks` → `bakeStatic`），冇 PointLight（全部自己發光 + Bloom），星碎用 InstancedMesh；areaCull 照樣離遠唔畫。
+- 👹 Boss（`src/celestialBosses.js`，數值我哋揀，`BOSSES[8]`、`BOSSES[9]`）：⚔️ **Fallen Archon**（3B Speed、3.5B IQ：白金盔甲騎士、T 字發光面罩、斷咗嘅光環、六塊雲石翼、披風、聖劍 + 太陽盾）；🌠 **Meteor Colossus**（6B Speed、7B IQ：深藍隕石巨人、發光裂紋、胸口星核、水晶膊頭、隕石拳頭、身邊轉嘅細隕石）。大約 12 米高，守喺生態區最尾；追你經閘口、大道，追到 Hub 西閘為止。閘門橫樑上面有「recommended」牌（大 1.45 倍）。
+- 🐾 寵物（`src/celestialPets.js`，資料 `GODFALL_ANIMALS`／`STARFALL_ANIMALS` 喺 `src/data/animals.js`，全部魔法動物，知識卡講真嘅動物）：地圖號碼 8、9 → 寵物號碼 **11、12**（`petBiomeOf`／`mapBiomeOf`）。每秒（大約，已計 Biome pets ×2；Eternal 跟 Tundra 一樣 ×5 `FAR_ETERNAL_MONEY`）：
+
+  | 寵物 | 稀有度 | 重量 | 每秒 |
+  |---|---|---|---|
+  | ⚔️ Halo Lamb | Common | 8–20 kg | $3.2M–$3.6M |
+  | ⚔️ Sunfeather Dove（飛） | Rare | 0.3–0.6 kg | $4.0M |
+  | ⚔️ Marble Lion | Epic | 180–260 kg | $14.6M–$16.3M |
+  | ⚔️ Gilded Stag | Legendary | 120–220 kg | $26M–$31M |
+  | ⚔️ Seraph Griffin（飛） | Mythic | 400–700 kg | $113M–$137M |
+  | ⚔️ Aurelion（飛，太陽龍） | Eternal | 6,000–10,000 kg | $4.4B–$5.5B |
+  | 🌠 Stardust Bunny | Common | 2–5 kg | $4.6M–$4.9M |
+  | 🌠 Comet Fox | Rare | 5–9 kg | $7.3M–$7.8M |
+  | 🌠 Nebula Jelly（飄） | Epic | 1–4 kg | $11M–$12M |
+  | 🌠 Constellation Wolf | Legendary | 45–80 kg | $33M–$38M |
+  | 🌠 Orbit Whale（飛） | Mythic | 3,000–6,000 kg | $389M–$525M |
+  | 🌠 Astraeus（飛，星河龍） | Eternal | 8,000–14,000 kg | $8.0B–$10.3B |
+
+  （底價 `GODFALL_BASE_MONEY = 2,500,000`、`STARFALL_BASE_MONEY = 4,000,000`；Tundra 係 1,200,000 → Glaciernorath 大約 $1.9B–$2.5B。）繁殖機 2700／3000 秒；圖鑑新品種 +$15M／+$30M、集齊 +$500M／+$1B；每區同時 3 隻野生（`CELESTIAL_WILD_COUNT`）。
+- 🧱 障礙物（`src/hazards.js`）：Godfall = 由天射落嘅聖光（先見個影）、金色符文陷阱（爆光刺）、碌緊嘅金光環；Starfall = 跌落嚟嘅星、彈出嚟嘅水晶刺、碌緊嘅彗星石。數量 14／15。
+- ❓ 問答：每區 14 條 + 4 條 Boss 難題（太陽、獅子、鹿、鷹、太陽能；星、流星、夜行動物、光污染、藍鯨）。
+- 🎵 音樂：`godfall`（D mixolydian 鐘 + 豎琴 + 弦樂）、`starfall`（A dorian celesta + 玻璃 pad）；大道播 Godfall 嗰首。
+- 📖 Index：Biome 9／10 兩組（⚔️ 金、🌠 藍）；控制面板 Pets 加「⚔️ Godfall」「🌠 Starfall」兩組。
+- 測試（DEV）：`game.celestial.open()`／`.close()`、`.go('between'|'godfall'|'starfall')`、`.spawn('Aurelion', 1)`；`game.photo = [x, y, z, 望x, 望y, 望z]` 臨時固定鏡頭影相（`null` 變返）。
+- ❓ 要問小朋友：Boss 名同數值（Fallen Archon 3B／3.5B、Meteor Colossus 6B／7B）OK 嗎？寵物每秒賺幾多？12 隻寵物要唔要改樣？Godfall／Starfall 夜晚都唔落閘（一個永遠白天、一個永遠夜晚）OK 嗎？

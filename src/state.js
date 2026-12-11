@@ -46,6 +46,7 @@ const DEFAULTS = {
   kingdomSeen: false, // 睇咗 Biome 7 開門動畫（2026-11-30 拆咗呢段片，已冇用）
   cutscenesSeen: null, // 🎬 公告短片睇咗邊幾段（src/cutscenes.js：tundra／xmasTree／hollyTrain／parade／season）
   tundraTunnelOpen: false, // 🧊 Winter Tundra：推開咗秘密冰磚（Issue #25）
+  newBiomesOpen: false, // ⚔️🌠 Issue #38：Godfall + Starfall 開咗（Admin Abuse 故事片完／控制面板 Unlocks）
   isotopeAngelClaimed: false, // 👼 Issue #18：跳菇 Parkour 上咗最高嗰個浮島，攞咗 Isotope Angel（每個存檔一次）
   kingdomIslandBest: 0, // 🏝️ Issue #18：Kingdom Parkour 最高去到第幾個島
   collabSeen: false, // 睇咗秘密結局 THE COLLAB

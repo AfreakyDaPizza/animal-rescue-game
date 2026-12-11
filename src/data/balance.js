@@ -16,6 +16,8 @@ export const BOSSES = [ // 小朋友 2026-11-07（Issue #14）親自定晒 7 個
   { name: 'Mega Digger', speed: 450000000, iq: 500000000 },
   { name: 'Enchanted Royal Guardian', speed: 1250000000, iq: 1000000000 }, // Biome 7
   { name: 'Ice Mammoth', speed: 1000000000, iq: 1500000000 }, // ❄️ Biome 8 Winter Tundra (kid, Issue #25: 1B speed, 1.5B IQ)
+  { name: 'Fallen Archon', speed: 3000000000, iq: 3500000000 }, // ⚔️ Biome 9 Godfall (Issue #38: we picked - harder than the Tundra)
+  { name: 'Meteor Colossus', speed: 6000000000, iq: 7000000000 }, // 🌠 Biome 10 Starfall (Issue #38: we picked - the hardest biome)
 ];
 
 // ---- 寵物每秒賺幾多錢：生態區底價 × (1 + √重量 × 0.1) × 稀有度 ----
@@ -27,7 +29,10 @@ export const BOSSES = [ // 小朋友 2026-11-07（Issue #14）親自定晒 7 個
 export const HALLOWEEN_BASE_MONEY = [80000, 140000, 250000];
 // ❄️ Winter Tundra pets (Issue #25, kid said "idk" so we picked it): pet biome number 10. Higher than Halloween and the Kingdom.
 export const TUNDRA_BASE_MONEY = 1200000; // kid 2026-11-29: "not fine, make it better" → 4x (was 300000)
-export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_BASE_MONEY, TUNDRA_BASE_MONEY];
+// ⚔️ Godfall pets (pet biome 11) and 🌠 Starfall pets (pet biome 12) (Issue #38): the newest, hardest biomes → more than the Tundra
+export const GODFALL_BASE_MONEY = 2500000;
+export const STARFALL_BASE_MONEY = 4000000;
+export const BIOME_BASE_MONEY = [1, 5, 25, 150, 1000, 6000, 60000, ...HALLOWEEN_BASE_MONEY, TUNDRA_BASE_MONEY, GODFALL_BASE_MONEY, STARFALL_BASE_MONEY];
 export const WEIGHT_BONUS = 0.1;
 // 💰 All pets' money per second × this (kid, Issue #14 2026-11-07: "money per sec should be downgraded"). 1 = old amount, 0.5 = half
 export const PET_MONEY_MULT = 0.5;
@@ -45,7 +50,7 @@ export const FUSE_PET_BOOST = 3;
 // "DONT MAKE MUTATIONS LIKE FIRE x4 + ECLIPSE x6 = x24 INSTEAD DO 4X + 6X = 10X" → true = stacked mutations ADD up
 export const MUTATIONS_ADD_UP = true;
 export const petMoney = (kg, biome, rarity = 'Common') =>
-  Math.max(1, Math.round(BIOME_BASE_MONEY[biome] * (1 + Math.sqrt(kg) * WEIGHT_BONUS) * rarityInfo(rarity).money * PET_MONEY_MULT * (rarity === 'Eternal' && (biome === 6 || biome === 10) ? FAR_ETERNAL_MONEY : 1)));
+  Math.max(1, Math.round(BIOME_BASE_MONEY[biome] * (1 + Math.sqrt(kg) * WEIGHT_BONUS) * rarityInfo(rarity).money * PET_MONEY_MULT * (rarity === 'Eternal' && (biome === 6 || biome >= 10) ? FAR_ETERNAL_MONEY : 1)));
 
 // ---- 稀有度（原稿：Mythic 2%、Legendary 15%，其餘 83% 係 Common／Rare／Epic）----
 // chance：出現機會（%）；money：賺錢倍數；reproduce：繁殖時間倍數（越稀有越耐）
@@ -83,7 +88,7 @@ export function randomRarity(luck = rarityLuck * aaMult.luck * eventMult.luck) {
 }
 
 // ---- 繁殖機要幾耐（秒）：越遠嘅生態區越耐 ----
-export const REPRODUCE_SECONDS = [30, 60, 120, 240, 480, 900, 1500, 1800, 2400, 3000, 2400]; // 8–10th = Halloween pets, last = ❄️ Winter Tundra
+export const REPRODUCE_SECONDS = [30, 60, 120, 240, 480, 900, 1500, 1800, 2400, 3000, 2400, 2700, 3000]; // 8–10th = Halloween pets, 11th = ❄️ Winter Tundra, 12th = ⚔️ Godfall, 13th = 🌠 Starfall
 
 // Issue #21 (kid 2026-11-09): every machine upgrade costs 90% more (x1.9), every plot upgrade 75% more (x1.75),
 // every Treadmill / Student Table upgrade 50% more (x1.5). Change these 3 numbers if it's too hard!
@@ -145,8 +150,8 @@ export const TIME_SHARD_MAX = 10; // longest wait (minutes)
 export const TIME_SHARD_STAY = 2; // minutes before a Time Shard on the ground fades away if nobody picks it up
 
 // ---- 圖鑑獎勵：第一次登記一種動物、集齊一個生態區 ----
-export const INDEX_NEW_SPECIES_REWARD = [20, 100, 500, 3000, 20000, 150000, 1500000, 2000000, 3000000, 5000000, 8000000]; // 8–10th = Halloween, last = ❄️ Winter Tundra
-export const INDEX_BIOME_COMPLETE_REWARD = [200, 1500, 10000, 75000, 500000, 4000000, 40000000, 60000000, 90000000, 150000000, 250000000]; // 8–10th = Halloween, last = ❄️ Winter Tundra
+export const INDEX_NEW_SPECIES_REWARD = [20, 100, 500, 3000, 20000, 150000, 1500000, 2000000, 3000000, 5000000, 8000000, 15000000, 30000000]; // 8–10th = Halloween, 11th = ❄️ Winter Tundra, 12th = ⚔️ Godfall, 13th = 🌠 Starfall
+export const INDEX_BIOME_COMPLETE_REWARD = [200, 1500, 10000, 75000, 500000, 4000000, 40000000, 60000000, 90000000, 150000000, 250000000, 500000000, 1000000000]; // 8–10th = Halloween, 11th = ❄️ Winter Tundra, 12th = ⚔️ Godfall, 13th = 🌠 Starfall
 
 // ---- 跑步機／學生桌升級 ----
 // 第 L 級：每秒加 5 × 2^(L-1)；升去下一級要 50 × 2.4^(L-1) 蚊（小朋友 2026-10-11 話要貴啲）
@@ -256,8 +261,8 @@ export const VOCAB_CHANCE = 0.4;
 
 // ---- 障礙物：每個生態區幾多個、郁得幾快 ----
 // Kid 2026-10-18: "make obstacles harder to dodge" → +2 each, about 40% faster, sudden dashes, harder to jump over
-export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12, 13]; // last = ❄️ Winter Tundra
-export const HAZARD_SPEED = [4.2, 5.6, 7, 8.4, 10.5, 12.6, 14, 15];
+export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // 8th = ❄️ Winter Tundra, 9th = ⚔️ Godfall, 10th = 🌠 Starfall
+export const HAZARD_SPEED = [4.2, 5.6, 7, 8.4, 10.5, 12.6, 14, 15, 16, 17];
 // Every few seconds an obstacle may suddenly DASH (this many times faster for a moment) or turn around
 export const HAZARD_DASH_SPEED = 2.2;
 export const HAZARD_DASH_SECONDS = 0.7;
@@ -303,6 +308,7 @@ export const seasonTheme = (d = new Date()) => (isWinterSeason(d) ? 'winter' : '
 // ❄️ Biome 8 Winter Tundra (Issue #25): right behind the Enchanted Kingdom (the back wall is gone). false = hide it (your Tundra pets stay yours!)
 export const TUNDRA_ON = true;
 export const TUNDRA_WILD_COUNT = 3; // ❄️ How many wild animals are in the Winter Tundra at the same time
+export const CELESTIAL_WILD_COUNT = 3; // ⚔️🌠 How many wild animals are in Godfall (and in Starfall) at the same time (Issue #38)
 // Seeds for the extra Tundra animals (the 1st and 2nd use the normal biome seeds)
 export const tundraExtraSeeds = (tag) => ['3', '4', '5', '6'].slice(0, Math.max(0, TUNDRA_WILD_COUNT - 2)).map((e) => `${tag}-b7-${e}`);
 export const NEW_BIOME_ON = true; // 👑 Enchanted Kingdom (Biome 7) (2026-11-03 kid: hidden, the gate stays shut). true = bring it back. Your Kingdom pets stay yours!

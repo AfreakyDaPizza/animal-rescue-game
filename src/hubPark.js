@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE, SANTA_REST } from './hubShape.js';
 import { GYM_PORTAL } from './labShape.js';
+import { STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #38：Starfall 喺 Hub 西南（門外森林西邊讓位）
 import { addCollider } from './world.js';
 import { buildAnimalModel } from './animalModels.js';
 import { findAnimal } from './data/animals.js';
@@ -209,7 +210,9 @@ function buildGate(root, live) {
   add(root, new THREE.TorusGeometry(1.1, 0.1, 6, 20), grille, x, 6.8, z, false);
   // 門外：一條路（去 Laboratory 門口）+ 大草地（開場動畫架車喺呢度行）
   add(root, new THREE.BoxGeometry(6, 0.05, 38), mat(0x616161), x, 0.02, z + 19, false);
-  const outside = add(root, new THREE.BoxGeometry(150, 0.5, 130), mat(0x689f38), x, -0.27, z + 65, false);
+  // 🌠 Issue #38：西邊（x < STARFALL_RECT.maxX）而家係 Starfall → 草地由佢東邊開始
+  const gx0 = Math.max(x - 75, STARFALL_RECT.maxX + 2);
+  const outside = add(root, new THREE.BoxGeometry(x + 75 - gx0, 0.5, 130), mat(0x689f38), (gx0 + x + 75) / 2, -0.27, z + 65, false);
   outside.receiveShadow = true;
   // 前院兩邊：白色尖頂木欄（小朋友 2026-10-19），每隔幾條柱有金色寶石；只係裝飾（前院本身已經行唔出去）
   const picket = { post: mat(0xfafafa), rail: mat(0xf5f5f5), trim: mat(0x90a4ae), h: 1.25, w: 0.24, cap: 'pyramid', rails: [0.35, 0.85], pickets: 0.32, pickH: 1.0, spacing: 2.4, gemEvery: 4, gem: mat(0xffd54f, { emissive: 0xffb300, emissiveIntensity: 0.9 }) };
@@ -217,6 +220,7 @@ function buildGate(root, live) {
   // 樹種喺前院同實驗室外面（Issue #2：中間留位俾實驗室）
   for (let i = 0; i < 26; i++) {
     const side = i % 2 ? 1 : -1;
+    if (side < 0 && x - (34 + (i * 7) % 16) < STARFALL_RECT.maxX + 3) continue; // 🌠 Issue #38：Starfall 入面唔種
     tree(root, x + side * (34 + (i * 7) % 16), z + 4 + i * 4.4, 0.9 + (i % 3) * 0.15, i % 3 === 0 ? 1 : 0);
   }
   // 森林（小朋友：外面要有森林，最外面用巨型高樹做邊界）
@@ -226,10 +230,21 @@ function buildGate(root, live) {
     const side = rnd() < 0.5 ? -1 : 1;
     const tx = x + side * (36 + rnd() * 34);
     const tz = z + 4 + rnd() * 124;
-    tree(root, tx, tz, 0.8 + rnd() * 0.6, rnd() < 0.5 ? 1 : 0);
+    const ts = 0.8 + rnd() * 0.6;
+    const tk = rnd() < 0.5 ? 1 : 0;
+    if (tx < STARFALL_RECT.maxX + 3 && tz < STARFALL_RECT.maxZ + 6) continue; // 🌠 Starfall 入面唔種（隨機數照抽，其他樹位置唔變）
+    tree(root, tx, tz, ts, tk);
   }
-  for (let tz = z + 2; tz <= z + 128; tz += 9) for (const side of [-1, 1]) giantTree(root, x + side * 72, tz + (side > 0 ? 4 : 0), 1 + rnd() * 0.4);
-  for (let tx = x - 63; tx <= x + 63; tx += 9) if (Math.abs(tx - x) > 6) giantTree(root, tx, z + 128, 1 + rnd() * 0.4);
+  for (let tz = z + 2; tz <= z + 128; tz += 9) for (const side of [-1, 1]) {
+    const gs = 1 + rnd() * 0.4;
+    if (side < 0 && x - 72 < STARFALL_RECT.maxX + 3 && tz < STARFALL_RECT.maxZ + 6) continue; // 🌠
+    giantTree(root, x + side * 72, tz + (side > 0 ? 4 : 0), gs);
+  }
+  for (let tx = x - 63; tx <= x + 63; tx += 9) {
+    if (Math.abs(tx - x) <= 6) continue;
+    const gs = 1 + rnd() * 0.4;
+    if (!(tx < STARFALL_RECT.maxX + 3 && z + 128 < STARFALL_RECT.maxZ + 6)) giantTree(root, tx, z + 128, gs);
+  }
 }
 
 // 巨型高樹（20–30 米）：森林邊界

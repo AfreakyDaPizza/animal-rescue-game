@@ -531,6 +531,9 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
   // 🎬 Snowy Village → 返 Hub（變晒樣）→ 兩個生態區中間 → ✨ 修好地圖
   function playReveal() {
     S.running = true;
+    // ⚔️🌠 Issue #38：Godfall + Starfall 由呢刻開（Hub 西閘打開；片入面就見到兩個生態區）
+    state.newBiomesOpen = true;
+    save();
     lab.show(false);
     collapse ??= createCollapse(scene);
     collapse.setK(1);

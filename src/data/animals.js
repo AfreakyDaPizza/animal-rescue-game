@@ -219,6 +219,40 @@ export const TUNDRA_ANIMALS = [
 ].map((p) => ({ ...p, biome: 10, magical: true, tundra: true }));
 ANIMALS.push(...TUNDRA_ANIMALS);
 
+// ---- ⚔️ Biome 9：Godfall + 🌠 Biome 10：Starfall（Issue #38，2026-12-11）：魔法動物（唔係真嘅！）----
+// 寵物號碼 11（Godfall）、12（Starfall）（地圖號碼 8、9：petBiomeOf／mapBiomeOf 喺 biomeList.js）
+// 每秒賺幾多：GODFALL_BASE_MONEY／STARFALL_BASE_MONEY（balance.js）；知識卡講真嘅動物（真資料）
+const DIVINE = 'Magical (not a real animal!)';
+export const GODFALL_ANIMALS = [
+  { name: 'Halo Lamb', emoji: '🐑', kg: [8, 20], rarity: 'Common',
+    fact: 'A fluffy lamb with a tiny golden halo! Not real - but real sheep can remember the faces of at least 50 other sheep for years.' },
+  { name: 'Sunfeather Dove', emoji: '🕊️', kg: [0.3, 0.6], rarity: 'Rare',
+    fact: 'Its feathers shine like sunrise! Real doves are not endangered, but their cousin the Pink Pigeon was down to about 10 birds - people saved it, and now there are hundreds.' },
+  { name: 'Marble Lion', emoji: '🦁', kg: [180, 260], rarity: 'Epic',
+    fact: 'A lion statue that came to life, with a golden mane! Real lions are Vulnerable: about half of all wild lions disappeared in the last 25 years.' },
+  { name: 'Gilded Stag', emoji: '🦌', kg: [120, 220], rarity: 'Legendary',
+    fact: 'Its golden antlers glow like a crown of light. Real red deer grow brand-new antlers every single year!' },
+  { name: 'Seraph Griffin', emoji: '🦅', kg: [400, 700], rarity: 'Mythic',
+    fact: 'Half eagle, half lion, with four shining wings. Griffins are from old stories - but real Philippine Eagles are Critically Endangered, with only about 400 pairs left.' },
+  { name: 'Aurelion', emoji: '🐉', kg: [6000, 10000], rarity: 'Eternal',
+    fact: 'The fallen sun dragon of Godfall, with halos spinning around it! Not real - but the real Sun gives the energy that every plant and animal on Earth needs.' },
+].map((p) => ({ ...p, status: DIVINE, biome: 11, magical: true, godfall: true }));
+export const STARFALL_ANIMALS = [
+  { name: 'Stardust Bunny', emoji: '🐰', kg: [2, 5], rarity: 'Common',
+    fact: 'A night-blue bunny that sparkles like the sky! Not real - but real Amami rabbits only come out at night, and they are Endangered.' },
+  { name: 'Comet Fox', emoji: '🦊', kg: [5, 9], rarity: 'Rare',
+    fact: 'Its glowing tail looks like a comet! Real fennec foxes have giant ears that help them hear bugs under the sand at night.' },
+  { name: 'Nebula Jelly', emoji: '🪼', kg: [1, 4], rarity: 'Epic',
+    fact: 'A jellyfish that floats through the stars! Not real - but real jellyfish have lived in the ocean for more than 500 million years, longer than dinosaurs.' },
+  { name: 'Constellation Wolf', emoji: '🐺', kg: [45, 80], rarity: 'Legendary',
+    fact: 'Its body is made of stars joined by glowing lines. Real Ethiopian wolves are Endangered: fewer than 500 are left in the wild.' },
+  { name: 'Orbit Whale', emoji: '🐋', kg: [3000, 6000], rarity: 'Mythic',
+    fact: 'A space whale with its own planet rings! Not real - but real blue whales are the biggest animals that ever lived, and they are Endangered.' },
+  { name: 'Astraeus', emoji: '🌌', kg: [8000, 14000], rarity: 'Eternal',
+    fact: 'The star dragon of Starfall: its body is a whole galaxy! Not real - but you can really see about 2,500 stars on a dark night without a telescope.' },
+].map((p) => ({ ...p, status: DIVINE, biome: 12, magical: true, starfall: true }));
+ANIMALS.push(...GODFALL_ANIMALS, ...STARFALL_ANIMALS);
+
 export const FUSE_PETS = [
   { name: 'Rhinoblade', rarity: 'Common', emoji: '🦏', kg: [900, 1500], fuse: true, biome: 5, status: 'Fuse-only',
     fact: 'A rhino with steel blade horns, made in the Fuse Machine!' },

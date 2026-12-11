@@ -12,7 +12,9 @@ import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世�
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
 import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
-import { TUNDRA, petBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { TUNDRA, petBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
+import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
 import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道 → 🧬 Fusion 大洞
@@ -598,6 +600,7 @@ const riding = createRiding({
 });
 let introRunning = true; // 開場動畫播緊
 let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
+let celestialShown = null; // ⚔️🌠 Issue #38：上一格 Godfall／Starfall 開咗未（障礙物收埋／擺返）
 let tundraSecretSpot = null; // 🧊 秘密冰磚 + 隧道（第一次用先起）
 function spawnAll() {
   const cycle = dayCycle(dayNight);
@@ -607,13 +610,14 @@ function spawnAll() {
   // Biome 7：同時有 KINGDOM_WILD_COUNT 隻（Issue #23：5 隻）
   for (const seed of kingdomExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, 6, null, null, null, { seed }));
   for (const seed of tundraExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, TUNDRA, null, null, null, { seed })); // ❄️ 雪原同時 3 隻
+  for (const b of [GODFALL, STARFALL]) specials.push(spawnAnimal(rescue, b, null, null, null, { seed: `day${cycle}-b${b}-3` })); // ⚔️🌠 Issue #38：同時 3 隻
   refillCrazy(crazy, rescue); // 🤪 瘋狂寵物活動緊：入夜都唔會冇咗
   announceSpecials(specials.filter((e) => e?.special && wildOpen(e.biome)));
 }
 // 小朋友 2026-11-03：Legendary+ 出現淨係講一次（同一隻唔好 reload／換日又再講），亦唔再有箭咀
 // 有 seed 嘅記喺 localStorage（最多 60 個）；控制台 spawn 冇 seed，用 group 認
 // 王國／❄️ 雪原未開：嗰度嘅稀有動物唔好公告（去唔到）
-const wildOpen = (b) => (b !== 6 || kingdom.open) && (b !== TUNDRA || tundra.open);
+const wildOpen = (b) => (b !== 6 || kingdom.open) && (b !== TUNDRA || tundra.open) && ((b !== GODFALL && b !== STARFALL) || celestial.open);
 const ANNOUNCED_KEY = 'animal-rescue-announced-specials';
 let announcedSeeds = [];
 try { announcedSeeds = JSON.parse(localStorage.getItem(ANNOUNCED_KEY) || '[]'); } catch { announcedSeeds = []; }
@@ -650,7 +654,7 @@ const dayNight = createDayNight({ scene, hemi, sun, sky }, () => {
   gate.locked = true;
   play('night');
   setTimeout(() => popup('🌙 Night bonus: Happy Machines are 10x faster!'), 3500);
-  if (camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !inAaLab(camera.position.x, camera.position.z)) { // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
+  if (camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name) { // ⚔️ Godfall 夜晚都開（Issue #38） // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
     if (rescue.carrying) {
       loseAnimal(rescue);
       setCarrying(null);
@@ -856,8 +860,8 @@ function enterKrampusDim() {
 
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
-const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
-const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra', [AA_LAB_NAME]: 'lab' }; // 🧪 Issue #38 爛咗嘅實驗室
+const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra', 'godfall', 'starfall']; // ⚔️🌠 Issue #38
+const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra', [AA_LAB_NAME]: 'lab', [CROSSROADS_NAME]: 'godfall' }; // 🧪 Issue #38 爛咗嘅實驗室
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
@@ -1021,7 +1025,9 @@ const hubActions = {
   async speedUpMachine(machine) {
     const rec = state.machines[machine.index];
     if (!rec || (rec.quizReadyAt || 0) > Date.now()) return;
-    const right = await quiz({ title: "🐉 Dragon's Lair: answer right to SPEED UP!", biome: rec.biome });
+    // ⚔️🌠 Issue #38：寵物號碼 8、9（🎃 Halloween）而家撞正地圖號碼 8、9（Godfall／Starfall）→ Halloween 寵物照舊用雪原嘅題目同 Boss
+    const quizBiome = rec.biome >= 7 && rec.biome <= 9 ? 7 : rec.biome;
+    const right = await quiz({ title: "🐉 Dragon's Lair: answer right to SPEED UP!", biome: quizBiome });
     const now = state.machines[machine.index];
     if (!now) return;
     now.quizReadyAt = Date.now() + MACHINE_QUIZ_COOLDOWN * 1000;
@@ -1564,7 +1570,10 @@ setAdminActions({
   places: () => [
     { id: 'hub', group: 'normal', emoji: '🏡', name: 'Hub' },
     { id: 'tame', group: 'normal', emoji: '🤠', name: 'Catch & Tame' },
-    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
+    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: (i === GODFALL || i === STARFALL) && !celestial.open ? 'Unlock Godfall + Starfall first (Unlocks tab)' : (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
+    { id: 'between', group: 'normal', emoji: '🌗', name: 'Celestial Crossroads (between Godfall + Starfall)', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' }, // ⚔️🌠 Issue #38
+    { id: 'godBoss', group: 'normal', emoji: '👑', name: 'Godfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
+    { id: 'starBoss', group: 'normal', emoji: '☄️', name: 'Starfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
     { id: 'gym', group: 'secret', emoji: '💪', name: 'Ranger Gym', locked: gym.present ? '' : 'Use the Unlocks tab: Take me to the Gym' },
     { id: 'beach', group: 'secret', emoji: '🏖️', name: 'Secret Beach', locked: beach.open ? '' : 'Beat the Lab boss first' },
     { id: 'halloween', group: 'halloween', emoji: '🎃', name: 'Halloween World', locked: isHalloweenOpen() || state.halloweenEarly ? '' : 'Open Halloween early first (Unlocks tab)' },
@@ -1618,7 +1627,14 @@ setAdminActions({
       player.feetY = KINGDOM_Y;
       return;
     }
+    if (id === 'between' || id === 'godBoss' || id === 'starBoss') { // ⚔️🌠 Issue #38
+      if (id === 'between') return goToCelestial('between');
+      const b = bosses.find((x) => x.biome === (id === 'godBoss' ? GODFALL : STARFALL));
+      const back = id === 'godBoss' ? 1 : -1; // Boss 前面（向閘門嗰邊）
+      return travel(b.home.x, b.home.z + back * 16, id === 'godBoss' ? 0 : Math.PI, `${place.emoji} ${b.info.name}!`);
+    }
     const i = Number(id.slice(5));
+    if (i === GODFALL || i === STARFALL) return goToCelestial(i === GODFALL ? 'godfall' : 'starfall'); // ⚔️🌠 Issue #38
     if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50; // 夜晚生態區落閘：直接跳去白天
     if (i === TUNDRA) return goToTundra(); // ❄️ Issue #25
     if (i === 6) {
@@ -1629,6 +1645,9 @@ setAdminActions({
     travel(0, -i * BIOME_LENGTH - 6, 0, `${place.emoji} ${BIOMES[i].name}`);
   },
   // ❄️ Issue #25：秘密冰隧道開／閂、喺雪原出指定寵物（sizeMul = 大幾多倍）
+  celestial(open) { // ⚔️🌠 Issue #38：開／關 Hub 西閘（Godfall + Starfall）
+    openCelestial(open);
+  },
   tundraTunnel(open) {
     state.tundraTunnelOpen = open;
     tundraSecretSpot?.setOpen?.(open);
@@ -1866,6 +1885,19 @@ function travel(x, z, rotY, text) {
   teleportPlayer(player, x, z);
   camera.rotation.set(0, rotY, 0, 'YXZ');
   announce(text);
+}
+// ⚔️🌠 Issue #38：傳送去 Godfall／Starfall／兩個中間（控制台 Teleport、game.celestial.go()）
+function goToCelestial(where = 'between') {
+  const spot = where === 'godfall' ? GODFALL_BIOME_SPAWN : where === 'starfall' ? STARFALL_BIOME_SPAWN : BETWEEN_BIOMES_SPAWN;
+  const text = where === 'godfall' ? '⚔️ Welcome to GODFALL! ⚔️' : where === 'starfall' ? '🌠 Welcome to STARFALL! 🌠' : '🌗 The Celestial Crossroads: ⚔️ Godfall + 🌠 Starfall!';
+  travel(spot.x, spot.z, spot.rotY, text);
+  player.feetY = spot.y || 0;
+}
+// 解鎖（Admin Abuse 故事片完、控制面板 Unlocks）：Hub 西閘打開
+function openCelestial(open = true) {
+  state.newBiomesOpen = open;
+  celestial.open = open;
+  save();
 }
 // ❄️ Issue #25：傳送去 Winter Tundra（控制台 Teleport；雪原喺王國後面，同王國一樣高）
 function goToTundra() {
@@ -2149,7 +2181,7 @@ function respawnWild(rare = false, tag = null) {
   if (!tag) return spawnAll(); // 活動完咗：返返呢段白天嘅動物
   BIOMES.forEach((_, b) => {
     // Issue #17：每區 2 隻
-    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`, ...(b === TUNDRA ? tundraExtraSeeds(tag) : [])]) { // Issue #23：王國 5 隻；❄️ 雪原 3 隻
+    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`, ...(b === TUNDRA ? tundraExtraSeeds(tag) : []), ...(b === GODFALL || b === STARFALL ? [`${tag}-b${b}-3`] : [])]) { // Issue #23：王國 5 隻；❄️ 雪原 3 隻
       const r = seededPick(seed) < 0.3 ? 'Mythic' : 'Legendary';
       spawnAnimal(rescue, b, null, null, rare ? r : null, { seed });
     }
@@ -2651,6 +2683,12 @@ renderer.setAnimationLoop((timestamp) => {
   const kingdomReady = NEW_BIOME_ON && (isNewBiomeOpen() || kingdomDebug || state.bigButton); // 2026-11-03：NEW_BIOME_ON = false 就收埋
   kingdom.open = kingdomReady;
   tundra.open = kingdom.open && TUNDRA_ON; // ❄️ Issue #25：冰傳送門喺王國入面
+  celestial.open = !!state.newBiomesOpen; // ⚔️🌠 Issue #38：Admin Abuse 故事片完先開（或者控制面板 Unlocks）
+  if (celestial.open !== celestialShown) { // 未開：嗰兩區嘅野生動物（光柱好高）同障礙物收埋
+    celestialShown = celestial.open;
+    for (const h of hazards) if (h.biome === GODFALL || h.biome === STARFALL) h.group.visible = celestial.open;
+  }
+  for (const w of rescue.wild) if ((w.biome === GODFALL || w.biome === STARFALL) && w.group.visible !== celestial.open) w.group.visible = celestial.open;
   cutscenes.update(dt, { kingdomReady });
   beach.inside = whereIs(pos.x, pos.z) === 'Secret Beach' || (movie.active && beach.collab);
   if (!frozen) updateBeach(dt, time);
@@ -2792,6 +2830,8 @@ renderer.setAnimationLoop((timestamp) => {
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
     applyTundraLight(tundraLight, scene, sky.uniforms, hemi, sun); // ❄️ 雪原：冷冷嘅藍光
+    updateCelestialLight(camera.position.x, camera.position.z, dt); // ⚔️ Godfall 金光／🌠 Starfall 永遠夜晚（Issue #38）
+    applyCelestialLight(scene, sky.uniforms, hemi, sun, camera);
     updateHud(dayNight, location);
     updateSideBoxes(dt);
   }
@@ -2800,6 +2840,8 @@ renderer.setAnimationLoop((timestamp) => {
     updateDayNight(dayNight, 0);
     applyBeachSky(scene, sky.uniforms, hemi, sun);
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun);
+    updateCelestialLight(camera.position.x, camera.position.z, 1); // ⚔️🌠 Issue #38：片入面（例如 Admin Abuse 故事）都即刻跟住地方變
+    applyCelestialLight(scene, sky.uniforms, hemi, sun, camera);
   }
 
   // Issue #4：Boss 戰 Phase 1、2 有球棒（一出現就揀咗佢）
@@ -2936,6 +2978,7 @@ renderer.setAnimationLoop((timestamp) => {
   const quake = inMovie ? null : meteorShake(meteor) || reaper.shake() || tower.shake(); // ☄️ 隕石撞落地／🐉 Boss 爆地板：震下畫面
   if (quake) viewCam.position.add(quake);
   // ⚡ Issue #38：畫之前暫時收埋點都睇唔到嘅嘢（太遠／完全喺霧入面），畫完即刻擺返（src/areaCull.js）
+  if (import.meta.env.DEV && window.game?.photo) { const f = window.game.photo; viewCam.position.set(f[0], f[1], f[2]); viewCam.lookAt(f[3], f[4], f[5]); } // 📸 測試影相：game.photo = [x, y, z, 望 x, y, z]
   const mainCam = plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   const drawCam = quality.bloom ? renderPass.camera : mainCam;
   setAnimalViewer(drawCam); // ⚡ Issue #38：好遠嘅動物／寵物唔使郁手腳（animals.js、hub.js 下一格用）
@@ -3069,6 +3112,15 @@ if (import.meta.env.DEV) window.game.seasonCosmetics = seasonCosmetics;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
 if (import.meta.env.DEV) window.game.fusion = { ...fusion.debug, open: () => fusion.open(), go: () => { window.game.tundra.go(); setTimeout(() => { state.tundraTunnelOpen = true; tundraSecretSpot?.setOpen?.(true); placePlayer(FUSION_ALTAR.use.x + 3, KINGDOM_Y, FUSION_ALTAR.use.z, Math.PI / 2); }, 400); } }; // 🧬 測試：game.fusion.go()、.give()、.open()、.fuse()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
+// ⚔️🌠 Issue #38 測試：game.celestial.open()、.close()、.go('godfall'|'starfall'|'between')、.spawn('Aurelion')
+if (import.meta.env.DEV) window.game.celestial = {
+  open: () => openCelestial(true),
+  close: () => openCelestial(false),
+  go: (where = 'between') => { openCelestial(true); goToCelestial(where); },
+  spawn: (name, sizeMul = null) => { const a = findAnimal(name); if (!a) return 'no such pet'; const b = a.biome === 11 ? GODFALL : STARFALL; return spawnAnimal(rescue, b, a, null, null, sizeMul ? { sizeMul } : {}); },
+  get state() { return { open: celestial.open, saved: !!state.newBiomesOpen }; },
+  blockers: (x, z, r = 3) => ({ colliders: colliders.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), platforms: platforms.filter((p) => p.minX !== undefined && x > p.minX - r && x < p.maxX + r && z > p.minZ - r && z < p.maxZ + r).map((p) => ({ ...p })), walk: isWalkable(x, z, 0.4, 0) }), // 邊樣擋住（測試）
+};
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()
 if (import.meta.env.DEV) window.game.tundra = {
   go: () => { kingdomDebug = true; state.kingdomSeen = true; setTimeout(goToTundra, 50); },

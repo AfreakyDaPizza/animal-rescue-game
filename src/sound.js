@@ -929,6 +929,22 @@ const TRACKS = {
     parts: { A: { prog: [0, 3, 4, 0, 5, 1, 4, 0] }, B: { prog: [3, 4, 2, 5, 3, 1, 4, 4] }, C: { prog: [5, 3, 0, 4], mel: false, energy: 0.6 } },
     form: ['A', 'A', 'B', 'C', 'A', 'B'],
   },
+  // ⚔️ Biome 9 Godfall（Issue #38）：莊嚴、神聖、鐘聲 + 弦樂（D mixolydian，好光）
+  godfall: {
+    key: 62, scale: 'mixo', bpm: 78, feel: 'calm', seed: 211, reverb: 0.55,
+    lead: 'bell', lead2: 'harp', leadVol: 0.085, leadOct: 1, pad: 'strings', padVol: 0.026,
+    bass: 'upright', bassVol: 0.12, bassPat: pat('r.......f.......'), arp: 'harp', arpVol: 0.03, arpPat: arpPat('0.2.4.2.0.2.4.6.'), arpOct: 1, sparkle: 0.04,
+    parts: { A: { prog: [0, 4, 5, 3, 0, 6, 3, 4] }, B: { prog: [3, 4, 0, 5, 3, 6, 4, 4] }, C: { prog: [0, 3, 6, 4], mel: false, energy: 0.6 } },
+    form: ['A', 'A', 'B', 'C', 'A', 'B'],
+  },
+  // 🌠 Biome 10 Starfall（Issue #38）：夜空、夢幻、玻璃聲 + 閃閃（A dorian，慢）
+  starfall: {
+    key: 57, scale: 'dorian', bpm: 68, feel: 'slow', seed: 223, reverb: 0.6, wind: 0.008,
+    lead: 'celesta', lead2: 'harp', leadVol: 0.09, leadOct: 1, pad: 'glass', padVol: 0.032,
+    bass: 'sub', bassVol: 0.11, bassPat: pat('r...............'), bassLen: 12, arp: 'celesta', arpVol: 0.022, arpPat: arpPat('0.2.4.6.4.2.1.3.'), arpOct: 2, sparkle: 0.07,
+    parts: { A: { prog: [0, 3, 6, 4, 0, 3, 5, 4] }, B: { prog: [5, 3, 0, 4, 5, 6, 3, 4] }, C: { prog: [0, 6, 3, 4], mel: false, energy: 0.55 } },
+    form: ['A', 'B', 'A', 'C', 'B', 'A'],
+  },
   // 🔬 實驗室（同 Boss Arena 未打嗰陣）
   lab: {
     key: 57, scale: 'minor', bpm: 100, feel: 'lively', seed: 151, reverb: 0.3,

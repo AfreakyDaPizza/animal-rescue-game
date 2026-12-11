@@ -25,7 +25,7 @@ import { resetProgress } from './resetProgress.js';
 const fmt = short;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const $ = (id) => document.getElementById(id);
-const BIOME_EMOJI = ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️'];
+const BIOME_EMOJI = ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠'];
 const MUSIC_NAMES = {
   hub: '🏡 Hub Theme', night: '🌙 Night Lullaby', christmas: '🎄 Christmas Carols', boss: '⚔️ Boss Battle', tundra: '❄️ Frozen Bells',
   forest: '🌳 Forest Walk', ocean: '🌊 Ocean Breeze', birds: '🐦 Bird Song', arctic: '🧊 Arctic Glow', smugglers: '📦 Sneaky Smugglers',

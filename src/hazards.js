@@ -292,6 +292,129 @@ Object.assign(KINDS, {
   },
 });
 
+// ⚔️🌠 Issue #38：Godfall —— 由天射落嚟嘅聖光、地上爆光嘅金色符文陷阱、碌緊嘅金光環
+// Starfall —— 由天跌落嚟嘅星（同冰柱一樣先見個影）、地底彈出嚟嘅水晶刺、碌緊嘅彗星石
+function strike(g, h, t, phase, { ice, shadow, bits }, P = 3.6) {
+  const k = (t + phase) % P;
+  let y = 16;
+  h.armed = false;
+  if (k < 1.8) y = 16;
+  else if (k < 2.25) y = 16 - ((k - 1.8) / 0.45) ** 2 * 14.7;
+  else y = 1.3;
+  ice.position.y = y;
+  ice.visible = k < 3.0;
+  if (k >= 2.1 && k < 2.9) h.armed = true;
+  shadow.scale.setScalar(0.4 + Math.min(1, k / 2.2) * 0.8);
+  shadow.material.opacity = k < 2.9 ? 0.15 + Math.min(1, k / 2.2) * 0.35 : 0.1;
+  const burst = k >= 2.25 && k < 3.2 ? (k - 2.25) / 0.95 : -1;
+  for (const p of bits) {
+    p.b.visible = burst >= 0;
+    if (burst >= 0) p.b.position.set(Math.cos(p.a) * burst * 1.6 * p.s, 0.2 + Math.sin(burst * Math.PI) * 0.8 * p.s, Math.sin(p.a) * burst * 1.6 * p.s);
+  }
+  h.warn.material.color.setHex(k > 1.2 && k < 2.9 ? 0xffea00 : 0xff1744);
+}
+function strikeParts(g, head, shadowColor, bitMat) {
+  const shadow = mesh(g, new THREE.CircleGeometry(1.1, 20), new THREE.MeshBasicMaterial({ color: shadowColor, transparent: true, opacity: 0.3, depthWrite: false }), 0, 0.07, 0);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.castShadow = false;
+  const ice = new THREE.Group();
+  g.add(ice);
+  head(ice);
+  const bits = Array.from({ length: 7 }, (_, i) => {
+    const b = mesh(g, new THREE.OctahedronGeometry(0.18 + (i % 3) * 0.06, 0), bitMat, 0, 0, 0);
+    b.castShadow = false;
+    return { b, a: (i / 7) * Math.PI * 2, s: 0.8 + (i % 4) * 0.3 };
+  });
+  return { ice, shadow, bits };
+}
+function popSpikes(g, h, t, phase, grp, P = 3.0) {
+  const k = (t + phase) % P;
+  const up = k < 1.6 ? 0 : k < 1.75 ? (k - 1.6) / 0.15 : k < 2.7 ? 1 : Math.max(0, 1 - (k - 2.7) / 0.3);
+  grp.position.y = -1.6 + up * 1.6 + (k > 1.1 && k < 1.6 ? Math.sin(t * 60) * 0.05 : 0);
+  grp.visible = up > 0.02 || k > 1.1;
+  h.armed = up > 0.5;
+  h.warn.material.color.setHex(k > 1.1 && k < 2.7 ? 0xffea00 : 0xff1744);
+  return k;
+}
+const holyMat = () => mat(0xfff4c8, { emissive: 0xffd166, emissiveIntensity: 1.6, transparent: true, opacity: 0.85 });
+const starMat = () => mat(0xe6f7ff, { emissive: 0x7fe9ff, emissiveIntensity: 1.8, flatShading: true });
+Object.assign(KINDS, {
+  holyBeam: {
+    title: '☀️ A beam of holy light zapped you!', hx: 0.9, hz: 0.9, still: true,
+    build(g) {
+      const m = holyMat();
+      const parts = strikeParts(g, (ice) => {
+        mesh(ice, new THREE.CylinderGeometry(0.7, 0.9, 3.2, 12, 1, true), m, 0, 0.3, 0).castShadow = false;
+        mesh(ice, new THREE.OctahedronGeometry(0.55, 0), mat(0xffffff, { emissive: 0xfff2b0, emissiveIntensity: 2.5 }), 0, -1.3, 0);
+      }, 0x7a5a00, m);
+      const phase = Math.random() * 3.6;
+      return (dt, h, t) => strike(g, h, t, phase, parts);
+    },
+  },
+  runeTrap: {
+    title: '✨ A golden rune trap flashed under you!', hx: 1.5, hz: 1.5, still: true,
+    build(g) {
+      const ring = mesh(g, new THREE.RingGeometry(1.1, 1.5, 6), mat(0xffd166, { emissive: 0xffc107, emissiveIntensity: 1.4, side: THREE.DoubleSide }), 0, 0.08, 0);
+      ring.rotation.x = -Math.PI / 2;
+      ring.castShadow = false;
+      const grp = new THREE.Group();
+      g.add(grp);
+      const m = holyMat();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        mesh(grp, new THREE.ConeGeometry(0.18, 1.4, 4), m, Math.cos(a) * 0.9, 0.7, Math.sin(a) * 0.9);
+      }
+      mesh(grp, new THREE.ConeGeometry(0.3, 2, 4), m, 0, 1, 0);
+      const phase = Math.random() * 3;
+      return (dt, h, t) => {
+        popSpikes(g, h, t, phase, grp);
+        ring.rotation.z = t * 1.5;
+      };
+    },
+  },
+  haloWheel: {
+    title: '😇 A rolling golden halo hit you!', hx: 0.5, hz: 1.4,
+    build(g) {
+      const w = mesh(g, new THREE.TorusGeometry(1.1, 0.22, 8, 28), mat(0xffcf4d, { emissive: 0xffb300, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.3 }), 0, 1.15, 0);
+      w.rotation.y = Math.PI / 2;
+      return (dt, h) => (w.rotation.x -= (h.dir * h.speed * dt) / 1.1);
+    },
+  },
+  fallingStar: {
+    title: '🌠 A falling star crashed on you!', hx: 0.9, hz: 0.9, still: true,
+    build(g) {
+      const m = starMat();
+      const parts = strikeParts(g, (ice) => {
+        mesh(ice, new THREE.IcosahedronGeometry(0.7, 0), m, 0, 0, 0);
+        const tail = mesh(ice, new THREE.ConeGeometry(0.6, 3.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 2, 0);
+        tail.castShadow = false;
+      }, 0x10164a, m);
+      const phase = Math.random() * 3.6;
+      return (dt, h, t) => strike(g, h, t, phase, parts);
+    },
+  },
+  crystalSpikes: {
+    title: '💎 Star crystals shot up under you!', hx: 1.5, hz: 0.9, still: true,
+    build(g) {
+      mesh(g, new THREE.BoxGeometry(3.2, 0.12, 2), mat(0x1d2150, { roughness: 0.6 }), 0, 0.06, 0);
+      const grp = new THREE.Group();
+      g.add(grp);
+      const ms = [starMat(), mat(0xd1b3ff, { emissive: 0x7c4dff, emissiveIntensity: 1.6, flatShading: true })];
+      for (let i = 0; i < 9; i++) mesh(grp, new THREE.ConeGeometry(0.2 + (i % 3) * 0.05, 1.1 + (i % 2) * 0.5, 6), ms[i % 2], -1.2 + (i % 5) * 0.6, 0.55, i < 5 ? -0.45 : 0.45);
+      const phase = Math.random() * 3;
+      return (dt, h, t) => popSpikes(g, h, t, phase, grp);
+    },
+  },
+  comet: {
+    title: '☄️ A rolling comet rock hit you!', hx: 1.0, hz: 1.0,
+    build(g) {
+      const ball = mesh(g, new THREE.DodecahedronGeometry(1.0, 0), mat(0x2c3170, { flatShading: true, emissive: 0x3949ab, emissiveIntensity: 0.4 }), 0, 1.0, 0);
+      for (let i = 0; i < 5; i++) mesh(ball, new THREE.BoxGeometry(0.6, 0.06, 0.06), mat(0x9fe6ff, { emissive: 0x7fe9ff, emissiveIntensity: 2 }), Math.cos(i * 1.3) * 0.8, Math.sin(i * 2.1) * 0.5, Math.sin(i * 1.3) * 0.6).rotation.z = i;
+      return (dt, h) => (ball.rotation.z -= (h.dir * h.speed * dt) / 1.0);
+    },
+  },
+});
+
 const BIOME_KINDS = [
   ['log', 'smoke'],
   ['trash', 'oil'],
@@ -301,11 +424,19 @@ const BIOME_KINDS = [
   ['boulder', 'minecart', 'dust'],
   ['fire', 'essence'],
   ['icicle', 'snowball', 'spikes', 'blizzard'], // ❄️ Biome 8
+  ['holyBeam', 'haloWheel', 'runeTrap'], // ⚔️ Biome 9 Godfall（Issue #38）
+  ['fallingStar', 'comet', 'crystalSpikes'], // 🌠 Biome 10 Starfall（Issue #38）
 ];
 
 // 每個障礙物點樣郁：axis 'x'（打橫來回）或者 'z'（打直）；oneWay = 去到尾就由頭再嚟（滾石碌落山）
 function placement(biome, i, count, rect) {
-  const limit = biome === 7 ? 44 : (rect.maxX - rect.minX) / 2 - 1.5; // ❄️ 雪原：兩邊有雪坡，障礙物喺中間
+  const limit = biome === 7 ? 44 : biome >= 8 ? 48 : (rect.maxX - rect.minX) / 2 - 1.5; // ❄️ 雪原：兩邊有雪坡，障礙物喺中間
+  const cx = (rect.minX + rect.maxX) / 2; // ⚔️🌠 Godfall／Starfall 唔喺 x = 0
+  if (biome >= 8) { // ⚔️🌠 閘口後面留 12 米、Boss 前面留 20 米
+    const span = rect.maxZ - rect.minZ - 34;
+    const z = biome === 8 ? rect.maxZ - 12 - (span * (i + 0.5)) / count : rect.minZ + 12 + (span * (i + 0.5)) / count;
+    return { axis: 'x', fixed: z, min: cx - limit, max: cx + limit };
+  }
   if (biome !== 5) {
     // 平均分佈喺生態區入面（入口同最頂留返位），打橫來回
     const z = rect.maxZ - 8 - ((rect.maxZ - rect.minZ - 14) * (i + 0.5)) / count;

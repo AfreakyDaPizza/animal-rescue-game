@@ -7,10 +7,11 @@ import { buildIceMammothRig } from './tundraBoss.js'; // ❄️ Issue #25
 import { buildYetiRig } from './yetiModels.js'; // 🦍 Issue #38：打贏 Mammoth 之後 Yeti 做雪原 Boss
 import { state } from './state.js';
 import { setBossSkinAll } from './cowboyBossSkin.js';
-import { TUNDRA, mapBiomeOf } from './data/biomeList.js';
+import { TUNDRA, GODFALL, STARFALL, GODFALL_GATE, STARFALL_GATE, CROSSROADS, inRectXZ, mapBiomeOf, petBiomeOf } from './data/biomeList.js';
+import { buildFallenArchonRig, buildMeteorColossusRig } from './celestialBosses.js'; // ⚔️🌠 Issue #38
 import { boost } from './events.js';
 import { lumberjackV2, captainOilV2, hunterV2, oilDrillerV2, smugglerKingV2, megaDiggerV2, guardianV2 } from './bossModels.js';
-import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt } from './world.js';
+import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial } from './world.js';
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
@@ -27,9 +28,9 @@ const oilDriller = oilDrillerV2;
 const smugglerKing = smugglerKingV2;
 const megaDigger = megaDiggerV2;
 
-const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, guardianV2, buildIceMammothRig]; // 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth
+const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, guardianV2, buildIceMammothRig, buildFallenArchonRig, buildMeteorColossusRig]; // 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth、9：⚔️ Fallen Archon、10：🌠 Meteor Colossus
 // 每個 Boss 嘅主題色（光環同碎片）
-const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f, 0x4fc3f7];
+const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f, 0x4fc3f7, 0xffd166, 0x7fe9ff];
 
 // 開場動畫用：攞一個 Boss 公仔
 export const buildBossRig = (i) => BUILDERS[i]();
@@ -113,10 +114,13 @@ export function createBosses(scene) {
     }
     const home = biome === 6 ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 42) // Biome 7：守喺皇宮前面（天空王國嘅高度）
       : biome === TUNDRA ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 18) // ❄️ 雪原：守喺最尾（同王國一樣高）
+      : biome === GODFALL ? new THREE.Vector3(GODFALL_GATE.x, 0, rect.minZ + 22) // ⚔️ Issue #38：光之王座前面（閘喺南邊）
+      : biome === STARFALL ? new THREE.Vector3(STARFALL_GATE.x, 0, rect.maxZ - 22) // 🌠 Issue #38：月牙石拱前面（閘喺北邊）
       : new THREE.Vector3(0, 0, biome === 5 ? rect.maxZ - 8 : rect.minZ + 4);
     group.position.copy(home);
     if (biome === 6) group.scale.setScalar(3); // 小朋友：最後個生態區嘅 Boss 要大隻啲（Enchanted Royal Guardian，大約 10 米高）
     if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth／🦍 Yeti：大約 11–12 米高（rig 本身已經好大隻）
+    if (biome === GODFALL || biome === STARFALL) group.scale.setScalar(2.6); // ⚔️🌠 好大隻（大約 12–13 米高）
     scene.add(group);
     return { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
   });
@@ -160,7 +164,12 @@ export function updateBosses(bosses, dt, time, player) {
   for (const b of bosses) {
     if (b.biome === TUNDRA && !!state.yetiFreed !== !!b.rig.yeti) swapTundraRig(b); // 🦍 Issue #38
     const pos = b.group.position;
-    const inBiome = player.z <= b.rect.maxZ && player.z >= b.rect.minZ;
+    const celestialBoss = b.biome === GODFALL || b.biome === STARFALL; // ⚔️🌠 Issue #38：生態區唔喺通道（Hub 西面）
+    if (celestialBoss) {
+      b.group.visible = celestial.open; // 未解鎖：收埋（Hub 唔好望到佢個頭）
+      if (!celestial.open) continue;
+    }
+    const inBiome = celestialBoss ? inRectXZ(b.rect, player.x, player.z) : player.z <= b.rect.maxZ && player.z >= b.rect.minZ;
     const dist = Math.hypot(player.x - pos.x, player.z - pos.z);
     b.grace = Math.max(0, b.grace - dt);
     // 光環同碎片動畫：追緊你就變紅、變大、轉快啲
@@ -194,7 +203,8 @@ export function updateBosses(bosses, dt, time, player) {
     }
 
     // 只追借咗佢動物嘅玩家；走出佢個生態區都照追（小朋友 2026-10-11），追到 Hub 門口為止
-    const carryingMine = player.carryingBiome != null && mapBiomeOf(player.carryingBiome) === b.biome; // ❄️ 雪原寵物係 biome 10
+    // ⚔️🌠 Godfall／Starfall Boss：淨係睇寵物號碼 11／12（寵物號碼 9 係 🤠 Tame／🎃 Halloween，唔關 Starfall 事）
+    const carryingMine = player.carryingBiome != null && (celestialBoss ? player.carryingBiome === petBiomeOf(b.biome) : mapBiomeOf(player.carryingBiome) === b.biome); // ❄️ 雪原寵物係 biome 10
     // ❄️ 雪原 Boss：同其他 Boss 一樣，追你穿過王國、閘門、條橋，一路追到 Hub 門口（小朋友 2026-11-29）
     const wantsToChase = b.grace <= 0 && carryingMine && (inBiome || b.mode === 'chase');
     if (wantsToChase) b.mode = 'chase';
@@ -223,6 +233,13 @@ export function updateBosses(bosses, dt, time, player) {
       // 留喺生態區通道入面：可以向 Hub 方向追出去，但唔可以入 Hub（Hub 係安全區）
       // Biome 7（天空王國）：王國入面可以行闊啲；追你嘅時候都會經閘門、條橋追出去（小朋友：佢唔好卡喺牆）
       // ❄️ 雪原 Boss：雪原 → 王國 → 閘門個窿 → 條橋 → 山 → 通道（同王國 Boss 一樣行法）
+      if (celestialBoss) { // ⚔️🌠 生態區 → 閘口 → 🌗 大道 → 追到 Hub 西閘為止（Hub 係安全區）
+        clampCelestial(b, pos);
+        if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
+        animateRig(b, dt, time, moving);
+        if (b.mode === 'chase' && dist < CATCH_DISTANCE * b.group.scale.x && (player.feetY ?? 0) - b.group.position.y < 1.5 && !caught) caught = b;
+        continue;
+      }
       const sky = b.biome === 6 || b.biome === TUNDRA;
       const inKingdom = sky && pos.z < KINGDOM_RECT.maxZ - 1;
       const inSnow = b.biome === TUNDRA && pos.z < b.rect.maxZ;
@@ -242,6 +259,26 @@ export function updateBosses(bosses, dt, time, player) {
     if (b.mode === 'chase' && dist < CATCH_DISTANCE * b.group.scale.x && (player.feetY ?? 0) - b.group.position.y < 1.5 && !caught) caught = b;
   }
   return caught;
+}
+
+// ⚔️🌠 Godfall／Starfall Boss 可以行嘅範圍：自己個生態區、閘口、大道（唔入 Hub）
+function clampCelestial(b, pos) {
+  const R = b.rect;
+  const god = b.biome === GODFALL;
+  const gate = god ? GODFALL_GATE : STARFALL_GATE;
+  const Q = CROSSROADS;
+  const inOwn = god ? pos.z < R.maxZ - 1.5 : pos.z > R.minZ + 1.5;
+  if (inOwn) {
+    pos.x = THREE.MathUtils.clamp(pos.x, R.minX + 3, R.maxX - 3);
+    pos.z = THREE.MathUtils.clamp(pos.z, R.minZ + 3, R.maxZ - 3);
+    // 近閘口嗰條牆：淨係可以經閘口出去
+    if (god ? pos.z > R.maxZ - 8 : pos.z < R.minZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, gate.x - (gate.halfW - 1.5), gate.x + (gate.halfW - 1.5));
+  } else {
+    pos.x = THREE.MathUtils.clamp(pos.x, Q.minX + 3, Q.maxX - 2);
+    pos.z = THREE.MathUtils.clamp(pos.z, Q.minZ - 2, Q.maxZ + 2);
+    if (pos.z < Q.minZ + 1.5 || pos.z > Q.maxZ - 1.5) pos.x = THREE.MathUtils.clamp(pos.x, gate.x - (gate.halfW - 1.5), gate.x + (gate.halfW - 1.5));
+  }
+  pos.y = 0;
 }
 
 export function stunBoss(boss, seconds) {

@@ -23,8 +23,8 @@ import { plotSkinSwatch } from './plotSkins.js';
 
 const fmt = short;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const BIOME_EMOJI = ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️'];
-const BIOME_COLOR = ['#8bc34a', '#29b6f6', '#66bb6a', '#80deea', '#ffa726', '#bcaaa4', '#b39ddb', '#90caf9'];
+const BIOME_EMOJI = ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠']; // ⚔️🌠 Issue #38
+const BIOME_COLOR = ['#8bc34a', '#29b6f6', '#66bb6a', '#80deea', '#ffa726', '#bcaaa4', '#b39ddb', '#90caf9', '#ffd54f', '#7986cb'];
 const STATUS_COLOR = {
   'Critically Endangered': '#ff5252', Endangered: '#ff9100', Vulnerable: '#ffd740',
   'Near Threatened': '#b2ff59', 'Least Concern': '#69f0ae',

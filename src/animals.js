@@ -5,9 +5,9 @@ import { short } from './format.js';
 import { addFireAura } from './fireAura.js';
 import { animalsInBiome, formatKg, kgScale, findAnimal, addMutation, itemMoney } from './data/animals.js';
 import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Cosmic Weather
-import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, COSMIC_WEATHER_CHANCE, STARFALL_WILD_CHANCE } from './data/balance.js';
+import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, CELESTIAL_WILD_COUNT, COSMIC_WEATHER_CHANCE, STARFALL_WILD_CHANCE } from './data/balance.js';
 import { RUNE_WILD_CHANCE } from './data/runeForge.js'; // 🔮 Issue #38 Rune Sky
-import { TUNDRA, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
+import { TUNDRA, GODFALL, STARFALL, CELESTIAL_X, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
 import { buildAnimalModel } from './animalModels.js';
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
@@ -43,7 +43,7 @@ export function createRescue(scene, camera) {
 // seed：呢隻動物嘅「身份」（例如「第 123 段白天 · Biome 2」）；救咗嘅就唔再出
 export function spawnAnimal(rescue, biome, animal = null, kg = null, rarity = null, { seed = null, sizeMul = null, extra = false } = {}) {
   // 每個生態區 2 隻（Issue #17 小朋友：「two per biome instead of one」）；Biome 7 魔法王國可以同時有 3 隻（小朋友：最少 2 隻）
-  const MAX = biome === 6 ? KINGDOM_WILD_COUNT : biome === TUNDRA ? TUNDRA_WILD_COUNT : 2; // Issue #23：王國同時 5 隻；❄️ 雪原 3 隻
+  const MAX = biome === 6 ? KINGDOM_WILD_COUNT : biome === TUNDRA ? TUNDRA_WILD_COUNT : biome === GODFALL || biome === STARFALL ? CELESTIAL_WILD_COUNT : 2; // Issue #23：王國同時 5 隻；❄️ 雪原 3 隻
   // 📢 extra（Admin Abuse 出嘅，Issue #31）：唔計入上限、亦唔會俾其他動物擠走
   const same = extra ? [] : rescue.wild.filter((w) => w.biome === biome && !w.extra);
   const drop = same.slice(0, Math.max(0, same.length - (MAX - 1))); // 太多就拎走最舊嗰啲
@@ -136,6 +136,9 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   let bestGap = -1;
   for (let t = 0; t < 6; t++) {
     const p = new THREE.Vector3((Math.random() * 2 - 1) * (biome === 6 ? Math.min(half, KINGDOM_PET_HALF_X) : biome === TUNDRA ? 40 : half), biome === 6 || biome === TUNDRA ? KINGDOM_Y : 0, rect.minZ + (biome === 6 ? 70 : biome === TUNDRA ? 42 : 16) + Math.random() * (biome === 6 ? 80 : biome === TUNDRA ? 95 : 26)); // 離 Boss 遠啲（佢喺 minZ + 4／王國 minZ + 42／雪原 minZ + 16）
+    if (biome === GODFALL || biome === STARFALL) { // ⚔️🌠 Issue #38：中間大道兩邊、Boss 前面嗰大半個生態區（Godfall 閘喺 maxZ，Starfall 閘喺 minZ）
+      p.set(CELESTIAL_X + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 34), 0, biome === GODFALL ? rect.minZ + 40 + Math.random() * 110 : rect.maxZ - 40 - Math.random() * 110);
+    }
     const gap = Math.min(99, ...others.map((o) => Math.hypot(o.x - p.x, o.z - p.z)));
     if (gap > bestGap) [home, bestGap] = [p, gap];
     if (gap > 12) break;
@@ -155,7 +158,8 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
 
   // ❄️ reach：好大隻嘅（例如 Glaciernorath）遠啲都借得（大約佢一半高）
   const cosmicRoll = Math.random() * 100; // 📢 Cosmic Weather（固定隨機：同一個 seed 同一個結果）
-  const entry = { seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, target: home.clone(), wait: Math.random() * 3 };
+  const entry = { seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, cx: (rect.minX + rect.maxX) / 2, // ⚔️🌠 cx：生態區中線（Godfall／Starfall 唔喺 x = 0）
+     target: home.clone(), wait: Math.random() * 3 };
   rescue.wild.push(entry);
   if (aaWeather.cosmic && cosmicRoll < COSMIC_WEATHER_CHANCE) {
     entry.mutation = addMutation(entry, 'cosmic');
@@ -297,7 +301,7 @@ export function updateRescue(rescue, dt, time, walking = false) {
         // 行到喇，休息一陣再揀過另一個位
         w.wait = 1.5 + Math.random() * 3;
         if (w.onSummit) w.target.set(SUMMIT.x + (Math.random() * 2 - 1) * SUMMIT.halfX, SUMMIT.top, SUMMIT.z + (Math.random() * 2 - 1) * SUMMIT.halfZ);
-        else w.target.set(THREE.MathUtils.clamp(w.home.x + (Math.random() - 0.5) * 2 * w.wander, -w.limitX, w.limitX), w.home.y, w.home.z + (Math.random() - 0.5) * 2 * w.wander);
+        else w.target.set(THREE.MathUtils.clamp(w.home.x + (Math.random() - 0.5) * 2 * w.wander, (w.cx || 0) - w.limitX, (w.cx || 0) + w.limitX), w.home.y, w.home.z + (Math.random() - 0.5) * 2 * w.wander);
       } else {
         w.group.position.x += (dx / d) * dt * 1.3;
         w.group.position.z += (dz / d) * dt * 1.3;
