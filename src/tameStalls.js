@@ -489,7 +489,8 @@ export const specialOwned = (id) => {
   // 🐉 Luminous God Dragon：小朋友 2026-11-07 話買幾多隻都得（每隻都係「最好嗰隻其他寵物」×1.2，唔會越疊越多）
   if (id === 'tamerRanger') return !!state.ownedRanger?.includes('tamer');
   if (id === 'cowboyBossSkin') return !!state.cowboyBossSkin;
-  return false; // Shard／Leash 可以買好多
+  if (id === 'leash') return (state.gears || []).some((g) => g.type === 'leash'); // 🪢 Issue #38：「LEASH ASWELL CANNOT STACK」→ 最多 1 條
+  return false; // Shard 可以買好多
 };
 // 買得未（未有嘅嘢，例如另一個幫手未加嘅皮膚／寵物，就未賣住）
 const specialReady = (id) => {

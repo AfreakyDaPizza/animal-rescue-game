@@ -23,13 +23,14 @@ import { INDEX_SKINS } from './plotSkinsIndex.js'; // 📖 Index 獎勵皮膚
 import { PLOT_SKIN_REWARDS, rewardUnlocked, rewardHint, rewardProgress, rewardList } from './data/plotSkinRewards.js';
 import { SEASON_SHOP } from './data/seasonPass.js';
 import { GUNNER_PLOT_SKINS, GUNNER_PLOT_INFO } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 🔫 Gunner 嘅店：🪧 Bounty、🔋 Core、🦶 Yeti
+import { RUNE_PLOT_SKINS, RUNE_PLOT_INFO } from './runeCosmetics.js'; // 🔮 Issue #38 Ice Forge：🪨 Runestone、⚒️ Ice Forge、🌳 Rune Grove（Rune Giant 打）
 
 // 🌌 Aurora（❄️ Seasonal Shop 買，state.auroraPlot）：唔係自己一套圍欄，係 seasonCosmetics.js 喺升級樣上面鋪冰 + 北極光
 // 小朋友 2026-11-30：「one place to switch」→ 都喺呢個 chooser 著／除（hub.js applyPlotSkin → hub.plot.setAurora）
 const AURORA = { id: 'aurora', emoji: '🌌', name: 'Aurora', season: true, text: 'A polished ice floor with glowing northern lights dancing over your Safety Zoo!' };
 const auroraShop = () => SEASON_SHOP.find((x) => x.key === 'auroraPlot');
 
-const SKINS = { ...WINTER_SKINS, ...INDEX_SKINS, ...GUNNER_PLOT_SKINS };
+const SKINS = { ...WINTER_SKINS, ...INDEX_SKINS, ...GUNNER_PLOT_SKINS, ...RUNE_PLOT_SKINS };
 
 function buildFloor(id) {
   const def = SKINS[id];
@@ -69,7 +70,7 @@ export const plotSkinSwatch = (id) => (SKINS[id] ? { url: floorPreview(id), ring
 
 
 // ======================== hub.js 用 ========================
-export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || PLOT_SKIN_REWARDS.find((r) => r.id === id) || GUNNER_PLOT_INFO.find((r) => r.id === id) || (id === 'aurora' ? AURORA : null);
+export const plotSkinInfo = (id) => PLOT_SKIN_SHOP.find((s) => s.id === id) || PLOT_SKIN_REWARDS.find((r) => r.id === id) || GUNNER_PLOT_INFO.find((r) => r.id === id) || RUNE_PLOT_INFO.find((r) => r.id === id) || (id === 'aurora' ? AURORA : null);
 const owned = () => (Array.isArray(state.plotSkinsOwned) ? state.plotSkinsOwned : []);
 const rewardOf = (id) => PLOT_SKIN_REWARDS.find((r) => r.id === id) || null;
 // 有咗未：商店買咗，或者 📖 Index 完成咗（即時計，唔使領；舊存檔完成咗都自動有）
@@ -177,12 +178,12 @@ let previewId = null; // 揀緊睇緊邊款（null = 升級樣）
 export const shownPlotSkin = () => (plotSkinView.active ? previewId : equippedPlotSkin());
 
 // 揀單：第一個 = 升級樣（null），之後商店 7 款，再之後 📖 Index 獎勵
-export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), 'aurora', ...GUNNER_PLOT_INFO.map((r) => r.id), ...PLOT_SKIN_REWARDS.map((r) => r.id)];
+export const catalog = () => [null, ...PLOT_SKIN_SHOP.map((s) => s.id), 'aurora', ...GUNNER_PLOT_INFO.map((r) => r.id), ...RUNE_PLOT_INFO.map((r) => r.id), ...PLOT_SKIN_REWARDS.map((r) => r.id)];
 
 // 🗂️ Issue #38 第 10 點（小朋友：「MAKE THE PLOT SKIN UI HAVE SORTS LIKE CHRISTMAS, BIOME ETC」）
 // 分類全部跟資料計（唔使手寫）：data/plotSkins.js 嘅 winter／currency，data/plotSkinRewards.js 嘅 unlock
 // 「升級樣」（null）永遠喺最前，所有分類都有（隨時除返皮膚）
-const isShop = (id) => !!PLOT_SKIN_SHOP.find((s) => s.id === id) || id === 'aurora' || !!GUNNER_PLOT_INFO.find((r) => r.id === id);
+const isShop = (id) => !!PLOT_SKIN_SHOP.find((s) => s.id === id) || id === 'aurora' || !!GUNNER_PLOT_INFO.find((r) => r.id === id) || !!RUNE_PLOT_INFO.find((r) => r.id === id);
 const CATS = [
   { id: 'all', emoji: '🌈', name: 'All', has: () => true },
   { id: 'mine', emoji: '✔', name: 'Mine', has: (id) => ownedOrFree(id) },
@@ -318,6 +319,7 @@ function chooserHtml() {
     text = info.text;
     if (info.winter) tags += '<span class="ps-tag">🎄 Winter skin</span>';
     if (info.gunner) tags += '<span class="ps-tag" style="background:#ffe082;color:#5d4037">🔫 Gunner\'s Shop</span>'; // 💥 Issue #38
+    if (info.rune) tags += '<span class="ps-tag" style="background:#c5cae9;color:#1a237e">🔮 Rune Giant</span>'; // 🔮 Issue #38 Ice Forge
     if (rewardOf(id)) tags += '<span class="ps-tag" style="background:#ffe082;color:#5d4037">📖 Index reward</span>';
   }
   const have = ownedOrFree(id);
@@ -331,6 +333,9 @@ function chooserHtml() {
   } else if (info.gunner) { // 💥 Issue #38：喺 Krampus' Dimension 🔫 Gunner 嘅店買
     btn = '<button class="grey" disabled>🔒 🔫 Gunner\'s Shop</button>';
     hint = "<div class=\"ps-hint\">Buy it from 🔫 Gunner in 😈 Krampus' Dimension - then equip it right here!</div>";
+  } else if (info.rune) { // 🔮 Issue #38：❄️ Ice Forge 入面搵 🗿 Rune Giant 用符文打
+    btn = '<button class="grey" disabled>🔒 🗿 Rune Giant (Ice Forge)</button>';
+    hint = '<div class="ps-hint">Forge it with 🔮 runes at the 🗿 Rune Giant inside the ❄️ Ice Forge - then equip it right here!</div>';
   } else if (rewardOf(id)) {
     const [got, total] = rewardProgress(rewardOf(id));
     btn = `<button class="grey" disabled>🔒 ${rewardHint(rewardOf(id))}</button>`;

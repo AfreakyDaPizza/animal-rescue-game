@@ -262,6 +262,7 @@ const BOSS_SKINS = [
   { id: 'santa', emoji: '🎅', name: 'Santa Boss Skin', key: 'santaBossSkin' }, // 🎄 Issue #25：聖誕月曆 12/24
   { id: 'tundra', emoji: '🦴', name: 'Tundra Boss Skin', key: 'tundraBossSkin' }, // ❄️ Issue #25 Seasonal Shop 500 🌸
   { id: 'bounty', emoji: '🤠', name: 'Bounty Boss Skin', key: 'bountyBossSkin' }, // 💥 Issue #38 Gunner 嘅店（Krampus' Dimension）
+  { id: 'rune', emoji: '🗿', name: 'Rune Boss Skin', key: 'runeBossSkin' }, // 🔮 Issue #38 Ice Forge 🗿 Rune Giant
 ];
 const skinTag = (s) => (s.meteor ? '☄️ Meteoric Shop' : s.tower ? '🧙 Witch Tower' : s.tame ? "⭐ Special's Stall" : s.winter || s.season ? s.where || '🎄 Winter Event' : s.cost ? `🎟️ ${s.cost}` : 'Free');
 const baseSkin = (kind) => (kind === 'ranger' ? 'ranger' : 'none');
@@ -468,6 +469,17 @@ function krampusDimHtml() {
   "The portal is next to the Mini Game portal (south side of the Hub). Enter / Skip work even when it's locked.");
 }
 
+// 🔮 Ice Forge：Rune 階段（Issue #38，src/runeForge.js）
+function runeHtml() {
+  const r = adminExtras.rune;
+  if (!r) return '';
+  const st = r.status();
+  const sky = st.sky.active ? `ON (${Math.ceil(st.sky.left / 60)} min left)` : `next at ${new Date(st.sky.nextAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  return section('🔮 Ice Forge: Runes', `<p class="ap-status">Ice Forge: <b>${st.open ? (st.early ? 'OPEN EARLY' : 'OPEN') : 'LOCKED'}</b> · 🌌 Rune Sky: <b>${sky}</b> · 🪵 ${st.runes.wood} 🟠 ${st.runes.copper} ⚙️ ${st.runes.iron} 🧱 ${st.runes.clay} 🧊 ${st.runes.icy} · 🗿 <b>${st.golems}</b>/50 golems</p>
+    ${btns(`<button data-admin="rune" data-v="sky" class="sell">🌌 Start the Rune Sky now</button><button data-admin="rune" data-v="skyStop" class="grey">⏹️ Stop it</button><button data-admin="rune" data-v="runes">🔮 +100 of every rune</button><button data-admin="rune" data-v="drop">✨ Drop 12 runes around me</button><button data-admin="rune" data-v="golem">🗿 Give a random golem</button><button data-admin="rune" data-v="allGolems">🗿 Unlock all 50 golems</button><button data-admin="rune" data-v="sacGears">🏏 Give the Sacrifice Anvil gears</button><button data-admin="rune" data-v="early">${st.early ? '🔒 Lock the Ice Forge again' : '🔓 Open the Ice Forge early'}</button><button data-admin="rune" data-v="go">❄️ Go inside the Ice Forge</button>`)}`,
+  'The Rune Sky comes every hour at :50 for 5 minutes once the Ice Forge is open.');
+}
+
 // 📢 Admin Abuse（Issue #31，src/adminAbuse.js）
 function aaHtml() {
   const a = adminExtras.aa;
@@ -487,6 +499,7 @@ function eventsHtml() {
     ${seasonHtml()}
     ${bunkerHtml()}
     ${krampusDimHtml()}
+    ${runeHtml()}
     ${section('🐉 Halloween bosses and trains', btns('<button data-admin="reaper">🐉 Wake the Pumpkin Reaper Dragon</button><button data-admin="train">🚂 Phantom Express now</button>'), 'The dragon wakes in 5 seconds at the Abandoned Manor door.')}
     ${cutscenesHtml()}`;
 }
@@ -744,6 +757,12 @@ $('panel-body').addEventListener('click', (e) => {
       if (d.v === 'early') toast(adminExtras.krampusDim?.early() ? "😈 Krampus' Dimension portal unlocked!" : "🔒 Krampus' Dimension portal locked again");
       if (d.v === 'reset') toast("🔄 Krampus' Dimension progress reset");
       break;
+    case 'rune': { // 🔮 Issue #38 Ice Forge
+      const g = adminExtras.rune?.admin(d.v);
+      if (d.v === 'go') return;
+      toast({ sky: '🌌 The Rune Sky is here!', skyStop: '⏹️ Rune Sky stopped', runes: '🔮 +100 of every rune', drop: '✨ Runes are falling around you!', allGolems: '🗿 All 50 golems unlocked', sacGears: '🏏🧤 Frost Slap Bat, Rune Bonk Bat and Frost Fling Glove are in your 🎒', early: state.iceForgeEarly ? '🔓 The Ice Forge is open!' : '🔒 The Ice Forge is locked again' }[d.v] || (g ? `🗿 You got the ${g.name}!` : ''));
+      break;
+    }
     case 'aa': // 📢 Issue #31
       adminExtras.aa?.admin(d.v);
       if (d.v === 'start' || d.v === 'boss') return;

@@ -57,6 +57,10 @@ const DEFAULTS = {
   crazyReadyAt: 0, // 🤪 秘密沙灘個瘋狂寵物掣幾時再撳得（毫秒）
   gymEarly: false, // 🔐 秘密控制台：提早開 Gym
   iceForgeEarly: false, // ❄️ Issue #38：提早開 Ice Forge（src/iceForge.js；正常 2026-12-13 星期日先開）
+  runes: null, // 🔮 Issue #38 Ice Forge Rune 階段：{ wood, copper, iron, clay, icy }（🌌 Rune Sky 跌落嚟執，src/runeSky.js）
+  golems: null, // 🗿 Mini Rune Golems：{ owned: { id: 數目 }, equipped: [id…], forged }（src/runeGolems.js，最多 GOLEM_EQUIP_MAX 隻跟住你）
+  runeForge: null, // 🔨 Rune Giant：{ crafted: [recipe id…]（once 嘅記錄）, chestSky, chestN（今次 Rune Sky 打咗幾多個 Rune Chest）, skyMuts（今次 Rune Sky 已經擲過骰嘅 key）}
+  runeBossSkin: false, // 🗿 Rune Boss Skin（Rune Giant 打；Boss 隔籬撳 E 換，runeCosmetics.js setBossRune）
   krampusDimEarly: false, // 😈 Issue #38：提早開 Krampus' Dimension 傳送門（src/data/krampusDim.js KRAMPUS_DIM_OPEN_DATE）
   krampusDim: null, // 😈 Issue #38：{ labDone, runs, bestTime, phewSeen, visits, + 🤿 潛水：suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught, + 💥 Bunker Hunt：gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides, + 🌲 Wilderness：survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins, wildWeapon }（dimension.js dimSave() + dive/dive.js diveSave() + bunkerHunt/hunt.js huntSave() + wilderness/wilderness.js wildSave()）
   soulDust: 0, // 💀 Halloween：捉鬼得嘅 Soul Dust

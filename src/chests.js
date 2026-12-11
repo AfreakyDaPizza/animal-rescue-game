@@ -32,6 +32,8 @@ import { seasonEvent } from './seasonXp.js';
 import { buildRoyalChest } from './winterPets.js'; // 👑 Royal Chest（Issue #25）
 import { rollRoyalChest, ROYAL_CHEST_DROPS } from './data/winter.js';
 import { buildExperiment102Egg, rollExperiment102Egg } from './dimension/bunkerHunt/rewardModels.js'; // 🧪 Issue #38 Gunner 嘅店
+import { buildRuneChest } from './runeCosmetics.js'; // 🧰 Issue #38 Ice Forge：Rune Chest
+import { rollRuneChest, RUNE_CHEST_DROPS } from './data/runeForge.js';
 import { makeLabel } from './signs.js';
 import { candyCorn } from './echoPetModels.js';
 import { play } from './sound.js';
@@ -80,6 +82,11 @@ export const CHEST_TYPES = {
   experiment102Egg: {
     name: 'Experiment #102 Egg', build: buildExperiment102Egg, glow: 0x18ffff, label: '🧪', debris: 0xb3e5fc, where: "🔫 Gunner's Shop",
     roll: () => rollExperiment102Egg(),
+  },
+  // 🧰 Rune Chest（Issue #38 Ice Forge，LIMITED：Rune Sky 嗰陣先打得）：一粒變異 Shard（機會率 data/runeForge.js RUNE_CHEST_DROPS）
+  runeChest: {
+    name: 'Rune Chest', build: buildRuneChest, glow: 0x6e7bff, label: '🔮', debris: 0x4a5260, where: 'the 🗿 Rune Giant during the 🌌 Rune Sky',
+    roll: (forced) => (forced ? { ...RUNE_CHEST_DROPS.find((x) => x.name === forced) } : rollRuneChest()),
   },
 };
 

@@ -837,3 +837,34 @@ src/data/questions.js ← 野生動物問題
 - 存檔 `state.krampusDim` 加：`vaultVisits, ultimateFusions`。
 - 控制面板 😈 Krampus' Dimension：🧬 Go to the secret fusion room（順手俾鎖匙）、🐉❄️🦣 Give the 3 fusion pets。測試：`game.dim.vault()`、`game.dim.door()`、`game.dim.give3(['fire', null, 'eclipse'])`、`game.dim.altar()`、`game.dim.fusePanel()`、`game.dim.sf.fuse()`（唔問直接溶）、`game.dim.skipFuse()`。
 - ❓ **要問小朋友**：ULTIMATE 寵物最後叫咩名？
+
+## Issue #38 Ice Forge：Rune 階段（2026-12-10）
+- 小朋友：「ALSO NOW FOR THE ICE FORGE SACRUFICE PETS TO MAKE BATS AND GEARS … ICE FORGER ALSO BRINGS THE RUNE GIANT FORGER WHICH EACH HOUR THE RUNE SKY APPEARS GIVING THE RUNE MUTATION 2X (LIKE A MAGICAL RUNES AND MAKE MUTATIONS BETTER AND DONT MAKE THEM SO BIG LIKE THE ICE BLOCK OR ECLIPS) AND IT DROPS RUNES LIKE WOOD COPPER IRON CLAY AND ICEY SO YOU USE THESE TO FORGE WITH THE RUN GIANT TO GET NEW PLOTS, RANGER AND BOSS SKINS, NEW GEARS AND MUTATIONS LIMITED CHESTS, MINI RUNE GOLEMS … 50 DIFF VARIATIONS …」
+- 2026-12-10 先做 Rune 嗰半（WIP，冇 commit）；2026-12-11 另一個 session 執手尾 + 做埋 🔨 Sacrifice Anvil、Golem 改做揀物料 + 樣、一次一隻。
+- ❄️ **入 Ice Forge**：開咗門（`ICE_FORGE_OPEN_DATE` 或 `state.iceForgeEarly`）撳 E → `gymRuins.forge.onEnter`（`src/runeForge.js` 設定）→ 傳送去 `src/runeForgeShape.js` 個大廳（x 2400, z -700，同 Yeti Cave 一樣做法，`world.js` whereIs = '🔮 Ice Forge'、isWalkable）。南牆門口撳 E 出返 Ice Forge 門外。
+- 🏛️ **大廳**（`src/runeForgeHall.js`）：右邊 🔨 Sacrifice Anvil（兩層圓石台 + 冰鐵砧 + 4 枝冰晶柱 + 浮住轉嘅符文圈，送寵物嗰下光柱 + 綠葉光點），冰藍石牆 + 石柱 + 符文旗、木樑、兩個藍色冰火大爐、細鐵砧、符文桶、冰封武器架、地上發光符文圈、巨人後面一個發光冰火爐拱門。全部 bake（每隻物料一個 mesh，唔鋪雪），2 盞 PointLight。
+- 🗿 **Rune Giant Forger**：好大隻、好友善嘅石巨人（發光符文、圓眼、笑口、青苔），喺大鐵砧後面一路打鐵（~2.6 秒一鎚 + 火花 + 鐺聲）；打嘢嗰陣快啲大力打一鎚（大火花）先俾嘢。大鐵砧前面撳 E = 🔨 面板（Forge／🗿 Golems／🔨 Sacrifice Anvil 三個分頁）。
+- 🌌 **Rune Sky**（`src/runeSky.js`，數值 `src/data/runeForge.js`）：每個鐘 **:50** 開 **5 分鐘**（真實時鐘；:00/:30 Parade、:25–:50 Jolly Train、:30 Reaper → :50 冇撞），Ice Forge 開咗先有。天空變深藍紫 + 3 條北極光光帶 + Hub 頂大符文圈 + 70 粒浮住會閃嘅符文（一個 instanced billboard）+ 落符文火花。符文每 ~1.6 秒由天跌落 Hub（光尾 → 落地光柱），行過去執：🪵 Wood 40、🟠 Copper 25、⚙️ Iron 18、🧱 Clay 12、🧊 Icy 5（weight）。存 `state.runes`。HUD：數值盒 🔮 Runes 膠囊 + Rune Sky／大廳入面頂部一條符文 bar。
+- 🔮 **RUNE 變異 x2**（`RUNE_MONEY`，`MUTATIONS` 最尾；疊變異係加埋，跟 main 嘅 `MUTATIONS_ADD_UP`）：Rune Sky 開始嗰陣喺度嘅野生動物 + 之後出嘅有 `RUNE_WILD_CHANCE` 20%（`animals.js` 讀 `aaWeather.rune`）；Safety Zoo 寵物每分鐘每隻 `RUNE_ZOO_CHANCE` 4%。樣 = `fireAura.js BUILD.rune`（commit 04132a3：腰圍細符文圈 + 皮膚符文線，細細粒），Rune Shard 圖示用 gearArt.js 嗰個。
+- 🔨 **打鐵清單**（`FORGE_RECIPES`，小朋友改得價錢）：
+  - 🎨 地塊皮膚：🪨 Runestone Ring（20 🪵 + 10 ⚙️）、⚒️ Ice Forge（25 ⚙️ + 15 🟠 + 3 🧊）、🌳 Rune Grove（30 🪵 + 15 🧱）（`src/runeCosmetics.js`，`plotSkins.js` 加入，標籤「🔮 Rune Giant」）
+  - 🧑 護林員：🧑‍🏭 Rune Smith（20 🟠 + 15 ⚙️ + 10 🪵）、🛡️ Rune Knight（25 ⚙️ + 15 🧱 + 6 🧊）（打完即刻著）
+  - 🦹 🗿 Rune Boss Skin（20 🧱 + 15 ⚙️ + 5 🧊）：Boss 頭頂符文皇冠 + 圍住轉嘅符文石 + 地上符文圈（`cowboyBossSkin.js` 輪住換，`state.runeBossSkin`）
+  - ⚙️ 🔮 Rune Shard（8 🪵 + 4 🟠 + 2 ⚙️，可以打好多粒）、🧲 Rune Magnet（喺 🎒 就有效：3 倍遠吸符文）、🏮 Rune Lantern（執符文 50% 雙倍）
+  - 🧰 **Rune Chest（LIMITED）**：淨係 Rune Sky 嗰陣先打得，每次 Rune Sky 最多 3 個（`RUNE_CHEST_PER_SKY`）；開出一粒變異 Shard（Rune 34、Fire 20、Tundra 15、Eclipse 11、Frozen 8、Present 6、Meteoric 4、Astral Reroll 2）
+- 🗿 **Mini Rune Golems**（`src/runeGolems.js`）：50 隻 = 5 物料（🪵🟠⚙️🧱🧊）× 10 個樣（Pebble 👟、Boulder 💰、Totem 🍀、Knight 🏃、Owl 🧠、Crab 🔮、Mushroom 💗、Crystal 🍀、Lantern 🧠、King 💰）。
+  - 🔨 Golem 打鐵台（Golems 分頁）：揀 **1. 主符文**（物料：10 粒，🧊 6 粒）+ **2. 樣**（每個樣要自己一套額外符文 `GOLEM_SHAPES[].extra`，例如 King = 4⚙️ 3🟠 2🧊）→ 同一套符文一定打到同一隻（`golemCost(id)`）。有咗嗰隻就唔再打。🌈 Mystery Golem（4🪵3🟠2⚙️2🧱1🧊）平啲但 50 隻隨機（可以重複）。
+  - 加成 % = `GOLEM_POWER`（木 4、銅 6、鐵 9、泥 12、冰 18）× 樣嘅 power（最勁 Icy Crab +36% 符文、Icy King +29% 錢）。
+  - **一次一隻**跟住你（`GOLEM_EQUIP_MAX = 1`，Equip 第二隻 = 換；舊存檔 3 隻淨返最新嗰隻）；新 Golem 由巨人鐵砧頂跳出嚟行埋嚟。存 `state.golems = { owned, equipped, forged }`。
+  - 加成駁去（`aaBoost.js golemMult`）：💰 錢 → `events.js boost.money`；🍀 運氣 → `eventMult.luck`；💗 Happy Machine → `boost.machine`；👟 行路／🏃 跑步機／🧠 IQ → `boosts.js boostMult('speed'／'treadmill'／'table')`；🔮 符文 → 額外一粒機會。
+  - 📖 Index 加咗「🗿 Rune Golems」分頁（`indexPanel.js extraIndexTabs`），可以喺度 Equip／Unequip。
+- 🔨 **Sacrifice Anvil**（大廳右邊；面板第 3 分頁；數值 `SACRIFICE_RECIPES`／`SLAP` 喺 `src/data/runeForge.js`）：揀寵物 → 問兩次（第二次個掣 1.5 秒後先撳得）→ 寵物「**返大自然** 🌿」（適齡講法，唔係殺）→ 巨人打出：
+  - 🏏 **Frost Slap Bat**（3 隻 Rare+）：揸住喺野生動物隔籬撳 E／click = 摑！隻動物彈去 Hub 方向（`SLAP.push` 米）+ 頭頂轉星星暈 `dizzy` 秒；暈緊再撳 E = 借佢，Boss 多俾 `bossHeadStart` 秒（`main.js borrowAnimal` 讀 `runeForge.slapHeadStart(w)`）。
+  - 🏏 **Rune Bonk Bat**（5 隻 Epic+）：彈遠啲、暈耐啲；仲可以摑**追緊你嘅 Boss**（`stunBoss`，暈 6 秒，冷卻 `SLAP_BOSS_COOLDOWN` 20 秒）。
+  - 🧤 **Frost Fling Glove**（5 隻 Legendary+）：E = 一嘢飛返 Hub = 救咗（用返 `main.js plasmaSmash` → `createPlasmaFling`）。
+  - 🪢 **Leash**（2 隻任何）。
+  - 「YOU CANT MAKE MORE THAN ONE DUPE = RETURN」：每樣最多 1 個（`GEARS[x].unique`，`addGear` 自己擋）；有咗嘅卡寫「✔ You have it (max 1)」，萬一都送咗 → 寵物退返、乜都冇拎走。
+  - 「LEASH ASWELL CANNOT STACK」：🪢 Leash 全遊戲最多 1 條（Special's Stall 有咗就唔賣；舊存檔多咗嘅自動退返 🤠 Tame Tokens）。
+  - 揀寵物清單：最平嗰啲排先、唔包坐緊嗰隻（`state.ridePet`）；Safety Zoo 上面嘅都用得（標 🏠 zoo，用咗會 refresh 地塊）。代碼：`src/runeForge.js`（面板）、`src/sacrificeGear.js`（圖示、手上 3D、摑嘢動畫）；main.js `currentInteraction` → `runeForge.gearInteraction(pos, gear)`。
+- 🔐 控制面板 🎉 Events →「🔮 Ice Forge: Runes」：開 Rune Sky、停、+100 每種符文、身邊跌 12 粒、隨機 Golem、50 隻全開、提早開 Ice Forge、入去 Ice Forge、🏏 俾晒 Sacrifice Anvil 3 樣 Gear。測試（DEV）：`game.runes.startSky()`、`.give(100)`、`.golem()`、`.allGolems()`、`.go()`、`.drop(10)`、`.open('golems'|'sacrifice'|'forge')`、`.gearInteraction(game.camera.position, 'frostBat')`、`.sky.rollZoo()`。
+- ❓ 要問小朋友：Golem 一次一隻夠唔夠？Sacrifice 要幾多隻寵物啱唔啱？重複嘅 Golem 要唔要換返啲符文？Rune Chest 一次 Rune Sky 3 個夠唔夠？「MAKE MUTATIONS BETTER」係咪指 Rune 變異嘅樣要靚（同 Ice Block／Eclipse 比細啲）？

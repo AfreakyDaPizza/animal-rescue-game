@@ -13,7 +13,7 @@
 import { adminExtras } from './adminPanel.js'; // 🔐 控制面板俾 Boost
 import { state, save } from './state.js';
 import { BOOSTS } from './data/meteorShop.js';
-import { aaMult } from './aaBoost.js';
+import { aaMult, golemMult } from './aaBoost.js';
 
 export const findBoost = (id) => BOOSTS.find((b) => b.id === id);
 
@@ -23,7 +23,7 @@ export function boostLeft(id, now = Date.now()) {
   return Math.max(0, (end - now) / 1000);
 }
 // 📢 Admin Abuse（Issue #31）：跑步機／學生桌／速度再乘埋 aaMult（錢喺 events.js boost.money 度乘咗，唔好乘兩次）
-export const boostMult = (id) => (boostLeft(id) > 0 ? findBoost(id)?.mult || 1 : 1) * (id === 'treadmill' || id === 'table' || id === 'speed' ? aaMult[id] : 1);
+export const boostMult = (id) => (boostLeft(id) > 0 ? findBoost(id)?.mult || 1 : 1) * (id === 'treadmill' || id === 'table' || id === 'speed' ? aaMult[id] : 1) * (id === 'speed' ? golemMult.speed : id === 'treadmill' ? golemMult.train : id === 'table' ? golemMult.iq : 1); // 🗿 Rune Golem（Issue #38）
 
 // 買咗：加時間（未完就喺尾加）
 export function addBoost(id) {

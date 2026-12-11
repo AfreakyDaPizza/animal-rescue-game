@@ -29,6 +29,8 @@ const STATUS_COLOR = {
   'Near Threatened': '#b2ff59', 'Least Concern': '#69f0ae',
 };
 
+// 其他檔案加嘅分頁（🔮 Issue #38：🗿 Rune Golems，runeForge.js）：{ id, icon, label, count: () => '3/50', html: () => '...' }
+export const extraIndexTabs = [];
 export let indexTab = 'animals';
 export const setIndexTab = (t) => (indexTab = t);
 
@@ -237,8 +239,10 @@ export function indexHtml() {
     ['treadmill', '🏃', 'Treadmills', `${tUnlocked('treadmillLevel')}/${TIERS.length}`],
     ['table', '📚', 'Student Tables', `${tUnlocked('tableLevel')}/${TIERS.length}`],
     ['machines', '💗', 'Machines', `${Math.min(state.machineLevel, MACHINE_LEVELS.length)}/${MACHINE_LEVELS.length}`],
+    ...extraIndexTabs.map((t) => [t.id, t.icon, t.label, t.count()]),
   ];
   const bar = `<nav class="ix-tabs">${tabs.map(([id, icon, label, n]) => `<button type="button" data-tab="${id}" class="${indexTab === id ? 'active' : ''}"><span class="ix-tab-ico">${icon}</span><span class="ix-tab-lbl">${label}</span><small>${n}</small></button>`).join('')}</nav>`;
-  const body = indexTab === 'special' ? specialTab() : indexTab === 'machines' ? machinesTab() : indexTab === 'treadmill' || indexTab === 'table' ? tiersTab(indexTab) : animalTab();
+  const extra = extraIndexTabs.find((t) => t.id === indexTab);
+  const body = extra ? extra.html() : indexTab === 'special' ? specialTab() : indexTab === 'machines' ? machinesTab() : indexTab === 'treadmill' || indexTab === 'table' ? tiersTab(indexTab) : animalTab();
   return `<div class="ix">${bar}<div class="ix-body">${body}</div></div>`;
 }

@@ -6,7 +6,7 @@
 //       冰封武器架、冰晶簇、右邊仲起緊（棚架 + 冰磚，Collab Ranger 未救就困喺度：gymRuins.js）
 // 🔒 ICE_FORGE_OPEN_DATE（本地日期）之前：大門有鐵鏈 + 發光鎖 + 「🔒 OPENS SUNDAY!」倒數牌，入唔到
 //    提早開：state.iceForgeEarly（秘密控制台可以加）或者 game.iceForge.open()（開發用，唔存檔）
-// TODO（等小朋友講入面玩乜）：開咗門之後撳 E 會叫 forge.onEnter()；而家未有入面，淨係講「coming soon」
+// 開咗門之後撳 E 會叫 forge.onEnter() → 🔮 Rune 階段（Issue #38）：src/runeForge.js 設定，傳送入大廳（runeForgeHall.js）見 🗿 Rune Giant
 //
 // 用法（gymRuins.js）：const forge = createIceForge(parent)；forge.update(dt, time, pos)；
 //   forge.isOpen()、forge.doorPrompt()、forge.interaction(pos)、forge.cols（撞嘢，跟 Gym 出現先加）

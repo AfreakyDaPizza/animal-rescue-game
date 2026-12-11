@@ -20,6 +20,8 @@ import * as THREE from 'three';
 import { gearInfo } from './data/gears.js';
 import { mutationInfo } from './data/animals.js';
 import { GUNNER_GEAR_STYLES, GUNNER_GEAR_MOTIFS } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 Gunner 嘅店：📜 Wanted Shard、🔨 Plasma Hammer、🧪 #102 蛋
+import { RUNE_GEAR_STYLES, RUNE_GEAR_MOTIFS } from './runeCosmetics.js'; // 🔮 Issue #38 Ice Forge：🧲 Rune Magnet、🏮 Rune Lantern、🧰 Rune Chest
+import { SACRIFICE_GEAR_STYLES, SACRIFICE_GEAR_MOTIFS } from './sacrificeGear.js'; // 🔨 Issue #38 Sacrifice Anvil：🏏 Frost Slap Bat、🏏 Rune Bonk Bat、🧤 Frost Fling Glove
 
 // body：[亮, 中, 暗]；glow：外光；accent：圖案顏色
 const STYLES = {
@@ -40,6 +42,8 @@ const STYLES = {
   tundra: { body: ['#ffffff', '#9fd3f0', '#3d6e8f'], glow: '#e1f5fe', accent: '#ffffff', motif: 'snowcap' }, // 🏔️ Tundra Shard（Issue #25 Seasonal Shop）
   frozen: { body: ['#e1f5fe', '#29b6f6', '#01579b'], glow: '#4fc3f7', accent: '#e1f5fe', motif: 'ice', alpha: 0.85 }, // 🧊 Frozen Shard（Issue #25 Seasonal Shop）
   rune: { body: ['#e8dcff', '#8c52ff', '#1f0b4d'], glow: '#b388ff', accent: '#7df9ff', motif: 'rune' }, // 🔮 Rune Shard（Issue #38）
+  ...RUNE_GEAR_STYLES, // 🔮 Issue #38 Ice Forge
+  ...SACRIFICE_GEAR_STYLES, // 🔨 Issue #38 Sacrifice Anvil
   ...GUNNER_GEAR_STYLES, // 💥 Issue #38：樣喺 src/dimension/bunkerHunt/rewardModels.js（model = 手上自己個 3D）
 };
 
@@ -1029,6 +1033,8 @@ MOTIFS.leash = {
 };
 
 Object.assign(MOTIFS, GUNNER_GEAR_MOTIFS); // 💥 Issue #38 Gunner 嘅店
+Object.assign(MOTIFS, RUNE_GEAR_MOTIFS); // 🔮 Issue #38 Ice Forge
+Object.assign(MOTIFS, SACRIFICE_GEAR_MOTIFS); // 🔨 Issue #38 Sacrifice Anvil
 
 // 光環（橢圓）：from–to 角度（後半 / 前半分開畫，似圍住水晶）
 function ring(c, st, from, to) {

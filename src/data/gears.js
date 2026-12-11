@@ -73,7 +73,7 @@ export const GEARS = {
   // 🪢 Leash（Issue #16）：唔會用完；放上快捷欄揀咗佢，喺生態區行近動物撳 E = 用繩拖住佢返 Hub（src/riding.js）
   // tool: true = 背包「Use」係放上快捷欄（唔係揀寵物）
   leash: {
-    name: 'Leash', emoji: '🪢', color: '#d7a86e', rarity: 'Epic', art: 'leash', tool: true,
+    name: 'Leash', emoji: '🪢', color: '#d7a86e', rarity: 'Epic', art: 'leash', tool: true, unique: true, // 🔨 Issue #38：「LEASH ASWELL CANNOT STACK」
     desc: () => 'Hold it and press E next to an animal in a biome: it walks home with you on a rope!',
     where: "Buy it at ⭐ Special's Stall (🤠 Tame Tokens)",
     mutate: () => null,
@@ -108,6 +108,53 @@ export const GEARS = {
   // 🌲 Issue #38 第 4 階段 The Wilderness：打贏召喚 Boss 送嘅 🔥 Fire Ore（小朋友：「youll get the fire ore in your gears and it does something
   //    in the tundra biome in the biome section (ill tell you later)」）
   //    TODO（等小朋友講）：喺 ❄️ Tundra 生態區做咩？而家冇用（canUse = false），淨係擺喺 🎒 Gears
+  // 🔮 Issue #38 Ice Forge：🗿 Rune Giant 打出嚟（價錢 data/runeForge.js FORGE_RECIPES，樣 src/runeCosmetics.js）
+  // 🧲 Rune Magnet／🏮 Rune Lantern：tool = 唔會用完；喺 🎒 就有效（runeSky.js 執符文嗰陣睇 gearCount）
+  runeMagnet: {
+    name: 'Rune Magnet', emoji: '🧲', color: '#ff7043', rarity: 'Legendary', art: 'runeMagnet', tool: true,
+    desc: () => 'Keep it in your 🎒: falling runes in the 🌌 Rune Sky fly to you from 3x further away!',
+    where: '🔨 Forge it with the 🗿 Rune Giant (❄️ Ice Forge)',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  runeLantern: {
+    name: 'Rune Lantern', emoji: '🏮', color: '#ffb74d', rarity: 'Legendary', art: 'runeLantern', tool: true,
+    desc: () => 'Keep it in your 🎒: every rune you pick up has a 50% chance to be DOUBLE!',
+    where: '🔨 Forge it with the 🗿 Rune Giant (❄️ Ice Forge)',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  // 🔨 Issue #38 Ice Forge：🔨 Sacrifice Anvil 打出嚟（送寵物返大自然換；data/runeForge.js SACRIFICE_RECIPES；樣 src/sacrificeGear.js）
+  //   每樣最多 1 個（唔可以疊 dupe）；tool = 唔會用完；main.js → runeForge.gearInteraction
+  frostBat: {
+    name: 'Frost Slap Bat', unique: true, emoji: '🏏', color: '#4fc3f7', rarity: 'Epic', art: 'frostBat', tool: true,
+    desc: () => 'Hold it next to a wild animal and press E: SLAP! It bounces towards your Hub, gets dizzy, and its Boss gives you a longer head start.',
+    where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 3 Rare pets',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  runeBat: {
+    name: 'Rune Bonk Bat', unique: true, emoji: '🏏', color: '#6e7bff', rarity: 'Legendary', art: 'runeBat', tool: true,
+    desc: () => 'A SUPER slap! Animals bounce further and stay dizzy longer. You can even slap a chasing Boss to make it dizzy!',
+    where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 5 Epic pets',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  frostGlove: {
+    name: 'Frost Fling Glove', unique: true, emoji: '🧤', color: '#18ffff', rarity: 'Mythic', art: 'frostGlove', tool: true,
+    desc: () => 'Hold it next to a wild animal and press E: FLING! It flies all the way to your Hub = rescued!',
+    where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 5 Legendary pets',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  // 🧰 Rune Chest（LIMITED：淨係 🌌 Rune Sky 嗰陣打得，每次最多 RUNE_CHEST_PER_SKY 個）：chests.js CHEST_TYPES.runeChest → 一粒變異 Shard
+  runeChest: {
+    name: 'Rune Chest', emoji: '🧰', color: '#6e7bff', rarity: 'Legendary', chest: true, art: 'runeChest',
+    desc: () => 'Put it in your hotbar and click to open it! A mutation shard inside: Rune, Fire, Tundra, Eclipse, Frozen, Present, Meteoric or a super rare Astral Reroll!',
+    where: '🔨 Forge it with the 🗿 Rune Giant during the 🌌 Rune Sky (limited!)',
+    mutate: () => null,
+    canUse: () => false,
+  },
   fireOre: {
     name: 'Fire Ore', emoji: '🔥', color: '#ff6d00', rarity: 'Legendary', art: 'fire',
     desc: () => 'A burning ore from the bosses of The Wilderness. It does something special in the ❄️ Tundra biome... (coming soon!)',
@@ -124,8 +171,8 @@ export const isToolGear = (type) => !!GEARS[type]?.tool; // 🪢 Leash：拎喺�
 // 點解每個變異一個 type（唔係一個 type + mutation 欄）：state.gears 仍然係 { type }，背包疊埋、快捷欄 key 'gear:<type>' 全部照用，唔使改舊存檔
 // ☄️ meteoric 同 🌌 astral 已經有 meteoricShard／astralReroll（mutation 欄），唔再整多一粒
 // 將來 MUTATIONS 加新變異 → 自動有新 Shard（樣用變異顏色，想要專屬樣喺 gearArt.js STYLES 加）
-const SHARD_RARITY = { fire: 'Epic', eclipse: 'Legendary', spectral: 'Epic', phantom: 'Legendary', demonic: 'Mythic', time: 'Mythic', tame: 'Legendary', alien: 'Mythic', present: 'Legendary', tundra: 'Legendary', frozen: 'Mythic', wanted: 'Mythic' };
-const SHARD_WHERE = { demonic: 'Win it in the 🧙 Witch Tower', time: 'Falls from the sky every few minutes - walk over it!', tame: "Buy it at ⭐ Special's Stall (🤠 Tame Tokens)", alien: 'Pets from the 🛸 Alien Mothership machine have a 50% chance to be ALIEN', present: 'Find it in a 🎅 Santa Parade present or the 🎄 Christmas Calendar', tundra: 'Buy it in the ❄️ Seasonal Shop (100 🌸)', frozen: 'Buy it in the ❄️ Seasonal Shop (150 🌸)', wanted: "Buy it in 🔫 Gunner's Shop with 🎯 Bounty Points (Krampus' Dimension)" }; // 😈 Demonic Shard（Issue #11）；⏳ Time Shard（src/timeShard.js）
+const SHARD_RARITY = { fire: 'Epic', eclipse: 'Legendary', spectral: 'Epic', phantom: 'Legendary', demonic: 'Mythic', time: 'Mythic', tame: 'Legendary', alien: 'Mythic', present: 'Legendary', tundra: 'Legendary', frozen: 'Mythic', wanted: 'Mythic', rune: 'Epic' };
+const SHARD_WHERE = { demonic: 'Win it in the 🧙 Witch Tower', time: 'Falls from the sky every few minutes - walk over it!', tame: "Buy it at ⭐ Special's Stall (🤠 Tame Tokens)", alien: 'Pets from the 🛸 Alien Mothership machine have a 50% chance to be ALIEN', present: 'Find it in a 🎅 Santa Parade present or the 🎄 Christmas Calendar', tundra: 'Buy it in the ❄️ Seasonal Shop (100 🌸)', frozen: 'Buy it in the ❄️ Seasonal Shop (150 🌸)', wanted: "Buy it in 🔫 Gunner's Shop with 🎯 Bounty Points (Krampus' Dimension)", rune: '🔨 Forge it with the 🗿 Rune Giant in the ❄️ Ice Forge (or open a 🧰 Rune Chest)' }; // 😈 Demonic Shard（Issue #11）；⏳ Time Shard（src/timeShard.js）
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 for (const m of MUTATIONS) {
   if (Object.values(GEARS).some((g) => g.mutation === m)) continue;
@@ -155,6 +202,7 @@ export function gearStacks() {
 
 export function addGear(type, n = 1) {
   state.gears ??= [];
+  if (GEARS[type]?.unique) n = Math.min(n, 1 - gearCount(type)); // 🔨 Issue #38：unique = 最多 1 個（🪢 Leash、🏏🧤 Sacrifice Anvil 嘅嘢）
   for (let i = 0; i < n; i++) state.gears.push({ type });
   syncShardCount();
 }

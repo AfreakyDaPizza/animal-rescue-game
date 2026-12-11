@@ -29,7 +29,7 @@ import {
 } from './hud.js';
 import { createRiding, rideablePets } from './riding.js'; // 🐎 騎寵物 + 🪢 Leash（Issue #16）
 import { createCowboyBossSkins } from './cowboyBossSkin.js'; // 🤠 Cowboy Boss Skin（Issue #16）
-import { addGear } from './data/gears.js';
+import { addGear, gearCount } from './data/gears.js';
 import { LUMINOUS_DRAGON } from './data/animals.js';
 import { initSideBoxes, toggleSideBox, updateSideBoxes, sideBoxOpen } from './sideBoxes.js'; // 右邊中間：🐾 地塊寵物、⏱️ 繁殖機時間（小朋友 2026-10-18）
 import { state, save, SAVE_KEY } from './state.js';
@@ -130,6 +130,7 @@ import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎�
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD, XMAS_SQUARE } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
+import { createRuneForge } from './runeForge.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
@@ -852,7 +853,7 @@ function enterKrampusDim() {
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
 const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra'];
-const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean' };
+const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra' };
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
@@ -1237,6 +1238,8 @@ function currentInteraction() {
     play('magic');
     announce(`🦏 WHOOSH! +$${short(money)} and ${short(speed)} Speed... but your IQ is now 0! 🧠❌`);
   } };
+  const runeAct = runeForge.interaction(pos); // 🔮 Ice Forge 入面：Rune Giant／出口／Golem 架
+  if (runeAct) return runeAct;
   const ruinsAct = gymRuins.interaction(pos); // 🏚️ Issue #33／#38：❄️ Ice Forge + 救 Collab Ranger／同佢傾偈（長櫈或者周圍行緊）
   if (ruinsAct) return ruinsAct;
   if (gym.present && gym.broken && nearGymDoor(pos.x, pos.z)) return { prompt: gymRuins.doorPrompt() };
@@ -1264,6 +1267,12 @@ function currentInteraction() {
     if (near?.needSpeed && state.speed < near.needSpeed) return { prompt: `🤡 You need ${short(near.needSpeed)} Speed to rescue this ${near.animal.name}!` };
     if (near) return { prompt: `<kbd>E</kbd> / Click: 🔨 SMASH the ${near.animal.name} all the way to your Hub!`, action: () => plasmaSmash(near) };
     if (whereIs(pos.x, pos.z) !== 'Hub') return { prompt: '🔨 Walk up to an animal, then press E to send it flying to your Hub!' };
+  }
+  if (gearSel?.kind === 'gear' && runeForge.isSacGear(gearSel.item.gear)) { // 🏏 Frost Slap Bat／Rune Bonk Bat、🧤 Frost Fling Glove（Issue #38 Sacrifice Anvil）
+    const lab3 = labInteraction(pos);
+    if (lab3) return lab3;
+    const sacAct = runeForge.gearInteraction(pos, gearSel.item.gear);
+    if (sacAct && (sacAct.action || whereIs(pos.x, pos.z) !== 'Hub')) return sacAct;
   }
   if (gearSel?.kind === 'gear' && isChestGear(gearSel.item.gear)) return { prompt: `<kbd>E</kbd> / Click: open a ${gearSel.item.name} 🧰 (x${gearSel.item.count})`, action: () => inventory.useGear(gearSel.item.gear, true) };
   if (gearSel?.kind === 'gear') return { prompt: `<kbd>E</kbd> / Click: use your ${gearSel.item.name} on a pet`, action: () => inventory.useGear(gearSel.item.gear) };
@@ -1692,7 +1701,7 @@ window.addEventListener('mousedown', (e) => {
     swingBat();
     return;
   }
-  if (['leash', 'plasmaHammer'].includes(selectedHotbarItem()?.item.gear)) return currentInteraction()?.action?.(); // 🪢 🔨 click = 同 E 一樣
+  if (['leash', 'plasmaHammer', 'frostBat', 'runeBat', 'frostGlove'].includes(selectedHotbarItem()?.item.gear)) return currentInteraction()?.action?.(); // 🪢 🔨 🏏 🧤 click = 同 E 一樣
   if (selectedHotbarItem()?.kind === 'gear') return inventory.useGear(selectedHotbarItem().item.gear, true); // ⚙️（寶箱：撳一下開一個）
   if (!holdingHammer()) return;
   const it = labInteraction(camera.position);
@@ -1923,13 +1932,14 @@ function interact() {
 }
 
 function borrowAnimal(w) {
+  const dizzy = runeForge.slapHeadStart(w); // 🏏 Issue #38：摑暈咗嘅動物 → Boss 多俾幾秒
   borrow(rescue, w);
   play('borrow');
   // 小朋友 2026-10-18：借咗即刻俾 Boss 捉到（佢企得好近）→ 俾你 3 秒先走
   const boss = bosses[w.biome];
   if (boss) {
-    boss.grace = BORROW_HEAD_START;
-    setTimeout(() => popup(`⚠️ ${boss.info.name} noticed! You have a ${BORROW_HEAD_START}-second head start - RUN!`), 900);
+    boss.grace = BORROW_HEAD_START + dizzy;
+    setTimeout(() => popup(dizzy ? `💫 ${boss.info.name} is dizzy too! You have a ${BORROW_HEAD_START + dizzy}-second head start - RUN!` : `⚠️ ${boss.info.name} noticed! You have a ${BORROW_HEAD_START}-second head start - RUN!`), 900);
   }
   setCarrying(`${w.animal.name} (${formatKg(w.kg)})`);
   announce(`You borrowed a ${formatKg(w.kg)} ${w.animal.name}!`);
@@ -2360,6 +2370,12 @@ const yetiQuest = createYetiQuest({
   },
 });
 const gymRuins = createGymRuins({ scene, play, popup, announce, placePlayer }); // 🏚️ Issue #33（要喺 buildGym 之後）
+// 🔮 Issue #38：Ice Forge 大門 E → 入大廳（gymRuins.forge.onEnter）；🌌 Rune Sky 每個鐘 :50；🗿 Golems 跟住你
+const runeForge = createRuneForge({
+  scene, camera, play, popup, announce, placePlayer, isWalkable, rescue, renderHotbar, togglePanel,
+  flash: () => flashScreen(), refreshPlot: () => refreshPlotPets(hub), equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), gymForge: gymRuins.forge,
+  bosses, fling: (w) => plasmaSmash(w), borrow: (w) => borrowAnimal(w), // 🔨 Sacrifice Anvil 嘅 🏏🧤（打飛用返 Plasma Hammer 嗰套）
+});
 const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
@@ -2675,11 +2691,13 @@ renderer.setAnimationLoop((timestamp) => {
     xmasGames.update(frozen ? 0 : dt, time, pos); // 🎮
     yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
+    runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
     aaWorld.applySky(sky.uniforms); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom 天氣
+    runeForge.applySky(sky.uniforms); // 🌌 Rune Sky（Issue #38）
     tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
@@ -2917,7 +2935,7 @@ const labDebug = {
 function giveTame() {
   addGear('shard_tame', 3);
   addGear('rideShard', 3);
-  addGear('leash', 1);
+  if (!gearCount('leash')) addGear('leash', 1); // 🪢 Issue #38：Leash 唔可以疊
   if (!state.ownedRanger.includes('tamer')) state.ownedRanger.push('tamer');
   state.cowboyBossSkin = true;
   state.tameTokens = (state.tameTokens || 0) + 500;
@@ -2945,6 +2963,7 @@ if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
+if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')
 if (import.meta.env.DEV) window.game.iceForge = gymRuins.debug.forge; // ❄️ game.iceForge.open()/lock()/go()（Issue #38）
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
 if (import.meta.env.DEV) window.game.cutscenes = cutscenes; // 🎬 game.cutscenes.play('tundra'|'xmasTree'|'hollyTrain'|'parade'|'season')、.reset()

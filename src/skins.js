@@ -41,6 +41,9 @@ export const RANGER_SKINS = [
   { id: 'elfRanger', name: 'Elf Ranger', cost: 0, winter: true, where: '🚂 Holly Train Mini Shop', shirt: 0x2e9e44, pants: 0xd32f2f, skin: 0xf5c99b, hat: 0x2e9e44, shoes: 0xc62828 },
   // 💥 Issue #38 🔫 Gunner 嘅店（Krampus' Dimension；價錢 data/gunnerShop.js）：season: true = Skin Shop 唔賣、要攞咗先著得（where 顯示喺邊度買）；樣喺 rewardModels.js bountyOutfits
   { id: 'bountyRanger', name: 'Bounty Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (🎯 Bounty)", shirt: 0x5a3a22, pants: 0x3e4a5c, skin: 0xf5c99b, hat: 0x2b2420, shoes: 0x3e2716 },
+  // 🔮 Issue #38 Ice Forge：🗿 Rune Giant 用符文打（價錢 data/runeForge.js；樣 src/runeCosmetics.js runeOutfits）
+  { id: 'runeSmith', name: 'Rune Smith Ranger', cost: 0, season: true, rune: true, where: '🗿 Rune Giant (❄️ Ice Forge)', shirt: 0x8d6e63, pants: 0x4e4a46, skin: 0xf5c99b, hat: 0x5d4037, shoes: 0x3e2723 },
+  { id: 'runeKnight', name: 'Rune Knight Ranger', cost: 0, season: true, rune: true, where: '🗿 Rune Giant (❄️ Ice Forge)', shirt: 0x6f7b88, pants: 0x3c4550, skin: 0xf5c99b, hat: 0x7d8794, shoes: 0x37414b, metal: true },
   { id: 'coreBotRanger', name: 'Core Bot Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (⚡ Cores)", shirt: 0x1f2a36, pants: 0x455a64, skin: 0x90a4ae, hat: 0xb0bec5, shoes: 0x263238, metal: true },
 ];
 
