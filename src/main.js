@@ -130,6 +130,7 @@ import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎�
 import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD, XMAS_SQUARE } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
+import { createTitanEvent } from './titanEvent.js'; // 🏔️ Issue #38 Titan Peaks 活動 + ⛰️ Mountain Titan
 import { createRuneForge } from './runeForge.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
@@ -1179,6 +1180,8 @@ function currentInteraction() {
   const pos = camera.position;
   const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
+  const titanAct = titan.interaction(pos); // 🏔️ Issue #38：打石
+  if (titanAct) return titanAct;
   const jollyAct = WINTER_EVENT_ON ? jolly.interaction(pos) : null; // 🚂 Jolly Train → ❄️ Snowy Bunker
   if (jollyAct) return jollyAct;
   const yetiAct = yetiQuest.interaction(pos); // 🦍 Yeti 冰洞／🧊 Icrohe
@@ -1695,6 +1698,7 @@ window.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || isPaused() || !player.controls.isLocked) return;
   if (xmasGames.active) return xmasGames.click(); // 🎮 小遊戲：click = 擲雪球
   if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
+  if (titan.click(camera.position)) return; // 🏔️ Issue #38：Titan Peaks 石陣隔籬 click = 打石
   if (selectedHotbarItem()?.item.weapon) return; // 🔫 射嘢：weapons.js 自己聽滑鼠
   if (halloween.inside && hwWorld && fishingPress(fishing, camera.position, fishUI)) return; // 🎣 click = 拋竿／上鈎／收線
   if (selectedHotbarItem()?.item.bat) {
@@ -2165,6 +2169,7 @@ function handleEvents() {
     else if (['giant', 'rare', 'troll'].includes(prev)) respawnWild(); // 由巨型轉去其他活動：變返正常
     if (started.id === 'troll') setTimeout(() => popup('🤡 The Bosses are 1,000,000x FASTER! Rescue if you dare...'), 3200);
     if (started.id === 'eclipse') startEclipseIntro();
+    if (started.id === 'titan') titan.start(Date.now() + status.left * 1000, `ev-${status.key}`); // 🏔️ Issue #38
     // 🌌🌸 平時隨機天氣（Issue #33）：用 Admin Abuse 嗰套天氣（aaWorld.js）
     if (started.id === 'cosmic' || started.id === 'blossom') {
       const endMs = Date.now() + status.left * 1000;
@@ -2403,6 +2408,8 @@ function swingSnowBat() {
   if (snowBoss.hit(camera.position)) popup('🏏 SMACK!');
 }
 const inSnowFight = () => snowBoss.active && whereIs(camera.position.x, camera.position.z) === SNOW_ARENA_NAME;
+// 🏔️ Issue #38：Titan Peaks 活動（Admin Abuse act 'titanPeaks'、隨機活動 'titan'、控制面板）
+const titan = createTitanEvent({ scene, camera, play, popup, announce, colliders, renderHotbar, say: (t, d) => aa.say(t, d), flash: () => flashScreen() });
 const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
 const aa = createAdminAbuse({
   play,
@@ -2439,6 +2446,7 @@ const aa = createAdminAbuse({
     krampus: Object.assign((s, { resume }) => { if (!resume) krampusScene.play(); }, { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !xmasGames.active && !snowBoss.active }), // 😈 尾段短片
     tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
+    titanPeaks: (s, { end, resume }) => titan.start(end, `aa-${state.aa?.key}-${s.at}`, { quiet: resume }), // 🏔️ Issue #38
   },
 });
 adminExtras.bunker = { // ❄️ Issue #33 控制面板
@@ -2449,6 +2457,16 @@ adminExtras.bunker = { // ❄️ Issue #33 控制面板
     if (v === 'go') { togglePanel('admin'); bunker.enter(); }
     if (v === 'ice') { state.iceBalls = (state.iceBalls || 0) + 1000; save(); }
     if (v === 'classes') { bunker.debug.unlockAll(); }
+  },
+};
+adminExtras.titan = { // 🏔️ Issue #38 控制面板
+  status: () => titan.debug.status(),
+  admin(v) {
+    if (v === 'start') titan.debug.start();
+    if (v === 'go') { const s = titan.site; togglePanel('admin'); travel(s.x, s.z + 22, 0, '🏔️ Titan Peaks!'); }
+    if (v === 'smash') titan.debug.smash();
+    if (v === 'stop') titan.debug.stop();
+    if (v === 'give') return titan.givePet();
   },
 };
 adminExtras.krampusDim = { // 😈 Issue #38 控制面板
@@ -2692,6 +2710,7 @@ renderer.setAnimationLoop((timestamp) => {
     yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
+    titan.update(frozen ? 0 : dt, camera.position); // 🏔️ Issue #38 Titan Peaks
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
@@ -2947,6 +2966,7 @@ function giveTame() {
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
+if (import.meta.env.DEV) window.game.titan = titan.debug; // 🏔️ game.titan.start()／.rise()／.smash()／.finish()／.status()／.stop()
 if (import.meta.env.DEV) window.game.areaCull = areaCull; // ⚡ game.areaCull.stats、.debug()、.enabled = false（比較）
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
 if (import.meta.env.DEV) window.game.snow = snowBoss;

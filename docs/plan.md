@@ -868,3 +868,17 @@ src/data/questions.js ← 野生動物問題
   - 揀寵物清單：最平嗰啲排先、唔包坐緊嗰隻（`state.ridePet`）；Safety Zoo 上面嘅都用得（標 🏠 zoo，用咗會 refresh 地塊）。代碼：`src/runeForge.js`（面板）、`src/sacrificeGear.js`（圖示、手上 3D、摑嘢動畫）；main.js `currentInteraction` → `runeForge.gearInteraction(pos, gear)`。
 - 🔐 控制面板 🎉 Events →「🔮 Ice Forge: Runes」：開 Rune Sky、停、+100 每種符文、身邊跌 12 粒、隨機 Golem、50 隻全開、提早開 Ice Forge、入去 Ice Forge、🏏 俾晒 Sacrifice Anvil 3 樣 Gear。測試（DEV）：`game.runes.startSky()`、`.give(100)`、`.golem()`、`.allGolems()`、`.go()`、`.drop(10)`、`.open('golems'|'sacrifice'|'forge')`、`.gearInteraction(game.camera.position, 'frostBat')`、`.sky.rollZoo()`。
 - ❓ 要問小朋友：Golem 一次一隻夠唔夠？Sacrifice 要幾多隻寵物啱唔啱？重複嘅 Golem 要唔要換返啲符文？Rune Chest 一次 Rune Sky 3 個夠唔夠？「MAKE MUTATIONS BETTER」係咪指 Rune 變異嘅樣要靚（同 Ice Block／Eclipse 比細啲）？
+
+## Issue #38：Titan Peaks event + Mountain Titan（2026-12-11）
+小朋友：「admin abuse continues the map restored new event titan peaks event starts go to the specific biome warned and youll see rocks break through them to get the mountain titan ( make it look good not blocky)」
+- 🏔️ **Titan Peaks 活動**（`src/titanEvent.js`，數值 `src/data/titan.js`）：
+  - 開始：⚠️ 大橫額（震下震下）+ Afreaky 講「⚠️ TITAN PEAKS in <地圖>! Go there!」+ 頂部指路牌（箭咀跟住你轉、幾多米、剩幾耐）+ 地點一條好高嘅金色光柱 + 地上發光裂縫。
+  - 地點：`TITAN_PEAKS_SITE`（world 幫手喺 `src/data/biomeList.js` export `{ x, z, biome }`）；冇就用 Biome 6 Mining Mountain 山前面左邊空地。
+  - 行近 `TITAN_RISE_DISTANCE`（55 米）：轟隆隆 + 塵，三層花崗岩金礦石陣由地底衝出嚟：外圈 7 嚿大石 → 6 支雪頂石峰 → 中間大石蛋。每層 `TITAN_LAYER_HITS`（10／14／18 下），撳 E 或者撳滑鼠：裂紋越嚟越光、碎石飛、「咔」聲，夠數就一嚿嚿爆開飛走。石會擋路（打爛先拎走）。
+  - 石蛋爆開 → Mountain Titan 一身石殼、眼慢慢亮 → 石殼跌晒、舉手吼 → 縮細變光 → 入你嘅寵物（要先入 Happy Machine，同其他新寵物一樣）。
+  - 每個活動每個存檔一次（`state.titanPeaks = { key, done }`）；時間完咗未打完 → 石沉返落地底。
+  - Admin Abuse 劇本：`{ act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' }`（handler 喺 `main.js`）；`events.js` 有 `titan`（`adminOnly`，唔入隨機時間表）。
+- 🗿 **Mountain Titan**（`src/mountainTitan.js`，Eternal，$6B–$8B/秒 `TITAN_PET_MONEY`，勁過 Xenoarch Rex、唔夠 ULTIMATE Fusion；變異照加）：唔用方塊 —— 雜訊推凹凸嘅圓石（Icosahedron／Lathe／Cone + 平滑法線），平滑花崗岩 + 發光金礦脈、金皇冠 + 琥珀寶石、琥珀眼 + 心、兩邊膊頭雪山（青苔、松樹、鷹巢 + 老鷹）、右手瀑布、背脊石峰、石鬚、金護腕石拳、浮石（有松樹／雪／金礦）、頭頂一隻老鷹打圈。動畫：呼吸、轉頭、擺手、每 9 秒踩地（塵圈 + 發光）、`roarNow()`。Index「🏔️ Titan Peaks」、控制面板寵物「🏔️ Titan Peaks」組。
+- 🔐 控制面板 🎉 Events →「🏔️ Titan Peaks」：Start、Go to the rocks、Smash all、Give Mountain Titan、Stop；「Start a random event」都有 🏔️ TITAN PEAKS。
+- 測試：`game.titan.start()`、`.rise()`、`.smash()`、`.finish()`（直接俾寵物）、`.status()`、`.stop()`。
+- ❓ 要問小朋友：每層打幾多下啱唔啱？$6B–$8B 夠唔夠？要唔要入隨機活動時間表？

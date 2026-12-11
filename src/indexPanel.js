@@ -8,6 +8,7 @@ import { short } from './format.js';
 import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, ULTIMATE_PET, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
+import { TITAN_PETS } from './data/titan.js'; // 🏔️ Titan Peaks 活動
 import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Index 冇顯示嘅聖誕寵物
 import { MINI_PETS } from './data/miniGamePets.js';
@@ -70,6 +71,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '📢', title: 'Admin Abuse', list: AA_PETS, how: '📢 Admin Abuse (Sundays): 🎅 Christmas Bros show up at the end in the Smuggler\'s Compound · ⛄ Good Snowman: beat the ☃️ Evil Snowman Boss!', color: '#ffab40', locked: 'Not found yet' },
   { icon: '🌊', title: 'Dive', list: DIVE_PETS, how: "Dive into the icy Christmas ocean in 😈 Krampus' Dimension with 🤿 Rud and find them! The first one is 🐟 Fisch - the deepest is the 🐉 Abyssal Icejaw!", color: '#4fc3f7', locked: 'Not found yet' },
   { icon: '💥', title: 'Bounty Experiments', list: BOUNTY_PETS, how: "Beat Bosses in the bunkers with 🔫 Gunner in 😈 Krampus' Dimension: every 100 🎯 Bounty Points gives you #001 The Abomination, #002 Hydra Aurora or #003 Yeti Duke! 🧪 Experiment #102 hatches from an egg in Gunner's Shop.", color: '#ffb300', locked: 'Not found yet' },
+  { icon: '🏔️', title: 'Titan Peaks', list: TITAN_PETS, how: '🏔️ TITAN PEAKS event (Admin Abuse and special events): go to the biome on the warning, smash through the golden rocks and wake up the ⛰️ Mountain Titan! (one per event)', color: '#ffc107', locked: 'Not woken up yet' },
   { icon: '👼', title: 'Kingdom Parkour', list: KINGDOM_PETS, how: 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!', color: '#fff176' },
   ...[['savanna', '🦒', 'Savanna'], ['desert', '🐪', 'Desert'], ['taiga', '🌲', 'Taiga']].map(([map, icon, title]) => ({ icon, title, list: TAME_ANIMALS.filter((a) => a.map === map), how: 'Go through the Catch & Tame portal, lasso wild animals and tame them with your flute!', color: '#a1887f', locked: 'Not tamed yet', group: '🤠 Catch & Tame' })),
 ];

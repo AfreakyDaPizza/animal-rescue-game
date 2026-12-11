@@ -15,6 +15,7 @@ import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.j
 import { short } from './format.js';
 import { play } from './sound.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
+import { TITAN_PETS } from './data/titan.js'; // 🏔️ Titan Peaks 活動
 import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Santa RNG／小遊戲／Admin Abuse 寵物都俾得
 import { MINI_PETS } from './data/miniGamePets.js';
@@ -307,7 +308,7 @@ function trailsSection() {
 }
 
 // ---------- 🐾 Pets ----------
-const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS, ...DIVE_PETS, ...BOUNTY_PETS, ...SANTA_PETS, ...MINI_PETS, ...AA_PETS];
+const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS, ...DIVE_PETS, ...BOUNTY_PETS, ...SANTA_PETS, ...MINI_PETS, ...AA_PETS, ...TITAN_PETS];
 const findRarity = () => allPets().find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
@@ -324,7 +325,8 @@ const GROUPS = [
   ['santa', '🎰 Santa RNG', () => SANTA_PETS], // 🎰 Issue #38
   ['minis', '🎮 Mini Games + 📢 AA', () => [...MINI_PETS, ...AA_PETS]], // 🎮 Issue #38
   ['dive', '🌊 Dive', () => DIVE_PETS], // 🌊 Krampus' Dimension 潛水寵物
-  ['bounty', '💥 Bounty', () => BOUNTY_PETS], // 💥 Krampus' Dimension Gunner 嘅店 Bounty Experiments
+  ['bounty', '💥 Bounty', () => BOUNTY_PETS],
+  ['titan', '🏔️ Titan Peaks', () => TITAN_PETS], // 🏔️ Issue #38：Mountain Titan // 💥 Krampus' Dimension Gunner 嘅店 Bounty Experiments
   ['tame', '🤠 Catch & Tame', () => [...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS]], // Issue #14（2026-11-07）
   ['kingdom', '👼 Kingdom', () => KINGDOM_PETS], // Issue #18：跳菇 Parkour 獎品
   ['fuse', '🧪 Fuse', () => FUSE_PETS],
@@ -480,6 +482,17 @@ function runeHtml() {
   'The Rune Sky comes every hour at :50 for 5 minutes once the Ice Forge is open.');
 }
 
+// 🏔️ Titan Peaks 活動（Issue #38，src/titanEvent.js）
+function titanHtml() {
+  const t = adminExtras.titan;
+  if (!t) return '';
+  const st = t.status();
+  const now = st ? `${st.phase.toUpperCase()} · layer ${Math.min(3, st.layer + 1)}/3 · ${Math.floor(st.left / 60)}:${String(st.left % 60).padStart(2, '0')} left` : 'not running';
+  return section('🏔️ Titan Peaks', `<p class="ap-status">Now: <b>${now}</b></p>
+    ${btns(`<button data-admin="titan" data-v="start" class="sell">🏔️ Start Titan Peaks event</button><button data-admin="titan" data-v="go">📍 Go to the rocks</button><button data-admin="titan" data-v="smash">💥 Smash all the rocks</button><button data-admin="titan" data-v="give">🗿 Give Mountain Titan</button><button data-admin="titan" data-v="stop" class="grey">⏹️ Stop</button>`)}`,
+  'Golden rocks rise when you get close. Smash 3 layers (E or click) to wake the Mountain Titan (Eternal pet, once per event).');
+}
+
 // 📢 Admin Abuse（Issue #31，src/adminAbuse.js）
 function aaHtml() {
   const a = adminExtras.aa;
@@ -495,6 +508,7 @@ function eventsHtml() {
   return `${section('🎉 Start a random event', `${btns(EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${esc(e.desc || '')}">${e.emoji} ${e.name}</button>`).join(''))}
     ${btns('<button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button>')}`, 'Each event runs for its normal time, then the clock events come back.')}
     ${aaHtml()}
+    ${titanHtml()}
     ${winterHtml()}
     ${seasonHtml()}
     ${bunkerHtml()}
@@ -761,6 +775,12 @@ $('panel-body').addEventListener('click', (e) => {
       const g = adminExtras.rune?.admin(d.v);
       if (d.v === 'go') return;
       toast({ sky: '🌌 The Rune Sky is here!', skyStop: '⏹️ Rune Sky stopped', runes: '🔮 +100 of every rune', drop: '✨ Runes are falling around you!', allGolems: '🗿 All 50 golems unlocked', sacGears: '🏏🧤 Frost Slap Bat, Rune Bonk Bat and Frost Fling Glove are in your 🎒', early: state.iceForgeEarly ? '🔓 The Ice Forge is open!' : '🔒 The Ice Forge is locked again' }[d.v] || (g ? `🗿 You got the ${g.name}!` : ''));
+      break;
+    }
+    case 'titan': { // 🏔️ Issue #38
+      const got = adminExtras.titan?.admin(d.v);
+      if (d.v === 'go') return;
+      toast({ start: '🏔️ TITAN PEAKS started! Follow the arrow', smash: '💥 All the rocks are smashed!', stop: '⏹️ Titan Peaks stopped', give: got ? '🗿 Mountain Titan is in your 🎒 (put it in a Happy Machine first!)' : '' }[d.v]);
       break;
     }
     case 'aa': // 📢 Issue #31

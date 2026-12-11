@@ -21,6 +21,8 @@ export const EVENTS = [
   { id: 'cosmic', emoji: '🌌', name: 'COSMIC WEATHER', desc: 'The sky turns purple! Wild animals can spawn with the 🌌 COSMIC mutation (x7 money)!', duration: 300 },
   { id: 'blossom', emoji: '🌸', name: 'BLOSSOM WEATHER', desc: 'Sakura trees grew in the Hub! Run into one to get a 👑 Royal Chest!', duration: 300 },
   { id: 'luck', emoji: '🍀', name: 'SPAWN LUCK', desc: 'Legendary, Mythic and Eternal animals are 3x more likely to spawn!', duration: 300 },
+  // 🏔️ Issue #38（2026-12-11）：TITAN PEAKS —— Admin Abuse 劇本用（act 'titanPeaks'）；adminOnly = 唔入隨機時間表（以前嘅時間表冇變），控制面板開得
+  { id: 'titan', emoji: '🏔️', name: 'TITAN PEAKS', desc: 'Golden rocks are breaking out of the ground! Follow the arrow, smash them and wake up the ⛰️ Mountain Titan (Eternal pet)!', duration: 600, adminOnly: true },
 ];
 export const SPAWN_LUCK_EVENT = 3; // 🍀 SPAWN LUCK 活動：運氣 ×幾多
 // （秘密拉桿同 BIG PET FRENZY：2026-10-15 小朋友叫刪走）
