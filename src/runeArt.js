@@ -112,16 +112,21 @@ export function runeCircleTexture(color = '#7fdcff', size = 512) {
     drawGlyph(x, i, 0, -R * 0.88, size * 0.1, color, color, 0.14);
     x.restore();
   }
-  // 六角星
+  // 中間：雪花（6 條枝 + 細叉）——唔用六角星／五角星（兒童遊戲，避開宗教／神秘符號）
   x.lineWidth = size * 0.01;
-  for (const off of [0, Math.PI / 3]) {
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
     x.beginPath();
-    for (let k = 0; k <= 3; k++) {
-      const a = off + (k / 3) * Math.PI * 2 - Math.PI / 2;
-      const px = Math.cos(a) * R * 0.5;
-      const py = Math.sin(a) * R * 0.5;
-      if (k) x.lineTo(px, py);
-      else x.moveTo(px, py);
+    x.moveTo(ca * R * 0.14, sa * R * 0.14);
+    x.lineTo(ca * R * 0.5, sa * R * 0.5);
+    for (const t of [0.28, 0.4]) {
+      const bx = ca * R * t, by = sa * R * t;
+      for (const s of [-1, 1]) {
+        const b = a + s * 0.6;
+        x.moveTo(bx, by);
+        x.lineTo(bx + Math.cos(b) * R * 0.09, by + Math.sin(b) * R * 0.09);
+      }
     }
     x.stroke();
   }
