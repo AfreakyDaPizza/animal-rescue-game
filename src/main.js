@@ -41,6 +41,7 @@ import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret R
 import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
 import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
 import { createAaWorld } from './aaWorld.js';
+import { createAaForgeTour } from './aaForgeTour.js'; // ❄️ Issue #39：AA Ice Forge 導賞短片
 import { createAaStory } from './aaStory.js'; // 📖 Issue #38：12-13 Admin Abuse 劇本（地圖崩塌 → 實驗室任務 → Krampus → 短片）
 import { AA_LAB_NAME, inAaLab } from './aaLabShape.js';
 import { STARFALL_WILD_CHANCE } from './data/balance.js'; // ⭐ Starfall Heights
@@ -2508,8 +2509,15 @@ const aa = createAdminAbuse({
     tremor: (s, { resume }) => { if (!resume) aaStory.tremorWarn(); }, // 📳 崩塌前細細震
     collapse: Object.assign((s, { resume }) => aaStory.begin(resume), { ready: () => aaStory.ready() }), // 💥 地圖崩塌 → 📖 實驗室任務（aaStory.js；個鐘停住等你做完）
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
+    forgeTour: Object.assign((s) => forgeTour.run(s, aa.elapsed()), { ready: () => forgeTour.ready({ at: aa.actAt('forgeTour') }, aa.elapsed()) }), // ❄️ Issue #39
     titanPeaks: (s, { end, resume }) => titan.start(end, `aa-${state.aa?.key}-${s.at}`, { quiet: resume }), // 🏔️ Issue #38
   },
+});
+// ❄️ Issue #39：Ice Forge 導賞短片（得閒先播；完咗擺返玩家原位）
+const forgeTour = createAaForgeTour({
+  scene, camera, player, play, hold: (on) => aa.hold(on), hall: () => runeForge.ensureHall(),
+  busy: () => movie.active || intro.active || endingRunning || !!dim.active || !!bunker.active || !!rodeo?.active || !!ranch?.active || !!xmasGames.active || !!snowBoss.active || !!winter.train.active || cutscenes.running || isQuizOpen() || !!rescue.carrying || !!fling || inHalloween(camera.position.x, camera.position.z),
+  doorShown: () => !!gym.present, // Hub 嘅 Ice Forge（打贏實驗室先有）
 });
 // 📖 Issue #38：12-13 Admin Abuse 劇本（src/aaStory.js；act 'collapse'）—— 崩塌 → 實驗室任務 → Krampus → 短片 → 修好地圖
 let aaKick = false;
@@ -3121,6 +3129,7 @@ if (import.meta.env.DEV) window.game.timeShardDrop = timeShard;
 if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
+if (import.meta.env.DEV) window.game.forgeTour = () => forgeTour.play(); // ❄️ Issue #39 測試
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
 if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')

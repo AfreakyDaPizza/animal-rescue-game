@@ -1042,3 +1042,7 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 原因（自動試玩 bot 量到）：唔係爛咗 trigger／隱形牆，係**難到過唔到**：① 冰怪 5.8 米／秒（快過行路 5），離遠仲會 9.5（快過跑步 8）→ 等冰錘／門／激光嗰幾秒一定俾佢追到，手機輕推搖桿（= 行路）冇得走；② 冰錘打到前面 ±4.6 米，但地上黃黑警告線畫咗喺 +2.6 米 → 企喺線度等都會俾錘打中，返檢查點，再嚟再中；③ Generator Core 刀扇成條走廊咁闊、轉得快（2.3），要跳得好準；坑 3.2–3.4 米淨係跑步跳先過到。完美 bot 都要 14 次先過 Generator Core。
 - 改咗：`LAB_CHASE`（`src/data/krampusDim.js`）冰怪 4.3（慢過行路）、追趕 6.8（慢過跑步）、`headStart` 3.5 秒、返檢查點時喺後面 28 米；冰怪喺傳送帶上面都會被推慢（`chasers.js`）。冰錘擺慢啲（1.5）+ 判定細少少 + 警告線搬去 5.3 米（`HAMMER_SAFE`，企喺線後面一定安全）。激光熄耐啲（1.3 秒開／1.3 秒熄）。刀扇轉慢（`FAN_SPIN` 1.1）、短啲（`FAN_R` 6.55 → 5.2，牆邊有少少位）+ 跳過 0.55 米就安全。坑窄啲（2.6 米）+ 坑邊寬容 0.3 米（`PIT_EDGE`；腳要踩入去先算跌，行路跳都過到）。傳送帶 3.4 → 2.4。手機提示改講「推盡搖桿 = 跑」。
 - 測試：`game.dim.manual = true; game.dim.step(n)`（固定 dt 行 n 格）、`game.dim.press('Space')`；障礙物有 `kind`（冰柱有 `st`）俾試玩 bot 預測。
+
+### Issue #39：❄️ Admin Abuse Ice Forge 導賞短片（2026-12-13，小朋友：「icky forge is mention3d and shown cutscene in admin abuse」）
+- `AA_DEC_13` 148 秒 Afreaky 問「Have you been inside the new ICE FORGE yet?」→ 150 秒 act `forgeTour` → 152 秒講 Rune Giant／Golems。短片 `src/aaForgeTour.js`（約 25 秒，⏭ Skip，播緊 AA 個鐘停）：Hub Ice Forge 大門 + 🍕 Afreaky（未打贏實驗室 = Hub 未有 Forge → 第 1 段改喺大廳門口）→ 大廳 Rune Giant 打鐵砧（大力一下 + 震）→ 火花特寫 → 冰火爐 + Sacrifice Anvil → 5 隻 Mini Rune Golem 行圈／貓頭鷹飛 → 高鏡頭 + 總結字幕（Rune Giant、Anvil、Golems、🌌 Rune Sky :50）。完咗擺返玩家原位（位置、鏡頭方向、feetY）。
+- 得閒先播（movie／Dimension／Bunker／小遊戲／Boss／問答／抱住動物／Halloween 都等）；等超過 2 分鐘或者播過（`state.aa.forgeTour`）就唔播。播片時 main.js 唔 update 大廳（isPaused）→ 短片自己叫 `hall.update`；`runeForge.ensureHall()` 新 export。測試 `game.forgeTour()`。相：`docs/pics/aa39-forge-*.png`。

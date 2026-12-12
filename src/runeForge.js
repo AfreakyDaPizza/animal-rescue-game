@@ -746,6 +746,7 @@ export function createRuneForge(ctx) {
     }
   }, 300);
   api.applySky = (skyU) => sky.applySky(skyU);
+  api.ensureHall = ensureHall; // ❄️ Issue #39 AA 導賞短片（aaForgeTour.js）：未入過都起定大廳
   return api;
 }
 

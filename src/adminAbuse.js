@@ -119,8 +119,10 @@ const AA_DEC_13 = [
   { at: 80, boost: { kind: 'luck', x: 5 }, dur: 300 },
   { at: 110, spawn: { name: 'Snow Leopard', biome: MOUNTAIN, muts: ['starfall'] } },
   { at: 111, say: 'A STARFALL Snow Leopard on the mountain! GO GO GO!', dur: 4 },
-  { at: 150, say: 'Have you been inside the new ICE FORGE yet? The old Ranger Gym spot! 🔮', dur: 6 },
-  { at: 162, say: 'Forge runes with the RUNE GIANT and collect MINI RUNE GOLEMS - they follow you and give boosts!', dur: 6 },
+  // ❄️ Issue #39 小朋友：「icky forge is mention3d and shown cutscene」→ 導賞短片（aaForgeTour.js；播緊個鐘停住）
+  { at: 148, say: 'Have you been inside the new ICE FORGE yet? The old Ranger Gym spot! 🔮', dur: 2 },
+  { at: 150, act: 'forgeTour', label: '❄️ Ice Forge tour' },
+  { at: 152, say: 'Forge runes with the RUNE GIANT and collect MINI RUNE GOLEMS - they follow you and give boosts!', dur: 6 },
   { at: 180, boost: { kind: 'treadmill', x: 3 }, dur: 600 },
   { at: 180, boost: { kind: 'table', x: 3 }, dur: 600 },
   { at: 200, spawn: { name: 'Philippine Eagle', biome: BIRD, size: 2, muts: ['starfall'] } },
