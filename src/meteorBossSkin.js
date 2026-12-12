@@ -2,7 +2,7 @@
 // 就可以將嗰個 Boss 轉做「隕石」皮膚（深藍石頭身、發光藍眼、頭頂水晶、身邊有細隕石轉），再撳一次轉返正常
 // 每個 Boss 自己記：state.bossSkins = { [biome]: 'meteoric' }
 //
-// 做法：逐個 mesh 換材質（舊材質記喺 mesh.userData.meteorOrig），另外加一組裝飾（頭頂水晶 + 圍住轉嘅隕石）
+// 做法：逐個 mesh「染色」（bossSkinFit.js tintMaterial：保留深淺；舊材質記喺 mesh.userData.meteorOrig），另外加一組裝飾（水晶皇冠、膊頭水晶、心口隕石核心 + 裂紋、圍住轉嘅隕石）
 // 只係換返「自己換落去」嘅材質：如果其他模組（例如 Meteor 活動嘅「受傷」樣）之後換咗，就唔會亂咗佢
 //
 // main.js 用法：
@@ -16,69 +16,87 @@ import { play } from './sound.js';
 import { short } from './format.js';
 import { CYAN, AQUA, ROCK3, glowMat, crystalCluster } from './meteorPetModels.js';
 import { B, pivot } from './echoPetModels.js';
+import { fitBoss, tintMaterial } from './bossSkinFit.js';
 
-const NAVY_HUE = 0.63;
 const AURA = new THREE.Color(CYAN);
 const cache = new Map(); // 原本材質 → 隕石材質
 const crystalM = glowMat(CYAN, 1.8, { roughness: 0.1 });
 const rockM = glowMat(ROCK3, 0.25);
 
+// 🧩 Issue #38（小朋友：「the boss skins are too ugly」）：以前成隻 Boss 變一嚿藍色平色 + 頭頂一大嚿水晶（Mammoth 個水晶仲大過佢）
+// 而家：「染色」保留原本深淺；水晶跟頭殼／膊頭大細（bossSkinFit.js），心口一粒發光隕石核心 + 裂紋，身邊細隕石轉
 function meteorMaterial(orig) {
   if (cache.has(orig)) return cache.get(orig);
-  let m = orig;
-  if (orig.isMeshStandardMaterial) {
-    m = orig.clone();
-    const hsl = {};
-    orig.color.getHSL(hsl);
-    const glowing = orig.emissiveIntensity > 0.5 && orig.emissive.getHex() !== 0;
-    if (glowing) {
-      // 眼、符文：變藍色發光
-      m.color.setHex(AQUA);
-      m.emissive.setHex(CYAN);
-      m.emissiveIntensity = Math.max(2.4, orig.emissiveIntensity);
-    } else {
-      // 其他：深淺跟返原本，但全部變隕石藍（深色 = 深藍石，淺色 = 淺藍）
-      m.color.setHSL(NAVY_HUE, 0.5, 0.1 + hsl.l * 0.4);
-      m.emissive.setHex(0x0d2a6b);
-      m.emissiveIntensity = 0.35;
-      m.metalness = Math.max(orig.metalness, 0.25);
-      m.roughness = Math.min(orig.roughness, 0.45);
-    }
-  }
+  const m = tintMaterial(orig, { tint: 0x24408f, k: 1, glowColor: AQUA, glowEmissive: CYAN, emissive: 0x0a1f52, emissiveK: 0.3, minL: 0.07, maxL: 0.5 });
   cache.set(orig, m);
   return m;
 }
+const crackM = glowMat(CYAN, 2.2);
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const CORE = new THREE.IcosahedronGeometry(1, 0);
 
-// 裝飾：頭頂一撮水晶 + 兩邊膊頭水晶 + 3 粒細隕石圍住 Boss 轉
 function buildDecor(b) {
-  const { rig } = b;
-  b.group.updateMatrixWorld(true);
-  // 用個頭嘅大細決定水晶幾大
-  const box = new THREE.Box3().setFromObject(rig.head);
-  const size = box.getSize(new THREE.Vector3());
-  const top = rig.head.worldToLocal(new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2));
-  const ws = rig.head.getWorldScale(new THREE.Vector3()).x;
-  const k = (Math.max(size.x, size.z) / ws) * 2.2;
+  const F = fitBoss(b);
   const parts = [];
-  const crown = crystalCluster(rig.head, k, top.x, top.y - 0.05 * k, top.z, crystalM);
-  parts.push(crown);
-  for (const arm of rig.arms || []) {
-    const c = crystalCluster(arm, k * 0.6, 0, 0.1 * k, 0, crystalM, arm.position.x > 0 ? -0.5 : 0.5);
-    parts.push(c);
+  const hidden = [];
+  // 頭：一圈水晶皇冠（跟頭殼大細；原本頂帽收埋）
+  if (F.head) {
+    hidden.push(...F.hideHat());
+    const H = F.skull;
+    const w = F.headW;
+    const crown = pivot(F.head, (H.min.x + H.max.x) / 2, H.max.y - w * 0.04, (H.min.z + H.max.z) / 2);
+    crystalCluster(crown, w * 1.25, 0, 0, 0, crystalM);
+    for (const s of [-1, 1]) crystalCluster(crown, w * 0.7, s * (H.max.x - H.min.x) * 0.34, -w * 0.02, w * 0.08, crystalM, -s * 0.55);
+    parts.push(crown);
+  }
+  // 心口：發光隕石核心 + 裂紋
+  const C = F.chest;
+  const cs = F.chestSize;
+  const cx = (C.min.x + C.max.x) / 2;
+  const front = pivot(F.torso, cx, C.min.y + cs.y * 0.55, C.min.z);
+  const k = Math.min(cs.x, cs.y);
+  const core = new THREE.Mesh(CORE, crystalM);
+  core.scale.setScalar(k * 0.13);
+  core.position.z = -k * 0.03;
+  front.add(core);
+  for (const [x, y, len, rz] of [[-0.22, 0.1, 0.38, 0.6], [0.24, 0.05, 0.3, -0.7], [0.12, -0.28, 0.28, 0.25], [-0.18, -0.25, 0.22, -0.35]]) {
+    const c = new THREE.Mesh(BOX, crackM);
+    c.position.set(x * cs.x, y * cs.y, -0.02);
+    c.scale.set(k * 0.035, len * cs.y, 0.03);
+    c.rotation.z = rz;
+    front.add(c);
+  }
+  parts.push(front);
+  // 膊頭：細水晶叢（向外斜）
+  for (const sh of F.shoulders) {
+    const sd = Math.sign(sh.x || 1);
+    parts.push(crystalCluster(F.torso, sh.w * 1.3, sh.x, sh.y - sh.w * 0.05, sh.z, crystalM, -sd * 0.5));
+  }
+  // 🦣 四隻腳：背脊原本有冰水晶（佢自己）→ 加兩嚿隕石石塊 + 側面水晶
+  if (F.kind === 'quad') {
+    for (const s of [-1, 1]) {
+      parts.push(crystalCluster(F.torso, 1.4, cx + s * cs.x * 0.5, C.max.y - cs.y * 0.3, C.min.z + cs.z * 0.6, crystalM, -s * 0.9));
+      const rock = pivot(F.torso, cx + s * cs.x * 0.36, C.max.y + 0.05, C.max.z - cs.z * 0.22);
+      B(rock, 0.5, 0.36, 0.46, ROCK3, 0, 0, 0, rockM, { line: 0.08, r: 0.35 });
+      crystalCluster(rock, 1.0, 0, 0.12, 0, crystalM);
+      parts.push(rock);
+    }
   }
   // 圍住轉嘅隕石（放喺 group，唔跟 Boss 嬲起上嚟變大）
   const orbit = new THREE.Group();
+  const R = F.radius * 1.1 + 0.5;
   const rocks = [0, 1, 2].map((i) => {
     const p = pivot(orbit);
-    B(p, 0.32, 0.28, 0.3, ROCK3, 1.9, 0, 0, rockM, { line: 0.08, r: 0.35 });
-    crystalCluster(p, 0.8, 1.9, 0.1, 0, crystalM);
+    B(p, 0.32, 0.28, 0.3, ROCK3, R, 0, 0, rockM, { line: 0.08, r: 0.35 });
+    crystalCluster(p, 0.8, R, 0.1, 0, crystalM);
     p.rotation.y = (i / 3) * Math.PI * 2;
     return p;
   });
-  orbit.position.y = 2.3;
+  const oy = F.top * 0.6;
+  orbit.position.y = oy;
   b.group.add(orbit);
   parts.push(orbit);
-  return { parts, orbit, rocks };
+  return { parts, hidden, orbit, rocks, oy };
 }
 
 export function setBossMeteoric(b, on) {
@@ -99,7 +117,7 @@ export function setBossMeteoric(b, on) {
   });
   if (on) {
     b.meteorDecor = buildDecor(b);
-    b.meteorDecor.parts.forEach((p) => p.traverse((o) => (o.userData.meteorDecor = true)));
+    b.meteorDecor.parts.forEach((p) => p.traverse((o) => (o.userData.meteorDecor = o.userData.skinDecor = true)));
     b.meteorAuraOrig ??= b.auraColor.clone();
     b.auraColor.copy(AURA);
     if (b.shards[0]) {
@@ -109,6 +127,7 @@ export function setBossMeteoric(b, on) {
     }
   } else {
     b.meteorDecor?.parts.forEach((p) => p.removeFromParent());
+    b.meteorDecor?.hidden.forEach((m) => (m.visible = true));
     b.meteorDecor = null;
     if (b.meteorAuraOrig) b.auraColor.copy(b.meteorAuraOrig);
     if (b.meteorShardOrig && b.shards[0]) {
@@ -133,7 +152,7 @@ export function createMeteorBossSkins(bosses) {
         const { orbit, rocks } = b.meteorDecor;
         orbit.rotation.y = time * 0.9;
         rocks.forEach((r, i) => (r.children[0].rotation.set(time * 1.5 + i, time * 2 + i, 0)));
-        orbit.position.y = 2.3 + Math.sin(time * 1.6) * 0.2;
+        orbit.position.y = b.meteorDecor.oy + Math.sin(time * 1.6) * 0.2;
       }
       crystalM.emissiveIntensity = 1.5 + Math.sin(time * 2.6) * 0.6;
     },

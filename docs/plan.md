@@ -987,3 +987,8 @@ src/data/questions.js ← 野生動物問題
 - 🦣 **Ice Mammoth v3**（`src/tundraBoss.js`，yetiQuest 都係用佢）：顏色跟返小朋友張圖（深藍紫毛、紫臉、藍光眼），方塊款：三層毛瓦、毛裙、肚底長毛、膊頭大駝峰、背脊冰甲 + 8 叢發光冰水晶（會閃）、冰頭盔 + 冰角、大耳（會擺）、鬚、7 節長鼻（追人舉高）、10 節彎象牙（象牙色 → 冰，兩個發光冰環）、冰護脛、腳甲、雪花光環 + 呼白氣（追人噴遠啲）。高咗少少（背脊水晶）→ 頭頂牌 `labelY` 6.1。
 - 🧱 `src/blockyBossKit.js`：直角 BoxGeometry（共用）、`scratchTex`／`hazardTex`／`textTex`／`furTex` 像素紋理（NearestFilter）、`bakeDirect(pivot)` 將唔郁嘅 mesh 按物料焊埋（少 draw call；Boss Skin 照樣着到）。rig 可以俾 `labelY`／`starsY`（`createBosses` 用）。
 - ✅ 8 款 Boss Skin（normal／cowboy／santa／tundra／bounty／rune／demonic／meteoric）兩隻都試過。相：`docs/pics/boss-digger-v2.png`、`docs/pics/boss-mammoth-v3.png`。
+
+### Issue #38：Boss Skins 重做（2026-12-12，小朋友：「the boss skins are too ugly look at the mammoth」）
+- 新 `src/bossSkinFit.js`：每隻 Boss 一份身型表（頭殼、帽位、心口、膊頭、手、腳；human／boat／robot／quad），所有 Boss Skin 用佢度身；`hideHat()` 收埋原本頂帽、`hideBackCrystals()`（Mammoth 背脊冰水晶，放鞍時收）；`tintMaterial` 染色保留深淺。
+- Cowboy：帽 + 頸巾 + 心口星 + 腰間套索 + 靴（人形先着）；Mammoth 有馬鞍。Santa：帽 + 鬍鬚 + 紅短斗篷 + 皮帶 + 袖口 + 靴 + 左手禮物袋；Mammoth 紅披毯 + 金鈴 + 禮物袋。Tundra：狼皮毛帽 + 毛披肩 + 斜孭獸皮 + 骨頸鏈 + 骨棒（唔再成身換晒）；Mammoth 獸皮鞍 + 獸骨頭盔。Demonic／Meteoric：染色唔再一嚿平色，角／水晶跟頭大細。Bounty v2 搬咗去 `src/bountyBossSkin.js`（Gunner 店預覽仲用舊嘅 rewardModels.js 版）。Rune：皇冠戴喺頭、心口符文石板、手腳符文環。
+- 圖：`docs/pics/bossskins-overview.png`、`docs/pics/bossskins-mammoth.png`。

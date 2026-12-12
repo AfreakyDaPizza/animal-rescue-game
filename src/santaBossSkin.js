@@ -1,7 +1,7 @@
 // 🎅 Santa Boss Skin（小朋友 Issue #25：聖誕月曆 12 月 24 號）
 // 解鎖咗（state.santaBossSkin = true）之後，行去任何一個生態區 Boss 隔籬撳 E 就輪住換皮膚（同 🤠 Cowboy 一齊輪，cowboyBossSkin.js 處理）
-// 個樣：原本頂帽收埋 → 聖誕帽（白毛邊、會擺嘅尖 + 白毛球）+ 大白鬍鬚 + 紅色聖誕衫褲（白毛門襟／衫腳／袖口）
-//       + 黑皮帶金扣 + 黑靴白毛邊 + 背後一個禮物袋（有禮物露出嚟）；❄️ Ice Mammoth（四隻腳）就係一張紅色披毯 + 金鈴
+// 個樣（Issue #38 v2，bossSkinFit.js 度身）：聖誕帽 + 大白鬍鬚 + 紅短斗篷 + 皮帶 + 白毛袖口 + 黑靴 + 左手禮物袋；
+//       ❄️ Ice Mammoth：紅披毯 + 金鈴 + 鞍邊禮物袋（詳情睇下面 hatOn 上面）
 // 每個 Boss 自己記：state.bossSkins[biome] = 'santa'（同其他 Boss 皮膚共用）
 //
 // 用法：setBossSanta(b, true/false)；animateSanta(b, time)（cowboyBossSkin.js 嘅 update 叫）
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { short } from './format.js';
+import { fitBoss, group } from './bossSkinFit.js';
 
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
 const M = {
@@ -42,158 +43,147 @@ const add = (parent, geo, mat, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0
   parent.add(m);
   return m;
 };
-// 一個部位「自己個 mesh」嘅框（唔計子物件），喺 part 嘅本地座標
-function ownBox(part) {
-  const mesh = part.isMesh ? part : part.children.find((c) => c.isMesh);
-  if (!mesh?.geometry) return new THREE.Box3().setFromObject(part);
-  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-  const bb = mesh.geometry.boundingBox.clone();
-  return mesh === part ? bb : bb.applyMatrix4(mesh.matrix);
-}
 const ctr = (bb) => bb.getCenter(new THREE.Vector3());
 const sz = (bb) => bb.getSize(new THREE.Vector3());
 
-function hatOn(head, hidden, k = 1) {
-  // 收埋原本嘅帽（頭頂以上嘅零件）
-  for (const ch of head.children) {
-    if (ch.isMesh && ch.position.y > 0.28 && ch.visible) {
-      ch.visible = false;
-      hidden.push(ch);
-    }
-  }
-  const H = ownBox(head);
+// 🧩 Issue #38（小朋友：「the boss skins are too ugly」）：用 bossSkinFit.js 度身；唔再成件衫蓋晒（Boss 自己啲細節留返）
+//   人形：聖誕帽（跟頭殼大細）+ 大白鬍鬚 + 紅色短斗篷（白毛邊，蓋膊頭）+ 黑皮帶金扣 + 白毛袖口 + 黑靴白毛邊 + 左手揸禮物袋
+//   🦣 四隻腳：聖誕帽 + 紅披毯（白毛邊、金鈴）+ 頸掛一串金鈴 + 鞍邊兩袋禮物
+//   ⛏️ 機械人：帽 + 駕駛艙底一圈白毛 + 披風 + 皮帶 + 背後禮物袋
+function hatOn(F, hidden) {
+  hidden.push(...F.hideHat());
+  const H = F.skull;
   const c = ctr(H);
-  const s = sz(H);
-  const hw = Math.max(s.x, s.z) * k;
-  const hat = new THREE.Group();
-  hat.position.set(c.x, H.max.y - hw * 0.06, c.z + hw * 0.04);
+  const hw = F.headW;
+  const hat = group(F.head, c.x, H.max.y - hw * 0.08, c.z + hw * 0.04);
   hat.rotation.x = 0.12;
-  head.add(hat);
-  add(hat, G.frust, M.red, 0, 0, 0, hw * 0.5, hw * 0.55, hw * 0.5);
-  const tipPivot = new THREE.Group();
-  tipPivot.position.set(0, hw * 0.52, 0);
-  hat.add(tipPivot);
-  add(tipPivot, G.cone, M.red, 0, 0, 0, hw * 0.31, hw * 0.62, hw * 0.31);
+  add(hat, G.frust, M.red, 0, 0, 0, hw * 0.52, hw * 0.55, hw * 0.52);
+  const tipPivot = group(hat, 0, hw * 0.52, 0);
+  add(tipPivot, G.cone, M.red, 0, 0, 0, hw * 0.32, hw * 0.62, hw * 0.32);
   add(tipPivot, G.ball, M.fur, 0, hw * 0.62, 0, hw * 0.13);
   tipPivot.rotation.set(0.9, 0, 0.35); // 尖向後擺低
-  add(hat, G.band, M.fur, 0, 0.02, 0, hw * 0.57, hw * 0.2, hw * 0.57);
-  // 大白鬍鬚 + 鬚（喺嘴下面，唔遮對紅眼）：貼喺個頭最前面嘅零件前面（例如 Lumberjack 原本啡色鬍鬚都遮埋）
-  let front = H.min.z;
-  head.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(head.matrixWorld).invert();
-  for (const ch of head.children) {
-    if (!ch.isMesh || !ch.visible || ch.position.y > c.y) continue;
-    const bb = new THREE.Box3().setFromObject(ch).applyMatrix4(inv);
-    if (bb.max.x - bb.min.x > s.x * 0.3) front = Math.min(front, bb.min.z);
-  }
-  const beard = new THREE.Group();
-  beard.position.set(c.x, H.min.y + s.y * 0.38, front);
-  head.add(beard);
-  add(beard, G.box, M.beard, 0, -s.y * 0.22, s.z * 0.1, s.x * 1.04, s.y * 0.72, s.z * 0.3);
-  add(beard, G.box, M.beard, 0, -s.y * 0.6, s.z * 0.04, s.x * 0.7, s.y * 0.34, s.z * 0.26);
-  for (const sd of [-1, 1]) add(beard, G.box, M.beard, sd * s.x * 0.17, s.y * 0.04, -s.z * 0.06, s.x * 0.36, s.y * 0.13, s.z * 0.12, 0, 0, sd * -0.25);
-  add(beard, G.ball, M.redD, 0, s.y * 0.14, -s.z * 0.08, s.x * 0.08, s.x * 0.07, s.x * 0.06); // 紅鼻
-  return { hat, beard, tipPivot };
+  add(hat, G.band, M.fur, 0, 0.02 * hw, 0, hw * 0.6, hw * 0.2, hw * 0.6);
+  return { hat, tipPivot };
+}
+function beardOn(F) {
+  const H = F.skull;
+  const c = ctr(H);
+  const s = sz(H);
+  const beard = group(F.head, c.x, F.mouthY + s.y * 0.06, F.faceZ - 0.02 * s.x);
+  add(beard, G.box, M.beard, 0, -s.y * 0.16, s.z * 0.12, s.x * 1.02, s.y * 0.5, s.z * 0.3);
+  add(beard, G.box, M.beard, 0, -s.y * 0.46, s.z * 0.08, s.x * 0.7, s.y * 0.3, s.z * 0.24);
+  add(beard, G.box, M.beard, 0, -s.y * 0.64, s.z * 0.06, s.x * 0.36, s.y * 0.16, s.z * 0.2);
+  for (const sd of [-1, 1]) add(beard, G.box, M.beard, sd * s.x * 0.17, s.y * 0.08, -s.z * 0.04, s.x * 0.36, s.y * 0.12, s.z * 0.12, 0, 0, sd * -0.25); // 鬚
+  return beard;
+}
+// 禮物袋（中心喺 0，大細 k）
+function sack(parent, k, x, y, z) {
+  const g = group(parent, x, y, z);
+  add(g, G.ball, M.sack, 0, -k * 0.55, 0, k * 0.5, k * 0.58, k * 0.46);
+  add(g, G.band, M.sackD, 0, 0, 0, k * 0.14, k * 0.14, k * 0.14);
+  add(g, G.box, M.giftG, -k * 0.12, k * 0.12, 0, k * 0.26, k * 0.26, k * 0.26, 0, 0.4, 0.2);
+  add(g, G.sharp, M.ribbon, -k * 0.12, k * 0.12, 0, k * 0.27, k * 0.06, k * 0.27, 0, 0.4, 0.2);
+  add(g, G.box, M.giftB, k * 0.14, k * 0.18, 0.02 * k, k * 0.22, k * 0.22, k * 0.22, 0.3, -0.3, -0.2);
+  add(g, G.sharp, M.ribbon, k * 0.14, k * 0.18, 0.02 * k, k * 0.06, k * 0.23, k * 0.23, 0.3, -0.3, -0.2);
+  return g;
 }
 
-// 人形 Boss：聖誕衫褲 + 皮帶 + 靴 + 禮物袋
-function humanSuit(rig, parts) {
-  const T = ownBox(rig.torso);
+// 人形／機械人：斗篷 + 皮帶 + 袖口 + 靴 + 袋
+function humanSuit(F, b, parts) {
+  const T = F.chest;
   const tc = ctr(T);
-  const ts = sz(T);
-  const coat = new THREE.Group();
-  coat.position.copy(tc);
-  rig.torso.add(coat);
-  add(coat, G.box, M.red, 0, 0, 0, ts.x * 1.06, ts.y * 1.03, ts.z * 1.12);
-  add(coat, G.sharp, M.fur, 0, 0, -ts.z * 0.57, ts.x * 0.16, ts.y * 1.0, 0.06); // 門襟白毛
-  add(coat, G.box, M.fur, 0, -ts.y * 0.5, 0, ts.x * 1.12, ts.y * 0.13, ts.z * 1.2); // 衫腳白毛
-  add(coat, G.box, M.fur, 0, ts.y * 0.5, 0, ts.x * 0.7, ts.y * 0.08, ts.z * 1.14); // 領
-  add(coat, G.box, M.black, 0, -ts.y * 0.24, 0, ts.x * 1.1, ts.y * 0.13, ts.z * 1.18); // 皮帶
-  add(coat, G.box, M.gold, 0, -ts.y * 0.24, -ts.z * 0.6, ts.x * 0.24, ts.y * 0.17, 0.05);
-  add(coat, G.box, M.black, 0, -ts.y * 0.24, -ts.z * 0.63, ts.x * 0.12, ts.y * 0.08, 0.03);
-  for (const y of [0.3, 0.1]) add(coat, G.ball, M.black, 0, ts.y * y, -ts.z * 0.6, 0.05);
-  // 背後禮物袋（斜斜孭住，有禮物露出嚟）
-  const sack = new THREE.Group();
-  sack.position.set(ts.x * 0.12, ts.y * 0.05, ts.z * 0.5 + ts.x * 0.32);
-  sack.rotation.z = -0.25;
-  coat.add(sack);
-  add(sack, G.ball, M.sack, 0, 0, 0, ts.x * 0.5, ts.y * 0.55, ts.x * 0.36);
-  add(sack, G.band, M.sackD, 0, ts.y * 0.5, 0, ts.x * 0.16, ts.y * 0.1, ts.x * 0.16);
-  add(sack, G.box, M.giftG, -ts.x * 0.12, ts.y * 0.6, 0, ts.x * 0.26, ts.x * 0.26, ts.x * 0.26, 0, 0.4, 0.2);
-  add(sack, G.sharp, M.ribbon, -ts.x * 0.12, ts.y * 0.6, 0, ts.x * 0.27, ts.x * 0.06, ts.x * 0.27, 0, 0.4, 0.2);
-  add(sack, G.box, M.giftB, ts.x * 0.14, ts.y * 0.66, 0.02, ts.x * 0.22, ts.x * 0.22, ts.x * 0.22, 0.3, -0.3, -0.2);
-  add(sack, G.sharp, M.ribbon, ts.x * 0.14, ts.y * 0.66, 0.02, ts.x * 0.06, ts.x * 0.23, ts.x * 0.23, 0.3, -0.3, -0.2);
-  // 繩（由膊頭斜落）
-  add(coat, G.sharp, M.sackD, ts.x * 0.05, ts.y * 0.15, -ts.z * 0.58, ts.x * 0.08, ts.y * 1.05, 0.04, 0, 0, 0.75);
+  const ts = F.chestSize;
+  const coat = group(F.torso, tc.x, tc.y, tc.z);
+  // 紅色短斗篷：蓋住膊頭 + 心口上面（白毛邊）
+  const capeH = ts.y * 0.34;
+  add(coat, G.box, M.red, 0, ts.y * 0.5 - capeH / 2 + ts.y * 0.03, 0, ts.x * 1.1, capeH, ts.z * 1.16);
+  add(coat, G.box, M.fur, 0, ts.y * 0.5 - capeH + ts.y * 0.03, 0, ts.x * 1.14, ts.y * 0.07, ts.z * 1.2); // 斗篷毛邊
+  add(coat, G.box, M.fur, 0, ts.y * 0.53, 0, ts.x * 0.62, ts.y * 0.08, ts.z * 1.04); // 毛領
+  for (const y of [0.18, 0.02]) add(coat, G.ball, M.gold, 0, ts.y * y, -ts.z * 0.54, ts.x * 0.04); // 金鈕
+  // 黑皮帶 + 金扣
+  add(coat, G.box, M.black, 0, -ts.y * 0.32, 0, ts.x * 1.06, ts.y * 0.12, ts.z * 1.1);
+  add(coat, G.box, M.gold, 0, -ts.y * 0.32, -ts.z * 0.56, ts.x * 0.24, ts.y * 0.16, 0.05);
+  add(coat, G.box, M.black, 0, -ts.y * 0.32, -ts.z * 0.58, ts.x * 0.12, ts.y * 0.07, 0.04);
   parts.push(coat);
-  // 手：紅袖 + 白毛袖口（+ 黑手套）
-  for (const arm of rig.arms || []) {
-    const meshes = arm.children.filter((c) => c.isMesh);
-    if (!meshes.length) continue;
-    const sleeve = meshes[0];
-    if (!sleeve.geometry.boundingBox) sleeve.geometry.computeBoundingBox();
-    const A = sleeve.geometry.boundingBox.clone().applyMatrix4(sleeve.matrix);
-    const ac = ctr(A);
-    const as = sz(A);
-    const g = new THREE.Group();
-    arm.add(g);
-    add(g, G.box, M.red, ac.x, ac.y, ac.z, as.x * 1.08, as.y * 1.02, as.z * 1.08);
-    add(g, G.box, M.fur, ac.x, A.min.y + as.y * 0.06, ac.z, as.x * 1.22, as.y * 0.17, as.z * 1.22);
-    if (meshes[1]) {
-      const hand = meshes[1];
-      if (!hand.geometry.boundingBox) hand.geometry.computeBoundingBox();
-      const Hd = hand.geometry.boundingBox.clone().applyMatrix4(hand.matrix);
-      const hs = sz(Hd);
-      add(g, G.box, M.black, ...ctr(Hd).toArray(), hs.x * 1.08, hs.y * 1.05, hs.z * 1.08);
-    }
+  // 膊頭：紅墊 + 白毛（機械人都有）
+  for (const sh of F.shoulders) {
+    const g = group(F.torso, sh.x, sh.y, sh.z);
+    add(g, G.box, M.red, 0, -sh.w * 0.12, 0, sh.w * 1.08, sh.w * 0.3, sh.w * 1.08);
+    add(g, G.box, M.fur, 0, -sh.w * 0.3, 0, sh.w * 1.12, sh.w * 0.1, sh.w * 1.12);
     parts.push(g);
   }
-  // 腳：紅褲 + 黑靴白毛邊
-  for (const leg of rig.legs || []) {
-    const mesh = leg.children.find((c) => c.isMesh);
-    if (!mesh) continue;
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    const L = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
-    const lc = ctr(L);
-    const ls = sz(L);
-    const g = new THREE.Group();
-    leg.add(g);
-    add(g, G.box, M.red, lc.x, lc.y + ls.y * 0.12, lc.z, ls.x * 1.06, ls.y * 0.8, ls.z * 1.06);
-    add(g, G.box, M.black, lc.x, L.min.y + ls.y * 0.12, lc.z - ls.z * 0.06, ls.x * 1.14, ls.y * 0.42, ls.z * 1.28);
-    add(g, G.box, M.fur, lc.x, L.min.y + ls.y * 0.36, lc.z, ls.x * 1.24, ls.y * 0.12, ls.z * 1.24);
+  // 手：白毛袖口（喺手腕）
+  F.hands.forEach((h, i) => {
+    const g = group(h.part, h.pos.x, h.pos.y + h.w * 0.42, h.pos.z);
+    add(g, G.box, M.fur, 0, 0, 0, h.w * 1.22, h.w * 0.3, h.w * 1.22);
     parts.push(g);
+    // 左手：揸住禮物袋
+    if (i === 0) parts.push(sack(h.part, Math.max(ts.x * 0.62, h.w * 1.6), h.pos.x, h.pos.y - h.w * 0.25, h.pos.z));
+  });
+  if (!F.hands.length) parts.push(sack(F.torso, ts.x * 0.5, tc.x + ts.x * 0.1, tc.y + ts.y * 0.3, T.max.z + ts.x * 0.22)); // 冇手揸：孭喺背脊
+  // 腳：黑靴 + 白毛邊（人形先着）
+  if (F.kind === 'human' && !b.rig.yeti) {
+    for (const { part, box } of F.feet) {
+      const lc = ctr(box);
+      const ls = sz(box);
+      const bh = Math.min(ls.y * 0.3, ls.x * 0.9);
+      const g = group(part, lc.x, box.min.y, lc.z);
+      add(g, G.box, M.black, 0, bh / 2, -ls.z * 0.02, ls.x * 1.02, bh, ls.z * 1.1);
+      add(g, G.box, M.fur, 0, bh, 0, ls.x * 1.14, bh * 0.26, ls.z * 1.18);
+      parts.push(g);
+    }
   }
 }
 
-// 四隻腳（❄️ Ice Mammoth）：紅披毯（白毛邊）+ 金鈴
-function blanket(rig, parts) {
-  const body = rig.torso;
-  const T = ownBox(body);
+// 四隻腳（❄️ Ice Mammoth）：紅披毯（白毛邊）+ 金鈴 + 鞍邊禮物袋 + 頸金鈴
+function blanket(F, parts) {
+  const T = F.chest;
   const tc = ctr(T);
-  const ts = sz(T);
-  const g = new THREE.Group();
-  g.position.set(tc.x, T.max.y, tc.z);
-  body.add(g);
-  add(g, G.box, M.red, 0, -ts.y * 0.04, 0, ts.x * 1.04, ts.y * 0.1, ts.z * 0.6);
+  const ts = F.chestSize;
+  const g = group(F.torso, tc.x, T.max.y + 0.08, tc.z + ts.z * 0.15);
+  const D = ts.z * 0.52;
+  add(g, G.box, M.red, 0, 0, 0, ts.x * 1.2, 0.14, D);
+  add(g, G.box, M.gold, 0, 0.08, 0, ts.x * 1.22, 0.06, D * 0.1);
   for (const s of [-1, 1]) {
-    add(g, G.box, M.red, s * ts.x * 0.53, -ts.y * 0.3, 0, ts.x * 0.04, ts.y * 0.5, ts.z * 0.6);
-    add(g, G.box, M.fur, s * ts.x * 0.56, -ts.y * 0.58, 0, ts.x * 0.08, ts.y * 0.1, ts.z * 0.66);
-    for (let i = -1; i <= 1; i++) add(g, G.bell, M.gold, s * ts.x * 0.58, -ts.y * 0.68, i * ts.z * 0.2, ts.x * 0.06, ts.x * 0.07, ts.x * 0.06, Math.PI, 0, 0);
+    add(g, G.box, M.red, s * ts.x * 0.59, -ts.y * 0.32, 0, 0.12, ts.y * 0.66, D);
+    add(g, G.box, M.fur, s * ts.x * 0.6, -ts.y * 0.66, 0, 0.18, ts.y * 0.1, D * 1.04);
+    for (let i = -2; i <= 2; i++) add(g, G.bell, M.gold, s * ts.x * 0.62, -ts.y * 0.74, i * D * 0.2, 0.12, 0.14, 0.12, Math.PI, 0, 0);
+    // 鞍邊禮物袋
+    const sk = sack(g, ts.y * 0.42, s * ts.x * 0.7, -ts.y * 0.12, D * 0.3);
+    sk.rotation.z = s * 0.1;
   }
-  add(g, G.box, M.gold, 0, 0.02, 0, ts.x * 0.25, ts.y * 0.06, ts.z * 0.64);
+  add(g, G.box, M.fur, 0, 0.02, -D * 0.52, ts.x * 1.22, 0.18, 0.16);
+  add(g, G.box, M.fur, 0, 0.02, D * 0.52, ts.x * 1.22, 0.18, 0.16);
   parts.push(g);
+  // 頸：一條紅帶掛住金鈴（喺心口前面）
+  const n = group(F.torso, tc.x, T.max.y - ts.y * 0.2, T.min.z - 0.04);
+  add(n, G.box, M.red, 0, 0, 0.1, ts.x * 0.9, ts.y * 0.1, 0.3);
+  add(n, G.box, M.fur, 0, ts.y * 0.06, 0.1, ts.x * 0.92, ts.y * 0.04, 0.32);
+  for (let i = -3; i <= 3; i++) add(n, G.bell, M.gold, i * ts.x * 0.12, -ts.y * 0.08, -0.06, 0.13, 0.15, 0.13, Math.PI, 0, 0);
+  parts.push(n);
 }
 
 function buildSanta(b) {
-  const { rig } = b;
-  b.group.updateMatrixWorld(true);
+  const F = fitBoss(b);
   const parts = [];
   const hidden = [];
-  const quad = b.biome === 7 && !rig.yeti; // ❄️ Ice Mammoth（四隻腳；🦍 Issue #38：Yeti 係兩隻腳）
-  const hat = rig.head ? hatOn(rig.head, hidden, quad ? 0.8 : 1) : null;
-  if (hat) parts.push(hat.hat, hat.beard);
-  if (quad) blanket(rig, parts);
-  else humanSuit(rig, parts);
+  const hat = F.head ? hatOn(F, hidden) : null;
+  if (hat) parts.push(hat.hat);
+  if (F.head && F.kind !== 'quad' && F.kind !== 'robot') parts.push(beardOn(F));
+  if (F.kind === 'robot' && F.head) {
+    // 機械人：駕駛艙底一圈白毛（好似 Santa 個領）
+    const H = F.skull;
+    const c = ctr(H);
+    const s = sz(H);
+    const ring = group(F.head, c.x, H.min.y, c.z);
+    add(ring, G.box, M.fur, 0, 0, 0, s.x * 1.06, s.y * 0.14, s.z * 1.06);
+    parts.push(ring);
+  }
+  if (F.kind === 'quad') {
+    hidden.push(...F.hideBackCrystals());
+    blanket(F, parts);
+  }
+  else humanSuit(F, b, parts);
   return { parts, hidden, tip: hat?.tipPivot };
 }
 
@@ -202,7 +192,7 @@ export function setBossSanta(b, on) {
   b.santaSkin = on;
   if (on) {
     b.santaDecor = buildSanta(b);
-    b.santaDecor.parts.forEach((p) => p.traverse((o) => (o.userData.santaDecor = true)));
+    b.santaDecor.parts.forEach((p) => p.traverse((o) => (o.userData.santaDecor = o.userData.skinDecor = true)));
   } else {
     b.santaDecor?.parts.forEach((p) => p.removeFromParent());
     b.santaDecor?.hidden.forEach((m) => (m.visible = true));

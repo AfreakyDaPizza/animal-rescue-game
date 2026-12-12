@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { B, GX, GZ, M, PI, PILLAR_X, R as PLOT_R, RB, circle, gatePillars, glowM, greeters, inDisc, postsAt, put, railsBetween, ringPoints, rnd } from './plotSkinKit.js';
 import { glyphGeometry, drawGlyph, runeCircleTexture, stoneTexture } from './runeArt.js';
 import { short } from './format.js';
+import { fitBoss } from './bossSkinFit.js';
 
 // ============================================================================================
 // 🎨 PLOT SKINS
@@ -433,60 +434,119 @@ const bossM = () => (bossMats ??= {
   gold: new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb300, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.4 }),
   ring: new THREE.MeshBasicMaterial({ map: runeCircleTexture('#6ee7ff', 512), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 });
-const _box = new THREE.Box3();
-const _v = new THREE.Vector3();
+// 🧩 Issue #38（小朋友：「the boss skins are too ugly」）：以前個符文皇冠浮喺成隻 Boss 最高嗰點上面（連帽一齊計，浮咗喺半空）
+// 而家用 bossSkinFit.js 度身：皇冠戴喺頭殼上面（原本頂帽收埋）、心口一塊發光符文石板、膊頭符文石、手腳發光符文環
 function buildRuneDecor(b) {
   const m = bossM();
-  const g = b.group;
-  // 量大細（唔計名牌、自己嘅裝飾）
-  const vis = [];
-  g.traverse((o) => {
-    if (o.isSprite || o.userData.runeDecor) {
-      vis.push([o, o.visible]);
-      o.visible = false;
-    }
-  });
-  g.updateMatrixWorld(true);
-  _box.setFromObject(g, true);
-  vis.forEach(([o, v]) => (o.visible = v));
-  const s = g.scale.x || 1;
-  const H = Math.max(1, (_box.max.y - g.position.y) / s);
-  const W = Math.max(0.8, Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / s / 2);
+  const F = fitBoss(b);
   const parts = [];
-  // 👑 符文皇冠（頭頂）
-  const crown = new THREE.Group();
-  crown.position.y = H + 0.15;
-  const cw = Math.min(1.6, W * 0.7);
-  const ringGeo = new THREE.CylinderGeometry(cw * 0.55, cw * 0.6, cw * 0.22, 8, 1, true);
-  crown.add(new THREE.Mesh(ringGeo, m.stone));
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(cw * 0.14, cw * (i % 2 ? 0.3 : 0.45), cw * 0.14), i % 2 ? m.stone : m.gold);
-    sp.position.set(Math.cos(a) * cw * 0.56, cw * 0.2, Math.sin(a) * cw * 0.56);
-    crown.add(sp);
-    const gl = new THREE.Mesh(glyphGeometry(i, cw * 0.16, 0.02, 0.16), m.rune);
-    gl.position.set(Math.cos(a) * cw * 0.62, 0, Math.sin(a) * cw * 0.62);
-    gl.rotation.y = Math.PI / 2 - a;
-    crown.add(gl);
+  const hidden = [];
+  const glyph = (parent, i, w, x, y, z, ry = 0) => {
+    const gl = new THREE.Mesh(glyphGeometry(i, w, 0.02, 0.16), m.rune);
+    gl.position.set(x, y, z);
+    gl.rotation.y = ry;
+    parent.add(gl);
+    return gl;
+  };
+  // 👑 符文皇冠（戴喺頭殼）
+  let crown = null;
+  if (F.head) {
+    hidden.push(...F.hideHat());
+    const H = F.skull;
+    const hw = F.headW;
+    const rx = (H.max.x - H.min.x) / 2;
+    const rz = (H.max.z - H.min.z) / 2;
+    crown = new THREE.Group();
+    crown.position.set((H.min.x + H.max.x) / 2, H.max.y - hw * 0.04, (H.min.z + H.max.z) / 2);
+    F.head.add(crown);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.04, 1, 8, 1, true), m.stone);
+    band.scale.set(rx * 1.12, hw * 0.2, rz * 1.12);
+    band.position.y = hw * 0.06;
+    band.rotation.y = PI / 8;
+    crown.add(band);
+    const sides = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1), m.gold);
+    sides.scale.set(rx * 1.16, hw * 0.05, rz * 1.16);
+    sides.position.y = -hw * 0.04;
+    sides.rotation.y = PI / 8;
+    crown.add(sides);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2;
+      const x = Math.cos(a) * rx * 1.08;
+      const z = Math.sin(a) * rz * 1.08;
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.12, hw * (i % 2 ? 0.2 : 0.34), hw * 0.12), i % 2 ? m.stone : m.gold);
+      sp.position.set(x, hw * (i % 2 ? 0.24 : 0.3), z);
+      crown.add(sp);
+      glyph(crown, i, hw * 0.13, x * 1.06, hw * 0.06, z * 1.06, PI / 2 - a);
+    }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(hw * 0.12, 0), m.rune);
+    gem.scale.y = 1.6;
+    gem.position.set(0, hw * 0.12, -rz * 1.2);
+    crown.add(gem);
+    parts.push(crown);
   }
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(cw * 0.16, 0), m.rune);
-  gem.scale.y = 1.6;
-  gem.position.y = cw * 0.55;
-  crown.add(gem);
-  g.add(crown);
-  parts.push(crown);
-  // 🪨 圍住轉嘅符文石
+  // 🪨 心口一塊符文石板（發光大符文）
+  const C = F.chest;
+  const cs = F.chestSize;
+  const k = Math.min(cs.x, cs.y);
+  const tab = new THREE.Group();
+  tab.position.set((C.min.x + C.max.x) / 2, C.min.y + cs.y * (F.kind === 'quad' ? 0.62 : 0.55), C.min.z - 0.03);
+  F.torso.add(tab);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(k * 0.42, k * 0.48, 0.06), m.stone);
+  tab.add(slab);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(k * 0.46, k * 0.52, 0.04), m.gold);
+  rim.position.z = 0.02;
+  tab.add(rim);
+  glyph(tab, 5, k * 0.3, 0, 0, -0.04);
+  parts.push(tab);
+  // 膊頭：細符文石（企喺膊頭頂）
+  F.shoulders.forEach((sh, i) => {
+    const st = new THREE.Group();
+    st.position.set(sh.x, sh.y + sh.w * 0.12, sh.z);
+    F.torso.add(st);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(sh.w * 0.7, sh.w * 0.24, sh.w * 0.7), m.stone);
+    st.add(s);
+    glyph(st, i + 2, sh.w * 0.4, 0, 0, -sh.w * 0.36);
+    parts.push(st);
+  });
+  // 手腳：發光符文環
+  const ring = (part, x, y, z, w, d) => {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w, Math.min(w, d) * 0.14, d), m.rune);
+    r.position.set(x, y, z);
+    part.add(r);
+    parts.push(r);
+  };
+  for (const h of F.hands) ring(h.part, h.pos.x, h.pos.y + h.w * 0.55, h.pos.z, h.w * 1.16, h.w * 1.16);
+  for (const { part, box } of F.feet) {
+    const w = box.max.x - box.min.x;
+    const d = box.max.z - box.min.z;
+    const hgt = box.max.y - box.min.y;
+    ring(part, (box.min.x + box.max.x) / 2, box.min.y + hgt * 0.35, (box.min.z + box.max.z) / 2, w * 1.06, d * 1.06);
+  }
+  if (F.kind === 'quad') {
+    // 🦣 背脊：一行符文石（冰水晶照留，石喺兩邊）
+    for (let i = 0; i < 4; i++) {
+      for (const s of [-1, 1]) {
+        const st = new THREE.Group();
+        st.position.set((C.min.x + C.max.x) / 2 + s * cs.x * 0.51, C.min.y + cs.y * 0.62, C.min.z + cs.z * (0.25 + i * 0.17));
+        F.torso.add(st);
+        st.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.36), m.stone));
+        glyph(st, i + (s > 0 ? 4 : 0), 0.28, s * 0.05, 0, 0, s * PI / 2);
+        parts.push(st);
+      }
+    }
+  }
+  // 🪨 圍住轉嘅符文石（group 本地）
+  const H = F.top * 1.1;
   const orbit = new THREE.Group();
   orbit.position.y = H * 0.55;
-  const r = W * 1.25 + 0.4;
-  const ss = Math.max(0.35, Math.min(1.2, H * 0.16));
+  const r = F.radius * 1.1 + 0.6;
+  const ss = Math.max(0.35, Math.min(0.9, H * 0.12));
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
+    const a = (i / 6) * PI * 2;
     const st = new THREE.Group();
-    st.position.set(Math.cos(a) * r, Math.sin(i * 1.7) * H * 0.12, Math.sin(a) * r);
+    st.position.set(Math.cos(a) * r, Math.sin(i * 1.7) * H * 0.1, Math.sin(a) * r);
     st.rotation.y = -a;
-    const tab = new THREE.Mesh(new THREE.BoxGeometry(ss * 0.7, ss, ss * 0.22), m.stone);
-    st.add(tab);
+    st.add(new THREE.Mesh(new THREE.BoxGeometry(ss * 0.7, ss, ss * 0.22), m.stone));
     for (const z of [-1, 1]) {
       const gl = new THREE.Mesh(glyphGeometry(i + 3, ss * 0.5, 0.02, 0.16), m.rune);
       gl.position.z = z * ss * 0.12;
@@ -494,19 +554,19 @@ function buildRuneDecor(b) {
     }
     orbit.add(st);
   }
-  g.add(orbit);
+  b.group.add(orbit);
   parts.push(orbit);
   // ⭕ 地上符文圈
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), m.ring);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.08;
-  g.add(ring);
-  parts.push(ring);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), m.ring);
+  ground.rotation.x = -PI / 2;
+  ground.position.y = 0.08;
+  b.group.add(ground);
+  parts.push(ground);
   parts.forEach((p) => p.traverse((o) => {
-    o.userData.runeDecor = true;
+    o.userData.runeDecor = o.userData.skinDecor = true;
     o.castShadow = false;
   }));
-  return { parts, crown, orbit, ring, crownY: crown.position.y };
+  return { parts, hidden, crown, orbit, ring: ground, crownY: crown?.position.y ?? 0 };
 }
 export function setBossRune(b, on) {
   if (!!b.runeSkin === on) return;
@@ -514,6 +574,7 @@ export function setBossRune(b, on) {
   if (on) b.runeDecor = buildRuneDecor(b);
   else {
     b.runeDecor?.parts.forEach((p) => p.removeFromParent());
+    b.runeDecor?.hidden.forEach((m) => (m.visible = true));
     b.runeDecor = null;
   }
   b.label?.userData.setLines?.([
@@ -525,9 +586,8 @@ export function animateRune(b, time) {
   const d = b.runeDecor;
   if (!d) return;
   d.orbit.rotation.y = time * 0.8;
-  d.crown.position.y = d.crownY + Math.sin(time * 1.8) * 0.08;
-  d.crown.rotation.y = time * 0.4;
   d.ring.rotation.z = time * 0.3;
+  bossM().rune.emissiveIntensity = 2.1 + Math.sin(time * 2.4) * 0.6;
 }
 
 // ============================================================================================
