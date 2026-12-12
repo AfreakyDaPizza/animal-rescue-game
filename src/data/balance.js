@@ -72,13 +72,16 @@ import { aaMult, eventMult } from '../aaBoost.js'; // 📢 Admin Abuse 運氣（
 let rarityLuck = 1;
 export const setRarityLuck = (x) => (rarityLuck = Math.max(1, x || 1));
 export const getRarityLuck = () => rarityLuck;
+// 🍀 Issue #38 (kid: "make max 15x luck"): ALL luck multiplied together (trail x Admin Abuse x events x Rune Golem) never goes above this
+export const LUCK_MAX = 15;
+export const totalLuck = () => Math.min(LUCK_MAX, rarityLuck * aaMult.luck * eventMult.luck);
 // 有運氣時每款稀有度嘅機會（%，加埋 = 100）
-export function rarityChances(luck = rarityLuck * aaMult.luck * eventMult.luck) {
+export function rarityChances(luck = totalLuck()) {
   const w = RARITIES.map((r) => r.chance * (LUCKY_RARITIES.includes(r.name) ? luck : 1));
   const total = w.reduce((a, b) => a + b, 0);
   return RARITIES.map((r, i) => ({ name: r.name, chance: (w[i] / total) * 100 }));
 }
-export function randomRarity(luck = rarityLuck * aaMult.luck * eventMult.luck) {
+export function randomRarity(luck = totalLuck()) {
   let roll = Math.random() * 100;
   for (const r of rarityChances(luck)) {
     roll -= r.chance;
