@@ -27,7 +27,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { unmergeWithin } from './animalMerge.js'; // ⚡ Issue #38
+import { unmergeWithin, setAnimalReskin } from './animalMerge.js'; // ⚡ Issue #38
 import { buildWantedAura } from './dimension/bunkerHunt/rewardModels.js'; // 📜 Issue #38 Gunner 嘅店：WANTED 變異
 
 const TAU = Math.PI * 2;
@@ -2399,6 +2399,13 @@ function applySkin(model) {
   model.userData.mutSkinPairs = pairs;
 }
 const MUTATION_ORDER = Object.keys(SKIN);
+// ⚡ lag v6（Issue #39）：動物焊法用物料表焊咗嘅焊件係新 mesh → 幫佢哋換返變異物料（搵有 fireAuras 嗰層：自己、上面或者下面）
+setAnimalReskin((root) => {
+  let model = null;
+  for (let p = root; p && !model; p = p.parent) if (p.userData.fireAuras) model = p;
+  if (!model) root.traverse((o) => { if (!model && o.userData.fireAuras) model = o; });
+  if (model) applySkin(model);
+});
 // 有啲寵物會自己郁物料（眨眼變色、發光一閃一閃）：副本跟返原本
 function syncSkin(model) {
   for (const [a, b] of model.userData.mutSkinPairs || []) {

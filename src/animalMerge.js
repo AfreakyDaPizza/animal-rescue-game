@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shadowSideOf, shadowGeometry, makeShadowProxy, registerShadowProxy } from './shadowProxy.js'; // ⚡ lag v5：個影一舊過
+import { uberSig, uberOk, uberMat, paintUber, uberVals } from './uberMat.js'; // ⚡ lag v6：物料表焊法
 
 export const HIDE_LAYER = 30; // 原本零件放呢度：唔畫（鏡頭／影只畫 layer 0）
 const CACHE_MAX = 400;
@@ -307,17 +308,23 @@ function geoSig(g) {
   return s;
 }
 function cachedGeometry(members, rels, bones, flips) {
-  const key = (bones ? 'S|' : 'F|') + members.map((o, i) => `${geoSig(o.geometry)}:${bones ? `${bones[i]}${flips[i] ? 'f' : ''}` : ''}:${rels[i].elements.map((v) => Math.round(v * 1e5)).join(',')}`).join(';');
+  // ⚡ lag v6：組入面有幾隻唔同物料（一定係物料表焊法先會咁）→ 每件寫埋自己物料嘅數
+  const uber = new Set(members.map((o) => matKey(o.material))).size > 1;
+  const key = (bones ? 'S|' : 'F|') + (uber ? 'U|' : '') + members.map((o, i) => `${geoSig(o.geometry)}:${bones ? `${bones[i]}${flips[i] ? 'f' : ''}` : ''}:${rels[i].elements.map((v) => Math.round(v * 1e5)).join(',')}${uber ? `:${uberVals(matKey(o.material))}` : ''}`).join(';');
   let g = geoCache.get(key);
   if (g) {
     geoCache.delete(key); // LRU：搬返去最後
     geoCache.set(key, g);
     return g;
   }
-  const geos = members.map((o, i) => prep(o, rels[i], bones ? bones[i] : -1, bones ? flips[i] : undefined));
+  const geos = members.map((o, i) => {
+    const pg = prep(o, rels[i], bones ? bones[i] : -1, bones ? flips[i] : undefined);
+    return uber ? paintUber(pg, matKey(o.material)) : pg;
+  });
   g = mergeGeometries(geos, false);
   geos.forEach((x) => x.dispose());
   if (!g) return null;
+  if (uber) g.userData.uber = true;
   g.computeBoundingSphere(); // 普通焊法用（骨焊法另外俾）
   g.boundingBox = EMPTY_BOX();
   geoCache.set(key, g);
@@ -361,6 +368,27 @@ function makeProxy(Ctor, geo, m0) {
 }
 
 // 焊！root = 動物 model（有 userData.animate + userData.animalName）。回傳收埋咗幾多件原本零件
+// ---- ⚡ lag v6（Issue #39）：物料表焊法（src/uberMat.js）----
+// 以前每隻物料一舊（一隻動物 ~15 個 draw call）；而家唔透明嘅普通 Standard 物料（roughness／metalness／發光唔同都得）焊做一舊。
+// 變異皮膚：焊件用共用物料，焊完叫 reskin（fireAura.js 註冊 = applySkin）幫焊件換返變異物料。
+const uberVolatile = new WeakSet(); // 啲數會變嘅物料（眨眼變色、閃）：唔用物料表焊法
+let reskin = null;
+export const setAnimalReskin = (fn) => (reskin = fn);
+function uberKey(o) {
+  const b = matKey(o.material);
+  if (!Array.isArray(b) && !uberVolatile.has(b) && uberOk(b, o.geometry)) return uberSig(b);
+  return o.material.id;
+}
+function uberProxy(proxy, members, used) {
+  const b0 = matKey(members[0].material);
+  proxy.material = uberMat(b0);
+  delete proxy.userData.mutOrig; // reskin 會由共用物料再換做變異物料
+  for (const o of members) {
+    const b = matKey(o.material);
+    if (!used.has(b)) used.set(b, uberVals(b));
+  }
+}
+
 export function mergeAnimal(root, budget = Infinity) {
   if (root.userData.__am || root.userData.noMerge) return 0;
   const nodes = nodesOf(root);
@@ -423,7 +451,7 @@ export function mergeAnimal(root, budget = Infinity) {
     const f = frameOf(o);
     const dyn = isDyn(o);
     const bone = dyn ? o : f;
-    const k = `${o.material.id}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${o.frustumCulled}|${attrSig(o.geometry)}`;
+    const k = `${uberKey(o)}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${o.frustumCulled}|${attrSig(o.geometry)}`;
     // 骨焊法：由佢到 root 都冇收埋／會收埋／換物料嘅；個骨嘅變形係「轉 + 平均大細」
     if (info.sphere && !chainBad(o, root, VIS | MAT) && (bone === root || !(flagOf(bone) & NONSIM)) && consistent(o, bone)) {
       if (!skinB.has(k)) skinB.set(k, []);
@@ -449,6 +477,7 @@ export function mergeAnimal(root, budget = Infinity) {
   }
   const proxies = [];
   const hidden = [];
+  const uberUsed = new Map(); // ⚡ lag v6：用咗物料表焊法嘅原本物料 → 當時嘅數（安全網）
   let skeleton = null;
   const _inv = new THREE.Matrix4();
   const skinShadow = new Map(); // ⚡ lag v5：影嘅面 → 骨焊件
@@ -469,6 +498,7 @@ export function mergeAnimal(root, budget = Infinity) {
       const geo = cachedGeometry(members, rels, list.map((x) => index.get(x.bone)), flips);
       if (!geo) continue;
       const proxy = makeProxy(THREE.SkinnedMesh, geo, members[0]);
+      if (geo.userData.uber) uberProxy(proxy, members, uberUsed);
       proxy.bind(skeleton, IDENTITY); // attached：每格自動減返成隻動物嘅位置（bindMatrixInverse = matrixWorld⁻¹）
       proxy.boundingSphere = info.sphere.clone(); // 所有姿勢加埋嘅範圍（相對成隻動物）→ 畫面外先唔畫
       proxy.boundingBox = EMPTY_BOX();
@@ -490,6 +520,7 @@ export function mergeAnimal(root, budget = Infinity) {
     const geo = cachedGeometry(members, rels, null);
     if (!geo) continue;
     const proxy = makeProxy(THREE.Mesh, geo, members[0]);
+    if (geo.userData.uber) uberProxy(proxy, members, uberUsed);
     f.add(proxy);
     proxies.push(proxy);
     for (const o of members) hidden.push(o);
@@ -535,9 +566,10 @@ export function mergeAnimal(root, budget = Infinity) {
   nodes.forEach((o, i) => snapInto(base, i, o));
   // 安全網：每件零件「准改」乜（試行時見過佢改嘅先准）
   const allow = nodes.map((o) => (isDyn(o) ? DYN : 0) | (flagOf(o) & (VIS | MAT)));
-  const rec = { root, key, nodes, paths, allow, base, mats: nodes.map((o) => matKey(o.material)), geos: nodes.map((o) => o.geometry), parents: nodes.map((o) => o.parent), proxies, hidden, skeleton, shadows };
+  const rec = { root, key, nodes, paths, allow, base, mats: nodes.map((o) => matKey(o.material)), geos: nodes.map((o) => o.geometry), parents: nodes.map((o) => o.parent), proxies, hidden, skeleton, shadows, uber: [...uberUsed] };
   root.userData.__am = rec;
   live.add(rec);
+  if (uberUsed.size) reskin?.(root); // ✨ 有變異皮膚：焊件都要換返變異物料（fireAura.js applySkin）
   // 骨焊法用新 shader（同一隻物料加「骨」）：第一次用要編譯 → 喺背景編譯好先換（編譯緊照畫原本零件），唔會卡一下
   const unseen = gfx ? proxies.filter((p) => p.isSkinnedMesh && !compiled.has(progKey(p))) : [];
   if (unseen.length) {
@@ -652,6 +684,13 @@ export function tickAnimalMerge() {
 
 function verify(rec) {
   const { nodes, base, mats, geos, parents, allow } = rec;
+  // ⚡ lag v6：物料表焊法嘅物料啲數變咗（例如眨眼變色）→ 呢隻物料以後唔用物料表焊法，拆返再焊
+  for (const [m, v] of rec.uber) {
+    if (uberVals(m) === v) continue;
+    uberVolatile.add(m);
+    unmergeAnimal(rec.root, true);
+    return false;
+  }
   for (let i = 0; i < nodes.length; i++) {
     const o = nodes[i];
     const a = allow[i];
@@ -724,3 +763,10 @@ export const sphereOutOfView = (x, y, z, r) => boxOutOfView(x - r, y - r, z - r,
 export const beyondView = (x, y, z) => Math.hypot(x - viewer.x, y - viewer.y, z - viewer.z) > viewer.far + 150;
 
 export const animalMergeStats = () => ({ live: live.size, queued: queue.size, geoCache: geoCache.size, dynCache: dynCache.size });
+// 測試用（lag v6）：同一格比較焊件 vs 原本零件（merged = false：用返原本零件畫）
+export function animalMergeAB(merged) {
+  for (const rec of live) {
+    for (const p of rec.proxies) if (!p.userData.shadowProxy) p.visible = merged;
+    for (const o of rec.hidden) o.layers.set(merged ? HIDE_LAYER : 0);
+  }
+}

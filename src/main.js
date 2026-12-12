@@ -57,7 +57,7 @@ import { renderHotbar } from './hud.js';
 import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
-import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
+import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer, animalMergeAB } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
 import { verifyMotionMerges, motionMergeStats, motionMergeAB, tickMotionMerge, staticsDebug } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
 import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
@@ -76,7 +76,7 @@ import { RANGER_SKINS, PET_SKINS, OLD_HUB_EXPANSION_COSTS, applyPetSkin, animate
 import { updateEvents, forceEvent, boost } from './events.js';
 import { createEclipse, updateEclipse, applyEclipseSky, playEclipseIntro, STRIKE_RADIUS } from './eclipse.js';
 import { createMeteorEvent, updateMeteor, applyMeteorSky, meteorShake } from './meteorEvent.js'; // ☄️ Issue #10 METEORIC
-import { addFireAura } from './fireAura.js';
+import { addFireAura, setMutationFxHidden } from './fireAura.js';
 import { TRASH } from './biomes.js';
 import { rarityInfo, TRASH_REWARD, BORROW_HEAD_START, LAB_REWARD, MACHINE_QUIZ_CUT, MACHINE_QUIZ_MIN_CUT, MACHINE_QUIZ_COOLDOWN, FUSE_MONEY_BONUS, MAX_TRAINING_LEVEL, MACHINE_LEVELS, PLOT_MAX_UPGRADES } from './data/balance.js';
 import { animateFireAuras, setAuraQuality } from './fireAura.js';
@@ -358,7 +358,8 @@ try {
 function applyQuality() {
   const q = quality.level;
   quality.bloom = q >= 3;
-  renderer.setPixelRatio(q >= 2 ? Math.min(window.devicePixelRatio, 1.5) : q === 1 ? 0.85 : 0.7);
+  const prCap = state.device === 'mobile' ? 1.25 : 1.5; // ⚡ lag v6（Issue #39）：手機揀中／高畫質都最多 1.25（手機 devicePixelRatio 成 3）
+  renderer.setPixelRatio(q >= 2 ? Math.min(window.devicePixelRatio, prCap) : q === 1 ? 0.85 : 0.7);
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = q >= 1;
@@ -3121,7 +3122,7 @@ if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
-if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats, staticsDebug }); // ⚡ Issue #38 lag v3／v5
+if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats, staticsDebug, areaCull, animalMergeAB, addFireAura, setMutationFxHidden }); // ⚡ Issue #38 lag v3／v5
 if (import.meta.env.DEV) window.game.settleMerges = (n = 300) => { for (let i = 0; i < n; i++) { tickAnimalMerge(); tickMotionMerge(time); } return { ...animalMergeStats(), mm: motionMergeStats() }; }; // ⚡ lag v6：測試用（慢嘅無畫面瀏覽器）一次過做晒排緊隊嘅焊
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)

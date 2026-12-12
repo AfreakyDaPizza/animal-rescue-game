@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HIDE_LAYER, mergeGfx, boxOutOfView } from './animalMerge.js';
 import { shadowSideOf, shadowGeometry, makeShadowProxy, registerShadowProxy } from './shadowProxy.js'; // ⚡ lag v5：個影一舊過
+import { uberSig, uberOk, uberMat, paintUber, paintColor } from './uberMat.js'; // ⚡ lag v6
 
 const SAMPLES = [];
 for (let k = 0; k < 300; k++) SAMPLES.push(0.013 + k * 0.09); // 27 秒：0.14 秒嘅眨眼都試得到
@@ -74,85 +75,14 @@ function canonMat(m, sig) {
   }
   return c;
 }
-// ---- ⚡ lag v6（Issue #39）：「物料表」焊法 ----
-// 顏色焊法只可以焊「淨係顏色唔同」嘅物料；但好多 bakeStatic 嘅物料連 roughness／metalness／emissive 都唔同（Christmas Square 69 隻物料有 18 種 roughness）。
-// MeshStandardMaterial 呢幾樣都係「每隻物料一個數」→ 寫落每個頂點（aRM = roughness + metalness、aEm = emissive × emissiveIntensity），
-// 共用物料嘅 shader 讀頂點個數代替 uniform：同一件嘢每個頂點個數都一樣，畫出嚟同原本一模一樣，但幾十隻物料變一個 draw call。
-const UBER_SKIP = new Set([...SIG_SKIP, 'roughness', 'metalness', 'emissive', 'emissiveIntensity']);
-function uberSig(m) {
-  let s = `U|${m.type}|${m.alphaTest}`;
-  for (const k in m) {
-    if (UBER_SKIP.has(k) || k.charCodeAt(0) === 95) continue;
-    const v = m[k];
-    if (v === null || v === undefined) s += '|-';
-    else if (typeof v === 'function') continue;
-    else if (typeof v !== 'object') s += `|${v}`;
-    else if (v.isColor) s += `|${v.r},${v.g},${v.b}`;
-    else if (v.isTexture) s += `|${v.uuid}`;
-    else if (typeof v.toArray === 'function') s += `|${v.toArray().join(',')}`;
-    else s += `|${JSON.stringify(v)}`;
-  }
-  return s;
-}
-const uberable = (m, g) => m.type === 'MeshStandardMaterial' && !m.vertexColors && !volatileMats.has(m) && !g.attributes.color && !g.attributes.aRM && Object.keys(m.userData).length === 0 && plainShader(m);
-const UBER_FRAG_R = THREE.ShaderChunk.roughnessmap_fragment.replace('roughnessFactor = roughness;', 'roughnessFactor = vRM.x;');
-const UBER_FRAG_M = THREE.ShaderChunk.metalnessmap_fragment.replace('metalnessFactor = metalness;', 'metalnessFactor = vRM.y;');
-function uberMat(m, sig) {
-  let c = canon.get(sig);
-  if (!c) {
-    c = m.clone();
-    c.color.setRGB(1, 1, 1);
-    c.vertexColors = true;
-    c.roughness = 1;
-    c.metalness = 0;
-    c.emissive.setRGB(0, 0, 0);
-    c.emissiveIntensity = 1;
-    c.name = 'mm-uber';
-    c.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aRM;\nattribute vec3 aEm;\nvarying vec2 vRM;\nvarying vec3 vEm;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;\nvEm = aEm;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\nvarying vec3 vEm;')
-        .replace('#include <roughnessmap_fragment>', UBER_FRAG_R)
-        .replace('#include <metalnessmap_fragment>', UBER_FRAG_M)
-        .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vEm;');
-    };
-    c.customProgramCacheKey = () => 'mmUber';
-    canon.set(sig, c);
-  }
-  return c;
-}
-// geometry 加 roughness／metalness／emissive（物料表焊法用）
-function paintUber(g, m) {
-  const n = g.attributes.position.count;
-  const rm = new Float32Array(n * 2);
-  const em = new Float32Array(n * 3);
-  const k = m.emissiveIntensity;
-  for (let i = 0; i < n; i++) {
-    rm[i * 2] = m.roughness;
-    rm[i * 2 + 1] = m.metalness;
-    em[i * 3] = m.emissive.r * k;
-    em[i * 3 + 1] = m.emissive.g * k;
-    em[i * 3 + 2] = m.emissive.b * k;
-  }
-  g.setAttribute('aRM', new THREE.BufferAttribute(rm, 2));
-  g.setAttribute('aEm', new THREE.BufferAttribute(em, 3));
-  return paint(g, m.color);
-}
+// ⚡ lag v6（Issue #39）：「物料表」焊法（src/uberMat.js）：roughness／metalness／發光都可以唔同
+const uberable = (m, g) => !volatileMats.has(m) && uberOk(m, g);
+// 顏色焊法定物料表焊法（sigs 入面 'U|' 開頭 = 物料表）
+const isUberSig = (sig) => sig?.charCodeAt(0) === 85 && sig.charCodeAt(1) === 124;
+const paintAny = (g, m, sigs) => (isUberSig(sigs.get(m)) ? paintUber(g, m) : paint(g, m.color));
+const canonAny = (m, sigs) => (isUberSig(sigs.get(m)) ? uberMat(m, sigs.get(m)) : canonMat(m, sigs.get(m)));
 
-// geometry 加顏色（線性，同 material.color 一樣）
-function paint(g, color) {
-  const n = g.attributes.position.count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    a[i * 3] = color.r;
-    a[i * 3 + 1] = color.g;
-    a[i * 3 + 2] = color.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  return g;
-}
+const paint = paintColor;
 
 const queue = new Set();
 const live = new Set();
@@ -434,7 +364,11 @@ function build(e, { nodes, bits, rel0, box }) {
   for (const o of nodes) {
     if (!mergeable(o)) continue;
     let mk = o.material.id;
-    if (batchable(o.material, o.geometry)) {
+    if (!o.material.transparent && uberable(o.material, o.geometry)) {
+      // ⚡ lag v6：唔透明嘅 Standard 物料 → 物料表焊法（roughness／metalness／發光都可以唔同）
+      if (!sigs.has(o.material)) sigs.set(o.material, uberSig(o.material));
+      mk = sigs.get(o.material);
+    } else if (batchable(o.material, o.geometry)) {
       if (!sigs.has(o.material)) sigs.set(o.material, matSig(o.material));
       mk = sigs.get(o.material);
     }
@@ -490,7 +424,7 @@ function build(e, { nodes, bits, rel0, box }) {
       try {
         geo = mergeGeometries(list.map(({ o, bone }) => {
           const g = prep(o, rel0[idx.get(o)], index.get(bone)); // 標準姿勢（同骨嘅 inverse 一致）
-          return multi ? paint(g, o.material.color) : g;
+          return multi ? paintAny(g, o.material, sigs) : g;
         }));
       } catch {
         geo = null;
@@ -498,7 +432,7 @@ function build(e, { nodes, bits, rel0, box }) {
       if (!geo) continue;
       const proxy = makeProxy(THREE.SkinnedMesh, geo, list[0].o);
       if (multi) {
-        proxy.material = canonMat(list[0].o.material, sigs.get(list[0].o.material));
+        proxy.material = canonAny(list[0].o.material, sigs);
         for (const { o } of list) batched.add(o.material);
       }
       const ss = shadowSideOf(list[0].o);
@@ -521,14 +455,14 @@ function build(e, { nodes, bits, rel0, box }) {
     let geo;
     const multi = new Set(members.map((o) => o.material)).size > 1;
     try {
-      geo = mergeGeometries(members.map((o) => (multi ? paint(prep(o, relTo(o, f)), o.material.color) : prep(o, relTo(o, f)))));
+      geo = mergeGeometries(members.map((o) => (multi ? paintAny(prep(o, relTo(o, f)), o.material, sigs) : prep(o, relTo(o, f)))));
     } catch {
       geo = null;
     }
     if (!geo) continue;
     const proxy = makeProxy(THREE.Mesh, geo, members[0]);
     if (multi) {
-      proxy.material = canonMat(members[0].material, sigs.get(members[0].material));
+      proxy.material = canonAny(members[0].material, sigs);
       for (const o of members) batched.add(o.material);
       if (!compiled.has(progKey(proxy))) fresh.push(proxy);
     }
@@ -581,7 +515,7 @@ function build(e, { nodes, bits, rel0, box }) {
     refs.push(o.parent, o.material, o.geometry);
   });
   const sphere = box && !box.isEmpty() ? box.getBoundingSphere(new THREE.Sphere()) : null; // 全部姿勢（相對 root）：安全網用嚟判斷「畫唔畫到」
-  const mats = [...batched].map((m) => ({ m, sig: sigs.get(m), r: m.color.r, g: m.color.g, b: m.color.b }));
+  const mats = [...batched].map((m) => ({ m, sig: matSig(m), r: m.color.r, g: m.color.g, b: m.color.b })); // 完整設定（物料表焊法嘅 sigs 唔包 roughness 等）
   const rec = { proxies, hidden, watch, nStill, base, refs, masks: null, skeleton, swapped: false, sphere, mats, shadows };
   e.rec = rec;
   live.add(e);
