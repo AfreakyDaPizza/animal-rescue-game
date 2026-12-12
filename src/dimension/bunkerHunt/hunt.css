@@ -84,6 +84,7 @@
 #kd-hud .kdh-pop.hurt { color: #ff6b81; font-size: 22px; }
 #kd-hud .kdh-pop.big { color: #ffe066; font-size: 30px; }
 #kd-hud .kdh-pop.dig { color: #f3dfc4; font-size: 20px; }
+#kd-hud .kdh-pop.gear { color: #9ff3ff; font-size: 18px; text-shadow: 0 0 10px rgba(60,200,255,.8), 0 2px 0 rgba(0,0,0,.45); } /* 🏏🧤 FROZEN!／DIZZY!／FLUNG! */
 #kd-hud .kdh-pop.cocoa { color: #ffd0a8; font-size: 20px; }
 
 /* ---------- 📱 手機掣（圓、玻璃、出招掣 = 拐杖糖紅） ---------- */

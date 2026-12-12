@@ -20,6 +20,7 @@ import { buildWildMap } from './wildMap.js';
 import { createWildFoes } from './wildFoes.js';
 import { buildSurvivo, buildBatModel, buildShovelModel, buildOreModel } from './wildModels.js';
 import { buildPlasmaHammerModel } from '../bunkerHunt/rewardModels.js';
+import { buildHitGearModel } from '../hitGearModels.js';
 import { gunnerSave, coreMult, chipMult, grantBountyReward, giveExperiment102Egg } from '../../data/gunnerShop.js';
 import { addCanes, addPetals } from '../../winterCurrency.js';
 import { WILD_BACK } from '../shape.js';
@@ -64,7 +65,16 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const WEAPON_IDS = ['shovel', 'bat', 'hammer'];
+// 4–6 = Sacrifice Anvil 嘅 Gear（背包有先用到；Issue #38 2026-12-12「more gears that fight or hit you can use it in krampus' dimenoions」）
+const WEAPON_IDS = ['shovel', 'bat', 'hammer', 'frostBat', 'runeBat', 'frostGlove'];
+const GEAR_WEAPONS = new Set(['frostBat', 'runeBat', 'frostGlove']);
+const BAT_LIKE = new Set(['bat', 'frostBat', 'runeBat']);
+// 打中顏色 + 細字
+const HIT_STYLE = {
+  frostBat: { c: [1.0, 2.4, 2.8], tag: '🧊 FROZEN!' },
+  runeBat: { c: [1.6, 1.2, 2.8], tag: '💫 DIZZY!' },
+  frostGlove: { c: [0.6, 2.8, 2.8], tag: '🧤 FLUNG!' },
+};
 
 // ---------- 存檔（dimension.js dimSave() 都會叫）----------
 export function wildSave() {
@@ -81,7 +91,8 @@ export function wildSave() {
   d.wildWeapon ??= 'bat';
   return d;
 }
-const hasHammer = () => (state.gears || []).some((g) => g.type === 'plasmaHammer');
+const hasGear = (type) => (state.gears || []).some((g) => g.type === type);
+const hasHammer = () => hasGear('plasmaHammer');
 
 export function createWilderness(ctx) {
   const { scene, view, mainCamera, play, fps, lights } = ctx;
@@ -207,6 +218,8 @@ export function createWilderness(ctx) {
   W3.hammer.add(hammerInner);
   hammerInner.scale.setScalar(0.85); // 🔨 2026-12-10 小朋友：「its very tiny」→ 大鎚（以前 0.5）
   hammerInner.position.y = 0.42; // 手揸住握把（模型握把喺 y ≈ -0.5）
+  // 🏏🧤 Sacrifice Gear：用返 sacrificeGear.js 嘅手上模型
+  for (const id of GEAR_WEAPONS) W3[id] = buildHitGearModel(id);
   for (const k of WEAPON_IDS) {
     W3[k].traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     W3[k].visible = false;
@@ -216,12 +229,14 @@ export function createWilderness(ctx) {
     const d = wildSave();
     if (id === 'shovel') return !!d.shovel;
     if (id === 'bat') return !!d.bat;
+    if (GEAR_WEAPONS.has(id)) return hasGear(id);
     return hasHammer();
   }
   function drawWeapons() {
     const html = WEAPON_IDS.map((id, i) => {
       const w = WILD_WEAPONS[id];
       const have = owned(id);
+      if (!have && GEAR_WEAPONS.has(id)) return ''; // 冇嘅 Sacrifice Gear 唔使佔位
       return `<button data-w="${id}" class="${R.weapon === id ? 'on' : ''} ${have ? '' : 'locked'}"><kbd>${i + 1}</kbd><span class="e">${have ? w.emoji : '🔒'}</span><small>${esc(w.name)}</small></button>`;
     }).join('');
     if (html !== R.wHtml) { R.wHtml = html; H.weapons.innerHTML = html; }
@@ -229,7 +244,8 @@ export function createWilderness(ctx) {
   function pickWeapon(id, quiet = false) {
     if (!owned(id)) {
       if (!quiet) {
-        if (id === 'hammer') ctx.toast("🔨 Buy the Plasma Hammer in 🔫 Gunner's Shop (in the village)!", 3.2);
+        if (GEAR_WEAPONS.has(id)) ctx.toast(`${WILD_WEAPONS[id].emoji} Make the ${WILD_WEAPONS[id].name} at the 🔨 Sacrifice Anvil in the ❄️ Ice Forge!`, 3.2);
+        else if (id === 'hammer') ctx.toast("🔨 Buy the Plasma Hammer in 🔫 Gunner's Shop (in the village)!", 3.2);
         else if (id === 'bat') ctx.toast('🏏 Talk to 🧔 Mr Survivo at the camp to get the Candy Cane Bat!', 3);
         else ctx.toast('🪏 Talk to 🧔 Mr Survivo: he has a spare shovel!', 3);
       }
@@ -240,7 +256,11 @@ export function createWilderness(ctx) {
       wildSave().wildWeapon = id;
       R.swingT = -1;
       R.equipK = 0;
-      if (!quiet) play('kdwSwing');
+      if (!quiet) {
+        play('kdwSwing');
+        const w = WILD_WEAPONS[id];
+        if (GEAR_WEAPONS.has(id)) ctx.toast(`${w.emoji} ${w.name}: ${id === 'frostGlove' ? 'punch monsters FAR away!' : id === 'frostBat' ? 'hits FREEZE monsters!' : 'hits make monsters DIZZY!'}`, 2.2);
+      }
     }
     return true;
   }
@@ -408,6 +428,9 @@ export function createWilderness(ctx) {
       saveLights();
       fillMonsters(true);
       startIntro(!d.survivoMet);
+      // 🏏🧤 有 Sacrifice Gear：話俾佢知喺度用得
+      const gears = WEAPON_IDS.map((id, i) => [id, i]).filter(([id]) => GEAR_WEAPONS.has(id) && owned(id));
+      if (gears.length && d.survivoMet) later(5, () => ctx.toast(`${gears.map(([id]) => WILD_WEAPONS[id].emoji).join('')} Your hit gears work here! ${mobile() ? 'Tap them on the gear bar' : `Press ${gears.map(([, i]) => i + 1).join(' ')}`} to fight with them.`, 4));
     }, '🌲 Into the woods...');
   }
   // 🎬 入場動畫：鏡頭自己行入黑森林，霧慢慢散 → 大字「THE WILDERNESS」
@@ -534,7 +557,7 @@ export function createWilderness(ctx) {
     const w = WILD_WEAPONS[R.weapon];
     R.cd = w.cooldown;
     R.swingT = 0;
-    R.hitAt = R.weapon === 'hammer' ? 0.26 : R.weapon === 'bat' ? 0.11 : 0.1;
+    R.hitAt = R.weapon === 'hammer' ? 0.26 : BAT_LIKE.has(R.weapon) ? 0.11 : R.weapon === 'frostGlove' ? 0.12 : 0.1;
     R.hitDone = false;
     play('kdwSwing');
   }
@@ -557,9 +580,13 @@ export function createWilderness(ctx) {
     }
     for (const h of hits) {
       play(h.f.isBoss ? 'kdwBonk' : 'kdwBonk');
-      const c = h.crit ? [2.8, 2.3, 0.5] : R.weapon === 'hammer' ? [1.6, 0.8, 2.8] : R.weapon === 'bat' ? [2.8, 0.8, 0.8] : [1.4, 2.2, 2.8];
+      const c = h.crit ? [2.8, 2.3, 0.5] : HIT_STYLE[R.weapon]?.c || (R.weapon === 'hammer' ? [1.6, 0.8, 2.8] : R.weapon === 'bat' ? [2.8, 0.8, 0.8] : [1.4, 2.2, 2.8]);
       ctx.fx.burst(h.x - dx * 0.6, h.y, h.z - dz * 0.6, { n: h.crit ? 30 : 16, color: c, speed: h.crit ? 7 : 5, up: 3, life: 0.5 });
       pop(h.x, h.y + 0.8, h.z, h.crit ? `CRIT! ${h.dmg}` : `${h.dmg}`, h.crit ? 'crit' : 'dmg');
+      // 🏏🧤 Sacrifice Gear：細字（Boss 唔會結冰／暈，淨係企唔穩快啲）
+      const st = HIT_STYLE[R.weapon];
+      if (st && !h.dead && !h.f.isBoss) pop(h.x, h.y + 1.6, h.z, st.tag, 'gear');
+      if (R.weapon === 'frostGlove') ctx.fx.burst(h.x, h.y, h.z, { n: 26, color: [0.6, 2.8, 2.8], speed: 9, up: 4, life: 0.6 });
       R.kick = h.crit ? 0.07 : 0.04;
       R.shake = Math.max(R.shake, h.f.isBoss ? 0.25 : 0.15);
       R.hitStop = h.crit ? 0.07 : 0.035; // 打中「停一停」（好有力）
@@ -608,7 +635,8 @@ export function createWilderness(ctx) {
     // 揸喺右下角，頂部向前 + 少少向左斜（唔好遮住畫面中間）
     let px = 0.4, py = -0.5 + bob - (1 - R.equipK) * 0.5, pz = -0.7, rx = -0.55, ry = -0.15, rz = 0.3;
     if (R.weapon === 'hammer') { px = 0.5; py = -0.78 + bob - (1 - R.equipK) * 0.5; pz = -0.85; rx = -0.3; ry = -0.35; rz = 0.32; } // 🔨 大鎚：揸低啲、靠右，鎚頭喺右上角唔遮中間
-    if (R.weapon === 'bat') { px = 0.46; py = -0.5 + bob - (1 - R.equipK) * 0.5; rx = -0.95; rz = -0.15; }
+    if (BAT_LIKE.has(R.weapon)) { px = 0.46; py = -0.5 + bob - (1 - R.equipK) * 0.5; rx = -0.95; rz = -0.15; }
+    if (R.weapon === 'frostGlove') { px = 0.36; py = -0.42 + bob - (1 - R.equipK) * 0.5; pz = -0.62; rx = 0; ry = 0.15; rz = 0.1; } // 🧤 戴喺右手，拳頭向前
     if (R.swingT >= 0) {
       R.swingT += dt;
       const t = R.swingT;
@@ -617,11 +645,17 @@ export function createWilderness(ctx) {
         else if (t < 0.2) { const k = (t - 0.08) / 0.12; rx += 0.9 - 2.6 * k; rz += -0.5 + 1.1 * k; px -= 0.2 * k; pz -= 0.15 * k; }
         else if (t < 0.4) { const k = (t - 0.2) / 0.2; rx += -1.7 * (1 - k); rz += 0.6 * (1 - k); px -= 0.2 * (1 - k); pz -= 0.15 * (1 - k); }
         else R.swingT = -1;
-      } else if (R.weapon === 'bat') {
+      } else if (BAT_LIKE.has(R.weapon)) {
         // 橫掃：由右邊大大下掃去左邊
         if (t < 0.07) { const k = t / 0.07; ry -= 0.9 * k; rz += 0.6 * k; px += 0.08 * k; }
         else if (t < 0.2) { const k = smooth(0, 1, (t - 0.07) / 0.13); ry += -0.9 + 2.6 * k; rz += 0.6 - 1.9 * k; px += 0.08 - 0.5 * k; pz -= 0.1 * Math.sin(k * PI); rx += 0.3 * Math.sin(k * PI); }
         else if (t < 0.45) { const k = (t - 0.2) / 0.25; ry += 1.7 * (1 - k); rz += -1.3 * (1 - k); px += -0.42 * (1 - k); }
+        else R.swingT = -1;
+      } else if (R.weapon === 'frostGlove') {
+        // 🧤 拉後 → 一拳向前打出去 → 收返
+        if (t < 0.06) { const k = t / 0.06; pz += 0.12 * k; px += 0.05 * k; }
+        else if (t < 0.13) { const k = smooth(0, 1, (t - 0.06) / 0.07); pz += 0.12 - 0.55 * k; px += 0.05 - 0.25 * k; py += 0.08 * k; }
+        else if (t < 0.4) { const k = (t - 0.13) / 0.27; pz -= 0.43 * (1 - k); px -= 0.2 * (1 - k); py += 0.08 * (1 - k); }
         else R.swingT = -1;
       } else {
         // 🔨 舉高（慢）→ 大力劈落 → 震 → 收返
@@ -638,6 +672,7 @@ export function createWilderness(ctx) {
     pivot.position.set(px, py, pz);
     pivot.rotation.set(rx, ry, rz);
     hammerInner.userData.animate?.(time);
+    if (GEAR_WEAPONS.has(R.weapon)) W3[R.weapon].userData.animate(time);
   }
 
   // ================= 🗿 召喚 =================
@@ -1145,7 +1180,7 @@ export function createWilderness(ctx) {
     else if (!ko) move(dt, { ...input, fwd: 0, side: 0, jumpPressed: false });
     // 武器
     if (!ctx.locked && !ko) {
-      for (let i = 0; i < 3; i++) if (pressed.has(`Digit${i + 1}`)) pickWeapon(WEAPON_IDS[i]);
+      for (let i = 0; i < WEAPON_IDS.length; i++) if (pressed.has(`Digit${i + 1}`)) pickWeapon(WEAPON_IDS[i]);
       if (touch.sw) {
         const have = WEAPON_IDS.filter(owned);
         if (have.length) pickWeapon(have[(have.indexOf(R.weapon) + 1) % have.length]);
@@ -1370,6 +1405,8 @@ export function createWilderness(ctx) {
       ore(n = 20) { wildSave().fireOre += n; save(); },
       gear() { const d = wildSave(); d.survivoMet = d.bat = d.shovel = true; save(); },
       hammer() { if (!hasHammer()) { state.gears ??= []; state.gears.push({ type: 'plasmaHammer' }); save(); } },
+      hitGears() { state.gears ??= []; for (const t of GEAR_WEAPONS) if (!hasGear(t)) state.gears.push({ type: t }); save(); }, // 🏏🧤 測試：俾晒 3 樣 Sacrifice Gear
+      get weaponNow() { return R.weapon; },
       summon(kind = 'krampus') {
         if (!M || R.fight || R.summon) return false;
         const d = wildSave();

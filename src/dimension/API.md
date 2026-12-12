@@ -230,6 +230,7 @@ wild.enter()、wild.goNow()（冇動畫）、wild.update(dt, time, input, presse
 - 燈：唔加新燈。`fountainLight` = 祭壇火（橙）、`portalLight` = 營火、`playerLight` = Boss 自己顏色光；`stop()` 還原。天空：自己一個（Krampus 天空收埋）。
 - 武器：🪏 = `state.krampusDim.shovel`（Gunner 送 / Mr Survivo 後備）、🏏 = `bat`、🔨 = `state.gears` 有 `plasmaHammer`（Gunner's Shop 買）。
   - 2026-12-10（Issue #38 12:32）：🔨 鎚放大（`hammerInner` ×0.85，以前 ×0.5）、`WILD_WEAPONS.hammer` 傷害 110 + 震地圈 8 米；怪多咗：`WILD_MAX_MONSTERS` 24（手機 `WILD_MAX_MONSTERS_PHONE` 14，以前 9）、`WILD_RESPAWN` 1.2 秒、`WILD_SPAWN_NEAR` 26–75 米。
+  - 🏏🧤 2026-12-12（Issue #38「more gears that fight or hit you can use it in krampus' dimenoions」）：Sacrifice Anvil 嘅 `frostBat`／`runeBat`／`frostGlove`（`state.gears` 有先出）= 武器欄 4 5 6（數值 `WILD_WEAPONS` 同鎚放埋一齊：`stun` 秒、`freeze` 結冰（`ICE_MAT`）、`fling`、`arc`、`poise` = Boss 企唔穩快幾多倍）。模型 `hitGearModels.js`（`buildHitGearModel`，Wilderness + Bunker 共用）。💥 Bunker Hunt 入面都得：工具欄 2 = 🪏、3 = 🔨、4–6 = 🏏🏏🧤（`tools.addGear`、`F.swing(..., w)`），揀咗記住 `R.bunkerGear`（下個 Bunker 都係佢）。測試：`game.dim.w.hitGears()` 俾晒 3 樣。
   - 🔨 喺 Hub 遊戲（main.js `plasmaSmash`）：快捷欄揀 Plasma Hammer，生態區行近野生動物撳 E／click → `createPlasmaFling` 拋物線飛返 Hub，落地 = `deliver()` 救援成功（`rescueDone()` 同抱返 Hub 共用）。
 - 跌嘢：⚡／💾 乘 `coreMult`／`chipMult`；🍭 `addCanes`；🌸 `addPetals`（今季滿咗 → 換 🍭 ×12）；🔥 `fireOre`。
 - Boss 大獎：⚡💾🍭🌸 一大袋 + 🔥 Fire Ore Gear（`gears.js` `fireOre`，**用途等小朋友講，TODO**）+ 機會 👑 Royal Chest / 🧪 #102 蛋 / 💥 Eternal Bounty Experiment（`grantBountyReward`）。

@@ -32,6 +32,8 @@ import {
   HUNT_BUNKERS, HUNT_RESET_MINUTES, HUNT_MIN_GAP, DETECTOR_RANGE, DETECTOR_DIG_DIST, DIG_HITS, PLAYER_HP, PLAYER_REGEN, SHOVEL, LOOT,
   COCOA_CHANCE, COCOA_HP, MINIONS, MINION, BOSS_HP, BOSS_CORES, VAULT_LOOT, ESCAPE_SECONDS, TRAIN_RIDE, BUNKER_TYPES, THEME_MINIONS,
 } from '../../data/bunkerHunt.js';
+import { WILD_WEAPONS } from '../../data/wilderness.js';
+import { DIM_HIT_GEARS, buildHitGearModel, hitGearWeaponId, ownsGear } from '../hitGearModels.js'; // 🔨🏏🧤 Bunker 入面都用得（Issue #38 2026-12-12）
 
 addSounds({
   kdhBeep1: (t, { tone }) => tone(660, t, 0.07, { type: 'square', vol: 0.05 }),
@@ -132,6 +134,7 @@ export function createBunkerHunt(ctx) {
   const { scene, view, mainCamera, play, fps, lights } = ctx;
   const mobile = () => !!ctx.isMobile?.();
   const tools = createTools(view);
+  for (const g of DIM_HIT_GEARS) { const m = buildHitGearModel(g); tools.addGear(g, m, m.userData.kind); }
   const fx = createBurstFx(scene, 500, { size: 0.13 }); // 細粒火花（鏟、戰利品、掘）；大爆炸照用 ctx.fx
   let G = null; // 🌲 森林（第一次去先起）
   let ride = null;
@@ -170,7 +173,7 @@ export function createBunkerHunt(ctx) {
     <div class="kdh-obj glass"></div>
     <div class="kdh-alarm"><b>⚠️ SELF-DESTRUCT</b><span></span><small>RUN TO THE EXIT LADDER!</small></div>
     <div class="kdh-pops"></div>
-    <div class="kdh-tools"><button data-t="detector"><kbd>1</kbd><span class="e">📡</span><small>Detector</small></button><button data-t="shovel"><kbd>2</kbd><span class="e">🪏</span><small>Shovel</small></button></div>
+    <div class="kdh-tools"><button data-t="detector"><kbd>1</kbd><span class="e">📡</span><small>Detector</small></button><button data-t="shovel"><kbd>2</kbd><span class="e">🪏</span><small>Shovel</small></button>${DIM_HIT_GEARS.map((g, i) => `<button data-t="${g}" hidden><kbd>${i + 3}</kbd><span class="e">${WILD_WEAPONS[hitGearWeaponId(g)].emoji}</span><small>${WILD_WEAPONS[hitGearWeaponId(g)].name}</small></button>`).join('')}</div>
     <div class="kdh-btns">
       <button class="det">📡<small>DETECTOR</small></button><button class="swing">🪏<small>SWING</small></button>
     </div>
@@ -184,6 +187,7 @@ export function createBunkerHunt(ctx) {
     hp: $('.kdh-hp'), hpFill: $('.kdh-hp i'), hpN: $('.kdh-hp .n'), boss: $('.kdh-boss'), bossName: $('.kdh-boss .name'), bossFill: $('.kdh-boss .fill'), bossLag: $('.kdh-boss .lag'),
     obj: $('.kdh-obj'), alarm: $('.kdh-alarm'), alarmT: $('.kdh-alarm span'), hurt: $('.kdh-hurt'), alarmFx: $('.kdh-alarmfx'), pops: $('.kdh-pops'),
     tools: $('.kdh-tools'), toolDet: $('.kdh-tools [data-t="detector"]'), toolShovel: $('.kdh-tools [data-t="shovel"]'),
+    toolGears: DIM_HIT_GEARS.map((g) => [g, $(`.kdh-tools [data-t="${g}"]`)]),
     btns: $('.kdh-btns'), btnDet: $('.kdh-btns .det'), btnSwing: $('.kdh-btns .swing'), rideBtns: $('.kdh-ridebtns'),
   };
   const touch = { tool: null, det: false, swing: false, left: false, right: false, jump: false, duck: false, duckHeld: false };
@@ -568,7 +572,7 @@ export function createBunkerHunt(ctx) {
       R.inBoss = false;
       R.alarmT = -1;
       R.koT = -1;
-      tools.set({ detector: false, shovel: true });
+      tools.equip(R.bunkerGear && ownsGear(state, R.bunkerGear) ? R.bunkerGear : 'shovel'); // 🔨🏏🧤 上次揀咗嘅 Gear
       R.detOn = false;
       // 燈：頭燈（暖白）+ Boss 房燈（主題色）+ 寶庫燈（金）
       lights.playerLight.color.setHex(0xfff1d6);
@@ -683,8 +687,17 @@ export function createBunkerHunt(ctx) {
 
   // ---------- 🪏 揮鏟（Bunker 入面）----------
   const _f = new THREE.Vector3();
+  // 手上嘅嘢嘅數值：🪏 = SHOVEL；🔨🏏🧤 = WILD_WEAPONS（同 Wilderness 一樣）
+  function heldWeapon() {
+    const g = tools.held;
+    if (!DIM_HIT_GEARS.includes(g)) return null;
+    const w = WILD_WEAPONS[hitGearWeaponId(g)];
+    return g === 'plasmaHammer' ? { ...w, arc: Math.PI } : w; // 🔨 Bunker 細：一鎚震晒身邊一圈
+  }
   function swingBunker() {
-    if (!tools.swing()) return;
+    const gw = heldWeapon();
+    if (!tools.swing(gw ? gw.cooldown : 0.3)) return;
+    const reach = gw ? gw.reach : SHOVEL.reach;
     play('kdhSwing');
     view.getWorldDirection(_f);
     const lx = _f.x, lz = _f.z;
@@ -699,13 +712,13 @@ export function createBunkerHunt(ctx) {
       if (o.broken) continue;
       const ox = o.x - px, oz = o.z - pz;
       const d = Math.hypot(ox, oz);
-      if (d > SHOVEL.reach + o.r) continue;
+      if (d > reach + o.r) continue;
       let off = Math.atan2(ox, oz) - yaw;
       while (off > PI) off -= PI * 2;
       while (off < -PI) off += PI * 2;
       if (Math.abs(off) > 0.95 && d > o.r + 0.5) continue;
       any = true;
-      o.hp--;
+      o.hp -= gw === null ? 1 : Math.max(1, Math.round(gw.damage / 40)); // 大力嘅 Gear 打爛得快啲
       const def = LOOT[o.type];
       fx.burst(o.x, 0.8, o.z, { n: 12, color: o.type === 'computer' || o.type === 'safe' ? [2.6, 2.2, 0.8] : [1.3, 1.0, 0.7], speed: 4, up: 4, life: 0.5 });
       if (o.hp <= 0) {
@@ -726,17 +739,24 @@ export function createBunkerHunt(ctx) {
       }
     }
     // 👾 怪
-    const hits = F.swing(px, pz, dx, dz, SHOVEL.reach, SHOVEL.damage);
+    const hits = F.swing(px, pz, dx, dz, reach, gw ? gw.damage : SHOVEL.damage, gw);
+    if (tools.held === 'plasmaHammer') {
+      // 🔨 震地
+      fx.burst(px + dx * 2, 0.3, pz + dz * 2, { n: 60, color: [1.6, 0.8, 2.8], speed: 9, up: 5, life: 0.8 });
+      R.shake = Math.max(R.shake, 0.6);
+    }
+    const tag = { frostBat: '🧊 FROZEN!', runeBat: '💫 DIZZY!', frostGlove: '🧤 FLUNG!' }[tools.held];
     for (const h of hits) {
       any = true;
       play('kdhIceHit');
+      if (tag && !h.dead && !h.who.boss) pop(h.x, h.y + 1.6, h.z, tag, 'gear');
       fx.burst(h.x - dx * 0.6, h.y, h.z - dz * 0.6, { n: h.crit ? 30 : 16, color: h.crit ? [2.8, 2.3, 0.5] : [1.4, 2.2, 2.8], speed: h.crit ? 7 : 5, up: 3, life: 0.5 });
       pop(h.x, h.y + 0.8, h.z, h.crit ? `CRIT! ${h.dmg}` : `${h.dmg}`, h.crit ? 'crit' : 'dmg');
       R.kick = h.crit ? 0.06 : 0.035;
     }
     // 💻 秘密面板
     const pn = map.panel;
-    if (!pn.dead && map.vaultDoor.opened && Math.hypot(pn.x - px, pn.z - pz) < SHOVEL.reach + 2.4) {
+    if (!pn.dead && map.vaultDoor.opened && Math.hypot(pn.x - px, pn.z - pz) < reach + 2.4) {
       any = true;
       pn.hp--;
       play('kdhClang');
@@ -977,6 +997,21 @@ export function createBunkerHunt(ctx) {
     }
     P.x = fps.pos.x; P.y = fps.pos.y; P.z = fps.pos.z; P.vx = fps.vel.x; P.vz = fps.vel.z;
     if ((pressed.has('Digit1') || touch.tool === 'detector') && !ctx.locked) ctx.toast('📡 No signal down here! Use your 🪏 shovel.', 2.2);
+    // 🔨🏏🧤 2 = 🪏、3–6 = Hit Gears（有先用到）
+    if (!ctx.locked && !ko) {
+      if (pressed.has('Digit2') || touch.tool === 'shovel') { tools.equip('shovel'); R.bunkerGear = null; }
+      DIM_HIT_GEARS.forEach((g, i) => {
+        if (!pressed.has(`Digit${i + 3}`) && touch.tool !== g) return;
+        const w = WILD_WEAPONS[hitGearWeaponId(g)];
+        if (!ownsGear(state, g)) { ctx.toast(g === 'plasmaHammer' ? "🔨 Buy the Plasma Hammer in 🔫 Gunner's Shop!" : `${w.emoji} Make the ${w.name} at the 🔨 Sacrifice Anvil in the ❄️ Ice Forge!`, 3); return; }
+        if (tools.held !== g) {
+          tools.equip(g);
+          R.bunkerGear = g;
+          play('kdhSwing');
+          ctx.toast(`${w.emoji} ${w.name}: ${{ plasmaHammer: 'SMASH everything around you!', frostBat: 'hits FREEZE monsters!', runeBat: 'hits make monsters DIZZY!', frostGlove: 'punch monsters FAR away!' }[g]}`, 2.2);
+        }
+      });
+    }
     if ((pressed.has('Swing') || pressed.has('KeyF') || touch.swing) && !ctx.locked && !ko) swingBunker();
     map.update(dt, time);
     // 👑 入 Boss 房
@@ -1254,8 +1289,14 @@ export function createBunkerHunt(ctx) {
       H.toolShovel.classList.toggle('on', held === 'shovel');
       H.toolDet.classList.toggle('locked', R.where === 'bunker');
       H.toolShovel.classList.toggle('dig', R.where === 'grounds' && R.found >= 0 && held === 'detector');
+      for (const [g, el] of H.toolGears) {
+        el.hidden = R.where !== 'bunker' || !ownsGear(state, g);
+        el.classList.toggle('on', held === g);
+      }
     }
-    H.btnSwing.innerHTML = R.prompt?.dig ? '🪏<small>DIG!</small>' : '🪏<small>SWING</small>';
+    const swingIcon = DIM_HIT_GEARS.includes(tools.held) ? WILD_WEAPONS[hitGearWeaponId(tools.held)].emoji : '🪏';
+    const swingHtml = R.prompt?.dig ? '🪏<small>DIG!</small>' : `${swingIcon}<small>SWING</small>`;
+    if (H.btnSwing.innerHTML !== swingHtml) H.btnSwing.innerHTML = swingHtml;
     H.rideBtns.hidden = !mobile() || R.where !== 'train';
     R.hurtFlash = Math.max(0, R.hurtFlash - dt * 2.2);
     H.hurt.style.opacity = String(Math.max(R.hurtFlash * 0.8, R.where === 'bunker' && R.hp < PLAYER_HP * 0.3 ? 0.35 + 0.15 * Math.sin(time * 6) : 0));

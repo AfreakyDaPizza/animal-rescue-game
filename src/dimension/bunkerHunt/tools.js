@@ -9,7 +9,8 @@
 //   tools.held                                   // 而家手上係咩（換緊嘢 = 新嗰樣）
 //   tools.signal(pct, heat, found)               // 螢幕：??% + 冷（藍）→ 熱（紅）
 //   tools.blink(on)                              // 天線燈閃（嘟一聲）
-//   tools.swing() / tools.dig()                  // 揮鏟 / 掘一下（swing 冷卻緊就回 false）
+//   tools.swing(gap?) / tools.dig()              // 揮鏟 / 掘一下（swing 冷卻緊就回 false；gap = 兩下之間最少幾秒）
+//   tools.addGear(id, obj, kind)                 // 🔨🏏🧤 Hit Gear 模型（hitGearModels.js）；之後 equip(id) 拎住（Issue #38 2026-12-12）
 //   tools.update(dt, time, moveK)
 
 import * as THREE from 'three';
@@ -190,6 +191,13 @@ export function createTools(view) {
   detPivot.add(det);
   root.add(detPivot);
 
+  // ---------- 🔨🏏🧤 Hit Gears（Issue #38 2026-12-12：Sacrifice Anvil 嘅 Gear + Plasma Hammer 喺 Bunker 入面都用得）----------
+  // hunt.js 起模型再 addGear(id, obj, kind)；kind = 'bat' | 'glove' | 'hammer'（揸法 + 揮法同 Wilderness 一樣）
+  const gearPivot = new THREE.Group();
+  root.add(gearPivot);
+  const gearModels = {};
+  let swingLen = 0.48;
+
   // ---------- 狀態 ----------
   let want = null; // 想拎邊樣
   let held = null; // 手上而家係邊樣
@@ -241,6 +249,12 @@ export function createTools(view) {
       equip(h.detector ? 'detector' : h.shovel ? 'shovel' : null);
     },
     get held() { return want; },
+    addGear(id, obj, kind) {
+      obj.visible = false;
+      obj.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+      gearPivot.add(obj);
+      gearModels[id] = { obj, kind };
+    },
     hide() {
       want = held = null;
       showK = 0;
@@ -259,9 +273,11 @@ export function createTools(view) {
       tip.visible = on;
       if (on) pingT = 0;
     },
-    swing() {
-      if (held !== 'shovel' || want !== 'shovel' || showK < 0.6) return false;
-      if (swingT >= 0 && swingT < 0.3) return false;
+    swing(gap = 0.3) {
+      if ((held !== 'shovel' && !gearModels[held]) || want !== held || showK < 0.6) return false;
+      if (swingT >= 0 && swingT < gap) return false;
+      const kind = gearModels[held]?.kind;
+      swingLen = kind === 'hammer' ? 0.75 : kind === 'bat' ? 0.45 : kind === 'glove' ? 0.4 : 0.48;
       swingT = 0;
       digT = -1;
       return true;
@@ -284,6 +300,9 @@ export function createTools(view) {
       root.visible = !!held && showK > 0.01;
       shPivot.visible = held === 'shovel';
       detPivot.visible = held === 'detector';
+      const gm = gearModels[held];
+      gearPivot.visible = !!gm;
+      for (const id in gearModels) gearModels[id].obj.visible = id === held;
       if (!root.visible) return;
       const k = out3(showK);
       const drop = 1 - k;
@@ -319,6 +338,38 @@ export function createTools(view) {
         antenna.rotation.z = Math.sin(time * 3.1) * 0.06 + sway.x * 3;
         antenna.rotation.x = Math.sin(time * 2.3) * 0.04 - moveK * Math.cos(time * 6.5) * 0.08;
         dish.rotation.y = time * 1.2;
+        return;
+      }
+
+      // ---------- 🔨🏏🧤（姿勢 + 揮法抄 wilderness.js updateHand）----------
+      if (gm) {
+        const kind = gm.kind;
+        const bob = by + sway.y;
+        let px = 0.4 * narrow + bx + sway.x, py = -0.5 + bob - drop * 0.5, pz = -0.7, rx = -0.55, ry = -0.15 + sway.x * 1.5, rz = 0.3;
+        if (kind === 'hammer') { px = 0.5 * narrow + bx + sway.x; py = -0.78 + bob - drop * 0.5; pz = -0.85; rx = -0.3; ry = -0.35; rz = 0.32; }
+        if (kind === 'bat') { px = 0.46 * narrow + bx + sway.x; rx = -0.95; rz = -0.15; }
+        if (kind === 'glove') { px = 0.36 * narrow + bx + sway.x; py = -0.42 + bob - drop * 0.5; pz = -0.62; rx = 0; ry = 0.15; rz = 0.1; }
+        if (swingT >= 0) {
+          swingT += dt;
+          const t = swingT;
+          if (t >= swingLen) swingT = -1;
+          else if (kind === 'bat') {
+            if (t < 0.07) { const a = t / 0.07; ry -= 0.9 * a; rz += 0.6 * a; px += 0.08 * a; }
+            else if (t < 0.2) { const a = ease((t - 0.07) / 0.13); ry += -0.9 + 2.6 * a; rz += 0.6 - 1.9 * a; px += 0.08 - 0.5 * a; pz -= 0.1 * Math.sin(a * PI); rx += 0.3 * Math.sin(a * PI); }
+            else { const a = (t - 0.2) / 0.25; ry += 1.7 * (1 - a); rz += -1.3 * (1 - a); px += -0.42 * (1 - a); }
+          } else if (kind === 'glove') {
+            if (t < 0.06) { const a = t / 0.06; pz += 0.12 * a; px += 0.05 * a; }
+            else if (t < 0.13) { const a = ease((t - 0.06) / 0.07); pz += 0.12 - 0.55 * a; px += 0.05 - 0.25 * a; py += 0.08 * a; }
+            else { const a = (t - 0.13) / 0.27; pz -= 0.43 * (1 - a); px -= 0.2 * (1 - a); py += 0.08 * (1 - a); }
+          } else {
+            if (t < 0.19) { const a = ease(t / 0.19); rx += 1.2 * a; py += 0.2 * a; pz += 0.1 * a; }
+            else if (t < 0.26) { const a = (t - 0.19) / 0.07; rx += 1.2 - 2.9 * a; py += 0.2 - 0.4 * a; pz += 0.1 - 0.35 * a; }
+            else { const a = (t - 0.26) / 0.49; rx += -1.7 * (1 - a); py += -0.2 * (1 - a); pz -= 0.25 * (1 - a); }
+          }
+        }
+        gearPivot.position.set(px, py, pz);
+        gearPivot.rotation.set(rx, ry, rz);
+        gm.obj.userData.animate?.(time);
         return;
       }
 

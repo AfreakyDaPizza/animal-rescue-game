@@ -17,7 +17,7 @@ export const WILD_TREES = 1700; // pine trees (phones get half)
 export const WILD_PLAYER_HP = 100;
 export const WILD_REGEN = 6; // ❤️ per second after 4 seconds with no hits
 
-// ⚔️ YOUR GEARS (press 1 / 2 / 3 to switch)
+// ⚔️ YOUR GEARS (press 1 / 2 / 3 / 4 / 5 / 6 to switch)
 //   damage = one hit · reach = metres · cooldown = seconds between swings · knock = how far monsters fly back
 //   slam = Plasma Hammer only: hits EVERYTHING in this circle (metres) around where it lands
 export const WILD_WEAPONS = {
@@ -25,6 +25,12 @@ export const WILD_WEAPONS = {
   bat: { name: 'Candy Cane Bat', emoji: '🏏', damage: 34, reach: 3.3, cooldown: 0.5, knock: 2.2, crit: 0.2 },
   // 🔨 2026-12-10 (Issue #38 12:32 "plasma hammer doesnt work and its very tiny"): BIG + strong: smashes everything in a big circle
   hammer: { name: 'Plasma Hammer', emoji: '🔨', damage: 110, reach: 4.2, cooldown: 0.85, knock: 4.5, crit: 0.15, slam: 8 },
+  // 🏏🧤 2026-12-12 (Issue #38 "if you made more gears that fight or hit you can use it in krampus' dimenoions"):
+  //   the Sacrifice Anvil gears work here too (and in Bunker Hunt bunkers), if you own them. gear = the Gear id in your backpack.
+  //   stun = seconds a monster can't move (bosses: poise = how fast they wobble) · freeze = ice-blue FROZEN · fling = sends monsters FAR · arc = how wide it hits
+  frostBat: { name: 'Frost Slap Bat', emoji: '🏏', gear: 'frostBat', damage: 50, reach: 3.4, cooldown: 0.5, knock: 3.5, crit: 0.2, stun: 1.2, freeze: true, poise: 1.5 },
+  runeBat: { name: 'Rune Bonk Bat', emoji: '🏏', gear: 'runeBat', damage: 72, reach: 3.6, cooldown: 0.55, knock: 5.5, crit: 0.22, stun: 1.8, poise: 2.2 },
+  frostGlove: { name: 'Frost Fling Glove', emoji: '🧤', gear: 'frostGlove', damage: 42, reach: 3.6, cooldown: 0.6, knock: 15, crit: 0.15, stun: 0.9, freeze: true, fling: true, arc: 1.5, poise: 1.2 },
 };
 export const WILD_CRIT_MUL = 2; // a CRIT hit does x2
 

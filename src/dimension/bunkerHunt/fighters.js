@@ -11,7 +11,7 @@
 // const F = createFighters(scene, { play, fx, popup })
 //   F.spawnBoss(def, { x, z, hp, name, damage })、F.spawnMinion(def, x, z)
 //   F.update(dt, time, player, near) → events：[{ type: 'hurt', dmg, kx, kz, what } | { type: 'minionDead', x, z } | { type: 'bossDead', x, z } | { type: 'enrage' } | { type: 'slam', x, z } | { type: 'bossAwake' }]
-//   F.swing(px, pz, dirX, dirZ, reach, dmg) → [{ who, dmg, crit, x, y, z, dead }]
+//   F.swing(px, pz, dirX, dirZ, reach, dmg, w?) → [{ who, dmg, crit, x, y, z, dead }]   w = WILD_WEAPONS 嘅 Gear（knock／stun／freeze／arc／crit）
 //   F.boss（{ name, hp, max, awake, dead }）、F.clear()
 
 import * as THREE from 'three';
@@ -151,14 +151,17 @@ export function createFighters(scene, { play, fx, popup }) {
   }
 
   // ---------- 打中 ----------
+  // 🧊 Frost gears 打中 = 結冰（Issue #38 2026-12-12）
+  const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xc8f2ff, emissive: 0x2a8cff, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.1 });
   function flash(f) {
     f.flash = 0.09;
     for (const [m] of f.meshes) m.material = FLASH_MAT;
   }
   function unflash(f) {
-    for (const [m, mat] of f.meshes) m.material = mat;
+    for (const [m, mat] of f.meshes) m.material = f.frozen ? ICE_MAT : mat;
   }
-  function damage(f, dmg, fromX, fromZ) {
+  // w = 🏏🧤 Sacrifice Gear（WILD_WEAPONS 嘅 knock／stun／freeze；冇 = 鏟）
+  function damage(f, dmg, fromX, fromZ, w = null) {
     if (f.dead) return false;
     f.hp -= dmg;
     flash(f);
@@ -166,14 +169,20 @@ export function createFighters(scene, { play, fx, popup }) {
     f.hitRoll = Math.random() < 0.5 ? -1 : 1;
     const dx = f.x - fromX, dz = f.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
-    const kb = f.boss ? (f.state === 'slam' ? 0 : 0.5) : 1.6;
+    const kn = Math.min(w?.knock || 1, 8);
+    const kb = f.boss ? (f.state === 'slam' ? 0 : 0.5 * Math.min(kn, 3)) : 1.6 * kn;
     f.kx += (dx / d) * kb * 6;
     f.kz += (dz / d) * kb * 6;
     if (f.minion) {
       f.state = 'stagger';
-      f.t = 0.3;
+      f.t = Math.max(0.3, w?.stun || 0);
       f.anim.atk = -1;
       f.awake = true;
+      if (w?.stun) {
+        f.stunT = Math.max(f.stunT || 0, w.stun);
+        f.frozen = !!w.freeze;
+        f.dizzy = !w.freeze;
+      }
     }
     if (f.boss && !f.awake) f.awake = true;
     if (f.hp <= 0) {
@@ -187,7 +196,7 @@ export function createFighters(scene, { play, fx, popup }) {
     }
     return false;
   }
-  function swing(px, pz, dx, dz, reach, dmg) {
+  function swing(px, pz, dx, dz, reach, dmg, w = null) {
     const hits = [];
     const yaw = Math.atan2(dx, dz);
     for (const f of list) {
@@ -196,10 +205,10 @@ export function createFighters(scene, { play, fx, popup }) {
       const d = Math.hypot(ox, oz);
       if (d > reach + f.rad) continue;
       const off = Math.abs(angDiff(Math.atan2(ox, oz), yaw));
-      if (d > f.rad + 0.6 && off > 1.05) continue;
-      const crit = Math.random() < SHOVEL.crit;
+      if (d > f.rad + 0.6 && off > (w?.arc || 1.05)) continue;
+      const crit = Math.random() < (w?.crit ?? SHOVEL.crit);
       const dd = Math.round(dmg * (crit ? SHOVEL.critMul : 1) * (0.9 + Math.random() * 0.2));
-      const dead = damage(f, dd, px, pz);
+      const dead = damage(f, dd, px, pz, w);
       hits.push({ who: f, dmg: dd, crit, dead, x: f.x, y: (f.boss ? 2.4 : 1.2) * (f.boss ? 1 : f.scale), z: f.z });
     }
     return hits;
@@ -230,6 +239,8 @@ export function createFighters(scene, { play, fx, popup }) {
     const ev = [];
     for (let i = list.length - 1; i >= 0; i--) {
       const f = list[i];
+      if (f.stunT > 0 && (f.stunT -= dt) <= 0) { f.stunT = 0; f.frozen = f.dizzy = false; if (f.flash <= 0) unflash(f); }
+      if (f.stunT > 0 && !f.dead && Math.random() < dt * 7) fx?.burst(f.x + (Math.random() - 0.5) * f.rad, 1.9 * f.scale, f.z + (Math.random() - 0.5) * f.rad, { n: 2, color: f.frozen ? [2.2, 2.6, 2.8] : [2.8, 2.4, 0.4], speed: 1.2, up: 1.5, life: 0.5 }); // 🧊／💫
       if (f.flash > 0 && (f.flash -= dt) <= 0) unflash(f);
       // 擊退
       f.x += f.kx * dt;

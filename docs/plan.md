@@ -1004,3 +1004,9 @@ src/data/questions.js ← 野生動物問題
 - 新 `src/bossSkinFit.js`：每隻 Boss 一份身型表（頭殼、帽位、心口、膊頭、手、腳；human／boat／robot／quad），所有 Boss Skin 用佢度身；`hideHat()` 收埋原本頂帽、`hideBackCrystals()`（Mammoth 背脊冰水晶，放鞍時收）；`tintMaterial` 染色保留深淺。
 - Cowboy：帽 + 頸巾 + 心口星 + 腰間套索 + 靴（人形先着）；Mammoth 有馬鞍。Santa：帽 + 鬍鬚 + 紅短斗篷 + 皮帶 + 袖口 + 靴 + 左手禮物袋；Mammoth 紅披毯 + 金鈴 + 禮物袋。Tundra：狼皮毛帽 + 毛披肩 + 斜孭獸皮 + 骨頸鏈 + 骨棒（唔再成身換晒）；Mammoth 獸皮鞍 + 獸骨頭盔。Demonic／Meteoric：染色唔再一嚿平色，角／水晶跟頭大細。Bounty v2 搬咗去 `src/bountyBossSkin.js`（Gunner 店預覽仲用舊嘅 rewardModels.js 版）。Rune：皇冠戴喺頭、心口符文石板、手腳符文環。
 - 圖：`docs/pics/bossskins-overview.png`、`docs/pics/bossskins-mammoth.png`。
+
+### Issue #38：🔨🏏🧤 打嘢 Gear 喺 Krampus' Dimension 用得（2026-12-12，小朋友：「if you made more gears that fight or hit you can use it in krampus' dimenoions」）
+- 🌲 Wilderness 武器欄：1 🪏、2 🏏 Candy Cane Bat、3 🔨 Plasma Hammer、**4 🏏 Frost Slap Bat、5 🏏 Rune Bonk Bat、6 🧤 Frost Fling Glove**（背包 `state.gears` 有先出；手機撳武器欄 / 🔄 GEAR + ⚔️ SWING）。有呢啲 Gear 入去 5 秒會提你用數字掣。打中 Boss 一樣有效。
+- 數值（我揀，`WILD_WEAPONS` 喺 `src/data/wilderness.js`，同鎚放埋一齊，小朋友可以改）：🏏 Frost Slap 50 傷害 + 彈後 3.5 + 🧊 結冰 1.2 秒；🏏 Rune Bonk 72 + 彈後 5.5 + 💫 暈 1.8 秒；🧤 Frost Fling 42 + 彈飛 15 米（飛上半空）+ 闊啲（一拳打晒前面成排）+ 結冰 0.9 秒；🔨 鎚仍然最勁（110 + 8 米震地圈）。Boss 唔會結冰／暈，但 `poise` 令佢快啲企唔穩（×1.2–2.2）。
+- 💥 Bunker Hunt 入面都用得：工具欄 2 = 🪏、3 = 🔨、4–6 = 🏏🏏🧤（同 Wilderness 一樣數值；🔨 喺 Bunker 震晒身邊一圈）；大力 Gear 打爛箱快啲；揀咗會記住去下個 Bunker。
+- 模型：`src/dimension/hitGearModels.js`（用返 Gear 本身 3D，兩邊共用）；結冰 = 冰藍物料、暈 = 左右搖 + 黃星；彈出細字 🧊 FROZEN!／💫 DIZZY!／🧤 FLUNG!。測試 `game.dim.w.hitGears()`。相：`docs/pics/dim-hitgears-wild-38.png`（武器欄 1–6）。

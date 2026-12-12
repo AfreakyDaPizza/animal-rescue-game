@@ -71,6 +71,8 @@ const BOSS_AI = {
   aurora: { speed: 4.2, reach: 6, rad: 2.4, moves: ['swipe', 'volley', 'beam', 'rain', 'blink'], phase2: ['rings', 'summon', 'blink'], proj: 'aurora', rainKind: 'pillar', minion: 'auroraWolf', fly: true },
 };
 const BOSS_FX = { krampus: [2.8, 0.6, 0.25], snowman: [1.4, 2.2, 2.8], toxin: [0.6, 2.8, 0.3], titan: [2.8, 1.8, 0.4], aurora: [0.6, 2.6, 1.6] };
+// 🧊 Frost gears：結咗冰嘅怪（Issue #38 2026-12-12）
+const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xc8f2ff, emissive: 0x2a8cff, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.1 });
 const SHARD_TINT = { krampus: 0xc62828, snowman: 0xe8f4ff, toxin: 0xb0bec5, titan: 0x8a8f99, aurora: 0xbfe9ff };
 
 export function createWildFoes(scene, { play, fx, map, pop }) {
@@ -305,7 +307,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     f.flash = 0.1;
     setMats(f, FLASH_MAT);
   }
-  function damage(f, dmg, fromX, fromZ, knock = 1) {
+  function damage(f, dmg, fromX, fromZ, knock = 1, w = null) {
     if (f.dead || f.dying) return false;
     f.hp -= dmg;
     flash(f);
@@ -313,7 +315,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     const d = Math.hypot(dx, dz) || 1;
     if (f.isBoss) {
       f.hurtK = 1;
-      f.poise = (f.poise || 0) + Math.min(dmg, f.max * 0.04); // 一下大力都唔會即刻企唔穩：要短時間打好多下
+      f.poise = (f.poise || 0) + Math.min(dmg, f.max * 0.04) * (w?.poise || 1); // 一下大力都唔會即刻企唔穩：要短時間打好多下
     } else {
       f.kx += (dx / d) * 7 * knock;
       f.kz += (dz / d) * 7 * knock;
@@ -324,9 +326,16 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
         freeTel(f.tel);
         f.tel = null;
         f.state = 'stagger';
-        f.t = 0.32 + 0.1 * knock;
+        f.t = 0.32 + 0.1 * Math.min(knock, 5);
         f.anim.atk = -1;
-        f.jump = Math.max(f.jump, 0.25 * knock);
+        f.jump = Math.max(f.jump, w?.fling ? 2.6 : 0.25 * Math.min(knock, 5)); // 🧤 Fling：飛上半空
+        // 🏏🧤 Sacrifice Gear（Issue #38 2026-12-12）：暈／結冰幾秒
+        if (w?.stun) {
+          f.t = Math.max(f.t, w.stun);
+          f.stunT = Math.max(f.stunT || 0, w.stun);
+          f.frozen = !!w.freeze;
+          if (!f.frozen) f.dizzy = true;
+        }
       }
     }
     if (f.hp <= 0) {
@@ -361,12 +370,12 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       if (w.slam && Math.hypot(f.x - sx, f.z - sz) < w.slam + f.rad) ok = true;
       if (!ok && d < w.reach + f.rad) {
         const off = Math.abs(angDiff(Math.atan2(ox, oz), yaw));
-        ok = off < 1.1 || d < f.rad + 0.7;
+        ok = off < (w.arc || 1.1) || d < f.rad + 0.7;
       }
       if (!ok) continue;
       const crit = Math.random() < w.crit;
       const dd = Math.round(w.damage * (crit ? WILD_CRIT_MUL : 1) * (0.9 + Math.random() * 0.2));
-      const dead = damage(f, dd, px, pz, w.knock);
+      const dead = damage(f, dd, px, pz, w.knock, w);
       out.push({ f, dmg: dd, crit, dead, x: f.x, y: f.y + (f.isBoss ? f.height * 0.55 : 1.2 * f.scale), z: f.z });
     }
     return out;
@@ -1273,7 +1282,8 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
     // 冰怪
     for (let i = monsters.length - 1; i >= 0; i--) {
       const f = monsters[i];
-      if (f.flash > 0 && (f.flash -= dt) <= 0) setMats(f, null);
+      if (f.stunT > 0 && (f.stunT -= dt) <= 0) { f.stunT = 0; f.frozen = f.dizzy = false; if (f.flash <= 0) setMats(f, null); }
+      if (f.flash > 0 && (f.flash -= dt) <= 0) setMats(f, f.frozen ? ICE_MAT : null);
       if (f.dead) {
         // 💥 先脹一脹、閃白（0.12 秒）→ 先碎開
         f.deadT = (f.deadT || 0) + dt;
@@ -1325,7 +1335,12 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       f.sq = Math.max(0, (f.sq || 0) - dt * 5);
       f.lunge = Math.max(0, (f.lunge || 0) - dt * 4);
       let sy = 1 + Math.sin(time * 2.2 + f.seed) * 0.025, sxz = 1, lean = 0;
-      const roll = Math.sin(f.anim.phase) * 0.08 * f.anim.moving;
+      let roll = Math.sin(f.anim.phase) * 0.08 * f.anim.moving;
+      if (f.stunT > 0 && !f.dead) {
+        // 💫 暈（Rune Bonk Bat）= 左右搖 + 黃星；🧊 結冰 = 白閃閃
+        if (f.dizzy) roll += Math.sin(time * 13) * 0.16;
+        if (Math.random() < dt * 7) fx?.burst(f.x + (Math.random() - 0.5) * f.rad, f.y + 1.9 * f.scale, f.z + (Math.random() - 0.5) * f.rad, { n: 2, color: f.frozen ? [2.2, 2.6, 2.8] : [2.8, 2.4, 0.4], speed: 1.2, up: 1.5, life: 0.5 });
+      }
       if (f.state === 'windup') {
         const w = Math.min(1, f.t / f.wT);
         sy -= 0.12 * w;
@@ -1343,7 +1358,7 @@ export function createWildFoes(scene, { play, fx, map, pop }) {
       f.obj.position.set(f.x, f.y + f.jump, f.z);
       f.obj.rotation.set(-f.tilt + lean, f.rot, roll, 'YXZ');
       // ✨ 預警 = 身後紅光暈（唔再成隻變紅）+ 地上紅圖
-      if (f.flash <= 0) setMats(f, null);
+      if (f.flash <= 0) setMats(f, f.frozen ? ICE_MAT : null);
       monsterHalo(f, P, f.state === 'windup' ? 0.35 + 0.6 * Math.min(1, f.t / f.wT) : 0, time);
     }
     // 怪之間推開
