@@ -11,6 +11,7 @@ import { winterTundra } from './tundraArt.js'; // ❄️ Issue #25：Biome 8 Win
 import { dynamicSign, makeLabel, THEMES } from './signs.js';
 import { NEW_BIOME_DATE, NEW_BIOME_ON } from './data/balance.js';
 import { shimmerTexture } from './ambience.js';
+import { boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38 lag v4
 // 裝飾全部可以行穿（小朋友話太多嘢擋路）
 
 // 固定嘅「隨機」：每次開遊戲裝飾都喺同一個位，唔會成日變
@@ -394,14 +395,17 @@ function ocean(scene, rect, rand, live) {
   });
 
   return (dt, t) => {
-    const pos = waterGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = base[i * 3];
-      const z = base[i * 3 + 2];
-      pos.array[i * 3 + 1] = Math.sin(x * 0.7 + t * 1.8) * 0.12 + Math.cos(z * 0.5 + t * 1.2) * 0.08;
+    // ⚡ Issue #38 lag v4：海浪（1,100 個頂點 + 重新計法線 + 上載 GPU）跟時間計 → 個海畫唔到（喺可視距離外／喺你後面）就唔使計
+    if (!boxOutOfView(rect.minX, -5, rect.minZ, SHORE_X + 2, 5, rect.maxZ)) {
+      const pos = waterGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = base[i * 3];
+        const z = base[i * 3 + 2];
+        pos.array[i * 3 + 1] = Math.sin(x * 0.7 + t * 1.8) * 0.12 + Math.cos(z * 0.5 + t * 1.2) * 0.08;
+      }
+      pos.needsUpdate = true;
+      waterGeo.computeVertexNormals();
     }
-    pos.needsUpdate = true;
-    waterGeo.computeVertexNormals();
     const wave = (Math.sin(t * 0.9) + 1) / 2;
     foam.position.set(SHORE_X - 0.4 + wave * 2.2, 0.33, cz);
     foam.material.opacity = 0.35 + (1 - wave) * 0.5;

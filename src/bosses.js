@@ -17,6 +17,19 @@ import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial } from '.
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v4
+
+// ⚡ Issue #38 lag v4：每隻 Boss 50–60 件零件、每件一次 draw call（喺 Hub 望落 6 個生態區門口 = 300 幾次）
+// → 交俾 motionMerge 焊（同 Happy Machine 一樣）：手腳、身、頭做「骨」照郁，唔郁嘅零件按物料焊埋，樣子一樣。
+// 試行：行路／跑／追緊出招（moving 0／0.5／1）同暈低（搖頭）；試行冇見過嘅郁法（例如皮膚加嘅裝飾），安全網會即刻拆返再焊
+function queueRigMerge(rig) {
+  const fake = { rig, runPhase: 0 };
+  queueMotionMerge(rig.g, (t, mv) => {
+    fake.runPhase = t * 7.3;
+    animateRig(fake, 0, t, mv === 'stun' ? 0 : mv);
+    rig.root.rotation.z = mv === 'stun' ? Math.sin(t * 6) * 0.15 : 0;
+  }, { scenarios: [0, 0.5, 1, 'stun'] });
+}
 
 const CATCH_DISTANCE = 1.5;
 const RED = new THREE.Color(0xff1744);
@@ -261,6 +274,7 @@ function swapTundraRig(b) {
   b.rig = tundraRig();
   b.rig.g.scale.setScalar(1.1);
   b.group.add(b.rig.g);
+  queueRigMerge(b.rig);
   b.info.name = state.yetiFreed ? YETI_BOSS_NAME : MAMMOTH_NAME;
   const top = RIG_TOP[state.yetiFreed ? 'yeti' : 'mammoth'];
   b.label.position.y = top.label;
@@ -277,6 +291,7 @@ export function createBosses(scene) {
     const group = new THREE.Group();
     rig.g.scale.setScalar(1.1);
     group.add(rig.g);
+    queueRigMerge(rig);
 
     const label = makeLabel([{ text: `BOSS: ${info.name}`, color: '#ff5252' }, { text: `${short(info.speed)} Speed`, color: '#ffeb3b' }], 1.1);
     label.position.y = rig.yeti ? RIG_TOP.yeti.label : rig.labelY ?? 4.7; // rig.labelY：高啲嘅 Boss（Mega Digger／Ice Mammoth）

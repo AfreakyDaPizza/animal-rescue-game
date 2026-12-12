@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { tiledBox } from './biomeArt.js';
 import { addPlatform, addCollider, bakeStatic, TUNDRA_CHAMBER, TUNDRA_TUNNEL_Z, KINGDOM_Y } from './world.js';
 import { makeSign, makeLabel, THEMES } from './signs.js';
+import { boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38 lag v4
 
 const PI = Math.PI;
 const C = TUNDRA_CHAMBER;
@@ -547,8 +548,11 @@ export function buildFusionChamber(view) {
         g.rt.rotation.z = t * (i ? -0.5 : 0.5) * (1 + g.k * 4);
       });
       shaftM.opacity = 0.06 + Math.sin(t * 0.7) * 0.015 + c * 0.08;
-      snowMotes(t);
-      spores(t);
+      // ⚡ Issue #38 lag v4：個洞喺可視距離外／你後面（例如企喺 Hub）：雪粒、孢子（380 粒每格重寫 + 上載）唔使郁（跟時間計，返嚟即刻啱）
+      if (!boxOutOfView(C.minX - 5, -10, C.minZ - 5, C.maxX + 5, KINGDOM_Y + 40, C.maxZ + 5)) {
+        snowMotes(t);
+        spores(t);
+      }
     },
     charge(k) {
       charge = Math.max(0, Math.min(1, k));

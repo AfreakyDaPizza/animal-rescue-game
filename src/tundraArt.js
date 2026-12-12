@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { canvasTex, pixelNoise, tiledBox } from './biomeArt.js';
 import { rockBase } from './enchantedArt.js';
 import { addCollider, addPlatform, bakeStatic, tundra, KINGDOM_Y, TUNDRA_TUNNEL_Z } from './world.js';
+import { boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38 lag v4
 
 const cache = new Map();
 const mat = (key, make) => {
@@ -679,9 +680,11 @@ export function winterTundra(staticRoot, rect, rand, live) {
   return (dt, t) => {
     view.visible = tundra.open; // 王國未開（或者 TUNDRA_ON = false）：收埋
     if (!view.visible) return;
+    auroraMat.uniforms.t.value = t;
+    // ⚡ Issue #38 lag v4：成個雪原喺可視距離以外（例如企喺 Hub）：點都畫唔到 → 唔使郁（落雪 2,200 粒每格重寫 + 上載 GPU）
+    if (boxOutOfView(rect.minX - 60, -20, rect.minZ - 60, rect.maxX + 60, KINGDOM_Y + 120, rect.maxZ + 60)) return;
     floorMat.emissiveIntensity = 0.45 + Math.sin(t * 1.7) * 0.15;
     for (const p of pulse) p.m.emissiveIntensity = p.base + Math.sin(t * p.speed) * p.amp;
-    auroraMat.uniforms.t.value = t;
     for (const f of flames) f.forEach((m, i) => m.scale.set(1 + Math.sin(t * 9 + i) * 0.12, 1 + Math.sin(t * 7 + i * 2) * 0.25, 1));
     for (const m of mists) m.s.position.x = m.x + Math.sin(t * 0.12 + m.p) * 4;
     if (t - last < 1 / 40) return; // 落雪 40 fps 夠晒

@@ -10,7 +10,7 @@ import { TUNDRA_ON } from './data/balance.js'; // ❄️ Issue #25
 import { buildSkywhaleModel, buildCrystalButterfly, buildRune } from './enchantedModels.js';
 import { buildParkour, inParkourZone } from './kingdomParkour.js'; // 🍄 Issue #18：跳菇上浮島 → 👼 Isotope Angel
 import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
-import { queueAnimalMerge } from './animalMerge.js'; // ⚡ Issue #38 lag v3
+import { queueAnimalMerge, boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38 lag v3／v4
 import { forestFloor, forestPaths, glowStream, forestTree, grassTuft, glowFlower, rockBase, pulseMats, castleWalls, royalCarpet, flowerBed, hedgeRing, crownStatue, bannerPole } from './enchantedArt.js'; // 🌳 Issue #19：魔法森林新美術
 
 export const kingdomView = { group: null, reveal: false }; // reveal：開門動畫俾人睇住先
@@ -322,6 +322,9 @@ export function enchanted(staticRoot, rect, rand, live) {
     floorMat.emissiveIntensity = 0.7 + Math.sin(t * 1.5) * 0.3; // 地上啲細花一閃一閃
     for (const p of pulseMats) p.m.emissiveIntensity = p.base + Math.sin(t * p.speed) * p.amp; // 石仔路縫、小溪
     strangeMats.forEach((m, i) => (m.emissiveIntensity = 0.9 + Math.sin(t * 2 + i) * 0.4)); // 啲樹一明一暗
+    // ⚡ Issue #38 lag v4：成個王國（連天上條鯨、浮島、蝴蝶、螢火蟲）喺可視距離以外／好後面：點都畫唔到 → 唔使郁
+    //（條鯨焊咗之後每格要重寫 4 萬幾個頂點再上載 GPU；螢火蟲 500 粒）。上面啲物料閃光照做（其他地方可能共用物料）
+    if (boxOutOfView(rect.minX - 20, -20, rect.minZ - 20, rect.maxX + 20, KINGDOM_Y + 80, rect.maxZ + 20)) return;
     for (const isl of islands) isl.g.position.y = isl.y + Math.sin(t * 0.5 + isl.i) * 1.2;
     const a = t * 0.06;
     whaleG.position.set(Math.cos(a) * (half - 12), 34 + Math.sin(t * 0.4) * 3, cz + Math.sin(a) * (d / 2 - 14));

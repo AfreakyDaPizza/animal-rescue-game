@@ -19,7 +19,7 @@
 //    半透明（要排次序）、自己改 shader、InstancedMesh 等等唔焊。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HIDE_LAYER, mergeGfx } from './animalMerge.js';
+import { HIDE_LAYER, mergeGfx, boxOutOfView } from './animalMerge.js';
 
 const SAMPLES = [];
 for (let k = 0; k < 300; k++) SAMPLES.push(0.013 + k * 0.09); // 27 秒：0.14 秒嘅眨眼都試得到
@@ -29,7 +29,10 @@ const MAX_TRIES = 6; // 拆完再焊最多幾次（之後放棄，照原本咁�
 const DYN = 1; // 位置／角度／大細有變
 const VIS = 2; // visible 有變
 const MAT = 4; // 物料／geometry／parent／影等等有變
-const NONSIM = 8; // 變形唔係「轉 + 平均大細」→ 唔可以做骨
+const NONSIM = 8; // 變形唔係「轉 + 平均大細」→ 唔可以做骨（有光暗嘅物料：法線會計錯）
+const MIRROR = 16; // 變形會變鏡像／壓扁到冇（三角形正反面會反轉）→ 一定唔可以做骨
+// ⚡ lag v4：唔受光嘅物料（MeshBasicMaterial，冇 envMap）唔用法線 → 壓扁／拉長（例如 Godfall 金光裂紋一伸一縮）都可以做骨，樣子一樣
+const unlit = (m) => !!m?.isMeshBasicMaterial && !m.envMap;
 
 const queue = new Set();
 const live = new Set();
@@ -99,6 +102,7 @@ function nodesOf(root) {
   const walk = (o) => {
     for (const c of o.children) {
       if (c.userData.mmProxy || c.userData.amProxy) continue;
+      if (c.userData.__mm) continue; // ⚡ lag v4：入面另一舊自己排隊焊嘅（例如跑步機每級裝飾）：佢自己搞，呢度當佢唔存在
       out.push(c);
       if (c.userData.__am || c.userData.animalName) continue;
       walk(c);
@@ -168,7 +172,7 @@ function startJob(e, time) {
   const rel0 = nodes.map((o) => new THREE.Matrix4().multiplyMatrices(_rootInv, o.matrixWorld));
   const rel0Inv = rel0.map((m) => m.clone().invert());
   const bits = new Uint8Array(n);
-  nodes.forEach((o, i) => e.forced.has(o) && (bits[i] = DYN | VIS | MAT | NONSIM));
+  nodes.forEach((o, i) => e.forced.has(o) && (bits[i] = DYN | VIS | MAT | NONSIM | MIRROR));
   const box = new THREE.Box3(); // 全部姿勢加埋嘅範圍（相對 root）：骨焊法嘅 boundingSphere
   const _b = new THREE.Box3();
   const measure = () => {
@@ -176,9 +180,10 @@ function startJob(e, time) {
     _rootInv.copy(root.matrixWorld).invert();
     for (let i = 0; i < n; i++) {
       const o = nodes[i];
-      if (bits[i] & DYN && !(bits[i] & NONSIM)) {
+      if (bits[i] & DYN && (bits[i] & (NONSIM | MIRROR)) !== (NONSIM | MIRROR)) {
         _m.multiplyMatrices(_rootInv, o.matrixWorld).multiply(rel0Inv[i]);
-        if (!similarity(_m)) bits[i] |= NONSIM;
+        if (!(bits[i] & NONSIM) && !similarity(_m)) bits[i] |= NONSIM;
+        if (_m.determinant() <= 1e-9) bits[i] |= MIRROR;
       }
       if (o.isMesh && o.geometry) {
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
@@ -283,9 +288,9 @@ const progKey = (p) => {
 function build(e, { nodes, bits, rel0, box }) {
   const root = e.root;
   const idx = new Map(nodes.map((o, i) => [o, i]));
-  const flag = (o) => (o === root ? 0 : (bits[idx.get(o)] ?? DYN | VIS | MAT | NONSIM));
+  const flag = (o) => (o === root ? 0 : (bits[idx.get(o)] ?? DYN | VIS | MAT | NONSIM | MIRROR));
   const isMover = (o) => o === root || !!flag(o) || !!o.userData.__am || !!o.userData.animalName;
-  const boneOK = (b) => b === root || (flag(b) & (VIS | MAT | NONSIM)) === 0;
+  const boneOK = (b, lit = true) => b === root || (flag(b) & (VIS | MAT | MIRROR | (lit ? NONSIM : 0))) === 0; // lit = 物料有光暗（要用法線）
   // o 到 root 之間（唔包 root）全部見到、冇會收埋／換樣嘅
   const clearToRoot = (o) => {
     for (let p = o; p && p !== root; p = p.parent) if (!p.visible || flag(p) & (VIS | MAT) || p.userData.__am || p.userData.animalName) return false;
@@ -302,9 +307,10 @@ function build(e, { nodes, bits, rel0, box }) {
   for (const o of nodes) {
     if (!mergeable(o)) continue;
     const k = `${o.material.id}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${o.frustumCulled}|${attrSig(o.geometry)}`;
+    const lit = !unlit(o.material);
     if (isMover(o)) {
       // 自己會郁嘅零件：做自己嘅骨（淨係郁、冇收埋／換樣）
-      if (boneOK(o) && clearToRoot(o) && box && !box.isEmpty()) {
+      if (boneOK(o, lit) && clearToRoot(o) && box && !box.isEmpty()) {
         if (!skin.has(k)) skin.set(k, []);
         skin.get(k).push({ o, bone: o, k });
       }
@@ -317,7 +323,7 @@ function build(e, { nodes, bits, rel0, box }) {
       f = f.parent;
     }
     if (!ok) continue;
-    if (boneOK(f) && clearToRoot(f) && box && !box.isEmpty()) {
+    if (boneOK(f, lit) && clearToRoot(f) && box && !box.isEmpty()) {
       if (!skin.has(k)) skin.set(k, []);
       skin.get(k).push({ o, bone: f, k });
     } else addFlat(o, f, k);
@@ -387,7 +393,8 @@ function build(e, { nodes, bits, rel0, box }) {
     snap(o, base, i);
     refs.push(o.parent, o.material, o.geometry);
   });
-  const rec = { proxies, hidden, watch, nStill, base, refs, masks: null, skeleton, swapped: false };
+  const sphere = box && !box.isEmpty() ? box.getBoundingSphere(new THREE.Sphere()) : null; // 全部姿勢（相對 root）：安全網用嚟判斷「畫唔畫到」
+  const rec = { proxies, hidden, watch, nStill, base, refs, masks: null, skeleton, swapped: false, sphere };
   e.rec = rec;
   live.add(e);
   const swap = () => {
@@ -434,6 +441,14 @@ function unmerge(e) {
   live.delete(e);
 }
 
+const _c = new THREE.Vector3();
+function outOfView(root, sphere) {
+  root.updateWorldMatrix(true, false); // 今格嘅位置（例如 Boss 一下彈返 Hub）
+  _c.copy(sphere.center).applyMatrix4(root.matrixWorld);
+  const r = sphere.radius * root.matrixWorld.getMaxScaleOnAxis() + 5;
+  return boxOutOfView(_c.x - r, _c.y - r, _c.z - r, _c.x + r, _c.y + r, _c.z + r);
+}
+
 // 每格畫之前（main.js）：「唔郁」嘅同骨有冇俾人改過？改咗 → 呢格即刻拆返（樣子唔會錯），記低嗰件，遲啲再試
 export function verifyMotionMerges() {
   for (const e of live) {
@@ -442,6 +457,9 @@ export function verifyMotionMerges() {
       unmerge(e); // 拆走咗：放低（再放返入場景都唔會再焊）
       continue;
     }
+    // ⚡ lag v4：今格點都畫唔到（喺可視距離外／好後面，例如喺 Hub 嗰陣生態區入面嘅 Boss）：今格唔使檢查。
+    // 之後佢入返畫面嗰格（畫之前）一定會檢查到（比較嘅係焊嗰陣記低嘅樣），所以唔會畫錯
+    if (r.sphere && outOfView(e.root, r.sphere)) continue;
     const { watch, nStill, base, refs, masks } = r;
     for (let i = 0; i < watch.length; i++) {
       const o = watch[i];

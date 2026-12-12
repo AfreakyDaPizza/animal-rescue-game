@@ -613,14 +613,34 @@ function verify(rec) {
 
 // ⚡ 而家畫緊畫面嘅鏡頭（main.js 每格俾）：好遠（可視距離 + 150 米以外）嘅動物點都畫唔到 → 唔使行 animate()
 // 動畫全部跟時間計，行返近嗰格即刻啱返；未俾過鏡頭就當全部都睇到
-const viewer = { x: 0, y: 0, z: 0, far: Infinity };
+const viewer = { x: 0, y: 0, z: 0, far: Infinity, fx: 0, fy: 0, fz: -1 };
 export function setAnimalViewer(cam) {
   const e = cam.matrixWorld.elements;
   viewer.x = e[12];
   viewer.y = e[13];
   viewer.z = e[14];
   viewer.far = cam.far;
+    const k = 1 / (Math.hypot(e[8], e[9], e[10]) || 1); // 鏡頭望 -z
+  viewer.fx = -e[8] * k;
+  viewer.fy = -e[9] * k;
+  viewer.fz = -e[10] * k;
 }
+// ⚡ lag v4：成個盒（世界座標）係咪一定畫唔到：最近嗰角「向前距離」都喺可視距離（camera.far）以外，或者成個盒喺鏡頭後面
+// （three.js 嘅可視距離係「向前距離」，唔係直線距離 → 咁計同真係畫唔畫一致）。未俾過鏡頭：當睇到
+export function boxOutOfView(minX, minY, minZ, maxX, maxY, maxZ) {
+  if (viewer.far === Infinity) return false;
+  const { fx, fy, fz } = viewer;
+  const lo = (fx > 0 ? minX : maxX) - viewer.x;
+  const hi = (fx > 0 ? maxX : minX) - viewer.x;
+  const loY = (fy > 0 ? minY : maxY) - viewer.y;
+  const hiY = (fy > 0 ? maxY : minY) - viewer.y;
+  const loZ = (fz > 0 ? minZ : maxZ) - viewer.z;
+  const hiZ = (fz > 0 ? maxZ : minZ) - viewer.z;
+  const nearest = lo * fx + loY * fy + loZ * fz; // 盒入面「最前」同「最後」嘅向前距離
+  const farthest = hi * fx + hiY * fy + hiZ * fz;
+  return nearest > viewer.far || farthest < -BEHIND_PAD; // 喺後面：留 40 米（後面附近嘅嘢個影可能影到畫面）
+}
+const BEHIND_PAD = 40;
 export const beyondView = (x, y, z) => Math.hypot(x - viewer.x, y - viewer.y, z - viewer.z) > viewer.far + 150;
 
 export const animalMergeStats = () => ({ live: live.size, queued: queue.size, geoCache: geoCache.size, dynCache: dynCache.size });

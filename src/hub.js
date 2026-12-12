@@ -25,7 +25,7 @@ import { applyPetSkin, activePetSkin } from './skins.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { state, markNewPets, trustPet } from './state.js';
 import { buildAnimalModel, flipUpsideDown } from './animalModels.js';
-import { queueAnimalMerge, beyondView } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件、好遠唔使郁
+import { queueAnimalMerge, beyondView, boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件、好遠唔使郁
 import { disposeLabels } from './animals.js';
 import { buildTracked, releaseTracked } from './animalTrack.js'; // ⚡ Issue #38：拎走嘅寵物放返 GPU 記憶
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
@@ -657,6 +657,10 @@ function addFancyBits(station, group, y) {
   station.extras = extras;
   // ⚡ Issue #38 lag v3：每級裝飾入面唔郁嘅零件焊埋（升到嗰級、見到先做；樣子一樣）
   for (const g of Object.values(extras)) queueMotionMerge(g, (t) => animateExtras(station, t));
+  // ⚡ Issue #38 lag v4：機身本身（底座、扶手、櫃桶、書、黑板、舞台燈條…）每部 20–35 件零件、每件一次 draw call
+  // → 同一隻物料嘅焊埋（升級換顏色／貼圖係改物料，焊埋照跟；換物料（例如 Frozen Treadmill skin）安全網會即刻拆返再焊）。
+  // 會郁／會收埋嘅唔焊：地球儀、閃粉、地上光圈、頭頂款式名、短片屏幕；每級裝飾（extras）自己另外焊
+  queueMotionMerge(group, null, { movers: [station.globe, station.sparkles, station.ring, station.tierLabel, station.video?.mesh].filter(Boolean) });
 }
 
 // 加料特效嘅動畫
@@ -1431,6 +1435,8 @@ function buildMachine(scene, index, x, z, yaw = 0) {
     heart.visible = false;
     hearts.push({ heart, phase: i / 4 });
   }
+  // ⚡ Issue #38 lag v4：機身（底座、喉、波波）同物料焊埋；玻璃罩（孵化片段會收埋）、心心、入面動物照舊
+  queueMotionMerge(g, null, { movers: [glass, ...hearts.map((h) => h.heart)] });
   const front = { x: -Math.sin(yaw), z: -Math.cos(yaw) }; // 正面方向（firstHatch.js、教學箭咀用）
   return { index, x, z, front, group: g, glass, sign, light, hearts, inside: null, insideName: null, nature, mountain, combo, dragon, meteorLair, mothership, godfall, rune, orb, pink };
 }
@@ -1898,7 +1904,8 @@ export function updateHub(hub, dt, time, px, pz) {
     s.sparkles.rotation.y = time * 0.3;
     s.sparkles.position.y = Math.sin(time) * 0.2;
     s.playerLocal = { x: px - s.x, z: pz - s.z, on: s.inZone(px, pz) }; // Inferno BB 火龍要知你喺邊
-    animateExtras(s, time);
+    // ⚡ Issue #38 lag v4：部機喺可視距離外／好後面（例如喺生態區深處、雪原）：點都睇唔到 → 每級裝飾唔使郁（全部跟時間計，返嚟即刻啱返）
+    if (!boxOutOfView(s.x - 8, -2, s.z - 8, s.x + 8, 16, s.z + 8)) animateExtras(s, time);
     drawUpgradeSign(s);
   }
 
@@ -2033,6 +2040,7 @@ export function updateHub(hub, dt, time, px, pz) {
     { text: nextLv ? 'Press E' : 'You did it!', size: 0.09, color: '#f8bbd0' },
   ]);
   for (const m of hub.machines) {
+    if (boxOutOfView(m.x - 6, -2, m.z - 6, m.x + 6, 16, m.z + 6)) continue; // ⚡ Issue #38 lag v4：睇唔到嘅繁殖機裝飾唔使郁
     if (m.dragon.visible) animateDragonLair(m, time);
     if (m.meteorLair.visible) animateDragonLair(m, time, m.meteorLair);
     if (m.mothership.visible) animateMothership(m.mothership, time + m.index);
