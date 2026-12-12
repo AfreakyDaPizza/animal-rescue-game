@@ -25,7 +25,7 @@ const REST = 'rest';
 const AF = 'Afreaky';
 
 // 地圖號碼（data/biomeList.js）
-const FOREST = 0, OCEAN = 1, BIRD = 2, SMUGGLERS = 4, MOUNTAIN = 5, KINGDOM = 6;
+const FOREST = 0, OCEAN = 1, BIRD = 2, ARCTIC = 3, SMUGGLERS = 4, MOUNTAIN = 5, KINGDOM = 6, TUNDRA = 7;
 
 // 🎄 2026-12-06（星期日）：第一場 Admin Abuse（Issue #31）
 const AA_DEC_6 = [
@@ -110,8 +110,8 @@ const AA_DEC_13 = [
   { at: 12, boost: { kind: 'size', x: 2 }, dur: 150 },
   { at: 12, boost: { kind: 'machine', x: 5 }, dur: 150 },
   { at: 13, say: 'Here, have some luck, giant pets and Happy Machine boosts!', dur: 4 },
-  { at: 25, spawn: { name: 'Royal Skywhale', biome: KINGDOM } },
-  { at: 42, spawn: { name: 'Okapi', biome: FOREST, size: 3 } },
+  { at: 25, spawn: { name: 'Celestial Sunlion', biome: KINGDOM } }, // Issue #39（小朋友：「don't make afreaky spawn the same stuff again and again」）：同 12-06 嗰場唔同嘅動物
+  { at: 42, spawn: { name: 'Red Panda', biome: FOREST, size: 3 } },
   { at: 55, say: 'Now look UP at the sky... 🌌', dur: 4 },
   { at: 60, act: 'starfall', dur: 600, label: '⭐ Starfall Heights' },
   { at: 61, say: 'STARFALL HEIGHTS!!! The WHOLE SKY is full of stars! ⭐', dur: 5 },
@@ -123,17 +123,18 @@ const AA_DEC_13 = [
   { at: 162, say: 'Forge runes with the RUNE GIANT and collect MINI RUNE GOLEMS - they follow you and give boosts!', dur: 6 },
   { at: 180, boost: { kind: 'treadmill', x: 3 }, dur: 600 },
   { at: 180, boost: { kind: 'table', x: 3 }, dur: 600 },
-  { at: 200, spawn: { name: "Spix's Macaw", biome: BIRD, size: 2, muts: ['starfall'] } },
+  { at: 200, spawn: { name: 'Philippine Eagle', biome: BIRD, size: 2, muts: ['starfall'] } },
   { at: 240, say: "KRAMPUS' DIMENSION is open too - the portal on the south road of the Hub! 😈", dur: 6 },
   { at: 252, say: 'Dive with Rud, hunt bunkers with Gunner and fight bosses in THE WILDERNESS!', dur: 6 },
   { at: 300, act: 'blossom', dur: 180, label: '🌸 Blossom Weather' },
   { at: 301, say: 'Blossom trees in the Hub! Run into them for ROYAL CHESTS 👑', dur: 5 },
-  { at: 330, spawn: { name: 'BloodBloom', biome: FOREST, muts: ['starfall'] } },
+  { at: 330, spawn: { name: 'Narwhal', biome: ARCTIC, size: 2, muts: ['starfall'] } },
   { at: 360, say: 'The 🌌 RUNE SKY comes every hour at :50 - grab the falling runes!', dur: 5 },
   { at: 420, boost: { kind: 'money', x: 3 }, dur: 300 },
-  { at: 450, spawn: { name: 'Royal Skywhale', biome: KINGDOM, size: 2, muts: ['starfall'] } },
-  { at: 451, say: 'A GIANT STARFALL Royal Skywhale?! 😱', dur: 4 },
-  { at: 480, spawn: { name: 'Blue Whale', biome: OCEAN, size: 0.3, count: 5 } },
+  { at: 450, spawn: { name: 'Gem Dragon', biome: KINGDOM, size: 3, muts: ['starfall'] } },
+  { at: 451, say: 'A GIANT STARFALL Gem Dragon?! 😱', dur: 4 },
+  { at: 480, spawn: { name: 'Whale Shark', biome: OCEAN, size: 0.3, count: 5 } },
+  { at: 520, spawn: { name: 'Frostwing Owl', biome: TUNDRA, muts: ['starfall'] } },
   { at: 540, say: 'Hmm... do you guys feel that? 🤔', dur: 4 },
   { at: 600, say: 'The ground is... SHAKING?! Something is wrong with my admin powers!', dur: 5 },
   { at: 630, act: 'tremor', label: '📳 Earthquake' },
@@ -145,8 +146,8 @@ const AA_DEC_13 = [
   { at: 712, boost: { kind: 'money', x: 5 }, dur: 300 },
   { at: 712, act: 'starfall', dur: 300, label: '⭐ Starfall Heights' },
   { at: 713, say: 'A reward for saving the map: 10x LUCK, 5x MONEY and the STARFALL sky again!', dur: 6 },
-  { at: 740, spawn: { name: 'Glaciernorath', biome: FOREST, size: 2, muts: ['starfall'], needSpeed: 1e9 } },
-  { at: 741, say: 'A GIANT STARFALL GLACIERNORATH! You need 1B speed for that one 😎', dur: 5 },
+  { at: 740, spawn: { name: 'Glacier Emperor', biome: TUNDRA, size: 2, muts: ['starfall'], needSpeed: 1e9 } },
+  { at: 741, say: 'A GIANT STARFALL GLACIER EMPEROR in the Winter Tundra! You need 1B speed for that one 😎', dur: 5 },
   { at: 800, say: "Wait... I'm getting a WARNING from the mountains... ⛰️", dur: 5 },
   { at: 808, say: 'A NEW EVENT: TITAN PEAKS! Go to the MINING MOUNTAIN and break the rocks!', dur: 6 },
   { at: 820, act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' },
@@ -159,13 +160,14 @@ const AA_DEC_13 = [
   { at: 1442, say: 'Starfall Heights until the END! Get those STARFALL pets!', dur: 5 },
   { at: 1470, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
   { at: 1471, say: '10 GOLDEN PRESENTS in the Hub - go find them! 🎁', dur: 5 },
-  { at: 1500, spawn: { name: 'Cheetah', biome: BIRD, size: 3, limited: true } },
+  { at: 1500, spawn: { name: 'Amur Leopard', biome: SMUGGLERS, size: 3, limited: true } },
   { at: 1501, say: 'GO GET THAT LIMITED!!!', dur: 4 },
-  { at: 1560, act: 'present', label: '🎁 Giant Present' },
+  { at: 1560, act: 'present', label: '🎁 Giant Present', money: 1e9, rewards: [{ gear: 'runeChest', n: 1 }, { gear: 'royalChest', n: 2 }, { gear: 'shard_starfall', n: 1 }, { canes: 1000 }], text: '+$1B, a 🧰 Rune Chest, 2 👑 Royal Chests, a 🌟 Starfall Shard and 1,000 🍭' }, // Issue #39：「Giant presents change rewards」
   { at: 1561, say: 'And one GIANT PRESENT in the middle of the Hub 👀', dur: 5 },
   { at: 1620, boost: { kind: 'money', x: 5 }, dur: REST },
   { at: 1621, say: "AA's almost over... thanks for saving the map today, rangers!", dur: 5 },
-  { at: 1680, spawn: { name: 'Kitsune Of Runes', biome: FOREST, muts: ['starfall'] } },
+  { at: 1530, spawn: { name: 'Dreadscale', biome: KINGDOM, size: 2, muts: ['starfall'] } },
+  { at: 1680, spawn: { name: 'Snowy Wyvern', biome: TUNDRA, muts: ['starfall'] } },
   { at: 1740, say: 'Krampus said he will come back... stay ready! See you next Sunday! BYE! 👋', dur: 6 },
 ];
 export const AA_SCRIPTS = {

@@ -186,13 +186,12 @@ export function createAaWorld(ctx) {
           const g = presentBox(4, 0xc62828, 0xffd54f);
           g.add(beam(0xffd54f, 30));
           addPickup(`${tag}-gp`, kind, g, p.x, p.z, 3.6, () => {
-            const lines = [
-              ctx.giveWinterReward({ petals: 100 }),
-              ctx.giveWinterReward({ pet: 'Yeti Cub' }),
-              ctx.giveWinterReward({ canes: 500 }),
-            ];
-            state.money += 100e6;
-            ctx.announce('🎁 GIANT PRESENT! +$100M, a Yeti Cub, 100 🌸 and 500 🍭!');
+            // Issue #39：每場劇本可以有自己嘅獎品（s.rewards／s.money／s.text）；冇就用 12-06 嗰份
+            const rewards = s.rewards || [{ petals: 100 }, { pet: 'Yeti Cub' }, { canes: 500 }];
+            const lines = rewards.map((r) => ctx.giveWinterReward(r));
+            state.money += s.money ?? 100e6;
+            ctx.renderHotbar?.();
+            ctx.announce(`🎁 GIANT PRESENT! ${s.text || '+$100M, a Yeti Cub, 100 🌸 and 500 🍭'}!`);
             lines.forEach((l, i) => setTimeout(() => ctx.popup(l), 600 * (i + 1)));
             ctx.play?.('upgrade');
           });
