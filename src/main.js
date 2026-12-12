@@ -2903,6 +2903,7 @@ renderer.setAnimationLoop((timestamp) => {
     station: trainingStationAt(hub, camera.position.x, camera.position.z),
     gymStation: gymStationAt(camera.position.x, camera.position.z), // 💪 Gym 動作（gymPoses.js）
     time, quality: quality.level, // 👕 皮膚粒子跟畫質
+    maxPet: aaStory.inLabNow ? 3.2 : Infinity, // 🧪 Issue #38「you cant show pets there」：實驗室天花 7.5 米，頭頂寵物最高 3.2 米
     emote: !rodeo?.active && !riding.riding && fishing.phase === 'idle' && !fling && !sitting, // 🎵 Tamer 企定吹笛（Issue #17）：騎緊、釣緊魚、彈飛、坐低就唔吹
   });
   if (!inMovie) riding.afterView(viewCam); // 🐎 公仔坐喺馬鞍上面、鏡頭退後

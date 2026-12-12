@@ -497,7 +497,7 @@ const fwd = new THREE.Vector3();
 // held：手上嘅模型；item：嗰隻動物嘅資料（用嚟計真實大細）；oneHand：右手單手拎緊細嘢；回傳要用嚟畫畫面嘅鏡頭
 // emote：可唔可以做企定動作（🎵 Tamer 吹笛）；騎緊坐騎、釣緊魚、Catch & Tame 嗰陣 main.js 俾 false
 // orbit：Shift Lock 熄咗（或者手機）→ 公仔面向行緊嘅方向，鏡頭可以自由轉一圈睇到自己塊面（小朋友 2026-11-07）
-export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking, feetY, grounded = true, vy = 0, station = null, gymStation = null, time = 0, quality = 3, emote = true, orbit = false }) {
+export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking, feetY, grounded = true, vy = 0, station = null, gymStation = null, time = 0, quality = 3, emote = true, orbit = false, maxPet = Infinity }) {
   const { eye, avatar, view } = tp;
   tp.smoothZoom += (tp.zoom - tp.smoothZoom) * Math.min(1, dt * 10);
   const third = tp.zoom > 0;
@@ -517,6 +517,7 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
       const giant = item?.sizeMul || 1;
       const real = (held.userData.realMax || 1) * (item ? kgScale(item) : 1) * giant;
       petSize = Math.min(real, giant > 1 ? 25 : 8); // 巨型最大 25 米，普通最大 8 米
+      petSize = Math.min(petSize, maxPet); // 🧪 Issue #38：天花矮（12-13 實驗室）→ 細隻啲，唔好穿過天花睇唔到
       held.scale.setScalar(petSize / HAND_SIZE);
       held.userData.inner.rotation.y = 0; // 向前（之前係打側）
       held.position.set(0, Math.abs(Math.sin(tp.phase)) * 0.08, 0);

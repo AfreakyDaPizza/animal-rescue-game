@@ -979,6 +979,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
     get batOut() { const s = st(); return s?.phase === 'mission' && inLab() && !movie.active && ['wall', 'gunner', 'boss'].includes(s.step); },
     get battle() { const s = st(); return s?.phase === 'mission' && s.step === 'boss' && !!kr?.on && inLab(); },
     get tremor() { return S.tremorT > 0; },
+    get inLabNow() { return inLab(); }, // 🧪 main.js：天花矮，頭頂寵物細隻啲
     // 測試／控制面板
     collapse() {
       if (state.aa) state.aa.story = null;
