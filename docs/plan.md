@@ -644,6 +644,18 @@ src/data/questions.js ← 野生動物問題
 - 🦋 王國 50 隻水晶蝴蝶（250 個 draw call）：翼係半透明（要排次序），唔可以就咁焊。
 - 🐾 `spawnAll` 一次過起 26 隻動物（~45 毫秒）：可以分幾格起，但會改到公告／Admin Abuse 嘅次序，冇做。
 
+### Issue #38：lag v4（跑步機／繁殖機）（2026-12-12，小朋友：「its the treadmills the machines they all have entities loading each ms」「what about the lag fix」）
+**量度**（無畫面 Chromium + swiftshader，滿級存檔：跑步機／學生桌 Lv21、繁殖機 Lv8 Godfall 5 部都做緊、地塊 Lv13、22 隻寵物）：
+- 跑步機／學生桌每級裝飾、5 部 Godfall 機嘅動畫（JS）其實好平：成個 `updateHub` 每格 ~0.2–0.4 毫秒（熱身咗嘅電腦；遊戲入面量到 ~1 毫秒），入面每級裝飾 ~0.02、5 部機 ~0.05。主要嘅卡仲係 **draw call（GPU）**，即係 lag v3 嗰樣。
+- 真係浪費嘅：望唔到（喺你後面／畫面外）嘅機照每格郁、粒子照每格重寫再上載 GPU、跑步機短片喺你後面都照每秒畫 24 次（成張 640×372 圖上載）、升級牌同 Safety Zoo 牌每格砌字 + 計晒全部寵物 $/s。
+**改咗**（近睇樣子一樣：同一格「新」vs「舊零件 + 唔跳過」逐粒像素比較，跑步機、學生桌、繁殖機、地塊 0 粒唔同）：
+- `animalMerge.js`：`setAnimalViewer` 而家記埋畫面範圍（frustum）；新 `boxOutOfView(盒)`／`sphereOutOfView`：盒喺可視距離外、後面 40 米外、或者（四邊加大 16 米，個影都計埋）完全喺畫面外 → 今格點都睇唔到。
+- `hub.js`：跑步機／學生桌（`STATION_REACH`/`TOP`）、繁殖機（`MACHINE_REACH`/`TOP`）、地塊睇唔到 → 每級裝飾、機裝飾、機入面隻動物、地塊寵物手腳、地塊皮膚裝飾唔郁（全部跟時間計，望返嗰格即刻啱）；短片淨係喺附近 **同埋** 望到先畫；離你 60 米以上（`FAR_ANIM`，Hub 外面）嘅機裝飾隔格先郁；升級牌淨係等級／夠唔夠錢變先重畫；Safety Zoo 牌每秒 5 次。
+- `motionMerge.js`：跑步機／學生桌機身、繁殖機機身都焊（同物料焊埋，會郁／會收埋嘅唔焊）；唔受光物料（MeshBasic）壓扁／拉長都可以做骨；安全網 `verifyMotionMerges` 睇唔到嘅唔使檢查（入返畫面嗰格先檢查，唔會畫錯）。
+- 其他：雪原落雪、王國（鯨魚、螢火蟲）、Fusion 洞粒子、沙灘海浪喺畫面外都唔郁（`tundraArt.js`、`enchanted.js`、`fusionChamber.js`、`biomes.js`）。
+- 冇改：Boss（另一個 session 改緊 `bosses.js`／Boss 皮膚，之前半做咗嘅 Boss 焊法拎走咗）。
+**結果**（同一格、同一個版本「開／關」比較，`updateHub` 每格）：跑步機前面 0.31 → 0.20 毫秒、繁殖機 0.21 → 0.16、地塊 0.30 → 0.19、Hub 背住 0.22 → 0.16、望出 Hub 外 0.37 → 0.23（-25%～-40%）；入面每級裝飾 0.022 → 0.012、Godfall 機 0.053 → 0.037。畫面外嗰陣粒子／短片唔再上載 GPU。
+
 ### Issue #31（2026-12-02）：📢 ADMIN ABUSE（小朋友：每個星期日；「each AA there's a script and fun events」）
 - **時間**：星期日（本地時間）第一次入遊戲、冇短片播緊（等 4 秒）就開始，30 分鐘（`AA_LENGTH`）。每個存檔（帳號）自己計：`state.aa = { key, date, start, got, snow }`；reload 照計返過咗幾耐繼續（動物再出、活動接返、對白唔再講）；完咗唔會再嚟；Reset Progress 保留 `state.aa`（唔可以 reset 再玩）。
 - **劇本**：`src/adminAbuse.js` 嘅 `AA_SCRIPTS`（日期 → 劇本，冇嗰日就用之前最近嗰份）。第一份 `'2026-12-06'` = 小朋友 Issue #31 寫嘅。step：`say`（Afreaky 講嘢，喺日夜時間下面，有聲）、`boost`（`luck/size/machine/money/treadmill/table/speed`，`aaMult` 喺 `src/aaBoost.js`，同其他活動／Boost 相乘）、`spawn`（`{ name, biome, size, muts, count, needSpeed }`，`extra` 動物唔計上限）、`act`（main.js handlers：parade、train、eclipse、cosmic、blossom、superSanta、present、tameShards、goldPresents、boss）。

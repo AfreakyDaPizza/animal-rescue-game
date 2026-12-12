@@ -613,22 +613,34 @@ function verify(rec) {
 
 // ⚡ 而家畫緊畫面嘅鏡頭（main.js 每格俾）：好遠（可視距離 + 150 米以外）嘅動物點都畫唔到 → 唔使行 animate()
 // 動畫全部跟時間計，行返近嗰格即刻啱返；未俾過鏡頭就當全部都睇到
-const viewer = { x: 0, y: 0, z: 0, far: Infinity, fx: 0, fy: 0, fz: -1 };
+const viewer = { x: 0, y: 0, z: 0, far: Infinity, fx: 0, fy: 0, fz: -1, frustum: new THREE.Frustum(), ok: false };
+const _pv = new THREE.Matrix4();
 export function setAnimalViewer(cam) {
+  cam.updateWorldMatrix(true, false); // ⚡ lag v4：用今格嘅鏡頭（verifyMotionMerges 緊接住用，要準）
+  cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
   const e = cam.matrixWorld.elements;
   viewer.x = e[12];
   viewer.y = e[13];
   viewer.z = e[14];
   viewer.far = cam.far;
-    const k = 1 / (Math.hypot(e[8], e[9], e[10]) || 1); // 鏡頭望 -z
+  const k = 1 / (Math.hypot(e[8], e[9], e[10]) || 1); // 鏡頭望 -z
   viewer.fx = -e[8] * k;
   viewer.fy = -e[9] * k;
   viewer.fz = -e[10] * k;
+  // 畫面範圍（6 塊面）：遠處面拎走（可視距離另外用「向前距離」計）
+  viewer.frustum.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  viewer.ok = true;
 }
-// ⚡ lag v4：成個盒（世界座標）係咪一定畫唔到：最近嗰角「向前距離」都喺可視距離（camera.far）以外，或者成個盒喺鏡頭後面
-// （three.js 嘅可視距離係「向前距離」，唔係直線距離 → 咁計同真係畫唔畫一致）。未俾過鏡頭：當睇到
+// ⚡ lag v4：成個盒（世界座標）係咪一定畫唔到（連個影都影唔到畫面）：
+// 1) 最近嗰角「向前距離」都喺可視距離（camera.far）以外，或者成個盒喺鏡頭後面 40 米以外
+//    （three.js 嘅可視距離係「向前距離」，唔係直線距離 → 咁計同真係畫唔畫一致）
+// 2) 個盒（四邊加大 VIEW_PAD 米）完全喺畫面外：太陽喺頭頂斜斜（main.js sun = 玩家 +15, +30, +8），
+//    20 米高嘅嘢個影最長 ~12 米 → 加大 VIEW_PAD 之後連影都唔會入畫面；轉頭快都有餘位（hub.js 用上一格嘅鏡頭）
+// 未俾過鏡頭：當睇到
+const VIEW_PAD = 16;
+const _vb = new THREE.Box3();
 export function boxOutOfView(minX, minY, minZ, maxX, maxY, maxZ) {
-  if (viewer.far === Infinity) return false;
+  if (!viewer.ok) return false;
   const { fx, fy, fz } = viewer;
   const lo = (fx > 0 ? minX : maxX) - viewer.x;
   const hi = (fx > 0 ? maxX : minX) - viewer.x;
@@ -638,9 +650,14 @@ export function boxOutOfView(minX, minY, minZ, maxX, maxY, maxZ) {
   const hiZ = (fz > 0 ? maxZ : minZ) - viewer.z;
   const nearest = lo * fx + loY * fy + loZ * fz; // 盒入面「最前」同「最後」嘅向前距離
   const farthest = hi * fx + hiY * fy + hiZ * fz;
-  return nearest > viewer.far || farthest < -BEHIND_PAD; // 喺後面：留 40 米（後面附近嘅嘢個影可能影到畫面）
+  if (nearest > viewer.far || farthest < -BEHIND_PAD) return true;
+  _vb.min.set(minX - VIEW_PAD, minY - VIEW_PAD, minZ - VIEW_PAD);
+  _vb.max.set(maxX + VIEW_PAD, maxY + VIEW_PAD, maxZ + VIEW_PAD);
+  return !viewer.frustum.intersectsBox(_vb);
 }
 const BEHIND_PAD = 40;
+// 圓球版（中心 + 半徑）
+export const sphereOutOfView = (x, y, z, r) => boxOutOfView(x - r, y - r, z - r, x + r, y + r, z + r);
 export const beyondView = (x, y, z) => Math.hypot(x - viewer.x, y - viewer.y, z - viewer.z) > viewer.far + 150;
 
 export const animalMergeStats = () => ({ live: live.size, queued: queue.size, geoCache: geoCache.size, dynCache: dynCache.size });

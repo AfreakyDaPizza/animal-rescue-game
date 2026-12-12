@@ -25,7 +25,7 @@ import { applyPetSkin, activePetSkin } from './skins.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { state, markNewPets, trustPet } from './state.js';
 import { buildAnimalModel, flipUpsideDown } from './animalModels.js';
-import { queueAnimalMerge, beyondView, boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件、好遠唔使郁
+import { queueAnimalMerge, beyondView, boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件、好遠／畫面外唔使郁
 import { disposeLabels } from './animals.js';
 import { buildTracked, releaseTracked } from './animalTrack.js'; // ⚡ Issue #38：拎走嘅寵物放返 GPU 記憶
 import { addSaddle } from './saddle.js'; // 🐎 Issue #16
@@ -36,6 +36,14 @@ import { queueMotionMerge, tickMotionMerge } from './motionMerge.js'; // ⚡ Iss
 import { buildCosmeticPlotSkins, showCosmeticPlotSkin, animateCosmeticPlotSkin, shownPlotSkin, buildPlotSkinsSign, initPlotSkins, tickPlotSkins } from './plotSkins.js'; // 🎨 Plot Skins 商店（Issue #25）
 
 const INTERACT_DISTANCE = 2.8;
+// ⚡ Issue #38 lag v4：跑步機／學生桌、繁殖機（連最高級裝飾）大約幾大（相對部機中心），用嚟判斷「今格睇唔睇到」
+// （boxOutOfView 會再加 16 米餘位俾個影同轉頭）
+const STATION_REACH = 12;
+const STATION_TOP = 26;
+const MACHINE_REACH = 8;
+const MACHINE_TOP = 30; // Godfall 光柱 ~28 米
+// 離你好遠（Hub 外面）嘅機：裝飾隔格先郁（30 fps，咁遠睇唔出分別）；近嘅照每格郁
+const FAR_ANIM = 60;
 const fmt = short; // K／M／B／T（src/format.js）
 
 function add(group, geometry, material, x, y, z) {
@@ -988,6 +996,10 @@ function drawUpgradeSign(station) {
   const level = state[station.levelKey];
   const cost = upgradeCost(level);
   const canAfford = state.money >= cost;
+  // ⚡ Issue #38 lag v4：塊牌淨係跟等級同夠唔夠錢變 → 冇變就唔使每格砌字（之前每格 format 數字 + JSON 比較）
+  const key = level * 2 + (canAfford ? 1 : 0);
+  if (station.signKey === key) return;
+  station.signKey = key;
   const maxed = level >= MAX_TRAINING_LEVEL;
   station.sign.draw(THEMES.dark, [
     { text: `UPGRADE ${station.name.toUpperCase()}`, size: 0.13, color: '#ffd54f' },
@@ -1867,6 +1879,7 @@ export function trainingStationAt(hub, px, pz) {
 // 每格畫面：訓練、賺錢、機器倒數、寵物行路、動畫
 // 回傳 { trained: { station, amount } | null, earned: number }
 export function updateHub(hub, dt, time, px, pz) {
+  hub.frame = (hub.frame ?? 0) + 1; // ⚡ lag v4：好遠嘅裝飾隔格先郁
   if (markNewPets()) syncPlot(hub); // ⚙️ Issue #38：新寵物標 needsMachine（萬一放咗上地塊就拎返落嚟）
   const result = { trained: null, earned: 0 };
   for (const update of hub.animators) update(dt, time); // 圖書館、攤位嘅小動畫
@@ -1897,15 +1910,17 @@ export function updateHub(hub, dt, time, px, pz) {
 
   // 設施動畫
   for (const s of hub.stations) {
+    // ⚡ Issue #38 lag v4：成部機（連每級裝飾、個影）今格喺畫面外／太遠 → 點都睇唔到
+    const unseen = boxOutOfView(s.x - STATION_REACH, -2, s.z - STATION_REACH, s.x + STATION_REACH, STATION_TOP, s.z + STATION_REACH);
     if (s.beltTexture) s.beltTexture.offset.y -= dt * (1 + state[s.levelKey] * 0.3);
-    if (s.video) s.video.update(dt, Math.hypot(px - s.x, pz - s.z) < 18);
+    if (s.video) s.video.update(dt, !unseen && Math.hypot(px - s.x, pz - s.z) < 18); // 短片：喺附近 + 望到先畫（每次畫完要成張圖再上載 GPU）
     if (s.globe) s.globe.rotation.y = time * 0.5;
     s.ringMat.opacity = 0.3 + Math.sin(time * 2) * 0.15; // 光圈慢慢呼吸
     s.sparkles.rotation.y = time * 0.3;
     s.sparkles.position.y = Math.sin(time) * 0.2;
     s.playerLocal = { x: px - s.x, z: pz - s.z, on: s.inZone(px, pz) }; // Inferno BB 火龍要知你喺邊
     // ⚡ Issue #38 lag v4：部機喺可視距離外／好後面（例如喺生態區深處、雪原）：點都睇唔到 → 每級裝飾唔使郁（全部跟時間計，返嚟即刻啱返）
-    if (!boxOutOfView(s.x - 8, -2, s.z - 8, s.x + 8, 16, s.z + 8)) animateExtras(s, time);
+    if (!unseen && ((hub.frame & 1) === (s.kind === 'table' ? 1 : 0) || Math.hypot(px - s.x, pz - s.z) < FAR_ANIM || !Number.isFinite(px))) animateExtras(s, time);
     drawUpgradeSign(s);
   }
 
@@ -1921,6 +1936,8 @@ export function updateHub(hub, dt, time, px, pz) {
   // 繁殖機
   for (const m of hub.machines) {
     const status = machineStatus(m.index);
+    m.unseen = boxOutOfView(m.x - MACHINE_REACH, -2, m.z - MACHINE_REACH, m.x + MACHINE_REACH, MACHINE_TOP, m.z + MACHINE_REACH); // ⚡ Issue #38 lag v4
+    m.skipDeco = m.unseen || ((hub.frame + m.index) % 2 === 1 && Math.hypot(px - m.x, pz - m.z) > FAR_ANIM); // 好遠：裝飾隔格先郁
     // 入面放住嘅動物模型
     const name = status.kind === 'empty' ? null : status.first;
     if (name !== m.insideName) {
@@ -1942,7 +1959,7 @@ export function updateHub(hub, dt, time, px, pz) {
     }
     if (m.inside) {
       m.inside.rotation.y = time * 0.8;
-      if (!beyondView(m.x, 0, m.z)) m.inside.userData.animate(time, 0); // ⚡ 好遠睇唔到：唔使郁
+      if (!m.unseen) m.inside.userData.animate(time, 0); // ⚡ 好遠／畫面外睇唔到：唔使郁
     }
 
     if (status.kind === 'empty') {
@@ -1982,7 +1999,9 @@ export function updateHub(hub, dt, time, px, pz) {
   const plotCenterX = PLOT.cx;
   const plotCenterZ = PLOT.cz;
   // ⚡ Issue #38：好遠（鏡頭可視距離 + 150 米以外，例如喺生態區深處、雪原、Halloween）：寵物點都畫唔到 → 唔使郁手腳（佢哋嘅動畫跟時間計，返嚟即刻啱返）
-  const plotFar = beyondView(plotCenterX, 0, plotCenterZ) && beyondView(plotCenterX, 60, plotCenterZ);
+  // ⚡ lag v4：加埋「成個地塊（連 60 米巨型寵物）喺畫面外」都唔使郁手腳
+  const plotFar = (beyondView(plotCenterX, 0, plotCenterZ) && beyondView(plotCenterX, 60, plotCenterZ))
+    || boxOutOfView(PLOT.minX - 6, -2, PLOT.minZ - 6, PLOT.maxX + 6, 64, PLOT.maxZ + 6);
   for (const p of hub.plot.pets) {
     if (p.aura) {
       p.aura.rotation.y = time * 0.8;
@@ -2023,11 +2042,16 @@ export function updateHub(hub, dt, time, px, pz) {
     p.group.position.z += (dz / dist) * dt * 1.2;
     p.group.rotation.y = Math.atan2(-dx, -dz);
   }
-  const onPlot = petsOnPlot();
-  hub.plot.sign.draw(THEMES.green, [
-    { text: 'ANIMAL SHELTER SAFETY ZOO', size: 0.17, color: '#fff59d' },
-    { text: `${onPlot}/${plotSlots(state.plotLevel)} pets · $${fmt(moneyPerSecond())} / sec`, size: 0.26 },
-  ]);
+  // ⚡ Issue #38 lag v4：塊牌每秒更新 5 次夠晒（之前每格都計晒全部寵物嘅 $/s 再砌字）
+  hub.plotSignT = (hub.plotSignT ?? 1) + dt;
+  if (hub.plotSignT >= 0.2 || dt === 0) {
+    hub.plotSignT = 0;
+    const onPlot = petsOnPlot();
+    hub.plot.sign.draw(THEMES.green, [
+      { text: 'ANIMAL SHELTER SAFETY ZOO', size: 0.17, color: '#fff59d' },
+      { text: `${onPlot}/${plotSlots(state.plotLevel)} pets · $${fmt(moneyPerSecond())} / sec`, size: 0.26 },
+    ]);
+  }
   const lv = MACHINE_LEVELS[state.machineLevel - 1];
   const nextLv = MACHINE_LEVELS[state.machineLevel];
   hub.machineUpgradeSpot.sign.draw(THEMES.pink, [
@@ -2040,7 +2064,7 @@ export function updateHub(hub, dt, time, px, pz) {
     { text: nextLv ? 'Press E' : 'You did it!', size: 0.09, color: '#f8bbd0' },
   ]);
   for (const m of hub.machines) {
-    if (boxOutOfView(m.x - 6, -2, m.z - 6, m.x + 6, 16, m.z + 6)) continue; // ⚡ Issue #38 lag v4：睇唔到嘅繁殖機裝飾唔使郁
+    if (m.skipDeco) continue; // ⚡ Issue #38 lag v4：睇唔到嘅繁殖機裝飾唔使郁（全部跟時間計，望返嗰格即刻啱返）
     if (m.dragon.visible) animateDragonLair(m, time);
     if (m.meteorLair.visible) animateDragonLair(m, time, m.meteorLair);
     if (m.mothership.visible) animateMothership(m.mothership, time + m.index);
@@ -2069,13 +2093,14 @@ export function updateHub(hub, dt, time, px, pz) {
   }
 
   const maxedPlot = state.plotLevel >= PLOT_MAX_UPGRADES;
-  if (hub.plot.skins.future?.visible) animateFutureHalo(hub.plot.skins.future.children.find((c) => c.userData.rings), time); // 🛸 Futuristic 全息光環
-  if (hub.plot.skins.future?.visible) animateFutureFence(hub.plot.skins.future.userData.fence, time);
-  if (hub.plot.skins.godfall?.visible) {
+  const plotDeco = !plotFar; // ⚡ lag v4：地塊皮膚裝飾畫面外唔使郁
+  if (plotDeco && hub.plot.skins.future?.visible) animateFutureHalo(hub.plot.skins.future.children.find((c) => c.userData.rings), time); // 🛸 Futuristic 全息光環
+  if (plotDeco && hub.plot.skins.future?.visible) animateFutureFence(hub.plot.skins.future.userData.fence, time);
+  if (plotDeco && hub.plot.skins.godfall?.visible) {
     animateGodfallHalo(hub.plot.skins.godfall.children.find((c) => c.userData.sigil), time); // ⚔️ Issue #37
     animateGodfallFence(hub.plot.skins.godfall.userData.fence, time);
   }
-  animateCosmeticPlotSkin(hub.plot.cosmetic, time); // 🎨 Festive Lights 燈泡、Ice Palace 水晶
+  if (plotDeco) animateCosmeticPlotSkin(hub.plot.cosmetic, time); // 🎨 Festive Lights 燈泡、Ice Palace 水晶
   tickPlotSkins(time - (hub.plotSkinsTime ?? time)); // 🎨 揀皮膚鏡頭
   tickMotionMerge(time); // ⚡ Issue #38 lag v3
   hub.plotSkinsTime = time;
