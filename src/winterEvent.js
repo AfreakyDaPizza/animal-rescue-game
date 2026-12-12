@@ -28,6 +28,7 @@ import { BOOSTS } from './data/meteorShop.js';
 import { giveChestReward } from './chests.js';
 import { findAnimal } from './data/animals.js';
 import { RANGER_SKINS } from './skins.js';
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { findTrail } from './data/luck.js';
 import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
@@ -862,6 +863,9 @@ export function createWinterEvent(ctx) {
       P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
       scene.add(P.sleigh);
       P.sleigh.scale.multiplyScalar(SANTA_REST.s || 1); // Issue #34：大 Santa
+      // ⚡ lag v5：雪橇 + 9 隻鹿 + Santa（~115 件）焊埋：試行「休息」同「飛」兩個動畫搵出會郁嘅關節（做骨），其餘按物料／顏色焊
+      const sl0 = P.sleigh;
+      if (sl0.userData.rest && sl0.userData.animate) queueMotionMerge(sl0, (t, fly) => (fly ? sl0.userData.animate(t) : sl0.userData.rest(t)), { scenarios: [0, 1], rig: true, maxTries: 30, settle: false });
     }
     const sl = P.sleigh;
     if (!sl) return null;

@@ -26,6 +26,7 @@
 // 焊嘅 geometry 按「零件 + 位置」cache（同款動物共用），最多 CACHE_MAX 份，舊嘅放返 GPU 記憶。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shadowSideOf, shadowGeometry, makeShadowProxy, registerShadowProxy } from './shadowProxy.js'; // ⚡ lag v5：個影一舊過
 
 export const HIDE_LAYER = 30; // 原本零件放呢度：唔畫（鏡頭／影只畫 layer 0）
 const CACHE_MAX = 400;
@@ -328,6 +329,25 @@ function cachedGeometry(members, rels, bones, flips) {
   return g;
 }
 
+// ⚡ lag v5：影專用 geometry（同款動物共用；淨係位置／法線／骨）
+const shadowCache = new Map();
+function cachedShadow(list, side) {
+  const key = `${side}|${list.map((p) => p.geometry.uuid).join(',')}`;
+  let g = shadowCache.get(key);
+  if (g) return g;
+  g = shadowGeometry(list.map((p) => p.geometry));
+  if (!g) return null;
+  g.computeBoundingSphere();
+  g.boundingBox = EMPTY_BOX();
+  shadowCache.set(key, g);
+  if (shadowCache.size > CACHE_MAX) {
+    const [k, old] = shadowCache.entries().next().value;
+    shadowCache.delete(k);
+    old.dispose();
+  }
+  return g;
+}
+
 function makeProxy(Ctor, geo, m0) {
   const proxy = new Ctor(geo, m0.material);
   proxy.castShadow = m0.castShadow;
@@ -431,6 +451,9 @@ export function mergeAnimal(root, budget = Infinity) {
   const hidden = [];
   let skeleton = null;
   const _inv = new THREE.Matrix4();
+  const skinShadow = new Map(); // ⚡ lag v5：影嘅面 → 骨焊件
+  const flatShadow = new Map(); // 框 + 影嘅面 → { f, side, list }
+  const shadows = [];
   // ---- 骨焊法 ----
   if (skinB.size) {
     const boneSet = new Set();
@@ -451,6 +474,11 @@ export function mergeAnimal(root, budget = Infinity) {
       proxy.boundingBox = EMPTY_BOX();
       root.add(proxy);
       proxies.push(proxy);
+      const ss = shadowSideOf(members[0]);
+      if (ss !== null) {
+        if (!skinShadow.has(ss)) skinShadow.set(ss, []);
+        skinShadow.get(ss).push(proxy);
+      }
       for (const o of members) hidden.push(o);
     }
   }
@@ -465,6 +493,37 @@ export function mergeAnimal(root, budget = Infinity) {
     f.add(proxy);
     proxies.push(proxy);
     for (const o of members) hidden.push(o);
+    const ss = shadowSideOf(members[0]);
+    if (ss !== null) {
+      const sk = `${f.id}|${ss}`;
+      if (!flatShadow.has(sk)) flatShadow.set(sk, { f, side: ss, list: [] });
+      flatShadow.get(sk).list.push(proxy);
+    }
+  }
+  // ⚡ lag v5：個影：同一副骨／同一個框嘅焊件再焊做一舊「淨係畫影」嘅（同款動物共用 geometry）
+  for (const [side, list] of skinShadow) {
+    if (list.length < 2) continue;
+    const geo = cachedShadow(list, side);
+    if (!geo) continue;
+    const sp = makeShadowProxy(THREE.SkinnedMesh, geo, side);
+    root.add(sp);
+    sp.bind(skeleton, IDENTITY);
+    sp.boundingSphere = info.sphere.clone();
+    sp.boundingBox = EMPTY_BOX();
+    for (const p of list) p.castShadow = false;
+    proxies.push(sp);
+    shadows.push(sp);
+  }
+  for (const { f, side, list } of flatShadow.values()) {
+    if (list.length < 2) continue;
+    const geo = cachedShadow(list, side);
+    if (!geo) continue;
+    const sp = makeShadowProxy(THREE.Mesh, geo, side);
+    f.add(sp);
+    sp.updateMatrixWorld(true);
+    for (const p of list) p.castShadow = false;
+    proxies.push(sp);
+    shadows.push(sp);
   }
   if (!proxies.length) {
     root.userData.noMerge = true; // 冇得焊：唔使再試
@@ -476,7 +535,7 @@ export function mergeAnimal(root, budget = Infinity) {
   nodes.forEach((o, i) => snapInto(base, i, o));
   // 安全網：每件零件「准改」乜（試行時見過佢改嘅先准）
   const allow = nodes.map((o) => (isDyn(o) ? DYN : 0) | (flagOf(o) & (VIS | MAT)));
-  const rec = { root, key, nodes, paths, allow, base, mats: nodes.map((o) => matKey(o.material)), geos: nodes.map((o) => o.geometry), parents: nodes.map((o) => o.parent), proxies, hidden, skeleton };
+  const rec = { root, key, nodes, paths, allow, base, mats: nodes.map((o) => matKey(o.material)), geos: nodes.map((o) => o.geometry), parents: nodes.map((o) => o.parent), proxies, hidden, skeleton, shadows };
   root.userData.__am = rec;
   live.add(rec);
   // 骨焊法用新 shader（同一隻物料加「骨」）：第一次用要編譯 → 喺背景編譯好先換（編譯緊照畫原本零件），唔會卡一下
@@ -515,10 +574,14 @@ export function mergeAnimal(root, budget = Infinity) {
     }
     Promise.all(waits).then(() => {
       if (root.userData.__am !== rec) return; // 編譯緊嗰陣拆咗
-      for (const p of proxies) p.visible = true;
+      for (const p of proxies) p.visible = !p.userData.shadowProxy; // 影專用：平時收埋（畫影嗰陣先開）
       for (const o of hidden) o.layers.set(HIDE_LAYER);
+      for (const p of shadows) registerShadowProxy(p);
     });
-  } else for (const o of hidden) o.layers.set(HIDE_LAYER);
+  } else {
+    for (const o of hidden) o.layers.set(HIDE_LAYER);
+    for (const p of shadows) registerShadowProxy(p);
+  }
   return hidden.length;
 }
 

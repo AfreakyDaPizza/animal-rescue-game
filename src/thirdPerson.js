@@ -9,6 +9,7 @@ import { kgScale } from './data/animals.js';
 import { buildDemonicParts, animateDemonic } from './demonicRanger.js'; // 😈 Demonic Ranger（Issue #11）
 import { buildOutfit, applyBody } from './rangerOutfits.js'; // 👕 每款皮膚嘅衫（Issue #14）
 import { createFlute, fluteFrame, stopFlute, FLUTE_IDLE_SECONDS } from './tamerFlute.js'; // 🎵 Tamer Ranger 吹笛（Issue #17）
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5：公仔每個關節入面嘅零件焊埋（顏色寫落頂點）
 
 const MIN_ZOOM = 0; // 0 = 第一身
 const MAX_ZOOM = 20;
@@ -310,7 +311,17 @@ export function createThirdPerson(scene, eye) {
   scene.add(view);
   const headSlot = new THREE.Group(); // 寵物放喺度
   headSlot.position.y = 0.36; // 頭頂
+  headSlot.userData.mmSkip = true; // 寵物嚟嚟去去：唔焊
   avatar.head.add(headSlot);
+  // ⚡ lag v5：以前成個公仔 ~100 件零件 = 每格 ~170 個 draw call（畫面 + 影）。
+  // 試行：郁晒每個關節（腳、膝、手、手踭、頭、身）→ 佢哋做「骨」，成個公仔同設定嘅零件（淨係顏色唔同都得）焊做一舊 SkinnedMesh，
+  // GPU 跟住骨郁（同動物焊法一樣）。皮膚、拎嘢、Gym 姿勢改咗啲咩：motionMerge 安全網即刻拆返再焊（公仔模式），樣子唔會錯
+  const joints = [...avatar.legs, ...avatar.knees, ...avatar.arms, ...avatar.elbows, avatar.head, avatar.torso];
+  const probe = (t) => joints.forEach((j, k) => {
+    j.rotation.set(Math.sin(t * 1.3 + k) * 0.6, Math.sin(t * 0.7 + k * 2) * 0.4, Math.sin(t * 0.9 + k * 3) * 0.3);
+    j.position.y += Math.sin(t * 2.1 + k) * 0.001;
+  });
+  queueMotionMerge(avatar.g, probe, { rig: true, maxTries: 40, settle: false }); // settle false：試完擺返原本姿勢（唔好畫一格試行嘅怪姿勢）
   let zoom = 5; // 一開始第三身
   try {
     const saved = localStorage.getItem('animal-rescue-zoom');

@@ -58,6 +58,7 @@ import {
 } from './animals.js';
 import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
 import { verifyMotionMerges, motionMergeStats, motionMergeAB } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
+import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
   unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall,
@@ -170,6 +171,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // 之後畫質�
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+installShadowProxies(renderer); // ⚡ lag v5
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // 顏色似電影咁自然
 renderer.toneMappingExposure = 1.1;
 document.body.prepend(renderer.domElement);
@@ -3110,7 +3112,7 @@ if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
-if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB }); // ⚡ Issue #38 lag v3
+if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats }); // ⚡ Issue #38 lag v3／v5
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

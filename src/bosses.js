@@ -17,6 +17,7 @@ import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial } from '.
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 
 const CATCH_DISTANCE = 1.5;
 const RED = new THREE.Color(0xff1744);
@@ -267,6 +268,13 @@ function swapTundraRig(b) {
   b.stars.position.y = top.stars;
   b.label.userData.setLines?.(bossLines(b));
   setBossSkinAll(b, skin);
+  queueRigMerge(b);
+}
+// ⚡ Issue #38 lag v5（「make them an object … crazy textures but not laggy」）：Boss 嘅零件焊埋 ——
+// 試行 animateRig 搵出邊啲關節會郁（腳、手、頭…做「骨」，GPU 跟住郁），同設定嘅物料（淨係顏色唔同都得）焊做一舊
+// → 一隻 Boss 由 40–120 個 draw call 變幾個。皮膚／暈／嬲改咗嘢 → motionMerge 安全網拆返再焊，樣子唔會錯
+function queueRigMerge(b) {
+  queueMotionMerge(b.rig.g, (t, moving) => animateRig(Object.assign(Object.create(b), { runPhase: t * 7 }), 0, t, moving), { scenarios: [0, 1], rig: true, maxTries: 30, settle: false });
 }
 
 export function createBosses(scene) {
@@ -324,7 +332,9 @@ export function createBosses(scene) {
     if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth／🦍 Yeti：大約 11–12 米高（rig 本身已經好大隻）
     if (biome === GODFALL || biome === STARFALL) group.scale.setScalar(2.6); // ⚔️🌠 好大隻（大約 12–13 米高）
     scene.add(group);
-    return { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
+    const b = { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
+    queueRigMerge(b); // ⚡ lag v5（第一次見到先焊；皮膚之後先着都得）
+    return b;
   });
 }
 

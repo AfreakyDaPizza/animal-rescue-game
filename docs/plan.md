@@ -656,6 +656,33 @@ src/data/questions.js ← 野生動物問題
 - 冇改：Boss（另一個 session 改緊 `bosses.js`／Boss 皮膚，之前半做咗嘅 Boss 焊法拎走咗）。
 **結果**（同一格、同一個版本「開／關」比較，`updateHub` 每格）：跑步機前面 0.31 → 0.20 毫秒、繁殖機 0.21 → 0.16、地塊 0.30 → 0.19、Hub 背住 0.22 → 0.16、望出 Hub 外 0.37 → 0.23（-25%～-40%）；入面每級裝飾 0.022 → 0.012、Godfall 機 0.053 → 0.037。畫面外嗰陣粒子／短片唔再上載 GPU。
 
+### Issue #38：lag v5「一件公仔 = 一舊」（2026-12-12，小朋友：「can you well make them an object like games like steal an egg having crazy textures but not laggy?」）
+Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh，顏色／花紋喺紋理或者頂點入面，唔係幾百件細零件。我哋照做，**樣子唔變**（同一格焊咗 vs 原本零件逐粒像素比較：Hub、Boss 1、Boss 2、Christmas Square 0 粒唔同；換皮膚之後最多 3 粒邊位）。
+- 🎨 **顏色焊法**（`src/motionMerge.js`）：淨係顏色唔同（其他設定一樣）嘅物料焊做同一舊 —— 每件零件嘅顏色寫落頂點（vertex colour），用一隻共用物料（白色 + `vertexColors`）畫。物料之後俾人改咗（顏色、閃下閃下）→ 安全網即刻拆返，記住嗰隻物料「會變」，之後照普通焊法。
+- 🧍 **公仔模式**（`queueMotionMerge(root, animate, { rig: true, joints, settle })`）：第一次見到某件零件變咗唔即刻當佢會郁（可能係換皮膚），再焊過；3 秒內再變先當會郁；30 秒冇事 tries 重新計。
+  - 護林員公仔（`thirdPerson.js`）：試行郁晒腳、膝、手、手踭、頭、身 → 佢哋做「骨」，成個公仔同設定嘅零件焊做一舊 SkinnedMesh（同動物焊法一樣）。頭頂放寵物嗰格 `headSlot` 唔焊（`userData.mmSkip`）。**174 → 40 個 draw call**（畫面 + 影）。
+  - 10 隻生態區 Boss（`bosses.js` `queueRigMerge`）：試行 `animateRig`（企定 + 跑）。皮膚（Santa／Demonic…）着咗會自動拆返再焊。Boss 1 隻 **177 → 62**（剩低嘅係頭頂牌、光環、碎片、星星）。
+  - Owner（`hubPark.js`）、🍀 Luck Machine、🎰 Santa RNG（`joints: 'groups'`：每個 Group 當關節）、🛷 Santa 雪橇 + 鹿（`winterEvent.js`，試行「休息」同「飛」）。
+- 🌑 **影一舊過畫**（新 `src/shadowProxy.js`）：太陽個影每件會投影嘅 mesh 都要另外畫一次。焊咗嘅動物／Boss／公仔／裝飾，同一副骨（或同一個框）入面嘅焊件再焊多一舊「淨係畫影」嘅（唔理物料，只分正反面），原本焊件就唔投影 → 影嘅 draw call 少一半以上，影嘅形狀一樣（同一堆三角形、同一副骨）。平時 `visible = false`，`renderer.shadowMap.render` 嗰陣先開（`installShadowProxies`，main.js）；物料 `colorWrite`／`depthWrite` 都係 false，萬一俾人開咗都睇唔到。
+- ❄️ **唔郁嘅焊件再焊**（`queueStaticBatch`）：Christmas Square／Hall 嘅 bakeStatic（每隻物料一舊，140 幾舊）睇 8 秒冇變就用顏色焊法再焊；之後物料變咗即刻拆返。
+- 開發 console：`game.motionMerge()`（多咗 `staticBatches`）、`game.shadowProxies()`、`game.motionMergeAB(false)`（連顏色焊件一齊換返原本）。
+
+**結果**（無畫面 Chromium + swiftshader，低畫質，滿級存檔（22 隻變異寵物、跑步機 Lv21、繁殖機 Lv8、地塊 Lv13），每格 draw call = 畫面 + 影，同一個時間段「舊版 → 新版」）：
+  | 位 | 舊版（畫面 / 影 / 合共） | 新版 | 少咗 |
+  |---|---|---|---|
+  | Hub 出世點（向北） | 812 / 1,004 / 1,816 | 722 / 624 / 1,346 | -26% |
+  | Hub 中間（望住繁殖機、地塊） | 1,333 / 1,091 / 2,423 | 998 / 612 / 1,610 | -34% |
+  | Biome 1 Boss 前面 | 815 / 231 / 1,046 | 656 / 116 / 771 | -26% |
+  | Christmas Square／Hall | 1,118 / 465 / 1,583 | 792 / 255 / 1,046 | -34% |
+  - 自己個公仔 174 → 40；Biome 1 Boss 177 → 62；Hub 中間啲動物（畫面 + 影）668 → 365。
+- swiftshader 係用 CPU 扮 GPU，每格時間主要係畫像素，唔準；draw call 先係 CPU 嘅主要工夫（lag v3 量過），真電腦／手機會快好多。
+- 相：`docs/pics/lag5-*.png`（新版）。
+
+**未做**：
+- 🐾 寵物／動物嘅顏色焊法：變異皮膚（`fireAura.js` 換物料副本 + 每格抄顏色）同動物焊法纏埋，風險大；而家影已經一舊過畫，畫面仍然係每隻物料一舊（每隻 ~15）。
+- 🏭 Happy Machine Godfall 裝飾（每部 ~65）、王國水晶蝴蝶（半透明）、Hub bakeStatic（12 月會鋪雪 → 換物料）冇用顏色焊法。
+- 🚂 Jolly Train（`src/bunker/jollyTrain.js`，停喺 Christmas Square 東邊）：204 件、每件自己一隻物料 = 每格 ~300–400 個 draw call，係 Christmas Square 最大嘅一樣；Bunker 代碼屬另一個 session，冇郁。
+
 ### Issue #31（2026-12-02）：📢 ADMIN ABUSE（小朋友：每個星期日；「each AA there's a script and fun events」）
 - **時間**：星期日（本地時間）第一次入遊戲、冇短片播緊（等 4 秒）就開始，30 分鐘（`AA_LENGTH`）。每個存檔（帳號）自己計：`state.aa = { key, date, start, got, snow }`；reload 照計返過咗幾耐繼續（動物再出、活動接返、對白唔再講）；完咗唔會再嚟；Reset Progress 保留 `state.aa`（唔可以 reset 再玩）。
 - **劇本**：`src/adminAbuse.js` 嘅 `AA_SCRIPTS`（日期 → 劇本，冇嗰日就用之前最近嗰份）。第一份 `'2026-12-06'` = 小朋友 Issue #31 寫嘅。step：`say`（Afreaky 講嘢，喺日夜時間下面，有聲）、`boost`（`luck/size/machine/money/treadmill/table/speed`，`aaMult` 喺 `src/aaBoost.js`，同其他活動／Boost 相乘）、`spawn`（`{ name, biome, size, muts, count, needSpeed }`，`extra` 動物唔計上限）、`act`（main.js handlers：parade、train、eclipse、cosmic、blossom、superSanta、present、tameShards、goldPresents、boss）。

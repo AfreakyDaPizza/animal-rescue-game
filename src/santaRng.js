@@ -20,6 +20,7 @@ import { rarityInfo, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 import { SANTA_PETS, SANTA_OLD, SANTA_WEIGHT, SANTA_ROLL_COST, SANTA_COST_UP, SANTA_ROLL_SECONDS, SANTA_LUCK_LEVELS } from './data/santaRng.js';
 import { mergeHierarchy } from './mergeKit.js'; // ⚡ Issue #38
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 
 export { SANTA_RNG }; // 位置喺 hubShape.js（Issue #34：廣場入口北邊）
 const SCALE = 1.6; // 部機放大（Issue #34）
@@ -195,6 +196,7 @@ export function createSantaRng(ctx) {
   css.textContent = CSS;
   document.head.appendChild(css);
   const m = buildMachine(scene);
+  queueMotionMerge(m.g, null, { rig: true, joints: 'groups', maxTries: 30 }); // ⚡ lag v5：部機嘅零件按關節 + 物料／顏色焊埋（會郁嘅安全網會搵到）
   let toggle = () => {};
 
   // ---- 🔮 全息寵物（Issue #34）----

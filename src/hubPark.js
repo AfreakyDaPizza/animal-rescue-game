@@ -4,6 +4,7 @@
 // 唔會郁嘅放 staticRoot（之後焊埋）；會郁嘅放 live（每格畫面 update）
 
 import * as THREE from 'three';
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE, SANTA_REST } from './hubShape.js';
 import { GYM_PORTAL } from './labShape.js';
@@ -126,6 +127,7 @@ function buildHammock(root, live) {
   owner.label = label;
   park.owner = owner;
   lieOnHammock(owner);
+  queueMotionMerge(owner.g, null, { rig: true, joints: 'groups', maxTries: 40 }); // ⚡ Issue #38 lag v5：每個關節入面嘅零件焊埋（顏色寫落頂點）
 
   // 細枱：一杯水、一盒 pizza
   const d = DESK;

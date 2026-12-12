@@ -23,6 +23,7 @@ import { TRAILS, findTrail, trailLuck } from './data/luck.js';
 import { createDnaTrail, updateDnaTrail, hideDnaTrail } from './fancyTrails.js'; // 🧬 Issue #38
 import { setRarityLuck, rarityChances, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
+import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 
 const PI = Math.PI;
 const $ = (id) => document.getElementById(id);
@@ -324,6 +325,7 @@ function panelHtml() {
 export function createLuckMachine({ scene, play = () => {}, popup = () => {}, announce = () => {} }) {
   ensureCss();
   const m = buildMachine(scene);
+  queueMotionMerge(m.g, null, { rig: true, joints: 'groups', maxTries: 30 }); // ⚡ lag v5：~100 件零件按關節 + 物料／顏色焊埋（會郁嘅安全網會搵到）
   const T = createTrail(scene);
   const applyLuck = () => {
     if (state.trail && !(state.trails || []).includes(state.trail)) state.trail = null; // 舊存檔／唔見咗
