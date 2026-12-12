@@ -44,8 +44,11 @@ const C = {
 };
 
 // 🗺️ 障礙物佈局（z）
-const PITS = [[-186, -189.2], [-208, -211.4]];
-const CONVEYORS = [{ z0: -127, z1: -147, speed: 3.4 }];
+// Issue #38（2026-12-12「no one can actually pass through the frozen lab」）：坑窄咗（3.2/3.4 → 2.6 米，判定再細 0.3 米 = 行路跳都過到）、
+//   傳送帶推慢咗（3.4 → 2.4，行路都郁到前；冰怪喺上面一樣會被推慢）
+const PITS = [[-186, -188.6], [-208, -210.6]];
+const PIT_EDGE = 0.3; // 坑邊寬容：腳要踩入坑 0.3 米先算跌
+const CONVEYORS = [{ z0: -127, z1: -147, speed: 2.4 }];
 const LAYOUT = {
   hammers: [{ z: -24, ph: 0 }, { z: -39, ph: 2.6 }, { z: -222, ph: 0.6 }, { z: -279, ph: 1 }],
   vents: [{ x: -4, z: -52, ph: 0 }, { x: 0, z: -52, ph: 1.1 }, { x: 4, z: -52, ph: 2.2 }, { x: -2.6, z: -58, ph: 1.6 }, { x: 2.6, z: -58, ph: 0.4 },
@@ -64,6 +67,8 @@ const SIGNS = [
 ];
 
 const inPit = (z) => PITS.some(([a, b]) => z <= a && z >= b);
+const inPitDeep = (z) => PITS.some(([a, b]) => z <= a - PIT_EDGE && z >= b + PIT_EDGE); // 跌唔跌（寬容版）
+const HAMMER_SAFE = 5.3; // 冰錘前面安全等嘅線（離錘軸幾遠）
 const nearObstacle = (z, r = 2.5) => [...LAYOUT.hammers, ...LAYOUT.doors, ...LAYOUT.lasers, ...LAYOUT.lowLasers, ...LAYOUT.fans].some((o) => Math.abs(o.z - z) < r) || PITS.some(([a, b]) => z < a + r && z > b - r);
 
 export function buildLab(scene, fx) {
@@ -218,7 +223,9 @@ export function buildLab(scene, fx) {
   for (const z of [-17, -31, -47, -60, -74]) for (const s of [-1, 1]) tank(s * 5.6, z, r() < 0.5);
   // 地上警告條（每個障礙物前面）
   for (const o of [...LAYOUT.hammers, ...LAYOUT.doors, ...LAYOUT.lasers, ...LAYOUT.lowLasers, ...LAYOUT.fans]) {
-    B.box('hazard', -HW, HW, 0, 0.02, o.z + 2.6, o.z + 3.1, 0xffffff);
+    // 冰錘擺到 ±4.6 米都打到人：條線畫喺打唔到嘅位（以前喺 +2.6，企喺線度等都會俾錘打中）
+    const off = LAYOUT.hammers.includes(o) ? HAMMER_SAFE : 2.6;
+    B.box('hazard', -HW, HW, 0, 0.02, o.z + off, o.z + off + 0.5, 0xffffff);
   }
 
   // ---------- 🚪 出口（大閘 + 外牆 + EXIT 牌）----------
@@ -308,7 +315,7 @@ export function buildLab(scene, fx) {
 
   // 🔨 Ice Hammer Log：天花一條軸，兩支臂吊住一條成條走廊咁闊嘅冰錘，前後（沿 z）擺
   const L = 5.8; // 臂長（軸 → 冰錘中心）：最低嗰陣冰錘底離地 0.6 米（跳唔過，要睇時間）
-  const W = 1.75; // 擺得幾快（一個來回 = 2π / W 秒）
+  const W = 1.5; // 擺得幾快（一個來回 = 2π / W 秒）；Issue #38：1.75 → 1.5，慢啲易啲跟住佢後面衝過去
   const PIV = CE - 0.4;
   for (const h of LAYOUT.hammers) {
     const pivot = new THREE.Group();
@@ -329,6 +336,7 @@ export function buildLab(scene, fx) {
     let ang = 0;
     let lastSide = 0;
     obstacles.push({
+      kind: 'hammer',
       z: h.z,
       update(dt, t) {
         ang = Math.sin(t * W + h.ph) * 1.0;
@@ -343,7 +351,8 @@ export function buildLab(scene, fx) {
       hit(p) {
         const hz = h.z - L * Math.sin(ang);
         const hy = PIV - L * Math.cos(ang);
-        if (Math.abs(p.z - hz) < 0.62 + PR && p.y < hy + 0.72 && p.y + PH > hy - 0.72) return 'hammer';
+        // Issue #38：判定細少少（0.72 → 0.6）= 擦身而過唔算中；最遠打到錘軸前後 ~4.3 米（警告線喺 HAMMER_SAFE）
+        if (Math.abs(p.z - hz) < 0.5 + PR && p.y < hy + 0.6 && p.y + PH > hy - 0.6) return 'hammer';
         return null;
       },
       near(p) {
@@ -379,6 +388,7 @@ export function buildLab(scene, fx) {
     doors.push(door);
     const CYCLE = 4.4;
     obstacles.push({
+      kind: 'door',
       z: d.z,
       update(dt, t) {
         const k = ((t + d.ph) % CYCLE) / CYCLE * CYCLE; // 0..CYCLE
@@ -430,12 +440,13 @@ export function buildLab(scene, fx) {
     let on = false;
     const CYCLE = 3.0;
     obstacles.push({
+      kind: 'laser',
       z: l.z,
       update(dt, t) {
         const k = (t + l.ph) % CYCLE;
-        // 0–1.5 開、1.5–2.6 熄、2.6–3.0 閃（就嚟開）
+        // 0–1.3 開、1.3–2.6 熄（Issue #38：熄耐啲，行路都過到）、2.6–3.0 閃（就嚟開）
         const wasOn = on;
-        on = k < 1.5;
+        on = k < 1.3;
         g.visible = on || (k > 2.6 && Math.floor(t * 14) % 2 === 0);
         if (g.visible && !on) g.scale.y = 1;
         return on && !wasOn ? 'laser' : null;
@@ -458,6 +469,7 @@ export function buildLab(scene, fx) {
     jump.position.set(0, 0.04, l.z + 2.0);
     group.add(jump);
     obstacles.push({
+      kind: 'lowLaser',
       z: l.z,
       update() { return null; },
       hit(p) {
@@ -500,6 +512,7 @@ export function buildLab(scene, fx) {
     const CYCLE = 3.3;
     let puffT = 0;
     obstacles.push({
+      kind: 'steam',
       z: v.z,
       update(dt, t) {
         const k = (t + v.ph) % CYCLE;
@@ -528,7 +541,8 @@ export function buildLab(scene, fx) {
   }
 
   // 🌀 地上轉嘅刀扇（跳過去）
-  const FAN_R = 6.55;
+  const FAN_R = 5.2; // Issue #38：6.55 → 5.2，牆邊留返少少位（但發電機嗰度要睇準時間）
+  const FAN_SPIN = 1.1; // 轉幾快（弧度／秒）；Issue #38：2.3 → 1.1（同一個位大約 3 秒先掃一次） + 跳高過 0.55 米就安全（以前 0.72）= 小朋友跳得切
   for (const f of LAYOUT.fans) {
     const g = new THREE.Group();
     g.position.set(0, 0, f.z);
@@ -547,9 +561,10 @@ export function buildLab(scene, fx) {
     B.solid({ x0: -0.7, x1: 0.7, y0: 0, y1: 1.1, z0: f.z - 0.7, z1: f.z + 0.7 });
     let ang = 0;
     obstacles.push({
+      kind: 'fan',
       z: f.z,
       update(dt) {
-        ang += dt * 2.3 * f.dir;
+        ang += dt * FAN_SPIN * f.dir;
         g.rotation.y = ang;
         return null;
       },
@@ -557,7 +572,7 @@ export function buildLab(scene, fx) {
         const dx = p.x;
         const dz = p.z - f.z;
         const d = Math.hypot(dx, dz);
-        if (d > FAN_R + PR || d < 0.5 || p.y > 0.72) return null;
+        if (d > FAN_R + PR || d < 0.5 || p.y > 0.55) return null;
         // 刀喺本地 x 軸：世界方向 (cos ang, -sin ang)
         const bx = Math.cos(ang);
         const bz = -Math.sin(ang);
@@ -581,6 +596,8 @@ export function buildLab(scene, fx) {
       group.add(ice, ring);
       const st = { phase: 'idle', t: k * 0.7, x: 0, z: 0, hitNow: false };
       obstacles.push({
+        kind: 'icicle',
+        st, // 🧪 自動試玩睇到冰柱跌落邊
         z: (zone.z0 + zone.z1) / 2,
         span: Math.abs(zone.z0 - zone.z1) / 2 + 8,
         update(dt, t, p) {
@@ -666,7 +683,7 @@ export function buildLab(scene, fx) {
     obstacles,
     nearMiss: 0,
     arrivalMat,
-    pitAt: (x, z) => Math.abs(x) < HW && inPit(z),
+    pitAt: (x, z) => Math.abs(x) < HW && inPitDeep(z),
     conveyorAt: (x, z) => {
       for (const c of CONVEYORS) if (z <= c.z0 && z >= c.z1 && Math.abs(x) < HW) return c.speed;
       return 0;

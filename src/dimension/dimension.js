@@ -83,14 +83,14 @@ const HUNT_PLACES = new Set(['train', 'grounds', 'bunker']); // 💥 第 3a 階�
 const DIM_FAR = 420; // 村霧最遠 ~265 米；天空用 .xyww 唔受 far 影響
 const ZX = LAB.zExit;
 const REASON = {
-  hammer: 'The Ice Hammer got you! Watch it swing.',
+  hammer: 'The Ice Hammer got you! Wait behind the yellow line, then run after it swings away.',
   door: 'Squished by a Blast Door! Wait for the green light.',
   laser: 'Zapped by a freeze laser! Wait for it to blink off.',
   icicle: 'An icicle landed on you! Keep moving!',
   fan: 'The spinning blades got you! JUMP over them!',
   steam: 'Freezing steam! Go around it.',
   fell: 'You fell into the ice pit! Jump across!',
-  caught: 'The ice monsters caught you! Sprint with SHIFT!',
+  caught: 'The ice monsters caught you! Keep moving (SHIFT = sprint)!',
 };
 const smooth = (a, b, x) => {
   const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
@@ -505,7 +505,7 @@ export function createKrampusDimension(ctx) {
       R.shake = 0.6;
       for (const m of L.chasers.list) L.fx.burst(m.x, 1.2, m.z, { n: 24, color: [1.0, 1.8, 2.6], speed: 5, up: 5, life: 1 });
     });
-    if (!dimSave().labDone) later(3.4, () => toast('🏃 SHIFT = sprint • SPACE = jump • Dodge the traps!', 4.5));
+    if (!dimSave().labDone) later(3.4, () => toast(ctx.isMobile?.() ? '🏃 Push the stick all the way = sprint • JUMP button = jump • Dodge the traps!' : '🏃 SHIFT = sprint • SPACE = jump • Dodge the traps!', 4.5));
   }
   function hit(reason) {
     if (R.frozenT > 0 || R.fallT > 0 || S.god) return;
@@ -514,7 +514,8 @@ export function createKrampusDimension(ctx) {
     R.reason = reason;
     R.shake = 1;
     play('kdFrozen');
-    banner('🥶 FROZEN!', REASON[reason] || '', { color: '#bff4ff', glow: 'rgba(80,200,255,.9)', time: 1.6, shake: true });
+    const why = reason === 'caught' && ctx.isMobile?.() ? 'The ice monsters caught you! Keep moving!' : REASON[reason] || '';
+    banner('🥶 FROZEN!', why, { color: '#bff4ff', glow: 'rgba(80,200,255,.9)', time: 1.6, shake: true });
     W.fx.burst(fps.pos.x, fps.pos.y + 1.2, fps.pos.z, { n: 36, color: [1.2, 2.0, 2.6], speed: 5, up: 5, life: 1 });
   }
   function respawn() {
@@ -1107,6 +1108,7 @@ export function createKrampusDimension(ctx) {
   }
 
   function update(dt, time, { paused } = {}) {
+    if (S.manual && !S.stepping) return; // 🧪 測試：game.dim.manual = true → 淨係 game.dim.step() 先郁（可以重複嘅自動試玩）
     dt = Math.min(Math.max(0, dt), 0.05);
     if (S.anim && !(paused && S.anim.kind !== 'in' && S.anim.kind !== 'out')) updateAnim(dt, time);
     if (!S.active) {
@@ -1181,7 +1183,7 @@ export function createKrampusDimension(ctx) {
           if (push) fps.pos.z += push * dt;
         }
         // 🕳️ 坑：腳踩落去（冇跳）
-        if (S.where === 'lab' && L.lab.pitAt(fps.pos.x, fps.pos.z) && fps.pos.y < 0.2 && !S.god) {
+        if (S.where === 'lab' && L.lab.pitAt(fps.pos.x, fps.pos.z) && fps.pos.y < 0.05 && !S.god) {
           R.fallT = 0.55;
           R.fallV = 2;
           R.hits++;
@@ -1760,6 +1762,14 @@ export function createKrampusDimension(ctx) {
       for (let i = 0; i < CHECKPOINTS.length; i++) if (z < CHECKPOINTS[i]) R.cp = Math.max(R.cp, i);
     },
     win() { if (S.where === 'lab') finishLab(); },
+    // 🧪 自動試玩（Issue #38「no one can pass the frozen lab」）：game.dim.manual = true; game.dim.step(n, dt) 用固定 dt 行 n 格；press('Space') = 撳一下
+    set manual(v) { S.manual = !!v; S.stepT = S.stepT || performance.now() / 1000; },
+    step(n = 1, dt = 1 / 60) {
+      S.stepping = true;
+      try { for (let i = 0; i < n; i++) { S.stepT += dt; update(dt, S.stepT, { paused: false }); } } finally { S.stepping = false; }
+      return S.stepT;
+    },
+    press: (code) => pressed.add(code),
     get anim() { return S.anim; },
     get view() { return view; },
     warp: (o) => setWarp(o),

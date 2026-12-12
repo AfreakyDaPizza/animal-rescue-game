@@ -10,12 +10,14 @@ export const KRAMPUS_DIM_OPEN_DATE = '2026-12-10'; // 小朋友 2026-12-10：「
 export const isKrampusDimOpen = (state, now = new Date()) => !!state?.krampusDimEarly || now.toLocaleDateString('en-CA') >= KRAMPUS_DIM_OPEN_DATE;
 
 // 🏃 Frozen Lab 數值（小朋友可以改）
+// Issue #38（2026-12-12 小朋友：「no one can actually pass through the frozen lab」）：以前冰怪 5.8 米／秒（快過行路）+ 離遠就 9.5（快過跑步）
+//   → 等冰錘／門／激光嗰幾秒一定俾佢追到。而家：平時慢過行路、追趕都慢過跑步 = 一路郁就唔會俾人捉到，停低等太耐先危險
 export const LAB_CHASE = {
-  speed: 5.8, // 冰怪平時幾快（米／秒）。玩家行 5、跑（Shift）8
-  catchUpSpeed: 9.5, // 玩家離得好遠（> catchUpDist）就追快啲
-  catchUpDist: 26,
-  respawnBehind: 24, // 俾人捉到／撞到障礙物：冰怪返去檢查點後面幾多米
-  headStart: 2.6, // 一開始（同每次返檢查點）冰怪等幾多秒先追
+  speed: 4.3, // 冰怪平時幾快（米／秒）。玩家行 5、跑（Shift）8 —— 要慢過 5，唔係行路（手機輕輕推）一定俾人捉到
+  catchUpSpeed: 6.8, // 玩家離得好遠（> catchUpDist）就追快啲（要慢過跑步 8）
+  catchUpDist: 32,
+  respawnBehind: 28, // 俾人捉到／撞到障礙物：冰怪返去檢查點後面幾多米
+  headStart: 3.5, // 一開始（同每次返檢查點）冰怪等幾多秒先追
   count: 4, // 幾多隻冰怪追你
   types: ['snowWolf', 'frostbite', 'iceSkeleton', 'yetiBrute'], // src/data/iceMonsters.js 嘅 id
 };

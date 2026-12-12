@@ -88,6 +88,7 @@ export function createChasers(scene, lab) {
           // 唔好全部疊埋：慢慢返自己條線
           nx += (m.lane * 0.6 + p.x * 0.4 - nx) * Math.min(1, dt * 0.8) * (d > 8 ? 1 : 0);
           nx = THREE.MathUtils.clamp(nx, -HW + 0.8, HW - 0.8);
+          if (m.hop < 0.2) nz += lab.conveyorAt(nx, nz) * dt; // ➡️ 傳送帶都推佢哋返轉頭（同你一樣公平）
           const block = lab.blockZ(m.z, nz);
           if (block != null) nz = Math.max(nz, block);
           // 🏮 村口結界：過唔到

@@ -1010,3 +1010,8 @@ src/data/questions.js ← 野生動物問題
 - 數值（我揀，`WILD_WEAPONS` 喺 `src/data/wilderness.js`，同鎚放埋一齊，小朋友可以改）：🏏 Frost Slap 50 傷害 + 彈後 3.5 + 🧊 結冰 1.2 秒；🏏 Rune Bonk 72 + 彈後 5.5 + 💫 暈 1.8 秒；🧤 Frost Fling 42 + 彈飛 15 米（飛上半空）+ 闊啲（一拳打晒前面成排）+ 結冰 0.9 秒；🔨 鎚仍然最勁（110 + 8 米震地圈）。Boss 唔會結冰／暈，但 `poise` 令佢快啲企唔穩（×1.2–2.2）。
 - 💥 Bunker Hunt 入面都用得：工具欄 2 = 🪏、3 = 🔨、4–6 = 🏏🏏🧤（同 Wilderness 一樣數值；🔨 喺 Bunker 震晒身邊一圈）；大力 Gear 打爛箱快啲；揀咗會記住去下個 Bunker。
 - 模型：`src/dimension/hitGearModels.js`（用返 Gear 本身 3D，兩邊共用）；結冰 = 冰藍物料、暈 = 左右搖 + 黃星；彈出細字 🧊 FROZEN!／💫 DIZZY!／🧤 FLUNG!。測試 `game.dim.w.hitGears()`。相：`docs/pics/dim-hitgears-wild-38.png`（武器欄 1–6）。
+
+### Issue #38：❄️ Frozen Lab 過唔到（2026-12-12，小朋友：「no one can actually pass through the frozen lab」）
+- 原因（自動試玩 bot 量到）：唔係爛咗 trigger／隱形牆，係**難到過唔到**：① 冰怪 5.8 米／秒（快過行路 5），離遠仲會 9.5（快過跑步 8）→ 等冰錘／門／激光嗰幾秒一定俾佢追到，手機輕推搖桿（= 行路）冇得走；② 冰錘打到前面 ±4.6 米，但地上黃黑警告線畫咗喺 +2.6 米 → 企喺線度等都會俾錘打中，返檢查點，再嚟再中；③ Generator Core 刀扇成條走廊咁闊、轉得快（2.3），要跳得好準；坑 3.2–3.4 米淨係跑步跳先過到。完美 bot 都要 14 次先過 Generator Core。
+- 改咗：`LAB_CHASE`（`src/data/krampusDim.js`）冰怪 4.3（慢過行路）、追趕 6.8（慢過跑步）、`headStart` 3.5 秒、返檢查點時喺後面 28 米；冰怪喺傳送帶上面都會被推慢（`chasers.js`）。冰錘擺慢啲（1.5）+ 判定細少少 + 警告線搬去 5.3 米（`HAMMER_SAFE`，企喺線後面一定安全）。激光熄耐啲（1.3 秒開／1.3 秒熄）。刀扇轉慢（`FAN_SPIN` 1.1）、短啲（`FAN_R` 6.55 → 5.2，牆邊有少少位）+ 跳過 0.55 米就安全。坑窄啲（2.6 米）+ 坑邊寬容 0.3 米（`PIT_EDGE`；腳要踩入去先算跌，行路跳都過到）。傳送帶 3.4 → 2.4。手機提示改講「推盡搖桿 = 跑」。
+- 測試：`game.dim.manual = true; game.dim.step(n)`（固定 dt 行 n 格）、`game.dim.press('Space')`；障礙物有 `kind`（冰柱有 `st`）俾試玩 bot 預測。
