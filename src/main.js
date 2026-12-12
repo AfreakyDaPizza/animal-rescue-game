@@ -241,6 +241,8 @@ const hub = createHub(scene);
     fix(m?.third);
   });
   state.indexFound = state.indexFound.map((n) => (n === 'Enchanted Sunlion' ? 'Celestial Sunlion' : n));
+  // 🏔️ 2026-12-12 小朋友：Mountain Titan 由 Eternal 改做 Legendary → 舊存檔都跟
+  for (const p of [...state.pets, ...state.borrowed]) if (p?.name === 'Mountain Titan') p.rarity = 'Legendary';
 }
 // 舊存檔已經有寵物：唔使再睇第一隻寵物出世動畫
 if (!state.firstHatchSeen && state.pets.length > 0) state.firstHatchSeen = true;

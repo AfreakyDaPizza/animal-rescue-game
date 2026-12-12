@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY, RUNE_MONEY, STARFALL_MONEY } from './balance.js';
+import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, EVENT_COMMON_MONEY, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY, RUNE_MONEY, STARFALL_MONEY } from './balance.js';
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -347,7 +347,7 @@ const BEST_MULT = { [LUMINOUS_DRAGON]: LUMINOUS_DRAGON_BEST_MULT, [LUMINOUS_CTHU
 const LUMINOUS_DRAGON_MIN_MONEY = 1000; // 🐉 冇其他寵物嗰陣最少都有 $1000/秒
 // 一隻救返嚟嘅動物／寵物每秒賺幾多（重量 × 生態區 × 稀有度）
 // 💰 Issue #38 經濟：ECONOMY_VERSION 一改，舊存檔寵物記低咗嘅固定 $/秒（item.money）會按新範圍重新抽
-const ECONOMY_VERSION = 2;
+const ECONOMY_VERSION = 3; // 3：聖誕 Common $300–$1K、Mountain Titan $800K（2026-12-12）
 const LOW_RARITY = new Set(['Common', 'Rare', 'Epic']);
 let EVENT_NAMES = null; // 聖誕／活動寵物（Winter Event、Santa RNG、Royal Chest、Seasonal Shop）
 const isEventPet = (name) => (EVENT_NAMES ||= new Set([...WINTER_PETS, ...SANTA_PETS, ...ROYAL_PETS, ...SEASON_PETS].map((a) => a.name))).has(name);
@@ -355,6 +355,8 @@ let BIOME_NAMES = null;
 const isBiomeAnimal = (name) => (BIOME_NAMES ||= new Set(ANIMALS.map((a) => a.name))).has(name);
 let FUSE_NAMES = null;
 const isFusePet = (name) => (FUSE_NAMES ||= new Set(FUSE_PETS.map((a) => a.name))).has(name);
+let DIVE_NAMES = null;
+const isChristmasCommon = (item) => item.rarity === 'Common' && (isEventPet(item.name) || (DIVE_NAMES ||= new Set(DIVE_PETS.map((a) => a.name))).has(item.name));
 function econMult(item) {
   if (isBiomeAnimal(item.name)) return BIOME_PET_BOOST; // 「MAKE BIOME PETS STRONGER」
   if (isFusePet(item.name)) return FUSE_PET_BOOST; // 「FUSION PET STRONGER」
@@ -380,6 +382,12 @@ function fixedMoney(item) {
     for (const p of state.pets || []) if (p && !BEST_MULT[p.name]) best = Math.max(best, itemMoney(p));
     return Math.max(LUMINOUS_DRAGON_MIN_MONEY, best * BEST_MULT[item.name]);
   }
+  // 🎄 聖誕 Common（小朋友 2026-12-12「make christmas commons 300- 1k」）：固定 $300–$1K/秒
+  if (isChristmasCommon(item)) {
+    const [lo, hi] = EVENT_COMMON_MONEY;
+    item.money = Math.round((lo + Math.random() * (hi - lo)) / 10) * 10;
+    return item.money;
+  }
   // 💪 Penguin Chick／Arctic Fox Kit（小朋友 2026-11-30「OP」）：每隻第一次計就抽一個固定 $/秒，存喺 item.money
   if (OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name] || MINI_PET_MONEY[item.name]) {
     const [lo, hi] = OP_PET_MONEY[item.name] || AA_PET_MONEY[item.name] || MINI_PET_MONEY[item.name];
@@ -403,6 +411,7 @@ function fixedMoney(item) {
 // 一種寵物嘅「基本」$/秒（冇變異、冇 boost、冇 Safety Zoo 加成）：{ lo, hi }（最輕 → 最重）；「你最勁寵物 × N」嗰啲 → { mult }
 export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
   if (BEST_MULT[a.name]) return { mult: BEST_MULT[a.name] };
+  if (isChristmasCommon({ name: a.name, rarity })) return { lo: EVENT_COMMON_MONEY[0], hi: EVENT_COMMON_MONEY[1] };
   const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name] || TITAN_PET_MONEY[a.name]
     || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : a.name === ULTIMATE_PET ? ULTIMATE_MONEY : null);
   if (t) return { lo: t[0], hi: t[1] };

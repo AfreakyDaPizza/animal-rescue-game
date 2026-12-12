@@ -526,7 +526,7 @@ export function createTitanEvent(ctx) {
   function givePet() {
     const info = findAnimal(MOUNTAIN_TITAN);
     if (!info) return null;
-    const pet = { name: MOUNTAIN_TITAN, biome: info.biome, rarity: 'Eternal', onPlot: false, kg: randomKg(info) };
+    const pet = { name: MOUNTAIN_TITAN, biome: info.biome, rarity: info.rarity || 'Legendary', onPlot: false, kg: randomKg(info) };
     itemMoney(pet); // 即刻抽 $/秒（存喺 pet.money）
     state.pets.push(pet);
     let reward = 0;

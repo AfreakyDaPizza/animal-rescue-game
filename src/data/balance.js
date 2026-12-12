@@ -45,6 +45,9 @@ export const BIOME_PET_BOOST = 2;
 // "make the christmas commons and rares and epics pets not that OP" → Christmas/event Common, Rare and Epic pets
 // (Winter Event, Santa RNG, Royal Chest, Seasonal Shop) earn this much of their old money (0.3 = 30%)
 export const EVENT_LOW_RARITY_MULT = 0.3;
+// "make christmas commons 300- 1k" (kid 2026-12-12) → Christmas/event COMMON pets (Winter Event, Santa RNG, Royal Chest,
+// Seasonal Shop, Dive) earn a fixed $/sec between these 2 numbers
+export const EVENT_COMMON_MONEY = [300, 1000];
 // "FUSION PET STRONGER" → the old Fuse Machine pets (Rhinoblade … Endangered Combination) earn this many times more
 export const FUSE_PET_BOOST = 3;
 // "DONT MAKE MUTATIONS LIKE FIRE x4 + ECLIPSE x6 = x24 INSTEAD DO 4X + 6X = 10X" → true = stacked mutations ADD up
