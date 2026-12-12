@@ -265,7 +265,13 @@ export function buildWorld(scene) {
     const [x2, z2] = arc(a0 + ((a1 - a0) * (i + 1)) / SEGMENTS);
     if (Math.abs((x1 + x2) / 2) < 3.2 && z1 > HUB.cz) continue; // 大門口
     if (WINTER_EVENT_ON && (x1 + x2) / 2 > 0 && (z1 + z2) / 2 > XMAS_SQUARE.openZ0 && (z1 + z2) / 2 < XMAS_SQUARE.openZ1) continue; // 🎄 去 Christmas Square 嘅大窿
-    if ((x1 + x2) / 2 < 0 && (z1 + z2) / 2 > HUB_WEST_GATE.z0 && (z1 + z2) / 2 < HUB_WEST_GATE.z1) continue; // ⚔️🌠 Issue #38：西閘（celestialWorld.js 起道門）
+    if ((x1 + x2) / 2 < 0 && (z1 + z2) / 2 > HUB_WEST_GATE.z0 && (z1 + z2) / 2 < HUB_WEST_GATE.z1) {
+      // ⚔️🌠 Issue #38：西閘（celestialWorld.js 起道門）。未開之前（小朋友：「remove this blud」）呢截係普通圍牆，開咗先收埋
+      addWall(westGateFill, x1, z1, x2, z2, wallMaterial, 0.15);
+      const fx = (x1 + x2) / 2, fz = (z1 + z2) / 2, fd = Math.hypot(HUB.cx - fx, HUB.cz - fz);
+      decorateWall(westGateFill, x1, z1, x2, z2, (HUB.cx - fx) / fd, (HUB.cz - fz) / fd, wallMaterial, i);
+      continue;
+    }
     addWall(staticRoot, x1, z1, x2, z2, wallMaterial, 0.15);
     const mx = (x1 + x2) / 2;
     const mz = (z1 + z2) / 2;
@@ -304,6 +310,7 @@ export function buildWorld(scene) {
 
   // 雲：而家喺 ambience.js（會飄、跟天空變色）
   bakeStatic(staticRoot, scene);
+  scene.add(westGateFill); // ⚔️🌠 西閘未開時嘅普通圍牆（celestialWorld.js 控制 visible）
   animators.push(buildCelestial(scene, celestialRoot)); // ⚔️🌠 Issue #38：自己分區焊（離遠就成區唔畫）
   addSky(scene);
   addGate(scene);
@@ -415,6 +422,8 @@ function addWall(scene, x1, z1, x2, z2, material, extra = WALL_THICKNESS) {
   scene.add(wall);
 }
 
+// ⚔️🌠 Issue #38：Hub 西閘位嘅普通圍牆（未開 Godfall/Starfall 時見到；celestialWorld.js 開閘就收埋）
+export const westGateFill = new THREE.Group();
 export const BIOME_THEMES = [THEMES.green, THEMES.blue, THEMES.orange, THEMES.ice, THEMES.purple, THEMES.wood, THEMES.purple, THEMES.ice, { top: '#ffd54f', bottom: '#f9a825', border: '#8d6e00', text: '#ffffff' }, { top: '#5c6bc0', bottom: '#1a237e', border: '#0d1240', text: '#ffffff' }]; // ⚔️🌠 Issue #38：金、星空藍
 const PILLAR_COLORS = [0x6d4c41, 0x546e7a, 0x8d6e63, 0xb3e5fc, 0x4a3b52, 0x5d5d5d, 0xffd54f, 0x90caf9, 0xfff3d6, 0x283593];
 

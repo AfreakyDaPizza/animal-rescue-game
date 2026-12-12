@@ -10,7 +10,7 @@ import { HUB } from './hubShape.js';
 import { mat, glow, additive, makeChunks, put, rng, tileTexture, mossTexture, mossGlowTexture, dotTexture } from './celestialKit.js';
 import { buildGodfall } from './godfallArt.js';
 import { buildStarfall } from './starfallArt.js';
-import { celestial, addCollider } from './world.js';
+import { celestial, addCollider, westGateFill } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 
 const PI = Math.PI;
@@ -163,8 +163,10 @@ function buildCrossroads(scene, hubScene) {
   });
 
   // ---- Hub 西閘（圓牆上嘅大門）----
-  const HC = makeChunks(hubScene, 60); // Hub 西閘：一直睇到
-  const gateUpdate = buildHubGate(hubScene, HC, { marble, gold, goldGlow, navy, cyan, violet, white });
+  const gateRoot = new THREE.Group(); // 小朋友 2026-12-12「remove this blud」：未開之前成道閘收埋，只見普通圍牆
+  hubScene.add(gateRoot);
+  const HC = makeChunks(gateRoot, 60); // Hub 西閘
+  const gateUpdate = buildHubGate(gateRoot, HC, { marble, gold, goldGlow, navy, cyan, violet, white });
   HC.bake();
 
   C.bake();
@@ -237,6 +239,9 @@ function buildHubGate(scene, C, M) {
     const want = celestial.open ? 1 : 0;
     if (openK < 0) openK = want;
     openK += (want - openK) * Math.min(1, (dt || 0.016) * 1.5);
+    const showGate = celestial.open || openK > 0.02;
+    scene.visible = showGate; // scene = gateRoot（閘、牌、門）
+    westGateFill.visible = !showGate;
     gateDoors[0].rotation.y = ry - openK * 1.45;
     gateDoors[1].rotation.y = ry + openK * 1.45;
     if (lastOpen !== celestial.open) {
