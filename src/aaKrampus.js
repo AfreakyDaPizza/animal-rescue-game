@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { buildKrampusRig, krampusFx } from './krampusModel.js';
 import { ARENA, KRAMPUS_HOME, AA_LAB_BLOCKS } from './aaLabShape.js';
 
-export const KR_HP = 24; // 要打幾多下
+export const KR_HP = 40; // 要打幾多下（小朋友 2026-12-12：24 下「Too few」→ 40）
 export const KR_HEARTS = 5;
 const DIZZY_TIME = 6.5;
 const DIZZY_HITS = 8; // 每次頭暈最多打幾多下（之後佢醒返）
