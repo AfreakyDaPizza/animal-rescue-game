@@ -15,8 +15,20 @@ import { gearInfo, isChestGear } from './data/gears.js';
 // 第三身：手掌喺右手臂（膊頭原點）入面嘅位置（thirdPerson.js：手掌方塊中心 y = -0.81）
 const TP_PALM_Y = -0.81;
 // Gear 喺手掌上面幾高（世界向上；手臂斜咗，手掌頂大約高 0.2）
-const TP_ITEM = { y: 0.24, scale: 0.5 };
-const FP_ITEM = { y: 0.05, scale: 0.12 };
+// 小朋友 2026-12-12（Issue #38）：「make the holding gears bigger」→ 大咗（以前 0.5／0.12）
+const TP_ITEM = { y: 0.42, scale: 1.0 };
+const FP_ITEM = { y: 0.1, scale: 0.24 };
+// 🔨 🏏 有柄嘅 Gear：揸住支柄（柄嘅下半截喺手掌入面，模型握把大約 y = -0.45）
+const GRIP = new Set(['plasmaHammer', 'frostBat', 'runeBat']);
+const TP_GRIP = { y: 0.5, scale: 1.1 };
+const FP_GRIP = { y: 0.11, scale: 0.26 };
+// 🧤 戴喺手上嘅 Gear（唔係拎住）：小朋友「when i wear the rune gloves it isnt on my hand and im holding it」
+const WORN = new Set(['frostGlove']);
+// 手套模型（sacrificeGear.js）：手指 +y、手背 +z、手指公 -x
+// 第三身：手指順住手臂向外（-y）、手背向公仔外面（+x）、手指公向前（-z）= 繞 (1,0,1) 轉半個圈
+const TP_WORN = { y: 0.03, scale: 1.0, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 1).normalize(), Math.PI) };
+// 第一身：手指向前（-z）、手背向上（+y）= 繞 x 轉 -90°
+const FP_WORN = { y: 0, scale: 0.3, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) };
 const FP_ARM = { x: 0.42, y: -0.38, z: -0.5 }; // 第一身隻手喺鏡頭嘅邊度（右下角，避開中間嘅提示字）
 
 // 🧰 寶箱：細細個木箱 + 寶箱顏色嘅邊 + 金鎖（每種顏色一個）
@@ -77,7 +89,7 @@ export function createHandHold({ camera, avatar }) {
   fpArm.visible = false;
   camera.add(fpArm);
   box(fpArm, 0.09, 0.09, 0.5, avatar.mats.sleeve, 0, 0, 0.12); // 衫袖（後面伸出畫面外）
-  box(fpArm, 0.095, 0.085, 0.1, avatar.mats.skin, 0, 0, -0.18); // 手掌
+  const fpPalm = box(fpArm, 0.095, 0.085, 0.1, avatar.mats.skin, 0, 0, -0.18); // 手掌（戴手套就收埋）
   const fpHand = new THREE.Group();
   fpHand.rotation.order = 'ZYX';
   fpHand.rotation.set(-0.3, -0.2, -0.08); // 抵銷手臂斜度 → 件嘢企直
@@ -89,6 +101,7 @@ export function createHandHold({ camera, avatar }) {
   fpHand.add(fpGear);
 
   let gear = null; // 而家手上邊種 Gear
+  let worn = false; // 🧤 戴住（手套）定拎住
   const hold = {
     tpHand,
     fpHand,
@@ -104,11 +117,20 @@ export function createHandHold({ camera, avatar }) {
     setGear(type) {
       if (type === gear) return;
       gear = type;
+      worn = WORN.has(type);
       for (const [holder, slot] of [[fpGear, 'hand'], [tpGear, 'avatar']]) {
         holder.clear();
         const m = type && gearModel(type, slot);
         if (m) holder.add(m);
+        const fp = holder === fpGear;
+        const cfg = worn ? (fp ? FP_WORN : TP_WORN) : GRIP.has(type) ? (fp ? FP_GRIP : TP_GRIP) : fp ? FP_ITEM : TP_ITEM;
+        holder.position.y = cfg.y;
+        holder.scale.setScalar(cfg.scale);
+        if (worn) holder.quaternion.copy(cfg.q);
+        else holder.rotation.set(0, 0, 0);
+        if (m) m.userData.worn = worn; // 戴住就唔好自己轉（sacrificeGear.js 嘅 animate 睇呢個）
       }
+      fpPalm.visible = !worn;
     },
     // third：第三身？ show：可以拎（冇抱住動物等）；walking：行緊路（第一身手輕輕擺）
     update({ time, third, show = true, walking = false }) {
@@ -119,7 +141,9 @@ export function createHandHold({ camera, avatar }) {
       if (!has) return;
       // 第三身：抵銷右手臂嘅轉動（件嘢企直）
       const r = avatar.arms[1].rotation;
-      tpHand.rotation.set(-r.x, -r.y, -r.z);
+      if (worn) tpHand.rotation.set(0, 0, 0); // 🧤 手套跟住隻手（唔使企直）
+      else tpHand.rotation.set(-r.x, -r.y, -r.z);
+      fpHand.rotation.set(worn ? 0 : -0.3, worn ? 0 : -0.2, worn ? 0 : -0.08);
       // 第一身：企定輕輕上下，行路擺多少少
       const k = walking ? 1 : 0.35;
       fpArm.position.set(FP_ARM.x + Math.sin(time * 4.5) * 0.008 * k, FP_ARM.y + Math.abs(Math.cos(time * 4.5)) * 0.012 * k + Math.sin(time * 1.6) * 0.004, FP_ARM.z);

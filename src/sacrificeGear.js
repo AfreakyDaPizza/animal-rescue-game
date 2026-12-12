@@ -79,6 +79,7 @@ function buildBatModel(rune) {
 }
 
 // 🧤 Frost Fling Glove：藍色大手套 + 冰晶指節 + 手腕光圈
+// 右手手套（Issue #38：小朋友要「戴」喺手上）：手指 +y、手背（冰晶）+z、手指公 -x；厚度同公仔隻手差唔多（包住成隻手）
 function buildGloveModel() {
   const g = new THREE.Group();
   const spin = new THREE.Group();
@@ -87,27 +88,25 @@ function buildGloveModel() {
   const dark = std(0x0277bd, { roughness: 0.6 });
   const fur = std(0xffffff, { roughness: 1 });
   const ice = glow(0x18ffff, 1.8);
-  box(spin, 0.36, 0.34, 0.2, blue, 0, 0.05); // 手掌
-  for (let i = 0; i < 4; i++) box(spin, 0.075, 0.2, 0.15, blue, -0.13 + i * 0.087, 0.3 - Math.abs(i - 1.5) * 0.02); // 手指
+  box(spin, 0.42, 0.36, 0.4, blue, 0, 0.04); // 手掌（厚，包住隻手）
+  for (let i = 0; i < 4; i++) box(spin, 0.095, 0.22, 0.3, blue, 0.15 - i * 0.1, 0.3 - Math.abs(i - 1.5) * 0.025, -0.02); // 手指（尾指 +x → 食指 -x）
   for (let i = 0; i < 4; i++) {
-    const k = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), ice);
-    k.position.set(-0.13 + i * 0.087, 0.22, 0.11);
+    const k = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), ice);
+    k.position.set(0.15 - i * 0.1, 0.2, 0.2);
     spin.add(k);
   }
-  box(spin, 0.1, 0.2, 0.14, blue, 0.21, 0.04, 0, -0.6); // 手指公
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.14, 12), fur);
-  cuff.position.y = -0.2;
-  spin.add(cuff);
-  box(spin, 0.38, 0.05, 0.22, dark, 0, -0.1);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.02, 6, 28), ice);
+  box(spin, 0.12, 0.22, 0.2, blue, -0.25, 0.06, -0.04, 0.5); // 手指公
+  box(spin, 0.5, 0.16, 0.48, fur, 0, -0.2); // 毛毛手腕（方塊）
+  box(spin, 0.44, 0.05, 0.42, dark, 0, -0.1);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.022, 6, 28), ice);
   ring.rotation.x = PI / 2;
   ring.position.y = -0.2;
   spin.add(ring);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), ice);
-  star.position.set(0, 0.05, 0.12);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), ice);
+  star.position.set(0, 0.03, 0.22);
   spin.add(star);
   g.userData.animate = (t) => {
-    spin.rotation.y = Math.sin(t * 1.2) * 0.4;
+    spin.rotation.y = g.userData.worn ? 0 : Math.sin(t * 1.2) * 0.4; // 戴住喺手就唔好轉
     ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
     star.rotation.set(t * 2, t * 3, 0);
     ice.emissiveIntensity = 1.5 + Math.sin(t * 6) * 0.5;

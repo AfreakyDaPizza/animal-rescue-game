@@ -7,6 +7,12 @@ import { state } from '../state.js';
 import { hasMutation, mutationInfo, MUTATIONS } from './animals.js';
 import { SHARD_PHANTOM_CHANCE } from './balance.js';
 
+// 🖱️ Issue #38（小朋友：「press click to hit with gear not e」）：打嘢嘅 Gear（🔨 🏏 🧤）用滑鼠左鍵；手機 = USE 掣
+export const HIT_GEARS = ['plasmaHammer', 'frostBat', 'runeBat', 'frostGlove'];
+const isMobileUI = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
+export const hitKey = () => (isMobileUI() ? 'USE' : 'Click'); // 提示字用：<kbd>${hitKey()}</kbd>
+export const hitVerb = () => (isMobileUI() ? 'tap USE' : 'CLICK');
+
 export const GEARS = {
   // 🔮 Halloween Shard：Statue of Halloween 用 400 Soul Dust 換；揀一隻寵物 → 一定中，50/50 👻 Spectral 或者 🟣 Phantom
   halloweenShard: {
@@ -100,7 +106,7 @@ export const GEARS = {
   //    2026-12-10 接好咗（main.js 嘅 plasmaSmash）：createPlasmaFling 拋物線飛返 Hub，落地 = deliver() 救援成功
   plasmaHammer: {
     name: 'Plasma Hammer', emoji: '🔨', color: '#b388ff', rarity: 'Legendary', art: 'plasmaHammer', tool: true,
-    desc: () => 'Hold it and press E next to an animal in a biome: SMASH! It flies all the way back to your Hub!',
+    desc: () => `Hold it and ${hitVerb()} next to an animal in a biome: SMASH! It flies all the way back to your Hub!`,
     where: "Buy it in 🔫 Gunner's Shop (Krampus' Dimension)",
     mutate: () => null,
     canUse: () => false,
@@ -128,21 +134,21 @@ export const GEARS = {
   //   每樣最多 1 個（唔可以疊 dupe）；tool = 唔會用完；main.js → runeForge.gearInteraction
   frostBat: {
     name: 'Frost Slap Bat', unique: true, emoji: '🏏', color: '#4fc3f7', rarity: 'Epic', art: 'frostBat', tool: true,
-    desc: () => 'Hold it next to a wild animal and press E: SLAP! It bounces towards your Hub, gets dizzy, and its Boss gives you a longer head start.',
+    desc: () => `Hold it next to a wild animal and ${hitVerb()}: SLAP! It bounces towards your Hub, gets dizzy, and its Boss gives you a longer head start.`,
     where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 3 Rare pets',
     mutate: () => null,
     canUse: () => false,
   },
   runeBat: {
     name: 'Rune Bonk Bat', unique: true, emoji: '🏏', color: '#6e7bff', rarity: 'Legendary', art: 'runeBat', tool: true,
-    desc: () => 'A SUPER slap! Animals bounce further and stay dizzy longer. You can even slap a chasing Boss to make it dizzy!',
+    desc: () => `${hitVerb()} to SUPER slap! Animals bounce further and stay dizzy longer. You can even slap a chasing Boss to make it dizzy!`,
     where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 5 Epic pets',
     mutate: () => null,
     canUse: () => false,
   },
   frostGlove: {
     name: 'Frost Fling Glove', unique: true, emoji: '🧤', color: '#18ffff', rarity: 'Mythic', art: 'frostGlove', tool: true,
-    desc: () => 'Hold it next to a wild animal and press E: FLING! It flies all the way to your Hub = rescued!',
+    desc: () => `Wear it, walk up to a wild animal and ${hitVerb()}: FLING! It flies all the way to your Hub = rescued!`,
     where: '🔨 Sacrifice Anvil (❄️ Ice Forge): give 5 Legendary pets',
     mutate: () => null,
     canUse: () => false,

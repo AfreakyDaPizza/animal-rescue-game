@@ -971,3 +971,9 @@ src/data/questions.js ← 野生動物問題
 - 📖 Index：Biome 9／10 兩組（⚔️ 金、🌠 藍）；控制面板 Pets 加「⚔️ Godfall」「🌠 Starfall」兩組。
 - 測試（DEV）：`game.celestial.open()`／`.close()`、`.go('between'|'godfall'|'starfall')`、`.spawn('Aurelion', 1)`；`game.photo = [x, y, z, 望x, 望y, 望z]` 臨時固定鏡頭影相（`null` 變返）。
 - ❓ 要問小朋友：Boss 名同數值（Fallen Archon 3B／3.5B、Meteor Colossus 6B／7B）OK 嗎？寵物每秒賺幾多？12 隻寵物要唔要改樣？Godfall／Starfall 夜晚都唔落閘（一個永遠白天、一個永遠夜晚）OK 嗎？
+
+## Issue #38（2026-12-12）：拎 Gear 大啲、手套戴喺手、Click 打嘢、Boss 返方塊
+- ✋ 拎喺手嘅 Gear 大咗（`src/heldItem.js`）：Shard／寶箱 第三身 ×1.0（以前 0.5）、第一身 ×0.24（以前 0.12）；🔨 Plasma Hammer、🏏 兩支球棒用 `GRIP`：揸住支柄（柄穿過手掌），第三身 ×1.1、第一身 ×0.26。
+- 🧤 Frost Fling Glove 而家係「戴」喺右手（`WORN`）：手套模型（`sacrificeGear.js` `buildGloveModel`）改成右手、厚度包住公仔隻手、方塊毛毛手腕；第三身用 quaternion（手指順住手臂、手背向外）、第一身手指向前 + 收埋原本手掌。
+- 🖱️ 打嘢 Gear（`HIT_GEARS` 喺 `src/data/gears.js`：plasmaHammer、frostBat、runeBat、frostGlove）用滑鼠左鍵／手機 USE；提示字 `<kbd>Click</kbd>`（`hitKey()`／`hitVerb()`）；E 仍然得（後備）。Shift Lock 熄咗（見到滑鼠）嗰陣 click 遊戲畫面都算（以前 mousedown 要 pointer lock，所以 click 冇反應）。Click 淨係做 `hit: true` 嘅動作（唔會開咗 Hub 商店）；Hub 冇嘢打就照常用 Hub 啲嘢（唔再寫「use on a pet」）。
+- 🧱 小朋友「make the bosses look like bloxy its looks ugly now」：6 個生態區 Boss + Royal Guardian + Ice Mammoth 返返方塊款（`bosses.js` 舊 `blockPerson` 等、`enchantedModels.js` `buildGuardianRig`、`tundraBoss.js` 舊版）；`bossModels.js`（v2 圓潤款，commit 5441c01）刪咗。Fallen Archon／Meteor Colossus 本身已經係方塊款，唔使改。7 款 Boss Skin 逐個試過。

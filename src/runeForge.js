@@ -20,7 +20,7 @@ import { addSounds } from './sound.js';
 import { adminExtras } from './adminPanel.js';
 import { extraIndexTabs, indexHtml } from './indexPanel.js';
 import { isIceForgeOpen } from './iceForge.js';
-import { addGear, gearCount, takeGear } from './data/gears.js';
+import { addGear, gearCount, takeGear, hitKey, hitVerb } from './data/gears.js';
 import { petPic } from './animalPics.js';
 import { itemMoney, mutationList, mutationInfo } from './data/animals.js';
 import { rarityInfo, RARITIES } from './data/balance.js';
@@ -694,36 +694,36 @@ export function createRuneForge(ctx) {
       if (b) {
         const wait = Math.ceil(SLAP_BOSS_COOLDOWN - (performance.now() / 1000 - bossSlapAt));
         if (wait > 0) return { prompt: `🏏 Your bat needs ${wait}s before it can slap a Boss again!` };
-        return { prompt: `<kbd>E</kbd> / Click: 🏏 SLAP ${b.info.name}! (dizzy for ${SLAP.runeBat.bossDizzy}s)`, action: () => {
+        return { prompt: `<kbd>${hitKey()}</kbd> 🏏 SLAP ${b.info.name}! (dizzy for ${SLAP.runeBat.bossDizzy}s)`, action: () => {
           bossSlapAt = performance.now() / 1000;
           stunBoss(b, SLAP.runeBat.bossDizzy);
           play('slap');
           play('boing');
           announce(`🏏 BONK! ${b.info.name} is dizzy! RUN! 💫`);
-        } };
+        }, hit: true };
       }
     }
     const near = nearestAnimal(ctx.rescue);
     if (near?.needSpeed && state.speed < near.needSpeed) return { prompt: `🤡 You need ${short(near.needSpeed)} Speed to rescue this ${near.animal.name}!` };
     if (gear === 'frostGlove') {
-      if (near) return { prompt: `<kbd>E</kbd> / Click: 🧤 FLING the ${near.animal.name} all the way to your Hub!`, action: () => {
+      if (near) return { prompt: `<kbd>${hitKey()}</kbd> 🧤 FLING the ${near.animal.name} all the way to your Hub!`, action: () => {
         ctx.fling?.(near);
         play('crystal');
-      } };
-      return { prompt: '🧤 Walk up to a wild animal, then press E to FLING it to your Hub!' };
+      }, hit: true };
+      return { prompt: `🧤 Walk up to a wild animal, then ${hitVerb()} to FLING it to your Hub!` };
     }
     // 🏏 bats
     if (near && slapper.isDizzy(near)) {
       if (ctx.rescue.carrying) return { prompt: '🙌 Your hands are full - take your animal to the Hub first' };
       return { prompt: `<kbd>E</kbd> 💫 Borrow the dizzy ${near.animal.name} (Boss head start +${slapper.headStart(near)}s!)`, action: () => ctx.borrow?.(near) };
     }
-    if (near) return { prompt: `<kbd>E</kbd> / Click: 🏏 SLAP the ${near.animal.name}!`, action: () => {
+    if (near) return { prompt: `<kbd>${hitKey()}</kbd> 🏏 SLAP the ${near.animal.name}!`, action: () => {
       slapper.slap(near, gear, { isWalkable: ctx.isWalkable, hubZ: HUB_SPAWN.z });
       play('slap');
       play('boing');
-      popup(`🏏 SLAP! The ${near.animal.name} is dizzy 💫 Press E again to borrow it!`);
-    } };
-    return { prompt: '🏏 Walk up to a wild animal, then press E to SLAP it!' };
+      popup(`🏏 SLAP! The ${near.animal.name} is dizzy 💫 Press E to borrow it!`);
+    }, hit: true };
+    return { prompt: `🏏 Walk up to a wild animal, then ${hitVerb()} to SLAP it!` };
   };
   api.update = (dt, time, pos, { visible = true, feetY = 0, paused = false } = {}) => {
     slapper.update(paused ? 0 : dt, time);

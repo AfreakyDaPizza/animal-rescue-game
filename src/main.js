@@ -31,7 +31,7 @@ import {
 } from './hud.js';
 import { createRiding, rideablePets } from './riding.js'; // 🐎 騎寵物 + 🪢 Leash（Issue #16）
 import { createCowboyBossSkins } from './cowboyBossSkin.js'; // 🤠 Cowboy Boss Skin（Issue #16）
-import { addGear, gearCount } from './data/gears.js';
+import { addGear, gearCount, HIT_GEARS, hitKey, hitVerb } from './data/gears.js';
 import { LUMINOUS_DRAGON } from './data/animals.js';
 import { initSideBoxes, toggleSideBox, updateSideBoxes, sideBoxOpen } from './sideBoxes.js'; // 右邊中間：🐾 地塊寵物、⏱️ 繁殖機時間（小朋友 2026-10-18）
 import { state, save, SAVE_KEY } from './state.js';
@@ -1281,8 +1281,8 @@ function currentInteraction() {
     if (lab3) return lab3;
     const near = nearestAnimal(rescue);
     if (near?.needSpeed && state.speed < near.needSpeed) return { prompt: `🤡 You need ${short(near.needSpeed)} Speed to rescue this ${near.animal.name}!` };
-    if (near) return { prompt: `<kbd>E</kbd> / Click: 🔨 SMASH the ${near.animal.name} all the way to your Hub!`, action: () => plasmaSmash(near) };
-    if (whereIs(pos.x, pos.z) !== 'Hub') return { prompt: '🔨 Walk up to an animal, then press E to send it flying to your Hub!' };
+    if (near) return { prompt: `<kbd>${hitKey()}</kbd> 🔨 SMASH the ${near.animal.name} all the way to your Hub!`, action: () => plasmaSmash(near), hit: true };
+    if (whereIs(pos.x, pos.z) !== 'Hub') return { prompt: `🔨 Walk up to an animal, then ${hitVerb()} to send it flying to your Hub!` };
   }
   if (gearSel?.kind === 'gear' && runeForge.isSacGear(gearSel.item.gear)) { // 🏏 Frost Slap Bat／Rune Bonk Bat、🧤 Frost Fling Glove（Issue #38 Sacrifice Anvil）
     const lab3 = labInteraction(pos);
@@ -1290,8 +1290,10 @@ function currentInteraction() {
     const sacAct = runeForge.gearInteraction(pos, gearSel.item.gear);
     if (sacAct && (sacAct.action || whereIs(pos.x, pos.z) !== 'Hub')) return sacAct;
   }
-  if (gearSel?.kind === 'gear' && isChestGear(gearSel.item.gear)) return { prompt: `<kbd>E</kbd> / Click: open a ${gearSel.item.name} 🧰 (x${gearSel.item.count})`, action: () => inventory.useGear(gearSel.item.gear, true) };
-  if (gearSel?.kind === 'gear') return { prompt: `<kbd>E</kbd> / Click: use your ${gearSel.item.name} on a pet`, action: () => inventory.useGear(gearSel.item.gear) };
+  // 🔨 🏏 🧤 喺 Hub 冇嘢打：照常用 Hub 啲嘢（E），唔好寫「use on a pet」（佢哋唔係 Shard）
+  const hitGearIdle = gearSel?.kind === 'gear' && HIT_GEARS.includes(gearSel.item.gear);
+  if (gearSel?.kind === 'gear' && !hitGearIdle && isChestGear(gearSel.item.gear)) return { prompt: `<kbd>E</kbd> / Click: open a ${gearSel.item.name} 🧰 (x${gearSel.item.count})`, action: () => inventory.useGear(gearSel.item.gear, true) };
+  if (gearSel?.kind === 'gear' && !hitGearIdle) return { prompt: `<kbd>E</kbd> / Click: use your ${gearSel.item.name} on a pet`, action: () => inventory.useGear(gearSel.item.gear) };
   const lab2 = labInteraction(pos);
   if (lab2) return lab2;
   const w = nearestAnimal(rescue);
@@ -1721,7 +1723,9 @@ function swingBat() {
 
 // 撳滑鼠左鍵（拎住鎚仔）都打得爛玻璃艙；拎住球棒就揮棒
 window.addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || isPaused() || !player.controls.isLocked) return;
+  // 🔓 Shift Lock 熄咗（見到滑鼠）：撳落遊戲畫面（唔係掣／面板）都算（Issue #38：「press click to hit with gear」以前呢度食咗）
+  const freeClick = player.controls.freeMode && e.target === renderer.domElement;
+  if (e.button !== 0 || isPaused() || !(player.controls.isLocked || freeClick)) return;
   if (xmasGames.active) return xmasGames.click(); // 🎮 小遊戲：click = 擲雪球
   if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
   if (titan.click(camera.position)) return; // 🏔️ Issue #38：Titan Peaks 石陣隔籬 click = 打石
@@ -1732,7 +1736,12 @@ window.addEventListener('mousedown', (e) => {
     swingBat();
     return;
   }
-  if (['leash', 'plasmaHammer', 'frostBat', 'runeBat', 'frostGlove'].includes(selectedHotbarItem()?.item.gear)) return currentInteraction()?.action?.(); // 🪢 🔨 🏏 🧤 click = 同 E 一樣
+  if (selectedHotbarItem()?.item.gear === 'leash') return currentInteraction()?.action?.(); // 🪢 click = 同 E 一樣
+  if (HIT_GEARS.includes(selectedHotbarItem()?.item.gear)) { // 🔨 🏏 🧤 click = 打（Issue #38；E 都得，後備）；冇嘢打就唔做嘢（唔好開咗 Hub 啲商店）
+    const it = currentInteraction();
+    if (it?.hit) it.action();
+    return;
+  }
   if (selectedHotbarItem()?.kind === 'gear') return inventory.useGear(selectedHotbarItem().item.gear, true); // ⚙️（寶箱：撳一下開一個）
   if (!holdingHammer()) return;
   const it = labInteraction(camera.position);
@@ -3085,6 +3094,7 @@ function giveTame() {
 }
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
+if (import.meta.env.DEV) window.game.handHold = handHold; // ✋ 測試拎嘢／戴手套
 if (import.meta.env.DEV) window.game.titan = titan.debug; // 🏔️ game.titan.start()／.rise()／.smash()／.finish()／.status()／.stop()
 if (import.meta.env.DEV) window.game.areaCull = areaCull; // ⚡ game.areaCull.stats、.debug()、.enabled = false（比較）
 if (import.meta.env.DEV) window.game.aaWorld = aaWorld;
