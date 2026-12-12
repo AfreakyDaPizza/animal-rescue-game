@@ -16,7 +16,9 @@ import { short } from './format.js';
 import { play } from './sound.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { TITAN_PETS } from './data/titan.js'; // 🏔️ Titan Peaks 活動
-import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
+import { BOUNTY_PETS, gunnerSave, BOUNTY_REWARD_AT } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
+import { RUNES } from './data/runeForge.js'; // 🔮 Issue #38：Rune 貨幣
+import { passState } from './seasonXp.js'; // ⭐ Season XP
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Santa RNG／小遊戲／Admin Abuse 寵物都俾得
 import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
@@ -94,7 +96,25 @@ const CURRENCIES = [
   { key: 'candyCanes', emoji: '🍭', name: 'Candy Canes', max: 1e6, steps: [100, 1000, 10000], grp: 'winter' },
   { key: 'snowyPetals', emoji: '🌸', name: 'Snowy Petals', max: 1e5, steps: [10, 100, 1000], grp: 'winter' },
   { key: 'iceBalls', emoji: '❄️', name: 'Ice Balls (Snowy Bunker)', max: 1e9, steps: [100, 1000, 10000], grp: 'winter' },
+  // ⭐ Season XP（state.seasonPass.xp；每 300 XP 一個 tier）
+  { key: 'seasonXp', emoji: '⭐', name: 'Season XP', max: 30 * 300, steps: [100, 300, 1000], grp: 'winter',
+    get: () => passState().xp || 0, set: (v) => { passState().xp = v; } },
+  // 🔮 Issue #38：5 種 Rune（state.runes = { wood, copper, iron, clay, icy }，Rune Giant 用）
+  ...RUNES.map((r) => ({ key: `rune_${r.id}`, emoji: r.emoji, name: r.name, max: 1e6, steps: [10, 100, 1000], grp: 'forge',
+    get: () => state.runes?.[r.id] || 0,
+    set: (v) => { if (!state.runes || typeof state.runes !== 'object') state.runes = {}; state.runes[r.id] = v; } })),
+  // 😈 Issue #38：Krampus' Dimension（state.krampusDim 入面）
+  ...[
+    { id: 'cores', emoji: '⚡', name: 'Cores', steps: [10, 100, 1000] },
+    { id: 'chips', emoji: '💾', name: 'Chips', steps: [10, 100, 1000] },
+    { id: 'bounty', emoji: '🎯', name: 'Bounty Points', steps: [1, 10, 100] },
+    { id: 'bountyProgress', emoji: '📈', name: `Bounty bar (to ${BOUNTY_REWARD_AT})`, steps: [1, 10], max: BOUNTY_REWARD_AT - 1, cap0: true },
+    { id: 'fireOre', emoji: '🔥', name: 'Fire Summoner Ore', steps: [1, 10, 100] },
+  ].map((k) => ({ key: `kd_${k.id}`, emoji: k.emoji, name: k.name, max: k.max ?? 1e6, steps: k.steps, cap0: k.cap0, grp: 'krampus',
+    get: () => state.krampusDim?.[k.id] || 0,
+    set: (v) => { gunnerSave(state)[k.id] = v; } })),
 ];
+const curGet = (c) => (c.get ? c.get() : state[c.key] || 0);
 const stepLabel = (n) => `+${n >= 1e12 ? `${n / 1e12}T` : n >= 1e9 ? `${n / 1e9}B` : n >= 1e6 ? `${n / 1e6}M` : n >= 1e3 ? `${n / 1e3}K` : n}`;
 // 「5K」「2.5M」「1e9」都明
 function parseAmount(text) {
@@ -107,16 +127,18 @@ function setCurrency(key, value) {
   const c = CURRENCIES.find((x) => x.key === key);
   if (key === 'hwShards') setGearCount('halloweenShard', value); // 🔮 Halloween Shard 而家係背包 Gear（hwShards 只係鏡）
   else {
-    state[key] = c?.cap ? Math.min(c.max, Math.max(1, Math.floor(value))) : Math.max(0, Math.floor(value)); // 🪢🎵 等級 1–10
+    const v = c?.cap ? Math.min(c.max, Math.max(1, Math.floor(value))) : c?.cap0 ? Math.min(c.max, Math.max(0, Math.floor(value))) : Math.max(0, Math.floor(value)); // 🪢🎵 等級 1–10
+    if (c?.set) c.set(v); // 🔮😈⭐ 喺 state 入面一層嘅貨幣
+    else state[key] = v;
     save();
     play('coin');
   }
-  if (c) toast(`${c.emoji} ${c.name}: ${key === 'money' ? '$' : ''}${fmt(state[key] || 0)}`);
+  if (c) toast(`${c.emoji} ${c.name}: ${key === 'money' ? '$' : ''}${fmt(curGet(c))}`);
 }
 
 function currencyRow(c) {
-  return `<div class="admin-cur" data-search="${esc(c.key)}">
-      <div class="admin-cur-name"><span class="admin-cur-emoji">${c.emoji}</span><b>${c.name}</b><span class="admin-cur-val">${fmt(state[c.key] || 0)}</span></div>
+  return `<div class="admin-cur" data-search="${esc(`${c.key} ${c.name}`)}">
+      <div class="admin-cur-name"><span class="admin-cur-emoji">${c.emoji}</span><b>${c.name}</b><span class="admin-cur-val">${fmt(curGet(c))}</span></div>
       <div class="admin-cur-btns">
         ${c.steps.map((n) => `<button data-admin="add" data-k="${c.key}" data-v="${n}" class="chip">${stepLabel(n)}</button>`).join('')}
         <button data-admin="add" data-k="${c.key}" data-v="max" class="sell chip">MAX</button>
@@ -134,7 +156,9 @@ function giveHtml() {
     ${section('🎟️ Shop money', curGroup('shop'), '🎟️ Skin Tokens buy skins. 💎 Meteor Crystals buy things in the Meteoric Shop.')}
     ${section('🎄 Winter', curGroup('winter'), '🌸 Snowy Petals: Seasonal Shop. 🍭 Candy Canes: train Mini Shop. ❄️ Ice Balls: Snowy Bunker.')}
     ${section('🎃 Halloween', curGroup('hw'))}
-    ${section('🤠 Catch & Tame', curGroup('tame'))}`;
+    ${section('🤠 Catch & Tame', curGroup('tame'))}
+    ${section('🔮 Runes (Ice Forge)', curGroup('forge'), '🔮 Runes fall in the 🌌 Rune Sky. Spend them at the 🗿 Rune Giant.')}
+    ${section("😈 Krampus' Dimension", curGroup('krampus'), "⚡ Cores, 💾 Chips and 🎯 Bounty: Gunner's shop. 🔥 Fire Summoner Ore: summon bosses in the Wilderness.")}`;
 }
 
 // ---------- 🎒 Items：武器、Shard、寶箱、Boost、蛋、工具 ----------
@@ -690,7 +714,7 @@ $('panel-body').addEventListener('click', (e) => {
     case 'add': {
       actions.backup();
       const c = CURRENCIES.find((x) => x.key === d.k);
-      const now = state[d.k] || 0;
+      const now = curGet(c);
       setCurrency(d.k, d.v === 'max' ? Math.max(now, c.max) : d.v === 'zero' ? 0 : now + Number(d.v));
       break;
     }
@@ -702,7 +726,7 @@ $('panel-body').addEventListener('click', (e) => {
         return;
       }
       actions.backup();
-      setCurrency(d.k, d.mode === 'add' ? (state[d.k] || 0) + n : n);
+      setCurrency(d.k, d.mode === 'add' ? curGet(CURRENCIES.find((x) => x.key === d.k)) + n : n);
       break;
     }
     case 'unlock': actions.backup(); actions.unlockEarly(); return; // 會播開門動畫、收埋面板

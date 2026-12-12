@@ -31,7 +31,7 @@ export const ARENA_IN = { x: 0, z: -68, rotY: 0 }; // 入咗大閘企喺度（�
 export const KRAMPUS_HOME = { x: 0, z: -92 };
 // ☢️ 5 粒輻射碎片（有啲收喺雜物後面）
 export const SHARD_SPOTS = [
-  { x: 7.2, z: -9.5 }, // 醒返房右下角（爛櫃旁邊）
+  { x: -6, z: -21 }, // 大堂入口左邊（Issue #38：以前喺醒返房 (7.2, -9.5)，小朋友話攞唔到 → 搬出大堂）
   { x: -15.6, z: -50.5 }, // 大堂左上角（倒咗嘅架後面）
   { x: 15.2, z: -19 }, // 大堂右邊（漏水管下面）
   { x: 9.5, z: -48 }, // 大堂右上（爛玻璃艙之間）
@@ -61,7 +61,9 @@ const inBox = (b, x, z, m) => x >= b.x0 + m && x <= b.x1 - m && z >= b.z0 + m &&
 export function aaLabWalkable(x, z, radius = 0.4) {
   const { lx, lz } = L(x, z);
   const m = radius + 0.3;
-  let ok = inBox(WAKE, lx, lz, m) || inBox(HALL, lx, lz, m);
+  // 打爛咗裂牆：中間個窿行得過（以前兩個盒之間有條 1.4 米縫冇計，打爛咗都過唔到，Issue #38）
+  const inGap = aaLabFlags.wall && lx > WALL_GAP.x0 + m && lx < WALL_GAP.x1 - m && Math.abs(lz - WALL_GAP.z) < 1.5;
+  let ok = inBox(WAKE, lx, lz, m) || inBox(HALL, lx, lz, m) || inGap;
   // 裂牆：未打爛 = 一道牆（醒返房同大堂之間）
   if (ok && Math.abs(lz - WALL_GAP.z) < m && !(aaLabFlags.wall && lx > WALL_GAP.x0 + m && lx < WALL_GAP.x1 - m)) ok = false;
   // 秘密房（開咗先入得）
