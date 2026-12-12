@@ -96,10 +96,12 @@ export function mergeStatic(root, keepSet = new Set()) {
     }
     for (const [mat, list] of buckets) {
       if (list.length < 2) continue;
+      // 有紋理（map）就留住 uv（2026-12-12 方塊紋理）
+      const keepUv = !!mat.map && list.every((m) => m.geometry.attributes.uv);
       const geos = list.map((m) => {
         m.updateMatrix();
         const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-        for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+        for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && !(keepUv && name === 'uv')) g.deleteAttribute(name);
         g.applyMatrix4(m.matrix);
         return g;
       });

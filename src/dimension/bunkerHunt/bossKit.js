@@ -4,26 +4,31 @@
 //   poseFighter(f, ...) → 成隻嘅身體動作：唞氣、行路踩地（搖 + 塵）、出招前預備（向後仰 + 發光）→ 出招向前衝、
 //                         被打中（向後仰 + 壓扁）、大叫（企高 + 震）、瞓緊（彎腰慢慢唞氣）
 //   createDebris(group) → 死嘅時候碎開一舊舊冰（InstancedMesh，一個 draw call）
+// 2026-12-12 v3（小朋友：「detailed like the mega digger boss」）：加裝全部方塊（樓梯尖、方塊寶石）+ 刮花鐵紋理 + 鉚釘 + 兩層肩甲 + 護腕 + 膝甲；
+//   Boss 本身嘅物料 clone 一份加像素紋理（skinBoss，Snowy Bunker 嗰份唔郁）
 // 全部唔加燈；發光物料（toneMapped: false，> 1 = bloom）每隻 Boss 自己一份（可以閃）。
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { STEP_SPIKE, STEP_GEM, metalTex, grainTex, furEdgeTex, iceTex } from '../wilderness/wildBlocky.js';
 
 const PI = Math.PI;
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CONE4 = new THREE.ConeGeometry(1, 1, 4).rotateY(PI / 4).translate(0, 0.5, 0); // 底喺 y = 0，尖向 +y
-const OCTA = new THREE.OctahedronGeometry(1, 0);
 const BALL = new THREE.IcosahedronGeometry(1, 1);
+// 🧱 v3 方塊版（2026-12-12）：樓梯尖（底喺 y = 0）、樓梯寶石
+const SPIKE = STEP_SPIKE.clone().translate(0, 0.5, 0);
+const GEM = STEP_GEM;
 
 const MATS = new Map();
 function mat(key, make) {
   if (!MATS.has(key)) MATS.set(key, make());
   return MATS.get(key);
 }
-const plateMat = () => mat('plate', () => new THREE.MeshStandardMaterial({ color: 0x55607a, roughness: 0.45, metalness: 0.3 }));
-const plateLight = () => mat('plate2', () => new THREE.MeshStandardMaterial({ color: 0x8796ad, roughness: 0.4, metalness: 0.3 }));
-const goldMat = () => mat('gold', () => new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.35, metalness: 0.35, emissive: 0x5a3a00 }));
-const hornMat = () => mat('horn', () => new THREE.MeshStandardMaterial({ color: 0x2a2228, roughness: 0.6, metalness: 0.2 }));
-const leatherMat = () => mat('leather', () => new THREE.MeshStandardMaterial({ color: 0x4a3326, roughness: 0.9 }));
+const plateMat = () => mat('plate', () => new THREE.MeshStandardMaterial({ color: 0x5d6984, roughness: 0.45, metalness: 0.3, map: metalTex() }));
+const plateLight = () => mat('plate2', () => new THREE.MeshStandardMaterial({ color: 0x95a3b8, roughness: 0.4, metalness: 0.3, map: metalTex() }));
+const goldMat = () => mat('gold', () => new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.35, metalness: 0.35, emissive: 0x5a3a00, map: metalTex() }));
+const hornMat = () => mat('horn', () => new THREE.MeshStandardMaterial({ color: 0x3a3038, roughness: 0.6, metalness: 0.2, map: grainTex() }));
+const leatherMat = () => mat('leather', () => new THREE.MeshStandardMaterial({ color: 0x5a3d2c, roughness: 0.9, map: furEdgeTex() }));
 const crystalMat = (hex) => mat(`crys${hex}`, () => {
   const c = new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.35);
   return new THREE.MeshStandardMaterial({ color: c, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.85, emissive: c.clone().multiplyScalar(0.5), flatShading: true });
@@ -54,7 +59,37 @@ function add(parent, geo, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
   return o;
 }
 
-// ---------- 👑 加裝 ----------
+// ---------- 🧱 像素紋理（2026-12-12 Issue #38「detailed like the mega digger」）----------
+// Boss 自己嘅 mesh 換做有紋理嘅物料（clone，唔改 Snowy Bunker 共用嗰份）：毛 = 毛紋、金屬 = 刮花、冰 = 冰紋、其他 = 細粒
+const SKINS = new Map();
+function texFor(m) {
+  if (!m.isMeshStandardMaterial || m.transparent || m.map) return null;
+  if (m.emissive && m.emissiveIntensity > 1.2 && m.emissive.getHex() !== 0) return null;
+  if (m.metalness >= 0.3) return metalTex();
+  if (m.roughness >= 0.95) return furEdgeTex();
+  if (m.roughness <= 0.3) return iceTex();
+  return grainTex();
+}
+function skinBoss(obj) {
+  obj.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.uv) return;
+    const tex = texFor(o.material);
+    if (!tex) return;
+    const key = `${o.material.uuid}|${tex.uuid}`;
+    if (!SKINS.has(key)) {
+      const m2 = o.material.clone();
+      m2.map = tex;
+      SKINS.set(key, m2);
+    }
+    o.material = SKINS.get(key);
+  });
+}
+// 一排鉚釘
+function rivets(parent, m, x0, x1, y, z, n, s) {
+  for (let i = 0; i < n; i++) add(parent, BOX, m, n > 1 ? x0 + ((x1 - x0) * i) / (n - 1) : x0, y, z, s, s, s * 0.6);
+}
+
+// ---------- 👑 加裝（v3：全部方塊 + 紋理 + 鉚釘 + 多層甲）----------
 export function dressBoss(f) {
   const r = f.rig;
   const def = f.def;
@@ -64,32 +99,44 @@ export function dressBoss(f) {
   f.glowMat = glow;
   f.glowBase = glowC.clone().multiplyScalar(2.2);
   f.eyeMat = eyes;
+  skinBoss(f.obj); // 先換本身嘅物料，之後加嘅加裝自己有紋理
   const quad = f.model.quad || f.model.spider;
   const floaty = f.model.float;
-  // 頭：皇冠（尖）+ 兩隻彎角 + 發光眼
+  // 頭：金皇冠（樓梯尖 + 寶石 + 鉚釘）+ 兩節方塊角 + 發光眼 + 眉
   const hb = ownBox(r.head);
   if (r.head && !hb.isEmpty()) {
     const w = hb.max.x - hb.min.x, d = hb.max.z - hb.min.z, top = hb.max.y, cz = (hb.min.z + hb.max.z) / 2;
     const s = Math.max(w, d);
     const fam = def.family;
     const hat = def.crown || fam === 'wizard' || fam === 'snowman' || fam === 'mech' || fam === 'krampus'; // 已經有帽／皇冠／係機械
-    if (!hat) add(r.head, BOX, goldMat(), 0, top + s * 0.04, cz, w * 1.08, s * 0.1, d * 1.08);
-    for (let i = 0; i < (hat ? 0 : 5); i++) {
-      const a = (i / 5) * PI * 2;
-      const big = i === 0;
-      add(r.head, CONE4, goldMat(), Math.sin(a) * w * 0.4, top + s * 0.08, cz + Math.cos(a) * d * 0.4, s * (big ? 0.12 : 0.08), s * (big ? 0.42 : 0.28), s * (big ? 0.12 : 0.08));
+    if (!hat) {
+      add(r.head, BOX, goldMat(), 0, top + s * 0.05, cz, w * 1.1, s * 0.12, d * 1.1);
+      add(r.head, BOX, plateMat(), 0, top + s * 0.005, cz, w * 1.12, s * 0.04, d * 1.12);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * PI * 2;
+        const big = i === 0;
+        add(r.head, SPIKE, goldMat(), Math.sin(a) * w * 0.42, top + s * 0.1, cz + Math.cos(a) * d * 0.42, s * (big ? 0.16 : 0.11), s * (big ? 0.46 : 0.3), s * (big ? 0.16 : 0.11));
+      }
+      add(r.head, GEM, glow, 0, top + s * 0.06, hb.max.z * 1.02 + s * 0.06, s * 0.08, s * 0.1, s * 0.04);
+      for (const k of [-1, 1]) add(r.head, BOX, glow, k * w * 0.3, top + s * 0.06, hb.max.z * 1.02 + s * 0.05, s * 0.05, s * 0.05, 0.02);
+      rivets(r.head, plateLight(), -w * 0.45, w * 0.45, top + s * 0.05, cz + d * 0.56, 6, s * 0.035);
     }
-    if (!hat) add(r.head, OCTA, glow, 0, top + s * 0.06, hb.max.z * 1.02 + s * 0.02, s * 0.08, s * 0.1, s * 0.04);
     for (const k of fam === 'snowman' || fam === 'mech' || fam === 'wizard' ? [] : [-1, 1]) {
-      // 角：兩節，向外再向上
-      const base = add(r.head, CONE4, hornMat(), k * w * 0.5, top - s * 0.15, cz, s * 0.12, s * 0.38, s * 0.12, 0, 0, -k * 1.15);
+      // 角：三節方塊，向外再向上（尖發光）
+      const base = add(r.head, SPIKE, hornMat(), k * w * 0.5, top - s * 0.2, cz, s * 0.16, s * 0.4, s * 0.16, 0, 0, -k * 1.15);
       base.userData.horn = true;
-      add(r.head, CONE4, hornMat(), k * (w * 0.5 + s * 0.3), top + s * 0.0, cz, s * 0.08, s * 0.34, s * 0.08, 0, 0, -k * 0.25);
+      add(r.head, BOX, goldMat(), k * w * 0.52, top - s * 0.17, cz, s * 0.18, s * 0.06, s * 0.18, 0, 0, -k * 1.15);
+      add(r.head, SPIKE, hornMat(), k * (w * 0.5 + s * 0.3), top - s * 0.02, cz, s * 0.11, s * 0.36, s * 0.11, 0, 0, -k * 0.25);
+      add(r.head, SPIKE, glow, k * (w * 0.5 + s * 0.33), top + s * 0.26, cz, s * 0.05, s * 0.12, s * 0.05, 0, 0, -k * 0.1);
     }
-    if (!quad) for (const k of [-1, 1]) add(r.head, BOX, eyes, k * w * 0.22, hb.min.y + (top - hb.min.y) * 0.58, hb.max.z + 0.012, w * 0.17, s * 0.07, 0.03, 0, 0, k * 0.22);
-    else for (const k of [-1, 1]) add(r.head, BOX, eyes, k * w * 0.26, hb.min.y + (top - hb.min.y) * 0.66, hb.max.z + 0.012, w * 0.16, s * 0.07, 0.03, 0, 0, k * 0.22);
+    const ey = quad ? hb.min.y + (top - hb.min.y) * 0.66 : hb.min.y + (top - hb.min.y) * 0.58;
+    const ex = quad ? 0.26 : 0.22;
+    for (const k of [-1, 1]) {
+      add(r.head, BOX, eyes, k * w * ex, ey, hb.max.z + 0.012, w * 0.17, s * 0.07, 0.03, 0, 0, k * 0.22);
+      add(r.head, BOX, hornMat(), k * w * ex, ey + s * 0.075, hb.max.z + 0.02, w * 0.22, s * 0.045, 0.04, 0, 0, k * 0.35); // 嬲眉
+    }
   }
-  // 身：胸口核心 + 護甲 + 腰帶 + 背脊冰晶
+  // 身：胸甲（鐵板 + 鉚釘 + 金邊）+ 發光核心（方框 + 寶石）+ 腰帶 + 背脊樓梯冰晶
   const bb = ownBox(r.body);
   if (r.body && !bb.isEmpty()) {
     const w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, d = bb.max.z - bb.min.z;
@@ -97,29 +144,44 @@ export function dressBoss(f) {
     const s = Math.min(w, h, d);
     if (!quad) {
       const cy = bb.min.y + h * 0.62;
-      add(r.body, BOX, plateMat(), cx, cy, bb.max.z + 0.02, w * 0.5, h * 0.34, 0.08);
-      add(r.body, BOX, goldMat(), cx, cy + h * 0.18, bb.max.z + 0.05, w * 0.54, h * 0.04, 0.06);
-      f.core = add(r.body, OCTA, glow, cx, cy, bb.max.z + 0.1, s * 0.14, s * 0.2, s * 0.08);
+      const fz = bb.max.z;
+      add(r.body, BOX, plateMat(), cx, cy, fz + 0.03, w * 0.5, h * 0.34, 0.08);
+      add(r.body, BOX, plateLight(), cx, cy, fz + 0.06, w * 0.26, h * 0.22, 0.05);
+      add(r.body, BOX, goldMat(), cx, cy + h * 0.18, fz + 0.06, w * 0.54, h * 0.035, 0.07);
+      add(r.body, BOX, goldMat(), cx, cy - h * 0.18, fz + 0.06, w * 0.54, h * 0.035, 0.07);
+      for (const k of [-1, 1]) add(r.body, BOX, goldMat(), cx + k * w * 0.26, cy, fz + 0.06, w * 0.035, h * 0.38, 0.07);
+      rivets(r.body, plateLight(), cx - w * 0.2, cx + w * 0.2, cy + h * 0.13, fz + 0.08, 4, s * 0.045);
+      rivets(r.body, plateLight(), cx - w * 0.2, cx + w * 0.2, cy - h * 0.13, fz + 0.08, 4, s * 0.045);
+      f.core = add(r.body, GEM, glow, cx, cy, fz + 0.13, s * 0.13, s * 0.17, s * 0.07);
+      // 散熱／符文條（兩邊）
+      for (const k of [-1, 1]) for (let i = 0; i < 3; i++) add(r.body, BOX, glow, cx + k * w * 0.4, cy + h * (0.1 - i * 0.08), fz + 0.02, w * 0.1, h * 0.025, 0.03);
       if (!floaty) {
-        add(r.body, BOX, leatherMat(), cx, bb.min.y + h * 0.16, cz, w * 1.05, h * 0.1, d * 1.05);
-        add(r.body, BOX, goldMat(), cx, bb.min.y + h * 0.16, bb.max.z + 0.04, w * 0.16, h * 0.13, 0.06);
+        add(r.body, BOX, leatherMat(), cx, bb.min.y + h * 0.16, cz, w * 1.06, h * 0.11, d * 1.06);
+        add(r.body, BOX, goldMat(), cx, bb.min.y + h * 0.16, bb.max.z + 0.05, w * 0.18, h * 0.15, 0.07);
+        add(r.body, BOX, glow, cx, bb.min.y + h * 0.16, bb.max.z + 0.09, w * 0.07, h * 0.06, 0.03);
+        rivets(r.body, goldMat(), cx - w * 0.45, cx + w * 0.45, bb.min.y + h * 0.16, bb.max.z + 0.04, 8, s * 0.05);
       }
-      // 背脊冰晶（3 條）
+      // 背脊冰晶（樓梯）+ 背甲
+      add(r.body, BOX, plateMat(), cx, bb.min.y + h * 0.62, bb.min.z - 0.03, w * 0.7, h * 0.5, 0.08);
+      rivets(r.body, plateLight(), cx - w * 0.3, cx + w * 0.3, bb.min.y + h * 0.84, bb.min.z - 0.08, 4, s * 0.05);
       for (let i = 0; i < 3; i++) {
         const x = cx + (i - 1) * w * 0.26;
-        add(r.body, CONE4, crystalMat(def.glow || 0x18ffff), x, bb.min.y + h * (0.72 + (i === 1 ? 0.1 : 0)), bb.min.z + d * 0.1, s * 0.13, s * (i === 1 ? 0.75 : 0.5), s * 0.13, -0.75, 0, (i - 1) * -0.35);
+        add(r.body, SPIKE, crystalMat(def.glow || 0x18ffff), x, bb.min.y + h * (0.72 + (i === 1 ? 0.1 : 0)), bb.min.z + d * 0.06, s * 0.17, s * (i === 1 ? 0.8 : 0.55), s * 0.17, -0.75, 0, (i - 1) * -0.35);
       }
     } else {
-      // 四隻腳／蜘蛛：背甲 + 尖刺 + 發光頸圈
+      // 四隻腳／蜘蛛：一塊塊背甲（鉚釘）+ 樓梯尖刺 + 發光頸圈
       for (let i = 0; i < 3; i++) {
         const z = bb.min.z + d * (0.25 + i * 0.25);
-        add(r.body, BOX, plateMat(), cx, bb.max.y + 0.01, z, w * 0.7, s * 0.08, d * 0.2, 0.12);
-        add(r.body, CONE4, crystalMat(def.glow || 0x18ffff), cx, bb.max.y + s * 0.05, z, s * 0.1, s * 0.45, s * 0.1, -0.35);
+        add(r.body, BOX, plateMat(), cx, bb.max.y + 0.01, z, w * 0.72, s * 0.09, d * 0.21, 0.12);
+        add(r.body, BOX, goldMat(), cx, bb.max.y + 0.02, z + d * 0.1, w * 0.74, s * 0.04, s * 0.05, 0.12);
+        rivets(r.body, plateLight(), cx - w * 0.3, cx + w * 0.3, bb.max.y + s * 0.06, z, 4, s * 0.05);
+        add(r.body, SPIKE, crystalMat(def.glow || 0x18ffff), cx, bb.max.y + s * 0.05, z, s * 0.14, s * 0.5, s * 0.14, -0.35);
       }
       f.core = add(r.body, BOX, glow, cx, bb.min.y + h * 0.65, bb.max.z + 0.01, w * 0.9, h * 0.12, 0.05);
+      add(r.body, BOX, goldMat(), cx, bb.min.y + h * 0.65, bb.max.z + 0.005, w * 0.95, h * 0.2, 0.04);
     }
   }
-  // 手：肩甲（有尖刺 + 金邊）+ 發光符文
+  // 手：兩層肩甲（金邊 + 鉚釘 + 樓梯尖刺）+ 手臂護甲 + 發光符文
   for (const k of ['armL', 'armR']) {
     const arm = r[k];
     const ab = ownBox(arm);
@@ -130,16 +192,57 @@ export function dressBoss(f) {
     const s = Math.max(w, d);
     const top = ab.max.y;
     const ps = Math.min(s, h * 0.5); // 肩甲大細（唔好大過隻手）
-    add(arm, BOX, plateLight(), cx + sgn * w * 0.08, top - ps * 0.12, cz, w * 1.28, ps * 0.42, d * 1.28, 0, 0, sgn * -0.18);
-    add(arm, BOX, goldMat(), cx + sgn * w * 0.08, top - ps * 0.34, cz, w * 1.32, ps * 0.07, d * 1.32, 0, 0, sgn * -0.18);
-    add(arm, CONE4, plateMat(), cx + sgn * w * 0.3, top + ps * 0.05, cz, ps * 0.14, ps * 0.45, ps * 0.14, 0, 0, sgn * -0.45);
-    add(arm, CONE4, plateMat(), cx + sgn * w * 0.05, top + ps * 0.05, cz + d * 0.25, ps * 0.1, ps * 0.32, ps * 0.1, 0.3, 0, sgn * -0.25);
-    if (h > s * 1.6) add(arm, BOX, glow, cx + sgn * w * 0.51, ab.min.y + h * 0.45, cz, 0.03, h * 0.28, d * 0.22);
+    add(arm, BOX, plateLight(), cx + sgn * w * 0.08, top - ps * 0.1, cz, w * 1.3, ps * 0.4, d * 1.3, 0, 0, sgn * -0.18);
+    add(arm, BOX, plateMat(), cx + sgn * w * 0.1, top - ps * 0.34, cz, w * 1.2, ps * 0.16, d * 1.2, 0, 0, sgn * -0.18);
+    add(arm, BOX, goldMat(), cx + sgn * w * 0.1, top - ps * 0.43, cz, w * 1.24, ps * 0.05, d * 1.24, 0, 0, sgn * -0.18);
+    rivets(arm, goldMat(), cx - w * 0.4, cx + w * 0.5, top - ps * 0.1, cz + d * 0.66, 3, ps * 0.07);
+    add(arm, SPIKE, plateMat(), cx + sgn * w * 0.3, top + ps * 0.05, cz, ps * 0.18, ps * 0.48, ps * 0.18, 0, 0, sgn * -0.45);
+    add(arm, SPIKE, plateMat(), cx + sgn * w * 0.05, top + ps * 0.05, cz + d * 0.25, ps * 0.13, ps * 0.34, ps * 0.13, 0.3, 0, sgn * -0.25);
+    add(arm, SPIKE, plateMat(), cx + sgn * w * 0.05, top + ps * 0.05, cz - d * 0.25, ps * 0.13, ps * 0.3, ps * 0.13, -0.3, 0, sgn * -0.25);
+    if (h > s * 1.6) {
+      add(arm, BOX, glow, cx + sgn * w * 0.51, ab.min.y + h * 0.45, cz, 0.03, h * 0.28, d * 0.22);
+      add(arm, BOX, plateMat(), cx, ab.min.y + h * 0.3, cz, w * 1.14, h * 0.16, d * 1.14); // 護腕
+      add(arm, BOX, goldMat(), cx, ab.min.y + h * 0.38, cz, w * 1.16, h * 0.03, d * 1.16);
+    }
     // 手度嘅冰球（掟嘢前見到佢揸住）
     if (k === 'armR') {
       const ball = add(arm, BALL, iceBallMat(), cx, ab.min.y - 0.1, cz + d * 0.2, 1, 1, 1);
       ball.visible = false;
       f.handBall = ball;
+    }
+  }
+  // 腳：膝甲 + 金邊（有腳先加）
+  for (const leg of new Set([r.legL, r.legR, ...(r.legs || [])])) {
+    const lb = ownBox(leg);
+    if (!leg || lb.isEmpty() || quad) continue;
+    const w = lb.max.x - lb.min.x, d = lb.max.z - lb.min.z, h = lb.max.y - lb.min.y;
+    const cx = (lb.min.x + lb.max.x) / 2, cz = (lb.min.z + lb.max.z) / 2;
+    add(leg, BOX, plateMat(), cx, lb.min.y + h * 0.55, lb.max.z + 0.02, w * 0.8, h * 0.22, 0.08);
+    add(leg, BOX, goldMat(), cx, lb.min.y + h * 0.42, cz, w * 1.1, h * 0.05, d * 1.1);
+    add(leg, BOX, plateLight(), cx, lb.min.y + h * 0.55, lb.max.z + 0.06, w * 0.12, w * 0.12, 0.04);
+  }
+  // 加裝焊埋（每個關節同物料一個 mesh → 少 draw call；核心、冰球唔焊，要自己郁）
+  for (const node of new Set([r.head, r.body, r.armL, r.armR, r.legL, r.legR, ...(r.legs || [])])) {
+    if (!node) continue;
+    const buckets = new Map();
+    for (const c of node.children) {
+      if (!c.isMesh || !c.userData.dress || c === f.core || c === f.handBall) continue;
+      if (!buckets.has(c.material)) buckets.set(c.material, []);
+      buckets.get(c.material).push(c);
+    }
+    for (const [m, list] of buckets) {
+      if (list.length < 2) continue;
+      const geos = list.map((c) => {
+        c.updateMatrix();
+        const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+        for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n);
+        return g.applyMatrix4(c.matrix);
+      });
+      for (const c of list) node.remove(c);
+      const merged = new THREE.Mesh(mergeGeometries(geos), m);
+      merged.castShadow = false;
+      merged.userData.dress = true;
+      node.add(merged);
     }
   }
   // 重新記晒所有 mesh（打中閃白要包埋新嘢）

@@ -15,6 +15,10 @@ import {
   PI, BOX, CONE4, OCTA, ICO, ICO0, CYL, CYL6, DODE, sm, gm, ownGlow, setGlow, ICEM,
   P, bx, pv, rod, crack, keep, mergeStatic, beats, roarCurve, clamp01, ease,
 } from './wildKit.js';
+// 🧱 v3（2026-12-12）：方塊 + 像素紋理 + 多啲細節（似 Mega Digger）
+import {
+  blockify, skin, vox, voxZ, voxCrack, tmat, withExtra, addSmoke, rivetRow, plateMat, metalTex, grainTex, snowTex, iceTex, stoneTex, knitTex, robeTex, furEdgeTex, hazardTex2,
+} from './wildBlocky.js';
 
 const STRIKES = new Set(['swipe', 'slam', 'charge', 'volley', 'rain', 'beam', 'rings', 'summon']);
 // 每格計一次：預備 w、出手 s、吼 roar、企唔穩 / 輸咗
@@ -105,6 +109,17 @@ function buildKrampusBoss() {
     const a = (k / 5) * PI * 2;
     bx(rune, 0.08, 0.04, 1.4, haloM, Math.cos(a) * 1.25, 0, Math.sin(a) * 1.25, 0, -a, 0);
   }
+  // 🧱 v3：Krampus 個樣（小朋友設計）唔變，淨係加像素紋理（布、毛邊、刮花鐵／金）+ 加裝變方塊
+  const RED_SET = new Set([0xc62828, 0x8e1616, 0x3a0808, 0x2e9e3e]);
+  const FLUFF = new Set([0xf5f5f5, 0x6d4c2f, 0xe8e0d0, 0x3e2f25, 0x8d6e4a]);
+  skin(g, (m) => {
+    const c = m.color.getHex();
+    if (RED_SET.has(c)) return robeTex();
+    if (FLUFF.has(c)) return furEdgeTex();
+    if (m.metalness >= 0.5) return metalTex();
+    return grainTex();
+  });
+  blockify(g);
   mergeStatic(inner);
   mergeStatic(rune);
   r.flail.rotation.order = 'YXZ';
@@ -243,63 +258,93 @@ function buildKrampusBoss() {
 //    冰柱鼻、冰刺皇冠、樹枝手 + 冰拳套 + 手上搓雪球、破頸巾、圍住轉嘅冰碎。嬲咗：裂紋由藍變橙紅、皇冠變長
 // =====================================================================================
 function buildSnowmanBoss() {
+  // v3（2026-12-12）：全部方塊（似 Minecraft 雪球）+ 雪／冰／織紋紋理；關節同 v2 一樣
   const g = new THREE.Group();
-  const snow = sm(0xf4f8ff, { roughness: 0.85, flatShading: true });
-  const snowB = sm(0xd6e6f7, { roughness: 0.85, flatShading: true });
-  const snowC = sm(0xbcd2ea, { roughness: 0.9, flatShading: true });
-  const ice = ICEM();
-  const coal = sm(0x1a1a22, { roughness: 0.6 });
-  const wood = sm(0x5d4037, { roughness: 1 });
-  const scarfM = sm(0xb71c1c, { roughness: 0.9 });
-  const scarf2 = sm(0x1b5e20, { roughness: 0.9 });
+  const snow = tmat(0xf4f8ff, snowTex(), { roughness: 0.85 });
+  const snowB = tmat(0xdbe8f7, snowTex(), { roughness: 0.85 });
+  const snowC = tmat(0xc2d6ee, snowTex(), { roughness: 0.9 });
+  const ice = tmat(0xbfe9ff, iceTex(), { roughness: 0.1, metalness: 0.1, emissive: 0x2a8fd0, emissiveIntensity: 0.35 });
+  const iceD = tmat(0x7fc4ec, iceTex(), { roughness: 0.15, metalness: 0.15, emissive: 0x16609a, emissiveIntensity: 0.35 });
+  const coal = tmat(0x22222c, grainTex(), { roughness: 0.6 });
+  const wood = tmat(0x6d4c3b, furEdgeTex(), { roughness: 1 });
+  const woodD = tmat(0x4a3226, furEdgeTex(), { roughness: 1 });
+  const scarfM = tmat(0xc62828, knitTex(), { roughness: 0.9 });
+  const scarf2 = tmat(0x2e7d32, knitTex(), { roughness: 0.9 });
+  const steel = tmat(0x8a99a8, metalTex(), { roughness: 0.4, metalness: 0.5 });
   const crackM = ownGlow(0x40c4ff, 2.4);
   const eyeM = ownGlow(0xff1744, 2.8);
   const mouthM = ownGlow(0xff5722, 2.2);
+  const EYE = new THREE.BoxGeometry(2, 2, 1.6);
   const R = { scarf: [], shards: [] };
   const C0 = 2.9; // 滾雪球嗰陣轉嘅中心
   const roll = pv(g, 0, C0, 0);
   R.roll = roll;
   const base = pv(roll, 0, 1.9 - C0, 0);
-  // 表面位（貼住雪球加裂紋）
-  const on = (rx, ry, rz) => (x, y, f = 1) => [x, y, rz * 0.97 * f * Math.sqrt(Math.max(0.05, 1 - (x / rx) ** 2 - (y / ry) ** 2))];
-  P(base, ICO, snow, 0, 0, 0, 2.0, 1.75, 2.0);
-  for (let k = 0; k < 7; k++) {
-    const a = k * 0.9 + 0.3;
-    P(base, ICO0, k % 2 ? snowB : snowC, Math.cos(a) * 1.75, -0.4 + (k % 3) * 0.45, Math.sin(a) * 1.75, 0.45 + (k % 3) * 0.1, 0.35, 0.45);
+  // ---- 底雪球（方塊波：中間 + 十字凸出）----
+  vox(base, 4.0, 3.5, 4.0, snow);
+  // 雪塊（黐住表面，深淺唔同）
+  for (const [x, y, z, w, h, d, m] of [
+    [-1.75, 0.6, 1.2, 0.5, 0.6, 0.6, snowB], [1.7, -0.3, 1.3, 0.5, 0.5, 0.5, snowC], [1.2, 1.2, -1.5, 0.6, 0.4, 0.5, snowB],
+    [-1.3, -0.8, -1.6, 0.6, 0.5, 0.5, snowC], [0.6, 1.55, 1.0, 0.6, 0.3, 0.6, snowB], [-0.7, -1.1, 1.85, 0.7, 0.4, 0.3, snowC],
+    [1.95, 0.6, -0.5, 0.3, 0.6, 0.7, snowB], [-1.95, -0.4, -0.3, 0.3, 0.7, 0.8, snowC],
+  ]) bx(base, w, h, d, m, x, y, z);
+  // 發光冰裂紋（貼住方塊波正面，跟住樓梯）
+  const sc = (pts, w) => voxCrack(base, pts, 2.0, 1.75, 2.0, 0, w, crackM, crack);
+  sc([[-1.1, 1.0], [-0.6, 0.4], [-0.85, -0.1], [-0.4, -0.6], [-0.55, -1.1]], 0.09);
+  sc([[-0.6, 0.4], [-0.1, 0.15]], 0.06);
+  sc([[1.05, 0.95], [0.6, 0.4], [1.0, -0.15], [0.6, -0.7]], 0.08);
+  // 底部冰圈（一嚿嚿冰磚）+ 冰刺
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * PI * 2;
+    bx(base, 0.9, 0.5, 0.6, k % 2 ? ice : iceD, Math.cos(a) * 1.75, -1.55, Math.sin(a) * 1.75, 0, -a, 0);
   }
-  const sb = on(2.0, 1.75, 2.0);
-  crack(base, [sb(-1.1, 0.7), sb(-0.6, 0.25), sb(-0.85, -0.2), sb(-0.35, -0.7), sb(-0.5, -1.1)], 0.09, crackM);
-  crack(base, [sb(-0.6, 0.25), sb(-0.1, 0.1)], 0.06, crackM);
-  crack(base, [sb(0.9, 0.8), sb(0.55, 0.3), sb(0.95, -0.15), sb(0.6, -0.6)], 0.08, crackM);
-  for (let k = 0; k < 10; k++) { // 底部冰刺
-    const a = (k / 10) * PI * 2;
-    P(base, CONE4, ice, Math.cos(a) * 1.8, -0.55, Math.sin(a) * 1.8, 0.26, 1.0 + (k % 2) * 0.4, 0.26, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * PI * 2 + 0.3;
+    P(base, CONE4, ice, Math.cos(a) * 1.85, -0.6 + (k % 3) * 0.3, Math.sin(a) * 1.85, 0.3, 1.0 + (k % 2) * 0.5, 0.3, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
   }
-  // 中間雪球 + 冰胸甲
+  // 煤炭鈕（底雪球都有）
+  for (let k = 0; k < 2; k++) {
+    const z = voxZ(0, (0.55 - k * 0.75) / 1.75) * 2.0;
+    bx(base, 0.36, 0.36, 0.12, coal, 0, 0.55 - k * 0.75, z + 0.04);
+    bx(base, 0.14, 0.14, 0.04, eyeM, 0, 0.55 - k * 0.75, z + 0.11);
+  }
+  // ---- 中間雪球 + 冰胸甲 ----
   const body = pv(base, 0, 2.2, 0);
   R.body = body;
-  P(body, ICO, snow, 0, 0.3, 0, 1.55, 1.4, 1.5);
-  P(body, ICO0, snowB, 0.75, 0.9, 0.65, 0.4);
-  P(body, ICO0, snowC, -0.8, -0.2, 0.7, 0.35);
-  bx(body, 1.3, 1.25, 0.32, ice, 0, 0.45, 1.22, -0.18);
-  for (const s of [-1, 1]) bx(body, 0.5, 0.95, 0.26, ice, s * 0.75, 0.35, 1.02, -0.15, s * 0.5);
-  bx(body, 1.38, 0.1, 0.36, crackM, 0, 1.05, 1.27, -0.18);
-  for (let k = 0; k < 3; k++) P(body, OCTA, eyeM, 0, 0.85 - k * 0.38, 1.42, 0.15, 0.15, 0.1); // 發光煤炭鈕
-  const sbd = on(1.55, 1.4, 1.5);
-  crack(body, [[-1.2, 0.9, 0.85], [-0.95, 0.4, 1.1], [-1.25, -0.1, 0.75]], 0.07, crackM);
-  void sbd;
-  // 冰膊甲（三層）+ 尖
+  vox(body, 3.1, 2.8, 3.0, snow, 0, 0.3, 0);
+  bx(body, 0.6, 0.5, 0.5, snowB, 0.95, 0.95, 1.05);
+  bx(body, 0.55, 0.45, 0.45, snowC, -1.1, -0.3, 0.95);
+  bx(body, 0.5, 0.4, 0.5, snowB, -0.4, 1.4, -1.2);
+  // 胸甲：冰板 + 鐵框 + 鉚釘 + 發光邊 + 三粒發光煤炭鈕
+  bx(body, 1.5, 1.4, 0.3, ice, 0, 0.4, 1.62);
+  bx(body, 1.62, 0.12, 0.36, steel, 0, 1.12, 1.62);
+  bx(body, 1.62, 0.12, 0.36, steel, 0, -0.32, 1.62);
   for (const s of [-1, 1]) {
-    P(body, ICO0, ice, s * 1.3, 1.25, 0, 0.62, 0.5, 0.66);
-    bx(body, 0.8, 0.14, 0.9, ice, s * 1.35, 1.05, 0, 0, 0, s * 0.4);
-    bx(body, 0.82, 0.05, 0.92, crackM, s * 1.33, 1.13, 0, 0, 0, s * 0.4);
-    for (let k = 0; k < 3; k++) P(body, CONE4, ice, s * (1.35 + k * 0.12), 1.75 + k * 0.05, -0.3 + k * 0.3, 0.14, 0.8, 0.14, 0, 0, -s * 0.5);
+    bx(body, 0.12, 1.5, 0.36, steel, s * 0.8, 0.4, 1.62);
+    bx(body, 0.6, 1.1, 0.26, iceD, s * 1.0, 0.35, 1.38, 0, s * 0.5, 0);
   }
-  // 頸巾（一圈 + 兩條會飄嘅尾）
-  bx(body, 2.3, 0.42, 2.2, scarfM, 0, 1.45, 0);
-  for (let k = 0; k < 6; k++) bx(body, 0.38, 0.44, 0.04, k % 2 ? scarf2 : scarfM, -0.95 + k * 0.38, 1.45, 1.11);
+  rivetRow(body, coal, -0.7, 0.7, 1.12, 1.82, 5, 0.08);
+  rivetRow(body, coal, -0.7, 0.7, -0.32, 1.82, 5, 0.08);
+  bx(body, 1.3, 0.06, 0.05, crackM, 0, 0.95, 1.79);
+  for (let k = 0; k < 3; k++) {
+    bx(body, 0.3, 0.3, 0.1, coal, 0, 0.78 - k * 0.38, 1.8);
+    bx(body, 0.13, 0.13, 0.05, eyeM, 0, 0.78 - k * 0.38, 1.86);
+  }
+  voxCrack(body, [[-1.2, 0.5], [-0.95, 0.05], [-1.25, -0.45]], 1.55, 1.4, 1.5, 0.3, 0.07, crackM, crack);
+  // 冰膊甲（三層方塊）+ 樓梯冰刺
+  for (const s of [-1, 1]) {
+    bx(body, 1.0, 0.5, 1.2, ice, s * 1.3, 1.3, 0);
+    bx(body, 0.85, 0.16, 1.0, steel, s * 1.32, 1.62, 0);
+    bx(body, 1.05, 0.14, 1.25, iceD, s * 1.36, 1.02, 0, 0, 0, s * 0.35);
+    bx(body, 1.07, 0.05, 1.27, crackM, s * 1.34, 1.1, 0, 0, 0, s * 0.35);
+    for (let k = 0; k < 3; k++) P(body, CONE4, ice, s * (1.35 + k * 0.12), 1.95 + k * 0.05, -0.35 + k * 0.35, 0.2, 0.8, 0.2, 0, 0, -s * 0.5);
+    bx(body, 0.5, 0.2, 0.5, snowB, s * 1.2, 1.75, 0.35); // 膊頭積雪
+  }
+  // 頸巾（織紋，一圈 + 一格格紅綠 + 兩條會飄嘅尾）
+  bx(body, 2.4, 0.46, 2.3, scarfM, 0, 1.6, 0);
+  for (let k = 0; k < 6; k++) bx(body, 0.4, 0.48, 0.06, k % 2 ? scarf2 : scarfM, -1.0 + k * 0.4, 1.6, 1.16);
   for (const [sx, n] of [[0.55, 5], [-0.2, 4]]) {
-    let seg = pv(body, sx, 1.35, 1.0);
+    let seg = pv(body, sx, 1.5, 1.15);
     for (let i = 0; i < n; i++) {
       const sp = pv(seg, 0, i ? -0.36 : 0, 0);
       bx(sp, 0.42, 0.36, 0.1, i % 2 ? scarf2 : scarfM, 0, -0.18, 0);
@@ -308,31 +353,34 @@ function buildSnowmanBoss() {
       seg = sp;
     }
   }
-  // 頭
+  // ---- 頭 ----
   const head = pv(body, 0, 2.3, 0);
   R.head = head;
-  P(head, ICO, snow, 0, 0.3, 0, 1.15, 1.05, 1.1);
-  P(head, ICO0, snowB, -0.6, 0.8, 0.5, 0.3);
-  // 眼窩 + 紅煤炭眼
+  vox(head, 2.3, 2.1, 2.2, snow, 0, 0.3, 0);
+  bx(head, 0.5, 0.4, 0.4, snowB, -0.75, 0.95, 0.55);
+  bx(head, 0.4, 0.3, 0.4, snowC, 0.85, -0.2, 0.7);
+  // 眼窩（煤炭）+ 紅眼（會變大）+ 嬲眉（會郁）
   for (const s of [-1, 1]) {
-    bx(head, 0.42, 0.3, 0.12, coal, s * 0.37, 0.47, 0.98, 0, 0, s * 0.2);
-    R[s < 0 ? 'eyeL' : 'eyeR'] = P(head, OCTA, eyeM, s * 0.36, 0.47, 1.05, 0.17, 0.13, 0.08);
-    // 嬲眉（會郁）
-    const bp = pv(head, s * 0.37, 0.74, 1.02);
-    bx(bp, 0.55, 0.15, 0.14, coal, 0, 0, 0);
-    bx(bp, 0.2, 0.12, 0.12, coal, s * 0.3, -0.04, -0.02, 0, 0, s * 0.4);
+    bx(head, 0.46, 0.34, 0.12, coal, s * 0.37, 0.47, 1.12, 0, 0, s * 0.2);
+    R[s < 0 ? 'eyeL' : 'eyeR'] = P(head, EYE, eyeM, s * 0.36, 0.47, 1.2, 0.17, 0.13, 0.08);
+    bx(head, 0.08, 0.08, 0.04, mouthM, s * 0.3, 0.5, 1.27); // 眼入面嘅亮點
+    const bp = pv(head, s * 0.37, 0.74, 1.1);
+    bx(bp, 0.58, 0.16, 0.16, coal, 0, 0, 0);
+    bx(bp, 0.22, 0.13, 0.14, coal, s * 0.32, -0.05, -0.02, 0, 0, s * 0.4);
     R[s < 0 ? 'browL' : 'browR'] = bp;
   }
-  // 口：上排煤炭牙 + 入面發光；下巴（會開）+ 冰柱鬚
-  bx(head, 0.95, 0.3, 0.08, mouthM, 0, -0.02, 0.98);
-  for (let k = 0; k < 6; k++) P(head, CONE4, coal, -0.38 + k * 0.152, 0.06, 1.04, 0.07, 0.18, 0.05, PI, 0, 0);
+  // 口：發光 + 上排煤炭方牙；下巴（會開）+ 冰柱鬚
+  bx(head, 0.95, 0.3, 0.08, mouthM, 0, -0.02, 1.0);
+  for (let k = 0; k < 6; k++) bx(head, 0.1, 0.16, 0.08, coal, -0.38 + k * 0.152, 0.06, 1.04);
   const jaw = pv(head, 0, -0.08, 0.55);
   R.jaw = jaw;
-  bx(jaw, 1.05, 0.32, 0.62, snowB, 0, -0.18, 0.22);
-  for (let k = 0; k < 5; k++) P(jaw, CONE4, coal, -0.32 + k * 0.16, 0.02, 0.5, 0.06, 0.16, 0.05);
-  for (let k = 0; k < 4; k++) P(jaw, CONE4, ice, -0.3 + k * 0.2, -0.5 - (k % 2) * 0.12, 0.4, 0.07, 0.4 + (k % 2) * 0.2, 0.07, PI);
-  // 冰柱鼻
-  P(head, CONE4, ice, 0, 0.3, 1.32, 0.13, 0.75, 0.13, PI / 2);
+  bx(jaw, 1.1, 0.34, 0.72, snowB, 0, -0.18, 0.28);
+  bx(jaw, 1.12, 0.08, 0.74, snowC, 0, -0.34, 0.28);
+  for (let k = 0; k < 5; k++) bx(jaw, 0.1, 0.16, 0.08, coal, -0.32 + k * 0.16, 0.04, 0.6);
+  for (let k = 0; k < 4; k++) P(jaw, CONE4, ice, -0.3 + k * 0.2, -0.55 - (k % 2) * 0.12, 0.45, 0.12, 0.4 + (k % 2) * 0.2, 0.12, PI);
+  // 冰柱鼻（樓梯尖）
+  P(head, CONE4, ice, 0, 0.3, 1.5, 0.2, 0.75, 0.2, PI / 2);
+  bx(head, 0.24, 0.24, 0.1, iceD, 0, 0.3, 1.14);
   // 冰刺皇冠（會變長）
   const crown = pv(head, 0, 1.22, 0);
   R.crown = crown;
@@ -341,34 +389,40 @@ function buildSnowmanBoss() {
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * PI * 2 + PI / 2;
     const h = k === 0 ? 1.5 : k % 2 ? 0.8 : 1.2;
-    P(spikes, CONE4, ice, Math.cos(a) * 0.62, h / 2, Math.sin(a) * 0.62, 0.17, h, 0.17, Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2);
+    P(spikes, CONE4, k === 0 ? iceD : ice, Math.cos(a) * 0.62, h / 2, Math.sin(a) * 0.62, 0.26, h, 0.26, Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2);
   }
-  P(crown, CYL6, ice, 0, 0, 0, 0.75, 0.25, 0.75);
-  P(crown, CYL6, crackM, 0, -0.1, 0, 0.77, 0.06, 0.77);
-  P(crown, OCTA, crackM, 0, 0.35, 0.72, 0.18, 0.24, 0.1);
-  // 手：樹枝 + 細枝 + 冰拳套（有尖）；右手搓雪球
+  P(crown, CYL6, steel, 0, 0, 0, 0.78, 0.26, 0.78);
+  P(crown, CYL6, crackM, 0, -0.1, 0, 0.8, 0.06, 0.8);
+  P(crown, OCTA, crackM, 0, 0.35, 0.78, 0.18, 0.24, 0.1);
+  rivetRow(crown, coal, -0.4, 0.4, 0.02, 0.8, 4, 0.07);
+  // ---- 手：方塊樹枝（樹皮紋）+ 細枝 + 冰拳套（鐵箍 + 尖）----
   for (const s of [-1, 1]) {
     const a = pv(body, s * 1.55, 1.0, 0);
-    bx(a, 0.4, 1.2, 0.4, wood, 0, -0.5, 0, 0, 0, s * 0.1);
-    rod(a, [0, -0.6, 0], [s * 0.35, -1.3, 0.2], 0.22, wood);
-    rod(a, [0, -0.4, 0], [s * 0.45, -0.1, -0.25], 0.1, wood);
-    rod(a, [s * 0.2, -0.95, 0.1], [s * 0.6, -0.85, 0.35], 0.08, wood);
-    P(a, ICO0, ice, s * 0.1, -1.8, 0.1, 0.78, 0.72, 0.78);
-    bx(a, 0.9, 0.12, 0.9, crackM, s * 0.1, -1.45, 0.1);
-    for (let k = 0; k < 3; k++) P(a, CONE4, ice, s * 0.1 - 0.35 + k * 0.35, -2.3, 0.5, 0.13, 0.65, 0.13, 2.6);
-    P(a, CONE4, ice, s * 0.75, -1.8, 0.1, 0.14, 0.6, 0.14, 0, 0, -s * PI / 2);
+    bx(a, 0.42, 1.2, 0.42, wood, 0, -0.5, 0, 0, 0, s * 0.1);
+    bx(a, 0.46, 0.14, 0.46, woodD, 0, -0.3, 0, 0, 0, s * 0.1);
+    rod(a, [0, -0.6, 0], [s * 0.35, -1.3, 0.2], 0.26, wood);
+    rod(a, [0, -0.4, 0], [s * 0.45, -0.1, -0.25], 0.12, woodD);
+    rod(a, [s * 0.45, -0.1, -0.25], [s * 0.65, 0.15, -0.3], 0.08, woodD);
+    rod(a, [s * 0.2, -0.95, 0.1], [s * 0.6, -0.85, 0.35], 0.1, woodD);
+    bx(a, 0.3, 0.12, 0.3, snowB, s * 0.05, 0.12, 0); // 枝上積雪
+    vox(a, 1.55, 1.45, 1.55, ice, s * 0.1, -1.8, 0.1);
+    bx(a, 1.0, 0.16, 1.0, steel, s * 0.1, -1.4, 0.1);
+    bx(a, 1.02, 0.06, 1.02, crackM, s * 0.1, -1.5, 0.1);
+    for (let k = 0; k < 3; k++) P(a, CONE4, iceD, s * 0.1 - 0.35 + k * 0.35, -2.35, 0.55, 0.2, 0.65, 0.2, 2.6);
+    P(a, CONE4, ice, s * 0.85, -1.8, 0.1, 0.22, 0.6, 0.22, 0, 0, -s * PI / 2);
     R[s < 0 ? 'armL' : 'armR'] = a;
   }
   const ball = pv(R.armR, 0.1, -2.6, 0.4);
   R.ball = ball;
-  keep(P(ball, ICO, snow, 0, 0, 0, 0.9));
-  // 圍住佢轉嘅冰碎
+  keep(vox(ball, 1.8, 1.8, 1.8, snow));
+  // 圍住佢轉嘅冰碎（樓梯寶石）
   const orbit = pv(g, 0, 4.5, 0);
   R.orbit = orbit;
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * PI * 2;
     R.shards.push(keep(P(orbit, OCTA, k % 3 ? ice : crackM, Math.cos(a) * 3.3, Math.sin(k) * 0.6, Math.sin(a) * 3.3, 0.25, 0.5, 0.25)));
   }
+  blockify(g);
   mergeStatic(g);
   let spin = 0, wobble = 0;
   return {
@@ -543,10 +597,10 @@ function buildToxinMech() {
   const fur = sm(0xf2f6fa, { roughness: 1 });
   const fur2 = sm(0xd5dee8, { roughness: 1 });
   const fur3 = sm(0xb8c4d2, { roughness: 1 });
-  const steel = sm(0x56636e, { roughness: 0.4, metalness: 0.6 });
-  const dark = sm(0x232a30, { roughness: 0.5, metalness: 0.5 });
+  const steel = sm(0x6a7884, { roughness: 0.4, metalness: 0.6 });
+  const dark = sm(0x2e3840, { roughness: 0.5, metalness: 0.5 });
   const rivet = sm(0x9aa7b2, { roughness: 0.3, metalness: 0.8 });
-  const haz = sm(0xffc107, { roughness: 0.5 });
+  const haz = tmat(0xffffff, hazardTex2(), { roughness: 0.5 }); // ⚠️ 黑黃斜紋
   const tox = ownGlow(0x76ff03, 2.4);
   const toxDim = ownGlow(0x76ff03, 1.2);
   const beacon = ownGlow(0x76ff03, 3);
@@ -590,7 +644,16 @@ function buildToxinMech() {
   pilot.g.scale.setScalar(1.05);
   body.add(pilot.g);
   R.pilot = pilot;
-  const dome = keep(P(body, new THREE.SphereGeometry(1, 14, 10, 0, PI * 2, 0, PI / 2), glass, 0, 1.0, 1.2, 0.95, 1.25, 0.6, PI / 2));
+  // 方塊玻璃罩（鐵框 + 鉚釘）
+  const dome = keep(bx(body, 1.8, 1.25, 0.9, glass, 0, 1.55, 1.68));
+  for (const s of [-1, 1]) bx(body, 0.12, 1.35, 1.0, steel, s * 0.94, 1.55, 1.66);
+  bx(body, 2.0, 0.12, 1.0, steel, 0, 2.22, 1.66);
+  bx(body, 0.08, 1.3, 0.08, dark, 0, 1.55, 2.12);
+  bx(body, 1.8, 0.08, 0.08, dark, 0, 1.55, 2.12);
+  rivetRow(body, rivet, -0.85, 0.85, 2.22, 2.17, 6, 0.08);
+  // 編號牌 + 警告牌
+  bx(body, 1.0, 0.25, 0.05, plateMat('TX-02', '#1d1d1d', '#76ff03'), 0, 0.55, 1.26);
+  bx(body, 0.6, 0.18, 0.05, plateMat('TOXIC', '#ffc400', '#1b1b1b'), 1.1, 2.0, 1.22);
   bx(body, 2.0, 0.16, 0.5, tox, 0, 0.95, 1.25);
   // 背：兩大罐毒（發光 + 泡泡）+ 喉管 + 煙囪
   for (const s of [-1, 1]) {
@@ -653,6 +716,15 @@ function buildToxinMech() {
     R[s < 0 ? 'podL' : 'podR'] = pod;
   }
   const muzzle = pv(R.podR, 0, 0.3, 0.7);
+  // 🧱 v3 細節：身側散熱格、背脊鐵板、腳甲鉚釘、喉管箍；煙囪出方塊綠煙
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) bx(body, 0.08, 0.08, 1.3, dark, s * 1.8, 2.3 + k * 0.14, 0);
+    bx(body, 0.3, 0.9, 0.06, haz, s * 1.2, 0.95, 1.12);
+  }
+  for (let k = 0; k < 4; k++) bx(body, 2.4 - k * 0.2, 0.12, 0.1, steel, 0, 1.0 + k * 0.5, -1.12);
+  const smoke = addSmoke(body, [[-0.5, 5.0, -1.2], [0.5, 5.0, -1.2]], { n: 6, color: 0x9ccc65, size: 0.3 });
+  skin(g, (m) => (m === fur || m === fur2 || m === fur3 ? furEdgeTex() : m.metalness >= 0.4 ? metalTex() : grainTex()));
+  blockify(g);
   mergeStatic(g, new Set([dome, R.visor]));
   const body0 = body.position.y;
   let walk = 0;
@@ -780,6 +852,7 @@ function buildToxinMech() {
       R.pilot.armL.rotation.x = p.rage ? -1.3 + Math.sin(t * 14) * 0.6 : -0.6 + Math.sin(t * 3) * 0.15;
       R.pilot.g.rotation.y = Math.sin(t * 0.7) * 0.3;
       R.pilot.head.rotation.x = -0.15 + Math.abs(Math.sin(t * (p.rage ? 12 : 5))) * 0.18;
+      smoke.update(dt, 0.3 + m * 0.5 + p.rage * 0.4, p.rage); // 🧱 煙囪煙
       // 顏色：綠 → 橙紅警報；天線燈閃
       const gk = 2.2 + p.warn * 1.5 + Math.sin(t * 4) * 0.2 + (p.die >= 0 ? D.burst * 2 : 0);
       setGlow(tox, 0x76ff03, 0xff6d00, p.rage, gk);
@@ -892,6 +965,26 @@ function buildTitanBoss() {
   P(rock, DODE, granD, 0, 0, 0, 1.15);
   P(rock, OCTA, vein, 0.5, 0.4, 0.6, 0.15, 0.35, 0.15);
   P(rock, CONE4, snow, 0, 0.85, 0, 0.6, 0.4, 0.6);
+  // 🧱 v3 細節：背脊雪山上嘅方塊松樹、金腰帶鉚釘、心口發光符文、石縫青苔、膝頭冰柱
+  const pine = sm(0x2e5d34, { roughness: 1 });
+  const pine2 = sm(0x3f7a42, { roughness: 1 });
+  const trunk = sm(0x5d4037, { roughness: 1 });
+  const tree = (p, x, y, z, k) => {
+    bx(p, 0.14 * k, 0.4 * k, 0.14 * k, trunk, x, y + 0.2 * k, z);
+    for (let i = 0; i < 3; i++) bx(p, (0.8 - i * 0.22) * k, 0.3 * k, (0.8 - i * 0.22) * k, i % 2 ? pine2 : pine, x, y + (0.5 + i * 0.28) * k, z);
+    bx(p, 0.3 * k, 0.12 * k, 0.3 * k, snow, x, y + 1.36 * k, z);
+  };
+  for (const [x, y, z, k] of [[-1.45, 3.55, -0.95, 0.9], [-0.55, 4.1, -1.6, 0.7], [1.55, 3.6, -0.9, 0.8], [0.6, 4.5, -1.9, 0.6], [-1.85, 3.0, 0.5, 0.55]]) tree(body, x, y, z, k);
+  rivetRow(body, granD, -1.8, 1.8, 0.6, 1.42, 9, 0.12);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) bx(body, 0.18, 0.06, 0.04, vein, s * (0.6 + k * 0.25), 2.75 - k * 0.22, 1.5 + k * 0.01);
+    bx(body, 0.06, 0.4, 0.04, vein, s * 1.35, 2.55, 1.5);
+    bx(body, 0.5, 0.18, 0.4, moss, s * 1.7, 0.95, 1.2);
+    bx(body, 0.4, 0.2, 0.3, snow, s * 0.9, 3.42, 1.1);
+  }
+  for (const k of [R.kneeL, R.kneeR]) for (let i = 0; i < 3; i++) P(k, CONE4, snow, -0.4 + i * 0.4, -0.42, 0.88, 0.14, 0.4 + (i % 2) * 0.2, 0.14, PI);
+  skin(g, (m) => (m === gold ? metalTex() : m === snow ? snowTex() : m === moss || m === pine || m === pine2 || m === trunk ? furEdgeTex() : stoneTex()));
+  blockify(g);
   mergeStatic(g);
   const body0 = body.position.y;
   let walk = 0;
@@ -1122,6 +1215,27 @@ function buildAuroraKing() {
     const mm = k % 3 === 0 ? auB : k % 3 === 1 ? auA : cyan;
     R.ribbons.push(keep(k % 2 ? bx(rib, 0.55, 0.1, 0.06, mm, Math.cos(a) * 3, Math.sin(a * 2) * 0.4, Math.sin(a) * 3, 0, -a, 0) : P(rib, OCTA, ice, Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2, 0.18, 0.4, 0.18)));
   }
+  // 🧱 v3 細節：長袍銀邊 + 寶石、心口雪花徽章、腰帶、膊甲鉚釘、冰柱下擺
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * PI * 2;
+    bx(robe, 0.7, 0.14, 0.12, silver, Math.cos(a) * 1.2, 2.25, Math.sin(a) * 1.05, 0, -a + PI / 2, 0);
+    bx(robe, 0.14, 0.14, 0.06, k % 2 ? auA : auB, Math.cos(a) * 1.22, 2.25, Math.sin(a) * 1.08, 0, -a + PI / 2, 0);
+  }
+  bx(body, 0.5, 0.08, 0.05, cyan, 0, 1.2, 0.97);
+  bx(body, 0.08, 0.5, 0.05, cyan, 0, 1.2, 0.97);
+  for (const s of [-1, 1]) {
+    bx(body, 0.22, 0.06, 0.05, auA, s * 0.2, 1.38, 0.96, 0, 0, s * 0.8);
+    bx(body, 0.22, 0.06, 0.05, auA, s * 0.2, 1.02, 0.96, 0, 0, -s * 0.8);
+    rivetRow(body, silver, s * 1.0, s * 1.5, 1.92, 0.64, 3, 0.07);
+    for (let k = 0; k < 3; k++) bx(body, 0.06, 0.06, 0.04, silver, s * (0.62 + k * 0.08), 0.5 - k * 0.35, 0.69);
+  }
+  bx(body, 2.15, 0.12, 1.45, deep, 0, 0.12, 0);
+  bx(body, 0.3, 0.3, 0.08, silver, 0, -0.1, 0.72);
+  bx(body, 0.16, 0.16, 0.06, auB, 0, -0.1, 0.77);
+  for (let k = 0; k < 6; k++) bx(head, 0.1, 0.1, 0.05, k % 2 ? auA : silver, -0.5 + k * 0.2, 0.85, 0.62);
+  R.capeM.forEach((m) => { m.map = robeTex(); });
+  skin(g, (m) => (m === silver ? metalTex() : m === deep ? robeTex() : iceTex()), new Set(R.capeM));
+  blockify(g);
   mergeStatic(g);
   let spin = 0;
   return {
