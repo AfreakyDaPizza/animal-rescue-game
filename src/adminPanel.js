@@ -22,7 +22,7 @@ import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
 import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, GODFALL_ANIMALS, STARFALL_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
 import { RARITIES, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
-import { BIOMES } from './data/biomeList.js';
+import { BIOMES, CELESTIAL_OPEN_DATE, isCelestialDateOpen } from './data/biomeList.js';
 import { EVENTS } from './events.js';
 import { petPic } from './animalPics.js';
 import { GEARS, gearInfo, gearCount, addGear, takeGear, isShardGear, syncShardCount } from './data/gears.js';
@@ -546,8 +546,8 @@ function progressHtml() {
   s.gymPresent ? '' : 'The Gym is where the Lab is. Going there now skips the Mutated Scientist Poacher fight, and the Lab will be gone.')}
     ${section('⚡ Upgrades', btns(confirmButton('max', '⚡ MAX all upgrades (treadmill, table, machines, plot)')), 'The game reloads after MAX so everything looks right.')}
     ${section('📖 Index', `<p class="ap-status">Your Index has <b>${found} / ${total}</b> species.</p>${btns(confirmButton('index', '📖 Fill in the whole Index'))}`, 'This marks every animal as found (no rescue rewards).')}
-    ${section('⚔️🌠 Godfall + Starfall', `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">🌗</span><b>Hub west gate (2 new biomes)</b><span class="admin-cur-val ${state.newBiomesOpen ? '' : 'off'}">${state.newBiomesOpen ? 'OPEN' : 'SEALED'}</span></div>
-      <div class="admin-cur-btns"><button data-admin="celestial" data-v="1" class="${state.newBiomesOpen ? 'grey' : 'sell'}">🔓 Open</button><button data-admin="celestial" data-v="0" class="${state.newBiomesOpen ? '' : 'grey'}">🔒 Close</button></div></div>`, 'They open by themselves after this Sunday\'s Admin Abuse story. Teleport tab: 🌗 Crossroads, ⚔️ Godfall, 🌠 Starfall and both bosses.')}
+    ${section('⚔️🌠 Godfall + Starfall', (() => { const dateOpen = isCelestialDateOpen(); const on = state.newBiomesOpen === true || dateOpen; return `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">🌗</span><b>Hub west gate (2 new biomes)</b><span class="admin-cur-val ${on ? '' : 'off'}">${on ? 'OPEN' : 'SEALED'}</span></div>
+      <div class="admin-cur-btns"><button data-admin="celestial" data-v="1" class="${state.newBiomesOpen === true ? 'grey' : 'sell'}">🔓 Open early</button><button data-admin="celestial" data-v="0" class="${state.newBiomesOpen === true ? '' : 'grey'}">📅 Follow the date</button></div></div>`; })(), `They open by themselves on Sunday ${CELESTIAL_OPEN_DATE} (change CELESTIAL_OPEN_DATE in src/data/biomeList.js). Open early = only for testing. Teleport tab: 🌗 Crossroads, ⚔️ Godfall, 🌠 Starfall and both bosses.`)}
     ${section('🧊 Winter Tundra secret', `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">🧊</span><b>Secret ice tunnel</b><span class="admin-cur-val ${open ? '' : 'off'}">${open ? 'OPEN' : 'CLOSED'}</span></div>
       <div class="admin-cur-btns"><button data-admin="tunnel" data-v="1" class="${open ? 'grey' : 'sell'}">🔓 Open</button><button data-admin="tunnel" data-v="0" class="${open ? '' : 'grey'}">🔒 Close</button></div></div>`)}
     ${section('🔧 Switches', `<div class="admin-flags">${flags.map((f) => `<button data-admin="flag" data-id="${f.id}" class="admin-flag ${f.on ? 'on' : ''}" title="${esc(f.hint || '')}"><span class="admin-switch"></span>${f.label}<small>${f.on ? 'ON' : 'OFF'}</small></button>`).join('')}</div>`, 'Tap a switch to turn it on or off.')}`;
@@ -736,7 +736,7 @@ $('panel-body').addEventListener('click', (e) => {
     case 'sptier': adminExtras.season?.setTier(Number(d.v)); toast(`⭐ Season Pass: Tier ${d.v}`); break;
     case 'spreset': adminExtras.season?.reset(); confirm = null; toast('🧹 Season Pass reset'); break;
     case 'spopen': adminExtras.season?.open(); return;
-    case 'celestial': actions.celestial?.(d.v === '1'); toast(d.v === '1' ? '🌗 Godfall + Starfall OPEN' : '🔒 Godfall + Starfall sealed'); break; // ⚔️🌠 Issue #38
+    case 'celestial': actions.celestial?.(d.v === '1'); toast(d.v === '1' ? '🌗 Godfall + Starfall OPEN (early, for testing)' : isCelestialDateOpen() ? '📅 Following the date: already open' : `🔒 Godfall + Starfall sealed until ${CELESTIAL_OPEN_DATE}`); break; // ⚔️🌠 Issue #38
     case 'tunnel': actions.tundraTunnel?.(d.v === '1'); toast(d.v === '1' ? '🧊 Secret ice tunnel OPEN' : '🧊 Secret ice tunnel closed'); break; // 🧊
     case 'tspawn': actions.tundraSpawn?.(d.name, Number(d.v) || 1); return;
     case 'trailWear': state.trails = [...new Set([...(state.trails || []), d.id])]; state.trail = d.id; save(); play('magic'); toast('🌈 Trail on!'); break;

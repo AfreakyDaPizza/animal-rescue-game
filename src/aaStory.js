@@ -15,7 +15,7 @@
 //     step 'door'   🪪 用 Keycard 開大閘 → 🎬 Krampus 出場
 //     step 'boss'   😈 打 Krampus（aaKrampus.js）；暈低 = 由門口再嚟
 //     step 'talk'   🎬 Krampus 跌咗喺地，Afreaky 同佢傾偈
-//   phase 'reveal'：🎬 跑過 Snowy Village → 返到 Hub 變晒樣 → 你企喺 ⚔️ Godfall 同 ⭐ Starfall 兩個生態區中間 → ✨ 地圖修好
+//   phase 'reveal'：🎬 跑過 Snowy Village → 返到 Hub 變晒碎石 → ✨ 地圖修好 → 🧱 Hub 西牆預告（Godfall + Starfall 2027-01-03 先開）
 //   phase 'done'：Admin Abuse 繼續（adminAbuse.js 嘅時鐘喺成段劇情入面停咗：aa.hold()／aa.release()）
 // reload：照 phase／step 擺返你喺啱嘅位（短片中途 reload = 跳去下一步）
 // 測試（DEV）：game.aaStory.collapse() / .mission(step) / .reveal() / .skip() / .shards() / .win() / .state()
@@ -33,7 +33,7 @@ import { RANGER_SKINS } from './skins.js';
 import { buildPizza } from './snowBoss.js';
 import { createTalk } from './speechBubble.js';
 import { HUB, HUB_SPAWN } from './hubShape.js';
-import * as BL from './data/biomeList.js'; // 🌍 World agent：GODFALL_BIOME_SPAWN／STARFALL_BIOME_SPAWN（未有就用 Hub）
+import * as BL from './data/biomeList.js'; // 🧱 HUB_WEST_GATE（尾段片影 Hub 西牆預告）
 
 export const WALL_HITS = 6;
 export const ICE_HITS = 8;
@@ -77,6 +77,7 @@ export function createAaStory(ctx) {
   let collapse = null;
   let village = null;
   let cast = null; // 短片用嘅公仔（你、Afreaky）
+  let teaseGlow = null; // 🧱 尾段片 Hub 西牆罅嘅金光（1 月 3 號預告）
   const S = { tremor: 0, tremorT: 0, shake: 0, geigerT: 0, swingCd: 0, fightIntro: false, lastNear: '', skipShown: false, crumbleT: 0, revealK: 0, sky: 'none' };
   const st = () => state.aa?.story || null;
   const setStory = (o) => {
@@ -519,21 +520,11 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
     });
   }
 
-  // 🌍 兩個新生態區喺邊（World agent：src/data/biomeList.js；未有就用 Hub 兩邊）
-  function biomeSpots() {
-    const g = BL.GODFALL_BIOME_SPAWN;
-    const s = BL.STARFALL_BIOME_SPAWN;
-    const G = g ? V(g.x, g.y || 0, g.z) : V(HUB.cx - 24, 0, HUB.cz);
-    const Sf = s ? V(s.x, s.y || 0, s.z) : V(HUB.cx + 24, 0, HUB.cz);
-    return { G, Sf, real: !!(g && s) };
-  }
-
-  // 🎬 Snowy Village → 返 Hub（變晒樣）→ 兩個生態區中間 → ✨ 修好地圖
+  // 🎬 Snowy Village → 返 Hub（變晒碎石）→ ✨ 修好地圖 → 🧱 Hub 西牆預告（Godfall + Starfall 2027-01-03 先開）
+  // 2026-12-12 小朋友（#38）：「the 2 new ones arent included at sunday and its expected to release at Jan 3rd sunday」
+  // → 呢段片唔再開兩個新生態區、唔再影佢哋；西牆仍然係普通 Hub 牆（world.js westGateFill），Afreaky 預告一句
   function playReveal() {
     S.running = true;
-    // ⚔️🌠 Issue #38：Godfall + Starfall 由呢刻開（Hub 西閘打開；片入面就見到兩個生態區）
-    state.newBiomesOpen = true;
-    save();
     lab.show(false);
     collapse ??= createCollapse(scene);
     collapse.setK(1);
@@ -550,21 +541,30 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
     village.visible = true;
     const me = dressMe();
     me.g.visible = true;
+    const pizza = castMembers().pizza;
     const vz = (z) => VILLAGE_OFF.z + z;
     const vx = (x) => VILLAGE_OFF.x + x;
-    const { G, Sf } = biomeSpots();
-    const M = G.clone().add(Sf).multiplyScalar(0.5);
-    const span = Math.max(30, G.distanceTo(Sf));
-    const u = Sf.clone().sub(G).setY(0).normalize(); // G → S
-    const n = V(-u.z, 0, u.x); // 側面
     const hubBack = V(HUB.cx, 0, HUB.cz + 6);
+    // 🧱 Hub 西牆（Godfall + Starfall 閘口將來喺度開；HUB_WEST_GATE）：牆喺圓周上
+    const wz = BL.HUB_WEST_GATE?.z ?? 10.5;
+    const wx = HUB.cx - Math.sqrt(Math.max(0, HUB.r ** 2 - (wz - HUB.cz) ** 2));
+    const meAt = V(wx + 7, 0, wz - 1.2); // 你企喺牆前面
+    const pzAt = V(wx + 7.5, 0, wz + 1.6); // Afreaky 喺你隔籬
     const pts = {
       // 村：由村口條路跑去廣場
       runA: V(vx(0), 0, vz(-338)), runB: V(vx(0), 0, vz(-376)),
     };
+    // ✨ 牆罅透出嚟嘅金光（淨係呢段片見到；片完收走）
+    teaseGlow ??= (() => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.position.set(wx + 0.9, 2.6, wz);
+      m.visible = false;
+      scene.add(m);
+      return m;
+    })();
     S.sky = 'village';
     playMovie(camera, {
-      length: 30,
+      length: 24,
       className: 'cine',
       skipText: 'Skip ⏭',
       shots: [
@@ -572,22 +572,19 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
         [0, 6, { p: V(vx(5), 3.2, vz(-330)), l: V(vx(0), 1.5, vz(-342)) }, { p: V(vx(4), 3, vz(-362)), l: V(vx(0), 1.5, vz(-378)) }],
         // 2. 返到 Hub：成個 Hub 變晒碎石
         [6, 11, { p: V(hubBack.x + 3, 2.2, hubBack.z + 10), l: V(hubBack.x, 1.6, hubBack.z - 8) }, { p: V(hubBack.x - 6, 9, hubBack.z + 16), l: V(HUB.cx, 0, HUB.cz - 6) }],
-        // 3. 你喺兩個生態區中間：鏡頭由你背後升起，望住 ⚔️ Godfall
-        [11, 17, { p: M.clone().addScaledVector(u, 3).add(V(0, 2.2, 0)).addScaledVector(n, 2), l: G.clone().add(V(0, 4, 0)) }, { p: M.clone().addScaledVector(u, 6).add(V(0, 9, 0)).addScaledVector(n, 6), l: G.clone().add(V(0, 6, 0)) }],
-        // 4. 轉身望住 ⭐ Starfall
-        [17, 22, { p: M.clone().addScaledVector(u, -6).add(V(0, 9, 0)).addScaledVector(n, -6), l: Sf.clone().add(V(0, 6, 0)) }, { p: M.clone().addScaledVector(u, -3).add(V(0, 4, 0)).addScaledVector(n, -3), l: Sf.clone().add(V(0, 5, 0)) }],
-        // 5. 大闊鏡：兩個生態區 + 你喺中間
-        [22, 26.5, { p: M.clone().addScaledVector(n, span * 0.55).add(V(0, span * 0.28, 0)), l: M.clone().add(V(0, 2, 0)) }, { p: M.clone().addScaledVector(n, span * 0.75).add(V(0, span * 0.42, 0)), l: M.clone().add(V(0, 4, 0)) }],
-        // 6. ✨ Hub 修返好
-        [26.5, 30, { p: V(HUB.cx + 30, 34, HUB.cz + 46), l: V(HUB.cx, 0, HUB.cz) }, { p: V(HUB.cx + 22, 26, HUB.cz + 36), l: V(HUB.cx, 0, HUB.cz) }],
+        // 3. ✨ Afreaky 修返好個 Hub（高空）
+        [11, 15.5, { p: V(HUB.cx + 30, 34, HUB.cz + 46), l: V(HUB.cx, 0, HUB.cz) }, { p: V(HUB.cx + 22, 26, HUB.cz + 36), l: V(HUB.cx, 0, HUB.cz) }],
+        // 4. 🧱 西牆：你同 Afreaky 望住道牆（鏡頭喺你哋後面慢慢推近）
+        [15.5, 20, { p: V(wx + 13, 3.0, wz - 0.2), l: V(wx, 3, wz) }, { p: V(wx + 11, 2.6, wz - 0.1), l: V(wx, 3.2, wz) }],
+        // 5. 側面低鏡：你哋兩個 + 道牆，牆罅透出金光（有嘢喺後面…）
+        [20, 24, { p: V(wx + 9.5, 1.7, wz + 5.5), l: V(wx + 2, 2.6, wz - 0.8) }, { p: V(wx + 8.5, 1.5, wz + 4.8), l: V(wx + 1.5, 3.2, wz - 0.6) }],
       ],
       captions: [
         [0.2, "🏃 You escape the lab and run through Krampus' SNOWY VILLAGE..."],
-        [6.2, '🌀 ...back through the portal to the Hub... it looks COMPLETELY different!'],
-        [11.2, '⚔️ Wait... you landed right next to the GODFALL biome...'],
-        [17.2, '⭐ ...and the STARFALL biome! You are standing right between them!'],
-        [22.2, '✨ Two brand-new biomes... how PEAK is that?!'],
-        [26.7, '🔧 Afreaky uses his admin powers... the map is RESTORED!'],
+        [6.2, '🌀 ...back through the portal to the Hub... it is all RUBBLE!'],
+        [11.2, '🔧 Afreaky uses his admin powers... the map is RESTORED!'],
+        [15.7, '🍕 Afreaky: "Hmm... do you hear that? Something is behind the west wall..."'],
+        [20.2, '🍕 Afreaky: "Something BIG is coming on SUNDAY, JANUARY 3rd... 👀"'],
       ],
       update(t, dt) {
         const tt = performance.now() / 1000;
@@ -606,20 +603,30 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
           if (t < 8) runPose(me, tt, 1 - (t - 6) / 2);
           else standPose(me);
           if (once('portal')) play('portal');
-        } else if (t < 26.5) {
-          S.sky = t < 17 ? 'godfall' : 'starfall';
-          me.g.position.copy(M);
-          standPose(me);
-          const look = t < 17 ? G : Sf;
-          me.g.rotation.y = Math.atan2(-(look.x - M.x), -(look.z - M.z));
-          if (t > 11.1 && once('wow')) play('magic');
-          if (t > 17.1 && once('wow2')) play('crystal');
-        } else {
+        } else if (t < 15.5) {
           S.sky = 'restore';
           me.g.visible = false;
-          const k = Math.min(1, (t - 26.5) / 2.6);
+          const k = Math.min(1, (t - 11) / 2.6);
           collapse.setK(1 - k);
           if (once('restore')) play('upgrade');
+        } else {
+          S.sky = 'none';
+          collapse.setK(0);
+          me.g.visible = true;
+          me.g.position.copy(meAt);
+          standPose(me);
+          me.g.rotation.y = Math.PI / 2; // 望西（道牆）
+          pizza.visible = true;
+          pizza.position.set(pzAt.x, Math.abs(Math.sin(tt * 3)) * 0.12, pzAt.z);
+          // 頭段望住你，講「January 3rd」嗰陣轉去望道牆
+          const lookWall = t > 20;
+          pizza.rotation.y = lookWall ? Math.atan2(wx - pzAt.x, 0) : Math.atan2(meAt.x - pzAt.x, meAt.z - pzAt.z);
+          teaseGlow.visible = t > 18.2;
+          teaseGlow.material.opacity = t > 18.2 ? Math.min(0.85, (t - 18.2) * 0.6) * (0.75 + Math.sin(tt * 9) * 0.25) : 0;
+          teaseGlow.scale.set(1 + Math.max(0, t - 20) * 0.6, 1, 1);
+          if (t > 18.2 && once('rumbleTease')) play('meteorRumble');
+          if (t > 18.2 && t < 19.4) movieShake(0.12);
+          if (t > 21.5 && once('teaseSting')) play('magic');
         }
         collapse.update(dt || 1 / 60, tt);
       },
@@ -631,6 +638,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
   function finishStory() {
     collapse?.remove();
     if (village) village.visible = false;
+    if (teaseGlow) teaseGlow.visible = false;
     if (cast) {
       cast.me.g.visible = false;
       cast.pizza.visible = false;
@@ -641,11 +649,8 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
     S.sky = 'none';
     S.running = false;
     setStory({ phase: 'done', step: 'done' });
-    // 你喺兩個新生態區中間出現（行得到先；唔係就返 Hub）
-    const { G, Sf, real } = biomeSpots();
-    const M = G.clone().add(Sf).multiplyScalar(0.5);
-    if (real && ctx.isWalkable?.(M.x, M.z, 0.5, M.y)) ctx.placePlayer(M.x, M.y || 0, M.z, Math.atan2(-(G.x - M.x), -(G.z - M.z)));
-    else ctx.placePlayer(HUB_SPAWN.x, 0, HUB_SPAWN.z, 0);
+    // 返 Hub 出生點（Godfall + Starfall 2027-01-03 先開，唔再擺你喺兩個生態區中間）
+    ctx.placePlayer(HUB_SPAWN.x, 0, HUB_SPAWN.z, 0);
     ctx.hold?.(false);
     announce('✨ The map is RESTORED! The Admin Abuse continues!');
     shakeCanvas(ctx.canvas, 0);
@@ -1026,7 +1031,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
       }
     },
     kr: () => kr,
-    dbg: () => ({ tremorT: S.tremorT, running: S.running, shake: S.shake, sky: S.sky }),
+    dbg: () => ({ tremorT: S.tremorT, running: S.running, shake: S.shake, sky: S.sky, revealT: S.revealT }),
     lab,
     state: () => ({ ...(st() || {}), flags: { ...aaLabFlags }, kr: kr?.debug.state() }),
     name: AA_LAB_NAME,

@@ -36,6 +36,13 @@ export const mapBiomeOf = (b) => PET_TO_MAP[b] ?? b; // 寵物號碼 → 地圖�
 //   🌗 Crossroads      (-100, 12)  ←──────────── Hub 西閘（-36, 10.5）
 //          ┌──────────┘ 閘 └───────────────────┐
 //          └───── 🌠 STARFALL（z 24 … 200）────┘
+// 📅 Issue #38（2026-12-12 小朋友）：「the 2 new ones arent included at sunday and its expected to release at Jan 3rd sunday」
+// → Godfall + Starfall 唔喺 12-13 Admin Abuse 開；到咗呢日（本地時間）自動開。改日子改呢行就得（'YYYY-MM-DD'）
+export const CELESTIAL_OPEN_DATE = '2027-01-03';
+export function isCelestialDateOpen(now = new Date()) {
+  const [y, m, d] = CELESTIAL_OPEN_DATE.split('-').map(Number);
+  return now >= new Date(y, m - 1, d); // 當日 00:00 本地時間起
+}
 export const CELESTIAL_X = -100; // 兩個生態區同大道嘅中線（x）
 export const CROSSROADS = { minX: -128, maxX: -38, minZ: 0, maxZ: 24 }; // 🌗 大道（東頭駁住 Hub 西閘）
 export const HUB_WEST_GATE = { z: 10.5, z0: 6.6, z1: 14.4 }; // Hub 圓牆拆咗嘅一段（z0…z1）

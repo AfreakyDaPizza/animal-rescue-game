@@ -3,7 +3,7 @@
 //
 // 流程：
 //   1. 開始：大大個 ⚠️ 警告橫額 + Afreaky 講「⚠️ TITAN PEAKS in <地圖>! Go there!」；頂部有個指路牌（箭咀 + 幾遠 + 剩幾耐）；
-//      地點（TITAN_PEAKS_SITE，冇就用 Biome 6 Mining Mountain 山前面空地）有一條好高嘅金色光柱
+//      地點（Godfall 開咗就用 TITAN_PEAKS_SITE，未開就用 Biome 6 Mining Mountain 山前面空地）有一條好高嘅金色光柱
 //   2. 行近（TITAN_RISE_DISTANCE 米）：地震 + 塵，一大座花崗岩金礦石陣由地底衝出嚟（三層：外圈大石 → 石峰 → 中間個石蛋）
 //   3. 撳 E／撳滑鼠打石：每下有裂紋發光、碎石飛、聲；打夠就一嚿嚿爆開飛走（每層 TITAN_LAYER_HITS 下）
 //   4. 石蛋爆開：⛰️ Mountain Titan 喺入面（一身石殼，唔發光）→ 眼慢慢亮 → 石殼跌晒落嚟 → 舉手吼 → 縮細變光 → 入你嘅寵物
@@ -21,7 +21,7 @@ import { state, save } from './state.js';
 import { findAnimal, itemMoney, randomKg } from './data/animals.js';
 import { INDEX_NEW_SPECIES_REWARD } from './data/balance.js';
 import * as BL from './data/biomeList.js'; // 🌍 world 幫手會 export TITAN_PEAKS_SITE（{ x, z, biome }）
-import { biomeRect, groundAt } from './world.js';
+import { biomeRect, groundAt, celestial } from './world.js';
 import { MOUNTAIN_TITAN, TITAN_EVENT_SECONDS, TITAN_LAYER_HITS, TITAN_RISE_DISTANCE } from './data/titan.js';
 import { buildMountainTitanModel, rockGeo, peakGeo, softDot, titanTextures } from './mountainTitan.js';
 import { addSounds } from './sound.js';
@@ -58,10 +58,11 @@ addSounds({
   },
 });
 
-// 📍 地點：world 幫手個新地圖（TITAN_PEAKS_SITE），冇就用 Biome 6 Mining Mountain 山前面嘅空地（左邊，唔擋中間條路）
+// 📍 地點：Godfall 開咗（2027-01-03 起，或者控制面板提早開；celestial.open）就用 Godfall 個雲石圓場（TITAN_PEAKS_SITE），
+//    未開（或者冇呢個 export）就用 Biome 6 Mining Mountain 山前面嘅空地（左邊，唔擋中間條路）
 export function titanSite() {
   const s = BL.TITAN_PEAKS_SITE;
-  if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) return { x: s.x, z: s.z, biome: s.biome ?? 5, y: s.y };
+  if (celestial.open && s && Number.isFinite(s.x) && Number.isFinite(s.z)) return { x: s.x, z: s.z, biome: s.biome ?? 5, y: s.y };
   const r = biomeRect(5);
   return { x: -11, z: r.maxZ - 14, biome: 5 };
 }

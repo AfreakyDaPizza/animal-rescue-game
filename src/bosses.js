@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import { short } from './format.js';
-import { buildIceMammothRig } from './tundraBoss.js'; // ❄️ Issue #25
+import { buildIceMammothRig } from './tundraBoss.js'; // ❄️ Issue #25（2026-12-12 方塊款 v3）
+import { buildMegaDiggerRig } from './megaDiggerModel.js'; // ⛏️ Issue #38 Mega Digger v2
 import { buildYetiRig } from './yetiModels.js'; // 🦍 Issue #38：打贏 Mammoth 之後 Yeti 做雪原 Boss
 import { state } from './state.js';
 import { setBossSkinAll } from './cowboyBossSkin.js';
@@ -226,42 +227,8 @@ function smugglerKing() {
   return p;
 }
 
-// Biome 6：Mega Digger — 黃色挖土機機械人，有履帶腳同大鏟手
-function megaDigger() {
-  const g = new THREE.Group();
-  const root = pivot(g, 0, 0, 0);
-  const yellow = 0xffb300;
-  const legs = [-1, 1].map((s) => {
-    const hip = pivot(root, s * 0.65, 1.1, 0);
-    box(hip, 0.6, 1.0, 1.4, 0x424242, 0, -0.5, 0); // 履帶
-    for (let i = 0; i < 4; i++) box(hip, 0.62, 0.12, 0.2, 0x212121, 0, -0.95, -0.55 + i * 0.37);
-    return hip;
-  });
-  const torso = box(root, 1.9, 1.4, 1.4, yellow, 0, 1.85, 0);
-  box(root, 1.95, 0.15, 1.45, 0x212121, 0, 1.25, 0); // 黑黃警告帶
-  for (let i = 0; i < 5; i++) box(root, 0.18, 0.16, 1.46, yellow, -0.8 + i * 0.4, 1.25, 0);
-  const head = pivot(root, 0, 2.9, -0.1);
-  box(head, 1.2, 0.8, 1.0, yellow, 0, 0, 0); // 駕駛室
-  box(head, 1.0, 0.5, 0.06, 0x80deea, 0, 0.05, -0.51, { metalness: 0.5, roughness: 0.1 }); // 玻璃
-  for (const s of [-1, 1]) {
-    box(head, 0.2, 0.2, 0.04, 0xff1744, s * 0.25, 0.08, -0.55, { emissive: 0xd50000 });
-    const brow = box(head, 0.35, 0.08, 0.05, 0x212121, s * 0.25, 0.3, -0.56);
-    brow.rotation.z = s * 0.35;
-  }
-  box(head, 0.08, 0.5, 0.08, 0x9e9e9e, 0.45, 0.6, 0.2); // 天線
-  box(head, 0.16, 0.16, 0.16, 0xff1744, 0.45, 0.9, 0.2, { emissive: 0xd50000 });
-  const arms = [-1, 1].map((s) => {
-    const shoulder = pivot(root, s * 1.15, 2.3, 0);
-    box(shoulder, 0.4, 1.2, 0.4, yellow, 0, -0.55, 0);
-    if (s === 1) {
-      // 大鏟
-      box(shoulder, 0.9, 0.5, 0.7, 0x757575, 0, -1.3, -0.2, { metalness: 0.6 });
-      for (let i = 0; i < 3; i++) box(shoulder, 0.15, 0.25, 0.15, 0xbdbdbd, -0.3 + i * 0.3, -1.6, -0.45);
-    } else box(shoulder, 0.45, 0.35, 0.45, 0x757575, 0, -1.25, 0);
-    return shoulder;
-  });
-  return { g, root, legs, arms, head, torso };
-}
+// Biome 6：⛏️ Mega Digger（450M Speed）—— 2026-12-12 Issue #38 重做（方塊款巨型挖礦機械人：鑽頭、挖斗、履帶、排氣管、警告燈），模型喺 src/megaDiggerModel.js
+const megaDigger = buildMegaDiggerRig;
 
 const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, buildGuardianRig, buildIceMammothRig, buildFallenArchonRig, buildMeteorColossusRig]; // 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth、9：⚔️ Fallen Archon、10：🌠 Meteor Colossus
 // 每個 Boss 嘅主題色（光環同碎片）
@@ -275,7 +242,7 @@ export const buildBossRig = (i) => BUILDERS[i]();
 // Speed／IQ／追人規則全部照舊（balance.js BOSSES[TUNDRA]），淨係換樣 + 名（BOSSES 個 object 改 name：牌、Stats、問答、Lab 傳送門全部跟住變）
 export const YETI_BOSS_NAME = 'Yeti';
 const MAMMOTH_NAME = BOSSES[TUNDRA].name;
-const RIG_TOP = { mammoth: { label: 4.7, stars: 4.0 }, yeti: { label: 6.3, stars: 5.0 } };
+const RIG_TOP = { mammoth: { label: 6.1, stars: 5.4 }, yeti: { label: 6.3, stars: 5.0 } }; // 🦣 v3 背脊有冰水晶（高啲）
 function yetiBossRig() {
   const rig = buildYetiRig();
   rig.root.scale.setScalar(0.75); // 頭頂 ≈ 12 米（Mammoth ≈ 11 米），捉人距離唔變（跟 group.scale）
@@ -312,7 +279,7 @@ export function createBosses(scene) {
     group.add(rig.g);
 
     const label = makeLabel([{ text: `BOSS: ${info.name}`, color: '#ff5252' }, { text: `${short(info.speed)} Speed`, color: '#ffeb3b' }], 1.1);
-    label.position.y = rig.yeti ? RIG_TOP.yeti.label : 4.7;
+    label.position.y = rig.yeti ? RIG_TOP.yeti.label : rig.labelY ?? 4.7; // rig.labelY：高啲嘅 Boss（Mega Digger／Ice Mammoth）
     group.add(label);
 
     // 暈咗時頭頂轉圈嘅星星
@@ -323,7 +290,7 @@ export function createBosses(scene) {
       star.position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
       stars.add(star);
     }
-    stars.position.y = rig.yeti ? RIG_TOP.yeti.stars : 4.0;
+    stars.position.y = rig.yeti ? RIG_TOP.yeti.stars : rig.starsY ?? 4.0;
     stars.visible = false;
     group.add(stars);
 

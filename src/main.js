@@ -12,7 +12,7 @@ import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世�
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
 import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
-import { TUNDRA, petBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { TUNDRA, petBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
 import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
 import { applyTundraLight } from './tundraArt.js';
@@ -601,6 +601,7 @@ const riding = createRiding({
 });
 let introRunning = true; // 開場動畫播緊
 let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
+let celestialDateCheckAt = -1, celestialDateOpen = false; // 📅 每秒睇一次日子（Godfall + Starfall 2027-01-03 開）
 let celestialShown = null; // ⚔️🌠 Issue #38：上一格 Godfall／Starfall 開咗未（障礙物收埋／擺返）
 let tundraSecretSpot = null; // 🧊 秘密冰磚 + 隧道（第一次用先起）
 function spawnAll() {
@@ -1903,10 +1904,10 @@ function goToCelestial(where = 'between') {
   travel(spot.x, spot.z, spot.rotY, text);
   player.feetY = spot.y || 0;
 }
-// 解鎖（Admin Abuse 故事片完、控制面板 Unlocks）：Hub 西閘打開
+// 解鎖（控制面板 Unlocks 提早開嚟試）：Hub 西閘打開；Close = 跟返日子（2027-01-03 之後點都係開）
 function openCelestial(open = true) {
   state.newBiomesOpen = open;
-  celestial.open = open;
+  celestial.open = open || isCelestialDateOpen();
   save();
 }
 // ❄️ Issue #25：傳送去 Winter Tundra（控制台 Teleport；雪原喺王國後面，同王國一樣高）
@@ -2693,7 +2694,10 @@ renderer.setAnimationLoop((timestamp) => {
   const kingdomReady = NEW_BIOME_ON && (isNewBiomeOpen() || kingdomDebug || state.bigButton); // 2026-11-03：NEW_BIOME_ON = false 就收埋
   kingdom.open = kingdomReady;
   tundra.open = kingdom.open && TUNDRA_ON; // ❄️ Issue #25：冰傳送門喺王國入面
-  celestial.open = !!state.newBiomesOpen; // ⚔️🌠 Issue #38：Admin Abuse 故事片完先開（或者控制面板 Unlocks）
+  // ⚔️🌠 Issue #38（2026-12-12 小朋友）：2027-01-03 星期日先開（CELESTIAL_OPEN_DATE 喺 data/biomeList.js）；
+  // 控制面板 Unlocks「🔓 Open」（state.newBiomesOpen）可以提早開嚟試。Admin Abuse 故事唔再開佢哋
+  if (time - celestialDateCheckAt > 1 || celestialDateCheckAt < 0) { celestialDateCheckAt = time; celestialDateOpen = isCelestialDateOpen(); }
+  celestial.open = state.newBiomesOpen === true || celestialDateOpen;
   if (celestial.open !== celestialShown) { // 未開：嗰兩區嘅野生動物（光柱好高）同障礙物收埋
     celestialShown = celestial.open;
     for (const h of hazards) if (h.biome === GODFALL || h.biome === STARFALL) h.group.visible = celestial.open;
@@ -3131,7 +3135,7 @@ if (import.meta.env.DEV) window.game.celestial = {
   close: () => openCelestial(false),
   go: (where = 'between') => { openCelestial(true); goToCelestial(where); },
   spawn: (name, sizeMul = null) => { const a = findAnimal(name); if (!a) return 'no such pet'; const b = a.biome === 11 ? GODFALL : STARFALL; return spawnAnimal(rescue, b, a, null, null, sizeMul ? { sizeMul } : {}); },
-  get state() { return { open: celestial.open, saved: !!state.newBiomesOpen }; },
+  get state() { return { open: celestial.open, saved: !!state.newBiomesOpen, dateOpen: isCelestialDateOpen() }; },
   blockers: (x, z, r = 3) => ({ colliders: colliders.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), platforms: platforms.filter((p) => p.minX !== undefined && x > p.minX - r && x < p.maxX + r && z > p.minZ - r && z < p.maxZ + r).map((p) => ({ ...p })), walk: isWalkable(x, z, 0.4, 0) }), // 邊樣擋住（測試）
 };
 // ❄️ 測試：game.tundra.go()（傳送去雪原，王國未開就先開）、game.tundra.spawn('Glaciernorath')、game.tundra.back()

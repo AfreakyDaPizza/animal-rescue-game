@@ -100,7 +100,7 @@ const AA_DEC_6 = [
 ];
 // ⭐ 2026-12-13（星期日）：第二場 Admin Abuse（Issue #38，小朋友 2026-12-11）—— 有劇情！
 // ⭐ Starfall Heights（成個天變星空 + 🌟 STARFALL 變異）→ 中段 📳 成個地圖震、崩塌（act 'collapse' → aaStory.js）
-// → 🧪 實驗室任務（Gunner、☢️ 碎片、🥷 秘密 Ranger、🪪 Keycard、😈 Krampus）→ 🎬 Snowy Village → Godfall／Starfall 兩個新生態區 → 地圖修好
+// → 🧪 實驗室任務（Gunner、☢️ 碎片、🥷 秘密 Ranger、🪪 Keycard、😈 Krampus）→ 🎬 Snowy Village → 地圖修好 → Hub 西牆預告（Godfall／Starfall 2027-01-03 先開，小朋友 2026-12-12）
 // → ⛰️ Titan Peaks（act 'titanPeaks'，titanEvent.js）→ 尾段
 // ⏸️ 劇情做緊嗰陣 Admin Abuse 個鐘停（aa.hold）：玩幾耐都得，做完先繼續數
 const AA_DEC_13 = [
@@ -140,7 +140,7 @@ const AA_DEC_13 = [
   { at: 690, act: 'collapse', label: '💥 The map is collapsing!' }, // 📖 aaStory.js：崩塌 → 實驗室任務 → 短片（個鐘停住）
   // ---- 劇情完：地圖修好，繼續 ----
   { at: 696, say: 'PHEW!!! You beat KRAMPUS and I fixed the map! Thank you, rangers! 🙏', dur: 6 },
-  { at: 704, say: 'And did you SEE those two new biomes? GODFALL and STARFALL! Go explore them!', dur: 6 },
+  { at: 704, say: "And that noise behind the west wall... you'll find out on SUNDAY, JANUARY 3rd! 👀", dur: 6 },
   { at: 712, boost: { kind: 'luck', x: 10 }, dur: 300 },
   { at: 712, boost: { kind: 'money', x: 5 }, dur: 300 },
   { at: 712, act: 'starfall', dur: 300, label: '⭐ Starfall Heights' },
@@ -148,7 +148,7 @@ const AA_DEC_13 = [
   { at: 740, spawn: { name: 'Glaciernorath', biome: FOREST, size: 2, muts: ['starfall'], needSpeed: 1e9 } },
   { at: 741, say: 'A GIANT STARFALL GLACIERNORATH! You need 1B speed for that one 😎', dur: 5 },
   { at: 800, say: "Wait... I'm getting a WARNING from the mountains... ⛰️", dur: 5 },
-  { at: 808, say: 'A NEW EVENT: TITAN PEAKS! Go to the biome I warn you about and break the rocks!', dur: 6 },
+  { at: 808, say: 'A NEW EVENT: TITAN PEAKS! Go to the MINING MOUNTAIN and break the rocks!', dur: 6 },
   { at: 820, act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' },
   { at: 1430, say: 'Did you get the MOUNTAIN TITAN?! 🏔️', dur: 4 },
   { at: 1440, boost: { kind: 'luck', x: 6 }, dur: REST },
