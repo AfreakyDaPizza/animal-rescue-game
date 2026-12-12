@@ -13,6 +13,7 @@ import { short } from './format.js';
 import { biomeFloorTexture } from './biomeArt.js';
 import { buildHubGrass } from './hubFloor.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { queueStaticBatch } from './motionMerge.js'; // ⚡ lag v6：bakeStatic 焊完再用顏色／物料表焊法
 import { decorateBiome } from './biomes.js';
 import { buildHubPark } from './hubPark.js';
 import { boost } from './events.js';
@@ -530,7 +531,8 @@ export function updateBossSigns(speed, iq) {
 
 // 將一大堆唔會郁嘅嘢「焊埋」：同一種物料嘅全部合併做一件
 // 幾千件變幾十件，電腦畫得快好多，樣子完全一樣
-export function bakeStatic(root, scene) {
+// opts.batch = false：之後有代碼會逐件開關／換呢啲焊件（例如地塊皮膚）→ 唔好再焊（lag v6）
+export function bakeStatic(root, scene, { batch = true } = {}) {
   root.updateMatrixWorld(true);
   const buckets = new Map();
   root.traverse((o) => {
@@ -542,13 +544,17 @@ export function bakeStatic(root, scene) {
     g.applyMatrix4(o.matrixWorld);
     buckets.get(key).geometries.push(g);
   });
+  const made = [];
   for (const { material, castShadow, geometries } of buckets.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
     mesh.userData.baked = true; // 🎄 Winter Event（winterHub.js）：焊埋咗嘅靜態 mesh 先會鋪雪
     scene.add(mesh);
+    made.push(mesh);
   }
+  // ⚡ lag v6（Issue #39）：8 秒冇變過就再焊（顏色／物料表焊法，motionMerge.js），每隻物料一個 draw call → 幾個；樣一樣，物料一改即刻拆返
+  if (batch) queueStaticBatch(made);
 }
 
 // 入口鐵閘：日頭收埋喺地底，夜晚升起

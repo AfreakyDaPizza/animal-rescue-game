@@ -19,7 +19,6 @@ import { HUB, HUB_WALL_H, WINTER_TREE, HOLLY_STATION, PLOT, SANTA_REST, XMAS_SQU
 import { HOLLY_TRAIN_ON } from './data/winter.js';
 import { buildXmasSquare, HALL } from './xmasSquare.js'; // 🎄 Issue #33（Issue #38：變咗室內 Christmas Hall）
 import { addCollider, addPlatform, bakeStatic } from './world.js';
-import { queueStaticBatch } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
 import { M, GLOW, add, box, rbox, cyl, sphere, seeded, glowTexture, buildPresent, buildHollyTrain, snowman, wreath, GOLD } from './winterModels.js';
@@ -645,7 +644,7 @@ export function buildWinterHub({ scene }) {
   bakeStatic(root, bakeHost);
   bakeHost.children.forEach((m) => (m.userData.noSnow = true));
   scene.add(bakeHost);
-  queueStaticBatch(bakeHost.children); // ⚡ Issue #38 lag v5：淨係顏色唔同嘅物料再焊埋（vertex colour），140 幾個 draw call → 幾十個
+  // ⚡ lag v5／v6：bakeStatic 自己會排 queueStaticBatch（顏色／物料表焊法）
 
   // 8) 落雪（喺 Hub 先見到）
   const SN = 1600;

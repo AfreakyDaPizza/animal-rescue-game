@@ -468,6 +468,7 @@ function wheelSet(parent, x, z, r, wheels) {
       const sp = add(wh, box(0.2, r * 1.8, 0.07), hub, 0, 0, 0, false);
       sp.rotation.x = (k * PI) / 3;
     }
+    mergeStatic(wh); // ⚡ lag v6（Issue #39）：一個轆 5 件 → 2 件（成個轆一齊轉，樣一樣）
     wheels.push(wh);
   }
 }

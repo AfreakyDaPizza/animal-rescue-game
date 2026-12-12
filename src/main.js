@@ -58,7 +58,7 @@ import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
 import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
-import { verifyMotionMerges, motionMergeStats, motionMergeAB } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
+import { verifyMotionMerges, motionMergeStats, motionMergeAB, tickMotionMerge, staticsDebug } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
 import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
@@ -424,7 +424,8 @@ function perfCull(dt, cams) {
     else l.layers.set(31); // 唔計
   }
   near.sort((a, b) => a[0] - b[0]);
-  near.forEach(([, l], i) => l.layers.set(low && i >= 2 ? 31 : 0));
+  const maxLights = quality.level === 0 ? 1 : low ? 2 : Infinity; // ⚡ lag v6（Issue #39）：最低畫質（手機）最多 1 盞（每盞燈每粒像素都要計多次）
+  near.forEach(([, l], i) => l.layers.set(i >= maxLights ? 31 : 0));
 }
 const _perfV = new THREE.Vector3();
 const DETAIL_DIST = 110; // 低畫質：幾遠以外嘅嘢唔畫
@@ -3120,7 +3121,8 @@ if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
-if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats }); // ⚡ Issue #38 lag v3／v5
+if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats, staticsDebug }); // ⚡ Issue #38 lag v3／v5
+if (import.meta.env.DEV) window.game.settleMerges = (n = 300) => { for (let i = 0; i < n; i++) { tickAnimalMerge(); tickMotionMerge(time); } return { ...animalMergeStats(), mm: motionMergeStats() }; }; // ⚡ lag v6：測試用（慢嘅無畫面瀏覽器）一次過做晒排緊隊嘅焊
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
 if (import.meta.env.DEV) window.game.timeShard = () => timeShard.force(camera.position, player.feetY); // ⏳ 測試：即刻跌一粒 Time Shard（game.timeShardDrop 睇狀態）

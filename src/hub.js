@@ -1526,7 +1526,7 @@ function buildPlot(realScene) {
   // 🎨 焊埋嘅 mesh 放喺自己一個 group：Plot Skins 要收埋木圍欄／草地（Winter 鋪雪會換咗物料，所以靠 mesh.visible + userData.plotMat）
   const baked = new THREE.Group();
   realScene.add(baked);
-  bakeStatic(scene, baked);
+  bakeStatic(scene, baked, { batch: false }); // 地塊皮膚會逐件開關（applyPlotSkin）→ 唔好再焊
   baked.children.forEach((m) => (m.userData.plotMat = m.material));
   const skins = buildPlotSkins(realScene);
   const cosmetic = buildCosmeticPlotSkins(realScene); // 🎨 Plot Skins（plotSkins.js，第一次著先起）

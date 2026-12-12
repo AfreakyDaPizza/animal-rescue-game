@@ -74,6 +74,73 @@ function canonMat(m, sig) {
   }
   return c;
 }
+// ---- ⚡ lag v6（Issue #39）：「物料表」焊法 ----
+// 顏色焊法只可以焊「淨係顏色唔同」嘅物料；但好多 bakeStatic 嘅物料連 roughness／metalness／emissive 都唔同（Christmas Square 69 隻物料有 18 種 roughness）。
+// MeshStandardMaterial 呢幾樣都係「每隻物料一個數」→ 寫落每個頂點（aRM = roughness + metalness、aEm = emissive × emissiveIntensity），
+// 共用物料嘅 shader 讀頂點個數代替 uniform：同一件嘢每個頂點個數都一樣，畫出嚟同原本一模一樣，但幾十隻物料變一個 draw call。
+const UBER_SKIP = new Set([...SIG_SKIP, 'roughness', 'metalness', 'emissive', 'emissiveIntensity']);
+function uberSig(m) {
+  let s = `U|${m.type}|${m.alphaTest}`;
+  for (const k in m) {
+    if (UBER_SKIP.has(k) || k.charCodeAt(0) === 95) continue;
+    const v = m[k];
+    if (v === null || v === undefined) s += '|-';
+    else if (typeof v === 'function') continue;
+    else if (typeof v !== 'object') s += `|${v}`;
+    else if (v.isColor) s += `|${v.r},${v.g},${v.b}`;
+    else if (v.isTexture) s += `|${v.uuid}`;
+    else if (typeof v.toArray === 'function') s += `|${v.toArray().join(',')}`;
+    else s += `|${JSON.stringify(v)}`;
+  }
+  return s;
+}
+const uberable = (m, g) => m.type === 'MeshStandardMaterial' && !m.vertexColors && !volatileMats.has(m) && !g.attributes.color && !g.attributes.aRM && Object.keys(m.userData).length === 0 && plainShader(m);
+const UBER_FRAG_R = THREE.ShaderChunk.roughnessmap_fragment.replace('roughnessFactor = roughness;', 'roughnessFactor = vRM.x;');
+const UBER_FRAG_M = THREE.ShaderChunk.metalnessmap_fragment.replace('metalnessFactor = metalness;', 'metalnessFactor = vRM.y;');
+function uberMat(m, sig) {
+  let c = canon.get(sig);
+  if (!c) {
+    c = m.clone();
+    c.color.setRGB(1, 1, 1);
+    c.vertexColors = true;
+    c.roughness = 1;
+    c.metalness = 0;
+    c.emissive.setRGB(0, 0, 0);
+    c.emissiveIntensity = 1;
+    c.name = 'mm-uber';
+    c.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aRM;\nattribute vec3 aEm;\nvarying vec2 vRM;\nvarying vec3 vEm;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;\nvEm = aEm;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\nvarying vec3 vEm;')
+        .replace('#include <roughnessmap_fragment>', UBER_FRAG_R)
+        .replace('#include <metalnessmap_fragment>', UBER_FRAG_M)
+        .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vEm;');
+    };
+    c.customProgramCacheKey = () => 'mmUber';
+    canon.set(sig, c);
+  }
+  return c;
+}
+// geometry 加 roughness／metalness／emissive（物料表焊法用）
+function paintUber(g, m) {
+  const n = g.attributes.position.count;
+  const rm = new Float32Array(n * 2);
+  const em = new Float32Array(n * 3);
+  const k = m.emissiveIntensity;
+  for (let i = 0; i < n; i++) {
+    rm[i * 2] = m.roughness;
+    rm[i * 2 + 1] = m.metalness;
+    em[i * 3] = m.emissive.r * k;
+    em[i * 3 + 1] = m.emissive.g * k;
+    em[i * 3 + 2] = m.emissive.b * k;
+  }
+  g.setAttribute('aRM', new THREE.BufferAttribute(rm, 2));
+  g.setAttribute('aEm', new THREE.BufferAttribute(em, 3));
+  return paint(g, m.color);
+}
+
 // geometry 加顏色（線性，同 material.color 一樣）
 function paint(g, color) {
   const n = g.attributes.position.count;
@@ -654,28 +721,60 @@ export function queueStaticBatch(meshes) {
   for (const o of list) if (!snap.has(o.material)) snap.set(o.material, colorSnap(o.material));
   statics.push({ meshes: list, t: performance.now(), snap, batches: null });
 }
+// ⚡ lag v6：唔好將隔好遠嘅嘢焊埋一舊（成舊會一齊畫，畫面外都要計晒啲頂點，三角形會多咗）
+// → 每組再按位置分堆：加入一堆之後個包圍球唔可以大過堆入面最大嗰件嘅 1.1 倍（+2 米），而且大細要差唔多、中心要近（細過一半唔入堆：細嘢離遠本身會唔畫；低畫質 110 米外嘅嘢都係逐件唔畫）
+function clusterGroups(groups) {
+  const out = [];
+  for (const { uber, members } of groups.values()) {
+    if (members.length < 2) continue;
+    const items = members.map((o) => {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      return { o, s: o.geometry.boundingSphere };
+    });
+    items.sort((a, b) => b.s.radius - a.s.radius); // 大嘅先做堆心
+    const clusters = [];
+    for (const it of items) {
+      let best = null;
+      for (const c of clusters) {
+        const d = c.s.center.distanceTo(it.s.center);
+        const r = Math.max(c.s.radius, (d + c.s.radius + it.s.radius) / 2);
+        if (it.s.radius >= c.maxR * 0.5 && d <= Math.max(4, c.maxR * 0.3) && r <= c.maxR * 1.1 + 2 && (!best || r < best.r)) best = { c, r, d };
+      }
+      if (best) {
+        const { c, r, d } = best;
+        if (r > c.s.radius && d > 1e-6) c.s.center.lerp(it.s.center, (r - c.s.radius) / d);
+        c.s.radius = r;
+        c.members.push(it.o);
+      } else clusters.push({ s: it.s.clone(), maxR: it.s.radius, members: [it.o] });
+    }
+    for (const c of clusters) if (c.members.length > 1) out.push({ uber, members: c.members });
+  }
+  return out;
+}
 function buildStatic(s) {
   const groups = new Map();
   for (const o of s.meshes) {
     const m = o.material;
-    if (!o.visible || o.layers.mask !== 1 || !batchable(m, o.geometry) || !orderFree(m) || o.onBeforeRender !== PROTO_OBR) continue;
+    if (!o.visible || o.layers.mask !== 1 || !orderFree(m) || o.onBeforeRender !== PROTO_OBR) continue;
     if (!o.matrix.equals(IDENTITY) || !o.parent) continue; // bakeStatic 嘅都係喺原點
-    const k = `${matSig(m)}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${!!o.userData.noSnow}|${o.parent.id}|${attrSig(o.geometry)}`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(o);
+    const uber = !m.transparent && uberable(m, o.geometry); // ⚡ lag v6：唔透明嘅 Standard 物料用物料表焊法
+    if (!uber && !batchable(m, o.geometry)) continue;
+    const k = `${uber ? uberSig(m) : matSig(m)}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${!!o.userData.noSnow}|${o.parent.id}|${attrSig(o.geometry)}`;
+    if (!groups.has(k)) groups.set(k, { uber, members: [] });
+    groups.get(k).members.push(o);
   }
   s.batches = [];
-  for (const members of groups.values()) {
+  for (const { uber, members } of clusterGroups(groups)) {
     if (members.length < 2) continue;
     let geo;
     try {
-      geo = mergeGeometries(members.map((o) => paint(prep(o, IDENTITY), o.material.color)));
+      geo = mergeGeometries(members.map((o) => (uber ? paintUber(prep(o, IDENTITY), o.material) : paint(prep(o, IDENTITY), o.material.color))));
     } catch {
       geo = null;
     }
     if (!geo) continue;
     const o0 = members[0];
-    const mesh = new THREE.Mesh(geo, canonMat(o0.material, matSig(o0.material)));
+    const mesh = new THREE.Mesh(geo, uber ? uberMat(o0.material, uberSig(o0.material)) : canonMat(o0.material, matSig(o0.material)));
     mesh.castShadow = o0.castShadow;
     mesh.receiveShadow = o0.receiveShadow;
     mesh.renderOrder = o0.renderOrder;
@@ -694,14 +793,27 @@ function revertStatic(b) {
   for (const o of b.members) o.visible = true;
 }
 let staticI = 0;
+let sweepN = 0;
+const onScene = (o) => {
+  while (o.parent) o = o.parent;
+  return !!o.isScene;
+};
 export function tickStaticBatches() {
   if (!statics.length) return;
   const now = performance.now();
+  // ⚡ lag v6：成組已經唔喺場景（例如 Witch Tower 換層拆咗）→ 唔再記住（費事漏記憶體）
+  if (++sweepN % 600 === 0) {
+    for (let i = statics.length - 1; i >= 0; i--) if (!statics[i].meshes.some(onScene)) statics.splice(i, 1);
+  }
+  let built = false;
   for (const s of statics) {
     if (!s.batches) {
       // 睇住期：有改過嘅物料記低（之後唔用顏色焊法）
       for (const [m, v] of s.snap) if (colorSnap(m) !== v) volatileMats.add(m);
-      if (now - s.t > OBSERVE * 1000) buildStatic(s);
+      if (!built && now - s.t > OBSERVE * 1000) {
+        buildStatic(s); // 每格最多焊一組（費事一下卡）
+        built = true;
+      }
       continue;
     }
     // 焊咗：每格輪住檢查一部分（物料／mesh 換咗物料／俾人收埋咗）
@@ -717,3 +829,4 @@ export function tickStaticBatches() {
   }
   staticI += 24;
 }
+export const staticsDebug = () => statics; // 測試用（lag v6）
