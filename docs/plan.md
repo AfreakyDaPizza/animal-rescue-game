@@ -683,6 +683,48 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 🏭 Happy Machine Godfall 裝飾（每部 ~65）、王國水晶蝴蝶（半透明）、Hub bakeStatic（12 月會鋪雪 → 換物料）冇用顏色焊法。
 - 🚂 Jolly Train（`src/bunker/jollyTrain.js`，停喺 Christmas Square 東邊）：204 件、每件自己一隻物料 = 每格 ~300–400 個 draw call，係 Christmas Square 最大嘅一樣；Bunker 代碼屬另一個 session，冇郁。
 
+### Issue #39：Lag v6 (mobile)（2026-12-13，小朋友：「make MOBILE NOT TO LAGGY LIKE STEAL AN EGG BASICALLY VERY DETAILED TEXTURE AND E-SIGNS BUT NOT LAGGY AT ALL」）
+**量度方法**：無畫面 Chromium + swiftshader，扮 iPhone（390×844、`is_mobile`、觸控、devicePixelRatio 3），揀 📱 MOBILE 等遊戲自己揀手機設定；滿級存檔（22 隻變異寵物喺 Safety Zoo、跑步機／學生桌 Lv21、繁殖機 Lv8、地塊 Lv13）。
+慢嘅無畫面瀏覽器焊嘢好慢（每格只俾 2 毫秒），所以量之前用 `game.settleMerges()`（開發用）一次過做晒排緊隊嘅焊，量到嘅係「玩咗一陣之後」嘅樣。
+- 手機本身已經係：最低畫質、解像度 0.7（細過 1，唔使再減）、冇影、冇 Bloom（直接 `renderer.render`，冇 EffectComposer）。
+- 所以手機卡嘅主因仍然係 **draw call**（每格幾百到一千個）同三角形數量。
+
+**改咗**：
+- 🎨 **物料表焊法**（`motionMerge.js` `uberMat`／`paintUber`）：以前顏色焊法淨係焊「淨係顏色唔同」嘅物料；但 bakeStatic 嘅物料好多連 roughness／metalness／發光都唔同（Christmas Hall 69 隻物料有 18 種 roughness、18 種發光色）。
+  而家 MeshStandardMaterial 嘅 roughness、metalness、emissive × emissiveIntensity 都寫落每個頂點（`aRM`、`aEm`），共用物料嘅 shader 讀頂點個數代替 uniform → 同一件嘢每個頂點個數一樣，畫出嚟一樣，但幾十隻物料變一舊。
+- 🧱 **全部 `bakeStatic` 自動再焊**（`world.js`）：焊完排 `queueStaticBatch`（8 秒冇變先焊，物料一改即刻拆返）。地塊（`hub.js`，皮膚會逐件開關）用 `{ batch: false }` 唔焊。winterHub 唔使自己再排。
+  - 分堆（`clusterGroups`）：大細差唔多、中心近先焊埋（唔係嘅話遠處本身唔畫嘅嘢會一齊畫，三角形會多咗；試過粗嘅分格 → 出世點三角形 +30%，而家 ±1%）。
+  - 每格最多焊一組（費事一下卡）；成組已經唔喺場景（例如 Witch Tower 換層）會唔再記住。
+- 🐾 **動物／寵物都用物料表焊法**（`animalMerge.js` `uberKey`／`uberProxy`，共用 `src/uberMat.js`）：以前每隻物料一舊（一隻 ~15 個 draw call），而家唔透明嘅普通 Standard 零件焊做一舊。
+  變異皮膚：焊件先用共用物料，焊完叫 `setAnimalReskin`（`fireAura.js` 註冊 = `applySkin`）換返變異物料（皮膚 shader 會先行物料表 shader，兩樣一齊用）。
+  安全網：物料啲數（顏色、roughness…）變咗（例如眨眼變色）→ 記住呢隻物料「會變」、拆返再焊（以後佢自己一舊）。
+  會郁嘅裝飾（`motionMerge.js` 繁殖機、護林員、Boss…）都用埋（安全網用完整設定比較）。
+- 🚂 Holly／Jolly Train 每個轆 5 件 → 2 件（`winterModels.js` `wheelSet` 用 `mergeStatic`，成個轆照轉）。
+- 💡 最低畫質（手機）最多計 1 盞 PointLight（低畫質照舊 2 盞）。
+- 📱 手機揀中／高畫質（G）：解像度最多 1.25（以前 1.5；手機 devicePixelRatio 成 3）。最低／低畫質照舊 0.7／0.85。
+- 樣子：同一格「焊咗 vs 原本零件」逐粒像素比較（中畫質有影、手機最低畫質）：最多差 2/255 色階，同兩格之間本身嘅雜訊一樣；變異顯示／收埋都試過（得 3 粒像素有細分別）。
+- 開發 console：`game.settleMerges(n)`、`game.staticsDebug()`、`game.animalMergeAB(false)`（用返原本零件畫，比較用）、`game.setMutationFxHidden`、`game.addFireAura`。
+- 試過但冇用：手機遠處細動物唔畫（areaCull）——動物唔係 areaCull 嘅單位，冇分別，拎走咗。
+
+**結果**（手機設定，最低畫質、解像度 0.7、冇影、冇 Bloom、1–2 盞燈；同一時間舊版／新版輪住量，冇 Admin Abuse、冇 Jolly Train；每格 draw call，三角形）：
+  | 位 | 舊版 | 新版 | 少咗 |
+  |---|---|---|---|
+  | Hub 出世點（向北望生態區） | 442（69 萬） | 308（66 萬） | -30% |
+  | Hub 出世點（向南望入 Hub） | 944（151 萬） | 626（155 萬） | -34% |
+  | Safety Zoo 入面（望住繁殖機） | 1,112（149 萬） | 746（152 萬） | -33% |
+  | Christmas Square／Hall | 292（60 萬） | 247（60 萬） | -15% |
+  | Christmas Square（Jolly Train 停喺度，:25–:50） | 541 | 397（未計動物焊法） | -27% |
+  | Biome 1 | 358（48 萬） | 298（51 萬） | -17% |
+  | ❄️ Tundra | 259（46 萬） | 222（47 萬） | -14% |
+  - geometry 數量都少咗（Hub 1,375 → 1,112）；texture 一樣。三角形 ±3–7%（野生動物隨機出，Hub 入面多咗少少係因為焊埋咗嘅動物用「全部姿勢」嘅範圍判斷畫唔畫）。
+  - swiftshader 用 CPU 扮 GPU，fps 唔準（主要係畫像素）；真手機上 draw call 係 CPU 嘅主要工夫。
+- 相：`docs/pics/lag6-hub-before/after.png`、`lag6-safety-zoo-before/after.png`、`lag6-christmas-square-before/after.png`（390×844 手機畫面）。Hub 嗰對「舊版」啱啱撞正 🌌 Rune Sky（:50–:55）所以天係紫色，唔關焊法事。
+
+**未做**：
+- 🐾 會郁嘅寵物零件（`pet-body-other`，Safety Zoo 每格 ~55）同變異特效（~70：粒子、光圈）仍然各自一舊。
+- ✨ Godfall 繁殖機嘅符文 Sprite（5 部 × 13 = 63）、Hub 半透明光圈／牌（MeshBasic 透明 ~110）：半透明要排次序，冇焊。
+- 🧱 12 月 Hub 鋪咗雪嘅 bakeStatic 物料（雪 shader）唔用物料表焊法（要再加一層 shader 組合）。
+
 ### Issue #31（2026-12-02）：📢 ADMIN ABUSE（小朋友：每個星期日；「each AA there's a script and fun events」）
 - **時間**：星期日（本地時間）第一次入遊戲、冇短片播緊（等 4 秒）就開始，30 分鐘（`AA_LENGTH`）。每個存檔（帳號）自己計：`state.aa = { key, date, start, got, snow }`；reload 照計返過咗幾耐繼續（動物再出、活動接返、對白唔再講）；完咗唔會再嚟；Reset Progress 保留 `state.aa`（唔可以 reset 再玩）。
 - **劇本**：`src/adminAbuse.js` 嘅 `AA_SCRIPTS`（日期 → 劇本，冇嗰日就用之前最近嗰份）。第一份 `'2026-12-06'` = 小朋友 Issue #31 寫嘅。step：`say`（Afreaky 講嘢，喺日夜時間下面，有聲）、`boost`（`luck/size/machine/money/treadmill/table/speed`，`aaMult` 喺 `src/aaBoost.js`，同其他活動／Boost 相乘）、`spawn`（`{ name, biome, size, muts, count, needSpeed }`，`extra` 動物唔計上限）、`act`（main.js handlers：parade、train、eclipse、cosmic、blossom、superSanta、present、tameShards、goldPresents、boss）。
