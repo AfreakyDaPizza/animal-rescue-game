@@ -12,7 +12,7 @@ import { createFlute, fluteFrame, stopFlute, FLUTE_IDLE_SECONDS } from './tamerF
 
 const MIN_ZOOM = 0; // 0 = 第一身
 const MAX_ZOOM = 20;
-const ZOOM_STEPS = [0, 3, 5, 8, 12, 16, 20];
+const ZOOM_STEPS = [0, 1, 3, 5, 8, 12, 16, 20]; // 1 = 最近嘅第三身（Issue #38：拎住大寵物都可以拉到好近）
 const HAND_SIZE = 0.4; // 第一身拎喺手嘅大細（handModel 定嘅）
 
 function box(parent, w, h, d, color, x, y, z) {
@@ -591,10 +591,12 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
 
   // 鏡頭：喺公仔後面；寵物越大，退得越後，等你睇得晒
   eye.getWorldDirection(fwd);
-  const dist = tp.smoothZoom + petSize * 0.9;
+  // Issue #38（小朋友：「zoom in until 95% without going 1st person」）：寵物退後嘅距離跟 zoom 縮，最近（zoom 1）≈ 5%
+  const petK = Math.min(1, Math.max(0.05, tp.smoothZoom / 12));
+  const dist = tp.smoothZoom + petSize * 0.9 * petK;
   view.quaternion.copy(eye.quaternion);
   view.position.copy(eye.position).addScaledVector(fwd, -dist);
-  view.position.y += 0.6 + petSize * 0.35;
+  view.position.y += 0.6 + petSize * 0.35 * petK;
   view.position.y = Math.max(view.position.y, feetY + 0.5);
   view.aspect = eye.aspect;
   view.updateProjectionMatrix();
