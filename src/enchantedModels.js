@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { box, pivot, cuteEyes, spike, material, ball, slab } from './modelKit.js';
 import { sleek, noseIn, tailOut, smooth01 } from './animals20.js';
 import { specialP, specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { bigCat3, nm } from './animals30.js'; // 🌟 Sunlion v3 公仔款
 import { leg as leg3, walk as walk3, eye as eye3, blush as blush3, cyl as cyl3, cone as cone3, blinkAt as blinkAt3, bake as bake3 } from './animals20v3.js'; // 🐙 Octophant v5 公仔款
 
 const PI = Math.PI;
@@ -549,161 +550,101 @@ function shardOut(parent, base, dir, w, len, mat) {
   parent.add(m);
   return m;
 }
+// Issue #39 第 3 階段（小朋友：「make all animals design better they're quite ugly」）：方塊獅子（229 件）→ 公仔款（animals30 bigCat3：
+//   大頭、發光橙色大眼識眨、面紅、鬚、粉紅鼻），保留晒小朋友揀嘅樣：三層紫水晶花瓣鬃毛 + 後面金色太陽光芒 + 金光環、
+//   額頭金框紫水晶冠、背上紫水晶鞍（金邊 + 一行細水晶 + 金星）、身兩邊金星、金色大腳掌白爪、尾尖紫水晶毛 + 發光金星
+//   簽名動作照舊：散開做星星 → 喺頭頂轉圈 → 聚返（星星位置跟新大細）
 export function buildSunlionModel() {
   const FUR = 0xf2b33a;
-  const FUR2 = 0xd99222;
   const PALE = 0xffe0a0;
-  const g = new THREE.Group();
-  const root = pivot(g);
-  const S = 1.4; // 小朋友：大隻啲
-  root.scale.setScalar(S);
-  const c2 = glow(0x7c3aed, 0.45, { flatShading: true, roughness: 0.2, metalness: 0.3 }); // 紫
-  const c3 = glow(0xa78bfa, 0.22, { flatShading: true, roughness: 0.2, metalness: 0.25 }); // 淺紫（反光）
-  const BODY_Y = 1.92;
-
-  // ---- 身：前胸低、後腰高（撲） ----
-  const body = pivot(root, 0, BODY_Y, 0);
-  body.rotation.x = -0.12;
-  box(body, 1.7, 1.45, 1.5, FUR, 0, 0.05, -0.75, 0.38); // 胸
-  box(body, 1.5, 1.25, 1.5, FUR, 0, 0.05, 0.7, 0.38); // 後腰
-  box(body, 1.35, 0.5, 2.6, PALE, 0, -0.55, 0, 0.4); // 肚
-  // 紫水晶盔甲：背同兩邊一塊塊（似張圖），每塊有金邊
-  const armor = pivot(body, 0, 0, 0);
-  // 背：整齊嘅紫水晶鞍（2026-10-18 小朋友話舊款一堆尖刺好亂）：圓角水晶板 + 金邊 + 一行細細整齊嘅水晶
-  const saddle = glow(0x6d28d9, 0.4, { roughness: 0.2, metalness: 0.3 });
+  const SC = 2.95; // bigCat3 高 1.62 → 約 4.8 米（同以前一樣大隻）
+  const c3 = glow(0xa78bfa, 0.22, { flatShading: true, roughness: 0.2, metalness: 0.25 }); // 淺紫水晶
+  const c2 = glow(0x7c3aed, 0.45, { flatShading: true, roughness: 0.2, metalness: 0.3 }); // 紫水晶
+  const saddleM = glow(0x6d28d9, 0.4, { roughness: 0.2, metalness: 0.3 });
   const saddleTop = glow(0x8b5cf6, 0.5, { roughness: 0.15, metalness: 0.3 });
-  box(armor, 1.25, 0.2, 2.3, 0xffffff, 0, 0.72, 0, 0.45).material = saddle;
-  box(armor, 0.9, 0.12, 1.9, 0xffffff, 0, 0.84, 0, 0.45).material = saddleTop;
-  for (const s of [-1, 1]) box(armor, 0.08, 0.08, 2.3, 0xffca28, s * 0.62, 0.74, 0, 0.3, GOLD_X); // 金邊
-  for (let i = 0; i < 5; i++) {
-    const z = -0.9 + i * 0.45;
-    shardOut(armor, [0, 0.86, z], [0, 1, 0.35], 0.13, 0.26 - Math.abs(i - 2) * 0.03, c3); // 背脊一行細水晶
-    goldStar(armor, 0, 0.91, z + 0.22, 0.12, 0).rotation.x = -PI / 2;
-  }
-  for (let row = 1; row < 3; row++) for (let i = 0; i < 5; i++) {
-    const z = -1.2 + i * 0.55;
-    {
-      for (const s of [-1, 1]) {
-        const y = row === 1 ? 0.35 : -0.05;
-        const plate = box(armor, 0.14, 0.42, 0.5, row === 1 ? 0x6d28d9 : 0x5b21b6, s * (row === 1 ? 0.82 : 0.85), y, z, 0.25, { emissive: 0x4c1d95, emissiveIntensity: 0.3, metalness: 0.3, roughness: 0.25, flatShading: true });
-        plate.rotation.z = s * (row === 1 ? 0.25 : 0.05);
-        box(armor, 0.15, 0.06, 0.52, 0xffca28, s * (row === 1 ? 0.84 : 0.87), y + 0.23, z, 0.3, GOLD_X); // 金邊
-      }
-    }
-  }
-  // 兩邊大金星 + 金色彎彎花紋
-  for (const s of [-1, 1]) {
-    goldStar(armor, s * 0.95, 0.2, -0.75, 0.42, s * PI / 2);
-    goldStar(armor, s * 0.93, 0.15, 0.75, 0.32, s * PI / 2);
-    goldLine(armor, [[s * 0.9, -0.3, -1.4], [s * 0.94, 0.0, -1.0], [s * 0.93, 0.55, -0.5], [s * 0.9, 0.45, 0.2], [s * 0.92, 0.6, 0.9], [s * 0.88, 0.2, 1.4]], 0.07);
-  }
-
-  // ---- 四隻腳：前腳伸前（撲），金色大腳掌 + 白爪；腳都有紫水晶護甲 ----
-  const legDef = [[-0.6, -1.05, 1], [0.6, -1.05, 1], [-0.55, 1.0, 0], [0.55, 1.0, 0]];
-  const legs = legDef.map(([x, z, front]) => {
-    const hip = pivot(root, x, BODY_Y - (front ? 0.25 : 0.05), z);
-    hip.rotation.x = front ? 0.35 : -0.15;
-    box(hip, 0.62, 0.85, 0.7, FUR, 0, -0.35, 0, 0.38); // 大髀
-    box(hip, 0.5, 0.65, 0.55, FUR2, 0, -0.95, -0.05, 0.35); // 小腿
-    box(hip, 0.4, 0.4, 0.12, 0x6d28d9, 0, -0.35, -0.38, 0.25, { emissive: 0x4c1d95, emissiveIntensity: 0.3, flatShading: true }); // 腳護甲
-    box(hip, 0.42, 0.06, 0.14, 0xffca28, 0, -0.14, -0.4, 0.3, GOLD_X);
-    const paw = box(hip, 0.74, 0.3, 0.82, 0xffc928, 0, -1.33, -0.12, 0.4, { emissive: 0xff8f00, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.3 });
-    paw.rotation.x = front ? -0.35 : 0.15;
-    for (let c = -1; c <= 1; c++) box(hip, 0.12, 0.13, 0.2, 0xfffde7, c * 0.22, -1.38, -0.58, 0.3);
-    return hip;
-  });
-
-  // ---- 頭：大、低、向前；張大口吼 ----
-  const head = pivot(root, 0, BODY_Y + 0.45, -1.75);
-  head.rotation.x = 0.1;
-  box(head, 1.35, 1.15, 1.05, FUR, 0, 0.1, 0, 0.32);
-  box(head, 1.15, 0.4, 0.95, FUR2, 0, 0.6, 0.05, 0.3); // 額頭
-  box(head, 1.05, 0.55, 0.7, PALE, 0, -0.18, -0.65, 0.32); // 口鼻
-  box(head, 0.55, 0.35, 0.55, FUR, 0, 0.22, -0.72, 0.3); // 鼻樑
-  box(head, 0.48, 0.24, 0.16, 0x3e2723, 0, 0.18, -1.02, 0.35); // 鼻
-  for (const s of [-1, 1]) {
-    box(head, 0.32, 0.36, 0.16, FUR2, s * 0.55, 0.72, 0.18, 0.35); // 耳
-    box(head, 0.16, 0.2, 0.05, 0xffab91, s * 0.55, 0.7, 0.09, 0.35);
-    // 眼：發光橙 + 黑瞳 + 嬲眉
-    box(head, 0.36, 0.22, 0.06, 0xffb300, s * 0.31, 0.3, -0.56, 0.3, { emissive: 0xff6d00, emissiveIntensity: 1.4 });
-    box(head, 0.09, 0.18, 0.04, 0x1a1a1a, s * 0.27, 0.29, -0.6, 0.3);
-    const brow = box(head, 0.42, 0.1, 0.12, 0x8d5a1e, s * 0.31, 0.5, -0.58, 0.35);
-    brow.rotation.z = s * -0.4;
-    // 上獠牙：細細隻，收喺口入面（小朋友 2026-10-18：牙大過個口）
-    box(head, 0.07, 0.15, 0.07, 0xffffff, s * 0.3, -0.5, -0.86, 0.3);
-    for (let i = 0; i < 2; i++) box(head, 0.05, 0.07, 0.05, 0xffffff, s * (0.07 + i * 0.1), -0.48, -0.9, 0.3);
-    box(head, 0.36, 0.26, 0.2, PALE, s * 0.32, -0.05, -0.92, 0.35); // 鬚墊
-  }
-  // 額頭金框 + 紫寶石（似張圖個菱形冠）
-  const tiara = pivot(head, 0, 0.62, -0.5);
-  bar(tiara, [-0.55, -0.1, 0], [0, 0.32, -0.05], 0.09, 0xffca28, GOLD_X);
-  bar(tiara, [0.55, -0.1, 0], [0, 0.32, -0.05], 0.09, 0xffca28, GOLD_X);
-  shardOut(tiara, [0, -0.12, -0.08], [0, 1, -0.25], 0.2, 0.32, c2);
-  // 下顎（會開合）+ 脷 + 下獠牙
-  const jaw = pivot(head, 0, -0.45, -0.3);
-  box(jaw, 0.95, 0.26, 0.7, PALE, 0, -0.1, -0.35, 0.32);
-  box(jaw, 0.55, 0.08, 0.5, 0xef5350, 0, 0.05, -0.33, 0.3);
-  for (const s of [-1, 1]) box(jaw, 0.06, 0.13, 0.06, 0xffffff, s * 0.28, 0.08, -0.58, 0.3); // 下獠牙（細）
-  box(head, 0.8, 0.3, 0.06, 0x8e1b1b, 0, -0.45, -0.7, 0.3); // 口入面
-
-  // ---- 鬃毛（2026-10-18 重做）：三層整齊嘅水晶花瓣，好似太陽咁圍住塊面；外層深紫、入面淺紫 ----
-  // 後面再有一圈金色太陽光芒 + 淡淡金光環（Celestial「Sun」lion）
-  const mane = pivot(head, 0, 0.1, 0.2);
-  const PETAL = [[0, 0], [0.24, 0.2], [0.22, 0.55], [0, 0.9], [-0.22, 0.55], [-0.24, 0.2]];
   const petalMats = [glow(0xc4b5fd, 0.35, { roughness: 0.2, metalness: 0.2 }), glow(0x8b5cf6, 0.45, { roughness: 0.2, metalness: 0.25 }), glow(0x5b21b6, 0.5, { roughness: 0.2, metalness: 0.3 })];
   const goldRay = material(0xffca28, GOLD_X);
-  for (let ring = 2; ring >= 0; ring--) {
-    const n = 12 + ring * 2;
-    const R = 0.55 + ring * 0.22;
-    const k = 0.72 + ring * 0.16;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * PI * 2 + (ring % 2) * (PI / n);
-      const spoke = pivot(mane, 0, 0, 0.12 + ring * 0.16);
-      spoke.rotation.z = a - PI / 2;
-      const q = pivot(spoke, 0, R, 0);
-      q.rotation.x = 0.3 + ring * 0.28; // 外層向後瞓
-      slab(q, PETAL.map(([x, y]) => [x * k, y * k]), 0.1, 0, { key: `sunlion-petal${ring}`, bevel: 0.04, extra: petalMats[ring] });
-    }
+  const pawM = material(0xffc928, { emissive: 0xff8f00, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.3 });
+  const PETAL = [[0, 0], [0.24, 0.2], [0.22, 0.55], [0, 0.9], [-0.22, 0.55], [-0.24, 0.2]];
+  let P = null;
+  let mane = null;
+  const lion = bigCat3({
+    key: 'sunlion', fur: FUR, belly: PALE, iris: 0xff8f00, nose: 0x6d3f1a, pad: PALE, legC: FUR,
+    tail: { n: 6, seg: 0.2, r0: 0.075, r1: 0.065, colors: () => FUR, bend: -0.15, first: 1.05 },
+    more(p) {
+      P = p;
+      const H = p.H;
+      const B3 = p.B;
+      // 三層紫水晶花瓣鬃毛（好似太陽咁圍住塊面）+ 金色太陽光芒 + 金光環
+      mane = nm(pivot(p.head, 0, -0.02, H.z + 0.18), 'mane');
+      mane.scale.setScalar(1.3); // 大大個太陽鬃毛（以前嗰個好大）
+      const s0 = 0.38;
+      for (let ring = 2; ring >= 0; ring--) {
+        const n = 12 + ring * 2;
+        const R = (0.55 + ring * 0.22) * s0;
+        const k = (0.72 + ring * 0.16) * s0;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * PI * 2 + (ring % 2) * (PI / n);
+          const m = slab(mane, PETAL.map(([x, y]) => [x * k, y * k]), 0.05, 0, { key: `sunlion3-petal${ring}`, bevel: 0.02, extra: petalMats[ring] });
+          m.rotation.order = 'ZXY';
+          m.rotation.set(0.3 + ring * 0.28, 0, a - PI / 2);
+          m.position.set(-Math.sin(a - PI / 2) * R, Math.cos(a - PI / 2) * R, 0.05 + ring * 0.06);
+        }
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * PI * 2;
+        const len = i % 2 ? 0.16 : 0.24;
+        const m = slab(mane, [[0.04, 0], [0, len], [-0.04, 0]], 0.02, 0, { key: `sunlion3-ray${len}`, bevel: 0.008, smooth: false, extra: goldRay });
+        m.rotation.order = 'ZXY';
+        m.rotation.set(0.5, 0, a);
+        m.position.set(-Math.sin(a) * 0.53, Math.cos(a) * 0.53, 0.24);
+      }
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.02, 8, 48), glow(0xffd54f, 1.1));
+      halo.position.z = 0.28;
+      mane.add(halo);
+      // 額頭金框 + 紫水晶冠
+      const tiara = pivot(p.head, 0, 0.27, H.fz(0, 0.27) + 0.02);
+      bar(tiara, [-0.2, -0.04, 0], [0, 0.11, -0.02], 0.035, 0xffca28, GOLD_X);
+      bar(tiara, [0.2, -0.04, 0], [0, 0.11, -0.02], 0.035, 0xffca28, GOLD_X);
+      shardOut(tiara, [0, -0.04, -0.03], [0, 1, -0.25], 0.07, 0.12, c2);
+      // 背上紫水晶鞍（金邊 + 一行細水晶 + 金星）
+      const top = B3.y + B3.h / 2;
+      box(p.root, 0.62, 0.08, 1.05, 0xffffff, 0, top - 0.02, B3.z + 0.02, 0.45).material = saddleM;
+      box(p.root, 0.44, 0.05, 0.85, 0xffffff, 0, top + 0.03, B3.z + 0.02, 0.45).material = saddleTop;
+      for (const s of [-1, 1]) box(p.root, 0.035, 0.035, 1.05, 0xffca28, s * 0.31, top - 0.01, B3.z + 0.02, 0.3, GOLD_X);
+      const deco = nm(pivot(p.root), 'saddleDeco');
+      deco.userData.noSaddle = true; // 騎嘅時候馬鞍坐喺紫水晶鞍上面（唔好企喺細水晶頂）
+      for (let i = 0; i < 4; i++) {
+        const z = B3.z - 0.36 + i * 0.24;
+        shardOut(deco, [0, top + 0.05, z], [0, 1, 0.35], 0.05, 0.1 - Math.abs(i - 1.5) * 0.012, c3);
+        goldStar(deco, 0, top + 0.07, z + 0.12, 0.06, 0).rotation.x = -PI / 2;
+      }
+      for (const s of [-1, 1]) {
+        goldStar(p.root, s * (B3.w / 2 + 0.01), B3.y + 0.05, B3.z - 0.3, 0.16, s * PI / 2);
+        goldStar(p.root, s * (B3.w / 2 + 0.01), B3.y + 0.02, B3.z + 0.32, 0.12, s * PI / 2);
+      }
+      // 尾尖：一撮紫水晶毛 + 發光金星
+      const tip = pivot(p.tail[5], 0, 0, 0.2);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * PI * 2;
+        const m = slab(tip, PETAL.map(([x, y]) => [x * 0.22, y * 0.22]), 0.03, 0, { key: 'sunlion3-tailpetal', bevel: 0.01, extra: petalMats[1] });
+        m.rotation.order = 'ZXY';
+        m.rotation.set(1.0, 0, a);
+      }
+      goldStar(tip, 0, 0, 0.16, 0.1, 0).children.forEach((m) => (m.material = glow(0xffd54f, 1.2)));
+      p.anim = (tt) => {
+        mane.rotation.z = Math.sin(tt * 0.6) * 0.05;
+      };
+    },
+  });
+  for (const l of P.legs) { // 金色大腳掌 + 白爪（蓋住原本嘅腳掌）
+    box(l.knee, 0.3, 0.12, 0.33, 0xffc928, 0, -0.27, -0.02, 0.45).material = pawM;
+    for (const tx of [-1, 0, 1]) ball(l.knee, 0.035, 0.03, 0.035, 0xfffde7, tx * 0.08, -0.3, -0.19);
   }
-  // 金色太陽光芒（尖尖三角，喺鬃毛後面）
-  for (let i = 0; i < 18; i++) {
-    const spoke = pivot(mane, 0, 0, 0.62);
-    spoke.rotation.z = (i / 18) * PI * 2;
-    const q = pivot(spoke, 0, 1.38, 0);
-    q.rotation.x = 0.5;
-    const len = i % 2 ? 0.42 : 0.62;
-    slab(q, [[0.1, 0], [0, len], [-0.1, 0]], 0.05, 0, { key: `sunlion-ray${len}`, bevel: 0.015, smooth: false, extra: goldRay });
-  }
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.05, 8, 48), glow(0xffd54f, 1.1));
-  halo.position.z = 0.75;
-  mane.add(halo);
-  head.scale.setScalar(1.15);
-
-  // ---- 尾：S 形向上，尾尖紫水晶 + 金星 ----
-  const tail = pivot(root, 0, BODY_Y + 0.55, 1.45);
-  const tsegs = [];
-  let tp = tail;
-  for (let i = 0; i < 5; i++) {
-    const seg = pivot(tp, 0, 0, i === 0 ? 0 : 0.36);
-    seg.rotation.x = i < 2 ? -0.45 : 0.3;
-    box(seg, 0.2, 0.2, 0.42, i % 2 ? FUR : FUR2, 0, 0, 0.18, 0.35);
-    if (i === 2) box(seg, 0.24, 0.07, 0.1, 0xffca28, 0, 0, 0.18, 0.3, GOLD_X);
-    tsegs.push(seg);
-    tp = seg;
-  }
-  // 尾尖：一撮整齊嘅紫水晶毛（細版鬃毛）+ 發光金星
-  const tip = pivot(tp, 0, 0.05, 0.42);
-  for (let i = 0; i < 7; i++) {
-    const spoke = pivot(tip, 0, 0, 0.05);
-    spoke.rotation.z = (i / 7) * PI * 2;
-    const q = pivot(spoke, 0, 0.08, 0);
-    q.rotation.x = 1.0;
-    slab(q, PETAL.map(([x, y]) => [x * 0.55, y * 0.55]), 0.06, 0, { key: 'sunlion-tailpetal', bevel: 0.02, extra: petalMats[1] });
-  }
-  goldStar(tip, 0, 0.0, 0.42, 0.24, 0).children.forEach((m) => (m.material = glow(0xffd54f, 1.2)));
-
-  // 🌟 Issue #39 簽名動作（小朋友：「celestial sunlion turns itself into stars」）：
-  //   企定間中：成隻獅子散開做一堆金色／紫色星星 → 星星喺頭頂轉圈 → 再聚返埋變返隻獅子（彈一彈）
+  lion.scale.setScalar(SC);
+  const g = new THREE.Group();
+  g.add(lion);
+  // 🌟 簽名動作（小朋友：「celestial sunlion turns itself into stars」）：散開做一堆金色／紫色星星 → 喺頭頂轉圈 → 聚返
   const STAR_N = 72;
   const home = new Float32Array(STAR_N * 3);
   const away = new Float32Array(STAR_N * 3);
@@ -715,9 +656,8 @@ export function buildSunlionModel() {
       const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
       return v - Math.floor(v);
     };
-    // 喺獅子個身入面（相對 g）：身、頭、鬃毛
-    const onHead = i % 3 === 0;
-    home.set([(r(1) - 0.5) * (onHead ? 2.6 : 2.2), onHead ? 3.0 + r(2) * 1.8 : 1.4 + r(2) * 2.0, onHead ? -2.6 + (r(3) - 0.5) * 1.4 : (r(3) - 0.5) * 3.6], i * 3);
+    const onHead = i % 3 === 0; // 喺獅子個身入面（相對 g）：身、頭、鬃毛
+    home.set([(r(1) - 0.5) * (onHead ? 2.4 : 2.0), onHead ? 3.2 + r(2) * 1.6 : 1.4 + r(2) * 1.8, onHead ? -3.0 + (r(3) - 0.5) * 1.2 : (r(3) - 0.5) * 3.6], i * 3);
     const a = r(4) * PI * 2;
     away.set([Math.cos(a), 0.4 + r(5) * 1.2, Math.sin(a)], i * 3);
     scol.set([starCols[i % 5].r, starCols[i % 5].g, starCols[i % 5].b], i * 3);
@@ -729,43 +669,30 @@ export function buildSunlionModel() {
   const stars = new THREE.Points(sgeo, starMat);
   stars.frustumCulled = false;
   stars.visible = false;
+  stars.userData.noSaddle = true;
   g.add(stars);
   const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  const inner = lion.userData.animate;
   g.userData.animate = (t, moving, info) => {
-    const w = Math.sin(t * 7) * 0.5 * moving;
-    legs[0].rotation.x = 0.35 + w;
-    legs[3].rotation.x = -0.15 + w;
-    legs[1].rotation.x = 0.35 - w;
-    legs[2].rotation.x = -0.15 - w;
-    root.position.y = Math.abs(Math.sin(t * 7)) * 0.08 * moving;
-    head.rotation.y = Math.sin(t * 0.7) * 0.18 * (1 - moving);
-    // 間中吼：開口、頭向前推
-    const roar = Math.max(0, Math.sin(t * 0.9)) ** 6;
-    jaw.rotation.x = 0.25 + roar * 0.55;
-    head.rotation.x = 0.1 - roar * 0.15;
-    mane.scale.setScalar(1 + roar * 0.06);
-    tsegs.forEach((sg, i) => (sg.rotation.y = Math.sin(t * 2 - i * 0.6) * 0.18));
-    // ---- 🌟 變星星 ----
+    inner(t, moving, info);
     const p = specialP(info);
     if (p < 0) {
       if (stars.visible) {
         stars.visible = false;
-        root.scale.setScalar(S);
+        lion.scale.setScalar(SC);
       }
       return;
     }
     const out = ease(p / 0.22); // 散開
     const back = ease((p - 0.62) / 0.24); // 聚返
     const gone = out * (1 - back);
-    // 隻獅子：縮細到見唔到 → 再變大（彈過頭少少再收返）
     const pop = back > 0 ? Math.sin(Math.min(1, (p - 0.62) / 0.34) * PI) * 0.12 : 0;
-    root.scale.setScalar(S * Math.max(0.02, 1 - gone + pop));
+    lion.scale.setScalar(SC * Math.max(0.02, 1 - gone + pop));
     stars.visible = true;
     starMat.opacity = Math.min(1, out * 1.5) * (1 - ease((p - 0.88) / 0.12));
     const swirl = ease((p - 0.15) / 0.5) * (1 - back);
     for (let i = 0; i < STAR_N; i++) {
       const j = i * 3;
-      // 散：由身入面向外飛；轉：喺頭頂圍住轉圈（似星座）；聚：飛返原位
       const burst = 2.2 * gone;
       let x = home[j] + away[j] * burst;
       let y = home[j + 1] + away[j + 1] * burst;
@@ -774,7 +701,7 @@ export function buildSunlionModel() {
         const a = (i / STAR_N) * PI * 2 + t * (1.6 + (i % 4) * 0.25);
         const rr = 2.2 + (i % 5) * 0.35;
         const ox = Math.cos(a) * rr;
-        const oy = 3.4 + Math.sin(a * 3 + t * 2) * 0.5 + (i % 3) * 0.4;
+        const oy = 3.6 + Math.sin(a * 3 + t * 2) * 0.5 + (i % 3) * 0.4;
         const oz = Math.sin(a) * rr - 0.4;
         x += (ox - x) * swirl;
         y += (oy - y) * swirl;
@@ -789,7 +716,8 @@ export function buildSunlionModel() {
   g.userData.signature = true;
   g.userData.specialDur = 3.6;
   g.userData.move = 'walk';
-  g.userData.height = 3.4 * S;
+  g.userData.height = lion.userData.height * SC;
+  g.userData.fidgets = ['look', 'wiggle', 'sit', 'look', 'stretch'];
   return g;
 }
 
