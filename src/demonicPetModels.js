@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { V, M, GLOW, B, S, pivot, cone, cyl, torus, limb, tube, bigEyes, smile, shape, rig, outline, pumpkin, carvedFace } from './echoPetModels.js';
 import { glowMat, crack } from './meteorPetModels.js';
 import { rarityInfo } from './data/balance.js';
+import { win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 // 顏色
@@ -148,6 +149,20 @@ function imp() {
   const tip = pivot(tail, 0, 0.21, 0.36);
   cone(tip, 0.07, 0.12, LAVA, 0, 0.04, 0, lavaM, 4);
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：後空翻 → 落地雙手舉高，頭頂把火「呼」一聲變大
+    sig(t, k, p) {
+      body.rotation.x = PI * 2 * ramp(p, 0.2, 0.6);
+      body.position.y += 0.4 * win(p, 0.15, 0.65);
+      const ta = win(p, 0.6, 0.97);
+      flame.scale.multiplyScalar(1 + 1.0 * ta);
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 1.0 * ta));
+      wings.forEach((w, i) => (w.rotation.y += (i ? -1 : 1) * 0.4 * Math.sin(t * 24) * k));
+    },
+    jump(j) {
+      legs.forEach((l) => (l.rotation.x += -0.6 * j));
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 0.6 * j));
+    },
     eyes, height: 1.15,
     tick(t, m) {
       const hop = Math.abs(Math.sin(t * 7)) * 0.08 * m;
@@ -219,6 +234,19 @@ function toro() {
     return { p, k: i / 4, s: i % 2 ? 1 : -1 };
   });
   return rig(g, root, {
+    // 🐾 簽名動作：準備衝 —— 前腳扒地、低頭用角對準、鼻孔噴大煙，再向前衝一小段
+    sig(t, k, p) {
+      const aim = win(p, 0.05, 0.9);
+      legs[0].rotation.x += -0.6 * Math.max(0, Math.sin(t * 12)) * win(p, 0.05, 0.5);
+      head.rotation.x += 0.35 * aim;
+      body.rotation.x = 0.08 * aim;
+      for (const pf of puffs) pf.p.scale.multiplyScalar(1 + 0.8 * win(p, 0.2, 0.6));
+      root.position.z += -0.6 * win(p, 0.55, 0.9);
+      tail.rotation.z += 0.5 * Math.sin(t * 15) * aim;
+    },
+    jump(j) {
+      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
+    },
     eyes, height: 1.75,
     tick(t, m) {
       const sw = Math.sin(t * 6) * 0.45 * m;
@@ -292,6 +320,16 @@ function demonicWhale() {
   }
   const aura = auraBall(body, 1.0, 0.85, 1.6, FIRE, 0.06);
   return rig(g, root, {
+    // 🐾 簽名動作：飛高打一個大翻身（barrel roll），之後背脊噴一柱大火
+    sig(t, k, p) {
+      body.rotation.z += PI * 2 * ramp(p, 0.15, 0.7);
+      body.position.y += 0.5 * win(p, 0.1, 0.8);
+      spout.scale.y *= 1 + 1.5 * win(p, 0.7, 1);
+      tail.rotation.x += 0.3 * Math.sin(t * 8) * k;
+    },
+    jump(j) {
+      fins.forEach((f, i) => (f.rotation.z += (i ? 1 : -1) * 0.5 * j));
+    },
     eyes, height: 2.1, move: 'fly',
     tick(t, m) {
       body.position.y = 1.0 + Math.sin(t * 1.4) * 0.12;
@@ -402,6 +440,21 @@ function skeletonHorseman() {
   const plume = fireTuft(helm, 0, 0.14, 0.05, 0.45, fire);
   const aura = auraBall(horse, 0.7, 0.9, 1.0, FIRE, 0.05);
   return rig(g, root, {
+    // 🐾 簽名動作：匹馬企起身（兩隻前腳踢踢），骷髏騎士舉高支槍
+    sig(t, k, p) {
+      const w = win(p, 0.05, 0.75);
+      const th = 0.45 * w;
+      root.rotation.x += th;
+      root.position.y += 0.42 * Math.sin(th);
+      legs[0].rotation.x += -0.8 * Math.max(0, Math.sin(t * 10)) * w - 0.5 * w;
+      legs[1].rotation.x += -0.8 * Math.max(0, Math.sin(t * 10 + 1.5)) * w - 0.5 * w;
+      neck.rotation.x += -0.3 * w;
+      armR.rotation.x = -1.2 * w;
+      cape.rotation.x += -0.4 * w;
+    },
+    jump(j) {
+      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
+    },
     eyes: horseEyes, height: 2.55,
     tick(t, m) {
       const sw = Math.sin(t * 7) * 0.5 * m;
@@ -485,6 +538,20 @@ function lavaCerberus() {
   const aura = auraBall(body, 1.1, 0.9, 1.25, FIRE, 0.07);
   const sparks = embers(body, 10, 0.5, 1.4, 0.2, glowMat(EMBER, 3));
   return rig(g, root, {
+    // 🐾 簽名動作：三個頭輪流抬頭嗥，最後一齊嗥
+    sig(t, k, p) {
+      heads.forEach((hd, i) => {
+        const solo = win(p, 0.04 + i * 0.2, 0.3 + i * 0.2);
+        const all = win(p, 0.66, 0.98);
+        hd.neck.rotation.x += -0.7 * Math.max(solo, all);
+        hd.tongue.rotation.x += 0.5 * Math.max(solo, all);
+      });
+      tail.rotation.z += 0.4 * Math.sin(t * 14) * k;
+      body.rotation.x = -0.06 * win(p, 0.66, 0.98);
+    },
+    jump(j) {
+      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
+    },
     eyes: heads.flatMap((x) => x.eyes), height: 1.85,
     tick(t, m) {
       const sw = Math.sin(t * 6.5) * 0.45 * m;
@@ -559,6 +626,22 @@ function lavaBloom() {
   const sparks = embers(root, 9, 0.35, 1.4, 0.6, glowMat(EMBER, 3));
   const aura = auraBall(flower, 0.55, 0.55, 0.3, LAVA, 0.08);
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：花瓣圈轉到好快、朵花開到最大望天，盆仔彈一下
+    sig(t, k, p) {
+      ringP.rotation.z += PI * 4 * ramp(p, 0.1, 0.9);
+      petals.forEach((pt) => {
+        pt.scale.x = 1 + 0.3 * k;
+        pt.scale.y *= 1 + 0.3 * k;
+      });
+      flower.rotation.x += -0.3 * k;
+      pot.position.y += 0.15 * win(p, 0.7, 0.9);
+      leaves.forEach((l, i) => (l.rotation.z += (i ? -1 : 1) * 0.6 * k));
+    },
+    jump(j) {
+      leaves.forEach((l, i) => (l.rotation.z += (i ? -1 : 1) * 0.6 * j));
+      feet.forEach((f) => (f.rotation.x += 0.5 * j));
+    },
     eyes, height: 1.75,
     tick(t, m) {
       pot.position.y = 0.32 + Math.abs(Math.sin(t * 6)) * 0.05 * m;
@@ -635,6 +718,16 @@ function pumpkgrim() {
   });
   const aura = auraBall(body, 0.7, 1.1, 0.7, 0x7c4dff, 0.06);
   return rig(g, root, {
+    // 🐾 簽名動作：舉高鐮刀喺手入面轉兩個圈，再成隻轉身
+    sig(t, k, p) {
+      armR.rotation.x = -1.4 * win(p, 0.05, 0.8);
+      scythe.rotation.z += -PI * 4 * ramp(p, 0.15, 0.65);
+      body.rotation.y = PI * 2 * ramp(p, 0.65, 0.95);
+      for (const w of wisps) w.scale.multiplyScalar(1 + 0.6 * k);
+    },
+    jump(j) {
+      armL.rotation.x += -0.6 * j;
+    },
     eyes: [], height: 2.3, move: 'fly',
     tick(t, m) {
       body.position.y = 0.85 + Math.sin(t * 1.8) * 0.1;

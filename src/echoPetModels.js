@@ -4,6 +4,7 @@
 // 下面嘅 kit 都俾 echoShop.js 用嚟整 Echo 隻狗同個箱
 
 import * as THREE from 'three';
+import { moves, win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const PI = Math.PI;
@@ -203,16 +204,21 @@ export function candyCorn(parent, s, x, y, z) {
   cyl(p, 0.75 * s, 0.85 * s, 0.25 * s, 0xffd54f, 0, -0.05 * s, 0, { roughness: 0.3 }, 12);
   return p;
 }
-export function rig(g, root, { eyes = [], move = 'walk', height = 1, tick }) {
+// 🐾 Issue #39：每格先將 root 擺返原位（tick／sig 喺上面加），再叫 moves()（src/petMoves.js）加簽名動作（sig）、跳嘅姿勢（jump）、行路款式（gait）
+// （demonicPetModels.js、meteorPetModels.js 都用呢個 rig）
+export function rig(g, root, { eyes = [], move = 'walk', height = 1, tick, ...mv }) {
   const seed = Math.random() * 10;
   g.userData.animate = (t, moving = 0) => {
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.scale.set(1, 1, 1);
     const b = blinkAt(t, seed);
     for (const e of eyes) e.scale.y = b;
     tick?.(t, moving);
   };
   g.userData.move = move;
   g.userData.height = height;
-  return g;
+  return moves(g, mv);
 }
 
 const BAT_WING = [[0, 0], [0.45, 0.32], [0.95, 0.38], [0.85, 0.1], [0.68, 0.0], [0.6, -0.16], [0.42, -0.06], [0.3, -0.2], [0.14, -0.06]];
@@ -276,6 +282,16 @@ function hollowBat() {
   // 細腳
   for (const s of [-1, 1]) S(body, 0.06, 0.05, 0.07, 0x24133a, s * 0.1, -0.3, -0.02, {}, { line: 0.06 });
   return rig(g, root, {
+    // 🐾 簽名動作：喺半空打一個大筋斗（loop-de-loop），拍翼拍到好快，個心發光變大
+    sig(t, k, p) {
+      body.rotation.x += PI * 2 * ramp(p, 0.2, 0.75);
+      body.position.y += 0.35 * win(p, 0.15, 0.85);
+      wings.forEach((w, i) => (w.rotation.y += (i ? 1 : -1) * 0.5 * Math.sin(t * 30) * k));
+      heart.scale.multiplyScalar(1 + 0.35 * k);
+    },
+    jump(j) {
+      wings.forEach((w, i) => (w.rotation.y += (i ? 1 : -1) * 0.5 * j));
+    },
     eyes, height: 1.0,
     tick(t, m) {
       const flap = Math.sin(t * (9 + m * 6));
@@ -389,6 +405,22 @@ function scarecrow() {
   for (const s of [-1, 1]) S(crowHead, 0.014, 0.016, 0.01, 0xd500f9, s * 0.028, 0.015, -0.05, GLOW(0xd500f9, 2.5), { lo: true });
   crowBody.rotation.x = 0.3;
   return rig(g, root, {
+    // 🐾 簽名動作：膊頭隻烏鴉飛起，圍住個頭轉兩個圈再飛返嚟；稻草人舉帽、個頭跟住烏鴉望
+    sig(t, k, p) {
+      const e = ramp(p, 0, 0.15) * (1 - ramp(p, 0.85, 1));
+      const a = PI + Math.max(0, p) * PI * 4;
+      crow.position.set(-0.4 * (1 - e) + Math.cos(a) * 0.45 * e, 0.15 * (1 - e) + (0.78 + 0.08 * Math.sin(a * 2)) * e, 0.02 * (1 - e) + Math.sin(a) * 0.45 * e);
+      crow.rotation.y = e > 0 ? PI - a : 0;
+      crow.rotation.z = 0.35 * e;
+      head.rotation.y = Math.sin(a) * 0.5 * e;
+      hat.position.y = 0.21 + 0.1 * win(p, 0.1, 0.4);
+      arms[1].rotation.x += -0.9 * win(p, 0.4, 0.9);
+    },
+    jump(j) {
+      legs[0].rotation.x += -0.5 * j;
+      legs[1].rotation.x += 0.5 * j;
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * -0.5 * j));
+    },
     eyes, height: 1.5,
     tick(t, m) {
       const sw = Math.sin(t * 8) * 0.55 * m;
@@ -481,6 +513,20 @@ function pumpkinGolem() {
   leaf.rotation.set(-0.4, 0.4, 0.3);
   tube(pk, [V(0.03, 0.3, 0), V(-0.08, 0.38, 0.04), V(-0.12, 0.33, 0.1), V(-0.06, 0.3, 0.12)], 0.01, 0x2e7d32, {}, 16);
   return rig(g, root, {
+    // 🐾 簽名動作：雙手舉高 → 跳起「轟」一聲搥落地，成個身震、心口核發光
+    sig(t, k, p) {
+      const raise = ramp(p, 0.05, 0.45) * (1 - ramp(p, 0.5, 0.58));
+      arms.forEach((a) => (a.rotation.x += -2.8 * raise));
+      root.position.y += 0.3 * win(p, 0.25, 0.58);
+      torso.rotation.z += 0.06 * Math.sin(t * 40) * win(p, 0.58, 0.85);
+      coreBall.scale.multiplyScalar(1 + 0.6 * win(p, 0.55, 0.95));
+      minis.forEach((m, i) => (m.rotation.z += (i ? -1 : 1) * 0.5 * win(p, 0.58, 0.8)));
+    },
+    jump(j) {
+      legs[0].rotation.x += -0.5 * j;
+      legs[1].rotation.x += 0.5 * j;
+      arms.forEach((a) => (a.rotation.x += -0.8 * j));
+    },
     eyes: [], height: 1.75,
     tick(t, m) {
       const sw = Math.sin(t * 5.5) * 0.45 * m;
@@ -586,6 +632,23 @@ function soulPhantom() {
   aura.castShadow = false;
   root.add(aura);
   return rig(g, root, {
+    gait: 'float',
+    // 🐾 簽名動作：靈魂漩渦 —— 轉轉轉、縮細，四粒靈魂波圍埋嚟，光環轉到好快，再「啪」散返開
+    sig(t, k, p) {
+      const sw = win(p, 0.1, 0.85);
+      root.rotation.y += PI * 4 * ramp(p, 0.1, 0.85);
+      root.scale.multiplyScalar(1 - 0.4 * sw);
+      root.position.y += 0.3 * sw;
+      orbs.forEach((o) => {
+        o.position.x *= 1 - 0.6 * sw;
+        o.position.z *= 1 - 0.6 * sw;
+      });
+      halo.rotation.z += PI * 6 * ramp(p, 0.1, 0.85);
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 1.0 * sw));
+    },
+    jump(j) {
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 0.8 * j));
+    },
     eyes, height: 1.7,
     tick(t, m) {
       root.position.y = 0.2 + Math.sin(t * 2) * 0.08;

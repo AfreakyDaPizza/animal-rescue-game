@@ -5,6 +5,7 @@
 // meteorShop.js 都用呢度嘅 kit 整舖頭同 Meteoric Chest
 
 import * as THREE from 'three';
+import { win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
 import { V, M, GLOW, B, S, pivot, cone, cyl, torus, tube, limb, bigEyes, smile, shape, rig, outline } from './echoPetModels.js';
 
 const PI = Math.PI;
@@ -121,6 +122,18 @@ function meteoricSoul() {
   aura.scale.setScalar(0.62);
   body.add(aura);
   return rig(g, root, {
+    gait: 'float',
+    // 🐾 簽名動作：彗星衝刺 —— 飛高轉兩個圈，頭頂藍火燒到好大，雙手張開
+    sig(t, k, p) {
+      body.rotation.y = PI * 4 * ramp(p, 0.1, 0.7);
+      body.position.y += 0.3 * win(p, 0.05, 0.85);
+      flames.forEach((f) => (f.scale.y *= 1 + 1.2 * win(p, 0.3, 0.95)));
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 0.9 * k));
+      tail.rotation.x = 0.4 * win(p, 0.1, 0.7);
+    },
+    jump(j) {
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * 0.6 * j));
+    },
     eyes, height: 1.15,
     tick(t, m) {
       body.position.y = 0.55 + Math.sin(t * 2.4) * 0.07 + Math.abs(Math.sin(t * 9)) * 0.05 * m;
@@ -203,6 +216,21 @@ function meteorElephant() {
   }
   S(parent, 0.06, 0.035, 0.06, CYAN, 0, 0.0, 0, crackM, { lo: true }); // 鼻尖發光
   return rig(g, root, {
+    // 🐾 簽名動作：前腳抬起，象鼻捲高吹喇叭，大耳仔拍拍拍
+    sig(t, k, p) {
+      const w = win(p, 0.05, 0.85);
+      trunk.forEach((tp, i) => (tp.rotation.x += -(0.45 + 0.2 * i) * w + 0.08 * Math.sin(t * 16) * w));
+      ears.forEach((e, i) => (e.rotation.y += (i ? 1 : -1) * 0.5 * Math.sin(t * 14) * w));
+      head.rotation.x = -0.25 * w;
+      root.rotation.x += 0.18 * w;
+      root.position.y += 0.42 * Math.sin(0.18 * w);
+      legs[0].rotation.x += -0.6 * w;
+      legs[1].rotation.x += -0.6 * w;
+    },
+    jump(j) {
+      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.6 : 0.6) * j));
+      trunk.forEach((tp) => (tp.rotation.x += -0.2 * j));
+    },
     eyes, height: 1.55,
     tick(t, m) {
       const sw = Math.sin(t * 6) * 0.45 * m;
@@ -272,6 +300,16 @@ function meteoricWalrus() {
     return tk;
   });
   return rig(g, root, {
+    // 🐾 簽名動作：抬頭「嗚嗚」叫，雙鰭拍手拍拍拍，扭吓扭吓
+    sig(t, k, p) {
+      flips.forEach((f, i) => (f.rotation.z += (i ? 1 : -1) * 0.8 * Math.abs(Math.sin(t * 12)) * k));
+      head.rotation.x += -0.4 * k;
+      root.rotation.z += 0.15 * Math.sin(t * 6) * k;
+      tail.rotation.x = -0.4 * k;
+    },
+    jump(j) {
+      flips.forEach((f, i) => (f.rotation.z += (i ? 1 : -1) * 0.6 * j));
+    },
     eyes, height: 1.3,
     tick(t, m) {
       const hop = Math.abs(Math.sin(t * 5)) * m;
@@ -337,6 +375,24 @@ function meteorGolemBros() {
   B(pebble, 0.14, 0.12, 0.13, ROCK3, 0, 0, 0, {}, { line: 0.1, r: 0.35 });
   const pebbleTail = cometTail(pebble, 4, 0.07, V(0.3, 0.4, 1).normalize(), CYAN);
   return rig(g, root, {
+    // 🐾 簽名動作：大佬將細佬托上膊頭，細佬喺上面揮手，之後放返落嚟
+    sig(t, k, p) {
+      const lift = win(p, 0.1, 0.9);
+      small.p.position.x = 0.4 - 0.76 * lift;
+      small.p.position.y += 1.15 * lift;
+      small.p.position.z = 0.08 * lift;
+      big.arms.forEach((a) => (a.rotation.x += -2.6 * lift));
+      small.arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * (1.6 + 0.4 * Math.sin(t * 10)) * win(p, 0.25, 0.8)));
+      small.legs.forEach((l) => (l.rotation.x += -0.8 * lift));
+      pebble.position.x = 0.02 + 0.6 * lift;
+    },
+    jump(j) {
+      [big, small].forEach((b) => {
+        b.arms.forEach((a) => (a.rotation.x += -1.0 * j));
+        b.legs[0].rotation.x += -0.5 * j;
+        b.legs[1].rotation.x += 0.5 * j;
+      });
+    },
     eyes: [...big.eyes, ...small.eyes], height: 1.55,
     tick(t, m) {
       const five = (t % 6) > 5 && m < 0.5; // 間中擊掌
@@ -445,7 +501,29 @@ function dragonRig(g, { body: col, body2, belly, wingCol, wingGlow, horn, crysta
   const fl = cone(flame, 0.09 * s, 0.32 * s, crystC, 0, 0, 0.12 * s, fireM, 12);
   fl.rotation.x = PI / 2;
   S(flame, 0.08 * s, 0.08 * s, 0.08 * s, ICE, 0, 0, 0, fireM, { lo: true });
-  return { root, legs, body, wings, neck, head, tail, flame, eyes, bellyM, crystM, twinkles, fireM, spikes };
+  // 🐾 Issue #39：簽名動作噴嘅冰火（平時縮到睇唔到，dragonSig 先放大）
+  const breath = pivot(head, 0, -0.1 * s, -0.46 * s);
+  [ICE, crystC, ICE, crystC].forEach((c, i) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), ghostMat(c, 0.7 - i * 0.1));
+    b.scale.setScalar((0.07 + i * 0.05) * s);
+    b.position.z = -(0.06 + i * 0.17) * s;
+    breath.add(b);
+  });
+  breath.scale.setScalar(0.001);
+  return { root, legs, body, wings, neck, head, tail, flame, eyes, bellyM, crystM, twinkles, fireM, spikes, breath };
+}
+// 🐾 Issue #39：龍嘅簽名動作 —— 向後吸一啖氣、開翼，再向前噴冰火（breath 放大 + 閃下閃下）
+function dragonSig(d, t, k, p) {
+  const br = win(p, 0.3, 0.88);
+  d.neck.rotation.x += -0.35 * win(p, 0.05, 0.32) + 0.25 * br;
+  d.breath.scale.setScalar(0.001 + br * (1 + 0.15 * Math.sin(t * 30)));
+  d.breath.rotation.z = t * 6 * (br > 0 ? 1 : 0);
+  d.wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * -0.45 * win(p, 0.05, 0.92)));
+  d.tail.forEach((tp, i) => (tp.rotation.x = -0.12 * br * (i + 1) * 0.4));
+}
+function dragonJump(d, j) {
+  d.legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.6 : 0.6) * j));
+  d.wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * -0.4 * j));
 }
 function animateDragon(d, t, m, { fly = false, hover = 0 } = {}) {
   const sw = Math.sin(t * 6) * 0.4 * m;
@@ -479,6 +557,13 @@ function meteorDragon() {
     return p;
   });
   return rig(g, d.root, {
+    // 🐾 簽名動作：吸一啖氣 → 噴出藍色冰火，開翼
+    sig(t, k, p) {
+      dragonSig(d, t, k, p);
+    },
+    jump(j) {
+      dragonJump(d, j);
+    },
     eyes: d.eyes, height: 1.8,
     tick(t, m) {
       animateDragon(d, t, m);
@@ -535,6 +620,14 @@ function cosmicArcadragon() {
   aura.position.y = 1.1;
   d.root.add(aura);
   return rig(g, d.root, {
+    // 🐾 簽名動作：吸一啖氣 → 噴出星空冰火，三個符文圈轉到好快
+    sig(t, k, p) {
+      dragonSig(d, t, k, p);
+      rings.forEach((r, i) => (r.rotation.z += (i % 2 ? -1 : 1) * PI * 4 * ramp(p, 0.05, 0.95)));
+    },
+    jump(j) {
+      dragonJump(d, j);
+    },
     eyes: d.eyes, height: 2.3, move: 'fly',
     tick(t, m) {
       animateDragon(d, t, m, { fly: true, hover: 0.25 });

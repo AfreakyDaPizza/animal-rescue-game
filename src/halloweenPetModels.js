@@ -4,6 +4,7 @@
 // 全部面向 -z；回傳 Group：userData.animate(time, moving)、userData.height、userData.move（'walk' 或者 'fly'）
 
 import * as THREE from 'three';
+import { moves, win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -216,17 +217,23 @@ function stubLegs(root, { x, zf, zb, y, len, r, color, paw = color }) {
   });
 }
 // 動畫骨架：眨眼 + 呼吸 + 自己嘅 tick
-function rig(g, root, { eyes = [], move = 'walk', height = 1, tick }) {
+// 🐾 Issue #39：每格先將 root 擺返原位（tick／sig 喺上面加），再叫 moves()（src/petMoves.js）加簽名動作（sig）、跳嘅姿勢（jump）、行路款式（gait）
+function rig(g, root, { eyes = [], move = 'walk', height = 1, tick, ...mv }) {
   const seed = Math.random() * 10;
   g.userData.animate = (t, moving = 0) => {
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.scale.set(1, 1, 1);
     const b = blinkAt(t, seed);
     for (const e of eyes) e.scale.y = b;
     tick?.(t, moving);
   };
   g.userData.move = move;
   g.userData.height = height;
-  return g;
+  return moves(g, mv);
 }
+// 🐾 跳：前腳向前縮、後腳向後縮（stubLegs 次序：前左、前右、後左、後右）
+const tuck4 = (legs, j) => legs.forEach((l, i) => (l.hip.rotation.x += (i % 4 < 2 ? -0.8 : 0.8) * j));
 const legSwing = (legs, t, moving, speed = 10, amp = 0.6) => {
   for (const l of legs) l.hip.rotation.x = Math.sin(t * speed + l.phase) * amp * moving;
 };
@@ -304,6 +311,18 @@ function whiskers() {
   tube(tail, tp, 0.05, fur, {});
   S(tail, 0.07, 0.07, 0.07, 0x76ff03, 0.02, 0.6, -0.02, GLOW(0x76ff03, 1.2));
   return rig(g, root, {
+    // 🐾 簽名動作：魔術帽 —— 坐低、頂巫師帽彈起轉三個圈、條尾翹起
+    sig(t, k, p) {
+      hat.position.y = 0.27 + 0.32 * win(p, 0.1, 0.75);
+      hat.rotation.y = PI * 6 * ramp(p, 0.1, 0.75);
+      head.rotation.x = -0.35 * win(p, 0.05, 0.8);
+      tail.rotation.x = -0.5 * k;
+      root.rotation.x += 0.12 * k;
+    },
+    jump(j) {
+      tuck4(legs, j);
+      tail.rotation.x -= 0.3 * j;
+    },
     eyes, height: 1.0,
     tick(t, m) {
       legSwing(legs, t, m, 11, 0.6);
@@ -355,6 +374,18 @@ function jesterpop() {
   // 細手
   for (const s of [-1, 1]) limb(imp, V(s * 0.17, 0.08, 0), V(s * 0.32, 0.24, -0.05), 0.045, 0xfde7f3, {}, 0.08);
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：「彈出嚟！」—— 彈弓拉到好長、小丑轉一個圈、盒震、鈴鈴亂響
+    sig(t, k, p) {
+      spring.scale.y += 1.6 * win(p, 0.08, 0.55);
+      imp.rotation.y = PI * 2 * ramp(p, 0.15, 0.5);
+      head.rotation.x = -0.3 * win(p, 0.5, 0.9);
+      boxG.rotation.z = Math.sin(t * 45) * 0.06 * win(p, 0, 0.25);
+      bells.forEach((b, i) => (b.rotation.z += Math.sin(t * 24 + i) * 0.5 * k));
+    },
+    jump(j) {
+      spring.scale.y += 0.5 * j;
+    },
     eyes, height: 1.4,
     tick(t, m) {
       const h = Math.abs(Math.sin(t * 6));
@@ -410,6 +441,18 @@ function candlefang() {
     return p;
   });
   return rig(g, root, {
+    // 🐾 簽名動作：蠟燭火變大 + 抬頭 + 拍翼飛起少少
+    sig(t, k, p) {
+      const big = win(p, 0.15, 0.85);
+      flame.scale.multiplyScalar(1 + 1.4 * big);
+      head.rotation.x = -0.45 * k;
+      wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * Math.sin(t * 22) * 0.6 * k));
+      root.position.y += 0.18 * big;
+    },
+    jump(j) {
+      tuck4(legs, j);
+      wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * 0.7 * j));
+    },
     eyes, height: 1.25,
     tick(t, m) {
       legSwing(legs, t, m, 10, 0.6);
@@ -476,6 +519,18 @@ function spiritKnight() {
   add(sword, cached('guard', () => new THREE.BoxGeometry(0.24, 0.04, 0.05)), 0xffd54f, metal, 0, 0.06, 0);
   add(sword, cached('hilt', () => new THREE.BoxGeometry(0.04, 0.14, 0.04)), 0x4e342e, {}, 0, -0.02, 0);
   return rig(g, root, {
+    gait: 'float',
+    // 🐾 簽名動作：舉劍敬禮 → 轉身一劍
+    sig(t, k, p) {
+      arms[1].rotation.x += -2.3 * win(p, 0.05, 0.55) - 1.2 * win(p, 0.55, 0.85);
+      arms[1].rotation.z = 0.5 * win(p, 0.55, 0.85);
+      root.rotation.y += PI * 2 * ramp(p, 0.55, 0.85);
+      root.position.y += 0.15 * win(p, 0.05, 0.55);
+      plume.rotation.x += 0.4 * k;
+    },
+    jump(j) {
+      cape.rotation.x += 0.5 * j;
+    },
     eyes: [], height: 1.75,
     tick(t, m) {
       root.position.y = 0.12 + Math.sin(t * 2) * 0.06;
@@ -544,6 +599,17 @@ function graveyardBrute() {
   for (let i = 0; i < 5; i++) S(flower, 0.04, 0.02, 0.04, 0xce93d8, Math.cos(i * 1.256) * 0.04, 0.14, Math.sin(i * 1.256) * 0.04);
   S(flower, 0.025, 0.025, 0.025, 0xffeb3b, 0, 0.15, 0);
   return rig(g, root, {
+    // 🐾 簽名動作：震下震下沉落泥土 → 「噹」彈返出嚟，雙手舉高
+    sig(t, k, p) {
+      const down = win(p, 0, 0.55);
+      root.position.y += -0.75 * down + 0.35 * win(p, 0.55, 0.75);
+      torso.rotation.z += Math.sin(t * 30) * 0.05 * down;
+      arms.forEach((a) => (a.rotation.x += -2.6 * win(p, 0.5, 0.95)));
+      flower.rotation.z += 0.5 * win(p, 0.55, 0.95);
+    },
+    jump(j) {
+      arms.forEach((a) => (a.rotation.x += -1.2 * j));
+    },
     eyes, height: 1.95,
     tick(t, m) {
       const s = Math.sin(t * 5) * 0.4 * m;
@@ -608,6 +674,18 @@ function ghostReaper() {
   // 鬼火
   const wisps = [0, 1, 2].map((i) => S(root, 0.05, 0.05, 0.05, 0x69f0ae, 0, 0, 0, GHOST(0x00e676, 0.8, 2.5), { lo: true }));
   return rig(g, root, {
+    gait: 'float',
+    // 🐾 簽名動作：鬼魂漩渦 —— 轉轉轉、縮細、飄高，再變返大，最後揮一下鐮刀
+    sig(t, k, p) {
+      const sw = win(p, 0.1, 0.8);
+      root.rotation.y += PI * 4 * ramp(p, 0.1, 0.8);
+      root.scale.multiplyScalar(1 - 0.55 * sw);
+      root.position.y += 0.4 * sw;
+      scythe.rotation.x += -1.2 * win(p, 0.75, 1);
+    },
+    jump(j) {
+      scythe.rotation.x += -0.4 * j;
+    },
     eyes: [], height: 1.85, move: 'walk',
     tick(t, m) {
       root.position.y = 0.25 + Math.sin(t * 2) * 0.08;
@@ -664,6 +742,16 @@ function hoodedGerbil() {
   tube(tail, [V(0, 0, 0), V(0, 0.02, 0.18), V(0.04, 0.1, 0.36), V(0.02, 0.22, 0.44)], 0.025, 0xc68e57, {});
   S(tail, 0.06, 0.08, 0.06, 0x8d6e63, 0.02, 0.25, 0.45);
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：企起身索索聞（鼻仔郁郁、耳仔企直）
+    sig(t, k, p) {
+      root.rotation.x += 0.5 * k;
+      head.rotation.x = -0.35 * k + 0.07 * Math.sin(t * 28) * k;
+      ears.forEach((e) => (e.rotation.x += -0.3 * k));
+    },
+    jump(j) {
+      tuck4(legs, j);
+    },
     eyes, height: 0.85,
     tick(t, m) {
       legSwing(legs, t, m, 15, 0.6);
@@ -722,6 +810,19 @@ function toadstool() {
     S(cap, 0.07 - (i % 3) * 0.01, 0.025, 0.07 - (i % 3) * 0.01, 0xffffff, x, y, z, GLOW(0xe1f5fe, 0.6)));
   cyl(cap, 0.1, 0.13, 0.14, 0xfff8e1, 0, -0.06, 0, {});
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：「咕咕咕」—— 個肚脹三下，頂菇帽轉一圈
+    sig(t, k, p) {
+      const c = k * Math.max(0, Math.sin(p * PI * 6));
+      body.scale.x *= 1 + 0.25 * c;
+      body.scale.z *= 1 + 0.2 * c;
+      body.scale.y *= 1 + 0.15 * c;
+      cap.rotation.y = PI * 2 * ramp(p, 0.2, 0.9);
+      cap.position.y = 0.72 + 0.12 * win(p, 0.2, 0.9);
+    },
+    jump(j) {
+      feet.forEach((f) => (f.rotation.x += 0.7 * j));
+    },
     eyes, height: 1.0,
     tick(t, m) {
       const h = Math.abs(Math.sin(t * 5));
@@ -805,6 +906,16 @@ function patchworkImp() {
   tube(tail, [V(0, 0, 0), V(0, -0.05, 0.15), V(0.08, 0.05, 0.28), V(0.06, 0.18, 0.32)], 0.025, 0x8d6e63, {});
   cone(tail, 0.06, 0.1, 0xff5252, 0.06, 0.22, 0.32, {}, 4);
   return rig(g, root, {
+    // 🐾 簽名動作：個頭彈走（線鬆咗）轉一圈，雙手接返佢
+    sig(t, k, p) {
+      head.position.y = 0.88 + 0.4 * win(p, 0.1, 0.7);
+      head.rotation.y = PI * 2 * ramp(p, 0.15, 0.65);
+      arms.forEach((a) => (a.rotation.x += -2.2 * win(p, 0.05, 0.75)));
+    },
+    jump(j) {
+      arms.forEach((a) => (a.rotation.x += -1.0 * j));
+      legs.forEach((l, i) => (l.rotation.x += (i ? 0.4 : -0.4) * j));
+    },
     eyes, height: 1.25,
     tick(t, m) {
       const s = Math.sin(t * 8) * 0.55 * m;
@@ -856,6 +967,17 @@ function hauntedScorpio() {
   S(sting, 0.08, 0.08, 0.08, 0xeeff41, 0, 0, 0, GLOW(0xc6ff00, 2.6));
   cone(sting, 0.04, 0.16, 0xeeff41, 0, -0.04, -0.08, GLOW(0xc6ff00, 2.6), 12).rotation.x = -2.2;
   return rig(g, root, {
+    // 🐾 簽名動作：條尾拉後 → 向前一刺（針發光變大），雙鉗夾夾夾，再左右扭
+    sig(t, k, p) {
+      tail.rotation.x += 0.3 * win(p, 0.05, 0.3) - 0.7 * win(p, 0.3, 0.55);
+      sting.scale.multiplyScalar(1 + 0.6 * win(p, 0.3, 0.6));
+      claws.forEach((c) => (c.top.rotation.x += 0.5 * Math.abs(Math.sin(t * 16)) * k));
+      root.rotation.y += 0.25 * Math.sin(t * 6) * win(p, 0.6, 1);
+    },
+    jump(j) {
+      for (const l of legs) l.hip.rotation.z = (l.hip.position.x < 0 ? -0.5 : 0.5) * j;
+      tail.rotation.x += 0.2 * j;
+    },
     eyes, height: 1.15,
     tick(t, m) {
       for (const l of legs) l.hip.rotation.y = Math.sin(t * 12 + l.phase) * 0.35 * m;
@@ -917,6 +1039,18 @@ function bloodBloom() {
   // 頭頂露珠
   const dew = S(head, 0.05, 0.06, 0.05, 0xff1744, 0, 0.3, -0.02, GLOW(0xff1744, 2));
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：向前伸、啊姆啊姆咬幾啖、花瓣張開
+    sig(t, k, p) {
+      jaw.scale.y += 1.0 * Math.abs(Math.sin(t * 9)) * k;
+      stem.rotation.x = 0.35 * win(p, 0.1, 0.9);
+      head.rotation.y = 0.6 * Math.sin(p * PI * 4) * k;
+      petals.forEach((pt) => pt.scale.multiplyScalar(1 + 0.25 * k));
+      arms.forEach((a, i) => (a.rotation.z += (i ? -1 : 1) * 0.6 * k * Math.sin(t * 6)));
+    },
+    jump(j) {
+      arms.forEach((a, i) => (a.rotation.z += (i ? -1 : 1) * 0.7 * j));
+    },
     eyes, height: 1.85,
     tick(t, m) {
       stem.rotation.z = Math.sin(t * 1.6) * 0.08 + Math.sin(t * 8) * 0.03 * m;
@@ -977,6 +1111,19 @@ function mimicChest() {
     return { hip, phase: i % 3 ? PI : 0 };
   });
   return rig(g, root, {
+    gait: 'hop',
+    // 🐾 簽名動作：個蓋打到好開、條脷伸出嚟擺擺，「嘭」一聲閂埋彈起
+    sig(t, k, p) {
+      const o = win(p, 0.05, 0.65);
+      lid.rotation.x += 0.9 * o;
+      tongue.rotation.x += 0.7 * o + 0.15 * Math.sin(t * 14) * o;
+      root.position.y += 0.3 * win(p, 0.68, 0.9);
+      root.rotation.z += 0.08 * Math.sin(t * 30) * win(p, 0.68, 0.95);
+    },
+    jump(j) {
+      lid.rotation.x += 0.4 * j;
+      tuck4(legs, j);
+    },
     eyes, height: 1.0,
     tick(t, m) {
       const chomp = Math.max(0, Math.sin(t * (m ? 9 : 2.5)));
@@ -1027,6 +1174,19 @@ function crowshade() {
   // 腳（收埋）
   for (const s of [-1, 1]) limb(root, V(s * 0.08, 0.2, 0), V(s * 0.09, 0.05, -0.02), 0.025, 0xffb300, {});
   return rig(g, root, {
+    // 🐾 簽名動作：用嘴執吓翼毛 → 開翼「呀」兩聲
+    sig(t, k, p) {
+      const pr = win(p, 0.05, 0.55);
+      const sp = win(p, 0.6, 0.98);
+      head.rotation.y += 1.5 * pr;
+      head.rotation.x = 0.35 * pr + 0.12 * Math.sin(t * 20) * pr;
+      wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * 0.9 * sp));
+      beak.rotation.x += -0.5 * win(p, 0.62, 0.75) - 0.5 * win(p, 0.8, 0.93);
+      root.position.y += 0.15 * sp;
+    },
+    jump(j) {
+      wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * 0.6 * j));
+    },
     eyes, height: 1.0, move: 'fly',
     tick(t, m) {
       const f = Math.sin(t * (m ? 13 : 5));
@@ -1068,6 +1228,22 @@ function hexedPumpkin() {
   // 綠色魔法火花
   const sparks = [0, 1, 2, 3].map(() => S(root, 0.03, 0.03, 0.03, 0x76ff03, 0, 0, 0, GLOW(0x76ff03, 3), { lo: true }));
   return rig(g, root, {
+    // 🐾 簽名動作：施法 —— 藤手舉高、帽飛起轉圈、南瓜轉身、綠火花飛遠
+    sig(t, k, p) {
+      arms[0].rotation.z += -1.1 * k;
+      arms[1].rotation.z += 1.1 * k;
+      hat.rotation.y = PI * 4 * ramp(p, 0.15, 0.85);
+      hat.position.y = 0.3 + 0.2 * win(p, 0.15, 0.85);
+      body.rotation.y = PI * 2 * ramp(p, 0.3, 0.7);
+      for (const sp of sparks) {
+        sp.position.x *= 1 + 0.7 * k;
+        sp.position.z *= 1 + 0.7 * k;
+        sp.position.y += 0.5 * k;
+      }
+    },
+    jump(j) {
+      for (const l of legs) l.hip.rotation.z += (l.hip.position.x < 0 ? -0.6 : 0.6) * j;
+    },
     eyes: [], height: 1.35,
     tick(t, m) {
       for (const l of legs) l.hip.rotation.z = Math.sin(t * 9 + l.phase) * 0.3 * m;
@@ -1134,6 +1310,18 @@ function werewolf() {
   chain(tail, [V(0, 0, 0), V(0, 0.06, 0.15), V(0.02, 0.2, 0.26)], 0.08, 0.11, fur2, 6);
   S(tail, 0.08, 0.08, 0.08, silver, 0.02, 0.28, 0.28, GLOW(0xb3e5fc, 0.25));
   return rig(g, root, {
+    // 🐾 簽名動作：大大聲嗥 —— 挺胸、抬頭、張大口、雙手張開
+    sig(t, k, p) {
+      head.rotation.x += -0.7 * k;
+      jaw.rotation.x += 0.6 * k;
+      arms.forEach((a) => (a.rotation.x += -0.9 * k));
+      root.rotation.x += 0.12 * k;
+      tail.rotation.x = -0.5 * k;
+    },
+    jump(j) {
+      legs.forEach((l, i) => (l.rotation.x += (i ? 0.5 : -0.7) * j));
+      arms.forEach((a) => (a.rotation.x += -0.8 * j));
+    },
     eyes, height: 1.75,
     tick(t, m) {
       const s = Math.sin(t * 8) * 0.55 * m;
@@ -1208,6 +1396,22 @@ function abominationKong() {
     return hip;
   });
   return rig(g, root, {
+    // 🐾 簽名動作：好快咁捶心口（個心跳到發光），最後跳起
+    sig(t, k, p) {
+      const d = win(p, 0.1, 0.8);
+      const beat = Math.sin(t * 16);
+      arms[0].rotation.x += (-1.3 + 0.35 * beat) * d;
+      arms[1].rotation.x += (-1.3 - 0.35 * beat) * d;
+      arms[0].rotation.z += 0.7 * d;
+      arms[1].rotation.z += -0.7 * d;
+      heart.scale.multiplyScalar(1 + 0.3 * d * Math.abs(beat));
+      torso.rotation.x += -0.15 * d;
+      root.position.y += 0.35 * win(p, 0.8, 1);
+    },
+    jump(j) {
+      arms.forEach((a) => (a.rotation.x += -1.6 * j));
+      legs.forEach((l, i) => (l.rotation.x += (i ? 0.4 : -0.4) * j));
+    },
     eyes, height: 2.0,
     tick(t, m) {
       const s = Math.sin(t * 6) * 0.4 * m;
@@ -1276,6 +1480,16 @@ function voidseerPumpkin() {
   // 細細團星雲做「身」托住
   const mist = S(root, 0.32, 0.12, 0.32, 0x7c4dff, 0, 0.32, 0, GHOST(0x7c4dff, 0.35, 1.4));
   return rig(g, root, {
+    gait: 'float',
+    // 🐾 簽名動作：隻眼睜到好大、兩個光環越轉越快、水晶皇冠升起
+    sig(t, k, p) {
+      const e = 1.25 * (1 + 0.35 * k);
+      eye.scale.x = eye.scale.z = e;
+      eye.scale.y *= 1 + 0.35 * k;
+      rings.forEach((r, i) => (r.rotation.z += (i ? -1 : 1) * PI * 4 * ramp(p, 0.05, 0.95)));
+      crown.position.y = 0.95 + 0.3 * win(p, 0.1, 0.9);
+      body.rotation.y += PI * 2 * ramp(p, 0.2, 0.8);
+    },
     eyes: [], height: 2.15,
     tick(t, m) {
       body.position.y = 1.0 + Math.sin(t * 1.6) * 0.07;
