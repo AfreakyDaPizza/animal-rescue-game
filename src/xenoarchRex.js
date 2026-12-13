@@ -672,6 +672,19 @@ export function buildXenoarchRexModel() {
       q.rotation.x = (i < 3 ? -0.02 : 0.025) + Math.sin(t * 1.5 - i * 0.45) * 0.018 + Math.sin(w * 2 - i * 0.4) * 0.012 * m + rearK * (i < 4 ? -0.05 : 0.02) - lungeK * 0.015;
     });
     flukeP.rotation.x = Math.sin(t * 1.5 - 12 * 0.45) * 0.22 - rearK * 0.1;
+    // 🐾 Issue #39：跳（自己彈／主人跳緊）= 腳縮埋、細手舉高、條尾翹起；開心 = 張口笑 + 頭冠打開
+    const jk = info && typeof info === 'object' ? (info.jumpK >= 0 ? Math.sin(Math.min(1, info.jumpK) * PI) : info.state === 'air' ? 1 : 0) : 0;
+    const hk = info && info.happyK >= 0 ? Math.sin(info.happyK * PI) : 0;
+    if (jk + hk > 0) {
+      for (const L of legs) {
+        L.thigh.rotation.x -= jk * 0.45;
+        L.shin.rotation.x += jk * 0.6;
+      }
+      arms.forEach(({ a }) => (a.rotation.x -= (jk + hk) * 0.6));
+      tail.forEach((q, i) => (q.rotation.x -= jk * (i < 6 ? 0.025 : 0.01)));
+      jaw.rotation.x -= hk * 0.3;
+      crests.forEach((c, i) => (c.rotation.y += (i ? 1 : -1) * hk * 0.3));
+    }
     // 浮島：圍住轉 + 上落 + 自己慢慢轉；吼嗰陣轉快啲、飛遠啲
     const spin = 1 + lungeK * 3;
     for (const isl of islands) {

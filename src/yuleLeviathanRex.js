@@ -613,6 +613,18 @@ export function buildYuleLeviathanRexModel() {
     });
     fin.rotation.y = Math.sin(t * swim - N * 0.55) * 0.3 * (1 + sp);
     fin.rotation.x = -0.35 + Math.sin(t * swim * 0.7 - N * 0.45) * 0.12;
+    // 🐾 Issue #39：跳 = 手縮埋、條尾向上捲；開心 = 手舉高揮下揮下、尾鰭快快擺
+    const jk = info && typeof info === 'object' ? (info.jumpK >= 0 ? Math.sin(Math.min(1, info.jumpK) * PI) : info.state === 'air' ? 1 : 0) : 0;
+    const hk = info && info.happyK >= 0 ? Math.sin(info.happyK * PI) : 0;
+    if (jk + hk > 0) {
+      arms.forEach(([sh, el, k]) => {
+        sh.rotation.x -= jk * 0.4 + hk * 1.1;
+        sh.rotation.z -= k * hk * Math.abs(Math.sin(t * 9)) * 0.4;
+        el.rotation.x += jk * 0.5;
+      });
+      segs.forEach((q, i) => (q.rotation.x -= jk * 0.04 * (i / N)));
+      fin.rotation.y += Math.sin(t * 12) * 0.35 * hk;
+    }
 
     // 發光
     const pulse = Math.sin(t * 2.2);

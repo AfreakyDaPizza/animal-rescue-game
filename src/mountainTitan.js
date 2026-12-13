@@ -590,6 +590,19 @@ export function buildMountainTitanModel() {
       fist.rotation.x = Math.sin(t * 1.3 + i) * 0.08;
       fist.scale.setScalar(1 + flare * 0.05);
     });
+    // 🐾 Issue #39：跳 = 膝頭屈埋、雙拳舉高；開心 = 兩隻手舉高「萬歲」
+    const jk = info && typeof info === 'object' ? (info.jumpK >= 0 ? Math.sin(Math.min(1, info.jumpK) * PI) : info.state === 'air' ? 1 : 0) : 0;
+    const hk = info && info.happyK >= 0 ? Math.sin(info.happyK * PI) : 0;
+    if (jk + hk > 0) {
+      hips[0].rotation.x -= jk * 0.5;
+      hips[1].rotation.x -= jk * 0.3;
+      arms.forEach(({ sh, elbow, k }) => {
+        sh.rotation.x -= (jk * 0.8 + hk * 2.2);
+        sh.rotation.z += k * hk * 0.3;
+        elbow.rotation.x += hk * 0.5;
+      });
+      head.rotation.x -= hk * 0.2;
+    }
 
     // 發光
     const pulse = 0.5 + 0.5 * Math.sin(t * 1.6);

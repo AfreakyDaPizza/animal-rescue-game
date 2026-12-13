@@ -408,12 +408,22 @@ function trackMotion(tp, dt, { walking, running, grounded, vy }) {
 // 🐾 Issue #39：每款皮膚嘅「性格」（企定／行路／落地有少少唔同）
 //   wobble：搖搖擺擺（雪人、熊貓）；hop：跳跳紮（小精靈）；heavy：重（盔甲、機械人，落地壓得勁啲）；
 //   floaty：輕飄飄（太空人）；swagger：大搖大擺（海盜）；light：輕快（忍者）
+// emote（Issue #39 第 2 輪：「include player skins aswell」）：企定 3 秒後第一個小動作 = 皮膚自己嘅招牌動作，之後每 3 個一次
+//   （只係郁手腳／頭／身，冇新零件，好平）。Tamer 企定 4 秒會吹笛（tamerFlute.js），所以佢冇 emote
 const SKIN_STYLE = {
-  snowmanRanger: { wobble: 1 }, panda: { wobble: 0.6 }, elfRanger: { hop: 1 }, presentRanger: { hop: 0.5 }, ranger2026: { hop: 0.4 },
-  knight: { heavy: 1 }, runeKnight: { heavy: 1 }, coreBotRanger: { heavy: 0.8 }, runeSmith: { heavy: 0.6 }, bountyRanger: { heavy: 0.4 },
-  astronaut: { floaty: 1 }, galaxy: { floaty: 0.5 }, cosmic: { floaty: 0.4 }, pirate: { swagger: 1 }, king: { swagger: 0.6 },
-  ninja: { light: 1 }, cyber: { light: 0.5 },
+  ranger: { emote: 'wave' },
+  snowmanRanger: { wobble: 1, emote: 'snowWobble' }, panda: { wobble: 0.6, emote: 'bellyRub' },
+  elfRanger: { hop: 1, emote: 'jig' }, presentRanger: { hop: 0.5, emote: 'giftShake' }, ranger2026: { hop: 0.4, emote: 'cheer' },
+  knight: { heavy: 1, emote: 'salute' }, runeKnight: { heavy: 1, emote: 'swordUp' }, coreBotRanger: { heavy: 0.8, emote: 'robot' },
+  runeSmith: { heavy: 0.6, emote: 'hammer' }, bountyRanger: { heavy: 0.4, swagger: 0.5, emote: 'quickDraw' },
+  astronaut: { floaty: 1, emote: 'moonJump' }, galaxy: { floaty: 0.5, emote: 'stargaze' }, cosmic: { floaty: 0.4, emote: 'heroPose' },
+  pirate: { swagger: 1, emote: 'spyglass' }, king: { swagger: 0.6, emote: 'royalWave' },
+  ninja: { light: 1, emote: 'ninjaPose' }, cyber: { light: 0.5, emote: 'glitch' },
+  golden: { swagger: 0.4, emote: 'flex' }, rainbow: { hop: 0.3, emote: 'twirl' }, wizard: { floaty: 0.25, emote: 'cast' },
+  dragon: { heavy: 0.5, swagger: 0.3, emote: 'roar' }, ice: { light: 0.4, emote: 'shiver' }, lava: { heavy: 0.7, emote: 'stomp' },
+  demonic: { emote: 'evilLaugh' }, tamer: { swagger: 0.8 }, frostfallChampion: { swagger: 0.5, emote: 'champion' },
 };
+const EMOTE_DUR = 2.6;
 const NO_STYLE = {};
 // 企定小動作：企定 3 秒後每 7 秒做一款（伸懶腰、換腳企、四圍望、細細跳一下）
 const IDLE_FIDGETS = ['stretch', 'shift', 'look', 'hop'];
@@ -510,6 +520,7 @@ export function applyLocomotion(avatar, a, { feetY, held, t, skinId = null }) { 
   let sy = 1 + Math.sin(t * 2.1) * 0.012 * idle; // 呼吸
   let hz = 0;
   let dy = 0;
+  let spin = 0; // 招牌動作轉圈（加落 g.rotation.y）
   const grounded = air < 0.5;
   // 皮膚性格
   if (st.wobble) {
@@ -534,12 +545,100 @@ export function applyLocomotion(avatar, a, { feetY, held, t, skinId = null }) { 
     const u = (a.still - 3) / 7;
     const slot = Math.floor(u);
     const sec = (u - slot) * 7;
-    const kind = IDLE_FIDGETS[Math.floor(fhash(slot) * IDLE_FIDGETS.length)];
-    const dur = kind === 'stretch' ? 2.2 : kind === 'shift' ? 2.6 : kind === 'look' ? 2.4 : 0.8;
+    const kind = st.emote && slot % 3 === 0 ? 'emote' : IDLE_FIDGETS[Math.floor(fhash(slot) * IDLE_FIDGETS.length)];
+    const dur = kind === 'emote' ? EMOTE_DUR : kind === 'stretch' ? 2.2 : kind === 'shift' ? 2.6 : kind === 'look' ? 2.4 : 0.8;
     if (sec < dur) {
       const k = sec / dur;
       const e = bump(k);
-      if (kind === 'stretch') {
+      const E = Math.min(1, k / 0.15, (1 - k) / 0.15); // 招牌動作：快啲擺好姿勢、做完先收
+      if (kind === 'emote') {
+        const w = Math.sin(t * 9); // 揮手／搖嘅節奏
+        switch (st.emote) {
+          case 'wave': // 👋 舉高右手揮手
+            arx = mix(arx, 2.7, E); arz = mix(arz, 0.35 + w * 0.3, E); er = mix(er, 0.4, E); hz += 0.08 * E; break;
+          case 'royalWave': // 👑 慢慢、優雅咁揮手，個頭擰高
+            arx = mix(arx, 1.7, E); er = mix(er, 1.2, E); arz = mix(arz, 0.2 + Math.sin(t * 4) * 0.25, E); hx -= 0.12 * E; break;
+          case 'salute': // 🛡️ 敬禮，企直
+            arx = mix(arx, 2.3, E); er = mix(er, 2.0, E); arz = mix(arz, -0.35, E); sy *= 1 + 0.03 * E; lean += 0.04 * E; break;
+          case 'swordUp': // ⚔️ 右手打直舉天
+            arx = mix(arx, Math.PI, E); arz = mix(arz, 0.08, E); er *= 1 - E; alx = mix(alx, 0.3, E); hx -= 0.25 * E; break;
+          case 'flex': // 💪 雙手屈起谷肌肉
+            alx = mix(alx, 1.5, E); arx = mix(arx, 1.5, E); alz = mix(alz, -1.2, E); arz = mix(arz, 1.2, E);
+            el = mix(el, 1.9 + w * 0.15, E); er = mix(er, 1.9 - w * 0.15, E); sy *= 1 + 0.03 * E; break;
+          case 'heroPose': // 🦸 雙手叉腰、挺胸
+            alz = mix(alz, -0.75, E); arz = mix(arz, 0.75, E); alx = mix(alx, -0.2, E); arx = mix(arx, -0.2, E);
+            el = mix(el, 1.7, E); er = mix(er, 1.7, E); lean += 0.08 * E; hx -= 0.15 * E; break;
+          case 'champion': // 🏆 一隻拳舉天、彈一彈
+            arx = mix(arx, 2.9, E); arz = mix(arz, 0.2, E); er = mix(er, 0.3, E); alz = mix(alz, -0.6, E); el = mix(el, 1.6, E);
+            dy += Math.abs(Math.sin(k * Math.PI * 3)) * 0.1 * E; break;
+          case 'cheer': // 🎉 雙手舉高歡呼、跳兩下
+            alx = mix(alx, 2.8, E); arx = mix(arx, 2.8, E); alz = mix(alz, -0.4 - w * 0.15, E); arz = mix(arz, 0.4 + w * 0.15, E);
+            dy += Math.abs(Math.sin(k * Math.PI * 2)) * 0.15 * E; break;
+          case 'jig': // 🧝 左右腳輪流踢、手擺
+            dy += Math.abs(Math.sin(t * 8)) * 0.1 * E; lx += Math.max(0, Math.sin(t * 8)) * 0.6 * E; rx += Math.max(0, -Math.sin(t * 8)) * 0.6 * E;
+            alz = mix(alz, -0.6, E); arz = mix(arz, 0.6, E); hz += Math.sin(t * 8) * 0.12 * E; break;
+          case 'snowWobble': // ⛄ 左右大大下咁搖、雙手打開
+            sway += Math.sin(t * 5) * 0.16 * E; alz = mix(alz, -1.1, E); arz = mix(arz, 1.1, E); hz += Math.sin(t * 5 + 0.5) * 0.15 * E; break;
+          case 'bellyRub': // 🐼 摸摸肚、左右擺
+            alx = mix(alx, 0.55, E); arx = mix(arx, 0.55, E); alz = mix(alz, 0.25, E); arz = mix(arz, -0.25, E);
+            el = mix(el, 1.3 + w * 0.2, E); er = mix(er, 1.3 - w * 0.2, E); sway += Math.sin(t * 3) * 0.06 * E; break;
+          case 'giftShake': // 🎁 雙手捧住（隱形）禮物放埋耳邊搖下搖下
+            alx = mix(alx, 1.9, E); arx = mix(arx, 1.9, E); alz = mix(alz, 0.5, E); arz = mix(arz, -0.1, E);
+            el = mix(el, 1.4, E); er = mix(er, 1.4, E); hz += 0.2 * E; twist += Math.sin(t * 14) * 0.06 * E; break;
+          case 'robot': // 🤖 機械人舞：手踭 90°、一格格咁郁
+            { const st4 = Math.floor(t * 3) % 4;
+              alx = mix(alx, st4 < 2 ? 1.57 : 0.2, E); arx = mix(arx, st4 % 2 ? 1.57 : 0.2, E); el = mix(el, 1.57, E); er = mix(er, 1.57, E);
+              hy += (st4 < 2 ? 0.4 : -0.4) * E; twist += (st4 % 2 ? 0.15 : -0.15) * E; }
+            break;
+          case 'hammer': // 🔨 右手舉高再打落（打鐵）
+            { const hit = Math.abs(Math.sin(t * 4.5));
+              arx = mix(arx, 1.0 + hit * 1.8, E); er = mix(er, 0.6, E); alx = mix(alx, 0.8, E); el = mix(el, 0.8, E); lean -= 0.06 * E;
+              sy *= 1 - (1 - hit) * 0.02 * E; }
+            break;
+          case 'quickDraw': // 🤠 手放喺腰間，再「嗖」一聲指向前面
+            { const draw = k > 0.35 ? 1 : 0;
+              arz = mix(arz, 0.35 * (1 - draw), E); arx = mix(arx, draw ? 1.57 : -0.2, E); er = mix(er, draw ? 0 : 1.0, E);
+              alz = mix(alz, -0.7, E); el = mix(el, 1.6, E); twist += 0.15 * draw * E; }
+            break;
+          case 'moonJump': // 🚀 慢慢跳得好高，好似喺月球
+            dy += Math.sin(k * Math.PI) * 0.6; alz = mix(alz, -0.9, E); arz = mix(arz, 0.9, E); lk = mix(lk, -0.5, E); rk = mix(rk, -0.3, E); break;
+          case 'stargaze': // 🌌 抬頭望天、手指住星星
+            hx -= 0.55 * E; arx = mix(arx, 2.75, E); er *= 1 - E; alz = mix(alz, -0.15, E); lean += 0.06 * E; break;
+          case 'spyglass': // 🏴‍☠️ 右手攞（隱形）望遠鏡放喺眼前、左手叉腰、四圍望
+            arx = mix(arx, 2.0, E); er = mix(er, 1.5, E); arz = mix(arz, -0.25, E); alz = mix(alz, -0.75, E); el = mix(el, 1.6, E);
+            hy += Math.sin(k * Math.PI * 2) * 0.5 * E; twist += Math.sin(k * Math.PI * 2) * 0.15 * E; break;
+          case 'ninjaPose': // 🥷 蹲低、雙手喺心口交叉、側側身
+            alx = mix(alx, 1.3, E); arx = mix(arx, 1.3, E); alz = mix(alz, 0.55, E); arz = mix(arz, -0.55, E); el = mix(el, 0.8, E); er = mix(er, 0.8, E);
+            lk = mix(lk, -0.9, E); rk = mix(rk, -0.9, E); lx = mix(lx, 0.45, E); rx = mix(rx, 0.45, E); dy -= 0.16 * E; twist += 0.35 * E; break;
+          case 'glitch': // 💾 好似訊號唔好咁「閃」下閃下
+            { const j = Math.sin(t * 47) * Math.sin(t * 13);
+              dy += j * 0.04 * E; hz += j * 0.2 * E; twist += Math.sin(t * 31) * 0.2 * E; sy *= 1 + Math.sin(t * 23) * 0.04 * E;
+              alx = mix(alx, Math.sin(t * 17) > 0 ? 1.2 : 0.2, E); }
+            break;
+          case 'twirl': // 🌈 雙手打開轉一個圈
+            spin += Math.min(1, Math.max(0, (k - 0.15) / 0.7)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (k - 0.15) / 0.7))) * Math.PI * 2;
+            alz = mix(alz, -1.3, E); arz = mix(arz, 1.3, E); dy += Math.sin(k * Math.PI) * 0.08; break;
+          case 'cast': // 🪄 雙手向前、手指郁下郁下，最後向前推出魔法
+            { const push = k > 0.6 ? 1 : 0;
+              alx = mix(alx, push ? 1.57 : 2.2, E); arx = mix(arx, push ? 1.57 : 2.2, E); alz = mix(alz, 0.15 + w * 0.08, E); arz = mix(arz, -0.15 - w * 0.08, E);
+              el = mix(el, push ? 0 : 0.8, E); er = mix(er, push ? 0 : 0.8, E); lean += (push ? -0.08 : 0.04) * E; }
+            break;
+          case 'roar': // 🐉 雙手舉起扮爪、向後仰、抬頭
+            alx = mix(alx, 2.3, E); arx = mix(arx, 2.3, E); alz = mix(alz, -0.7, E); arz = mix(arz, 0.7, E); el = mix(el, 0.9, E); er = mix(er, 0.9, E);
+            lean += 0.12 * E; hx -= 0.4 * E; sy *= 1 + Math.sin(t * 30) * 0.01 * E; break;
+          case 'shiver': // 🧊 攬實自己、震下震下
+            alx = mix(alx, 1.0, E); arx = mix(arx, 1.0, E); alz = mix(alz, 0.7, E); arz = mix(arz, -0.7, E); el = mix(el, 2.0, E); er = mix(er, 2.0, E);
+            sway += Math.sin(t * 40) * 0.02 * E; hz += Math.sin(t * 37) * 0.04 * E; sy *= 1 - 0.03 * E; break;
+          case 'stomp': // 🌋 抬高隻腳「嘭」一聲踩落
+            { const up = Math.max(0, Math.sin(k * Math.PI * 2));
+              lx = mix(lx, -1.1 * up, E); lk = mix(lk, -1.2 * up, E); alz = mix(alz, -0.5, E); arz = mix(arz, 0.5, E);
+              sy *= 1 - (k > 0.45 && k < 0.6 ? 0.06 : 0) * E; dy -= (k > 0.45 && k < 0.6 ? 0.04 : 0) * E; }
+            break;
+          case 'evilLaugh': // 😈 膊頭聳下聳下咁奸笑，雙手打開
+            dy += Math.abs(Math.sin(t * 12)) * 0.04 * E; hx -= 0.25 * E; alz = mix(alz, -0.8, E); arz = mix(arz, 0.8, E);
+            alx = mix(alx, 0.9, E); arx = mix(arx, 0.9, E); el = mix(el, 1.0, E); er = mix(er, 1.0, E); lean += 0.08 * E; break;
+        }
+      } else if (kind === 'stretch') {
         // 伸懶腰：雙手舉高、身向後仰、成個人拉長
         alx = mix(alx, Math.PI * 0.95, e);
         arx = mix(arx, Math.PI * 0.95, e);
@@ -601,6 +700,7 @@ export function applyLocomotion(avatar, a, { feetY, held, t, skinId = null }) { 
   head.rotation.set(hx, hy - twist * 0.8, hz); // 個頭望返前面（唔跟身扭）
   g.rotation.x = lean;
   g.rotation.z = sway;
+  if (spin) g.rotation.y += spin;
   g.position.y = feetY + bob + dy;
   const sxz = 1 / Math.sqrt(sy);
   g.scale.set(sxz, sy, sxz);
