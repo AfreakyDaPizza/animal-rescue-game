@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { box, pivot, ball, cuteEyes, spike, material } from './modelKit.js';
 import { glowTexture } from './winterModels.js';
+import { eye, blinkAt } from './animals20v3.js'; // 🐾 Issue #39：識眨眼大眼
+import { specialK, specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+const nm = (o, n) => ((o.name = n), o);
 
 const PI = Math.PI;
 const glow = (c, k = 1.6) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.3 });
@@ -359,7 +362,7 @@ export function buildHumpyetiModel() {
   ball(head, 0.36, 0.3, 0.15, FACE, 0, -0.02, -0.46); // 藍面
   ball(head, 0.4, 0.12, 0.3, BELLY, 0, -0.32, -0.25); // 下巴
   for (let k = 0; k < 4; k++) ball(head, 0.05, 0.05, 0.05, 0x3f5f80, (k - 1.5) * 0.18, 0.2, -0.42); // 座頭鯨嘅小凸點
-  cuteEyes(head, 0.15, 0.03, -0.58, 0.16, { iris: 0x29b6f6 });
+  const hEyes = [-1, 1].map((s) => nm(eye(head, s * 0.15, 0.03, -0.58, 0.095, { iris: 0x29b6f6, turn: 0.2 }), s < 0 ? 'eyeL' : 'eyeR')); // 🐾 Issue #39：識眨眼
   const eyeGlow = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), eyeM);
   eyeGlow.position.set(0, 0.42, -0.4);
   head.add(eyeGlow);
@@ -395,9 +398,13 @@ export function buildHumpyetiModel() {
     spray.add(m);
     flakes.push({ m, p: i / 10 });
   }
-  g.userData.animate = (t, moving) => {
+  // 🐾 Issue #39 簽名動作：座頭鯨跳出水（雪）—— 衝高、打個側身、尾鰭一拍，噴好大口雪；個眼識眨
+  g.userData.animate = (t, moving, info) => {
+    const k = specialP(info);
+    const sg = specialK(info);
+    const breach = k < 0 ? 0 : Math.sin(Math.min(1, Math.max(0, (k - 0.1) / 0.75)) * PI);
     const sp = moving ? 1 : 0.4;
-    root.position.y = 0.95 + Math.sin(t * 2.2 * sp) * 0.18; // 喺雪上面浮下浮下
+    root.position.y = 0.95 + Math.sin(t * 2.2 * sp) * 0.18 + breach * 1.4; // 喺雪上面浮下浮下
     body.rotation.x = Math.sin(t * 2.2 * sp) * 0.08;
     tail.rotation.x = Math.sin(t * 2.2 * sp - 1) * 0.3;
     fluke.rotation.x = Math.sin(t * 2.2 * sp - 1.8) * 0.4;
@@ -409,7 +416,16 @@ export function buildHumpyetiModel() {
       f.m.scale.setScalar(1 - k);
     }
     eyeM.emissiveIntensity = 2 + Math.sin(t * 3) * 0.6;
+    body.rotation.x += breach * 0.6 * (k < 0.5 ? 1 : -1);
+    body.rotation.z = breach * 0.9;
+    fluke.rotation.x += breach * 0.8;
+    fins.forEach((f, i) => (f.rotation.z += (i ? -1 : 1) * breach * 0.6));
+    spray.scale.setScalar(1 + sg * 2);
+    const bl = blinkAt(t, 1.1);
+    hEyes.forEach((e) => (e.scale.y = bl));
   };
+  g.userData.signature = true;
+  g.userData.gait = 'swim';
   g.userData.height = 2.3;
   g.userData.move = 'walk';
   g.scale.setScalar(1.3);

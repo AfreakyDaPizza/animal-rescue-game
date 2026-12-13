@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball } from './modelKit.js';
-import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { specialK, specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const glowMat = (color, k = 1.2) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3 });
 const SKIN = 0xffd7b5;
@@ -201,19 +201,31 @@ function buildGoodSnowman() {
     m.userData.h = 0.4 + ((i * 7) % 10) / 4;
     flakes.add(m);
   }
-  g.userData.animate = (t, moving) => {
+  // 🐾 Issue #39 簽名動作（樣唔變）：除高帽打招呼（帽飛起轉一圈再跌返落頭），雙手舉高，雪花轉快啲
+  g.userData.animate = (t, moving, info) => {
+    const k = specialP(info);
+    const sg = specialK(info);
+    const up = k < 0 ? 0 : Math.sin(Math.min(1, Math.max(0, (k - 0.1) / 0.7)) * Math.PI);
     root.position.y = Math.abs(Math.sin(t * 8)) * 0.12 * moving; // 跳住行（冇腳）
     root.rotation.z = Math.sin(t * 8) * 0.06 * moving;
     head.rotation.z = Math.sin(t * 1.6) * 0.08;
     arms[1].rotation.z = -0.7 + Math.sin(t * 6) * 0.35; // 揮手（右手舉高啲）
     arms[0].rotation.z = 1.0 + Math.sin(t * 2) * 0.1;
     tail.rotation.x = Math.sin(t * 3) * 0.2;
+    hat.position.y = 0.32 + up * 0.9;
+    hat.rotation.y = up * Math.PI * 2;
+    hat.rotation.z = -0.12 * (1 - up);
+    arms[0].rotation.z += -sg * 0.6;
+    arms[1].rotation.z += -sg * 0.4;
+    head.rotation.x = up * 0.2;
     flakes.children.forEach((m) => {
-      const a = m.userData.a + t * 0.6;
+      const a = m.userData.a + t * (0.6 + sg * 2);
       m.position.set(Math.cos(a) * m.userData.r, m.userData.h + Math.sin(t * 2 + m.userData.a) * 0.12, Math.sin(a) * m.userData.r);
       m.rotation.y = t * 2;
     });
   };
+  g.userData.signature = true;
+  g.userData.gait = 'hop';
   g.userData.move = 'walk';
   g.userData.height = 3.2;
   return g;
