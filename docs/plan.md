@@ -1150,3 +1150,15 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **護林員**（`src/thirdPerson.js` `applyLocomotion`）：呼吸、企定 3 秒後每 7 秒一款小動作（伸懶腰、換腳企點腳、四圍望、細細跳）、起跳拉長、落地壓扁屈膝（跌得越高壓得越勁）、行路落腳壓扁少少；皮膚性格 `SKIN_STYLE`：雪人／熊貓搖擺、Elf 跳跳紮、盔甲重（落地壓勁啲）、太空人輕飄飄、海盜大搖大擺、忍者輕快。Demonic 拍翼等本身已經有（`demonicRanger.js`、outfit.animate）。
 - 效能：79 隻寵物每格 animate 0.49 ms → 0.49 ms（量唔出分別）。
 - 未做：其他 Eternal（Aurelion、Astraeus、Luminous God Dragon、Frostfall Phoenix）、潛水寵物冇自己嘅簽名動作（有共用動畫）；animals30（另一個 agent 重做緊）冇改，佢哋用同一個 `animate(t, moving, info)` 就有。
+
+### Issue #39：其餘 30 隻動物重新設計（第 1 階段）（2026-12-13，小朋友：「also make all animals design better they're quite ugly」）
+- **做咗**：Biome 4–6（北極、熱帶雨林、高山）全部 30 隻（`src/animals30.js` 重寫）改用頭 20 隻（`animals20v3.js`，Issue #18）嗰種軟軟方塊公仔款：大頭、大眼（眼白 + 眼珠 + 兩粒反光，識眨）、面紅、細笑口，加每隻真實特徵：
+  北極熊長頸黑鼻、一角鯨螺旋長牙（一舊 geometry）、白鯨大額頭、環斑海豹背上圈圈、帝企鵝黃色耳仔 + 橙粉紅下嘴、北極狐細耳大毛尾、馴鹿白頸毛 + 鹿角「鏟」、雪鴞黃眼圓面盤毛腳、海象長牙鬚墊、海鸚三色嘴；
+  遠東豹梅花斑、蘇門答臘虎間紋 + 面頰毛 + 黑耳背白點、兩種猩猩（蘇門答臘：淺色 + 鬍鬚；婆羅洲：深紅 + 大面頰墊 + 喉囊）、大猩猩銀背 + 高頭頂、爪哇犀（一隻角 + 盔甲皮摺）、蘇門答臘犀（兩隻角 + 毛毛）、中南大羚（長直角 + 白色面紋 + 嗅腺）、穿山甲鱗片、懶猴大眼圈 + 白直紋；
+  雪豹梅花圈 + 超長厚尾、眼鏡熊眼鏡紋 + 圍兜、埃塞俄比亞狼（鏽紅 + 白喉 + 長嘴）、侏儒袋貂捲尾、金絲猴藍面朝天鼻、羚牛大鼻 + 彎角、山鼴鼠喇叭鼻（識郁）、麝獠牙 + 大圓耳、南美山貓環紋長尾、火山兔短圓耳。
+- **共用工具**：`animals20v3.js` 檔尾 export 咗 `eye`／`blush`／`leg`／`walk`／`bake`／`tailChain`… 俾 animals30 用；animals30 自己有 `quad()`（四腳動物）、`bird3()`、`pinniped()`、`bigCat3()`、`ape3()`、`rhino3()`、`stripeArc()`（貼住圓角身嘅虎紋）、`bodyDot()`（跟住圓角身貼花紋）。
+- **動畫**：`animate(t, moving, state)`，`state` 可以冇、可以係字（`'jump'`／`'air'`）或者 petAnim.js 俾嘅 info（睇 `info.jumpK`／`info.state`，`jumpOf()`）；跳 = 腳縮埋、尾翹起、雀拍翼。未加簽名動作（`info.fidget === 'special'`）。轉軸有名（`legFL/legFR/legBL/legBR`、`kneeXX`、`neck`、`head`、`tail0…`、`earL/R`、`eyeL/R`、`wingL/R`、`flipperL/R`、`trunk`、`tusk`、`horn`）。
+- **效能**：30 隻加埋 1,848 → **1,109** 件 mesh（最多嗰隻 175 → 54）；`animalMerge` 照焊（焊完每隻 4–6 draw call，同熊貓一樣），變異特效（`addFireAura`）照用。
+- **優先次序**：以前 9 隻（Ringed Seal、Beluga、Puffin、Penguin、Pygmy Possum、Arctic Fox、Snowy Owl、Takin、Musk Deer）用 `worstPets.js` 舊款 → `animalModels.js` 而家 `ANIMALS_30` 排喺 `WORST_PETS` 前面（Spideron 照用 worstPets）。Catch & Tame 嘅 Reindeer／Siberian Tiger 借用 Caribou／Sumatran Tiger，所以都一齊變靚。
+- 相：`docs/pics/redesign39-before.png` / `redesign39-after.png`。
+- **第 2 階段（未做）候選**：🤠 Catch & Tame 30 隻（`rodeoModels.js`，最舊：方塊 + 細眼）、❄️ Tundra 嘅 Mammoth／Tundra Ox（方塊 + 180+ 件）、🎄 Winter 嘅 Darkhowl／Crusabull／Festive Reindeer、⚔️ Celestial 嘅 Marble Lion／Gilded Stag／Halo Lamb、Fuse 嘅 Rhinoblade／Dunkleosteus、Mini-game 嘅 Snowdilo／Taiga Golem；件數好多（效能）：Season 嘅 Luminous Cthulhu 268／Frostfall Phoenix 256、Demonic Lava Cerberus 197／Skeleton Horseman 151、Meteor Cosmic Arcadragon 164。
