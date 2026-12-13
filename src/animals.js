@@ -224,17 +224,17 @@ export function borrow(rescue, w) {
   const held = handModel(w.animal);
   rescue.camera.add(held);
   queueAnimalMerge(held.userData.inner);
-  rescue.carrying = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: held };
+  rescue.carrying = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: held, fromBiome: w.biome }; // fromBiome：喺邊個生態區（地圖號碼）借（🗑️ Issue #39：Godfall／Starfall 借用其他生態區嘅寵物）
 }
 
 // 答錯問題：動物跑返佢嘅生態區
 export function loseAnimal(rescue) {
-  const { animal, kg, rarity, seed, sizeMul, mutation, model } = rescue.carrying;
+  const { animal, kg, rarity, seed, sizeMul, mutation, model, fromBiome } = rescue.carrying;
   model.removeFromParent(); // 可能喺手（鏡頭）或者頭頂（第三身）
   disposeLabels(model); // 🪢 拖住嘅係成隻野生動物（有名牌）
   releaseTracked(model);
   rescue.carrying = null;
-  const w = spawnAnimal(rescue, mapBiomeOf(animal.biome), animal, kg, rarity, { seed, sizeMul }); // ❄️ 寵物號碼 → 地圖號碼
+  const w = spawnAnimal(rescue, fromBiome ?? mapBiomeOf(animal.biome), animal, kg, rarity, { seed, sizeMul }); // ❄️ 寵物號碼 → 地圖號碼
   if (w && mutation) { // Issue #18：走返去都要保留變異（例如 🌑 Eclipse）
     w.mutation = mutation;
     addFireAura(w.model, mutation);

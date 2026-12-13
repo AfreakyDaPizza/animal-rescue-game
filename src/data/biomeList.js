@@ -25,6 +25,12 @@ const MAP_TO_PET = { [TUNDRA]: TUNDRA_PET_BIOME, [GODFALL]: GODFALL_PET_BIOME, [
 const PET_TO_MAP = { [TUNDRA_PET_BIOME]: TUNDRA, [GODFALL_PET_BIOME]: GODFALL, [STARFALL_PET_BIOME]: STARFALL };
 export const petBiomeOf = (b) => MAP_TO_PET[b] ?? b; // 地圖號碼 → 寵物號碼
 export const mapBiomeOf = (b) => PET_TO_MAP[b] ?? b; // 寵物號碼 → 地圖號碼
+// 🗑️ Issue #39（2026-12-13 小朋友：「delete the godfall and starfall pets」）：Godfall／Starfall 自己嘅 12 隻寵物刪咗。
+// 等小朋友揀新寵物之前，野生動物借用其他生態區嘅寵物（寵物號碼 → 借邊個生態區嘅寵物）：
+//   ⚔️ Godfall（11）→ 👑 Enchanted Kingdom 嘅魔法動物（6）；🌠 Starfall（12）→ ❄️ Winter Tundra 嘅冰雪動物（10）
+// 寵物本身唔變（仍然係 Kingdom／Tundra 寵物，錢、圖鑑都跟返佢自己嘅生態區）
+export const WILD_POOL_ALIAS = { [GODFALL_PET_BIOME]: 6, [STARFALL_PET_BIOME]: TUNDRA_PET_BIOME };
+export const wildPetBiomeOf = (mapB) => { const b = petBiomeOf(mapB); return WILD_POOL_ALIAS[b] ?? b; }; // 地圖號碼 → 野生動物用邊個寵物號碼嘅寵物
 
 // ---- ⚔️🌠 Issue #38（2026-12-11）：Godfall + Starfall 兩個新生態區（Hub 西面）----
 // 小朋友：Admin Abuse 片完「you return to hub … spawned in the godfall biome and between the starfalls biome」

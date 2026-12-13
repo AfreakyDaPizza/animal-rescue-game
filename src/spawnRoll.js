@@ -4,7 +4,7 @@
 import { animalsInBiome, randomKg } from './data/animals.js';
 import { randomRarity, totalLuck, LUCKY_RARITIES } from './data/balance.js';
 
-import { petBiomeOf } from './data/biomeList.js';
+import { wildPetBiomeOf } from './data/biomeList.js';
 
 // 固定隨機：同一個 seed 永遠出同一串數（F5 唔會換過；小朋友 2026-10-11）
 export function seededRandom(text) {
@@ -21,7 +21,7 @@ export function seededRandom(text) {
 // 回傳 { animal, kg, rarity, sizeMul }
 export function rollWild(biome, animal = null, kg = null, rarity = null, sizeMul = null, sizeBoost = 1) {
   if (!animal) {
-    let pool = animalsInBiome(petBiomeOf(biome)); // ❄️ biome = 地圖號碼（Winter Tundra 嘅寵物係 10）
+    let pool = animalsInBiome(wildPetBiomeOf(biome)); // 🗑️ Issue #39：Godfall／Starfall 借 Kingdom／Tundra 寵物； ❄️ biome = 地圖號碼（Winter Tundra 嘅寵物係 10）
     // Rare Rush／Troll Frenzy 指定咗稀有度：固定稀有度嘅魔法動物（王國、雪原）都要跟，只揀嗰個稀有度嘅動物
     if (rarity && pool.some((a) => a.rarity)) {
       const want = pool.filter((a) => a.rarity === rarity);

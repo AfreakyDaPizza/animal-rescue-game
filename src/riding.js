@@ -277,7 +277,7 @@ export function createRiding(ctx) {
     const size = box.getSize(V());
     // 條頸（隻動物自己座標）：前面、高高地
     const neck = w.model.worldToLocal(V().set((box.min.x + box.max.x) / 2, box.min.y + size.y * 0.72, box.min.z + size.z * 0.18));
-    rescue.carrying = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: w.group, leashed: true, leashModel: w.model, neck, gap: LEASH_GAP + Math.max(size.x, size.z) * 0.5 };
+    rescue.carrying = { animal: w.animal, kg: w.kg, rarity: w.rarity, seed: w.seed, sizeMul: w.sizeMul, mutation: w.mutation, model: w.group, fromBiome: w.biome, leashed: true, leashModel: w.model, neck, gap: LEASH_GAP + Math.max(size.x, size.z) * 0.5 };
     const r = ropeMesh();
     scene.add(r.mesh);
     return true;

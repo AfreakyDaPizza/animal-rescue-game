@@ -137,7 +137,7 @@ function animalTab() {
   const biomes = BIOMES.map((biome, mb) => {
     const b = petBiomeOf(mb); // ❄️ 雪原：地圖 7、寵物 10
     return { biome, mb, b, list: animalsInBiome(b) };
-  });
+  }).filter((x) => x.list.length); // 🗑️ Issue #39：Godfall／Starfall 冇自己嘅寵物（刪咗），唔顯示空嘅生態區
   const jumps = biomes.map(({ biome, mb, list }) => {
     const got = countFound(list);
     return `<button type="button" class="ix-jump ${got === list.length ? 'done' : ''}" data-jump="ix-b${mb}" style="--c:${BIOME_COLOR[mb]}" title="${esc(biome.short)}"><span>${BIOME_EMOJI[mb] || '🌿'}</span><b>${got}/${list.length}</b><i style="--w:${list.length ? (got / list.length) * 100 : 0}%"></i></button>`;

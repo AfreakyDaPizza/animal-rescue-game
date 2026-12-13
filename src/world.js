@@ -21,7 +21,7 @@ import { buildBiomeBorders } from './biomeBorders.js';
 import { buildMeteorDecor } from './meteorDecor.js'; // ☄️ Issue #10：Hub 圍牆頂同生態區山丘嘅發光隕石、水晶
 import { makeSign, dynamicSign, makeLabel, THEMES } from './signs.js';
 import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
-import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, GODFALL_GATE, STARFALL_GATE, CROSSROADS_NAME, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
+import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, GODFALL_GATE, STARFALL_GATE, CROSSROADS_NAME, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
 import { buildCelestial } from './celestialWorld.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
 
 // ---- 地圖尺寸（想改大細就改呢度）----
@@ -523,7 +523,7 @@ export function updateBossSigns(speed, iq) {
       { text: `RECOMMENDED: ⚡ ${fmt(need)} Speed · 🧠 ${fmt(boss.iq)} IQ`, size: 0.115 },
       { text: `You: ⚡ ${fmt(speed)} ${speedOk ? '✔' : '✘'} · 🧠 ${fmt(iq)} ${iqOk ? '✔' : '✘'}`, size: 0.1, color: ready ? '#b9f6ca' : '#ffcdd2' },
       { text: ready ? '✅ READY! Go rescue!' : `⚠️ Train more: ${want.join(' · ')}`, size: 0.12, color: ready ? '#ffffff' : '#fff59d' },
-      { text: `Pets from here: $${fmt(BIOME_BASE_MONEY[petBiomeOf(i)])}+/sec (heavier = more)`, size: 0.08, color: '#fff59d' },
+      { text: `Pets from here: $${fmt(BIOME_BASE_MONEY[wildPetBiomeOf(i)])}+/sec (heavier = more)`, size: 0.08, color: '#fff59d' },
     ]);
     b.icon.userData.setLines([ready ? { text: '✅ READY!', color: '#69f0ae' } : { text: '⚠️ TRAIN MORE', color: '#ff8a80' }]);
   }

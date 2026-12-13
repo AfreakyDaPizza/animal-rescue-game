@@ -22,7 +22,7 @@ import { passState } from './seasonXp.js'; // ⭐ Season XP
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Santa RNG／小遊戲／Admin Abuse 寵物都俾得
 import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, GODFALL_ANIMALS, STARFALL_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
+import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
 import { RARITIES, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES, CELESTIAL_OPEN_DATE, isCelestialDateOpen } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -342,10 +342,8 @@ const previewText = () => {
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 const GROUPS = [
   ['all', 'All', allPets],
-  ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra && !a.godfall && !a.starfall)],
+  ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra)],
   ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
-  ['godfall', '⚔️ Godfall', () => GODFALL_ANIMALS], // ⚔️ Issue #38
-  ['starfall', '🌠 Starfall', () => STARFALL_ANIMALS], // 🌠 Issue #38
   ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
   ['fusion', '🧬 Fusion', () => FUSION_ALTAR_PETS], // 🧬 Issue #25：Fusion Altar（Xenoarch Rex）
   ['santa', '🎰 Santa RNG', () => SANTA_PETS], // 🎰 Issue #38

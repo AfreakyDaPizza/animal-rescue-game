@@ -100,124 +100,78 @@ function bell(parent, s, x, y, z, m = metal(GOLD)) {
 }
 
 // ================= 🦌 Festive Reindeer（Mythic）=================
-// 啡色馴鹿：發光紅鼻、大鹿角掛住金鈴、紅色鞍布（金邊 + 冬青）、頸圈一圈金鈴、白色胸毛、金色閃粉
+// Issue #39 第 2 階段：公仔款（大眼長眼睫毛、識眨眼、面紅）。發光紅鼻、大鹿角掛住金鈴 + 紅絲帶、紅色鞍布（金邊 + 冬青）、
+// 頸圈一圈金鈴、白色胸毛、白襪、金色閃粉
 function buildFestiveReindeer() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0x8a5733;
-  const FUR_D = 0x6b4126;
   const FUR_L = 0xb07a4f;
   const CREAM = 0xf3e6cf;
-  const HOOF = 0x2b1d14;
-  const ANTLER = 0x7a5a3c;
-  const ANTLER_L = 0x9c7a55;
+  const ANTLER = 0x8a6a48;
   const RED = 0xc62828;
   const GREEN = 0x1b7a3a;
-  const BODY_Y = 1.35;
-  const legs = [[-0.3, -0.55], [0.3, -0.55], [-0.3, 0.6], [0.3, 0.6]].map(([x, z], i) => {
-    const hip = pivot(root, x, BODY_Y - 0.25, z);
-    box(hip, 0.3, 0.5, 0.34, i < 2 ? FUR : FUR_D, 0, -0.2, 0, 0.35);
-    box(hip, 0.2, 0.6, 0.22, FUR_L, 0, -0.65, 0, 0.35);
-    box(hip, 0.26, 0.12, 0.28, CREAM, 0, -0.9, 0, 0.4); // 白襪
-    box(hip, 0.24, 0.14, 0.27, HOOF, 0, -1.02, -0.01, 0.3);
-    return hip;
-  });
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 0.85, 0.75, 1.65, FUR, 0, 0, 0, 0.4);
-  box(body, 0.7, 0.3, 1.3, CREAM, 0, -0.3, 0, 0.45); // 淺色肚
-  box(body, 0.6, 0.1, 0.5, FUR_L, 0, 0.37, -0.55, 0.45); // 背脊淺色（膊頭）
-  // 🎀 紅色鞍布：金邊 + 一片冬青葉 + 紅莓
-  box(body, 0.9, 0.08, 0.8, RED, 0, 0.38, 0.1, 0.3);
-  for (const s of [-1, 1]) {
-    box(body, 0.06, 0.42, 0.8, RED, s * 0.45, 0.17, 0.1, 0.3);
-    box(body, 0.07, 0.06, 0.82, GOLD, s * 0.46, -0.05, 0.1, 0.3, { metalness: 0.6, roughness: 0.3 });
-    box(body, 0.07, 0.3, 0.06, GOLD, s * 0.46, 0.17, -0.3, 0.3, { metalness: 0.6, roughness: 0.3 });
-    box(body, 0.07, 0.3, 0.06, GOLD, s * 0.46, 0.17, 0.5, 0.3, { metalness: 0.6, roughness: 0.3 });
-    // 冬青：兩塊綠葉 + 3 粒紅莓
-    const holly = pivot(body, s * 0.49, 0.18, 0.1);
-    for (const r of [-0.6, 0.6]) {
-      const leaf = box(holly, 0.04, 0.1, 0.22, GREEN, 0, 0.02, r * 0.12, 0.3);
-      leaf.rotation.x = r;
-    }
-    for (let k = 0; k < 3; k++) ball(holly, 0.04, 0.04, 0.04, 0, s * 0.02, -0.03 + (k % 2) * 0.05, (k - 1) * 0.045, glowMat(0xff1744, 0.6));
-  }
-  // 背後細尾（白）
-  const tail = pivot(root, 0, BODY_Y + 0.25, 0.82);
-  box(tail, 0.2, 0.26, 0.14, CREAM, 0, 0.02, 0.05, 0.45);
-  // 頸 + 白胸毛
-  const neck = pivot(root, 0, BODY_Y + 0.15, -0.62);
-  neck.rotation.x = 0.45;
-  box(neck, 0.45, 0.9, 0.5, FUR, 0, 0.35, 0, 0.4);
-  box(neck, 0.4, 0.55, 0.2, CREAM, 0, 0.15, -0.2, 0.45);
-  for (let i = 0; i < 3; i++) box(neck, 0.13, 0.16, 0.1, CREAM, (i - 1) * 0.1, -0.06 - (i % 2) * 0.05, -0.25, 0.45);
-  // 🔔 頸圈：紅皮帶 + 一圈金鈴
-  box(neck, 0.52, 0.12, 0.56, RED, 0, 0.42, 0, 0.3);
+  const GOLDM = metal(GOLD, { roughness: 0.3 });
+  let sparkle = null;
   const bells = [];
-  for (const [x, z] of [[0, -0.3], [-0.24, -0.2], [0.24, -0.2], [-0.29, 0.08], [0.29, 0.08]]) bells.push(bell(neck, 0.07, x, 0.37, z));
-  // 頭（大少少、可愛啲）
-  const head = pivot(neck, 0, 0.82, -0.05);
-  head.rotation.x = -0.45;
-  box(head, 0.66, 0.6, 0.66, FUR, 0, 0, 0, 0.42);
-  box(head, 0.48, 0.4, 0.46, FUR_L, 0, -0.1, -0.42, 0.42); // 鼻樑
-  box(head, 0.42, 0.14, 0.42, CREAM, 0, -0.26, -0.42, 0.4); // 下巴
-  ball(head, 0.15, 0.14, 0.13, 0, 0, -0.04, -0.68, glowMat(0xff1744, 2.4)); // 🔴 發光紅鼻
-  ball(head, 0.05, 0.04, 0.03, 0, -0.05, 0.03, -0.79, material(0xffcdd2, { emissive: 0xffffff, emissiveIntensity: 0.6 })); // 鼻反光
-  box(head, 0.16, 0.04, 0.03, 0x4e2a1a, 0, -0.2, -0.64, 0.4); // 笑口
-  cuteEyes(head, 0.18, 0.1, -0.34, 0.14, { iris: 0x5d4037 });
-  for (const s of [-1, 1]) {
-    box(head, 0.12, 0.04, 0.05, 0x3e2723, s * 0.18, 0.24, -0.33, 0.3).rotation.z = s * -0.2; // 眉
-    ball(head, 0.06, 0.04, 0.02, 0, s * 0.25, -0.07, -0.34, material(0xff8a80)); // 面紅紅
-    const ear = pivot(head, s * 0.34, 0.12, 0.05);
-    ear.rotation.z = s * -1.1;
-    box(ear, 0.14, 0.32, 0.08, FUR, 0, 0.14, 0, 0.45);
-    box(ear, 0.08, 0.22, 0.03, 0xe0a890, 0, 0.14, -0.04, 0.45);
-  }
-  // 🦌 大鹿角：粗主幹向上向外彎，前面 3 條分叉，頂分叉；尖頭掛金鈴
-  for (const s of [-1, 1]) {
-    const root0 = pivot(head, s * 0.18, 0.28, 0.06);
-    root0.rotation.set(-0.15, 0, s * -0.45);
-    box(root0, 0.13, 0.12, 0.13, ANTLER, 0, 0.04, 0, 0.3); // 角底
-    let p = root0;
-    const segs = [[0.12, 0.3], [0.11, 0.28], [0.1, 0.26], [0.09, 0.24]];
-    segs.forEach(([w, l], i) => {
-      const q = pivot(p, 0, i === 0 ? 0.08 : segs[i - 1][1], 0);
-      q.rotation.set(i === 0 ? 0 : 0.18, 0, i === 0 ? 0 : s * 0.22);
-      box(q, w, l + 0.04, w, i % 2 ? ANTLER_L : ANTLER, 0, l / 2, 0, 0.35);
-      if (i < 3) {
-        // 分叉：向外向上（好似一隻手）
-        const tine = pivot(q, 0, l * 0.75, 0);
-        tine.rotation.set(-0.5, 0, s * -0.9);
-        box(tine, 0.08, 0.26, 0.08, ANTLER_L, 0, 0.12, 0, 0.35);
-        const tt = pivot(tine, 0, 0.24, 0);
-        tt.rotation.z = s * 0.6;
-        box(tt, 0.065, 0.14, 0.065, ANTLER_L, 0, 0.06, 0, 0.35);
-        if (i === 1) bell(tt, 0.055, 0, 0.14, 0);
+  const g = hoofed({
+    key: 'festive', fur: FUR, legH: 1.1, legW: 0.2, legPos: [0.28, -0.55, 0.58], legColor: FUR_L,
+    legOpts: { foot: 0x2b1d14, hoof: true, socks: [[0.1, 0.28, CREAM]], thigh: FUR },
+    body: { w: 0.86, h: 0.78, d: 1.6, y: 1.42 }, belly: CREAM,
+    neckAt: [1.66, -0.68], neckSegs: [[0.45, 0.7]], neckW: 0.44,
+    head: { w: 0.66, h: 0.62, d: 0.62 }, muzzle: { w: 0.46, h: 0.38, d: 0.42, color: FUR_L }, nose: false, iris: 0x5d4037, lash: 0x3e2723,
+    eyeR: 0.1, eyeY: 0.14, ears: { w: 0.16, h: 0.28, inner: 0xe0a890, tilt: 1.15, x: 0.42, y: 0.18 },
+    tail: { y: 1.7, z: 0.8, n: 1, seg: 0.12, r0: 0.08, r1: 0.08, colors: () => CREAM, first: -0.3, tuft: [0.12, 0.12, CREAM] },
+    walkSpeed: 7, amp: 0.45, height: 3.2, blink: 0.4,
+    more(p, H) {
+      ball(p.head, 0.15, 0.14, 0.13, 0, 0, p.my + 0.03, p.mf - 0.02, glowMat(0xff1744, 2.4)); // 🔴 發光紅鼻
+      ball(p.head, 0.05, 0.04, 0.03, 0, -0.05, p.my + 0.1, p.mf - 0.13, material(0xffcdd2, { emissive: 0xffffff, emissiveIntensity: 0.6 }));
+      ball(p.head, 0.2, 0.08, 0.2, CREAM, 0, p.my - 0.16, p.mf + 0.16); // 白下巴
+      const nk = p.nks[0];
+      ball(nk, 0.24, 0.34, 0.14, CREAM, 0, 0.18, -0.2); // 白胸毛
+      for (let i = 0; i < 3; i++) ball(nk, 0.08, 0.12, 0.07, CREAM, (i - 1) * 0.1, -0.06 - (i % 2) * 0.05, -0.27);
+      // 🔔 頸圈：紅皮帶 + 一圈金鈴
+      box(nk, 0.5, 0.1, 0.54, RED, 0, 0.42, 0, 0.4);
+      for (const [x, z] of [[0, -0.28], [-0.22, -0.18], [0.22, -0.18]]) bells.push(bell(nk, 0.065, x, 0.37, z, GOLDM));
+      // 🎀 紅色鞍布：金邊 + 冬青 + 紅莓
+      box(p.root, 0.92, 0.08, 0.8, RED, 0, 1.83, 0.1, 0.35);
+      const berry = glowMat(0xff1744, 0.6);
+      for (const s of [-1, 1]) {
+        box(p.root, 0.05, 0.4, 0.8, RED, s * 0.46, 1.62, 0.1, 0.3);
+        mbox(p.root, 0.06, 0.06, 0.82, GOLDM, s * 0.47, 1.42, 0.1, 0.3);
+        for (const r of [-0.6, 0.6]) box(p.root, 0.04, 0.1, 0.22, GREEN, s * 0.5, 1.64, 0.1 + r * 0.12, 0.3).rotation.x = r;
+        for (let k = 0; k < 3; k++) ball(p.root, 0.04, 0.04, 0.04, 0, s * 0.52, 1.6 + (k % 2) * 0.05, 0.1 + (k - 1) * 0.045, berry);
       }
-      p = q;
-    });
-    const tip = pivot(p, 0, 0.24, 0);
-    tip.rotation.z = s * 0.5;
-    box(tip, 0.075, 0.18, 0.075, ANTLER_L, 0, 0.08, 0, 0.35);
-    bell(tip, 0.065, 0, 0.2, 0);
-    // 角上纏住細紅絲帶
-    box(root0, 0.15, 0.05, 0.15, RED, 0, 0.16, 0, 0.3);
-  }
-  // ✨ 金色閃粉 + 紅鼻光
-  const sparkle = sparkleCloud(g, 22, { color: 0xffe082, size: 0.09, r: 1.2, h: 3.0, y0: 0.2, speed: 0.25, swirl: 0.6 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 7, 0.45);
-    root.position.y = Math.abs(Math.sin(t * 7)) * 0.06 * moving;
-    head.rotation.x = -0.45 + Math.sin(t * 1.1) * 0.06;
-    neck.rotation.y = Math.sin(t * 0.7) * 0.12 * (1 - moving);
-    tail.rotation.x = Math.sin(t * 5) * 0.3;
-    bells.forEach((b, i) => (b.rotation.z = Math.sin(t * 9 + i) * (0.15 + moving * 0.3)));
-    sparkle(t);
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 3.2;
+      // 🦌 大鹿角：主枝向上向外再向後，三條分叉；尖頭掛金鈴、角底紅絲帶
+      const ant = (parent, len, r, rx, rz, y = 0) => {
+        const a = pivot(parent, 0, y, 0);
+        a.rotation.set(rx, 0, rz);
+        cyl(a, r * 0.8, r, len, ANTLER, 0, len / 2, 0, 8);
+        ball(a, r * 0.85, r * 0.85, r * 0.85, ANTLER, 0, len, 0);
+        return a;
+      };
+      for (const s of [-1, 1]) {
+        const a = nm(pivot(p.head, s * 0.16, 0.28, H.z + 0.1), 'antler' + SIDE[(s + 1) / 2]);
+        a.rotation.set(-0.2, 0, s * -0.4);
+        cyl(a, 0.07, 0.08, 0.06, RED, 0, 0.1, 0, 10); // 紅絲帶
+        cyl(a, 0.05, 0.06, 0.5, ANTLER, 0, 0.25, 0, 8);
+        const a2 = ant(a, 0.5, 0.05, 0.45, s * 0.2, 0.5);
+        const a3 = ant(a2, 0.34, 0.04, 0.5, s * 0.35, 0.5);
+        bell(a3, 0.06, 0, 0.42, 0, GOLDM);
+        const t1 = ant(a, 0.3, 0.035, -0.6, s * -0.5, 0.3);
+        bell(t1, 0.05, 0, 0.36, 0, GOLDM);
+        ant(a2, 0.26, 0.032, -0.5, s * -0.6, 0.25);
+        ant(a2, 0.22, 0.03, 0.2, s * 0.9, 0.42);
+      }
+      sparkle = sparkleCloud(p.g, 22, { color: 0xffe082, size: 0.09, r: 1.2, h: 3.0, y0: 0.2, speed: 0.25, swirl: 0.6 });
+      p.anim = (t, moving) => {
+        bells.forEach((b, i) => (b.rotation.z = Math.sin(t * 9 + i) * (0.15 + moving * 0.3)));
+        sparkle(t);
+      };
+    },
+  });
   g.scale.setScalar(1.25);
   return g;
 }
+
 
 // ================= 🎅 Santa（Legendary）=================
 function buildSanta() {

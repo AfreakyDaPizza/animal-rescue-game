@@ -12,7 +12,7 @@ import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世�
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
 import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
-import { TUNDRA, petBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
 import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
 import { applyTundraLight } from './tundraArt.js';
@@ -32,7 +32,7 @@ import {
 import { createRiding, rideablePets } from './riding.js'; // 🐎 騎寵物 + 🪢 Leash（Issue #16）
 import { createCowboyBossSkins } from './cowboyBossSkin.js'; // 🤠 Cowboy Boss Skin（Issue #16）
 import { addGear, gearCount, HIT_GEARS, hitKey, hitVerb } from './data/gears.js';
-import { LUMINOUS_DRAGON } from './data/animals.js';
+import { LUMINOUS_DRAGON, REMOVED_CELESTIAL_PETS } from './data/animals.js';
 import { initSideBoxes, toggleSideBox, updateSideBoxes, sideBoxOpen } from './sideBoxes.js'; // 右邊中間：🐾 地塊寵物、⏱️ 繁殖機時間（小朋友 2026-10-18）
 import { state, save, SAVE_KEY } from './state.js';
 import { account, uploadSave } from './account.js';
@@ -44,7 +44,7 @@ import { createAaWorld } from './aaWorld.js';
 import { createAaForgeTour } from './aaForgeTour.js'; // ❄️ Issue #39：AA Ice Forge 導賞短片
 import { createAaStory } from './aaStory.js'; // 📖 Issue #38：12-13 Admin Abuse 劇本（地圖崩塌 → 實驗室任務 → Krampus → 短片）
 import { AA_LAB_NAME, inAaLab } from './aaLabShape.js';
-import { STARFALL_WILD_CHANCE } from './data/balance.js'; // ⭐ Starfall Heights
+import { STARFALL_WILD_CHANCE, BIOME_PET_BOOST, SELL_SECONDS } from './data/balance.js'; // ⭐ Starfall Heights
 import { createBunker } from './bunker/bunker.js'; // ❄️ Issue #33 Snowy Bunker 生存模式（自己一個 scene）
 import { createJollyTrain } from './bunker/jollyTrain.js'; // 🚂 Issue #33 Jolly Train（:25–:50）
 import { JOLLY_STATION } from './hubShape.js';
@@ -232,6 +232,57 @@ labStatus.gone = !!state.labBossDefeated; // 舊存檔：打贏咗 Boss = 實驗
 const updateBeach = buildSecretBeach(scene); // Issue #2：秘密沙灘（打贏 Boss 先開）
 const eclipse = createEclipse(scene); // Eclipse 日蝕活動（天上嘅日蝕、DNA 激光）
 const meteor = createMeteorEvent(scene); // ☄️ METEORIC：隕石撞落嚟、執水晶、天上流星
+// 🗑️ 舊存檔：Issue #39（2026-12-13 小朋友：「delete the godfall and starfall pets」）
+// Godfall／Starfall 嘅 12 隻寵物刪咗 → 地塊／背包／等緊入機／機入面嘅全部拎走，退返賣價（SELL_SECONDS 秒嘅錢）
+let celestialRefund = 0;
+let celestialRemoved = 0;
+{
+  const gone = (o) => !!o && Object.hasOwn(REMOVED_CELESTIAL_PETS, o.name);
+  const GODFALL_NAMES = ['Halo Lamb', 'Sunfeather Dove', 'Marble Lion', 'Gilded Stag', 'Seraph Griffin', 'Aurelion'];
+  const refund = (o) => {
+    celestialRemoved += 1;
+    try {
+      const item = { ...o, biome: o.biome ?? (GODFALL_NAMES.includes(o.name) ? 11 : 12), rarity: o.rarity || REMOVED_CELESTIAL_PETS[o.name] };
+      const v = itemMoney(item) * BIOME_PET_BOOST * SELL_SECONDS; // 以前係生態區動物（BIOME_PET_BOOST），而家 findAnimal 搵唔到，自己乘
+      if (Number.isFinite(v) && v > 0) celestialRefund += Math.round(v);
+    } catch {
+      // 計唔到就算，照刪
+    }
+  };
+  const ride = state.pets[state.ridePet] || null;
+  const takeOut = (list) => {
+    if (!Array.isArray(list)) return;
+    for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) refund(list.splice(i, 1)[0]);
+  };
+  takeOut(state.pets);
+  takeOut(state.borrowed);
+  if (state.ridePet != null) {
+    const i = ride ? state.pets.indexOf(ride) : -1;
+    state.ridePet = i >= 0 ? i : null;
+  }
+  if (Array.isArray(state.machines)) {
+    const PET_KEYS = ['name', 'biome', 'kg', 'rarity', 'sizeMul', 'mutation', 'flipped', 'pet'];
+    const petOf = (r) => Object.fromEntries(PET_KEYS.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
+    state.machines = state.machines.map((m) => {
+      if (!m) return m;
+      const all = [petOf(m), m.second, m.third].filter(Boolean);
+      const keep = all.filter((r) => !gone(r));
+      if (keep.length === all.length) return m;
+      all.filter(gone).forEach(refund);
+      if (!keep.length) return null; // 成部機都係佢哋：清空
+      const { total, endsAt } = m;
+      return { ...keep[0], second: keep[1] || null, ...(keep[2] ? { third: keep[2] } : {}), total, endsAt };
+    });
+  }
+  // 快捷欄：'pet:uid'／'res:uid' 搵唔返寵物 → 清空嗰格
+  if (Array.isArray(state.hotbar)) {
+    const uids = new Set([...state.pets, ...state.borrowed].map((p) => p?.uid).filter(Boolean));
+    state.hotbar = state.hotbar.map((k) => (typeof k === 'string' && /^(pet|res):/.test(k) && !uids.has(k.slice(4)) ? null : k));
+  }
+  if (Array.isArray(state.indexFound)) state.indexFound = state.indexFound.filter((n) => !Object.hasOwn(REMOVED_CELESTIAL_PETS, n));
+  if (Array.isArray(state.labGivenSpecies)) state.labGivenSpecies = state.labGivenSpecies.filter((n) => !Object.hasOwn(REMOVED_CELESTIAL_PETS, n));
+  state.money += celestialRefund;
+}
 const hub = createHub(scene);
 // 舊存檔：Enchanted Sunlion 改咗名做 Celestial Sunlion
 {
@@ -768,6 +819,17 @@ try {
 }
 
 const isPaused = () => intro.active || movie.active || loading.active || !startScreen.hidden || isPanelOpen() || isQuizOpen() || !!document.getElementById('device-chooser');
+// 🗑️ Issue #39：Godfall／Starfall 寵物刪咗 → 真係開始玩（開場片、開始畫面過咗）先話俾玩家知退咗幾多錢
+if (celestialRemoved) {
+  save();
+  const msg = `🌠 Godfall/Starfall pets were removed: +$${short(celestialRefund)}`;
+  const wait = setInterval(() => {
+    if (isPaused()) return;
+    clearInterval(wait);
+    announce(msg);
+    popup(msg);
+  }, 500);
+}
 
 // 手機版：觸控（搖桿、拖動轉鏡頭、掣），畫質預設低啲
 let mobileOn = false;
@@ -1739,7 +1801,7 @@ setAdminActions({
   spawn(biome, rarity) {
     if (biome === 6 && !kingdom.open) return popup('👑 Unlock the Enchanted Kingdom first (Future tab)!');
     if (biome === TUNDRA && !tundra.open) return popup('❄️ Unlock the Enchanted Kingdom first: the Winter Tundra portal is inside it!');
-    const pool = animalsInBiome(petBiomeOf(biome));
+    const pool = animalsInBiome(wildPetBiomeOf(biome)); // 🗑️ Issue #39：Godfall／Starfall 借 Kingdom／Tundra 寵物
     const fixed = pool.filter((a) => a.rarity);
     const animal = fixed.length ? fixed.find((a) => a.rarity === rarity) : null;
     if (fixed.length && !animal) return popup(`No ${rarity} animal lives in ${BIOMES[biome].name}.`);
@@ -2876,7 +2938,7 @@ renderer.setAnimationLoop((timestamp) => {
 
     const chasingBefore = bosses.some((b) => b.mode === 'chase');
     const caught = hubAway ? null : updateBosses(bosses, dt, time, { // 🔇 Issue #39：喺其他 scene 唔使郁
-      x: pos.x, z: pos.z, feetY: player.feetY, carryingBiome: rescue.carrying?.animal.biome ?? null,
+      x: pos.x, z: pos.z, feetY: player.feetY, carryingBiome: rescue.carrying ? (rescue.carrying.fromBiome != null ? petBiomeOf(rescue.carrying.fromBiome) : rescue.carrying.animal.biome) : null, // 🗑️ Issue #39：用借嗰個生態區（Godfall 借咗 Kingdom 寵物，Fallen Archon 都會追）
     });
     if (!chasingBefore && bosses.some((b) => b.mode === 'chase')) {
       play('alarm');
@@ -3238,12 +3300,12 @@ if (import.meta.env.DEV) window.game.seasonCosmetics = seasonCosmetics;
 if (import.meta.env.DEV) window.game.music = { debug: musicDebug, force: forceMusic, meter: musicMeter, unlock: unlockAudio }; // 🎵 測試：game.music.force('christmas')、game.music.debug()
 if (import.meta.env.DEV) window.game.fusion = { ...fusion.debug, open: () => fusion.open(), go: () => { window.game.tundra.go(); setTimeout(() => { state.tundraTunnelOpen = true; tundraSecretSpot?.setOpen?.(true); placePlayer(FUSION_ALTAR.use.x + 3, KINGDOM_Y, FUSION_ALTAR.use.z, Math.PI / 2); }, 400); } }; // 🧬 測試：game.fusion.go()、.give()、.open()、.fuse()
 if (import.meta.env.DEV) window.game.meteor = meteor; // ☄️ 測試：game.forceEvent('meteor')、game.meteor
-// ⚔️🌠 Issue #38 測試：game.celestial.open()、.close()、.go('godfall'|'starfall'|'between')、.spawn('Aurelion')
+// ⚔️🌠 Issue #38 測試：game.celestial.open()、.close()、.go('godfall'|'starfall'|'between')、.spawn('Glaciernorath', 1, 'starfall')
 if (import.meta.env.DEV) window.game.celestial = {
   open: () => openCelestial(true),
   close: () => openCelestial(false),
   go: (where = 'between') => { openCelestial(true); goToCelestial(where); },
-  spawn: (name, sizeMul = null) => { const a = findAnimal(name); if (!a) return 'no such pet'; const b = a.biome === 11 ? GODFALL : STARFALL; return spawnAnimal(rescue, b, a, null, null, sizeMul ? { sizeMul } : {}); },
+  spawn: (name, sizeMul = null, where = 'godfall') => { const a = findAnimal(name); if (!a) return 'no such pet'; const b = where === 'starfall' ? STARFALL : GODFALL; return spawnAnimal(rescue, b, a, null, null, sizeMul ? { sizeMul } : {}); },
   get state() { return { open: celestial.open, saved: !!state.newBiomesOpen, dateOpen: isCelestialDateOpen() }; },
   blockers: (x, z, r = 3) => ({ colliders: colliders.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), platforms: platforms.filter((p) => p.minX !== undefined && x > p.minX - r && x < p.maxX + r && z > p.minZ - r && z < p.maxZ + r).map((p) => ({ ...p })), walk: isWalkable(x, z, 0.4, 0) }), // 邊樣擋住（測試）
 };
