@@ -402,75 +402,104 @@ function arcticFox() {
   return g;
 }
 
-// ================= Spideron：圓圓大肚 + 頭胸、八隻高膝頭蜘蛛腳、一堆發光眼、背上發光沙漏紋 =================
+// ================= Spideron（Issue #39 公仔款）：毛毛大頭、兩隻超大紫眼 + 四粒發光細眼、面紅、細獠牙、
+//   圓圓毛毛大肚（背上發光沙漏紋）、八隻高膝頭腳（發光膝頭）
+//   簽名動作：好似孔雀蜘蛛咁跳舞 —— 舉高兩隻前腳揮下揮下、個肚翹起左右擺、花紋閃晒
 function glow(color, intensity) {
   return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.4 });
 }
 function spideron() {
   const g = new THREE.Group();
-  const root = pivot(g, 0, 1.0, 0);
+  const root = pivot(g, 0, 0.95, 0);
+  root.name = 'body';
   const shell = 0x1d1240;
   const fur = 0x4a2aa8;
+  const furL = 0x6a4cc8;
   const neon = glow(0x00e5ff, 1.2);
   const eyeM = glow(0xff4dff, 1.5);
-  const shiny = { roughness: 0.25, metalness: 0.2 };
-  // 大肚：圓圓、有光澤、背上發光沙漏紋 + 兩邊發光點
-  const abdomen = pivot(root, 0, 0.3, 0.72);
-  ball(abdomen, 0.82, 0.68, 0.95, shell, 0, 0, 0.1, shiny);
-  ball(abdomen, 0.7, 0.5, 0.82, fur, 0, 0.18, 0.1);
-  ball(abdomen, 0.2, 0.05, 0.3, 0, 0, 0.67, -0.12, neon);
-  ball(abdomen, 0.1, 0.05, 0.14, 0, 0, 0.7, 0.18, neon);
-  ball(abdomen, 0.24, 0.05, 0.32, 0, 0, 0.6, 0.52, neon);
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) ball(abdomen, 0.07, 0.07, 0.07, 0, s * 0.74, 0.1, -0.3 + k * 0.38, neon);
-  spike(abdomen, 0.1, 0.4, 0xea80fc, 0, -0.05, 1.08, PI / 2);
-  // 頭胸（細啲）
-  ball(root, 0.56, 0.36, 0.56, fur, 0, 0.08, -0.38);
-  ball(root, 0.46, 0.12, 0.46, shell, 0, 0.36, -0.38, shiny);
-  const head = pivot(root, 0, 0.14, -0.86);
-  ball(head, 0.4, 0.32, 0.26, shell, 0, 0, 0, shiny);
-  // 八隻眼：兩隻大 + 六隻細（全部發光）
+  // 大肚：圓圓毛毛 + 背上發光沙漏紋 + 兩邊發光點
+  const abdomen = pivot(root, 0, 0.32, 0.72);
+  abdomen.name = 'abdomen';
+  ball(abdomen, 0.8, 0.68, 0.9, fur, 0, 0, 0.1, { roughness: 0.9 });
+  ball(abdomen, 0.62, 0.3, 0.72, shell, 0, 0.42, 0.1, { roughness: 0.3, metalness: 0.2 });
+  for (const [x, y, z] of [[-0.5, 0.35, -0.3], [0.5, 0.35, -0.3], [0, 0.55, 0.62], [-0.55, -0.1, 0.5], [0.55, -0.1, 0.5]]) ball(abdomen, 0.2, 0.18, 0.2, furL, x, y, z, { roughness: 0.95 }); // 毛毛
+  ball(abdomen, 0.22, 0.05, 0.28, 0, 0, 0.71, -0.12, neon);
+  ball(abdomen, 0.12, 0.05, 0.14, 0, 0, 0.74, 0.18, neon);
+  ball(abdomen, 0.26, 0.05, 0.3, 0, 0, 0.64, 0.5, neon);
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) ball(abdomen, 0.08, 0.08, 0.08, 0, s * 0.76, 0.1, -0.2 + k * 0.5, neon);
+  // 頭胸
+  ball(root, 0.56, 0.4, 0.56, fur, 0, 0.1, -0.36, { roughness: 0.9 });
+  // 大頭（毛毛）
+  const head = pivot(root, 0, 0.42, -0.95);
+  head.name = 'head';
+  ball(head, 0.64, 0.56, 0.52, furL, 0, 0, 0, { roughness: 0.9 });
+  for (const x of [-0.16, 0, 0.16]) ball(head, 0.12, 0.17, 0.12, furL, x, 0.54, 0.04, { roughness: 0.95 }).rotation.z = -x * 2; // 頭頂毛
+  const eyes = [-1, 1].map((s) => {
+    const e = pivot(head, s * 0.24, 0.08, -0.44);
+    e.name = s < 0 ? 'eyeL' : 'eyeR';
+    e.rotation.y = -s * 0.32;
+    ball(e, 0.21, 0.23, 0.1, 0xffffff, 0, 0, 0, { roughness: 0.12 });
+    ball(e, 0.16, 0.18, 0.06, 0xd500f9, 0, -0.02, -0.06, { roughness: 0.2 });
+    ball(e, 0.09, 0.11, 0.05, 0x0d0b0a, 0, -0.025, -0.09);
+    ball(e, 0.055, 0.055, 0.025, 0xffffff, -0.05, 0.07, -0.13, { emissive: 0xffffff, emissiveIntensity: 0.6 });
+    return e;
+  });
   for (const s of [-1, 1]) {
-    ball(head, 0.1, 0.1, 0.06, 0, s * 0.11, 0.06, -0.22, eyeM);
-    ball(head, 0.035, 0.035, 0.02, 0xffffff, s * 0.13, 0.1, -0.28);
-    for (const [x, y, r] of [[0.28, 0.12, 0.05], [0.24, 0.24, 0.045], [0.06, 0.24, 0.04]]) ball(head, r, r, r * 0.6, 0, s * x, y, -0.19, eyeM);
+    for (const [x, y, r] of [[0.42, 0.3, 0.06], [0.15, 0.42, 0.055]]) ball(head, r, r, r * 0.6, 0, s * x, y, -0.36, eyeM); // 發光細眼
+    ball(head, 0.1, 0.06, 0.03, 0xff9eaa, s * 0.42, -0.16, -0.38).rotation.y = s * -0.7; // 面紅
   }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 14, PI), material(0x2a1036));
+  mouth.position.set(0, -0.2, -0.51);
+  mouth.rotation.z = PI;
+  head.add(mouth);
   const fangs = [-1, 1].map((s) => {
-    const f = pivot(head, s * 0.11, -0.2, -0.16);
-    ball(f, 0.08, 0.14, 0.08, 0x311b92, 0, -0.06, 0);
-    spike(f, 0.05, 0.18, WHITE, 0, -0.24, -0.02, PI);
+    const f = pivot(head, s * 0.12, -0.32, -0.36);
+    f.name = s < 0 ? 'fangL' : 'fangR';
+    ball(f, 0.07, 0.1, 0.07, 0x311b92, 0, -0.04, 0);
+    spike(f, 0.04, 0.12, WHITE, 0, -0.16, -0.02, PI);
     return f;
   });
-  // 八隻腳：大髀向外向上去到高高嘅膝頭，再斜斜落地
+  // 八隻腳：大髀向外向上去到高高嘅膝頭（發光），再斜斜落地
   const legs = [];
   for (let i = 0; i < 4; i++) {
     for (const s of [-1, 1]) {
-      const hip = pivot(root, s * 0.42, 0.1, -0.62 + i * 0.2);
+      const hip = pivot(root, s * 0.42, 0.1, -0.6 + i * 0.22);
+      hip.name = `leg${i}${s < 0 ? 'L' : 'R'}`;
       hip.rotation.y = s * (0.75 - i * 0.48);
-      const knee = new THREE.Vector3(s * 0.78, 0.72, 0);
-      const ankle = new THREE.Vector3(s * 1.42, -0.55, 0);
-      const foot = new THREE.Vector3(s * 1.56, -1.1, 0);
-      rod(hip, new THREE.Vector3(0, 0, 0), knee, 0.17, fur);
-      ball(hip, 0.12, 0.12, 0.12, 0, knee.x, knee.y, 0, neon); // 發光膝頭
-      rod(hip, knee, ankle, 0.13, shell, 0.45, shiny);
-      rod(hip, ankle, foot, 0.09, shell, 0.45, shiny);
-      ball(hip, 0.06, 0.06, 0.06, 0xea80fc, foot.x, foot.y, 0);
-      legs.push({ hip, s, phase: i * 1.3 + (s > 0 ? PI : 0) });
+      const knee = new THREE.Vector3(s * 0.78, 0.7, 0);
+      const foot = new THREE.Vector3(s * 1.5, -0.95, 0);
+      rod(hip, new THREE.Vector3(0, 0, 0), knee, 0.24, fur);
+      ball(hip, 0.15, 0.15, 0.15, 0, knee.x, knee.y, 0, neon);
+      rod(hip, knee, foot, 0.17, fur, 0.45, { roughness: 0.6 });
+      legs.push({ hip, s, i, phase: i * 1.3 + (s > 0 ? PI : 0) });
     }
   }
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving = 0, info) => {
+    const fk = info && info.fidget === 'special' ? info.fk : -1;
+    const sk = fk < 0 ? 0 : Math.min(1, fk / 0.15, (1 - fk) / 0.15);
+    const jk = !info || typeof info !== 'object' ? 0 : info.jumpK >= 0 ? Math.sin(Math.min(1, info.jumpK) * PI) : info.state === 'air' ? 1 : 0;
     for (const l of legs) {
       l.hip.rotation.x = Math.sin(t * 12 + l.phase) * 0.3 * moving + Math.sin(t * 2 + l.phase) * 0.03;
-      l.hip.rotation.z = l.s * Math.max(0, Math.sin(t * 12 + l.phase)) * 0.12 * moving;
+      l.hip.rotation.z = l.s * (Math.max(0, Math.sin(t * 12 + l.phase)) * 0.12 * moving - jk * 0.35);
+      if (l.i === 0) l.hip.rotation.z += l.s * sk * (0.9 + Math.sin(t * 9 + (l.s > 0 ? PI : 0)) * 0.35); // 跳舞：舉高前腳揮手
     }
-    root.position.y = 1.0 + Math.abs(Math.sin(t * 12)) * 0.04 * moving + Math.sin(t * 2) * 0.03;
-    head.rotation.y = Math.sin(t * 0.8) * 0.2;
-    abdomen.rotation.x = Math.sin(t * 1.6) * 0.06;
+    root.position.y = 0.95 + Math.abs(Math.sin(t * 12)) * 0.04 * moving + Math.sin(t * 2) * 0.03 + Math.abs(Math.sin(t * 6)) * 0.08 * sk;
+    root.position.x = Math.sin(t * 3) * 0.12 * sk; // 左右打橫行
+    head.rotation.y = Math.sin(t * 0.8) * 0.2 * (1 - sk);
+    head.rotation.z = Math.sin(t * 6) * 0.12 * sk;
+    abdomen.rotation.x = Math.sin(t * 1.6) * 0.06 - sk * 0.7; // 個肚翹起
+    abdomen.rotation.z = Math.sin(t * 6) * 0.3 * sk;
     fangs.forEach((f, i) => (f.rotation.x = Math.sin(t * 6 + i * PI) * 0.15));
-    neon.emissiveIntensity = 1.0 + Math.sin(t * 2.5) * 0.35;
+    const c = (t + 0.6) % 4.3;
+    const bl = c < 0.14 ? 0.12 + (Math.abs(c - 0.07) / 0.07) * 0.88 : 1;
+    eyes.forEach((e) => (e.scale.y = bl));
+    neon.emissiveIntensity = 1.0 + Math.sin(t * 2.5) * 0.35 + sk * Math.abs(Math.sin(t * 10)) * 2;
     eyeM.emissiveIntensity = 1.3 + Math.sin(t * 5) * 0.4;
   };
   g.userData.height = 2.1;
   g.userData.move = 'walk';
+  g.userData.signature = true;
+  g.userData.fidgets = ['look', 'hop', 'wiggle', 'look', 'stretch']; // 蜘蛛唔坐低
   return g;
 }
 
