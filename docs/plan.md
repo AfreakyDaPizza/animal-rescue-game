@@ -1171,3 +1171,4 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   雪兔黑耳尖 + 雪鞋大腳；赤狐黑襪；灰狼頸毛 + 黃眼；猞猁黑耳毛簇 + 面頰毛；駝鹿掌形鹿角 + 大鼻 + 頸鈴；狼獾淺色帶；棕熊膊頭隆起；美洲野牛大毛膊頭 + 鬍鬚 + 短角。
   - 高度（`userData.height`）同背脊比例差唔多同舊款一樣（rodeo.js 用 `h × info.seat` 擺人），試過 savanna／desert／taiga 套索 → 騎 → 馴服都正常；馬鞍面仲係約 2.2 米（`HORSE_SEAT`）。走鵑長尾設咗 `userData.noSaddle`（騎寵物馬鞍唔會貼喺尾度）。
   - 件數 977 → 1,106（多咗啲係因為大眼；焊完每隻 6 個 draw call，舊款係 5–7）；全部識 `jump`／`air`、焊得、變異特效照用。相：`docs/pics/redesign39b-rodeo-before.png`／`-after.png`。
+- **❄️ Tundra Mammoth + Tundra Ox**（`src/tundraPets.js`）：改用 `quad()` 公仔款，以前 100 幾條細毛片（`skirt`）→ 幾嚿大毛團（焊埋）。Mammoth：高圓頭 + 頭頂軟毛、細圓耳、三節長彎象牙、5 節有毛象鼻（粉紅鼻尖）、背上雪、**簽名動作**舉鼻吹喇叭（同大象一樣，`userData.signature`）。Tundra Ox（麝牛）：長毛裙（兩邊各一塊，行路會擺）、淺色「馬鞍」、白襪、頭頂角板向下再向上彎 + 角尖結霜、下巴鬚、照樣呼白氣。`scale`／`height` 冇變。件數 182 → 63、190 → 52。相：`docs/pics/redesign39b-tundra.png`（左舊右新，上前面下側面）。

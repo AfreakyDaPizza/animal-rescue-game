@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 import { box, pivot, material, slab, cuteEyes, ball, BLACK } from './modelKit.js';
+import { quad, headBox, eyes2, blush2, mouth, earPoint, nm, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：Mammoth／Tundra Ox 公仔款
+import { cyl, cone as cone3, INK } from './animals20v3.js';
 
 const PI = Math.PI;
 // 自己一份會閃嘅發光物料
@@ -116,9 +118,9 @@ function sparkleCloud(parent, n, { color = 0xe1f5fe, size = 0.08, r = 1, h = 1.5
 const oval = (w, h, n = 10) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * PI * 2) * w, Math.sin((i / n) * PI * 2) * h]);
 
 // ================= Mammoth（Common）：毛茸茸嘅長毛象 BB =================
+// Issue #39 第 2 階段：改用 animals30.js 嘅公仔款（大頭大眼、識眨眼、面紅），長毛用幾嚿大毛團（焊埋）代替以前 100 幾條細毛
+// 簽名動作：好似大象咁舉高象鼻「吹喇叭」，細耳仔拍下拍下
 export function buildMammothModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0x8a5634;
   const FUR_D = 0x603a23;
   const FUR_L = 0xa8704a;
@@ -126,83 +128,81 @@ export function buildMammothModel() {
   const SKIN = 0x4a2f20;
   const TUSK = 0xfff3dc;
   const SNOW = 0xf7fbff;
-  const BODY_Y = 1.12;
-  // 四隻粗腳：上面長毛、下面深色皮、白色腳甲
-  const legs = [[-0.34, -0.42], [0.34, -0.42], [-0.34, 0.48], [0.34, 0.48]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.26, z);
-    box(hip, 0.36, 0.7, 0.38, SKIN, 0, -0.42, 0, 0.32);
-    box(hip, 0.42, 0.44, 0.44, FUR_D, 0, -0.16, 0, 0.4);
-    box(hip, 0.44, 0.12, 0.46, FUR, 0, -0.42, 0, 0.45); // 毛邊
-    box(hip, 0.4, 0.07, 0.42, 0x3a2418, 0, -0.78, 0, 0.3);
-    for (const tx of [-1, 0, 1]) box(hip, 0.09, 0.08, 0.05, TUSK, tx * 0.11, -0.72, -0.19, 0.4);
-    return hip;
+  const REST = [-0.05, 0.04, 0.1, 0.2, 0.42];
+  const g = quad({
+    fur: FUR, legH: 0.74, legW: 0.38, legPos: [0.36, -0.42, 0.48], legColor: SKIN, legOpts: { foot: 0x3a2418, toes: TUSK, thigh: FUR_D, thick: 1.2 },
+    body: { w: 1.12, h: 0.98, d: 1.44, y: 1.14 }, belly: FUR_D,
+    neck: [1.36, -0.74], headAt: [0.06, -0.12], walkSpeed: 6.5, amp: 0.38, height: 2.0, blink: 1.1, look: 0.25,
+    more(p) {
+      const B = p.B;
+      ball(p.root, 0.46, 0.34, 0.42, FUR_L, 0, 1.6, -0.3); // 膊頭峰
+      ball(p.root, 0.3, 0.12, 0.3, FUR_T, 0, 1.86, -0.3);
+      ball(p.root, 0.36, 0.09, 0.42, SNOW, 0, 1.66, 0.2); // 背上一堆雪
+      ball(p.root, 0.2, 0.08, 0.2, SNOW, 0.12, 1.72, 0.05);
+      ball(p.root, 0.18, 0.07, 0.16, SNOW, 0.05, 1.92, -0.32);
+      // 長毛團：身兩邊、前後一嚿嚿垂落嚟（兩隻色，焊埋）
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) ball(p.root, 0.12, 0.34, 0.2, i % 2 ? FUR_D : 0x6e4329, s * (B.w / 2 - 0.02), B.y - 0.42, -0.56 + i * 0.28);
+      for (let i = 0; i < 4; i++) ball(p.root, 0.2, 0.3, 0.12, i % 2 ? FUR_D : 0x6e4329, -0.36 + i * 0.24, B.y - 0.4, B.d / 2 - 0.04);
+      for (const l of p.legs) ball(l.hip, 0.26, 0.2, 0.26, FUR, 0, -0.36, 0); // 腳上毛邊
+      // 頭
+      box(p.neck, 0.82, 0.74, 0.5, FUR, 0, -0.04, 0.1, 0.45);
+      const H = headBox(p.head, 0.88, 0.84, 0.74, FUR);
+      ball(p.head, 0.38, 0.28, 0.32, FUR_L, 0, 0.4, H.z + 0.04); // 圓圓高頭頂
+      for (let i = 0; i < 5; i++) ball(p.head, 0.07, 0.13, 0.07, i % 2 ? FUR_T : FUR_L, (i - 2) * 0.08, 0.62, H.z + 0.02 + (i % 2) * 0.05).rotation.set(-0.6, 0, (i - 2) * -0.3); // 頭頂軟毛
+      const fz = H.fz(0, 0);
+      ball(p.head, 0.3, 0.28, 0.06, 0x9c6743, 0, -0.02, fz + 0.03); // 淺色面
+      p.eyes = eyes2(p.head, H, 0.21, 0.1, 0.1, { iris: 0x4e342e, lash: SKIN, turn: 0.3 });
+      blush2(p.head, H, 0.32, -0.08, 0.075);
+      mouth(p.head, 0, -0.3, fz + 0.02, 0.04, SKIN);
+      for (const s of [-1, 1]) {
+        const ear = nm(pivot(p.head, s * 0.44, 0.06, H.z + 0.1), 'ear' + SIDE[(s + 1) / 2]); // 細圓耳（保暖）
+        ball(ear, 0.07, 0.2, 0.18, FUR_D, 0, 0, 0);
+        ball(ear, 0.03, 0.13, 0.12, 0x8c5a52, s * 0.05, -0.01, -0.02);
+        p.ears.push(ear);
+        // 長長彎象牙：向前向下再向上捲
+        const t1 = nm(pivot(p.head, s * 0.24, -0.3, fz + 0.12), 'tusk');
+        t1.rotation.set(0.9, 0, s * 0.3);
+        ball(t1, 0.1, 0.08, 0.1, FUR_D, 0, 0.02, 0);
+        cyl(t1, 0.07, 0.065, 0.3, TUSK, 0, -0.15, 0, 10);
+        const t2 = pivot(t1, 0, -0.3, 0);
+        t2.rotation.set(0.9, 0, s * -0.35);
+        ball(t2, 0.062, 0.062, 0.062, TUSK, 0, 0, 0);
+        cyl(t2, 0.06, 0.05, 0.26, TUSK, 0, -0.13, 0, 10);
+        const t3 = pivot(t2, 0, -0.26, 0);
+        t3.rotation.x = 0.8;
+        ball(t3, 0.05, 0.05, 0.05, TUSK, 0, 0, 0);
+        cone3(t3, 0.05, 0.2, TUSK, 0, -0.1, 0).rotation.x = PI;
+      }
+      // 象鼻：5 節（有毛），尾段向前捲，粉紅鼻尖
+      const R = [0.17, 0.15, 0.13, 0.11, 0.09, 0.08];
+      p.trunk = [];
+      let parent = nm(pivot(p.head, 0, -0.18, fz + 0.02), 'trunk');
+      for (let i = 0; i < 5; i++) {
+        const seg = i ? nm(pivot(parent, 0, -0.19, 0), 'trunk' + i) : parent;
+        ball(seg, R[i], R[i], R[i], i % 2 ? FUR : 0x92603c, 0, 0, 0);
+        cyl(seg, R[i], R[i + 1], 0.2, i % 2 ? FUR : 0x92603c, 0, -0.1, 0, 12);
+        if (i === 4) ball(seg, 0.09, 0.05, 0.09, 0xd99a90, 0, -0.21, 0);
+        p.trunk.push(seg);
+        parent = seg;
+      }
+      const t = nm(pivot(p.root, 0, 1.38, 0.74), 'tail0');
+      t.rotation.x = 0.4;
+      cyl(t, 0.035, 0.03, 0.3, FUR_D, 0, -0.15, 0, 8);
+      ball(t, 0.08, 0.1, 0.08, SKIN, 0, -0.34, 0);
+      p.tail = [t];
+      p.anim = (tt, moving, info) => {
+        const sp = specialK(info);
+        const toot = Math.max(sp, info?.happyK >= 0 ? Math.sin(info.happyK * PI) : 0);
+        p.neck.rotation.x -= toot * 0.25;
+        p.trunk.forEach((seg, i) => {
+          seg.rotation.x = REST[i] + Math.sin(tt * 1.6 - i * 0.55) * (0.07 + i * 0.03) * (1 - toot) + toot * (0.45 + i * 0.06 + Math.sin(tt * 9 - i) * 0.05);
+          seg.rotation.z = Math.sin(tt * 1.1 - i * 0.4) * 0.05 * i + Math.sin(tt * 6.5 - i * 0.5) * 0.08 * i * moving;
+        });
+        p.ears.forEach((e, i) => (e.rotation.y = (i ? -1 : 1) * Math.sin(tt * (2 + toot * 10)) * (0.1 + toot * 0.3)));
+      };
+    },
   });
-  // 身：中間啡、頂淺、膊頭隆起，背上一張雪被
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 1.1, 0.95, 1.42, FUR, 0, 0.05, 0.05, 0.42);
-  box(body, 1.02, 0.3, 1.3, FUR_L, 0, 0.42, 0.07, 0.48);
-  box(body, 0.82, 0.4, 0.62, FUR_L, 0, 0.56, -0.34, 0.5); // 膊頭峰
-  box(body, 0.62, 0.15, 0.5, FUR_T, 0, 0.74, -0.34, 0.5);
-  // 背上一堆雪（一嚿嚿圓圓）
-  ball(body, 0.36, 0.09, 0.42, SNOW, 0, 0.6, 0.2);
-  ball(body, 0.2, 0.08, 0.2, SNOW, 0.12, 0.66, 0.05);
-  ball(body, 0.22, 0.07, 0.18, SNOW, 0.05, 0.8, -0.32);
-  ball(body, 0.1, 0.05, 0.1, SNOW, -0.25, 0.58, 0.5);
-  // 長毛：兩層（上層短、下層長，垂到膝頭）
-  skirt(body, 0.55, 0.7, -0.1, 0.55, 0.28, [FUR_D, 0x6e4329, FUR_D], 0.18, 0.08, 0);
-  skirt(body, 0.57, 0.72, 0.42, 0.55, 0.3, [FUR, 0x95603b, FUR_L], 0.2, 0.06, 40);
-  // 頭
-  const head = pivot(root, 0, BODY_Y + 0.32, -0.8);
-  box(head, 0.84, 0.8, 0.72, FUR, 0, 0, 0, 0.44);
-  box(head, 0.7, 0.42, 0.56, FUR_L, 0, 0.36, 0.06, 0.5); // 圓頂
-  box(head, 0.64, 0.42, 0.06, 0x9c6743, 0, -0.06, -0.36, 0.4); // 淺色臉
-  for (let i = 0; i < 5; i++) { // 頭頂一撮軟毛（向後瞓）
-    const p = pivot(head, (i - 2) * 0.09, 0.52, 0.02 + (i % 2) * 0.06);
-    p.rotation.set(-0.7, 0, (i - 2) * -0.25);
-    box(p, 0.12, 0.22, 0.1, i % 2 ? FUR_T : FUR_L, 0, 0.08, 0, 0.5);
-  }
-  cuteEyes(head, 0.19, 0.08, -0.4, 0.13, { iris: 0x4e342e });
-  for (const s of [-1, 1]) {
-    const brow = box(head, 0.16, 0.05, 0.04, SKIN, s * 0.19, 0.26, -0.4, 0.4);
-    brow.rotation.z = s * 0.15;
-    box(head, 0.1, 0.06, 0.02, 0xe8a0a0, s * 0.3, -0.06, -0.4, 0.45); // 面紅紅
-    // 細圓耳（貼住頭兩邊）
-    const ear = pivot(head, s * 0.43, 0.04, 0.12);
-    ball(ear, 0.07, 0.22, 0.2, FUR_D, 0, 0, 0);
-    ball(ear, 0.03, 0.15, 0.13, 0x8c5a52, s * 0.05, -0.01, -0.02);
-  }
-  // 鼻（5 節，越落越幼，尾段向前捲）+ 粉紅鼻尖
-  const trunk = [];
-  let tp = pivot(head, 0, -0.18, -0.38);
-  [0.3, 0.27, 0.23, 0.2, 0.17].forEach((w, i) => {
-    const p = pivot(tp, 0, i === 0 ? 0 : -0.21, 0);
-    box(p, w, 0.24, w, i % 2 ? FUR : 0x92603c, 0, -0.1, 0, 0.42);
-    if (i === 4) box(p, w * 1.05, 0.06, w * 1.05, 0xd99a90, 0, -0.22, 0, 0.45);
-    trunk.push(p);
-    tp = p;
-  });
-  // 細細彎象牙
-  for (const s of [-1, 1]) {
-    const tusk = pivot(head, s * 0.24, -0.3, -0.28);
-    tusk.rotation.set(0.6, 0, s * 0.2);
-    box(tusk, 0.09, 0.09, 0.24, TUSK, 0, 0, -0.1, 0.45);
-    const tip = pivot(tusk, 0, 0, -0.2);
-    tip.rotation.x = -0.9;
-    box(tip, 0.075, 0.075, 0.18, TUSK, 0, 0, -0.08, 0.45);
-  }
-  const tail = pivot(root, 0, BODY_Y + 0.2, 0.75);
-  box(tail, 0.08, 0.32, 0.08, FUR_D, 0, -0.16, 0.03, 0.4);
-  box(tail, 0.15, 0.18, 0.15, SKIN, 0, -0.36, 0.04, 0.45);
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 7, 0.45);
-    root.position.y = Math.abs(Math.sin(t * 7)) * 0.05 * moving;
-    head.rotation.y = Math.sin(t * 0.8) * 0.18 * (1 - moving);
-    head.rotation.x = Math.sin(t * 1.4) * 0.05;
-    trunk.forEach((p, i) => (p.rotation.x = -0.22 - Math.sin(t * 2 - i * 0.6) * 0.16 - i * 0.07));
-    tail.rotation.z = Math.sin(t * 3) * 0.3;
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 2.0;
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作（舉鼻吹喇叭）
   g.scale.setScalar(1.9); // ❄️ 小朋友：Tundra 寵物要大隻啲
   return g;
 }
@@ -385,83 +385,83 @@ export function buildFrostwingOwlModel() {
   return g;
 }
 
-// ================= Tundra Ox（Epic）：長毛麝牛，大角向下再向上翹（角尖結霜） =================
+// ================= Tundra Ox（Epic）：麝牛 =================
+// Issue #39 第 2 階段：公仔款大眼 + 長毛裙（兩邊各一塊會擺嘅毛團）、淺色「馬鞍」、白襪、頭頂角板向下再向上彎、角尖結霜、呼白氣
 export function buildTundraOxModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0x4b3324;
   const FUR_D = 0x33231a;
   const FUR_M = 0x5e4230;
-  const FUR_L = 0x7a5940;
   const SADDLE = 0xd9c5a0;
   const LEG = 0xd8ccb2;
   const HORN = 0xe9e0ca;
   const HORN_D = 0xb8ab90;
   const frost = iceMat(0xd6f2ff, 0.5, 0.95);
-  const BODY_Y = 1.3;
-  const legs = [[-0.4, -0.62], [0.4, -0.62], [-0.4, 0.66], [0.4, 0.66]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.4, z);
-    box(hip, 0.3, 0.8, 0.32, LEG, 0, -0.45, 0, 0.32);
-    box(hip, 0.34, 0.14, 0.36, 0x2b1d14, 0, -0.84, -0.02, 0.3);
-    box(hip, 0.04, 0.1, 0.1, 0x1a120c, 0, -0.84, -0.16, 0.2);
-    return hip;
+  let breathPuff = null;
+  const g = quad({
+    fur: FUR, legH: 0.74, legW: 0.26, legPos: [0.4, -0.6, 0.64], legColor: LEG, legOpts: { foot: 0x2b1d14, hoof: true, thigh: FUR_D },
+    body: { w: 1.26, h: 1.0, d: 1.9, y: 1.32 },
+    neck: [1.42, -1.02], headAt: [-0.14, -0.16], walkSpeed: 6, amp: 0.36, height: 2.35, blink: 2.4, look: 0.2,
+    more(p) {
+      const B = p.B;
+      ball(p.root, 0.52, 0.3, 0.5, FUR_M, 0, 1.84, -0.5); // 膊頭峰
+      ball(p.root, 0.46, 0.14, 0.44, SADDLE, 0, 1.82, 0.22); // 淺色「馬鞍」
+      ball(p.root, 0.3, 0.08, 0.28, 0xf7fbff, -0.05, 1.93, 0.26); // 雪
+      // 長毛裙：兩邊各一塊（會擺），前後幾嚿
+      p.skirt = [-1, 1].map((s) => {
+        const sk = pivot(p.root, s * (B.w / 2 - 0.04), B.y - 0.2, 0);
+        for (let i = 0; i < 7; i++) ball(sk, 0.12, 0.5, 0.18, i % 2 ? FUR_D : FUR, s * 0.02, -0.38 - (i % 2) * 0.06, -0.8 + i * 0.27);
+        return sk;
+      });
+      for (let i = 0; i < 4; i++) ball(p.root, 0.2, 0.42, 0.12, i % 2 ? FUR_D : FUR, -0.42 + i * 0.28, B.y - 0.5, B.d / 2 - 0.04);
+      for (let i = 0; i < 6; i++) ball(p.root, 0.06, 0.03, 0.06, 0xf7fbff, (i % 3 - 1) * 0.36, 1.82, -0.6 + i * 0.28); // 毛上面嘅雪花
+      // 頭（低低哋向前）
+      box(p.neck, 0.9, 0.84, 0.5, FUR, 0, 0, 0.12, 0.45);
+      const H = headBox(p.head, 0.7, 0.66, 0.66, FUR);
+      const fz = H.fz(0, -0.14);
+      box(p.head, 0.5, 0.36, 0.3, 0x9a8a78, 0, -0.16, fz - 0.08, 0.45); // 淺色嘴
+      ball(p.head, 0.15, 0.07, 0.05, 0x2a1d14, 0, -0.08, fz - 0.22); // 鼻
+      for (const s of [-1, 1]) ball(p.head, 0.03, 0.035, 0.02, INK, s * 0.08, -0.08, fz - 0.26);
+      mouth(p.head, 0, -0.27, fz - 0.22, 0.04, 0x5a4a3a);
+      p.eyes = eyes2(p.head, H, 0.21, 0.02, 0.08, { iris: 0x5d4037, turn: 0.35 });
+      blush2(p.head, H, 0.28, -0.12, 0.06);
+      for (let i = 0; i < 4; i++) ball(p.head, 0.08, 0.26, 0.09, i % 2 ? FUR_D : FUR, (i - 1.5) * 0.1, -0.5, H.z - 0.08); // 下巴長鬚
+      // 大角：頭頂一塊「boss」，兩邊沿面向下彎，再向外向上翹，角尖結霜
+      box(p.head, 0.86, 0.2, 0.4, HORN, 0, 0.32, H.z + 0.06, 0.45);
+      box(p.head, 0.56, 0.08, 0.34, HORN_D, 0, 0.42, H.z + 0.07, 0.45);
+      for (const s of [-1, 1]) {
+        p.ears.push(earPoint(p.head, s * 0.37, 0.12, H.z + 0.16, 0.12, 0.16, FUR, 0x8a6a50, 'ear' + SIDE[(s + 1) / 2], { tilt: 1.6, key: 'muskox' }));
+        const h0 = nm(pivot(p.head, s * 0.4, 0.3, H.z + 0.06), 'horn');
+        h0.rotation.z = s * -2.1; // 先向下
+        cyl(h0, 0.1, 0.12, 0.26, HORN, 0, 0.13, 0, 10);
+        const h1 = pivot(h0, 0, 0.24, 0);
+        h1.rotation.z = s * 0.8;
+        ball(h1, 0.095, 0.095, 0.095, HORN_D, 0, 0, 0);
+        cyl(h1, 0.075, 0.095, 0.22, HORN_D, 0, 0.11, 0, 10);
+        const h2 = pivot(h1, 0, 0.22, 0);
+        h2.rotation.z = s * 0.8;
+        ball(h2, 0.075, 0.075, 0.075, HORN, 0, 0, 0);
+        cone3(h2, 0.075, 0.2, HORN, 0, 0.1, 0);
+        const tip = pivot(h2, 0, 0.18, 0);
+        tip.rotation.z = s * 0.3;
+        const f = new THREE.Mesh(prismTipGeo, frost); // 角尖結霜
+        f.scale.set(0.07, 0.24, 0.07);
+        f.position.y = 0.06;
+        tip.add(f);
+      }
+      // 呼出嚟嘅白氣
+      const breath = pivot(p.head, 0, -0.2, fz - 0.3);
+      breath.rotation.x = -PI / 2;
+      breathPuff = sparkleCloud(breath, 10, { color: 0xffffff, size: 0.13, r: 0.12, h: 0.4, speed: 0.6, swirl: 0.4 });
+      const t = nm(pivot(p.root, 0, 1.62, 0.96), 'tail0');
+      t.rotation.x = 0.3;
+      ball(t, 0.08, 0.16, 0.07, FUR_D, 0, -0.1, 0.02);
+      p.tail = [t];
+      p.anim = (tt, moving) => {
+        p.skirt.forEach((sk, i) => (sk.rotation.z = (i ? -1 : 1) * Math.sin(tt * 6 + i) * 0.05 * moving));
+        breathPuff(tt, 0);
+      };
+    },
   });
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 1.25, 1.0, 1.9, FUR, 0, 0.1, 0, 0.38);
-  box(body, 1.0, 0.45, 0.9, FUR_M, 0, 0.55, -0.55, 0.45); // 膊頭峰
-  box(body, 0.92, 0.3, 0.85, SADDLE, 0, 0.6, 0.2, 0.45); // 淺色「馬鞍」
-  box(body, 0.7, 0.18, 0.6, 0xe8dcc0, 0, 0.72, 0.2, 0.45);
-  box(body, 0.5, 0.08, 0.45, 0xf7fbff, -0.05, 0.82, 0.25, 0.45); // 雪
-  // 長毛裙：一條條長毛垂到差唔多落地，幾隻色
-  const strands = skirt(body, 0.62, 0.95, 0.15, 1.0, 0.3, [FUR_D, FUR, FUR_D], 0.19, 0.05, 3);
-  strands.push(...skirt(body, 0.65, 0.98, 0.6, 0.65, 0.32, [FUR, FUR_M, FUR], 0.21, 0.06, 77)); // 上層
-  for (let i = 0; i < 9; i++) ball(body, 0.07, 0.03, 0.07, 0xf7fbff, (hash(i) - 0.5) * 1.1, 0.62 - hash(i + 9) * 0.1, (hash(i + 3) - 0.5) * 1.6); // 毛上面嘅雪花
-  // 頭（低低哋向前）
-  const head = pivot(root, 0, BODY_Y + 0.05, -1.1);
-  box(head, 0.62, 0.66, 0.7, FUR, 0, 0, 0, 0.38);
-  box(head, 0.5, 0.36, 0.34, 0x9a8a78, 0, -0.18, -0.34, 0.4); // 淺色嘴
-  box(head, 0.36, 0.14, 0.06, 0x2a1d14, 0, -0.1, -0.52, 0.3); // 鼻
-  for (const s of [-1, 1]) box(head, 0.06, 0.06, 0.03, 0x111111, s * 0.09, -0.1, -0.555, 0.3);
-  cuteEyes(head, 0.24, 0.06, -0.36, 0.09, { iris: 0x5d4037 });
-  for (let i = 0; i < 6; i++) { // 下巴長鬚
-    const p = pivot(head, (i - 2.5) * 0.09, -0.3, -0.1 + (i % 2) * 0.1);
-    box(p, 0.1, 0.5, 0.12, i % 2 ? FUR_D : FUR, 0, -0.22, 0, 0.45);
-  }
-  // 大角：頭頂一塊「boss」，兩邊沿面向下彎，再向外向上翹，角尖結霜
-  box(head, 0.86, 0.2, 0.4, HORN, 0, 0.3, 0.04, 0.45);
-  box(head, 0.56, 0.08, 0.34, HORN_D, 0, 0.4, 0.05, 0.45);
-  for (const s of [-1, 1]) {
-    let p = pivot(head, s * 0.4, 0.28, 0.04);
-    p.rotation.z = s * -2.1; // 先向下
-    [[0.25, 0.24], [0.21, 0.24], [0.18, 0.22], [0.14, 0.2]].forEach(([w, l], i) => {
-      const q = pivot(p, 0, i === 0 ? 0 : 0.2, 0);
-      q.rotation.z = i === 0 ? 0 : s * 0.75; // 慢慢彎返上
-      box(q, w, l, w * 0.9, i % 2 ? HORN_D : HORN, 0, l / 2, 0, 0.4);
-      p = q;
-    });
-    const tip = pivot(p, 0, 0.18, 0);
-    tip.rotation.z = s * 0.4;
-    mbox(tip, 0.11, 0.1, 0.1, frost, 0, 0.04, 0, 0.3);
-    cone(tip, 0.06, 0.2, frost, 0, 0.18, 0, 0, 0, 6);
-  }
-  // 呼出嚟嘅白氣
-  const breath = pivot(head, 0, -0.2, -0.6);
-  breath.rotation.x = -PI / 2;
-  const breathPuff = sparkleCloud(breath, 10, { color: 0xffffff, size: 0.13, r: 0.12, h: 0.4, speed: 0.6, swirl: 0.4 });
-  const tail = pivot(root, 0, BODY_Y + 0.3, 0.96);
-  box(tail, 0.14, 0.3, 0.12, FUR_D, 0, -0.15, 0.03, 0.4);
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 6, 0.38);
-    root.position.y = Math.abs(Math.sin(t * 6)) * 0.04 * moving;
-    head.rotation.x = Math.sin(t * 0.9) * 0.08 + (1 - moving) * 0.06;
-    head.rotation.y = Math.sin(t * 0.6) * 0.15 * (1 - moving);
-    strands.forEach((p, i) => (p.rotation.y = Math.sin(t * 5 + i) * 0.06 * moving));
-    body.rotation.z = Math.sin(t * 6) * 0.02 * moving;
-    tail.rotation.z = Math.sin(t * 2.4) * 0.2;
-    breathPuff(t, 0);
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 2.35;
   g.scale.setScalar(1.3); // ❄️ 小朋友：Tundra 寵物要大隻啲
   return g;
 }
