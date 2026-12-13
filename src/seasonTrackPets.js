@@ -7,6 +7,8 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball } from './modelKit.js';
+import { bigCat3 } from './animals30.js'; // 🐾 Issue #39：公仔款
+import { liveEyes, blink, sig, sp, bump, jumpK, smooth } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作
 
 const PI = Math.PI;
 const glowMat = (color, k = 1.2, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3, ...extra });
@@ -143,7 +145,7 @@ function buildSnowballSeal() {
     const w = box(head, 0.22, 0.012, 0.012, 0x9e9e9e, s * 0.26, -0.11 - k * 0.035, -0.39, 0.2);
     w.rotation.z = s * (0.15 - k * 0.15);
   }
-  cuteEyes(head, 0.17, 0.06, -0.315, 0.2); // 大黑眼水汪汪
+  const eyes = liveEyes(head, 0.17, 0.06, -0.31, 0.22, { iris: 0x1a1a1a }); // 大黑眼水汪汪（識眨）
   for (const s of [-1, 1]) box(head, 0.08, 0.04, 0.02, 0xf8bbd0, s * 0.24, -0.06, -0.315, 0.4); // 面紅紅
   // 🧶 紅白冷帽 + 波波
   const hat = pivot(head, 0.04, 0.27, 0.04);
@@ -160,7 +162,11 @@ function buildSnowballSeal() {
   // ❄️ 霜閃粉 + 腳下淺藍光
   const sparkle = sparkleCloud(g, 14, { color: 0xe1f5fe, size: 0.07, r: 0.9, h: 1.3, y0: 0.1, speed: 0.25, swirl: 0.7 });
   glowRing(g, 0.9, 0x81d4fa, 0.35);
-  g.userData.animate = (t, moving) => {
+  // 🐾 Issue #39 簽名動作：伏喺個肚度原地轉兩個圈（鰭打開好似飛機），停低再拍手仔
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     // 行：肚皮一彈一彈向前（成隻一伸一縮）；企定：搖頭、拍鰭
     const w = t * 7;
     const hop = Math.max(0, Math.sin(w));
@@ -175,8 +181,15 @@ function buildSnowballSeal() {
     head.rotation.z = Math.sin(t * 1.2) * 0.12 * idle;
     head.rotation.x = Math.sin(t * 0.8) * 0.06 - hop * 0.08 * moving;
     pom.position.x = 0.06 + Math.sin(t * 4) * 0.02;
+    const spin = k < 0 ? 0 : smooth((k - 0.05) / 0.6);
+    const clap2 = k < 0 ? 0 : bump(k, 0.65, 1);
+    root.rotation.y = spin * PI * 4;
+    flips.forEach((pp, i) => (pp.rotation.z = (i ? -1 : 1) * ((i ? -1 : 1) * pp.rotation.z + Math.sin(spin * PI) * 0.9 + Math.abs(Math.sin(t * 16)) * 0.7 * clap2 + jk * 0.8)));
+    tailFlip.rotation.x += jk * 0.5;
+    blink(eyes, t, 1.4);
     sparkle(t);
   };
+  g.userData.signature = true;
   g.userData.move = 'walk';
   g.userData.height = 1.25;
   g.scale.setScalar(1.8);
@@ -184,106 +197,73 @@ function buildSnowballSeal() {
 }
 
 // ================= 🐈 Frost Lynx（Legendary）=================
+// Issue #39（2026-12-13）：公仔款（bigCat3：大頭大眼識眨、面紅），猞猁特徵：大鬢毛、耳尖黑毛簇 + 細冰柱、短尾黑尖、大毛掌；
+// 背脊發藍光冰紋 + 冰晶、白氣、閃粉照舊。簽名動作：坐低、舉起前掌舔舔洗面，冰紋一閃一閃
 function buildFrostLynx() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0xe9eef3;
   const FUR_L = 0xffffff;
-  const FUR_S = 0xc5d0db;
   const TUFT = 0x37474f;
-  const ICE = glowMat(0x4fc3f7, 0.9, { roughness: 0.15, metalness: 0.1 }); // 冰晶紋（微微發藍光）
+  const ICE = glowMat(0x4fc3f7, 0.9, { roughness: 0.15, metalness: 0.1 });
   const ICE2 = glowMat(0xb3e5fc, 1.4, { roughness: 0.05, transparent: true, opacity: 0.9 });
-  const BODY_Y = 0.78;
-  // 四隻長腳 + 大毛掌（似雪鞋）
-  const legs = [[-0.2, -0.42], [0.2, -0.42], [-0.2, 0.42], [0.2, 0.42]].map(([x, z], i) => {
-    const hip = pivot(root, x, BODY_Y - 0.1, z);
-    box(hip, 0.2, 0.36, 0.22, FUR, 0, -0.14, 0, 0.42);
-    const knee = pivot(hip, 0, -0.32, 0);
-    box(knee, 0.17, 0.3, 0.18, FUR, 0, -0.12, 0, 0.42);
-    box(knee, 0.3, 0.14, 0.34, FUR_L, 0, -0.3, -0.03, 0.48); // 大毛掌
-    for (const k of [-1, 0, 1]) box(knee, 0.07, 0.05, 0.06, FUR_S, k * 0.085, -0.34, -0.2, 0.4); // 腳趾
-    if (i < 2) mbox(knee, 0.18, 0.04, 0.04, ICE, 0, -0.05, -0.1, 0.3); // 前腳冰紋
-    return { hip, knee };
+  let puff = null;
+  let sparkle = null;
+  const g = bigCat3({
+    key: 'frostlynx', fur: FUR, belly: FUR_L, iris: 0x29b6f6, pad: FUR_L, nose: 0x8e6f73, size: 1.68,
+    tail: { n: 2, seg: 0.16, r0: 0.11, r1: 0.11, colors: (i) => (i === 1 ? TUFT : FUR), bend: -0.3, first: 0.9 },
+    more(p) {
+      const H = p.H;
+      const B = p.B;
+      // 大鬢毛（lynx 嘅「鬍鬚領」）
+      for (const s of [-1, 1]) {
+        ball(p.head, 0.14, 0.2, 0.15, FUR_L, s * 0.42, -0.2, H.z + 0.06).rotation.z = s * -0.35;
+        ball(p.head, 0.08, 0.12, 0.09, FUR_L, s * 0.46, -0.38, H.z + 0.06).rotation.z = s * -0.2;
+      }
+      // 耳尖黑毛簇 + 細冰柱
+      p.ears.forEach((e, i) => {
+        const s = i ? 1 : -1;
+        cone(e, 0.035, 0.16, material(TUFT, { flatShading: true }), 0, 0.33, -0.02, 0, s * -0.2);
+        crystal(e, 0.02, 0.07, ICE2, 0, 0.44, -0.02, 0, s * -0.3);
+      });
+      mbox(p.head, 0.04, 0.12, 0.03, ICE, 0, 0.24, H.fz(0, 0.24) - 0.01, 0.3); // 額頭冰紋
+      // 大毛掌
+      for (const l of p.legs) ball(l.knee, 0.18, 0.08, 0.2, FUR_L, 0, -0.28, -0.03);
+      // 背脊冰晶紋（V 形，發藍光）+ 三粒細冰晶
+      for (let i = 0; i < 4; i++) {
+        const z = -0.4 + i * 0.26;
+        for (const s of [-1, 1]) {
+          const st = mbox(p.root, 0.05, 0.035, 0.24, ICE, s * 0.2, B.y + B.h / 2 - 0.05, z, 0.3);
+          st.rotation.set(0, s * 0.5, s * 0.5);
+        }
+      }
+      for (let i = 0; i < 3; i++) crystal(p.root, 0.05, 0.14, ICE2, 0, B.y + B.h / 2 + 0.02, -0.25 + i * 0.25, 0, (i - 1) * 0.15);
+      puff = breath(p.head, 0, -0.2, H.fz(0, -0.2) - 0.12, { every: 2.8, size: 0.25 });
+      sparkle = sparkleCloud(p.g, 14, { color: 0xb3e5fc, size: 0.04, r: 0.6, h: 1.1, y0: 0.1, speed: 0.22, swirl: 0.6 });
+      const ring = glowRing(p.g, 0.65, 0x4fc3f7, 0.3);
+      ring.userData.keep = true;
+      p.anim = (t, moving, info) => {
+        const s = sig(info);
+        const k = sp(info);
+        const lick = k < 0 ? 0 : bump(k, 0.2, 0.95);
+        // 坐低：前高後低，後腳收埋
+        p.root.rotation.x = s * 0.35;
+        p.root.position.y -= s * 0.12;
+        p.root.position.z = s * 0.15;
+        p.legs.forEach((l) => !l.front && ((l.hip.rotation.x += s * 1.0), (l.knee.rotation.x -= s * 0.6)));
+        // 舉右前掌到嘴邊，頭低低舔
+        const fr = p.legs[1];
+        fr.hip.rotation.x += lick * (1.5 + Math.sin(t * 12) * 0.15);
+        fr.knee.rotation.x -= lick * 1.3;
+        p.neck.rotation.x -= lick * (0.3 + Math.sin(t * 12) * 0.08);
+        p.neck.rotation.y = lick * 0.3;
+        ICE.emissiveIntensity = 0.7 + Math.sin(t * 2) * 0.3 + s * (0.8 + Math.sin(t * 9) * 0.5);
+        ring.material.opacity = 0.25 + s * 0.3;
+        puff(t);
+        sparkle(t);
+      };
+    },
   });
-  // 身：修長
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 0.54, 0.46, 1.12, FUR, 0, 0, 0, 0.48);
-  box(body, 0.46, 0.14, 0.92, FUR_L, 0, -0.2, 0, 0.45); // 淺色肚
-  ball(body, 0.3, 0.3, 0.24, FUR_L, 0, -0.02, -0.5); // 胸口圓鬆毛
-  for (const s of [-1, 1]) {
-    ball(body, 0.13, 0.24, 0.2, FUR, s * 0.24, -0.08, -0.38); // 膊頭
-    ball(body, 0.14, 0.27, 0.26, FUR, s * 0.24, -0.06, 0.4); // 後髀（大啲，似貓）
-  }
-  // 背脊冰晶紋（V 形一條條，發藍光）
-  for (let i = 0; i < 5; i++) {
-    const z = -0.3 + i * 0.16;
-    for (const s of [-1, 1]) {
-      const st = mbox(body, 0.05, 0.035, 0.26, ICE, s * 0.24, 0.12 - (i % 2) * 0.05, z, 0.3);
-      st.rotation.set(0, s * 0.5, s * 0.55);
-    }
-    mbox(body, 0.12, 0.04, 0.06, ICE, 0, 0.235, z, 0.3);
-  }
-  // 背上三粒細冰晶
-  for (let i = 0; i < 3; i++) crystal(body, 0.06, 0.16, ICE2, 0, 0.3, -0.18 + i * 0.2, 0, (i - 1) * 0.15);
-  // 短尾（黑尖）
-  const tail = pivot(body, 0, 0.12, 0.56);
-  tail.rotation.x = 0.7;
-  box(tail, 0.18, 0.18, 0.3, FUR, 0, 0, 0.12, 0.45);
-  box(tail, 0.17, 0.17, 0.12, TUFT, 0, 0, 0.3, 0.45);
-  // 頭
-  const neck = pivot(body, 0, 0.18, -0.56);
-  const head = pivot(neck, 0, 0.18, -0.08);
-  box(head, 0.58, 0.48, 0.46, FUR, 0, 0, 0, 0.44);
-  // 頸鬚（lynx 嘅大鬢毛，兩邊尖尖垂落）
-  for (const s of [-1, 1]) {
-    const r = pivot(head, s * 0.3, -0.12, 0.04);
-    r.rotation.z = s * 0.15;
-    ball(r, 0.1, 0.17, 0.15, FUR_L, s * 0.02, -0.08, 0); // 鬢毛（lynx 嘅「鬍鬚領」，貼住面）
-    ball(r, 0.06, 0.1, 0.1, FUR_L, s * 0.04, -0.24, 0); // 鬢毛尖
-  }
-  box(head, 0.3, 0.18, 0.14, FUR_L, 0, -0.1, -0.24, 0.45); // 口部（扁啲，似貓）
-  box(head, 0.09, 0.06, 0.05, 0x8e6f73, 0, -0.04, -0.32, 0.4); // 粉灰鼻
-  box(head, 0.1, 0.02, 0.02, 0x78909c, 0, -0.15, -0.315, 0.3);
-  for (const s of [-1, 1]) for (const k of [0, 1]) box(head, 0.2, 0.01, 0.01, 0xb0bec5, s * 0.2, -0.09 - k * 0.03, -0.3, 0.2).rotation.z = s * (0.1 - k * 0.15); // 鬚
-  cuteEyes(head, 0.14, 0.06, -0.235, 0.13, { iris: 0x29b6f6 }); // 冰藍眼
-  mbox(head, 0.04, 0.12, 0.03, ICE, 0, 0.17, -0.225, 0.3); // 額頭冰紋
-  // 大簇毛耳 + 冰柱尖
-  const ears = [-1, 1].map((s) => {
-    const e = pivot(head, s * 0.18, 0.22, 0.02);
-    e.rotation.z = s * -0.12;
-    cone(e, 0.13, 0.32, material(FUR, { flatShading: true }), 0, 0.15, 0);
-    cone(e, 0.08, 0.22, material(0xf4b6c2, { flatShading: true }), 0, 0.12, -0.05);
-    cone(e, 0.04, 0.13, material(TUFT, { flatShading: true }), s * 0.02, 0.35, 0, 0, s * -0.3); // 黑簇毛（短尖）
-    crystal(e, 0.022, 0.06, ICE2, s * 0.05, 0.43, 0, 0, s * -0.4); // 細冰柱尖
-    return e;
-  });
-  const puff = breath(head, 0, -0.12, -0.44, { every: 2.8, size: 0.3 });
-  const sparkle = sparkleCloud(g, 18, { color: 0xb3e5fc, size: 0.06, r: 1.0, h: 1.8, y0: 0.2, speed: 0.22, swirl: 0.6 });
-  glowRing(g, 1.1, 0x4fc3f7, 0.3);
-  g.userData.animate = (t, moving) => {
-    const w = t * 7.5;
-    legs.forEach(({ hip, knee }, i) => {
-      const ph = i === 0 || i === 3 ? 0 : PI;
-      hip.rotation.x = Math.sin(w + ph) * 0.45 * moving;
-      knee.rotation.x = Math.max(0, -Math.sin(w + ph + 0.9)) * 0.6 * moving;
-    });
-    const idle = 1 - moving;
-    root.position.y = Math.abs(Math.sin(w)) * 0.04 * moving;
-    body.rotation.z = Math.sin(w) * 0.03 * moving;
-    // 企定：慢慢搖頭望、尾郁郁
-    head.rotation.y = Math.sin(t * 0.6) * 0.35 * idle;
-    head.rotation.x = Math.sin(t * 1.1) * 0.05;
-    neck.rotation.x = -0.05 * moving;
-    tail.rotation.x = 0.7 + Math.sin(t * 2.2) * 0.2;
-    tail.rotation.y = Math.sin(t * 1.4) * 0.3;
-    ears.forEach((e, i) => (e.rotation.x = Math.max(0, Math.sin(t * 0.7 + i * 2) - 0.9) * 3));
-    ICE.emissiveIntensity = 0.7 + Math.sin(t * 2) * 0.3;
-    puff(t);
-    sparkle(t);
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 1.6;
-  g.scale.setScalar(1.7);
+  g.userData.signature = true;
+  g.userData.fidgets = ['look', 'stretch', 'sit', 'look', 'hop'];
   return g;
 }
 
@@ -330,9 +310,9 @@ function buildYetiCub() {
   const body = pivot(root, 0, 1.12, 0);
   box(body, 0.92, 0.9, 0.74, FUR, 0, 0, 0, 0.45);
   ball(body, 0.28, 0.32, 0.1, 0xe3ecf5, 0, -0.08, -0.35); // 肚（淺色圓肚）
-  tufts(body, 0.96, 0.05, 0.78, 0.36, 12, 30); // 膊頭一圈
-  tufts(body, 0.98, 0.05, 0.8, 0.0, 13, 40); // 腰一圈
-  tufts(body, 0.96, 0.05, 0.78, -0.42, 14, 60, false); // 毛裙邊（一圈）
+  tufts(body, 0.96, 0.05, 0.78, 0.36, 8, 30); // 膊頭一圈
+  tufts(body, 0.98, 0.05, 0.8, 0.0, 8, 40); // 腰一圈
+  tufts(body, 0.96, 0.05, 0.78, -0.42, 9, 60, false); // 毛裙邊（一圈）
   // 冰晶背刺
   for (let i = 0; i < 3; i++) crystal(body, 0.08, 0.22, ICE2, (i - 1) * 0.2, 0.4 - Math.abs(i - 1) * 0.06, 0.32, 0.5, (i - 1) * 0.3);
   // 手：左手揸雪球、右手垂低
@@ -340,7 +320,6 @@ function buildYetiCub() {
     const sh = pivot(body, s * 0.5, 0.22, 0);
     box(sh, 0.28, 0.6, 0.3, FUR, s * 0.06, -0.26, 0, 0.45);
     tufts(sh, 0.32, 0.05, 0.34, -0.05, 6, 80 + s, false);
-    tufts(sh, 0.32, 0.05, 0.34, -0.38, 6, 85 + s, false);
     box(sh, 0.24, 0.18, 0.26, SKIN, s * 0.07, -0.6, -0.02, 0.45); // 手
     return sh;
   });
@@ -353,7 +332,7 @@ function buildYetiCub() {
   // 頭
   const head = pivot(body, 0, 0.62, -0.04);
   box(head, 0.74, 0.62, 0.62, FUR, 0, 0, 0, 0.46);
-  tufts(head, 0.8, 0.05, 0.68, 0.22, 10, 100);
+  tufts(head, 0.8, 0.05, 0.68, 0.22, 7, 100);
   box(head, 0.22, 0.18, 0.2, FUR, 0, 0.36, 0, 0.45); // 頂一撮
   // 藍灰面
   ball(head, 0.27, 0.22, 0.08, SKIN, 0, -0.06, -0.3); // 藍灰圓面
@@ -361,11 +340,8 @@ function buildYetiCub() {
   box(head, 0.1, 0.06, 0.05, 0x263238, 0, -0.12, -0.42, 0.4);
   box(head, 0.16, 0.04, 0.03, 0x263238, 0, -0.22, -0.41, 0.3); // 笑口
   for (const s of [-1, 1]) box(head, 0.04, 0.06, 0.03, 0xffffff, s * 0.05, -0.25, -0.41, 0.3); // 兩粒細牙
-  // 發光藍眼
-  for (const s of [-1, 1]) {
-    mbox(head, 0.13, 0.12, 0.04, EYE, s * 0.13, 0.03, -0.36, 0.45);
-    box(head, 0.05, 0.05, 0.02, 0xffffff, s * 0.13 + 0.03, 0.06, -0.385, 0.4, { emissive: 0xffffff, emissiveIntensity: 1 });
-  }
+  // 發光藍眼 → Issue #39：識眨眼大眼（冰藍眼珠）
+  const eyes = liveEyes(head, 0.14, 0.04, -0.33, 0.17, { iris: 0x40c4ff });
   for (let i = 0; i < 5; i++) { // 劉海（幾撮毛向下）
     const b = new THREE.Mesh(TUFT_GEO, i % 2 ? TUFT_S : TUFT_M);
     b.position.set(-0.24 + i * 0.12, 0.2, -0.3);
@@ -381,7 +357,11 @@ function buildYetiCub() {
   const puff = breath(head, 0, -0.18, -0.48, { every: 2.2, size: 0.4 });
   const sparkle = sparkleCloud(g, 22, { color: 0xb3e5fc, size: 0.08, r: 1.2, h: 2.3, y0: 0.1, speed: 0.25, swirl: 0.9 });
   const ring = glowRing(g, 1.4, 0x4fc3f7, 0.45);
-  g.userData.animate = (t, moving) => {
+  // 🐾 Issue #39 簽名動作：舉高雪球、扭腰蓄力、大力掟出去（雪球飛走再變返出嚟），再跺腳開心；跳：雙手舉高
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const w = t * 6;
     // 跺跺腳：左右搖、腳大步提起
     legs.forEach((l, i) => (l.rotation.x = Math.sin(w + i * PI) * 0.5 * moving));
@@ -400,12 +380,30 @@ function buildYetiCub() {
     head.rotation.z = Math.sin(t * 1.3) * 0.05 + lift * 0.1 * idle;
     body.rotation.x = -lift * 0.1 * idle;
     sb.scale.setScalar(0.2 * (1 + lift * 0.1 * idle));
-    EYE.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.6;
+    const wind = k < 0 ? 0 : bump(k, 0.02, 0.45);
+    const thr = k < 0 ? 0 : bump(k, 0.4, 0.62);
+    const fly = k < 0 ? 0 : Math.min(1, Math.max(0, (k - 0.45) / 0.3));
+    const stomp = k < 0 ? 0 : bump(k, 0.65, 1);
+    if (s > 0) {
+      arms[1].rotation.x = -2.7 * wind + 1.0 * thr;
+      root.rotation.y = -0.5 * wind + 0.4 * thr;
+      snowball.position.y = k > 0.9 ? -0.72 : -0.72 - fly * 3.5;
+      snowball.visible = fly < 0.98 || k > 0.9;
+      legs.forEach((l, i) => (l.rotation.x = Math.max(0, Math.sin(t * 12 + i * PI)) * -0.6 * stomp));
+      root.position.y += Math.abs(Math.sin(t * 12)) * 0.08 * stomp;
+    } else {
+      root.rotation.y = 0;
+      snowball.position.y = -0.72;
+      snowball.visible = true;
+    }
+    arms.forEach((a) => (a.rotation.x -= jk * 2.2));
+    blink(eyes, t, 2.1);
     ICE.emissiveIntensity = 0.9 + Math.sin(t * 2) * 0.3;
     ring.material.opacity = 0.38 + Math.sin(t * 2.2) * 0.1;
     puff(t);
     sparkle(t);
   };
+  g.userData.signature = true;
   g.userData.move = 'walk';
   g.userData.height = 2.3;
   g.scale.setScalar(1.5);
