@@ -8,6 +8,9 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball, slab, BLACK } from './modelKit.js';
+import { quad, headBox, eyes2, blush2, mouth, earPoint, longTail, nm, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：公仔款
+import { cyl } from './animals20v3.js';
+import { hoofed } from './rodeoModels.js';
 import { XMAS_TRACK_MODELS } from './winterPets2.js'; // 🎅 Santa's Track 4 隻新寵物
 import { XMAS_MICE_MODELS } from './xmasMice.js'; // 🐭 聖誕老鼠（Issue #26）
 
@@ -97,124 +100,78 @@ function bell(parent, s, x, y, z, m = metal(GOLD)) {
 }
 
 // ================= 🦌 Festive Reindeer（Mythic）=================
-// 啡色馴鹿：發光紅鼻、大鹿角掛住金鈴、紅色鞍布（金邊 + 冬青）、頸圈一圈金鈴、白色胸毛、金色閃粉
+// Issue #39 第 2 階段：公仔款（大眼長眼睫毛、識眨眼、面紅）。發光紅鼻、大鹿角掛住金鈴 + 紅絲帶、紅色鞍布（金邊 + 冬青）、
+// 頸圈一圈金鈴、白色胸毛、白襪、金色閃粉
 function buildFestiveReindeer() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0x8a5733;
-  const FUR_D = 0x6b4126;
   const FUR_L = 0xb07a4f;
   const CREAM = 0xf3e6cf;
-  const HOOF = 0x2b1d14;
-  const ANTLER = 0x7a5a3c;
-  const ANTLER_L = 0x9c7a55;
+  const ANTLER = 0x8a6a48;
   const RED = 0xc62828;
   const GREEN = 0x1b7a3a;
-  const BODY_Y = 1.35;
-  const legs = [[-0.3, -0.55], [0.3, -0.55], [-0.3, 0.6], [0.3, 0.6]].map(([x, z], i) => {
-    const hip = pivot(root, x, BODY_Y - 0.25, z);
-    box(hip, 0.3, 0.5, 0.34, i < 2 ? FUR : FUR_D, 0, -0.2, 0, 0.35);
-    box(hip, 0.2, 0.6, 0.22, FUR_L, 0, -0.65, 0, 0.35);
-    box(hip, 0.26, 0.12, 0.28, CREAM, 0, -0.9, 0, 0.4); // 白襪
-    box(hip, 0.24, 0.14, 0.27, HOOF, 0, -1.02, -0.01, 0.3);
-    return hip;
-  });
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 0.85, 0.75, 1.65, FUR, 0, 0, 0, 0.4);
-  box(body, 0.7, 0.3, 1.3, CREAM, 0, -0.3, 0, 0.45); // 淺色肚
-  box(body, 0.6, 0.1, 0.5, FUR_L, 0, 0.37, -0.55, 0.45); // 背脊淺色（膊頭）
-  // 🎀 紅色鞍布：金邊 + 一片冬青葉 + 紅莓
-  box(body, 0.9, 0.08, 0.8, RED, 0, 0.38, 0.1, 0.3);
-  for (const s of [-1, 1]) {
-    box(body, 0.06, 0.42, 0.8, RED, s * 0.45, 0.17, 0.1, 0.3);
-    box(body, 0.07, 0.06, 0.82, GOLD, s * 0.46, -0.05, 0.1, 0.3, { metalness: 0.6, roughness: 0.3 });
-    box(body, 0.07, 0.3, 0.06, GOLD, s * 0.46, 0.17, -0.3, 0.3, { metalness: 0.6, roughness: 0.3 });
-    box(body, 0.07, 0.3, 0.06, GOLD, s * 0.46, 0.17, 0.5, 0.3, { metalness: 0.6, roughness: 0.3 });
-    // 冬青：兩塊綠葉 + 3 粒紅莓
-    const holly = pivot(body, s * 0.49, 0.18, 0.1);
-    for (const r of [-0.6, 0.6]) {
-      const leaf = box(holly, 0.04, 0.1, 0.22, GREEN, 0, 0.02, r * 0.12, 0.3);
-      leaf.rotation.x = r;
-    }
-    for (let k = 0; k < 3; k++) ball(holly, 0.04, 0.04, 0.04, 0, s * 0.02, -0.03 + (k % 2) * 0.05, (k - 1) * 0.045, glowMat(0xff1744, 0.6));
-  }
-  // 背後細尾（白）
-  const tail = pivot(root, 0, BODY_Y + 0.25, 0.82);
-  box(tail, 0.2, 0.26, 0.14, CREAM, 0, 0.02, 0.05, 0.45);
-  // 頸 + 白胸毛
-  const neck = pivot(root, 0, BODY_Y + 0.15, -0.62);
-  neck.rotation.x = 0.45;
-  box(neck, 0.45, 0.9, 0.5, FUR, 0, 0.35, 0, 0.4);
-  box(neck, 0.4, 0.55, 0.2, CREAM, 0, 0.15, -0.2, 0.45);
-  for (let i = 0; i < 3; i++) box(neck, 0.13, 0.16, 0.1, CREAM, (i - 1) * 0.1, -0.06 - (i % 2) * 0.05, -0.25, 0.45);
-  // 🔔 頸圈：紅皮帶 + 一圈金鈴
-  box(neck, 0.52, 0.12, 0.56, RED, 0, 0.42, 0, 0.3);
+  const GOLDM = metal(GOLD, { roughness: 0.3 });
+  let sparkle = null;
   const bells = [];
-  for (const [x, z] of [[0, -0.3], [-0.24, -0.2], [0.24, -0.2], [-0.29, 0.08], [0.29, 0.08]]) bells.push(bell(neck, 0.07, x, 0.37, z));
-  // 頭（大少少、可愛啲）
-  const head = pivot(neck, 0, 0.82, -0.05);
-  head.rotation.x = -0.45;
-  box(head, 0.66, 0.6, 0.66, FUR, 0, 0, 0, 0.42);
-  box(head, 0.48, 0.4, 0.46, FUR_L, 0, -0.1, -0.42, 0.42); // 鼻樑
-  box(head, 0.42, 0.14, 0.42, CREAM, 0, -0.26, -0.42, 0.4); // 下巴
-  ball(head, 0.15, 0.14, 0.13, 0, 0, -0.04, -0.68, glowMat(0xff1744, 2.4)); // 🔴 發光紅鼻
-  ball(head, 0.05, 0.04, 0.03, 0, -0.05, 0.03, -0.79, material(0xffcdd2, { emissive: 0xffffff, emissiveIntensity: 0.6 })); // 鼻反光
-  box(head, 0.16, 0.04, 0.03, 0x4e2a1a, 0, -0.2, -0.64, 0.4); // 笑口
-  cuteEyes(head, 0.18, 0.1, -0.34, 0.14, { iris: 0x5d4037 });
-  for (const s of [-1, 1]) {
-    box(head, 0.12, 0.04, 0.05, 0x3e2723, s * 0.18, 0.24, -0.33, 0.3).rotation.z = s * -0.2; // 眉
-    ball(head, 0.06, 0.04, 0.02, 0, s * 0.25, -0.07, -0.34, material(0xff8a80)); // 面紅紅
-    const ear = pivot(head, s * 0.34, 0.12, 0.05);
-    ear.rotation.z = s * -1.1;
-    box(ear, 0.14, 0.32, 0.08, FUR, 0, 0.14, 0, 0.45);
-    box(ear, 0.08, 0.22, 0.03, 0xe0a890, 0, 0.14, -0.04, 0.45);
-  }
-  // 🦌 大鹿角：粗主幹向上向外彎，前面 3 條分叉，頂分叉；尖頭掛金鈴
-  for (const s of [-1, 1]) {
-    const root0 = pivot(head, s * 0.18, 0.28, 0.06);
-    root0.rotation.set(-0.15, 0, s * -0.45);
-    box(root0, 0.13, 0.12, 0.13, ANTLER, 0, 0.04, 0, 0.3); // 角底
-    let p = root0;
-    const segs = [[0.12, 0.3], [0.11, 0.28], [0.1, 0.26], [0.09, 0.24]];
-    segs.forEach(([w, l], i) => {
-      const q = pivot(p, 0, i === 0 ? 0.08 : segs[i - 1][1], 0);
-      q.rotation.set(i === 0 ? 0 : 0.18, 0, i === 0 ? 0 : s * 0.22);
-      box(q, w, l + 0.04, w, i % 2 ? ANTLER_L : ANTLER, 0, l / 2, 0, 0.35);
-      if (i < 3) {
-        // 分叉：向外向上（好似一隻手）
-        const tine = pivot(q, 0, l * 0.75, 0);
-        tine.rotation.set(-0.5, 0, s * -0.9);
-        box(tine, 0.08, 0.26, 0.08, ANTLER_L, 0, 0.12, 0, 0.35);
-        const tt = pivot(tine, 0, 0.24, 0);
-        tt.rotation.z = s * 0.6;
-        box(tt, 0.065, 0.14, 0.065, ANTLER_L, 0, 0.06, 0, 0.35);
-        if (i === 1) bell(tt, 0.055, 0, 0.14, 0);
+  const g = hoofed({
+    key: 'festive', fur: FUR, legH: 1.1, legW: 0.2, legPos: [0.28, -0.55, 0.58], legColor: FUR_L,
+    legOpts: { foot: 0x2b1d14, hoof: true, socks: [[0.1, 0.28, CREAM]], thigh: FUR },
+    body: { w: 0.86, h: 0.78, d: 1.6, y: 1.42 }, belly: CREAM,
+    neckAt: [1.66, -0.68], neckSegs: [[0.45, 0.7]], neckW: 0.44,
+    head: { w: 0.66, h: 0.62, d: 0.62 }, muzzle: { w: 0.46, h: 0.38, d: 0.42, color: FUR_L }, nose: false, iris: 0x5d4037, lash: 0x3e2723,
+    eyeR: 0.1, eyeY: 0.14, ears: { w: 0.16, h: 0.28, inner: 0xe0a890, tilt: 1.15, x: 0.42, y: 0.18 },
+    tail: { y: 1.7, z: 0.8, n: 1, seg: 0.12, r0: 0.08, r1: 0.08, colors: () => CREAM, first: -0.3, tuft: [0.12, 0.12, CREAM] },
+    walkSpeed: 7, amp: 0.45, height: 3.2, blink: 0.4,
+    more(p, H) {
+      ball(p.head, 0.15, 0.14, 0.13, 0, 0, p.my + 0.03, p.mf - 0.02, glowMat(0xff1744, 2.4)); // 🔴 發光紅鼻
+      ball(p.head, 0.05, 0.04, 0.03, 0, -0.05, p.my + 0.1, p.mf - 0.13, material(0xffcdd2, { emissive: 0xffffff, emissiveIntensity: 0.6 }));
+      ball(p.head, 0.2, 0.08, 0.2, CREAM, 0, p.my - 0.16, p.mf + 0.16); // 白下巴
+      const nk = p.nks[0];
+      ball(nk, 0.24, 0.34, 0.14, CREAM, 0, 0.18, -0.2); // 白胸毛
+      for (let i = 0; i < 3; i++) ball(nk, 0.08, 0.12, 0.07, CREAM, (i - 1) * 0.1, -0.06 - (i % 2) * 0.05, -0.27);
+      // 🔔 頸圈：紅皮帶 + 一圈金鈴
+      box(nk, 0.5, 0.1, 0.54, RED, 0, 0.42, 0, 0.4);
+      for (const [x, z] of [[0, -0.28], [-0.22, -0.18], [0.22, -0.18]]) bells.push(bell(nk, 0.065, x, 0.37, z, GOLDM));
+      // 🎀 紅色鞍布：金邊 + 冬青 + 紅莓
+      box(p.root, 0.92, 0.08, 0.8, RED, 0, 1.83, 0.1, 0.35);
+      const berry = glowMat(0xff1744, 0.6);
+      for (const s of [-1, 1]) {
+        box(p.root, 0.05, 0.4, 0.8, RED, s * 0.46, 1.62, 0.1, 0.3);
+        mbox(p.root, 0.06, 0.06, 0.82, GOLDM, s * 0.47, 1.42, 0.1, 0.3);
+        for (const r of [-0.6, 0.6]) box(p.root, 0.04, 0.1, 0.22, GREEN, s * 0.5, 1.64, 0.1 + r * 0.12, 0.3).rotation.x = r;
+        for (let k = 0; k < 3; k++) ball(p.root, 0.04, 0.04, 0.04, 0, s * 0.52, 1.6 + (k % 2) * 0.05, 0.1 + (k - 1) * 0.045, berry);
       }
-      p = q;
-    });
-    const tip = pivot(p, 0, 0.24, 0);
-    tip.rotation.z = s * 0.5;
-    box(tip, 0.075, 0.18, 0.075, ANTLER_L, 0, 0.08, 0, 0.35);
-    bell(tip, 0.065, 0, 0.2, 0);
-    // 角上纏住細紅絲帶
-    box(root0, 0.15, 0.05, 0.15, RED, 0, 0.16, 0, 0.3);
-  }
-  // ✨ 金色閃粉 + 紅鼻光
-  const sparkle = sparkleCloud(g, 22, { color: 0xffe082, size: 0.09, r: 1.2, h: 3.0, y0: 0.2, speed: 0.25, swirl: 0.6 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 7, 0.45);
-    root.position.y = Math.abs(Math.sin(t * 7)) * 0.06 * moving;
-    head.rotation.x = -0.45 + Math.sin(t * 1.1) * 0.06;
-    neck.rotation.y = Math.sin(t * 0.7) * 0.12 * (1 - moving);
-    tail.rotation.x = Math.sin(t * 5) * 0.3;
-    bells.forEach((b, i) => (b.rotation.z = Math.sin(t * 9 + i) * (0.15 + moving * 0.3)));
-    sparkle(t);
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 3.2;
+      // 🦌 大鹿角：主枝向上向外再向後，三條分叉；尖頭掛金鈴、角底紅絲帶
+      const ant = (parent, len, r, rx, rz, y = 0) => {
+        const a = pivot(parent, 0, y, 0);
+        a.rotation.set(rx, 0, rz);
+        cyl(a, r * 0.8, r, len, ANTLER, 0, len / 2, 0, 8);
+        ball(a, r * 0.85, r * 0.85, r * 0.85, ANTLER, 0, len, 0);
+        return a;
+      };
+      for (const s of [-1, 1]) {
+        const a = nm(pivot(p.head, s * 0.16, 0.28, H.z + 0.1), 'antler' + SIDE[(s + 1) / 2]);
+        a.rotation.set(-0.2, 0, s * -0.4);
+        cyl(a, 0.07, 0.08, 0.06, RED, 0, 0.1, 0, 10); // 紅絲帶
+        cyl(a, 0.05, 0.06, 0.5, ANTLER, 0, 0.25, 0, 8);
+        const a2 = ant(a, 0.5, 0.05, 0.45, s * 0.2, 0.5);
+        const a3 = ant(a2, 0.34, 0.04, 0.5, s * 0.35, 0.5);
+        bell(a3, 0.06, 0, 0.42, 0, GOLDM);
+        const t1 = ant(a, 0.3, 0.035, -0.6, s * -0.5, 0.3);
+        bell(t1, 0.05, 0, 0.36, 0, GOLDM);
+        ant(a2, 0.26, 0.032, -0.5, s * -0.6, 0.25);
+        ant(a2, 0.22, 0.03, 0.2, s * 0.9, 0.42);
+      }
+      sparkle = sparkleCloud(p.g, 22, { color: 0xffe082, size: 0.09, r: 1.2, h: 3.0, y0: 0.2, speed: 0.25, swirl: 0.6 });
+      p.anim = (t, moving) => {
+        bells.forEach((b, i) => (b.rotation.z = Math.sin(t * 9 + i) * (0.15 + moving * 0.3)));
+        sparkle(t);
+      };
+    },
+  });
   g.scale.setScalar(1.25);
   return g;
 }
+
 
 // ================= 🎅 Santa（Legendary）=================
 function buildSanta() {
@@ -434,217 +391,173 @@ function buildJokur() {
   return g;
 }
 
-// ================= 🐺 Darkhowl（Rare）：深灰狼，紫灰騎士盔甲 + 頭盔，心口紅寶石 =================
+// ================= 🐺 Darkhowl（Rare）：深灰紫狼，紫灰騎士盔甲 + 頭盔，心口紅寶石 =================
+// Issue #39 第 2 階段：公仔款（大眼、紅色眼珠、識眨眼），盔甲用少啲大塊；企定間中抬頭嗥
 function buildDarkhowl() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0x5a566b;
-  const FUR_D = 0x403d4e;
-  const FUR_L = 0x7b7790;
+  const FUR_L = 0x8a86a0;
   const ARM = material(0x8c86a8, { metalness: 0.45, roughness: 0.35 });
   const ARM_D = material(0x5e5878, { metalness: 0.45, roughness: 0.4 });
   const ARM_L = material(0xd6d2ea, { metalness: 0.5, roughness: 0.25 });
   const RUBY = glowMat(0xff1744, 1.6, { roughness: 0.1 });
-  const EYE = glowMat(0xff5252, 3);
-  const BODY_Y = 1.0;
-  const legs = [[-0.28, -0.5], [0.28, -0.5], [-0.28, 0.5], [0.28, 0.5]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.2, z);
-    box(hip, 0.26, 0.45, 0.3, FUR, 0, -0.18, 0, 0.35);
-    mbox(hip, 0.27, 0.36, 0.3, ARM, 0, -0.55, 0, 0.3); // 護脛
-    mbox(hip, 0.3, 0.06, 0.32, ARM_L, 0, -0.38, 0, 0.3);
-    mbox(hip, 0.08, 0.08, 0.04, ARM_L, 0, -0.55, -0.16, 0.3).rotation.z = PI / 4;
-    box(hip, 0.28, 0.12, 0.34, FUR_D, 0, -0.76, -0.03, 0.3);
-    for (const k of [-1, 0, 1]) box(hip, 0.05, 0.05, 0.08, 0xd7d2e8, k * 0.08, -0.78, -0.2, 0.3); // 爪
-    return hip;
+  const TRIM = material(0x7c4dff, { emissive: 0x7c4dff, emissiveIntensity: 0.6 });
+  let ruby = null;
+  let mist = null;
+  const g = quad({
+    fur: FUR, legH: 0.7, legW: 0.19, legPos: [0.22, -0.48, 0.48], legOpts: { foot: 0x403d4e, toes: 0xd7d2e8 },
+    body: { w: 0.7, h: 0.64, d: 1.34, y: 1.0 }, belly: FUR_L,
+    neck: [1.24, -0.66], headAt: [0.18, -0.16], walkSpeed: 9, amp: 0.55, height: 2.0, blink: 2.7, tailSpeed: 4,
+    more(p) {
+      const B = p.B;
+      // 盔甲：背甲（三塊）+ 兩邊垂片 + 紫色發光邊
+      for (let i = 0; i < 3; i++) {
+        const m = box(p.root, 0.78, 0.16, 0.42, 0, 0, B.y + 0.3, -0.42 + i * 0.42, 0.4);
+        m.material = i === 1 ? ARM : ARM_D;
+        for (const s of [-1, 1]) mbox(p.root, 0.06, 0.38, 0.38, i === 1 ? ARM_D : ARM, s * 0.4, B.y + 0.06, -0.42 + i * 0.42, 0.35);
+      }
+      for (const s of [-1, 1]) mbox(p.root, 0.05, 0.05, 1.24, TRIM, s * 0.43, B.y - 0.14, 0, 0.4);
+      for (const s of [-1, 1]) { // 尖肩甲
+        mbox(p.root, 0.26, 0.24, 0.4, ARM, s * 0.4, B.y + 0.3, -0.5, 0.42);
+        for (const k of [-1, 1]) cone(p.root, 0.06, 0.24, ARM_L, s * 0.46, B.y + 0.5, -0.5 + k * 0.12, 0, s * -0.5);
+      }
+      for (const l of p.legs) mbox(l.knee, 0.24, 0.24, 0.24, ARM, 0, -0.14, 0, 0.35); // 護脛
+      // 頸 + 胸甲 + 紅寶石
+      const nk = pivot(p.neck);
+      nk.rotation.x = -0.35;
+      box(nk, 0.56, 0.58, 0.48, FUR_L, 0, 0.1, 0, 0.45);
+      mbox(nk, 0.6, 0.12, 0.52, ARM_D, 0, 0.22, 0, 0.4); // 頸甲
+      mbox(p.root, 0.56, 0.5, 0.12, ARM, 0, B.y + 0.04, -0.72, 0.35);
+      mbox(p.root, 0.3, 0.3, 0.04, ARM_L, 0, B.y + 0.06, -0.78, 0.2).rotation.z = PI / 4;
+      ruby = gem(p.root, 0.15, RUBY, 0, B.y + 0.06, -0.82, 1.4);
+      // 頭 + 騎士頭盔（面露出嚟）
+      const H = headBox(p.head, 0.64, 0.56, 0.56, FUR);
+      const fz = H.fz(0, -0.12);
+      box(p.head, 0.28, 0.2, 0.34, FUR, 0, -0.13, fz - 0.13, 0.45); // 長口鼻
+      box(p.head, 0.26, 0.07, 0.3, FUR_L, 0, -0.22, fz - 0.12, 0.45);
+      ball(p.head, 0.07, 0.05, 0.05, 0x111111, 0, -0.06, fz - 0.31);
+      mouth(p.head, 0, -0.19, fz - 0.29, 0.03, 0xd7d2e8);
+      for (const s of [-1, 1]) cone(p.head, 0.025, 0.07, ARM_L, s * 0.08, -0.25, fz - 0.26, PI, 0); // 細尖牙
+      p.eyes = eyes2(p.head, H, 0.15, 0.04, 0.075, { iris: 0xff3b3b, turn: 0.3 });
+      blush2(p.head, H, 0.23, -0.1, 0.05);
+      mbox(p.head, 0.7, 0.24, 0.6, ARM, 0, 0.24, H.z + 0.04, 0.42); // 頭盔頂
+      mbox(p.head, 0.72, 0.05, 0.62, ARM_L, 0, 0.13, H.z + 0.04, 0.35);
+      mbox(p.head, 0.08, 0.14, 0.58, ARM_L, 0, 0.38, H.z + 0.04, 0.45); // 頂脊
+      mbox(p.head, 0.1, 0.24, 0.06, ARM_D, 0, 0.1, H.fz(0, 0.1) - 0.02, 0.4); // 鼻樑甲
+      for (const s of [-1, 1]) {
+        const ear = nm(pivot(p.head, s * 0.2, 0.32, H.z + 0.08), 'ear' + SIDE[(s + 1) / 2]); // 頭盔耳
+        ear.rotation.z = s * -0.25;
+        mbox(ear, 0.16, 0.08, 0.14, ARM, 0, 0, 0, 0.35);
+        cone(ear, 0.09, 0.32, ARM_L, 0, 0.18, 0, 0, 0);
+        p.ears.push(ear);
+      }
+      longTail(p, 1.12, 0.64, 4, 0.18, 0.12, 0.16, (i) => (i === 3 ? 0xb0aac4 : i % 2 ? FUR_L : FUR), 0.55);
+      mist = sparkleCloud(p.g, 12, { color: 0xb388ff, size: 0.07, r: 0.9, h: 1.6, y0: 0.2, speed: 0.3, swirl: 0.8 });
+      p.anim = (t, moving) => {
+        p.neck.rotation.x -= (1 - moving) * Math.max(0, Math.sin(t * 0.5) - 0.85) * 5; // 間中抬頭（嗥）
+        ruby.rotation.y = t * 1.5;
+        RUBY.emissiveIntensity = 1.4 + Math.sin(t * 3) * 0.5;
+        mist(t);
+      };
+    },
   });
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 0.7, 0.62, 1.4, FUR, 0, 0, 0, 0.4);
-  // 盔甲：背甲（三塊）+ 兩邊垂片
-  for (let i = 0; i < 3; i++) {
-    mbox(body, 0.78, 0.14, 0.42, i === 1 ? ARM : ARM_D, 0, 0.33 - i * 0.01, -0.4 + i * 0.42, 0.25);
-    mbox(body, 0.8, 0.04, 0.44, ARM_L, 0, 0.27 - i * 0.01, -0.4 + i * 0.42, 0.25);
-    for (const s of [-1, 1]) mbox(body, 0.06, 0.4, 0.4, i === 1 ? ARM_D : ARM, s * 0.4, 0.08, -0.4 + i * 0.42, 0.25);
-  }
-  for (const s of [-1, 1]) box(body, 0.05, 0.05, 1.25, 0x7c4dff, s * 0.43, -0.12, 0, 0.3, { emissive: 0x7c4dff, emissiveIntensity: 0.6 }); // 紫色邊
-  // 尖肩甲
-  for (const s of [-1, 1]) {
-    const pa = pivot(body, s * 0.4, 0.3, -0.5);
-    mbox(pa, 0.24, 0.24, 0.42, ARM, 0, 0, 0, 0.35);
-    mbox(pa, 0.26, 0.06, 0.44, ARM_L, 0, -0.1, 0, 0.3);
-    for (const k of [-1, 1]) cone(pa, 0.06, 0.24, ARM_L, s * 0.06, 0.2, k * 0.12, 0, s * -0.5);
-  }
-  // 胸甲 + 紅寶石
-  const chest = pivot(body, 0, 0.05, -0.72);
-  mbox(chest, 0.6, 0.55, 0.12, ARM, 0, 0, 0, 0.3);
-  mbox(chest, 0.64, 0.06, 0.14, ARM_L, 0, 0.27, 0, 0.3);
-  mbox(chest, 0.36, 0.36, 0.04, ARM_L, 0, 0.02, -0.06, 0.2).rotation.z = PI / 4;
-  box(chest, 0.26, 0.26, 0.04, 0x2a1020, 0, 0.02, -0.08, 0.2).rotation.z = PI / 4;
-  const ruby = gem(chest, 0.17, RUBY, 0, 0.02, -0.12, 1.4);
-  // 毛茸茸大尾
-  const tail = pivot(root, 0, BODY_Y + 0.15, 0.68);
-  tail.rotation.x = 0.7;
-  box(tail, 0.24, 0.26, 0.4, FUR, 0, 0, 0.18, 0.4);
-  box(tail, 0.34, 0.36, 0.42, FUR_L, 0, 0.03, 0.5, 0.4);
-  box(tail, 0.28, 0.3, 0.3, FUR, 0, 0.04, 0.78, 0.4);
-  box(tail, 0.16, 0.18, 0.18, 0xb0aac4, 0, 0.05, 0.98, 0.4);
-  // 頸 + 頸毛
-  const neck = pivot(root, 0, BODY_Y + 0.25, -0.72);
-  box(neck, 0.55, 0.5, 0.4, FUR_L, 0, 0, 0, 0.45);
-  // 頭（騎士頭盔）
-  const head = pivot(neck, 0, 0.28, -0.25);
-  box(head, 0.5, 0.42, 0.48, FUR, 0, 0, 0, 0.35);
-  box(head, 0.28, 0.22, 0.35, FUR_D, 0, -0.1, -0.35, 0.35); // 長嘴
-  box(head, 0.12, 0.08, 0.08, 0x111111, 0, -0.03, -0.54, 0.3); // 鼻
-  box(head, 0.24, 0.06, 0.28, 0xd7d2e8, 0, -0.22, -0.36, 0.3); // 牙
-  mbox(head, 0.58, 0.24, 0.56, ARM, 0, 0.17, 0.02, 0.3); // 頭盔頂
-  mbox(head, 0.6, 0.06, 0.58, ARM_L, 0, 0.06, 0.02, 0.3);
-  mbox(head, 0.08, 0.14, 0.6, ARM_L, 0, 0.32, 0.02, 0.4); // 頂脊
-  mbox(head, 0.34, 0.12, 0.3, ARM_D, 0, 0.06, -0.33, 0.3); // 面甲（鼻樑）
-  for (const s of [-1, 1]) {
-    mbox(head, 0.06, 0.32, 0.36, ARM_D, s * 0.3, -0.04, 0, 0.3); // 面頰甲
-    const eye = box(head, 0.12, 0.05, 0.04, 0, s * 0.13, 0.03, -0.25, 0.3);
-    eye.material = EYE; // 頭盔縫入面嘅紅眼
-    // 尖耳（頭盔耳）
-    const ear = pivot(head, s * 0.2, 0.28, 0.06);
-    ear.rotation.z = s * -0.25;
-    mbox(ear, 0.16, 0.08, 0.14, ARM, 0, 0, 0, 0.3);
-    cone(ear, 0.09, 0.32, ARM_L, 0, 0.18, 0, 0, 0);
-  }
-  // 頸甲
-  mbox(neck, 0.6, 0.12, 0.44, ARM_D, 0, 0.12, 0, 0.3);
-  // 暗紫色煙霧點
-  const mist = sparkleCloud(g, 12, { color: 0xb388ff, size: 0.07, r: 0.9, h: 1.6, y0: 0.2, speed: 0.3, swirl: 0.8 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 8, 0.5);
-    root.position.y = Math.abs(Math.sin(t * 8)) * 0.05 * moving;
-    head.rotation.x = Math.sin(t * 1.2) * 0.06 - (1 - moving) * Math.max(0, Math.sin(t * 0.5) - 0.85) * 4; // 間中抬頭（嗥）
-    neck.rotation.y = Math.sin(t * 0.7) * 0.15 * (1 - moving);
-    tail.rotation.y = Math.sin(t * 4) * 0.35;
-    ruby.rotation.y = t * 1.5;
-    RUBY.emissiveIntensity = 1.4 + Math.sin(t * 3) * 0.5;
-    mist(t);
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 2.0;
   g.scale.setScalar(1.3);
   return g;
 }
 
+
 // ================= 🐂 Crusabull（Epic）：白色長毛公牛，十字軍頭盔、金甲、紅披風 =================
+// Issue #39 第 2 階段：公仔款（大眼、識眨眼、面紅），長毛改做兩邊各一塊會擺嘅毛團（以前 30 條）
 function buildCrusabull() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const FUR = 0xefe9df;
   const FUR_D = 0xd8cfc0;
-  const FUR_S = 0xc8bfae;
-  const HORN = 0x3a302c;
   const GOLDM = metal(GOLD, { roughness: 0.28 });
   const GOLDD = metal(GOLD_D, { roughness: 0.35 });
   const SILVER = metal(0xdfe3ea, { roughness: 0.25 });
   const RED = 0xc62828;
-  const BODY_Y = 1.35;
-  const legs = [[-0.42, -0.6], [0.42, -0.6], [-0.42, 0.62], [0.42, 0.62]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.35, z);
-    box(hip, 0.38, 0.55, 0.4, FUR_D, 0, -0.2, 0, 0.4);
-    mbox(hip, 0.4, 0.38, 0.42, GOLDM, 0, -0.62, 0, 0.3); // 金護腿
-    mbox(hip, 0.42, 0.06, 0.44, GOLDD, 0, -0.44, 0, 0.3);
-    const rg = gem(hip, 0.06, glowMat(0xff1744, 1.2), 0, -0.6, -0.22, 1.4);
-    rg.rotation.y = 0;
-    box(hip, 0.38, 0.14, 0.42, 0x2b211c, 0, -0.87, -0.02, 0.3); // 蹄
-    return hip;
+  const W = 0xffffff;
+  const g = quad({
+    fur: FUR, legH: 0.86, legW: 0.3, legPos: [0.4, -0.6, 0.62], legColor: FUR_D, legOpts: { foot: 0x2b211c, hoof: true },
+    body: { w: 1.16, h: 0.96, d: 1.74, y: 1.36 },
+    neck: [1.5, -0.98], headAt: [-0.04, -0.2], walkSpeed: 6, amp: 0.38, height: 2.4, blink: 3.1, look: 0.2,
+    more(p) {
+      const B = p.B;
+      ball(p.root, 0.5, 0.32, 0.42, FUR, 0, B.y + 0.5, -0.45); // 膊頭峰
+      // 長毛裙：兩邊各一塊（會擺）
+      p.skirt = [-1, 1].map((s) => {
+        const sk = pivot(p.root, s * (B.w / 2 - 0.03), B.y - 0.15, 0);
+        for (let i = 0; i < 6; i++) ball(sk, 0.11, 0.34, 0.17, i % 2 ? FUR_D : FUR, s * 0.02, -0.26 - (i % 2) * 0.05, -0.7 + i * 0.28);
+        return sk;
+      });
+      // 金護腿 + 紅寶石
+      const rg = glowMat(0xff1744, 1.2);
+      for (const l of p.legs) {
+        mbox(l.knee, 0.36, 0.26, 0.36, GOLDM, 0, -0.18, 0, 0.35);
+        mbox(l.knee, 0.38, 0.05, 0.38, GOLDD, 0, -0.04, 0, 0.3);
+        gem(l.knee, 0.05, rg, 0, -0.18, -0.19, 1.4);
+      }
+      // 金色胸甲 + 紅十字
+      mbox(p.root, 0.92, 0.72, 0.12, GOLDM, 0, B.y + 0.04, -B.d / 2 - 0.02, 0.35);
+      mbox(p.root, 0.96, 0.06, 0.14, GOLDD, 0, B.y + 0.4, -B.d / 2 - 0.02, 0.3);
+      box(p.root, 0.13, 0.48, 0.04, RED, 0, B.y + 0.04, -B.d / 2 - 0.09, 0.3);
+      box(p.root, 0.4, 0.13, 0.04, RED, 0, B.y + 0.12, -B.d / 2 - 0.09, 0.3);
+      // 紅披風：背上 + 兩邊垂片（會飄）
+      const cape = pivot(p.root, 0, B.y + 0.5, -0.08);
+      box(cape, 1.18, 0.06, 1.05, RED, 0, 0, 0.5, 0.3);
+      box(cape, 0.16, 0.07, 0.9, W, 0, 0.01, 0.52, 0.3); // 白十字
+      box(cape, 0.6, 0.07, 0.14, W, 0, 0.01, 0.3, 0.3);
+      mbox(cape, 0.3, 0.12, 0.12, GOLDM, 0, 0.02, -0.08, 0.35); // 金扣
+      p.capes = [-1, 1].map((s) => {
+        const side = pivot(cape, s * 0.56, 0, 0.1);
+        box(side, 0.05, 0.42, 0.95, RED, s * 0.03, -0.2, 0.42, 0.3);
+        mbox(side, 0.06, 0.05, 0.96, GOLDM, s * 0.03, -0.41, 0.42, 0.35);
+        box(side, 0.06, 0.24, 0.07, W, s * 0.06, -0.2, 0.42, 0.3);
+        box(side, 0.06, 0.07, 0.22, W, s * 0.06, -0.14, 0.42, 0.3);
+        return side;
+      });
+      // 頭 + 十字軍頭盔
+      box(p.neck, 0.86, 0.8, 0.5, FUR, 0, -0.02, 0.1, 0.45);
+      const H = headBox(p.head, 0.74, 0.7, 0.64, FUR);
+      const fz = H.fz(0, -0.16);
+      box(p.head, 0.56, 0.36, 0.3, 0xe8c4b4, 0, -0.18, fz - 0.08, 0.45); // 粉紅鼻
+      for (const s of [-1, 1]) ball(p.head, 0.035, 0.045, 0.02, 0x4e342e, s * 0.12, -0.13, fz - 0.23);
+      mouth(p.head, 0, -0.28, fz - 0.22, 0.04, 0x8a5a4a);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.022, 6, 14), GOLDM); // 金鼻環
+      ring.position.set(0, -0.26, fz - 0.24);
+      p.head.add(ring);
+      p.eyes = eyes2(p.head, H, 0.2, 0.04, 0.085, { iris: 0x3e2723, turn: 0.35 });
+      blush2(p.head, H, 0.28, -0.1, 0.06);
+      for (let i = 0; i < 4; i++) ball(p.head, 0.08, 0.06, 0.05, FUR, (i - 1.5) * 0.12, 0.17, H.fz((i - 1.5) * 0.12, 0.17) + 0.01); // 額頭長毛
+      mbox(p.head, 0.8, 0.28, 0.7, SILVER, 0, 0.34, H.z + 0.04, 0.42); // 銀頭盔
+      mbox(p.head, 0.82, 0.06, 0.72, GOLDM, 0, 0.21, H.z + 0.04, 0.35);
+      box(p.head, 0.09, 0.22, 0.04, RED, 0, 0.34, H.z - 0.33, 0.3);
+      box(p.head, 0.24, 0.07, 0.04, RED, 0, 0.37, H.z - 0.33, 0.3);
+      for (const s of [-1, 1]) {
+        p.ears.push(earPoint(p.head, s * 0.4, 0.06, H.z + 0.12, 0.13, 0.22, FUR_D, 0xd8a8a0, 'ear' + SIDE[(s + 1) / 2], { tilt: 1.4, key: 'crusabull' }));
+        // 大彎角（淺 → 深，向外向上再向前）+ 角底金環
+        const h0 = nm(pivot(p.head, s * 0.38, 0.24, H.z + 0.06), 'horn');
+        h0.rotation.z = s * -1.4;
+        mbox(h0, 0.2, 0.07, 0.2, GOLDM, 0, 0.04, 0, 0.35);
+        cyl(h0, 0.1, 0.11, 0.34, 0xeadfc8, 0, 0.17, 0, 10);
+        const h1 = pivot(h0, 0, 0.34, 0);
+        h1.rotation.set(-0.25, 0, s * 0.75);
+        ball(h1, 0.1, 0.1, 0.1, 0xb09d80, 0, 0, 0);
+        cyl(h1, 0.075, 0.1, 0.3, 0xb09d80, 0, 0.15, 0, 10);
+        const h2 = pivot(h1, 0, 0.3, 0);
+        h2.rotation.set(-0.3, 0, s * 0.5);
+        ball(h2, 0.075, 0.075, 0.075, 0x4a3d34, 0, 0, 0);
+        cone(h2, 0.075, 0.26, 0x4a3d34, 0, 0.13, 0, 0, 0, 10);
+      }
+      const t = nm(pivot(p.root, 0, B.y + 0.3, 0.88), 'tail0');
+      t.rotation.x = 0.35;
+      cyl(t, 0.04, 0.035, 0.55, FUR_D, 0, -0.27, 0, 8);
+      ball(t, 0.09, 0.12, 0.09, FUR, 0, -0.6, 0);
+      p.tail = [t];
+      p.anim = (tt, moving) => {
+        p.capes.forEach((c, i) => (c.rotation.z = (i ? 1 : -1) * (0.06 + Math.sin(tt * 3 + i) * 0.03 + moving * 0.1)));
+        p.skirt.forEach((sk, i) => (sk.rotation.z = (i ? -1 : 1) * Math.sin(tt * 6 + i) * 0.05 * moving));
+      };
+    },
   });
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 1.15, 0.95, 1.75, FUR, 0, 0, 0, 0.42);
-  box(body, 1.0, 0.5, 0.8, FUR, 0, 0.45, -0.45, 0.45); // 膊頭峰
-  // 長毛（垂落）
-  const strands = [];
-  for (let i = 0; i < 30; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = -0.82 + (Math.floor(i / 2) / 14) * 1.64 + (hash(i * 3) - 0.5) * 0.04;
-    const p = pivot(body, side * (0.56 + hash(i * 7) * 0.03), -0.15, z);
-    p.rotation.set((hash(i * 5) - 0.5) * 0.2, 0, side * (0.1 + hash(i) * 0.1));
-    const l = 0.38 + hash(i) * 0.26;
-    box(p, 0.12, l, 0.2 + hash(i * 9) * 0.06, [FUR, FUR_D, FUR_S][Math.floor(hash(i + 4) * 3)], 0, -l / 2, 0, 0.45);
-    box(p, 0.1, 0.14, 0.12, FUR_D, 0, -l - 0.04, 0, 0.45); // 尾段收尖
-    strands.push(p);
-  }
-  // 金色胸甲 + 紅十字
-  const plate = pivot(body, 0, 0.05, -0.88);
-  mbox(plate, 0.95, 0.75, 0.12, GOLDM, 0, 0, 0, 0.3);
-  mbox(plate, 0.99, 0.07, 0.14, GOLDD, 0, 0.36, 0, 0.3);
-  box(plate, 0.14, 0.5, 0.04, RED, 0, 0, -0.07, 0.2);
-  box(plate, 0.42, 0.14, 0.04, RED, 0, 0.08, -0.07, 0.2);
-  // 紅披風：由膊頭披落去後面（薄、金邊、白十字）
-  const cape = pivot(body, 0, 0.5, -0.08);
-  box(cape, 1.2, 0.05, 1.05, RED, 0, 0.0, 0.5, 0.2); // 背上嘅布
-  box(cape, 0.16, 0.06, 1.0, 0xffffff, 0, 0.01, 0.52, 0.2); // 白十字（背）
-  box(cape, 0.6, 0.06, 0.14, 0xffffff, 0, 0.01, 0.3, 0.2);
-  mbox(cape, 0.3, 0.12, 0.12, GOLDM, 0, 0.02, -0.12, 0.3); // 金扣
-  const capeL = [-1, 1].map((s) => {
-    const side = pivot(cape, s * 0.52, 0, 0.1);
-    side.rotation.z = s * 0.06;
-    box(side, 0.05, 0.42, 0.95, RED, s * 0.05, -0.2, 0.42, 0.2);
-    mbox(side, 0.06, 0.05, 0.96, GOLDM, s * 0.05, -0.41, 0.42, 0.3);
-    for (let k = 0; k < 4; k++) { // 尖尖布邊（金邊下面）
-      const tab = box(side, 0.05, 0.16, 0.16, RED, s * 0.05, -0.47, 0.06 + k * 0.24, 0.2);
-      tab.rotation.x = PI / 4;
-      tab.scale.set(1, 0.9, 0.9);
-    }
-    box(side, 0.06, 0.26, 0.07, 0xffffff, s * 0.08, -0.2, 0.42, 0.2); // 白十字
-    box(side, 0.06, 0.07, 0.22, 0xffffff, s * 0.08, -0.14, 0.42, 0.2);
-    return side;
-  });
-  // 尾
-  const tail = pivot(root, 0, BODY_Y + 0.3, 0.88);
-  box(tail, 0.1, 0.6, 0.1, FUR_D, 0, -0.28, 0.04, 0.4);
-  box(tail, 0.18, 0.22, 0.18, FUR, 0, -0.62, 0.04, 0.45);
-  // 頭：十字軍頭盔
-  const head = pivot(root, 0, BODY_Y + 0.15, -1.08);
-  box(head, 0.7, 0.68, 0.62, FUR, 0, 0, 0, 0.4);
-  box(head, 0.58, 0.36, 0.3, 0xd9b8a8, 0, -0.22, -0.34, 0.4); // 鼻
-  for (const s of [-1, 1]) box(head, 0.07, 0.08, 0.03, 0x4e342e, s * 0.13, -0.18, -0.5, 0.3);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.022, 6, 14), GOLDM);
-  ring.position.set(0, -0.3, -0.5);
-  head.add(ring); // 金鼻環
-  cuteEyes(head, 0.2, 0.02, -0.32, 0.12, { iris: 0x3e2723 });
-  for (const s of [-1, 1]) box(head, 0.16, 0.05, 0.04, 0x5d4037, s * 0.2, 0.13, -0.32, 0.3).rotation.z = s * 0.3; // 嚴肅眉
-  // 頭盔：銀色頂 + 金邊 + 前面紅十字
-  mbox(head, 0.78, 0.3, 0.7, SILVER, 0, 0.32, 0.02, 0.35);
-  mbox(head, 0.8, 0.07, 0.72, GOLDM, 0, 0.18, 0.02, 0.3);
-  box(head, 0.1, 0.26, 0.04, RED, 0, 0.32, -0.34, 0.2);
-  box(head, 0.26, 0.08, 0.04, RED, 0, 0.36, -0.34, 0.2);
-  // 頭頂一撮長毛
-  for (let i = 0; i < 4; i++) box(head, 0.13, 0.1, 0.08, FUR, (i - 1.5) * 0.13, 0.17, -0.34, 0.45);
-  // 大彎角（深色，向外向上再向前）
-  for (const s of [-1, 1]) {
-    let p = pivot(head, s * 0.38, 0.22, 0.05);
-    p.rotation.z = s * -1.45;
-    const W = [0.22, 0.2, 0.18, 0.15, 0.12, 0.09];
-    const C = [0xeadfc8, 0xd8c9ac, 0xb09d80, 0x7d6b58, 0x4a3d34, 0x2a221e];
-    W.forEach((w, i) => {
-      const q = pivot(p, 0, i === 0 ? 0 : 0.17, 0);
-      q.rotation.set(i === 0 ? 0 : -0.12, 0, i === 0 ? 0 : s * 0.26);
-      box(q, w, 0.22, w, C[i], 0, 0.1, 0, 0.42);
-      if (i === 0) mbox(q, w + 0.05, 0.07, w + 0.05, GOLDM, 0, 0.04, 0, 0.3); // 角底金環
-      p = q;
-    });
-  }
-  for (const s of [-1, 1]) {
-    const ear = pivot(head, s * 0.42, 0.02, 0.08);
-    ear.rotation.z = s * -1.3;
-    box(ear, 0.12, 0.26, 0.08, FUR_S, 0, 0.12, 0, 0.45);
-  }
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 6, 0.38);
-    root.position.y = Math.abs(Math.sin(t * 6)) * 0.04 * moving;
-    head.rotation.x = Math.sin(t * 0.9) * 0.07 + (1 - moving) * 0.05;
-    head.rotation.y = Math.sin(t * 0.6) * 0.15 * (1 - moving);
-    capeL.forEach((c, i) => (c.rotation.z = (i ? 1 : -1) * (0.06 + Math.sin(t * 3 + i) * 0.03 + moving * 0.1)));
-    strands.forEach((p, i) => (p.rotation.x = Math.sin(t * 5 + i) * 0.08 * moving));
-    tail.rotation.z = Math.sin(t * 2.4) * 0.25;
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 2.4;
   g.scale.setScalar(1.3);
   return g;
 }

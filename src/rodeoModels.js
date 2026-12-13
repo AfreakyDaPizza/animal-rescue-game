@@ -980,6 +980,9 @@ function roadrunner() {
   return g;
 }
 
+// 共用（Issue #39 第 2 階段：Winter／Celestial 動物都用）
+export { hoofed, hornCurve, maneRow, neckRings };
+
 // ================= 名 → 模型 =================
 export const RODEO_MODELS = {
   Zebra: zebra,
