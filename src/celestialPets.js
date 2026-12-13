@@ -4,6 +4,9 @@
 // 全部面向 -z。每個回傳 Group：userData.animate(time, moving)、userData.height（大約幾高，名牌用）、userData.move
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball, slab } from './modelKit.js';
+import { quad, bigCat3, headBox, eyes2, blush2, mouth, earPoint, bodyDot, bodyStripe, nm, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：公仔款
+import { cyl } from './animals20v3.js';
+import { hoofed } from './rodeoModels.js';
 
 const PI = Math.PI;
 const glowMat = (color, k = 1.4, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3, ...extra });
@@ -100,59 +103,65 @@ function featherWing(parent, s, x, y, z, n, len, colors, tipM) {
   return w;
 }
 
+// Issue #39 第 2 階段：用顏色做嘅零件（quad／hoofed 只收顏色）焊完之後換返做金屬／發光物料
+function swapMats(g, map) {
+  g.traverse((o) => {
+    if (!o.isMesh || !o.material?.color || o.material.emissive?.getHex()) return;
+    const m = map[o.material.color.getHex()];
+    if (m) o.material = m;
+  });
+  return g;
+}
+
 // ================= ⚔️ Halo Lamb（Common）=================
+// Issue #39 第 2 階段：公仔款 BB 羊：一嚿嚿羊毛、大眼識眨、面紅、垂耳、金蹄、金鈴頸圈、頭頂轉緊嘅光環、金色閃粉
 export function buildHaloLambModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const WOOL = 0xfbf8ef;
   const WOOL2 = 0xefe7d3;
   const FACE = 0xf2dcc0;
+  const GOLDC = 0xffc94b; // 換做 GOLD 金屬
   const GOLD = metal(0xffc94a, { emissive: 0x6a4000, emissiveIntensity: 0.3 });
   const haloM = glowMat(0xffd36b, 2);
-  const legs = [[-0.2, -0.25], [0.2, -0.25], [-0.2, 0.28], [0.2, 0.28]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.5, z);
-    box(hip, 0.14, 0.42, 0.14, FACE, 0, -0.24, 0, 0.35);
-    mbox(hip, 0.16, 0.08, 0.16, GOLD, 0, -0.46, 0, 0.3);
-    return hip;
+  let hp = null;
+  let fx = null;
+  const g = quad({
+    fur: WOOL, legH: 0.44, legW: 0.13, legPos: [0.17, -0.24, 0.26], legColor: FACE, legOpts: { foot: GOLDC, hoof: true, thigh: WOOL2 },
+    body: { w: 0.62, h: 0.54, d: 0.8, y: 0.74 },
+    neck: [0.94, -0.38], headAt: [0.06, -0.08], walkSpeed: 9, amp: 0.5, bob: 0.07, height: 1.2, blink: 1.9, look: 0.45, tailSpeed: 8, tailAmp: 0.3,
+    more(p) {
+      const B = p.B;
+      for (let i = 0; i < 14; i++) { // 一嚿嚿羊毛
+        const a = i * 2.4;
+        ball(p.root, 0.17, 0.16, 0.17, i % 3 ? WOOL : WOOL2, Math.cos(a) * 0.27, B.y + 0.04 + ((i * 0.37) % 1) * 0.22, Math.sin(a) * 0.34);
+      }
+      ball(p.neck, 0.26, 0.22, 0.2, WOOL, 0, -0.08, 0.06);
+      const H = headBox(p.head, 0.44, 0.42, 0.4, FACE);
+      for (let i = 0; i < 5; i++) ball(p.head, 0.1, 0.09, 0.1, i % 2 ? WOOL2 : WOOL, -0.14 + i * 0.07, 0.22, H.z + (i % 2) * 0.06); // 頭頂羊毛
+      const fz = H.fz(0, -0.08);
+      ball(p.head, 0.12, 0.08, 0.06, 0xf8e8d2, 0, -0.1, fz - 0.02);
+      ball(p.head, 0.035, 0.025, 0.02, 0xe8a0a0, 0, -0.07, fz - 0.07);
+      mouth(p.head, 0, -0.14, fz - 0.06, 0.02);
+      p.eyes = eyes2(p.head, H, 0.11, 0.03, 0.075, { iris: 0x8d6e63, lash: 0x6d4c41 });
+      blush2(p.head, H, 0.16, -0.08, 0.04);
+      for (const s of [-1, 1]) p.ears.push(earPoint(p.head, s * 0.22, 0.04, H.z + 0.04, 0.12, 0.2, FACE, 0xf0b8b0, 'ear' + SIDE[(s + 1) / 2], { tilt: 1.9, key: 'hlamb' })); // 垂耳
+      box(p.neck, 0.36, 0.06, 0.34, GOLDC, 0, -0.06, 0.02, 0.4); // 金頸圈 + 鈴
+      ball(p.neck, 0.06, 0.06, 0.06, GOLDC, 0, -0.14, -0.2);
+      hp = halo(p.head, 0.17, 0.025, haloM, 0.42);
+      hp.userData.noSaddle = true;
+      const t = nm(pivot(p.root, 0, B.y + 0.1, 0.44), 'tail0');
+      ball(t, 0.1, 0.1, 0.1, WOOL, 0, 0, 0.04);
+      p.tail = [t];
+      fx = sparkles(p.g, 10, { color: 0xffe08a, size: 0.08, r: 0.6, h: 1.2, y0: 0.3 });
+      p.anim = (tt) => {
+        hp.rotation.y = tt * 1.6;
+        hp.position.y = 0.42 + Math.sin(tt * 2) * 0.03;
+        haloM.emissiveIntensity = 1.8 + Math.sin(tt * 3) * 0.4;
+        fx(tt);
+      };
+    },
   });
-  const body = pivot(root, 0, 0.72, 0);
-  // 一嚿嚿羊毛（波波）
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4;
-    const yy = ((i * 0.37) % 1) * 0.3 - 0.1;
-    ball(body, 0.24, 0.22, 0.24, i % 3 ? WOOL : WOOL2, Math.cos(a) * 0.2, yy + 0.05, Math.sin(a) * 0.3);
-  }
-  ball(body, 0.36, 0.3, 0.48, WOOL, 0, 0.02, 0);
-  const head = pivot(root, 0, 0.95, -0.42);
-  box(head, 0.34, 0.34, 0.36, FACE, 0, 0, 0, 0.45);
-  for (let i = 0; i < 5; i++) ball(head, 0.12, 0.1, 0.12, WOOL, -0.12 + i * 0.06, 0.2, 0.02 + (i % 2) * 0.06); // 頭頂羊毛
-  cuteEyes(head, 0.09, 0.02, -0.185, 0.09, { iris: 0x8d6e63 });
-  box(head, 0.06, 0.04, 0.02, 0xe8a0a0, 0, -0.1, -0.19, 0.4);
-  for (const s of [-1, 1]) {
-    const ear = pivot(head, s * 0.2, 0.06, 0);
-    ear.rotation.z = s * -0.9;
-    box(ear, 0.08, 0.2, 0.12, FACE, 0, -0.08, 0, 0.45);
-  }
-  // 鈴鐺頸圈
-  mbox(root, 0.36, 0.06, 0.36, GOLD, 0, 0.78, -0.36, 0.3);
-  ball(root, 0.06, 0.06, 0.06, 0xffd54f, 0, 0.7, -0.52, { metalness: 0.8, roughness: 0.2 });
-  const hp = halo(head, 0.17, 0.025, haloM, 0.42);
-  const tail = pivot(root, 0, 0.8, 0.45);
-  ball(tail, 0.1, 0.1, 0.1, WOOL, 0, 0, 0.04);
-  const fx = sparkles(g, 10, { color: 0xffe08a, size: 0.08, r: 0.6, h: 1.2, y0: 0.3 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 9, 0.5);
-    root.position.y = Math.abs(Math.sin(t * 9)) * 0.05 * moving + Math.max(0, Math.sin(t * 2.5)) * 0.04 * (1 - moving); // 開心彈下彈下
-    head.rotation.y = Math.sin(t * 0.9) * 0.25 * (1 - moving);
-    hp.rotation.y = t * 1.6;
-    hp.position.y = 0.42 + Math.sin(t * 2) * 0.03;
-    tail.rotation.y = Math.sin(t * 8) * 0.5;
-    haloM.emissiveIntensity = 1.8 + Math.sin(t * 3) * 0.4;
-    fx(t);
-  };
-  g.userData.move = 'walk';
+  swapMats(g, { [GOLDC]: GOLD });
   g.scale.setScalar(1.35);
-  g.userData.height = 1.2; // 未計 scale（animalModels 會乘）
   lift(g, 0.16);
   return g;
 }
@@ -212,130 +221,103 @@ export function buildSunfeatherDoveModel() {
   return g;
 }
 
-// ================= ⚔️ Marble Lion（Epic）：活咗嘅雲石獅子，金色鬃毛 =================
+// ================= ⚔️ Marble Lion（Epic）：白雲石獅子 =================
+// Issue #39 第 2 階段：公仔款（大眼金色眼珠、識眨眼、面紅），白雲石身、一層層金鬃毛、身上發金光嘅裂紋、金腰帶、金尾毛、頭頂光環
 export function buildMarbleLionModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
-  const M1 = material(0xf4f0e6, { roughness: 0.35 });
-  const M2 = material(0xdcd5c4, { roughness: 0.4 });
+  const MARBLE = 0xf4f0e6;
+  const GOLDC = 0xffc63e;
+  const GOLD2C = 0xffdf7b;
+  const CRACKC = 0xffcf5b;
   const GOLD = metal(0xffc63d, { emissive: 0x7a4a00, emissiveIntensity: 0.35 });
   const GOLD2 = metal(0xffdf7a, { emissive: 0x8a5a00, emissiveIntensity: 0.3 });
-  const eyeM = glowMat(0xffd36b, 2.2);
   const crackM = glowMat(0xffcf5a, 1.6);
-  const legs = [[-0.3, -0.45], [0.3, -0.45], [-0.3, 0.5], [0.3, 0.5]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.95, z);
-    mbox(hip, 0.3, 0.85, 0.32, M1, 0, -0.42, 0, 0.3);
-    mbox(hip, 0.36, 0.14, 0.42, M2, 0, -0.88, -0.04, 0.3);
-    return hip;
+  const haloM = glowMat(0xffd36b, 2);
+  let hp = null;
+  let fx = null;
+  let mane = null;
+  const g = bigCat3({
+    key: 'marblelion', fur: MARBLE, belly: 0xfbf8f0, iris: 0xe0a020, nose: 0x8d7d6a, pad: 0xfbf8f0, legC: MARBLE,
+    tail: { n: 6, seg: 0.2, r0: 0.07, r1: 0.06, colors: () => MARBLE, bend: -0.12, first: 1.0 },
+    more(p) {
+      const H = p.H;
+      mane = pivot(p.head, 0, -0.04, H.z + 0.12); // 一層層金鬃毛
+      ball(mane, 0.6, 0.58, 0.3, GOLDC, 0, 0, 0.08);
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * PI * 2;
+        ball(mane, 0.16, 0.16, 0.15, k % 2 ? GOLDC : GOLD2C, Math.cos(a) * 0.52, Math.sin(a) * 0.5, -0.02);
+      }
+      ball(p.neck, 0.48, 0.54, 0.46, GOLDC, 0, -0.12, 0.1);
+      bodyStripe(p, 0.05, -40, 220, 0.1, GOLDC); // 金腰帶
+      bodyStripe(p, 0.12, -40, 220, 0.03, GOLD2C);
+      for (const [s, u, y, h] of [[1, 0.25, 0.04, 0.3], [-1, -0.15, -0.04, 0.24], [1, -0.3, 0.1, 0.18]]) { // 發金光嘅裂紋
+        const c = box(p.root, 0.02, h, 0.035, CRACKC, s * 0.355, p.B.y + y, p.B.z + u * p.B.d, 0.3);
+        c.rotation.x = 0.4 * s;
+      }
+      ball(p.tail[5], 0.11, 0.11, 0.16, GOLDC, 0, 0, 0.24); // 金尾毛
+      hp = halo(p.head, 0.24, 0.035, haloM, 0.62);
+      hp.userData.noSaddle = true;
+      fx = sparkles(p.g, 12, { color: 0xffe08a, size: 0.12, r: 0.6, h: 1.4, y0: 0.1 });
+      p.anim = (tt) => {
+        mane.rotation.z = Math.sin(tt * 1.5) * 0.05;
+        hp.rotation.y = tt;
+        crackM.emissiveIntensity = 1.4 + Math.sin(tt * 2 + 1) * 0.5;
+        fx(tt);
+      };
+    },
   });
-  const body = pivot(root, 0, 1.12, 0);
-  mbox(body, 0.85, 0.7, 1.5, M1, 0, 0, 0.05, 0.35);
-  mbox(body, 0.9, 0.12, 1.2, GOLD, 0, -0.32, 0.1, 0.3); // 金腰帶
-  mbox(body, 0.04, 0.4, 0.04, crackM, 0.43, 0.08, 0.3, 0.1); // 裂紋發金光
-  mbox(body, 0.04, 0.3, 0.04, crackM, -0.43, -0.02, -0.2, 0.1);
-  // 頭 + 一層層金鬃毛
-  const head = pivot(root, 0, 1.5, -0.8);
-  const mane = pivot(head, 0, 0, 0.12);
-  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * PI * 2;
-    const p = pivot(mane, 0, 0, ring * 0.12);
-    p.rotation.z = a;
-    mbox(p, 0.22, 0.42 - ring * 0.08, 0.14, ring ? GOLD2 : GOLD, 0, 0.42 + ring * 0.08, 0, 0.4);
-  }
-  mbox(head, 0.6, 0.6, 0.55, M1, 0, 0, -0.08, 0.35);
-  mbox(head, 0.36, 0.26, 0.24, M2, 0, -0.14, -0.38, 0.35); // 口鼻
-  box(head, 0.14, 0.08, 0.06, 0x8d7d6a, 0, -0.04, -0.5, 0.4);
-  for (const s of [-1, 1]) {
-    mbox(head, 0.13, 0.07, 0.04, eyeM, s * 0.15, 0.09, -0.36, 0.3);
-    mbox(head, 0.16, 0.16, 0.08, M1, s * 0.22, 0.32, 0.0, 0.4);
-  }
-  // 頭頂細光環
-  const hp = halo(head, 0.24, 0.035, glowMat(0xffd36b, 2), 0.62);
-  const tail = pivot(root, 0, 1.3, 0.8);
-  tail.rotation.x = -0.6;
-  mbox(tail, 0.1, 0.7, 0.1, M1, 0, 0.35, 0, 0.4);
-  mbox(tail, 0.2, 0.22, 0.2, GOLD, 0, 0.75, 0, 0.45);
-  const fx = sparkles(g, 12, { color: 0xffe08a, size: 0.12, r: 1.0, h: 2.2, y0: 0.2 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 6, 0.45);
-    root.position.y = Math.abs(Math.sin(t * 6)) * 0.05 * moving;
-    head.rotation.y = Math.sin(t * 0.6) * 0.2 * (1 - moving);
-    mane.rotation.z = Math.sin(t * 1.5) * 0.05;
-    tail.rotation.z = Math.sin(t * 2) * 0.3;
-    hp.rotation.y = t;
-    eyeM.emissiveIntensity = 2 + Math.sin(t * 3) * 0.6;
-    crackM.emissiveIntensity = 1.4 + Math.sin(t * 2 + 1) * 0.5;
-    fx(t);
-  };
-  g.userData.move = 'walk';
-  g.scale.setScalar(1.7);
-  g.userData.height = 2.0; // 未計 scale（animalModels 會乘）
+  swapMats(g, { [GOLDC]: GOLD, [GOLD2C]: GOLD2, [CRACKC]: crackM });
+  g.scale.setScalar(2.1); // 以前 1.7 × 高 2.0 = 3.4 米，而家 1.62 × 2.1 ≈ 3.4 米
   lift(g, 0.16);
   return g;
 }
 
 // ================= ⚔️ Gilded Stag（Legendary）：金角白鹿 =================
+// Issue #39 第 2 階段：公仔款（大眼長眼睫毛、識眨眼、面紅），雪白身、背上發光白點、發光金角（尖頭鑽石）、金蹄、頭頂光環、金色閃粉
 export function buildGildedStagModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const F = 0xf7f1e3;
   const F2 = 0xe6dcc6;
+  const HOOFC = 0xffc63f;
+  const ANTC = 0xffd36c;
+  const SPOTC = 0xfff2b1;
   const HOOF = metal(0xffc63d, { emissive: 0x6a4000, emissiveIntensity: 0.3 });
   const antM = glowMat(0xffd36b, 1.3, { metalness: 0.5 });
   const spotM = glowMat(0xfff2b0, 1.4);
   const haloM = glowMat(0xfff6d8, 2.2);
-  const legs = [[-0.2, -0.42], [0.2, -0.42], [-0.2, 0.42], [0.2, 0.42]].map(([x, z]) => {
-    const hip = pivot(root, x, 1.15, z);
-    box(hip, 0.17, 0.6, 0.2, F, 0, -0.28, 0, 0.35);
-    box(hip, 0.12, 0.55, 0.13, F2, 0, -0.82, 0, 0.35);
-    mbox(hip, 0.14, 0.1, 0.16, HOOF, 0, -1.1, -0.01, 0.3);
-    return hip;
+  let hp = null;
+  let fx = null;
+  const g = hoofed({
+    key: 'gstag', fur: F, legH: 1.0, legW: 0.16, legPos: [0.2, -0.42, 0.42], legColor: F2, legOpts: { foot: HOOFC, hoof: true, thigh: F },
+    body: { w: 0.6, h: 0.56, d: 1.16, y: 1.28 }, belly: 0xfffbf0,
+    neckAt: [1.46, -0.48], neckSegs: [[0.42, 0.55]], neckW: 0.3,
+    head: { w: 0.46, h: 0.44, d: 0.48 }, muzzle: { w: 0.3, h: 0.24, d: 0.3, color: F2 }, iris: 0x6d4c41, lash: 0x5d4037,
+    ears: { w: 0.13, h: 0.24, inner: 0xf0c8c0, tilt: 1.1, x: 0.4, y: 0.24 },
+    tail: { y: 1.48, z: 0.58, n: 1, seg: 0.1, r0: 0.06, r1: 0.06, colors: () => 0xffffff, first: -0.2, tuft: [0.09, 0.12, 0xffffff] },
+    walkSpeed: 7, amp: 0.5, height: 2.1, blink: 1.4,
+    more(p, H) {
+      for (let i = 0; i < 7; i++) bodyDot(p.root, p.B, i % 3 - 1, -0.36 + i * 0.12, (i % 2 ? 0.18 : -0.12), 0.04, 0.04, SPOTC); // 發光白點
+      for (const s of [-1, 1]) { // 金角：主枝 + 三條分叉 + 尖頭鑽石
+        const ant = nm(pivot(p.head, s * 0.1, 0.2, H.z + 0.08), 'antler' + SIDE[(s + 1) / 2]);
+        ant.rotation.set(-0.2, 0, s * -0.35);
+        cyl(ant, 0.025, 0.035, 0.62, ANTC, 0, 0.31, 0, 8);
+        for (let k = 0; k < 3; k++) {
+          const br = pivot(ant, 0, 0.18 + k * 0.17, 0);
+          br.rotation.set(k % 2 ? -0.7 : 0.2, 0, s * -(0.8 - k * 0.15));
+          cyl(br, 0.018, 0.026, 0.3 - k * 0.04, ANTC, 0, (0.3 - k * 0.04) / 2, 0, 8);
+        }
+        mesh(ant, new THREE.OctahedronGeometry(0.05, 0), haloM, 0, 0.66, 0);
+      }
+      hp = halo(p.head, 0.3, 0.025, haloM, 0.8);
+      hp.userData.noSaddle = true;
+      fx = sparkles(p.g, 16, { color: 0xffe08a, size: 0.12, r: 1.0, h: 2.8, y0: 0.2 });
+      p.anim = (tt) => {
+        hp.rotation.y = tt * 0.8;
+        antM.emissiveIntensity = 1.1 + Math.sin(tt * 2) * 0.35;
+        fx(tt);
+      };
+    },
   });
-  const body = pivot(root, 0, 1.3, 0);
-  box(body, 0.55, 0.55, 1.15, F, 0, 0, 0, 0.42);
-  box(body, 0.5, 0.2, 0.9, 0xfffbf0, 0, -0.22, 0, 0.42);
-  for (let i = 0; i < 7; i++) mbox(body, 0.07, 0.07, 0.07, spotM, ((i * 37) % 5 - 2) * 0.09, 0.28, -0.4 + i * 0.13, 0.4);
-  const neck = pivot(root, 0, 1.5, -0.45);
-  neck.rotation.x = 0.45;
-  box(neck, 0.3, 0.6, 0.3, F, 0, 0.3, 0, 0.42);
-  const head = pivot(neck, 0, 0.62, -0.05);
-  head.rotation.x = -0.45;
-  box(head, 0.32, 0.32, 0.46, F, 0, 0, -0.08, 0.42);
-  box(head, 0.2, 0.18, 0.18, F2, 0, -0.06, -0.34, 0.4);
-  box(head, 0.08, 0.05, 0.03, 0x5d4037, 0, -0.01, -0.43, 0.4);
-  cuteEyes(head, 0.13, 0.05, -0.2, 0.09, { iris: 0x6d4c41 });
-  for (const s of [-1, 1]) {
-    const ear = pivot(head, s * 0.18, 0.12, 0.04);
-    ear.rotation.z = s * -1.0;
-    box(ear, 0.09, 0.22, 0.06, F, 0, 0.1, 0, 0.45);
-    // 金角：主枝 + 三條分叉
-    const ant = pivot(head, s * 0.1, 0.16, 0.02);
-    ant.rotation.set(-0.2, 0, s * -0.35);
-    mbox(ant, 0.06, 0.6, 0.06, antM, 0, 0.3, 0, 0.3);
-    for (let k = 0; k < 3; k++) {
-      const br = pivot(ant, 0, 0.18 + k * 0.18, 0);
-      br.rotation.set(k % 2 ? -0.7 : 0.2, 0, s * -(0.8 - k * 0.15));
-      mbox(br, 0.045, 0.3 - k * 0.04, 0.045, antM, 0, 0.14, 0, 0.3);
-    }
-    mesh(ant, new THREE.OctahedronGeometry(0.05, 0), haloM, 0, 0.62, 0);
-  }
-  const hp = halo(head, 0.3, 0.025, haloM, 0.75);
-  const tail = pivot(root, 0, 1.45, 0.58);
-  box(tail, 0.12, 0.18, 0.08, 0xffffff, 0, 0, 0.02, 0.45);
-  const fx = sparkles(g, 16, { color: 0xffe08a, size: 0.12, r: 1.0, h: 2.8, y0: 0.2 });
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 7, 0.55);
-    root.position.y = Math.abs(Math.sin(t * 7)) * 0.06 * moving;
-    neck.rotation.x = 0.45 + Math.sin(t * 0.7) * 0.06 * (1 - moving);
-    head.rotation.y = Math.sin(t * 0.8) * 0.2 * (1 - moving);
-    hp.rotation.y = t * 0.8;
-    tail.rotation.x = Math.sin(t * 5) * 0.3;
-    antM.emissiveIntensity = 1.1 + Math.sin(t * 2) * 0.35;
-    fx(t);
-  };
-  g.userData.move = 'walk';
+  swapMats(g, { [HOOFC]: HOOF, [ANTC]: antM, [SPOTC]: spotM });
   g.scale.setScalar(2.0);
-  g.userData.height = 2.1; // 未計 scale（animalModels 會乘）
   lift(g, 0.16);
   return g;
 }
