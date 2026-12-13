@@ -8,6 +8,7 @@
 // 全部面向 -z。每個回傳 Group：userData.animate(time, moving)、userData.height、userData.move
 
 import * as THREE from 'three';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 import { box, pivot, material, slab, cuteEyes, ball, BLACK } from './modelKit.js';
 
 const PI = Math.PI;
@@ -1093,8 +1094,10 @@ export function buildGlaciernorathModel() {
   let age = 0; // 自己計嘅時間：唔同地方叫 animate 用唔同時鐘（例如騎緊 time × 1.25、圖鑑自己個鐘），直接用 t 會令吼一開始就跳／重複
   const phase = (glnCount++ * 4.7) % ROAR_EVERY; // 每隻唔同時間吼（第一隻由 0 開始）
   g.userData.roarPhase = phase;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    // ❄️ Issue #39 簽名動作：企定間中觸手好似花咁打開轉圈、冰碎轉快啲飛遠啲、霜圈變大，個頭好奇咁側嚟側去
+    const frost = specialK(info, 0.15);
     lastT = t;
     age += dt;
     // ---- 吼：每 ROAR_EVERY 秒一次（頭 2.6 秒）：抬頭向後仰 → 張大口 → 向前衝 + 擰頭 → 收返 ----
@@ -1141,7 +1144,7 @@ export function buildGlaciernorathModel() {
     neck.rotation.y = Math.sin(t * 0.45) * 0.35 * (1 - moving) * (1 - roarAny) + Math.sin(w) * 0.06 * m;
     head.rotation.x = -0.1 - Math.cos(w * 2) * 0.04 * m + rearK * 0.3 + lungeK * 0.22; // 衝前：個頭抬平，見到張大口
     head.rotation.y = shake + Math.sin(t * 0.7) * 0.12 * (1 - moving) * (1 - roarAny);
-    head.rotation.z = shake * 0.6;
+    head.rotation.z = shake * 0.6 + Math.sin(t * 2.2) * 0.28 * frost;
     // 下顎向 -z 伸出：rotation.x 正數會將下顎向上掀入個頭（小朋友見到「upside down」）→ 用負數，向下張大口
     jaw.rotation.x = -(openK * 0.9 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.12);
     // 細手：行路時輕輕擺；吼嗰陣張開
@@ -1151,8 +1154,8 @@ export function buildGlaciernorathModel() {
       fore.rotation.x = -0.9 - roarAny * 0.4;
     });
     for (const tl of tentacles) tl.segs.forEach((q, i) => {
-      q.rotation.x = Math.sin(t * 2.2 - i * 0.7 + (tl.s > 0 ? 1 : 0)) * 0.25 - openK * 0.3;
-      q.rotation.z = tl.s * (0.12 + openK * 0.35);
+      q.rotation.x = Math.sin(t * (2.2 + frost * 4) - i * 0.7 + (tl.s > 0 ? 1 : 0)) * (0.25 + frost * 0.15) - openK * 0.3 - frost * 0.25;
+      q.rotation.z = tl.s * (0.12 + openK * 0.35 + frost * 0.5);
     });
     // 尾：打直向後；行路時同步伐相反咁左右擺（一節傳一節）；企定時慢慢擺；吼嗰陣翹高
     tail.forEach((q, i) => {
@@ -1167,12 +1170,12 @@ export function buildGlaciernorathModel() {
     sucker.emissiveIntensity = 1.6 + Math.sin(t * 5) * 0.6;
     diamond.rotation.y = t * 1.5;
     frostRing.rotation.z = t * 0.5;
-    frostRing.scale.setScalar(1 + lungeK * 0.35 + Math.sin(t * 2) * 0.05);
+    frostRing.scale.setScalar(1 + lungeK * 0.35 + Math.sin(t * 2) * 0.05 + frost * 0.5);
     frostRing2.scale.setScalar(1 + lungeK * 0.6);
     ringMat.opacity = 0.45 + Math.sin(t * 3) * 0.1 + lungeK * 0.35;
     for (const c of chunks) {
-      const a = c.a + t * c.sp * (1 + lungeK * 2);
-      const r = c.r * (1 + lungeK * 0.5);
+      const a = c.a + t * c.sp * (1 + lungeK * 2) + frost * 1.4;
+      const r = c.r * (1 + lungeK * 0.5 + frost * 0.4);
       c.c.position.set(Math.cos(a) * r, c.y + Math.sin(t * 1.5 + c.a) * 0.3, Math.sin(a) * r);
       c.c.rotation.set(t * 2 + c.a, t * 3, 0);
     }
@@ -1183,6 +1186,8 @@ export function buildGlaciernorathModel() {
   };
   g.userData.move = 'walk';
   g.userData.height = 5.95 * S; // 大約 13
+  g.userData.signature = true; // 🐾 Issue #39：觸手開花 + 霜圈
+  g.userData.fidgets = ['look', 'stretch', 'hop', 'look', 'wiggle'];
   return g;
 }
 

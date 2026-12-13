@@ -7,6 +7,7 @@
 // 面向 -z。回傳 Group：userData.animate(time, moving)、userData.height、userData.move
 
 import * as THREE from 'three';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, pivot, slab } from './modelKit.js';
 import { roarNow, ROAR_EVERY } from './tundraPets.js'; // 吼聲同 Glaciernorath 共用（main.js 睇近唔近先出聲）
@@ -598,7 +599,7 @@ export function buildXenoarchRexModel() {
   let lastT = null;
   let age = 0;
   const phase = (rexCount++ * 5.3 + 6) % ROAR_EVERY;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     age += dt;
@@ -645,7 +646,14 @@ export function buildXenoarchRexModel() {
     head.rotation.y = shake + Math.sin(t * 0.65) * 0.12 * (1 - moving) * (1 - roarAny);
     head.rotation.z = shake * 0.6;
     // 下顎向 -z 伸出：rotation.x 正數會向上掀 → 用負數，向下張大口（小朋友之前報過 Glaciernorath 「upside down」）
-    jaw.rotation.x = -(openK * 0.95 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.1);
+    // 🦖 Issue #39 簽名動作：企定間中低頭嗅地（個頭左右掃），頭冠打開，最後「噴」一聲猛咁抬頭 + 尾大力擺一下
+    const sniff = specialK(info, 0.18);
+    const sP = sniff > 0 ? info.fk : 0;
+    const snort = sniff > 0 ? Math.max(0, Math.sin(((sP - 0.72) / 0.16) * PI)) * (sP > 0.72 && sP < 0.88 ? 1 : 0) : 0;
+    neck.rotation.x += -sniff * 0.45 * (1 - snort) + snort * 0.35;
+    head.rotation.x += -sniff * 0.25 * (1 - snort);
+    head.rotation.y += Math.sin(t * 2.6) * 0.45 * sniff * (1 - snort);
+    jaw.rotation.x = -(openK * 0.95 + Math.max(0, Math.sin(t * 0.9)) ** 10 * 0.1 + snort * 0.4 + Math.abs(Math.sin(t * 14)) * 0.06 * sniff);
     arms.forEach(({ a, fore }, i) => {
       a.rotation.x = 0.35 + Math.sin(w + i * PI) * 0.12 * m + Math.sin(t * 1.3 + i) * 0.05 - lungeK * 0.4;
       a.rotation.z = (i ? 1 : -1) * (0.1 + roarAny * 0.35);
@@ -657,10 +665,10 @@ export function buildXenoarchRexModel() {
       F.base.rotation.set(0.55 + sw * 0.6 - roarAny * 0.3, F.s * 0.3, F.s * (1.0 + sw + roarAny * 0.45));
     }
     dorsals.forEach((d, i) => (d.rotation.z = Math.sin(t * 1.6 - i * 0.7) * 0.06 + Math.sin(w - i * 0.5) * 0.08 * m));
-    crests.forEach((c, i) => (c.rotation.y = (i ? 1 : -1) * (0.25 + Math.sin(t * 2 + i) * 0.08 + openK * 0.3)));
+    crests.forEach((c, i) => (c.rotation.y = (i ? 1 : -1) * (0.25 + Math.sin(t * 2 + i) * 0.08 + openK * 0.3 + sniff * 0.35)));
     // 尾：左右擺 + 鯨魚尾鰭上下拍
     tail.forEach((q, i) => {
-      q.rotation.y = -Math.sin(w - i * 0.35) * 0.05 * m + Math.sin(t * 0.8 - i * 0.4) * 0.035 * (1 - m);
+      q.rotation.y = -Math.sin(w - i * 0.35) * 0.05 * m + Math.sin(t * 0.8 - i * 0.4) * 0.035 * (1 - m) + Math.sin(sP * PI * 6 - i * 0.5) * 0.07 * sniff;
       q.rotation.x = (i < 3 ? -0.02 : 0.025) + Math.sin(t * 1.5 - i * 0.45) * 0.018 + Math.sin(w * 2 - i * 0.4) * 0.012 * m + rearK * (i < 4 ? -0.05 : 0.02) - lungeK * 0.015;
     });
     flukeP.rotation.x = Math.sin(t * 1.5 - 12 * 0.45) * 0.22 - rearK * 0.1;
@@ -704,6 +712,8 @@ export function buildXenoarchRexModel() {
   };
   g.userData.move = 'walk';
   g.userData.height = 6.1 * S;
+  g.userData.signature = true; // 🐾 Issue #39：嗅地 + 噴氣
+  g.userData.fidgets = ['look', 'stretch', 'hop', 'look', 'wiggle'];
   return g;
 }
 

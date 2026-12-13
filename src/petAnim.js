@@ -15,7 +15,9 @@
 // 3) 小動作全部跟時間計（唔使記狀態）：每 PERIOD 秒一格，每格抽一款（有簽名動作嘅寵物每 3 格有 1 格做 'special'）。
 //    → 好遠唔郁（beyondView）再返嚟都即刻啱；animalMerge 試行都試得到。
 //
-// 有簽名動作嘅寵物：model 自己個 animate 睇 info（例如 info.fidget === 'special'），再喺 userData.signature = true 話俾我哋知
+// 有簽名動作嘅寵物：model 自己個 animate 睇 info（例如 specialK(info)），再喺 userData.signature = true 話俾我哋知
+//   其他 model 可以設：userData.gait（'walk'/'hop'/'waddle'/'slither'/'swim'/'fly'/'float'）、userData.fidgets（小動作 list）、
+//   userData.specialDur（簽名動作幾多秒，預設 3.2）
 
 const TAU = Math.PI * 2;
 const PERIOD = 6.5; // 每格小動作幾耐（秒）
@@ -30,6 +32,9 @@ const HAPPY_T = 1.6;
 const HOP_RE = /bunny|rabbit|hare|kangaroo|wallaby|frog|toad|jerboa|kit\b|chick/i;
 const WADDLE_RE = /penguin|duck|goose|puffin|seal|walrus|turtle|tortoise|snowman|dugong|manatee|platypus/i;
 const SLITHER_RE = /snake|serpent|python|cobra|viper|\beel\b|worm|naga/i;
+// 簽名動作用：而家做緊 'special' 嘅話回傳 0 → 1 → 0（頭尾淡入淡出），唔係就 0；raw = 進度 0–1（唔係 special = -1）
+export const specialK = (info, a = 0.15) => (info && info.fidget === 'special' ? env(info.fk, a) : 0);
+export const specialP = (info) => (info && info.fidget === 'special' ? info.fk : -1);
 export function gaitOf(g) {
   const ud = g.userData;
   if (ud.gait) return ud.gait;
@@ -52,7 +57,7 @@ const arc = (p) => (p <= 0 || p >= 1 ? 0 : 4 * p * (1 - p));
 
 // 小動作：而家（時間 t）做緊邊款、做到幾多（俾 model 嘅簽名動作同自己都用）
 function fidgetAt(A, t, air) {
-  const list = air ? AIR_FIDGETS : GROUND_FIDGETS;
+  const list = A.fidgets || (air ? AIR_FIDGETS : GROUND_FIDGETS);
   const u = (t + A.seed * PERIOD) / PERIOD;
   const slot = Math.floor(u);
   const sec = (u - slot) * PERIOD;
@@ -74,6 +79,7 @@ export function attachPetAnim(g) {
     seed: Math.random(),
     sig: !!ud.signature,
     durSpecial: ud.specialDur || 0,
+    fidgets: ud.fidgets || null, // model 自己揀邊幾款小動作（例如大隻嘅唔轉圈）
     h0: Math.max(0.3, ud.height || 1.5), // 起好嗰陣嘅高度（已經計咗 scale）
     s0: g.scale.y || 1,
     // 「底」同自己上一格寫咗乜
@@ -82,14 +88,17 @@ export function attachPetAnim(g) {
     bsx: g.scale.x, bsy: g.scale.y, bsz: g.scale.z, wsx: NaN, wsy: NaN, wsz: NaN,
     prev: null, jumpAt: -1, landAt: -1, cheerAt: -1, cheerPending: false,
     fSlot: 0,
+    lastT: 0,
   };
   const info = { state: 'idle', fidget: null, fk: 0, jumpK: -1, moving: 0, happyK: -1 };
   ud.petAnim = A;
   ud.animateRaw = orig; // 原本嘅（測試／比較用）
   ud.cheer = () => (A.cheerPending = true);
+  ud.playFidget = (kind, t0 = A.lastT) => (A.force = { kind, t0 }); // 測試用：由時間 t0 開始做某款小動作（'special' = 簽名動作）
   ud.animate = (t, moving = 0, state) => {
     moving = moving > 1 ? 1 : moving < 0 ? 0 : moving || 0;
     const probe = state === 'probe';
+    if (!probe) A.lastT = t;
     // ---- 狀態 ----
     if (A.cheerPending) {
       A.cheerPending = false;
@@ -105,7 +114,7 @@ export function attachPetAnim(g) {
     const landK = A.landAt >= 0 && t - A.landAt < LAND_T ? (t - A.landAt) / LAND_T : -1;
     const flyer = ud.move === 'fly' && ud.flying !== false;
     const gait = flyer ? 'fly' : gaitOf(g);
-    const air = flyer || gait === 'swim';
+    const air = flyer || gait === 'swim' || gait === 'float';
     const calm = state === 'ride' || state === 'held' || state === 'air';
     let fid = null;
     if (probe) {
@@ -117,6 +126,9 @@ export function attachPetAnim(g) {
       else if (i === list.length) jumpK = u - Math.floor(u);
       else happyK = u - Math.floor(u);
       if (fid && fid[0] === 'special' && !A.sig) fid = null;
+    } else if (A.force && t >= A.force.t0 && t - A.force.t0 < (A.force.kind === 'special' && A.durSpecial ? A.durSpecial : DUR[A.force.kind])) {
+      // 測試／影相用：userData.playFidget('special', t) 即刻做某款
+      fid = [A.force.kind, (t - A.force.t0) / (A.force.kind === 'special' && A.durSpecial ? A.durSpecial : DUR[A.force.kind])];
     } else if (!calm && moving < 0.5 && jumpK < 0 && happyK < 0) fid = fidgetAt(A, t, air);
     info.state = probe ? 'idle' : state || (moving > 0.05 ? 'walk' : 'idle');
     info.fidget = fid ? fid[0] : null;
@@ -156,7 +168,12 @@ export function attachPetAnim(g) {
       const f = 8.5 / Math.sqrt(Math.max(1, unit / 1.6)); // 大隻慢啲
       const ph = t * f + A.seed * 9;
       const b = Math.abs(Math.sin(ph)); // 0 = 落地、1 = 最高
-      if (gait === 'fly') {
+      if (gait === 'float') {
+        // 浮住慢慢游（大隻、威嚴）：唔彈，慢慢上落 + 側擺
+        dy += unit * 0.03 * Math.sin(t * 1.2) * w;
+        rz += 0.04 * Math.sin(t * 0.8 + A.seed) * w;
+        rx -= 0.03 * w;
+      } else if (gait === 'fly') {
         dy += unit * 0.06 * Math.sin(t * 2.4) * w;
         rx -= 0.1 * w;
         rz += 0.08 * Math.sin(t * 1.1 + A.seed) * w;
@@ -182,7 +199,7 @@ export function attachPetAnim(g) {
         rx -= 0.05 * w * sc;
       }
     } else if (air) {
-      dy += unit * 0.05 * Math.sin(t * 1.7 + A.seed * 5) * still; // 浮下浮下
+      dy += unit * (gait === 'float' ? 0.02 : 0.05) * Math.sin(t * 1.7 + A.seed * 5) * still; // 浮下浮下
       if (gait === 'swim') ry += 0.06 * Math.sin(t * 1.3 + A.seed * 3) * still;
     }
 

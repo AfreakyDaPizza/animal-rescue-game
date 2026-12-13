@@ -13,6 +13,7 @@
 // 物料唔用貼圖；多切面嘅形狀用 ConvexGeometry（凸殼）砌，flatShading 睇落似一塊塊冰晶
 
 import * as THREE from 'three';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { pivot } from './modelKit.js';
@@ -563,7 +564,7 @@ export function buildYuleLeviathanRexModel() {
   let lastCyc = null;
   const phase = (yuleCount++ * 4.7 + 5) % ROAR_EVERY;
   const ROAR_LEN = 2.6;
-  g.userData.animate = (t, moving = 0) => {
+  g.userData.animate = (t, moving = 0, info) => {
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     age += dt;
@@ -573,13 +574,19 @@ export function buildYuleLeviathanRexModel() {
     if (lastCyc !== null && cyc !== lastCyc) roarNow(g);
     lastCyc = cyc;
     // 吼：抬頭 → 張大口 → 慢慢收
-    const roar = into < ROAR_LEN ? smooth(0, 0.45, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0;
+    // 🐲 Issue #39 簽名動作：企定間中慢慢升高、成條身同尾好似蛇咁大大個 S 形游動、轉一圈望晒四周，
+    //   最後抬頭無聲咁「吼」一下，水晶同發光紋全部亮晒（sp = 0 → 1 → 0）
+    const sp = specialK(info, 0.2);
+    const spP = sp > 0 ? info.fk : 0;
+    const roarSp = sp > 0 ? smooth(0.6, 0.75, spP) * (1 - smooth(0.9, 1, spP)) : 0;
+    const roar = Math.max(into < ROAR_LEN ? smooth(0, 0.45, into) * (1 - smooth(1.9, ROAR_LEN, into)) : 0, roarSp);
     breath = roar;
 
     // 浮喺度上落 + 微微傾
-    root.position.y = Math.sin(t * 1.3) * 0.18 + Math.sin(t * 6) * 0.03 * moving;
-    root.rotation.x = Math.sin(t * 1.3 + 0.8) * 0.025 - moving * 0.05;
-    root.rotation.z = Math.sin(t * 0.9) * 0.02;
+    root.position.y = Math.sin(t * 1.3) * 0.18 + Math.sin(t * 6) * 0.03 * moving + sp * 1.2;
+    root.rotation.x = Math.sin(t * 1.3 + 0.8) * 0.025 - moving * 0.05 - sp * 0.06;
+    root.rotation.z = Math.sin(t * 0.9) * 0.02 + Math.sin(t * 1.6) * 0.06 * sp;
+    root.rotation.y = sp > 0 ? Math.sin(spP * PI * 2) * 0.5 * sp : 0;
     chest.scale.set(1 + Math.sin(t * 1.4) * 0.015, 1 + Math.sin(t * 1.4) * 0.022, 1);
 
     neck.forEach((q, i) => {
@@ -598,14 +605,14 @@ export function buildYuleLeviathanRexModel() {
       el.rotation.x = -0.9 - w * 0.6 + roar * 0.3;
     });
 
-    const sp = 1.2 + moving * 1.4;
+    const swim = 1.2 + moving * 1.4 + sp * 0.8;
     segs.forEach((q, i) => {
-      const amp = 0.04 + i * 0.006;
-      q.rotation.y = REST_Y[i] + Math.sin(t * sp - i * 0.55) * amp * 1.6;
-      q.rotation.x = REST_X[i] + Math.sin(t * sp * 0.7 - i * 0.45) * amp;
+      const amp = (0.04 + i * 0.006) * (1 + sp * 2.2);
+      q.rotation.y = REST_Y[i] + Math.sin(t * swim - i * 0.55) * amp * 1.6;
+      q.rotation.x = REST_X[i] + Math.sin(t * swim * 0.7 - i * 0.45) * amp;
     });
-    fin.rotation.y = Math.sin(t * sp - N * 0.55) * 0.3;
-    fin.rotation.x = -0.35 + Math.sin(t * sp * 0.7 - N * 0.45) * 0.12;
+    fin.rotation.y = Math.sin(t * swim - N * 0.55) * 0.3 * (1 + sp);
+    fin.rotation.x = -0.35 + Math.sin(t * swim * 0.7 - N * 0.45) * 0.12;
 
     // 發光
     const pulse = Math.sin(t * 2.2);
@@ -613,11 +620,11 @@ export function buildYuleLeviathanRexModel() {
     seamV.emissiveIntensity = 1.8 - pulse * 0.6 + roar * 1.5;
     eyeM.emissiveIntensity = 2.8 + Math.sin(t * 3.1) * 0.7 + roar * 2.5;
     mouthGlow.emissiveIntensity = 1.5 + roar * 3 + Math.sin(t * 2) * 0.25;
-    crys.emissiveIntensity = 0.5 + Math.sin(t * 1.3) * 0.12 + roar * 0.3;
+    crys.emissiveIntensity = 0.5 + Math.sin(t * 1.3) * 0.12 + roar * 0.3 + sp * 1.2;
     goldGlow.emissiveIntensity = 1.5 + Math.sin(t * 2.4) * 0.4;
     spikes.forEach((s, i) => s.scale.setScalar(1 + Math.sin(t * 2 - i * 0.6) * 0.06));
 
-    haloSpin.rotation.y = t * 0.6;
+    haloSpin.rotation.y = t * 0.6 + sp * spP * 6;
     baubles.forEach((b, i) => (b.position.y = (i % 2 ? 0.08 : -0.08) + Math.sin(t * 2 + i * 0.8) * 0.1));
     halo.position.y = 1.45 + Math.sin(t * 1.7) * 0.06;
     star.rotation.y = t * 1.4;
@@ -640,6 +647,10 @@ export function buildYuleLeviathanRexModel() {
   };
   g.userData.height = 7.4 * S;
   g.userData.move = 'walk'; // 喺地塊上面慢慢「行」（其實係浮住游），同舊版一樣唔會飛上天兜圈
+  g.userData.gait = 'float'; // 🐾 Issue #39：petAnim 唔好彈下彈下，慢慢浮
+  g.userData.fidgets = ['look', 'look', 'wiggle'];
+  g.userData.signature = true;
+  g.userData.specialDur = 5;
   g.userData.animate(0, 0);
   bakeAll(g);
   return g;

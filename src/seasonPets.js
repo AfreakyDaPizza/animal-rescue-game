@@ -7,6 +7,7 @@
 // 發光位全部用 emissive（冇 PointLight），Bloom 會令佢哋閃
 
 import * as THREE from 'three';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 import { box, pivot, material, cuteEyes, ball, slab } from './modelKit.js';
 
 const PI = Math.PI;
@@ -437,8 +438,10 @@ function buildLuminousCthulhu() {
   let lastT = 0;
   let walk = 0;
   let phase = 0;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
+    // 🐙 Issue #39 簽名動作：企定間中兩隻大翼完全打開、雙手舉高，觸手鬍鬚亂咁郁，成身閃電紋連環大閃
+    const rise = specialK(info, 0.15);
     lastT = t;
     walk += (moving - walk) * Math.min(1, dt * 4);
     phase += dt * (2.2 + walk * 4.5);
@@ -457,27 +460,27 @@ function buildLuminousCthulhu() {
     torso.scale.set(1 + breathe * 0.015, 1, 1 + breathe * 0.02);
     // 💪 手：行路擺；企定就慢慢郁
     arms.forEach(({ sh, up, el, s }) => {
-      sh.rotation.x = sw * s * 0.5 * walk + Math.sin(t * 1.1 + s) * 0.06 * (1 - walk);
-      sh.rotation.z = s * (0.32 + breathe * 0.04);
+      sh.rotation.x = sw * s * 0.5 * walk + Math.sin(t * 1.1 + s) * 0.06 * (1 - walk) - rise * 0.6;
+      sh.rotation.z = s * (0.32 + breathe * 0.04 + rise * 1.6);
       el.rotation.x = -0.45 - walk * 0.25 + Math.sin(t * 1.3 + s) * 0.08;
       up.rotation.y = s * 0.15;
     });
     // 🦇 翼：慢慢扑；行路扑大啲
     wings.forEach(({ root, s }) => {
-      const f = Math.sin(t * (1.6 + walk * 1.8)) * (0.2 + walk * 0.18);
-      root.rotation.y = s * (-0.55 + f);
-      root.rotation.z = s * (0.18 + f * 0.4);
+      const f = Math.sin(t * (1.6 + walk * 1.8 + rise * 4)) * (0.2 + walk * 0.18 + rise * 0.1);
+      root.rotation.y = s * (-0.55 + f + rise * 0.6);
+      root.rotation.z = s * (0.18 + f * 0.4 + rise * 0.35);
       root.rotation.x = -0.12;
     });
     // 🐙 頭 + 觸手鬍鬚
     head.rotation.y = Math.sin(t * 0.5) * 0.22 * (1 - walk * 0.6);
-    head.rotation.x = Math.sin(t * 0.8) * 0.05;
+    head.rotation.x = Math.sin(t * 0.8) * 0.05 - rise * 0.3;
     beard.forEach(({ chain, ph }) => chain.forEach((p, k) => {
-      p.rotation.x = 0.12 + Math.sin(t * 2.1 - k * 0.6 + ph) * (0.12 + k * 0.05) - walk * 0.15;
+      p.rotation.x = 0.12 + Math.sin(t * (2.1 + rise * 5) - k * 0.6 + ph) * (0.12 + k * 0.05 + rise * 0.12) - walk * 0.15;
       p.rotation.z = Math.sin(t * 1.5 + ph + k * 0.4) * 0.12;
     }));
     // ⚡ 閃電紋：閃下閃下，間中好光一下
-    const flash = (t * 0.7) % 3 < 0.12 ? 2.5 : 0;
+    const flash = (t * 0.7) % 3 < 0.12 || (rise > 0.5 && (t * 5) % 1 < 0.25) ? 2.5 : 0;
     VEIN.emissiveIntensity = 1.7 + Math.sin(t * 9) * 0.25 + hash(Math.floor(t * 14)) * 0.6 + flash;
     CLAW.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.4 + flash * 0.4;
     EYE_HALO.emissiveIntensity = 2.0 + Math.sin(t * 2.2) * 0.5;
@@ -489,6 +492,8 @@ function buildLuminousCthulhu() {
   };
   g.userData.move = 'walk';
   g.userData.height = 7.8;
+  g.userData.signature = true; // 🐾 Issue #39：開翼 + 閃電
+  g.userData.fidgets = ['look', 'stretch', 'wiggle', 'look', 'hop'];
   g.scale.setScalar(1.1);
   return g;
 }

@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { box, pivot, cuteEyes, spike, material, ball, slab } from './modelKit.js';
 import { elephant, sleek, noseIn, tailOut, smooth01 } from './animals20.js';
+import { specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 
@@ -470,7 +471,7 @@ export function buildSkywhaleModel() {
   });
   const cy = H / 2 + 0.35;
   const headZ = -LEN * 0.32;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     innerAnim(t, moving);
     sparkles(t);
     halo.material.opacity = 0.22 + Math.sin(t * 1.6) * 0.06;
@@ -512,7 +513,17 @@ export function buildSkywhaleModel() {
       if (tailRef) tailRef.rotation.x -= Math.sin(t * 2) * 0.12;
     }
     flyer.rotation.z = Math.sin(t * 0.7) * 0.05;
+    // 🐋 Issue #39 簽名動作：間中向上一衝，喺半空打個大側翻（barrel roll），再慢慢浮返落嚟
+    const sp = specialP(info);
+    if (sp >= 0) {
+      const k = Math.min(1, Math.max(0, (sp - 0.1) / 0.6));
+      flyer.rotation.z += PI * 2 * k * k * (3 - 2 * k);
+      flyer.position.y += Math.sin(Math.min(1, sp / 0.9) * PI) * 1.6;
+      if (tailRef) tailRef.rotation.x -= Math.sin(t * 6) * 0.3 * Math.sin(sp * PI);
+    }
   };
+  g.userData.signature = true;
+  g.userData.specialDur = 3.4;
   g.userData.move = 'fly';
   g.userData.flying = true;
   g.userData.noFireAura = true; // 唔要身邊嗰圈火（Fire 變異嘅錢照計）
@@ -690,7 +701,36 @@ export function buildSunlionModel() {
   }
   goldStar(tip, 0, 0.0, 0.42, 0.24, 0).children.forEach((m) => (m.material = glow(0xffd54f, 1.2)));
 
-  g.userData.animate = (t, moving) => {
+  // 🌟 Issue #39 簽名動作（小朋友：「celestial sunlion turns itself into stars」）：
+  //   企定間中：成隻獅子散開做一堆金色／紫色星星 → 星星喺頭頂轉圈 → 再聚返埋變返隻獅子（彈一彈）
+  const STAR_N = 72;
+  const home = new Float32Array(STAR_N * 3);
+  const away = new Float32Array(STAR_N * 3);
+  const spos = new Float32Array(STAR_N * 3);
+  const scol = new Float32Array(STAR_N * 3);
+  const starCols = [0xffd54f, 0xffe082, 0xb388ff, 0xffffff, 0x7c4dff].map((c) => new THREE.Color(c));
+  for (let i = 0; i < STAR_N; i++) {
+    const r = (k) => {
+      const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    // 喺獅子個身入面（相對 g）：身、頭、鬃毛
+    const onHead = i % 3 === 0;
+    home.set([(r(1) - 0.5) * (onHead ? 2.6 : 2.2), onHead ? 3.0 + r(2) * 1.8 : 1.4 + r(2) * 2.0, onHead ? -2.6 + (r(3) - 0.5) * 1.4 : (r(3) - 0.5) * 3.6], i * 3);
+    const a = r(4) * PI * 2;
+    away.set([Math.cos(a), 0.4 + r(5) * 1.2, Math.sin(a)], i * 3);
+    scol.set([starCols[i % 5].r, starCols[i % 5].g, starCols[i % 5].b], i * 3);
+  }
+  const sgeo = new THREE.BufferGeometry();
+  sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+  sgeo.setAttribute('color', new THREE.BufferAttribute(scol, 3));
+  const starMat = new THREE.PointsMaterial({ size: 0.42, map: sparkleTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const stars = new THREE.Points(sgeo, starMat);
+  stars.frustumCulled = false;
+  stars.visible = false;
+  g.add(stars);
+  const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  g.userData.animate = (t, moving, info) => {
     const w = Math.sin(t * 7) * 0.5 * moving;
     legs[0].rotation.x = 0.35 + w;
     legs[3].rotation.x = -0.15 + w;
@@ -704,7 +744,49 @@ export function buildSunlionModel() {
     head.rotation.x = 0.1 - roar * 0.15;
     mane.scale.setScalar(1 + roar * 0.06);
     tsegs.forEach((sg, i) => (sg.rotation.y = Math.sin(t * 2 - i * 0.6) * 0.18));
+    // ---- 🌟 變星星 ----
+    const p = specialP(info);
+    if (p < 0) {
+      if (stars.visible) {
+        stars.visible = false;
+        root.scale.setScalar(S);
+      }
+      return;
+    }
+    const out = ease(p / 0.22); // 散開
+    const back = ease((p - 0.62) / 0.24); // 聚返
+    const gone = out * (1 - back);
+    // 隻獅子：縮細到見唔到 → 再變大（彈過頭少少再收返）
+    const pop = back > 0 ? Math.sin(Math.min(1, (p - 0.62) / 0.34) * PI) * 0.12 : 0;
+    root.scale.setScalar(S * Math.max(0.02, 1 - gone + pop));
+    stars.visible = true;
+    starMat.opacity = Math.min(1, out * 1.5) * (1 - ease((p - 0.88) / 0.12));
+    const swirl = ease((p - 0.15) / 0.5) * (1 - back);
+    for (let i = 0; i < STAR_N; i++) {
+      const j = i * 3;
+      // 散：由身入面向外飛；轉：喺頭頂圍住轉圈（似星座）；聚：飛返原位
+      const burst = 2.2 * gone;
+      let x = home[j] + away[j] * burst;
+      let y = home[j + 1] + away[j + 1] * burst;
+      let z = home[j + 2] + away[j + 2] * burst;
+      if (swirl > 0) {
+        const a = (i / STAR_N) * PI * 2 + t * (1.6 + (i % 4) * 0.25);
+        const rr = 2.2 + (i % 5) * 0.35;
+        const ox = Math.cos(a) * rr;
+        const oy = 3.4 + Math.sin(a * 3 + t * 2) * 0.5 + (i % 3) * 0.4;
+        const oz = Math.sin(a) * rr - 0.4;
+        x += (ox - x) * swirl;
+        y += (oy - y) * swirl;
+        z += (oz - z) * swirl;
+      }
+      spos[j] = x;
+      spos[j + 1] = y + Math.sin(t * 6 + i) * 0.05;
+      spos[j + 2] = z;
+    }
+    sgeo.attributes.position.needsUpdate = true;
   };
+  g.userData.signature = true;
+  g.userData.specialDur = 3.6;
   g.userData.move = 'walk';
   g.userData.height = 3.4 * S;
   return g;

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball } from './modelKit.js';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const glowMat = (color, k = 1.2) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3 });
 const SKIN = 0xffd7b5;
@@ -74,25 +75,64 @@ function buildChristmasBros() {
   star.position.set(0, 2.6, 0);
   g.add(star);
   const both = [big, small];
-  g.userData.animate = (t, moving) => {
+  // 🎅 Issue #39 簽名動作（小朋友：「christmas bros they carry each other to walk」）：
+  //   行路時一個騎喺另一個膊頭（每 10 秒換人：大佬揹細佬 → 細佬好辛苦咁揹大佬，搖搖擺擺）；企定間中疊埋一齊揮手
+  const HOME = [big.g.position.x, small.g.position.x];
+  let carryK = 0;
+  let lastT = null;
+  g.userData.animate = (t, moving, info) => {
+    const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    const want = Math.max(moving > 0.05 ? 1 : 0, specialK(info, 0.25));
+    carryK += (want - carryK) * (dt ? Math.min(1, dt * 5) : 1);
+    if (Math.abs(want - carryK) < 0.002) carryK = want;
+    const k = carryK * carryK * (3 - 2 * carryK);
+    const swap = Math.floor(t / 10) % 2 === 1; // 細佬揹大佬
+    const carrier = swap ? small : big;
+    const rider = swap ? big : small;
+    const cs = carrier.g.scale.x;
+    const rs = rider.g.scale.x;
+    // 揹人嗰個行去中間；騎嗰個坐上佢膊頭（腳打開跨住個頭）
+    carrier.g.position.set(HOME[swap ? 1 : 0] * (1 - k), 0, 0);
+    rider.g.position.set(HOME[swap ? 0 : 1] * (1 - k), k * (1.62 * cs - 0.62 * rs), k * 0.08); // 坐喺佢個頭上面（似疊羅漢）
+    carrier.cap.scale.setScalar(1 - 0.75 * k); // 聖誕帽俾人坐扁
+    rider.cap.scale.setScalar(1);
+    const strain = swap ? 1 : 0.25; // 細佬揹大佬：好辛苦（搖得勁啲、行得慢啲）
     both.forEach((b, i) => {
       const ph = i * 1.4;
-      const sw = Math.sin(t * 10 + ph) * 0.6 * moving;
-      b.legs[0].rotation.x = sw;
-      b.legs[1].rotation.x = -sw;
+      const riding = b === rider ? k : 0;
+      const step = b === carrier && swap ? 7 : 10;
+      const sw = Math.sin(t * step + ph) * 0.6 * moving * (1 - riding);
+      b.legs[0].rotation.x = sw - riding * 1.25;
+      b.legs[1].rotation.x = -sw - riding * 1.25;
+      b.legs[0].rotation.z = -riding * 0.35;
+      b.legs[1].rotation.z = riding * 0.35;
       // 企定：輪流跳一跳
-      b.root.position.y = Math.abs(Math.sin(t * 10 + ph)) * 0.06 * moving + Math.max(0, Math.sin(t * 3 + ph)) ** 8 * 0.22 * (1 - moving);
+      b.root.position.y = Math.abs(Math.sin(t * step + ph)) * 0.06 * moving * (1 - riding) + Math.max(0, Math.sin(t * 3 + ph)) ** 8 * 0.22 * (1 - moving) * (1 - k);
+      b.root.rotation.z = b === carrier ? Math.sin(t * step * 0.5) * 0.09 * strain * k : Math.sin(t * 3) * 0.06 * riding;
       b.head.rotation.z = Math.sin(t * 2 + ph) * 0.08;
       b.cap.rotation.z = Math.sin(t * 3 + ph) * 0.12;
     });
-    // 細佬揮手、大佬捧禮物
-    small.arms[1].rotation.z = 2.4 + Math.sin(t * 7) * 0.35;
-    small.arms[0].rotation.x = Math.sin(t * 10) * 0.5 * moving;
+    // 細佬揮手、大佬捧禮物；揹人嗰個雙手扶住騎嗰個隻腳，騎嗰個雙手舉高揮
+    const wave = Math.sin(t * 7) * 0.35;
+    small.arms[1].rotation.z = 2.4 + wave;
+    small.arms[0].rotation.x = Math.sin(t * 10) * 0.5 * moving * (1 - k);
     big.arms[0].rotation.x = -0.9;
-    big.arms[1].rotation.x = -Math.sin(t * 10) * 0.5 * moving;
+    big.arms[1].rotation.x = -Math.sin(t * 10) * 0.5 * moving * (1 - k);
+    big.arms[0].rotation.z = big.arms[1].rotation.z = 0;
+    small.arms[0].rotation.z = 0;
+    for (const [j, a] of carrier.arms.entries()) {
+      a.rotation.x = a.rotation.x * (1 - k) + (-2.75) * k; // 舉高扶住佢
+      a.rotation.z = a.rotation.z * (1 - k) + (j ? -0.35 : 0.35) * k;
+    }
+    rider.arms[0].rotation.z = rider.arms[0].rotation.z * (1 - k) + (-2.5 - wave) * k;
+    rider.arms[1].rotation.z = rider.arms[1].rotation.z * (1 - k) + (2.5 + wave) * k;
+    rider.arms[0].rotation.x *= 1 - k;
+    rider.arms[1].rotation.x *= 1 - k;
     star.rotation.y = t * 2;
-    star.position.y = 2.6 + Math.sin(t * 2) * 0.1;
+    star.position.y = 2.6 + Math.sin(t * 2) * 0.1 + k * (swap ? 1.1 : 0.9);
   };
+  g.userData.signature = true;
   g.userData.move = 'walk';
   g.userData.height = 2.7;
   return g;

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, pivot, ball, slab, material, BLACK, WHITE } from './modelKit.js';
 import { sleek, noseIn, tailOut, smooth01, seeded } from './animals20.js';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 const INK = 0x2a1c18; // 口、鼻窿
@@ -218,14 +219,16 @@ function panda() {
     lf.rotation.set(0, 0, r);
     slab(lf, [[0, 0], [0.06, 0.12 * k], [0, 0.36 * k], [-0.06, 0.12 * k]], 0.02, 0x9ccc65, { key: `pd-leaf${k}`, bevel: 0.01, z: 0 });
   }
-  g.userData.animate = (t, moving) => {
-    walk(legs, t, moving, 6.5, 0.42);
-    root.position.y = Math.abs(Math.sin(t * 6.5)) * 0.05 * moving;
-    root.rotation.z = Math.sin(t * 6.5) * 0.03 * moving; // 搖下搖下咁行
+  g.userData.animate = (t, moving, info) => {
+    // 🐼 Issue #39 簽名動作：企定間中瞓側身打個滾，四隻腳喺半空撐下撐下，大力咬竹
+    const sp = specialK(info, 0.2);
+    walk(legs, sp > 0 ? t * 1.6 : t, Math.max(moving, sp), 6.5, 0.42);
+    root.position.y = Math.abs(Math.sin(t * 6.5)) * 0.05 * moving + sp * 0.42;
+    root.rotation.z = Math.sin(t * 6.5) * 0.03 * moving + sp * (1.2 + Math.sin(t * 5) * 0.08); // 搖下搖下咁行
     neck.rotation.x = Math.sin(t * 2) * 0.04;
     neck.rotation.y = Math.sin(t * 0.7) * 0.3 * (1 - moving);
     neck.rotation.z = Math.sin(t * 0.9) * 0.08 * (1 - moving); // 側頭
-    bamboo.rotation.z = Math.sin(t * 7) * 0.06; // 咬竹
+    bamboo.rotation.z = Math.sin(t * (7 + sp * 8)) * (0.06 + sp * 0.1); // 咬竹
     bamboo.position.y = -0.27 + Math.abs(Math.sin(t * 7)) * 0.015;
     tail.rotation.y = Math.sin(t * 5) * 0.3;
     const b = blinkAt(t, 0.3);
@@ -233,6 +236,7 @@ function panda() {
   };
   g.userData.height = 2.1;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39
   return bake(g);
 }
 
@@ -309,20 +313,24 @@ function elephant3(forest) {
     ball(t2, r0 * 0.88, r0 * 0.88, r0 * 0.88, ivory, 0, 0, 0);
     cone(t2, r0 * 0.88, forest ? 0.34 : 0.3, ivory, 0, -0.15, 0).rotation.x = PI;
   }
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     walk(legs, t, moving, 5.2, 0.3);
     root.position.y = Math.abs(Math.sin(t * 5.2)) * 0.06 * moving;
-    neck.rotation.x = Math.sin(t * 1.6) * 0.04 + Math.sin(t * 10.4) * 0.02 * moving;
-    neck.rotation.y = Math.sin(t * 0.6) * 0.22 * (1 - moving);
-    trunk.forEach((seg, i) => (seg.rotation.x = REST[i] + Math.sin(t * 1.5 - i * 0.55) * (0.08 + i * 0.03)));
-    trunk.forEach((seg, i) => (seg.rotation.z = Math.sin(t * 1.1 - i * 0.4) * 0.05 * i));
-    ears.forEach(({ ear, s }) => (ear.rotation.y = s * (0.45 + Math.sin(t * 2.2) * 0.18)));
+    // 🐘 Issue #39 簽名動作：行路時象鼻左右大力甩；企定間中舉高象鼻、捲起嚟「吹喇叭」，兩隻大耳仔拍得好快
+    const sp = specialK(info);
+    const toot = Math.max(sp, info?.happyK >= 0 ? Math.sin(info.happyK * Math.PI) : 0);
+    neck.rotation.x = Math.sin(t * 1.6) * 0.04 + Math.sin(t * 10.4) * 0.02 * moving - toot * 0.22;
+    neck.rotation.y = Math.sin(t * 0.6) * 0.22 * (1 - moving) * (1 - toot);
+    trunk.forEach((seg, i) => (seg.rotation.x = REST[i] + Math.sin(t * 1.5 - i * 0.55) * (0.08 + i * 0.03) * (1 - toot) + toot * (0.42 + i * 0.05 + Math.sin(t * 9 - i) * 0.05)));
+    trunk.forEach((seg, i) => (seg.rotation.z = Math.sin(t * 1.1 - i * 0.4) * 0.05 * i + Math.sin(t * 5.2 - i * 0.5) * 0.09 * i * moving));
+    ears.forEach(({ ear, s }) => (ear.rotation.y = s * (0.45 + Math.sin(t * (2.2 + toot * 9)) * (0.18 + toot * 0.22))));
     tailRoot.rotation.z = Math.sin(t * 3) * 0.25;
     const b = blinkAt(t, forest ? 1.7 : 0.9);
     eyes.forEach((e) => (e.scale.y = b));
   };
   g.userData.height = 3.4;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：有簽名動作（petAnim.js 每 3 格小動作做 1 次 'special'）
   if (forest) g.scale.setScalar(0.82);
   return bake(g);
 }

@@ -9,6 +9,7 @@
 // 面向 -z。回傳 Group：userData.animate(time, moving)、userData.height、userData.move
 
 import * as THREE from 'three';
+import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 const S = 2.3; // 成隻放大（Eternal 大隻寵物，同 Xenoarch Rex 差唔多高）
@@ -546,11 +547,14 @@ export function buildMountainTitanModel() {
     const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return k * k * (3 - 2 * k);
   };
-  g.userData.animate = (t, moving = 0) => {
+  g.userData.animate = (t, moving = 0, info) => {
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     age += dt;
     const into = (age + phase) % STOMP_EVERY;
+    // 🗿 Issue #39 簽名動作：企定間中抬頭、兩隻石拳輪流捶心口（好似大猩猩），每捶一下成身發光閃一閃
+    const beat = specialK(info, 0.12);
+    const thump = beat * Math.max(0, Math.sin(t * 8));
     if (roarT >= 0) roarT += dt;
     if (roarT > 3.2) roarT = -1;
     const roar = roarT >= 0 ? smooth(0, 0.5, roarT) * (1 - smooth(2.4, 3.2, roarT)) : 0;
@@ -569,26 +573,27 @@ export function buildMountainTitanModel() {
 
     // 呼吸 + 頭
     const br = Math.sin(t * 1.15);
-    chest.scale.set(1 + br * 0.015, 1 + br * 0.02, 1 + br * 0.015);
+    chest.scale.set(1 + br * 0.015 + thump * 0.03, 1 + br * 0.02 + thump * 0.03, 1 + br * 0.015 + thump * 0.03);
     chest.rotation.x = -roar * 0.18;
     neck.rotation.y = Math.sin(t * 0.33) * 0.4 * (1 - roar) * awake;
-    head.rotation.x = Math.sin(t * 0.5) * 0.05 - roar * 0.45 + lift * 0.15;
+    head.rotation.x = Math.sin(t * 0.5) * 0.05 - roar * 0.45 + lift * 0.15 - beat * 0.25;
     beard.rotation.x = Math.sin(t * 0.9) * 0.03;
     mouth.scale.y = 1 + roar * 6;
 
     // 手臂：慢慢擺；吼嘅時候舉高；踩地嘅時候揸拳
     arms.forEach(({ sh, elbow, fist, k }, i) => {
       const sw = Math.sin(t * (0.9 + moving * 2.3) + i * PI) * (0.06 + moving * 0.3);
-      sh.rotation.x = sw - roar * 1.2;
-      sh.rotation.z = -k * (0.12 + roar * 0.7 + lift * 0.15);
-      elbow.rotation.x = -0.25 - Math.abs(sw) * 0.4 - roar * 0.8;
+      const hit = beat * (0.5 + 0.5 * Math.sin(t * 8 + i * PI)); // 左右輪流
+      sh.rotation.x = sw - roar * 1.2 - hit * 1.1 - beat * 0.3;
+      sh.rotation.z = -k * (0.12 + roar * 0.7 + lift * 0.15) + k * beat * 0.45;
+      elbow.rotation.x = -0.25 - Math.abs(sw) * 0.4 - roar * 0.8 - beat * 1.2;
       fist.rotation.x = Math.sin(t * 1.3 + i) * 0.08;
       fist.scale.setScalar(1 + flare * 0.05);
     });
 
     // 發光
     const pulse = 0.5 + 0.5 * Math.sin(t * 1.6);
-    const glowK = (0.55 + pulse * 0.45 + flare * 1.4 + roar * 1.5) * awake;
+    const glowK = (0.55 + pulse * 0.45 + flare * 1.4 + roar * 1.5 + thump * 1.2) * awake;
     for (const m of glowParts) m.emissiveIntensity = glowK;
     mats.amber.emissiveIntensity = (2.2 + pulse * 0.8 + flare * 2 + roar * 3) * awake;
     mats.gem.emissiveIntensity = (1.4 + pulse * 0.6) * awake + 0.1;
@@ -638,6 +643,8 @@ export function buildMountainTitanModel() {
     }
   };
   g.userData.roarNow = () => (roarT = 0);
+  g.userData.signature = true; // 🐾 Issue #39：捶心口
+  g.userData.fidgets = ['look', 'look', 'stretch', 'wiggle'];
   g.userData.setAwake = (k) => (awake = k);
   g.userData.height = 5.9 * S;
   g.userData.move = 'walk';
