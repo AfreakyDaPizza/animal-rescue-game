@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { pivot, material, ball, slab, BLACK } from '../../modelKit.js';
+import { specialK, specialP } from '../../petAnim.js'; // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 const RED = 0xe0283a;
@@ -218,18 +219,30 @@ function particles(parent, n, { color = 0xe1f5fe, size = 0.08, opacity = 0.9, pl
   };
 }
 // 浮喺水入面嘅骨架：root 上下浮；anims 每格叫
+// 🐾 Issue #39：anims 收 (t, moving, info)：info 係 petAnim.js 俾嘅（簽名動作 specialK／specialP、跳 jumpK），可以冇
+//   每隻都有自己嘅簽名動作（userData.signature = true）：Fisch 翻跟斗、蝦彈開、水母大脈衝、蟹拍鉗跳舞…
 function floater(swimY, height) {
   const g = new THREE.Group();
   const root = pivot(g, 0, swimY, 0);
   const anims = [];
-  g.userData.animate = (t, moving = 0) => {
+  g.userData.animate = (t, moving = 0, info) => {
     root.position.y = swimY + Math.sin(t * 1.6) * 0.08;
-    for (const a of anims) a(t, moving);
+    for (const a of anims) a(t, moving, info);
   };
   g.userData.height = height;
   g.userData.move = 'swim';
+  g.userData.signature = true;
   return { g, root, anims };
 }
+// 0 → 1（p 由 a 去到 b，順滑）；p < 0 = 冇做簽名動作 → 0
+const ramp = (p, a = 0.15, b = 0.85) => {
+  if (p < 0) return 0;
+  const x = Math.min(1, Math.max(0, (p - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
+// 跳（0–1）：info.jumpK（自己彈）或者 'air'（主人跳緊）→ 鰭／觸手縮埋
+const jumpOf = (info) => (!info || typeof info !== 'object' ? 0 : info.jumpK >= 0 ? Math.sin(Math.min(1, info.jumpK) * PI) : info.state === 'air' ? 1 : 0);
+const TAU = PI * 2;
 // 一串轉軸（尾／觸手）：每節 make(pivot, i)；回傳 pivots
 function chain(parent, n, step, make, axis = 'z', x = 0, y = 0, z = 0) {
   const list = [];
@@ -278,14 +291,26 @@ function fisch() {
   ball(tail, 0.06, 0.1, 0.08, WHITE, 0, 0, 0.02);
   // 胸鰭
   const fins = [-1, 1].map((k) => sideFin(body, k, k * 0.38, -0.14, 0.04, shiny(RED), 0.85, { sweep: 0.9, droop: 0.7 }));
-  anims.push((t, m) => {
-    const sp = 5 + m * 4;
+  // 🫧 簽名動作：開心翻個跟斗，再吹一串泡泡
+  let bubOn = false;
+  const bub = particles(root, 10, { color: 0xffffff, size: 0.13, opacity: 0.8, place: (i, t) => {
+    const k = (i / 10 + t * 0.7) % 1;
+    return bubOn ? [Math.sin(i * 2.3 + t * 3) * 0.08, -0.05 + k * 1.1, -0.6 - k * 0.2] : [0, 0, 0]; // 唔吹嗰陣收埋喺身入面
+  } });
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const flip = ramp(specialP(info), 0.2, 0.7);
+    const jk = jumpOf(info);
+    const sp = 5 + m * 4 + sk * 8;
     tail.rotation.y = Math.sin(t * sp) * 0.42;
     body.rotation.y = -Math.sin(t * sp) * 0.06;
-    fins.forEach(([p, k, d]) => (p.rotation.z = -k * (d + Math.sin(t * 4.5 + k) * 0.3)));
-    tip.rotation.z = Math.sin(t * 2.2) * 0.25;
+    body.rotation.x = -flip * TAU;
+    fins.forEach(([p, k, d]) => (p.rotation.z = -k * (d + Math.sin(t * 4.5 + k) * 0.3 + jk * 0.5)));
+    tip.rotation.z = Math.sin(t * 2.2) * 0.25 + sk * Math.sin(t * 9) * 0.4;
     hat.rotation.y = Math.sin(t * 1.1) * 0.08;
-    eL.forEach((e) => (e.scale.y = blinkK(t)));
+    eL.forEach((e) => (e.scale.y = sk > 0.5 ? 0.25 : blinkK(t))); // 翻跟斗時眯埋眼笑
+    bubOn = specialP(info) > 0.6;
+    bub(t);
   });
   return g;
 }
@@ -328,10 +353,16 @@ function candyCaneShrimp() {
     const f = slab(fan, [[0, 0.03], [-0.12, 0.07], [-0.24, 0.06], [-0.22, -0.06], [-0.12, -0.07], [0, -0.03]], 0.025, 0, { plane: 'flat', key: 'shrimpFan', extra: shiny(a ? RED : WHITE) });
     f.rotation.z = a;
   }
-  anims.push((t, m) => {
+  // 🦐 簽名動作：條尾一拍，成隻蝦向後彈開，再游返嚟
+  anims.push((t, m, info) => {
+    const p0 = specialP(info);
+    const sk = specialK(info);
+    const snap = p0 < 0 ? 0 : Math.max(0, Math.sin(Math.min(1, p0 / 0.5) * PI)); // 前半：縮埋彈開
     const sp = 3 + m * 3;
-    segs.forEach((p, i) => (p.rotation.x = 0.32 + Math.sin(t * sp - i * 0.6) * 0.1));
-    fan.rotation.x = 0.2 + Math.sin(t * sp - 4) * 0.25;
+    segs.forEach((p, i) => (p.rotation.x = 0.32 + Math.sin(t * sp - i * 0.6) * 0.1 + snap * 0.55));
+    root.position.z = (p0 < 0 ? 0 : Math.sin(Math.min(1, p0 / 0.9) * PI)) * 0.9 * sk;
+    root.position.y += snap * 0.15;
+    fan.rotation.x = 0.2 + Math.sin(t * sp - 4) * 0.25 + snap * 0.6;
     ants.forEach(([p, k]) => p.rotation.set(Math.sin(t * 2 + k) * 0.1, k * (0.35 + Math.sin(t * 1.7 + k) * 0.15), 0));
     head.rotation.x = -0.2 + Math.sin(t * 1.2) * 0.05;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.4)));
@@ -352,17 +383,18 @@ function jingleJellyfish() {
   prof.push(new THREE.Vector2(0.62, -0.04));
   const dome = mesh(root, G('jellyDome', () => new THREE.LatheGeometry(prof, 32)), bellMat);
   // 花邊（一圈波波）
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * PI * 2;
-    ball(dome, 0.12, 0.05, 0.1, 0xff7fb5, Math.cos(a) * 0.6, -0.05, Math.sin(a) * 0.6, { roughness: 0.25 }).rotation.y = -a;
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * PI * 2;
+    ball(dome, 0.16, 0.06, 0.12, 0xff7fb5, Math.cos(a) * 0.6, -0.05, Math.sin(a) * 0.6, { roughness: 0.25 }).rotation.y = -a;
   }
   lightRing(dome, 8, 0.5, 0.36, 0.035, anims);
   // 個面（傘前面）
-  const face = pivot(dome, 0, 0.24, -0.58);
-  face.rotation.x = -0.3;
-  const eL = eyes(face, 0.18, 0.02, 0, 0.13, 0.35, { iris: 0x8e2e8f });
-  smile(face, 0, -0.15, -0.02, 0.05);
-  cheeks(face, 0.3, -0.1, 0.02, 0.06, 0.5);
+  // Issue #39：個面推出傘面（以前眼一半埋咗入去，好似眯眼），眼大啲
+  const face = pivot(dome, 0, 0.2, -0.66);
+  face.rotation.x = -0.32;
+  const eL = eyes(face, 0.2, 0.04, -0.02, 0.16, 0.4, { iris: 0x8e2e8f });
+  smile(face, 0, -0.16, -0.03, 0.06);
+  cheeks(face, 0.36, -0.1, 0.0, 0.07, 0.55);
   // 頂嘅細星
   const star = cone(dome, 0.06, 0.14, glow(GOLD, 1.2), 0, 0.66, 0, 5);
   // 金鈴鐺（傘入面）
@@ -375,34 +407,38 @@ function jingleJellyfish() {
   const cols = [GOLD, HOLLY, RED, GOLD];
   const candyM = cachedMat('jellyCandy', () => new THREE.MeshStandardMaterial({ map: candyTex('jelly', { n: 3, thin: false }), roughness: 0.3 }));
   const tents = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2 + 0.2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + 0.2;
     const tm = i % 2 ? shiny(cols[(i >> 1) % 4], { metalness: 0.3 }) : candyM;
-    tents.push(chain(root, 5, -0.2, (q, k) => {
-      mesh(q, G(`jt${k}`, () => new THREE.CapsuleGeometry(0.045 - k * 0.006, 0.15, 4, 10)), tm, 0, -0.1, 0);
-    }, 'y', Math.cos(a) * 0.46, -0.04, Math.sin(a) * 0.46));
+    tents.push(chain(root, 4, -0.24, (q, k) => {
+      mesh(q, G(`jt4${k}`, () => new THREE.CapsuleGeometry(0.055 - k * 0.008, 0.19, 4, 10)), tm, 0, -0.12, 0);
+    }, 'y', Math.cos(a) * 0.44, -0.04, Math.sin(a) * 0.44));
   }
   // 口腕（中間 4 條粉紅花邊）
   const frills = [];
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * PI * 2 + PI / 4;
-    frills.push(chain(root, 4, -0.18, (q, k) => {
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * PI * 2 + PI / 4;
+    frills.push(chain(root, 3, -0.2, (q, k) => {
       ball(q, 0.07 - k * 0.01, 0.1, 0.035, 0xff9cc7, 0, -0.09, 0, { roughness: 0.3, transparent: true, opacity: 0.9 });
     }, 'y', Math.cos(a) * 0.14, -0.1, Math.sin(a) * 0.14));
   }
-  anims.push((t, m) => {
-    const sp = 2.4 + m * 2;
+  // 🔔 簽名動作：幾下大脈衝向上衝、鈴鐺大力搖、成隻發光轉一圈
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const sp = 2.4 + m * 2 + sk * 4;
     const pulse = Math.sin(t * sp);
-    dome.scale.set(1 + pulse * 0.05, 1 - pulse * 0.07, 1 + pulse * 0.05);
-    root.position.y += pulse * 0.07;
-    bellP.rotation.z = Math.sin(t * 4) * 0.3;
+    const big = 1 + sk * 1.6;
+    dome.scale.set(1 + pulse * 0.05 * big, 1 - pulse * 0.07 * big, 1 + pulse * 0.05 * big);
+    root.position.y += pulse * 0.07 * big + sk * 0.35;
+    root.rotation.y = ramp(specialP(info)) * TAU;
+    bellP.rotation.z = Math.sin(t * (4 + sk * 10)) * (0.3 + sk * 0.35);
     bellP.rotation.x = Math.cos(t * 3.3) * 0.15;
     tents.forEach((ch, i) => ch.forEach((q, k) => {
       q.rotation.x = Math.sin(t * sp - k * 0.7 + i) * (0.12 + k * 0.05);
       q.rotation.z = Math.cos(t * 2 - k * 0.6 + i * 1.3) * (0.1 + k * 0.04);
     }));
     frills.forEach((ch, i) => ch.forEach((q, k) => (q.rotation.x = Math.sin(t * 2.6 - k * 0.8 + i * 1.7) * 0.25)));
-    bellMat.emissiveIntensity = 0.3 + 0.15 * (pulse + 1);
+    bellMat.emissiveIntensity = 0.3 + 0.15 * (pulse + 1) + sk * 0.6;
     goldM.emissiveIntensity = 0.5 + 0.4 * Math.abs(Math.sin(t * 4));
     star.rotation.y = t * 1.5;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.7)));
@@ -418,7 +454,7 @@ function gingerbreadCrab() {
   const BR2 = 0xa3622c;
   const shell = pivot(root, 0, 0, 0);
   const icing = material(WHITE, { roughness: 0.35 });
-  ball(shell, 0.62, 0.3, 0.46, BR, 0, 0, 0, { roughness: 0.75 });
+  ball(shell, 0.62, 0.36, 0.48, BR, 0, 0, 0, { roughness: 0.75 });
   // 糖霜花邊（波浪圈）
   const ring = torus(shell, 1, 0.03, icing, 0, 0.12, 0, PI * 2, 48);
   ring.rotation.x = PI / 2;
@@ -430,19 +466,21 @@ function gingerbreadCrab() {
   // 軟糖鈕（閃）
   [[RED, -0.2, 0.06], [HOLLY, 0, 0.12], [RED, 0.2, 0.06]].forEach(([c, x, z]) => ball(shell, 0.07, 0.06, 0.07, c, x, 0.29, z, { roughness: 0.15 }));
   // 糖霜笑口 + 面珠
-  smile(shell, 0, 0.02, -0.44, 0.09, 0.02, WHITE);
-  cheeks(shell, 0.3, 0.05, -0.38, 0.06, 0.5);
+  smile(shell, 0, 0.04, -0.47, 0.1, 0.022, WHITE);
+  cheeks(shell, 0.3, 0.08, -0.41, 0.075, 0.5);
   // 眼柄 + 大圓眼
   const stalks = [-1, 1].map((k) => {
-    const p = pivot(shell, k * 0.17, 0.2, -0.3);
-    p.rotation.z = -k * 0.15;
-    cyl(p, 0.035, 0.045, 0.24, BR2, 0, 0.12, 0, 8);
-    const e = eye(p, 0, 0.3, 0, 0.11, { round: true, iris: 0x5b3418 });
+    const p = pivot(shell, k * 0.2, 0.24, -0.3);
+    p.rotation.z = -k * 0.2;
+    cyl(p, 0.04, 0.05, 0.2, BR2, 0, 0.1, 0, 8);
+    const e = eye(p, 0, 0.3, 0, 0.15, { round: true, iris: 0x5b3418 });
     return [p, k, e];
   });
   // 鉗
+  const arms = [];
   const claws = [-1, 1].map((k) => {
     const arm = pivot(shell, k * 0.5, -0.02, -0.22);
+    arms.push([arm, k]);
     arm.rotation.y = -k * 0.4;
     const up = cyl(arm, 0.06, 0.07, 0.22, BR2, 0, 0, -0.1, 8);
     up.rotation.x = PI / 2;
@@ -467,9 +505,17 @@ function gingerbreadCrab() {
     b.rotation.z = k * 0.4;
     legs.push([p, k, i]);
   }
-  anims.push((t, m) => {
-    claws.forEach((c, i) => (c.rotation.x = -0.05 - Math.max(0, Math.sin(t * 2.6 + i * 1.6)) * 0.5));
-    legs.forEach(([p, k, i]) => (p.rotation.z = k * Math.sin(t * (5 + m * 4) + i * 1.3) * 0.25));
+  // 🦀 簽名動作：舉高兩隻鉗「咔咔」拍、打橫行跳舞
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const jk = jumpOf(info);
+    claws.forEach((c, i) => (c.rotation.x = -0.05 - Math.max(0, Math.sin(t * (2.6 + sk * 9) + i * (1.6 - sk * 1.6))) * 0.5));
+    arms.forEach(([a, k]) => {
+      a.rotation.x = -sk * 0.9 - jk * 0.4;
+      a.rotation.z = k * sk * 0.5;
+    });
+    root.position.x = Math.sin(t * 5) * 0.22 * sk;
+    legs.forEach(([p, k, i]) => (p.rotation.z = k * Math.sin(t * (5 + m * 4 + sk * 6) + i * 1.3) * 0.25 - k * jk * 0.4));
     stalks.forEach(([p, k, e], i) => {
       p.rotation.x = Math.sin(t * 1.6 + i) * 0.12;
       e.scale.y = blinkK(t, i * 0.02);
@@ -531,11 +577,17 @@ function elfSealPup() {
     const f = slab(rear, [[0, 0.04], [-0.2, 0.08], [-0.26, 0.02], [-0.24, -0.06], [0, -0.04]], 0.04, 0, { plane: 'flat', key: 'sealRear', extra: fluffy(0xe4e9f0) });
     f.rotation.z = k * 0.4;
   }
-  anims.push((t, m) => {
+  // 🦭 簽名動作：喺水入面打個滾，再拍拍手（鰭）
+  anims.push((t, m, info) => {
+    const p0 = specialP(info);
+    const sk = specialK(info);
+    const roll = ramp(p0, 0.1, 0.55);
+    const clap = p0 > 0.55 ? sk : 0;
     const sp = 3 + m * 3;
-    fl.forEach(([p, k, d]) => (p.rotation.z = -k * (d + Math.sin(t * sp) * 0.35)));
+    fl.forEach(([p, k, d]) => (p.rotation.z = -k * (d + Math.sin(t * sp) * 0.35 * (1 - clap) - clap * (0.9 + Math.abs(Math.sin(t * 12)) * 0.5))));
     rear.rotation.x = Math.sin(t * sp) * 0.3;
     body.rotation.x = Math.sin(t * sp) * 0.04;
+    body.rotation.z = roll * TAU;
     head.rotation.y = Math.sin(t * 0.8) * 0.18;
     head.rotation.z = Math.sin(t * 0.6) * 0.06;
     tip.rotation.x = Math.sin(t * 2.4) * 0.2;
@@ -616,10 +668,13 @@ function ornamentPufferfish() {
   const tail = pivot(root, 0, 0, 0.58);
   const tf = slab(tail, TAIL, 0.04, 0, { plane: 'side', key: 'dpTail', extra: shiny(GOLD, { metalness: 0.4 }) });
   tf.scale.setScalar(0.8);
-  anims.push((t, m) => {
-    const puff = Math.max(0, Math.sin(t * 0.7)) ** 3; // 間中吹脹
-    body.scale.setScalar(1 + puff * 0.18);
-    body.rotation.y = Math.sin(t * 0.9) * 0.12;
+  // 🎈 簽名動作：吹到好脹好脹、轉一圈，再「噗」一聲縮返
+  anims.push((t, m, info) => {
+    const p0 = specialP(info);
+    const big = p0 < 0 ? 0 : p0 < 0.75 ? ramp(p0, 0.05, 0.4) : Math.max(0, 1 - (p0 - 0.75) / 0.1);
+    const puff = Math.max(Math.max(0, Math.sin(t * 0.7)) ** 3 * 0.18, big * 0.55); // 間中吹脹
+    body.scale.setScalar(1 + puff);
+    body.rotation.y = Math.sin(t * 0.9) * 0.12 + ramp(p0, 0.35, 0.75) * TAU;
     fins.forEach(([p, k]) => (p.rotation.y = k * Math.sin(t * 7) * 0.5));
     tail.rotation.y = Math.sin(t * (5 + m * 3)) * 0.5;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.5)));
@@ -676,13 +731,17 @@ function snowflakeSeahorse() {
     const w = 0.2 - i * 0.018;
     ball(q, w, 0.12, w * 0.9, 0, 0, -0.06, 0, i % 2 ? material(BELLY, { roughness: 0.4 }) : iceM);
   }, 'y', 0, -0.16, 0.02);
-  anims.push((t, m) => {
-    tail.forEach((q, i) => (q.rotation.x = (i < 2 ? 0.12 : 0.22 + i * 0.07) + Math.sin(t * 1.5 - i * 0.4) * 0.06));
+  // ❄️ 簽名動作：雪花冠好快咁轉、發光，成隻上下彈跳跳舞，條尾捲實
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const p0 = specialP(info);
+    tail.forEach((q, i) => (q.rotation.x = (i < 2 ? 0.12 : 0.22 + i * 0.07) * (1 + sk * 0.5) + Math.sin(t * 1.5 - i * 0.4) * 0.06));
     dorsal.rotation.y = Math.sin(t * 12) * 0.35;
-    crown.rotation.z = t * 0.8;
-    head.rotation.x = Math.sin(t * 1.1) * 0.08;
-    body.rotation.z = Math.sin(t * 0.9) * 0.05;
-    cm.emissiveIntensity = 1 + Math.sin(t * 2.5) * 0.5;
+    crown.rotation.z = t * 0.8 + ramp(p0, 0.1, 0.9) * TAU * 3;
+    head.rotation.x = Math.sin(t * 1.1) * 0.08 - sk * 0.2;
+    body.rotation.z = Math.sin(t * 0.9) * 0.05 + Math.sin(t * 7) * 0.12 * sk;
+    root.position.y += Math.abs(Math.sin(t * 7)) * 0.25 * sk;
+    cm.emissiveIntensity = 1 + Math.sin(t * 2.5) * 0.5 + sk * 2;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.25)));
     void m;
   });
@@ -757,16 +816,26 @@ function presentTurtle() {
   const fl = [-1, 1].map((k) => sideFin(root, k, k * 0.6, -0.08, -0.38, skinM, 1, { sweep: 0.45, droop: 0.15, key: 'turtlePaddle', shape: PADDLE }));
   const bl = [-1, 1].map((k) => sideFin(root, k, k * 0.5, -0.12, 0.6, skinM, 0.5, { sweep: 1.0, droop: 0.15, key: 'turtlePaddle', shape: PADDLE }));
   cone(root, 0.08, 0.2, skinM, 0, -0.05, 0.84).rotation.x = PI / 2;
-  anims.push((t, m) => {
+  // 🎁 簽名動作：縮頭縮手入禮物殼、個蝴蝶結轉兩轉，再彈返出嚟
+  anims.push((t, m, info) => {
+    const p0 = specialP(info);
+    const hide = p0 < 0 ? 0 : p0 < 0.7 ? ramp(p0, 0.0, 0.2) : 1 - ramp(p0, 0.7, 0.82);
     const sp = 1.8 + m * 1.6;
     fl.forEach(([p, k, d]) => {
-      p.rotation.z = -k * (d + Math.sin(t * sp) * 0.45);
+      p.rotation.z = -k * (d + Math.sin(t * sp) * 0.45 * (1 - hide));
       p.rotation.y = k * Math.cos(t * sp) * 0.25;
+      p.scale.setScalar(1 - hide * 0.85);
     });
-    bl.forEach(([p, k]) => (p.rotation.y = k * Math.sin(t * sp + 1) * 0.3));
+    bl.forEach(([p, k]) => {
+      p.rotation.y = k * Math.sin(t * sp + 1) * 0.3;
+      p.scale.setScalar(1 - hide * 0.85);
+    });
+    head.position.z = -0.78 + hide * 0.42;
+    head.scale.setScalar(1 - hide * 0.35);
     head.rotation.y = Math.sin(t * 0.7) * 0.15;
     head.rotation.x = Math.sin(t * 0.9) * 0.05;
-    bow.rotation.y = Math.sin(t * 1.2) * 0.12;
+    bow.rotation.y = Math.sin(t * 1.2) * 0.12 + ramp(p0, 0.2, 0.7) * TAU * 2;
+    bow.position.y = 0.45 + hide * Math.abs(Math.sin(t * 8)) * 0.08;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.6)));
   });
   return g;
@@ -792,9 +861,9 @@ function wreathOctopus() {
   wreath.rotation.x = 0.28;
   const ring = torus(wreath, 0.38, 0.09, material(0x1d6b33, { roughness: 0.8 }), 0, 0, 0, PI * 2, 28);
   ring.rotation.x = PI / 2;
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * PI * 2;
-    const l = ball(wreath, 0.1, 0.035, 0.06, i % 2 ? 0x2e8b3e : 0x3fa34f, Math.cos(a) * 0.38, 0.06, Math.sin(a) * 0.38, { roughness: 0.5 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2;
+    const l = ball(wreath, 0.13, 0.04, 0.08, i % 2 ? 0x2e8b3e : 0x3fa34f, Math.cos(a) * 0.38, 0.06, Math.sin(a) * 0.38, { roughness: 0.5 });
     l.rotation.y = -a + 0.6;
   }
   for (let i = 0; i < 6; i++) {
@@ -816,19 +885,24 @@ function wreathOctopus() {
     const a = (i / 8) * PI * 2 + PI / 8;
     const base = pivot(root, Math.cos(a) * 0.32, 0.08, Math.sin(a) * 0.32);
     base.rotation.y = -a + PI / 2;
-    arms.push(chain(base, 7, 0.15, (q, k) => {
-      const w = 0.13 - k * 0.014;
-      ball(q, w, w * 0.85, 0.1, 0, 0, 0, 0.07, purM);
-      if (k > 0) ball(q, w * 0.35, w * 0.15, w * 0.35, 0, 0, -w * 0.75, 0.07, sucker);
+    arms.push(chain(base, 5, 0.2, (q, k) => {
+      const w = 0.14 - k * 0.018;
+      ball(q, w, w * 0.85, 0.13, 0, 0, 0, 0.09, purM);
+      if (k % 2) ball(q, w * 0.38, w * 0.16, w * 0.38, 0, 0, -w * 0.75, 0.09, sucker);
     }));
   }
-  anims.push((t, m) => {
-    const sp = 2 + m * 2;
+  // 🐙 簽名動作：八隻手張開成粒星星、一路揮手一路轉圈
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const jk = jumpOf(info);
+    const sp = 2 + m * 2 + sk * 3;
     arms.forEach((ch, i) => ch.forEach((q, k) => {
-      q.rotation.x = (k === 0 ? 0.6 : -0.05 - k * 0.06) + Math.sin(t * sp - k * 0.6 + i * 0.8) * 0.18;
+      q.rotation.x = (k === 0 ? 0.6 - sk * 0.75 + jk * 0.3 : (-0.05 - k * 0.06) * (1 - sk) + sk * 0.05) + Math.sin(t * sp - k * 0.6 + i * 0.8) * (0.18 + sk * 0.12);
       q.rotation.y = Math.cos(t * 1.4 - k * 0.5 + i) * 0.1;
     }));
-    head.scale.setScalar(1 + Math.sin(t * 2) * 0.025);
+    root.rotation.y = ramp(specialP(info), 0.15, 0.85) * TAU;
+    root.position.y += sk * 0.25;
+    head.scale.setScalar(1 + Math.sin(t * 2) * 0.025 + sk * 0.06);
     head.rotation.z = Math.sin(t * 0.8) * 0.05;
     wreath.rotation.y = Math.sin(t * 0.9) * 0.2;
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.85)));
@@ -882,14 +956,17 @@ function frostyNarwhalCalf() {
     const a = i * 2.4 + t * 0.6;
     return [Math.cos(a) * (0.8 + (i % 3) * 0.2), -0.4 + k * 1.6, Math.sin(a) * 1.1];
   } });
-  anims.push((t, m) => {
-    const sp = 2.2 + m * 2;
+  // 🦄 簽名動作：好似陀螺咁打兩個轉、冰牙發好光
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const sp = 2.2 + m * 2 + sk * 3;
     tail.rotation.x = Math.sin(t * sp) * 0.25;
     fluke.rotation.x = Math.sin(t * sp - 0.8) * 0.35;
-    body.rotation.x = -Math.sin(t * sp) * 0.04;
+    body.rotation.x = -Math.sin(t * sp) * 0.04 - sk * 0.25;
+    body.rotation.z = ramp(specialP(info), 0.15, 0.85) * TAU * 2;
     fl.forEach(([p, k, d]) => (p.rotation.z = -k * (d + Math.sin(t * sp * 0.8) * 0.3)));
     hatTip.rotation.z = Math.sin(t * 2) * 0.25;
-    tuskM.emissiveIntensity = 0.9 + Math.sin(t * 2.2) * 0.4;
+    tuskM.emissiveIntensity = 0.9 + Math.sin(t * 2.2) * 0.4 + sk * 2.2;
     fm.emissiveIntensity = 1.4 + Math.sin(t * 3) * 0.6;
     snow(t);
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.33)));
@@ -943,13 +1020,18 @@ function auroraManta() {
   });
   // 頭鰭（兩隻捲捲角）
   for (const k of [-1, 1]) {
-    const c = pivot(root, k * 0.3, 0, -0.56);
+    const c = pivot(root, k * 0.36, 0, -0.66);
     const lobe = slab(c, [[0, 0.06], [0.2, 0.05], [0.26, 0], [0.2, -0.05], [0, -0.06]], 0.06, 0, { plane: 'side', key: 'mantaLobe', extra: material(DARK, { roughness: 0.4 }) });
     lobe.rotation.set(0.5, 0, 0);
   }
-  const eL = eyes(root, 0.22, 0.12, -0.52, 0.13, 0.45, { iris: 0x2a2f9a, pitch: -0.35 });
-  smile(root, 0, -0.03, -0.69, 0.1, 0.018);
-  cheeks(root, 0.36, 0.04, -0.5, 0.05, 0.8);
+  // Issue #39：前面加個圓圓嘅面，眼大啲、正面望到，面紅 + 闊笑口
+  ball(root, 0.42, 0.26, 0.3, 0, 0, 0.05, -0.5, backM);
+  ball(root, 0.38, 0.16, 0.26, 0, 0, -0.06, -0.52, bellyM);
+  const eL = eyes(root, 0.2, 0.17, -0.74, 0.15, 0.45, { iris: 0x2a2f9a, pitch: -0.1 });
+  smile(root, 0, -0.03, -0.79, 0.09, 0.02);
+  cheeks(root, 0.32, 0.04, -0.7, 0.065, 0.7);
+  // 頭頂一粒發光小星（北極光公主）
+  const crownStar = cone(root, 0.06, 0.16, glow(0xb2ff59, 1.4), 0, 0.33, -0.55, 5);
   // 長尾 + 金星
   const tail = chain(root, 4, 0.3, (q) => cyl(q, 0.03, 0.045, 0.32, material(DARK), 0, 0, 0.15, 6).rotation.x = PI / 2, 'z', 0, 0, 0.6);
   const starM = glow(GOLD, 1.6);
@@ -964,13 +1046,18 @@ function auroraManta() {
     const k = (i / 20 + t * 0.2) % 1;
     return [Math.sin(i * 3.1) * 1.6, 0.15 + Math.sin(t * 2 + i) * 0.1, -0.6 + k * 2.4];
   } });
-  anims.push((t, m) => {
-    const sp = 1.6 + m * 1.4;
-    wings.forEach(([w, k]) => (w.rotation.z = k * Math.sin(t * sp) * 0.38));
+  // 🌌 簽名動作：大力拍翼、向後打個大空翻，北極光紋光晒
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
+    const loop = ramp(specialP(info), 0.2, 0.8);
+    const sp = 1.6 + m * 1.4 + sk * 2.5;
+    wings.forEach(([w, k]) => (w.rotation.z = k * Math.sin(t * sp) * (0.38 + sk * 0.3)));
     tail.forEach((q, i) => (q.rotation.y = Math.sin(t * sp - 1 - i * 0.5) * 0.18));
-    root.rotation.x = Math.sin(t * sp) * 0.05;
-    backM.emissiveIntensity = 0.55 + 0.35 * Math.abs(Math.sin(t * 1.3));
+    root.rotation.x = Math.sin(t * sp) * 0.05 + loop * TAU;
+    root.position.y += Math.sin(loop * PI) * 0.6;
+    backM.emissiveIntensity = 0.55 + 0.35 * Math.abs(Math.sin(t * 1.3)) + sk * 0.8;
     star.rotation.z = t * 2;
+    crownStar.rotation.y = t * 1.5;
     glit(t);
     eL.forEach((e) => (e.scale.y = blinkK(t, 0.1)));
   });
@@ -1060,11 +1147,11 @@ function abyssalIcejaw() {
   } });
 
   // ---- 身（一節節，S 形郁）----
-  const N = 11;
+  const N = 9;
   const backSpikes = [];
   const segGeo = G('icejawSeg', () => new THREE.SphereGeometry(1, 16, 12));
   const segs = chain(root, N, 0.5, (q, i) => {
-    const r = 0.46 - i * 0.032;
+    const r = 0.46 - i * 0.038;
     const b = mesh(q, segGeo, hide, 0, 0, 0.25);
     b.scale.set(r, r * 0.92, 0.36);
     const bb = mesh(q, segGeo, belly, 0, -r * 0.4, 0.25);
@@ -1082,19 +1169,21 @@ function abyssalIcejaw() {
   for (const k of [-1, 1]) crystal(tailP, k * 0.05, 0, 0.05, 0.08, 0.5, ice, 1.57, -k * 0.5);
 
   root.rotation.x = -0.05;
-  anims.push((t, m) => {
+  // 🐉 簽名動作：成條身捲起、抬高個頭、張大口吼，冰縫同口一齊爆光
+  anims.push((t, m, info) => {
+    const sk = specialK(info);
     const sp = 1.4 + m * 1.2;
     segs.forEach((p, i) => {
-      p.rotation.y = Math.sin(t * sp - i * 0.6) * 0.24;
-      p.rotation.x = Math.sin(t * sp * 0.6 - i * 0.5) * 0.06;
+      p.rotation.y = Math.sin(t * sp - i * 0.6) * 0.24 * (1 - sk) + sk * 0.3;
+      p.rotation.x = Math.sin(t * sp * 0.6 - i * 0.5) * 0.06 + sk * (i < 3 ? -0.18 : 0.05);
     });
     tailP.rotation.y = Math.sin(t * sp - N * 0.55) * 0.35;
-    head.rotation.y = -Math.sin(t * sp + 0.55) * 0.12;
-    head.rotation.x = Math.sin(t * 0.6) * 0.05;
-    const roar = Math.max(0, Math.sin(t * 0.9)) ** 6;
-    jaw.rotation.x = 0.1 + Math.abs(Math.sin(t * 0.8)) * 0.1 + roar * 0.35;
+    head.rotation.y = -Math.sin(t * sp + 0.55) * 0.12 * (1 - sk);
+    head.rotation.x = Math.sin(t * 0.6) * 0.05 - sk * 0.45 + sk * Math.sin(t * 30) * 0.03;
+    const roar = Math.max(Math.max(0, Math.sin(t * 0.9)) ** 6, sk);
+    jaw.rotation.x = 0.1 + Math.abs(Math.sin(t * 0.8)) * 0.1 + roar * 0.35 + sk * 0.25;
     mouthGlow.emissiveIntensity = 1.2 + roar * 2.5;
-    seam.emissiveIntensity = 1.8 + Math.sin(t * 2.2) * 0.8;
+    seam.emissiveIntensity = 1.8 + Math.sin(t * 2.2) * 0.8 + sk * Math.abs(Math.sin(t * 12)) * 3;
     eyeM.emissiveIntensity = 2.6 + Math.sin(t * 3.1) * 0.9;
     ice.emissiveIntensity = 0.5 + Math.sin(t * 1.3) * 0.12;
     backSpikes.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 2 - i * 0.6) * 0.05));
