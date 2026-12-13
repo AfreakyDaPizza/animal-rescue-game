@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { beast } from './animals20.js';
 import { box, pivot, ball, cuteEyes, material } from './modelKit.js';
+import { quad, headBox, eyes2, blush2, mouth, earPoint, longTail, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：Snowdilo 公仔款
 
 const PI = Math.PI;
 const glow = (c, k = 1.4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.35 });
@@ -143,49 +144,46 @@ function buildReindeero() {
   return g;
 }
 
-// ================= ❄️ SNOWDILO（雪球殼穿山甲）=================
+// ================= ❄️ SNOWDILO（雪球犰狳）=================
+// Issue #39 第 2 階段：公仔款（大眼冰藍眼珠、識眨眼、面紅、笑口），一圈圈雪白／冰藍殼帶、殼上閃冰晶、長尖鼻、細耳、藍色頸巾、有環紋嘅尾
 function buildSnowdilo() {
+  const skin = 0xd7ccc8;
+  const legC = 0xc7b8a8;
   let shell = null;
-  const g = beast({
-    legs: { x: 0.2, zf: -0.28, zb: 0.3, h: 0.22, w: 0.13, color: 0xc7b8a8, paw: 0x8d7b6b },
-    body: { w: 0.5, h: 0.2, d: 0.8, y: 0.3, color: 0xd7ccc8 },
-    head: { w: 0.28, h: 0.24, d: 0.36, y: 0.42, z: -0.5, color: 0xd7ccc8 },
-    tail: { y: 0.3, w: 0.1, h: 0.08, d: 0.4, color: 0xd7ccc8, angle: 0.3 },
-    eyeOpts: { iris: 0x4fc3f7 },
-    walkSpeed: 12,
-    extras(p) {
-      // 雪球殼：一圈圈白色殼帶 + 冰藍間條
-      shell = pivot(p.root, 0, 0.42, 0);
+  const g = quad({
+    fur: skin, legH: 0.22, legW: 0.12, legPos: [0.2, -0.26, 0.28], legColor: legC, legOpts: { foot: 0x8d7b6b, toes: 0xf4f9ff },
+    body: { w: 0.52, h: 0.3, d: 0.8, y: 0.34 },
+    neck: [0.4, -0.42], headAt: [0.02, -0.06], walkSpeed: 12, amp: 0.55, height: 0.75, blink: 0.9, look: 0.4, tailSpeed: 3,
+    more(p) {
+      shell = pivot(p.root, 0, 0.36, 0); // 雪球殼：一圈圈殼帶
       for (let i = 0; i < 6; i++) {
-        const z = -0.3 + i * 0.12;
-        const r = 0.34 - Math.abs(i - 2.5) * 0.03;
-        const band = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10, 0, PI * 2, 0, PI / 2), material(i % 2 ? 0xf4f9ff : 0xd6ecff));
-        band.scale.set(1, 0.95, 0.38);
-        band.position.z = z;
-        shell.add(band);
+        const r = 0.36 - Math.abs(i - 2.5) * 0.035;
+        ball(shell, r, r * 0.95, 0.09, i % 2 ? 0xf4f9ff : 0xd6ecff, 0, 0.02, -0.32 + i * 0.13);
       }
+      ball(shell, 0.3, 0.29, 0.4, 0xd6ecff, 0, 0.0, 0.0); // 殼帶中間填滿
+      const ice = glow(0x80d8ff, 1.2);
       for (let k = 0; k < 6; k++) {
-        const fl = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), glow(0x80d8ff, 1.2));
-        fl.position.set((k % 2 ? 1 : -1) * 0.15, 0.27, -0.3 + k * 0.12);
+        const fl = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), ice);
+        fl.position.set((k % 2 ? 1 : -1) * 0.15, 0.33, -0.32 + k * 0.13);
         shell.add(fl);
       }
-      // 長鼻 + 細耳
-      box(p.head, 0.12, 0.1, 0.2, 0xc7b8a8, 0, -0.04, -0.24, 0.4);
-      ball(p.head, 0.04, 0.03, 0.03, 0, 0, -0.03, -0.35, material(0x5d4037));
-      for (const k of [-1, 1]) {
-        const e = box(p.head, 0.07, 0.12, 0.04, 0xc7b8a8, k * 0.1, 0.15, 0.06, 0.4);
-        p.ears.push(e);
-      }
-      // 頸巾（雪仗戰士）
-      box(p.root, 0.36, 0.08, 0.32, 0x1e88e5, 0, 0.42, -0.36, 0.45);
+      const H = headBox(p.head, 0.36, 0.32, 0.34, skin);
+      const fz = H.fz(0, -0.07);
+      box(p.head, 0.12, 0.1, 0.22, legC, 0, -0.07, fz - 0.08, 0.45); // 長尖鼻
+      ball(p.head, 0.045, 0.035, 0.035, 0x5d4037, 0, -0.05, fz - 0.2);
+      mouth(p.head, 0, -0.12, fz - 0.14, 0.016);
+      p.eyes = eyes2(p.head, H, 0.09, 0.04, 0.065, { iris: 0x4fc3f7 });
+      blush2(p.head, H, 0.13, -0.06, 0.03);
+      for (const s of [-1, 1]) p.ears.push(earPoint(p.head, s * 0.12, 0.13, H.z + 0.05, 0.1, 0.14, legC, 0xe8b8b0, 'ear' + SIDE[(s + 1) / 2], { tilt: 0.4, key: 'snowdilo' }));
+      box(p.neck, 0.36, 0.08, 0.3, 0x1e88e5, 0, 0.0, 0.02, 0.45); // 頸巾（雪仗戰士）
+      box(p.neck, 0.08, 0.16, 0.05, 0x1e88e5, 0.12, -0.08, -0.14, 0.4);
+      longTail(p, 0.32, 0.42, 3, 0.14, 0.06, 0.035, (i) => (i % 2 ? 0xd6ecff : skin), -0.1, 0.3);
+      p.anim = (t, moving) => {
+        shell.position.y = 0.36 + Math.abs(Math.sin(t * 12)) * 0.02 * moving;
+        ice.emissiveIntensity = 1 + Math.sin(t * 3) * 0.4;
+      };
     },
   });
-  const prev = g.userData.animate;
-  g.userData.animate = (t, moving) => {
-    prev(t, moving);
-    if (shell) shell.position.y = 0.42 + Math.abs(Math.sin(t * 12)) * 0.02 * moving;
-  };
-  g.userData.height = 0.75;
   g.scale.setScalar(1.6);
   return g;
 }

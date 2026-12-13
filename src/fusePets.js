@@ -4,7 +4,9 @@
 // 發光位用 glowMat（每隻寵物自己一份，咁先可以一閃一閃，唔會影響其他寵物）
 
 import * as THREE from 'three';
-import { box, pivot, cuteEyes, spike, slab, WHITE } from './modelKit.js';
+import { box, pivot, cuteEyes, spike, slab, ball, material, WHITE } from './modelKit.js';
+import { quad, nm, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：Rhinoblade 公仔款
+import { cyl, cone, eye, blush, smile, INK } from './animals20v3.js';
 import { beast, swimmer } from './animals20.js';
 
 const PI = Math.PI;
@@ -39,34 +41,44 @@ function sparkleRing(parent, r, y, color, n = 12) {
 }
 
 // ================= Rhinoblade：鐵甲犀牛，鼻上一把發藍光大刀角 =================
+// Issue #39 第 2 階段：公仔款（大眼紅色眼珠、識眨眼、面紅、笑口），身上銀色鐵甲 + 發藍光邊 + 尖刺、兩把發光刀角（照舊）
 function rhinoblade() {
-  const skin = 0x7b8aa6; // 鐵灰藍（光啲，唔好黑矇矇）
-  const plate = 0xc5ced6; // 銀色鐵甲
+  const skin = 0x7b8aa6; // 鐵灰藍
+  const plate = 0xc5ced7; // 銀色鐵甲（換做 STEEL 物料）
+  const face = 0xb4c2d4;
+  const steel = 0xdde4ed;
   const dark = 0x263238;
   const edge = glowMat(0x40c4ff, 1.4); // 刀鋒藍光
-  const eye = glowMat(0xff1744, 1.4);
-  const face = 0xb4c2d4; // 光亮鋼面（唔好黑矇矇）
-  const steel = 0xdde4ec;
-  const STEEL = { metalness: 0.35, roughness: 0.3 }; // 冇環境反光，金屬感低啲先唔會變黑
-  return beast({
-    body: { w: 1.6, h: 1.25, d: 2.2, y: 1.4, color: skin },
-    head: { w: 0.92, h: 0.8, d: 1.15, y: 1.3, z: -1.55, color: face },
-    legs: { w: 0.5, h: 0.88, x: 0.46, zf: -0.65, zb: 0.65, color: skin, paw: dark, toes: plate },
-    tail: { w: 0.1, h: 0.1, d: 0.5, y: 1.65, color: skin, angle: 0.9, tip: dark },
-    eyes: false,
-    walkSpeed: 7,
-    extras(p) {
-      p.head.rotation.x = 0.18;
-      // 光亮鋼面：頭盔 + 一層層鼻甲（越前越窄），面頰甲
-      box(p.head, 0.98, 0.22, 0.8, steel, 0, 0.42, 0.05, 0.3, STEEL);
-      box(p.head, 0.8, 0.36, 0.5, steel, 0, 0.08, -0.48, 0.3, STEEL);
-      box(p.head, 0.64, 0.3, 0.32, face, 0, -0.08, -0.74, 0.35, STEEL); // 口鼻
-      box(p.head, 0.5, 0.06, 0.06, dark, 0, -0.2, -0.9, 0.3); // 口
+  const STEEL = { metalness: 0.35, roughness: 0.3 };
+  const steelM = material(steel, STEEL);
+  const plateM = material(plate, STEEL);
+  let horn = null;
+  const g = quad({
+    fur: skin, legH: 0.9, legW: 0.46, legPos: [0.46, -0.66, 0.68], legOpts: { foot: dark, toes: 0xeceff1, hoof: true },
+    body: { w: 1.56, h: 1.22, d: 2.2, y: 1.38 }, belly: 0x93a0b8,
+    neck: [1.52, -1.1], headAt: [0, -0.08], walkSpeed: 6.5, amp: 0.42, height: 2.1, blink: 1.7, look: 0.25,
+    more(p) {
+      box(p.neck, 1.0, 0.92, 0.5, skin, 0, -0.02, 0.1, 0.45);
+      const head = pivot(p.head);
+      head.rotation.x = 0.18;
+      head.scale.setScalar(1.1);
+      box(head, 0.9, 0.82, 0.9, face, 0, 0, -0.32, 0.45);
+      box(head, 0.7, 0.6, 0.56, face, 0, -0.12, -0.86, 0.45); // 口鼻
+      box(head, 0.96, 0.2, 0.7, steel, 0, 0.42, -0.25, 0.4); // 鋼頭盔
       for (const s of [-1, 1]) {
-        box(p.head, 0.08, 0.06, 0.07, dark, s * 0.17, 0.0, -0.9, 0.4); // 鼻窿
-        box(p.head, 0.1, 0.28, 0.55, steel, s * 0.46, -0.26, 0.0, 0.35, STEEL); // 面頰甲
+        box(head, 0.08, 0.3, 0.5, steel, s * 0.46, -0.22, -0.3, 0.4); // 面頰甲
+        ball(head, 0.055, 0.075, 0.04, INK, s * 0.18, -0.06, -1.13);
+        blush(head, s * 0.36, -0.2, -0.86, 0.08, s * -1.1);
+        const ear = nm(pivot(head, s * 0.33, 0.48, 0.0), 'ear' + SIDE[(s + 1) / 2]);
+        ear.rotation.z = s * -0.3;
+        cyl(ear, 0.11, 0.07, 0.3, skin, 0, 0.15, 0);
+        ball(ear, 0.07, 0.03, 0.07, 0xd9a3a0, 0, 0.3, -0.02);
+        p.ears.push(ear);
       }
-      // 刀角：彎彎嘅鋼刀（前面係發藍光嘅刀鋒），一把大嘅喺鼻，一把細嘅喺後
+      smile(head, 0.08, 0.014, 0, -0.28, -1.14);
+      p.eyes = [-1, 1].map((s, i) => nm(eye(head, s * 0.43, 0.08, -0.64, 0.1, { iris: 0xe0283c, turn: 0.75, lash: dark }), 'eye' + SIDE[i]));
+      for (const s of [-1, 1]) box(head, 0.3, 0.07, 0.08, steel, s * 0.43, 0.24, -0.62, 0.4).rotation.set(0, -s * 0.75, s * 0.25); // 鋼眉
+      // 刀角（照舊：銀刀身 + 藍光刀鋒）
       const t = (i) => i / 8;
       const front = Array.from({ length: 9 }, (_, i) => [0.24 - 0.52 * t(i) ** 1.8, 1.6 * t(i)]);
       const back = Array.from({ length: 9 }, (_, i) => [-0.2 - 0.14 * t(i) ** 1.5, 1.45 * t(i)]);
@@ -79,47 +91,44 @@ function rhinoblade() {
         slab(b, edgeLine, 0.17, 0, { plane: 'side', key: 'rb-edge', bevel: 0.01, smooth: false, extra: edge });
         return b;
       };
-      const horn = pivot(p.head, 0, 0.18, -0.72);
+      horn = nm(pivot(head, 0, 0.2, -0.98), 'horn');
       horn.rotation.x = -0.15;
-      makeBlade(horn, 0.85);
-      const horn2 = pivot(p.head, 0, 0.5, -0.12);
+      makeBlade(horn, 0.7);
+      const horn2 = pivot(head, 0, 0.5, -0.5);
       horn2.rotation.x = -0.1;
-      makeBlade(horn2, 0.42);
-      // 大大對眼：眼白 + 紅光眼珠 + 黑瞳 + 反光，上面有斜斜嘅鋼眉（好有型）
-      for (const s of [-1, 1]) {
-        const e = pivot(p.head, s * 0.45, 0.17, -0.48);
-        e.rotation.y = -s * 0.8;
-        box(e, 0.32, 0.28, 0.04, 0xffffff, 0, 0, 0, 0.4);
-        glowBox(e, 0.2, 0.2, 0.04, eye, s * 0.03, -0.02, -0.02, 0.4);
-        box(e, 0.09, 0.12, 0.03, dark, s * 0.03, -0.02, -0.045, 0.4);
-        box(e, 0.05, 0.05, 0.02, 0xffffff, s * -0.04, 0.05, -0.06, 0.4);
-        const brow = box(e, 0.38, 0.09, 0.1, steel, 0, 0.18, -0.03, 0.3, STEEL);
-        brow.rotation.z = s * 0.3;
-        const ear = pivot(p.head, s * 0.33, 0.48, 0.42);
-        box(ear, 0.16, 0.32, 0.1, skin, 0, 0.13, 0, 0.45);
-        p.ears.push(ear);
-      }
-      // 背甲：一塊塊疊住，每塊有尖刺同藍光縫
+      makeBlade(horn2, 0.36);
+      // 背甲：5 塊 + 發光邊 + 尖刺；兩邊側甲
+      const B = p.B;
       for (let i = 0; i < 5; i++) {
         const z = -0.85 + i * 0.42;
-        box(p.root, 1.4 - i * 0.06, 0.2, 0.4, plate, 0, 2.08, z, 0.25, STEEL);
-        glowBox(p.root, 1.42 - i * 0.06, 0.04, 0.05, edge, 0, 2.08, z + 0.2, 0.2);
-        spike(p.root, 0.12, 0.45, 0xeceff1, 0, 2.38, z);
+        box(p.root, 1.36 - i * 0.05, 0.2, 0.4, plate, 0, B.y + 0.64, z, 0.35);
+        glowBox(p.root, 1.38 - i * 0.05, 0.04, 0.05, edge, 0, B.y + 0.64, z + 0.2, 0.2);
+        cone(p.root, 0.11, 0.4, 0xeceff1, 0, B.y + 0.94, z, 10);
       }
-      // 膊頭大鐵甲 + 腳甲
       for (const s of [-1, 1]) {
-        box(p.root, 0.16, 0.85, 1.0, plate, s * 0.83, 1.55, -0.5, 0.25, STEEL);
-        spike(p.root, 0.1, 0.35, 0xeceff1, s * 0.95, 1.95, -0.5, 0, s * -1.2);
-        box(p.root, 0.16, 0.7, 0.8, plate, s * 0.83, 1.5, 0.6, 0.25, STEEL);
+        box(p.root, 0.14, 0.8, 0.95, plate, s * 0.8, B.y + 0.1, -0.5, 0.35);
+        box(p.root, 0.14, 0.68, 0.78, plate, s * 0.8, B.y + 0.06, 0.6, 0.35);
+        cone(p.root, 0.09, 0.32, 0xeceff1, s * 0.92, B.y + 0.5, -0.5, 10).rotation.z = s * -1.1;
       }
-      p.legs.forEach(({ hip }) => box(hip, 0.56, 0.22, 0.56, plate, 0, -0.35, 0, 0.3, STEEL));
-      p.animate = (t, moving) => {
-        edge.emissiveIntensity = 0.9 + Math.sin(t * 3) * 0.35;
-        eye.emissiveIntensity = 1.2 + Math.max(0, Math.sin(t * 1.3)) * 0.6;
-        horn.rotation.x = -0.15 + Math.sin(t * 8) * 0.04 * moving; // 衝嗰陣個角郁吓
+      for (const l of p.legs) box(l.knee, 0.54, 0.2, 0.54, plate, 0, -0.06, 0, 0.35);
+      const tl = nm(pivot(p.root, 0, B.y + 0.3, 1.12), 'tail0');
+      tl.rotation.x = -0.4;
+      cyl(tl, 0.045, 0.035, 0.5, skin, 0, -0.25, 0);
+      ball(tl, 0.07, 0.1, 0.07, dark, 0, -0.53, 0);
+      p.tail = [tl];
+      p.anim = (tt, moving) => {
+        edge.emissiveIntensity = 0.9 + Math.sin(tt * 3) * 0.35;
+        horn.rotation.x = -0.15 + Math.sin(tt * 8) * 0.04 * moving; // 衝嗰陣個角郁吓
       };
     },
   });
+  g.traverse((o) => { // 鋼甲用金屬物料
+    if (!o.isMesh || !o.material?.color || o.material.emissive?.getHex()) return;
+    const h = o.material.color.getHex();
+    if (h === steel) o.material = steelM;
+    else if (h === plate) o.material = plateM;
+  });
+  return g;
 }
 
 // ================= Spideron：大蜘蛛（八隻粗腳、一堆發光眼、背上發光花紋）=================
