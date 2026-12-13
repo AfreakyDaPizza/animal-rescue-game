@@ -3,7 +3,7 @@
 // 面紅紅、細細個笑口；每隻都有真實嘅特徵同花紋（北極熊長頸黑鼻、一角鯨螺旋長牙、帝企鵝黃色耳仔、海象長牙同鬚墊、
 // 雪豹梅花斑同超長尾、眼鏡熊眼鏡紋、塞島猩猩面頰墊、穿山甲鱗片、高鼻羚羊……）
 // 全部面向 -z。每個回傳 Group：userData.animate(time, moving, state?)、userData.height（未計 g.scale）、userData.move
-//   state（可以冇）：'idle' | 'walk' | 'jump'（jump = 腳縮埋）
+//   state（可以冇）：'idle' | 'walk' | 'jump' | 'air'（腳縮埋），或者 petAnim.js 俾嘅 info 物件（睇 info.jumpK／info.state）
 // 轉軸有名（legFL/legFR/legBL/legBR、knee…、neck、head、tail0…、earL/earR、wingL/wingR、eyeL/eyeR、flipperL/R、trunk…），俾共用動畫搵
 // 靜止嘅零件用 bake() 焊埋（每個轉軸入面同一隻色嘅焊成一舊），少啲 draw call；舊版（第二版）喺 git 歷史
 
@@ -16,6 +16,13 @@ const PI = Math.PI;
 const nm = (o, n) => ((o.name = n), o);
 const SIDE = ['L', 'R'];
 const LEG_NAMES = ['FL', 'FR', 'BL', 'BR'];
+// 跳（腳縮埋）有幾多：0–1。第三個參數可以係字（'jump'／'air'）或者 petAnim.js 俾嘅 info { state, jumpK… }
+const jumpOf = (s) => {
+  if (!s) return 0;
+  if (typeof s === 'string') return s === 'jump' || s === 'air' ? 1 : 0;
+  if (s.jumpK >= 0) return Math.sin(Math.min(1, s.jumpK) * PI);
+  return s.state === 'air' ? 1 : 0;
+};
 
 // ================= 工具 =================
 // 圓角方塊（modelKit box）前面表面嘅 z：俾眼、鼻、面紅貼得啱
@@ -125,6 +132,7 @@ function quad(o) {
   const amp = o.amp ?? 0.45;
   const off = o.blink ?? 0;
   g.userData.animate = (t, moving, state) => {
+    const jk = jumpOf(state);
     walk(legs, t, moving, sp, amp);
     root.position.y = Math.abs(Math.sin(t * sp)) * (o.bob ?? 0.05) * moving;
     neck.rotation.x = Math.sin(t * 2 + off) * 0.04 + Math.sin(t * sp * 2) * 0.025 * moving;
@@ -134,17 +142,17 @@ function quad(o) {
     p.ears.forEach((e, i) => (e.rotation.z = earBase[i] + (i % 2 ? -1 : 1) * flick));
     p.tail.forEach((s, i) => {
       s.rotation.y = Math.sin(t * (o.tailSpeed ?? 3.5) - i * 0.5) * ((o.tailAmp ?? 0.12) + i * 0.05) * (1 + moving * 0.6);
-      s.rotation.x = tailBase[i] + (state === 'jump' ? -0.15 : 0);
+      s.rotation.x = tailBase[i] - jk * 0.15;
     });
     const bl = blinkAt(t, off);
     p.eyes.forEach((e) => (e.scale.y = bl));
     p.anim?.(t, moving, state);
-    if (state === 'jump') {
+    if (jk > 0) {
       legs.forEach((l) => {
-        l.hip.rotation.x = l.front ? 0.75 : -0.65;
-        l.knee.rotation.x = l.front ? 0.2 : 0.7;
+        l.hip.rotation.x += ((l.front ? 0.75 : -0.65) - l.hip.rotation.x) * jk;
+        l.knee.rotation.x += ((l.front ? 0.2 : 0.7) - l.knee.rotation.x) * jk;
       });
-      neck.rotation.x = -0.12;
+      neck.rotation.x -= 0.12 * jk;
     }
   };
   g.userData.height = o.height;
@@ -344,6 +352,7 @@ function bird3(o) {
   g.scale.setScalar(size);
   g.userData.move = 'fly';
   g.userData.animate = (t, moving, state) => {
+    const jk = jumpOf(state);
     const b = blinkAt(t, size * 3 + 0.7);
     eyes.forEach((e) => (e.scale.y = b));
     parts.animate?.(t, moving);
@@ -360,7 +369,7 @@ function bird3(o) {
       root.position.y = Math.sin(t * 11 - 1) * 0.04;
       return;
     }
-    const burst = state === 'jump' || Math.max(0, Math.sin(t * 1.1)) > 0.92 ? 1 : 0;
+    const burst = jk > 0.2 || Math.max(0, Math.sin(t * 1.1)) > 0.92 ? 1 : 0;
     fold(1 - burst * 0.75);
     wings.forEach(({ shoulder, s }) => (shoulder.rotation.z = burst ? s * (0.4 + Math.sin(t * 22) * 0.4) : 0));
     torso.rotation.x = -0.12 + Math.sin(t * 2) * 0.025;
@@ -368,7 +377,7 @@ function bird3(o) {
     head.rotation.x = 0.12;
     head.rotation.y = Math.sin(t * 1.7) * 0.5 * (1 - moving);
     head.rotation.z = Math.sin(t * 0.9) * 0.16;
-    legs.forEach((l, i) => (l.rotation.x = state === 'jump' ? 0.5 : Math.sin(t * 10 + i * PI) * 0.6 * moving));
+    legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 10 + i * PI) * 0.6 * moving * (1 - jk) + jk * 0.5));
     root.position.y = Math.abs(Math.sin(t * 10)) * 0.05 * moving;
     tail.rotation.x = 0.75 + Math.sin(t * 2.5) * 0.05;
     tail.rotation.y = Math.sin(t * 2.5) * 0.08;
@@ -467,14 +476,15 @@ function penguin() {
     return { w, s };
   });
   g.userData.animate = (t, moving, state) => {
+    const jk = jumpOf(state);
     const sp = 7;
     torso.rotation.z = Math.sin(t * sp) * 0.12 * moving; // 搖下搖下咁行
     torso.rotation.x = Math.sin(t * 1.6) * 0.03;
     feet.forEach((f, i) => {
-      f.rotation.x = Math.sin(t * sp + i * PI) * 0.4 * moving + (state === 'jump' ? 0.4 : 0);
+      f.rotation.x = Math.sin(t * sp + i * PI) * 0.4 * moving + jk * 0.4;
       f.position.y = 0.06 + Math.max(0, Math.sin(t * sp + i * PI)) * 0.06 * moving;
     });
-    wings.forEach(({ w, s }) => (w.rotation.z = s * (0.12 + (state === 'jump' ? 0.9 : 0) + Math.max(0, Math.sin(t * 1.3)) ** 6 * 0.6 + Math.sin(t * sp) * 0.1 * moving)));
+    wings.forEach(({ w, s }) => (w.rotation.z = s * (0.12 + jk * 0.9 + Math.max(0, Math.sin(t * 1.3)) ** 6 * 0.6 + Math.sin(t * sp) * 0.1 * moving)));
     head.rotation.y = Math.sin(t * 0.8) * 0.4 * (1 - moving);
     head.rotation.x = Math.sin(t * 1.1) * 0.06;
     tail.rotation.y = Math.sin(t * sp) * 0.2 * moving;
@@ -511,16 +521,17 @@ function pinniped({ skin, belly, len, w, h, headR, more, height }) {
   const p = { g, root, back, tail, neck, head, flippers, eyes: [], len, w, h };
   more(p);
   g.userData.animate = (t, moving, state) => {
+    const jk = jumpOf(state);
     const sp = 3 + moving * 4;
     back.rotation.x = Math.sin(t * sp) * 0.12 * (0.3 + moving);
-    root.position.y = Math.max(0, Math.sin(t * sp + 0.6)) * 0.07 * moving + (state === 'jump' ? 0.1 : 0);
+    root.position.y = Math.max(0, Math.sin(t * sp + 0.6)) * 0.07 * moving + jk * 0.1;
     tail.rotation.x = Math.sin(t * sp - 1) * 0.3;
     tail.rotation.y = Math.sin(t * 1.4) * 0.15 * (1 - moving);
     neck.rotation.x = Math.sin(t * sp + 1) * 0.07 - 0.05;
     neck.rotation.y = Math.sin(t * 0.6) * 0.3 * (1 - moving);
     flippers.forEach(({ f, s }) => {
       f.rotation.x = Math.sin(t * sp) * 0.4 * moving;
-      f.rotation.z = s * (Math.sin(t * 1.2) * 0.06 + (state === 'jump' ? 0.5 : 0));
+      f.rotation.z = s * (Math.sin(t * 1.2) * 0.06 + jk * 0.5);
     });
     const b = blinkAt(t, len);
     p.eyes.forEach((e) => (e.scale.y = b));
