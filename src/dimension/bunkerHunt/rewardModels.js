@@ -1432,6 +1432,7 @@ export function buildWantedAura(e, K) {
   return {
     anchor: glints.pts,
     secondary: [top, ring],
+    big: [ring], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋地上金繩圈
     update(t, mul) {
       if (born.t == null && t > 0) born.t = t;
       const pop = born.t == null ? 0.001 : K.popIn(t - born.t);

@@ -1106,3 +1106,15 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **改咗**：企定（冇撳行、喺地上）先擺姿勢（照練 Speed／IQ，練係睇範圍唔睇姿勢）；一撳行就即刻用返普通行路，跟住你行落機；坐低／起身用 `tp.seatK` 0.1–0.2 秒過渡，唔會一下跳。
 - 順手修：Shift Lock 熄咗（同手機）公仔「轉去行緊嘅方向」由 2026-11-07 起一直冇用到（`trackMotion` 先更新咗 `lastX`，之後計 `mx` 永遠 0），而家先計再更新。
 - 測試（無畫面 Chromium）：企喺跑步機／學生桌 → 練到；撳住 S → 行出範圍、公仔跟住；Lv0 同 Lv21 都 PASS，冇 console error。
+
+### Issue #39：疊咗幾種變異嘅寵物俾特效遮晒（2026-12-13，小朋友截圖：「yo umm why does it look like this」）
+- 截圖：秘密沙灘夜晚、第三身頂住一隻有 6 種變異（TIME＋TAME＋PRESENT＋FROZEN＋GODFALL＋RUNE）嘅寵物：大禮物絲帶 + 蝴蝶結、搖搖眼、牛仔帽、金光環、符文圈全部疊埋，隻寵物睇唔到。
+- 原因：
+  1. 每種變異都畫全套大件嘢（絲帶、圈、光柱、翼…），6 層一齊就遮晒（每層仲大 10%）。
+  2. 手上嘅寵物：特效貼咗喺外層（wrapper）+ 用第一身打側（0.8π）嘅樣量大細；第三身頂喺頭會將入面隻動物轉返向前，但特效冇跟住轉 → 絲帶／圈打側咗、對唔正隻寵物（舊相見到條絲帶斜咗穿過隻熊貓）。
+  3. 大細用寵物「最長嗰邊」：長尾／長頸／大翼嘅寵物特效會大過個身；寵物自己嘅透明光片都計埋入去。
+- 改咗（`src/fireAura.js`）：
+  - 🧩 主角 + 配角：疊咗 ≥ 2 種變異 → 最值錢嗰個（`mutationInfo(kind).money`，一樣就揀 `MUTATIONS` 後面嗰個）做主角，全套照畫；其他做配角（`e.mini`）：收埋大件嘢（每個 BUILD 回傳 `big: [...]`：Eclipse 光芒＋腰圈、Spectral 分身、Phantom 圈、Meteoric 晶、Astral 星座線＋星雲、Cosmic 銀河＋光碟、Demonic 翼、Time 時鐘光環、Tame 套索、Present 絲帶、Alien 光柱、Godfall 光柱＋符文圈＋碎晶＋光暈、Rune 符文圈、Wanted 地上繩圈），留細記號（搖搖眼、帽 ×0.75、光環 ×0.75、蝴蝶結 ×0.55、粒子、皮膚顏色）。`restack(model)` 每加一層重新揀（地塊／野生動物係逐個變異 call `addFireAura`）。LOD 唔會再整返配角嘅大件嘢出嚟。
+  - 大細：`s` = min(最長邊 / 2, 三邊幾何平均 × 0.6)；量身體時唔計寵物自己嘅發光／透明光片（量唔到先用返全部）。
+  - `src/animals.js setHolding`：特效貼喺入面隻動物（`model.userData.inner`），第三身轉向前都跟住；🙃 倒轉寵物照舊貼外層。
+- 相（Giant Panda、6 種變異；第三身／第一身／地塊）：`docs/pics/mutation-stack-before-tp-39.png`、`-after-tp-39.png`、`-before-fp-39.png`、`-after-fp-39.png`、`-before-plot-39.png`、`-after-plot-39.png`。淨係 1 種變異：樣冇改，只係長形寵物（長尾／長頸）嘅特效細咗啲，手上嘅而家對正。

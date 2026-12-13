@@ -28,6 +28,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { unmergeWithin, setAnimalReskin } from './animalMerge.js'; // ⚡ Issue #38
+import { mutationInfo, MUTATIONS } from './data/animals.js'; // 🧩 Issue #39：疊變異揀主角（最值錢）
 import { buildWantedAura } from './dimension/bunkerHunt/rewardModels.js'; // 📜 Issue #38 Gunner 嘅店：WANTED 變異
 
 const TAU = Math.PI * 2;
@@ -788,6 +789,7 @@ const BUILD = {
     return {
       anchor: smoke.pts,
       secondary: [rays],
+      big: [rays, rings], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         // 黑太陽：喺頭頂後面少少（以鏡頭計），永遠喺佢背後、唔會遮住隻寵物
         awayDir(e);
@@ -843,6 +845,7 @@ const BUILD = {
     return {
       anchor: wisps.pts,
       secondary: echoes ? [echoes] : [],
+      big: echoes ? [echoes] : [], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         if (echoes && echoes.visible) {
           const n = quality === 0 ? 1 : 3;
@@ -895,6 +898,7 @@ const BUILD = {
     const period = 4.5 + e.seed * 3;
     return {
       anchor: smoke.pts,
+      big: [ring], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         const n = cnt(26, mul);
         const S = smoke.seeds;
@@ -974,6 +978,7 @@ const BUILD = {
     return {
       anchor: pts.pts,
       secondary: [crystals],
+      big: [crystals], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         const nRocks = mul < 0.3 ? 2 : 4;
         rocks.count = nRocks;
@@ -1052,6 +1057,7 @@ const BUILD = {
     return {
       anchor: stars.pts,
       secondary: [lines, neb],
+      big: [lines, neb], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         spin.rotation.y = t * 0.35 * (e.layer % 2 ? -1 : 1);
         const n = cnt(N, mul);
@@ -1146,6 +1152,7 @@ const BUILD = {
     return {
       anchor: gal.pts,
       secondary: [planets, neb],
+      big: [neb, disc], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         spin.rotation.y = -t * 0.5;
         const S = gal.seeds;
@@ -1185,6 +1192,7 @@ const BUILD = {
     return {
       anchor: red.pts,
       secondary: [wings],
+      big: [wings], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         const n = cnt(18, mul);
         for (let i = 0; i < n; i++) flameParticle(e, dark, i, t, { speed: 0.8, spread: 0.85, rise: 0.7, big: 0.7, stops: DARK_STOPS });
@@ -1247,6 +1255,7 @@ const BUILD = {
     return {
       anchor: stars.pts,
       secondary: [dial],
+      big: [clock, dial], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul, lod = 0) {
         if (born.t == null && t > 0) born.t = t; // 第一次真正郁先開始計（整嗰陣嗰下 t = 0 唔算）
         const pop = born.t == null ? 0.001 : popIn(t - born.t); // 啱啱變／啱啱擺出嚟：眼同光環「啵」一聲彈出嚟
@@ -1322,10 +1331,11 @@ const BUILD = {
     return {
       anchor: stars.pts,
       secondary: [tilt],
+      big: [tilt], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         if (born.t == null && t > 0) born.t = t;
         const pop = born.t == null ? 0.001 : popIn(t - born.t);
-        inner.scale.setScalar(hatS * pop);
+        inner.scale.setScalar(hatS * pop * (e.mini ? 0.75 : 1));
         inner.rotation.z = 0.16 + Math.sin(t * 2.1 + e.seed * 7) * 0.06;
         hat.position.y = head.top - hatS * 0.08 + Math.abs(Math.sin(t * 3 + e.seed * 4)) * 0.03 * e.s; // 帽仔彈下彈下
         // 套索：轉 + 斜斜咁搖（precess）
@@ -1431,13 +1441,15 @@ const BUILD = {
     return {
       anchor: sparks.pts,
       secondary: gifts,
+      big: [wrap], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         if (born.t == null && t > 0) born.t = t;
         const pop = born.t == null ? 0.001 : popIn(t - born.t);
         wrap.scale.setScalar(pop);
         // 蝴蝶結：輕輕彈下彈下、擰少少
         const bob = Math.abs(Math.sin(t * 2.6 + e.seed * 5));
-        inner.scale.set(bowS * pop * (1 + bob * 0.08), bowS * pop * (1 - bob * 0.06), bowS * pop);
+        const bs = bowS * pop * (e.mini ? 0.55 : 1); // 🧩 Issue #39：唔係主角 → 細個蝴蝶結
+        inner.scale.set(bs * (1 + bob * 0.08), bs * (1 - bob * 0.06), bs);
         bow.rotation.y = Math.sin(t * 1.2 + e.seed * 3) * 0.25;
         PRESENT_MAT.ribbon.emissiveIntensity = 0.45 + 0.2 * Math.sin(t * 3);
         // 細禮物盒：一圈慢慢轉、上上落落、自己轉
@@ -1495,6 +1507,7 @@ const BUILD = {
     return {
       anchor: sparks.pts,
       secondary: [ufo, beam],
+      big: [beam], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul) {
         const a = t * 0.9 + e.seed * TAU;
         const r = e.R * 0.35;
@@ -1566,12 +1579,13 @@ const BUILD = {
     return {
       anchor: motes.pts,
       secondary: [sigil, beam, stars.pts],
+      big: [sigil, beam, shards, shine], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
       update(t, mul, lod = 0) {
         if (born.t == null && t > 0) born.t = t;
         const pop = born.t == null ? 0.001 : popIn(t - born.t);
         // 光環：慢慢轉、浮下浮下；兩塊碎片喺缺口隔籬飄
         halo.position.y = haloY + Math.sin(t * 1.5 + e.seed * 5) * 0.05 * e.s;
-        halo.scale.setScalar(hr * pop);
+        halo.scale.setScalar(hr * pop * (e.mini ? 0.75 : 1));
         tilt.rotation.y = Math.sin(t * 0.7 + e.seed * 3) * 0.12;
         ring.rotation.z = spikes.rotation.z = t * 0.35;
         frags.forEach((f, k) => {
@@ -2111,6 +2125,7 @@ BUILD.rune = (e) => {
   return {
     anchor: sparks.pts,
     secondary: [lines],
+    big: [tilt], // 🧩 Issue #39：疊咗幾種變異又唔係主角 → 收埋呢啲大件嘢（淨係留細記號）
     update(t, mul) {
       if (born.t == null && t > 0) born.t = t;
       const pop = born.t == null ? 0.001 : popIn(t - born.t);
@@ -2454,12 +2469,14 @@ export function setMutationFxHidden(hide) {
 const _lbM = new THREE.Matrix4();
 const _lbInv = new THREE.Matrix4();
 const _lbB = new THREE.Box3();
-function localBox(model) {
+const isGlowMat = (m) => !m || m.blending === THREE.AdditiveBlending || (m.transparent && m.depthWrite === false);
+function localBox(model, solidOnly = false) {
   _lbInv.copy(model.matrixWorld).invert();
   const box = new THREE.Box3();
   model.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes.position) return;
     for (let p = o; p && p !== model; p = p.parent) if (p.userData.isMutationAura || p.visible === false) return;
+    if (solidOnly && [].concat(o.material).some(isGlowMat)) return; // 🧩 Issue #39：寵物自己嘅光暈／透明光片唔計（唔係身體）
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     box.union(_lbB.copy(o.geometry.boundingBox).applyMatrix4(_lbM.multiplyMatrices(_lbInv, o.matrixWorld)));
   });
@@ -2467,7 +2484,7 @@ function localBox(model) {
 }
 
 export function addFireAura(model, kind = 'fire', { force = false } = {}) {
-  if (kind && kind.includes('+')) return kind.split('+').forEach((k) => addFireAura(model, k, { force })); // 疊咗幾種變異：每種一層
+  if (kind && kind.includes('+')) return kind.split('+').forEach((k) => addFireAura(model, k, { force })); // 疊咗幾種變異：每種一層（邊個做主角由 restack 揀）
   if (!BUILD[kind]) return;
   model.userData.fireAuras ??= {};
   if (model.userData.fireAuras[kind]) return;
@@ -2479,7 +2496,8 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   model.updateWorldMatrix(true, true); // 連埋上面嘅 group 一齊更新（上面啱啱郁咗都計啱大細）
   // Issue #38（「DONT MAKE THEM SO BIG」）：逐件零件喺 model 自己嘅座標量（唔計貼喺個頭嘅搖搖眼／帽）。
   // 以前用世界方框再轉返嚟：寵物打斜咗，方框會大好多 → 特效大過隻寵物
-  let box = localBox(model);
+  let box = localBox(model, true);
+  if (box.isEmpty()) box = localBox(model);
   if (box.isEmpty()) {
     const world = new THREE.Box3().setFromObject(model);
     if (!world.isEmpty()) {
@@ -2494,7 +2512,9 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   const size = box.getSize(V(0, 0, 0));
   const c = box.getCenter(V(0, 0, 0));
   const layer = prev.length;
-  const s = Math.max(0.01, Math.max(size.x, size.y, size.z) / 2); // 全部特效大細跟寵物自己（細隻寵物、手上嘅寵物都啱）
+  // 全部特效大細跟寵物自己（細隻寵物、手上嘅寵物都啱）。
+  // 🧩 Issue #39：唔再淨係用最長嗰邊（長尾／長頸／大翼會令特效大過隻寵物）：同「身體大細」（三邊平均）取細嗰個
+  const s = Math.max(0.01, Math.min(Math.max(size.x, size.y, size.z) / 2, Math.cbrt(Math.max(1e-9, size.x * size.y * size.z)) * 0.6));
   const R = (Math.max(size.x, size.z) * 0.55 + 0.1 * s) * (1 + 0.1 * layer); // 第二、三層大少少，唔會撞埋一齊
   const g = new THREE.Group();
   g.userData.isMutationAura = true;
@@ -2530,10 +2550,39 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   model.userData.fireAura = g;
   model.userData.fireAuras[kind] = g;
   model.userData.auraLayers = (model.userData.auraLayers || 0) + 1;
+  // 🧩 Issue #39：大件嘢（光環圈、絲帶、光柱…）；錨（anchor）一定要畫到先會郁，唔收
+  e.bigSet = new Set((fx.big || []).filter((o) => o && o !== fx.anchor && !isAncestorOf(o, fx.anchor)));
+  e.mini = false;
   fx.update(0, 1, 0); // 第一格已經有嘢睇
   all.add(e);
   (model.userData.auraEntries ??= []).push(e);
+  restack(model);
   applySkin(model); // ✨ 寵物本身變色 + 發光邊
+}
+
+// 🧩 Issue #39（小朋友：「yo umm why does it look like this」，疊咗 6 種變異嘅寵物俾特效遮晒）：
+// 疊咗幾種變異 → 揀一個做主角（最值錢嗰個；一樣就揀後啲加入遊戲嗰個）全套特效照畫；
+// 其他做配角：淨係留細記號（搖搖眼、帽、細蝴蝶結、粒子、寵物皮膚顏色），大件嘢（圈、絲帶、光柱、翼）收埋
+function isAncestorOf(a, o) {
+  for (let p = o?.parent; p; p = p.parent) if (p === a) return true;
+  return false;
+}
+function restack(model) {
+  const list = model.userData.auraEntries || [];
+  let main = null;
+  let best = -Infinity;
+  for (const e of list) {
+    const score = (mutationInfo(e.kind)?.money || 1) * 1000 + MUTATIONS.indexOf(e.kind);
+    if (score > best) {
+      best = score;
+      main = e;
+    }
+  }
+  for (const e of list) {
+    e.mini = list.length > 1 && e !== main;
+    const show = e.lod < 2 && quality > 0;
+    for (const o of e.bigSet) o.visible = !e.mini && (!e.secondary.includes(o) || show);
+  }
 }
 
 // 自己畫嘅場景（例如變異動畫 src/mutateFx.js，嗰陣主畫面暫停緊）：直接郁呢隻寵物嘅特效
@@ -2571,7 +2620,7 @@ export function animateFireAuras(time) {
       e.lod = lod;
       e.q = quality;
       const show = lod < 2 && quality > 0;
-      for (const o of e.secondary) o.visible = show;
+      for (const o of e.secondary) o.visible = show && !(e.mini && e.bigSet.has(o)); // 🧩 Issue #39：配角嘅大件嘢一直收埋
     }
     if (lod === 2 && (frame + e.id) % 3) continue; // 好遠：每 3 格先郁一次
     if (lod === 0 && e.layer === 0) syncSkin(e.model);

@@ -280,7 +280,9 @@ export function setHolding(rescue, name, mutation = null, flipped = false, ridea
     const model = handModel(findAnimal(show), flipped);
     applyPetSkin(model, activePetSkin()); // 寵物皮膚
     if (rideable) addSaddle(model.userData.inner); // 🐎 Issue #16
-    if (mutation) addFireAura(model, mutation);
+    // 🧩 Issue #39：特效貼喺入面隻動物（唔係外層）：第三身頂喺頭會將隻動物轉返向前（inner.rotation.y），特效要跟住一齊轉，
+    // 唔係就會打側咗（絲帶／圈對唔正隻寵物）；🙃 倒轉嘅照舊貼外層（光環唔好跌咗去下面）
+    if (mutation) addFireAura(flipped ? model : model.userData.inner, mutation);
     rescue.camera.add(model);
     queueAnimalMerge(model.userData.inner);
     rescue.holding = { name: show, key, model };
