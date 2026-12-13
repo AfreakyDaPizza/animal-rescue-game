@@ -1125,3 +1125,17 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 😈 Krampus 傳送門：`hubPark.js` 圍牆內圈樹淨空半徑 7 → 9.5 米（7.5 米嗰棵仲掂到傳送門個台西邊）。
 - 🐾 `updateRescue(…, away)`：`hubAway` 嗰陣生態區野生動物唔行（企定等你返嚟）；手上／抱住嘅照郁，🪢 拖住嘅喺 `riding.js` 唔受影響；Dimension 自己嘅動物唔用 `rescue.wild`。
 - 測試（無畫面 Chromium）：Catch & Tame 入面 `forceEvent('giant')` + Parade → 冇聲冇字、`game.away.status().notices = ['event']`；離開 → `magic`、`hoho` + 「EVENT: GIANT PETS!」。Dimension 入面 4 秒野生動物 0/26 郁（返 Hub 15/26 郁）；`game.away.pullHome()` 喺 Dimension = false 兼帶你返 Hub，返到 = true。
+
+### Issue #39：滿級外觀卡（2026-12-13，小朋友：「and its actually the max upgrades look making it laggy」）
+**量度**（無畫面 Chromium + swiftshader，1280×720，低畫質，同一個存檔：跑步機／學生桌 Lv21 Starfall、繁殖機 Lv8 Godfall、地塊 Lv13 Godfall vs 最低級；`game.settleMerges()` 焊完先量；每次 draw call 用 `renderBufferDirect` 數，分返去邊個裝飾）：
+- 望住一行繁殖機：最低級 317 → 滿級 553 draw call（+236）。多咗嘅主要係 **Godfall 繁殖機：5 部共 186**（焊完仲有 45 件實心 + 50 件半透明 + **86 粒符文 Sprite** + 5 舊 Points）；Starfall 跑步機／學生桌每部 ~26；Godfall 地塊 ~17。
+- 望住跑步機嗰邊（向北望）：最低級 1,482 vs 滿級 1,549 —— 呢個方向九成係其他嘢（Hub 牌、樹、動物…），唔關每級裝飾事。
+- 場景冇 PointLight 係每級裝飾嘅（全部靠發光物料 + bloom）。
+
+**改咗**（`src/godfall.js`）：
+- 🔮 繁殖機 18 粒浮住嘅金色符文（12 粒圍住光環轉 + 6 粒沿光柱升）以前每粒一個 Sprite = 一次 draw call → 而家 6 個符文砌埋一張圖（`runeAtlas`），每部機兩舊 `Points`（`runePoints`），位置／大細／閃喺 GPU 跟時間計（同以前條式一樣），JS 唔使每格郁 18 件。
+- 🕯️ 祭壇光柱：冇動物嗰陣透明度 0 都照畫 → 收埋（`column.visible`）。
+- **結果**：望住繁殖機 553 → **468** draw call（-15%；Godfall 機 186 → 100）；近望一部機 530 → 440。三角形冇變。
+- 相：`docs/pics/lag39-godfall-machines-before.png` / `-after.png`，放大比較 `lag39-godfall-runes-compare.png`（左舊右新；天空顏色唔同係時間唔同）。
+
+**未做**：Starfall 跑步機嘅光暈 Sprite（每部 3–7 粒，唔同貼圖）、Godfall 光柱 + 光芯兩舊可以再合一；Lv18 Alien／Lv19 Shadow Realm／Lv20 Titan Peaks 同繁殖機 Lv6 Meteoric／Lv7 Alien 冇逐個量（本身已經 motionMerge 焊咗，冇 PointLight）。

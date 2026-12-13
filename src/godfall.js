@@ -128,16 +128,87 @@ function drawGlyph(ctx, cx, cy, s, seed) {
     ctx.stroke();
   }
 }
-function runeTex(i) {
-  return (TEX[`rune${i}`] ??= canvasTex(64, (ctx, n) => {
+// ⚡ Issue #39（小朋友：「its actually the max upgrades look making it laggy」）：6 個符文砌埋一張圖（6 × 1 格），
+// 繁殖機嘅 18 粒符文 Sprite（每粒一次 draw call，5 部機 = 90 次）→ 兩舊 Points（光環一舊、上升一舊），位置喺 GPU 跟時間計
+function runeAtlas() {
+  return (TEX.runeAtlas ??= (() => {
+    const n = 64;
+    const c = document.createElement('canvas');
+    c.width = n * 6;
+    c.height = n;
+    const ctx = c.getContext('2d');
     ctx.strokeStyle = '#fff';
     ctx.lineCap = 'round';
     ctx.shadowColor = '#fff';
     ctx.shadowBlur = 6;
     ctx.lineWidth = 4;
-    drawGlyph(ctx, n / 2, n / 2, n * 0.32, i + 1);
-  }));
+    for (let i = 0; i < 6; i++) drawGlyph(ctx, n * i + n / 2, n / 2, n * 0.32, i + 1);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })());
 }
+const _buf = new THREE.Vector2();
+// mode 0 = 圍住光環轉（光環本地 XY 平面）；1 = 沿光柱升上天；樣子、速度同以前嘅 Sprite 一樣
+function runePoints(count, mode, glyphOffset) {
+  const geo = new THREE.BufferGeometry();
+  const k = new Float32Array(count);
+  const glyph = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    k[i] = i;
+    glyph[i] = (i + glyphOffset) % 6;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  geo.setAttribute('aK', new THREE.BufferAttribute(k, 1));
+  geo.setAttribute('aGlyph', new THREE.BufferAttribute(glyph, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uHalfH: { value: 360 }, uMap: { value: null }, uColor: { value: new THREE.Color(2.0, 1.5, 0.5) } }]),
+    defines: { MODE: mode, COUNT: `${count}.0` },
+    vertexShader: `
+      attribute float aK; attribute float aGlyph;
+      uniform float uTime; uniform float uHalfH;
+      varying float vGlyph; varying float vAlpha;
+      #include <fog_pars_vertex>
+      void main() {
+        float t = uTime; vec3 p; float size; vAlpha = 1.0; vGlyph = aGlyph;
+        #if MODE == 0
+          float a = t * 0.25 + aK / COUNT * 6.28318530718;
+          float rr = 2.55 + sin(t * 1.5 + aK) * 0.06;
+          p = vec3(cos(a) * rr, sin(a) * rr, 0.05);
+          size = 0.42;
+          vAlpha = 0.75 + 0.25 * sin(t * 2.0 + aK);
+        #else
+          float u = fract(t * 0.12 + aK / COUNT);
+          float b = aK * 2.4 + t * 0.6;
+          p = vec3(cos(b) * 0.75, 4.0 + u * 9.0, sin(b) * 0.75);
+          size = 0.5 * sin(3.14159265 * u) + 0.05;
+        #endif
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = size * projectionMatrix[1][1] * uHalfH / max(0.05, -mvPosition.z);
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap; uniform vec3 uColor;
+      varying float vGlyph; varying float vAlpha;
+      #include <fog_pars_fragment>
+      void main() {
+        vec2 uv = vec2((vGlyph + gl_PointCoord.x) / 6.0, 1.0 - gl_PointCoord.y);
+        vec4 tex = texture2D(uMap, uv);
+        gl_FragColor = vec4(uColor * tex.rgb, tex.a * vAlpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+  });
+  mat.uniforms.uMap.value = runeAtlas();
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false; // 位置喺 shader 計
+  pts.onBeforeRender = (renderer) => (mat.uniforms.uHalfH.value = renderer.getDrawingBufferSize(_buf).y * 0.5);
+  return pts;
+}
+
 // 地塊地上嘅大神聖法陣（PlaneGeometry 2r × 2r 用）
 function sigilTex() {
   return (TEX.sigil ??= canvasTex(512, (ctx, n) => {
@@ -209,7 +280,6 @@ function mats() {
     groundGlow: additive(GOLD, 0.35, { map: glowTex() }),
     rays: new THREE.MeshBasicMaterial({ map: raysTex(), color: new THREE.Color(1.5, 1.0, 0.3), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     motes: new THREE.PointsMaterial({ map: glowTex(), color: new THREE.Color(1.8, 1.4, 0.6), size: 0.22, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
-    runes: [0, 1, 2, 3, 4, 5].map((i) => new THREE.SpriteMaterial({ map: runeTex(i), color: new THREE.Color(2.0, 1.5, 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })),
   };
   return MATS;
 }
@@ -461,19 +531,10 @@ export function buildGodfallMachine() {
   core.scale.y = 26;
   core.position.y = 1.7 + 13;
   // ---- 浮住嘅金色符文：一圈圍住光環轉 + 幾粒沿光柱升上天 ----
-  const ringRunes = [];
-  for (let k = 0; k < 12; k++) {
-    const s = new THREE.Sprite(m.runes[k % 6]);
-    s.scale.setScalar(0.42);
-    halo.add(s);
-    ringRunes.push(s);
-  }
-  const risers = [];
-  for (let k = 0; k < 6; k++) {
-    const s = new THREE.Sprite(m.runes[(k + 3) % 6]);
-    g.add(s);
-    risers.push(s);
-  }
+  const ringRunes = runePoints(12, 0, 0); // ⚡ Issue #39：以前 12 粒 Sprite
+  halo.add(ringRunes);
+  const risers = runePoints(6, 1, 3); // ⚡ 以前 6 粒 Sprite
+  g.add(risers);
   // ---- 跌落嚟嘅金光點 ----
   const motes = fallingMotes(46, 1.4, 11, 0.4, m.motes);
   g.add(motes);
@@ -499,17 +560,8 @@ export function animateGodfallMachine(g, time) {
   }
   animateBrokenHalo(u.halo, time);
   u.halo.position.y = 4.45 + Math.sin(time * 0.9) * 0.06;
-  u.ringRunes.forEach((s, k) => {
-    const a = time * 0.25 + (k / u.ringRunes.length) * TAU;
-    const rr = 2.55 + Math.sin(time * 1.5 + k) * 0.06;
-    s.position.set(Math.cos(a) * rr, Math.sin(a) * rr, 0.05);
-    s.material.opacity = 0.75 + 0.25 * Math.sin(time * 2 + k);
-  });
-  u.risers.forEach((s, k) => {
-    const t = (time * 0.12 + k / u.risers.length) % 1;
-    s.position.set(Math.cos(k * 2.4 + time * 0.6) * 0.75, 4 + t * 9, Math.sin(k * 2.4 + time * 0.6) * 0.75);
-    s.scale.setScalar(0.5 * Math.sin(Math.PI * t) + 0.05);
-  });
+  u.ringRunes.material.uniforms.uTime.value = time; // 符文位置喺 shader 計（runePoints）
+  u.risers.material.uniforms.uTime.value = time;
   animateMotes(u.motes, time);
   u.beam.material.opacity = 0.035 + 0.012 * Math.sin(time * 1.6); // 5 部機排成一行，光柱疊埋會白晒 → 淡啲
   u.core.material.opacity = 0.06 + 0.02 * Math.sin(time * 2.3);
@@ -527,6 +579,7 @@ export function animateGodfallMachine(g, time) {
     a.ring.rotation.set(Math.PI / 2 + Math.sin(time + k) * 0.5, time * 1.2 + k, 0);
     a.orbMat.emissiveIntensity = on ? 1.3 + Math.sin(time * 4 + k) * 0.3 : 0.25;
     a.column.material.opacity = on ? 0.14 + 0.05 * Math.sin(time * 3 + k) : 0;
+    a.column.visible = on; // ⚡ Issue #39：透明度 0 都照畫（一次 draw call），冇動物就收埋
   });
 }
 
