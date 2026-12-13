@@ -1,28 +1,22 @@
-// Biome 7 Enchanted Kingdom 嘅新寵物（小朋友 Issue #5 有圖；之後話「好醜、要型啲」→ 全部重做）：方塊（Roblox）風格
-// Kitsune Of Runes（Rare）、Gem Dragon（Rare，識飛）、Dreadscale（Common）、Uncoiled Armadillo（Epic）、Citadel Snail（Epic）
-// 全部面向 -z。每個回傳 Group：userData.animate(time, moving)、userData.height、userData.move
+// Biome 7 Enchanted Kingdom 嘅新寵物（小朋友 Issue #5 有圖）：Kitsune Of Runes（Rare）、Gem Dragon（Rare，識飛）、
+// Dreadscale（Common）、Uncoiled Armadillo（Epic）、Citadel Snail（Epic）
+// Issue #39 第 3 階段（小朋友：「make all animals design better they're quite ugly」+「custom animation … do all of them」）：
+//   由方塊款改做同 animals30.js 一樣嘅軟軟公仔款（quad()、大頭、大眼識眨、面紅、細笑口），
+//   但保留晒小朋友張圖嘅特徵同顏色：Kitsune 7 條尾 + 粉紅符文、Gem Dragon 冰晶翼 + 深藍胸甲 + 藍色 V、Dreadscale 尖刺頭冠 + 霓虹綠盔甲帶、
+//   Armadillo 一圈圈盔甲 + 橙刺 + 背上燈塔、Citadel Snail 殼頂城堡 + 粉紅黏液；世界大細同以前差唔多（userData.height × scale）
+//   每隻有自己嘅簽名動作（src/petMoves.js moves()）：Kitsune 七條尾轉成風車、Gem Dragon 噴冰、Dreadscale 頭冠張開咆哮、
+//   Armadillo 捲埋做波轆一轆（「Uncoiled」！）、Citadel Snail 縮入殼再彈返出嚟
+// 全部面向 -z。每個回傳 Group：userData.animate(time, moving, info)、userData.height（未計 scale）、userData.move
 
 import * as THREE from 'three';
-import { box, pivot, material, slab } from './modelKit.js';
+import { box, ball, pivot, slab, material } from './modelKit.js';
+import { quad, headBox, eyes2, blush2, mouth, earPoint, earRound, nm, SIDE, longTail } from './animals30.js';
+import { cone as cone3, cyl, bake } from './animals20v3.js';
+import { moves, win, ramp } from './petMoves.js';
 
 const PI = Math.PI;
-// 會閃嘅發光物料：每隻寵物自己一份（咁先可以自己一閃一閃）
-const glowMat = (color, k = 1.2, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.35, ...extra });
-// 發光方塊（用自己份物料）
-function glowBox(parent, w, h, d, m, x, y, z, round = 0.2) {
-  const mesh = box(parent, w, h, d, 0xffffff, x, y, z, round);
-  mesh.material = m;
-  return mesh;
-}
-// 圓錐尖刺（可以揀色、揀物料）
-function cone(parent, r, h, mOrColor, x, y, z, rx = 0, rz = 0, seg = 5) {
-  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mOrColor.isMaterial ? mOrColor : material(mOrColor, { flatShading: true }));
-  m.position.set(x, y, z);
-  m.rotation.set(rx, 0, rz);
-  m.castShadow = true;
-  parent.add(m);
-  return m;
-}
+const TAU = PI * 2;
+const GLOW = (c, i = 1.1) => ({ emissive: c, emissiveIntensity: i });
 // 水晶碎片（拉長嘅八面體）
 const shardGeo = new THREE.OctahedronGeometry(1, 0);
 function shard(parent, x, y, z, w, len, m, rx = 0, ry = 0, rz = 0) {
@@ -34,456 +28,372 @@ function shard(parent, x, y, z, w, len, m, rx = 0, ry = 0, rz = 0) {
   parent.add(mesh);
   return mesh;
 }
-// 兩點之間一條方塊（骨、線用）
-function bar(parent, a, b, w, color, extra) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const m = box(parent, w, w, len + w * 0.5, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.3, extra);
-  m.rotation.order = 'YXZ';
-  m.rotation.set(-Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])), Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
-  if (extra?.mat) m.material = extra.mat;
+// 尖刺（圓錐）：pointing 方向用 rx／rz 轉
+function spikeAt(parent, r, h, color, x, y, z, rx = 0, rz = 0, extra) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), color?.isMaterial ? color : material(color, extra));
+  m.position.set(x, y, z);
+  m.rotation.set(rx, 0, rz);
+  m.castShadow = true;
+  parent.add(m);
   return m;
-}
-// 四隻腳行路（左前同右後一齊）
-function walkLegs(legs, t, moving, speed = 7, amp = 0.5) {
-  const sw = Math.sin(t * speed) * amp * moving;
-  legs.forEach((l, i) => (l.rotation.x = i === 0 || i === 3 ? sw : -sw));
 }
 
 // ================= Kitsune Of Runes（Rare） =================
-// 小朋友張圖：深藍色狐狸、粉紅發光符文、7 條大尾。2026-10-18 小朋友話「太亂」→ 重做：
-// 修長嘅狐狸身（淺藍心口同嘴）、高高三角耳、杏仁形粉紅發光眼；7 條蓬鬆大尾喺身後打開成一把扇（由前面、側面都見到），
-// 尾尖淺色 + 發光粉紅；符文整齊：額頭一粒、身兩邊各一個方形符文、腳上一條線
+// 深藍色狐狸、淺藍心口同面頰、高高尖耳（粉紅耳仔入面）、粉紅大眼、額頭一粒粉紅符文、身兩邊方形符文、腳上符文線；
+// 7 條蓬鬆大尾喺身後打開成一把扇，尾尖淺色 + 發光粉紅
+// 簽名動作：七條尾張到好開、喺身後轉成一個風車，抬頭望住佢
 export function buildKitsuneModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const NAVY = 0x2a3596;
   const NAVY2 = 0x3949ab;
   const PALE = 0xb3bdf0;
   const DARK = 0x1a2063;
-  const rune = glowMat(0xff3dbe, 1.0);
-  const runeSoft = glowMat(0xff80d8, 0.7);
-  const BODY_Y = 1.25;
-  const ballG = new THREE.SphereGeometry(1, 18, 12);
-  const blob = (p, sx, sy, sz, col, x, y, z) => {
-    const m = new THREE.Mesh(ballG, col.isMaterial ? col : material(col));
-    m.scale.set(sx, sy, sz);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    p.add(m);
-    return m;
-  };
-  // 方形符文（一個框 + 中間一粒）
-  const runeSquare = (p, x, y, z, sz, ry = 0) => {
-    const q = pivot(p, x, y, z);
-    q.rotation.y = ry;
-    for (const [w, h, dx, dy] of [[sz, sz * 0.18, 0, sz * 0.41], [sz, sz * 0.18, 0, -sz * 0.41], [sz * 0.18, sz, sz * 0.41, 0], [sz * 0.18, sz, -sz * 0.41, 0]]) glowBox(q, w, h, 0.04, rune, dx, dy, 0, 0.2);
-    glowBox(q, sz * 0.35, sz * 0.35, 0.05, runeSoft, 0, 0, 0, 0.2);
-    return q;
-  };
-
-  // ---- 修長嘅腳（深色襪） ----
-  const legs = [[-0.24, -0.55], [0.24, -0.55], [-0.24, 0.55], [0.24, 0.55]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.1, z);
-    blob(hip, 0.15, 0.36, 0.17, NAVY, 0, -0.25, 0);
-    blob(hip, 0.1, 0.36, 0.11, DARK, 0, -0.75, 0.02);
-    blob(hip, 0.12, 0.07, 0.17, DARK, 0, -1.1, -0.05);
-    glowBox(hip, 0.03, 0.22, 0.03, rune, (x < 0 ? -1 : 1) * 0.15, -0.3, -0.06, 0.2); // 腳上符文線
-    return hip;
-  });
-
-  // ---- 身：修長、淺色心口同肚 ----
-  const body = pivot(root, 0, BODY_Y, 0);
-  blob(body, 0.4, 0.36, 0.85, NAVY, 0, 0.05, 0.05);
-  blob(body, 0.3, 0.2, 0.7, PALE, 0, -0.18, -0.05); // 肚
-  blob(body, 0.34, 0.38, 0.32, PALE, 0, 0.0, -0.68); // 心口毛
-  for (const s of [-1, 1]) runeSquare(body, s * 0.385, 0.1, 0.15, 0.3, s * PI / 2);
-
-  // ---- 頭：狐狸臉、長嘴、高三角耳、杏仁粉紅眼 ----
-  const head = pivot(root, 0, BODY_Y + 0.62, -0.98);
-  blob(head, 0.32, 0.28, 0.3, NAVY, 0, 0, 0);
-  for (const s of [-1, 1]) blob(head, 0.18, 0.14, 0.16, PALE, s * 0.2, -0.12, -0.08); // 白面頰
-  blob(head, 0.15, 0.12, 0.3, NAVY2, 0, -0.06, -0.3); // 長嘴
-  blob(head, 0.13, 0.07, 0.26, PALE, 0, -0.13, -0.3); // 嘴底淺色
-  blob(head, 0.06, 0.05, 0.05, 0x0b0b1a, 0, -0.03, -0.6); // 鼻
-  for (const s of [-1, 1]) {
-    const eye = blob(head, 0.09, 0.04, 0.03, rune, s * 0.14, 0.06, -0.24);
-    eye.rotation.z = s * 0.35; // 杏仁形、斜斜
-    const ear = pivot(head, s * 0.17, 0.2, 0.02);
-    ear.rotation.z = s * -0.2;
-    slab(ear, [[-0.13, 0], [0.13, 0], [0, 0.5]], 0.08, NAVY, { key: 'kit-ear', bevel: 0.03, smooth: false });
-    slab(ear, [[-0.07, 0.04], [0.07, 0.04], [0, 0.34]], 0.03, 0, { key: 'kit-ear-in', bevel: 0.01, smooth: false, z: -0.05, extra: runeSoft });
-  }
-  glowBox(head, 0.1, 0.1, 0.04, rune, 0, 0.17, -0.27, 0.2).rotation.z = PI / 4; // 額頭符文
-
-  // ---- 7 條蓬鬆大尾：喺身後打開成扇（每條一節節由幼變粗再收尖），尾尖淺色 + 粉紅火 ----
+  const PINK = 0xff3dbe;
+  const PINK2 = 0xff80d8;
   const tails = [];
-  const N = 7;
-  for (let k = 0; k < N; k++) {
-    const f = k / (N - 1) - 0.5; // -0.5 … 0.5
-    const fan = pivot(root, 0, BODY_Y + 0.2, 0.8);
-    fan.rotation.z = f * 2.6; // 左右散開成扇
-    const tilt = pivot(fan);
-    tilt.rotation.x = 0.75 - Math.abs(f) * 0.3; // 向後瞓
-    const segs = [];
-    let parent = tilt;
-    const R = [0.13, 0.2, 0.25, 0.23, 0.16];
-    for (let i = 0; i < 5; i++) {
-      const p = pivot(parent, 0, i === 0 ? 0 : 0.3, 0);
-      blob(p, R[i], 0.24, R[i] * 0.85, i === 4 ? PALE : i % 2 ? NAVY2 : NAVY, 0, 0.15, 0);
-      segs.push(p);
-      parent = p;
-    }
-    blob(parent, 0.09, 0.14, 0.08, runeSoft, 0, 0.42, 0); // 尾尖粉紅火
-    tails.push({ fan, segs, f, k });
-  }
-
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 9, 0.6);
-    root.position.y = Math.abs(Math.sin(t * 9)) * 0.05 * moving;
-    head.rotation.y = Math.sin(t * 0.9) * 0.22 * (1 - moving);
-    head.rotation.x = Math.sin(t * 1.3) * 0.05;
-    for (const tl of tails) {
-      tl.fan.rotation.z = tl.f * (2.6 + Math.sin(t * 1.3) * 0.15);
-      tl.segs.forEach((p, i) => (p.rotation.x = Math.sin(t * 2 - i * 0.7 + tl.k * 0.6) * 0.07 - (i > 1 ? 0.12 : 0))); // 尾尖向上彎返
-    }
-    rune.emissiveIntensity = 0.9 + Math.sin(t * 3) * 0.3;
-    runeSoft.emissiveIntensity = 0.6 + Math.sin(t * 3 + 1) * 0.2;
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 3.0;
-  return g;
+  let P = null;
+  const g = quad({
+    fur: NAVY, legH: 0.52, legW: 0.17, legPos: [0.17, -0.34, 0.34], legColor: NAVY,
+    legOpts: { foot: DARK, socks: [[0.04, 0.22, DARK]], thigh: NAVY },
+    body: { w: 0.6, h: 0.54, d: 1.0, y: 0.74 }, belly: PALE,
+    neck: [0.96, -0.5], headAt: [0.1, -0.14], walkSpeed: 10, amp: 0.55, height: 1.42, blink: 0.7, look: 0.35,
+    more(p) {
+      P = p;
+      box(p.neck, 0.52, 0.5, 0.42, PALE, 0, -0.08, 0.04, 0.48); // 心口毛
+      const H = headBox(p.head, 0.72, 0.6, 0.58, NAVY);
+      const fz = H.fz(0, -0.12);
+      for (const s of [-1, 1]) ball(p.head, 0.16, 0.13, 0.15, PALE, s * 0.25, -0.15, H.z - 0.12); // 白面頰
+      box(p.head, 0.3, 0.2, 0.3, NAVY2, 0, -0.11, fz - 0.1, 0.45); // 長嘴
+      box(p.head, 0.26, 0.09, 0.27, PALE, 0, -0.19, fz - 0.1, 0.45); // 嘴底淺色
+      ball(p.head, 0.06, 0.045, 0.045, 0x0b0b1a, 0, -0.05, fz - 0.26); // 鼻
+      mouth(p.head, 0, -0.22, fz - 0.21, 0.03);
+      p.eyes = eyes2(p.head, H, 0.17, 0.06, 0.085, { iris: PINK, lash: 0x0b0b1a });
+      blush2(p.head, H, 0.27, -0.06, 0.06);
+      for (const s of [-1, 1]) p.ears.push(earPoint(p.head, s * 0.2, 0.24, H.z + 0.04, 0.24, 0.42, NAVY, PINK2, 'ear' + SIDE[(s + 1) / 2], { tilt: 0.18, key: 'kitsune' }));
+      box(p.head, 0.09, 0.09, 0.04, PINK, 0, 0.21, H.fz(0, 0.21) - 0.005, 0.2, GLOW(PINK)).rotation.z = PI / 4; // 額頭符文
+      // 身兩邊方形符文（一個框 + 中間一粒）
+      for (const s of [-1, 1]) {
+        const q = pivot(p.root, s * (p.B.w / 2 + 0.006), p.B.y + 0.05, p.B.z + 0.06);
+        q.rotation.y = s * PI / 2;
+        const sz = 0.24;
+        for (const [w, h, dx, dy] of [[sz, sz * 0.16, 0, sz * 0.42], [sz, sz * 0.16, 0, -sz * 0.42], [sz * 0.16, sz, sz * 0.42, 0], [sz * 0.16, sz, -sz * 0.42, 0]]) box(q, w, h, 0.03, PINK, dx, dy, 0, 0.3, GLOW(PINK));
+        box(q, sz * 0.36, sz * 0.36, 0.035, PINK2, 0, 0, 0, 0.3, GLOW(PINK2, 0.8));
+      }
+      for (const l of p.legs) box(l.hip, 0.025, 0.15, 0.025, PINK, (l.hip.position.x < 0 ? -1 : 1) * 0.1, -0.15, -0.06, 0.3, GLOW(PINK)); // 腳上符文線
+      // 7 條大尾：喺身後打開成扇，一節節由幼變粗再收尖，尾尖淺色 + 粉紅火
+      for (let k = 0; k < 7; k++) {
+        const f = k / 6 - 0.5;
+        const fan = nm(pivot(p.root, 0, p.B.y + 0.12, p.B.z + 0.46), 'tailFan' + k);
+        fan.rotation.z = f * 2.5;
+        const tilt = pivot(fan);
+        const tilt0 = 0.8 - Math.abs(f) * 0.3;
+        tilt.rotation.x = tilt0;
+        const segs = [];
+        let parent = tilt;
+        const R = [0.1, 0.15, 0.13];
+        for (let i = 0; i < 3; i++) {
+          const sp = nm(pivot(parent, 0, i ? 0.19 : 0, 0), `tail${k}_${i}`);
+          ball(sp, R[i], 0.15, R[i] * 0.85, i === 2 ? PALE : i % 2 ? NAVY2 : NAVY, 0, 0.1, 0);
+          segs.push(sp);
+          parent = sp;
+        }
+        ball(parent, 0.075, 0.11, 0.065, PINK2, 0, 0.27, 0, GLOW(PINK2, 0.9));
+        tails.push({ fan, tilt, tilt0, segs, f, k });
+      }
+      p.anim = (t) => {
+        for (const tl of tails) {
+          tl.fan.rotation.z = tl.f * (2.5 + Math.sin(t * 1.3) * 0.12);
+          tl.tilt.rotation.x = tl.tilt0;
+          tl.segs.forEach((sp, i) => (sp.rotation.x = Math.sin(t * 2 - i * 0.7 + tl.k * 0.6) * 0.08 - (i > 0 ? 0.12 : 0)));
+        }
+      };
+    },
+  });
+  g.scale.setScalar(2.1);
+  return moves(g, {
+    dur: 3.6,
+    sig(t, k, p) {
+      const spin = TAU * ramp(p, 0.15, 0.85);
+      for (const tl of tails) {
+        tl.fan.rotation.z += spin + tl.f * 0.7 * k;
+        tl.tilt.rotation.x += -0.35 * k;
+      }
+      P.neck.rotation.x += -0.25 * k;
+      P.ears.forEach((e, i) => (e.rotation.z += (i ? -1 : 1) * 0.15 * k));
+    },
+    jump(j) {
+      for (const tl of tails) tl.tilt.rotation.x += -0.3 * j;
+    },
+  });
 }
 
 // ================= Gem Dragon（Rare，識飛） =================
-// 跟張圖：白色冰晶龍、深藍胸甲 + 發光藍色 V、藍色發光眼同花紋、水晶角、背脊同尾有水晶刺；
-// 小朋友：「the dragon should be flying」→ 加咗一對好大嘅水晶翼，喺天上飛、拍翼
+// 白色冰晶龍：深藍胸甲 + 發光藍色 V、身側藍線、藍色大眼、水晶角、背脊同尾有水晶刺、尾尖水晶刀、一對好大嘅冰晶翼（半透明膜 + 翼邊水晶）
+// 平時喺天上飛（userData.flying = false 就落地行、收埋翼）
+// 簽名動作：吸氣 → 向前噴一啖冰（冰晶波波），開翼
 export function buildGemDragonModel() {
-  const g = new THREE.Group();
-  const root = pivot(g, 0, 0, 0);
   const WHITE = 0xeef6ff;
   const ICE = 0xc5e3fb;
   const NAVY = 0x1b2a6b;
-  const blue = glowMat(0x29b6f6, 1.3);
-  const crystal = glowMat(0x9fe3ff, 0.55, { transparent: true, opacity: 0.85, flatShading: true, metalness: 0.2 });
-  const membrane = new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x4fc3f7, emissiveIntensity: 0.45, transparent: true, opacity: 0.6, side: THREE.DoubleSide, roughness: 0.15 });
-  const body = pivot(root, 0, 0, 0);
-  // 身（打橫）：前面一個又大又厚嘅胸（似獅子咁威），後面收窄到盤骨
-  box(body, 1.2, 1.05, 1.7, WHITE, 0, 0, 0.05, 0.38);
-  box(body, 1.45, 1.3, 1.0, WHITE, 0, 0.08, -0.5, 0.42); // 大胸
-  box(body, 1.1, 0.3, 1.6, ICE, 0, 0.55, 0.0, 0.38);
-  for (const s of [-1, 1]) {
-    box(body, 0.42, 0.75, 0.8, WHITE, s * 0.62, 0.2, -0.55, 0.42); // 膊頭肌肉
-    box(body, 0.36, 0.62, 0.7, WHITE, s * 0.52, -0.05, 0.55, 0.42); // 大髀
-  }
-  // 深藍胸甲：一層層由頸到肚，似龍鱗
-  [[1.0, 0.36, 0.5, -0.3, -0.95], [1.05, 0.34, 0.55, -0.5, -0.6], [0.9, 0.3, 0.55, -0.55, -0.15], [0.78, 0.26, 0.5, -0.52, 0.3]].forEach(([w, h, d, y, z]) => box(body, w, h, d, NAVY, 0, y, z, 0.4));
-  for (const s of [-1, 1]) glowBox(body, 0.1, 0.06, 0.6, blue, s * 0.22, -0.5, -0.75, 0.3).rotation.y = s * 0.5; // V
-  for (const s of [-1, 1]) {
-    glowBox(body, 0.04, 0.08, 0.8, blue, s * 0.61, 0.05, 0.15, 0.3); // 身側藍線
-    box(body, 0.04, 0.3, 0.3, ICE, s * 0.6, -0.1, 0.6, 0.3);
-  }
-  // 背脊水晶刺
-  for (let i = 0; i < 5; i++) shard(body, 0, 0.74, -0.6 + i * 0.32, 0.11, 0.26 - i * 0.02, crystal, -0.45);
-  // 頸（四節，又粗又壯，一節疊一節，下面有冰藍喉甲）+ 頭
-  const neck = pivot(body, 0, 0.35, -0.95);
-  let np = neck;
-  const necks = [];
-  [0.82, 0.72, 0.64, 0.58].forEach((w, i) => {
-    const p = pivot(np, 0, i === 0 ? 0 : 0.16, i === 0 ? 0 : -0.28);
-    box(p, w, w * 0.95, 0.56, i % 2 ? ICE : WHITE, 0, 0.05, -0.15, 0.28);
-    box(p, w * 0.62, 0.14, 0.46, NAVY, 0, 0.05 - w * 0.45, -0.17, 0.4); // 喉甲
-    shard(p, 0, w * 0.5 + 0.1, -0.12, 0.08, 0.17, crystal, -0.5);
-    necks.push(p);
-    np = p;
+  const BLUE = 0x29b6f6;
+  const crystal = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, emissive: 0x9fe3ff, emissiveIntensity: 0.55, roughness: 0.35, transparent: true, opacity: 0.88, flatShading: true, metalness: 0.2 });
+  const membrane = new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x4fc3f7, emissiveIntensity: 0.45, transparent: true, opacity: 0.62, side: THREE.DoubleSide, roughness: 0.15 });
+  const breathM = new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.7, depthWrite: false });
+  const FLY = 0.95; // 飛幾高（未計 scale）
+  let P = null;
+  let wings = [];
+  let jaw = null;
+  let breath = null;
+  const g = quad({
+    fur: WHITE, legH: 0.48, legW: 0.22, legPos: [0.25, -0.36, 0.38], legColor: WHITE,
+    legOpts: { foot: NAVY, toes: 0x9fe3ff, thigh: WHITE },
+    body: { w: 0.86, h: 0.72, d: 1.25, y: 0.78 }, belly: NAVY,
+    neck: [1.0, -0.6], headAt: [0.44, -0.2], walkSpeed: 7, amp: 0.45, height: 1.55, blink: 1.1, look: 0.25,
+    more(p) {
+      P = p;
+      const B = p.B;
+      // 頸（斜斜向上）+ 深藍喉甲
+      const nk = pivot(p.neck);
+      nk.rotation.x = -0.45;
+      box(nk, 0.46, 0.66, 0.46, WHITE, 0, 0.24, 0, 0.45);
+      box(nk, 0.3, 0.56, 0.12, NAVY, 0, 0.22, -0.22, 0.45);
+      // 胸前發光藍色 V + 身側藍線
+      for (const s of [-1, 1]) {
+        box(p.root, 0.06, 0.32, 0.05, BLUE, s * 0.1, B.y - 0.1, B.z - B.d / 2 + 0.02, 0.4, GLOW(BLUE, 1.3)).rotation.z = s * 0.55;
+        box(p.root, 0.03, 0.06, B.d * 0.62, BLUE, s * (B.w / 2 + 0.005), B.y + 0.06, B.z + 0.05, 0.4, GLOW(BLUE, 1.3));
+      }
+      // 背脊水晶刺
+      for (let i = 0; i < 4; i++) shard(p.root, 0, B.y + B.h / 2 + 0.06, B.z - 0.4 + i * 0.27, 0.07, 0.17 - i * 0.015, crystal, -0.45);
+      // 頭：大圓頭、短闊嘴、藍色大眼、面紅、水晶角
+      const H = headBox(p.head, 0.84, 0.7, 0.72, WHITE);
+      const fz = H.fz(0, -0.12);
+      box(p.head, 0.52, 0.28, 0.34, WHITE, 0, -0.12, fz - 0.1, 0.45); // 嘴
+      for (const s of [-1, 1]) ball(p.head, 0.03, 0.02, 0.02, NAVY, s * 0.09, -0.04, fz - 0.27); // 鼻孔
+      jaw = nm(pivot(p.head, 0, -0.2, fz - 0.02), 'jaw');
+      box(jaw, 0.42, 0.1, 0.3, ICE, 0, -0.02, -0.12, 0.45);
+      for (const s of [-1, 1]) cone3(jaw, 0.022, 0.06, 0xffffff, s * 0.1, 0.05, -0.24).rotation.x = PI; // 細牙
+      mouth(p.head, 0, -0.18, fz - 0.26, 0.035, NAVY);
+      p.eyes = eyes2(p.head, H, 0.21, 0.08, 0.11, { iris: BLUE });
+      blush2(p.head, H, 0.31, -0.08, 0.065);
+      for (const s of [-1, 1]) {
+        shard(p.head, s * 0.17, 0.33, H.z + 0.16, 0.06, 0.24, crystal, -0.85, 0, s * -0.3); // 水晶角
+        shard(p.head, s * 0.29, 0.2, H.z + 0.2, 0.045, 0.16, crystal, -1.15, 0, s * -0.65);
+      }
+      // 尾 + 水晶刺 + 尾尖水晶刀
+      longTail(p, B.y + 0.02, B.z + B.d / 2 - 0.06, 6, 0.2, 0.17, 0.08, (i) => (i % 2 ? ICE : WHITE), -0.1, 0.2);
+      p.tail.forEach((tp, i) => i % 2 === 0 && shard(tp, 0, 0.13 - i * 0.012, 0.02, 0.045, 0.1, crystal, 0.5));
+      shard(p.tail[5], 0, 0, 0.2, 0.11, 0.24, crystal, PI / 2);
+      // 一對大冰晶翼（打橫）：骨 + 膜 + 翼邊水晶
+      const WING = [[0, 0.16], [0.6, 0.36], [1.3, 0.32], [1.8, 0.08], [1.55, -0.16], [1.2, -0.46], [0.86, -0.28], [0.52, -0.58], [0.2, -0.4], [0, -0.22]];
+      wings = [-1, 1].map((s) => {
+        const w = nm(pivot(p.root, s * 0.36, B.y + 0.3, B.z - 0.15), 'wing' + SIDE[(s + 1) / 2]);
+        const mem = slab(w, WING, 0.03, 0, { plane: 'flat', key: 'gemdragon-wing', bevel: 0.012, extra: membrane });
+        mem.scale.x = s;
+        const bone = cyl(w, 0.035, 0.05, 1.3, WHITE, s * 0.65, 0.03, -0.3);
+        bone.rotation.z = PI / 2;
+        bone.rotation.y = s * -0.22;
+        for (let i = 0; i < 3; i++) shard(w, s * (0.55 + i * 0.5), 0.07, -0.28 - (i === 2 ? -0.1 : 0.02 * i), 0.05, 0.13, crystal, 0, 0, s * -1.2);
+        return { w, s };
+      });
+      // 噴冰（平時縮到睇唔到）
+      breath = nm(pivot(p.head, 0, -0.14, fz - 0.3), 'breath');
+      for (let i = 0; i < 4; i++) ball(breath, 0.07 + i * 0.05, 0.07 + i * 0.05, 0.07 + i * 0.05, 0xd8f6ff, (i % 2 ? 0.03 : -0.03), 0, -(0.06 + i * 0.16), breathM);
+      breath.scale.setScalar(0.001);
+      p.anim = (t, moving) => {
+        const flying = g.userData.flying !== false;
+        if (flying) {
+          p.root.position.y += FLY + Math.sin(t * 2.4) * 0.09;
+          p.root.rotation.x = -0.06 + Math.sin(t * 2.4) * 0.03;
+          p.legs.forEach((l) => {
+            l.hip.rotation.x = l.front ? 0.9 : 1.1;
+            l.knee.rotation.x = l.front ? -0.6 : 0.4;
+          });
+          wings.forEach(({ w, s }) => (w.rotation.z = s * Math.sin(t * 5.5) * 0.55));
+        } else {
+          p.root.rotation.x = 0;
+          wings.forEach(({ w, s }) => (w.rotation.z = s * (1.05 + Math.sin(t * 1.5) * 0.06))); // 收埋翼（企起）
+        }
+        jaw.rotation.x = Math.max(0, Math.sin(t * 0.7)) ** 8 * 0.35; // 間中開口
+      };
+    },
   });
-  const head = pivot(np, 0, 0.2, -0.45);
-  head.scale.setScalar(1.12);
-  box(head, 0.6, 0.48, 0.62, WHITE, 0, 0, 0, 0.35);
-  box(head, 0.46, 0.28, 0.5, WHITE, 0, -0.06, -0.48, 0.35); // 嘴
-  box(head, 0.4, 0.1, 0.45, NAVY, 0, -0.2, -0.45, 0.3); // 口
-  for (const s of [-1, 1]) {
-    glowBox(head, 0.05, 0.1, 0.2, blue, s * 0.31, 0.08, -0.12, 0.3); // 發光藍眼
-    box(head, 0.06, 0.04, 0.05, 0xffffff, s * 0.32, 0.1, -0.16, 0.3);
-    shard(head, s * 0.2, 0.42, 0.22, 0.08, 0.32, crystal, -0.9, 0, s * -0.3); // 水晶角
-    shard(head, s * 0.28, 0.25, 0.3, 0.06, 0.22, crystal, -1.2, 0, s * -0.6);
-    for (let i = 0; i < 2; i++) box(head, 0.04, 0.1, 0.04, 0xffffff, s * (0.08 + i * 0.1), -0.3, -0.65, 0.3); // 牙
-  }
-  const jaw = pivot(head, 0, -0.18, -0.15);
-  box(jaw, 0.4, 0.12, 0.5, WHITE, 0, -0.06, -0.3, 0.3);
-  // 尾（六節）+ 水晶刺 + 尾尖水晶刀
-  // 尾：七節，頭粗（同盤骨一樣闊）慢慢收幼，一節疊一節冇罅
-  const tailBase = pivot(body, 0, 0.12, 0.85);
-  const tail = [];
-  let tp = tailBase;
-  for (let i = 0; i < 7; i++) {
-    const p = pivot(tp, 0, 0, i === 0 ? 0 : 0.36);
-    const w = 0.78 - i * 0.09;
-    box(p, w, w * 0.88, 0.56, i % 2 ? ICE : WHITE, 0, 0, 0.18, 0.26);
-    box(p, w * 0.6, 0.1, 0.42, NAVY, 0, -w * 0.42, 0.18, 0.4); // 尾底鱗
-    shard(p, 0, w * 0.44 + 0.07, 0.18, 0.07, 0.16, crystal, 0.5);
-    tail.push(p);
-    tp = p;
-  }
-  shard(tp, 0, 0, 0.62, 0.2, 0.46, crystal, PI / 2);
-  // 四隻腳（飛嗰陣收埋）
-  const legs = [[-0.45, -0.5], [0.45, -0.5], [-0.42, 0.55], [0.42, 0.55]].map(([x, z]) => {
-    const hip = pivot(body, x, -0.35, z);
-    box(hip, 0.36, 0.55, 0.38, WHITE, 0, -0.22, 0, 0.35);
-    box(hip, 0.34, 0.12, 0.44, NAVY, 0, -0.5, -0.05, 0.3);
-    for (let c = -1; c <= 1; c++) shard(hip, c * 0.1, -0.55, -0.28, 0.035, 0.07, crystal, -PI / 2);
-    return hip;
-  });
-  // 一對大水晶翼：骨（白）+ 半透明冰藍膜 + 翼邊水晶
-  const wings = [-1, 1].map((s) => {
-    const w = pivot(body, s * 0.6, 0.55, -0.35);
-    bar(w, [0, 0, 0], [s * 1.2, 0.45, 0.2], 0.12, WHITE);
-    bar(w, [s * 1.2, 0.45, 0.2], [s * 2.6, 0.2, 0.55], 0.09, WHITE);
-    const tips = [[s * 2.6, 0.2, 0.55], [s * 2.2, -0.05, 1.15], [s * 1.5, -0.1, 1.45], [s * 0.7, -0.05, 1.2]];
-    for (const tip of tips.slice(1)) bar(w, [s * 1.2, 0.45, 0.2], tip, 0.05, ICE);
-    // 膜：用三角形砌
-    const pts = [[0, 0, 0], [s * 1.2, 0.45, 0.2], ...tips, [0.0, -0.05, 0.9]];
-    const verts = [];
-    for (let i = 1; i < pts.length - 1; i++) verts.push(...pts[0], ...pts[i], ...pts[i + 1]);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    geo.computeVertexNormals();
-    const mem = new THREE.Mesh(geo, membrane);
-    w.add(mem);
-    for (let i = 0; i < 4; i++) shard(w, s * (0.4 + i * 0.6), 0.35 + (i < 2 ? i * 0.15 : 0.3 - (i - 2) * 0.12) + 0.1, 0.1 + i * 0.12, 0.07, 0.2, crystal, 0, 0, s * -0.4);
-    return { w, s };
-  });
-
-  const FLY_Y = 1.7;
-  g.userData.animate = (t, moving) => {
-    const flying = g.userData.flying !== false;
-    if (flying) {
-      root.position.y = FLY_Y + Math.sin(t * 2.4) * 0.18;
-      body.rotation.x = -0.08 + Math.sin(t * 2.4) * 0.04;
-      wings.forEach(({ w, s }) => (w.rotation.z = s * Math.sin(t * 5.5) * 0.65));
-      legs.forEach((l, i) => (l.rotation.x = i < 2 ? 0.9 : 1.1));
-    } else {
-      root.position.y = 0.95 + Math.abs(Math.sin(t * 7)) * 0.05 * moving;
-      body.rotation.x = 0;
-      wings.forEach(({ w, s }) => (w.rotation.z = s * (0.9 + Math.sin(t * 1.5) * 0.08))); // 收埋翼
-      walkLegs(legs, t, moving, 7, 0.5);
-    }
-    necks.forEach((p, i) => (p.rotation.x = Math.sin(t * 1.6 - i * 0.5) * 0.08));
-    head.rotation.y = Math.sin(t * 0.8) * 0.2;
-    jaw.rotation.x = Math.max(0, Math.sin(t * 0.7)) ** 8 * 0.5; // 間中開口
-    tail.forEach((p, i) => (p.rotation.y = Math.sin(t * 2.4 - i * 0.6) * 0.16));
-    blue.emissiveIntensity = 1.1 + Math.sin(t * 3) * 0.3;
-  };
+  const s = 2.0;
+  g.scale.setScalar(s);
   g.userData.move = 'fly';
   g.userData.flying = true;
-  g.userData.height = FLY_Y + 1.75;
-  return g;
+  g.userData.height = FLY + 1.45;
+  return moves(g, {
+    dur: 3.4,
+    sig(t, k, p) {
+      const br = win(p, 0.32, 0.88);
+      P.neck.rotation.x += -0.35 * win(p, 0.05, 0.34) + 0.22 * br;
+      jaw.rotation.x += 0.45 * br;
+      breath.scale.setScalar(0.001 + br * (1 + 0.15 * Math.sin(t * 30)));
+      breath.rotation.z = br > 0 ? t * 6 : 0;
+      wings.forEach(({ w, s: ws }) => (w.rotation.z += ws * 0.5 * win(p, 0.05, 0.92)));
+    },
+  });
 }
 
 // ================= Dreadscale（Common） =================
-// 跟張圖：深紅色尖刺怪獸（似龍又似獅）、好大嘅尖刺頭冠、深色盔甲帶、霓虹綠色發光花紋、粉紅發光眼、米色肚
+// 深紅色尖刺怪獸（似龍又似獅）：好大嘅尖刺頭冠、深色盔甲帶 + 霓虹綠發光線、粉紅大眼（調皮眉）、米色肚同下巴、背脊同尾有尖刺
+// 簽名動作：頭冠「唰」一聲張開、抬頭大大聲咆哮、盔甲綠線閃
 export function buildDreadscaleModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const RED = 0xc2185b;
   const RED2 = 0xe91e63;
   const TAN = 0xd8c39a;
   const ARMOR = 0x22262e;
-  const neon = glowMat(0x76ff03, 1.1);
-  const eyeM = glowMat(0xff4fd8, 1.4);
-  const BODY_Y = 1.05;
-  // 四隻粗腳（深色盔甲帶 + 爪）
-  const legs = [[-0.5, -0.6], [0.5, -0.6], [-0.48, 0.65], [0.48, 0.65]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.1, z);
-    box(hip, 0.45, 0.55, 0.5, RED, 0, -0.2, 0, 0.3);
-    box(hip, 0.48, 0.14, 0.52, ARMOR, 0, -0.45, 0, 0.3);
-    glowBox(hip, 0.5, 0.04, 0.54, neon, 0, -0.38, 0, 0.3);
-    box(hip, 0.4, 0.35, 0.44, TAN, 0, -0.68, 0, 0.3);
-    for (let c = -1; c <= 1; c++) cone(hip, 0.06, 0.18, ARMOR, c * 0.13, -0.88, -0.25, -PI / 2.4);
-    return hip;
+  const NEON = 0x76ff03;
+  let P = null;
+  let crest = null;
+  let jaw = null;
+  const g = quad({
+    fur: RED, legH: 0.46, legW: 0.27, legPos: [0.3, -0.4, 0.42], legColor: RED,
+    legOpts: { foot: TAN, toes: ARMOR, thigh: RED, socks: [[0.2, 0.3, ARMOR]] },
+    body: { w: 0.92, h: 0.74, d: 1.3, y: 0.8 }, belly: TAN,
+    neck: [1.02, -0.66], headAt: [0.06, -0.2], walkSpeed: 8, amp: 0.5, height: 1.5, blink: 1.9, look: 0.3,
+    more(p) {
+      P = p;
+      const B = p.B;
+      for (const z of [-0.36, 0.06, 0.44]) {
+        box(p.root, B.w + 0.05, 0.36, 0.17, ARMOR, 0, B.y + 0.2, B.z + z, 0.45); // 盔甲帶
+        box(p.root, B.w + 0.07, 0.04, 0.18, NEON, 0, B.y + 0.02, B.z + z, 0.4, GLOW(NEON)); // 霓虹綠線
+      }
+      for (const l of p.legs) box(l.knee, 0.29, 0.035, 0.29, NEON, 0, -0.12, 0, 0.4, GLOW(NEON));
+      for (let i = 0; i < 5; i++) spikeAt(p.root, 0.08, 0.32 - i * 0.025, i % 2 ? RED2 : RED, 0, B.y + B.h / 2 + 0.1, B.z - 0.45 + i * 0.25, -0.55); // 背脊尖刺
+      box(p.neck, 0.64, 0.58, 0.5, RED, 0, -0.08, 0.1, 0.45);
+      const H = headBox(p.head, 0.86, 0.72, 0.68, RED);
+      const fz = H.fz(0, -0.14);
+      box(p.head, 0.52, 0.26, 0.32, RED2, 0, -0.12, fz - 0.1, 0.45); // 嘴
+      for (const s of [-1, 1]) ball(p.head, 0.035, 0.025, 0.02, 0x4a0d2a, s * 0.09, -0.06, fz - 0.26); // 鼻孔
+      jaw = nm(pivot(p.head, 0, -0.26, fz - 0.02), 'jaw');
+      box(jaw, 0.46, 0.12, 0.3, TAN, 0, -0.03, -0.12, 0.45);
+      for (const s of [-1, 1]) cone3(p.head, 0.03, 0.08, 0xffffff, s * 0.13, -0.27, fz - 0.21).rotation.x = PI; // 細牙
+      mouth(p.head, 0, -0.22, fz - 0.26, 0.035, 0x4a0d2a);
+      p.eyes = eyes2(p.head, H, 0.2, 0.08, 0.1, { iris: 0xff4fd8 });
+      for (const s of [-1, 1]) box(p.head, 0.2, 0.05, 0.05, ARMOR, s * 0.2, 0.22, H.fz(s * 0.2, 0.22) - 0.02, 0.4).rotation.z = s * -0.3; // 調皮眉
+      blush2(p.head, H, 0.32, -0.08, 0.065);
+      box(p.head, 0.4, 0.04, 0.04, NEON, 0, 0.3, H.fz(0, 0.3) - 0.01, 0.4, GLOW(NEON)); // 額頭綠線
+      // 頭冠：一束向後嘅紅色大尖刺
+      crest = nm(pivot(p.head, 0, 0.3, H.z + 0.12), 'crest');
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 6 - 0.5) * 1.5;
+        spikeAt(crest, 0.09, 0.62 - Math.abs(a) * 0.22, i % 2 ? RED2 : RED, Math.sin(a) * 0.3, 0.12, 0.05, -1.0, -a * 0.75);
+      }
+      longTail(p, B.y + 0.05, B.z + B.d / 2 - 0.06, 4, 0.22, 0.17, 0.1, (i) => (i % 2 ? RED2 : RED), -0.12, 0.3);
+      p.tail.forEach((tp, i) => spikeAt(tp, 0.05, 0.16, ARMOR, 0, 0.13 - i * 0.015, 0.03, -0.5));
+      p.anim = (t) => {
+        jaw.rotation.x = 0.06 + Math.max(0, Math.sin(t * 1.1)) ** 6 * 0.3; // 間中咆哮
+        crest.rotation.x = Math.sin(t * 2) * 0.05;
+      };
+    },
   });
-  // 身
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 1.2, 0.85, 1.75, RED, 0, 0.1, 0, 0.32);
-  box(body, 1.0, 0.4, 1.55, TAN, 0, -0.3, 0, 0.35); // 米色肚
-  for (const z of [-0.45, 0.15, 0.7]) {
-    box(body, 1.24, 0.5, 0.18, ARMOR, 0, 0.25, z, 0.25); // 盔甲帶
-    glowBox(body, 1.26, 0.05, 0.2, neon, 0, 0.0, z, 0.25);
-  }
-  for (const s of [-1, 1]) {
-    // 膊頭盔甲 + 綠色閃電紋
-    box(body, 0.2, 0.5, 0.6, ARMOR, s * 0.62, 0.2, -0.55, 0.3);
-    glowBox(body, 0.04, 0.32, 0.06, neon, s * 0.73, 0.25, -0.65, 0.2).rotation.x = 0.5;
-    glowBox(body, 0.04, 0.06, 0.28, neon, s * 0.73, 0.38, -0.45, 0.2);
-  }
-  // 背脊大尖刺（紅色）
-  for (let i = 0; i < 6; i++) cone(body, 0.13, 0.55 - i * 0.04, i % 2 ? RED2 : RED, 0, 0.75, -0.6 + i * 0.28, -0.55);
-  // 頭：大、尖刺頭冠
-  const head = pivot(root, 0, BODY_Y + 0.45, -1.05);
-  box(head, 0.8, 0.65, 0.75, RED, 0, 0, 0, 0.3);
-  box(head, 0.6, 0.3, 0.45, RED2, 0, -0.08, -0.5, 0.3); // 嘴
-  box(head, 0.56, 0.08, 0.4, ARMOR, 0, -0.22, -0.5, 0.3);
-  for (const s of [-1, 1]) {
-    glowBox(head, 0.2, 0.1, 0.05, eyeM, s * 0.22, 0.12, -0.39, 0.3).rotation.z = s * -0.35;
-    box(head, 0.26, 0.07, 0.07, ARMOR, s * 0.22, 0.24, -0.39, 0.3).rotation.z = s * -0.4; // 嬲嬲眉
-    for (let i = 0; i < 2; i++) cone(head, 0.035, 0.12, 0xffffff, s * (0.08 + i * 0.12), -0.31, -0.68, PI);
-  }
-  // 頭冠：一束向後嘅紅色大尖刺
-  const crest = pivot(head, 0, 0.3, 0.1);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 6 - 0.5) * 1.4;
-    cone(crest, 0.12, 0.75 - Math.abs(a) * 0.25, i % 2 ? RED2 : RED, Math.sin(a) * 0.3, 0.15, 0.1, -1.05, -a * 0.7);
-  }
-  glowBox(head, 0.5, 0.05, 0.05, neon, 0, 0.33, -0.38, 0.2); // 額頭綠線
-  const jaw = pivot(head, 0, -0.28, -0.1);
-  box(jaw, 0.52, 0.14, 0.5, TAN, 0, -0.04, -0.35, 0.3);
-  // 尾 + 尖刺
-  const tail = pivot(root, 0, BODY_Y + 0.15, 0.9);
-  for (let i = 0; i < 4; i++) {
-    box(tail, 0.36 - i * 0.07, 0.32 - i * 0.06, 0.36, i % 2 ? RED2 : RED, 0, -i * 0.05, 0.18 + i * 0.32, 0.3);
-    cone(tail, 0.07, 0.25, ARMOR, 0, 0.18 - i * 0.05, 0.18 + i * 0.32, -0.6);
-  }
-
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 8, 0.55);
-    root.position.y = Math.abs(Math.sin(t * 8)) * 0.06 * moving;
-    head.rotation.y = Math.sin(t * 0.9) * 0.22 * (1 - moving);
-    jaw.rotation.x = 0.1 + Math.max(0, Math.sin(t * 1.1)) ** 6 * 0.45; // 間中咆哮
-    crest.rotation.x = Math.sin(t * 2) * 0.05;
-    tail.rotation.y = Math.sin(t * 2.6) * 0.35;
-    neon.emissiveIntensity = 0.9 + Math.sin(t * 4) * 0.35;
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 2.4;
-  return g;
+  g.scale.setScalar(1.6);
+  return moves(g, {
+    dur: 3.0,
+    sig(t, k, p) {
+      const roar = win(p, 0.25, 0.9);
+      crest.rotation.x += -0.45 * k;
+      crest.scale.setScalar(1 + 0.25 * k);
+      P.neck.rotation.x += -0.4 * roar + 0.15 * win(p, 0, 0.25);
+      jaw.rotation.x += 0.5 * roar;
+      P.root.rotation.z = 0.04 * Math.sin(t * 40) * roar;
+    },
+  });
 }
 
 // ================= Uncoiled Armadillo（Epic） =================
-// 小朋友：舊款好醜 → 跟張圖重新設計：長長、矮矮、好似坦克嘅犰狳（似甲龍）：
-// 一圈圈深灰色厚盔甲（淺灰邊）、背脊同兩邊一行行橙色發光尖刺、米色粗腳（有深色箍、灰色大爪）、
-// 長長嘅三角形盔甲頭（中間一條骨脊）、背中間一座粗身燈塔（橙色發光窗條、燈房、尖頂）、長尾一節節收細
+// 長長矮矮、好似坦克嘅犰狳：米色身 + 一圈圈深灰厚盔甲（淺灰邊）、背脊同兩邊一行行橙色發光尖刺、
+// 長嘴（一節節甲片）、橙色大眼、背中間一座燈塔（橙色發光窗條、燈房、尖頂）、長尾一節節收細
+// 簽名動作：捲埋做一個波（頭、腳、尾縮埋），喺原地轆一個圈，再「Uncoil」打開
 export function buildArmadilloModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const TAN = 0xd8c09a;
   const TAN2 = 0xbfa47a;
   const ARMOR = 0x2b2f38;
   const ARMOR2 = 0x3b414c;
   const TRIM = 0x8a919c;
-  const CLAW = 0x7d8590;
-  const spikeM = glowMat(0xff6d00, 0.8, { flatShading: true });
-  const windowM = glowMat(0xff8f00, 1.1);
-  const BODY_Y = 1.05;
-  const L = 2.9; // 身長
-
-  // ---- 腳：粗、矮、米色 + 深色箍 + 灰色大爪 ----
-  const legs = [[-0.72, -0.95], [0.72, -0.95], [-0.72, 0.95], [0.72, 0.95]].map(([x, z]) => {
-    const hip = pivot(root, x, BODY_Y - 0.2, z);
-    box(hip, 0.5, 0.55, 0.55, TAN, 0, -0.2, 0, 0.3);
-    box(hip, 0.54, 0.14, 0.58, ARMOR, 0, -0.38, 0, 0.3); // 腳箍
-    box(hip, 0.46, 0.3, 0.52, TAN2, 0, -0.58, -0.02, 0.3);
-    box(hip, 0.58, 0.14, 0.66, ARMOR, 0, -0.76, -0.05, 0.3); // 腳底
-    for (let c = -1; c <= 1; c++) {
-      const cl = box(hip, 0.13, 0.12, 0.24, CLAW, c * 0.19, -0.78, -0.4, 0.3);
-      cl.rotation.x = 0.35;
-    }
-    return hip;
+  const ORANGE = 0xff6d00;
+  const WIN = 0xff8f00;
+  let P = null;
+  let CY = 0.7;
+  const g = quad({
+    fur: TAN, legH: 0.36, legW: 0.24, legPos: [0.36, -0.55, 0.55], legColor: TAN,
+    legOpts: { foot: ARMOR, toes: TRIM, thigh: TAN2, socks: [[0.14, 0.2, ARMOR]] },
+    body: { w: 0.98, h: 0.62, d: 1.62, y: 0.64, color: TAN }, belly: TAN2,
+    neck: [0.74, -0.86], headAt: [0.06, -0.2], walkSpeed: 9, amp: 0.42, height: 1.95, blink: 0.4, look: 0.25, bob: 0.03,
+    more(p) {
+      P = p;
+      const B = p.B;
+      CY = B.y + 0.1;
+      // 一圈圈拱形盔甲（中間高），每圈頂同兩邊有橙刺
+      const N = 6;
+      for (let i = 0; i < N; i++) {
+        const k = i / (N - 1);
+        const z = B.z - B.d / 2 + 0.16 + k * (B.d - 0.32);
+        const lift = Math.sin(k * PI) * 0.1;
+        box(p.root, B.w + 0.14, 0.52 + lift, 0.28, i % 2 ? ARMOR2 : ARMOR, 0, B.y + 0.12 + lift / 2, z, 0.5);
+        box(p.root, B.w + 0.16, 0.05, 0.12, TRIM, 0, B.y + 0.38 + lift, z, 0.4);
+        if (i % 2 === 0) for (const s of [-1, 1]) spikeAt(p.root, 0.07, 0.22, ORANGE, s * (B.w / 2 + 0.1), B.y + 0.16, z, 0, -s * 1.1, GLOW(ORANGE, 0.8));
+        if (i !== 1 && i !== 3) spikeAt(p.root, 0.07, 0.22 + lift, ORANGE, 0, B.y + 0.48 + lift, z, -0.2, 0, GLOW(ORANGE, 0.8));
+      }
+      // 頭：圓頭 + 長長甲片嘴、橙色大眼、細圓耳
+      box(p.neck, 0.62, 0.48, 0.4, TAN2, 0, 0, 0.08, 0.45);
+      const H = headBox(p.head, 0.8, 0.68, 0.64, TAN);
+      box(p.head, 0.66, 0.12, 0.46, ARMOR, 0, 0.33, H.z + 0.04, 0.45); // 頭頂甲
+      const fz = H.fz(0, -0.12);
+      for (let i = 0; i < 3; i++) {
+        const w = 0.34 - i * 0.07;
+        box(p.head, w, 0.24 - i * 0.03, 0.17, i % 2 ? TAN2 : 0xe6d3b0, 0, -0.12 - i * 0.012, fz - 0.06 - i * 0.14, 0.45);
+        box(p.head, w * 0.8, 0.05, 0.15, i % 2 ? ARMOR2 : ARMOR, 0, -0.01 - i * 0.03, fz - 0.06 - i * 0.14, 0.4);
+      }
+      ball(p.head, 0.06, 0.045, 0.04, 0x3e2723, 0, -0.1, fz - 0.42); // 鼻
+      mouth(p.head, 0, -0.24, fz - 0.14, 0.03);
+      p.eyes = eyes2(p.head, H, 0.22, 0.08, 0.105, { iris: WIN });
+      blush2(p.head, H, 0.32, -0.1, 0.065);
+      for (const s of [-1, 1]) p.ears.push(earRound(p.head, s * 0.33, 0.3, H.z + 0.14, 0.11, TAN2, 0xf0c8b0, 'ear' + SIDE[(s + 1) / 2]));
+      // 背中間嘅燈塔
+      const tower = nm(pivot(p.root, 0, B.y + 0.44, B.z - 0.42), 'tower'); // 擺前少少：騎嘅時候馬鞍喺燈塔後面
+      tower.userData.noSaddle = true;
+      box(tower, 0.5, 0.14, 0.5, TAN2, 0, 0.07, 0, 0.35);
+      box(tower, 0.4, 0.55, 0.4, ARMOR, 0, 0.4, 0, 0.3);
+      for (const s of [-1, 1]) {
+        box(tower, 0.03, 0.42, 0.08, WIN, s * 0.205, 0.4, 0, 0.3, GLOW(WIN, 1.1));
+        box(tower, 0.08, 0.42, 0.03, WIN, 0, 0.4, s * 0.205, 0.3, GLOW(WIN, 1.1));
+      }
+      box(tower, 0.48, 0.06, 0.48, TRIM, 0, 0.7, 0, 0.4);
+      box(tower, 0.28, 0.22, 0.28, 0xffb74d, 0, 0.84, 0, 0.35, GLOW(0xffb74d, 1.2)); // 燈房
+      box(tower, 0.36, 0.06, 0.36, ARMOR, 0, 0.97, 0, 0.4);
+      spikeAt(tower, 0.19, 0.24, ARMOR2, 0, 1.12, 0);
+      spikeAt(tower, 0.03, 0.1, ORANGE, 0, 1.28, 0, 0, 0, GLOW(ORANGE, 0.9));
+      // 尾：一節節盔甲收細 + 橙刺
+      longTail(p, B.y - 0.02, B.z + B.d / 2 - 0.05, 4, 0.2, 0.16, 0.08, (i) => (i % 2 ? ARMOR2 : ARMOR), 0.05, 0.25);
+      p.tail.forEach((tp, i) => spikeAt(tp, 0.035, 0.11, ORANGE, 0, 0.12 - i * 0.02, 0.02, -0.3, 0, GLOW(ORANGE, 0.8)));
+    },
   });
-
-  // ---- 身：米色底 + 9 圈拱形盔甲（中間高、兩頭低），每圈頂同兩邊有橙刺 ----
-  const body = pivot(root, 0, BODY_Y, 0);
-  box(body, 1.55, 0.55, L, TAN, 0, -0.2, 0, 0.3); // 肚
-  const bands = [];
-  const N = 9;
-  for (let i = 0; i < N; i++) {
-    const k = i / (N - 1);
-    const z = -L / 2 + 0.15 + k * (L - 0.3);
-    const h = 0.75 + Math.sin(k * PI) * 0.35; // 中間高
-    const band = pivot(body, 0, 0, z);
-    const col = i % 2 ? ARMOR2 : ARMOR;
-    const d = (L - 0.3) / (N - 1) + 0.04;
-    box(band, 1.2, 0.3, d, col, 0, 0.18 + h * 0.55, 0, 0.3); // 頂
-    for (const s of [-1, 1]) {
-      box(band, 0.32, h * 0.9, d, col, s * 0.72, 0.05 + h * 0.2, 0, 0.3).rotation.z = s * 0.3; // 兩邊斜
-      box(band, 0.08, h * 0.8, d + 0.02, TRIM, s * 0.88, 0.0 + h * 0.15, 0, 0.3).rotation.z = s * 0.3; // 淺灰邊
-      cone(band, 0.14, 0.46, spikeM, s * 0.98, 0.25 + h * 0.2, 0, 0, -s * 1.2); // 兩邊尖刺
-    }
-    box(band, 1.22, 0.05, d * 0.5, TRIM, 0, 0.34 + h * 0.55, 0, 0.3); // 頂中間淺線
-    if (i !== 4) cone(band, 0.2, 0.6 + Math.sin(k * PI) * 0.2, spikeM, 0, 0.58 + h * 0.55, 0, -0.25, 0); // 背脊尖刺（燈塔位唔使）
-    for (const s of [-1, 1]) cone(band, 0.13, 0.38, spikeM, s * 0.42, 0.5 + h * 0.52, 0, -0.2, -s * 0.5);
-    bands.push(band);
-  }
-
-  // ---- 頭：長長三角形盔甲頭（米色一節節收窄，每節頂有深色甲片，中間一條骨脊），橙色發光細眼 ----
-  const head = pivot(root, 0, BODY_Y + 0.05, -L / 2 - 0.2);
-  box(head, 1.0, 0.65, 0.6, TAN2, 0, 0, -0.05, 0.3); // 頸
-  box(head, 1.05, 0.16, 0.62, ARMOR, 0, 0.36, -0.05, 0.3);
-  const snout = pivot(head, 0, 0, -0.35);
-  for (let i = 0; i < 4; i++) {
-    const w = 0.9 - i * 0.17;
-    const hh = 0.55 - i * 0.08;
-    const z = -0.2 - i * 0.32;
-    box(snout, w, hh, 0.38, i % 2 ? TAN : 0xe6d3b0, 0, -0.04 - i * 0.03, z, 0.3);
-    box(snout, w * 0.8, 0.1, 0.34, i % 2 ? ARMOR2 : ARMOR, 0, hh / 2 - 0.02 - i * 0.03, z, 0.3); // 甲片
-    box(snout, 0.12, 0.12, 0.36, TRIM, 0, hh / 2 + 0.06 - i * 0.03, z, 0.3); // 骨脊
-  }
-  for (const s of [-1, 1]) glowBox(head, 0.06, 0.1, 0.18, windowM, s * 0.48, 0.12, -0.32, 0.3); // 眼（兩邊）
-  box(snout, 0.24, 0.14, 0.1, 0x3e2723, 0, -0.14, -1.25, 0.3); // 鼻
-  // 身兩邊嘅米色大甲（似張圖）
-  for (const s of [-1, 1]) {
-    box(body, 0.16, 0.42, L - 0.3, TAN2, s * 0.8, -0.18, 0, 0.3);
-    box(body, 0.18, 0.08, L - 0.3, TRIM, s * 0.82, 0.05, 0, 0.3);
-  }
-
-  // ---- 背中間嘅燈塔：粗身、深色、橙色窗條、燈房、尖頂 ----
-  const tower = pivot(body, 0, 0.9, 0.05);
-  box(tower, 0.95, 0.3, 0.95, TAN2, 0, 0.12, 0, 0.25); // 米色底座
-  box(tower, 0.8, 1.1, 0.8, ARMOR, 0, 0.8, 0, 0.2);
-  for (const s of [-1, 1]) {
-    glowBox(tower, 0.05, 0.85, 0.16, windowM, s * 0.41, 0.82, 0, 0.2); // 兩邊長窗條
-    glowBox(tower, 0.16, 0.85, 0.05, windowM, 0, 0.82, s * 0.41, 0.2); // 前後窗條
-  }
-  box(tower, 0.95, 0.12, 0.95, TRIM, 0, 1.4, 0, 0.3);
-  const lamp = glowBox(tower, 0.55, 0.42, 0.55, glowMat(0xffb74d, 1.1), 0, 1.68, 0, 0.3); // 燈房
-  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) box(tower, 0.08, 0.45, 0.08, ARMOR, x, 1.68, z, 0.3); // 燈房框
-  box(tower, 0.72, 0.12, 0.72, ARMOR, 0, 1.94, 0, 0.3);
-  cone(tower, 0.36, 0.45, ARMOR2, 0, 2.22, 0, 0, 0, 4);
-  cone(tower, 0.06, 0.2, spikeM, 0, 2.52, 0, 0, 0, 4);
-
-  // ---- 尾：一節節盔甲收細 + 橙刺 ----
-  const tail = pivot(root, 0, BODY_Y - 0.05, L / 2);
-  const tsegs = [];
-  let tp = tail;
-  for (let i = 0; i < 5; i++) {
-    const seg = pivot(tp, 0, 0, i === 0 ? 0 : 0.34);
-    seg.rotation.x = 0.06;
-    const w = 0.55 - i * 0.09;
-    box(seg, w, w * 0.8, 0.36, i % 2 ? ARMOR2 : ARMOR, 0, 0, 0.17, 0.3);
-    cone(seg, 0.06, 0.2, spikeM, 0, w * 0.45, 0.17, -0.3, 0);
-    tsegs.push(seg);
-    tp = seg;
-  }
-
-  g.userData.animate = (t, moving) => {
-    walkLegs(legs, t, moving, 9, 0.45);
-    root.position.y = Math.abs(Math.sin(t * 9)) * 0.04 * moving;
-    head.rotation.y = Math.sin(t * 1.1) * 0.2;
-    snout.rotation.x = Math.sin(t * 2.3) * 0.05; // 嗅嗅
-    bands.forEach((b, i) => (b.position.y = Math.sin(t * 6 - i * 0.6) * 0.012 * moving));
-    tsegs.forEach((sg, i) => (sg.rotation.y = Math.sin(t * 2.5 - i * 0.5) * 0.12));
-    windowM.emissiveIntensity = 1.0 + Math.sin(t * 9) * 0.12;
-    lamp.material.emissiveIntensity = 1.0 + Math.sin(t * 3) * 0.25;
-  };
-  g.userData.move = 'walk';
-  g.userData.height = 3.6;
-  return g;
+  g.scale.setScalar(1.75);
+  return moves(g, {
+    dur: 3.4,
+    fidgets: ['look', 'wiggle', 'sit', 'look', 'stretch', 'hop'],
+    sig(t, k, p) {
+      // 捲埋：腳、頭、尾縮入盔甲；之後成隻喺原地轆一個圈（繞住身中間轉）
+      const curl = ramp(p, 0, 0.18) * (1 - ramp(p, 0.82, 1));
+      const th = -TAU * ramp(p, 0.22, 0.78);
+      const r = P.root;
+      r.rotation.x = th;
+      r.position.y += CY * (1 - Math.cos(th)) + 0.12 * curl;
+      r.position.z = -CY * Math.sin(th);
+      P.legs.forEach((l) => l.hip.scale.setScalar(1 - 0.75 * curl));
+      P.neck.scale.setScalar(1 - 0.6 * curl);
+      P.neck.position.z = -0.86 + 0.3 * curl;
+      P.tail[0].rotation.x += 1.6 * curl;
+    },
+  });
 }
 
 // ================= Citadel Snail（Epic） =================
-// 跟張圖：蝸牛殼上面有座城堡（深色石塔、粉紅尖頂、發光窗）、殼兩邊有隻發光紫色大眼、青苔、
-// 眼柄、粉紅色黏液滴落嚟；行過留低粉紅痕
+// 蝸牛殼上面有座城堡（深色石牆、5 座塔、粉紅尖頂、發光窗）、殼兩邊有隻發光紫色圓窗、青苔；
+// 大頭、兩條長眼柄（頂住水汪汪紫色大眼）+ 兩條短觸鬚、面紅笑口；粉紅黏液滴落嚟，行過留低粉紅痕
+// 簽名動作：縮入殼（頭同眼柄收埋），殼震兩震，再「啵」一聲彈返出嚟、眼柄彈彈下
 export function buildCitadelSnailModel() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const SKIN = 0xdcbf8e;
   const SKIN2 = 0xc9a874;
   const SHELL = 0x8a7653;
@@ -491,83 +401,111 @@ export function buildCitadelSnailModel() {
   const STONE = 0x3a3a46;
   const STONE2 = 0x4b4b58;
   const MOSS = 0x7cb342;
-  const pink = glowMat(0xff4fb1, 0.6, { roughness: 0.15, metalness: 0.1 });
-  const pinkRoof = material(0xff3fa4, { emissive: 0xc2185b, emissiveIntensity: 0.35, flatShading: true });
-  const eyeM = glowMat(0xb388ff, 1.4);
-  const windowM = glowMat(0xff80d8, 1.3);
-  // 身（長長嘅腳）+ 底下粉紅黏液
-  const foot = pivot(root, 0, 0, 0);
-  box(foot, 1.0, 0.5, 2.4, SKIN, 0, 0.3, 0.15, 0.4);
-  box(foot, 0.9, 0.14, 2.3, SKIN2, 0, 0.6, 0.2, 0.4);
-  glowBox(foot, 1.12, 0.08, 2.5, pink, 0, 0.05, 0.15, 0.4); // 底下黏液
-  // 頭 + 眼柄（兩長兩短）
-  const head = pivot(root, 0, 0.75, -1.05);
-  box(head, 0.8, 0.7, 0.6, SKIN, 0, 0, 0, 0.4);
-  box(head, 0.4, 0.08, 0.06, 0x6d4c41, 0, -0.12, -0.31, 0.3); // 笑口
-  const stalks = [[-0.2, 0.75, 0.13], [0.2, 0.75, 0.13], [-0.32, 0.35, 0.08], [0.32, 0.35, 0.08]].map(([x, len, r], i) => {
-    const p = pivot(head, x, 0.3, -0.05);
-    box(p, 0.09, len, 0.09, SKIN2, 0, len / 2, 0, 0.4);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), i < 2 ? eyeM : material(SKIN2));
-    eye.position.y = len + 0.02;
-    p.add(eye);
-    if (i < 2) box(p, 0.05, 0.06, 0.03, 0x1a1a1a, 0, len + 0.02, -r + 0.01, 0.3);
-    p.rotation.z = x * 0.8;
+  const PINK = 0xff4fb1;
+  const VIOLET = 0xb388ff;
+  const WIN = 0xff80d8;
+  const pinkRoof = { emissive: 0xc2185b, emissiveIntensity: 0.35, flatShading: true };
+  const g = new THREE.Group();
+  const root = nm(pivot(g), 'body');
+  // 身（軟軟長腳）+ 底下粉紅黏液
+  const foot = nm(pivot(root, 0, 0, 0), 'foot');
+  box(foot, 0.86, 0.44, 2.1, SKIN, 0, 0.26, 0.15, 0.48);
+  box(foot, 0.78, 0.12, 1.95, SKIN2, 0, 0.5, 0.25, 0.48);
+  box(foot, 0.96, 0.06, 2.2, PINK, 0, 0.04, 0.15, 0.48, GLOW(PINK, 0.6));
+  // 頭（可以縮入殼）
+  const neck = nm(pivot(root, 0, 0.5, -0.95), 'neck');
+  const head = nm(pivot(neck, 0, 0.28, -0.16), 'head');
+  box(neck, 0.62, 0.5, 0.62, SKIN, 0, 0.02, 0.06, 0.48); // 頸（駁住身）
+  const H = headBox(head, 0.92, 0.78, 0.7, SKIN);
+  const fz = H.fz(0, -0.1);
+  const eyes = [];
+  mouth(head, 0, -0.16, fz - 0.01, 0.045, 0x6d4c41);
+  for (const s of [-1, 1]) ball(head, 0.08, 0.05, 0.02, 0xff9eaa, s * 0.27, -0.06, H.fz(s * 0.27, -0.06) - 0.005).rotation.y = -s * 0.5; // 面紅
+  // 眼柄：兩條長（頂住大眼）+ 兩條短
+  const stalks = [[-0.2, 0.62, true], [0.2, 0.62, true], [-0.36, 0.28, false], [0.36, 0.28, false]].map(([x, len, big], i) => {
+    const p = nm(pivot(head, x, 0.32, H.z - 0.04), 'stalk' + i);
+    p.rotation.z = -x * 0.7;
+    cyl(p, 0.045, 0.06, len, SKIN2, 0, len / 2, 0, 10);
+    if (big) {
+      const ep = nm(pivot(p, 0, len + 0.06, 0), 'eye' + SIDE[i]);
+      ball(ep, 0.17, 0.18, 0.15, 0xffffff, 0, 0, 0);
+      ball(ep, 0.125, 0.135, 0.06, VIOLET, 0, -0.012, -0.115, GLOW(VIOLET, 0.6));
+      ball(ep, 0.072, 0.082, 0.035, 0x12001f, 0, -0.018, -0.16);
+      ball(ep, 0.04, 0.04, 0.02, 0xffffff, -0.04, 0.045, -0.185, GLOW(0xffffff, 0.4));
+      eyes.push(ep);
+    } else ball(p, 0.06, 0.06, 0.06, SKIN2, 0, len + 0.03, 0);
     return p;
   });
-  // 殼：大大個圓殼（一層層），有深色螺紋同青苔
-  const shell = pivot(root, 0, 1.45, 0.35);
-  box(shell, 1.25, 1.55, 1.7, SHELL, 0, 0, 0, 0.45);
-  box(shell, 1.32, 1.1, 1.25, SHELL2, 0, -0.05, 0.05, 0.45);
-  box(shell, 1.38, 0.65, 0.75, SHELL, 0, -0.08, 0.1, 0.45);
+  // 殼：一層層圓殼（螺紋）+ 兩邊發光紫色圓窗 + 青苔
+  const shell = nm(pivot(root, 0, 1.18, 0.32), 'shell');
+  ball(shell, 0.62, 0.72, 0.82, SHELL, 0, 0, 0);
+  ball(shell, 0.66, 0.54, 0.62, SHELL2, 0, -0.04, 0.05);
+  ball(shell, 0.69, 0.33, 0.38, SHELL, 0, -0.06, 0.1);
   for (const s of [-1, 1]) {
-    // 殼兩邊嘅發光紫色大眼（金邊）
-    box(shell, 0.08, 0.62, 0.62, 0x2a2440, s * 0.7, -0.05, 0.1, 0.4);
-    glowBox(shell, 0.06, 0.44, 0.44, eyeM, s * 0.73, -0.05, 0.1, 0.4);
-    box(shell, 0.06, 0.2, 0.2, 0x12001f, s * 0.76, -0.05, 0.1, 0.4);
-    box(shell, 0.04, 0.07, 0.07, 0xffffff, s * 0.78, 0.04, 0.03, 0.4);
+    ball(shell, 0.04, 0.24, 0.24, 0x2a2440, s * 0.68, -0.05, 0.1);
+    ball(shell, 0.04, 0.17, 0.17, VIOLET, s * 0.7, -0.05, 0.1, GLOW(VIOLET, 1.3));
+    ball(shell, 0.03, 0.06, 0.06, 0xffffff, s * 0.72, 0.03, 0.04, GLOW(0xffffff, 0.6));
   }
   const rand = ((sd) => () => ((sd = (sd * 16807) % 2147483647) / 2147483647))(33);
-  for (let i = 0; i < 9; i++) box(shell, 0.3 + rand() * 0.2, 0.12, 0.3 + rand() * 0.2, i % 2 ? MOSS : 0x558b2f, (rand() - 0.5) * 1.1, 0.72 + rand() * 0.05, (rand() - 0.5) * 1.4, 0.3); // 青苔
-  // 城堡（喺殼頂，唔好太高）：城牆 + 4 座塔（粉紅尖頂、發光窗）
-  const castle = pivot(shell, 0, 0.8, 0);
-  box(castle, 1.0, 0.35, 1.1, STONE, 0, 0.17, 0, 0.15);
-  for (let i = -2; i <= 2; i++) for (const zz of [-0.55, 0.55]) box(castle, 0.12, 0.14, 0.12, STONE2, i * 0.22, 0.42, zz, 0.15); // 城垛
-  const towers = [[0, 0, 0.95, 0.38], [-0.38, -0.38, 0.6, 0.26], [0.38, -0.38, 0.7, 0.26], [0.36, 0.42, 0.55, 0.24], [-0.36, 0.42, 0.5, 0.22]];
-  for (const [x, z, h, w] of towers) {
-    box(castle, w, h, w, STONE2, x, 0.35 + h / 2, z, 0.15);
-    glowBox(castle, 0.07, 0.14, 0.03, windowM, x, 0.35 + h * 0.65, z - w / 2 - 0.005, 0.2);
-    cone(castle, w * 0.75, w * 1.5, pinkRoof, x, 0.35 + h + w * 0.75, z, 0, 0, 6);
-    cone(castle, 0.025, 0.2, 0xffc107, x, 0.35 + h + w * 1.6, z, 0, 0, 4);
+  for (let i = 0; i < 6; i++) ball(shell, 0.16 + rand() * 0.08, 0.06, 0.16 + rand() * 0.08, i % 2 ? MOSS : 0x558b2f, (rand() - 0.5) * 0.7, 0.62 + rand() * 0.04, (rand() - 0.5) * 0.9);
+  // 城堡（殼頂）：城牆 + 5 座塔（粉紅尖頂、發光窗、金頂針）
+  const castle = nm(pivot(shell, 0, 0.62, 0), 'castle');
+  box(castle, 0.86, 0.3, 0.96, STONE, 0, 0.15, 0, 0.2);
+  for (let i = -2; i <= 2; i++) for (const zz of [-0.47, 0.47]) box(castle, 0.1, 0.12, 0.1, STONE2, i * 0.19, 0.36, zz, 0.2); // 城垛
+  for (const [x, z, h, w] of [[0, 0, 0.82, 0.34], [-0.33, -0.33, 0.52, 0.23], [0.33, -0.33, 0.6, 0.23], [0.31, 0.36, 0.48, 0.21], [-0.31, 0.36, 0.44, 0.2]]) {
+    box(castle, w, h, w, STONE2, x, 0.3 + h / 2, z, 0.2);
+    box(castle, 0.06, 0.12, 0.03, WIN, x, 0.3 + h * 0.65, z - w / 2 - 0.005, 0.3, GLOW(WIN, 1.3));
+    spikeAt(castle, w * 0.75, w * 1.5, 0xff3fa4, x, 0.3 + h + w * 0.75, z, 0, 0, pinkRoof);
+    spikeAt(castle, 0.022, 0.16, 0xffc107, x, 0.3 + h + w * 1.55, z);
   }
-  // 粉紅黏液滴（喺身邊慢慢滴落）
+  // 粉紅黏液滴 + 行過留低嘅粉紅痕
   const drips = [];
-  for (let i = 0; i < 6; i++) {
-    const d = glowBox(foot, 0.1, 0.18, 0.1, pink, (i % 2 ? 1 : -1) * 0.52, 0.2, -0.8 + i * 0.35, 0.45);
+  for (let i = 0; i < 4; i++) {
+    const d = nm(pivot(foot, (i % 2 ? 1 : -1) * 0.45, 0.2, -0.6 + i * 0.4), 'drip' + i);
+    ball(d, 0.06, 0.09, 0.06, PINK, 0, 0, 0, GLOW(PINK, 0.6));
     drips.push({ d, ph: i * 0.37 });
   }
-  // 行過留低嘅粉紅痕
-  const trail = glowBox(root, 0.7, 0.03, 1.4, pink, 0, 0.02, 2.05, 0.4);
-
+  const trail = box(root, 0.62, 0.03, 1.2, PINK, 0, 0.02, 1.8, 0.4, GLOW(PINK, 0.6));
   g.userData.animate = (t, moving) => {
     const wob = Math.sin(t * 3) * 0.03 * (0.4 + moving);
     foot.scale.z = 1 + wob; // 蠕動
-    shell.position.y = 1.45 + Math.abs(Math.sin(t * 3)) * 0.04 * moving;
+    shell.position.y = 1.18 + Math.abs(Math.sin(t * 3)) * 0.035 * moving;
     shell.rotation.z = Math.sin(t * 1.2) * 0.03;
+    neck.position.z = -0.95;
+    neck.scale.setScalar(1);
     head.rotation.x = Math.sin(t * 1.5) * 0.05;
+    head.rotation.z = Math.sin(t * 0.9) * 0.05 * (1 - moving);
     stalks.forEach((p, i) => {
-      p.rotation.x = Math.sin(t * 2 + i) * 0.18;
-      p.rotation.z = (i % 2 ? 1 : -1) * (0.15 + Math.sin(t * 1.7 + i * 2) * 0.12);
+      p.rotation.x = Math.sin(t * 2 + i) * 0.16;
+      p.rotation.z = (i % 2 ? 1 : -1) * (0.12 + Math.sin(t * 1.7 + i * 2) * 0.1);
     });
+    const c = (t + 0.7) % 4.6;
+    const bl = c < 0.14 ? 0.15 + (Math.abs(c - 0.07) / 0.07) * 0.85 : 1;
+    eyes.forEach((e) => (e.scale.y = bl));
     drips.forEach(({ d, ph }) => {
       const k = (t * 0.5 + ph) % 1;
       d.position.y = 0.2 - k * 0.2;
-      d.scale.set(1, 1 + k * 0.8, 1);
+      d.scale.setScalar(1 + k * 0.5);
     });
     trail.visible = moving > 0.1;
-    eyeM.emissiveIntensity = 1.2 + Math.sin(t * 2.2) * 0.3;
-    windowM.emissiveIntensity = 1.1 + Math.sin(t * 5) * 0.2;
   };
   g.userData.move = 'walk';
-  g.userData.height = 3.3;
-  return g;
+  g.userData.height = 2.55;
+  g.scale.setScalar(1.3);
+  bake(g);
+  return moves(g, {
+    gait: 'slither',
+    dur: 3.2,
+    fidgets: ['look', 'wiggle', 'look', 'stretch', 'hop'],
+    sig(t, k, p) {
+      const hide = ramp(p, 0.05, 0.25) * (1 - ramp(p, 0.68, 0.8));
+      neck.position.z = -0.95 + 0.55 * hide;
+      neck.scale.setScalar(1 - 0.75 * hide);
+      shell.rotation.z += 0.12 * Math.sin(t * 30) * win(p, 0.3, 0.62);
+      shell.position.y -= 0.12 * hide;
+      const boing = win(p, 0.75, 1);
+      stalks.forEach((s, i) => (s.rotation.x += 0.5 * Math.sin(t * 25 + i) * boing));
+      head.rotation.x += -0.2 * boing;
+    },
+  });
 }
