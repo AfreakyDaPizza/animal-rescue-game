@@ -220,7 +220,7 @@ export function createRiding(ctx) {
       placeMount(dt);
       // 行路／跑步動畫（跑得越快郁得越勁）
       const moving = player.walking ? 1 : 0;
-      if (!frozen) mount.inner.userData.animate?.(time * (moving ? 1.25 : 1), moving);
+      if (!frozen) mount.inner.userData.animate?.(time * (moving ? 1.25 : 1), moving, player.grounded ? 'ride' : 'air'); // 🐾 Issue #39：俾人騎唔做小動作；半空拉長、落地壓扁
       // 跳起：成隻跟住你（wrap 喺你腳底），落地彈一彈
       mount.inner.position.y = player.grounded && moving ? Math.abs(Math.sin(time * 9)) * 0.06 * mount.seat : 0;
       moveOpts.rideMul = mount.mult;

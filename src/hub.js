@@ -2022,10 +2022,10 @@ export function updateHub(hub, dt, time, px, pz) {
         plotCenterZ + Math.sin(p.angle) * p.radius,
       );
       p.group.rotation.y = Math.PI - p.angle; // 頭向住飛緊嘅方向
-      if (!plotFar) p.model.userData.animate(time, 1);
+      if (!plotFar) p.model.userData.animate(time, 1, 'walk');
       continue;
     }
-    if (!plotFar) p.model.userData.animate(time, p.wait > 0 ? 0 : 1);
+    if (!plotFar) p.model.userData.animate(time, p.wait > 0 ? 0 : 1, p.wait > 0 ? 'idle' : 'walk'); // 🐾 Issue #39：企定做小動作
     if (p.wait > 0) {
       p.wait -= dt;
       continue;
@@ -2407,7 +2407,10 @@ function syncPlot(hub) {
     return false;
   });
   for (const pet of state.pets) {
-    if (pet.onPlot && !plot.pets.some((e) => e.pet === pet)) addPetToPlot(plot, hub.scene, pet);
+    if (pet.onPlot && !plot.pets.some((e) => e.pet === pet)) {
+      addPetToPlot(plot, hub.scene, pet);
+      plot.pets[plot.pets.length - 1]?.model.userData.cheer?.(); // 🐾 Issue #39：啱啱放上地塊：開心跳兩下 + 轉圈
+    }
   }
 }
 

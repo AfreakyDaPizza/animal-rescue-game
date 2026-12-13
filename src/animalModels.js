@@ -6,6 +6,7 @@
 //   group.userData.flying                 ← 設做 true，雀仔就會一路拍翼飛
 
 import { YETI_MODELS } from './yetiModels.js';
+import { attachPetAnim } from './petAnim.js'; // 🐾 Issue #39：寵物共用動畫
 import { MINI_GAME_MODELS } from './miniGamePets.js'; // 🎮 小遊戲寵物（Issue #33） // 🐋 Humpyeti（Issue #33）
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -948,6 +949,7 @@ export function buildAnimalModel(animal) {
   g.userData.height *= g.scale.y;
   g.userData.move ??= 'walk';
   g.userData.animalName = animal.name; // 👻 Spectral 分身形狀 cache 用
+  attachPetAnim(g); // 🐾 Issue #39：企定小動作、彈下彈下咁行、跳、開心（src/petAnim.js）
   return g;
 }
 

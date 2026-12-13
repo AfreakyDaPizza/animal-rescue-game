@@ -133,6 +133,8 @@ const SAMPLES = [];
 // 每 0.09 秒試一次、試 27 秒（頭 13.5 秒企定、後 13.5 秒行緊）：短暫嘅眨眼（0.14 秒）都試得到；有啲動物自己計時（每格最多當 0.1 秒），例如 Glaciernorath 每 12 秒吼一次，企定／行緊都試得到
 for (let k = 0; k < 300; k++) SAMPLES.push([0.013 + k * 0.09, k < 150 ? 0 : 1]);
 for (const t of [31.7, 97.3, 333.3, 1234.5, 4321.1, 9876.4]) for (const mv of [0, 1]) SAMPLES.push([t, mv]);
+// 🐾 Issue #39：寵物共用動畫（petAnim.js）嘅小動作／簽名動作／跳／開心：'probe' 輪住做晒（每款試 ~14 次）
+for (let k = 0; k < 160; k++) SAMPLES.push([600.02 + k * 0.071, 0, 'probe']);
 function startDetect(name, flying) {
   let fresh = null;
   try {
@@ -194,7 +196,7 @@ function startDetect(name, flying) {
     const t0 = performance.now();
     try {
       while (k < SAMPLES.length) {
-        animate(SAMPLES[k][0], SAMPLES[k][1]);
+        animate(SAMPLES[k][0], SAMPLES[k][1], SAMPLES[k][2]);
         check();
         k++;
         if (performance.now() - t0 > budget) return undefined;

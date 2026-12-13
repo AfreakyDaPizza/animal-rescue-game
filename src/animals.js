@@ -18,7 +18,7 @@ import { boost } from './events.js';
 import { applyPetSkin, activePetSkin } from './skins.js';
 import { makeLabel } from './signs.js';
 import { state } from './state.js';
-import { queueAnimalMerge, setMergeBuilder, beyondView } from './animalMerge.js'; // ⚡ Issue #38：焊零件（樣子一樣、draw call 少好多）
+import { queueAnimalMerge, setMergeBuilder, beyondView, sphereOutOfView } from './animalMerge.js'; // ⚡ Issue #38：焊零件（樣子一樣、draw call 少好多）
 import { buildTracked, releaseTracked } from './animalTrack.js'; // ⚡ Issue #38：拎走嘅動物放返 GPU 記憶
 
 export { buildAnimalModel };
@@ -158,7 +158,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
 
   // ❄️ reach：好大隻嘅（例如 Glaciernorath）遠啲都借得（大約佢一半高）
   const cosmicRoll = Math.random() * 100; // 📢 Cosmic Weather（固定隨機：同一個 seed 同一個結果）
-  const entry = { seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, cx: (rect.minX + rect.maxX) / 2, // ⚔️🌠 cx：生態區中線（Godfall／Starfall 唔喺 x = 0）
+  const entry = { hh: baseH * sizeK, seed, sizeMul, reach: Math.min(Math.max(BORROW_DISTANCE * Math.max(1, sizeK * 0.8), baseH * sizeK * 0.4), 40), animal, kg, rarity, special, biome, group, model, ring, beam, home, wander, onSummit: biome === 5, limitX: half + 1, cx: (rect.minX + rect.maxX) / 2, // ⚔️🌠 cx：生態區中線（Godfall／Starfall 唔喺 x = 0）
      target: home.clone(), wait: Math.random() * 3 };
   rescue.wild.push(entry);
   if (aaWeather.cosmic && cosmicRoll < COSMIC_WEATHER_CHANCE) {
@@ -315,7 +315,9 @@ export function updateRescue(rescue, dt, time, walking = false, away = false) {
     }
     // 好遠：唔使郁手腳（動畫跟時間計，行返近即刻啱返；佢照樣喺度行嚟行去）
     const gp = w.group.position;
-    if (!beyondView(gp.x, gp.y, gp.z)) w.model.userData.animate(time, moving); // ⚡ Issue #38（150 米餘位：60 米巨型動物都計埋）
+    // ⚡ Issue #38（150 米餘位：60 米巨型動物都計埋）；🐾 Issue #39：連影都入唔到畫面都唔使郁
+    const hh = w.hh || 3;
+    if (!beyondView(gp.x, gp.y, gp.z) && !sphereOutOfView(gp.x, gp.y + hh * 0.5, gp.z, hh + 2)) w.model.userData.animate(time, moving, moving ? 'walk' : 'idle');
     w.ring.material.opacity = 0.5 + Math.sin(time * 4) * 0.3;
     if (w.rarity === 'Mythic') {
       // Mythic 嘅光柱同圈會轉彩虹色
@@ -328,6 +330,6 @@ export function updateRescue(rescue, dt, time, walking = false, away = false) {
     const sway = walking ? 1 : 0.3;
     held.position.y = -0.5 + Math.sin(time * 10) * 0.025 * sway;
     held.position.x = 0.5 + Math.sin(time * 5) * 0.02 * sway;
-    held.userData.inner.userData.animate(time, 0);
+    held.userData.inner.userData.animate(time, 0, 'held'); // 🐾 Issue #39：抱住 = 手腳撥下撥下
   }
 }
