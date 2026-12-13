@@ -296,11 +296,11 @@ function bird3(o) {
   const {
     key, body, chest = body, head: headC = body, wing = body, wingMid = wing, wingTip = wingMid, tail: tailC = wing, tailTip = tailC,
     iris = 0x2a1a10, eyeRing = null, eyeRingK = 1.45, eyeR = 0.08, legC = 0x7d7d7d, size = 1, tailLen = 0.5, tailW = 0.24, chunky = true,
-    beakFn, feet = 'claw', more,
+    beakFn, feet = 'claw', more, bodyS = null, chestS = null, legLen = null, headR = null, headY = null,
   } = o;
   const g = new THREE.Group();
   const root = nm(pivot(g), 'body');
-  const legH = chunky ? 0.24 : 0.32;
+  const legH = legLen ?? (chunky ? 0.24 : 0.32);
   const legs = [-1, 1].map((s, i) => {
     const hip = nm(pivot(root, s * 0.14, legH + 0.06, 0.02), 'leg' + SIDE[i]);
     if (feet === 'feather') {
@@ -315,13 +315,16 @@ function bird3(o) {
     }
     return hip;
   });
-  const bodyY = legH + (chunky ? 0.36 : 0.34);
+  // bodyS [闊, 高, 深]／chestS [闊, 高, 深, z]／headR／headY：可以自己定（Issue #39：海鸚唔好成粒波咁肥）
+  const [bw, bh, bd] = bodyS ?? [chunky ? 0.42 : 0.33, chunky ? 0.42 : 0.4, chunky ? 0.42 : 0.36];
+  const bodyY = legH + (bodyS ? bh * 0.86 : chunky ? 0.36 : 0.34);
   const torso = nm(pivot(root, 0, bodyY, 0), 'torso');
-  const bw = chunky ? 0.42 : 0.33;
-  ball(torso, bw, chunky ? 0.42 : 0.4, chunky ? 0.42 : 0.36, body, 0, 0, 0.03);
-  ball(torso, bw * 0.82, chunky ? 0.34 : 0.32, 0.2, chest, 0, -0.03, -0.17);
-  const head = nm(pivot(torso, 0, chunky ? 0.44 : 0.46, -0.08), 'head');
-  const hr = chunky ? 0.32 : 0.29;
+  ball(torso, bw, bh, bd, body, 0, 0, 0.03);
+  const [cw, ch, cd, cz] = chestS ?? [bw * 0.82, chunky ? 0.34 : 0.32, 0.2, -0.17];
+  ball(torso, cw, ch, cd, chest, 0, -0.03, cz);
+  const hY = headY ?? (chunky ? 0.44 : 0.46);
+  const head = nm(pivot(torso, 0, hY, -0.08), 'head');
+  const hr = headR ?? (chunky ? 0.32 : 0.29);
   ball(head, hr, hr * 0.96, hr * 0.98, headC, 0, 0, 0);
   const eyes = [-1, 1].map((s, i) => nm(eye(head, s * hr * 0.42, 0.04, -hr * 0.84, eyeR, { iris, turn: 0.42, ring: eyeRing, ringK: eyeRingK }), 'eye' + SIDE[i]));
   for (const s of [-1, 1]) blush(head, s * hr * 0.66, -0.08, -hr * 0.62, 0.05, s * -0.75);
@@ -382,7 +385,7 @@ function bird3(o) {
     tail.rotation.x = 0.75 + Math.sin(t * 2.5) * 0.05;
     tail.rotation.y = Math.sin(t * 2.5) * 0.08;
   };
-  g.userData.height = bodyY + (chunky ? 0.44 : 0.46) + hr;
+  g.userData.height = bodyY + hY + hr;
   return bake(g);
 }
 
@@ -413,66 +416,69 @@ function snowyOwl() {
   });
 }
 
-// 北極海鸚：黑背白肚、灰白面、橙藍黃三色三角大嘴、紅橙眼圈、橙色蹼腳
+// 北極海鸚（Issue #39 第 2 版：小朋友話新版「SOO FAT」→ 細細粒企直身）：黑背黑頸圈、細啲嘅白肚、灰白面、
+// 橙藍黃三色三角大嘴、紅橙眼圈、紅橙色蹼腳
 function atlanticPuffin() {
   return bird3({
     key: 'puffin', body: 0x1f1f22, chest: 0xffffff, head: 0x1f1f22, wing: 0x1f1f22, wingMid: 0x19191c, wingTip: 0x111113, tail: 0x1a1a1d,
-    iris: 0x2a1a10, eyeRing: 0xe65a2b, eyeRingK: 1.35, legC: 0xff7a1a, size: 0.95, tailLen: 0.28, tailW: 0.26, feet: 'web',
+    iris: 0x2a1a10, eyeRing: 0xe65a2b, eyeRingK: 1.35, eyeR: 0.075, legC: 0xff5a1f, size: 0.95, tailLen: 0.22, tailW: 0.2, feet: 'web',
+    bodyS: [0.27, 0.38, 0.28], chestS: [0.21, 0.26, 0.12, -0.17], legLen: 0.18, headR: 0.27, headY: 0.4,
     beakFn(head, hr) {
       const z = -hr * 0.9;
       // 三角大嘴：藍灰底 + 橙色前半 + 黃色坑紋
-      const pts = [[0, 0.16], [0.08, 0.15], [0.2, 0.06], [0.27, -0.04], [0.22, -0.1], [0.08, -0.14], [0, -0.13]];
-      taperSlab(head, pts, 0.16, 0x4f6478, { key: 'pf-beak-base', y: -0.06, z, taper: 0.45 });
-      taperSlab(head, pts.map(([x, y]) => [x * 0.62 + 0.11, y * 0.86]), 0.13, 0xff6a13, { key: 'pf-beak-tip', y: -0.06, z: z - 0.02, taper: 0.45 });
-      for (const s of [-1, 1]) box(head, 0.012, 0.15, 0.06, 0xffd23a, s * 0.068, -0.07, z - 0.08, 0.4).rotation.y = s * 0.4;
-      ball(head, 0.04, 0.02, 0.03, 0xffd23a, 0, -0.17, z + 0.03);
+      const pts = [[0, 0.15], [0.07, 0.14], [0.18, 0.05], [0.24, -0.04], [0.2, -0.09], [0.07, -0.13], [0, -0.12]];
+      taperSlab(head, pts, 0.14, 0x4f6478, { key: 'pf2-beak-base', y: -0.05, z, taper: 0.45 });
+      taperSlab(head, pts.map(([x, y]) => [x * 0.62 + 0.1, y * 0.86]), 0.115, 0xff6a13, { key: 'pf2-beak-tip', y: -0.05, z: z - 0.02, taper: 0.45 });
+      for (const s of [-1, 1]) box(head, 0.012, 0.14, 0.05, 0xffd23a, s * 0.06, -0.06, z - 0.07, 0.4).rotation.y = s * 0.4;
+      ball(head, 0.035, 0.018, 0.026, 0xffd23a, 0, -0.155, z + 0.03);
     },
     more({ torso, head, hr }) {
-      // 灰白面（黑色頭冠留喺頭頂）
-      ball(head, hr * 0.92, hr * 0.72, hr * 0.62, 0xeeeeea, 0, -0.06, -hr * 0.36);
-      ball(torso, 0.38, 0.38, 0.3, 0xffffff, 0, -0.05, -0.14); // 白肚（大塊啲，唔好俾黑身穿出嚟）
-      for (const s of [-1, 1]) box(head, 0.1, 0.02, 0.02, 0x3a3a3e, s * hr * 0.62, 0.0, -hr * 0.72, 0.3).rotation.set(0, s * -0.7, s * -0.2); // 眼後面細紋
+      // 灰白面（黑色頭冠留喺頭頂，下面黑頸圈 = 身嘅黑色）
+      ball(head, hr * 0.9, hr * 0.7, hr * 0.6, 0xeeeeea, 0, -0.05, -hr * 0.38);
+      for (const s of [-1, 1]) box(head, 0.09, 0.018, 0.018, 0x3a3a3e, s * hr * 0.62, 0.0, -hr * 0.72, 0.3).rotation.set(0, s * -0.7, s * -0.2); // 眼後面細紋
     },
   });
 }
 
-// 帝企鵝：企得好直、黑頭黑背、白肚、耳仔位黃橙色、心口淡黃、下嘴有橙粉紅一條、細翼、黑腳
+// 帝企鵝（Issue #39 第 2 版：小朋友話「SOO UGLY」→ 唔再高高瘦瘦）：矮矮肥肥嘅公仔企鵝、大頭大眼；
+// 黑頭黑背、白肚、耳仔位鮮黃橙色一路淡落去心口變淡黃、幼長黑嘴（下嘴有一條橙粉紅）、短翼、黑腳橙腳趾
 function penguin() {
   const blk = 0x1b1d24;
-  const back = 0x2a3140;
+  const back = 0x262c3a;
   const g = new THREE.Group();
   const root = nm(pivot(g), 'body');
   const feet = [-1, 1].map((s, i) => {
-    const f = nm(pivot(root, s * 0.2, 0.06, -0.05), 'leg' + SIDE[i]);
-    ball(f, 0.14, 0.06, 0.22, 0x22232a, 0, 0, -0.08);
-    for (const tx of [-1, 0, 1]) ball(f, 0.04, 0.03, 0.07, 0x22232a, tx * 0.08, -0.01, -0.27);
+    const f = nm(pivot(root, s * 0.2, 0.05, -0.08), 'leg' + SIDE[i]);
+    ball(f, 0.13, 0.05, 0.17, 0x23242b, 0, 0, -0.06);
+    for (const tx of [-1, 0, 1]) ball(f, 0.04, 0.03, 0.06, 0xf0883a, tx * 0.075, -0.005, -0.2); // 橙腳趾
     return f;
   });
-  const torso = nm(pivot(root, 0, 0.1, 0), 'torso');
-  ball(torso, 0.62, 0.86, 0.56, back, 0, 0.86, 0.03); // 身（蛋形）
-  ball(torso, 0.54, 0.8, 0.42, 0xfbfbf6, 0, 0.8, -0.15); // 白肚
-  ball(torso, 0.4, 0.32, 0.26, 0xffe9a8, 0, 1.32, -0.28); // 心口淡黃
-  const tail = nm(pivot(torso, 0, 0.18, 0.5), 'tail0');
-  cone(tail, 0.14, 0.24, back, 0, 0, 0.06).rotation.x = PI / 2 + 0.6;
-  // 頭
-  const head = nm(pivot(torso, 0, 1.78, -0.04), 'head');
-  ball(head, 0.4, 0.38, 0.4, blk, 0, 0, 0);
+  const torso = nm(pivot(root, 0, 0.08, 0), 'torso');
+  ball(torso, 0.58, 0.66, 0.52, back, 0, 0.62, 0.02); // 圓碌碌嘅身
+  ball(torso, 0.5, 0.56, 0.36, 0xfbfbf6, 0, 0.55, -0.18); // 白肚
+  ball(torso, 0.42, 0.24, 0.07, 0xfff1c4, 0, 0.98, -0.35); // 心口淡黃
+  ball(torso, 0.3, 0.12, 0.08, 0xffe08a, 0, 1.1, -0.3); // 近頸位黃啲（漸變）
+  const tail = nm(pivot(torso, 0, 0.12, 0.48), 'tail0');
+  cone(tail, 0.12, 0.2, back, 0, 0, 0.05).rotation.x = PI / 2 + 0.6;
+  // 大頭
+  const head = nm(pivot(torso, 0, 1.38, -0.02), 'head');
+  ball(head, 0.46, 0.43, 0.43, blk, 0, 0, 0);
   for (const s of [-1, 1]) {
-    const pt = ball(head, 0.1, 0.2, 0.12, 0xffb21e, s * 0.33, -0.12, 0.02); // 黃色耳仔
-    pt.rotation.z = s * 0.35;
-    ball(head, 0.07, 0.17, 0.08, 0xffd54a, s * 0.32, -0.26, -0.1).rotation.z = s * 0.2; // 漸變到心口
+    ball(head, 0.1, 0.17, 0.13, 0xffa21a, s * 0.4, -0.08, 0.04).rotation.z = s * 0.3; // 鮮黃橙耳仔位
+    ball(head, 0.09, 0.16, 0.1, 0xffcf4a, s * 0.32, -0.3, -0.12).rotation.z = s * 0.45; // 淡落去心口
   }
-  const eyes = [-1, 1].map((s, i) => nm(eye(head, s * 0.15, 0.06, -0.38, 0.085, { iris: 0x2a1a10, turn: 0.4 }), 'eye' + SIDE[i]));
-  for (const s of [-1, 1]) blush(head, s * 0.24, -0.06, -0.31, 0.055, s * -0.7);
-  taperSlab(head, [[0, 0.05], [0.14, 0.03], [0.32, -0.02], [0.14, -0.04], [0, -0.04]], 0.1, blk, { key: 'pg-beak-up', y: -0.08, z: -0.34 });
-  taperSlab(head, [[0, -0.02], [0.26, -0.03], [0.12, -0.075], [0, -0.07]], 0.08, 0xf27a4f, { key: 'pg-beak-lo', y: -0.08, z: -0.34, bevel: 0.015 }); // 橙粉紅下嘴
-  // 細翼（似鰭）
+  const eyes = [-1, 1].map((s, i) => nm(eye(head, s * 0.17, 0.06, -0.37, 0.105, { iris: 0x3a2618, turn: 0.35 }), 'eye' + SIDE[i]));
+  for (const s of [-1, 1]) blush(head, s * 0.28, -0.1, -0.31, 0.06, s * -0.7);
+  // 幼長黑嘴，微微向下彎；下嘴兩邊一條橙粉紅
+  taperSlab(head, [[0, 0.045], [0.14, 0.03], [0.3, -0.035], [0.15, -0.02], [0, -0.035]], 0.09, blk, { key: 'pg2-beak-up', y: -0.1, z: -0.36 });
+  taperSlab(head, [[0.02, -0.025], [0.2, -0.04], [0.1, -0.062], [0.02, -0.06]], 0.1, 0xf47c5c, { key: 'pg2-beak-lo', y: -0.1, z: -0.36, bevel: 0.012 });
+  // 短翼
   const wings = [-1, 1].map((s, i) => {
-    const w = nm(pivot(torso, s * 0.56, 1.25, 0.02), 'wing' + SIDE[i]);
-    w.rotation.z = s * 0.12;
+    const w = nm(pivot(torso, s * 0.5, 0.98, 0.02), 'wing' + SIDE[i]);
+    w.rotation.z = s * 0.18;
     const m = pivot(w);
     m.scale.x = s;
-    slab(m, [[0, 0.02], [0.08, 0.02], [0.13, -0.3], [0.1, -0.62], [0.04, -0.66], [-0.02, -0.3]], 0.07, blk, { key: 'pg-wing', bevel: 0.03, z: 0, plane: 'side' });
+    slab(m, [[0, 0.02], [0.08, 0.02], [0.12, -0.2], [0.09, -0.42], [0.03, -0.45], [-0.02, -0.2]], 0.07, blk, { key: 'pg2-wing', bevel: 0.03, z: 0, plane: 'side' });
     return { w, s };
   });
   g.userData.animate = (t, moving, state) => {
@@ -482,9 +488,9 @@ function penguin() {
     torso.rotation.x = Math.sin(t * 1.6) * 0.03;
     feet.forEach((f, i) => {
       f.rotation.x = Math.sin(t * sp + i * PI) * 0.4 * moving + jk * 0.4;
-      f.position.y = 0.06 + Math.max(0, Math.sin(t * sp + i * PI)) * 0.06 * moving;
+      f.position.y = 0.05 + Math.max(0, Math.sin(t * sp + i * PI)) * 0.06 * moving;
     });
-    wings.forEach(({ w, s }) => (w.rotation.z = s * (0.12 + jk * 0.9 + Math.max(0, Math.sin(t * 1.3)) ** 6 * 0.6 + Math.sin(t * sp) * 0.1 * moving)));
+    wings.forEach(({ w, s }) => (w.rotation.z = s * (0.18 + jk * 0.9 + Math.max(0, Math.sin(t * 1.3)) ** 6 * 0.6 + Math.sin(t * sp) * 0.1 * moving)));
     head.rotation.y = Math.sin(t * 0.8) * 0.4 * (1 - moving);
     head.rotation.x = Math.sin(t * 1.1) * 0.06;
     tail.rotation.y = Math.sin(t * sp) * 0.2 * moving;
@@ -493,7 +499,7 @@ function penguin() {
     eyes.forEach((e) => (e.scale.y = b));
   };
   g.scale.setScalar(1.1);
-  g.userData.height = 2.3;
+  g.userData.height = 1.9;
   g.userData.move = 'walk';
   return bake(g);
 }
@@ -814,27 +820,33 @@ function sumatranTiger() {
 }
 
 // 猩猩／大猩猩共用：長手（前腳）、短腳、身向前傾、大頭、淺色面
-function ape3({ fur, furLight, face, faceLight, armH, armW, legH, body, headS, height, more, size = 1, look = 0.35 }) {
+// soft：圓啲嘅身／胸（唔使方方正正）；eyeK 眼大細；faceK／muzzleK 面同口鼻大細（Issue #39：蘇門答臘猩猩要可愛啲）
+function ape3({ fur, furLight, face, faceLight, armH, armW, legH, body, headS, height, more, size = 1, look = 0.35, soft = false, eyeK = 0.1, faceK = 1, muzzleK = 1, brow = true }) {
   const g = quad({
     fur, legH: armH, legW: armW, legHB: legH, legWB: armW * 0.95, legPos: [body.w * 0.5, -body.d * 0.32, body.d * 0.32],
     legOpts: (i) => (i < 2 ? { foot: face, thick: 1.2 } : { foot: face, thick: 1.25 }),
-    body: { w: body.w, h: body.h, d: body.d, y: body.y, color: fur }, belly: furLight,
+    body: { w: body.w, h: body.h, d: body.d, y: body.y, color: fur, round: soft ? 0.5 : 0.45 }, belly: soft ? null : furLight,
     neck: [body.y + body.h * 0.62, -body.d * 0.42], headAt: [0.06, -0.12], walkSpeed: 5.5, amp: 0.4, height, look, blink: 0.9,
     more(p) {
       const chest = pivot(p.root, 0, body.y + body.h * 0.25, -body.d * 0.22);
       chest.rotation.x = -0.45;
-      box(chest, body.w * 1.08, body.h * 0.95, body.d * 0.62, fur, 0, 0, 0, 0.45); // 胸膛（向上）
-      box(chest, body.w * 0.7, body.h * 0.6, 0.1, furLight, 0, -0.05, -body.d * 0.3, 0.45);
+      if (soft) {
+        ball(chest, body.w * 0.58, body.h * 0.56, body.d * 0.4, fur, 0, 0, 0); // 圓胸膛
+        ball(chest, body.w * 0.36, body.h * 0.4, 0.08, furLight, 0, -0.04, -body.d * 0.36);
+      } else {
+        box(chest, body.w * 1.08, body.h * 0.95, body.d * 0.62, fur, 0, 0, 0, 0.45); // 胸膛（向上）
+        box(chest, body.w * 0.7, body.h * 0.6, 0.1, furLight, 0, -0.05, -body.d * 0.3, 0.45);
+      }
       const hs = headS;
       const H = headBox(p.head, hs.w, hs.h, hs.d, fur);
       p.H = H;
       const fz = H.fz(0, -0.05);
-      ball(p.head, hs.w * 0.36, hs.h * 0.36, hs.d * 0.18, face, 0, -hs.h * 0.02, fz + 0.04); // 面
-      ball(p.head, hs.w * 0.26, hs.h * 0.2, hs.d * 0.2, faceLight, 0, -hs.h * 0.22, fz - 0.02); // 口
+      ball(p.head, hs.w * 0.36 * faceK, hs.h * 0.36 * faceK, hs.d * 0.18, face, 0, -hs.h * 0.02, fz + 0.04); // 面
+      ball(p.head, hs.w * 0.26 * muzzleK, hs.h * 0.2 * muzzleK, hs.d * 0.2, faceLight, 0, -hs.h * 0.22, fz - 0.02); // 口
       for (const s of [-1, 1]) ball(p.head, 0.03, 0.025, 0.02, INK, s * 0.04, -hs.h * 0.12, fz - 0.08); // 鼻窿
       mouth(p.head, 0, -hs.h * 0.29, fz - 0.09, hs.w * 0.05);
-      box(p.head, hs.w * 0.56, hs.h * 0.08, 0.08, face, 0, hs.h * 0.13, fz + 0.01, 0.45); // 眉骨
-      p.eyes = [-1, 1].map((s, i) => nm(eye(p.head, s * hs.w * 0.15, hs.h * 0.03, fz - 0.03, hs.w * 0.1, { iris: 0x3a2214, turn: 0.15 }), 'eye' + SIDE[i]));
+      if (brow) box(p.head, hs.w * 0.56, hs.h * 0.08, 0.08, face, 0, hs.h * 0.13, fz + 0.01, 0.45); // 眉骨
+      p.eyes = [-1, 1].map((s, i) => nm(eye(p.head, s * hs.w * (0.05 + eyeK), hs.h * 0.03, fz - 0.03, hs.w * eyeK, { iris: 0x3a2214, turn: 0.15 }), 'eye' + SIDE[i]));
       blush2(p.head, H, hs.w * 0.3, -hs.h * 0.12, hs.w * 0.07);
       for (const s of [-1, 1]) p.ears.push(earRound(p.head, s * hs.w * 0.5, 0, H.z + 0.05, hs.w * 0.09, face, null, 'ear' + SIDE[(s + 1) / 2]));
       more?.(p, H);
@@ -854,16 +866,28 @@ function armHair(p, color, len) {
   }
 }
 
-// 蘇門答臘猩猩：淺肉桂色長毛、窄面、長鬍鬚、冇大面頰墊
+// 蘇門答臘猩猩（Issue #39 第 2 版：小朋友話「SO UGLY」→ 唔要大嚿鬍鬚、唔要方方正正）：淺肉桂橙色、一撮撮軟軟長毛
+// （膊頭、手臂、頭頂）、淺色面大眼、細細個口鼻、長手；冇面頰墊（面頰墊淨係婆羅洲猩猩有）
 function sumatranOrangutan() {
-  const fur = 0xd27a3a;
+  const fur = 0xdc8a48;
+  const hair = 0xeca162;
   return ape3({
-    fur, furLight: 0xe8964f, face: 0xb08a72, faceLight: 0xd8b49a, armH: 1.32, armW: 0.26, legH: 0.7,
-    body: { w: 0.9, h: 0.9, d: 0.95, y: 1.02 }, headS: { w: 0.78, h: 0.74, d: 0.62 }, height: 2.45,
+    fur, furLight: 0xf0b27a, face: 0xe2b896, faceLight: 0xf1d2b8, armH: 1.36, armW: 0.24, legH: 0.68,
+    body: { w: 0.84, h: 0.86, d: 0.9, y: 1.0 }, headS: { w: 0.72, h: 0.7, d: 0.6 }, height: 2.4,
+    soft: true, eyeK: 0.12, faceK: 0.92, muzzleK: 0.78, brow: false,
     more(p, H) {
-      armHair(p, 0xe08a48, 0.55);
-      for (let k = 0; k < 5; k++) ball(p.head, 0.06, 0.16, 0.06, 0xe9a56a, (k - 2) * 0.06, -0.42 - (k % 2) * 0.05, H.fz(0, -0.3) + 0.05); // 鬍鬚
-      for (const s of [-1, 1]) ball(p.head, 0.12, 0.07, 0.14, 0xe08a48, s * 0.12, 0.36, -0.22).rotation.z = s * 0.5; // 頭頂毛
+      // 手臂長毛：每隻手兩撮，向後飄
+      for (const l of p.legs.slice(0, 2)) for (let k = 0; k < 2; k++) {
+        const h = ball(l.hip, 0.1, 0.3, 0.12, hair, 0, -0.32 - k * 0.38, 0.1);
+        h.rotation.x = 0.3;
+      }
+      // 膊頭兩邊長毛垂落嚟
+      for (const s of [-1, 1]) ball(p.root, 0.16, 0.34, 0.24, hair, s * 0.4, 1.12, -0.18).rotation.z = s * 0.3;
+      // 頭頂一撮軟毛 + 兩邊面毛
+      ball(p.head, 0.16, 0.1, 0.16, hair, 0, 0.36, -0.12).rotation.x = -0.3;
+      for (const s of [-1, 1]) ball(p.head, 0.09, 0.18, 0.12, hair, s * 0.36, -0.16, -0.12).rotation.z = s * 0.25;
+      // 細細撮淺色下巴毛（唔係大嚿鬍鬚）
+      ball(p.head, 0.08, 0.07, 0.06, 0xf3c08e, 0, -0.36, H.fz(0, -0.3) + 0.02);
     },
   });
 }
@@ -1213,33 +1237,44 @@ function pygmyPossum() {
   });
 }
 
-// 金絲猴：金橙色長毛、天藍色面、朝天鼻、粉紅嘴唇、頭頂同背深啡色、膊頭長毛、長尾
+// 金絲猴（Issue #39 第 2 版：小朋友話「SO UGLY」→ 唔再係一塊藍面貼喺條棍度）：圓圓公仔身、淺藍面 + 朝天鼻、
+// 面同膊頭一圈金橙色蓬鬆長毛（似獅子鬃毛）、頭頂同背脊深啡、長尾
 function snubMonkey() {
-  const gold = 0xeba33e;
-  const brown = 0x8a5a2e;
-  const blue = 0x8ec8ea;
+  const gold = 0xf2a53a;
+  const goldL = 0xffc766;
+  const brown = 0x7a4e2a;
+  const blue = 0xa9d8f0;
   const g = quad({
-    fur: gold, legH: 0.62, legW: 0.17, legHB: 0.56, legPos: [0.22, -0.32, 0.36], legOpts: { foot: 0x4a3a32 },
-    body: { w: 0.64, h: 0.62, d: 0.92, y: 0.9, color: brown }, belly: gold,
-    neck: [1.2, -0.48], headAt: [0.12, -0.08], walkSpeed: 8, amp: 0.5, height: 2.0, blink: 0.8, tailSpeed: 2.2, tailAmp: 0.1,
+    fur: gold, legH: 0.56, legW: 0.17, legHB: 0.5, legPos: [0.22, -0.26, 0.3], legOpts: { foot: 0x4a3a32, thick: 1.15 },
+    body: { w: 0.62, h: 0.6, d: 0.78, y: 0.86, color: brown, round: 0.5 }, belly: goldL,
+    neck: [1.12, -0.38], headAt: [0.14, -0.1], walkSpeed: 8, amp: 0.5, height: 1.95, blink: 0.8, tailSpeed: 2.2, tailAmp: 0.1,
     more(p) {
-      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) ball(p.root, 0.1, 0.24, 0.13, gold, s * 0.34, 0.84, -0.32 + k * 0.18).rotation.z = s * 0.25; // 膊頭長毛
-      box(p.neck, 0.6, 0.5, 0.46, gold, 0, -0.1, 0.1, 0.48);
-      const H = headBox(p.head, 0.66, 0.6, 0.56, gold);
-      box(p.head, 0.42, 0.18, 0.4, brown, 0, 0.26, H.z + 0.04, 0.45); // 頭頂深啡
+      // 膊頭金色蓬蓬長毛（披肩）
+      ball(p.root, 0.42, 0.34, 0.36, gold, 0, 1.0, -0.26);
+      for (const s of [-1, 1]) ball(p.root, 0.14, 0.3, 0.2, goldL, s * 0.34, 0.86, -0.22).rotation.z = s * 0.3;
+      const H = headBox(p.head, 0.56, 0.54, 0.5, gold, { round: 0.5 });
+      // 頭頂深啡色
+      ball(p.head, 0.24, 0.12, 0.22, brown, 0, 0.26, H.z + 0.02);
       const fz = H.fz(0, -0.02);
-      ball(p.head, 0.25, 0.25, 0.1, blue, 0, -0.03, fz + 0.03); // 藍面
-      p.eyes = [-1, 1].map((s, i) => nm(eye(p.head, s * 0.1, 0.05, fz - 0.06, 0.075, { iris: 0x3a2214, turn: 0.15 }), 'eye' + SIDE[i]));
-      ball(p.head, 0.06, 0.04, 0.04, 0x6aaed4, 0, -0.06, fz - 0.07); // 朝天鼻
-      for (const s of [-1, 1]) ball(p.head, 0.016, 0.02, 0.012, INK, s * 0.022, -0.04, fz - 0.1).rotation.x = -0.6; // 鼻窿向上
-      ball(p.head, 0.09, 0.04, 0.05, 0xf2b5b5, 0, -0.16, fz - 0.05); // 粉紅嘴唇
-      mouth(p.head, 0, -0.15, fz - 0.1, 0.025);
-      for (const s of [-1, 1]) blush(p.head, s * 0.17, -0.1, fz - 0.03, 0.045, s * -0.3);
-      for (const s of [-1, 1]) p.ears.push(earRound(p.head, s * 0.34, 0.02, H.z + 0.05, 0.06, gold, 0xe0b0a0, 'ear' + SIDE[(s + 1) / 2]));
-      longTail(p, 1.0, 0.5, 6, 0.2, 0.07, 0.08, (i) => (i < 2 ? brown : gold), -0.1, 1.0); // 尾垂落再微微翹
+      // 面周圍一圈金色蓬毛（鬃毛）
+      for (let k = 0; k < 11; k++) {
+        const a = -PI * 0.92 + (k / 10) * PI * 1.84; // 由左邊經下面去右邊（頭頂留畀深啡色）
+        const r = 0.28;
+        const m = ball(p.head, 0.12, 0.14, 0.11, gold, Math.sin(a) * r, -Math.cos(a) * r * 0.95 - 0.02, fz + 0.12);
+        m.rotation.z = a;
+      }
+      ball(p.head, 0.22, 0.23, 0.08, blue, 0, -0.03, fz + 0.01); // 淺藍面
+      p.eyes = [-1, 1].map((s, i) => nm(eye(p.head, s * 0.095, 0.04, fz - 0.05, 0.08, { iris: 0x3a2214, turn: 0.15 }), 'eye' + SIDE[i]));
+      ball(p.head, 0.055, 0.04, 0.04, 0x86c2e2, 0, -0.07, fz - 0.07); // 朝天鼻
+      for (const s of [-1, 1]) ball(p.head, 0.014, 0.018, 0.01, INK, s * 0.02, -0.05, fz - 0.105).rotation.x = -0.7; // 鼻窿向上
+      ball(p.head, 0.08, 0.035, 0.04, 0xf2b5b5, 0, -0.16, fz - 0.04); // 粉紅嘴唇
+      mouth(p.head, 0, -0.15, fz - 0.08, 0.022);
+      for (const s of [-1, 1]) blush(p.head, s * 0.155, -0.09, fz - 0.03, 0.04, s * -0.3);
+      for (const s of [-1, 1]) p.ears.push(earRound(p.head, s * 0.3, 0.04, H.z + 0.08, 0.055, gold, 0xe0b0a0, 'ear' + SIDE[(s + 1) / 2]));
+      longTail(p, 0.95, 0.4, 6, 0.21, 0.075, 0.07, (i) => (i < 2 ? brown : gold), -0.1, 1.0); // 長尾：垂落再微微翹
     },
   });
-  g.scale.setScalar(0.75);
+  g.scale.setScalar(0.78);
   return g;
 }
 

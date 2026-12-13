@@ -12,7 +12,7 @@ const SKIN = 0xffd7b5;
 const GOLD = 0xffc93c;
 
 // 一個方塊細路（大佬／細佬共用）
-function kid(parent, x, { suit, trim, hat, hatTip, pants, belt = 0x212121, s = 1, beard = false }) {
+function kid(parent, x, { suit, trim, hat, hatTip, pants, belt = 0x212121, s = 1, beard = false, hairC = 0x6d4c41 }) {
   const g = pivot(parent, x, 0, 0);
   g.scale.setScalar(s);
   const root = pivot(g);
@@ -44,6 +44,12 @@ function kid(parent, x, { suit, trim, hat, hatTip, pants, belt = 0x212121, s = 1
     box(head, 0.66, 0.26, 0.2, 0xfafafa, 0, -0.26, -0.22, 0.45);
     box(head, 0.3, 0.08, 0.06, 0xfafafa, 0, -0.08, -0.3, 0.45); // 鬚
   }
+  // 🧑 頭髮（Issue #39：以前個頭係光頭，全靠頂帽遮住；揹人嗰陣帽俾人坐扁就變光頭）：
+  //   黐住個頭（唔係黐住頂帽），頭頂 + 後腦 + 兩邊鬢角，帽壓扁都仲見到
+  box(head, 0.66, 0.12, 0.6, hairC, 0, 0.26, 0.01, 0.4); // 頭頂
+  box(head, 0.66, 0.44, 0.12, hairC, 0, 0.06, 0.26, 0.35); // 後腦
+  for (const k of [-1, 1]) box(head, 0.08, 0.3, 0.36, hairC, k * 0.315, 0.12, 0.08, 0.35); // 兩邊
+  for (const k of [-1, 0, 1]) box(head, 0.18, 0.08, 0.06, hairC, k * 0.2, 0.24, -0.29, 0.4); // 前面瀏海
   // 聖誕帽：一節節細落去，頂有白波波
   const cap = pivot(head, 0, 0.3, 0);
   box(cap, 0.68, 0.14, 0.62, trim, 0, 0, 0, 0.4);
@@ -59,8 +65,8 @@ function kid(parent, x, { suit, trim, hat, hatTip, pants, belt = 0x212121, s = 1
 // ================= 🎅 Christmas Bros =================
 function buildChristmasBros() {
   const g = new THREE.Group();
-  const big = kid(g, -0.48, { suit: 0xd32f2f, trim: 0xfafafa, hat: 0xd32f2f, hatTip: 0xfafafa, pants: 0xb71c1c, s: 1.1, beard: true });
-  const small = kid(g, 0.5, { suit: 0x2e7d32, trim: 0xffd54f, hat: 0x43a047, hatTip: 0xffd54f, pants: 0x1b5e20, s: 0.88 });
+  const big = kid(g, -0.48, { suit: 0xd32f2f, trim: 0xfafafa, hat: 0xd32f2f, hatTip: 0xfafafa, pants: 0xb71c1c, s: 1.1, beard: true, hairC: 0xf2f2f2 });
+  const small = kid(g, 0.5, { suit: 0x2e7d32, trim: 0xffd54f, hat: 0x43a047, hatTip: 0xffd54f, pants: 0x1b5e20, s: 0.88, hairC: 0x8d5a2b });
   // 細佬揹住一個禮物袋；大佬拎住一份禮物
   const sack = pivot(small.body, 0, -0.05, 0.32);
   ball(sack, 0.36, 0.42, 0.3, 0x8d6e63, 0, 0, 0.05);
@@ -95,7 +101,7 @@ function buildChristmasBros() {
     // 揹人嗰個行去中間；騎嗰個坐上佢膊頭（腳打開跨住個頭）
     carrier.g.position.set(HOME[swap ? 1 : 0] * (1 - k), 0, 0);
     rider.g.position.set(HOME[swap ? 0 : 1] * (1 - k), k * (1.62 * cs - 0.62 * rs), k * 0.08); // 坐喺佢個頭上面（似疊羅漢）
-    carrier.cap.scale.setScalar(1 - 0.75 * k); // 聖誕帽俾人坐扁
+    carrier.cap.scale.set(1, 1 - 0.7 * k, 1); // 聖誕帽俾人坐扁（淨係壓矮，闊度唔變，帽邊照樣蓋住頭髮頂）
     rider.cap.scale.setScalar(1);
     const strain = swap ? 1 : 0.25; // 細佬揹大佬：好辛苦（搖得勁啲、行得慢啲）
     both.forEach((b, i) => {
