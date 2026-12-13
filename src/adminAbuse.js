@@ -217,6 +217,7 @@ export function createAdminAbuse(ctx) {
   // ---------- HUD ----------
   const css = document.createElement('style');
   css.textContent = `
+body.in-bunker #aa-say { display: none; } /* Issue #39：Dimension／Bunker 入面收埋 */
 #aa-say { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 12; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(560px, 92vw); }
 #aa-say .aa-line { display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; border-radius: 14px; font: 700 15px/1.3 Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif; color: #fff;
   background: linear-gradient(180deg, rgba(49,27,146,0.92), rgba(26,35,126,0.88)); border: 2px solid #ffd740; box-shadow: 0 4px 16px rgba(0,0,0,0.35), 0 0 16px rgba(255,215,64,0.35); text-shadow: 0 1px 2px #000; animation: aa-pop 0.35s cubic-bezier(.2,1.6,.4,1); }
@@ -279,6 +280,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     ctx.play?.('ding');
   }
   function note(text) {
+    if (document.body.classList.contains('in-bunker')) return; // Issue #39：喺 Dimension／Bunker 入面唔好彈 Hub 嘅 Admin Abuse 細字
     const el = document.createElement('div');
     el.className = 'aa-spawn';
     el.textContent = text;
