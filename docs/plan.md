@@ -1099,3 +1099,10 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 測試：`game.away.legendary()`（出隻 Legendary + 公告）、`game.away.status()`；dev 模式 `window.__sfx` 記低出過咩聲。
   - 未改（Admin Abuse 檔案屬另一個 session）：`adminAbuse.js` 嘅 `note()`（「3x Animal Luck started! (3:00)」）喺 Dimension 入面仲會彈細 toast；`aa.say` Afreaky 字幕都仲見到少少（喺 Dimension 頂部橫額後面）。
 - 😈 Krampus 傳送門：圍牆內邊嗰圈樹有兩棵插穿個門（一棵喺漩渦後面凸出嚟、一棵喺右邊條柱）→ 傳送門 7 米內唔種（`hubPark.js`）；金犀牛像喺門個台上面 → 兩隻石像（同犀牛後面嘅秘密掣）搬去南路樹籬起點 (±5.6, 43)（`RHINO_STATUE`／`TIGER_STATUE` 喺 `statueButton.js`）。傳送門位置冇郁（再西啲會撞 Owner's Garden 張枱同吊床樹）。相：`docs/pics/krampus-portal-before-39.png`、`krampus-portal-after-39.png`、`krampus-portal-statues-39.png`。
+
+### Issue #39：跑步機／學生桌行唔走（2026-12-13，小朋友：「when you go in treadmills student table you cant move you can jump to go off treadmill」）
+- **原因**：遊戲邏輯其實行得郁（試過 WASD／手機搖桿、Lv0／Lv21 都郁到），但 `thirdPerson.js` 喺範圍入面一定擺機嘅姿勢：
+  學生桌 = 公仔**黐住張櫈**坐低（`avatar.g.position = 張櫈`），跑步機 = 一定面向前跑；你撳 WASD 行緊，公仔都唔郁 → 睇落好似行唔到，要行出成個範圍先甩到。
+- **改咗**：企定（冇撳行、喺地上）先擺姿勢（照練 Speed／IQ，練係睇範圍唔睇姿勢）；一撳行就即刻用返普通行路，跟住你行落機；坐低／起身用 `tp.seatK` 0.1–0.2 秒過渡，唔會一下跳。
+- 順手修：Shift Lock 熄咗（同手機）公仔「轉去行緊嘅方向」由 2026-11-07 起一直冇用到（`trackMotion` 先更新咗 `lastX`，之後計 `mx` 永遠 0），而家先計再更新。
+- 測試（無畫面 Chromium）：企喺跑步機／學生桌 → 練到；撳住 S → 行出範圍、公仔跟住；Lv0 同 Lv21 都 PASS，冇 console error。

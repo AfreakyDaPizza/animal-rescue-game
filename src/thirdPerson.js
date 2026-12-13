@@ -537,8 +537,16 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
   }
 
   avatar.g.visible = third;
+  // 🏃 Issue #39（小朋友：「when you go in treadmills student table you cant move」）：
+  // 以前企喺跑步機／學生桌範圍入面，公仔一定擺「跑步機跑步」／「坐喺張櫈」姿勢（坐低仲會黐住張櫈），
+  // 你撳 WASD 行緊，公仔都唔郁 → 好似行唔到，要跳先甩到。而家：企定先擺姿勢（照練），一行就即刻用返普通行路，順順地落機。
+  const onMachine = !!station && !walking && grounded;
+  const treadRun = onMachine && station.kind === 'treadmill';
+  // 公仔面向要用「呢格之前」嘅位置計（trackMotion 會更新 lastX/lastZ；以前喺佢之後先計 → 永遠係 0，公仔唔會轉去行緊嘅方向）
+  const mx = eye.position.x - (tp.lastX ?? eye.position.x);
+  const mz = eye.position.z - (tp.lastZ ?? eye.position.z);
   // 🎵 Tamer Ranger：企定 FLUTE_IDLE_SECONDS 秒就吹笛（一郁即刻收）；第一身都計（右下角見到支笛）
-  const anim = trackMotion(tp, dt, { walking: walking || station?.kind === 'treadmill', running: station?.kind === 'treadmill', grounded, vy });
+  const anim = trackMotion(tp, dt, { walking: walking || treadRun, running: treadRun, grounded, vy });
   const fluteOn = emote && tp.skinId === 'tamer' && !held && !oneHand && !station && !gymStation && grounded && anim.still > FLUTE_IDLE_SECONDS;
   if (!third) {
     tp.bodyYaw = eye.rotation.y; // Issue #18：第一身 = 公仔面向跟鏡頭（騎寵物讀 bodyYaw，唔好用返第三身最後個方向）
@@ -549,10 +557,6 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
   // 公仔跟住玩家（腳嘅位置、面向）
   avatar.g.position.set(eye.position.x, feetY, eye.position.z);
   // 面向：Shift Lock 著住 = 跟鏡頭；熄咗 = 慢慢轉去行緊嘅方向，企定就唔郁（鏡頭可以轉去前面睇自己）
-  const mx = eye.position.x - (tp.lastX ?? eye.position.x);
-  const mz = eye.position.z - (tp.lastZ ?? eye.position.z);
-  tp.lastX = eye.position.x;
-  tp.lastZ = eye.position.z;
   if (!orbit || tp.bodyYaw === undefined) tp.bodyYaw = eye.rotation.y;
   else if (Math.hypot(mx, mz) > 0.02 && Math.hypot(mx, mz) < 3) { // 太大 = 傳送咗，唔計
     let d = Math.atan2(-mx, -mz) - tp.bodyYaw;
@@ -569,8 +573,10 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
   avatar.g.scale.setScalar(1);
   avatar.head.rotation.set(0, 0, 0);
   avatar.head.position.y = 2.15;
-  const running = station?.kind === 'treadmill'; // 跑步機：自動跑
-  const sitting = station?.kind === 'table'; // 學生桌：坐低寫字
+  const running = treadRun; // 跑步機：企定就自動跑（一行就用返普通行路）
+  // 學生桌：企定先坐低寫字；張櫈位同你真正位置之間慢慢過（坐低 ~0.2 秒、起身 ~0.1 秒），唔會一下跳
+  tp.seatK = Math.max(0, Math.min(1, (tp.seatK || 0) + (onMachine && station.kind === 'table' ? dt * 6 : -dt * 10)));
+  const sitting = onMachine && station.kind === 'table';
   const t = performance.now() / 1000;
   if (gymStation && poseGym(tp, gymStation, { feetY, dt, time })) {
     // 💪 Gym：gymPoses.js 已經擺好
@@ -578,7 +584,9 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
   } else if (sitting) {
     // 坐喺張櫈面上、面向書枱：大髀向前打橫，雙手向前放喺枱面，右手寫字，個頭望落本書
     tp.phase2 = (tp.phase2 || 0) + dt * 8;
-    avatar.g.position.set(station.x, -0.08, station.z + 1.3); // 櫈面高 0.62，屁股啱啱坐喺上面
+    const k = tp.seatK;
+    tp.seatAt = { x: station.x, z: station.z + 1.3 };
+    avatar.g.position.set(eye.position.x + (station.x - eye.position.x) * k, feetY + (-0.08 - feetY) * k, eye.position.z + (station.z + 1.3 - eye.position.z) * k); // 櫈面高 0.62，屁股啱啱坐喺上面
     avatar.g.rotation.y = 0;
     avatar.legs.forEach((l) => (l.rotation.x = Math.PI / 2)); // 正數 = 向前
     // Minecraft 款：對腳打直向前（膝頭唔屈）
@@ -593,6 +601,11 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
     applyLocomotion(avatar, anim, { feetY, held: !!held, t });
     tp.phase = anim.phase; // 頭頂寵物跟住步伐輕輕彈
     if (tp.land) applySuperLand(avatar, tp.land, !!held); // 🦸 Cosmic Meteor Ranger 落地（cosmicLanding.js 設定 tp.land）
+    // 啱啱由學生桌張櫈起身：由張櫈位順順地行返去你嘅位（~0.1 秒）
+    if (tp.seatK > 0 && tp.seatAt) {
+      avatar.g.position.x += (tp.seatAt.x - avatar.g.position.x) * tp.seatK;
+      avatar.g.position.z += (tp.seatAt.z - avatar.g.position.z) * tp.seatK;
+    }
   }
   avatar.outfit?.animate(t, anim, quality); // 👕 皮膚嘅細動畫（披風、翼、羽毛、粒子…；粒子跟畫質）
   if (tp.cosmic) animateCosmic(avatar, t, anim); // 🌠 披風、細隕石、裂紋閃
