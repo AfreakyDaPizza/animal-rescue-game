@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { box, pivot, material, cuteEyes, ball } from './modelKit.js';
+import { liveEyes, blink, sig, sp, bump, jumpK } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作
 
 const PI = Math.PI;
 const glowMat = (color, k = 1.2, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3, ...extra });
@@ -77,7 +78,7 @@ function mouseBase({ fur, belly, earIn = 0xf8a5c2, tail = () => fur, nose = 0xf0
   const noseM = ball(head, 0.085, 0.07, 0.07, nose, 0, -0.05, -0.62, { roughness: 0.3 });
   box(head, 0.11, 0.08, 0.03, 0xffffff, 0, -0.26, -0.56, 0.3); // 門牙
   box(head, 0.01, 0.08, 0.035, 0xbdbdbd, 0, -0.26, -0.575, 0.1);
-  cuteEyes(head, 0.17, 0.08, -0.36, 0.13, { iris });
+  const eyes = liveEyes(head, 0.17, 0.08, -0.35, 0.16, { iris });
   for (const s of [-1, 1]) ball(head, 0.06, 0.04, 0.02, 0, s * 0.27, -0.06, -0.37, material(0xff8a80)); // 面紅紅
   // 鬚（每邊 3 條）
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
@@ -120,7 +121,26 @@ function mouseBase({ fur, belly, earIn = 0xf8a5c2, tail = () => fur, nose = 0xf0
       p.rotation.y = Math.sin(t * 3 - k * 0.5) * (0.12 + k * 0.025) * (1 + moving);
     });
   };
-  return { g, root, body, head, arms, ears, base, bodyMesh, bellyMesh };
+  // 🐾 Issue #39 簽名動作（三隻共用）：企起身用後腳企、鼻同鬚狂郁咁嗅，再用兩隻手仔洗面；跳：手仔舉高、尾翹起
+  // 每隻自己個 animate 最尾叫 groom(t, info)（蓋過手嘅動作）
+  const groom = (t, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
+    const wash = k < 0 ? 0 : bump(k, 0.4, 0.95);
+    body.rotation.x = s * 0.35;
+    head.rotation.x += s * 0.25 - wash * 0.35;
+    root.position.y += s * 0.12;
+    noseM.scale.x *= 1 + Math.sin(t * 40) * 0.15 * s;
+    arms.forEach((a, i) => {
+      a.rotation.x = a.rotation.x * (1 - wash) + (-2.0 + Math.sin(t * 14 + i * PI) * 0.35) * wash;
+      a.rotation.z = (i ? -1 : 1) * 0.35 * wash;
+    });
+    if (jk > 0) arms.forEach((a, i) => (a.rotation.x -= jk * 1.4));
+    tailSegs[0].rotation.x -= jk * 0.5 + s * 0.3;
+    blink(eyes, t, 1.3);
+  };
+  return { g, root, body, head, arms, ears, base, bodyMesh, bellyMesh, groom };
 }
 
 // ================= 🍭 Candy Cane Mouse（Rare）=================
@@ -157,15 +177,17 @@ function buildCandyCaneMouse() {
     box(cane, 0.1, 0.1, 0.1, i % 2 ? WHITE : RED, -0.14 + Math.cos(a) * 0.14, 0.52 + Math.sin(a) * 0.14, 0, 0.3);
   }
   const sparkle = sparkleCloud(g, 12, { color: 0xffcdd2, size: 0.06, r: 0.8, h: 1.6, y0: 0.2, speed: 0.3, swirl: 0.8 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     base(t, moving);
     arms.forEach((a, i) => (a.rotation.x = -0.7 + Math.sin(t * 2 + i) * 0.05));
     cane.rotation.z = -0.15 + Math.sin(t * 2.2) * 0.08;
     bow.rotation.z = Math.sin(t * 3) * 0.08;
+    m.groom(t, info);
     sparkle(t);
   };
   g.userData.move = 'walk';
   g.userData.height = 1.8;
+  g.userData.signature = true;
   g.scale.setScalar(1.05);
   return g;
 }
@@ -209,13 +231,15 @@ function buildGingerbreadMouse() {
   box(head, 0.02, 0.1, 0.02, 0x2e7d32, 0.02, 0.5, 0.02, 0.3);
   // 金色閃粉（啱啱焗好）
   const sparkle = sparkleCloud(g, 16, { color: 0xffe0a3, size: 0.07, r: 0.85, h: 1.7, y0: 0.2, speed: 0.25, swirl: 0.7 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     base(t, moving);
     arms.forEach((a, i) => (a.rotation.x = -0.25 + Math.sin(t * 2.4 + i * PI) * 0.25)); // 揮手
+    m.groom(t, info);
     sparkle(t);
   };
   g.userData.move = 'walk';
   g.userData.height = 1.8;
+  g.userData.signature = true;
   g.scale.setScalar(1.1);
   return g;
 }
@@ -281,7 +305,7 @@ function buildJingleBellMouse() {
   box(lantern, 0.16, 0.2, 0.16, 0xffffff, 0, -0.29, 0, 0.25).material = LIGHT;
   box(lantern, 0.2, 0.05, 0.2, 0x3e2723, 0, -0.42, 0, 0.3);
   const sparkle = sparkleCloud(g, 22, { color: 0xffe082, size: 0.08, r: 0.9, h: 1.9, y0: 0.2, speed: 0.3, swirl: 0.9 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
     base(t, moving);
     arms[0].rotation.x = -0.2 + Math.sin(t * 2 + 1) * 0.08;
     arms[1].rotation.x = -0.9 + Math.sin(t * 2) * 0.06;
@@ -290,10 +314,12 @@ function buildJingleBellMouse() {
     hat2.rotation.x = 0.5 + Math.sin(t * 4) * 0.1;
     hat3.rotation.x = 0.7 + Math.sin(t * 4 - 0.6) * 0.18;
     LIGHT.emissiveIntensity = 2 + Math.sin(t * 6) * 0.3 + Math.sin(t * 17) * 0.15;
+    m.groom(t, info);
     sparkle(t);
   };
   g.userData.move = 'walk';
   g.userData.height = 2.1;
+  g.userData.signature = true;
   g.scale.setScalar(1.12);
   return g;
 }
