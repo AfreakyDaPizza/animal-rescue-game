@@ -221,7 +221,7 @@ function meteorElephant() {
       const w = win(p, 0.05, 0.85);
       trunk.forEach((tp, i) => (tp.rotation.x += -(0.45 + 0.2 * i) * w + 0.08 * Math.sin(t * 16) * w));
       ears.forEach((e, i) => (e.rotation.y += (i ? 1 : -1) * 0.5 * Math.sin(t * 14) * w));
-      head.rotation.x = -0.25 * w;
+      head.rotation.x = 0.25 * w;
       root.rotation.x += 0.18 * w;
       root.position.y += 0.42 * Math.sin(0.18 * w);
       legs[0].rotation.x += -0.6 * w;
@@ -303,7 +303,7 @@ function meteoricWalrus() {
     // 🐾 簽名動作：抬頭「嗚嗚」叫，雙鰭拍手拍拍拍，扭吓扭吓
     sig(t, k, p) {
       flips.forEach((f, i) => (f.rotation.z += (i ? 1 : -1) * 0.8 * Math.abs(Math.sin(t * 12)) * k));
-      head.rotation.x += -0.4 * k;
+      head.rotation.x += 0.4 * k;
       root.rotation.z += 0.15 * Math.sin(t * 6) * k;
       tail.rotation.x = -0.4 * k;
     },
@@ -515,7 +515,7 @@ function dragonRig(g, { body: col, body2, belly, wingCol, wingGlow, horn, crysta
 // 🐾 Issue #39：龍嘅簽名動作 —— 向後吸一啖氣、開翼，再向前噴冰火（breath 放大 + 閃下閃下）
 function dragonSig(d, t, k, p) {
   const br = win(p, 0.3, 0.88);
-  d.neck.rotation.x += -0.35 * win(p, 0.05, 0.32) + 0.25 * br;
+  d.neck.rotation.x += 0.35 * win(p, 0.05, 0.32) - 0.2 * br; // 抬頭吸氣（正數 = 向上）→ 向前噴
   d.breath.scale.setScalar(0.001 + br * (1 + 0.15 * Math.sin(t * 30)));
   d.breath.rotation.z = t * 6 * (br > 0 ? 1 : 0);
   d.wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * -0.45 * win(p, 0.05, 0.92)));

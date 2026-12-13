@@ -117,7 +117,7 @@ export function buildKitsuneModel() {
         tl.fan.rotation.z += spin + tl.f * 0.7 * k;
         tl.tilt.rotation.x += -0.35 * k;
       }
-      P.neck.rotation.x += -0.25 * k;
+      P.neck.rotation.x += 0.25 * k; // 抬頭（正數 = 向上望）
       P.ears.forEach((e, i) => (e.rotation.z += (i ? -1 : 1) * 0.15 * k));
     },
     jump(j) {
@@ -225,7 +225,7 @@ export function buildGemDragonModel() {
     dur: 3.4,
     sig(t, k, p) {
       const br = win(p, 0.32, 0.88);
-      P.neck.rotation.x += -0.35 * win(p, 0.05, 0.34) + 0.22 * br;
+      P.neck.rotation.x += 0.35 * win(p, 0.05, 0.34) - 0.2 * br;
       jaw.rotation.x += 0.45 * br;
       breath.scale.setScalar(0.001 + br * (1 + 0.15 * Math.sin(t * 30)));
       breath.rotation.z = br > 0 ? t * 6 : 0;
@@ -294,7 +294,7 @@ export function buildDreadscaleModel() {
       const roar = win(p, 0.25, 0.9);
       crest.rotation.x += -0.45 * k;
       crest.scale.setScalar(1 + 0.25 * k);
-      P.neck.rotation.x += -0.4 * roar + 0.15 * win(p, 0, 0.25);
+      P.neck.rotation.x += 0.4 * roar - 0.15 * win(p, 0, 0.25);
       jaw.rotation.x += 0.5 * roar;
       P.root.rotation.z = 0.04 * Math.sin(t * 40) * roar;
     },

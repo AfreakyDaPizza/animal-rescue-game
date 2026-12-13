@@ -221,7 +221,7 @@ export function buildIsotopeAngel() {
         a.rotation.z += s * 1.9 * up;
         a.rotation.x = -0.3 * up;
       });
-      head.rotation.x = -0.2 * up;
+      head.rotation.x = 0.2 * up;
       haloP.scale.setScalar(1 + 0.4 * up);
       orbit.scale.setScalar(1 + 0.3 * up);
     },

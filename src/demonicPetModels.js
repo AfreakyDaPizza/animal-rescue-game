@@ -10,7 +10,11 @@ import * as THREE from 'three';
 import { V, M, GLOW, B, S, pivot, cone, cyl, torus, limb, tube, bigEyes, smile, shape, rig, outline, pumpkin, carvedFace } from './echoPetModels.js';
 import { glowMat, crack } from './meteorPetModels.js';
 import { rarityInfo } from './data/balance.js';
-import { win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
+import { win, ramp, moves } from './petMoves.js'; // 🐾 Issue #39：簽名動作
+import { box, ball } from './modelKit.js';
+import { quad, headBox, eyes2, blush2, mouth, earRound, earPoint, nm, SIDE, longTail } from './animals30.js'; // Issue #39 第 3 階段：Toro／Cerberus 公仔款
+import { cone as cone3 } from './animals20v3.js';
+import { hoofed } from './rodeoModels.js';
 
 const PI = Math.PI;
 // 顏色
@@ -181,92 +185,88 @@ function imp() {
 }
 
 // =============== 🐂 Toro（Rare）===============
-// 熔岩公牛：炭黑身 + 熔岩裂紋、發光蹄、奶白色大角（尖發光）、金鼻環、背脊一排火、鼻孔噴火波波
+// 熔岩公牛：炭黑身 + 熔岩裂紋、發光蹄、奶白色大角（尖發光）、金鼻環、背脊一排火、火尾尖、鼻孔噴火波波
+// Issue #39 第 3 階段：方塊款 → 公仔款（animals30 quad()：大頭、發光琥珀大眼識眨、面紅、笑口），特徵同顏色照舊
+// 簽名動作：準備衝 —— 前腳扒地、低頭用角對準、鼻孔噴大煙，再向前衝一小段
 function toro() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const lavaM = glowMat(LAVA, 2.2);
   const hoofM = glowMat(FIRE, 1.8);
   const fire = fireSet();
-  const legs = [[-0.3, -0.45], [0.3, -0.45], [-0.3, 0.45], [0.3, 0.45]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.6, z);
-    B(hip, 0.26, 0.5, 0.28, CHAR, 0, -0.25, 0, {}, { line: 0.07 });
-    B(hip, 0.3, 0.12, 0.32, FIRE, 0, -0.52, 0, hoofM, { r: 0.3 });
-    return hip;
+  const puffM = additive(0xffccbc, 0.5);
+  let P = null;
+  let mane = [];
+  let tailFire = null;
+  const puffs = [];
+  const g = quad({
+    fur: CHAR, legH: 0.5, legW: 0.24, legPos: [0.27, -0.42, 0.42], legColor: CHAR,
+    legOpts: { foot: FIRE, hoof: true, thigh: 0x3b2326 },
+    body: { w: 0.92, h: 0.74, d: 1.25, y: 0.94 }, belly: 0x4a2c30,
+    neck: [1.12, -0.62], headAt: [0.0, -0.18], walkSpeed: 7, amp: 0.45, height: 1.75, blink: 0.9, look: 0.25,
+    more(p) {
+      P = p;
+      const B3 = p.B;
+      box(p.root, 0.98, 0.52, 0.5, 0x3b2326, 0, B3.y + 0.12, B3.z - 0.36, 0.48); // 膊頭隆起
+      for (const s of [-1, 1]) { // 熔岩裂紋（身兩邊）
+        for (const [y, z, len, rz] of [[0.1, -0.2, 0.34, 0.5], [-0.08, 0.3, 0.3, -0.6], [0.16, 0.42, 0.18, 0.3]]) {
+          const c = box(p.root, 0.02, len, 0.04, LAVA, s * (B3.w / 2 + 0.002), B3.y + y, B3.z + z, 0.3);
+          c.material = lavaM;
+          c.rotation.x = rz;
+        }
+      }
+      mane = [-0.4, -0.12, 0.16].map((z, i) => fireTuft(p.root, 0, B3.y + B3.h / 2 - 0.04, B3.z + z, 0.78 - i * 0.12, fire)); // 背脊一排火
+      longTail(p, B3.y + 0.18, B3.z + B3.d / 2 - 0.05, 3, 0.15, 0.04, 0.035, () => CHAR, 0.55, 0.6);
+      tailFire = fireTuft(p.tail[2], 0, 0, 0.12, 0.42, fire);
+      tailFire.rotation.x = 1.6;
+      box(p.neck, 0.62, 0.56, 0.5, CHAR, 0, -0.06, 0.1, 0.45);
+      const H = headBox(p.head, 0.74, 0.64, 0.6, CHAR);
+      const fz = H.fz(0, -0.14);
+      box(p.head, 0.54, 0.32, 0.3, 0x5d4037, 0, -0.15, fz - 0.08, 0.45); // 口鼻
+      for (const s of [-1, 1]) ball(p.head, 0.045, 0.035, 0.02, LAVA, s * 0.11, -0.1, fz - 0.235, lavaM); // 發光鼻孔
+      const ring = torus(p.head, 0.075, 0.016, GOLD, 0, -0.24, fz - 0.22, { metalness: 0.8, roughness: 0.25 });
+      ring.rotation.x = 0.25;
+      mouth(p.head, 0, -0.25, fz - 0.235, 0.03, 0x2a0a0a);
+      p.eyes = eyes2(p.head, H, 0.19, 0.08, 0.095, { iris: EMBER });
+      blush2(p.head, H, 0.29, -0.06, 0.06);
+      for (const s of [-1, 1]) {
+        p.ears.push(earRound(p.head, s * 0.38, 0.12, H.z + 0.06, 0.09, CHAR, 0x8a4b4b, 'ear' + SIDE[(s + 1) / 2]));
+        // 大角：打橫向外再向上，尖發光
+        const h = pivot(p.head, s * 0.3, 0.24, H.z + 0.04);
+        h.rotation.z = s * -1.25;
+        cone3(h, 0.08, 0.26, HORN, 0, 0.12, 0);
+        const t2 = pivot(h, 0, 0.23, 0);
+        t2.rotation.z = s * 1.1;
+        cone3(t2, 0.06, 0.2, HORN, 0, 0.08, 0);
+        const tip = cone3(t2, 0.04, 0.1, LAVA, 0, 0.2, 0);
+        tip.material = lavaM;
+      }
+      // 鼻孔噴嘅煙波波
+      for (let i = 0; i < 4; i++) {
+        const pf = pivot(p.head, 0, 0, 0);
+        pf.add(new THREE.Mesh(GLOW_BALL, puffM));
+        pf.children[0].scale.setScalar(0.06);
+        puffs.push({ p: pf, k: i / 4, s: i % 2 ? 1 : -1, fz });
+      }
+      p.anim = (t) => {
+        mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 10 + i * 1.7) * 0.22, 1));
+        tailFire.scale.set(1, 0.8 + Math.sin(t * 12) * 0.25, 1);
+        for (const pf of puffs) {
+          const k = (pf.k + t * 0.7) % 1;
+          pf.p.position.set(pf.s * (0.11 + k * 0.08), -0.15 - k * 0.12, pf.fz - 0.26 - k * 0.4);
+          pf.p.scale.setScalar(0.5 + k * 1.6);
+        }
+      };
+    },
   });
-  const body = pivot(root, 0, 0.95, 0.05);
-  B(body, 0.9, 0.72, 1.3, CHAR, 0, 0, 0, {}, { line: 0.05, r: 0.3 });
-  B(body, 0.96, 0.6, 0.5, 0x3b2326, 0, 0.06, -0.38, {}, { r: 0.35 }); // 膊頭隆起
-  B(body, 0.62, 0.12, 0.9, 0x4a2c30, 0, -0.32, 0.05, {}, { r: 0.4 }); // 肚
-  sideCracks(body, 0.455, [[0.12, -0.25, 0.36, 0.5], [-0.08, 0.3, 0.3, -0.6], [0.18, 0.4, 0.2, 0.3]], lavaM);
-  sideCracks(body, -0.455, [[0.05, -0.1, 0.4, -0.4], [-0.12, 0.42, 0.24, 0.5]], lavaM);
-  crack(body, 0.1, 0.362, 0.1, 0.4, 0.3, lavaM, 0.026).rotation.x = PI / 2;
-  // 背脊一排火
-  const mane = [-0.45, -0.2, 0.05].map((z, i) => fireTuft(body, 0, 0.36, z, 0.8 - i * 0.12, fire));
-  // 尾 + 火尾尖
-  const tail = pivot(body, 0, 0.18, 0.66);
-  limb(tail, V(0, 0, 0), V(0, -0.38, 0.12), 0.035, CHAR, {});
-  const tailFire = fireTuft(tail, 0, -0.42, 0.13, 0.45, fire);
-  tailFire.rotation.x = PI;
-  // 頭
-  const head = pivot(body, 0, 0.12, -0.78);
-  B(head, 0.62, 0.56, 0.5, CHAR, 0, 0, 0, {}, { line: 0.06, r: 0.32 });
-  B(head, 0.5, 0.3, 0.24, 0x5d4037, 0, -0.16, -0.25, {}, { line: 0.08, r: 0.4 }); // 鼻
-  for (const s of [-1, 1]) S(head, 0.04, 0.03, 0.02, LAVA, s * 0.1, -0.13, -0.375, lavaM, { lo: true }); // 發光鼻孔
-  const ring = torus(head, 0.07, 0.015, GOLD, 0, -0.26, -0.37, { metalness: 0.8, roughness: 0.25 });
-  ring.rotation.x = 0.2;
-  const eyes = demonFace(head, { dx: 0.16, y: 0.1, z: -0.255, r: 0.08, mouthY: -0.3, mouthW: 0.0001, blushX: 0.24, fang: false });
-  // 大角（打橫向外再向上）
-  for (const s of [-1, 1]) {
-    const h = pivot(head, s * 0.3, 0.18, -0.05);
-    h.rotation.z = s * -1.25;
-    cone(h, 0.08, 0.26, HORN, 0, 0.12, 0, { roughness: 0.4 }, 12);
-    const t2 = pivot(h, 0, 0.23, 0);
-    t2.rotation.z = s * 1.0;
-    cone(t2, 0.055, 0.22, HORN, 0, 0.1, 0, { roughness: 0.4 }, 12);
-    cone(t2, 0.03, 0.09, LAVA, 0, 0.23, 0, lavaM, 10);
-  }
-  for (const s of [-1, 1]) B(head, 0.14, 0.08, 0.14, CHAR2, s * 0.36, 0.05, 0.08, {}, { line: 0.1, r: 0.4 }).rotation.z = s * 0.4; // 耳
-  // 鼻孔噴出嚟嘅火波波（循環向前飛、變大、淡出）
-  const puffs = [0, 1, 2, 3].map((i) => {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), additive(i % 2 ? LAVA : EMBER, 0.6));
-    head.add(p);
-    return { p, k: i / 4, s: i % 2 ? 1 : -1 };
-  });
-  return rig(g, root, {
+  for (const l of P.legs) l.knee.traverse((o) => o.isMesh && o.material.color?.getHex() === FIRE && (o.material = hoofM)); // 發光蹄
+  return moves(g, {
     // 🐾 簽名動作：準備衝 —— 前腳扒地、低頭用角對準、鼻孔噴大煙，再向前衝一小段
     sig(t, k, p) {
       const aim = win(p, 0.05, 0.9);
-      legs[0].rotation.x += -0.6 * Math.max(0, Math.sin(t * 12)) * win(p, 0.05, 0.5);
-      head.rotation.x += 0.35 * aim;
-      body.rotation.x = 0.08 * aim;
+      P.legs[0].hip.rotation.x += -0.6 * Math.max(0, Math.sin(t * 12)) * win(p, 0.05, 0.5);
+      P.neck.rotation.x += -0.35 * aim; // 負數 = 低頭用角對準
       for (const pf of puffs) pf.p.scale.multiplyScalar(1 + 0.8 * win(p, 0.2, 0.6));
-      root.position.z += -0.6 * win(p, 0.55, 0.9);
-      tail.rotation.z += 0.5 * Math.sin(t * 15) * aim;
-    },
-    jump(j) {
-      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
-    },
-    eyes, height: 1.75,
-    tick(t, m) {
-      const sw = Math.sin(t * 6) * 0.45 * m;
-      legs[0].rotation.x = sw;
-      legs[3].rotation.x = sw;
-      legs[1].rotation.x = -sw;
-      legs[2].rotation.x = -sw;
-      body.position.y = 0.95 + Math.abs(Math.sin(t * 6)) * 0.04 * m + Math.sin(t * 1.4) * 0.012;
-      head.rotation.x = Math.sin(t * 1.8) * 0.06 + 0.04;
-      tail.rotation.z = Math.sin(t * 3) * 0.3;
-      mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 10 + i * 1.7) * 0.22, 1));
-      tailFire.scale.set(1, 0.8 + Math.sin(t * 12) * 0.25, 1);
-      lavaM.emissiveIntensity = 1.7 + Math.sin(t * 2.6) * 0.7;
-      hoofM.emissiveIntensity = 1.5 + Math.sin(t * 4) * 0.4;
-      for (const pf of puffs) {
-        const k = (pf.k + t * 0.7) % 1;
-        pf.p.position.set(pf.s * 0.1 + pf.s * k * 0.08, -0.15 - k * 0.12, -0.4 - k * 0.45);
-        pf.p.scale.setScalar(0.4 + k * 1.6);
-        pf.p.material.opacity = 0.65 * (1 - k);
-      }
+      P.root.position.z = -0.6 * win(p, 0.55, 0.9);
+      P.tail[0].rotation.y += 0.5 * Math.sin(t * 15) * aim;
     },
   });
 }
@@ -346,233 +346,249 @@ function demonicWhale() {
 }
 
 // =============== 🏇 Skeleton Horseman（Legendary）===============
-// 火焰馬（炭黑身、火鬃、火尾、發光蹄）+ 可愛骷髏騎士（大眼窩發光、細角頭盔、紅披風、旗）
+// 炭黑熔岩馬（火鬃、火尾、發光蹄、紅鞍金邊）+ 骷髏騎士（紅胸甲、紅披風熔岩邊、細角頭盔 + 火羽、揸住有火旗嘅長槍）
+// Issue #39 第 3 階段：方塊款（151 件）→ 公仔款：馬用 rodeoModels 嘅 hoofed()（大眼識眨、面紅、長面），
+//   騎士係大頭公仔骷髏（大圓頭骨、發光琥珀眼窩、牙仔笑口）
+// 簽名動作：匹馬企起身（兩隻前腳踢踢），骷髏騎士舉高支槍
 function skeletonHorseman() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const lavaM = glowMat(LAVA, 2.2);
-  const hoofM = glowMat(FIRE, 2);
-  const eyeM = glowMat(EMBER, 3);
+  const hoofM = glowMat(FIRE, 1.8);
+  const eyeM = glowMat(EMBER, 2.4);
   const fire = fireSet();
-  // ---- 馬 ----
-  const legs = [[-0.22, -0.45], [0.22, -0.45], [-0.22, 0.42], [0.22, 0.42]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.72, z);
-    B(hip, 0.18, 0.62, 0.2, CHAR, 0, -0.3, 0, {}, { line: 0.08 });
-    B(hip, 0.22, 0.12, 0.24, FIRE, 0, -0.66, 0, hoofM, { r: 0.3 });
-    return hip;
+  const goldM = M(GOLD, { metalness: 0.7, roughness: 0.3, ...GLOW(0xffab00, 0.35) });
+  let P = null;
+  let mane = [];
+  let tailFire = [];
+  let rider = null;
+  let torso = null;
+  let cape = null;
+  let armR = null;
+  let lance = null;
+  let flag = null;
+  let flagFire = null;
+  let plume = null;
+  let skull = null;
+  let riderEyes = [];
+  const g = hoofed({
+    key: 'skelhorse', fur: CHAR, legH: 1.0, legW: 0.2, legPos: [0.25, -0.58, 0.6],
+    legOpts: { foot: FIRE, hoof: true, thigh: CHAR },
+    body: { w: 0.8, h: 0.78, d: 1.62, y: 1.32 },
+    neckAt: [1.55, -0.68], neckSegs: [[0.5, 0.72]], neckW: 0.42,
+    head: { w: 0.52, h: 0.54, d: 0.58 }, muzzle: { w: 0.4, h: 0.34, d: 0.44, color: 0x3e2723 }, iris: EMBER, nose: LAVA, mouthC: 0x120606,
+    ears: { w: 0.15, h: 0.26, inner: RED2, tilt: 0.15, x: 0.3, y: 0.42 },
+    walkSpeed: 10, amp: 0.55, height: 2.55, blink: 0.8,
+    more(p, H) {
+      P = p;
+      const B3 = p.B;
+      mane = [0.05, 0.3, 0.55].map((y, i) => {
+        const f = fireTuft(p.nks[0], 0, y, 0.2, 0.62 - i * 0.06, fire);
+        f.rotation.x = -0.6;
+        return f;
+      }); // 火鬃
+      const tl = pivot(p.root, 0, B3.y + 0.2, B3.z + B3.d / 2 - 0.04);
+      tl.name = 'tail0';
+      tailFire = [fireTuft(tl, 0, 0, 0, 0.75, fire), fireTuft(tl, 0, -0.1, 0.12, 0.6, fire)];
+      tailFire.forEach((f) => (f.rotation.x = 1.9));
+      p.tail = [tl];
+      for (const s of [-1, 1]) { // 熔岩裂紋
+        const c = box(p.root, 0.02, 0.32, 0.04, LAVA, s * (B3.w / 2 + 0.002), B3.y, B3.z + 0.25, 0.3);
+        c.material = lavaM;
+        c.rotation.x = 0.5 * s;
+      }
+      // 紅鞍 + 金邊
+      const top = B3.y + B3.h / 2;
+      box(p.root, 0.82, 0.07, 0.62, RED2, 0, top + 0.01, B3.z - 0.05, 0.3);
+      box(p.root, 0.84, 0.03, 0.64, GOLD, 0, top - 0.02, B3.z - 0.05, 0.3).material = goldM;
+      // ---- 骷髏騎士 ----
+      rider = nm(pivot(p.root, 0, top + 0.04, B3.z - 0.05), 'rider');
+      for (const s of [-1, 1]) { // 腳（跨喺馬兩邊）
+        const th = pivot(rider, s * 0.14, 0.06, 0);
+        th.rotation.z = s * 1.0;
+        th.rotation.x = -0.2;
+        cyl(th, 0.045, 0.045, 0.36, BONE, 0, -0.18, 0, {}, 8);
+        const sh = pivot(th, 0, -0.36, 0);
+        sh.rotation.z = -s * 1.0;
+        cyl(sh, 0.04, 0.04, 0.32, BONE, 0, -0.16, 0, {}, 8);
+        box(sh, 0.12, 0.08, 0.18, CHAR2, 0, -0.34, -0.03, 0.4); // 靴
+      }
+      torso = nm(pivot(rider, 0, 0.08, 0), 'torso');
+      box(torso, 0.36, 0.14, 0.24, BONE, 0, 0.02, 0, 0.45); // 盤骨
+      box(torso, 0.44, 0.38, 0.3, RED2, 0, 0.3, 0, 0.42); // 紅胸甲
+      for (let i = 0; i < 3; i++) box(torso, 0.3 - i * 0.04, 0.035, 0.02, BONE, 0, 0.22 + i * 0.08, -0.155, 0.4); // 肋骨紋
+      box(torso, 0.12, 0.12, 0.03, GOLD, 0, 0.42, -0.16, 0.4).material = goldM;
+      cape = nm(pivot(torso, 0, 0.46, 0.15), 'cape');
+      box(cape, 0.46, 0.62, 0.04, 0xb71c1c, 0, -0.3, 0, 0.3);
+      box(cape, 0.48, 0.05, 0.06, LAVA, 0, -0.6, 0, 0.4).material = lavaM;
+      const armL = nm(pivot(torso, -0.25, 0.42, 0), 'armL');
+      armL.rotation.set(-0.7, 0, 0.2);
+      cyl(armL, 0.04, 0.035, 0.38, BONE, 0, -0.19, 0, {}, 8);
+      ball(armL, 0.055, 0.055, 0.055, BONE, 0, -0.4, 0);
+      armR = nm(pivot(torso, 0.25, 0.42, 0), 'armR');
+      armR.rotation.set(-0.9, 0, -0.15);
+      cyl(armR, 0.04, 0.035, 0.36, BONE, 0, -0.18, 0, {}, 8);
+      ball(armR, 0.055, 0.055, 0.055, BONE, 0, -0.38, 0);
+      lance = nm(pivot(armR, 0, -0.38, 0), 'lance');
+      lance.rotation.x = -0.15;
+      cyl(lance, 0.03, 0.03, 1.1, 0x5d4037, 0, 0.3, 0, {}, 8);
+      cone3(lance, 0.06, 0.18, GOLD, 0, 0.94, 0).material = goldM;
+      flag = nm(pivot(lance, 0, 0.66, 0), 'flag');
+      box(flag, 0.03, 0.22, 0.32, RED, 0, 0, 0.17, 0.3);
+      flagFire = fireTuft(flag, 0.02, -0.06, 0.17, 0.26, fire);
+      flagFire.rotation.z = -PI / 2;
+      // 大圓頭骨：發光琥珀眼窩、細鼻、牙仔、頭盔（細角 + 火羽）
+      skull = nm(pivot(torso, 0, 0.72, -0.02), 'skull');
+      const SK = headBox(skull, 0.5, 0.46, 0.46, BONE, { y: 0, z: 0 });
+      const fz = SK.fz(0, 0);
+      box(skull, 0.32, 0.12, 0.3, BONE, 0, -0.24, -0.04, 0.45); // 下巴
+      riderEyes = [-1, 1].map((s) => {
+        ball(skull, 0.1, 0.11, 0.05, 0x1a0a0e, s * 0.11, 0.02, fz + 0.01);
+        const e = nm(pivot(skull, s * 0.11, 0.015, fz - 0.035), 'eye' + SIDE[(s + 1) / 2]);
+        ball(e, 0.055, 0.06, 0.03, EMBER, 0, 0, 0, eyeM);
+        ball(e, 0.018, 0.018, 0.01, 0xffffff, 0.02, 0.025, -0.02, GLOW(0xffffff, 1));
+        return e;
+      });
+      cone3(skull, 0.03, 0.05, 0x1a0a0e, 0, -0.08, fz).rotation.x = PI / 2; // 鼻
+      for (let i = 0; i < 4; i++) box(skull, 0.04, 0.045, 0.02, 0xffffff, -0.06 + i * 0.04, -0.2, fz + 0.04, 0.3); // 牙仔
+      const helm = pivot(skull, 0, 0.16, 0.01);
+      box(helm, 0.52, 0.2, 0.5, 0x4a1418, 0, 0.06, 0.01, 0.45, { metalness: 0.4, roughness: 0.4 });
+      for (const s of [-1, 1]) horn(helm, s * 0.19, 0.14, 0, 0.85, s);
+      plume = fireTuft(helm, 0, 0.16, 0.05, 0.45, fire);
+      p.anim = (t, m) => {
+        mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 11 + i * 2) * 0.22, 1));
+        tailFire.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 9 + i) * 0.25, 1));
+        plume.scale.set(1, 0.8 + Math.sin(t * 12) * 0.2, 1);
+        flagFire.scale.set(0.9, 0.9 * (0.8 + Math.sin(t * 10) * 0.2), 0.9);
+        rider.position.y = top + 0.04 + Math.abs(Math.sin(t * 10 + 0.4)) * 0.04 * m;
+        torso.rotation.z = Math.sin(t * 1.2) * 0.04;
+        skull.rotation.y = Math.sin(t * 0.7) * 0.25;
+        cape.rotation.x = -0.15 - m * 0.35 + Math.sin(t * 3) * 0.06;
+        flag.rotation.y = Math.sin(t * 4) * 0.25;
+        armR.rotation.x = -0.9;
+        riderEyes.forEach((e) => (e.scale.y = Math.sin(t * 0.5) > 0.97 ? 0.2 : 1));
+      };
+    },
   });
-  const horse = pivot(root, 0, 1.0, 0);
-  B(horse, 0.62, 0.55, 1.2, CHAR, 0, 0, 0, {}, { line: 0.06, r: 0.32 });
-  sideCracks(horse, 0.315, [[0.05, -0.2, 0.3, 0.6], [-0.08, 0.32, 0.26, -0.5]], lavaM);
-  sideCracks(horse, -0.315, [[0.0, 0.0, 0.34, -0.5]], lavaM);
-  // 頸 + 頭
-  const neck = pivot(horse, 0, 0.18, -0.52);
-  neck.rotation.x = -0.6;
-  B(neck, 0.32, 0.6, 0.36, CHAR, 0, 0.26, 0, {}, { line: 0.08, r: 0.35 });
-  const head = pivot(neck, 0, 0.58, -0.02);
-  head.rotation.x = 0.6;
-  B(head, 0.34, 0.36, 0.56, CHAR, 0, 0, -0.14, {}, { line: 0.08, r: 0.35 });
-  B(head, 0.3, 0.2, 0.2, 0x3e2723, 0, -0.08, -0.42, {}, { r: 0.4 });
-  for (const s of [-1, 1]) S(head, 0.03, 0.025, 0.02, LAVA, s * 0.07, -0.07, -0.525, lavaM, { lo: true });
-  const horseEyes = bigEyes(head, 0.13, 0.06, -0.3, 0.06, EMBER, { glow: true, glowI: 1.2, tilt: 0.9 });
-  for (const s of [-1, 1]) cone(head, 0.05, 0.14, CHAR, s * 0.1, 0.22, 0.05, {}, 8); // 耳
-  // 火鬃 + 火尾
-  const mane = [0.05, 0.25, 0.45].map((y, i) => fireTuft(neck, 0, y, 0.18, 0.6 - i * 0.05, fire));
-  mane.forEach((f) => (f.rotation.x = -0.5));
-  const tail = pivot(horse, 0, 0.15, 0.6);
-  const tailFire = [fireTuft(tail, 0, 0, 0, 0.75, fire), fireTuft(tail, 0, -0.1, 0.12, 0.6, fire)];
-  tailFire.forEach((f) => (f.rotation.x = 1.9));
-  // 馬鞍
-  B(horse, 0.66, 0.08, 0.42, RED2, 0, 0.3, 0.02, {}, { line: 0.1, r: 0.4 });
-  B(horse, 0.68, 0.03, 0.44, GOLD, 0, 0.27, 0.02, { metalness: 0.7, roughness: 0.3 }, { r: 0.4 });
-  // ---- 骷髏騎士 ----
-  const rider = pivot(horse, 0, 0.36, 0.02);
-  rider.scale.setScalar(1.3);
-  const pelvis = B(rider, 0.3, 0.12, 0.2, BONE, 0, 0.04, 0, {}, { line: 0.1, r: 0.4 });
-  pelvis.castShadow = true;
-  for (const s of [-1, 1]) {
-    limb(rider, V(s * 0.12, 0.02, -0.02), V(s * 0.34, -0.12, -0.1), 0.04, BONE, {}, 0.1);
-    limb(rider, V(s * 0.34, -0.12, -0.1), V(s * 0.34, -0.42, -0.05), 0.035, BONE, {}, 0.1);
-    B(rider, 0.1, 0.07, 0.16, CHAR2, s * 0.34, -0.46, -0.08, {}, { r: 0.3 }); // 靴
-  }
-  const torso = pivot(rider, 0, 0.12, 0);
-  // 脊骨 + 肋骨（白色 + 深色隙）
-  B(torso, 0.07, 0.42, 0.07, BONE, 0, 0.22, 0.04, {}, { r: 0.4 });
-  for (let i = 0; i < 3; i++) B(torso, 0.34 - i * 0.04, 0.05, 0.18, BONE, 0, 0.18 + i * 0.1, -0.02, {}, { line: 0.12, r: 0.45 });
-  // 胸甲（紅色 + 金邊）蓋住上半身，唔會太骨
-  B(torso, 0.4, 0.2, 0.24, RED2, 0, 0.44, -0.01, {}, { line: 0.08, r: 0.3 });
-  B(torso, 0.12, 0.12, 0.03, GOLD, 0, 0.45, -0.14, { metalness: 0.7, roughness: 0.3, ...GLOW(0xffab00, 0.4) }, { r: 0.4 });
-  // 披風
-  const cape = pivot(torso, 0, 0.52, 0.12);
-  B(cape, 0.42, 0.62, 0.04, 0xb71c1c, 0, -0.3, 0, {}, { line: 0.1, r: 0.25 });
-  B(cape, 0.44, 0.05, 0.06, LAVA, 0, -0.6, 0, lavaM, { r: 0.4 });
-  // 手：一隻揸韁繩，一隻揸旗
-  const armL = pivot(torso, -0.22, 0.48, 0);
-  limb(armL, V(0, 0, 0), V(-0.05, -0.22, -0.18), 0.035, BONE, {}, 0.1);
-  limb(armL, V(-0.05, -0.22, -0.18), V(0.1, -0.3, -0.36), 0.03, BONE, {}, 0.1);
-  S(armL, 0.045, 0.045, 0.045, BONE, 0.1, -0.3, -0.38, {}, { line: 0.1 });
-  const armR = pivot(torso, 0.22, 0.48, 0);
-  limb(armR, V(0, 0, 0), V(0.08, -0.15, -0.16), 0.035, BONE, {}, 0.1);
-  limb(armR, V(0.08, -0.15, -0.16), V(0.12, 0.0, -0.3), 0.03, BONE, {}, 0.1);
-  const lance = pivot(armR, 0.12, 0.0, -0.3);
-  cyl(lance, 0.03, 0.03, 1.0, 0x5d4037, 0, 0.25, 0, {}, 8);
-  cone(lance, 0.06, 0.16, GOLD, 0, 0.82, 0, { metalness: 0.7, roughness: 0.3 }, 8);
-  const flag = pivot(lance, 0, 0.62, 0);
-  B(flag, 0.03, 0.22, 0.32, RED, 0, 0, 0.17, {}, { line: 0.1, r: 0.2 });
-  const flagFire = fireTuft(flag, 0.02, -0.06, 0.17, 0.28, fire);
-  flagFire.rotation.z = -PI / 2;
-  flagFire.scale.setScalar(0.9);
-  // 骷髏頭：圓圓大眼窩（入面發光）、細鼻、牙仔、細角頭盔
-  const skull = pivot(torso, 0, 0.78, -0.02);
-  B(skull, 0.42, 0.38, 0.4, BONE, 0, 0, 0, {}, { line: 0.08, r: 0.42 });
-  B(skull, 0.28, 0.12, 0.3, BONE, 0, -0.2, -0.03, {}, { line: 0.1, r: 0.4 }); // 下巴
-  const riderEyes = [-1, 1].map((s) => {
-    S(skull, 0.085, 0.095, 0.04, 0x1a0a0e, s * 0.1, 0.02, -0.19, {}, { lo: true });
-    const e = S(skull, 0.04, 0.045, 0.02, EMBER, s * 0.1, 0.01, -0.215, eyeM, { lo: true });
-    S(skull, 0.014, 0.014, 0.01, 0xffffff, s * 0.1 + 0.018, 0.03, -0.225, GLOW(0xffffff, 1), { lo: true });
-    return e;
-  });
-  cone(skull, 0.03, 0.05, 0x1a0a0e, 0, -0.08, -0.2, {}, 3).rotation.x = PI; // 鼻
-  for (let i = 0; i < 4; i++) B(skull, 0.035, 0.04, 0.02, 0xffffff, -0.06 + i * 0.04, -0.2, -0.18, {}, { r: 0.3 });
-  const helm = pivot(skull, 0, 0.12, 0);
-  B(helm, 0.46, 0.18, 0.44, 0x4a1418, 0, 0.06, 0.01, { metalness: 0.4, roughness: 0.4 }, { line: 0.08, r: 0.4 });
-  for (const s of [-1, 1]) horn(helm, s * 0.17, 0.12, 0, 0.8, s);
-  const plume = fireTuft(helm, 0, 0.14, 0.05, 0.45, fire);
-  const aura = auraBall(horse, 0.7, 0.9, 1.0, FIRE, 0.05);
-  return rig(g, root, {
+  for (const l of P.legs) l.knee.traverse((o) => o.isMesh && o.material.color?.getHex() === FIRE && (o.material = hoofM)); // 發光蹄
+  return moves(g, {
     // 🐾 簽名動作：匹馬企起身（兩隻前腳踢踢），骷髏騎士舉高支槍
     sig(t, k, p) {
       const w = win(p, 0.05, 0.75);
-      const th = 0.45 * w;
-      root.rotation.x += th;
-      root.position.y += 0.42 * Math.sin(th);
-      legs[0].rotation.x += -0.8 * Math.max(0, Math.sin(t * 10)) * w - 0.5 * w;
-      legs[1].rotation.x += -0.8 * Math.max(0, Math.sin(t * 10 + 1.5)) * w - 0.5 * w;
-      neck.rotation.x += -0.3 * w;
-      armR.rotation.x = -1.2 * w;
+      const th = 0.42 * w;
+      const r = P.root;
+      r.rotation.x = th;
+      r.position.y += 0.6 * Math.sin(th);
+      P.legs[0].hip.rotation.x += -0.8 * Math.max(0, Math.sin(t * 10)) * w - 0.5 * w;
+      P.legs[1].hip.rotation.x += -0.8 * Math.max(0, Math.sin(t * 10 + 1.5)) * w - 0.5 * w;
+      P.neck.rotation.x += -0.3 * w;
+      armR.rotation.x += -1.0 * w;
       cape.rotation.x += -0.4 * w;
-    },
-    jump(j) {
-      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
-    },
-    eyes: horseEyes, height: 2.55,
-    tick(t, m) {
-      const sw = Math.sin(t * 7) * 0.5 * m;
-      legs[0].rotation.x = sw;
-      legs[3].rotation.x = sw;
-      legs[1].rotation.x = -sw;
-      legs[2].rotation.x = -sw;
-      horse.position.y = 1.0 + Math.abs(Math.sin(t * 7)) * 0.06 * m + Math.sin(t * 1.5) * 0.015;
-      neck.rotation.x = -0.6 + Math.sin(t * 1.6) * 0.05 + Math.sin(t * 7) * 0.05 * m;
-      rider.position.y = 0.33 + Math.abs(Math.sin(t * 7 + 0.4)) * 0.05 * m;
-      torso.rotation.z = Math.sin(t * 1.2) * 0.04;
-      skull.rotation.y = Math.sin(t * 0.7) * 0.25;
-      cape.rotation.x = -0.15 - m * 0.35 + Math.sin(t * 3) * 0.06;
-      flag.rotation.y = Math.sin(t * 4) * 0.25;
-      mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 11 + i * 2) * 0.22, 1));
-      tailFire.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 9 + i) * 0.25, 1));
-      plume.scale.set(1, 0.8 + Math.sin(t * 12) * 0.2, 1);
-      flagFire.scale.set(0.9, 0.9 * (0.8 + Math.sin(t * 10) * 0.2), 0.9);
-      eyeM.emissiveIntensity = 2.4 + Math.sin(t * 3) * 0.8;
-      riderEyes.forEach((e) => (e.scale.y = 0.045 * (Math.sin(t * 0.5) > 0.97 ? 0.2 : 1)));
-      lavaM.emissiveIntensity = 1.8 + Math.sin(t * 2.4) * 0.6;
-      hoofM.emissiveIntensity = 1.6 + Math.sin(t * 5) * 0.4;
-      aura.material.opacity = 0.04 + Math.sin(t * 2) * 0.02;
     },
   });
 }
 
 // =============== 🐕 Lava Cerberus（Mythic）===============
-// 三個狗仔頭（開心伸脷）、一個熔岩身；金色刺刺頸圈、背上火鬃、火尾、發光爪
+// 三個頭嘅熔岩狗：炭黑身 + 熔岩裂紋、發光腳掌、背脊一排火、火尾尖；每個頭有金色尖刺頸圈、細彎角、紅色尖耳、伸出嚟嘅脷
+// Issue #39 第 3 階段：方塊款（197 件）→ 公仔款（quad()；三個大圓頭、發光琥珀大眼識眨、面紅、笑口），特徵同顏色照舊
+// 簽名動作：三個頭輪流抬頭嗥，最後一齊嗥
 function lavaCerberus() {
-  const g = new THREE.Group();
-  const root = pivot(g);
   const lavaM = glowMat(LAVA, 2.2);
   const pawM = glowMat(FIRE, 1.9);
   const fire = fireSet();
-  const gold = M(GOLD, { metalness: 0.75, roughness: 0.25, ...GLOW(0xffab00, 0.35) });
-  const legs = [[-0.3, -0.38], [0.3, -0.38], [-0.3, 0.42], [0.3, 0.42]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.58, z);
-    B(hip, 0.26, 0.5, 0.28, CHAR, 0, -0.25, 0, {}, { line: 0.07 });
-    B(hip, 0.3, 0.12, 0.34, FIRE, 0, -0.52, -0.02, pawM, { r: 0.35 });
-    for (let i = 0; i < 3; i++) S(hip, 0.03, 0.025, 0.02, 0xffffff, (i - 1) * 0.07, -0.52, -0.19, {}, { lo: true });
-    return hip;
-  });
-  const body = pivot(root, 0, 0.92, 0.05);
-  B(body, 0.95, 0.68, 1.15, CHAR, 0, 0, 0, {}, { line: 0.05, r: 0.32 });
-  B(body, 0.7, 0.14, 0.85, 0x4a2c30, 0, -0.3, 0.05, {}, { r: 0.4 });
-  sideCracks(body, 0.48, [[0.1, -0.2, 0.34, 0.6], [-0.1, 0.25, 0.3, -0.5], [0.18, 0.35, 0.2, 0.2]], lavaM);
-  sideCracks(body, -0.48, [[0.05, -0.05, 0.38, -0.5], [-0.12, 0.38, 0.22, 0.6]], lavaM);
-  const mane = [[-0.25, -0.4], [0.25, -0.4], [0, -0.2], [0, 0.1]].map(([x, z], i) => fireTuft(body, x, 0.33, z, 0.75 - i * 0.08, fire));
-  const tail = pivot(body, 0, 0.18, 0.58);
-  limb(tail, V(0, 0, 0), V(0, 0.32, 0.22), 0.05, CHAR, {});
-  const tailFire = fireTuft(tail, 0, 0.36, 0.25, 0.6, fire);
-  // 三個頭
-  const heads = [[0, 0.42, -0.62, 0, 1], [-0.42, 0.32, -0.5, 0.45, 0.85], [0.42, 0.32, -0.5, -0.45, 0.85]].map(([x, y, z, ry, k], hi) => {
-    const neck = pivot(body, x, y - 0.1, z + 0.12);
-    neck.rotation.y = ry;
-    B(neck, 0.3 * k, 0.34 * k, 0.3 * k, CHAR, 0, 0.06, -0.06, {}, { line: 0.08, r: 0.4 });
-    const col = torus(neck, 0.19 * k, 0.04 * k, GOLD, 0, 0.0, -0.08, gold); // 頸圈
+  const goldM = M(GOLD, { metalness: 0.75, roughness: 0.25, ...GLOW(0xffab00, 0.35) });
+  let P = null;
+  let mane = [];
+  let tailFire = null;
+  const heads = [];
+  // 一個狗頭（喺 parent 入面，k = 大細）
+  const dogHead = (p, parent, k, hi) => {
+    const H = headBox(parent, 0.66 * k, 0.58 * k, 0.56 * k, CHAR);
+    const fz = H.fz(0, -0.12 * k);
+    box(parent, 0.38 * k, 0.24 * k, 0.28 * k, 0x5d4037, 0, -0.13 * k, fz - 0.08 * k, 0.45); // 嘴
+    ball(parent, 0.065 * k, 0.05 * k, 0.045 * k, 0x1a0a0e, 0, -0.05 * k, fz - 0.22 * k); // 鼻
+    mouth(parent, 0, -0.2 * k, fz - 0.215 * k, 0.03 * k, 0x2a0a0a);
+    const tongue = nm(pivot(parent, 0.03 * k, -0.24 * k, fz - 0.17 * k), 'tongue' + hi);
+    box(tongue, 0.09 * k, 0.03 * k, 0.14 * k, 0xff5c8a, 0, 0, -0.05 * k, 0.45);
+    tongue.rotation.x = 0.7;
+    const eyes = eyes2(parent, H, 0.16 * k, 0.07 * k, 0.085 * k, { iris: EMBER });
+    blush2(parent, H, 0.25 * k, -0.06 * k, 0.05 * k);
+    const c = box(parent, 0.3 * k, 0.025 * k, 0.04 * k, LAVA, 0, 0.2 * k, H.fz(0, 0.2 * k) - 0.004, 0.3); // 額頭熔岩紋
+    c.material = lavaM;
+    for (const s of [-1, 1]) {
+      horn(parent, s * 0.16 * k, 0.27 * k, H.z + 0.06 * k, 0.75 * k, s);
+      p.ears.push(earPoint(parent, s * 0.27 * k, 0.2 * k, H.z + 0.05 * k, 0.17 * k, 0.26 * k, RED2, 0xff8a80, 'ear' + hi + SIDE[(s + 1) / 2], { tilt: 0.45, key: 'cerb' + hi }));
+    }
+    p.eyes.push(...eyes);
+    return { tongue };
+  };
+  // 金色尖刺頸圈
+  const collar = (parent, k) => {
+    const col = torus(parent, 0.24 * k, 0.045 * k, GOLD, 0, 0, 0, goldM);
     col.rotation.x = PI / 2;
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * PI * 2;
-      const sp = cone(neck, 0.03 * k, 0.08 * k, 0xfff8e1, Math.cos(a) * 0.22 * k, 0, -0.08 + Math.sin(a) * 0.22 * k, gold, 6);
+      const sp = cone3(parent, 0.035 * k, 0.09 * k, GOLD, Math.cos(a) * 0.27 * k, 0, Math.sin(a) * 0.27 * k);
+      sp.material = goldM;
       sp.rotation.set(Math.sin(a) * PI / 2, 0, -Math.cos(a) * PI / 2);
     }
-    const h = pivot(neck, 0, 0.2 * k, -0.18 * k);
-    B(h, 0.52 * k, 0.46 * k, 0.48 * k, CHAR, 0, 0, 0, {}, { line: 0.06, r: 0.36 });
-    B(h, 0.4 * k, 0.09 * k, 0.38 * k, 0x4a2c30, 0, 0.21 * k, 0, {}, { r: 0.4 });
-    B(h, 0.28 * k, 0.2 * k, 0.2 * k, 0x5d4037, 0, -0.1 * k, -0.28 * k, {}, { line: 0.1, r: 0.4 }); // 嘴
-    S(h, 0.06 * k, 0.045 * k, 0.04 * k, 0x1a0a0e, 0, -0.03 * k, -0.385 * k, {}, { lo: true }); // 鼻
-    const tongue = B(h, 0.09 * k, 0.03 * k, 0.12 * k, 0xff5c8a, 0.03 * k, -0.2 * k, -0.33 * k, {}, { r: 0.45 });
-    tongue.rotation.x = 0.7;
-    const eyes = demonFace(h, { dx: 0.13 * k, y: 0.06 * k, z: -0.245 * k, r: 0.075 * k, mouthY: -0.17 * k, mouthW: 0.06 * k, blushX: 0.2 * k, fang: hi === 0 });
-    for (const s of [-1, 1]) {
-      horn(h, s * 0.15 * k, 0.21 * k, 0.04 * k, 0.75 * k, s);
-      const ear = pivot(h, s * 0.27 * k, 0.12 * k, 0.04 * k);
-      B(ear, 0.08 * k, 0.24 * k, 0.16 * k, RED2, s * 0.03 * k, -0.1 * k, 0, {}, { line: 0.1, r: 0.4 });
-      ear.rotation.z = s * 0.35;
-    }
-    return { neck, h, tongue, eyes, ry, seed: hi * 2.1 };
+  };
+  const g = quad({
+    fur: CHAR, legH: 0.5, legW: 0.25, legPos: [0.3, -0.42, 0.44], legColor: CHAR,
+    legOpts: { foot: FIRE, toes: 0xffffff, thigh: 0x3b2326 },
+    body: { w: 1.0, h: 0.74, d: 1.28, y: 0.92 }, belly: 0x4a2c30,
+    neck: [1.16, -0.6], headAt: [0.1, -0.16], walkSpeed: 7.5, amp: 0.45, height: 1.85, blink: 1.7, look: 0.2,
+    more(p) {
+      P = p;
+      const B3 = p.B;
+      for (const s of [-1, 1]) for (const [y, z, len, rz] of [[0.1, -0.2, 0.34, 0.6], [-0.1, 0.25, 0.3, -0.5], [0.18, 0.42, 0.2, 0.2]]) {
+        const c = box(p.root, 0.02, len, 0.04, LAVA, s * (B3.w / 2 + 0.002), B3.y + y, B3.z + z, 0.3);
+        c.material = lavaM;
+        c.rotation.x = rz;
+      }
+      mane = [[-0.25, -0.3], [0.25, -0.3], [0, -0.05], [0, 0.25]].map(([x, z], i) => fireTuft(p.root, x, B3.y + B3.h / 2 - 0.05, B3.z + z, 0.72 - i * 0.08, fire));
+      longTail(p, B3.y + 0.2, B3.z + B3.d / 2 - 0.05, 3, 0.15, 0.07, 0.06, () => CHAR, -0.5, -0.4);
+      tailFire = fireTuft(p.tail[2], 0, 0, 0.14, 0.55, fire);
+      tailFire.rotation.x = 1.3;
+      // 中間個頭（quad 個 neck／head）
+      box(p.neck, 0.5, 0.5, 0.46, CHAR, 0, -0.08, 0.08, 0.45);
+      const cc = pivot(p.neck, 0, -0.06, 0.06);
+      collar(cc, 1);
+      heads.push({ neck: p.neck, ...dogHead(p, p.head, 1, 0), ry: 0, seed: 0 });
+      // 兩邊兩個頭（細少少，向外望）
+      for (const s of [-1, 1]) {
+        const neck = nm(pivot(p.root, s * 0.42, B3.y + 0.22, B3.z - B3.d / 2 + 0.1), 'neck' + SIDE[(s + 1) / 2]);
+        const ry = -s * 0.45;
+        neck.rotation.y = ry;
+        box(neck, 0.42, 0.44, 0.42, CHAR, 0, 0.06, -0.06, 0.45);
+        const cs = pivot(neck, 0, 0.02, -0.06);
+        collar(cs, 0.85);
+        const h = nm(pivot(neck, 0, 0.26, -0.22), 'head' + SIDE[(s + 1) / 2]);
+        heads.push({ neck, h, ...dogHead(p, h, 0.85, s < 0 ? 1 : 2), ry, seed: s < 0 ? 2.1 : 4.2 });
+      }
+      p.anim = (t) => {
+        mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 10 + i * 1.9) * 0.22, 1));
+        tailFire.scale.set(1, 0.8 + Math.sin(t * 12) * 0.25, 1);
+        for (const hd of heads) {
+          hd.tongue.rotation.x = 0.7 + Math.sin(t * 9 + hd.seed) * 0.15;
+          if (!hd.h) continue;
+          hd.neck.rotation.x = Math.sin(t * 2 + hd.seed) * 0.1;
+          hd.neck.rotation.y = hd.ry + Math.sin(t * 1.1 + hd.seed) * 0.15;
+          hd.h.rotation.z = Math.sin(t * 1.7 + hd.seed) * 0.1;
+        }
+      };
+    },
   });
-  const aura = auraBall(body, 1.1, 0.9, 1.25, FIRE, 0.07);
-  const sparks = embers(body, 10, 0.5, 1.4, 0.2, glowMat(EMBER, 3));
-  return rig(g, root, {
+  for (const l of P.legs) l.knee.traverse((o) => o.isMesh && o.material.color?.getHex() === FIRE && (o.material = pawM)); // 發光腳掌
+  return moves(g, {
     // 🐾 簽名動作：三個頭輪流抬頭嗥，最後一齊嗥
     sig(t, k, p) {
       heads.forEach((hd, i) => {
         const solo = win(p, 0.04 + i * 0.2, 0.3 + i * 0.2);
         const all = win(p, 0.66, 0.98);
-        hd.neck.rotation.x += -0.7 * Math.max(solo, all);
+        hd.neck.rotation.x += 0.7 * Math.max(solo, all); // 正數 = 抬頭
         hd.tongue.rotation.x += 0.5 * Math.max(solo, all);
       });
-      tail.rotation.z += 0.4 * Math.sin(t * 14) * k;
-      body.rotation.x = -0.06 * win(p, 0.66, 0.98);
-    },
-    jump(j) {
-      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.7 : 0.7) * j));
-    },
-    eyes: heads.flatMap((x) => x.eyes), height: 1.85,
-    tick(t, m) {
-      const sw = Math.sin(t * 6.5) * 0.45 * m;
-      legs[0].rotation.x = sw;
-      legs[3].rotation.x = sw;
-      legs[1].rotation.x = -sw;
-      legs[2].rotation.x = -sw;
-      body.position.y = 0.92 + Math.abs(Math.sin(t * 6.5)) * 0.045 * m + Math.sin(t * 1.6) * 0.012;
-      for (const hd of heads) {
-        hd.neck.rotation.x = Math.sin(t * 2 + hd.seed) * 0.1;
-        hd.neck.rotation.y = hd.ry + Math.sin(t * 1.1 + hd.seed) * 0.15;
-        hd.h.rotation.z = Math.sin(t * 1.7 + hd.seed) * 0.1;
-        hd.tongue.rotation.x = 0.7 + Math.sin(t * 9 + hd.seed) * 0.15;
-      }
-      tail.rotation.z = Math.sin(t * 8) * 0.35;
-      mane.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(t * 10 + i * 1.9) * 0.22, 1));
-      tailFire.scale.set(1, 0.8 + Math.sin(t * 12) * 0.25, 1);
-      lavaM.emissiveIntensity = 1.8 + Math.sin(t * 2.6) * 0.7;
-      pawM.emissiveIntensity = 1.6 + Math.sin(t * 4.5) * 0.4;
-      aura.material.opacity = 0.06 + Math.sin(t * 2) * 0.03;
-      sparks(t);
+      P.tail[0].rotation.y += 0.4 * Math.sin(t * 14) * k;
+      P.root.rotation.x = -0.06 * win(p, 0.66, 0.98);
     },
   });
 }

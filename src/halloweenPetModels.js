@@ -315,7 +315,7 @@ function whiskers() {
     sig(t, k, p) {
       hat.position.y = 0.27 + 0.32 * win(p, 0.1, 0.75);
       hat.rotation.y = PI * 6 * ramp(p, 0.1, 0.75);
-      head.rotation.x = -0.35 * win(p, 0.05, 0.8);
+      head.rotation.x = 0.35 * win(p, 0.05, 0.8); // 抬頭望住頂帽（rotation.x 正數 = 向上望）
       tail.rotation.x = -0.5 * k;
       root.rotation.x += 0.12 * k;
     },
@@ -379,7 +379,7 @@ function jesterpop() {
     sig(t, k, p) {
       spring.scale.y += 1.6 * win(p, 0.08, 0.55);
       imp.rotation.y = PI * 2 * ramp(p, 0.15, 0.5);
-      head.rotation.x = -0.3 * win(p, 0.5, 0.9);
+      head.rotation.x = 0.3 * win(p, 0.5, 0.9);
       boxG.rotation.z = Math.sin(t * 45) * 0.06 * win(p, 0, 0.25);
       bells.forEach((b, i) => (b.rotation.z += Math.sin(t * 24 + i) * 0.5 * k));
     },
@@ -445,7 +445,7 @@ function candlefang() {
     sig(t, k, p) {
       const big = win(p, 0.15, 0.85);
       flame.scale.multiplyScalar(1 + 1.4 * big);
-      head.rotation.x = -0.45 * k;
+      head.rotation.x = 0.45 * k;
       wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * Math.sin(t * 22) * 0.6 * k));
       root.position.y += 0.18 * big;
     },
@@ -1043,7 +1043,7 @@ function bloodBloom() {
     // 🐾 簽名動作：向前伸、啊姆啊姆咬幾啖、花瓣張開
     sig(t, k, p) {
       jaw.scale.y += 1.0 * Math.abs(Math.sin(t * 9)) * k;
-      stem.rotation.x = 0.35 * win(p, 0.1, 0.9);
+      stem.rotation.x = -0.35 * win(p, 0.1, 0.9);
       head.rotation.y = 0.6 * Math.sin(p * PI * 4) * k;
       petals.forEach((pt) => pt.scale.multiplyScalar(1 + 0.25 * k));
       arms.forEach((a, i) => (a.rotation.z += (i ? -1 : 1) * 0.6 * k * Math.sin(t * 6)));
@@ -1179,7 +1179,7 @@ function crowshade() {
       const pr = win(p, 0.05, 0.55);
       const sp = win(p, 0.6, 0.98);
       head.rotation.y += 1.5 * pr;
-      head.rotation.x = 0.35 * pr + 0.12 * Math.sin(t * 20) * pr;
+      head.rotation.x = -0.35 * pr + 0.12 * Math.sin(t * 20) * pr;
       wings.forEach((w, i) => (w.rotation.z += (i ? -1 : 1) * 0.9 * sp));
       beak.rotation.x += -0.5 * win(p, 0.62, 0.75) - 0.5 * win(p, 0.8, 0.93);
       root.position.y += 0.15 * sp;
@@ -1312,7 +1312,7 @@ function werewolf() {
   return rig(g, root, {
     // 🐾 簽名動作：大大聲嗥 —— 挺胸、抬頭、張大口、雙手張開
     sig(t, k, p) {
-      head.rotation.x += -0.7 * k;
+      head.rotation.x += 0.7 * k;
       jaw.rotation.x += 0.6 * k;
       arms.forEach((a) => (a.rotation.x += -0.9 * k));
       root.rotation.x += 0.12 * k;
@@ -1330,7 +1330,7 @@ function werewolf() {
       const howl = Math.max(0, Math.sin(t * 0.5)) ** 12 * (1 - m); // 間唔中仰頭嚎
       arms[0].rotation.x = -s * 0.8 - howl * 0.5;
       arms[1].rotation.x = s * 0.8 - howl * 0.5;
-      head.rotation.x = -howl * 0.7;
+      head.rotation.x = howl * 0.7; // Issue #39：以前負數 = 望落地，改返向上嗥
       jaw.rotation.x = howl * 0.6;
       root.position.y = Math.abs(Math.sin(t * 8)) * 0.05 * m;
       tail.rotation.y = Math.sin(t * 4) * 0.35;
