@@ -390,6 +390,14 @@ export function selectSlot(i) {
   renderHotbar();
 }
 export const scrollHotbar = (direction) => selectSlot(selected + direction);
+// Issue #39（小朋友：「press it again and it hides like theres an empty slot」）：撳返同一格 = 收埋（手上冇嘢，selected = -1）
+export function toggleSlot(i) {
+  i = (i + SLOTS) % SLOTS;
+  if (selected === i) {
+    selected = -1;
+    renderHotbar();
+  } else selectSlot(i);
+}
 
 const slotIcon = (it) => (it.kind === 'tool' ? (it.item.weapon ? WEAPONS[it.item.weapon].emoji : it.item.bat ? '🏏' : it.item.ride ? '🐎' : '🔨') : it.kind === 'gear' ? gearIcon(it.item.gear, 'slot-gear') : findAnimal(it.item.name)?.emoji || '❓');
 let lastHotbar = '';
@@ -410,7 +418,8 @@ export function renderHotbar() {
     slot.innerHTML = `<span class="num">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}${it?.item.needsMachine ? '<span class="slot-machine" title="Needs Happy Machine">⚙️</span>' : ''}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="count">x${it.item.count}</span>` : ''}`;
     slot.addEventListener('click', () => {
       if (hotbarHooks.onSlotClick?.(i)) return;
-      selectSlot(i);
+      if (it?.item.ride) selectSlot(i);
+      else toggleSlot(i); // 撳返同一格 = 收埋
       if (it?.item.ride) hotbarHooks.onRide?.(); // 🐎 撳 Ride 格 = 上／落坐騎（手機都得）
     });
     bar.appendChild(slot);

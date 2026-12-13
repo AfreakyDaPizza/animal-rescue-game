@@ -26,7 +26,7 @@ import { showDeviceChooser, setupMobile } from './mobile.js';
 import { createDayNight, updateDayNight, dayCycle } from './daynight.js';
 import {
   updateHud, popup, announce, isPanelOpen, panelKind, openPanel, closePanel, setPrompt, setCarrying, showFact,
-  selectedHotbarItem, selectSlot, toolFlags, showZoneTitle, setPetActions, setShopActions, setPortalActions,
+  selectedHotbarItem, selectSlot, toggleSlot, toolFlags, showZoneTitle, setPetActions, setShopActions, setPortalActions,
   extraPanels, hotbarItems,
 } from './hud.js';
 import { createRiding, rideablePets } from './riding.js'; // 🐎 騎寵物 + 🪢 Leash（Issue #16）
@@ -987,7 +987,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !(e.repeat && fishingBusy(fishing))) interact(); // 🎣 釣緊魚：長撳嘅自動重複唔算狂撳
   const digit = e.code.match(/^Digit(\d)$/);
   if (digit) {
-    selectSlot((Number(digit[1]) + 9) % 10); // 1 = 第一格 … 0 = 第十格
+    const slotI = (Number(digit[1]) + 9) % 10; // 1 = 第一格 … 0 = 第十格
+    if (e.repeat || hotbarItems()[slotI]?.item.ride) selectSlot(slotI);
+    else toggleSlot(slotI); // Issue #39：撳返同一格 = 收埋（手上冇嘢）
     play('click');
     if (digit[1] === '1' && hotbarItems()[0]?.item.ride && !e.repeat) riding.press(); // 🐎 1 = 上／落坐騎（Issue #16）
   }
