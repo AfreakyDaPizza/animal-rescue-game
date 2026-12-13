@@ -1162,3 +1162,12 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **優先次序**：以前 9 隻（Ringed Seal、Beluga、Puffin、Penguin、Pygmy Possum、Arctic Fox、Snowy Owl、Takin、Musk Deer）用 `worstPets.js` 舊款 → `animalModels.js` 而家 `ANIMALS_30` 排喺 `WORST_PETS` 前面（Spideron 照用 worstPets）。Catch & Tame 嘅 Reindeer／Siberian Tiger 借用 Caribou／Sumatran Tiger，所以都一齊變靚。
 - 相：`docs/pics/redesign39-before.png` / `redesign39-after.png`。
 - **第 2 階段（未做）候選**：🤠 Catch & Tame 30 隻（`rodeoModels.js`，最舊：方塊 + 細眼）、❄️ Tundra 嘅 Mammoth／Tundra Ox（方塊 + 180+ 件）、🎄 Winter 嘅 Darkhowl／Crusabull／Festive Reindeer、⚔️ Celestial 嘅 Marble Lion／Gilded Stag／Halo Lamb、Fuse 嘅 Rhinoblade／Dunkleosteus、Mini-game 嘅 Snowdilo／Taiga Golem；件數好多（效能）：Season 嘅 Luminous Cthulhu 268／Frostfall Phoenix 256、Demonic Lava Cerberus 197／Skeleton Horseman 151、Meteor Cosmic Arcadragon 164。
+
+### Issue #39：動物重新設計第 2 階段（2026-12-13，同一句「make all animals design better they're quite ugly」）
+- 共用工具：`animals30.js` 檔尾 export 咗 `quad`／`bird3`／`bigCat3`／`headBox`／`eyes2`／`earPoint`／`bodyStripe`／`legStripes`／`spiralTusk`… 俾其他檔用。
+- **🤠 Catch & Tame 26 隻 + 🐎 馬**（`src/rodeoModels.js` 重寫）：新工具 `hoofed()`（有蹄動物：quad + 一節或者幾節斜頸 + 長面 + 尖耳 + 尾，`neckSegs` 做駱駝 S 形頸）、`neckRings`（頸間紋）、`hornCurve`（彎角）。
+  斑馬間紋連頸、腳、面；角馬鬍鬚 + 彎角 + 高膊頭；疣豬豬鼻碟 + 彎獠牙 + 肉疣 + 企直尾；駝鳥長頸兩節 + 白翼羽 + 長眼睫毛；長頸鹿斑塊 + 皮角 + 短鬃；河馬大口鼻 + 頭頂眼耳；獅子大鬃毛；獵豹淚痕 + 白尾尖；
+  狐獴企定間中**企起身睇水**（以後腳做軸）；兩種駱駝（S 形頸、膝頭繭、垂唇）；耳廓狐超大耳；沙貓打橫闊耳；沙漠龜圓拱殼 + 殼紋（跳 = 縮頭）；毒蜥珠珠花紋 + 吐叉舌；阿拉伯大羚羊黑面紋 + 長直角；旋角羚螺旋角 + X 面紋；
+  雪兔黑耳尖 + 雪鞋大腳；赤狐黑襪；灰狼頸毛 + 黃眼；猞猁黑耳毛簇 + 面頰毛；駝鹿掌形鹿角 + 大鼻 + 頸鈴；狼獾淺色帶；棕熊膊頭隆起；美洲野牛大毛膊頭 + 鬍鬚 + 短角。
+  - 高度（`userData.height`）同背脊比例差唔多同舊款一樣（rodeo.js 用 `h × info.seat` 擺人），試過 savanna／desert／taiga 套索 → 騎 → 馴服都正常；馬鞍面仲係約 2.2 米（`HORSE_SEAT`）。走鵑長尾設咗 `userData.noSaddle`（騎寵物馬鞍唔會貼喺尾度）。
+  - 件數 977 → 1,106（多咗啲係因為大眼；焊完每隻 6 個 draw call，舊款係 5–7）；全部識 `jump`／`air`、焊得、變異特效照用。相：`docs/pics/redesign39b-rodeo-before.png`／`-after.png`。

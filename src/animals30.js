@@ -1423,3 +1423,6 @@ export const ANIMALS_30 = {
   'Andean Cat': andeanCat,
   'Volcano Rabbit': volcanoRabbit,
 };
+
+// 共用工具（Issue #39 第 2 階段：Catch & Tame／Tundra／Winter／Celestial 動物都用同一套公仔款）
+export { jumpOf, nm, SIDE, frontOf, headBox, eyes2, blush2, mouth, whiskers, earRound, earPoint, bodyDot, rosette, quad, catHead, longTail, bird3, stripeArc, bodyStripe, legStripes, bigCat3, spiralTusk, DEG };
