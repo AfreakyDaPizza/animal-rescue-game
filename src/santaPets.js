@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, pivot, ball, material, cuteEyes, slab } from './modelKit.js';
+import { liveEyes, blink, sig, sp, bump, jumpK, smooth } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作
 
 const PI = Math.PI;
 const RED = 0xd32f2f;
@@ -470,20 +471,30 @@ function chibi(o) {
   const head = ap(root, 0, by + BH * 0.42 + (o.headUp ?? 0.2), -BD / 2 + (o.headZ ?? 0.02));
   box(head, HW, HH, HD, o.headColor ?? o.fur, 0, 0, 0, 0.45);
   const fz = -HD / 2;
-  cuteEyes(head, HW * 0.2, HH * 0.06, fz - 0.01, o.eye ?? 0.16, o.eyeOpts);
+  const eyes = liveEyes(head, HW * 0.2, HH * 0.06, fz - 0.005, (o.eye ?? 0.16) * 1.05, { iris: o.eyeOpts?.iris ?? 0x2b1d14 }); // 🐾 Issue #39：識眨眼
   blush(head, HW * 0.33, -HH * 0.14, fz - 0.005);
   const tail = ap(root, 0, by + BH * 0.15, BD / 2 - 0.04);
   const p = { g, root, body, head, legs, tail, fz, HW, HH, HD, BW, BH, BD, by, L, anims: [] };
   o.extras?.(p);
   const sp = o.walk ?? 11;
-  g.userData.animate = (t, moving) => {
+  // 🐾 Issue #39：anims 收埋 info（簽名動作用 sig(info)）；跳：四腳縮埋、尾翹起
+  g.userData.animate = (t, moving, info) => {
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, sp, 0.6);
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.7 : -0.7)));
     root.position.y = Math.abs(Math.sin(t * sp)) * 0.05 * moving;
+    root.rotation.set(0, 0, 0);
+    root.position.x = root.position.z = 0;
     head.rotation.y = Math.sin(t * 0.9) * 0.25 * (1 - moving);
     head.rotation.z = Math.sin(t * 0.7) * 0.08;
+    head.rotation.x = -jk * 0.15;
     tail.rotation.y = Math.sin(t * (moving ? 14 : 6)) * 0.4;
-    p.anims.forEach((f) => f(t, moving));
+    tail.rotation.x = -jk * 0.5;
+    p.anims.forEach((f) => f(t, moving, info));
+    blink(eyes, t, p.blinkOff);
   };
+  g.userData.signature = true;
+  p.blinkOff = Math.random() * 3;
   g.userData.height = head.position.y + HH / 2 + (o.extraH ?? 0);
   g.userData.move = 'walk';
   return p;
@@ -520,6 +531,18 @@ function jinglePup() {
         b.rotation.z = Math.sin(t * 5) * 0.35;
       });
     },
+  });
+  p.anims.push((t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const bow = k < 0 ? 0 : bump(k, 0.02, 0.55);
+    const spin = k < 0 ? 0 : smooth((k - 0.5) / 0.4);
+    p.root.rotation.x = -bow * 0.3;
+    p.root.rotation.y = spin * Math.PI * 2;
+    p.root.position.y += Math.sin(spin * Math.PI) * 0.2 - bow * 0.04;
+    p.legs[0].rotation.x += bow * 0.8;
+    p.legs[1].rotation.x += bow * 0.8;
+    p.tail.rotation.y += Math.sin(t * 34) * 0.6 * s;
   });
   bakeAll(p.g);
   return p.g;
@@ -568,6 +591,17 @@ function cocoaKitten() {
       p.anims.push((t) => segs.forEach((s, i) => (s.rotation.z = Math.sin(t * 2 - i * 0.6) * 0.25)));
     },
   });
+  p.anims.push((t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const knead = k < 0 ? 0 : bump(k, 0.02, 0.6);
+    const yawn = k < 0 ? 0 : bump(k, 0.55, 0.98);
+    p.legs[0].rotation.x += Math.max(0, Math.sin(t * 9)) * 0.7 * knead;
+    p.legs[1].rotation.x += Math.max(0, -Math.sin(t * 9)) * 0.7 * knead;
+    p.root.rotation.x = -knead * 0.08 + yawn * 0.12;
+    p.head.rotation.x += yawn * 0.45;
+    p.head.scale.y = 1 + yawn * 0.06;
+  });
   bakeAll(p.g);
   return p.g;
 }
@@ -586,7 +620,7 @@ function frostyHamster() {
   bl(head, 0.32, 0.29, 0.29, fluffy(FUR), 0, 0, 0);
   bl(head, 0.28, 0.12, 0.25, fluffy(FROST), 0, 0.18, 0.02);
   for (const s of [-1, 1]) bl(head, 0.14, 0.12, 0.12, fluffy(0xfffaf3), s * 0.17, -0.1, -0.17); // 大面珠
-  cuteEyes(head, 0.11, 0.05, -0.28, 0.13);
+  const eyes = liveEyes(head, 0.11, 0.05, -0.275, 0.15);
   blush(head, 0.2, -0.07, -0.25, 0.8);
   bl(head, 0.04, 0.03, 0.03, PINKP, 0, -0.05, -0.29);
   box(head, 0.03, 0.05, 0.02, WHITE, -0.018, -0.13, -0.27, 0.3);
@@ -612,7 +646,10 @@ function frostyHamster() {
     return l;
   });
   bl(root, 0.06, 0.06, 0.06, fluffy(FUR), 0, 0.3, 0.44);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 16, 0.7);
     root.position.y = Math.abs(Math.sin(t * 16)) * 0.04 * moving;
     root.rotation.z = Math.sin(t * 8) * 0.06 * moving;
@@ -620,9 +657,18 @@ function frostyHamster() {
     head.position.y = 0.72 + Math.sin(t * 6) * 0.008; // 郁鼻
     snow.position.y = 0.45 + Math.sin(t * 2) * 0.02;
     arms.forEach((a) => (a.position.y = 0.45 + Math.sin(t * 2) * 0.02));
+    // 🐹 簽名動作：抱住雪球向前打個筋斗（圍住個身中間轉）；跳：手腳打開
+    const a = k < 0 ? 0 : smooth((k - 0.15) / 0.7) * Math.PI * 2;
+    root.rotation.x = -a;
+    root.position.z = -0.45 * Math.sin(a);
+    root.position.y += 0.45 * (1 - Math.cos(a));
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.7 : -0.7)));
+    arms.forEach((ar, i) => (ar.rotation.z = (i ? -1 : 1) * jk * 0.8));
+    blink(eyes, t, 0.40);
   };
   g.userData.height = 1.05;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -664,6 +710,15 @@ function peppermintPiglet() {
       p.anims.push((t, m) => (p.root.rotation.z = Math.sin(t * 11) * 0.05 * m));
     },
   });
+  p.anims.push((t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const hops = k < 0 ? 0 : Math.abs(Math.sin(k * Math.PI * 3)) * s;
+    p.root.position.y += hops * 0.3;
+    p.root.rotation.z = Math.sin(k * Math.PI * 3) * 0.15 * s;
+    p.head.rotation.z += Math.sin(t * 16) * 0.2 * s;
+    p.tail.rotation.z = t * 20 * s;
+  });
   bakeAll(p.g);
   return p.g;
 }
@@ -703,7 +758,7 @@ function hollyHedgehog() {
   const sn = cone(head, 0.12, 0.22, SKIN, 0, -0.05, -0.26, 14);
   sn.rotation.x = -PI / 2;
   bl(head, 0.05, 0.045, 0.045, glossy(NOSE), 0, -0.05, -0.38);
-  cuteEyes(head, 0.1, 0.06, -0.22, 0.12);
+  const eyes = liveEyes(head, 0.1, 0.06, -0.215, 0.14);
   blush(head, 0.16, -0.06, -0.2, 0.8);
   for (const s of [-1, 1]) bl(head, 0.06, 0.07, 0.03, 0xd6a77a, s * 0.17, 0.18, 0);
   const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => {
@@ -711,15 +766,30 @@ function hollyHedgehog() {
     box(l, 0.12, 0.16, 0.14, 0x5d4037, 0, -0.06, 0, 0.45);
     return l;
   });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 15, 0.6);
     root.position.y = Math.abs(Math.sin(t * 15)) * 0.03 * moving;
     head.rotation.y = Math.sin(t * 1.3) * 0.3 * (1 - moving);
     head.rotation.x = Math.sin(t * 7) * 0.04; // 索索鼻
     twinkle(lm, t, 3);
+    // 🦔 簽名動作：縮埋做一粒波（頭收埋）再向前碌一個圈，彩燈閃晒
+    const curl = k < 0 ? 0 : bump(k, 0.02, 0.98);
+    const a = k < 0 ? 0 : smooth((k - 0.25) / 0.55) * Math.PI * 2;
+    head.position.z = -0.42 + curl * 0.16;
+    head.rotation.x += curl * 0.6;
+    legs.forEach((l) => (l.scale.y = 1 - curl * 0.8));
+    root.rotation.x = -a;
+    root.position.z = -0.35 * Math.sin(a);
+    root.position.y += 0.35 * (1 - Math.cos(a)) + curl * 0.04;
+    if (s > 0) twinkle(lm, t * 4, 3);
+    blink(eyes, t, 1.10);
   };
   g.userData.height = 1.05;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -745,7 +815,7 @@ function mittenBunny() {
   const head = ap(root, 0, 0.98, -0.18);
   bl(head, 0.32, 0.29, 0.29, fluffy(FUR), 0, 0, 0);
   for (const s of [-1, 1]) bl(head, 0.12, 0.1, 0.1, fluffy(FUR), s * 0.08, -0.12, -0.22);
-  cuteEyes(head, 0.12, 0.05, -0.28, 0.14, { iris: 0x5c6bc0 });
+  const eyes = liveEyes(head, 0.12, 0.05, -0.275, 0.16, { iris: 0x5c6bc0 });
   blush(head, 0.2, -0.07, -0.25);
   cone(head, 0.035, 0.04, 0xff8fab, 0, -0.06, -0.31, 3).rotation.x = PI;
   // 長耳（一隻垂低）
@@ -782,7 +852,10 @@ function mittenBunny() {
   });
   tube(root, [[-0.18, 0.2, -0.28], [-0.25, 0.55, -0.05], [0, 0.85, 0.15], [0.25, 0.55, -0.05], [0.18, 0.2, -0.28]], 0.014, MIT, { seg: 30, radial: 4 });
   bl(root, 0.13, 0.13, 0.13, fluffy(WHITE), 0, 0.5, 0.44);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const hop = Math.max(0, Math.sin(t * 9)) * moving;
     root.position.y = hop * 0.22;
     root.rotation.x = -hop * 0.15;
@@ -790,9 +863,21 @@ function mittenBunny() {
     ears.forEach((e, i) => (e.rotation.x = (i ? -0.2 : 0) + Math.sin(t * 2 + i) * 0.08 + hop * 0.3));
     head.rotation.y = Math.sin(t * 0.8) * 0.25 * (1 - moving);
     head.position.y = 0.98 + Math.sin(t * 7) * 0.006;
+    // 🐰 簽名動作：「binky」開心跳 —— 跳高、半空扭身、踢腳
+    const b1 = k < 0 ? 0 : bump(k, 0.1, 0.5);
+    const b2 = k < 0 ? 0 : bump(k, 0.55, 0.9);
+    const b = Math.max(b1, b2);
+    root.position.y += b * 0.55;
+    root.rotation.y = (b1 - b2) * 0.9;
+    root.rotation.z = Math.sin(k * Math.PI * 4) * 0.25 * s;
+    legs.forEach((l, i) => i >= 2 && (l.rotation.x -= b * 1.1));
+    ears.forEach((e, i) => (e.rotation.z = (i ? -0.12 : 0.12) + (i ? -1 : 1) * b * 0.5));
+    root.rotation.x = -jk * 0.2;
+    blink(eyes, t, 2.00);
   };
   g.userData.height = 1.75;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -845,6 +930,17 @@ function ribbonFox() {
   });
   const spark = particles(p.g, 10, { color: 0xffd54f, size: 0.09, r: 0.7, h: 1.4, y0: 0.2, speed: 0.25 });
   p.anims.push((t) => spark(t));
+  p.anims.push((t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const crouch = k < 0 ? 0 : bump(k, 0.02, 0.55);
+    const leap = k < 0 ? 0 : bump(k, 0.45, 0.8);
+    p.root.position.y += leap * 0.45 - crouch * 0.06 * (1 - leap);
+    p.root.position.z = -leap * 0.4;
+    p.root.rotation.x = -crouch * 0.15 + leap * 0.3;
+    p.root.rotation.y = Math.sin(t * 22) * 0.07 * crouch * (k < 0.45 ? 1 : 0);
+    if (leap > 0) p.legs.forEach((l, i) => (l.rotation.x = (i < 2 ? 1 : -0.9) * leap));
+  });
   bakeAll(p.g);
   return p.g;
 }
@@ -889,7 +985,7 @@ function snowglobeOwl() {
     const tuft = cone(head, 0.06, 0.14, OW, s * 0.16, 0.24, 0, 4);
     tuft.rotation.z = -s * 0.4;
   }
-  cuteEyes(head, 0.11, 0.03, -0.26, 0.15, { iris: 0xffc107 });
+  const eyes = liveEyes(head, 0.11, 0.03, -0.255, 0.17, { iris: 0xffc107 });
   const bk = cone(head, 0.04, 0.09, 0x37474f, 0, -0.08, -0.27, 4);
   bk.rotation.x = PI + 0.4;
   blush(head, 0.19, -0.07, -0.22, 0.7);
@@ -916,7 +1012,10 @@ function snowglobeOwl() {
   hl.rotation.set(-0.6, -0.5, 0.5);
   hl.userData.keep = true;
   const snow = particles(root, 34, { color: 0xffffff, size: 0.07, r: 0.72, h: 1.2, y0: 0.5, y1: 0, speed: 0.12, swirl: 0.6, mode: 'fall' });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     snow(t);
     const fly = g.userData.flying;
     const flap = fly ? Math.sin(t * 14) * 0.8 : Math.max(0, Math.sin(t * 1.2)) > 0.9 ? Math.sin(t * 24) * 0.6 : 0;
@@ -927,9 +1026,17 @@ function snowglobeOwl() {
     head.rotation.z = Math.sin(t * 0.9) * 0.1;
     root.position.y = (fly ? 0.15 : 0) + Math.abs(Math.sin(t * 8)) * 0.05 * moving;
     root.rotation.z = Math.sin(t * 8) * 0.04 * moving;
+    // 🦉 簽名動作：個頭成個轉一圈（貓頭鷹！）再拍拍翼，雪球入面嘅雪飛得好快
+    const turn = k < 0 ? 0 : smooth((k - 0.05) / 0.6);
+    head.rotation.y += turn * Math.PI * 2;
+    const fl = k < 0 ? 0 : bump(k, 0.6, 0.98);
+    wings.forEach(({ w, s: ws }) => (w.rotation.z += ws * Math.abs(Math.sin(t * 22)) * 0.9 * fl));
+    if (s > 0) snow(t * 3);
+    blink(eyes, t, 0.70);
   };
   g.userData.height = 2.08;
   g.userData.move = 'fly';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -985,7 +1092,7 @@ function elfOtter() {
   box(head, 0.5, 0.44, 0.46, FUR, 0, 0, 0, 0.45);
   bl(head, 0.17, 0.12, 0.08, LIGHT, 0, -0.1, -0.23);
   bl(head, 0.06, 0.045, 0.04, glossy(NOSE), 0, -0.05, -0.3);
-  cuteEyes(head, 0.11, 0.06, -0.24, 0.15);
+  const eyes = liveEyes(head, 0.11, 0.06, -0.235, 0.17);
   blush(head, 0.17, -0.06, -0.23);
   whiskers(head, 0.1, -0.1, -0.28, 0.2, 0xeeeeee);
   for (const s of [-1, 1]) bl(head, 0.06, 0.06, 0.04, FUR, s * 0.24, 0.1, 0.04);
@@ -1004,7 +1111,10 @@ function elfOtter() {
   const tail = ap(root, 0, 0.32, 0.2);
   taper(tail, [[0, 0, 0], [0, -0.12, 0.25], [0, -0.22, 0.55], [0.05, -0.24, 0.8]], 0.12, 0.04, FUR, 14, 8);
   const spark = particles(g, 12, { color: 0xfff176, size: 0.08, r: 0.6, h: 1.6, y0: 0.2, speed: 0.25 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const sw = Math.sin(t * 10) * moving;
     legs.forEach((l, i) => (l.rotation.x = (i ? -1 : 1) * sw * 0.6));
     root.rotation.z = Math.sin(t * 5) * 0.08 * moving + Math.sin(t * 1.4) * 0.02;
@@ -1016,9 +1126,17 @@ function elfOtter() {
     tail.rotation.y = Math.sin(t * 2.5) * 0.3;
     gift.position.y = 0.2 + Math.sin(t * 2) * 0.015;
     spark(t);
+    // 🦦 簽名動作：將份禮物拋高、轉幾轉再接住；跳：雙手舉高
+    const toss = k < 0 ? 0 : bump(k, 0.15, 0.85);
+    gift.position.y += toss * 0.9;
+    gift.rotation.set(toss * Math.PI * 2, toss * Math.PI * 3, 0);
+    arms.forEach((a) => (a.rotation.x = -1.0 - (toss + jk) * 1.4));
+    head.rotation.x = toss * 0.35;
+    blink(eyes, t, 1.50);
   };
   g.userData.height = 1.75;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1067,7 +1185,7 @@ function gingerbreadGoat() {
   mbox(head, 0.52, 0.5, 0.55, COOKIE, 0, 0, 0, 0.42);
   mbox(head, 0.36, 0.28, 0.25, COOKIE, 0, -0.12, -0.3, 0.42);
   bl(head, 0.07, 0.05, 0.04, glossy(0x5d2e0f), 0, -0.04, -0.43);
-  cuteEyes(head, 0.13, 0.08, -0.285, 0.15);
+  const eyes = liveEyes(head, 0.13, 0.08, -0.28, 0.17);
   // 糖霜笑口 + 眉 + 面珠
   tube(head, [[-0.1, -0.16, -0.43], [0, -0.21, -0.44], [0.1, -0.16, -0.43]], 0.016, ICE, { seg: 10, radial: 4 });
   for (const s of [-1, 1]) {
@@ -1092,16 +1210,29 @@ function gingerbreadGoat() {
   mbox(tail, 0.12, 0.2, 0.1, COOKIE, 0, 0.08, 0.02, 0.45);
   bl(tail, 0.06, 0.05, 0.06, ICE, 0, 0.18, 0.02);
   const spark = particles(g, 14, { color: 0xfff3c4, size: 0.08, r: 0.9, h: 2, y0: 0.3, speed: 0.2 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 8, 0.5);
     root.position.y = Math.abs(Math.sin(t * 8)) * 0.04 * moving;
     head.rotation.x = Math.sin(t * 1.1) * 0.06;
     head.rotation.y = Math.sin(t * 0.7) * 0.25 * (1 - moving);
     tail.rotation.z = Math.sin(t * 9) * 0.4;
     spark(t);
+    // 🐐 簽名動作：用後腳企起身，再低頭撞一下（山羊頂角）
+    const rear = k < 0 ? 0 : bump(k, 0.05, 0.6);
+    const butt = k < 0 ? 0 : bump(k, 0.55, 0.85);
+    root.rotation.x = rear * 0.5 - butt * 0.15;
+    root.position.y += rear * 0.25;
+    legs.forEach((l, i) => i < 2 && (l.rotation.x += rear * 0.9));
+    head.rotation.x -= butt * 0.6;
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.7 : -0.7)));
+    blink(eyes, t, 0.20);
   };
   g.userData.height = 2.3;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1119,7 +1250,7 @@ function tinselPeacock() {
   const head = pivot(neckP, 0, 0.6, -0.06);
   bl(head, 0.15, 0.15, 0.17, glossy(0x1e88e5), 0, 0, 0);
   for (const s of [-1, 1]) mbox(head, 0.02, 0.04, 0.14, WHITE, s * 0.14, 0.03, -0.02, 0.4);
-  cuteEyes(head, 0.065, 0.02, -0.15, 0.09);
+  const eyes = liveEyes(head, 0.065, 0.02, -0.145, 0.1);
   const bk = cone(head, 0.04, 0.12, 0x9e9e9e, 0, -0.03, -0.2, 6);
   bk.rotation.x = -PI / 2;
   // 星星冠
@@ -1164,7 +1295,10 @@ function tinselPeacock() {
     cyl(f, 0.03, 0.03, 0.05, metal(GOLD), 0, L * 0.78 + 0.14, -0.04, 6);
   }
   const shimmer = particles(fan, 18, { color: 0xfff59d, size: 0.1, r: 1.2, h: 1.4, y0: 0, speed: 0.2, swirl: 0.3 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const fly = g.userData.flying;
     shimmer(t);
     [tinselG, tinselS].forEach((m, i) => (m.emissiveIntensity = 0.2 + 0.6 * Math.max(0, Math.sin(t * 3 + i * 1.7))));
@@ -1177,9 +1311,19 @@ function tinselPeacock() {
     neckP.rotation.x = Math.sin(t * 10) * 0.1 * moving + Math.sin(t * 1.2) * 0.05;
     neckP.rotation.y = Math.sin(t * 0.8) * 0.3 * (1 - moving);
     root.position.y = Math.abs(Math.sin(t * 10)) * 0.04 * moving;
+    // 🦚 簽名動作：開屏！條尾擘到好大、震震震（彩球好光），轉一轉身俾大家睇
+    const show = k < 0 ? 0 : bump(k, 0.02, 0.98);
+    fan.scale.x *= 1 + show * 0.35;
+    fan.scale.y = 1 + show * 0.2;
+    fan.rotation.z += Math.sin(t * 40) * 0.025 * show;
+    root.rotation.y = Math.sin(k * Math.PI * 2) * 0.6 * s;
+    neckP.rotation.x -= show * 0.2;
+    baubleMats.forEach((m) => (m.emissiveIntensity += show * 0.8));
+    blink(eyes, t, 0.90);
   };
   g.userData.height = 2.2;
   g.userData.move = 'fly';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1227,7 +1371,7 @@ function stockingSeal() {
   bl(head, 0.38, 0.34, 0.35, glossy(SEAL), 0, 0, 0);
   bl(head, 0.22, 0.14, 0.15, 0xdfe6ea, 0, -0.1, -0.25);
   for (let i = 0; i < 6; i++) bl(head, 0.03, 0.025, 0.02, 0x78909c, Math.cos(i * 2.3 + 1) * 0.3, 0.12 + (i % 3) * 0.06, 0.08 + Math.sin(i * 2.3 + 1) * 0.2);
-  cuteEyes(head, 0.14, 0.06, -0.33, 0.21, { pupil: 0x0a0a0a });
+  const eyes = liveEyes(head, 0.14, 0.06, -0.325, 0.22, { iris: 0x1a1a1a });
   bl(head, 0.065, 0.045, 0.045, glossy(NOSE), 0, -0.05, -0.39);
   blush(head, 0.22, -0.08, -0.3);
   whiskers(head, 0.08, -0.1, -0.38, 0.24, 0xeeeeee);
@@ -1240,7 +1384,10 @@ function stockingSeal() {
     return f;
   });
   const spark = particles(g, 12, { color: 0xffffff, size: 0.09, r: 1, h: 2.2, y0: 0.2, speed: 0.12, mode: 'fall' });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     root.position.y = Math.sin(t * 1.6) * 0.08;
     root.rotation.z = Math.sin(t * 1.2) * 0.05;
     root.rotation.x = Math.sin(t * 2.6) * 0.04 * (1 + moving);
@@ -1250,9 +1397,17 @@ function stockingSeal() {
     head.position.y = 1.78 + Math.max(0, Math.sin(t * 0.6)) * 0.08;
     flips.forEach((f, i) => (f.rotation.x = Math.sin(t * 4 + i * PI) * 0.35 * (0.3 + moving)));
     spark(t);
+    // 🦭 簽名動作：拍手仔（兩隻鰭拍拍拍）再喺隻聖誕襪入面轉一個圈
+    const clap = k < 0 ? 0 : bump(k, 0.02, 0.55);
+    const spin = k < 0 ? 0 : smooth((k - 0.5) / 0.45);
+    flips.forEach((f, i) => (f.rotation.z = (i ? 0.4 : -0.4) + (i ? -1 : 1) * Math.abs(Math.sin(t * 16)) * 0.8 * clap));
+    root.rotation.y = spin * Math.PI * 2;
+    head.rotation.x = clap * 0.25;
+    blink(eyes, t, 1.80);
   };
   g.userData.height = 2.3;
   g.userData.move = 'swim';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1299,7 +1454,7 @@ function auroraReindeer() {
   mbox(head, 0.5, 0.48, 0.56, FUR, 0, 0, 0, 0.42);
   mbox(head, 0.32, 0.26, 0.3, FUR_D, 0, -0.1, -0.32, 0.45);
   bl(head, 0.09, 0.08, 0.08, glowMat(0x40c4ff, 1.6), 0, -0.05, -0.48);
-  cuteEyes(head, 0.12, 0.08, -0.29, 0.16, { iris: 0x26c6da });
+  const eyes = liveEyes(head, 0.12, 0.08, -0.285, 0.18, { iris: 0x26c6da, lash: 0x5c6bc0 });
   blush(head, 0.19, -0.05, -0.28, 0.9);
   bl(head, 0.12, 0.05, 0.12, SNOW, 0, 0.24, 0.02);
   for (const s of [-1, 1]) {
@@ -1376,7 +1531,10 @@ function auroraReindeer() {
   bl(tail, 0.13, 0.15, 0.12, fluffy(WHITE), 0, 0, 0.02);
   const stars = particles(g, 26, { color: 0xb2fff0, size: 0.11, r: 1.3, h: 3, y0: 0.1, speed: 0.15, swirl: 0.4 });
   const ring = glowRing(g, 1.6, 0x64ffda, 0.45);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 7, 0.55);
     root.position.y = Math.abs(Math.sin(t * 7)) * 0.05 * moving;
     neck.rotation.x = 0.5 + Math.sin(t * 1.1) * 0.04;
@@ -1388,9 +1546,21 @@ function auroraReindeer() {
     ring.material.opacity = 0.35 + 0.15 * Math.sin(t * 2);
     updRibbon(t);
     stars(t);
+    // 🦌 簽名動作：前腳一踢（好似要起飛）、甩頭，北極光鹿角同極光帶好光
+    const kick = k < 0 ? 0 : bump(k, 0.1, 0.7);
+    legs[0].rotation.x += kick * 1.1;
+    legs[1].rotation.x += Math.max(0, kick - 0.3) * 0.8;
+    root.rotation.x = kick * 0.15;
+    neck.rotation.x -= kick * 0.25;
+    head.rotation.z = Math.sin(t * 10) * 0.18 * s;
+    AM.forEach((m) => (m.emissiveIntensity += s * 1.5));
+    if (s > 0) updRibbon(t * (1 + s * 2));
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.7 : -0.7)));
+    blink(eyes, t, 0.50);
   };
   g.userData.height = 3.4;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1413,7 +1583,7 @@ function candyCaneNarwhal() {
     const a = PI / 2 + (hash(i) - 0.5) * 1.4;
     bl(front, 0.05, 0.035, 0.05, 0x7fa9ba, Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97, z).rotation.z = a - PI / 2;
   }
-  cuteEyes(front, 0.21, 0.1, -1.17, 0.17);
+  const eyes = liveEyes(front, 0.21, 0.1, -1.165, 0.19);
   for (const s of [-1, 1]) bl(front, 0.08, 0.05, 0.02, material(BLUSH, { roughness: 0.8 }), s * 0.3, -0.06, -1.12);
   tube(front, [[-0.07, -0.13, -1.235], [0, -0.17, -1.245], [0.07, -0.13, -1.235]], 0.012, 0x37474f, { seg: 8, radial: 3 });
   // 🍭 拐杖糖螺旋長角（微微發光）
@@ -1449,11 +1619,14 @@ function candyCaneNarwhal() {
   });
   const spark = particles(g, 20, { color: 0xff9ec7, size: 0.1, r: 1.4, h: 1.8, y0: 0.3, speed: 0.2, swirl: 0.5 });
   const ring = glowRing(g, 1.6, 0xff80ab, 0.35);
-  g.userData.animate = (t, moving) => {
-    const sp = 2.4 + moving * 2;
-    mid.rotation.x = Math.sin(t * sp) * 0.1;
-    rear.rotation.x = Math.sin(t * sp - 0.9) * 0.16;
-    fluke.rotation.x = Math.sin(t * sp - 1.8) * 0.28;
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
+    const spd = 2.4 + moving * 2;
+    mid.rotation.x = Math.sin(t * spd) * 0.1;
+    rear.rotation.x = Math.sin(t * spd - 0.9) * 0.16;
+    fluke.rotation.x = Math.sin(t * spd - 1.8) * 0.28;
     fins.forEach(({ f, s }) => (f.rotation.z = s * Math.sin(t * 2) * 0.3));
     root.position.y = Math.sin(t * 1.4) * 0.12;
     root.rotation.z = Math.sin(t * 0.9) * 0.05;
@@ -1464,9 +1637,16 @@ function candyCaneNarwhal() {
       o.rotation.z = t * 2;
     });
     spark(t);
+    // 🦄 簽名動作：打橫轉一個大圈（barrel roll），身邊啲薄荷糖轉得好快
+    root.rotation.z += k < 0 ? 0 : smooth((k - 0.1) / 0.7) * Math.PI * 2;
+    root.position.y += s * 0.25;
+    orbit.rotation.y += s * t * 3;
+    blink(eyes, t, 2.40);
   };
   g.userData.height = 1.8;
   g.userData.move = 'swim';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
+  g.userData.gait = 'swim';
   bakeAll(g);
   return g;
 }
@@ -1526,7 +1706,7 @@ function nutcrackerBear() {
   box(head, 0.62, 0.56, 0.56, FUR, 0, 0, 0, 0.4);
   box(head, 0.34, 0.2, 0.2, MUZ, 0, -0.08, -0.3, 0.42);
   bl(head, 0.07, 0.05, 0.05, glossy(NOSE), 0, -0.02, -0.4);
-  cuteEyes(head, 0.13, 0.08, -0.29, 0.15);
+  const eyes = liveEyes(head, 0.13, 0.08, -0.285, 0.17);
   for (const s of [-1, 1]) {
     bl(head, 0.07, 0.07, 0.02, material(0xff5a6e, { roughness: 0.6 }), s * 0.22, -0.06, -0.28); // 紅面珠
     bl(head, 0.09, 0.09, 0.07, FUR, s * 0.27, 0.26, 0.02);
@@ -1553,7 +1733,10 @@ function nutcrackerBear() {
   tube(head, [[-0.29, 0.25, 0], [-0.25, -0.18, -0.05], [0, -0.3, -0.12], [0.25, -0.18, -0.05], [0.29, 0.25, 0]], 0.014, GOLD, { seg: 20, radial: 4 });
   const spark = particles(g, 16, { color: 0xffe082, size: 0.1, r: 1, h: 2.6, y0: 0.2, speed: 0.18 });
   const ring = glowRing(g, 1.3, 0xffd54f, 0.35);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     // 士兵步操：腳打直咁踢
     const sw2 = Math.sin(t * 8) * moving;
     legs.forEach((l, i) => (l.rotation.x = (i ? -1 : 1) * sw2 * 0.55));
@@ -1568,9 +1751,19 @@ function nutcrackerBear() {
     plume.rotation.z = Math.sin(t * 3) * 0.12;
     spark(t);
     ring.material.opacity = 0.28 + 0.1 * Math.sin(t * 2);
+    // 🐻 簽名動作：原地踏步 + 敬禮，最後「咔咔咔」連環咬
+    const march = k < 0 ? 0 : bump(k, 0.02, 0.6);
+    const salute = k < 0 ? 0 : bump(k, 0.3, 0.98);
+    legs.forEach((l, i) => (l.rotation.x += (i ? -1 : 1) * Math.sin(t * 8) * 0.7 * march));
+    root.position.y += Math.abs(Math.sin(t * 8)) * 0.06 * march;
+    arms[0].rotation.x += salute * 2.6;
+    arms[0].rotation.z = -salute * 0.4;
+    if (k > 0.65) jaw.rotation.x = Math.abs(Math.sin(t * 16)) * 0.5 * s;
+    blink(eyes, t, 1.20);
   };
   g.userData.height = 3.05;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1592,7 +1785,7 @@ function starlightSwan() {
   taper(neck, [[0, 0, 0.05], [0, 0.3, -0.12], [0, 0.62, -0.08], [0, 0.95, 0.05], [0, 1.18, 0.0]], 0.14, 0.08, SW, 18, 10);
   const head = pivot(neck, 0, 1.22, -0.06);
   bl(head, 0.14, 0.13, 0.18, SW, 0, 0, 0);
-  cuteEyes(head, 0.08, 0.03, -0.12, 0.1, { iris: 0x5c6bc0 });
+  const eyes = liveEyes(head, 0.08, 0.03, -0.115, 0.11, { iris: 0x5c6bc0, lash: 0x3949ab });
   blush(head, 0.1, -0.03, -0.13, 0.6);
   const bk = cone(head, 0.05, 0.2, glossy(0xff8f00), 0, -0.03, -0.24, 8);
   bk.rotation.x = -PI / 2 - 0.25;
@@ -1633,7 +1826,10 @@ function starlightSwan() {
   });
   const dust = particles(g, 30, { color: 0xfff59d, size: 0.12, r: 1.3, h: 2.6, y0: 0.1, speed: 0.12, swirl: 0.3, mode: 'fall' });
   const ring = glowRing(g, 1.5, 0xffe082, 0.45);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const fly = g.userData.flying;
     const flap = fly ? Math.sin(t * 9) * 0.7 : Math.sin(t * 1.5) * 0.08;
     wings.forEach(({ w, s }) => (w.rotation.z = s * (0.1 + flap)));
@@ -1645,9 +1841,18 @@ function starlightSwan() {
     GLOWG.emissiveIntensity = 0.9 + 0.6 * Math.sin(t * 2.5);
     ring.material.opacity = 0.35 + 0.12 * Math.sin(t * 2);
     dust(t);
+    // 🦢 簽名動作：兩隻翼慢慢打開、優雅咁鞠躬，頭頂粒星好光
+    const spread = k < 0 ? 0 : bump(k, 0.02, 0.98);
+    const bow = k < 0 ? 0 : bump(k, 0.35, 0.85);
+    wings.forEach(({ w, s: ws }) => (w.rotation.z += ws * spread * 0.9));
+    neck.rotation.x += bow * 0.5;
+    GLOWG.emissiveIntensity += s * 1.5;
+    starTop.rotation.y += s * t * 4;
+    blink(eyes, t, 0.30);
   };
   g.userData.height = 2.4;
   g.userData.move = 'fly';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1689,7 +1894,7 @@ function mistletoeMoose() {
   box(head, 0.56, 0.5, 0.55, FUR_L, 0, -0.12, -0.55, 0.42);
   bl(head, 0.3, 0.2, 0.18, FUR_L, 0, -0.18, -0.78);
   for (const s of [-1, 1]) bl(head, 0.05, 0.06, 0.03, NOSE, s * 0.1, -0.15, -0.95);
-  cuteEyes(head, 0.18, 0.14, -0.41, 0.18);
+  const eyes = liveEyes(head, 0.18, 0.14, -0.405, 0.2);
   blush(head, 0.28, 0.0, -0.39);
   for (const s of [-1, 1]) {
     const e = pivot(head, s * 0.38, 0.2, 0.1);
@@ -1750,7 +1955,10 @@ function mistletoeMoose() {
   box(tail, 0.18, 0.24, 0.14, FUR, 0, 0, 0, 0.4);
   const spark = particles(g, 28, { color: 0xc6ff9e, size: 0.13, r: 1.8, h: 4.5, y0: 0.3, speed: 0.12, swirl: 0.35 });
   const ring = glowRing(g, 2.4, 0x76ff03, 0.35);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 5.5, 0.45);
     root.position.y = Math.abs(Math.sin(t * 5.5)) * 0.06 * moving;
     neck.rotation.x = 0.35 + Math.sin(t * 0.9) * 0.04;
@@ -1762,9 +1970,20 @@ function mistletoeMoose() {
     berryM.emissiveIntensity = 1 + 0.6 * Math.sin(t * 3);
     ring.material.opacity = 0.28 + 0.1 * Math.sin(t * 1.8);
     spark(t);
+    // 🫎 簽名動作：抬頭大叫一聲、搖晒對角（掛住啲寄生草同燈搖晒），彩燈閃晒
+    const bellow = k < 0 ? 0 : bump(k, 0.05, 0.95);
+    neck.rotation.x -= bellow * 0.4;
+    head.rotation.z = Math.sin(t * 9) * 0.22 * bellow;
+    bundles.forEach((b, i) => (b.rotation.z += Math.sin(t * 14 + i) * 0.4 * bellow));
+    dbell.rotation.z += Math.sin(t * 18) * 0.6 * bellow;
+    berryM.emissiveIntensity += bellow * 1.2;
+    if (s > 0) twinkle(lm, t * 5, 2.6);
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.6 : -0.6)));
+    blink(eyes, t, 2.20);
   };
   g.userData.height = 4.9;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1816,7 +2035,7 @@ function sleighBellLeopard() {
   bl(head, 0.07, 0.05, 0.04, CREAM, 0, -0.2, -0.27);
   const nose = cone(head, 0.055, 0.06, 0xf48fb1, 0, -0.07, -0.33, 3);
   nose.rotation.x = PI;
-  cuteEyes(head, 0.14, 0.07, -0.27, 0.16, { iris: 0x4fc3f7 });
+  const eyes = liveEyes(head, 0.14, 0.07, -0.265, 0.18, { iris: 0x4fc3f7 });
   blush(head, 0.22, -0.06, -0.26);
   whiskers(head, 0.13, -0.14, -0.34, 0.24, 0xffffff);
   for (const s of [-1, 1]) {
@@ -1856,7 +2075,10 @@ function sleighBellLeopard() {
   const spark = particles(g, 22, { color: 0xffd740, size: 0.11, r: 1.2, h: 2, y0: 0.2, speed: 0.22, swirl: 0.6 });
   const snow = particles(g, 16, { color: 0xe3f2fd, size: 0.1, r: 1.4, h: 2.4, y0: 0.1, speed: 0.1, mode: 'fall' });
   const ring = glowRing(g, 1.6, 0xffd740, 0.4);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 9, 0.55);
     root.position.y = Math.abs(Math.sin(t * 9)) * 0.05 * moving;
     head.rotation.y = Math.sin(t * 0.8) * 0.25 * (1 - moving);
@@ -1868,9 +2090,21 @@ function sleighBellLeopard() {
     ring.material.opacity = 0.3 + 0.12 * Math.sin(t * 2.4);
     spark(t);
     snow(t);
+    // 🐆 簽名動作：伏低擰屁股 → 撲出去，身上啲鈴叮叮噹噹
+    const crouch = k < 0 ? 0 : bump(k, 0.02, 0.55);
+    const leap = k < 0 ? 0 : bump(k, 0.45, 0.8);
+    root.position.y += leap * 0.45 - crouch * 0.08 * (1 - leap);
+    root.position.z = -leap * 0.45;
+    root.rotation.x = -crouch * 0.12 + leap * 0.3;
+    root.rotation.y = Math.sin(t * 22) * 0.07 * crouch * (k < 0.45 ? 1 : 0);
+    if (leap > 0) legs.forEach((l, i) => (l.rotation.x = (i < 2 ? 1 : -0.9) * leap));
+    bells.forEach((b, i) => (b.rotation.z += Math.sin(t * 25 + i) * 0.5 * s));
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.7 : -0.7)));
+    blink(eyes, t, 1.60);
   };
   g.userData.height = 1.85;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -1887,7 +2121,7 @@ function northStarPhoenix() {
   bl(body, 0.24, 0.28, 0.22, HOT, 0, -0.04, -0.3);
   const head = ap(root, 0, 1.45, -0.28);
   bl(head, 0.24, 0.22, 0.24, CORE, 0, 0, 0);
-  cuteEyes(head, 0.1, 0.04, -0.23, 0.12, { iris: 0xff6f00 });
+  const eyes = liveEyes(head, 0.1, 0.04, -0.225, 0.14, { iris: 0xff6f00 });
   const bk = cone(head, 0.06, 0.18, metal(GOLD), 0, -0.04, -0.3, 6);
   bk.rotation.x = -PI / 2 - 0.2;
   // 火焰冠
@@ -1934,7 +2168,10 @@ function northStarPhoenix() {
   });
   const embers = particles(g, 36, { color: 0xffab40, size: 0.13, r: 1.2, h: 3, y0: 0.2, speed: 0.4, swirl: 1.2 });
   const ring = glowRing(g, 1.7, 0xff6d00, 0.5);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const fly = g.userData.flying;
     const flap = fly ? Math.sin(t * 10) * 0.6 : Math.sin(t * 2) * 0.12;
     wings.forEach(({ w, s }) => (w.rotation.z = s * (0.25 + flap)));
@@ -1949,9 +2186,19 @@ function northStarPhoenix() {
     STARM.emissiveIntensity = 1.4 + 0.6 * Math.sin(t * 4);
     ring.material.opacity = 0.4 + 0.15 * Math.sin(t * 5);
     embers(t);
+    // 🔥 簽名動作：飛高、兩隻翼完全打開、轉一個圈，北極星同火焰爆光
+    const rise = k < 0 ? 0 : bump(k, 0.02, 0.98);
+    root.position.y += rise * 0.6;
+    root.rotation.y = k < 0 ? 0 : smooth((k - 0.2) / 0.6) * Math.PI * 2;
+    wings.forEach(({ w, s: ws }) => (w.rotation.z = ws * (0.25 + rise * 0.9 + Math.sin(t * 12) * 0.25 * rise)));
+    STARM.emissiveIntensity += rise * 2;
+    FL.forEach((m) => (m.emissiveIntensity += rise * 0.8));
+    ns.scale.multiplyScalar(1 + rise * 0.5);
+    blink(eyes, t, 2.70);
   };
   g.userData.height = 2.6;
   g.userData.move = 'fly';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }
@@ -2045,7 +2292,7 @@ function grandYuleMammoth() {
   box(head, 1.5, 1.5, 1.3, FUR, 0, 0, 0, 0.42);
   bl(head, 0.6, 0.45, 0.6, fluffy(FUR_L), 0, 0.78, 0.05); // 頭頂毛
   for (let i = 0; i < 5; i++) box(head, 0.12, 0.35, 0.12, FUR_L, (i - 2) * 0.12, 1.05, 0.0, 0.4).rotation.z = (i - 2) * 0.25;
-  cuteEyes(head, 0.34, 0.08, -0.66, 0.3);
+  const eyes = liveEyes(head, 0.34, 0.08, -0.655, 0.32);
   blush(head, 0.52, -0.12, -0.65, 1.6);
   for (const s of [-1, 1]) {
     const e = ap(head, s * 0.78, 0.1, 0.15);
@@ -2096,7 +2343,10 @@ function grandYuleMammoth() {
   const gold = particles(g, 30, { color: 0xffd740, size: 0.16, r: 2.4, h: 6, y0: 0.2, speed: 0.2, swirl: 0.6 });
   const ring = glowRing(g, 3.6, 0xffd740, 0.45);
   const ring2 = glowRing(g, 2.6, 0xff5252, 0.25);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const s = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 4, 0.35);
     root.position.y = Math.abs(Math.sin(t * 4)) * 0.08 * moving;
     root.rotation.z = Math.sin(t * 2) * 0.02 * moving;
@@ -2112,9 +2362,19 @@ function grandYuleMammoth() {
     ring2.rotation.z = t * 0.3;
     snow(t);
     gold(t);
+    // 🦣 簽名動作：舉高象鼻吹喇叭（鼻尖個鈴搖晒），聖誕樹頂粒星爆光
+    const toot = k < 0 ? 0 : bump(k, 0.05, 0.95);
+    trunk.forEach((sg, i) => (sg.rotation.x = sg.rotation.x * (1 - toot) + (0.35 + i * 0.12 + Math.sin(t * 9 - i) * 0.05) * toot));
+    head.rotation.x += toot * 0.15;
+    tbell.rotation.z += Math.sin(t * 20) * 0.6 * toot;
+    STARM.emissiveIntensity += toot * 2.5;
+    treeStar.rotation.y += toot * t * 4;
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.5 : -0.5)));
+    blink(eyes, t, 0.80);
   };
   g.userData.height = 6.9;
   g.userData.move = 'walk';
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   bakeAll(g);
   return g;
 }

@@ -27,7 +27,11 @@ const nm = (o, n) => ((o.name = n), o);
 // cuteEyes(head, dx, y, z, size, { iris }) 嘅立體版：z = 面嘅表面
 export function liveEyes(head, dx, y, z, size = 0.12, { iris = 0x3b2a20, turn = 0.2, lash = null, white = 0xffffff, scale = 1 } = {}) {
   const r = size * 0.56 * scale;
-  return [-1, 1].map((s, i) => nm(eye(head, s * dx, y, z - r * 0.32, r, { iris, turn, lash, white }), i ? 'eyeR' : 'eyeL'));
+  return [-1, 1].map((s, i) => {
+    const e = nm(eye(head, s * dx, y, z - r * 0.32, r, { iris, turn, lash, white }), i ? 'eyeR' : 'eyeL');
+    e.userData.anim = true; // santaPets／yuleLeviathanRex 嘅 bake 唔好跨過（要眨眼）
+    return e;
+  });
 }
 export function blink(eyes, t, off = 0) {
   const b = blinkAt(t, off);
@@ -38,6 +42,7 @@ export function blink(eyes, t, off = 0) {
 const puffGeo = new THREE.SphereGeometry(1, 10, 8);
 export function puffs(parent, x, y, z, { color = 0xb3e5fc, n = 6, size = 0.12, reach = 1.4, spread = 0.25, name = 'breath' } = {}) {
   const p = nm(pivot(parent, x, y, z), name);
+  p.userData.anim = true;
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
   const balls = [];
   for (let i = 0; i < n; i++) {
