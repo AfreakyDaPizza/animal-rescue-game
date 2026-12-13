@@ -1,19 +1,26 @@
 // 👼 Isotope Angel（小朋友 Issue #18：Enchanted Kingdom 跳菇上到最高嘅浮島就有，Legendary）
-// 方塊（Roblox）風格嘅天使：白色長袍、薄荷綠發光眼、金綠色光環、一對好大嘅羽毛翼（每層羽毛尖發青光）、
-// 心口一粒「原子核」（綠色同青色細波波砌成，一閃一閃）、三條電子軌道（斜斜咁圍住成個身轉，每條有粒發光電子）、
-// 身邊有細細粒閃光飄上去。輕輕喺半空浮下浮下、慢慢拍翼。
-// 全部面向 -z（塊面喺 -z）；回傳 Group：userData.animate(time, moving)、userData.height、userData.move = 'fly'
+// Issue #39 第 3 階段（小朋友：「make all animals design better they're quite ugly」）：由方塊人改做軟軟公仔款（同 animals30 一樣）：
+//   大圓頭、水汪汪薄荷綠發光大眼（識眨）、面紅、笑口、一嚿嚿淺金色鬆毛頭髮、金綠色光環（有同位素光點圍住轉）、
+//   鐘形白色長袍（金邊、薄荷綠發光條紋、底下淡淡青光）、心口一粒「原子核」（綠色同青色細波波，一閃一閃）、
+//   一對好大嘅羽毛翼（三層圓圓羽毛，每條羽毛尖發青光）、三條電子軌道（每條有粒發光電子）、身邊細細粒閃光飄上去
+//   簽名動作：「祝福」—— 開到盡對翼、雙手舉高、飄高慢慢轉一個圈，光環變大，電子軌道張開
+// 全部面向 -z；回傳 Group：userData.animate(time, moving, info)、userData.height、userData.move = 'fly'
 // 發光物料 emissiveIntensity > 1 → 有 Bloom
 
 import * as THREE from 'three';
-import { box, pivot } from './modelKit.js';
+import { pivot, ball, slab } from './modelKit.js';
+import { cyl, bake } from './animals20v3.js';
+import { headBox, eyes2, blush2, mouth, nm, SIDE } from './animals30.js';
+import { moves, win, ramp } from './petMoves.js';
 
 const PI = Math.PI;
 const glowMat = (color, k = 1.4, extra = {}) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3, ...extra });
 const ROBE = 0xf4fbff;
-const ROBE2 = 0xd9f2f7;
+const ROBE2 = 0xe2f4f8;
 const SKIN = 0xfff3e6;
+const HAIR = 0xfff59d;
 const GOLD = 0xffe082;
+const GOLD_X = { metalness: 0.6, roughness: 0.3, emissive: 0x6d5a00, emissiveIntensity: 0.25 };
 
 function mesh(parent, geo, m, x, y, z) {
   const o = new THREE.Mesh(geo, m);
@@ -22,27 +29,29 @@ function mesh(parent, geo, m, x, y, z) {
   parent.add(o);
   return o;
 }
+// 一條圓圓嘅羽毛（xy 平面，由 x = 0 向外伸 len）
+const featherPts = (len, w) => [[0, w * 0.45], [len * 0.45, w], [len * 0.9, w * 0.62], [len, 0], [len * 0.9, -w * 0.62], [len * 0.45, -w], [0, -w * 0.45]];
 
-// 一隻翼：好似扇咁打開嘅三層羽毛（前面短、後面長），每條羽毛尖發青光；s = -1 左、1 右
-// 每條羽毛係一條扁方塊，由翼根向外射出去（角度由斜上到斜下）
+// 一隻翼：好似扇咁打開嘅三層圓羽毛（前面短、後面長），每條羽毛尖發青光；s = -1 左、1 右
 function wing(parent, s, tipMat) {
-  const w = pivot(parent, s * 0.26, 1.7, 0.26);
+  const w = nm(pivot(parent, s * 0.2, 1.38, 0.22), 'wing' + SIDE[(s + 1) / 2]);
   const layers = [
-    { n: 5, from: 62, to: 5, len: (k) => 0.55 + k * 0.08, z: -0.02, c: ROBE, wd: 0.2 }, // 前面細羽毛
-    { n: 6, from: 58, to: -25, len: (k) => 0.95 + Math.sin(k * PI) * 0.25, z: 0.03, c: 0xeaf7fb, wd: 0.18 },
-    { n: 7, from: 52, to: -48, len: (k) => 1.3 + Math.sin(k * PI) * 0.45, z: 0.08, c: ROBE2, wd: 0.17 }, // 後面長羽毛
+    { n: 4, from: 60, to: 5, len: (k) => 0.55 + k * 0.08, z: -0.02, c: ROBE, wd: 0.13 }, // 前面細羽毛
+    { n: 5, from: 56, to: -25, len: (k) => 0.92 + Math.sin(k * PI) * 0.22, z: 0.03, c: 0xeaf7fb, wd: 0.12 },
+    { n: 6, from: 50, to: -48, len: (k) => 1.25 + Math.sin(k * PI) * 0.4, z: 0.08, c: ROBE2, wd: 0.115 }, // 後面長羽毛
   ];
   for (const L of layers) {
     for (let i = 0; i < L.n; i++) {
       const k = i / (L.n - 1);
       const th = ((L.from + (L.to - L.from) * k) * PI) / 180;
-      const len = L.len(k);
-      const f = box(w, len, L.wd, 0.07, L.c, s * Math.cos(th) * (len / 2 + 0.08), Math.sin(th) * (len / 2 + 0.08), L.z, 0.45);
-      f.rotation.z = s * th;
-      // 羽毛尖：發光
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, L.wd * 0.85, 0.08), tipMat);
-      tip.position.set(s * (len / 2 - 0.06), 0, 0.006);
-      f.add(tip);
+      const len = +L.len(k).toFixed(2);
+      const rot = s > 0 ? th : PI - th;
+      const c = Math.cos(rot);
+      const sn = Math.sin(rot);
+      const f = slab(w, featherPts(len, L.wd), 0.05, L.c, { key: `angel-f${len}-${L.wd}`, bevel: 0.025, x: c * 0.06, y: sn * 0.06, z: L.z });
+      f.rotation.z = rot;
+      const tp = slab(w, featherPts(0.2, L.wd * 0.8), 0.06, 0, { key: `angel-t${L.wd}`, bevel: 0.02, x: c * (len - 0.1), y: sn * (len - 0.1), z: L.z + 0.004, extra: tipMat }); // 羽毛尖：發光
+      tp.rotation.z = rot;
     }
   }
   return { w, s };
@@ -50,7 +59,7 @@ function wing(parent, s, tipMat) {
 
 export function buildIsotopeAngel() {
   const g = new THREE.Group();
-  const root = pivot(g, 0, 0, 0);
+  const root = nm(pivot(g, 0, 0, 0), 'root');
   const cyan = glowMat(0x18ffff, 1.6);
   const mint = glowMat(0x69f0ae, 1.5);
   const halo = glowMat(0xccff90, 2.2, { metalness: 0.4 });
@@ -58,66 +67,56 @@ export function buildIsotopeAngel() {
   const nucleusA = glowMat(0x76ff03, 1.8);
   const nucleusB = glowMat(0x00e5ff, 1.8);
 
-  // ---- 身（長袍）----
-  const body = pivot(root, 0, 0, 0);
-  box(body, 0.62, 0.7, 0.42, ROBE, 0, 1.5, 0); // 心口
-  box(body, 0.74, 0.5, 0.5, ROBE2, 0, 1.0, 0); // 腰下長袍
-  box(body, 0.86, 0.42, 0.58, ROBE, 0, 0.6, 0); // 長袍尾（闊啲）
-  box(body, 0.9, 0.08, 0.62, GOLD, 0, 0.4, 0, 0.3, { metalness: 0.6, roughness: 0.3 }); // 金邊
-  box(body, 0.66, 0.08, 0.46, GOLD, 0, 1.2, 0, 0.3, { metalness: 0.6, roughness: 0.3 }); // 金腰帶
-  // 長袍上面發光嘅薄荷綠條紋（同位素光）
-  for (const [w, y, d] of [[0.92, 0.48, 0.64], [0.78, 0.86, 0.54]]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), mint);
-    band.position.y = y;
-    body.add(band);
-  }
-  // 長袍下面淡淡青光（好似浮喺光上面）
-  const under = mesh(body, new THREE.CylinderGeometry(0.34, 0.02, 0.35, 8), cyan, 0, 0.22, 0);
-  under.material = glowMat(0x18ffff, 1.2, { transparent: true, opacity: 0.7 });
+  // ---- 身（鐘形長袍）----
+  const body = nm(pivot(root, 0, 0, 0), 'body');
+  cyl(body, 0.3, 0.52, 0.86, ROBE, 0, 0.68, 0, 20); // 長袍
+  ball(body, 0.52, 0.12, 0.52, ROBE2, 0, 0.26, 0); // 長袍底（圓圓）
+  const goldM = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, ...GOLD_X });
+  cyl(body, 0.535, 0.535, 0.07, GOLD, 0, 0.29, 0, 20).material = goldM; // 金邊
+  cyl(body, 0.33, 0.33, 0.06, GOLD, 0, 1.08, 0, 20).material = goldM; // 金腰帶
+  mesh(body, new THREE.CylinderGeometry(0.448, 0.448, 0.045, 20), mint, 0, 0.6, 0); // 發光薄荷綠條紋（同位素光）
+  ball(body, 0.34, 0.34, 0.28, ROBE, 0, 1.26, 0); // 心口
+  const under = mesh(body, new THREE.CylinderGeometry(0.34, 0.02, 0.3, 10), glowMat(0x18ffff, 1.2, { transparent: true, opacity: 0.7 }), 0, 0.06, 0); // 長袍下面淡淡青光
+  under.castShadow = false;
+  under.userData.noSaddle = true;
 
-  // 心口嘅原子核：一嚿細波波（質子綠、中子青）
-  const nucleus = pivot(body, 0, 1.55, -0.24);
-  const ball = new THREE.SphereGeometry(0.07, 10, 8);
-  const NUC = [[0, 0, 0], [0.08, 0.04, 0], [-0.07, 0.05, 0.02], [0.02, -0.08, 0.02], [-0.04, -0.04, -0.06], [0.05, 0.02, -0.07], [-0.02, 0.09, -0.04]];
-  NUC.forEach(([x, y, z], i) => mesh(nucleus, ball, i % 2 ? nucleusB : nucleusA, x, y, z));
-  // 原子核外面一個細光圈
-  const core = mesh(nucleus, new THREE.TorusGeometry(0.17, 0.02, 6, 20), cyan, 0, 0, 0);
+  // 心口嘅原子核：一嚿細波波（質子綠、中子青）+ 細光圈
+  const nucleus = nm(pivot(body, 0, 1.3, -0.27), 'nucleus');
+  const nb = new THREE.SphereGeometry(0.06, 10, 8);
+  [[0, 0, 0], [0.07, 0.035, 0], [-0.06, 0.045, 0.02], [0.02, -0.07, 0.02], [-0.035, -0.035, -0.05], [0.045, 0.02, -0.06]].forEach(([x, y, z], i) => mesh(nucleus, nb, i % 2 ? nucleusB : nucleusA, x, y, z));
+  const core = nm(pivot(nucleus), 'core');
+  mesh(core, new THREE.TorusGeometry(0.15, 0.018, 6, 20), cyan, 0, 0, 0);
 
-  // ---- 手 ----
+  // ---- 細手（袖 + 金袖口 + 手仔）----
   const arms = [-1, 1].map((s) => {
-    const a = pivot(body, s * 0.38, 1.78, 0);
-    box(a, 0.2, 0.62, 0.22, ROBE, 0, -0.28, 0);
-    box(a, 0.22, 0.12, 0.24, GOLD, 0, -0.55, 0, 0.3, { metalness: 0.6 });
-    box(a, 0.16, 0.16, 0.16, SKIN, 0, -0.66, 0);
+    const a = nm(pivot(body, s * 0.3, 1.42, 0), 'arm' + SIDE[(s + 1) / 2]);
+    ball(a, 0.11, 0.25, 0.11, ROBE, 0, -0.2, 0);
+    ball(a, 0.105, 0.04, 0.105, GOLD, 0, -0.4, 0, GOLD_X);
+    ball(a, 0.085, 0.085, 0.085, SKIN, 0, -0.48, 0);
     a.rotation.z = s * 0.25;
     return { a, s };
   });
 
-  // ---- 頭 ----
-  const head = pivot(root, 0, 1.88, 0);
-  box(head, 0.5, 0.5, 0.48, SKIN, 0, 0.25, 0);
-  // 頭髮（淺金色，一嚿嚿）
-  box(head, 0.56, 0.16, 0.54, 0xfff59d, 0, 0.5, 0.02);
-  box(head, 0.56, 0.34, 0.14, 0xfff59d, 0, 0.36, 0.22);
-  for (const s of [-1, 1]) box(head, 0.12, 0.3, 0.42, 0xfff59d, s * 0.27, 0.34, 0.04);
-  // 眼：發薄荷綠光
-  for (const s of [-1, 1]) {
-    const e = mesh(head, new THREE.BoxGeometry(0.1, 0.13, 0.04), mint, s * 0.12, 0.26, -0.25);
-    e.castShadow = false;
-    mesh(head, new THREE.BoxGeometry(0.035, 0.035, 0.02), glowMat(0xffffff, 2), s * 0.12 + 0.02, 0.3, -0.272).castShadow = false; // 眼神光
-    mesh(head, new THREE.BoxGeometry(0.09, 0.05, 0.02), glowMat(0xff8a80, 0.5, { transparent: true, opacity: 0.7 }), s * 0.18, 0.15, -0.248).castShadow = false; // 面紅紅
-  }
-  mesh(head, new THREE.BoxGeometry(0.12, 0.03, 0.02), new THREE.MeshStandardMaterial({ color: 0xd84315 }), 0, 0.12, -0.248).castShadow = false; // 笑
-  // 光環
-  const haloP = pivot(head, 0, 0.78, 0);
-  const ring = mesh(haloP, new THREE.TorusGeometry(0.34, 0.055, 8, 28), halo, 0, 0, 0);
+  // ---- 頭：大圓頭、大眼、鬆毛頭髮 ----
+  const head = nm(pivot(root, 0, 1.56, 0), 'head');
+  const H = headBox(head, 0.76, 0.7, 0.68, SKIN, { y: 0.36, z: 0, round: 0.48 });
+  const eyes = eyes2(head, H, 0.17, 0.33, 0.09, { iris: 0x00c853, lash: 0x8d6e63 });
+  for (const e of eyes) e.children[1].material = glowMat(0x69f0ae, 0.7, { roughness: 0.15 }); // 眼珠發薄荷綠光
+  blush2(head, H, 0.25, 0.2, 0.06);
+  mouth(head, 0, 0.13, H.fz(0, 0.13) - 0.005, 0.03, 0xd84315);
+  ball(head, 0.42, 0.2, 0.4, HAIR, 0, 0.7, 0.02); // 頭頂
+  ball(head, 0.4, 0.34, 0.2, HAIR, 0, 0.42, 0.26); // 後面
+  for (const s of [-1, 1]) ball(head, 0.13, 0.26, 0.26, HAIR, s * 0.36, 0.42, 0.06); // 兩邊
+  for (let i = 0; i < 5; i++) ball(head, 0.11, 0.09, 0.09, HAIR, (i - 2) * 0.13, 0.66 - Math.abs(i - 2) * 0.03, -0.26 + Math.abs(i - 2) * 0.03); // 瀏海（一嚿嚿）
+  // 光環 + 同位素光點
+  const haloP = nm(pivot(head, 0, 0.98, 0), 'halo');
+  const ring = mesh(haloP, new THREE.TorusGeometry(0.32, 0.05, 8, 28), halo, 0, 0, 0);
   ring.rotation.x = PI / 2;
   ring.castShadow = false;
-  // 光環上面細細粒「同位素」光點
   const haloDots = [];
   for (let i = 0; i < 6; i++) {
-    const d = mesh(haloP, new THREE.OctahedronGeometry(0.05), i % 2 ? cyan : mint, 0, 0, 0);
-    d.castShadow = false;
+    const d = nm(pivot(haloP), 'haloDot' + i);
+    mesh(d, new THREE.OctahedronGeometry(0.05), i % 2 ? cyan : mint, 0, 0, 0).castShadow = false;
     haloDots.push(d);
   }
 
@@ -125,18 +124,17 @@ export function buildIsotopeAngel() {
   const wings = [-1, 1].map((s) => wing(body, s, tipMat));
 
   // ---- 電子軌道：三條斜嘅光圈，每條一粒電子 ----
-  const orbit = pivot(root, 0, 1.3, 0);
+  const orbit = nm(pivot(root, 0, 1.15, 0), 'orbit');
   const ringMat = glowMat(0x84ffff, 1.6, { transparent: true, opacity: 0.8, depthWrite: false });
-  const electronGeo = new THREE.SphereGeometry(0.12, 10, 8);
+  const electronGeo = new THREE.SphereGeometry(0.11, 10, 8);
   const orbits = [0, 1, 2].map((i) => {
-    const p = pivot(orbit, 0, 0, 0);
+    const p = nm(pivot(orbit, 0, 0, 0), 'orbitRing' + i);
     p.rotation.set(PI / 2 + (i - 1) * 0.95, i * 1.05, 0);
+    p.userData.noSaddle = true;
     const r = mesh(p, new THREE.TorusGeometry(1.05, 0.03, 6, 48), ringMat, 0, 0, 0);
     r.castShadow = false;
-    r.userData.noSaddle = true;
-    const e = mesh(p, electronGeo, i === 1 ? nucleusA : nucleusB, 1.05, 0, 0);
-    e.castShadow = false;
-    e.userData.noSaddle = true;
+    const e = nm(pivot(p), 'electron' + i);
+    mesh(e, electronGeo, i === 1 ? nucleusA : nucleusB, 0, 0, 0).castShadow = false;
     return { p, e, speed: 1.6 + i * 0.5, ph: i * 2.1 };
   });
 
@@ -154,6 +152,7 @@ export function buildIsotopeAngel() {
   const FLY_Y = 0.55;
   g.userData.animate = (t, moving = 0) => {
     root.position.y = FLY_Y + Math.sin(t * 1.8) * 0.12;
+    root.rotation.y = 0;
     body.rotation.x = 0.05 * moving + Math.sin(t * 1.8) * 0.03;
     // 拍翼：慢慢、大大下
     const flap = Math.sin(t * (3 + moving * 2));
@@ -161,13 +160,18 @@ export function buildIsotopeAngel() {
       w.rotation.y = s * (-0.25 + flap * 0.4); // 向後收、向前拍
       w.rotation.z = s * flap * 0.15;
     });
-    arms.forEach(({ a, s }) => (a.rotation.z = s * (0.25 + Math.sin(t * 1.8 + 1) * 0.08)));
+    arms.forEach(({ a, s }) => {
+      a.rotation.z = s * (0.25 + Math.sin(t * 1.8 + 1) * 0.08);
+      a.rotation.x = 0;
+    });
     head.rotation.y = Math.sin(t * 0.7) * 0.25;
-    haloP.position.y = 0.78 + Math.sin(t * 2.2) * 0.04;
+    head.rotation.z = Math.sin(t * 1.1) * 0.05;
+    haloP.position.y = 0.98 + Math.sin(t * 2.2) * 0.04;
+    haloP.scale.setScalar(1);
     ring.rotation.z = t * 0.8;
     haloDots.forEach((d, i) => {
       const a = t * 1.5 + (i / haloDots.length) * PI * 2;
-      d.position.set(Math.cos(a) * 0.34, Math.sin(t * 3 + i) * 0.03, Math.sin(a) * 0.3);
+      d.position.set(Math.cos(a) * 0.32, Math.sin(t * 3 + i) * 0.03, Math.sin(a) * 0.28);
       d.rotation.y = t * 3;
     });
     halo.emissiveIntensity = 2 + Math.sin(t * 3) * 0.5;
@@ -179,11 +183,15 @@ export function buildIsotopeAngel() {
     core.rotation.y = -t * 2;
     // 電子沿住軌道轉
     orbit.rotation.y = t * 0.3;
+    orbit.scale.setScalar(1);
     for (const o of orbits) {
       const a = t * o.speed + o.ph;
       o.e.position.set(Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0);
     }
     tipMat.emissiveIntensity = 1.1 + Math.sin(t * 2.5) * 0.4;
+    const c = (t + 0.4) % 4.4;
+    const bl = c < 0.14 ? 0.12 + (Math.abs(c - 0.07) / 0.07) * 0.88 : 1;
+    eyes.forEach((e) => (e.scale.y = bl));
     for (let i = 0; i < N; i++) {
       const s = seeds[i];
       const k = (s.k + t * 0.25) % 1;
@@ -197,5 +205,25 @@ export function buildIsotopeAngel() {
   g.userData.move = 'fly';
   g.userData.flying = true;
   g.userData.height = FLY_Y + 2.9;
-  return g;
+  bake(g);
+  return moves(g, {
+    dur: 3.8,
+    // 祝福：開到盡對翼、雙手舉高、飄高慢慢轉一圈，光環變大，電子軌道張開
+    sig(t, k, p) {
+      const up = win(p, 0.05, 0.95);
+      root.position.y += 0.35 * up;
+      root.rotation.y = PI * 2 * ramp(p, 0.2, 0.8);
+      wings.forEach(({ w, s }) => {
+        w.rotation.y += s * 0.45 * k;
+        w.rotation.z += s * 0.25 * k;
+      });
+      arms.forEach(({ a, s }) => {
+        a.rotation.z += s * 1.9 * up;
+        a.rotation.x = -0.3 * up;
+      });
+      head.rotation.x = -0.2 * up;
+      haloP.scale.setScalar(1 + 0.4 * up);
+      orbit.scale.setScalar(1 + 0.3 * up);
+    },
+  });
 }

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { specialK, specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作（喺天上打一個大圓圈）
 
 const PI = Math.PI;
 const N = 22; // 幾多節身
@@ -421,6 +422,7 @@ export function buildLuminousDragon() {
   fx.add(bolt);
   const boltPos = bolt.geometry.attributes.position.array;
   let nextBolt = 0;
+  let boltRush = 0; // 簽名動作：閃電多啲
   // ✨ 星星閃粉
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -448,8 +450,11 @@ export function buildLuminousDragon() {
   // ---------- 身體擺位：一條 S 形波浪（頭喺 -z）----------
   const pts = Array.from({ length: N + 1 }, () => new THREE.Vector3());
   const len = N * GAP;
-  const place = (t, m) => {
+  // 🐾 Issue #39 簽名動作（sk = 0 → 1 → 0，sp = 進度）：成條龍喺天上打一個大圓圈（似「龍捲」），頭追住條尾轉 1 圈半
+  const LOOP_R = len / (PI * 2 * 0.92);
+  const place = (t, m, sk = 0, sp = 0) => {
     const f = 1.4 + m * 1.6;
+    const spin = -sp * PI * 3;
     for (let i = 0; i <= N; i++) {
       const u = i / N; // 0 = 頭，1 = 尾
       const amp = 0.14 + u * 0.6;
@@ -458,6 +463,15 @@ export function buildLuminousDragon() {
         1.3 + Math.sin(t * f * 0.75 - i * 0.34) * (0.16 + u * 0.32) + Math.sin(u * PI) * 0.4 - u * 0.15,
         -len * 0.5 + i * GAP - 0.2,
       );
+      if (sk > 0) {
+        const a = u * PI * 2 * 0.92 + spin;
+        const lx = Math.sin(u * PI * 4 + t * 3) * 0.15;
+        const ly = 1.3 + LOOP_R + Math.cos(a) * LOOP_R;
+        const lz = -Math.sin(a) * LOOP_R;
+        pts[i].x += (lx - pts[i].x) * sk;
+        pts[i].y += (ly - pts[i].y) * sk;
+        pts[i].z += (lz - pts[i].z) * sk;
+      }
     }
   };
   const _d = new THREE.Vector3();
@@ -466,8 +480,8 @@ export function buildLuminousDragon() {
     const l = _d.length() || 1;
     obj.rotation.set(-Math.asin(THREE.MathUtils.clamp(_d.y / l, -1, 1)), Math.atan2(_d.x, _d.z), 0, 'YXZ');
   };
-  const pose = (t, m) => {
-    place(t, m);
+  const pose = (t, m, sk = 0, sp = 0) => {
+    place(t, m, sk, sp);
     H.g.position.copy(pts[0]).add(_d.set(0, 0.14, -0.5));
     orient(H.g, pts[1], pts[0]);
     H.g.rotation.x += Math.sin(t * 1.1) * 0.08;
@@ -546,7 +560,7 @@ export function buildLuminousDragon() {
   };
   const updateBolts = (t) => {
     if (!(t >= nextBolt || t < nextBolt - 1)) return;
-    nextBolt = t + 0.05 + Math.random() * 0.09;
+    nextBolt = t + (0.05 + Math.random() * 0.09) * (1 - boltRush * 0.6);
     boltPos.fill(0);
     bk = 0;
     for (let b = 0; b < BOLTS; b++) {
@@ -628,25 +642,30 @@ export function buildLuminousDragon() {
   };
 
   let kids = -1; // Issue #18：馬鞍係起好隻龍之後先加（第一次 animate 搵唔到就變 null，以後唔再搵）→ 多咗嘢就再搵過
-  g.userData.animate = (t, moving = 0) => {
-    pose(t, moving);
+  g.userData.animate = (t, moving = 0, info) => {
+    const sk = specialK(info, 0.22);
+    const sp = Math.max(0, specialP(info));
+    pose(t, moving, sk, sp);
     if (g.children.length !== kids) {
       kids = g.children.length;
       if (saddle === null) saddle = undefined;
     }
     if (saddle !== null) saddleFollow();
     // 張口（好似吼緊），閉埋少少又再張大
-    H.jaw.rotation.x = 0.32 + Math.max(0, Math.sin(t * 0.9)) * 0.38;
+    H.jaw.rotation.x = 0.32 + Math.max(0, Math.sin(t * 0.9)) * 0.38 * (1 - sk) + 0.38 * sk;
     for (const w of H.whiskers) w.parts.forEach((p, i) => p.rotation.set(Math.sin(t * 2.6 - i * 0.6) * 0.22 + 0.04, w.s * Math.sin(t * 1.9 - i * 0.55) * 0.2, 0));
     for (const l of legs) l.g.rotation.x = Math.sin(t * 4 + l.i + (l.s > 0 ? PI : 0)) * 0.5;
     tailEnd.rotation.y = Math.sin(t * 2.2) * 0.35;
     moon.position.y = 3.0 + Math.sin(t * 1.3) * 0.12;
     moonMesh.rotation.z = -0.5 + Math.sin(t * 0.7) * 0.1;
+    moonMesh.scale.setScalar(0.42 * (1 + 0.6 * sk)); // 簽名動作：新月變大、發光
+    moon.position.z = -2.2 + 2.2 * sk;
     // 發光紋一波波（3 組輪流），眼同角尖慢慢呼吸
     MAT.glow.forEach((m, i) => m.color.setScalar(1.2 + Math.sin(t * 3.4 - i * 2.1) * 0.4));
     MAT.glowHead.color.setScalar(1.7 + Math.sin(t * 2) * 0.25);
     MAT.bolt.opacity = 0.7 + Math.random() * 0.3;
     eyeGlowMat.opacity = 0.75 + Math.sin(t * 2) * 0.2;
+    boltRush = sk;
     updateRibbons(t);
     updateBolts(t);
     updateSparks(t);
@@ -656,5 +675,9 @@ export function buildLuminousDragon() {
   root.updateMatrixWorld(true);
   g.userData.height = 3.2;
   g.userData.move = 'fly';
+  g.userData.gait = 'float'; // 好長嘅龍：慢慢浮住游（唔好彈下彈下）
+  g.userData.signature = true;
+  g.userData.specialDur = 4.2;
+  g.userData.fidgets = ['look', 'wiggle', 'look'];
   return g;
 }

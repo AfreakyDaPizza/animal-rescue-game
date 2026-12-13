@@ -9,8 +9,9 @@
 
 import * as THREE from 'three';
 import { box, pivot, cuteEyes, spike, material, ball, slab } from './modelKit.js';
-import { elephant, sleek, noseIn, tailOut, smooth01 } from './animals20.js';
-import { specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { sleek, noseIn, tailOut, smooth01 } from './animals20.js';
+import { specialP, specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { leg as leg3, walk as walk3, eye as eye3, blush as blush3, cyl as cyl3, cone as cone3, blinkAt as blinkAt3, bake as bake3 } from './animals20v3.js'; // 🐙 Octophant v5 公仔款
 
 const PI = Math.PI;
 
@@ -793,178 +794,187 @@ export function buildSunlionModel() {
 }
 
 // ================= Octophant（LEGENDARY） =================
-// v4（2026-10-18 小朋友：v3 個八爪魚圓頭「SOOO UGLY」）：一眼睇落係隻威武嘅大笨象（同新版非洲象一樣嘅身同彎彎大耳），
-//   深海藍 → 藍綠色漸變皮膚 + 發光斑點；象鼻尾分開做 4 條捲捲嘅八爪魚觸手（底有吸盤）；
-//   下巴同肚底有一圈觸手好似鬚／裙；細細彎象牙；額頭有發光符文；背上長咗珊瑚同水晶
-const OCTO_SKIN = 0x2a6fb0; // 用嚟認邊啲係「皮膚」，之後換做漸變色
+// v5（Issue #39 第 3 階段，小朋友：「make all animals design better they're quite ugly」）：改用頭 20 隻大笨象（animals20v3 elephant3）嗰種軟軟公仔款：
+//   大圓頭、水汪汪藍綠色發光大眼（識眨）、面紅、彎彎大耳（粉紅耳窩）；保留 v4 嘅特徵：深海藍皮膚 + 藍綠色肚、發光斑點、
+//   象鼻尾分開做 4 條捲捲嘅八爪魚觸手、下巴同肚底有短觸手、細細彎象牙、額頭金色菱形牌 + 轉緊嘅發光符文、背上珊瑚同水晶
+//   件數 310 → 約 80（以前每條觸手每節一粒吸盤 + 漸變色每件 clone geometry）
+//   簽名動作：舉高象鼻，4 條觸手好似花咁張開、擺擺擺，大耳拍拍，額頭符文轉到好快
+const OCTO_SKIN = 0x2a6fb0;
 const OCTO_DARK = 0x1b4d8c;
-const OCTO_TOP = new THREE.Color(0x0f2f6b); // 背：深海藍
-const OCTO_BOTTOM = new THREE.Color(0x1fb8a6); // 肚／腳：藍綠
+const OCTO_BELLY = 0x1fb8a6; // 肚／腳：藍綠
 const OCTO_TENT = 0x23a7b5; // 觸手
 const OCTO_SUCKER = 0xffc1e3; // 吸盤（淺粉紅）
-let octoSkinMat = null;
-let octoDarkMat = null;
-
-// 一條觸手：一節節收細嘅波波，向住 curl 嗰邊捲；底（-z 面）有吸盤。回傳每節 pivot（郁嘅時候用）
-function tentacle(parent, { n = 6, r = 0.12, len = 0.16, curl = 0.35, taper = 0.13, sucker = true } = {}) {
+const OCTO_EAR = [[0.05, 0.16], [-0.35, 0.44], [-0.9, 0.48], [-1.3, 0.22], [-1.44, -0.3], [-1.26, -0.8], [-0.96, -1.12], [-0.62, -1.52], [-0.38, -1.46], [-0.3, -1.0], [-0.12, -0.56], [0.05, -0.26]];
+// 一條觸手：n 節（每節一個轉軸），向住 curl 嗰邊捲；回傳每節 pivot
+function tentacle3(parent, { n = 3, r = 0.12, len = 0.2, curl = 0.35, taper = 0.18, name = 'tent' } = {}) {
   const segs = [];
   let p = parent;
   for (let i = 0; i < n; i++) {
     const seg = pivot(p, 0, i ? -len : 0, 0);
+    seg.name = `${name}_${i}`;
     seg.rotation.x = i ? curl : 0;
-    const k = Math.max(0.25, 1 - i * taper);
-    ball(seg, r * k, len * 0.75, r * k, OCTO_TENT, 0, -len / 2, 0);
-    if (sucker && i > 0) ball(seg, r * k * 0.45, r * k * 0.45, r * k * 0.3, OCTO_SUCKER, 0, -len / 2, -r * k * 0.85);
+    const k = Math.max(0.3, 1 - i * taper);
+    ball(seg, r * k, len * 0.72, r * k, OCTO_TENT, 0, -len / 2, 0);
     segs.push(seg);
     p = seg;
   }
+  if (n >= 3) ball(p, r * 0.35, r * 0.35, r * 0.35, OCTO_TENT, 0, -len, 0); // 尖
   return segs;
 }
-
 export function buildOctophantModel() {
-  const tents = []; // { segs, base, phase, amp }
-  let rune = null;
-  const spots = [];
-  const g = elephant(false, {
-    skin: OCTO_SKIN,
-    dark: OCTO_DARK,
-    pinkIn: 0xf06292,
-    toes: 0x7fe7ff,
-    tailTip: OCTO_TENT,
-    tusk: 0.55,
-    tuskColor: 0xe0f7fa,
-    eyes: false, // 自己畫圓圓嘅大眼（下面）
-    rim: 0x40e0ff,
-    more(p, { trunk }) {
-      // ---- 象鼻尾：分開 4 條捲捲觸手 ----
-      const tip = trunk[trunk.length - 1];
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * PI * 2 + PI / 4;
-        const base = pivot(tip, Math.cos(a) * 0.07, -0.36, Math.sin(a) * 0.07);
-        base.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); // 散開
-        tents.push({ segs: tentacle(base, { n: 7, r: 0.11, len: 0.17, curl: 0.38, taper: 0.11 }), base, phase: i * 1.3, amp: 0.25 });
-      }
-      // 象鼻底嘅吸盤
-      trunk.forEach((seg, i) => i > 0 && ball(seg, 0.07, 0.07, 0.04, OCTO_SUCKER, 0, -0.18, -(0.27 - i * 0.025)));
-      // ---- 下巴觸手鬚：5 條短短 ----
-      for (let i = 0; i < 5; i++) {
-        const x = (i - 2) * 0.2;
-        const base = pivot(p.head, x, -0.62, -0.25 + Math.abs(i - 2) * 0.08);
-        base.rotation.x = -0.15;
-        base.rotation.z = (i - 2) * 0.12;
-        tents.push({ segs: tentacle(base, { n: 4, r: 0.08, len: 0.15, curl: -0.35, sucker: false }), base, phase: i * 0.9, amp: 0.15 });
-      }
-      // ---- 肚底一圈觸手（好似裙）----
-      const BY = 2.2 - 0.875 + 0.05;
-      const ring = [[-0.85, -0.9], [-0.95, -0.2], [-0.95, 0.5], [-0.8, 1.1], [0, 1.2], [0.8, 1.1], [0.95, 0.5], [0.95, -0.2], [0.85, -0.9], [-0.3, -1.1], [0.3, -1.1], [0, 0]];
-      ring.forEach(([x, z], i) => {
-        const base = pivot(p.root, x, BY, z);
-        base.rotation.x = z * 0.2;
-        base.rotation.z = -x * 0.3; // 向外散
-        const n = i === ring.length - 1 ? 5 : 4;
-        tents.push({ segs: tentacle(base, { n: n + 1, r: 0.14, len: 0.2, curl: 0.22, taper: 0.14 }), base, phase: i * 0.7, amp: 0.18 });
-      });
-      // ---- 眼：圓圓、溫柔（白 → 發光藍綠眼珠 → 黑瞳 → 兩點反光），上面有眼皮 ----
-      for (const sx of [-1, 1]) {
-        const e = pivot(p.head, sx * 0.43, 0.08, -0.5);
-        e.rotation.y = sx * -0.5;
-        ball(e, 0.15, 0.16, 0.06, 0xffffff, 0, 0, 0);
-        ball(e, 0.105, 0.115, 0.04, 0x1de9b6, 0, -0.01, -0.035, { emissive: 0x1de9b6, emissiveIntensity: 0.9 });
-        ball(e, 0.06, 0.07, 0.03, 0x06121f, 0, -0.015, -0.06);
-        ball(e, 0.03, 0.03, 0.015, 0xffffff, -sx * 0.035, 0.04, -0.085);
-        ball(e, 0.015, 0.015, 0.01, 0xffffff, sx * 0.03, -0.045, -0.085);
-        const lid = box(e, 0.34, 0.07, 0.1, OCTO_DARK, 0, 0.15, -0.01, 0.45); // 眼皮（微微向下 = 溫柔）
-        lid.rotation.z = sx * -0.06; // 外邊微微向上 = 開心
-      }
-      // ---- 額頭：金色菱形牌 + 發光符文 ----
-      const plate = pivot(p.head, 0, 0.42, -0.565);
-      slab(plate, [[0, 0.32], [0.26, 0], [0, -0.3], [-0.26, 0]], 0.04, 0xffc107, { key: 'octo-plate', bevel: 0.015, extra: GOLD_X });
-      rune = pivot(p.head, 0, 0.42, -0.61);
-      const runeMat = glow(0x18ffff, 2.2);
-      const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 24), runeMat);
-      rune.add(ringM);
-      const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), glow(0xea80fc, 2.4));
-      dia.scale.set(1, 1.5, 0.4);
-      rune.add(dia);
-      for (let k = 0; k < 4; k++) {
-        const d = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.03), runeMat);
-        d.position.set(Math.cos((k * PI) / 2) * 0.25, Math.sin((k * PI) / 2) * 0.25, 0);
-        rune.add(d);
-      }
-      // ---- 背脊：珊瑚 + 水晶 ----
-      const coral = (x, z, color, h) => {
-        const c = pivot(p.root, x, 2.2 + 0.86, z);
-        const m = glow(color, 0.55, { roughness: 0.5 });
-        bar(c, [0, 0, 0], [0, h, 0], 0.07, color, { emissive: color, emissiveIntensity: 0.55 });
-        bar(c, [0, h * 0.45, 0], [0.18, h * 0.85, 0.05], 0.05, color, { emissive: color, emissiveIntensity: 0.55 });
-        bar(c, [0, h * 0.6, 0], [-0.16, h * 1.05, -0.04], 0.05, color, { emissive: color, emissiveIntensity: 0.55 });
-        for (const [bx, by] of [[0, h], [0.18, h * 0.85], [-0.16, h * 1.05]]) ball(c, 0.07, 0.07, 0.07, color, bx, by, 0, { emissive: color, emissiveIntensity: 0.9 });
-        return m;
-      };
-      coral(-0.55, 0.55, 0xff7aa8, 0.85);
-      coral(0.55, -0.15, 0xff9e6d, 0.7);
-      coral(-0.4, -0.7, 0xff7aa8, 0.6);
-      coral(0.45, 0.95, 0xffab91, 0.55);
-      const cm = crystal(0x80deea, 1.1);
-      shard(p.root, 0.05, 3.3, 0.15, 0.22, 0.95, cm, 0.25, 0, 0.1);
-      shard(p.root, 0.2, 3.2, 0.6, 0.16, 0.7, cm, 0.4, 0, -0.35);
-      shard(p.root, -0.15, 3.2, -0.35, 0.16, 0.68, crystal(0xb388ff, 1.1), -0.2, 0, 0.35);
-      shard(p.root, -0.1, 3.15, 1.0, 0.13, 0.5, crystal(0xb388ff, 1.1), 0.5, 0, 0.2);
-      // ---- 發光斑點（身兩邊、塊面、耳）----
-      const spotCols = [0x18ffff, 0x00e5ff, 0xff4fd8];
-      for (const sx of [-1, 1]) {
-        [[1.0, 2.65, -0.6], [1.0, 2.35, 0.1], [1.0, 2.75, 0.7], [1.0, 2.0, -0.2], [1.0, 2.2, 0.95], [1.0, 1.75, 0.5], [1.0, 2.55, 1.15]].forEach(([x, y, z], i) => {
-          const r = 0.055 + (i % 3) * 0.022;
-          const sp = ball(p.root, 0.03, r, r * 1.15, spotCols[i % 3], sx * x, y, z, { emissive: spotCols[i % 3], emissiveIntensity: 1.6 });
-          spots.push(sp);
-        });
-        for (const [y, z] of [[0.15, -0.5], [-0.12, -0.45]]) spots.push(ball(p.head, 0.03, 0.06, 0.06, 0x18ffff, sx * 0.68, y, z, { emissive: 0x18ffff, emissiveIntensity: 1.6 }));
-      }
-    },
-    animate(t, moving) {
-      for (const tn of tents) tn.segs.forEach((seg, i) => {
-        seg.rotation.y = Math.sin(t * (2 + moving * 3) + tn.phase + i * 0.7) * tn.amp;
-      });
-      if (rune) rune.rotation.z = t * 0.8;
-      spots.forEach((sp, i) => sp.material && (sp.material.emissiveIntensity = 1.2 + Math.sin(t * 2.5 + i) * 0.6));
-    },
+  const skin = OCTO_SKIN;
+  const tents = []; // { segs, base, phase, amp, rest[] }
+  const g = new THREE.Group();
+  const root = pivot(g);
+  root.name = 'body';
+  const legs = [[-0.58, -0.75], [0.58, -0.75], [-0.58, 0.78], [0.58, 0.78]].map(([x, z], i) => {
+    const l = leg3(root, x, 1.6, z, 0.64, skin, { thick: 1.12, toes: 0x7fe7ff, foot: OCTO_BELLY, socks: [[0.2, 0.32, OCTO_BELLY]] });
+    l.hip.name = 'leg' + ['FL', 'FR', 'BL', 'BR'][i];
+    return l;
   });
-  // 皮膚改做上深下淺嘅漸變（每粒頂點按高度揀色）
-  g.updateMatrixWorld(true);
-  const top = 3.4;
-  octoSkinMat ??= material(0xffffff, { vertexColors: true, roughness: 0.42 });
-  octoDarkMat ??= material(0xffffff, { vertexColors: true, roughness: 0.45 });
-  const v = new THREE.Vector3();
-  const c = new THREE.Color();
-  g.traverse((m) => {
-    if (!m.isMesh || !m.material?.color) return;
-    const hex = m.material.color.getHex();
-    if (hex !== OCTO_SKIN && hex !== OCTO_DARK) return;
-    const geo = m.geometry.clone();
-    const pos = geo.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-      const k = Math.min(1, Math.max(0, (top - v.y) / (top - 0.6)));
-      c.copy(OCTO_TOP).lerp(OCTO_BOTTOM, k ** 1.3);
-      if (hex === OCTO_DARK) c.multiplyScalar(0.72);
-      cols.set([c.r, c.g, c.b], i * 3);
+  box(root, 2.0, 1.75, 2.5, skin, 0, 2.2, 0.02, 0.45);
+  box(root, 1.7, 0.6, 2.2, OCTO_BELLY, 0, 1.55, 0.02, 0.45); // 藍綠色肚
+  ball(root, 0.85, 0.45, 0.9, OCTO_DARK, 0, 2.95, -0.35); // 背脊（膊頭高啲）
+  // 發光斑點（身兩邊）
+  const spotCols = [0x18ffff, 0x00e5ff, 0xff4fd8];
+  for (const sx of [-1, 1]) [[2.6, -0.6], [2.3, 0.1], [2.7, 0.7], [2.0, -0.2], [2.15, 0.95]].forEach(([y, z], i) => {
+    const r = 0.06 + (i % 3) * 0.022;
+    ball(root, 0.03, r, r * 1.15, spotCols[i % 3], sx * 1.0, y, z, { emissive: spotCols[i % 3], emissiveIntensity: 1.6 });
+  });
+  // 尾（尾尖係細觸手）
+  const tailRoot = pivot(root, 0, 2.55, 1.26);
+  tailRoot.name = 'tail0';
+  tailRoot.rotation.x = -0.35;
+  cyl3(tailRoot, 0.05, 0.04, 0.75, skin, 0, -0.37, 0);
+  ball(tailRoot, 0.09, 0.15, 0.09, OCTO_TENT, 0, -0.78, 0);
+  // 肚底一圈短觸手（好似裙）
+  [[-0.85, -0.6], [0.85, -0.6], [-0.85, 0.65], [0.85, 0.65]].forEach(([x, z], i) => {
+    const base = pivot(root, x, 1.42, z);
+    base.rotation.x = z * 0.25;
+    base.rotation.z = -x * 0.35;
+    tents.push({ segs: tentacle3(base, { n: 2, r: 0.15, len: 0.24, curl: 0.3, name: 'skirt' + i }), phase: i * 0.7, amp: 0.18, skirt: true });
+  });
+  // 背：珊瑚 + 水晶
+  const coral = (x, z, color, h) => {
+    const c = pivot(root, x, 3.05, z);
+    const ex = { emissive: color, emissiveIntensity: 0.55 };
+    cyl3(c, 0.05, 0.07, h, color, 0, h / 2, 0).material = material(color, ex);
+    const b1 = pivot(c, 0, h * 0.45, 0);
+    b1.rotation.z = -0.6;
+    cyl3(b1, 0.035, 0.05, h * 0.5, color, 0, h * 0.25, 0).material = material(color, ex);
+    for (const [bx, by] of [[0, h], [Math.sin(0.6) * h * 0.5, h * 0.45 + Math.cos(0.6) * h * 0.5]]) ball(c, 0.075, 0.075, 0.075, color, bx, by, 0, { emissive: color, emissiveIntensity: 0.9 });
+  };
+  coral(-0.55, 0.55, 0xff7aa8, 0.8);
+  coral(0.55, -0.15, 0xff9e6d, 0.65);
+  coral(0.45, 0.95, 0xffab91, 0.5);
+  shard(root, 0.05, 3.3, 0.15, 0.2, 0.85, crystal(0x80deea, 1.1), 0.25, 0, 0.1);
+  shard(root, -0.2, 3.2, -0.4, 0.15, 0.62, crystal(0xb388ff, 1.1), -0.2, 0, 0.35);
+  // 頭
+  const neck = pivot(root, 0, 2.75, -1.22);
+  neck.name = 'neck';
+  const head = pivot(neck);
+  head.name = 'head';
+  const zf = -0.84;
+  box(head, 1.42, 1.36, 1.08, skin, 0, 0.05, -0.3, 0.46);
+  for (const s of [-1, 1]) ball(head, 0.36, 0.3, 0.32, skin, s * 0.28, 0.6, -0.5); // 額頭兩嚿
+  const eyes = [-1, 1].map((s, i) => {
+    const e = eye3(head, s * 0.47, 0.14, zf + 0.06, 0.13, { iris: 0x1de9b6, turn: 0.35, lash: 0x0b2a4a });
+    e.name = 'eye' + 'LR'[i];
+    return e;
+  });
+  for (const s of [-1, 1]) blush3(head, s * 0.56, -0.16, zf + 0.12, 0.1, s * -0.45);
+  for (const s of [-1, 1]) for (const [y, z] of [[0.2, -0.5], [-0.05, -0.42]]) ball(head, 0.03, 0.06, 0.06, 0x18ffff, s * 0.7, y, z, { emissive: 0x18ffff, emissiveIntensity: 1.6 });
+  ball(head, 0.16, 0.09, 0.1, 0xd88c8c, 0, -0.56, zf + 0.12); // 下唇
+  // 額頭：金色菱形牌 + 發光符文（轉）
+  const plate = pivot(head, 0, 0.42, zf + 0.02);
+  slab(plate, [[0, 0.3], [0.24, 0], [0, -0.28], [-0.24, 0]], 0.04, 0xffc107, { key: 'octo3-plate', bevel: 0.015, extra: GOLD_X });
+  const rune = pivot(head, 0, 0.42, zf - 0.03);
+  rune.name = 'rune';
+  const runeMat = glow(0x18ffff, 2.2);
+  rune.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 6, 24), runeMat));
+  const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.085), glow(0xea80fc, 2.4));
+  dia.scale.set(1, 1.5, 0.4);
+  rune.add(dia);
+  // 大耳仔（粉紅耳窩、青色發光邊）
+  const L = 1.44;
+  const bend = (x, y) => 0.2 * Math.max(0, -x / L) ** 1.6 * L + 0.1 * ((y + L * 0.3) / L) ** 2;
+  const cx = -L * 0.5;
+  const cy = -L * 0.3;
+  const inner = OCTO_EAR.map(([x, y]) => [cx + (x - cx) * 0.76, cy + (y - cy) * 0.76]);
+  const ears = [-1, 1].map((s, i) => {
+    const ear = pivot(head, s * 0.66, 0.3, -0.12);
+    ear.name = 'ear' + 'LR'[i];
+    ear.scale.x = s;
+    slab(ear, OCTO_EAR, 0.08, OCTO_DARK, { plane: 'side', key: 'octo3-ear', bevel: 0.04, bend });
+    slab(ear, inner, 0.03, 0xf06292, { plane: 'side', key: 'octo3-in', bevel: 0.02, bend, x: 0.09, extra: { emissive: 0xf06292, emissiveIntensity: 0.3 } });
+    return { ear, s };
+  });
+  // 象鼻：4 節（有吸盤），之後分開做 4 條捲捲觸手
+  const R = [0.26, 0.23, 0.2, 0.17, 0.15];
+  const REST = [0.12, 0.08, 0.12, 0.2];
+  const trunk = [];
+  let parent = pivot(head, 0, -0.22, zf + 0.08);
+  for (let i = 0; i < 4; i++) {
+    const seg = i ? pivot(parent, 0, -0.32, 0) : parent;
+    seg.name = 'trunk' + i;
+    ball(seg, R[i], R[i], R[i], skin, 0, 0, 0);
+    cyl3(seg, R[i], R[i + 1], 0.33, skin, 0, -0.165, 0);
+    if (i) ball(seg, 0.065, 0.065, 0.035, OCTO_SUCKER, 0, -0.17, -R[i] * 0.95); // 吸盤
+    trunk.push(seg);
+    parent = seg;
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * PI * 2 + PI / 4;
+    const base = pivot(parent, Math.cos(a) * 0.07, -0.34, Math.sin(a) * 0.07);
+    const rest = [Math.sin(a) * 0.8, -Math.cos(a) * 0.8];
+    base.rotation.set(rest[0], 0, rest[1]);
+    tents.push({ segs: tentacle3(base, { n: 3, r: 0.1, len: 0.2, curl: 0.42, name: 'arm' + i }), base, rest, phase: i * 1.3, amp: 0.25 });
+  }
+  // 下巴短觸手鬚（3 條）
+  for (let i = 0; i < 3; i++) {
+    const base = pivot(head, (i - 1) * 0.3, -0.58, -0.32 + Math.abs(i - 1) * 0.08);
+    base.rotation.set(-0.15, 0, (i - 1) * 0.15);
+    tents.push({ segs: tentacle3(base, { n: 2, r: 0.075, len: 0.16, curl: -0.35, name: 'chin' + i }), phase: i * 0.9, amp: 0.15 });
+  }
+  // 細細彎象牙
+  for (const s of [-1, 1]) {
+    const t1 = pivot(head, s * 0.32, -0.42, zf + 0.15);
+    t1.rotation.set(0.75, 0, s * 0.14);
+    ball(t1, 0.07, 0.06, 0.07, skin, 0, 0.02, 0);
+    cyl3(t1, 0.05, 0.045, 0.22, 0xe0f7fa, 0, -0.11, 0);
+    const t2 = pivot(t1, 0, -0.22, 0);
+    t2.rotation.x = 0.7;
+    cone3(t2, 0.045, 0.2, 0xe0f7fa, 0, -0.1, 0).rotation.x = PI;
+  }
+  g.userData.animate = (t, moving, info) => {
+    walk3(legs, t, moving, 5.2, 0.3);
+    root.position.y = Math.abs(Math.sin(t * 5.2)) * 0.06 * moving;
+    const sp = specialK(info);
+    neck.rotation.x = Math.sin(t * 1.6) * 0.04 + Math.sin(t * 10.4) * 0.02 * moving - sp * 0.22;
+    neck.rotation.y = Math.sin(t * 0.6) * 0.22 * (1 - moving) * (1 - sp);
+    trunk.forEach((seg, i) => (seg.rotation.x = REST[i] + Math.sin(t * 1.5 - i * 0.55) * (0.08 + i * 0.03) * (1 - sp) + sp * (0.55 + i * 0.1)));
+    trunk.forEach((seg, i) => (seg.rotation.z = Math.sin(t * 1.1 - i * 0.4) * 0.05 * i + Math.sin(t * 5.2 - i * 0.5) * 0.09 * i * moving));
+    for (const tn of tents) {
+      tn.segs.forEach((seg, i) => (seg.rotation.y = Math.sin(t * (2 + moving * 3 + sp * 5) + tn.phase + i * 0.7) * tn.amp * (1 + sp)));
+      if (tn.base) {
+        const open = 1 + sp * 0.8; // 簽名動作：好似花咁張開
+        tn.base.rotation.x = tn.rest[0] * open;
+        tn.base.rotation.z = tn.rest[1] * open;
+      }
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    m.geometry = geo;
-    m.material = hex === OCTO_SKIN ? octoSkinMat : octoDarkMat;
-  });
-  // 耳窩粉紅色微微發光、耳邊青色發光
-  g.traverse((m) => {
-    if (!m.isMesh || !m.material?.color) return;
-    const hex = m.material.color.getHex();
-    if (hex === 0xf06292) m.material = glow(0xf06292, 0.3, { roughness: 0.4 });
-    if (hex === 0x40e0ff) m.material = glow(0x40e0ff, 0.45, { roughness: 0.3 });
-  });
-  g.scale.setScalar(1.15); // Legendary：大過普通大笨象
-  g.userData.height *= 1.15;
+    ears.forEach(({ ear, s }) => (ear.rotation.y = s * (0.45 + Math.sin(t * (2.2 + sp * 9)) * (0.18 + sp * 0.22))));
+    rune.rotation.z = t * (0.8 + sp * 8);
+    tailRoot.rotation.z = Math.sin(t * 3) * 0.25;
+    const b = blinkAt3(t, 1.3);
+    eyes.forEach((e) => (e.scale.y = b));
+  };
+  g.userData.height = 3.4 * 1.15; // 同以前一樣（Legendary：大過普通大笨象）
   g.userData.move = 'walk';
-  return g;
+  g.userData.signature = true;
+  g.userData.specialDur = 3.6;
+  g.userData.fidgets = ['look', 'wiggle', 'sit', 'look', 'stretch'];
+  g.scale.setScalar(1.15);
+  return bake3(g);
 }
 
 // ================= Enchanted Royal Guardian（Boss） =================
