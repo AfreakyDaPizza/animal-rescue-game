@@ -1118,3 +1118,10 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 大細：`s` = min(最長邊 / 2, 三邊幾何平均 × 0.6)；量身體時唔計寵物自己嘅發光／透明光片（量唔到先用返全部）。
   - `src/animals.js setHolding`：特效貼喺入面隻動物（`model.userData.inner`），第三身轉向前都跟住；🙃 倒轉寵物照舊貼外層。
 - 相（Giant Panda、6 種變異；第三身／第一身／地塊）：`docs/pics/mutation-stack-before-tp-39.png`、`-after-tp-39.png`、`-before-fp-39.png`、`-after-fp-39.png`、`-before-plot-39.png`、`-after-plot-39.png`。淨係 1 種變異：樣冇改，只係長形寵物（長尾／長頸）嘅特效細咗啲，手上嘅而家對正。
+
+### Issue #39：「Hub 唔再搞你」執漏（2026-12-13，跟 commit 691123d）
+- 🤠 Hub 入面嘅小遊戲（Catch & Tame、牧場、聖誕小遊戲、雪人 Boss）以前仲會彈：隨機活動開始／完（大字 + `magic` 聲）、入夜／天光公告（+ `night`／`day` 聲）、🎅 Santa Parade 公告 + 鈴聲。而家 `main.js hubNotice(key, fn)`：喺其他地方（`hubElsewhere()`）就留住，同一個 key 淨係留最新（`event`、`daynight`），返到 Hub 1.5 秒後一個一個講（相隔 2.6 秒）。活動本身（巨型動物、Eclipse…）照真實時鐘開。Parade：`winter.update({ quiet })` → 唔講、唔響鈴（返嚟時 Parade 開咗未夠 20 秒先講）。入夜護林員帶返 Hub 嗰下：玩緊小遊戲／喺 Dimension 唔帶走（以前喺 Dimension 入面 camera z < 0 都可能俾人傳送）。
+- 📢 Admin Abuse act `boss`（會傳送去雪人場地）同 `krampus`（Hub 鏡頭短片）：`ready()` 加 `aaPullHome()`（同 `collapse` 嘅 `goHomeFirst` 共用）：喺 Krampus' Dimension 就 `dim.leaveNow()`、喺 Bunker 就 `bunker.leave()`（叫一次），返到先開；`boss` 加埋等聖誕小遊戲完、`krampus` 等 Holly Train 完。
+- 😈 Krampus 傳送門：`hubPark.js` 圍牆內圈樹淨空半徑 7 → 9.5 米（7.5 米嗰棵仲掂到傳送門個台西邊）。
+- 🐾 `updateRescue(…, away)`：`hubAway` 嗰陣生態區野生動物唔行（企定等你返嚟）；手上／抱住嘅照郁，🪢 拖住嘅喺 `riding.js` 唔受影響；Dimension 自己嘅動物唔用 `rescue.wild`。
+- 測試（無畫面 Chromium）：Catch & Tame 入面 `forceEvent('giant')` + Parade → 冇聲冇字、`game.away.status().notices = ['event']`；離開 → `magic`、`hoho` + 「EVENT: GIANT PETS!」。Dimension 入面 4 秒野生動物 0/26 郁（返 Hub 15/26 郁）；`game.away.pullHome()` 喺 Dimension = false 兼帶你返 Hub，返到 = true。

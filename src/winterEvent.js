@@ -858,7 +858,7 @@ export function createWinterEvent(ctx) {
   // 🛷 雪橇：一直都喺度（休息 ↔ 飛）
   const tmpV = new THREE.Vector3();
   let camY = 2;
-  function updateSleigh(dt, time, pos) {
+  function updateSleigh(dt, time, pos, quiet = false) {
     if (!P.sleigh && (art.mod || time > 20)) {
       P.sleigh = art.mod?.buildSleigh ? art.mod.buildSleigh() : fallbackSleigh();
       scene.add(P.sleigh);
@@ -904,16 +904,16 @@ export function createWinterEvent(ctx) {
     trail.emit(tmpV, 1.4);
     // 🔔 鈴聲：近先響（每 3 秒）
     P.bellT -= dt;
-    if (P.bellT <= 0 && pos && sleighPos.distanceTo(pos) < 45) {
+    if (P.bellT <= 0 && pos && !quiet && sleighPos.distanceTo(pos) < 45) { // 🔇 Issue #39：玩緊小遊戲唔響
       play('sleighBells');
       P.bellT = 3;
     }
     return { flying: true, ps };
   }
 
-  function updateParade(dt, time, pos, feetY) {
+  function updateParade(dt, time, pos, feetY, quiet = false) {
     if (ctx.camera) camY = ctx.camera.position.y;
-    const sleighState = updateSleigh(dt, time, pos);
+    const sleighState = updateSleigh(dt, time, pos, quiet);
     trail.update(dt, time);
     const ps = paradeStatus();
     const live = ps.into < PARADE_SECONDS + DROP_FALL + PRESENT_STAY_SECONDS;
@@ -923,14 +923,14 @@ export function createWinterEvent(ctx) {
     }
     if (P.key !== ps.key) setupParade(ps.key);
     const t = ps.into;
-    if (P.announced !== ps.key && t < PARADE_SECONDS) {
+    if (P.announced !== ps.key && t < PARADE_SECONDS && !quiet) { // 🔇 Issue #39：玩緊小遊戲／喺其他地方：返嚟（頭 20 秒內）先講
       P.announced = ps.key;
       if (t < 20) {
         announce('🎅 SANTA PARADE! Santa takes off in his sleigh and throws PRESENTS all over the Hub - walk through them! 🎁');
         play('hoho');
       }
     }
-    if (P.landedKey !== ps.key && t >= PARADE_SECONDS && t < PARADE_SECONDS + 10) {
+    if (P.landedKey !== ps.key && t >= PARADE_SECONDS && t < PARADE_SECONDS + 10 && !quiet) {
       P.landedKey = ps.key;
       if (pos && Math.hypot(pos.x - SANTA_REST.x, pos.z - SANTA_REST.z) < 30) popup('🛷 Santa landed back at his sleigh spot - talk to him for 🎄 Santa\'s Track!');
     }
@@ -1314,8 +1314,8 @@ export function createWinterEvent(ctx) {
       }
       return null;
     },
-    update(dt, time, { pos, feetY, paused = false } = {}) {
-      updateParade(dt, time, paused ? null : pos, feetY); // 時間跟真實時鐘；暫停緊唔執禮物
+    update(dt, time, { pos, feetY, paused = false, quiet = false } = {}) {
+      updateParade(dt, time, paused ? null : pos, feetY, quiet); // 時間跟真實時鐘；暫停緊唔執禮物；🔇 quiet：Issue #39 玩緊 Hub 入面嘅小遊戲（唔講 Parade、唔響鈴）
       updateStation(dt);
       updateBanner(dt);
       updateSantaSign(dt);

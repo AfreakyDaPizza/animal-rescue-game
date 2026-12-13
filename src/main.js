@@ -617,6 +617,14 @@ function hubElsewhere() {
   return hubAway || !!dim.busy || !!bunker.active || !!winter.train.active || !!rodeo?.active || !!ranch?.active || !!xmasGames.active || !!snowBoss.active;
 }
 let pendingSpecials = []; // 喺其他地方嗰陣出咗嘅 Legendary+（返嚟先公告）
+// 🔇 Issue #39：Hub 嘅通知（隨機活動開始／完、入夜／天光）：喺其他地方（Dimension／Bunker／Hub 入面嘅小遊戲）就留住，返到 Hub 先講；
+// 同一個 key 淨係留最新嗰個（例如出面期間入咗夜又天光 → 淨係講天光）
+const pendingNotices = new Map();
+function hubNotice(key, fn) {
+  if (!hubElsewhere()) return fn();
+  pendingNotices.delete(key);
+  pendingNotices.set(key, fn);
+}
 let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
 let celestialDateCheckAt = -1, celestialDateOpen = false; // 📅 每秒睇一次日子（Godfall + Starfall 2027-01-03 開）
 let celestialShown = null; // ⚔️🌠 Issue #38：上一格 Godfall／Starfall 開咗未（障礙物收埋／擺返）
@@ -675,23 +683,29 @@ function announceSpecials(specials) {
 const dayNight = createDayNight({ scene, hemi, sun, sky }, () => {
   // 入夜：鎖住生態區，喺入面嘅人由護林員帶返 Hub
   gate.locked = true;
-  play('night');
-  setTimeout(() => popup('🌙 Night bonus: Happy Machines are 10x faster!'), 3500);
-  if (camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name) { // ⚔️ Godfall 夜晚都開（Issue #38） // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
+  const sentHome = camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !hubElsewhere() && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name; // 🔇 Issue #39：玩緊小遊戲唔帶走
+  if (sentHome) { // ⚔️ Godfall 夜晚都開（Issue #38） // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
     if (rescue.carrying) {
       loseAnimal(rescue);
       setCarrying(null);
     }
     teleportPlayer(player, 0, 4);
     camera.rotation.set(0, 0, 0, 'YXZ');
-    announce('🌙 Night! Rangers brought you back. The biomes are locked!');
-  } else if (!inHalloween(camera.position.x, camera.position.z) && !rodeo?.active) announce('🌙 Night falls... the biomes are locked and reset!'); // 🎃 Halloween 世界：唔講
+  }
+  hubNotice('daynight', () => { // 🔇 Issue #39：玩緊小遊戲／喺其他地方：返嚟先講
+    play('night');
+    setTimeout(() => popup('🌙 Night bonus: Happy Machines are 10x faster!'), 3500);
+    if (sentHome) announce('🌙 Night! Rangers brought you back. The biomes are locked!');
+    else if (!inHalloween(camera.position.x, camera.position.z)) announce('🌙 Night falls... the biomes are locked and reset!'); // 🎃 Halloween 世界：唔講
+  });
   resetBosses(bosses);
   spawnAll(); // 每個生態區換過一隻新動物
 }, () => {
   gate.locked = false;
-  play('day');
-  if (!inHalloween(camera.position.x, camera.position.z) && !rodeo?.active) announce('☀️ Morning! The biomes are open!');
+  hubNotice('daynight', () => { // 🔇 Issue #39
+    play('day');
+    if (!inHalloween(camera.position.x, camera.position.z)) announce('☀️ Morning! The biomes are open!');
+  });
 });
 spawnAll(); // 放第一批動物（要日夜系統起好先知係第幾段白天）
 
@@ -2234,19 +2248,24 @@ function handleEvents() {
   const tag = `${status.key}-${started?.id ?? status.ev.id}`;
   if (ended && !started) {
     if (['giant', 'rare', 'troll'].includes(lastEventId)) respawnWild(); // 變返呢段白天嘅正常動物
-    if (lastEventId === 'troll') announce('🤡 TROLL FRENZY is over! The Bosses are back to normal.');
-    if (lastEventId === 'eclipse') announce('🌞 The ECLIPSE is over! The sun is back.');
-    popup('The event is over! See you at the next one!');
+    const was = lastEventId;
+    hubNotice('event', () => { // 🔇 Issue #39：玩緊小遊戲／喺其他地方：返嚟先講（淨係講最新嗰個）
+      if (was === 'troll') announce('🤡 TROLL FRENZY is over! The Bosses are back to normal.');
+      if (was === 'eclipse') announce('🌞 The ECLIPSE is over! The sun is back.');
+      popup('The event is over! See you at the next one!');
+    });
   }
   if (started) {
-    announce(`${started.emoji} EVENT: ${started.name}!`);
-    setTimeout(() => popup(started.desc), 1500);
-    play('magic');
+    hubNotice('event', () => {
+      announce(`${started.emoji} EVENT: ${started.name}!`);
+      setTimeout(() => popup(started.desc), 1500);
+      play('magic');
+      if (started.id === 'troll') setTimeout(() => popup('🤡 The Bosses are 1,000,000x FASTER! Rescue if you dare...'), 3200);
+    });
     const prev = lastEventId;
     if (started.id === 'giant') respawnWild(false, `${tag}-t${tickNo}`);
     else if (started.id === 'rare' || started.id === 'troll') respawnWild(true, tag); // Troll Frenzy：好稀有嘅寵物（但 Boss 快 1,000,000 倍！）
     else if (['giant', 'rare', 'troll'].includes(prev)) respawnWild(); // 由巨型轉去其他活動：變返正常
-    if (started.id === 'troll') setTimeout(() => popup('🤡 The Bosses are 1,000,000x FASTER! Rescue if you dare...'), 3200);
     if (started.id === 'eclipse') startEclipseIntro();
     if (started.id === 'titan') titan.start(Date.now() + status.left * 1000, `ev-${status.key}`); // 🏔️ Issue #38
     // 🌌🌸 平時隨機天氣（Issue #33）：用 Admin Abuse 嗰套天氣（aaWorld.js）
@@ -2526,8 +2545,9 @@ const aa = createAdminAbuse({
       winter.parade?.startIn?.(-(s.dur - left)); // Santa 飛出嚟掉 Petals
     },
     present: (s) => aaWorld.spawnPickups('present', s),
-    boss: Object.assign((s, { end }) => snowBoss.start(end), { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active }),
-    krampus: Object.assign((s, { resume }) => { if (!resume) krampusScene.play(); }, { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !xmasGames.active && !snowBoss.active }), // 😈 尾段短片
+    // 🔇 Issue #39：Boss 會傳送你去雪人場地、Krampus 短片用 Hub 鏡頭 → 喺 Dimension／Bunker 先叫你返嚟（同 collapse 一樣，aaPullHome），返到先開
+    boss: Object.assign((s, { end }) => snowBoss.start(end), { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !winter.train.active && !xmasGames.active && aaPullHome() }),
+    krampus: Object.assign((s, { resume }) => { if (!resume) krampusScene.play(); }, { ready: () => !movie.active && !intro.active && !endingRunning && !rodeo?.active && !ranch?.active && !xmasGames.active && !snowBoss.active && !winter.train.active && aaPullHome() }), // 😈 尾段短片
     tameShards: (s) => aaWorld.spawnPickups('tameShards', s),
     starfall: (s, { end }) => aaWorld.weather('starfall', end), // ⭐ Issue #38：Starfall Heights（成個天變星空 + 🌟 STARFALL 變異）
     tremor: (s, { resume }) => { if (!resume) aaStory.tremorWarn(); }, // 📳 崩塌前細細震
@@ -2545,6 +2565,23 @@ const forgeTour = createAaForgeTour({
 });
 // 📖 Issue #38：12-13 Admin Abuse 劇本（src/aaStory.js；act 'collapse'）—— 崩塌 → 實驗室任務 → Krampus → 短片 → 修好地圖
 let aaKick = false;
+// 🔇 Issue #39：Admin Abuse 要你喺 Hub 嘅環節：喺 Krampus' Dimension／Snowy Bunker 就叫你返嚟（Bunker 淨係叫一次）；true = 已經喺 Hub
+function aaPullHome() {
+  if (dim.active) {
+    dim.leaveNow();
+    return false;
+  }
+  if (bunker.active) {
+    if (!aaKick) {
+      aaKick = true;
+      bunker.leave();
+    }
+    return false;
+  }
+  if (dim.busy) return false; // 入緊／出緊 Dimension（動畫）
+  aaKick = false;
+  return true;
+}
 const aaStory = createAaStory({
   scene, camera, play, popup, announce, isWalkable, placePlayer,
   canvas: renderer.domElement,
@@ -2559,18 +2596,7 @@ const aaStory = createAaStory({
   },
   // 喺其他地方（Krampus' Dimension／Snowy Bunker／小遊戲）：先叫你返嚟；true = 可以開始
   goHomeFirst: () => {
-    if (dim.active) {
-      dim.leaveNow();
-      return false;
-    }
-    if (bunker.active) {
-      if (!aaKick) {
-        aaKick = true;
-        bunker.leave();
-      }
-      return false;
-    }
-    aaKick = false;
+    if (!aaPullHome()) return false;
     if (intro.active || endingRunning || fling || rodeo?.active || ranch?.active || winter.train.active || xmasGames.active || snowBoss.active || loading.active) return false;
     if (rescue.carrying) {
       const animal = loseAnimal(rescue);
@@ -2760,6 +2786,11 @@ renderer.setAnimationLoop((timestamp) => {
       if (boost.eclipse) startEclipseIntro();
       else eclipseIntroWaiting = false; // 你返嚟之前 Eclipse 已經完咗
     }
+    if (pendingNotices.size) {
+      const fns = [...pendingNotices.values()];
+      pendingNotices.clear();
+      fns.forEach((fn, i) => setTimeout(() => (hubElsewhere() ? null : fn()), i * 2600)); // 一個一個講，唔好疊埋
+    }
   }
   beach.inside = whereIs(pos.x, pos.z) === 'Secret Beach' || (movie.active && beach.collab);
   if (!frozen) updateBeach(dt, time);
@@ -2938,7 +2969,7 @@ renderer.setAnimationLoop((timestamp) => {
   const k = batSwing > 0 ? Math.sin((1 - batSwing / 0.25) * Math.PI) : 0; // 揮棒
   handBat.rotation.set(-0.5 - k * 1.6, 0, 0.4 + k * 0.6);
   avatarBat.rotation.set(-0.35 - k * 2.2, 0, -0.25);
-  if (!frozen) updateRescue(rescue, dt, time, player.walking);
+  if (!frozen) updateRescue(rescue, dt, time, player.walking, hubAway); // 🔇 Issue #39：喺其他 scene 野生動物唔郁
   tickAnimalMerge(); // ⚡ Issue #38：焊排緊隊嘅動物 + 安全網
   riding.update(dt, time, { frozen }); // 🐎 坐騎跟住你 + 🪢 拖住嘅動物、條繩
   if (!frozen) plasmaFling.update(dt); // 🔨 飛緊嘅動物 + 尾巴粒子
@@ -3035,7 +3066,7 @@ renderer.setAnimationLoop((timestamp) => {
   }
   season.update(dt); // ❄️ PASS 掣紅點
   setHubHush(hubAway && !winter.train.active); // 🚂 Holly Train 小遊戲自己嘅聲照出
-  winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active || hubAway }); // 🎄 Parade 禮物、車站、火車小遊戲（🔇 Issue #39：喺其他 scene 唔執禮物）
+  winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active || hubAway, quiet: hubElsewhere() && !winter.train.active }); // 🔇 Issue #39 quiet：小遊戲入面唔講 Parade、唔響鈴 // 🎄 Parade 禮物、車站、火車小遊戲（🔇 Issue #39：喺其他 scene 唔執禮物）
   setHubHush(hubAway);
   ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
@@ -3191,7 +3222,8 @@ if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // �
 if (import.meta.env.DEV) window.game.forgeTour = () => forgeTour.play(); // ❄️ Issue #39 測試
 if (import.meta.env.DEV) window.game.away = { // 🔇 Issue #39 測試：game.away.legendary()（出隻 Legendary + 公告）、game.away.status()
   legendary: (b = 0, rarity = 'Legendary') => announceSpecials([spawnAnimal(rescue, b, null, null, rarity)]),
-  status: () => ({ hubAway, elsewhere: hubElsewhere(), pending: pendingSpecials.length, eclipseWaiting: eclipseIntroWaiting, movie: movie.active, backT: hubBackT }),
+  status: () => ({ hubAway, elsewhere: hubElsewhere(), pending: pendingSpecials.length, notices: [...pendingNotices.keys()], eclipseWaiting: eclipseIntroWaiting, movie: movie.active, backT: hubBackT }),
+  pullHome: () => aaPullHome(), // Admin Abuse boss／krampus／collapse 用：喺 Dimension／Bunker 會叫你返嚟
 };
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()

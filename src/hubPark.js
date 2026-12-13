@@ -453,7 +453,7 @@ export function buildHubPark(root, live) {
     if (Math.abs(tx) < 7) continue; // 大門
     if (tx > TAME_AREA.minX - 1 && tz < TAME_AREA.maxZ + 2) continue; // 🤠 Catch & Tame
     if (Math.hypot(tx - HAMMOCK.x, tz - HAMMOCK.z) < 6) continue;
-    if (Math.hypot(tx - KRAMPUS_PORTAL.x, tz - KRAMPUS_PORTAL.z) < 7) continue; // 😈 Issue #39：以前有兩棵樹插穿 Krampus 傳送門（一棵喺漩渦後面凸出嚟）
+    if (Math.hypot(tx - KRAMPUS_PORTAL.x, tz - KRAMPUS_PORTAL.z) < 9.5) continue; // 😈 Issue #39（9.5 米：7.5 米嗰棵仲掂到傳送門個台西邊）：以前有兩棵樹插穿 Krampus 傳送門（一棵喺漩渦後面凸出嚟）
     if (WINTER_EVENT_ON && Math.hypot(tx - WINTER_TREE.x, tz - WINTER_TREE.z) < WINTER_TREE.plazaR + 3) continue; // 🎄 聖誕廣場
     if (WINTER_EVENT_ON && Math.abs(tx - SANTA_REST.x) < 6 && tz > SANTA_REST.z - 12 && tz < SANTA_REST.z + 5) continue; // 🛷 Santa
     tree(root, tx, tz, 0.85 + ((i * 37) % 10) / 25, i % 3 === 0 ? 1 : i % 5 === 0 ? 2 : 0);

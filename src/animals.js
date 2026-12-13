@@ -291,8 +291,10 @@ export function setHolding(rescue, name, mutation = null, flipped = false, ridea
 
 // 每格畫面：動物喺附近行嚟行去（有腳步動畫）、個圈閃下閃下、手上嘅嘢輕輕搖
 // walking：玩家行緊路（手上嘅嘢搖多啲）
-export function updateRescue(rescue, dt, time, walking = false) {
-  for (const w of rescue.wild) {
+// away：🔇 Issue #39 人喺另一個 scene（Krampus' Dimension／Snowy Bunker／Holly Train）→ 生態區嘅野生動物唔使郁（企定等你返嚟）；
+//       手上／抱住嘅嘢照郁（拖住嘅 🪢 喺 riding.js，唔關呢度事）
+export function updateRescue(rescue, dt, time, walking = false, away = false) {
+  for (const w of away ? [] : rescue.wild) {
     let moving = 0;
     if (w.wait > 0) w.wait -= dt;
     else {
