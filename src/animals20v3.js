@@ -3,7 +3,7 @@
 //       每隻都有真實嘅特徵同花紋（熊貓黑眼圈、象鼻象牙、犀牛兩隻角同尖嘴、鯨鯊白點、雀嘅勾嘴同羽毛……）
 // 全部面向 -z。每個回傳 Group：userData.animate(time, moving)、userData.height（未計 g.scale）、userData.move
 // 靜止嘅零件會用 bake() 焊埋（每個轉軸入面同一隻色嘅焊成一舊），少啲 draw call
-// 舊版（第二版）嘅共用 builder 仲喺 animals20.js（animals30／fusePets／worstPets／enchantedModels 用緊）
+// 舊版（第二版）嘅共用 builder 仲喺 animals20.js（fusePets／worstPets／enchantedModels 用緊）；animals30.js（Issue #39）用返呢度嘅工具（檔尾 export）
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1017,3 +1017,6 @@ export const ANIMALS_20 = {
 
   ...BIRDS,
 };
+
+// Issue #39：其餘 30 隻（animals30.js）用返同一套公仔工具
+export { addMesh, cached, cyl, cone, taperSlab, smile, blush, eye, blinkAt, bake, leg, walk, tailChain, sleekCuteEyes, sleekBlush, BEAKS, WING_ZONES, crest, INK, BLUSH };

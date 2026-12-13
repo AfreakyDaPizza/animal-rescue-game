@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ANIMALS_20 } from './animals20v3.js'; // 頭 20 隻（第三版，Issue #18）
 import { ANIMALS_30 } from './animals30.js'; // 其餘 30 隻嘅新設計
-import { WORST_PETS } from './worstPets.js'; // 「最差 20 隻」11–20 號新款（優先）
+import { WORST_PETS } from './worstPets.js'; // 「最差 20 隻」11–20 號新款（Issue #39：北極／高山嗰 9 隻改用 animals30.js 第三版，ANIMALS_30 排喺前面）
 import { HALLOWEEN_MODELS } from './halloweenPets.js'; // 🎃 Halloween 蛋寵物
 import { ECHO_MODELS } from './echoPetModels.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（Issue #8）
 import { METEOR_MODELS } from './meteorPetModels.js'; // ☄️ Meteoric Shop 寵物（Issue #10）
@@ -945,7 +945,7 @@ const MODELS = {
 };
 
 export function buildAnimalModel(animal) {
-  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || ANIMALS_30[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || CELESTIAL_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || TRACK_MODELS[animal.name] || FUSION_MODELS[animal.name] || ULTIMATE_MODELS[animal.name] || AA_MODELS[animal.name] || SANTA_MODELS[animal.name] || YETI_MODELS[animal.name] || MINI_GAME_MODELS[animal.name] || DIVE_MODELS[animal.name] || BOUNTY_MODELS[animal.name] || TITAN_MODELS[animal.name] || MODELS[animal.name] || fallback)();
+  const g = (TAME_MODELS[animal.name] || HALLOWEEN_MODELS[animal.name] || ECHO_MODELS[animal.name] || METEOR_MODELS[animal.name] || DEMONIC_MODELS[animal.name] || ANIMALS_30[animal.name] || WORST_PETS[animal.name] || RODEO_MODELS[animal.name] || ANIMALS_20[animal.name] || FUSE_MODELS[animal.name] || ENCHANTED_MODELS[animal.name] || TUNDRA_MODELS[animal.name] || CELESTIAL_MODELS[animal.name] || WINTER_MODELS[animal.name] || SEASON_MODELS[animal.name] || TRACK_MODELS[animal.name] || FUSION_MODELS[animal.name] || ULTIMATE_MODELS[animal.name] || AA_MODELS[animal.name] || SANTA_MODELS[animal.name] || YETI_MODELS[animal.name] || MINI_GAME_MODELS[animal.name] || DIVE_MODELS[animal.name] || BOUNTY_MODELS[animal.name] || TITAN_MODELS[animal.name] || MODELS[animal.name] || fallback)();
   g.userData.height *= g.scale.y;
   g.userData.move ??= 'walk';
   g.userData.animalName = animal.name; // 👻 Spectral 分身形狀 cache 用
