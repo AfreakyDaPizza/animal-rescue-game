@@ -6,6 +6,9 @@
 
 import * as THREE from 'three';
 import { win, ramp } from './petMoves.js'; // 🐾 Issue #39：簽名動作
+import { box as BX, ball as ball3, slab } from './modelKit.js'; // Issue #39 第 3 階段：Meteor Elephant／龍公仔款
+import { leg as leg3, walk as walk3, eye as eye3, blush as blush3, cyl as cyl3, cone as cone3, bake as bake3 } from './animals20v3.js';
+import { headBox, eyes2, blush2, mouth } from './animals30.js';
 import { V, M, GLOW, B, S, pivot, cone, cyl, torus, tube, limb, bigEyes, smile, shape, rig, outline } from './echoPetModels.js';
 
 const PI = Math.PI;
@@ -153,96 +156,119 @@ function meteoricSoul() {
 // =============== 🐘 Meteor Elephant（Rare）===============
 // 深藍隕石大象：發光藍裂紋、水晶象牙、大耳仔入面有發光紋、背上一撮水晶、鼻會捲
 function meteorElephant() {
+  // Issue #39 第 3 階段：方塊款 → 頭 20 隻大笨象（animals20v3 elephant3）嗰種公仔款：大圓頭、藍色發光大眼識眨、面紅、彎彎大耳；
+  // 保留：深藍隕石皮、發光藍色裂紋、背上水晶、水晶象牙、發光鼻尖、尾尖水晶
   const g = new THREE.Group();
   const root = pivot(g);
+  root.name = 'root';
   const crackM = glowMat(CYAN, 2.2);
   const crystM = glowMat(CYAN, 1.4, { roughness: 0.1, metalness: 0.1 });
   const tuskM = glowMat(ICE, 1.2, { roughness: 0.1 });
-  // 腳
-  const legs = [[-0.32, -0.42], [0.32, -0.42], [-0.32, 0.42], [0.32, 0.42]].map(([x, z]) => {
-    const hip = pivot(root, x, 0.58, z);
-    B(hip, 0.3, 0.52, 0.3, ROCK2, 0, -0.27, 0, {}, { line: 0.07 });
-    B(hip, 0.34, 0.1, 0.34, ROCK3, 0, -0.52, 0, {}, { r: 0.35 });
-    for (let i = 0; i < 3; i++) S(hip, 0.035, 0.03, 0.02, ICE, (i - 1) * 0.08, -0.5, -0.17, {}, { lo: true }); // 腳甲
-    return hip;
+  const SC = 0.46; // 公仔大笨象（高 3.4）縮到 1.55
+  const body = pivot(root, 0, 0, 0);
+  body.name = 'body';
+  body.scale.setScalar(SC);
+  const legObjs = [[-0.58, -0.75], [0.58, -0.75], [-0.58, 0.78], [0.58, 0.78]].map(([x, z], i) => {
+    const l = leg3(body, x, 1.6, z, 0.64, ROCK2, { thick: 1.12, toes: ICE, foot: ROCK3 });
+    l.hip.name = 'leg' + ['FL', 'FR', 'BL', 'BR'][i];
+    return l;
   });
-  // 身
-  const body = pivot(root, 0, 0.92, 0.05);
-  B(body, 0.96, 0.72, 1.3, ROCK, 0, 0, 0, {}, { line: 0.05, r: 0.3 });
-  B(body, 0.8, 0.14, 1.1, ROCK3, 0, 0.34, 0, {}, { r: 0.4 });
-  crack(body, 0.485, 0.05, -0.2, 0.36, 0.5, crackM).rotation.y = PI / 2;
-  crack(body, 0.485, -0.05, 0.3, 0.3, -0.6, crackM).rotation.y = PI / 2;
-  crack(body, -0.485, 0.0, 0.0, 0.4, 0.4, crackM).rotation.y = PI / 2;
-  crack(body, -0.485, -0.1, 0.4, 0.22, -0.3, crackM).rotation.y = PI / 2;
-  // 背上水晶
-  crystalCluster(body, 1.3, 0, 0.38, 0.1, crystM);
-  crystalCluster(body, 0.8, -0.25, 0.36, 0.45, crystM, 0.3);
-  crystalCluster(body, 0.75, 0.25, 0.36, -0.3, crystM, -0.3);
-  // 尾
-  const tail = pivot(body, 0, 0.1, 0.66);
-  limb(tail, V(0, 0, 0), V(0, -0.3, 0.1), 0.035, ROCK2, {});
-  crystal(tail, 0.05, 0.08, 0, -0.34, 0.12, crystM, { line: 0 });
+  const legs = legObjs.map((l) => l.hip);
+  BX(body, 2.0, 1.75, 2.5, ROCK, 0, 2.2, 0.02, 0.45);
+  ball3(body, 0.85, 0.42, 0.95, ROCK3, 0, 2.95, -0.25); // 背脊（淺啲）
+  for (const s of [-1, 1]) for (const [y, z, len, rz] of [[2.3, -0.4, 0.7, 0.5], [2.1, 0.5, 0.6, -0.6], [2.6, 0.2, 0.4, 0.2]]) {
+    const c = BX(body, 0.04, len, 0.08, CYAN, s * 1.0, y, z, 0.3);
+    c.material = crackM;
+    c.rotation.x = rz;
+  }
+  crystalCluster(body, 2.8, 0, 3.15, 0.15, crystM).userData.noSaddle = true; // 騎嘅時候馬鞍喺背脊（唔好企喺水晶頂）
+  crystalCluster(body, 1.8, -0.5, 3.0, 0.85, crystM, 0.3);
+  crystalCluster(body, 1.7, 0.5, 3.0, -0.6, crystM, -0.3);
+  const tail = pivot(body, 0, 2.55, 1.26);
+  tail.name = 'tail0';
+  tail.rotation.x = -0.35;
+  cyl3(tail, 0.05, 0.04, 0.75, ROCK2, 0, -0.37, 0);
+  crystal(tail, 0.1, 0.18, 0, -0.8, 0, crystM, { line: 0 });
   // 頭
-  const head = pivot(body, 0, 0.18, -0.72);
-  B(head, 0.66, 0.62, 0.52, ROCK, 0, 0, 0, {}, { line: 0.06, r: 0.32 });
-  B(head, 0.5, 0.1, 0.4, ROCK3, 0, 0.3, 0.02, {}, { r: 0.4 });
-  crack(head, 0.18, 0.15, -0.265, 0.12, 0.6, crackM);
-  const eyes = cuteFace(head, { dx: 0.16, y: 0.06, z: -0.25, r: 0.085, mouthY: -0.2, mouthW: 0.04, blushX: 0.24 });
-  // 耳仔（大塊扁方塊，入面發光藍紋）
-  const ears = [-1, 1].map((s) => {
-    const e = pivot(head, s * 0.33, 0.05, 0.02);
-    e.rotation.y = s * 0.5;
-    B(e, 0.07, 0.56, 0.46, ROCK, s * 0.03, -0.04, 0.2, {}, { line: 0.1, r: 0.35 });
-    B(e, 0.02, 0.4, 0.32, ROCK2, s * -0.01, -0.04, 0.2, {}, { r: 0.4 });
-    crack(e, s * -0.022, 0.02, 0.18, 0.2, 0.7, crackM, 0.018);
-    crack(e, s * -0.022, -0.1, 0.24, 0.14, -0.5, crackM, 0.018);
+  const neck = pivot(body, 0, 2.75, -1.22);
+  const head = pivot(neck);
+  head.name = 'head';
+  const zf = -0.84;
+  BX(head, 1.42, 1.36, 1.08, ROCK, 0, 0.05, -0.3, 0.46);
+  for (const s of [-1, 1]) ball3(head, 0.36, 0.3, 0.32, ROCK3, s * 0.28, 0.6, -0.5); // 額頭兩嚿（淺啲）
+  const eyes = [-1, 1].map((s, i) => {
+    const e = eye3(head, s * 0.47, 0.16, zf + 0.06, 0.13, { iris: CYAN, turn: 0.35, lash: 0x0d1030 });
+    e.name = 'eye' + 'LR'[i];
     return e;
   });
-  // 象牙（水晶）
-  for (const s of [-1, 1]) {
-    const tk = pivot(head, s * 0.17, -0.2, -0.2);
-    const c = cone(tk, 0.05, 0.3, ICE, 0, 0, 0, tuskM, 10);
-    c.rotation.x = -2.2;
-    c.position.set(0, -0.04, -0.1);
-  }
-  // 鼻（4 節，會捲）
+  for (const s of [-1, 1]) blush3(head, s * 0.56, -0.14, zf + 0.12, 0.1, s * -0.45);
+  const hc = BX(head, 0.04, 0.3, 0.06, CYAN, 0.3, 0.42, zf + 0.12, 0.3); // 額頭裂紋
+  hc.material = crackM;
+  hc.rotation.z = 0.6;
+  ball3(head, 0.16, 0.09, 0.1, 0xd88c8c, 0, -0.56, zf + 0.12); // 下唇
+  const L = 1.2;
+  const bend = (x, y) => 0.2 * Math.max(0, -x / L) ** 1.6 * L + 0.1 * ((y + L * 0.3) / L) ** 2;
+  const cx = -L * 0.5;
+  const cy = -L * 0.3;
+  const EAR = [[0.05, 0.14], [-0.3, 0.38], [-0.76, 0.4], [-1.08, 0.18], [-1.2, -0.25], [-1.05, -0.66], [-0.8, -0.94], [-0.52, -1.26], [-0.32, -1.22], [-0.25, -0.84], [-0.1, -0.46], [0.05, -0.22]];
+  const inner = EAR.map(([x, y]) => [cx + (x - cx) * 0.76, cy + (y - cy) * 0.76]);
+  const ears = [-1, 1].map((s, i) => {
+    const ear = pivot(head, s * 0.66, 0.3, -0.12);
+    ear.name = 'ear' + 'LR'[i];
+    const sc = pivot(ear);
+    sc.scale.x = s;
+    slab(sc, EAR, 0.08, ROCK, { plane: 'side', key: 'mele-ear', bevel: 0.04, bend });
+    slab(sc, inner, 0.03, ROCK2, { plane: 'side', key: 'mele-in', bevel: 0.02, bend, x: 0.09 });
+    const c = BX(sc, 0.03, 0.4, 0.05, CYAN, 0.11, -0.3, 0.45, 0.3); // 耳仔入面發光紋
+    c.material = crackM;
+    c.rotation.x = 0.7;
+    return ear;
+  });
+  // 象鼻：4 節，鼻尖發光
+  const R = [0.26, 0.22, 0.18, 0.15, 0.12];
   const trunk = [];
-  let parent = pivot(head, 0, -0.08, -0.26);
+  let parent = pivot(head, 0, -0.22, zf + 0.08);
   for (let i = 0; i < 4; i++) {
-    const w = 0.17 - i * 0.025;
-    B(parent, w, 0.17, w, i % 2 ? ROCK3 : ROCK, 0, -0.08, 0, {}, { line: 0.08, r: 0.4 });
-    trunk.push(parent);
-    parent = pivot(parent, 0, -0.15, 0);
+    const seg = i ? pivot(parent, 0, -0.34, 0) : parent;
+    seg.name = 'trunk' + i;
+    ball3(seg, R[i], R[i], R[i], i % 2 ? ROCK3 : ROCK, 0, 0, 0);
+    cyl3(seg, R[i], R[i + 1], 0.35, i % 2 ? ROCK3 : ROCK, 0, -0.175, 0);
+    trunk.push(seg);
+    parent = seg;
   }
-  S(parent, 0.06, 0.035, 0.06, CYAN, 0, 0.0, 0, crackM, { lo: true }); // 鼻尖發光
+  ball3(parent, 0.14, 0.08, 0.14, CYAN, 0, -0.36, 0, crackM); // 鼻尖發光
+  // 水晶象牙
+  for (const s of [-1, 1]) {
+    const t1 = pivot(head, s * 0.32, -0.42, zf + 0.15);
+    t1.rotation.set(0.75, 0, s * 0.14);
+    cone3(t1, 0.09, 0.62, ICE, 0, -0.3, 0).material = tuskM;
+  }
+  bake3(g);
   return rig(g, root, {
     // 🐾 簽名動作：前腳抬起，象鼻捲高吹喇叭，大耳仔拍拍拍
     sig(t, k, p) {
       const w = win(p, 0.05, 0.85);
-      trunk.forEach((tp, i) => (tp.rotation.x += -(0.45 + 0.2 * i) * w + 0.08 * Math.sin(t * 16) * w));
+      trunk.forEach((tp, i) => (tp.rotation.x += (0.4 + 0.12 * i) * w + 0.06 * Math.sin(t * 16) * w));
       ears.forEach((e, i) => (e.rotation.y += (i ? 1 : -1) * 0.5 * Math.sin(t * 14) * w));
-      head.rotation.x = 0.25 * w;
+      neck.rotation.x = 0.2 * w;
       root.rotation.x += 0.18 * w;
       root.position.y += 0.42 * Math.sin(0.18 * w);
-      legs[0].rotation.x += -0.6 * w;
-      legs[1].rotation.x += -0.6 * w;
+      legs[0].rotation.x += 0.6 * w;
+      legs[1].rotation.x += 0.6 * w;
     },
     jump(j) {
-      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? -0.6 : 0.6) * j));
-      trunk.forEach((tp) => (tp.rotation.x += -0.2 * j));
+      legs.forEach((l, i) => (l.rotation.x += (i < 2 ? 0.6 : -0.6) * j));
+      trunk.forEach((tp) => (tp.rotation.x += 0.2 * j));
     },
     eyes, height: 1.55,
     tick(t, m) {
-      const sw = Math.sin(t * 6) * 0.45 * m;
-      legs[0].rotation.x = sw;
-      legs[3].rotation.x = sw;
-      legs[1].rotation.x = -sw;
-      legs[2].rotation.x = -sw;
-      body.position.y = 0.92 + Math.abs(Math.sin(t * 6)) * 0.04 * m + Math.sin(t * 1.5) * 0.012;
-      ears.forEach((e, i) => (e.rotation.y = (i ? 1 : -1) * (0.5 + Math.sin(t * 2.2) * 0.2)));
-      trunk.forEach((p, i) => (p.rotation.x = -0.25 - Math.sin(t * 1.6) * 0.14 * (i + 1) * 0.6 - (i === 0 ? 0.1 : 0)));
+      walk3(legObjs, t, m, 6, 0.32);
+      body.position.y = Math.abs(Math.sin(t * 6)) * 0.03 * m;
+      ears.forEach((e, i) => (e.rotation.y = (i ? 1 : -1) * (0.45 + Math.sin(t * 2.2) * 0.18)));
+      trunk.forEach((p, i) => (p.rotation.x = [0.12, 0.08, 0.14, 0.26][i] + Math.sin(t * 1.5 - i * 0.55) * (0.08 + i * 0.03)));
       head.rotation.z = Math.sin(t * 1.1) * 0.04;
-      tail.rotation.z = Math.sin(t * 3) * 0.4;
+      neck.rotation.y = Math.sin(t * 0.6) * 0.2 * (1 - m);
+      tail.rotation.z = Math.sin(t * 3) * 0.3;
       crackM.emissiveIntensity = 1.8 + Math.sin(t * 2.4) * 0.8;
       crystM.emissiveIntensity = 1.2 + Math.sin(t * 3.1) * 0.5;
     },
@@ -427,82 +453,94 @@ function meteorGolemBros() {
 // =============== 🐉 龍嘅共用骨架 ===============
 const WING = [[0, 0], [0.35, 0.3], [0.8, 0.5], [1.1, 0.42], [0.95, 0.12], [0.78, -0.02], [0.62, -0.14], [0.42, -0.04], [0.26, -0.18], [0.1, -0.06]];
 function dragonRig(g, { body: col, body2, belly, wingCol, wingGlow, horn, crystal: crystC, s = 1, sparkles = 0 }) {
+  // Issue #39 第 3 階段：方塊龍 → 公仔龍（大圓頭、發光大眼識眨、面紅、笑口、圓圓身、粗尾），水晶、星星、翼、彗星尾火照留
   const root = pivot(g);
   const bellyM = glowMat(belly, 0.9);
   const crystM = glowMat(crystC, 1.6, { roughness: 0.1 });
   const wingM = new THREE.MeshStandardMaterial({ color: wingCol, emissive: wingGlow, emissiveIntensity: 1.1, roughness: 0.35, side: THREE.DoubleSide });
   const starM = glowMat(0xffffff, 3);
-  // 腳
-  const legs = [[-0.24, -0.3], [0.24, -0.3], [-0.24, 0.32], [0.24, 0.32]].map(([x, z]) => {
-    const hip = pivot(root, x * s, 0.45 * s, z * s);
-    B(hip, 0.2 * s, 0.4 * s, 0.22 * s, body2, 0, -0.2 * s, 0, {}, { line: 0.08 });
-    B(hip, 0.24 * s, 0.08 * s, 0.28 * s, col, 0, -0.4 * s, -0.03 * s, {}, { r: 0.35 });
-    for (let i = 0; i < 3; i++) cone(hip, 0.025 * s, 0.07 * s, 0xe1f5fe, (i - 1) * 0.07 * s, -0.42 * s, -0.17 * s, {}, 6).rotation.x = -PI / 2; // 爪
-    return hip;
+  // 腳（大髀 + 小腿 + 腳掌 + 白爪）
+  const legs = [[-0.24, -0.3], [0.24, -0.3], [-0.24, 0.32], [0.24, 0.32]].map(([x, z], i) => {
+    const l = leg3(root, x * s, 0.45 * s, z * s, 0.19 * s, body2, { foot: col, toes: 0xe1f5fe, thick: 1.2 });
+    l.hip.name = 'leg' + ['FL', 'FR', 'BL', 'BR'][i];
+    return l.hip;
   });
-  // 身
+  // 身：圓圓、肚皮發光
   const body = pivot(root, 0, 0.72 * s, 0);
-  B(body, 0.62 * s, 0.52 * s, 1.0 * s, col, 0, 0, 0, {}, { line: 0.05, r: 0.35 });
-  for (let i = 0; i < 4; i++) B(body, 0.42 * s, 0.05 * s, 0.17 * s, belly, 0, -0.26 * s, (-0.32 + i * 0.21) * s, bellyM, { r: 0.4 }); // 肚皮發光鱗
+  body.name = 'body';
+  BX(body, 0.68 * s, 0.58 * s, 1.0 * s, col, 0, 0, 0, 0.46);
+  BX(body, 0.5 * s, 0.12 * s, 0.82 * s, belly, 0, -0.25 * s, 0, 0.46).material = bellyM;
   // 背脊水晶
   const spikes = [];
-  for (let i = 0; i < 4; i++) spikes.push(crystal(body, 0.07 * s, (0.16 - i * 0.02) * s, 0, 0.3 * s, (-0.3 + i * 0.22) * s, crystM));
+  for (let i = 0; i < 4; i++) spikes.push(crystal(body, 0.07 * s, (0.16 - i * 0.02) * s, 0, 0.32 * s, (-0.3 + i * 0.22) * s, crystM, { line: 0 }));
   // 星星（Arcadragon：成身閃）
   const twinkles = [];
   for (let i = 0; i < sparkles; i++) {
     const side = i % 2 ? 1 : -1;
-    const st = starBit(body, 0.05 * s, side * 0.315 * s, (-0.1 + ((i * 37) % 10) / 40) * s, (-0.4 + ((i * 53) % 10) / 12) * s, starM);
+    const st = starBit(body, 0.05 * s, side * 0.345 * s, (-0.1 + ((i * 37) % 10) / 40) * s, (-0.4 + ((i * 53) % 10) / 12) * s, starM);
     st.rotation.y = side * PI / 2;
+    st.userData.keep = true; // 每粒自己閃（唔好焊埋）
     twinkles.push(st);
   }
   // 翼
   const wings = [-1, 1].map((sd) => {
-    const w = pivot(body, sd * 0.28 * s, 0.22 * s, -0.08 * s);
+    const w = pivot(body, sd * 0.3 * s, 0.24 * s, -0.08 * s);
+    w.name = 'wing' + (sd < 0 ? 'L' : 'R');
     w.rotation.x = -0.65; // 翼面向後向上斜：前面望都見到塊翼
     const arm = pivot(w);
-    limb(arm, V(0, 0, 0), V(sd * 0.85 * s, 0, -0.02 * s), 0.04 * s, body2, {}, 0.1); // 翼骨（沿住翼前邊）
+    cyl3(arm, 0.035 * s, 0.05 * s, 0.85 * s, body2, sd * 0.42 * s, 0, -0.01 * s).rotation.z = PI / 2; // 翼骨（沿住翼前邊）
     const m = shape(arm, WING, 0.02, wingCol, wingM, { key: 'mtWing' });
     m.scale.set(sd * 0.95 * s, 0.95 * s, 1);
     m.rotation.x = PI / 2;
     m.position.set(0, 0.02 * s, 0.02 * s);
-    // 翼上嘅細星
     for (const [x, z] of [[0.45, 0.25], [0.75, 0.3], [0.6, 0.05]]) {
       const st = starBit(arm, 0.045 * s, sd * x * s, 0.04 * s, z * s * -1 + 0.15 * s, starM);
       st.rotation.x = -PI / 2;
     }
     return w;
   });
-  // 頸 + 頭
+  // 頸 + 大圓頭
   const neck = pivot(body, 0, 0.18 * s, -0.48 * s);
-  B(neck, 0.3 * s, 0.38 * s, 0.3 * s, col, 0, 0.14 * s, -0.04 * s, {}, { line: 0.08 });
-  B(neck, 0.2 * s, 0.3 * s, 0.05 * s, belly, 0, 0.12 * s, -0.19 * s, bellyM, { r: 0.4 });
-  const head = pivot(neck, 0, 0.42 * s, -0.12 * s);
-  B(head, 0.5 * s, 0.42 * s, 0.44 * s, col, 0, 0, 0, {}, { line: 0.06, r: 0.32 });
-  B(head, 0.36 * s, 0.22 * s, 0.26 * s, body2, 0, -0.08 * s, -0.3 * s, {}, { line: 0.08, r: 0.35 }); // 口鼻
-  for (const sd of [-1, 1]) S(head, 0.025 * s, 0.02 * s, 0.015 * s, crystC, sd * 0.08 * s, -0.02 * s, -0.43 * s, glowMat(crystC, 2), { lo: true }); // 鼻孔發光
-  const eyes = bigEyes(head, 0.12 * s, 0.06 * s, -0.2 * s, 0.075 * s, crystC, { glow: true, glowI: 1 });
-  smile(head, 0, -0.16 * s, -0.43 * s, 0.05 * s, 0x0d1030, {}, 2.0);
+  neck.name = 'neck';
+  BX(neck, 0.34 * s, 0.44 * s, 0.34 * s, col, 0, 0.14 * s, -0.04 * s, 0.46);
+  BX(neck, 0.22 * s, 0.34 * s, 0.06 * s, belly, 0, 0.12 * s, -0.2 * s, 0.4).material = bellyM;
+  const head = pivot(neck, 0, 0.44 * s, -0.12 * s);
+  head.name = 'head';
+  const H = headBox(head, 0.62 * s, 0.54 * s, 0.56 * s, col);
+  const fz = H.fz(0, -0.1 * s);
+  BX(head, 0.42 * s, 0.24 * s, 0.28 * s, body2, 0, -0.11 * s, fz - 0.08 * s, 0.46); // 口鼻
+  for (const sd of [-1, 1]) ball3(head, 0.03 * s, 0.022 * s, 0.015 * s, crystC, sd * 0.09 * s, -0.05 * s, fz - 0.22 * s, crystM); // 鼻孔發光
+  mouth(head, 0, -0.17 * s, fz - 0.215 * s, 0.028 * s, 0x0d1030);
+  const eyes = eyes2(head, H, 0.15 * s, 0.07 * s, 0.09 * s, { iris: crystC });
+  for (const e of eyes) e.children[1].material = glowMat(crystC, 0.8, { roughness: 0.15 }); // 眼珠發光
+  blush2(head, H, 0.23 * s, -0.06 * s, 0.05 * s);
   for (const sd of [-1, 1]) {
-    const h = pivot(head, sd * 0.15 * s, 0.2 * s, 0.1 * s);
+    const h = pivot(head, sd * 0.16 * s, 0.24 * s, H.z + 0.1 * s);
     h.rotation.set(-0.6, 0, sd * -0.35);
-    crystal(h, 0.06 * s, 0.2 * s, 0, 0.15 * s, 0, glowMat(horn, 1.4, { roughness: 0.1 }));
+    crystal(h, 0.06 * s, 0.2 * s, 0, 0.15 * s, 0, glowMat(horn, 1.4, { roughness: 0.1 }), { line: 0 });
+    ball3(head, 0.05 * s, 0.07 * s, 0.05 * s, body2, sd * 0.3 * s, 0.12 * s, H.z + 0.12 * s); // 細耳
   }
-  // 尾（5 節）+ 尾尖彗星火
+  // 尾（5 節，圓圓粗尾）+ 尾尖彗星火
   const tail = [];
-  let p = pivot(body, 0, 0.0, 0.5 * s);
+  let p = pivot(body, 0, 0.02 * s, 0.46 * s);
   for (let i = 0; i < 5; i++) {
-    const w = (0.24 - i * 0.04) * s;
-    B(p, w, w, 0.24 * s, i % 2 ? body2 : col, 0, 0, 0.1 * s, {}, { line: 0.08, r: 0.4 });
+    const r = (0.15 - i * 0.022) * s;
+    const c = i % 2 ? body2 : col;
+    ball3(p, r, r, r, c, 0, 0, 0);
+    cyl3(p, r, r - 0.022 * s, 0.2 * s, c, 0, 0, 0.1 * s).rotation.x = PI / 2;
+    p.name = 'tail' + i;
     tail.push(p);
     p = pivot(p, 0, 0, 0.2 * s);
   }
   const fireM = glowMat(crystC, 3);
-  const flame = pivot(p, 0, 0, 0.05 * s);
+  const flame = pivot(p, 0, 0, 0.02 * s);
+  flame.name = 'flame';
   const fl = cone(flame, 0.09 * s, 0.32 * s, crystC, 0, 0, 0.12 * s, fireM, 12);
   fl.rotation.x = PI / 2;
   S(flame, 0.08 * s, 0.08 * s, 0.08 * s, ICE, 0, 0, 0, fireM, { lo: true });
   // 🐾 Issue #39：簽名動作噴嘅冰火（平時縮到睇唔到，dragonSig 先放大）
-  const breath = pivot(head, 0, -0.1 * s, -0.46 * s);
+  const breath = pivot(head, 0, -0.1 * s, fz - 0.24 * s);
+  breath.name = 'breath';
   [ICE, crystC, ICE, crystC].forEach((c, i) => {
     const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), ghostMat(c, 0.7 - i * 0.1));
     b.scale.setScalar((0.07 + i * 0.05) * s);
@@ -556,6 +594,7 @@ function meteorDragon() {
     p.rotation.y = i * PI;
     return p;
   });
+  bake3(g);
   return rig(g, d.root, {
     // 🐾 簽名動作：吸一啖氣 → 噴出藍色冰火，開翼
     sig(t, k, p) {
@@ -619,6 +658,7 @@ function cosmicArcadragon() {
   aura.scale.set(1.3, 1.1, 1.6);
   aura.position.y = 1.1;
   d.root.add(aura);
+  bake3(g);
   return rig(g, d.root, {
     // 🐾 簽名動作：吸一啖氣 → 噴出星空冰火，三個符文圈轉到好快
     sig(t, k, p) {
