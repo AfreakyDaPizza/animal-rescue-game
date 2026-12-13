@@ -1088,3 +1088,14 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 ### Issue #39：❄️ Admin Abuse Ice Forge 導賞短片（2026-12-13，小朋友：「icky forge is mention3d and shown cutscene in admin abuse」）
 - `AA_DEC_13` 148 秒 Afreaky 問「Have you been inside the new ICE FORGE yet?」→ 150 秒 act `forgeTour` → 152 秒講 Rune Giant／Golems。短片 `src/aaForgeTour.js`（約 25 秒，⏭ Skip，播緊 AA 個鐘停）：Hub Ice Forge 大門 + 🍕 Afreaky（未打贏實驗室 = Hub 未有 Forge → 第 1 段改喺大廳門口）→ 大廳 Rune Giant 打鐵砧（大力一下 + 震）→ 火花特寫 → 冰火爐 + Sacrifice Anvil → 5 隻 Mini Rune Golem 行圈／貓頭鷹飛 → 高鏡頭 + 總結字幕（Rune Giant、Anvil、Golems、🌌 Rune Sky :50）。完咗擺返玩家原位（位置、鏡頭方向、feetY）。
 - 得閒先播（movie／Dimension／Bunker／小遊戲／Boss／問答／抱住動物／Halloween 都等）；等超過 2 分鐘或者播過（`state.aa.forgeTour`）就唔播。播片時 main.js 唔 update 大廳（isPaused）→ 短片自己叫 `hall.update`；`runeForge.ensureHall()` 新 export。測試 `game.forgeTour()`。相：`docs/pics/aa39-forge-*.png`。
+
+### Issue #39：喺其他地方 Hub 唔再搞你 + Krampus 傳送門清走樹／石像（2026-12-13，小朋友：「when your in another place like the wilderness sounds from the legendary mythic spawn and when cutscenes like eclpise appears the whole minigame lags the cursor … take a look at the krampus portal a tree is sticking out and a statue and inside the portal」）
+- 以前：入咗 Krampus' Dimension（Wilderness 等）／Snowy Bunker，Hub 成個世界照郁（野生動物、地塊寵物、機、裝飾、粒子、areaCull／perfCull／焊件檢查成個 Hub scene），仲出 Hub 聲（Legendary 公告 `magic`、活動、Eclipse 警報、入夜、Parade `hoho`…）；喺 Catch & Tame／牧場／聖誕小遊戲／雪人 Boss 入面，Eclipse 開場片同公告片會搶鏡頭、放個滑鼠出嚟。
+- `main.js`：`hubAway` = Dimension／Bunker／Holly Train 小遊戲（自己一個 scene）；`hubElsewhere()` = 上面 + Hub 世界入面嘅小遊戲。
+  - 🔇 聲：`sound.js setHubHush(on)`；主迴圈行 Hub 更新嗰陣 hush，行 `bunker.update`／`dim.update`／`jolly.update`（同 Holly Train 嘅 `winter.update`）之前解除，迴圈完咗解除（撳掣、計時器嘅聲照出）。Hub 公告字本身喺 Dimension／Bunker 已經收埋（`in-bunker` class）。
+  - ⏸️ 等你返嚟：Legendary+ 公告（`pendingSpecials`，返到 Hub 1.5 秒先講，已經冇咗嘅動物唔講）、🌑 Eclipse 開場片（`eclipseIntroWaiting`；Eclipse 完咗先返就唔播）、公告片（`cutscenes` busy）、👔 Owner 幫手收機、⏳ Time Shard 唔跌。活動／加成本身照真實時鐘。
+  - ⚡ 唔做：`animalMerge.js setViewerAway(true)` → `boxOutOfView`／`beyondView` 全部當睇唔到（Hub 動物、地塊、機、裝飾唔郁）；`updateWorld`、皮膚／火特效、障礙物、Boss、ambience、Halloween 世界裝飾、Echo、舖頭、Boss 皮膚、開箱、Santa RNG、Krampus 傳送門動畫唔行；Hub 唔畫嗰陣 `verifyMotionMerges`／`areaCull`／`flatSinglePass`／`perfCull` 唔做。賺錢（`updateHub`）、繁殖機（Date.now）、活動、日夜、Admin Abuse 照行。
+  - 量度（無畫面 Chromium，Wilderness 入面，CDP profiler）：遊戲 JS 每格 7.8–12.8 ms → 1.6–1.9 ms（three.js 畫 Dimension 嗰部分唔變）。
+  - 測試：`game.away.legendary()`（出隻 Legendary + 公告）、`game.away.status()`；dev 模式 `window.__sfx` 記低出過咩聲。
+  - 未改（Admin Abuse 檔案屬另一個 session）：`adminAbuse.js` 嘅 `note()`（「3x Animal Luck started! (3:00)」）喺 Dimension 入面仲會彈細 toast；`aa.say` Afreaky 字幕都仲見到少少（喺 Dimension 頂部橫額後面）。
+- 😈 Krampus 傳送門：圍牆內邊嗰圈樹有兩棵插穿個門（一棵喺漩渦後面凸出嚟、一棵喺右邊條柱）→ 傳送門 7 米內唔種（`hubPark.js`）；金犀牛像喺門個台上面 → 兩隻石像（同犀牛後面嘅秘密掣）搬去南路樹籬起點 (±5.6, 43)（`RHINO_STATUE`／`TIGER_STATUE` 喺 `statueButton.js`）。傳送門位置冇郁（再西啲會撞 Owner's Garden 張枱同吊床樹）。相：`docs/pics/krampus-portal-before-39.png`、`krampus-portal-after-39.png`、`krampus-portal-statues-39.png`。

@@ -57,7 +57,7 @@ import { renderHotbar } from './hud.js';
 import {
   createRescue, spawnAnimal, nearestAnimal, borrow, deliver, loseAnimal, setHolding, updateRescue,
 } from './animals.js';
-import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setMergeRenderer, animalMergeAB } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
+import { tickAnimalMerge, animalMergeStats, setAnimalViewer, setViewerAway, setMergeRenderer, animalMergeAB } from './animalMerge.js'; // ⚡ Issue #38：動物焊零件
 import { verifyMotionMerges, motionMergeStats, motionMergeAB, tickMotionMerge, staticsDebug } from './motionMerge.js'; // ⚡ Issue #38 lag v3：裝飾焊零件嘅安全網
 import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
@@ -67,7 +67,7 @@ import {
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
 import { askQuestion, isQuizOpen, finishQuiz } from './quiz.js';
-import { play, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds, musicDebug, forceMusic, musicMeter } from './sound.js';
+import { play, setHubHush, unlockAudio, toggleMute, isMuted, setMusicMood, setMusicPaused, addSounds, musicDebug, forceMusic, musicMeter } from './sound.js';
 import { createIntro, updateIntro } from './intro.js';
 import { createTutorial, startTutorial, updateTutorial, tutorialMark } from './tutorial.js';
 import { createThirdPerson, updateThirdPerson, zoomCamera, applyRangerSkin } from './thirdPerson.js';
@@ -607,6 +607,16 @@ const riding = createRiding({
   onLeash: (w) => leashAnimal(w),
 });
 let introRunning = true; // 開場動畫播緊
+// 🔇 Issue #39（小朋友：「when your in another place like the wilderness sounds from the legendary mythic spawn … cutscenes like eclipse … lags」）
+// hubAway = 人喺另一個 scene（😈 Krampus' Dimension、❄️ Snowy Bunker、🚂 Holly Train 小遊戲）：Hub 畫唔到 →
+//   Hub 嘅聲收細（sound.js setHubHush）、淨係 Hub 睇到嘅更新唔做（賺錢、繁殖機、活動時鐘照行）、Hub 唔畫
+// hubElsewhere() = 上面 + 喺 Hub 世界入面玩緊小遊戲（🤠 Catch & Tame、🐂 牧場、🎮 聖誕小遊戲、☃️ 雪人 Boss）：
+//   Hub 短片（🌑 Eclipse 開場、公告片）同稀有動物公告等你返嚟先播，唔好搶滑鼠
+let hubAway = false;
+function hubElsewhere() {
+  return hubAway || !!dim.busy || !!bunker.active || !!winter.train.active || !!rodeo?.active || !!ranch?.active || !!xmasGames.active || !!snowBoss.active;
+}
+let pendingSpecials = []; // 喺其他地方嗰陣出咗嘅 Legendary+（返嚟先公告）
 let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
 let celestialDateCheckAt = -1, celestialDateOpen = false; // 📅 每秒睇一次日子（Godfall + Starfall 2027-01-03 開）
 let celestialShown = null; // ⚔️🌠 Issue #38：上一格 Godfall／Starfall 開咗未（障礙物收埋／擺返）
@@ -644,6 +654,10 @@ function firstTimeSpecial(e) {
 }
 function announceSpecials(specials) {
   if (introRunning) return; // 開場動畫完咗先講（見 intro.onDone）
+  if (hubElsewhere()) { // 🔇 Issue #39：喺其他地方：返到 Hub 先講（見主迴圈）
+    pendingSpecials = [...pendingSpecials, ...specials].slice(-20);
+    return;
+  }
   specials.filter(firstTimeSpecial).forEach((e, i) => setTimeout(() => {
     if (e.rarity === 'Eternal') {
       // 小朋友：Eternal 出現要有打鼓聲同水晶聲
@@ -2083,8 +2097,14 @@ async function onHazardHit(h) {
 
 // Boss 撞到你：唔使答問題，直接彈飛返 Hub（小朋友 2026-10-15）；抱住嘅動物走返去生態區
 // ---- Eclipse 日蝕 ----
+let eclipseIntroWaiting = false; // 🔇 Issue #39：Eclipse 開始嗰陣你喺其他地方 → 返嚟 Hub 先播開場片
 function startEclipseIntro() {
-  if (intro.active || movie.active || dim.busy || bunker.active) return; // 播緊其他片／喺 Krampus' Dimension 或者 Snowy Bunker 入面：淨係變天（唔好搶鏡頭）
+  // 播緊其他片／喺 Krampus' Dimension、Snowy Bunker、小遊戲入面：淨係變天（唔好搶鏡頭、唔好放個滑鼠出嚟），返嚟先播
+  if (intro.active || movie.active || hubElsewhere() || loading.active || endingRunning || cutscenes.running) {
+    eclipseIntroWaiting = true;
+    return;
+  }
+  eclipseIntroWaiting = false;
   player.controls.unlock();
   closePanel();
   // Issue #14：片段郁鏡頭 = 郁玩家（第一身鏡頭就係玩家位置）。以前播完冇擺返玩家，
@@ -2372,7 +2392,7 @@ const cutscenes = createCutscenes({
     camera.rotation.set(b.rotX || 0, b.rotY, 0, 'YXZ');
   },
   unlock: () => player.controls.unlock(),
-  busy: () => intro.active || endingRunning || dim.busy || bunker.active, // 😈 Krampus' Dimension／Snowy Bunker 入面唔播 Hub 公告片（主鏡頭仲喺 Hub，會以為你喺 Hub）
+  busy: () => intro.active || endingRunning || hubElsewhere(), // 😈 Krampus' Dimension／Snowy Bunker／小遊戲入面唔播 Hub 公告片（主鏡頭仲喺 Hub，會以為你喺 Hub）；🔇 Issue #39 加埋小遊戲
   resume,
 });
 
@@ -2659,7 +2679,7 @@ const ownerHelper = createOwnerHelper({
     if (pets.length) afterCollect(pets);
     return pets;
   },
-  busy: () => intro.active || movie.active || endingRunning,
+  busy: () => intro.active || movie.active || endingRunning || hubElsewhere(), // 🔇 Issue #39：喺其他地方唔收（返嚟先收、先出聲）
 });
 
 // ================= 主迴圈 =================
@@ -2673,6 +2693,7 @@ let lastStep = 0;
 let lastLocation = null;
 
 let booted = false; // 第一格畫好先收起第一次嘅載入畫面
+let hubBackT = 0; // 🔇 Issue #39：返到 Hub 幾耐（秒）—— 等 1.5 秒先播留低咗嘅短片／公告
 renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
   const dt = Math.max(0, Math.min(timer.getDelta(), 0.1)); // 卡機都唔好一下飛太遠；第一格個 timer 可能倒退（負數）→ 隕石閃光同震動會越變越大（藍色畫面震，小朋友 2026-10-23）
@@ -2687,7 +2708,15 @@ renderer.setAnimationLoop((timestamp) => {
     for (const rec of state.machines) if (rec && rec.endsAt > pausedSince) rec.endsAt += pausedFor;
     pausedSince = 0;
   }
-  if (!frozen) {
+  // 🔇 Issue #39：喺另一個 scene（Dimension／Bunker／Holly Train）→ Hub 唔畫、唔郁裝飾、唔出聲（賺錢、繁殖機、活動照計）
+  const away = !!(dim.active || bunker.active || winter.train.active);
+  if (away !== hubAway) {
+    hubAway = away;
+    setViewerAway(away); // animalMerge.js：Hub 嘅動物／機／裝飾全部當睇唔到 → 唔使郁
+  }
+  setHubHush(hubAway);
+  hubBackT = hubElsewhere() ? 0 : hubBackT + dt;
+  if (!frozen && !hubAway) {
     updateWorld(dt, time); // 水、雀、雪
     animateSkins(time); // 寵物皮膚特效
     animateFireAuras(time); // 🔥 Fire 寵物嘅火
@@ -2718,6 +2747,18 @@ renderer.setAnimationLoop((timestamp) => {
   }
   for (const w of rescue.wild) if ((w.biome === GODFALL || w.biome === STARFALL) && w.group.visible !== celestial.open) w.group.visible = celestial.open;
   cutscenes.update(dt, { kingdomReady });
+  // 🔇 Issue #39：喺其他地方嗰陣留低咗嘅嘢，返到 Hub 1.5 秒之後先播（Legendary+ 公告、🌑 Eclipse 開場片）
+  if (hubBackT > 1.5 && !intro.active && !movie.active && !isPaused() && !loading.active && !endingRunning && !cutscenes.running) {
+    if (pendingSpecials.length) {
+      const list = pendingSpecials.filter((e) => rescue.wild.includes(e)); // 已經換咗日／俾人救咗嘅唔講
+      pendingSpecials = [];
+      announceSpecials(list);
+    }
+    if (eclipseIntroWaiting) {
+      if (boost.eclipse) startEclipseIntro();
+      else eclipseIntroWaiting = false; // 你返嚟之前 Eclipse 已經完咗
+    }
+  }
   beach.inside = whereIs(pos.x, pos.z) === 'Secret Beach' || (movie.active && beach.collab);
   if (!frozen) updateBeach(dt, time);
   if (statueBtn) updateStatueButton(statueBtn, dt);
@@ -2781,7 +2822,7 @@ renderer.setAnimationLoop((timestamp) => {
       play('step');
     }
 
-    updateHazards(hazards, dt, time);
+    if (!hubAway) updateHazards(hazards, dt, time); // 🔇 Issue #39：喺其他 scene 唔使郁
     safeTime = Math.max(0, safeTime - dt);
     const location = whereIs(pos.x, pos.z);
     // 行入新地方：頂部彈個大大嘅名
@@ -2801,7 +2842,7 @@ renderer.setAnimationLoop((timestamp) => {
     }
 
     const chasingBefore = bosses.some((b) => b.mode === 'chase');
-    const caught = updateBosses(bosses, dt, time, {
+    const caught = hubAway ? null : updateBosses(bosses, dt, time, { // 🔇 Issue #39：喺其他 scene 唔使郁
       x: pos.x, z: pos.z, feetY: player.feetY, carryingBiome: rescue.carrying?.animal.biome ?? null,
     });
     if (!chasingBefore && bosses.some((b) => b.mode === 'chase')) {
@@ -2818,7 +2859,7 @@ renderer.setAnimationLoop((timestamp) => {
     const labBattle = location === 'Boss Arena' && !['sleep', 'gone', 'defeated'].includes(fight.phase);
     setMusicMood(musicFor(location, pos, labBattle)); // 🎵 每個地方一首歌（Issue #25，src/sound.js 嘅 TRACKS）
     if (safeTime <= 0 && caught) onBossCatch(caught);
-    else if (safeTime <= 0) {
+    else if (safeTime <= 0 && !hubAway) {
       const hit = hazardHit(hazards, pos.x, pos.z, player.feetY); // 跳高啲就跳得過
       if (hit) onHazardHit(hit);
     }
@@ -2835,9 +2876,9 @@ renderer.setAnimationLoop((timestamp) => {
     }
     updateTutorial(tutorial, time);
     document.body.classList.toggle('in-rodeo', !!rodeo?.active || winter.train.active || xmasGames.active); // 🚂 Holly Train 小遊戲都收埋 // 🤠 Catch & Tame：收埋 Hub 用嘅牌（教學、日夜、活動、操作說明）
-    const it = currentInteraction();
+    const it = hubAway ? null : currentInteraction(); // 🔇 Issue #39
     setPrompt(it?.prompt ?? null);
-    updateBossSigns(state.speed, state.iq);
+    if (!hubAway) updateBossSigns(state.speed, state.iq);
     dayNight.forceDusk = location === BIOMES[3].name; // Issue #2：Arctic Meltdown 永遠係黃昏天（夜晚照樣入夜）
     updateDayNight(dayNight, dt);
     aa.update(); // 📢 Issue #31（要喺 handleEvents 之前：加成先計好）
@@ -2923,10 +2964,12 @@ renderer.setAnimationLoop((timestamp) => {
   // 🍀 Luck Trail：跟住你隻腳（第三身用公仔位置；第一身用鏡頭下面）
   luckFeet.set(camera.position.x, player.feetY, camera.position.z);
   if (thirdPerson.avatar.g.visible) luckFeet.copy(thirdPerson.avatar.g.position);
-  santaRng.update(frozen ? 0 : dt, time, camera.position);
-  krampusPortal.update(frozen ? 0 : dt, time, camera.position, player.feetY);
+  if (!hubAway) { // 🔇 Issue #39：Hub 裝飾，喺其他 scene 唔使郁
+    santaRng.update(frozen ? 0 : dt, time, camera.position);
+    krampusPortal.update(frozen ? 0 : dt, time, camera.position, player.feetY);
+  }
   aaStory.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 📖 Issue #38（短片入面都要郁）
-  luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active);
+  luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active && !hubAway);
   if (!inMovie) updateFishing(fishing, dt, time, { inside: halloween.inside, pos: camera.position, third: thirdPerson.zoom > 0, ui: fishUI, paused: isPaused() }); // 🎣 要喺 updateThirdPerson 之後（改手臂）
   handHold.update({ time, third: thirdPerson.zoom > 0, show: !inMovie, walking: player.walking }); // ✋ 要喺 updateThirdPerson（擺好右手）之後
   // Issue #2：喺實驗室／Arena 入面，第三身鏡頭唔好退咗出牆外面（會成個畫面黑晒／望唔到）
@@ -2948,9 +2991,11 @@ renderer.setAnimationLoop((timestamp) => {
   }
   avoidCameraClip(fight, viewCam.position);
   if (!inMovie && viewCam !== camera) aaStory.clampView(viewCam, camera.position); // 🧪 實驗室：第三身鏡頭唔好穿牆
+  setHubHush(false); // 🔇 Issue #39：Bunker／Dimension 自己嘅聲照出
   bunker.update(dt, time, { paused: isPaused() }); // ❄️ Snowy Bunker（自己個 scene）
   dim.update(dt, time, { paused: isPaused() }); // 😈 Krampus' Dimension（自己個 scene；入場動畫嗰陣用 Hub scene）
   if (WINTER_EVENT_ON) jolly.update(dt); // 🚂
+  setHubHush(hubAway);
   renderPass.camera = dim.showing ? dim.view : bunker.active ? bunker.view : plotSkinView.active ? plotSkinView.camera : winter.train.active ? winter.train.view : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   renderPass.scene = dim.showing ? dim.renderScene : bunker.active ? bunker.scene : winter.train.active ? winter.train.scene : scene; // 🚂 Holly Train 小遊戲：自己個雪林 scene // 🤠 Catch & Tame 自己個鏡頭；🐂 機械牛
   for (const p of hub.plot.pets) p.group.visible = !petsHidden;
@@ -2958,7 +3003,7 @@ renderer.setAnimationLoop((timestamp) => {
   if (heldModel) heldModel.visible = !petsHidden && !inMovie; // 播片時唔好喺鏡頭前面見到手上隻寵物
   stars.material.opacity = dayNight.blend * (0.85 + Math.sin(time * 2.1) * 0.15);
   stars2.material.opacity = dayNight.blend * (0.55 + Math.sin(time * 3.3 + 1.7) * 0.4); // 一閃一閃
-  updateAmbience(ambience, frozen ? 0 : dt, time, camera.position, whereIs(camera.position.x, camera.position.z), dayNight.blend, dayNight.dusk, sky);
+  if (!hubAway) updateAmbience(ambience, frozen ? 0 : dt, time, camera.position, whereIs(camera.position.x, camera.position.z), dayNight.blend, dayNight.dusk, sky);
   // 🎃 Halloween 世界：恐怖天空、好近嘅霧、行雷（要喺 updateAmbience 之後，唔係霧會俾佢蓋返）
   applyHalloweenSky({ scene, skyUniforms: sky.uniforms, hemi, sun, dt, camPos: camera.position, playSound: play });
   aaStory.applySky(scene, sky.uniforms, hemi, sun); // 📖 Issue #38：實驗室入面暗啲、崩塌塵霧、短片 Krampus 天
@@ -2972,29 +3017,35 @@ renderer.setAnimationLoop((timestamp) => {
   if (!inReaperHall(camera.position.x, camera.position.z)) weapons.setZone('reaper', false);
   weapons.update(dt, { view: viewCam, third: viewCam !== camera, time, paused: isPaused() || inMovie });
   hubPortal?.update(time, isHalloweenOpen());
-  hwWorld?.update(dt, time, camera.position, quality.level);
+  if (!hubAway) hwWorld?.update(dt, time, camera.position, quality.level); // 🔇 Issue #39
   hell?.update(dt, time, { pos: camera.position, player, paused: isPaused() || frozen || !!fling, quality: quality.level }); // 🔥 飛天熔岩石（載住你郁）、跌落熔岩
   expedition?.update(dt, time, camera.position); // 🗺️
   phantom.update(dt, time, camera.position); // 🚂
   ghostHunt.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused(), view: viewCam, hideTool: !!weapons.held || reaper.inside || tower.inside }); // 🧹👻
   shards.update(time, camera.position); // 🗿
   if (!frozen) hwEggs?.update(dt, time, { x: camera.position.x, z: camera.position.z, feetY: player.feetY }); // 🥚
-  echo?.update(dt, time, camera.position); // 🐕 Echo 搖尾（開箱動畫都要郁）
+  if (!hubAway) echo?.update(dt, time, camera.position); // 🐕 Echo 搖尾（開箱動畫都要郁）
   echoQuests?.update(dt, time, camera.position); // 🐾 任務攤位 + HUD 追蹤器
-  meteorShop.update(dt, time); // ☄️ 舖頭水晶閃、隕石火尾
-  tameStalls.update(dt, time); // 🤠 Catch & Tame：傳送門轉、NPC 郁
+  if (!hubAway) { // 🔇 Issue #39：Hub 裝飾
+    meteorShop.update(dt, time); // ☄️ 舖頭水晶閃、隕石火尾
+    tameStalls.update(dt, time); // 🤠 Catch & Tame：傳送門轉、NPC 郁
+    seasonCosmetics.update(dt, time, camera.position, dayNight.blend); // 🌌 北極光
+  }
   season.update(dt); // ❄️ PASS 掣紅點
-  seasonCosmetics.update(dt, time, camera.position, dayNight.blend); // 🌌 北極光
-  winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active }); // 🎄 Parade 禮物、車站、火車小遊戲
+  setHubHush(hubAway && !winter.train.active); // 🚂 Holly Train 小遊戲自己嘅聲照出
+  winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active || hubAway }); // 🎄 Parade 禮物、車站、火車小遊戲（🔇 Issue #39：喺其他 scene 唔執禮物）
+  setHubHush(hubAway);
   ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
-  chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
+  if (!hubAway) chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）
-  const shardOk = !isPaused() && !inMovie && !loading.active && !endingRunning && !fling && whereIs(pos.x, pos.z) !== 'Boss Arena' && !inTowerArena(pos.x, pos.z) && !inReaperHall(pos.x, pos.z) && !tower.inside && !reaper.inside && !rodeo.active;
+  const shardOk = !hubElsewhere() && !isPaused() && !inMovie && !loading.active && !endingRunning && !fling && whereIs(pos.x, pos.z) !== 'Boss Arena' && !inTowerArena(pos.x, pos.z) && !inReaperHall(pos.x, pos.z) && !tower.inside && !reaper.inside && !rodeo.active;
   timeShard.update(dt, time, { pos, feetY: player.feetY, playing: shardOk, cam: camera });
-  bossSkins.update(dt, time); // 🦹 隕石皮膚嘅細隕石轉圈
-  demonicBossSkins.update(dt, time); // 😈 火球、翼
-  cowboyBossSkins.update(dt, time); // 🤠 轉緊嘅套索
+  if (!hubAway) { // 🔇 Issue #39
+    bossSkins.update(dt, time); // 🦹 隕石皮膚嘅細隕石轉圈
+    demonicBossSkins.update(dt, time); // 😈 火球、翼
+    cowboyBossSkins.update(dt, time); // 🤠 轉緊嘅套索
+  }
   if (halloween.sky > 0.01) {
     stars.material.opacity *= 1 - halloween.sky; // 普通星星喺好遠，Halloween 有自己嘅
     stars2.material.opacity *= 1 - halloween.sky;
@@ -3011,18 +3062,21 @@ renderer.setAnimationLoop((timestamp) => {
   const mainCam = plotSkinView.active ? plotSkinView.camera : rodeo.active ? rodeo.view : ranch.active ? ranch.view : viewCam;
   const drawCam = quality.bloom ? renderPass.camera : mainCam;
   setAnimalViewer(drawCam); // ⚡ Issue #38：好遠嘅動物／寵物唔使郁手腳（animals.js、hub.js 下一格用）
-  verifyMotionMerges(); // ⚡ Issue #38 lag v3：焊埋嘅裝飾有冇俾人改過（改咗呢格即刻拆返，畫面唔會錯）
-  if (quality.bloom ? renderPass.scene === scene : !bunker.active && !winter.train.active) areaCull.begin(drawCam);
+  // 🔇 Issue #39：今格畫唔畫 Hub scene？（Dimension／Bunker／Holly Train 自己一個 scene → Hub 嘅檢查、收埋全部唔使做）
+  const drawingHub = quality.bloom ? renderPass.scene === scene : !(dim.showing && dim.renderScene !== scene) && !bunker.active && !winter.train.active;
+  if (drawingHub) verifyMotionMerges(); // ⚡ Issue #38 lag v3：焊埋嘅裝飾有冇俾人改過（改咗呢格即刻拆返，畫面唔會錯；冇畫嗰陣唔使睇，入返畫面嗰格先檢查）
+  if (drawingHub) areaCull.begin(drawCam);
   if (quality.bloom) composer.render();
   else if (dim.showing) renderer.render(dim.renderScene, dim.view); // 😈
   else if (bunker.active) renderer.render(bunker.scene, bunker.view); // ❄️
   else if (winter.train.active) renderer.render(winter.train.scene, winter.train.view); // 🚂
   else renderer.render(scene, mainCam);
   areaCull.end();
-  flatSinglePass();
+  if (drawingHub) flatSinglePass();
   if (quake) viewCam.position.sub(quake);
   autoQuality(dt);
-  perfCull(dt, [camera, thirdPerson.view]); // ⚡ Issue #29：低畫質縮短可視距離 + 遠處燈唔計
+  if (drawingHub) perfCull(dt, [camera, thirdPerson.view]); // ⚡ Issue #29：低畫質縮短可視距離 + 遠處燈唔計
+  setHubHush(false); // 🔇 Issue #39：迴圈外面（撳掣、計時器）嘅聲照出
   if (!booted) {
     booted = true;
     requestAnimationFrame(() => finishBoot()); // 第一格（編譯 shader 最慢）畫完先淡出
@@ -3133,6 +3187,10 @@ if (import.meta.env.DEV) window.game.xmasGames = xmasGames;
 if (import.meta.env.DEV) window.game.krampusPortal = krampusPortal; // 😈 game.krampusPortal.debug.flare()
 if (import.meta.env.DEV) window.game.krampus = () => krampusScene.play(); // 😈 測試 Krampus 短片
 if (import.meta.env.DEV) window.game.forgeTour = () => forgeTour.play(); // ❄️ Issue #39 測試
+if (import.meta.env.DEV) window.game.away = { // 🔇 Issue #39 測試：game.away.legendary()（出隻 Legendary + 公告）、game.away.status()
+  legendary: (b = 0, rarity = 'Legendary') => announceSpecials([spawnAnimal(rescue, b, null, null, rarity)]),
+  status: () => ({ hubAway, elsewhere: hubElsewhere(), pending: pendingSpecials.length, eclipseWaiting: eclipseIntroWaiting, movie: movie.active, backT: hubBackT }),
+};
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
 if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')

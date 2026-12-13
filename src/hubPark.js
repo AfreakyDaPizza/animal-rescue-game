@@ -8,6 +8,8 @@ import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE, SANTA_REST } from './hubShape.js';
 import { GYM_PORTAL } from './labShape.js';
+import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js'; // 🦏🐯 Issue #39：石像位置（同犀牛後面個掣一齊）
+import { KRAMPUS_PORTAL } from './krampusPortal.js'; // 😈 Issue #39：傳送門周圍唔種樹
 import { STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #38：Starfall 喺 Hub 西南（門外森林西邊讓位）
 import { addCollider } from './world.js';
 import { buildAnimalModel } from './animalModels.js';
@@ -75,8 +77,8 @@ function buildStatues(root) {
   const plinth = mat(0x9e9e9e);
   const plinthTop = mat(0xbdbdbd);
   const list = [
-    ['Black Rhinoceros', 'golden', -6, 56, Math.PI],
-    ['Sumatran Tiger', 'marble', 6, 56, Math.PI],
+    ['Black Rhinoceros', 'golden', RHINO_STATUE.x, RHINO_STATUE.z, Math.PI],
+    ['Sumatran Tiger', 'marble', TIGER_STATUE.x, TIGER_STATUE.z, Math.PI],
   ];
   for (const [name, skin, x, z, rot] of list) {
     add(root, rbox(2.6, 1.2, 2.6), plinth, x, 0.6, z);
@@ -451,6 +453,7 @@ export function buildHubPark(root, live) {
     if (Math.abs(tx) < 7) continue; // 大門
     if (tx > TAME_AREA.minX - 1 && tz < TAME_AREA.maxZ + 2) continue; // 🤠 Catch & Tame
     if (Math.hypot(tx - HAMMOCK.x, tz - HAMMOCK.z) < 6) continue;
+    if (Math.hypot(tx - KRAMPUS_PORTAL.x, tz - KRAMPUS_PORTAL.z) < 7) continue; // 😈 Issue #39：以前有兩棵樹插穿 Krampus 傳送門（一棵喺漩渦後面凸出嚟）
     if (WINTER_EVENT_ON && Math.hypot(tx - WINTER_TREE.x, tz - WINTER_TREE.z) < WINTER_TREE.plazaR + 3) continue; // 🎄 聖誕廣場
     if (WINTER_EVENT_ON && Math.abs(tx - SANTA_REST.x) < 6 && tz > SANTA_REST.z - 12 && tz < SANTA_REST.z + 5) continue; // 🛷 Santa
     tree(root, tx, tz, 0.85 + ((i * 37) % 10) / 25, i % 3 === 0 ? 1 : i % 5 === 0 ? 2 : 0);

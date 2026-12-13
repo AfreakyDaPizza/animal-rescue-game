@@ -715,7 +715,7 @@ function verify(rec) {
 
 // ⚡ 而家畫緊畫面嘅鏡頭（main.js 每格俾）：好遠（可視距離 + 150 米以外）嘅動物點都畫唔到 → 唔使行 animate()
 // 動畫全部跟時間計，行返近嗰格即刻啱返；未俾過鏡頭就當全部都睇到
-const viewer = { x: 0, y: 0, z: 0, far: Infinity, fx: 0, fy: 0, fz: -1, frustum: new THREE.Frustum(), ok: false };
+const viewer = { away: false, x: 0, y: 0, z: 0, far: Infinity, fx: 0, fy: 0, fz: -1, frustum: new THREE.Frustum(), ok: false };
 const _pv = new THREE.Matrix4();
 export function setAnimalViewer(cam) {
   cam.updateWorldMatrix(true, false); // ⚡ lag v4：用今格嘅鏡頭（verifyMotionMerges 緊接住用，要準）
@@ -741,7 +741,12 @@ export function setAnimalViewer(cam) {
 // 未俾過鏡頭：當睇到
 const VIEW_PAD = 16;
 const _vb = new THREE.Box3();
+// 🔇 Issue #39：喺另一個 scene（Krampus' Dimension／Snowy Bunker）：Hub 全部當睇唔到（唔使郁 Hub 嘅裝飾／動物）
+export function setViewerAway(on) {
+  viewer.away = !!on;
+}
 export function boxOutOfView(minX, minY, minZ, maxX, maxY, maxZ) {
+  if (viewer.away) return true;
   if (!viewer.ok) return false;
   const { fx, fy, fz } = viewer;
   const lo = (fx > 0 ? minX : maxX) - viewer.x;
@@ -760,7 +765,7 @@ export function boxOutOfView(minX, minY, minZ, maxX, maxY, maxZ) {
 const BEHIND_PAD = 40;
 // 圓球版（中心 + 半徑）
 export const sphereOutOfView = (x, y, z, r) => boxOutOfView(x - r, y - r, z - r, x + r, y + r, z + r);
-export const beyondView = (x, y, z) => Math.hypot(x - viewer.x, y - viewer.y, z - viewer.z) > viewer.far + 150;
+export const beyondView = (x, y, z) => viewer.away || Math.hypot(x - viewer.x, y - viewer.y, z - viewer.z) > viewer.far + 150;
 
 export const animalMergeStats = () => ({ live: live.size, queued: queue.size, geoCache: geoCache.size, dynCache: dynCache.size });
 // 測試用（lag v6）：同一格比較焊件 vs 原本零件（merged = false：用返原本零件畫）

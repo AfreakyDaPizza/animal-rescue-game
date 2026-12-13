@@ -329,8 +329,15 @@ export function addSounds(map) {
   for (const [name, fn] of Object.entries(map)) SOUNDS[name] = (t) => fn(t, { tone, noise, arp });
 }
 
+// 🔇 Issue #39：喺 Krampus' Dimension／Snowy Bunker 入面，Hub 嘅更新（稀有動物、活動、Parade…）唔好出聲
+// main.js 喺行 Hub 更新嗰陣 setHubHush(true)，行 Dimension／Bunker 自己嘅更新之前 setHubHush(false)
+let hubHush = false;
+export function setHubHush(on) {
+  hubHush = !!on;
+}
 export function play(name) {
-  if (muted) return;
+  if (muted || hubHush) return;
+  if (import.meta.env.DEV) (window.__sfx ||= []).push(name); // 🔇 Issue #39 測試：出過咩聲
   try {
     ensure();
     SOUNDS[name](ctx.currentTime);

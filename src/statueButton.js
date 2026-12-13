@@ -4,8 +4,12 @@ import { state } from './state.js';
 import { BOSSES, upgradeCost, MAX_TRAINING_LEVEL, MACHINE_LEVELS, plotUpgradeCost, PLOT_MAX_UPGRADES } from './data/balance.js';
 import { addCollider } from './world.js';
 
-// 犀牛像喺 (-6, 56)，面向 +z（大門）；後面 = -z 嗰邊
-export const STATUE_BUTTON = { x: -6, z: 53.4 };
+// 犀牛像喺 RHINO_STATUE，面向 +z（大門）；後面 = -z 嗰邊
+// Issue #39（小朋友：Krampus 傳送門「a tree is sticking out and a statue」）：兩隻石像由 (±6, 56) 搬去南路樹籬起點 (±5.6, 43)，
+// 舊位置喺 Krampus 傳送門個台上面（犀牛插入咗左邊條柱）
+export const RHINO_STATUE = { x: -5.6, z: 43 };
+export const TIGER_STATUE = { x: 5.6, z: 43 };
+export const STATUE_BUTTON = { x: RHINO_STATUE.x, z: RHINO_STATUE.z - 2.6 };
 
 export function buildStatueButton(scene) {
   const g = new THREE.Group();
