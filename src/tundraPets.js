@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { liveEyes, blink, sig, sp, bump, jumpK, smooth, puffs } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作
 import { box, pivot, material, slab, cuteEyes, ball, BLACK } from './modelKit.js';
 import { quad, headBox, eyes2, blush2, mouth, earPoint, nm, SIDE } from './animals30.js'; // 🐾 Issue #39 第 2 階段：Mammoth／Tundra Ox 公仔款
 import { cyl, cone as cone3, INK } from './animals20v3.js';
@@ -235,7 +236,7 @@ export function buildFlurryHareModel() {
   }
   box(head, 0.07, 0.05, 0.04, 0xf48fb1, 0, -0.04, -0.3, 0.4); // 鼻
   box(head, 0.02, 0.05, 0.02, 0x9e7a85, 0, -0.1, -0.3, 0.2);
-  cuteEyes(head, 0.13, 0.05, -0.25, 0.125, { iris: 0x29b6f6 });
+  const eyes = liveEyes(head, 0.13, 0.05, -0.245, 0.14, { iris: 0x29b6f6 });
   // 長耳：白色 + 淺藍耳窩 + 冰藍發光耳尖，微微向後彎
   const EAR = [[0, 0], [0.1, 0.06], [0.12, 0.3], [0.1, 0.52], [0.05, 0.66], [0, 0.7], [-0.05, 0.66], [-0.1, 0.52], [-0.12, 0.3], [-0.1, 0.06]];
   const EAR_IN = EAR.map(([x, y]) => [x * 0.55, 0.06 + y * 0.78]);
@@ -264,7 +265,10 @@ export function buildFlurryHareModel() {
   // 跳嗰陣嘅雪花（向下飄、跟身）
   const flakes = pivot(root, 0, 0.05, 0.25);
   const sparkle = sparkleCloud(flakes, 22, { color: 0xb3e5fc, size: 0.07, r: 0.6, h: 1.0, speed: 0.45, swirl: 0.6, down: true });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const hop = Math.max(0, Math.sin(t * 9)) * moving;
     root.position.y = hop * 0.32 + Math.abs(Math.sin(t * 2)) * 0.015;
     root.rotation.x = -hop * 0.22;
@@ -274,10 +278,21 @@ export function buildFlurryHareModel() {
     head.rotation.x = Math.max(0, Math.sin(t * 5)) ** 12 * 0.06; // 鼻郁郁
     sparkle(t, moving);
     ICE.emissiveIntensity = 0.7 + Math.sin(t * 3) * 0.3;
+    // 🐰 簽名動作：後腳「咚咚」拍地兩下，再跳高、半空轉一個圈，雪花閃粉爆出嚟
+    const thump = k < 0 ? 0 : bump(k, 0.02, 0.45);
+    const leap = k < 0 ? 0 : bump(k, 0.45, 0.95);
+    if (thump > 0) [1, 3].forEach((i) => (legs[i].rotation.x = Math.max(0, Math.sin(t * 14)) * 0.6 * thump));
+    root.position.y += leap * 0.7;
+    root.rotation.y = k < 0 ? 0 : smooth((k - 0.5) / 0.4) * Math.PI * 2;
+    if (leap > 0) legs.forEach((l, i) => (l.rotation.x = (i % 2 ? -0.8 : 0.6) * leap));
+    ears.forEach((e) => (e.rotation.x += leap * 0.5 + jk * 0.4));
+    if (sg > 0) sparkle(t * 2, 1);
+    blink(eyes, t, 0.9);
   };
   g.userData.move = 'walk';
   g.userData.height = 1.55;
   g.scale.setScalar(1.2); // ❄️ 小朋友：Tundra 寵物要大隻啲
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
@@ -353,7 +368,10 @@ export function buildFrostwingOwlModel() {
   const trail = pivot(root, 0, -0.9, 0.25);
   const frost = sparkleCloud(trail, 16, { color: 0xb3e5fc, size: 0.06, r: 0.5, h: 0.9, speed: 0.5, swirl: 0.5, down: true });
   const FLY_Y = 1.35;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const flying = g.userData.flying !== false;
     if (flying) {
       root.position.y = FLY_Y + Math.sin(t * 2.6) * 0.15;
@@ -377,11 +395,17 @@ export function buildFrostwingOwlModel() {
     tail.rotation.x = Math.sin(t * 3) * 0.08;
     frost(t, flying ? 1 : 0);
     eyeM.emissiveIntensity = 1.2 + Math.sin(t * 2.5) * 0.35;
+    // 🦉 簽名動作：個頭成個轉一圈，再兩隻冰晶大翼打開伸個懶腰，眼發光
+    head.rotation.y += k < 0 ? 0 : smooth((k - 0.05) / 0.5) * Math.PI * 2;
+    const spread = k < 0 ? 0 : bump(k, 0.5, 0.98);
+    wings.forEach(({ w, s: ws }) => (w.rotation.z = w.rotation.z * (1 - spread) + ws * (0.2 + Math.sin(t * 10) * 0.15) * spread));
+    eyeM.emissiveIntensity += sg * 1.2;
   };
   g.userData.move = 'fly';
   g.userData.flying = true;
   g.userData.height = FLY_Y + 1.3;
   g.scale.setScalar(1.1); // ❄️ 小朋友：Tundra 寵物要大隻啲
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
@@ -450,7 +474,10 @@ export function buildTundraOxModel() {
   const breathPuff = sparkleCloud(breath, 10, { color: 0xffffff, size: 0.13, r: 0.12, h: 0.4, speed: 0.6, swirl: 0.4 });
   const tail = pivot(root, 0, BODY_Y + 0.3, 0.96);
   box(tail, 0.14, 0.3, 0.12, FUR_D, 0, -0.15, 0.03, 0.4);
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 6, 0.38);
     root.position.y = Math.abs(Math.sin(t * 6)) * 0.04 * moving;
     head.rotation.x = Math.sin(t * 0.9) * 0.08 + (1 - moving) * 0.06;
@@ -459,10 +486,19 @@ export function buildTundraOxModel() {
     body.rotation.z = Math.sin(t * 6) * 0.02 * moving;
     tail.rotation.z = Math.sin(t * 2.4) * 0.2;
     breathPuff(t, 0);
+    // 🐂 簽名動作（樣唔變）：前腳刨地、低頭搖角，鼻噴一大口白氣
+    const paw = k < 0 ? 0 : bump(k, 0.05, 0.55);
+    legs[0].rotation.x += -Math.max(0, Math.sin(t * 9)) * 0.8 * paw;
+    head.rotation.x -= sg * 0.25;
+    head.rotation.y += Math.sin(t * 7) * 0.25 * (k > 0.5 ? sg : 0);
+    strands.forEach((p2, i) => (p2.rotation.y += Math.sin(t * 9 + i) * 0.08 * sg));
+    if (sg > 0) breathPuff(t * 2, sg);
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.5 : -0.5)));
   };
   g.userData.move = 'walk';
   g.userData.height = 2.35;
   g.scale.setScalar(1.3); // ❄️ 小朋友：Tundra 寵物要大隻啲
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
@@ -564,8 +600,12 @@ export function buildSnowyWyvernModel() {
   });
   const snow = pivot(root, 0, -0.5, 0.3);
   const flurry = sparkleCloud(snow, 18, { color: 0xe1f5fe, size: 0.08, r: 1.3, h: 1.4, speed: 0.4, swirl: 1.2, down: true });
+  const iceBreath = puffs(head, 0, -0.2, -0.45, { color: 0x80deea, n: 7, size: 0.09, reach: 1.3, spread: 0.18, name: 'iceBreath' }); // 🐾 Issue #39：噴冰
   const FLY_Y = 1.8;
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const flying = g.userData.flying !== false;
     if (flying) {
       root.position.y = FLY_Y + Math.sin(t * 2.2) * 0.2;
@@ -584,11 +624,21 @@ export function buildSnowyWyvernModel() {
     tail.forEach((p, i) => (p.rotation.y = Math.sin(t * 2.2 - i * 0.6) * 0.16));
     flurry(t, flying ? 0.6 : 0);
     eyeM.emissiveIntensity = 1.3 + Math.sin(t * 3) * 0.4;
+    // 🐉 簽名動作：抬高頭吸一啖氣，再向前噴出一道冰霜（張大口），隻翼打開
+    const inhale = k < 0 ? 0 : bump(k, 0.02, 0.35);
+    const blow = k < 0 ? 0 : bump(k, 0.3, 0.95);
+    necks.forEach((q) => (q.rotation.x += -inhale * 0.12 + blow * 0.05));
+    head.rotation.x = -1.14 + inhale * 0.35 - blow * 0.1;
+    jaw.rotation.x = Math.min(jaw.rotation.x, -blow * 0.6);
+    iceBreath(t, blow);
+    if (!g.userData.flying || g.userData.flying === false) wings.forEach(({ w, s: ws }) => (w.rotation.z += ws * -0.5 * blow));
+    eyeM.emissiveIntensity += sg * 1.5;
   };
   g.userData.move = 'fly';
   g.userData.flying = true;
   g.userData.height = FLY_Y + 1.7;
   g.scale.setScalar(1.85); // ❄️ 小朋友：Tundra 寵物要大隻啲
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
@@ -665,7 +715,10 @@ export function buildGlacierEmperorModel() {
   const orb = shard(scepter, 0, 0.88, 0, 0.1, 0.16, crownM);
   const sparkle = pivot(root, 0, 0.2, 0);
   const sparkles = sparkleCloud(sparkle, 18, { color: 0xb3e5fc, size: 0.08, r: 0.85, h: 2.1, speed: 0.25, swirl: 0.6 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     const waddle = Math.sin(t * 8) * moving;
     body.rotation.z = waddle * 0.14 + Math.sin(t * 1.2) * 0.02;
     feet.forEach((f, i) => (f.rotation.x = (i ? 1 : -1) * waddle * 0.4));
@@ -678,10 +731,21 @@ export function buildGlacierEmperorModel() {
     jewel.rotation.y = t * 2;
     orb.rotation.y = t * 1.5;
     sparkles(t, 0);
+    // 🐧 簽名動作：皇帝都要玩！伏低用個肚滑一段（披風飄起、皇冠好光），再企返起身
+    const slide = k < 0 ? 0 : bump(k, 0.02, 0.85);
+    root.rotation.x = -slide * 1.2;
+    root.position.y += slide * 0.45;
+    root.position.z = -Math.sin((k < 0 ? 0 : k) * Math.PI) * 0.9 * sg;
+    head.rotation.x += slide * 0.9;
+    flippers.forEach(({ f, s: fs }) => (f.rotation.z += fs * slide * 0.9));
+    capeP.rotation.x += slide * 0.6;
+    crownM.emissiveIntensity += sg * 1.2;
+    flippers.forEach(({ f, s: fs }) => (f.rotation.z += fs * Math.abs(Math.sin(t * 18)) * 0.6 * jk));
   };
   g.userData.move = 'walk';
   g.userData.height = 2.4;
   g.scale.setScalar(1.25); // ❄️ 小朋友：Tundra 寵物要大隻啲
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
@@ -820,7 +884,10 @@ export function buildGlacierhornRhinoModel() {
   const mistUp = sparkleCloud(mist, 30, { color: 0xbbdefb, size: 0.3, r: 1.6, h: 1.2, speed: 0.16, swirl: 0.3 });
   const frost = pivot(root, 0, 0.6, 0);
   const frostUp = sparkleCloud(frost, 16, { color: 0xe1f5fe, size: 0.1, r: 1.3, h: 2.4, speed: 0.3, swirl: 0.7 });
-  g.userData.animate = (t, moving) => {
+  g.userData.animate = (t, moving, info) => {
+    const sg = sig(info);
+    const k = sp(info);
+    const jk = jumpK(info);
     walkLegs(legs, t, moving, 6, 0.4);
     root.position.y = Math.abs(Math.sin(t * 6)) * 0.05 * moving;
     const snort = Math.max(0, Math.sin(t * 0.5)) ** 10;
@@ -834,10 +901,20 @@ export function buildGlacierhornRhinoModel() {
     eyeM.emissiveIntensity = 2.8 + Math.sin(t * 2) * 0.5;
     mistUp(t, 0);
     frostUp(t, 0);
+    // 🦏 簽名動作：前腳刨地三下、低頭、冰角同裂紋好光，鼻噴冷霧
+    const paw = k < 0 ? 0 : bump(k, 0.05, 0.6);
+    legs[0].rotation.x += -Math.max(0, Math.sin(t * 9)) * 0.8 * paw;
+    head.rotation.x += sg * 0.25;
+    head.rotation.y += Math.sin(t * 6) * 0.15 * (k > 0.55 ? sg : 0);
+    crack.emissiveIntensity += sg * 2;
+    eyeM.emissiveIntensity += sg * 1.5;
+    if (sg > 0) mistUp(t * 2, sg);
+    legs.forEach((l, i) => (l.rotation.x += jk * (i < 2 ? 0.45 : -0.45)));
   };
   g.userData.move = 'walk';
   g.userData.height = 2.95;
   g.scale.setScalar(1.5); // ❄️ 小朋友：Tundra 寵物要大隻啲（大約 4.5 高）
+  g.userData.signature = true; // 🐾 Issue #39：簽名動作
   return g;
 }
 
