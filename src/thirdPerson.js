@@ -380,6 +380,17 @@ function trackMotion(tp, dt, { walking, running, grounded, vy }) {
   const air = !grounded && !running;
   a.air += ((air ? 1 : 0) - a.air) * kFast;
   a.vy = vy;
+  // 🐾 Issue #39：起跳／落地計時（壓扁拉長用）：落地有幾大力跟住跌落嚟嘅速度
+  a.jumpT = (a.jumpT ?? 9) + dt;
+  a.landT = (a.landT ?? 9) + dt;
+  if (air && !a.wasAir) a.jumpT = 0;
+  if (!air && a.wasAir) {
+    a.landT = 0;
+    a.landK = clamp01(Math.abs(a.fallV || 0) / 14) * 0.85 + 0.15;
+  }
+  if (air) a.fallV = Math.min(a.fallV ?? 0, vy);
+  else a.fallV = 0;
+  a.wasAir = air;
   // 步伐：行慢啲、跑快啲；喺半空唔郁（手腳慢慢擺返埋中間）
   if (!air) a.phase += dt * mix(7, 12.5, a.run) * a.move;
   if (moving || air) a.still = 0;
@@ -394,7 +405,26 @@ function trackMotion(tp, dt, { walking, running, grounded, vy }) {
   return a;
 }
 
-function applyLocomotion(avatar, a, { feetY, held, t }) {
+// 🐾 Issue #39：每款皮膚嘅「性格」（企定／行路／落地有少少唔同）
+//   wobble：搖搖擺擺（雪人、熊貓）；hop：跳跳紮（小精靈）；heavy：重（盔甲、機械人，落地壓得勁啲）；
+//   floaty：輕飄飄（太空人）；swagger：大搖大擺（海盜）；light：輕快（忍者）
+const SKIN_STYLE = {
+  snowmanRanger: { wobble: 1 }, panda: { wobble: 0.6 }, elfRanger: { hop: 1 }, presentRanger: { hop: 0.5 }, ranger2026: { hop: 0.4 },
+  knight: { heavy: 1 }, runeKnight: { heavy: 1 }, coreBotRanger: { heavy: 0.8 }, runeSmith: { heavy: 0.6 }, bountyRanger: { heavy: 0.4 },
+  astronaut: { floaty: 1 }, galaxy: { floaty: 0.5 }, cosmic: { floaty: 0.4 }, pirate: { swagger: 1 }, king: { swagger: 0.6 },
+  ninja: { light: 1 }, cyber: { light: 0.5 },
+};
+const NO_STYLE = {};
+// 企定小動作：企定 3 秒後每 7 秒做一款（伸懶腰、換腳企、四圍望、細細跳一下）
+const IDLE_FIDGETS = ['stretch', 'shift', 'look', 'hop'];
+const fhash = (n) => {
+  const v = Math.sin(n * 91.7 + 13.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+const bump = (k) => (k <= 0 || k >= 1 ? 0 : Math.sin(k * Math.PI)); // 0 → 1 → 0
+
+export function applyLocomotion(avatar, a, { feetY, held, t, skinId = null }) { // export：測試影相用
+  const st = SKIN_STYLE[skinId] || NO_STYLE;
   const [L, R] = avatar.legs;
   const [AL, AR] = avatar.arms;
   const { head, g } = avatar;
@@ -476,10 +506,85 @@ function applyLocomotion(avatar, a, { feetY, held, t }) {
     twist *= 0.4;
   }
 
-  L.rotation.set(lx, 0, llz);
-  R.rotation.set(rx, 0, rlz);
-  AL.rotation.set(alx, 0, alz);
-  AR.rotation.set(arx, 0, arz);
+  // ---- 🐾 Issue #39：呼吸、企定小動作、跳嘅壓扁拉長、皮膚性格 ----
+  let sy = 1 + Math.sin(t * 2.1) * 0.012 * idle; // 呼吸
+  let hz = 0;
+  let dy = 0;
+  const grounded = air < 0.5;
+  // 皮膚性格
+  if (st.wobble) {
+    sway += (Math.sin(t * 2.2) * 0.035 * idle + Math.sin(a.phase) * 0.09 * m) * st.wobble;
+    hz += Math.sin(t * 2.2 + 0.6) * 0.06 * idle * st.wobble;
+  }
+  if (st.hop) {
+    bob += Math.abs(Math.sin(a.phase)) * 0.09 * m * st.hop * (1 - r * 0.5);
+    sy *= 1 + (Math.abs(Math.sin(a.phase)) - 0.5) * 0.08 * m * st.hop;
+  }
+  if (st.swagger) {
+    sway += Math.sin(a.phase) * 0.06 * m * st.swagger;
+    twist *= 1 + st.swagger * 0.8;
+  }
+  if (st.floaty) dy += (Math.sin(t * 1.4) * 0.04 * idle) * st.floaty;
+  if (st.light) lean *= 1 + st.light * 0.6;
+  if (st.heavy) bob *= 1 - st.heavy * 0.35;
+  // 行路：落腳嗰下少少壓扁
+  sy *= 1 + (Math.abs(c) - 0.5) * 0.035 * m * grounded;
+  // 企定小動作
+  if (!held && idle > 0.9 && grounded && a.still > 3) {
+    const u = (a.still - 3) / 7;
+    const slot = Math.floor(u);
+    const sec = (u - slot) * 7;
+    const kind = IDLE_FIDGETS[Math.floor(fhash(slot) * IDLE_FIDGETS.length)];
+    const dur = kind === 'stretch' ? 2.2 : kind === 'shift' ? 2.6 : kind === 'look' ? 2.4 : 0.8;
+    if (sec < dur) {
+      const k = sec / dur;
+      const e = bump(k);
+      if (kind === 'stretch') {
+        // 伸懶腰：雙手舉高、身向後仰、成個人拉長
+        alx = mix(alx, Math.PI * 0.95, e);
+        arx = mix(arx, Math.PI * 0.95, e);
+        alz = mix(alz, -0.3, e);
+        arz = mix(arz, 0.3, e);
+        el *= 1 - e;
+        er *= 1 - e;
+        lean += 0.12 * e;
+        hx -= 0.25 * e;
+        sy *= 1 + 0.05 * e;
+      } else if (kind === 'shift') {
+        // 換隻腳企：身側埋一邊、另一隻腳伸出去點下點下
+        const side = fhash(slot + 3) < 0.5 ? -1 : 1;
+        sway += side * 0.07 * e;
+        if (side > 0) rlz += 0.18 * e;
+        else llz -= 0.18 * e;
+        const tap = Math.abs(Math.sin(k * 18)) * 0.25 * e;
+        if (side > 0) rk -= tap;
+        else lk -= tap;
+        hz += side * 0.08 * e;
+      } else if (kind === 'look') {
+        // 好奇四圍望：個頭同上身轉去一邊再另一邊，側側頭
+        const q = Math.sin(k * Math.PI * 2);
+        hy += q * 0.6 * e;
+        twist += q * 0.18 * e;
+        hz += q * 0.1 * e;
+      } else {
+        // 細細跳一下
+        dy += 0.14 * Math.sin(k * Math.PI);
+        sy *= 1 + 0.05 * Math.sin(k * Math.PI) - 0.07 * bump(k / 0.15) - 0.07 * bump((k - 0.85) / 0.15);
+      }
+    }
+  }
+  // 起跳：拉長；半空：上升拉長、跌落少少壓返；落地：壓扁 + 屈膝，再彈返
+  if (a.jumpT < 0.18) sy *= 1 + 0.09 * bump(a.jumpT / 0.18 * 0.5 + 0.5);
+  if (air > 0.001) sy *= 1 + Math.max(-0.03, Math.min(0.06, (a.vy || 0) * 0.006)) * air;
+  if (a.landT < 0.28) {
+    const e = bump(a.landT / 0.28) * (a.landK ?? 0.5) * (1 + (st.heavy || 0) * 0.5) * (1 - (st.floaty || 0) * 0.6);
+    sy *= 1 - 0.16 * e;
+    lk -= 0.6 * e;
+    rk -= 0.6 * e;
+    dy -= 0.08 * e;
+    alz -= 0.2 * e;
+    arz += 0.2 * e;
+  }
   if (avatar.knees?.length === 2) {
     avatar.knees[0].rotation.x = lk;
     avatar.knees[1].rotation.x = rk;
@@ -488,11 +593,17 @@ function applyLocomotion(avatar, a, { feetY, held, t }) {
     avatar.elbows[0].rotation.x = el;
     avatar.elbows[1].rotation.x = er;
   }
+  L.rotation.set(lx, 0, llz);
+  R.rotation.set(rx, 0, rlz);
+  AL.rotation.set(alx, 0, alz);
+  AR.rotation.set(arx, 0, arz);
   if (avatar.torso) avatar.torso.rotation.y = twist;
-  head.rotation.set(hx, hy - twist * 0.8, 0); // 個頭望返前面（唔跟身扭）
+  head.rotation.set(hx, hy - twist * 0.8, hz); // 個頭望返前面（唔跟身扭）
   g.rotation.x = lean;
   g.rotation.z = sway;
-  g.position.y = feetY + bob;
+  g.position.y = feetY + bob + dy;
+  const sxz = 1 / Math.sqrt(sy);
+  g.scale.set(sxz, sy, sxz);
 }
 
 // ✋ 單手拎嘢（Shard、寶箱、鎚仔…，heldItem.js）：淨係右手舉起向前，左手照擺
@@ -598,7 +709,7 @@ export function updateThirdPerson(tp, dt, { held, item, oneHand = false, walking
     anim.still = 0;
   } else {
     if (running) avatar.g.rotation.y = 0; // 向住跑步機前面
-    applyLocomotion(avatar, anim, { feetY, held: !!held, t });
+    applyLocomotion(avatar, anim, { feetY, held: !!held, t, skinId: tp.skinId });
     tp.phase = anim.phase; // 頭頂寵物跟住步伐輕輕彈
     if (tp.land) applySuperLand(avatar, tp.land, !!held); // 🦸 Cosmic Meteor Ranger 落地（cosmicLanding.js 設定 tp.land）
     // 啱啱由學生桌張櫈起身：由張櫈位順順地行返去你嘅位（~0.1 秒）

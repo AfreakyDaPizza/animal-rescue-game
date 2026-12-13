@@ -1139,3 +1139,14 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 相：`docs/pics/lag39-godfall-machines-before.png` / `-after.png`，放大比較 `lag39-godfall-runes-compare.png`（左舊右新；天空顏色唔同係時間唔同）。
 
 **未做**：Starfall 跑步機嘅光暈 Sprite（每部 3–7 粒，唔同貼圖）、Godfall 光柱 + 光芯兩舊可以再合一；Lv18 Alien／Lv19 Shadow Realm／Lv20 Titan Peaks 同繁殖機 Lv6 Meteoric／Lv7 Alien 冇逐個量（本身已經 motionMerge 焊咗，冇 PointLight）。
+
+### Issue #39：🐾 寵物 + 護林員動畫（2026-12-13，小朋友：「make all pets have a custom animation for walking jumps idle animation and stuff include player skins aswell like elephant swings his nose around christmas bros they carry each other to walk etc celestial sunlion turns itself into stars leviathan rex idk and the rest you make it」）
+- **共用寵物動畫** `src/petAnim.js`：`buildAnimalModel` 自動包 `attachPetAnim(g)`，所有寵物（連之後新 model）都有。`userData.animate(time, moving, state)`：舊嘅兩個參數照用；`state` = `'idle'`／`'walk'`／`'jump'`（自己彈一下）／`'air'`（主人跳緊：拉長，落地自動壓扁）／`'held'`（抱住：手腳撥下撥下）／`'ride'`（俾人騎：唔做小動作）／`'happy'`；`userData.cheer()` = 開心 1.6 秒（放上地塊自動叫）；測試 `model.userData.playFidget('special')`。
+  - 企定：呼吸 + 每 6.5 秒一款小動作（望左望右、彈兩下、扭下扭下、坐低、伸懶腰、轉圈）；行路：跟身形（四腳彈、`hop` 兔仔青蛙、`waddle` 企鵝雪人、`slither` 蛇、`swim` 游、`fly` 飛、`float` 大隻浮住）；跳：蹲 → 拉長 → 壓扁。全部跟時間計（唔使記狀態），只郁 model 最外層（position.y／rotation／scale），**唔會拆焊**（animalMerge 量相對成隻動物）。外層 rotation.order 改咗 `'YXZ'`。
+  - model 可以設 `userData.gait`、`userData.fidgets`（小動作 list）、`userData.signature = true`（每 3 格做 1 次 `'special'`，model 自己用 `specialK(info)`／`specialP(info)`）、`userData.specialDur`。
+  - animalMerge 試行加咗 160 個 `'probe'` 樣本（輪住做晒小動作／簽名動作／跳／開心），所以簽名動作郁嘅轉軸一開始就知道。
+  - 野生動物連影都入唔到畫面就唔郁（`sphereOutOfView`）。
+- **簽名動作**：🐘 兩隻大象（行路甩鼻；舉鼻捲起吹喇叭 + 耳仔拍）、🎅 Christmas Bros（行路疊羅漢：一個坐喺另一個頭上，每 10 秒換人，細佬揹大佬會搖）、🌟 Celestial Sunlion（散開做星星 → 頭頂轉圈 → 聚返）、🐲 Yule Leviathan Rex（升高 + S 形游 + 水晶發光吼）、🐼 Giant Panda（瞓側身打滾）、🐋 Royal Skywhale（barrel roll）、🦖 Xenoarch Rex（嗅地 + 噴氣）、🗿 Mountain Titan（捶心口發光）、🐙 Luminous Cthulhu（開翼 + 閃電）、❄️ Glaciernorath（觸手開花 + 霜圈）。相：`docs/pics/anim39-*.png`。
+- **護林員**（`src/thirdPerson.js` `applyLocomotion`）：呼吸、企定 3 秒後每 7 秒一款小動作（伸懶腰、換腳企點腳、四圍望、細細跳）、起跳拉長、落地壓扁屈膝（跌得越高壓得越勁）、行路落腳壓扁少少；皮膚性格 `SKIN_STYLE`：雪人／熊貓搖擺、Elf 跳跳紮、盔甲重（落地壓勁啲）、太空人輕飄飄、海盜大搖大擺、忍者輕快。Demonic 拍翼等本身已經有（`demonicRanger.js`、outfit.animate）。
+- 效能：79 隻寵物每格 animate 0.49 ms → 0.49 ms（量唔出分別）。
+- 未做：其他 Eternal（Aurelion、Astraeus、Luminous God Dragon、Frostfall Phoenix）、潛水寵物冇自己嘅簽名動作（有共用動畫）；animals30（另一個 agent 重做緊）冇改，佢哋用同一個 `animate(t, moving, info)` 就有。
