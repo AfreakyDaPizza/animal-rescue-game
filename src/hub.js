@@ -1721,6 +1721,7 @@ function addPetToPlot(plot, scene, pet) {
   // 普通寵物最大 7 米；巨型寵物（GIANT／BIG PET FRENZY）可以大到 60 米（同野生動物一樣）
   model.scale.multiplyScalar(Math.min(kgScale(pet) * giant * Math.min(1, 7 / maxDim), (giant > 1 ? 60 : 20) / maxDim));
   if (model.userData.move === 'fly') model.userData.flying = true;
+  model.userData.petRarity = pet.rarity; // 🐾✨ Issue #39：Legendary 或以上身邊閃閃（petVfx.js）
   const g = new THREE.Group();
   // 🙃 倒轉：包多層；火圈加喺外層，火焰照樣向上
   let body = model;

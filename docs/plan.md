@@ -1225,3 +1225,22 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 借用呢啲 model 嘅 Catch & Tame 動物（African Elephant、Rhino、Siberian Tiger、Reindeer）都一齊有簽名動作。
 - **冇改樣**：睇過全部生態區動物（`docs/pics/anim39e-biome-all.png`），Biome 1–6 已經係公仔款；王國 8 隻、Halloween 17 隻、Tundra 9 隻本身已經有簽名動作（第 3 輪 A／B 組），冇郁；9 隻用返舊樣嘅（Golden Tyrant、Sunlion…）冇郁。
 - 相：`docs/pics/anim39e-biome-moves-1.png`（Biome 1–3）、`-2.png`（Biome 4–6），每隻簽名動作做到一半。
+
+### Issue #39：🐾 寵物動作 v2 + ✨ 寵物特效（2026-12-14，小朋友：「And make the movement animation like beta d like better and add vfx to pets」）
+- **動作 v2**（`src/petAnim.js`，所有寵物自動有，冇改任何寵物個樣）：
+  - 起步／停低唔再「啪」一聲：行路幅度慢慢升（`MOVE_UP` 5.5/秒）、慢慢跌（`MOVE_DOWN` 3.2/秒），俾 model 手腳嘅 `moving` 都係平滑咗嘅數；加速向前傾、急停向後仰。
+  - 轉身唔再瞬間：外層「轉身遲少少」（`YAW_FOLLOW`，睇 model 同佢 parent 嘅 rotation.y；Hub 寵物、野生動物揀新目標嗰下都會順住轉），轉彎時個身向內側傾。身傾用彈簧（欠阻尼 → 少少過頭再定返 = follow-through）。尾巴／耳仔冇統一命名嘅轉軸，所以跟住擺做喺外層。
+  - 行路點頭跟腳步、落腳「頓」一頓（有重量）；企鵝擰腰；游水 S 形頭先身後。
+  - 落地（主人跳完 `'air'` → 落地、`'jump'` 尾段）：壓扁 → 彈高少少 → 定（`landCurve`），喺半空越耐壓得越勁。
+  - 企定：好慢嘅重心左右移 + 頭微微擺（兩個唔同步嘅慢 sin，唔會震）；新小動作 `'sniff'`（低頭嗅地）、`'shake'`（甩身）。小動作開始行就淡出（`fw` 權重），唔會一下斷；飛 ↔ 行（`ud.flying` 變）0.35 秒交叉淡入。
+  - 時間跳（第一次、好遠返嚟、Index 預覽、時間倒返轉、一格 > 0.25 秒）= 即刻到位，唔會慢慢追。
+- **特效** 新檔 `src/petVfx.js`（petAnim 有事件就叫 `petFx(g, 事件, A)`）：
+  - 👣 行路落腳細塵（12 月 Hub／雪原／北極 = 雪）、起跳 + 落地一圈塵（跳得勁仲有地上圈）、兔仔跳跳落地塵
+  - ✨ 簽名動作：一開始閃光星星爆開 + 擴散光圈，之後跟住隻寵物嘅發光圈（一閃一閃）+ 一路有細星星
+  - 💖 開心／`cheer()`（放上地塊、加變異）：心心 + 星星
+  - 💧 游水寵物：水圈 + 水點；🪶 飛：身邊風絲；🌟 Legendary／Mythic／Eternal：身邊間中閃一閃（`userData.petRarity`，hub.js／animals.js 設）
+  - 做法：全部粒子一個 `THREE.Points` + 地上圈一個 `InstancedMesh` = 最多 **+2 draw call**（冇粒子 = 0）；一張 canvas 圖集（8 款）；預乘 alpha（同一個 draw call 有加光嘅閃光同普通嘅塵）；粒子池 700 粒 / 40 個圈，死咗用最尾嗰粒補位，冇每格新物件。
+  - 唔出特效：唔喺主場景（試行模型、Index／縮圖）、自己或者上面收埋咗（H 掣 `petsHidden`）、畫面外、離鏡頭太遠（高 46 / 中 38 / 低 26 米）、喺其他地方（`hubElsewhere()`、Hub 唔畫嗰陣全部清走）、抱住、暫停時唔郁。
+  - 畫質：最低（手機預設）= 冇；低 = 一半；中 = 0.8；手機再 ×0.45。⚙️ Settings 新開關「🐾 Pet Effects」（localStorage `animal-rescue-petfx`）。
+- 效能（無頭 Chromium，40 隻寵物，同一部機）：animate 每格 0.297 → 0.322 ms（包埋特效事件）；`updatePetVfx` 最壞（700 粒 + 40 圈全滿）0.027 ms；最低畫質 0 粒子。
+- 測試：`game.petVfx()`（粒子數、畫質）、`game.petVfxGround('dust'|'snow'|null)`、`model.userData.playFidget('special')`、`model.userData.cheer()`。相：`docs/pics/vfx39-walk.png`、`-happy-jump.png`、`-signature.png`、`-landing.png`。

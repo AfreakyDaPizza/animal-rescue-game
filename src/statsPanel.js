@@ -20,6 +20,7 @@ import { rangerSkinPic } from './skinPics.js';
 import { account } from './account.js';
 import { isMuted, toggleMute, getMusicVolume, setMusicVolume, isMusicMuted, setMusicMuted, musicDebug, play } from './sound.js';
 import { mutationFxHidden, setMutationFxHidden } from './fireAura.js';
+import { petVfxEnabled, setPetVfxEnabled } from './petVfx.js'; // 🐾✨ Issue #39：Pet Effects 開關
 import { resetProgress } from './resetProgress.js';
 
 const fmt = short;
@@ -172,6 +173,7 @@ function settingsHtml() {
     ${row('🔉', 'Music Volume', '', `<input type="range" class="st-range" min="0" max="100" step="5" value="${vol}" data-set="musicVol" aria-label="Music volume" style="--v:${vol}%"><output class="st-range-val">${vol}%</output>`)}
     ${row('🔊', 'All Sounds', 'Music and sound effects · shortcut <kbd>N</kbd>', sw('sound', !isMuted(), 'All sounds'))}
     ${row('✨', 'Mutation Effects', 'Turn OFF to hide auras, sparkles and glow on mutated pets (easier to see, faster game). Pets keep their mutations and money!', sw('mutfx', !mutationFxHidden(), 'Mutation effects'))}
+    ${row('🐾', 'Pet Effects', 'Dust puffs, sparkles and hearts when pets walk, jump, cheer or do their special move. Off on Lowest graphics.', sw('petfx', petVfxEnabled(), 'Pet effects'))}
     ${false && state.frozenTraining ? row('❄️', 'Frozen Treadmill skin', 'The icy look on your Treadmill + Student Table (from the Seasonal Shop)', sw('frozenTrain', !!state.frozenTrainingOn, 'Frozen Treadmill skin')) : ''}
     ${row('🎮', 'Playing on', 'Changes the controls (the game reloads)', `<div class="st-segs">${dev('pc', '💻 PC')}${dev('mobile', '📱 Mobile')}</div>`)}
   </div>`;
@@ -227,6 +229,7 @@ body.addEventListener('click', (e) => {
     if (id === 'music') setMusicMuted(!isMusicMuted());
     if (id === 'sound') toggleMute();
     if (id === 'mutfx') setMutationFxHidden(!mutationFxHidden());
+    if (id === 'petfx') setPetVfxEnabled(!petVfxEnabled());
     if (id === 'frozenTrain') {
       state.frozenTrainingOn = !state.frozenTrainingOn;
       settingsHooks.frozenTraining?.(!!(state.frozenTraining && state.frozenTrainingOn));

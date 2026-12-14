@@ -106,6 +106,7 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   const baseH = model.userData.height || 1;
   const sizeK = Math.min(kgScale({ name: animal.name, kg }) * (sizeMul || 1), 60 / baseH);
   model.scale.multiplyScalar(sizeK); // 越重越大隻
+  model.userData.petRarity = rarity; // 🐾✨ Issue #39：Legendary 或以上身邊閃閃（petVfx.js）
   group.add(model);
 
   // 腳下發光嘅圈，遠遠都見到（⚡ Issue #38：同稀有度共用 geometry／物料 —— 閃同轉色本身全部一樣，唔使每隻新整一份）

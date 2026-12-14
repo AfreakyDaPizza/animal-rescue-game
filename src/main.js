@@ -80,6 +80,7 @@ import { addFireAura, setMutationFxHidden } from './fireAura.js';
 import { TRASH } from './biomes.js';
 import { rarityInfo, TRASH_REWARD, BORROW_HEAD_START, LAB_REWARD, MACHINE_QUIZ_CUT, MACHINE_QUIZ_MIN_CUT, MACHINE_QUIZ_COOLDOWN, FUSE_MONEY_BONUS, MAX_TRAINING_LEVEL, MACHINE_LEVELS, PLOT_MAX_UPGRADES } from './data/balance.js';
 import { animateFireAuras, setAuraQuality } from './fireAura.js';
+import { initPetVfx, setPetVfxQuality, setPetVfxGround, updatePetVfx, petVfxStats, debugPetVfxGround } from './petVfx.js'; // 🐾✨ Issue #39：寵物特效（塵、閃光、心心…）
 import { buildLab, updateLabGuide, openParkGate, lab, portalReady, podsDone, legendaryDone, smashPod, hammerModel, batModel, sparkleBurst } from './lab.js';
 import { movie, updateMovie, finishMovie, playMovie, once as movieOnce, shake as movieShake } from './movie.js';
 import { buildSecretBeach, beach, applyBeachSky, playCollab, playBeachFinale } from './secretBeach.js';
@@ -180,6 +181,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 skipHiddenMatrices(scene); // ⚡ Issue #38：收埋咗嘅嘢唔使每格計位置
 const areaCull = createAreaCull(scene); // ⚡ Issue #38：太遠／喺畫面外好遠嘅嘢唔畫（樣子唔變）
+initPetVfx(scene); // 🐾✨ Issue #39：寵物特效（一個 Points + 一個地上圈 InstancedMesh）
 const flatSinglePass = createFlatSinglePass(scene); // ⚡ Issue #38：平面嘅半透明雙面物料一次過畫（樣子唔變）
 scene.background = new THREE.Color(0x87ceeb); // 天空藍
 scene.fog = new THREE.Fog(0xcfeaff, 70, 220); // 遠處慢慢變淡
@@ -418,6 +420,7 @@ function applyQuality() {
   sun.shadow.radius = q >= 2 ? 2.5 : 1; // 高／中畫質：影嘅邊柔和啲
   setAmbienceQuality(ambience, q); // ✨ 粒子：最低 = 冇、低 = 一半
   setAuraQuality(q); // ✨ 變異特效粒子跟畫質
+  setPetVfxQuality(q, state.device === 'mobile'); // 🐾✨ Issue #39：寵物特效：最低 = 冇、低 = 一半、手機再少
   const size = q >= 2 ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
@@ -2783,6 +2786,7 @@ let lastStep = 0;
 let lastLocation = null;
 
 let booted = false; // 第一格畫好先收起第一次嘅載入畫面
+let petVfxGroundT = 0; // 🐾✨ Issue #39：幾時再睇地上係雪定塵
 let hubBackT = 0; // 🔇 Issue #39：返到 Hub 幾耐（秒）—— 等 1.5 秒先播留低咗嘅短片／公告
 renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
@@ -3159,6 +3163,14 @@ renderer.setAnimationLoop((timestamp) => {
   setAnimalViewer(drawCam); // ⚡ Issue #38：好遠嘅動物／寵物唔使郁手腳（animals.js、hub.js 下一格用）
   // 🔇 Issue #39：今格畫唔畫 Hub scene？（Dimension／Bunker／Holly Train 自己一個 scene → Hub 嘅檢查、收埋全部唔使做）
   const drawingHub = quality.bloom ? renderPass.scene === scene : !(dim.showing && dim.renderScene !== scene) && !bunker.active && !winter.train.active;
+  // 🐾✨ Issue #39：寵物特效 —— 喺其他地方（Dimension／Bunker／小遊戲）、Hub 唔畫嗰陣全部收；地上係雪定塵（每 0.5 秒睇一次你喺邊）
+  petVfxGroundT -= dt;
+  if (petVfxGroundT <= 0) {
+    petVfxGroundT = 0.5;
+    const wn = whereIs(camera.position.x, camera.position.z) || '';
+    setPetVfxGround(/Arctic|Tundra|Yeti|Snow|Forge/i.test(wn) || (WINTER_EVENT_ON && (wn === 'Hub' || wn === 'Outside the Park')) ? 'snow' : 'dust');
+  }
+  updatePetVfx(frozen ? 0 : dt, drawCam, drawingHub && !hubElsewhere(), renderer.domElement.height);
   if (drawingHub) verifyMotionMerges(); // ⚡ Issue #38 lag v3：焊埋嘅裝飾有冇俾人改過（改咗呢格即刻拆返，畫面唔會錯；冇畫嗰陣唔使睇，入返畫面嗰格先檢查）
   if (drawingHub) areaCull.begin(drawCam);
   if (quality.bloom) composer.render();
@@ -3271,7 +3283,7 @@ if (import.meta.env.DEV) window.game.snow = snowBoss;
 if (import.meta.env.DEV) Object.assign(window.game, { bunker: bunker.debug, jolly });
 if (import.meta.env.DEV) window.game.spawnPet = (name, b = 0, sizeMul = null) => spawnAnimal(rescue, b, findAnimal(name), null, null, { sizeMul, extra: true }); // 📢 Issue #31：game.aa.start()／skip(秒)／stop()／reset()／status()
 if (import.meta.env.DEV) window.game.animalMerge = animalMergeStats; // ⚡ Issue #38
-if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats, staticsDebug, areaCull, animalMergeAB, addFireAura, setMutationFxHidden }); // ⚡ Issue #38 lag v3／v5
+if (import.meta.env.DEV) Object.assign(window.game, { motionMerge: motionMergeStats, motionMergeAB, shadowProxies: shadowProxyStats, staticsDebug, areaCull, animalMergeAB, addFireAura, setMutationFxHidden, petVfx: petVfxStats, petVfxGround: debugPetVfxGround, petVfxUpdate: updatePetVfx }); // ⚡ Issue #38 lag v3／v5
 if (import.meta.env.DEV) window.game.settleMerges = (n = 300) => { for (let i = 0; i < n; i++) { tickAnimalMerge(); tickMotionMerge(time); } return { ...animalMergeStats(), mm: motionMergeStats() }; }; // ⚡ lag v6：測試用（慢嘅無畫面瀏覽器）一次過做晒排緊隊嘅焊
 if (import.meta.env.DEV) window.game.owner = ownerHelper.debug; // 測試：game.owner.wake()、.talk()、.advice()
 if (import.meta.env.DEV) window.game.questline = Object.defineProperties(questline, { stall: { get: () => echoQuests }, open: { value: () => ((state.echoQuestsEarly = true), save()) } }); // 🐾 測試：game.questline.open()、.finish()、.jump(9)、.track('ghostCatch', 5)
