@@ -745,8 +745,8 @@ export function buildSunlionModel() {
     // 間中吼：開口、頭向前推
     const roar = Math.max(0, Math.sin(t * 0.9)) ** 6;
     // 下顎向下開（Issue #39 2026-12-14 小朋友：「the jaw animation is flipped」—— 以前 + 號令下巴向上撞入個頭）
-    jaw.rotation.x = 0.25 - roar * 0.75;
-    head.rotation.x = 0.1 - roar * 0.15;
+    jaw.rotation.x = -0.04 - roar * 0.56;
+    head.rotation.x = 0.1 + roar * 0.2;
     mane.scale.setScalar(1 + roar * 0.06);
     tsegs.forEach((sg, i) => (sg.rotation.y = Math.sin(t * 2 - i * 0.6) * 0.18));
     // 跳／半空：前腳伸前、後腳伸後（Issue #39）
