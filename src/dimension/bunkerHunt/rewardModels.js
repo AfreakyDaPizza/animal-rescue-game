@@ -1,7 +1,7 @@
 // 💥 Krampus' Dimension 第 3 部分：🔫 Gunner 嘅店嘅獎品模型（小朋友 Issue #38）
 // 數值／價錢喺 src/data/gunnerShop.js；呢度淨係「樣」：
 //   🐾 寵物（BOUNTY_MODELS）：🧪 Experiment #102（冰龍長毛象，Mythic，蛋孵）、💥 #001 The Abomination（冰晶長毛象）、
-//      #002 Hydra Aurora（五頭北極光九頭蛇）、#003 Yeti Duke（有角嘅雪人公爵）—— Issue #39 改咗公仔款，喺 bountyPets.js
+//      #002 Hydra Aurora（五頭北極光九頭蛇）、#003 Yeti Duke（有角嘅雪人公爵）—— 舊方塊樣 + Issue #39 簽名動作，喺 bountyPetsOld.js
 //   🥚 buildExperiment102Egg()：實驗室冰蛋艙（寶箱流程用：{ g, lid, glowMat, innerGlow }）
 //   🧑 RANGER_OUTFITS（Bounty Ranger、Core Bot Ranger）：rangerOutfits.js 用佢自己嘅 kit 砌（registerBountyOutfits）
 //   🦹 setBossBounty／animateBounty：Boss 變通緝犯（黑帽、頸巾、頭頂 WANTED 海報）
@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { box, pivot } from '../../modelKit.js';
 import { short } from '../../format.js';
 import { circuit as circuitTex, softDot } from '../../rangerTextures.js';
-import { buildExperiment102, buildAbomination, buildHydraAurora, buildYetiDuke } from './bountyPets.js'; // 🐾 Issue #39：Bounty 寵物 v2
+import { buildExperiment102, buildAbomination, buildHydraAurora, buildYetiDuke } from './bountyPetsOld.js'; // 🐾 Issue #39：小朋友要返舊樣（公仔款 bountyPets.js 留低冇用）
 import { B, GX, GZ, M, PI as KPI, PILLAR_X, R as PLOT_R, RB, archRing, blob, circle, gatePillars, glowM, greeters, inDisc, postsAt, put, railsBetween, ringPoints, rnd, star as starPath } from '../../plotSkinKit.js';
 
 const PI = Math.PI;
@@ -108,7 +108,7 @@ function labTagTexture() {
 }
 const _v = new THREE.Vector3();
 
-// animalModels.js 用（名 → 整模型）；Issue #39：4 隻寵物搬咗去 bountyPets.js（公仔款 + 簽名動作）
+// animalModels.js 用（名 → 整模型）；Issue #39：4 隻寵物喺 bountyPetsOld.js（舊樣 + 簽名動作）
 export const BOUNTY_MODELS = {
   'Experiment #102': buildExperiment102,
   'The Abomination': buildAbomination,

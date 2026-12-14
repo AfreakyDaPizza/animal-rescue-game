@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { beast } from './animals20.js';
 import { box, pivot, ball, cuteEyes, material } from './modelKit.js';
 import { quad, headBox, eyes2, blush2, mouth, earPoint, longTail, SIDE, nm } from './animals30.js'; // 🐾 Issue #39 第 2 階段：Snowdilo 公仔款
+import { moves, win } from './petMoves.js'; // 🐾 Issue #39：舊樣 Taiga Golem 加簽名動作
 import { liveEyes, blink, sig, sp, bump, jumpK, smooth } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作
 
 const PI = Math.PI;
@@ -232,64 +233,76 @@ function buildSnowdilo() {
 }
 
 // ================= 🌲 TAIGA GOLEM（石 + 青苔 + 結冰松樹）=================
-// Issue #39（2026-12-13）：公仔款石頭人 —— 圓圓嘅大石身、大頭、識眨眼嘅大眼（綠色發光眼珠）、青苔面紅、細笑口，
-// 背上結冰松樹、心口綠色核心、手臂冰晶照舊。簽名動作：舉高一隻腳「咚」一聲跺落地，個身震、核心爆光、地上一圈衝擊波
+// Issue #39（2026-12-14）：小朋友話「don't need the cute version」→ 用返舊方塊石頭人（0a3df23 之前），保留簽名動作：
+// 舉高一隻腳「咚」一聲跺落地，個身震、核心爆光、地上一圈衝擊波
 function buildTaigaGolem() {
   const g = new THREE.Group();
-  const root = nm(pivot(g), 'body');
-  const STONE = 0x7d8b96;
-  const STONE2 = 0x63717b;
-  const MOSS = 0x5a8f3e;
+  const root = pivot(g);
+  const STONE = 0x6d7b86;
+  const STONE2 = 0x56636d;
+  const MOSS = 0x4f7d3a;
   const coreM = glow(0x69f0ae, 1.6);
-  const body = nm(pivot(root, 0, 2.1, 0), 'torso');
-  box(body, 1.7, 1.5, 1.2, STONE, 0, 0, 0, 0.42);
-  box(body, 1.74, 0.42, 1.24, MOSS, 0, 0.62, 0, 0.42); // 青苔肩
-  ball(body, 0.6, 0.5, 0.2, STONE2, 0, -0.05, -0.56); // 心口石板
-  for (const [x, y, z, r] of [[0.55, -0.4, -0.5, 0.16], [-0.6, 0.2, -0.52, 0.12], [0.62, 0.3, 0.5, 0.14]]) ball(body, r, r * 0.8, r * 0.5, STONE2, x, y, z); // 石紋
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), coreM);
-  core.position.set(0, 0.05, -0.72);
-  core.userData.keep = true;
+  const body = pivot(root, 0, 2.2, 0);
+  box(body, 1.8, 1.6, 1.2, STONE, 0, 0, 0, 0.15);
+  box(body, 1.84, 0.4, 1.24, MOSS, 0, 0.7, 0, 0.2); // 青苔肩
+  box(body, 1.0, 0.7, 0.2, STONE2, 0, 0.1, -0.62, 0.2);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), coreM);
+  core.position.set(0, 0.15, -0.7);
   body.add(core);
   // 背上一排結冰松樹
-  for (let i = 0; i < 4; i++) {
-    const tr = pivot(body, -0.6 + i * 0.4, 0.8, 0.25 + (i % 2) * 0.18);
+  for (let i = 0; i < 5; i++) {
+    const tr = pivot(body, -0.7 + i * 0.35, 0.85, 0.25 + (i % 2) * 0.2);
     for (let k = 0; k < 3; k++) {
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.27 - k * 0.07, 0.36, 7), material(k === 2 ? 0xe3f2fd : 0x2e7d32));
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.28 - k * 0.07, 0.36, 7), material(k === 2 ? 0xe3f2fd : 0x1b5e20));
       c.position.y = 0.2 + k * 0.22 + (i % 2) * 0.1;
       tr.add(c);
     }
   }
-  // 大頭（圓圓）+ 青苔頭頂 + 大眼
-  const head = nm(pivot(body, 0, 1.3, -0.22), 'head');
-  box(head, 1.0, 0.82, 0.86, STONE2, 0, 0, 0, 0.46);
-  box(head, 1.04, 0.22, 0.9, MOSS, 0, 0.36, 0, 0.42);
-  for (let i = 0; i < 4; i++) ball(head, 0.1, 0.06, 0.1, MOSS, -0.33 + i * 0.22, 0.48, -0.2 + (i % 2) * 0.2); // 青苔一嚿嚿
-  const eyes = liveEyes(head, 0.22, 0.04, -0.43, 0.24, { iris: 0x2ecc71 });
-  for (const s of [-1, 1]) ball(head, 0.1, 0.06, 0.03, MOSS, s * 0.36, -0.14, -0.43); // 青苔面紅
-  for (const s of [-1, 1]) ball(head, 0.06, 0.02, 0.02, 0x37474f, s * 0.06, -0.24, -0.44); // 細笑口
-  ball(head, 0.1, 0.03, 0.02, 0x37474f, 0, -0.27, -0.44);
-  // 大手（石拳）+ 冰晶
-  const ICE = glow(0x80d8ff, 1.2);
+  // 頭
+  const head = pivot(body, 0, 1.15, -0.2);
+  box(head, 0.8, 0.6, 0.7, STONE2, 0, 0, 0, 0.15);
+  box(head, 0.84, 0.18, 0.74, MOSS, 0, 0.3, 0, 0.2);
+  const eyeM = glow(0x69f0ae, 2.2);
+  for (const k of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.05), eyeM);
+    e.position.set(k * 0.18, 0.05, -0.36);
+    head.add(e);
+  }
+  // 大手（石拳）
   const arms = [-1, 1].map((k) => {
-    const a = nm(pivot(body, k * 1.05, 0.45, 0), k < 0 ? 'armL' : 'armR');
-    ball(a, 0.34, 0.32, 0.34, MOSS, 0, 0, 0);
-    box(a, 0.46, 1.0, 0.46, STONE, 0, -0.72, 0, 0.42);
-    ball(a, 0.36, 0.32, 0.36, STONE2, 0, -1.38, 0);
+    const a = pivot(body, k * 1.1, 0.5, 0);
+    box(a, 0.55, 0.55, 0.55, MOSS, 0, 0, 0, 0.2);
+    box(a, 0.48, 1.1, 0.48, STONE, 0, -0.8, 0, 0.15);
+    box(a, 0.62, 0.55, 0.62, STONE2, 0, -1.5, 0, 0.15);
     for (let c = 0; c < 2; c++) {
-      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), ICE);
-      cr.position.set(k * 0.18, -0.5 - c * 0.45, -0.22);
+      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), glow(0x80d8ff, 1.2));
+      cr.position.set(k * 0.2, -0.5 - c * 0.5, -0.25);
       a.add(cr);
     }
     return a;
   });
-  // 粗短腳
+  // 腳
   const legs = [-1, 1].map((k) => {
-    const l = nm(pivot(root, k * 0.48, 1.4, 0), k < 0 ? 'legL' : 'legR');
-    box(l, 0.62, 1.3, 0.62, STONE2, 0, -0.7, 0, 0.42);
-    box(l, 0.7, 0.24, 0.8, STONE, 0, -1.28, -0.06, 0.42);
-    ball(l, 0.36, 0.14, 0.36, MOSS, 0, -0.08, 0);
+    const l = pivot(root, k * 0.5, 1.4, 0);
+    box(l, 0.6, 1.4, 0.6, STONE2, 0, -0.7, 0, 0.15);
+    box(l, 0.66, 0.2, 0.7, MOSS, 0, -0.1, 0, 0.2);
     return l;
   });
+  g.userData.animate = (t, moving) => {
+    const w = Math.sin(t * 3.5) * moving;
+    legs[0].rotation.x = w * 0.35;
+    legs[1].rotation.x = -w * 0.35;
+    arms[0].rotation.x = -w * 0.4;
+    arms[1].rotation.x = w * 0.4;
+    body.rotation.z = w * 0.04;
+    body.position.y = 2.2 + Math.abs(Math.sin(t * 3.5)) * 0.06 * moving;
+    core.rotation.y = t * 1.5;
+    coreM.emissiveIntensity = 1.3 + Math.sin(t * 2.5) * 0.6;
+    eyeM.emissiveIntensity = 1.8 + Math.sin(t * 3) * 0.5;
+    head.rotation.y = Math.sin(t * 0.6) * 0.2 * (1 - moving);
+  };
+  g.userData.height = 4.6;
+  g.userData.move = 'walk';
   // 衝擊波（跺腳先見）
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 32), new THREE.MeshBasicMaterial({ color: 0xb2ffd6, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   wave.rotation.x = -PI / 2;
@@ -297,35 +310,34 @@ function buildTaigaGolem() {
   wave.visible = false;
   wave.userData.keep = true;
   g.add(wave);
-  g.userData.animate = (t, moving, info) => {
-    const s = sig(info);
-    const k = sp(info);
-    const jk = jumpK(info);
-    const w = Math.sin(t * 3.5) * moving;
-    const lift = k < 0 ? 0 : bump(k, 0.05, 0.5);
-    const slam = k < 0 ? 0 : Math.max(0, 1 - Math.abs(k - 0.5) / 0.08); // 落地嗰下
-    const after = k < 0 ? 0 : Math.max(0, Math.min(1, (k - 0.5) / 0.4));
-    legs[0].rotation.x = w * 0.35 + lift * 1.0 + jk * 0.4;
-    legs[1].rotation.x = -w * 0.35 + jk * 0.4;
-    arms[0].rotation.x = -w * 0.4 - lift * 0.6 + jk * -1.2;
-    arms[1].rotation.x = w * 0.4 - lift * 0.6 + jk * -1.2;
-    arms.forEach((a, i) => (a.rotation.z = (i ? 1 : -1) * (lift * 0.5 + jk * 0.3)));
-    body.rotation.z = w * 0.04 - lift * 0.08 + Math.sin(t * 40) * 0.03 * slam;
-    body.position.y = 2.1 + Math.abs(Math.sin(t * 3.5)) * 0.06 * moving - slam * 0.12;
-    head.rotation.y = Math.sin(t * 0.6) * 0.2 * (1 - moving) * (1 - s);
-    head.rotation.x = slam * 0.15;
-    core.rotation.y = t * 1.5;
-    coreM.emissiveIntensity = 1.3 + Math.sin(t * 2.5) * 0.6 + slam * 3 + s * 0.8;
-    wave.visible = after > 0 && after < 1;
-    wave.scale.setScalar(1 + after * 2.5);
-    wave.material.opacity = 0.7 * (1 - after);
-    blink(eyes, t, 1.9);
-  };
-  g.userData.signature = true;
-  g.userData.fidgets = ['look', 'wiggle', 'look', 'stretch'];
-  g.userData.height = 4.6;
-  g.userData.move = 'walk';
-  return g;
+  return moves(g, {
+    fidgets: ['look', 'wiggle', 'look', 'stretch'],
+    sig: (t, s, k) => {
+      const lift = k < 0 ? 0 : win(k, 0.05, 0.5);
+      const slam = k < 0 ? 0 : Math.max(0, 1 - Math.abs(k - 0.5) / 0.08); // 落地嗰下
+      const after = k < 0 ? 0 : Math.max(0, Math.min(1, (k - 0.5) / 0.4));
+      legs[0].rotation.x += lift * 1.0;
+      arms[0].rotation.x -= lift * 0.6;
+      arms[1].rotation.x -= lift * 0.6;
+      arms.forEach((a, i) => (a.rotation.z = (i ? 1 : -1) * lift * 0.5));
+      body.rotation.z += -lift * 0.08 + Math.sin(t * 40) * 0.03 * slam;
+      body.position.y -= slam * 0.12;
+      head.rotation.y *= 1 - s;
+      head.rotation.x = slam * 0.15;
+      coreM.emissiveIntensity += slam * 3 + s * 0.8;
+      eyeM.emissiveIntensity += slam * 2;
+      wave.visible = after > 0 && after < 1;
+      wave.scale.setScalar(1 + after * 2.5);
+      wave.material.opacity = 0.7 * (1 - after);
+    },
+    jump: (j) => {
+      legs[0].rotation.x += j * 0.4;
+      legs[1].rotation.x += j * 0.4;
+      arms[0].rotation.x -= j * 1.2;
+      arms[1].rotation.x -= j * 1.2;
+      arms.forEach((a, i) => (a.rotation.z += (i ? 1 : -1) * j * 0.3));
+    },
+  });
 }
 
 export const MINI_GAME_MODELS = {

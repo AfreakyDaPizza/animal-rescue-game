@@ -12,6 +12,7 @@ import { quad, headBox, eyes2, blush2, mouth, earPoint, longTail, nm, SIDE, bigC
 import { seeded } from './animals20.js';
 import { liveEyes, blink, sig, sp, bump, jumpK, puffs, happyK, smooth } from './petKit39.js'; // 🐾 Issue #39：識眨眼大眼 + 簽名動作 // 🐾 Issue #39 第 2 階段：公仔款
 import { cyl } from './animals20v3.js';
+import { moves, win } from './petMoves.js'; // 🐾 Issue #39：舊樣寵物加簽名動作
 import { hoofed } from './rodeoModels.js';
 import { XMAS_TRACK_MODELS } from './winterPets2.js'; // 🎅 Santa's Track 4 隻新寵物
 import { XMAS_MICE_MODELS } from './xmasMice.js'; // 🐭 聖誕老鼠（Issue #26）
@@ -885,104 +886,148 @@ function buildFrostLeopardess() {
 }
 
 // ================= 🦁 The Golden Tyrant（Eternal）：大獅王，深紅鬃毛、金皇冠（紅寶石）、金甲、金光 =================
-// Issue #39（2026-12-13）：公仔款（bigCat3 + 大鬃毛），金皇冠 + 金背甲 + 金肩甲 + 金護腿 + 紅寶石 + 金光照舊。
-// 簽名動作：企起身（後腳）大吼，鬃毛脹大，金光圈爆開
+// Issue #39（2026-12-14）：小朋友話「don't need the cute version」→ 用返舊樣（8dc330d 之前），保留簽名動作：
+// 企起身（後腳）大吼（下巴向下張開），鬃毛脹大，金光圈爆開
 function buildGoldenTyrant() {
+  const g = new THREE.Group();
+  const root = pivot(g);
   const FUR = 0xd9a85b;
   const FUR_L = 0xedc888;
+  const FUR_D = 0xb58440;
   const MANE = 0x9b1b1b;
   const MANE_D = 0x6e0f12;
   const MANE_L = 0xc62828;
   const GOLDM = metal(GOLD, { roughness: 0.25, emissive: 0x6b4a00, emissiveIntensity: 0.35 });
   const GOLDD = metal(GOLD_D, { roughness: 0.3 });
   const RUBY = glowMat(0xff1744, 1.5, { roughness: 0.1 });
-  let sparkle = null;
-  let ring = null;
-  let mane = null;
-  let jaw = null;
-  const g = bigCat3({
-    key: 'tyrant', fur: FUR, belly: FUR_L, iris: 0xffb300, size: 2.35, nose: 0x6d3a26, pad: 0xfaf0dc,
-    tail: { n: 6, seg: 0.2, r0: 0.07, r1: 0.06, colors: () => FUR, bend: 0.05, first: 1.25 },
-    more(p) {
-      const H = p.H;
-      // 大紅鬃毛（圍住成個頭 + 頸）
-      mane = nm(pivot(p.head, 0, -0.04, H.z + 0.16), 'mane');
-      ball(mane, 0.56, 0.54, 0.32, MANE, 0, 0, 0.04);
-      for (let k = 0; k < 14; k++) {
-        const a = (k / 14) * PI * 2;
-        ball(mane, 0.15, 0.15, 0.14, [MANE_L, MANE, MANE_D][k % 3], Math.cos(a) * 0.48, Math.sin(a) * 0.46, -0.06);
-      }
-      for (let k = 0; k < 3; k++) ball(mane, 0.14, 0.2, 0.14, k % 2 ? MANE_D : MANE_L, (k - 1) * 0.17, -0.5, -0.14); // 下巴鬃
-      ball(p.neck, 0.44, 0.5, 0.46, MANE, 0, -0.12, 0.1);
-      ball(p.root, 0.46, 0.42, 0.38, MANE_L, 0, 1.04, -0.52); // 心口毛
-      ball(p.tail[5], 0.12, 0.12, 0.17, MANE, 0, 0, 0.24); // 紅毛尾
-      // 王者眉
-      for (const s of [-1, 1]) box(p.head, 0.16, 0.04, 0.04, 0x8d5a2b, s * 0.2, 0.2, H.fz(0.2, 0.2) - 0.03, 0.3).rotation.z = s * 0.28;
-      // 吼嘅時候張開嘅下巴（平時收埋喺口鼻下面）
-      jaw = nm(pivot(p.head, 0, -0.26, H.fz(0, -0.26) + 0.02), 'jaw');
-      box(jaw, 0.22, 0.06, 0.1, 0x7a2a2a, 0, -0.02, -0.02, 0.4);
-      box(jaw, 0.2, 0.05, 0.08, FUR_L, 0, -0.06, -0.02, 0.4);
-      // 金背甲 + 紅寶石
-      const B = p.B;
-      mbox(p.root, 0.76, 0.08, 0.64, GOLDM, 0, B.y + B.h / 2 + 0.02, 0.12, 0.3);
-      box(p.root, 0.12, 0.03, 0.6, MANE, 0, B.y + B.h / 2 + 0.07, 0.12, 0.3);
-      for (const s of [-1, 1]) {
-        mbox(p.root, 0.05, 0.32, 0.62, GOLDM, s * 0.38, B.y + 0.14, 0.12, 0.3);
-        mbox(p.root, 0.06, 0.04, 0.64, GOLDD, s * 0.38, B.y - 0.02, 0.12, 0.3);
-        const d = mbox(p.root, 0.03, 0.12, 0.12, RUBY, s * 0.41, B.y + 0.15, 0.12, 0.2);
-        d.rotation.x = PI / 4;
-        // 金肩甲
-        mbox(p.root, 0.14, 0.28, 0.32, GOLDM, s * 0.37, B.y + 0.12, -0.46, 0.35);
-        gem(p.root, 0.045, RUBY, s * 0.45, B.y + 0.14, -0.46, 1.3);
-      }
-      // 金護腿 + 紅寶石（四隻腳）
-      for (const l of p.legs) {
-        mbox(l.knee, 0.29, 0.16, 0.29, GOLDM, 0, -0.12, 0, 0.3);
-        gem(l.knee, 0.04, RUBY, 0, -0.12, -0.16, 1.3);
-      }
-      // 👑 金皇冠：圈 + 5 個尖 + 紅寶石
-      const crown = nm(pivot(p.head, 0, H.h / 2 + 0.02, H.z - 0.02), 'crown');
-      mbox(crown, 0.5, 0.14, 0.42, GOLDM, 0, 0, 0, 0.25);
-      mbox(crown, 0.52, 0.04, 0.44, GOLDD, 0, -0.07, 0, 0.3);
-      for (const [x, z] of [[-0.2, -0.17], [0, -0.19], [0.2, -0.17], [-0.2, 0.17], [0.2, 0.17]]) {
-        cone(crown, 0.06, x === 0 ? 0.26 : 0.19, GOLDM, x, x === 0 ? 0.19 : 0.15, z, 0, 0);
-        ball(crown, 0.03, 0.03, 0.03, 0, x, x === 0 ? 0.33 : 0.26, z, GOLDM);
-      }
-      gem(crown, 0.06, RUBY, 0, 0.01, -0.23, 1.3);
-      for (const s of [-1, 1]) gem(crown, 0.04, RUBY, s * 0.15, 0.01, -0.22, 1.3);
-      sparkle = sparkleCloud(p.g, 26, { color: 0xffd54f, size: 0.05, r: 0.75, h: 1.5, y0: 0.05, speed: 0.22, swirl: 0.5 });
-      ring = glowRing(p.g, 0.85, 0xffc107, 0.55);
-      ring.userData.keep = true;
-      p.anim = (t, moving, info) => {
-        const s = sig(info);
-        const k = sp(info);
-        const rear = k < 0 ? 0 : bump(k, 0.05, 0.85);
-        const roar = k < 0 ? 0 : bump(k, 0.25, 0.8);
-        // 企起身：以後腳做軸（成個身向後翹）
-        p.root.rotation.x = rear * 0.45;
-        p.root.position.y += rear * 0.32;
-        p.root.position.z = rear * 0.25;
-        p.legs.forEach((l) => {
-          if (l.front) {
-            l.hip.rotation.x += (1.0 + Math.sin(t * 9) * 0.25 * roar - l.hip.rotation.x) * rear;
-            l.knee.rotation.x += (-0.8 - l.knee.rotation.x) * rear;
-          } else l.hip.rotation.x += (-0.45 - l.hip.rotation.x) * rear;
-        });
-        p.neck.rotation.x += roar * 0.3;
-        jaw.rotation.x = roar * 0.55;
-        jaw.position.y = -0.26 - roar * 0.03;
-        mane.scale.setScalar(1 + roar * 0.12 + Math.sin(t * 30) * 0.02 * roar);
-        RUBY.emissiveIntensity = 1.3 + Math.sin(t * 3) * 0.5 + s * 1.5;
-        ring.material.opacity = 0.45 + Math.sin(t * 2) * 0.12 + s * 0.35;
-        ring.scale.setScalar(1 + roar * 0.7);
-        sparkle(t);
-      };
+  const BODY_Y = 1.3;
+  const legs = [[-0.4, -0.65], [0.4, -0.65], [-0.4, 0.7], [0.4, 0.7]].map(([x, z], i) => {
+    const hip = pivot(root, x, BODY_Y - 0.3, z);
+    box(hip, 0.38, 0.6, 0.42, FUR, 0, -0.22, 0, 0.4);
+    mbox(hip, 0.4, 0.34, 0.44, GOLDM, 0, -0.62, 0, 0.3); // 金護腿
+    mbox(hip, 0.42, 0.06, 0.46, GOLDD, 0, -0.46, 0, 0.3);
+    const rg = gem(hip, 0.07, RUBY, 0, -0.62, -0.23, 1.4);
+    rg.userData.ruby = true;
+    box(hip, 0.4, 0.16, 0.46, FUR_L, 0, -0.88, -0.03, 0.4); // 大掌
+    for (const k of [-1, 0, 1]) box(hip, 0.06, 0.06, 0.06, 0xfff3e0, k * 0.11, -0.9, -0.27, 0.3);
+    return hip;
+  });
+  const body = pivot(root, 0, BODY_Y, 0);
+  box(body, 0.95, 0.85, 1.85, FUR, 0, 0, 0, 0.4);
+  box(body, 0.8, 0.25, 1.5, FUR_L, 0, -0.35, 0, 0.45);
+  // 金背甲 + 紅寶石菱形
+  const saddle = pivot(body, 0, 0.44, 0.15);
+  mbox(saddle, 1.02, 0.12, 0.95, GOLDM, 0, 0, 0, 0.3);
+  for (const s of [-1, 1]) {
+    mbox(saddle, 0.08, 0.45, 0.95, GOLDM, s * 0.51, -0.22, 0, 0.3);
+    mbox(saddle, 0.09, 0.06, 0.97, GOLDD, s * 0.51, -0.44, 0, 0.3);
+    const d = mbox(saddle, 0.04, 0.16, 0.16, RUBY, s * 0.56, -0.2, 0, 0.2);
+    d.rotation.x = PI / 4;
+    for (const z of [-0.32, 0.32]) mbox(saddle, 0.03, 0.06, 0.06, GOLDD, s * 0.56, -0.2, z, 0.3);
+  }
+  box(saddle, 0.14, 0.04, 0.8, MANE, 0, 0.07, 0, 0.3); // 中間紅布
+  // 肩甲（金，帶尖）
+  for (const s of [-1, 1]) {
+    const pa = pivot(body, s * 0.5, 0.25, -0.62);
+    mbox(pa, 0.24, 0.42, 0.5, GOLDM, 0, 0, 0, 0.35);
+    mbox(pa, 0.26, 0.06, 0.52, GOLDD, 0, -0.2, 0, 0.3);
+    gem(pa, 0.06, RUBY, s * 0.13, 0.03, 0, 1.3);
+  }
+  // 尾 + 紅毛球
+  const tail = pivot(root, 0, BODY_Y + 0.25, 0.92);
+  tail.rotation.x = 0.9;
+  box(tail, 0.12, 0.12, 0.7, FUR_D, 0, 0, 0.32, 0.4);
+  box(tail, 0.24, 0.24, 0.26, MANE, 0, 0.02, 0.72, 0.45);
+  // 頭 + 大鬃毛
+  const head = pivot(root, 0, BODY_Y + 0.4, -1.05);
+  // 鬃毛：一大嚿圓角方塊 + 一圈向後擺嘅一撮撮（好似吹緊風）+ 頂同下巴長毛
+  const mane = pivot(head, 0, -0.05, 0.12);
+  box(mane, 1.2, 1.2, 0.6, MANE, 0, 0, 0.12, 0.3);
+  box(mane, 1.0, 1.05, 0.7, MANE_D, 0, -0.05, 0.5, 0.3); // 後腦鬃（駁身）
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2;
+    const p = pivot(mane, Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.02);
+    p.rotation.set(-Math.sin(a) * 0.45, Math.cos(a) * 0.45, 0); // 向外再向後
+    box(p, 0.5, 0.5, 0.6, [MANE_L, MANE, MANE_D][i % 3], 0, 0, 0.2, 0.3);
+  }
+  for (let i = 0; i < 4; i++) box(mane, 0.26, 0.42, 0.3, i % 2 ? MANE_D : MANE_L, (i - 1.5) * 0.2, -0.62 - (i % 2) * 0.06, -0.05, 0.3); // 下巴鬃
+  box(head, 0.66, 0.6, 0.55, FUR, 0, 0, -0.2, 0.4);
+  box(head, 0.42, 0.3, 0.3, FUR_L, 0, -0.15, -0.52, 0.42); // 嘴部
+  box(head, 0.2, 0.12, 0.08, 0x5d2a1a, 0, -0.04, -0.68, 0.35); // 鼻
+  box(head, 0.06, 0.08, 0.03, 0x3e1a10, 0, -0.14, -0.68, 0.3);
+  box(head, 0.22, 0.04, 0.03, 0x3e1a10, 0, -0.22, -0.67, 0.3);
+  cuteEyes(head, 0.17, 0.08, -0.48, 0.11, { iris: 0xffb300 });
+  for (const s of [-1, 1]) {
+    box(head, 0.18, 0.05, 0.04, 0x8d5a2b, s * 0.17, 0.2, -0.48, 0.3).rotation.z = s * 0.28; // 王者眉
+    const ear = pivot(head, s * 0.3, 0.3, -0.1);
+    box(ear, 0.16, 0.16, 0.08, FUR, 0, 0, 0, 0.45);
+    box(ear, 0.09, 0.09, 0.03, FUR_D, 0, 0, -0.04, 0.45);
+  }
+  // 吼嘅時候張開嘅下巴（平時收埋喺嘴部下面；向下打開）
+  const jaw = pivot(head, 0, -0.26, -0.38);
+  box(jaw, 0.34, 0.05, 0.26, 0x7a2a2a, 0, 0.0, -0.14, 0.4);
+  box(jaw, 0.36, 0.07, 0.28, FUR_L, 0, -0.05, -0.14, 0.4);
+  // 👑 金皇冠：圈 + 5 個尖 + 紅寶石
+  const crown = pivot(head, 0, 0.4, -0.2);
+  crown.scale.setScalar(1.25);
+  mbox(crown, 0.6, 0.16, 0.5, GOLDM, 0, 0, 0, 0.25);
+  mbox(crown, 0.62, 0.05, 0.52, GOLDD, 0, -0.08, 0, 0.3);
+  for (const [x, z] of [[-0.24, -0.2], [0, -0.22], [0.24, -0.2], [-0.24, 0.2], [0.24, 0.2]]) {
+    cone(crown, 0.07, x === 0 ? 0.3 : 0.22, GOLDM, x, x === 0 ? 0.22 : 0.18, z, 0, 0);
+    ball(crown, 0.035, 0.035, 0.035, 0, x, x === 0 ? 0.39 : 0.31, z, metal(GOLD));
+  }
+  gem(crown, 0.07, RUBY, 0, 0.01, -0.27, 1.3);
+  for (const s of [-1, 1]) gem(crown, 0.045, RUBY, s * 0.18, 0.01, -0.26, 1.3);
+  // ✨ 金光：閃粉 + 腳下金光圈
+  const sparkle = sparkleCloud(g, 30, { color: 0xffd54f, size: 0.1, r: 1.6, h: 3.4, y0: 0.1, speed: 0.22, swirl: 0.5 });
+  const ring = glowRing(g, 2.0, 0xffc107, 0.55);
+  ring.userData.keep = true; // 簽名動作會放大，唔好焊
+  g.userData.animate = (t, moving) => {
+    walkLegs(legs, t, moving, 5.5, 0.38);
+    root.position.y = Math.abs(Math.sin(t * 5.5)) * 0.05 * moving;
+    const roar = (1 - moving) * Math.max(0, Math.sin(t * 0.45) - 0.9) * 10; // 間中抬頭（王者吼）
+    head.rotation.x = Math.sin(t * 0.9) * 0.05 + roar * 0.35; // 正數 = 抬頭（以前反咗，變咗望地）
+    head.rotation.y = Math.sin(t * 0.5) * 0.15 * (1 - moving);
+    mane.scale.setScalar(1 + roar * 0.08);
+    tail.rotation.y = Math.sin(t * 2) * 0.3;
+    RUBY.emissiveIntensity = 1.3 + Math.sin(t * 3) * 0.5;
+    ring.material.opacity = 0.45 + Math.sin(t * 2) * 0.12;
+    sparkle(t);
+  };
+  g.userData.move = 'walk';
+  g.userData.height = 3.0;
+  g.scale.setScalar(1.45);
+  const BACK_Z = 0.7; // 後腳位置：企起身嘅軸
+  return moves(g, {
+    dur: 3.6,
+    fidgets: ['look', 'sit', 'stretch', 'look', 'wiggle'],
+    sig: (t, s, k) => {
+      const rear = k < 0 ? 0 : win(k, 0.05, 0.85);
+      const roar = k < 0 ? 0 : win(k, 0.25, 0.8);
+      const a = rear * 0.45;
+      root.rotation.x = a;
+      root.position.y += BACK_Z * Math.sin(a);
+      root.position.z = BACK_Z * (1 - Math.cos(a));
+      legs[0].rotation.x += rear * (1.0 + Math.sin(t * 9) * 0.25 * roar);
+      legs[1].rotation.x += rear * (1.0 + Math.sin(t * 9 + 1.5) * 0.25 * roar);
+      legs[2].rotation.x -= rear * 0.45;
+      legs[3].rotation.x -= rear * 0.45;
+      head.rotation.x += roar * 0.3;
+      head.rotation.y *= 1 - roar;
+      jaw.rotation.x = -roar * 0.6;
+      mane.scale.setScalar(1 + roar * 0.12 + Math.sin(t * 30) * 0.02 * roar);
+      RUBY.emissiveIntensity += s * 1.5;
+      ring.material.opacity += s * 0.35;
+      ring.scale.setScalar(1 + roar * 0.7);
+    },
+    jump: (j) => {
+      legs[0].rotation.x += j * 0.6;
+      legs[1].rotation.x += j * 0.6;
+      legs[2].rotation.x -= j * 0.6;
+      legs[3].rotation.x -= j * 0.6;
+      tail.rotation.x = 0.9 - j * 0.4;
     },
   });
-  g.userData.signature = true;
-  g.userData.specialDur = 3.6;
-  g.userData.fidgets = ['look', 'sit', 'stretch', 'look', 'wiggle'];
-  return g;
 }
 
 export const WINTER_MODELS = {

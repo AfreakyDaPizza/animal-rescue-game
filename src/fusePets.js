@@ -1,15 +1,16 @@
 // Fuse Machine 先有嘅 5 隻特別寵物（小朋友 2026-10-17 Issue #4；之後話「make all pets look good」再整靚）：
 // Rhinoblade（Common）、Spideron（Rare）、Dunkleosteus（Epic）、Puffaball（Legendary）、Endangered Combination（Mythic）
 // Issue #39：全部改咗 animals30.js 嗰種軟軟公仔款（大眼識眨、面紅），每隻有自己嘅簽名動作（userData.signature）：
-//   Rhinoblade 扒地衝刺、Dunkleosteus 咬三啖、Puffaball 脹到好大轉圈、Endangered Combination 拍翼飛起吹喇叭
+//   Rhinoblade 扒地衝刺、Dunkleosteus 咬三啖、Puffaball 脹到好大轉圈（2026-12-14 用返舊方塊樣）、Endangered Combination 拍翼飛起吹喇叭
 // 面向 -z；userData.animate(time, moving, info?)、userData.height、userData.move
 // 發光位用 glowMat（每隻寵物自己一份，咁先可以一閃一閃，唔會影響其他寵物）
 
 import * as THREE from 'three';
-import { box, pivot, slab, ball, material } from './modelKit.js';
+import { box, pivot, slab, ball, material, cuteEyes, spike } from './modelKit.js';
 import { quad, nm, SIDE, headBox, eyes2, blush2, bodyStripe, legStripes } from './animals30.js'; // 🐾 Issue #39：公仔款
 import { cyl, cone, eye, blush, smile, blinkAt, bake, INK } from './animals20v3.js';
 import { specialK, specialP } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { moves } from './petMoves.js'; // 🐾 Issue #39：舊樣 Puffaball 加簽名動作
 import { WORST_PETS } from './worstPets.js';
 
 const PI = Math.PI;
@@ -257,76 +258,77 @@ function dunkleosteus() {
   return g;
 }
 
-// ================= Puffaball：金色河豚球（Legendary，Issue #39 公仔款）=================
-// 圓碌碌金色身 + 白肚、橙色斑點、發光軟刺、超大藍眼、發光粉紅面珠、嘟嘴、細金皇冠 + 寶石
-// 簽名動作：吹到好脹好脹、刺發晒光、轉兩個圈，閃粉圈散開
+// ================= Puffaball：金色河豚球（好多刺、發光面珠、細皇冠、會脹會縮、浮喺半空）=================
+// Issue #39（2026-12-14）：小朋友話「don't need the cute version」→ 用返舊方塊河豚（23ca79d 之前），保留簽名動作：
+// 吹到好脹好脹、刺伸長發晒光、轉兩個圈，閃粉圈轉快
 function puffaball() {
-  const GOLD = 0xffca28;
-  const CROWN = 0xffd601; // 記號色 → 金屬金
-  const SPIKE = 0xff6d01; // 記號色 → 發光刺
-  const CHEEK = 0xff80ac; // 記號色 → 發光面珠
-  const crownM = material(0xffd600, METAL);
-  const spikeM = glowMat(0xff6d00, 0.7);
-  const cheekM = glowMat(0xff80ab, 0.8);
   const g = new THREE.Group();
-  const root = nm(pivot(g, 0, 1.4, 0), 'body');
-  const body = nm(pivot(root), 'puff');
-  ball(body, 0.82, 0.78, 0.82, GOLD, 0, 0, 0);
-  ball(body, 0.66, 0.42, 0.66, 0xfff8e1, 0, -0.38, -0.06); // 白肚
-  for (const [x, z] of [[-0.32, 0.1], [0.32, 0.1], [0, 0.3], [-0.18, 0.5], [0.2, -0.15]]) ball(body, 0.12, 0.04, 0.12, 0xff8f00, x, 0.75, z); // 背上斑點
-  // 發光軟刺（cached cone）
-  const up = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < 26; i++) {
-    const y = 0.9 - (i / 25) * 1.6;
-    const r = Math.sqrt(Math.max(0, 1 - y * y));
-    const a = i * 2.4;
-    const d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-    if (d.z < -0.55 && Math.abs(d.y) < 0.6) continue; // 個面唔要刺
-    const c = cone(body, 0.06, 0.26, SPIKE, d.x * 0.8, d.y * 0.76, d.z * 0.8, 6);
-    c.quaternion.setFromUnitVectors(up, d);
+  const root = pivot(g, 0, 1.4, 0);
+  const body = pivot(root);
+  const gold = 0xffca28;
+  const spikeM = glowMat(0xff6d00, 0.8);
+  const cheek = glowMat(0xff80ab, 0.9);
+  box(body, 1.6, 1.5, 1.6, gold, 0, 0, 0, 0.5);
+  box(body, 1.3, 0.55, 1.3, 0xfff8e1, 0, -0.52, 0, 0.5); // 白肚
+  for (let i = 0; i < 7; i++) box(body, 0.2, 0.04, 0.2, 0xff8f00, ((i % 3) - 1) * 0.44, 0.76, (Math.floor(i / 3) - 1) * 0.42, 0.4); // 背上斑點
+  // 刺：四圈 + 頂底
+  const spikes = [];
+  for (let r = 0; r < 4; r++) {
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * PI * 2 + r * 0.35;
+      const y = (r - 1.5) * 0.4;
+      const rr = r === 1 || r === 2 ? 0.84 : 0.66;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 4), spikeM);
+      m.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      m.lookAt(new THREE.Vector3(Math.cos(a) * 5, y * 4, Math.sin(a) * 5));
+      m.rotateX(PI / 2);
+      body.add(m);
+      spikes.push(m);
+    }
   }
-  const eyes = [-1, 1].map((s, i) => nm(eye(body, s * 0.3, 0.14, -0.71, 0.2, { iris: 0x00b0ff, turn: 0.38 }), 'eye' + SIDE[i]));
-  for (const s of [-1, 1]) blush(body, s * 0.5, -0.12, -0.6, 0.11, s * -0.7);
-  body.traverse((o) => o.isMesh && o.material.color?.getHex() === 0xff9eaa && (o.material = material(CHEEK)));
-  const lips = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.035, 8, 16), material(0xff8a80));
-  lips.position.set(0, -0.2, -0.79);
-  body.add(lips);
-  // 細金皇冠
-  const crown = nm(pivot(body, 0, 0.8, 0), 'crown');
-  box(crown, 0.5, 0.14, 0.5, CROWN, 0, 0, 0, 0.25);
-  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) cone(crown, 0.06, 0.2, CROWN, x, 0.16, z, 4);
-  glowBox(crown, 0.1, 0.1, 0.05, glowMat(0x18ffff, 1.4), 0, 0.02, -0.26, 0.3);
-  const fins = [-1, 1].map((s, i) => {
-    const p = nm(pivot(body, s * 0.78, -0.08, 0.1), 'fin' + SIDE[i]);
-    ball(p, 0.06, 0.2, 0.24, 0xffb300, s * 0.06, 0, 0.1);
-    return [p, s];
+  // 大眼 + 發光面珠 + 嘟嘴
+  cuteEyes(body, 0.34, 0.18, -0.81, 0.3, { iris: 0x00b0ff });
+  for (const s of [-1, 1]) glowBox(body, 0.22, 0.12, 0.04, cheek, s * 0.5, -0.12, -0.8, 0.45);
+  box(body, 0.3, 0.2, 0.08, 0xff8a80, 0, -0.22, -0.82, 0.45);
+  // 細金皇冠（Legendary！）
+  const crown = pivot(body, 0, 0.82, 0);
+  box(crown, 0.6, 0.16, 0.6, 0xffd600, 0, 0, 0, 0.2, METAL);
+  for (const [x, z] of [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]]) spike(crown, 0.07, 0.24, 0xffd600, x, 0.18, z);
+  glowBox(crown, 0.12, 0.12, 0.05, glowMat(0x18ffff, 1.4), 0, 0.02, -0.31, 0.3);
+  const fins = [-1, 1].map((s) => {
+    const p = pivot(body, s * 0.8, -0.05, 0.1);
+    box(p, 0.06, 0.4, 0.45, 0xffb300, s * 0.04, 0, 0.12, 0.4);
+    return { p, s };
   });
-  const tail = nm(pivot(body, 0, 0, 0.8), 'tail0');
-  slab(tail, [[0, 0.06], [-0.3, 0.32], [-0.36, 0.22], [-0.22, 0], [-0.36, -0.22], [-0.3, -0.32], [0, -0.06]], 0.06, 0xffb300, { plane: 'side', key: 'puffTail' });
-  bake(g);
-  swapMats(g, { [CROWN]: crownM, [SPIKE]: spikeM, [CHEEK]: cheekM });
+  const tail = pivot(body, 0, 0, 0.8);
+  box(tail, 0.06, 0.6, 0.45, 0xffb300, 0, 0, 0.22, 0.4);
   const sparkle = sparkleRing(root, 1.4, 0, 0xffe57f, 10);
-  g.userData.animate = (t, moving = 0, info) => {
-    const p0 = specialP(info);
-    const big = p0 < 0 ? 0 : p0 < 0.8 ? ramp(p0, 0.05, 0.35) : Math.max(0, 1 - (p0 - 0.8) / 0.1);
-    const puff = Math.max(Math.max(0, Math.sin(t * 0.7)) ** 6 * 0.25, big * 0.55); // 間中脹大
-    body.scale.setScalar(1 + puff);
-    body.rotation.y = ramp(p0, 0.3, 0.8) * PI * 4;
-    root.position.y = 1.4 + Math.sin(t * 1.8) * 0.15 + big * 0.3;
+  g.userData.animate = (t, moving) => {
+    const puff = 1 + Math.max(0, Math.sin(t * 0.7)) ** 6 * 0.28; // 間中脹大
+    body.scale.setScalar(puff);
+    spikes.forEach((m) => (m.scale.y = 0.8 + (puff - 1) * 3)); // 脹嗰陣啲刺伸長
+    root.position.y = 1.4 + Math.sin(t * 1.8) * 0.15;
     root.rotation.z = Math.sin(t * 1.2) * 0.08;
-    crown.position.y = 0.8 + big * Math.abs(Math.sin(t * 8)) * 0.12; // 脹到皇冠彈下彈下
-    fins.forEach(([p, s]) => (p.rotation.y = s * Math.sin(t * (9 + big * 10)) * 0.5));
+    fins.forEach(({ p, s }) => (p.rotation.y = s * Math.sin(t * 9) * 0.5));
     tail.rotation.y = Math.sin(t * 6 + moving) * 0.4;
-    const bl = blinkAt(t, 0.3);
-    eyes.forEach((e) => (e.scale.y = big > 0.5 ? 0.35 : bl));
-    spikeM.emissiveIntensity = 0.6 + puff * 3;
-    sparkle(t * (1 + big * 2));
+    spikeM.emissiveIntensity = 0.6 + (puff - 1) * 3;
+    sparkle(t);
   };
   g.userData.height = 2.3;
   g.userData.move = 'swim';
-  g.userData.gait = 'float';
-  g.userData.signature = true;
-  return g;
+  return moves(g, {
+    gait: 'float',
+    sig: (t, k, p0) => {
+      const big = p0 < 0 ? 0 : p0 < 0.8 ? ramp(p0, 0.05, 0.35) : Math.max(0, 1 - (p0 - 0.8) / 0.1);
+      body.scale.multiplyScalar(1 + big * 0.45);
+      spikes.forEach((m) => (m.scale.y += big * 1.2));
+      body.rotation.y = p0 < 0 ? 0 : ramp(p0, 0.3, 0.8) * PI * 4;
+      root.position.y += big * 0.3;
+      crown.position.y = 0.82 + big * Math.abs(Math.sin(t * 8)) * 0.12; // 脹到皇冠彈下彈下
+      fins.forEach(({ p, s }) => (p.rotation.y += s * Math.sin(t * 19) * 0.4 * big));
+      spikeM.emissiveIntensity += big * 2;
+    },
+  });
 }
 
 // ================= Endangered Combination（Mythic，Issue #39 公仔款）=================
