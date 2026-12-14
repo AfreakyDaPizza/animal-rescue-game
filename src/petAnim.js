@@ -28,7 +28,7 @@
 //   - 特效（src/petVfx.js）：落腳塵／雪、起跳落地一圈塵、簽名動作閃光 + 光圈、開心心心星星、游水水圈、飛風絲、Legendary+ 閃閃
 //     model 可以設 userData.petRarity（hub.js／animals.js 設）；冇開特效嗰陣連事件都唔計
 //   每格冇新物件；尾巴耳仔冇統一命名嘅轉軸，所以「跟住擺」做喺外層彈簧（身傾 → 個身慢少少先跟上）
-import { petVfxOn, petFx, STEP, LAND, BIGLAND, JUMP, SIG_START, SIG, HAPPY, SWIM, FLY, SHIMMER } from './petVfx.js';
+import { petVfxOn, petFx, eternalFxOf, STEP, LAND, BIGLAND, JUMP, SIG_START, SIG, HAPPY, SWIM, FLY, SHIMMER, AURA } from './petVfx.js';
 
 const TAU = Math.PI * 2;
 const PERIOD = 6.5; // 每格小動作幾耐（秒）
@@ -174,7 +174,7 @@ export function attachPetAnim(g) {
     gait: null, gaitPrev: null, gaitK: 1, // 身形交叉淡入
     landBig: 0, // 落地有幾勁（喺半空越耐越勁）
     // 特效事件
-    stepS: 0, hopP: 0, fxT: 0, sigSlot: -1, jumpFx: 0, happyFx: 0, lastFxLand: -1,
+    stepS: 0, hopP: 0, fxT: 0, sigSlot: -1, jumpFx: 0, happyFx: 0, lastFxLand: -1, etT: 0,
   };
   const info = { state: 'idle', fidget: null, fk: 0, jumpK: -1, moving: 0, happyK: -1 };
   ud.petAnim = A;
@@ -435,7 +435,15 @@ export function attachPetAnim(g) {
     g.scale.set((A.wsx = A.bsx * sxz), (A.wsy = A.bsy * sy), (A.wsz = A.bsz * sxz));
 
     // ---- 特效事件（src/petVfx.js；冇開就連計都唔計）----
-    if (probe || snap || state === 'held' || !petVfxOn()) return;
+    if (probe || snap || !petVfxOn()) return;
+    // ✨ Eternal 專屬光環（src/data/eternalVfx.js）：每 0.15 秒出一次，抱住都有
+    A.etT += dt;
+    if (A.etT > 0.15) {
+      A.etT = Math.min(A.etT - 0.15, 0.15);
+      A.vfxHeld = state === 'held'; // 抱住：淨係粒子，唔畫光環（第一身就喺鏡頭前面）
+      if (eternalFxOf(g, A)) petFx(g, AURA, A);
+    }
+    if (state === 'held') return;
     if (!air && gait !== 'slither' && gait !== 'hop' && w > 0.35) {
       // 落腳：sin(ph) 過零（b 最低）
       const s = Math.sin(O.ph) >= 0 ? 1 : -1;
@@ -456,7 +464,10 @@ export function attachPetAnim(g) {
     }
     if (happyK >= 0) {
       if (A.happyFx === 0 || happyK - A.happyFx > 0.16) { A.happyFx = happyK + 1e-4; petFx(g, HAPPY, A); }
-    } else A.happyFx = 0;
+    } else {
+      A.happyFx = 0;
+      A.vfxHappyRoar = false;
+    }
     if (fid && fid[0] === 'special' && A.fw > 0.5) {
       const slot = A.force && t - A.force.t0 < 20 ? -2 - A.force.t0 : A.fSlot;
       if (A.sigSlot !== slot) { A.sigSlot = slot; petFx(g, SIG_START, A); }

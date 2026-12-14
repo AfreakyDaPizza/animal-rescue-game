@@ -1244,3 +1244,17 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 畫質：最低（手機預設）= 冇；低 = 一半；中 = 0.8；手機再 ×0.45。⚙️ Settings 新開關「🐾 Pet Effects」（localStorage `animal-rescue-petfx`）。
 - 效能（無頭 Chromium，40 隻寵物，同一部機）：animate 每格 0.297 → 0.322 ms（包埋特效事件）；`updatePetVfx` 最壞（700 粒 + 40 圈全滿）0.027 ms；最低畫質 0 粒子。
 - 測試：`game.petVfx()`（粒子數、畫質）、`game.petVfxGround('dust'|'snow'|null)`、`model.userData.playFidget('special')`、`model.userData.cheer()`。相：`docs/pics/vfx39-walk.png`、`-happy-jump.png`、`-signature.png`、`-landing.png`。
+
+### Issue #39：✨ Eternal 專屬特效（2026-12-14，小朋友：「in the vfxs the eternals gets custom ones, glaciernorath has blue frost aurora around it when it roars and when idle the blue aura swirls around it」）
+- 每隻 **Eternal** 寵物（16 隻）有自己一套特效：**平時**身邊有光環／粒子一路轉（企定、行路、抱住都有）；**簽名動作（吼）**時：爆開 + 地上衝擊波 + 一幅北極光幕包住佢。冇簽名動作嘅 Eternal：開心（`cheer()`）就吼一次（而家 16 隻全部有簽名動作）。
+- ❄️ **Glaciernorath**（跟小朋友講）：平時藍色光環 + 藍色閃粒／雪花龍捲風咁轉上去；吼：藍綠 → 藍 → 紫北極光幕 + 冰霜雪花爆開 + 雪花跌落嚟。
+- 其他：🐋 Royal Skywhale 金色雲絲 + 金閃；🌌 Cosmic Arcadragon 銀河星星圍住轉 + 紫粉旋渦；🦣 Grand Yule Mammoth 雪花 + 聖誕燈泡（紅綠金藍）轉圈；🎃 Voidseer Pumpkin 紫色虛空煙 + 浮眼；🦁 The Golden Tyrant 金色火星升起；🌲 Taiga Golem 浮石轉圈 + 樹葉跌；🦖 Xenoarch Rex 綠色電流；🐲 Yule Leviathan Rex 冰晶轉圈 + 北極光環；🐉 Abyssal Icejaw 深海泡泡 + 螢光；🐙 Luminous Cthulhu 閃電；🦅 Frostfall Phoenix 冰火羽毛；🐉 Luminous God Dragon 聖光金球 + 星星 + 金色旋渦；🦣 The Abomination 藍冰晶 + 冷霧；🐉 Hydra Aurora 五色北極光；👑 Yeti Duke 雪 + 金皇冠閃星。新 Eternal（唔喺表）自動用預設青色旋渦（`ETERNAL_VFX_DEFAULT`）。
+- **數據表** `src/data/eternalVfx.js`（小朋友可以改顏色）：每隻 `aura`（幾層：`style` swirl／orbit／rise／fall／crackle／drift、`shapes`、`colors`、`amount`、`size`、`glow`）、`band`（平時光環：顏色、`alpha`、`twist` 0 = 光幕／>0 = 旋渦）、`roar`（`burst`、`ring`、`aurora`、`during`）。
+- 做法（`src/petVfx.js`）：
+  - 圖集 4×2 → 4×4，加 8 款：雪花、羽毛、葉、石、眼、泡泡、閃電、光球。
+  - 粒子可以「黐」住隻寵物（anchor，最多 48 個）：用極坐標（半徑、角度、角速度）跟佢郁，佢行／飛都唔會甩低；佢唔見咗（收埋、離開場景、畫面外好耐）粒子即刻收。粒子池 700 → 1000。
+  - 北極光幕／光環：一個開口圓筒 `InstancedMesh`（最多 16 個，shader 畫光幕摺、直光絲、旋渦光帶），加光 + 遮少少背景（白雪地日頭都見到顏色）。寵物特效總共最多 **3 個 draw call**（粒子 + 地上圈 + 光幕）。
+  - `petAnim.js`：每 0.15 秒叫 `petFx(g, AURA, A)`（`eternalFxOf` 記低喺 A，名／稀有度變咗先再搵）；抱住都叫，但抱住唔畫光環（第一身就喺鏡頭前面）。
+  - 跟返原本規矩：最低畫質 = 冇；低 = 粒子一半 + 冇平時光環（吼先有光幕）；手機 ×0.45 + 冇平時光環；⚙️「🐾 Pet Effects」閂咗 = 冇；收埋／畫面外／太遠／去咗其他地方 = 冇。
+- 效能（無頭 Chromium swiftshader，16 隻 Eternal 全部放地塊，240 格平均）：`updatePetVfx` 0.001 → **0.041 ms/格**（平時）、**0.051 ms/格**（16 隻一齊吼）；寵物 animate 冇明顯分別（0.40–0.50 ms，雜訊）；粒子平時 ~540–730 粒、一齊吼頂到上限 1000。
+- 測試：`game.petVfx()`（多咗 `bands`、`anchors`）、`model.userData.playFidget('special')`。相：`docs/pics/vfx39e-glaciernorath-idle.png`、`vfx39e-glaciernorath-roar.png`、`vfx39e-eternals-sheet.png`（其餘 15 隻，平時／吼）、`vfx39e-all-eternals.png`（16 隻一齊）。
