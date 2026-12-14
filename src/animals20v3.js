@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, pivot, ball, slab, material, BLACK, WHITE } from './modelKit.js';
 import { sleek, noseIn, tailOut, smooth01, seeded } from './animals20.js';
-import { specialK } from './petAnim.js'; // 🐾 Issue #39：簽名動作
+import { specialK } from './petAnim.js';
+import { biomeMoves } from './biomeMoves.js'; // 🐾 Issue #39：生態區動物簽名動作 // 🐾 Issue #39：簽名動作
 
 const PI = Math.PI;
 const INK = 0x2a1c18; // 口、鼻窿
@@ -91,6 +92,9 @@ function eye(head, x, y, z, r, { iris = 0x3b2a20, turn = 0, lash = null, white =
   return p;
 }
 // 眨眼：每隻動物唔同時間眨
+// 🐾 Issue #39（2026-12-14）：轉軸改名 → biomeMoves.js 用名搵（樣同動畫冇變）
+const nm = (o, n) => ((o.name = n), o);
+const nmLegs = (legs) => legs.forEach((l, i) => (nm(l.hip, 'leg' + ['FL', 'FR', 'BL', 'BR'][i]), nm(l.knee, 'knee' + ['FL', 'FR', 'BL', 'BR'][i])));
 const blinkAt = (t, off) => {
   const c = (t + off) % 4.3;
   return c < 0.14 ? 0.12 + (Math.abs(c - 0.07) / 0.07) * 0.88 : 1;
@@ -341,18 +345,19 @@ function blackRhino() {
   const dark = 0x6e665e;
   const horn = 0xc9b99c;
   const g = new THREE.Group();
-  const root = pivot(g);
+  const root = nm(pivot(g), 'body');
   const legs = [[-0.45, -0.68], [0.45, -0.68], [-0.45, 0.72], [0.45, 0.72]].map(([x, z]) => leg(root, x, 0.98, z, 0.48, skin, { foot: dark, toes: 0xe2d6c6, hoof: true }));
+  nmLegs(legs);
   box(root, 1.55, 1.25, 2.3, skin, 0, 1.38, 0.02, 0.45);
   ball(root, 0.62, 0.32, 0.6, skin, 0, 1.92, -0.55); // 膊頭隆起
   ball(root, 0.62, 0.62, 0.2, dark, 0, 1.45, -1.12); // 頸嘅皮摺
-  const tailRoot = pivot(root, 0, 1.72, 1.16);
+  const tailRoot = nm(pivot(root, 0, 1.72, 1.16), 'tail0');
   tailRoot.rotation.x = -0.4;
   cyl(tailRoot, 0.045, 0.035, 0.5, skin, 0, -0.25, 0);
   ball(tailRoot, 0.06, 0.1, 0.06, 0x3e3a36, 0, -0.53, 0);
   // 頭（微微向下）
-  const neck = pivot(root, 0, 1.55, -1.12);
-  const head = pivot(neck);
+  const neck = nm(pivot(root, 0, 1.55, -1.12), 'neck');
+  const head = nm(pivot(neck), 'head');
   head.rotation.x = 0.2;
   head.scale.setScalar(1.15);
   box(head, 0.86, 0.8, 0.9, skin, 0, 0, -0.32, 0.45);
@@ -369,7 +374,7 @@ function blackRhino() {
     ball(head, 0.06, 0.08, 0.04, INK, s * 0.18, -0.06, -1.14); // 鼻窿
     blush(head, s * 0.36, -0.2, -0.86, 0.08, s * -1.1);
     // 管狀耳仔 + 耳尖毛
-    const ear = pivot(head, s * 0.32, 0.4, -0.1);
+    const ear = nm(pivot(head, s * 0.32, 0.4, -0.1), s < 0 ? 'earL' : 'earR');
     ear.rotation.z = s * -0.25;
     cyl(ear, 0.11, 0.07, 0.3, skin, 0, 0.15, 0);
     ball(ear, 0.07, 0.03, 0.07, 0xd9a3a0, 0, 0.3, -0.02);
@@ -396,15 +401,17 @@ function redPanda() {
   const dark = 0x2e1a14;
   const white = 0xfbf5ea;
   const g = new THREE.Group();
-  const root = pivot(g);
+  const root = nm(pivot(g), 'body');
   const legs = [[-0.2, -0.32], [0.2, -0.32], [-0.2, 0.34], [0.2, 0.34]].map(([x, z]) => leg(root, x, 0.46, z, 0.2, dark, { foot: 0x22130e }));
+  nmLegs(legs);
   box(root, 0.64, 0.54, 1.02, fur, 0, 0.66, 0.02, 0.45);
   box(root, 0.52, 0.2, 0.86, dark, 0, 0.44, 0.02, 0.45); // 黑肚
   // 大毛尾：一節節紅白相間，向後向上
   const tail = tailChain(root, 0, 0.74, 0.5, 6, 0.19, 0.17, 0.14, (i) => (i === 5 ? 0x5a2410 : i % 2 ? 0xebb57e : fur), -0.12);
+  tail.forEach((sp, i) => nm(sp, 'tail' + i));
   // 頭
-  const neck = pivot(root, 0, 0.92, -0.52);
-  const head = pivot(neck);
+  const neck = nm(pivot(root, 0, 0.92, -0.52), 'neck');
+  const head = nm(pivot(neck), 'head');
   const zf = -0.46;
   box(head, 0.8, 0.64, 0.6, fur, 0, 0.08, -0.16, 0.48);
   for (const s of [-1, 1]) {
@@ -412,7 +419,7 @@ function redPanda() {
     ball(head, 0.075, 0.045, 0.03, white, s * 0.17, 0.23, zf + 0.005); // 白眉
     const tear = box(head, 0.07, 0.2, 0.03, 0x8a2f12, s * 0.12, -0.12, zf - 0.005, 0.45); // 淚痕
     tear.rotation.z = s * -0.15;
-    const ear = pivot(head, s * 0.28, 0.38, -0.05);
+    const ear = nm(pivot(head, s * 0.28, 0.38, -0.05), s < 0 ? 'earL' : 'earR');
     ear.rotation.z = s * -0.25;
     box(ear, 0.25, 0.25, 0.08, white, 0, 0.06, 0, 0.5);
     box(ear, 0.16, 0.16, 0.05, 0x5a2410, 0, 0.05, -0.03, 0.5);
@@ -447,7 +454,7 @@ function okapi() {
   const white = 0xf4eee2;
   const black = 0x1e1512;
   const g = new THREE.Group();
-  const root = pivot(g);
+  const root = nm(pivot(g), 'body');
   const legs = [[-0.27, -0.55], [0.27, -0.55], [-0.27, 0.56], [0.27, 0.56]].map(([x, z]) => {
     const back = z > 0;
     const l = leg(root, x, 1.36, z, 0.2, white, { thigh: white, foot: 0x2a1d17, hoof: true, socks: [[0.14, 0.2, black]] });
@@ -457,19 +464,20 @@ function okapi() {
     if (back) for (let i = 0; i < 3; i++) box(l.knee, 0.215, 0.05, 0.215, black, 0, -0.08 - i * 0.12, 0, 0.3);
     return l;
   });
+  nmLegs(legs);
   box(root, 0.86, 0.9, 1.56, fur, 0, 1.66, 0.02, 0.42);
   // 屁股斑馬紋
   for (let i = 0; i < 4; i++) box(root, 0.89, 0.06, 0.42, white, 0, 1.36 + i * 0.13, 0.58, 0.3);
-  const tailRoot = pivot(root, 0, 1.95, 0.8);
+  const tailRoot = nm(pivot(root, 0, 1.95, 0.8), 'tail0');
   tailRoot.rotation.x = -0.3;
   cyl(tailRoot, 0.035, 0.03, 0.55, fur, 0, -0.27, 0);
   ball(tailRoot, 0.06, 0.1, 0.06, black, 0, -0.58, 0);
   // 長頸 + 頭
-  const neckBase = pivot(root, 0, 1.85, -0.62);
+  const neckBase = nm(pivot(root, 0, 1.85, -0.62), 'neckBase');
   neckBase.rotation.x = -0.42;
   box(neckBase, 0.36, 1.05, 0.42, fur, 0, 0.45, 0, 0.42);
-  const neck = pivot(neckBase, 0, 1.0, -0.02);
-  const head = pivot(neck);
+  const neck = nm(pivot(neckBase, 0, 1.0, -0.02), 'neck');
+  const head = nm(pivot(neck), 'head');
   head.rotation.x = 0.42;
   box(head, 0.46, 0.5, 0.62, fur, 0, 0.02, -0.14, 0.45);
   for (const s of [-1, 1]) ball(head, 0.1, 0.17, 0.22, face, s * 0.19, -0.05, -0.24); // 淺色面頰
@@ -480,7 +488,7 @@ function okapi() {
   const eyes = [-1, 1].map((s) => eye(head, s * 0.21, 0.1, -0.32, 0.08, { iris: 0x3a2114, turn: 0.55, lash: black }));
   for (const s of [-1, 1]) {
     blush(head, s * 0.2, -0.12, -0.5, 0.06, s * -0.9);
-    const ear = pivot(head, s * 0.22, 0.2, -0.02);
+    const ear = nm(pivot(head, s * 0.22, 0.2, -0.02), s < 0 ? 'earL' : 'earR');
     ear.rotation.z = s * -0.75;
     ball(ear, 0.08, 0.24, 0.14, fur, 0, 0.18, 0);
     ball(ear, 0.04, 0.17, 0.1, face, 0, 0.18, -0.05);
@@ -490,7 +498,7 @@ function okapi() {
     ball(oss, 0.045, 0.045, 0.045, black, 0, 0.19, 0);
   }
   // 藍色長脷（間中舔一下）
-  const tongue = pivot(head, 0, -0.22, -0.6);
+  const tongue = nm(pivot(head, 0, -0.22, -0.6), 'tongue');
   const tg = box(tongue, 0.1, 0.04, 0.3, 0x4b4f9a, 0, 0, -0.12, 0.5);
   tg.userData.keep = true;
   tongue.scale.z = 0.01;
@@ -596,7 +604,7 @@ function dugong() {
     skin, belly: 0xd6cec4, len, w, h, n: 2.3, belt: -0.25,
     prof: (u) => [noseIn(u, 0.05) * (0.62 + 0.38 * noseIn(u, 0.3)) * tailOut(u, 0.5, 0.12), noseIn(u, 0.05) * (0.6 + 0.4 * noseIn(u, 0.3)) * tailOut(u, 0.44, 0.14), -0.15 * (1 - smooth01(0, 0.25, u))],
     extras({ head, dot, fin, tail }) {
-      const snout = pivot(head, 0, -h * 0.18, 0.02);
+      const snout = nm(pivot(head, 0, -h * 0.18, 0.02), 'snout');
       snout.rotation.x = 0.55;
       ball(snout, 0.36, 0.27, 0.22, 0xbab0a5, 0, -0.06, -0.08);
       ball(snout, 0.3, 0.22, 0.06, 0x968c82, 0, -0.08, -0.26);
@@ -682,19 +690,19 @@ function manta() {
   const top = 0x34404f;
   const belly = 0xf2f4f5;
   const g = new THREE.Group();
-  const root = pivot(g, 0, 0.95, 0);
+  const root = nm(pivot(g, 0, 0.95, 0), 'body');
   ball(root, 0.4, 0.17, 0.64, top, 0, 0, 0.02);
   ball(root, 0.36, 0.09, 0.58, belly, 0, -0.07, 0.02);
   const INNER = [[0, 0.52], [0.45, 0.38], [0.95, 0.12], [0.95, -0.28], [0.45, -0.4], [0, -0.48]];
   const OUTER = [[0, 0.12], [0.42, -0.06], [0.9, -0.42], [0.6, -0.4], [0.25, -0.33], [0, -0.28]];
   const wings = [-1, 1].map((s) => {
-    const p = pivot(root, s * 0.24, 0, 0);
+    const p = nm(pivot(root, s * 0.24, 0, 0), s < 0 ? 'wingL' : 'wingR');
     p.scale.x = s;
     slab(p, INNER, 0.11, top, { plane: 'flat', key: 'mt3-in', bevel: 0.045 });
     slab(p, INNER.map(([x, y]) => [x * 0.96, y * 0.9]), 0.04, belly, { plane: 'flat', key: 'mt3-in-b', bevel: 0.02, y: -0.065 });
     const v = box(p, 0.46, 0.03, 0.22, 0xe3e8ec, 0.3, 0.1, 0.12, 0.45); // 背上白斑（V 字一邊）
     v.rotation.y = -0.4;
-    const tip = pivot(p, 0.93, 0, 0);
+    const tip = nm(pivot(p, 0.93, 0, 0), s < 0 ? 'wingtipL' : 'wingtipR');
     slab(tip, OUTER, 0.09, top, { plane: 'flat', key: 'mt3-out', bevel: 0.035 });
     slab(tip, OUTER.map(([x, y]) => [x * 0.94, y * 0.88]), 0.03, belly, { plane: 'flat', key: 'mt3-out-b', bevel: 0.015, y: -0.055 });
     return { p, tip, s };
@@ -714,7 +722,7 @@ function manta() {
   smile(root, 0.17, 0.02, 0, -0.04, -0.64, 0x14181c);
   box(root, 0.42, 0.04, 0.05, 0x9aa6b0, 0, -0.1, -0.6, 0.3);
   for (let i = 0; i < 5; i++) box(root, 0.38, 0.015, 0.03, 0xc5ccd2, 0, -0.165, -0.32 + i * 0.07, 0.3); // 肚底鰓縫
-  const tail = pivot(root, 0, 0, 0.6);
+  const tail = nm(pivot(root, 0, 0, 0.6), 'tail0');
   cyl(tail, 0.04, 0.015, 1.3, top, 0, 0, 0.65).rotation.x = PI / 2;
   g.userData.animate = (t, moving) => {
     const sp = 2.2 + moving * 1.2;
@@ -743,7 +751,7 @@ function seaTurtle() {
   const skin = 0x7f9a68;
   const scale = 0xdcd6a0;
   const g = new THREE.Group();
-  const root = pivot(g, 0, 0.55, 0);
+  const root = nm(pivot(g, 0, 0.55, 0), 'body');
   const A = 0.72;
   const B = 0.36;
   const C = 0.9;
@@ -769,7 +777,7 @@ function seaTurtle() {
     m.rotation.y = -a;
   }
   // 頭
-  const head = pivot(root, 0, 0.1, -0.86);
+  const head = nm(pivot(root, 0, 0.1, -0.86), 'head');
   head.scale.setScalar(1.3);
   ball(head, 0.15, 0.14, 0.2, skin, 0, -0.02, 0.06); // 頸
   ball(head, 0.24, 0.21, 0.25, skin, 0, 0.04, -0.17);
@@ -782,7 +790,7 @@ function seaTurtle() {
   const FRONT = [[0, 0.1], [0.3, 0.12], [0.62, 0.04], [0.9, -0.1], [0.82, -0.18], [0.5, -0.16], [0.2, -0.14], [0, -0.1]];
   const BACK = [[0, 0.1], [0.2, 0.08], [0.32, -0.04], [0.24, -0.16], [0.08, -0.14], [0, -0.1]];
   const flippers = [[-1, -0.42, FRONT, 'tt3-ff'], [1, -0.42, FRONT, 'tt3-ff'], [-1, 0.6, BACK, 'tt3-bf'], [1, 0.6, BACK, 'tt3-bf']].map(([s, z, pts, key], i) => {
-    const p = pivot(root, s * 0.6, -0.02, z);
+    const p = nm(pivot(root, s * 0.6, -0.02, z), 'flip' + ['FL', 'FR', 'BL', 'BR'][i]);
     p.rotation.y = s * (i < 2 ? -0.35 : 0.6);
     const q = pivot(p);
     q.scale.x = s;
@@ -828,10 +836,10 @@ function birdie(o) {
     size = 1, tailLen = 0.6, tailW = 0.22, chunky = false, flightless = false, more,
   } = o;
   const g = new THREE.Group();
-  const root = pivot(g);
+  const root = nm(pivot(g), 'body');
   const legH = chunky ? 0.26 : 0.34;
   const legs = [-1, 1].map((s) => {
-    const hip = pivot(root, s * 0.13, legH + 0.06, 0.02);
+    const hip = nm(pivot(root, s * 0.13, legH + 0.06, 0.02), s < 0 ? 'legL' : 'legR');
     ball(hip, 0.085, 0.08, 0.085, chest, 0, 0, 0); // 腳毛
     cyl(hip, 0.035, 0.03, legH, legC, 0, -legH / 2, 0, 8);
     for (const [tx, tz, ry] of [[-0.035, -0.06, 0.3], [0.035, -0.06, -0.3], [-0.03, 0.05, -0.3], [0.03, 0.05, 0.3]]) {
@@ -841,12 +849,12 @@ function birdie(o) {
     return hip;
   });
   const bodyY = legH + (chunky ? 0.36 : 0.34);
-  const torso = pivot(root, 0, bodyY, 0);
+  const torso = nm(pivot(root, 0, bodyY, 0), 'torso');
   const bw = chunky ? 0.42 : 0.33;
   ball(torso, bw, chunky ? 0.42 : 0.4, chunky ? 0.42 : 0.36, body, 0, 0, 0.03);
   ball(torso, bw * 0.82, chunky ? 0.34 : 0.32, 0.2, chest, 0, -0.03, -0.17); // 心口
   // 頭
-  const head = pivot(torso, 0, chunky ? 0.44 : 0.46, -0.08);
+  const head = nm(pivot(torso, 0, chunky ? 0.44 : 0.46, -0.08), 'head');
   const hr = chunky ? 0.32 : 0.29;
   ball(head, hr, hr * 0.96, hr * 0.98, headC, 0, 0, 0);
   if (face) ball(head, hr * 0.8, hr * 0.66, hr * 0.5, face, 0, -0.04, -hr * 0.53); // 面（淺色／唔同色）
@@ -860,18 +868,18 @@ function birdie(o) {
   const span = chunky ? 0.62 : 0.78;
   const chord = chunky ? 0.36 : 0.42;
   const wings = [-1, 1].map((s) => {
-    const shoulder = pivot(torso, s * bw * 0.86, 0.14, -0.08);
+    const shoulder = nm(pivot(torso, s * bw * 0.86, 0.14, -0.08), s < 0 ? 'wingL' : 'wingR');
     const mir = pivot(shoulder);
     mir.scale.x = s;
-    const A = pivot(mir);
-    const Bp = pivot(A);
+    const A = nm(pivot(mir), s < 0 ? 'wingL_a' : 'wingR_a');
+    const Bp = nm(pivot(A), s < 0 ? 'wingL_b' : 'wingR_b');
     [wing, wingMid, wingTip].forEach((c, i) => {
       slab(Bp, WING_ZONES[i].map(([x, y]) => [x * span, y * chord]), 0.085 - i * 0.015, c, { plane: 'flat', key: `wg-${key}-${i}`, bevel: 0.03 });
     });
     return { shoulder, A, B: Bp, s };
   });
   // 尾
-  const tail = pivot(torso, 0, -0.24, 0.26);
+  const tail = nm(pivot(torso, 0, -0.24, 0.26), 'tail0');
   const TL = tailLen;
   const TW = tailW;
   slab(tail, [[-TW / 2, 0.04], [TW / 2, 0.04], [TW * 0.42, -TL * 0.66], [-TW * 0.42, -TL * 0.66]], 0.05, tailC, { plane: 'flat', key: `tl-${key}-a`, bevel: 0.02, smooth: false });
@@ -924,7 +932,7 @@ function birdie(o) {
 function crest(head, hr, n, color, tipColor, len, spread, lift = 0.15) {
   for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1) - 0.5;
-    const p = pivot(head, f * hr * 1.1, hr * 0.55 - Math.abs(f) * hr * 0.4, hr * 0.2);
+    const p = nm(pivot(head, f * hr * 1.1, hr * 0.55 - Math.abs(f) * hr * 0.4, hr * 0.2), 'crest');
     p.rotation.set(0.9 + lift - Math.abs(f) * 0.3, 0, -f * spread);
     const L = len * (1 - Math.abs(f) * 0.35);
     slab(p, [[-0.05, 0], [0.05, 0], [0.02, L * 0.8], [0, L], [-0.02, L * 0.8]], 0.05, color, { key: `cr-${color}-${L.toFixed(2)}`, bevel: 0.02 });
@@ -999,7 +1007,9 @@ const BIRDS = {
   }),
 };
 
-export const ANIMALS_20 = {
+// 🐾 Issue #39（2026-12-14）：其餘 17 隻自己嘅簽名動作 → src/biomeMoves.js（熊貓、兩隻大象本身已經有）
+const withMoves = (list) => Object.fromEntries(Object.entries(list).map(([n, f]) => [n, () => biomeMoves(n, f())]));
+export const ANIMALS_20 = withMoves({
   'Giant Panda': panda,
   'African Savanna Elephant': () => elephant3(false),
   'African Forest Elephant': () => elephant3(true),
@@ -1016,7 +1026,7 @@ export const ANIMALS_20 = {
   Dugong: dugong,
 
   ...BIRDS,
-};
+});
 
 // Issue #39：其餘 30 隻（animals30.js）用返同一套公仔工具
 export { addMesh, cached, cyl, cone, taperSlab, smile, blush, eye, blinkAt, bake, leg, walk, tailChain, sleekCuteEyes, sleekBlush, BEAKS, WING_ZONES, crest, INK, BLUSH };

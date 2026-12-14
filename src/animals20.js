@@ -403,6 +403,7 @@ function sleek({ skin, belly, len, w, h, kind = 'whale', prof, n = 2.4, belt = -
   const g = new THREE.Group();
   const swimY = h / 2 + 0.35;
   const root = pivot(g, 0, swimY, 0);
+  root.name = 'body'; // 🐾 Issue #39：有名 → biomeMoves.js 搵到（樣冇變）
   const whale = kind === 'whale';
   const z0 = -len / 2;
   const zAt = (u) => z0 + u * len;
@@ -480,7 +481,9 @@ function sleek({ skin, belly, len, w, h, kind = 'whale', prof, n = 2.4, belt = -
   const segU = [0, 0.25, 0.5, 0.72, 0.88];
   const segs = segU.map((u) => pivot(root, 0, 0, zAt(u)));
   const head = segs[0];
+  head.name = 'head';
   const tail = pivot(root, 0, yEnd, z0 + len);
+  tail.name = 'tail0';
   const seg = (u) => {
     let k = 0;
     segU.forEach((su, i) => u >= su && (k = i));

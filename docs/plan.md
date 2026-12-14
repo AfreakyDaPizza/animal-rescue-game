@@ -1214,3 +1214,14 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - Bounty 4 隻（Hydra Aurora 五個頭輪住吼、Experiment #102 拍翼飛起噴冰霧、Yeti Duke 舉權杖揮手、The Abomination 企起身踏地）：舊 builder 喺新檔 `src/dimension/bunkerHunt/bountyPetsOld.js`，`BOUNTY_MODELS` 指返去；公仔款 `bountyPets.js` 留低冇用。
 - Sunlion 下巴：以前 `jaw.rotation.x = 0.25 + roar*0.55` 令下巴向上撞入個頭 → 改 `0.25 - roar*0.75`（向下開）。Golden Tyrant 舊 idle「抬頭」符號都反咗，順手改正。
 - 大細同舊款一樣；試過 idle/walk/jump/air/held/ride/happy/probe + 簽名動作冇 error，焊（mergeAnimal）、火變異、馬鞍都得。相：`docs/pics/revert39d.png`（左：公仔款；之後：舊樣、簽名動作 45%／75%、跳；最底 Sunlion 下巴閂／開）。
+
+### Issue #39（2026-12-14）：其餘生態區動物簽名動作（小朋友答「are there still more pets?」：「The rest of the biome pets」）
+- 新檔 `src/biomeMoves.js`：`biomeMoves(名, model)`，`animals20v3.js` 嘅 `ANIMALS_20` 同 `animals30.js` 嘅 `ANIMALS_30` 自動包住（`withMoves`）。做法：用名搵轉軸（`body`、`neck`、`head`、`legFL…`、`kneeFL…`、`tail0…`、`earL/R`、`wingL/R` + `wingL_a/_b`（收翼關節）、`flipperL/R`、`torso`、`crest`、`tongue`、`snout`…），每格「擺返原位 → model 自己個 animate → 用 += 加簽名動作」，所以 model 有寫嘅轉軸照郁、冇寫嘅唔會越加越多；郁嘅全部係轉軸 → 焊（merge）照郁。頭 20 隻同 sleek（`animals20.js`）啲轉軸加咗名（樣、動畫冇改）。
+- **47 隻**（熊貓、兩隻大象本身已經有）：🦏 黑犀牛刨地低頭衝前挑角、🦝 小熊貓企高高舉手、🦓 霍加狓伸藍色長脷舔、🐟 魔鬼魚後空翻、🦈 錘頭鯊左右掃錘頭再急轉圈、🐋 藍鯨浮上嚟噴水柱（新加小水柱轉軸 `spout`，平時縮到冇）+ 尾拍水、🐬 小頭鼠海豚跳出水、🐢 海龜大力撥鰭升高轉圈、🦈 鯨鯊企直身濾食、🧜 儒艮低頭食海草；
+  🦜 雀：Spix's Macaw 點頭跳舞、菲律賓鷹開大翼豎毛冠仰頭叫、鴞鸚鵡脹心口「Boom」、紫藍金剛鸚鵡舉腳揸果仁咬、太陽鸚哥拍翼彈彈下擰頭、加州神鷲開翼曬太陽、長冠八哥豎冠鞠躬（飛緊嘅時候全部做 barrel roll）；
+  ❄️ 北極熊企起身張手吼、一角鯨好似鑽咁轉兩圈、白鯨點頭擰頭打側身 + 噴水、環斑海豹反肚拍手、帝企鵝肚皮滑雪、北極狐跳起插頭落雪（捉老鼠）、馴鹿甩鹿角跺腳、雪鴞個頭轉一圈、海象撐起身甩牙叫、海鸚狂拍翼彈；
+  🌴 遠東豹企起身磨爪、蘇門答臘虎伏低扭屁股飛撲落地吼、蘇門答臘猩猩坐直甩兩條長手打圈、婆羅洲猩猩手放嘴邊 long call、大猩猩捶心口、爪哇犀瞓低泥漿左右碌、蘇門答臘犀（有毛）好似狗咁甩水、中南大羚低頭擺長角跳一下、穿山甲捲埋做波向前碌、懶猴慢慢舉高雙手（防衛姿勢）；
+  🏔️ 雪豹跳起條長尾捲圈、眼鏡熊坐低兩手輪流食嘢、埃塞俄比亞狼坐低仰頭嗥、侏儒袋貂捲埋瞓（冬眠）再伸懶腰、川金絲猴企起身跳舉手、羚牛後腳企起身食高處葉、比利牛斯山鼴插頭落水喇叭鼻狂郁再打乞嗤、麝硬腳彈跳（pronk）、南美山貓坐低撥「蝴蝶」、火山兔 binky 扭身踢腳（`gait: 'hop'`）。大隻嘅（犀牛、鯨、北極熊、大猩猩、羚牛…）`fidgets` 冇轉圈／彈跳。
+- 借用呢啲 model 嘅 Catch & Tame 動物（African Elephant、Rhino、Siberian Tiger、Reindeer）都一齊有簽名動作。
+- **冇改樣**：睇過全部生態區動物（`docs/pics/anim39e-biome-all.png`），Biome 1–6 已經係公仔款；王國 8 隻、Halloween 17 隻、Tundra 9 隻本身已經有簽名動作（第 3 輪 A／B 組），冇郁；9 隻用返舊樣嘅（Golden Tyrant、Sunlion…）冇郁。
+- 相：`docs/pics/anim39e-biome-moves-1.png`（Biome 1–3）、`-2.png`（Biome 4–6），每隻簽名動作做到一半。

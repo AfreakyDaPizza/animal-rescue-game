@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { box, pivot, ball, slab, material } from './modelKit.js';
 import { sleek, noseIn, tailOut, smooth01, seeded } from './animals20.js';
+import { biomeMoves } from './biomeMoves.js'; // 🐾 Issue #39：生態區動物簽名動作
 import { cached, addMesh, cyl, cone, taperSlab, smile, blush, eye, blinkAt, bake, leg, walk, tailChain, sleekCuteEyes, sleekBlush, WING_ZONES, INK } from './animals20v3.js';
 
 const PI = Math.PI;
@@ -335,8 +336,8 @@ function bird3(o) {
     const shoulder = nm(pivot(torso, s * bw * 0.86, 0.14, -0.08), 'wing' + SIDE[i]);
     const mir = pivot(shoulder);
     mir.scale.x = s;
-    const A = pivot(mir);
-    const Bp = pivot(A);
+    const A = nm(pivot(mir), 'wing' + SIDE[i] + '_a'); // 🐾 Issue #39：有名 → biomeMoves.js 打開翼
+    const Bp = nm(pivot(A), 'wing' + SIDE[i] + '_b');
     [wing, wingMid, wingTip].forEach((c, k) => slab(Bp, WING_ZONES[k].map(([x, y]) => [x * span, y * chord]), 0.085 - k * 0.015, c, { plane: 'flat', key: `wg3-${key}-${k}`, bevel: 0.03 }));
     return { shoulder, A, B: Bp, s };
   });
@@ -1424,7 +1425,9 @@ function volcanoRabbit() {
   });
 }
 
-export const ANIMALS_30 = {
+// 🐾 Issue #39（2026-12-14）：每隻自己嘅簽名動作 → src/biomeMoves.js
+const withMoves = (list) => Object.fromEntries(Object.entries(list).map(([n, f]) => [n, () => biomeMoves(n, f())]));
+export const ANIMALS_30 = withMoves({
   'Polar Bear': polarBear,
   Narwhal: narwhal,
   'Beluga Whale': beluga,
@@ -1457,7 +1460,7 @@ export const ANIMALS_30 = {
   'Himalayan Musk Deer': muskDeer,
   'Andean Cat': andeanCat,
   'Volcano Rabbit': volcanoRabbit,
-};
+});
 
 // 共用工具（Issue #39 第 2 階段：Catch & Tame／Tundra／Winter／Celestial 動物都用同一套公仔款）
 export { jumpOf, nm, SIDE, frontOf, headBox, eyes2, blush2, mouth, whiskers, earRound, earPoint, bodyDot, rosette, quad, catHead, longTail, bird3, stripeArc, bodyStripe, legStripes, bigCat3, spiralTusk, DEG };
