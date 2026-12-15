@@ -458,13 +458,34 @@ function seasonHtml() {
     ${btns(`<button data-admin="spopen">❄️ Open the Season Pass</button><button data-admin="wpetals">🌸 +100 Snowy Petals</button>${confirmButton('spreset', '🧹 Reset my Season Pass')}`)}`, 'Reset clears tiers, claimed rewards, challenges and shop buys (items you got stay yours).');
 }
 
-// 🎬 公告短片（Issue #25，src/cutscenes.js）：重播 + 全部當未睇過
+// 🎬 Cutscenes 分頁（Issue #39，小朋友 2026-12-15：「give cutscenes in AP」）：遊戲入面所有短片，分組，每段一粒 ▶️ Play
+//   清單由 main.js 登記（src/cutsceneGallery.js → adminExtras.gallery）；播 = 預覽：唔改進度、唔俾獎、播完擺返原位
+//   📣 公告片（src/cutscenes.js）保留 ✔ 睇過 + 「全部當未睇過」
 function cutscenesHtml() {
-  const c = adminExtras.cutscenes;
-  if (!c) return '';
-  return section('🎬 Cutscenes', `${btns(c.list().map((x) => `<button data-admin="cine" data-id="${x.id}" data-search="cutscene movie">${x.emoji} ${x.name}${x.seen ? ' ✔' : ''}</button>`).join(''))}
-    ${btns('<button data-admin="cineReset" class="grey">🔄 Mark all as not seen</button>')}`,
-  'Replay an announcement cutscene. ✔ = this player saw it already. Christmas ones need the Winter Event ON.');
+  const g = adminExtras.gallery;
+  if (!g) return section('🎬 Cutscenes', '<p class="hint">Loading...</p>');
+  const list = g.list();
+  const card = (x) => {
+    const locked = !!x.why;
+    const tag = locked ? `<span class="ap-cine-why">${x.away ? '🚪' : '🔒'} ${esc(x.why)}</span>` : '';
+    const seen = x.seen === true ? '<span class="ap-cine-seen">✔ Seen</span>' : '';
+    return `<button data-admin="gplay" data-id="${x.id}" data-search="cutscene movie cinematic ${esc(x.group)}" class="ap-cine ${locked ? 'locked' : ''}"${locked ? ` title="${esc(x.why)}"` : ''}>
+      <span class="ap-cine-em" aria-hidden="true">${x.emoji}</span>
+      <span class="ap-cine-text"><b>${esc(x.name)}</b>${seen}<small>${esc(x.desc)}</small>${tag}</span>
+      <span class="ap-cine-play">${locked ? '🔒' : '▶️ Play'}</span>
+    </button>`;
+  };
+  const groups = g.groups.map(([id, title]) => {
+    const items = list.filter((x) => x.group === id);
+    if (!items.length) return '';
+    const extra = id === 'news' && adminExtras.cutscenes ? btns('<button data-admin="cineReset" class="grey">🔄 Mark all as not seen</button>') : '';
+    const note = {
+      news: '✔ = this player saw it already. Christmas ones need the Winter Event ON.',
+      away: 'These play in another world, so they cannot be previewed from here.',
+    }[id] || '';
+    return section(title, `<div class="ap-btns ap-cine-list">${items.map(card).join('')}</div>${extra}`, note);
+  }).join('');
+  return `<p class="index-summary">🎬 Press <b>▶️ Play</b> to watch a cutscene. It is only a <b>preview</b>: you keep your progress, get no rewards, and go back to the same spot after. Skip any time with a key, a click or ⏭.</p>${groups}`;
 }
 
 // 🚂 Jolly Train + ❄️ Snowy Bunker（Issue #33，src/bunker/）
@@ -538,8 +559,7 @@ function eventsHtml() {
     ${bunkerHtml()}
     ${krampusDimHtml()}
     ${runeHtml()}
-    ${section('🐉 Halloween bosses and trains', btns('<button data-admin="reaper">🐉 Wake the Pumpkin Reaper Dragon</button><button data-admin="train">🚂 Phantom Express now</button>'), 'The dragon wakes in 5 seconds at the Abandoned Manor door.')}
-    ${cutscenesHtml()}`;
+    ${section('🐉 Halloween bosses and trains', btns('<button data-admin="reaper">🐉 Wake the Pumpkin Reaper Dragon</button><button data-admin="train">🚂 Phantom Express now</button>'), 'The dragon wakes in 5 seconds at the Abandoned Manor door.')}`;
 }
 
 // ---------- 🔓 Progress：提早開、Max、Index、隧道、測試開關 ----------
@@ -602,6 +622,7 @@ const CATS = [
   ['skins', '🎨', 'Skins', 'Ranger, pet, Boss, trails', skinsHtml],
   ['world', '🌍', 'Teleport', 'Go anywhere, day and night', worldHtml],
   ['events', '🎉', 'Events', 'Events, Admin Abuse, winter', eventsHtml],
+  ['cine', '🎬', 'Cutscenes', 'Watch every cutscene again', cutscenesHtml],
   ['progress', '🔓', 'Progress', 'Unlocks, MAX, Index, switches', progressHtml],
   ['safety', '🛡️', 'Safety', 'Autosaves and backups', safetyHtml],
 ];
@@ -815,7 +836,8 @@ $('panel-body').addEventListener('click', (e) => {
       if (['start', 'boss', 'starfall', 'collapse', 'mission', 'cutscene', 'titan'].includes(d.v)) return;
       toast({ skip60: '⏩ Admin Abuse +1 min', skip300: '⏩ Admin Abuse +5 min', stop: '⏹️ Admin Abuse stopped', reset: '🔄 Admin Abuse can play again' }[d.v]);
       break;
-    case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬
+    case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬（舊掣，留低俾其他地方用）
+    case 'gplay': adminExtras.gallery?.play(d.id); return; // 🎬 Issue #39 Cutscenes 分頁
     case 'cineReset': adminExtras.cutscenes?.reset(); toast('🎬 All cutscenes marked as not seen'); break;
     case 'wparade': adminExtras.winter?.parade(); return;
     case 'wtrain': adminExtras.winter?.train(); return;

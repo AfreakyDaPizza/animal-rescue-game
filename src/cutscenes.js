@@ -723,9 +723,10 @@ export function createCutscenes(ctx) {
     parade: '🎁 Grab the presents Santa drops!',
   };
 
-  function start(id, { replay = false } = {}) {
+  // onDone：🎬 控制面板 Cutscenes 分頁（cutsceneGallery.js）播完／跳過之後叫
+  function start(id, { replay = false, onDone = null } = {}) {
     if (running || movie.active || ctx.busy?.()) return false;
-    if (id === 'season') return showSeason(replay);
+    if (id === 'season') return showSeason(replay, onDone);
     const fn = SCENES[id];
     if (!fn) return false;
     // 📱 Issue #30（小朋友：去聖誕樹、路軌就當機）：手機唔播 3D 公告片（要砌多一架火車／一隻恐龍、鏡頭飛過成個 Hub → 記憶體爆），淨係出公告字
@@ -753,7 +754,8 @@ export function createCutscenes(ctx) {
       save();
       ctx.restoreSpot?.(back);
       if (!replay && AFTER[id]) announce(AFTER[id]);
-      ctx.resume?.();
+      if (onDone) onDone();
+      else ctx.resume?.();
     };
     try {
       fn({ ...ctx, play }, finish);
@@ -764,7 +766,7 @@ export function createCutscenes(ctx) {
     }
     return true;
   }
-  function showSeason(replay) {
+  function showSeason(replay, onDone = null) {
     if (!SEASON_ON && !replay) return false;
     running = 'season';
     seasonCard(play, () => {
@@ -772,6 +774,7 @@ export function createCutscenes(ctx) {
       gap = 1;
       seen().season = true;
       save();
+      onDone?.();
     });
     return true;
   }
@@ -791,6 +794,16 @@ export function createCutscenes(ctx) {
     reset: () => {
       state.cutscenesSeen = {};
       save();
+    },
+    // 🎬 Issue #39 控制面板 Cutscenes 分頁：預覽（唔開 Season Pass 面板；播完叫 done）
+    // 🎅 Parade：預覽完即刻收返嗰場假 Parade（唔會有禮物留低俾你執）
+    preview: (id, done) => start(id, { replay: true, onDone: id === 'parade' ? () => { winter?.parade?.stop?.(); done(); } : done }),
+    why: (id) => {
+      if (id === 'season') return '';
+      if (id === 'tundra') return '';
+      if (!winterOn()) return 'Needs the Winter Event ON (Events tab)';
+      if (id === 'hollyTrain' && !winter.art?.hub) return 'The Holly Train station is not here right now';
+      return '';
     },
   };
 

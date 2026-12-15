@@ -533,7 +533,34 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
     const p = prog();
     if (p.won) return false;
     build();
-    // 重設樣
+    resetLook();
+    fight = { phase: 'cutscene', t: 0, end: endMs, slams: 0, turn: 0, cool: 1.5, ballT: 0 };
+    if (p.hand >= HAND_HITS) applyBroken();
+    ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
+    playIntro(() => {
+      if (!fight) return;
+      man.g.position.y = HALF;
+      fight.phase = p.hand >= HAND_HITS ? 'insane' : 'slam';
+      fight.t = 0;
+      ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
+      ctx.say?.('YOO whats THAT !!!', 3);
+      setTimeout(() => ctx.say?.('AVOID the ATTACKS AND when he\'s resting ATTACK IT WITH THE BAT!', 5), 3200);
+    });
+    return true;
+  }
+  // 🎬 Issue #39 控制面板預覽：淨係播開場片（唔開打、唔傳送玩家），播完拆返個場地
+  function previewIntro(done) {
+    if (fight) return false;
+    build();
+    resetLook();
+    playIntro(() => {
+      if (!fight) teardown();
+      done();
+    });
+    return true;
+  }
+  // 重設樣
+  function resetLook() {
     man.g.position.y = -50 * S;
     man.upper.rotation.x = 0;
     man.g.scale.setScalar(S);
@@ -553,19 +580,6 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
       restPos(h, h.pos);
     }
     built.holeGlow.material.opacity = 0;
-    fight = { phase: 'cutscene', t: 0, end: endMs, slams: 0, turn: 0, cool: 1.5, ballT: 0 };
-    if (p.hand >= HAND_HITS) applyBroken();
-    ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
-    playIntro(() => {
-      if (!fight) return;
-      man.g.position.y = HALF;
-      fight.phase = p.hand >= HAND_HITS ? 'insane' : 'slam';
-      fight.t = 0;
-      ctx.teleport(SNOW_ARRIVE.x, SNOW_ARRIVE.z, SNOW_ARRIVE.rotY);
-      ctx.say?.('YOO whats THAT !!!', 3);
-      setTimeout(() => ctx.say?.('AVOID the ATTACKS AND when he\'s resting ATTACK IT WITH THE BAT!', 5), 3200);
-    });
-    return true;
   }
 
   // 🎬 開場短片（Issue #33）：🍕 Afreaky 同 Owner 行入雪林 → 地震、裂紋 → 巨型雪人撞穿雪地 → 一巴掌打飛 Owner 上天
@@ -1044,6 +1058,7 @@ body.mobile #snow-hud { bottom: auto; top: calc(46px + env(safe-area-inset-top, 
   }
 
   const api = {
+    previewIntro, // 🎬 Issue #39 控制面板
     get active() { return !!fight; },
     get phase() { return fight?.phase ?? null; },
     get stunned() { return stun > 0; },

@@ -695,6 +695,13 @@ export function createYetiQuest(ctx) {
     mam.arms[0].rotation.x = -sw;
     mam.arms[1].rotation.x = sw;
   }
+  let replayDone = null; // 🎬 Issue #39：控制面板重播（淨係放咗 Yeti 之後先得）
+  function replayFreeMovie(done) {
+    if (!state.yetiFreed || movieOn) return false;
+    replayDone = done;
+    playFreeMovie();
+    return true;
+  }
   function playFreeMovie() {
     movieOn = true;
     ctx.hideBoss?.(true);
@@ -1013,6 +1020,22 @@ export function createYetiQuest(ctx) {
     });
   }
   function finishFree() {
+    if (replayDone) {
+      // 🎬 Issue #39 控制面板預覽：收返啲公仔、擺返「放咗 Yeti 之後」嘅樣，唔改存檔、唔搬玩家
+      const done = replayDone;
+      replayDone = null;
+      movieOn = false;
+      mamH.visible = false;
+      kid.g.visible = false;
+      kid.g.rotation.set(0, 0, 0);
+      portal.visible = false;
+      for (const d of debris) d.m.visible = false;
+      for (const w of waves) w.m.visible = false;
+      ctx.hideBoss?.(false);
+      placeAfter();
+      done();
+      return;
+    }
     if (state.yetiFreed && !movieOn) return;
     movieOn = false;
     state.yetiFreed = true; // bosses.js 見到 → 雪原 Boss 換做 Yeti
@@ -1031,6 +1054,7 @@ export function createYetiQuest(ctx) {
   }
 
   return {
+    replay: replayFreeMovie,
     interaction(pos) {
       // Icrohe
       if (Math.hypot(pos.x - ICROHE.x, pos.z - ICROHE.z) < 3.8 && pos.y > KY) {

@@ -80,8 +80,9 @@ export function createAaStory(ctx) {
   let teaseGlow = null; // 🧱 尾段片 Hub 西牆罅嘅金光（1 月 3 號預告）
   const S = { tremor: 0, tremorT: 0, shake: 0, geigerT: 0, swingCd: 0, fightIntro: false, lastNear: '', skipShown: false, crumbleT: 0, revealK: 0, sky: 'none' };
   const st = () => state.aa?.story || null;
+  let previewEnd = null; // 🎬 Issue #39 控制面板預覽：有呢個 = 唔改劇情，片完叫佢
   const setStory = (o) => {
-    if (!state.aa) return;
+    if (!state.aa || previewEnd) return;
     state.aa.story = { ...(state.aa.story || {}), ...o };
     save();
   };
@@ -339,6 +340,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
         if (t > 10.5 && once('boom2')) play('boom');
       },
       onDone: () => {
+        if (previewEnd) return previewEnd();
         collapse.setK(1);
         collapse.falling(false);
         S.sky = 'none';
@@ -407,6 +409,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
         shardsFly.forEach((g) => L.root.remove(g));
         R.arms[1].rotation.x = 0;
         kc.visible = false;
+        if (previewEnd) return previewEnd();
         setStory({ step: 'door', keycard: true });
         labState();
         popup('🪪 You got the LAB KEYCARD! Use it on the sealed door at the end of the lab!');
@@ -444,7 +447,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
           movieShake(0.8);
         }
       },
-      onDone: () => startFight(true),
+      onDone: () => (previewEnd ? previewEnd() : startFight(true)),
     });
   }
 
@@ -513,6 +516,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
         me.g.visible = false;
         kr.hide();
         kr.group.scale.setScalar(1.35);
+        if (previewEnd) return previewEnd();
         setStory({ phase: 'reveal', step: 'done' });
         aaLabFlags.fight = false;
         playReveal();
@@ -630,7 +634,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
         }
         collapse.update(dt || 1 / 60, tt);
       },
-      onDone: () => finishStory(),
+      onDone: () => (previewEnd ? previewEnd() : finishStory()),
     });
   }
 
@@ -856,6 +860,7 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
       if (S.shake <= 0.01) shakeCanvas(ctx.canvas, 0);
     } else if (movie.active && ctx.canvas?.style.transform) shakeCanvas(ctx.canvas, 0);
     collapse?.update(dt, time);
+    if (previewEnd && !active) lab.update(paused ? 0 : dt, time); // 🎬 預覽：道門要郁
     if (!active) {
       if (!hud.hidden) renderHud();
       return;
@@ -962,7 +967,66 @@ body.in-movie #aa13, body.in-movie #aa13-boss { display: none; }
     return ctx.goHomeFirst?.() ?? true;
   }
 
+  // 🎬 Issue #39 控制面板 Cutscenes：預覽劇情短片（唔改 state.aa.story、唔搬玩家；完咗收晒）
+  // id：collapse／forge／krampus／talk／reveal
+  const LAB_LOOK = {
+    forge: { wall: true, gunnerFree: true, got: SHARD_SPOTS.map((_, k) => k), side: true, keycard: false, door: false },
+    krampus: { wall: true, gunnerFree: true, got: SHARD_SPOTS.map((_, k) => k), side: true, keycard: true, door: false },
+    talk: { wall: true, gunnerFree: true, got: SHARD_SPOTS.map((_, k) => k), side: true, keycard: true, door: true },
+  };
+  function preview(id, done) {
+    if (S.running || previewEnd || movie.active || api.active) return false;
+    previewEnd = () => {
+      previewEnd = null;
+      collapse?.remove();
+      if (village) village.visible = false;
+      if (teaseGlow) teaseGlow.visible = false;
+      if (cast) {
+        cast.me.g.visible = false;
+        cast.pizza.visible = false;
+      }
+      if (lab.built) lab.show(false);
+      if (kr) {
+        kr.stop();
+        kr.hide();
+        kr.group.scale.setScalar(1.35);
+      }
+      Object.assign(aaLabFlags, { wall: false, side: false, door: false, fight: false });
+      S.sky = 'none';
+      S.running = false;
+      shakeCanvas(ctx.canvas, 0);
+      done();
+    };
+    try {
+      if (LAB_LOOK[id]) {
+        ensureKr();
+        lab.show(true);
+        lab.setState(LAB_LOOK[id]);
+        kr.pose(true);
+        kr.stop();
+      }
+      if (id === 'collapse') {
+        collapse ??= createCollapse(scene);
+        playCollapse();
+      } else if (id === 'forge') playForge();
+      else if (id === 'krampus') playKrampusIntro();
+      else if (id === 'talk') playTalk();
+      else if (id === 'reveal') {
+        collapse ??= createCollapse(scene);
+        playReveal();
+      } else {
+        previewEnd = null;
+        return false;
+      }
+    } catch (e) {
+      console.warn('aa preview failed', id, e);
+      if (!movie.active) previewEnd?.();
+    }
+    return true;
+  }
+
   const api = {
+    preview,
     begin,
     ready,
     tremorWarn() {

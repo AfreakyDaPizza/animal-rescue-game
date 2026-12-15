@@ -81,8 +81,11 @@ import { TRASH } from './biomes.js';
 import { rarityInfo, TRASH_REWARD, BORROW_HEAD_START, LAB_REWARD, MACHINE_QUIZ_CUT, MACHINE_QUIZ_MIN_CUT, MACHINE_QUIZ_COOLDOWN, FUSE_MONEY_BONUS, MAX_TRAINING_LEVEL, MACHINE_LEVELS, PLOT_MAX_UPGRADES } from './data/balance.js';
 import { animateFireAuras, setAuraQuality } from './fireAura.js';
 import { initPetVfx, setPetVfxQuality, setPetVfxGround, updatePetVfx, petVfxStats, debugPetVfxGround } from './petVfx.js'; // 🐾✨ Issue #39：寵物特效（塵、閃光、心心…）
-import { buildLab, updateLabGuide, openParkGate, lab, portalReady, podsDone, legendaryDone, smashPod, hammerModel, batModel, sparkleBurst } from './lab.js';
+import { buildLab, updateLabGuide, openParkGate, closeParkGate, lab, portalReady, podsDone, legendaryDone, smashPod, hammerModel, batModel, sparkleBurst } from './lab.js';
 import { movie, updateMovie, finishMovie, playMovie, once as movieOnce, shake as movieShake } from './movie.js';
+import { createCutsceneGallery } from './cutsceneGallery.js'; // 🎬 Issue #39：控制面板 Cutscenes 分頁（重播所有短片，唔改進度）
+import { rodeoIntro as rodeoIntroState, playRodeoIntro } from './rodeoIntro.js';
+import { playMutationFx, playSaddleFx } from './mutateFx.js';
 import { buildSecretBeach, beach, applyBeachSky, playCollab, playBeachFinale } from './secretBeach.js';
 import { KINGDOM_STAIRS } from './enchanted.js';
 import { createCutscenes } from './cutscenes.js'; // 🎬 公告短片（Issue #25）
@@ -778,7 +781,7 @@ const startScreen = document.getElementById('start');
 // 開場動畫：播完（或者跳過）先出開始畫面
 startScreen.hidden = true;
 document.body.classList.add('intro');
-const intro = createIntro(scene, camera);
+let intro = createIntro(scene, camera); // let：🎬 控制面板 Cutscenes 可以重播（換個新嘅）
 const tutorial = createTutorial(scene, { camera, rescue, hub, seasonOn: SEASON_ON });
 updateBossSigns(state.speed, state.iq);
 intro.onDone = () => {
@@ -2411,13 +2414,14 @@ function afterEscape() {
   play('day');
   resume();
 }
+const endingAnimals = () => ENDING_ANIMALS.map((name) => {
+  const model = buildAnimalModel(findAnimal(name));
+  const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  model.scale.multiplyScalar(Math.min(1.4, 2.2 / Math.max(size.x, size.y, size.z)));
+  return model;
+});
 function beachFinale() {
-  const animals = ENDING_ANIMALS.map((name) => {
-    const model = buildAnimalModel(findAnimal(name));
-    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-    model.scale.multiplyScalar(Math.min(1.4, 2.2 / Math.max(size.x, size.y, size.z)));
-    return model;
-  });
+  const animals = endingAnimals();
   beach.collab = true; // 星空
   playBeachFinale({
     scene, camera, playMovie, once: movieOnce, play, owner: park.owner, standUp: ownerStandUp, ranger: state.rangerSkin, animals, reward: LAB_REWARD,
@@ -3272,6 +3276,115 @@ function giveTame() {
   riding.syncHotbar();
   popup('🤠 Got every Special\'s Stall item!');
 }
+// ================= 🎬 Issue #39：控制面板 Cutscenes 分頁（src/cutsceneGallery.js）=================
+// 小朋友 2026-12-15：「give cutscenes in AP」→ 每段短片一粒 ▶️ Play。預覽 = 唔改進度、唔俾獎、播完擺返原位
+const gallery = createCutsceneGallery({
+  state, save, popup, closePanel, resume,
+  unlock: () => player.controls.unlock(),
+  saveSpot: () => ({ x: camera.position.x, z: camera.position.z, feetY: player.feetY, rotY: camera.rotation.y, rotX: camera.rotation.x }),
+  restoreSpot: (b) => {
+    if (!b) return;
+    placePlayer(b.x, b.feetY, b.z);
+    camera.rotation.set(b.rotX || 0, b.rotY, 0, 'YXZ');
+    player.vy = 0;
+  },
+  busy: () => intro.active || movie.active || loading.active || endingRunning || !!fling || !!dim.active || !!dim.busy || !!bunker.active || !!rodeo?.active || !!ranch?.active
+    || !!winter.train?.active || !!xmasGames?.active || snowBoss.active || aaStory.active || !!cutscenes.running || forgeTour.running || !!rescue.carrying || isQuizOpen() || rodeoIntroState.active,
+});
+{
+  const G = (group, id, emoji, name, desc, play, why = null, extra = {}) => gallery.add({ group, id, emoji, name, desc, play, why, ...extra });
+  const labBeaten = () => (labStatus.gone ? '' : 'Beat the Lab boss first (Mutated Scientist Poacher)');
+  const examplePet = () => ({ name: 'Giant Panda', rarity: 'Legendary', kg: 100, biome: 0 });
+  // 🌟 Story
+  G('story', 'intro', '🎬', 'Opening movie', 'The Owner relaxes, the Bosses steal the animals, and YOU are the ranger!', (done) => {
+    document.getElementById('intro-fade').style.opacity = 0;
+    document.getElementById('intro-final').classList.remove('show');
+    document.body.classList.add('intro');
+    intro = createIntro(scene, camera);
+    intro.onDone = () => {
+      document.body.classList.remove('intro');
+      if (state.labUnlocked) setGateOpen(1); // 開場片會閂返個閘
+      done();
+    };
+  });
+  G('story', 'firstHatch', '🥚', 'Your first pet hatches', 'The Happy Machine glass cracks and your very first pet jumps out.', (done) => {
+    const m = hub.machines[0];
+    if (!m) return false;
+    playFirstHatch({ scene, camera, machine: m, pet: examplePet(), from: { x: camera.position.x, z: camera.position.z }, onDone: done });
+  });
+  G('story', 'labGate', '🔓', 'The Lab gate opens', 'The secret red button opens the big gate to the Laboratory.', (done) => {
+    playUnlockScene({ scene, camera, onDone: () => { setGateOpen(1); done(); } });
+  }, null, { after: () => { if (!state.labUnlocked) closeParkGate(); } });
+  G('story', 'labWin', '🏆', 'Lab boss defeated', 'The Mutated Scientist Poacher falls and the animals walk out free.', (done) => {
+    endingRunning = true;
+    playEnding({ scene, camera, fight, short: true, onPaid: () => {}, onDone: () => { endingRunning = false; hideBoss(fight); done(); } });
+  }, labBeaten);
+  G('story', 'labEscape', '💥', 'Lab explosion escape', 'Alarms! You run out just before the whole Lab explodes.', (done) => {
+    endingRunning = true;
+    playLabEscape({ scene, camera, onDone: () => { endingRunning = false; done(); } });
+  }, labBeaten);
+  G('story', 'beachFinale', '🏖️', 'Secret Beach ending', 'The Owner pays you on the beach and the pets ask you to stay forever.', (done) => {
+    beach.collab = true;
+    playBeachFinale({
+      scene, camera, playMovie, once: movieOnce, play, owner: park.owner, standUp: ownerStandUp, ranger: state.rangerSkin, animals: endingAnimals(), reward: LAB_REWARD,
+      onPaid: () => {},
+      onDone: () => { beach.collab = false; lieOnHammock(); done(); },
+    });
+  }, labBeaten);
+  G('story', 'collab', '🤝', 'THE COLLAB (secret ending)', 'The mystery ranger on the Secret Beach teams up with you.', (done) => {
+    beach.collab = true;
+    playCollab({ scene, camera, skinId: state.rangerSkin, playMovie, once: movieOnce, shake: movieShake, play, onDone: () => { beach.collab = false; done(); } });
+  }, labBeaten);
+  // 📣 Announcements（src/cutscenes.js，✔ = 睇過）
+  const NEWS_DESC = {
+    tundra: 'The Winter Tundra opens behind the Enchanted Kingdom.',
+    xmasTree: 'The giant Christmas Tree lights up for the Winter Event.',
+    hollyTrain: 'The Holly Train pulls into the station.',
+    parade: 'Santa takes off from his sleigh and throws presents.',
+    season: 'The Frostfall Season Pass card.',
+  };
+  for (const c of adminExtras.cutscenes?.list() || []) {
+    G('news', `news-${c.id}`, c.emoji, c.name, NEWS_DESC[c.id] || '', (done) => adminExtras.cutscenes.preview(c.id, done), () => adminExtras.cutscenes.why(c.id), { seen: () => !!state.cutscenesSeen?.[c.id] });
+  }
+  // 🎉 Events and secrets
+  G('events', 'eclipse', '🌑', 'Eclipse begins', 'The Sun and the Moon line up and a DNA laser hits the Hub.', (done) => {
+    playEclipseIntro({ ec: eclipse, camera, playMovie, once: movieOnce, shake: movieShake, play, onDone: done });
+  });
+  G('events', 'rodeo', '🤠', 'Catch & Tame intro', 'Ride a horse across the savanna as animals escape from an old lab.', (done) => {
+    playRodeoIntro({ scene, camera, onDone: done });
+  });
+  G('events', 'cosmic', '🌌', 'Cosmic Arcadragon arrives', 'A meteor crashes down and the Cosmic Arcadragon rises out of it.', (done) => meteorShop.preview(done));
+  G('events', 'yeti', '🦍', 'Yeti vs Ice Mammoth', 'The Yeti you freed fights the Ice Mammoth and throws you home.', (done) => yetiQuest.replay(done), () => (state.yetiFreed ? '' : 'Free the Yeti in the Winter Tundra ice cave first'));
+  G('events', 'fusion', '🧬', 'Fusion: Xenoarch Rex', 'Glaciernorath and Royal Skywhale fuse at the Fusion Altar.', (done) => fusion.preview(done), () => (tundraSecretSpot?.chamber ? '' : 'The Fusion cave is still loading, try again in a second'));
+  // 📢 Admin Abuse
+  G('aa', 'snowman', '☃️', 'Evil Snowman appears', 'Afreaky and the Owner walk in the snow... then BONK!', (done) => snowBoss.previewIntro(done));
+  G('aa', 'krampusBorn', '😈', 'Krampus is born', 'The Scientist builds snow monsters and wakes up KRAMPUS.', (done) => krampusScene.play(done));
+  G('aa', 'forgeTour', '❄️', 'Ice Forge tour', 'Afreaky shows you the Rune Giant, the Anvil and the Golems.', (done) => forgeTour.play(done));
+  G('aa', 'collapse', '💥', 'The map collapses', 'The whole map shakes and falls into rubble.', (done) => aaStory.preview('collapse', done));
+  G('aa', 'keycard', '🪪', 'The Lab keycard', 'The secret ranger forges the keycard from the radioactive shards.', (done) => aaStory.preview('forge', done));
+  G('aa', 'krampusDoor', '🚪', 'Krampus is waiting', 'The sealed door opens and Krampus laughs at you.', (done) => aaStory.preview('krampus', done));
+  G('aa', 'krampusTalk', '🗣️', 'Afreaky talks to Krampus', 'Krampus is defeated and Afreaky has a few words with him.', (done) => aaStory.preview('talk', done));
+  G('aa', 'reveal', '🏘️', 'Snowy Village and the big fix', 'You run to the Snowy Village, the Hub is fixed, and a January 3rd surprise.', (done) => aaStory.preview('reveal', done));
+  // ✨ Pet effects（自己一個畫布，唔郁鏡頭）
+  G('fx', 'mutate', '✨', 'Mutation shard', 'What you see when a shard gives a pet a new mutation.', (done) => {
+    playMutationFx({ pet: { ...examplePet(), mutation: 'meteoric' }, kind: 'meteoric', gearType: 'meteoricShard', before: [], onDone: done });
+  });
+  G('fx', 'time', '⏳', 'TIME mutation', 'The tick-tock clock animation of the TIME mutation.', (done) => {
+    playMutationFx({ pet: { ...examplePet(), mutation: 'time' }, kind: 'time', gearType: 'shard_time', before: [], onDone: done });
+  });
+  G('fx', 'saddle', '🐎', 'Saddle (Ridable)', 'A pet lies down and gets a saddle.', (done) => {
+    playSaddleFx({ pet: examplePet(), onDone: done });
+  });
+  // 🚪 喺其他世界先有（自己一個 scene／要真寵物）：列出嚟，講點樣睇
+  const AWAY = 'Plays inside Krampus’ Dimension (its own world). Go there to watch it.';
+  G('away', 'dimEnter', '🌀', 'Krampus’ Dimension portal', 'Fly into the swirling Hub portal.', null, () => AWAY);
+  G('away', 'gunner', '📡', 'Gunner and Dr Toxin', 'Gunner’s hologram story in the Snowy Village.', null, () => AWAY);
+  G('away', 'wilderness', '🌲', 'The Wilderness', 'Walking into the dark ice forest.', null, () => AWAY);
+  G('away', 'vault', '🗝️', 'Secret Fusion vault', 'The fusion movie in the Dimension’s secret room.', null, () => AWAY);
+  G('away', 'hwShard', '🔮', 'Halloween Shard portal', 'Your plot pet flies into a Halloween portal.', null, () => 'Needs a real pet on your plot and gives it a mutation. Use a Halloween Shard on a plot pet to watch it.');
+  G('away', 'titan', '🏔️', 'Titan Peaks awakening', 'The Mountain Titan breaks out of the rocks.', null, () => 'It is a live event, not a movie. Start it in 🎉 Events → Titan Peaks.');
+}
+
 if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
 if (import.meta.env.DEV) window.game.handHold = handHold; // ✋ 測試拎嘢／戴手套
@@ -3327,3 +3440,4 @@ if (import.meta.env.DEV) window.game.tundra = {
   spawn: (name) => spawnAnimal(rescue, TUNDRA, animalsInBiome(petBiomeOf(TUNDRA)).find((a) => a.name === name) || null),
   get secret() { return tundraSecretSpot; },
 };
+if (import.meta.env.DEV) window.game.gallery = gallery; // 🎬 Issue #39 測試：game.gallery.play('eclipse')

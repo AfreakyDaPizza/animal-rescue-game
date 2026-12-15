@@ -1329,7 +1329,7 @@ export function createWinterEvent(ctx) {
       if (HOLLY_TRAIN_ON && trainStatus().open) train.start();
     },
     // 🎬 公告短片（src/cutscenes.js）：Parade 狀態 + 雪橇（第一次見 Parade 嗰段片跟住佢影）
-    parade: { status: () => paradeStatus(), sleighAt, get sleigh() { return P.sleigh; }, startIn: (sec) => (forcedParade = Date.now() + sec * 1000) },
+    parade: { status: () => paradeStatus(), sleighAt, get sleigh() { return P.sleigh; }, startIn: (sec) => (forcedParade = Date.now() + sec * 1000), stop: () => (forcedParade = 0) }, // stop：🎬 Issue #39 控制面板預覽完即刻收（唔留禮物喺地上）
     debug: {
       parade: () => (forcedParade = Date.now() - 1000),
       parade30: () => (forcedParade = Date.now() - (PARADE_SECONDS - 30) * 1000), // 就嚟完：睇禮物喺地上

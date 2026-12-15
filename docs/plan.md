@@ -1258,3 +1258,10 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 跟返原本規矩：最低畫質 = 冇；低 = 粒子一半 + 冇平時光環（吼先有光幕）；手機 ×0.45 + 冇平時光環；⚙️「🐾 Pet Effects」閂咗 = 冇；收埋／畫面外／太遠／去咗其他地方 = 冇。
 - 效能（無頭 Chromium swiftshader，16 隻 Eternal 全部放地塊，240 格平均）：`updatePetVfx` 0.001 → **0.041 ms/格**（平時）、**0.051 ms/格**（16 隻一齊吼）；寵物 animate 冇明顯分別（0.40–0.50 ms，雜訊）；粒子平時 ~540–730 粒、一齊吼頂到上限 1000。
 - 測試：`game.petVfx()`（多咗 `bands`、`anchors`）、`model.userData.playFidget('special')`。相：`docs/pics/vfx39e-glaciernorath-idle.png`、`vfx39e-glaciernorath-roar.png`、`vfx39e-eternals-sheet.png`（其餘 15 隻，平時／吼）、`vfx39e-all-eternals.png`（16 隻一齊）。
+
+### Issue #39：🎬 控制面板 Cutscenes 分頁（2026-12-15，小朋友：「give cutscenes in AP」，AP = ADMIN PANEL）
+- 🔐 控制面板新分頁 **🎬 Cutscenes**（喺 🎉 Events 後面）：遊戲所有短片分 6 組（🌟 Story、📣 Announcements、🎉 Events and secrets、📢 Admin Abuse、✨ Pet effects、🚪 Only in other worlds），每段一張卡：emoji + 名 + 一句講咩 + ▶️ Play。搜尋（🔍）搵得到（`cutscene`／`movie`）。舊 Events 入面嗰組 🎬 Cutscenes 搬咗入嚟（✔ Seen、🔄 Mark all as not seen 照舊）。
+- 播 = **預覽**（`src/cutsceneGallery.js`）：播之前影低成個 `state`，播完逐格還原（喺原本 object 入面改，唔斷 reference）→ 唔改進度、唔俾獎；擺返原位（位置、高度、鏡頭方向）；先閂面板；照舊撳掣／滑鼠／⏭ 跳過。
+- 清單喺 `main.js`（`gallery.add(...)`）：開場片（`intro` 改咗 `let`，重播 = 新 `createIntro`）、第一隻寵物出世、實驗室開閘（未開過閘：播完 `closeParkGate()` 鎖返）、實驗室 Boss 結局／爆炸逃走／秘密沙灘結局／THE COLLAB（要打贏實驗室 Boss）、5 段公告片（`cutscenes.preview(id, done)`）、Eclipse、Catch & Tame、Cosmic Arcadragon（`meteorShop.preview`）、Yeti 大戰 Mammoth（`yetiQuest.replay`，要放咗 Yeti）、Fusion Xenoarch Rex（`fusion.preview`，假寵物）、Evil Snowman（`snowBoss.previewIntro`）、Krampus 出世、Ice Forge 導賞、AA 劇本 5 段（`aaStory.preview('collapse'|'forge'|'krampus'|'talk'|'reveal', done)`，唔改 `state.aa.story`）、變異 Shard／TIME／馬鞍動畫。
+- 🚪 灰色（唔預覽，寫咗原因）：Krampus' Dimension 入面嘅（傳送門、Gunner／Dr Toxin、Wilderness、秘密 Fusion 房 —— 自己一個 scene）、Halloween Shard 傳送門（要真寵物 + 會俾變異）、Titan Peaks（係活動唔係短片）。
+- 🎅 Santa Parade 預覽：片完即刻 `winter.parade.stop()` 收返嗰場假 Parade（禮物唔會留喺地上）。測試：`game.gallery.play(id)`、`game.gallery.list()`。相：`docs/pics/admin39-cutscenes.png`。

@@ -235,7 +235,7 @@ export function createFusionAltar({ scene, camera, play, popup, announce, hub, c
   }
 
   // ---------- 🎬 Fusion 動畫（喺個大洞入面；撳任何掣跳過）----------
-  function cutscene(pets, rex, reward) {
+  function cutscene(pets, rex, reward, previewDone = null) {
     const ch = chamber();
     const A = FUSION_ALTAR;
     const Y = KINGDOM_Y;
@@ -413,13 +413,26 @@ export function createFusionAltar({ scene, camera, play, popup, announce, hub, c
         placePlayer(back.x, back.feetY, back.z, back.rot.y);
         camera.rotation.set(back.rot.x, back.rot.y, 0, 'YXZ');
         busy = false;
+        if (previewDone) return previewDone(); // 🎬 Issue #39 控制面板預覽：唔出公告
         announce('🧬 XENOARCH REX joined your pets! 🧬');
         setTimeout(() => popup(`🦖 Xenoarch Rex makes $${fmt(itemMoney(rex))}/sec${rex.onPlot ? ' - it is in your 🌿 Safety Zoo!' : ' - find it in your 🎒 backpack!'}${reward ? ` · 📖 New in the Index: +$${fmt(reward)}` : ''}`), 1600);
       },
     });
   }
 
+  // 🎬 Issue #39 控制面板 Cutscenes：預覽 Fusion 動畫（假寵物，唔用你嘅寵物、唔俾 Rex）
+  function preview(done) {
+    if (busy || !chamber()) return false;
+    const fake = (name) => {
+      const info = findAnimal(name);
+      return { name, biome: info?.biome ?? 0, rarity: 'Eternal', kg: info ? randomKg(info) : 100, onPlot: false };
+    };
+    cutscene(FUSION_RECIPE.map(fake), fake(XENOARCH_REX), 0, done);
+    return true;
+  }
+
   return {
+    preview,
     open() {
       step = 0;
       toggle('fusion');

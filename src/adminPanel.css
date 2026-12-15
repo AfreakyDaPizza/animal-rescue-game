@@ -302,3 +302,21 @@
   .gate-ring { width: 70px; height: 70px; }
   #panel[data-kind="admin"] .gate-title { font-size: 17px; letter-spacing: 2px; }
 }
+
+/* ---------- 🎬 Cutscenes 分頁（Issue #39）：每段片一張卡（成張卡係一粒掣）---------- */
+.ap-cine-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; }
+#panel[data-kind="admin"] .ap button.ap-cine {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; text-align: left;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; box-shadow: none; text-shadow: none;
+}
+#panel[data-kind="admin"] .ap button.ap-cine:hover { background: rgba(91, 140, 255, 0.18); border-color: rgba(91, 140, 255, 0.55); filter: none; }
+.ap-cine-em { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); }
+.ap-cine-text { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.ap-cine-text b { font-weight: 600; font-size: 14.5px; color: #fff; }
+.ap-cine-text small { flex-basis: 100%; font-weight: 400; font-size: 12.5px; line-height: 1.3; color: var(--ad-dim); }
+.ap-cine-seen { font-size: 11.5px; font-weight: 600; color: #b9f6ca; padding: 0 7px; border-radius: 999px; background: rgba(105, 240, 174, 0.14); border: 1px solid rgba(105, 240, 174, 0.35); }
+.ap-cine-why { flex-basis: 100%; font-size: 12px; font-weight: 500; color: #ffd28a; line-height: 1.3; }
+.ap-cine-play { flex: none; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; background: var(--ap-blue); border: 1px solid rgba(255, 255, 255, 0.22); }
+#panel[data-kind="admin"] .ap button.ap-cine.locked { cursor: help; }
+#panel[data-kind="admin"] .ap button.ap-cine.locked .ap-cine-em { filter: grayscale(0.7); opacity: 0.75; }
+#panel[data-kind="admin"] .ap button.ap-cine.locked .ap-cine-play { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }

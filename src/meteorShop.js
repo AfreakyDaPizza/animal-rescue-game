@@ -552,7 +552,7 @@ export function createMeteorShop({ scene, camera, openShop, teleport, resume, po
 
   // ---------- 🎬 Cosmic Arcadragon 動畫（以前 Meteoric Chest 都用；寶箱而家喺 chests.js 開）----------
   // 箱好似隕石咁拖住藍火由天斜斜跌落嚟 → 撞地（地上一圈衝擊波 + 石仔）→ 震 + 發光 → 爆開 → 寵物升上嚟
-  function openAnimation(drop, reward, pet) {
+  function openAnimation(drop, reward, pet, previewDone = null) {
     api.busy = true;
     const back = { x: camera.position.x, z: camera.position.z, rot: camera.rotation.clone() };
     const eternal = drop.rarity === 'Eternal' && !drop.gear;
@@ -860,6 +860,7 @@ export function createMeteorShop({ scene, camera, openShop, teleport, resume, po
         api.busy = false;
         teleport(back.x, back.z);
         camera.rotation.copy(back.rot);
+        if (previewDone) return previewDone(); // 🎬 Issue #39 控制面板預覽：唔出公告
         resume();
         if (drop.gear) announce('🌌 Meteoric Chest: you got an ASTRAL REROLL! Use it on a pet in your 🎒 backpack.');
         else {
@@ -869,6 +870,12 @@ export function createMeteorShop({ scene, camera, openShop, teleport, resume, po
       },
     });
   }
+  // 🎬 Issue #39 控制面板 Cutscenes：預覽 Cosmic Arcadragon 動畫（唔俾寵物、唔扣水晶）
+  api.preview = (done) => {
+    if (api.busy) return false;
+    openAnimation({ name: 'Cosmic Arcadragon', rarity: 'Eternal', dragon: true }, 0, null, done);
+    return true;
+  };
   api.open = () => buy('dragon', true); // 測試：game.meteorShop.open() = Cosmic Arcadragon 動畫（寶箱用 game.chests.open('meteorChest', 'Meteor Dragon')）
   return api;
 }

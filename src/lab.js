@@ -1089,3 +1089,9 @@ export function openParkGate() {
   lab.lock.group.visible = false;
   setGateOpen(1);
 }
+// 🎬 Issue #39：控制面板預覽完開門片（未開過閘嘅玩家）→ 閂返、鎖返
+export function closeParkGate() {
+  parkGate.open = false;
+  lab.lock.group.visible = true;
+  setGateOpen(0);
+}
