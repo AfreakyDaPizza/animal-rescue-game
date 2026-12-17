@@ -1,0 +1,454 @@
+// 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
+import { WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, FOREST_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_COST, SKIN_COST_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { PETS, PET_EMOJI } from './data/pets.js';
+import { state, saveInfo } from './state.js';
+import { short, money } from './kit.js';
+import { RANGER_SKINS } from '../../src/skins.js';
+import { checkPassword } from '../../src/adminGate.js';
+import { wingIcon } from './wings.js';
+import { isTouch } from './input.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+let api = null; // main.js 俾：買嘢、賣嘢、傳送…
+let hudEls = null;
+
+export const skinCost = (id) => SKIN_BASE_COST * SKIN_COST_STEP ** Math.max(0, SKIN_IDS.indexOf(id));
+export const SHOP_SKINS = () => [RANGER_SKINS[0], ...SKIN_IDS.map((id) => RANGER_SKINS.find((s) => s.id === id)).filter(Boolean)];
+
+const BUTTONS = [
+  { id: 'profile', icon: '📋', label: 'Profile', key: 'P' },
+  { id: 'pets', icon: '🥚', label: 'Pets', key: 'H' },
+  { id: 'index', icon: '📖', label: 'Index', key: 'I' },
+  { id: 'quests', icon: '📜', label: 'Quests', key: 'J' },
+  { id: 'hide', icon: '👁️', label: 'Hide pets', key: '' },
+  { id: 'slow', icon: '🐢', label: 'Slow me', key: 'C' },
+  { id: 'mute', icon: '🔊', label: 'Sound', key: 'M' },
+  { id: 'ap', icon: '🛠️', label: 'AP', key: 'Q' },
+  { id: 'help', icon: '❔', label: 'Help', key: '' },
+];
+
+export function createHud(a) {
+  api = a;
+  const hud = document.createElement('div');
+  hud.id = 'hud';
+  hud.innerHTML = `
+    <div id="stats" class="glass">
+      <div class="st-money"><span class="st-ic">💰</span><b id="h-money">$0</b><small id="h-mps">+$0/s</small></div>
+      <div class="st-row st-jp"><span class="st-ic">⚡</span><div class="st-col"><div class="st-line"><b id="h-jp">0</b><span class="st-dim">/ <span id="h-jpmax">60</span> Jump Power</span></div><div class="st-bar" title="Bounce on the trampoline to fill it: full bar = +${JUMP_POWER_PER_BAR} ⚡"><i id="h-bar"></i></div></div></div>
+      <div class="st-row"><span class="st-ic">🦘</span><div class="st-col"><div class="st-line"><b id="h-jumps">8</b><span class="st-dim">/ <span id="h-jmax">8</span> Jumps</span><small id="h-refill" class="st-refill"></small></div><div id="h-pips" class="pips"></div></div></div>
+      <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span></div>
+    </div>
+    <div id="buttons">${BUTTONS.map((b) => `<button class="hb glass" data-b="${b.id}" title="${b.label}${b.key ? ` (${b.key})` : ''}"><span class="hb-ic">${b.icon}</span><span class="hb-label">${b.label}</span>${b.key ? `<kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>
+    <div id="altimeter" class="glass"><div class="alt-track"><div id="alt-clouds"></div><div id="alt-me">🙂</div><div id="alt-lion">🦁</div></div><div class="alt-label">☁️ Forest</div></div>
+    <div id="carry" class="glass" hidden></div>
+    <div id="prompt" class="glass" hidden></div>
+    <div id="tip" class="glass" hidden><div class="tip-step"></div><div class="tip-text"></div><button class="tip-skip">Skip tutorial</button></div>
+    <div id="toasts"></div>
+    <div id="banner" hidden></div>
+    <div id="boss-warn" hidden>🦁 TREE LION IS CHASING YOU! <b>Jump down!</b></div>
+    <div id="vignette"></div>
+    <div id="help" class="glass" hidden></div>
+    <div id="panel" hidden><div class="pn-card"><header><h2 id="pn-title"></h2><button class="pn-x" aria-label="Close">✕</button></header><div id="pn-body"></div></div></div>`;
+  document.body.appendChild(hud);
+  hudEls = {
+    money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), bar: $('#h-bar'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
+    wing: $('#h-wing'), weight: $('#h-weight'), alt: $('#h-alt'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
+    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'),
+  };
+  // 高度計上面嘅雲
+  const top = FOREST_CLOUDS[FOREST_CLOUDS.length - 1].y + 20;
+  hudEls.altTop = top;
+  hudEls.altClouds.innerHTML = FOREST_CLOUDS.map((c, i) => `<span style="bottom:${(c.y / top) * 100}%">${i + 1}</span>`).join('');
+  hud.querySelectorAll('.hb').forEach((b) => b.addEventListener('click', () => onButton(b.dataset.b)));
+  $('.pn-x').addEventListener('click', closePanel);
+  $('#panel').addEventListener('pointerdown', (e) => e.target.id === 'panel' && closePanel());
+  $('.tip-skip').addEventListener('click', () => api.skipTutorial());
+  showHelp(!isTouch && !localStorageFlag('help-seen'));
+  return hud;
+}
+
+function localStorageFlag(name) {
+  try {
+    const v = localStorage.getItem(`fly-for-eggs-${name}`);
+    localStorage.setItem(`fly-for-eggs-${name}`, '1');
+    return !!v;
+  } catch {
+    return true;
+  }
+}
+
+function showHelp(on) {
+  const h = $('#help');
+  h.hidden = !on;
+  if (!on) return;
+  h.innerHTML = isTouch
+    ? `<b>🎮 Controls</b><div>🕹️ Left stick: walk</div><div>⬆ JUMP: jump (again in the air!)</div><div>E USE: grab eggs, shops</div><div>👆 Drag the screen: look around</div><button class="btn small">OK!</button>`
+    : `<b>🎮 Controls</b><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</div><div><kbd>Space</kbd> jump (again in the air!)</div><div><kbd>E</kbd> grab eggs, open shops</div><div>🖱️ Click the game, move the mouse to look</div><div>🖱️ Wheel: zoom · <kbd>Esc</kbd>: free the mouse</div><button class="btn small">OK!</button>`;
+  h.querySelector('button').onclick = () => (h.hidden = true);
+}
+
+function onButton(id) {
+  api.click();
+  if (id === 'profile') togglePanel('profile');
+  else if (id === 'pets') togglePanel('pets');
+  else if (id === 'index') togglePanel('index');
+  else if (id === 'quests') togglePanel('quests');
+  else if (id === 'ap') togglePanel('ap');
+  else if (id === 'hide') {
+    state.hidePets = !state.hidePets;
+    toast(state.hidePets ? '👁️ Pets hidden' : '👁️ Pets shown');
+  } else if (id === 'slow') {
+    state.slowMe = !state.slowMe;
+    toast(state.slowMe ? '🐢 Slow walk ON' : '🐢 Slow walk OFF');
+  } else if (id === 'mute') {
+    const m = api.toggleMute();
+    toast(m ? '🔇 Sound off' : '🔊 Sound on');
+  } else if (id === 'help') showHelp($('#help').hidden);
+  refreshButtons();
+}
+export function refreshButtons() {
+  const set = (id, on, icon) => {
+    const b = document.querySelector(`.hb[data-b="${id}"]`);
+    if (!b) return;
+    b.classList.toggle('on', !!on);
+    if (icon) b.querySelector('.hb-ic').textContent = icon;
+  };
+  set('hide', state.hidePets, state.hidePets ? '🙈' : '👁️');
+  set('slow', state.slowMe);
+  set('mute', api.isMuted(), api.isMuted() ? '🔇' : '🔊');
+}
+
+// ---------------- 每格：數值 ----------------
+let shownMoney = 0;
+export function updateHud(P, { mps, dt, boss, lionY }) {
+  const E = hudEls;
+  shownMoney += (state.money - shownMoney) * Math.min(1, dt * 8);
+  if (Math.abs(state.money - shownMoney) < 1) shownMoney = state.money;
+  E.money.textContent = money(shownMoney);
+  E.mps.textContent = `+${money(mps)}/s`;
+  const wing = WINGS[state.wing - 1];
+  E.jp.textContent = short(state.jumpPower);
+  E.jpmax.textContent = short(wing.maxPower);
+  E.bar.style.width = `${state.jumpPower >= wing.maxPower ? 100 : state.bar * 100}%`;
+  E.bar.classList.toggle('max', state.jumpPower >= wing.maxPower);
+  E.jumps.textContent = P.jumpsLeft;
+  E.jmax.textContent = wing.jumps;
+  const pipKey = `${P.jumpsLeft}/${wing.jumps}`;
+  if (E.pips.dataset.k !== pipKey) {
+    E.pips.dataset.k = pipKey;
+    E.pips.innerHTML = Array.from({ length: wing.jumps }, (_, i) => `<i class="${i < P.jumpsLeft ? 'on' : ''}"></i>`).join('');
+  }
+  E.refill.textContent = P.jumpsLeft < wing.jumps && P.pos.y >= 3 ? `+1 in ${Math.ceil(20 - P.refillT)}s` : '';
+  E.wing.textContent = `${wingIcon(state.wing)} ${wing.name}`;
+  E.weight.textContent = `🍔 ${WEIGHTS[state.weight - 1].name}`;
+  E.alt.textContent = `⬆ ${Math.max(0, Math.round(P.pos.y))} m`;
+  const pct = (y) => `${Math.max(0, Math.min(100, (y / E.altTop) * 100))}%`;
+  E.altMe.style.bottom = pct(P.pos.y);
+  E.altLion.style.bottom = pct(lionY);
+  E.altLion.classList.toggle('angry', !!boss);
+  E.bossWarn.hidden = !boss;
+  E.vignette.classList.toggle('on', !!boss);
+  if (P.carry) {
+    E.carry.hidden = false;
+    const r = rarityOf(P.carry.rarity);
+    E.carry.innerHTML = `🥚 Carrying a <b style="color:${r.color}">${r.id}</b> egg → take it to your 🟫 plot!`;
+  } else E.carry.hidden = true;
+}
+
+export function setPrompt(text) {
+  const p = hudEls.prompt;
+  if (!text) {
+    p.hidden = true;
+    return;
+  }
+  p.hidden = false;
+  const key = isTouch ? '<kbd>USE</kbd>' : '<kbd>E</kbd>';
+  if (p.dataset.t !== text) {
+    p.dataset.t = text;
+    p.innerHTML = `${key} ${text}`;
+  }
+}
+
+// ---------------- 彈出字 ----------------
+export function toast(text, color = '') {
+  const box = $('#toasts');
+  const t = document.createElement('div');
+  t.className = 'toast glass';
+  if (color) t.style.borderColor = color;
+  t.innerHTML = text;
+  box.appendChild(t);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => t.classList.add('out'), 2600);
+  setTimeout(() => t.remove(), 3100);
+}
+let bannerT = 0;
+export function banner(text, sub = '', color = '#ffd54f') {
+  const b = $('#banner');
+  b.hidden = false;
+  b.style.setProperty('--c', color);
+  b.innerHTML = `<div class="bn-main">${text}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`;
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
+  clearTimeout(bannerT);
+  bannerT = setTimeout(() => (b.hidden = true), 2800);
+}
+
+// ---------------- 教學提示 ----------------
+export function setTip(step, total, text) {
+  const t = $('#tip');
+  if (!text) {
+    t.hidden = true;
+    return;
+  }
+  t.hidden = false;
+  t.querySelector('.tip-step').textContent = `Tutorial ${step}/${total}`;
+  if (t.dataset.t !== text) {
+    t.dataset.t = text;
+    t.querySelector('.tip-text').innerHTML = text;
+    t.classList.remove('pop');
+    void t.offsetWidth;
+    t.classList.add('pop');
+  }
+}
+
+// ================= 面板 =================
+let openKind = null;
+export const panelOpen = () => openKind;
+export function togglePanel(kind, arg) {
+  if (openKind === kind) closePanel();
+  else openPanel(kind, arg);
+}
+export function closePanel() {
+  openKind = null;
+  $('#panel').hidden = true;
+  api.panelChanged(false);
+}
+export function openPanel(kind, arg) {
+  openKind = kind;
+  $('#panel').hidden = false;
+  $('#panel').dataset.kind = kind;
+  api.panelChanged(true);
+  renderPanel(arg);
+}
+export function renderPanel(arg) {
+  if (!openKind) return;
+  const R = PANELS[openKind];
+  if (!R) return;
+  const { title, html } = R(arg);
+  $('#pn-title').innerHTML = title;
+  const body = $('#pn-body');
+  const scroll = body.scrollTop;
+  body.innerHTML = html;
+  body.scrollTop = scroll;
+  body.querySelectorAll('[data-act]').forEach((el) =>
+    el.addEventListener('click', () => {
+      api.click();
+      api.act(el.dataset.act, el.dataset.arg, el);
+      if (openKind) renderPanel(arg);
+    }),
+  );
+  body.querySelector('form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pw = body.querySelector('input').value;
+    if (checkPassword(pw)) {
+      state.adminUnlocked = true;
+      api.sound('upgrade');
+    } else {
+      body.querySelector('.ap-err').textContent = '❌ Wrong password';
+      api.sound('wrong');
+      return;
+    }
+    renderPanel();
+  });
+}
+// 每秒更新（倒數）
+setInterval(() => {
+  if (openKind === 'pets' || openKind === 'profile' || openKind === 'save') renderPanel();
+}, 1000);
+
+const can = (cost) => state.money >= cost;
+const buyBtn = (act, arg, cost, label = 'Buy') => `<button class="btn ${can(cost) ? 'go' : 'no'}" data-act="${act}" data-arg="${arg}">${label} · ${money(cost)}</button>`;
+const tile = (icon, label, val, sub = '', c = '#80d8ff') => `<div class="tile" style="--c:${c}"><span class="t-ic">${icon}</span><span class="t-val">${val}</span><span class="t-lbl">${label}</span>${sub ? `<span class="t-sub">${sub}</span>` : ''}</div>`;
+const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${String(Math.floor(s % 60)).padStart(2, '0')}s` : `${Math.ceil(s)}s`);
+
+const PANELS = {
+  // 🪽 翼店
+  wings() {
+    const cur = state.wing;
+    const rows = WINGS.map((w, i) => {
+      const lv = i + 1;
+      const owned = lv <= cur;
+      const next = lv === cur + 1;
+      return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:${w.color}">
+        <div class="rc-ic">${wingIcon(lv)}</div>
+        <div class="rc-main"><b>Lv${lv} ${w.name} Wings</b><small>×${w.mult} jump · ${w.jumps} jumps · max ⚡ ${short(w.maxPower)} · trampoline ×${w.train}</small></div>
+        <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Wearing</span>' : '<span class="tag dim">Owned</span>') : next ? buyBtn('buyWing', lv, w.cost) : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
+      </div>`;
+    }).join('');
+    return { title: '🪽 Wing Shop', html: `<p class="pn-note">Better wings = jump higher, more jumps in the air, and more ⚡ Jump Power. Buy them in order!</p>${rows}` };
+  },
+  // 🍔 餐廳
+  restaurant() {
+    const cur = state.weight;
+    const rec = recommendedWeight(BIOMES[0].dropSpeed);
+    const rows = WEIGHTS.map((w, i) => {
+      const lv = i + 1;
+      const owned = lv <= cur;
+      const next = lv === cur + 1;
+      return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:#ffb74d">
+        <div class="rc-ic">${['🥗', '🍞', '🍝', '🍕', '🍔', '🌭', '🍗', '🥩', '🍰', '🍩', '🍟', '🧁', '🍜', '🥘', '🍱', '🍖'][i]}</div>
+        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${lv === rec ? ' · <span class="good">🦁 Tree Lion recommended</span>' : ''}</small></div>
+        <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Eaten</span>') : next ? buyBtn('buyWeight', lv, w.cost, 'Eat') : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
+      </div>`;
+    }).join('');
+    return { title: '🍔 Weight Restaurant', html: `<p class="pn-note">Eat to get heavier: heavy rangers fall faster, so bosses can't catch you! Each boss has a recommended weight on its sign.</p>${rows}` };
+  },
+  // 🟫 地塊升級
+  plot() {
+    const cur = state.plot;
+    const rows = PLOTS.map((p, i) => {
+      const lv = i + 1;
+      const owned = lv <= cur;
+      const next = lv === cur + 1;
+      return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:#a1887f">
+        <div class="rc-ic">🟫</div>
+        <div class="rc-main"><b>Lv${lv} ${p.name} Plot</b><small>${p.slots} slots · hatch time ×${p.hatch}</small></div>
+        <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Done</span>') : next ? buyBtn('buyPlot', lv, p.cost, 'Upgrade') : `<span class="tag dim">🔒 ${money(p.cost)}</span>`}</div>
+      </div>`;
+    }).join('');
+    return { title: '🟫 Your Plot', html: `<p class="pn-note">Upgrade your plot: more slots for eggs and pets, and eggs hatch faster.</p>${rows}` };
+  },
+  // 👕 皮膚
+  skins() {
+    const rows = SHOP_SKINS().map((s) => {
+      const owned = state.ownedSkins.includes(s.id);
+      const on = state.skin === s.id;
+      const cost = s.id === 'ranger' ? 0 : skinCost(s.id);
+      const col = `#${s.shirt.toString(16).padStart(6, '0')}`;
+      return `<div class="row-card ${on ? 'next' : ''}" style="--c:${col}">
+        <div class="rc-ic skin-dot" style="background:linear-gradient(${col} 50%, #${s.pants.toString(16).padStart(6, '0')} 50%)"></div>
+        <div class="rc-main"><b>${s.name}</b><small>${owned ? 'Owned' : 'Ranger skin'}</small></div>
+        <div class="rc-act">${on ? '<span class="tag">✔ Wearing</span>' : owned ? `<button class="btn go" data-act="equipSkin" data-arg="${s.id}">Wear</button>` : buyBtn('buySkin', s.id, cost)}</div>
+      </div>`;
+    }).join('');
+    return { title: '👕 Skin Shop', html: rows };
+  },
+  // 💰 賣寵物
+  sell() {
+    const pets = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet');
+    const rows = pets.map(({ s, i }) => `<div class="row-card" style="--c:${rarityOf(s.rarity).color}">
+        <div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div>
+        <div class="rc-main"><b>${s.name}</b><small><span style="color:${rarityOf(s.rarity).color}">${s.rarity}</span> · ${money(s.money)}/s · slot ${i + 1}</small></div>
+        <div class="rc-act"><button class="btn sell" data-act="sellPet" data-arg="${i}">Sell · ${money(s.money * SELL_SECONDS)}</button></div>
+      </div>`).join('');
+    const commons = pets.filter((x) => x.s.rarity === 'Common');
+    return {
+      title: '💰 Sell Pets',
+      html: `<p class="pn-note">Sell a pet for ${SELL_SECONDS} seconds of its money. Selling frees a slot for a better egg!</p>
+        ${commons.length > 1 ? `<button class="btn sell wide" data-act="sellCommons">Sell all ${commons.length} Common pets</button>` : ''}
+        ${rows || '<p class="empty">No pets yet. Hatch some eggs first! 🥚</p>'}`,
+    };
+  },
+  // 💾 存檔
+  save() {
+    const ago = saveInfo.at ? Math.round((Date.now() - saveInfo.at) / 1000) : null;
+    return {
+      title: '💾 Save Stall',
+      html: `<p class="pn-note">Your game saves by itself every second (on this device and browser).</p>
+        <div class="tiles">${tile('💾', 'Last save', ago === null ? 'not yet' : `${ago}s ago`, saveInfo.failed ? '⚠️ Saving failed!' : 'Autosave is ON', '#ffcc80')}</div>
+        <button class="btn go wide" data-act="saveNow">💾 Save now</button>
+        <button class="btn wide" data-act="reload">🔄 Load my save (reload)</button>`,
+    };
+  },
+  // 📋 Profile
+  profile() {
+    const mins = Math.floor(state.playSeconds / 60);
+    const wing = WINGS[state.wing - 1];
+    return {
+      title: '📋 My Profile',
+      html: `<div class="tiles">
+        ${tile('💰', 'Money', money(state.money), `${money(api.mps())}/s`, '#ffd54f')}
+        ${tile('⚡', 'Jump Power', short(state.jumpPower), `max ${short(wing.maxPower)}`, '#80d8ff')}
+        ${tile(wingIcon(state.wing), 'Wings', `Lv${state.wing}`, wing.name, wing.color)}
+        ${tile('🍔', 'Weight', `Lv${state.weight}`, `${WEIGHTS[state.weight - 1].name} · ${WEIGHTS[state.weight - 1].kg} kg`, '#ffb74d')}
+        ${tile('🟫', 'Plot', `Lv${state.plot}`, `${PLOTS[state.plot - 1].name} · ${PLOTS[state.plot - 1].slots} slots`, '#bcaaa4')}
+        ${tile('⬆', 'Highest jump', `${Math.round(state.highest)} m`, '', '#b3e5fc')}
+        ${tile('🥚', 'Eggs grabbed', state.eggsFound, '', '#fff59d')}
+        ${tile('🐣', 'Eggs hatched', state.hatched, '', '#c5e1a5')}
+        ${tile('🦁', 'Boss escapes', state.bossEscapes, `caught ${state.bossCaught} times`, '#a5d6a7')}
+        ${tile('💵', 'Total earned', money(state.totalEarned), '', '#76ff03')}
+        ${tile('📖', 'Index', `${Object.keys(state.index).length}`, 'pets found', '#ce93d8')}
+        ${tile('⏱️', 'Play time', mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, '', '#90caf9')}
+      </div>`,
+    };
+  },
+  // 🥚 Pets（孵蛋時間）
+  pets() {
+    const n = PLOTS[state.plot - 1].slots;
+    const now = Date.now();
+    const rows = Array.from({ length: n }, (_, i) => {
+      const s = state.slots[i];
+      if (!s) return `<div class="row-card empty-slot"><div class="rc-ic">⬜</div><div class="rc-main"><b>Slot ${i + 1}</b><small>Empty · bring an egg!</small></div></div>`;
+      const r = rarityOf(s.rarity);
+      if (s.kind === 'egg') {
+        const left = Math.max(0, (s.hatchAt - now) / 1000);
+        const k = 1 - left / Math.max(1, (s.hatchAt - s.placedAt) / 1000);
+        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg</b><small>Hatching in ${fmtTime(left)}</small><div class="mini-bar"><i style="width:${k * 100}%"></i></div></div></div>`;
+      }
+      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · size ×${s.size}</small></div><div class="rc-act money">${money(s.money)}/s</div></div>`;
+    }).join('');
+    return { title: '🥚 My Eggs & Pets', html: `<p class="pn-note">${n} slots on your plot · total ${money(api.mps())}/s</p>${rows}` };
+  },
+  // 📖 Index
+  index() {
+    const html = BIOMES.map((b) => {
+      const list = PETS[b.id];
+      if (!b.open || !list) return `<div class="ix-biome locked"><h3>${b.emoji} ${b.name}</h3><p>🔒 Coming soon · max ${b.maxRarity} · ${b.clouds} clouds · boss: ${b.boss}</p></div>`;
+      const cards = RARITIES.filter((r) => list[r.id]).flatMap((r) => list[r.id].map((name) => {
+        const n = state.index[name] || 0;
+        return `<div class="ix-card ${n ? '' : 'unknown'}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}</small></div>`;
+      })).join('');
+      const total = Object.values(list).flat().length;
+      const found = Object.values(list).flat().filter((n) => state.index[n]).length;
+      return `<div class="ix-biome"><h3>${b.emoji} ${b.name} <small>${found}/${total}</small></h3><div class="ix-grid">${cards}</div></div>`;
+    }).join('');
+    return { title: '📖 Pet Index', html: `<p class="pn-note">Hatch every pet to fill your Index! (Index rewards come in a later update.)</p>${html}` };
+  },
+  // 📜 Quests（第 1 階段：睇進度；獎品下次更新）
+  quests() {
+    const qs = [
+      { t: 'Grab 5 eggs', v: state.eggsFound, max: 5 },
+      { t: 'Hatch 3 pets', v: state.hatched, max: 3 },
+      { t: 'Escape the Tree Lion 3 times', v: state.bossEscapes, max: 3 },
+      { t: 'Jump 100 m high', v: Math.floor(state.highest), max: 100 },
+      { t: 'Buy Stone Wings', v: state.wing >= 2 ? 1 : 0, max: 1 },
+    ];
+    const rows = qs.map((q) => `<div class="row-card ${q.v >= q.max ? 'owned' : ''}" style="--c:#ffd54f"><div class="rc-ic">${q.v >= q.max ? '✅' : '📜'}</div><div class="rc-main"><b>${q.t}</b><small>${Math.min(q.v, q.max)} / ${q.max}</small><div class="mini-bar"><i style="width:${Math.min(1, q.v / q.max) * 100}%"></i></div></div></div>`).join('');
+    return { title: '📜 Quests', html: `<p class="pn-note">Quest rewards are coming in the next update!</p>${rows}` };
+  },
+  // 🛠️ AP（同 Animal Rescue 一樣嘅密碼；唔同嘅能力）
+  ap() {
+    if (!state.adminUnlocked) {
+      return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
+    }
+    const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
+    const jp = [0, 60, 150, 300, 550, 1000, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
+    const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
+    const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');
+    const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...FOREST_CLOUDS.map((c, i) => `<button class="btn" data-act="apTp" data-arg="${i}">☁️ ${i + 1}</button>`), `<button class="btn" data-act="apTp" data-arg="gate">🏜️ Gate</button>`].join('');
+    const eggs = RARITIES.map((r) => `<button class="btn" style="border-color:${r.color}" data-act="apEgg" data-arg="${r.id}">🥚 ${r.id}</button>`).join('');
+    return {
+      title: '🛠️ Admin Panel',
+      html: `<div class="ap-sec"><h4>💰 Give money</h4><div class="ap-row">${mBtns}</div></div>
+        <div class="ap-sec"><h4>⚡ Set Jump Power</h4><div class="ap-row">${jp}</div></div>
+        <div class="ap-sec"><h4>🪽 Wing level</h4><div class="ap-row">${wings}</div></div>
+        <div class="ap-sec"><h4>🍔 Weight level</h4><div class="ap-row">${weights}</div></div>
+        <div class="ap-sec"><h4>🟫 Plot level</h4><div class="ap-row">${plots}</div></div>
+        <div class="ap-sec"><h4>☁️ Teleport</h4><div class="ap-row">${tps}</div></div>
+        <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>
+        <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
+    };
+  },
+};

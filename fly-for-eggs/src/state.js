@@ -1,0 +1,95 @@
+// 💾 Fly for Eggs 存檔（localStorage，自己嘅 key：fly-for-eggs-*，唔會同 Animal Rescue 撞）
+// 每秒自動存（有改先寫）+ 熄視窗即刻存
+
+import { START_MONEY } from './data/balance.js';
+
+export const SAVE_KEY = 'fly-for-eggs-save-v1';
+
+const DEFAULTS = {
+  money: START_MONEY,
+  totalEarned: 0,
+  jumpPower: 0, // ⚡ Jump Power（彈床儲）
+  bar: 0, // 0–1：彈床條 bar
+  wing: 1, // 🪽 1–10
+  weight: 1, // 🍔 1–16
+  plot: 1, // 🟫 1–10
+  slots: [], // 地塊：{ kind: 'egg'|'pet', rarity, biome, name, size, money, placedAt, hatchAt }（null = 空位）
+  index: {}, // 📖 孵過嘅寵物：{ 名: 幾多次 }
+  eggsFound: 0,
+  hatched: 0,
+  bossEscapes: 0,
+  bossCaught: 0,
+  highest: 0, // 跳過最高幾米
+  skin: 'ranger',
+  ownedSkins: ['ranger'],
+  hidePets: false,
+  slowMe: false,
+  introSeen: false,
+  tutorialStep: 0,
+  tutorialDone: false,
+  playSeconds: 0,
+  adminUnlocked: false,
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return structuredClone(DEFAULTS);
+    return { ...structuredClone(DEFAULTS), ...JSON.parse(raw) };
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+}
+
+export const state = load();
+
+let last = '';
+export const saveInfo = { failed: false, at: 0 };
+export function save() {
+  const json = JSON.stringify(state);
+  if (json === last) return false;
+  try {
+    localStorage.setItem(SAVE_KEY, json);
+    last = json;
+    saveInfo.failed = false;
+    saveInfo.at = Date.now();
+    return true;
+  } catch {
+    saveInfo.failed = true;
+    return false;
+  }
+}
+
+// 🧹 重新開始（控制面板用）
+export function wipe() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // 唔得就算
+  }
+  last = '';
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, structuredClone(DEFAULTS));
+}
+
+setInterval(save, 1000);
+window.addEventListener('beforeunload', save);
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
+
+// 細工具：localStorage 嘅設定（唔入存檔）
+export function pref(name, fallback) {
+  try {
+    const v = localStorage.getItem(`fly-for-eggs-${name}`);
+    return v === null ? fallback : JSON.parse(v);
+  } catch {
+    return fallback;
+  }
+}
+export function setPref(name, value) {
+  try {
+    localStorage.setItem(`fly-for-eggs-${name}`, JSON.stringify(value));
+  } catch {
+    // 記唔到就算
+  }
+}

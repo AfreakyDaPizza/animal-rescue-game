@@ -1,0 +1,199 @@
+// 🏃 玩家：行、跳、半空再跳（有次數）、重量令你跌得快、彈床、第三身鏡頭
+// 公仔 = Animal Rescue 護林員（src/thirdPerson.js），背脊加 🪽 翼（wings.js）
+import * as THREE from 'three';
+import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedOf, WEIGHTS } from './data/balance.js';
+import { state, pref, setPref } from './state.js';
+import { groundAt, pushOut } from './world.js';
+import { input, readMove } from './input.js';
+import { createThirdPerson, updateThirdPerson, applyRangerSkin } from '../../src/thirdPerson.js';
+import { RANGER_SKINS } from '../../src/skins.js';
+import { buildWings, animateWings } from './wings.js';
+import { SPAWN } from './hub.js';
+
+export const wingOf = () => WINGS[state.wing - 1];
+export const maxJumps = () => wingOf().jumps;
+export const maxPower = () => wingOf().maxPower;
+export const jumpHeight = () => (JUMP_BASE_HEIGHT + Math.min(state.jumpPower, maxPower()) * JUMP_POWER_HEIGHT) * wingOf().mult;
+
+const ZOOMS = [3, 5, 7, 9, 12, 16, 20];
+
+export function createPlayer(scene, aspect) {
+  const eye = new THREE.PerspectiveCamera(70, aspect, 0.1, 3000);
+  eye.rotation.order = 'YXZ';
+  const tp = createThirdPerson(scene, eye);
+  tp.zoom = tp.smoothZoom = ZOOMS[pref('zoom', 3)] ?? 9;
+  const P = {
+    eye, tp,
+    pos: new THREE.Vector3(SPAWN.x, 0, SPAWN.z),
+    vel: new THREE.Vector3(),
+    yaw: SPAWN.yaw,
+    pitch: -0.18,
+    grounded: true,
+    ground: null,
+    jumpsLeft: maxJumps(),
+    refillT: 0,
+    flap: 0,
+    wings: null,
+    wingLevel: 0,
+    zoomI: pref('zoom', 3),
+    carry: null, // 拎住嘅蛋 { rarity, biome, model }
+    stun: 0,
+    events: [], // 呢格發生咗乜（'jump'、'airJump'、'land'、'bounce'、'bar'）
+    fallT: 0,
+  };
+  setSkin(P, state.skin);
+  refreshWings(P);
+  return P;
+}
+
+export function setSkin(P, id) {
+  const skin = RANGER_SKINS.find((s) => s.id === id) || RANGER_SKINS[0];
+  applyRangerSkin(P.tp, skin);
+}
+
+export function refreshWings(P) {
+  if (P.wingLevel === state.wing && P.wings) return;
+  if (P.wings) P.wings.removeFromParent();
+  P.wings = buildWings(state.wing);
+  P.wings.position.set(0, 1.55, 0.25);
+  P.tp.avatar.torso.add(P.wings);
+  P.wingLevel = state.wing;
+  P.jumpsLeft = Math.min(P.jumpsLeft, maxJumps());
+}
+
+// 拎蛋：放喺頭頂（headSlot 唔會俾 Animal Rescue 焊埋）
+export function setCarry(P, egg) {
+  if (P.carry?.model) P.carry.model.removeFromParent();
+  P.carry = egg;
+  if (egg?.model) {
+    egg.model.position.set(0, 0.25, 0);
+    egg.model.scale.setScalar(1.1);
+    P.tp.headSlot.add(egg.model);
+  }
+}
+
+export function teleport(P, x, y, z) {
+  P.pos.set(x, y, z);
+  P.vel.set(0, 0, 0);
+  P.grounded = false;
+  P.fallT = 0;
+}
+
+const fwd = new THREE.Vector3();
+const right = new THREE.Vector3();
+// 每格：回傳畫面用嘅鏡頭
+export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
+  P.events.length = 0;
+  // 鏡頭轉
+  P.yaw -= input.look.dx * 0.0025;
+  P.pitch = Math.max(-1.35, Math.min(0.9, P.pitch - input.look.dy * 0.0025));
+  if (input.zoom) {
+    P.zoomI = Math.max(0, Math.min(ZOOMS.length - 1, P.zoomI + input.zoom));
+    P.tp.zoom = ZOOMS[P.zoomI];
+    setPref('zoom', P.zoomI);
+  }
+  const m = frozen ? { x: 0, y: 0 } : readMove();
+  fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+  right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+  P.stun = Math.max(0, P.stun - dt);
+  const control = P.stun > 0 ? 0 : 1;
+  const speed = (P.grounded ? (state.slowMe ? SLOW_WALK_SPEED : WALK_SPEED) : state.slowMe ? SLOW_WALK_SPEED : AIR_SPEED) * control;
+  const tx = (fwd.x * m.y + right.x * m.x) * speed;
+  const tz = (fwd.z * m.y + right.z * m.x) * speed;
+  const k = P.grounded ? Math.min(1, dt * 14) : Math.min(1, dt * 5);
+  if (P.stun <= 0) {
+    P.vel.x += (tx - P.vel.x) * k;
+    P.vel.z += (tz - P.vel.z) * k;
+  } else {
+    P.vel.x *= 1 - Math.min(1, dt * 1.5);
+    P.vel.z *= 1 - Math.min(1, dt * 1.5);
+  }
+
+  // 跳：地下跳唔使錢；半空跳用一次「Jumps」
+  if (input.jump && !frozen && P.stun <= 0) {
+    const v = Math.sqrt(2 * GRAVITY * jumpHeight());
+    if (P.grounded) {
+      P.vel.y = v;
+      P.grounded = false;
+      P.events.push('jump');
+    } else if (P.jumpsLeft > 0) {
+      P.jumpsLeft--;
+      P.vel.y = Math.max(P.vel.y, 0) * 0.3 + v;
+      P.flap = 1;
+      P.events.push('airJump');
+    } else P.events.push('noJumps');
+  }
+
+  // 地心吸力：跌落嚟嗰陣重量越重越快（🍔 Weight）
+  const fallMax = fallSpeedOf(state.weight);
+  const wMul = WEIGHTS[state.weight - 1].fall;
+  if (!P.grounded) P.vel.y -= GRAVITY * dt * (P.vel.y < 0 ? wMul : 1);
+  if (P.vel.y < -fallMax) P.vel.y = -fallMax;
+
+  const prevY = P.pos.y;
+  P.pos.addScaledVector(P.vel, dt);
+  pushOut(P.pos);
+  // 落地：搵上一格腳底下面最高嘅地面（跌得快都唔會穿過雲）
+  const g = groundAt(P.pos.x, P.pos.z, Math.max(prevY, P.pos.y));
+  if (P.pos.y <= g.y && P.vel.y <= 0) {
+    const fell = P.fallT;
+    P.pos.y = g.y;
+    P.ground = g.what;
+    if (g.what?.kind === 'trampoline') {
+      // 🤸 彈床：自動彈 + 儲 bar
+      P.vel.y = Math.sqrt(2 * GRAVITY * TRAMPOLINE_BOUNCE);
+      P.grounded = false;
+      P.events.push('bounce');
+      if (state.jumpPower < maxPower()) {
+        state.bar += BAR_PER_BOUNCE * wingOf().train;
+        while (state.bar >= 1) {
+          state.bar -= 1;
+          state.jumpPower = Math.min(maxPower(), state.jumpPower + JUMP_POWER_PER_BAR);
+          P.events.push('bar');
+          if (state.jumpPower >= maxPower()) {
+            state.bar = 0;
+            P.events.push('maxPower');
+          }
+        }
+      } else P.events.push('atMax');
+      P.jumpsLeft = maxJumps();
+    } else {
+      if (!P.grounded) P.events.push(fell > 1.2 ? 'bigLand' : 'land');
+      P.vel.y = 0;
+      P.grounded = true;
+    }
+    P.fallT = 0;
+  } else if (P.pos.y > g.y + 0.05) {
+    P.grounded = false;
+    P.fallT += dt;
+  }
+  // 喺 Hub 地下 = 補滿跳；喺生態區（雲上／半空）= 每 20 秒 +1
+  const inHub = P.pos.y < 3;
+  if (inHub && P.grounded) {
+    P.jumpsLeft = maxJumps();
+    P.refillT = 0;
+  } else if (!inHub && P.jumpsLeft < maxJumps()) {
+    P.refillT += dt;
+    if (P.refillT >= AIR_JUMP_REFILL_SECONDS) {
+      P.refillT = 0;
+      P.jumpsLeft++;
+      P.events.push('refill');
+    }
+  } else P.refillT = 0;
+  if (P.pos.y > state.highest) state.highest = P.pos.y;
+  if (P.pos.y < -30) teleport(P, SPAWN.x, 2, SPAWN.z); // 保險
+
+  // 公仔 + 鏡頭
+  const { eye, tp } = P;
+  eye.position.set(P.pos.x, P.pos.y + 1.6, P.pos.z);
+  eye.rotation.set(P.pitch, P.yaw, 0);
+  const walking = Math.hypot(P.vel.x, P.vel.z) > 0.8;
+  const view = updateThirdPerson(tp, dt, { held: null, walking, feetY: P.pos.y, grounded: P.grounded, vy: P.vel.y, orbit: true, time, quality: 2 });
+  P.flap = Math.max(0, P.flap - dt * 2.2);
+  if (P.wings) animateWings(P.wings, time, { flap: P.flap, air: !P.grounded, moving: walking ? 1 : 0 });
+  if (P.carry?.model) {
+    P.carry.model.rotation.y = time * 1.5;
+    P.carry.model.position.y = 0.25 + Math.sin(time * 4) * 0.06;
+  }
+  return view;
+}

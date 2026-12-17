@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- 🥚🪽 Fly for Eggs（小朋友 Issue #41）：Animal Rescue repo 入面第二個 Vite 頁，網址 /fly-for-eggs/ -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Fly for Eggs</title>
+    <script>
+      // 借用 Animal Rescue 嘅模型會間接 import 佢個 state.js：話俾佢知呢頁唔好讀／寫 Animal Rescue 存檔（一定要喺 module 之前）
+      globalThis.__FFE_PAGE = true;
+      if (!/[?&]frame_id=/.test(location.search)) {
+        const font = document.createElement('link');
+        font.rel = 'stylesheet';
+        font.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap';
+        document.head.appendChild(font);
+      }
+    </script>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="boot">
+      <div class="boot-card">
+        <div class="boot-egg">🥚</div>
+        <div class="boot-title">Fly for Eggs</div>
+        <div class="boot-bar"><i></i></div>
+        <div class="boot-sub">Loading the sky…</div>
+      </div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
