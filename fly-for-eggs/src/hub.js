@@ -396,6 +396,19 @@ export function buildHub(scene) {
     box(hub.skins.userData.props, 0.3, 0.3, 0.3, mat(0xf5c99b), -1.2 + i * 1.2, 0.86, 0);
   }
 
+  // 🏮 燈柱（夜晚會著；燈泡物料 main.js 跟日夜調光）
+  hub.lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffc861, emissiveIntensity: 0.2 });
+  const lamps = new THREE.Group();
+  const pole = mat(0x37474f, { metal: 0.4, rough: 0.5 });
+  for (let i = 0; i < 10; i++) {
+    const p = polar(18 + i * 36, 37);
+    cyl(lamps, 0.12, 0.16, 4.2, pole, p.x, 2.1, p.z, 8);
+    box(lamps, 0.9, 0.12, 0.9, pole, p.x, 4.25, p.z);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), hub.lampMat);
+    bulb.position.set(p.x, 3.95, p.z);
+    lamps.add(bulb);
+  }
+  scene.add(mergeStatic(lamps));
   // ⚡ 唔郁嘅零件焊埋（每個攤位幾十件 → 幾件），手機順啲
   for (const k of ['wings', 'skins', 'sell', 'save', 'restaurant', 'trampoline', 'hatchery']) mergeStatic(hub[k]);
   return hub;

@@ -2,16 +2,20 @@
 // 🌳 Tree Lion（treeLion.js）、🏜️ Pyramid Pharaoh（pharaoh.js）、🍄 Mushroom Warden（mushroomWarden.js）
 // 佢追落嚟幾快 = BIOMES[x].dropSpeed；你要夠重（🍔 Weight）先跌得快過佢（每隻 Boss 頂雲上面有推介重量牌）
 import * as THREE from 'three';
-import { WEIGHTS, FALL_SPEED, BOSS_WAKE_SECONDS, BOSS_HIT_RANGE, BOSS_CHASE_SECONDS, recommendedWeight } from './data/balance.js';
+import { BOSS_EMOJIS, WEIGHTS, FALL_SPEED, BOSS_WAKE_SECONDS, BOSS_HIT_RANGE, BOSS_CHASE_SECONDS, recommendedWeight } from './data/balance.js';
 import { buildTreeLion } from './treeLion.js';
 import { buildPharaoh } from './pharaoh.js';
 import { buildMushroomWarden } from './mushroomWarden.js';
+import { buildLeviathan } from './leviathan.js';
+import { buildGrandYeti } from './grandYeti.js';
+import { buildLavaColossus } from './lavaColossus.js';
+import { buildToxicDragon } from './toxicDragon.js';
 import { makeSign, box, mat } from './kit.js';
 import { HUB_R } from './world.js';
 
-const MODELS = { forest: buildTreeLion, dunes: buildPharaoh, hollow: buildMushroomWarden };
-export const BOSS_EMOJI = { forest: '🦁', dunes: '👑', hollow: '🍄' };
-const SIGN_COLORS = { forest: ['#33691e', '#ffe082'], dunes: ['#8d5a1e', '#ffe0a3'], hollow: ['#311b92', '#b9f6ca'] };
+const MODELS = { forest: buildTreeLion, dunes: buildPharaoh, hollow: buildMushroomWarden, abyss: buildLeviathan, frosty: buildGrandYeti, molten: buildLavaColossus, toxic: buildToxicDragon };
+export const BOSS_EMOJI = BOSS_EMOJIS;
+const SIGN_COLORS = { forest: ['#33691e', '#ffe082'], dunes: ['#8d5a1e', '#ffe0a3'], hollow: ['#311b92', '#b9f6ca'], abyss: ['#0d3b66', '#80deea'], frosty: ['#1565c0', '#e3f2fd'], molten: ['#4a0e00', '#ffab40'], toxic: ['#1b3d0a', '#b2ff59'] };
 
 export function createBoss(scene, B) {
   const def = B.def;
@@ -28,18 +32,17 @@ export function createBoss(scene, B) {
     { text: `Recommended weight: Lv${rec} ${w.name}`, size: 34, color: '#ffe082' },
     { text: `(falls ${Math.round(FALL_SPEED * w.fall)} m/s)`, size: 28, color: '#c8e6c9' },
   ], { w: 5.6, h: 2.6, bg, border: edge });
+  // 牌 + 兩條柱一齊（main.js 轉成組向住你）
   const off = new THREE.Vector3(B.home.x, 0, B.home.z).normalize().multiplyScalar(-4); // 牌企喺竇入面少少（近 Hub 中心）
-  sign.position.set(B.home.x + off.x, B.home.y + 6.6, B.home.z + off.z);
-  sign.rotation.y = Math.atan2(-B.home.x, -B.home.z);
-  B.group.add(sign);
-  const post = new THREE.Group();
-  box(post, 0.2, 5.4, 0.2, mat(0x5d4037), -2.2, 2.7, 0);
-  box(post, 0.2, 5.4, 0.2, mat(0x5d4037), 2.2, 2.7, 0);
-  post.position.set(sign.position.x, B.home.y, sign.position.z);
-  post.rotation.y = sign.rotation.y;
-  B.group.add(post);
+  const holder = new THREE.Group();
+  holder.position.set(B.home.x + off.x, B.home.y, B.home.z + off.z);
+  sign.position.set(0, 6.6, 0);
+  holder.add(sign);
+  box(holder, 0.2, 5.4, 0.2, mat(0x5d4037), -2.2, 2.7, -0.05);
+  box(holder, 0.2, 5.4, 0.2, mat(0x5d4037), 2.2, 2.7, -0.05);
+  B.group.add(holder);
   return {
-    def, B, model, lion: model, home: B.home.clone(), sign,
+    def, B, model, lion: model, home: B.home.clone(), sign: holder,
     mode: 'home', // home | roar | chase | return
     modeT: 0,
     vel: new THREE.Vector3(),

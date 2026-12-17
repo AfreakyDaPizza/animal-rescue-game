@@ -9,12 +9,20 @@ import { makeEgg, makeBeam, rollRarity } from './eggs.js';
 import { cloudGeometry, cloudMat, forestTop, lionDen } from './forest.js';
 import { DUNES_CLOUD_STYLE, dunesTop, pharaohTemple, dunesGate, dunesSky, DUNES_PARTICLES } from './dunes.js';
 import { HOLLOW_CLOUD_STYLE, hollowTop, wardenGrove, hollowGate, hollowSky, HOLLOW_PARTICLES } from './hollow.js';
+import { ABYSS_CLOUD_STYLE, abyssTop, leviathanPalace, abyssGate, abyssSky, ABYSS_PARTICLES } from './abyss.js';
+import { FROSTY_CLOUD_STYLE, frostyTop, yetiThrone, frostyGate, frostySky, FROSTY_PARTICLES } from './frosty.js';
+import { MOLTEN_CLOUD_STYLE, moltenTop, colossusCrater, moltenGate, moltenSky, MOLTEN_PARTICLES } from './molten.js';
+import { TOXIC_CLOUD_STYLE, toxicTop, dragonLair, toxicGate, toxicSky, TOXIC_PARTICLES } from './toxic.js';
 
 // 每區嘅美術
 const ART = {
   forest: { cloud: {}, top: forestTop, bossTop: lionDen, signBg: '#1b5e20', signEdge: '#b9f6ca', particles: { color: 0x9ccc65, size: 0.35, count: 160, drift: 'fall' } },
   dunes: { cloud: DUNES_CLOUD_STYLE, top: dunesTop, bossTop: pharaohTemple, gate: dunesGate, sky: dunesSky, signBg: '#8d5a1e', signEdge: '#ffe0a3', particles: DUNES_PARTICLES },
   hollow: { cloud: HOLLOW_CLOUD_STYLE, top: hollowTop, bossTop: wardenGrove, gate: hollowGate, sky: hollowSky, signBg: '#311b92', signEdge: '#b388ff', particles: HOLLOW_PARTICLES },
+  abyss: { cloud: ABYSS_CLOUD_STYLE, top: abyssTop, bossTop: leviathanPalace, gate: abyssGate, sky: abyssSky, signBg: '#0d3b66', signEdge: '#80deea', particles: ABYSS_PARTICLES, isle: 0xe8d9a8, beam: 0x4dd0e1 },
+  frosty: { cloud: FROSTY_CLOUD_STYLE, top: frostyTop, bossTop: yetiThrone, gate: frostyGate, sky: frostySky, signBg: '#1565c0', signEdge: '#e3f2fd', particles: FROSTY_PARTICLES, isle: 0xf4f9ff, beam: 0xb3e5fc },
+  molten: { cloud: MOLTEN_CLOUD_STYLE, top: moltenTop, bossTop: colossusCrater, gate: moltenGate, sky: moltenSky, signBg: '#4a0e00', signEdge: '#ffab40', particles: MOLTEN_PARTICLES, isle: 0x3d3330, beam: 0xff6d00 },
+  toxic: { cloud: TOXIC_CLOUD_STYLE, top: toxicTop, bossTop: dragonLair, gate: toxicGate, sky: toxicSky, signBg: '#1b3d0a', signEdge: '#b2ff59', particles: TOXIC_PARTICLES, isle: 0x4a4632, beam: 0x76ff03 },
 };
 const cloudMats = new Map();
 function cloudMatFor(style) {
@@ -112,14 +120,14 @@ function buildGate(scene, below, def, b, prevTop, gateArt) {
   c.position.y = -0.9;
   g.add(c);
   const d = new THREE.Group();
-  const isle = new THREE.Mesh(new THREE.CylinderGeometry(6, 5, 0.8, 16), mat(def.id === 'hollow' ? 0x3f6b3a : def.id === 'dunes' ? 0xf2d49b : 0x90a4ae, { flat: true }));
+  const isle = new THREE.Mesh(new THREE.CylinderGeometry(6, 5, 0.8, 16), mat(ART[def.id]?.isle ?? (def.id === 'hollow' ? 0x3f6b3a : def.id === 'dunes' ? 0xf2d49b : 0x90a4ae), { flat: true }));
   isle.position.y = -0.4;
   d.add(isle);
   if (gateArt) gateArt(d);
   else plainGate(d, 0x546e7a);
   mergeStatic(d);
   g.add(d);
-  const barrier = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 7), new THREE.MeshBasicMaterial({ color: def.id === 'hollow' ? 0xb388ff : 0xffab40, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const barrier = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 7), new THREE.MeshBasicMaterial({ color: ART[def.id]?.beam ?? (def.id === 'hollow' ? 0xb388ff : 0xffab40), transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   barrier.position.y = 3.6;
   g.add(barrier);
   const sign = makeSign([{ text: `${def.emoji} ${def.name}`, size: 60 }, { text: `🔒 Needs ⚡ ${def.needJump} Jump Power`, size: 38, color: '#ffe082' }, { text: def.open ? 'Fill your ⚡ on the trampoline!' : 'Coming in a later update!', size: 30, color: '#ffcc80' }], { w: 6, h: 2.4, bg: '#3e2723', border: '#ffcc80' });
@@ -128,7 +136,7 @@ function buildGate(scene, below, def, b, prevTop, gateArt) {
   g.rotation.y = Math.atan2(prevTop.x - gp.x, prevTop.z - gp.z);
   below.group.add(g);
   // 光頂：鎖住嗰陣你飛唔上去（main.js 用 ceil）
-  const roof = new THREE.Mesh(new THREE.RingGeometry(8, 110, 48, 1), new THREE.MeshBasicMaterial({ color: def.id === 'hollow' ? 0xb388ff : 0xffcc80, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const roof = new THREE.Mesh(new THREE.RingGeometry(8, 110, 48, 1), new THREE.MeshBasicMaterial({ color: ART[def.id]?.beam ?? (def.id === 'hollow' ? 0xb388ff : 0xffcc80), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   roof.rotation.x = -Math.PI / 2;
   roof.position.set(gp.x, y + 9, gp.z);
   below.group.add(roof);

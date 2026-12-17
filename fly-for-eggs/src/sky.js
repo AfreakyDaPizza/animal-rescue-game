@@ -10,8 +10,18 @@ const STOPS = [
   [140, 0x4b8fd0, 0xffd59a, 0xf3dcb0],
   [290, 0x8a6bb8, 0xffa860, 0xeab98a],
   [330, 0x241a52, 0x3f7d7a, 0x2f4a5a],
-  [700, 0x0c0a26, 0x40306f, 0x241c46],
+  [680, 0x0c0a26, 0x40306f, 0x241c46],
+  [720, 0x0a2f63, 0x1f8fae, 0x1a5f7e], // 🌊 Abyssal：深海藍
+  [1090, 0x061a3d, 0x14607e, 0x103e58],
+  [1130, 0x5d9be0, 0xeaf6ff, 0xdcedfb], // 🏔️ Frosty：冰藍白
+  [1575, 0x3f6fc4, 0xcfe4ff, 0xc2d8f2],
+  [1620, 0x2a0906, 0xff6a24, 0x6a2210], // 🌋 Molten：暗紅火光
+  [2160, 0x160303, 0xc0331c, 0x4a120a],
+  [2200, 0x1d3010, 0x9bdc52, 0x40622a], // ☢️ Toxic：毒綠
+  [2920, 0x170a2c, 0x62a838, 0x2d3d1e],
 ];
+// 星星（夜晚全部都有）：日頭淨係 Hollow／Abyssal 同 Toxic 頂先見到
+const starsAt = (y) => (y > 300 && y < 1110 ? 1 : y > 2500 ? 0.6 : 0);
 const NIGHT = [0x070b22, 0x1d2a55, 0x16203f];
 
 export function createSky(scene) {
@@ -70,7 +80,7 @@ export function updateSky(S, camera, y, t, renderer, night = 0) {
   lerpStop(y, 3, S.fog, S.a, S.b).lerp(S.n.setHex(NIGHT[2]), k);
   S.uniforms.top.value.copy(S.top);
   S.uniforms.bottom.value.copy(S.bottom);
-  S.uniforms.stars.value = Math.max(night, Math.min(1, (y - 300) / 80));
+  S.uniforms.stars.value = Math.max(night, starsAt(y));
   S.uniforms.time.value = t;
   S.dome.parent.fog.color.copy(S.fog);
   renderer.setClearColor(S.fog);

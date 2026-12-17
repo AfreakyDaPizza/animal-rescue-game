@@ -25,14 +25,15 @@ export const SIZE_MAX = 1.25; // 大隻 ×1.25 錢
 // ---------------- ☁️ 生態區 Biomes（小朋友原稿：雲數、最高稀有度、最多幾多隻蛋、Boss）----------------
 // money = 呢區寵物嘅基本 $/s；needJump = 開呢區要幾多 Jump Power；dropSpeed = Boss 追落嚟幾快（米/秒）
 // open: false = 未做（閘鎖住，寫住 Coming soon）；第 2 階段開咗 Dusty Dunes 同 The Hollow
+export const BOSS_EMOJIS = { forest: '🦁', dunes: '👑', hollow: '🍄', abyss: '🐉', frosty: '🦍', molten: '🗿', toxic: '🐲' };
 export const BIOMES = [
   { id: 'forest', name: 'Forest', emoji: '🌳', clouds: 8, maxRarity: 'Epic', maxEggs: 5, boss: 'Tree Lion', money: 5, needJump: 0, dropSpeed: 25, open: true },
   { id: 'dunes', name: 'Dusty Dunes', emoji: '🏜️', clouds: 10, maxRarity: 'Legendary', maxEggs: 7, boss: 'Pyramid Pharaoh', money: 1e6, needJump: 250, dropSpeed: 30, open: true },
   { id: 'hollow', name: 'The Hollow', emoji: '🍄', clouds: 15, maxRarity: 'Legendary', maxEggs: 8, boss: 'Mushroom Warden', money: 3e11, needJump: 520, dropSpeed: 36, open: true },
-  { id: 'abyss', name: 'Abyssal Heights', emoji: '🌊', clouds: 18, maxRarity: 'Legendary', maxEggs: 9, boss: 'Leviathan', money: 7e16, needJump: 850, dropSpeed: 42, open: false },
-  { id: 'frosty', name: 'Frosty Peaks', emoji: '🏔️', clouds: 21, maxRarity: 'Mythic', maxEggs: 10, boss: 'Grand Yeti', money: 2e22, needJump: 1250, dropSpeed: 48, open: false },
-  { id: 'molten', name: 'Molten Hell', emoji: '🌋', clouds: 25, maxRarity: 'Mythic', maxEggs: 11, boss: 'Lava Colossus', money: 4e27, needJump: 1700, dropSpeed: 54, open: false },
-  { id: 'toxic', name: 'Toxic Wasteland', emoji: '☢️', clouds: 30, maxRarity: 'Eternal', maxEggs: 12, boss: 'Toxic Dragon', money: 1e33, needJump: 2300, dropSpeed: 60, open: false },
+  { id: 'abyss', name: 'Abyssal Heights', emoji: '🌊', clouds: 18, maxRarity: 'Legendary', maxEggs: 9, boss: 'Leviathan', money: 7e16, needJump: 850, dropSpeed: 42, open: true },
+  { id: 'frosty', name: 'Frosty Peaks', emoji: '🏔️', clouds: 21, maxRarity: 'Mythic', maxEggs: 10, boss: 'Grand Yeti', money: 2e22, needJump: 1250, dropSpeed: 48, open: true },
+  { id: 'molten', name: 'Molten Hell', emoji: '🌋', clouds: 25, maxRarity: 'Mythic', maxEggs: 11, boss: 'Lava Colossus', money: 4e27, needJump: 1700, dropSpeed: 54, open: true },
+  { id: 'toxic', name: 'Toxic Wasteland', emoji: '☢️', clouds: 30, maxRarity: 'Eternal', maxEggs: 12, boss: 'Toxic Dragon', money: 1e33, needJump: 2300, dropSpeed: 60, open: true },
 ];
 
 // ---------------- 🌳 Biome 1 Forest ----------------
@@ -76,7 +77,17 @@ export function makeClouds({ n, startY, gap, grow, dist0, dist1, angle0, step, s
 }
 export const DUNES_CLOUDS = makeClouds({ n: 10, startY: 135, gap: 14, grow: 0.9, dist0: 26, dist1: 46, angle0: 30, step: 47, size0: 8.5, size1: 7, bossSize: 12 });
 export const HOLLOW_CLOUDS = makeClouds({ n: 15, startY: 325, gap: 18, grow: 1.1, dist0: 28, dist1: 54, angle0: 200, step: 41, size0: 9, size1: 7, bossSize: 13 });
-// 蛋機會：最低嗰朵雲 → 最高嗰朵雲之間慢慢變（[Common, Uncommon, Rare, Epic, Legendary]）
+// 🌊🏔️🌋☢️ 第 3 階段：每區接住上一區頂（+33 米）；越上越疏
+const after = (list) => list[list.length - 1].y + 33;
+export const ABYSS_CLOUDS = makeClouds({ n: 18, startY: after(HOLLOW_CLOUDS), gap: 16, grow: 0.8, dist0: 28, dist1: 58, angle0: 100, step: 39, size0: 9, size1: 7, bossSize: 13 });
+export const FROSTY_CLOUDS = makeClouds({ n: 21, startY: after(ABYSS_CLOUDS), gap: 16, grow: 0.7, dist0: 30, dist1: 60, angle0: 330, step: 37, size0: 9, size1: 7, bossSize: 13 });
+export const MOLTEN_CLOUDS = makeClouds({ n: 25, startY: after(FROSTY_CLOUDS), gap: 16, grow: 0.6, dist0: 30, dist1: 62, angle0: 160, step: 35, size0: 9, size1: 7, bossSize: 14 });
+export const TOXIC_CLOUDS = makeClouds({ n: 30, startY: after(MOLTEN_CLOUDS), gap: 16, grow: 0.6, dist0: 30, dist1: 64, angle0: 20, step: 33, size0: 9, size1: 7, bossSize: 15 });
+// 蛋機會：最低嗰朵雲 → 最高嗰朵雲之間慢慢變（[Common, Uncommon, Rare, Epic, Legendary, Mythic, Eternal]）
+export const ABYSS_ODDS = { low: [35, 40, 20, 5, 0], high: [0, 5, 30, 45, 20] };
+export const FROSTY_ODDS = { low: [25, 40, 25, 10, 0, 0], high: [0, 0, 25, 40, 30, 5] };
+export const MOLTEN_ODDS = { low: [15, 35, 30, 15, 5, 0], high: [0, 0, 15, 40, 35, 10] };
+export const TOXIC_ODDS = { low: [10, 30, 30, 20, 10, 0, 0], high: [0, 0, 10, 35, 38, 15, 2] }; // Eternal 淨係呢度（最高嗰幾朵雲先有機會）
 export const DUNES_ODDS = { low: [60, 35, 5, 0, 0], high: [0, 10, 40, 38, 12] };
 export const HOLLOW_ODDS = { low: [40, 40, 18, 2, 0], high: [0, 5, 35, 40, 20] };
 export const oddsAt = (o, i, n) => o.low.map((v, j) => v + (o.high[j] - v) * (n > 1 ? i / (n - 1) : 0));
@@ -84,12 +95,30 @@ export const BIOME_CLOUDS = {
   forest: FOREST_CLOUDS,
   dunes: DUNES_CLOUDS,
   hollow: HOLLOW_CLOUDS,
+  abyss: ABYSS_CLOUDS,
+  frosty: FROSTY_CLOUDS,
+  molten: MOLTEN_CLOUDS,
+  toxic: TOXIC_CLOUDS,
 };
 export const BIOME_ODDS = {
   forest: (i) => FOREST_EGG_ODDS[i],
   dunes: (i) => oddsAt(DUNES_ODDS, i, DUNES_CLOUDS.length),
   hollow: (i) => oddsAt(HOLLOW_ODDS, i, HOLLOW_CLOUDS.length),
+  abyss: (i) => oddsAt(ABYSS_ODDS, i, ABYSS_CLOUDS.length),
+  frosty: (i) => oddsAt(FROSTY_ODDS, i, FROSTY_CLOUDS.length),
+  molten: (i) => oddsAt(MOLTEN_ODDS, i, MOLTEN_CLOUDS.length),
+  toxic: (i) => oddsAt(TOXIC_ODDS, i, TOXIC_CLOUDS.length),
 };
+
+// ---------------- ☄️ 天上跌落嚟嘅障礙物（小朋友原稿：「further you go up … falling obstacles will come」）----------------
+// 高過 OBSTACLE_FROM_Y 先有；越高越密（每秒機會 = 基本 + 高度 × 加幾多）；打中 = 彈開 + 暈 + 少 1 次跳
+export const OBSTACLE_FROM_Y = 140;
+export const OBSTACLE_BASE_RATE = 0.12; // 每秒幾多個（啱啱開始）
+export const OBSTACLE_RATE_PER_KM = 0.35; // 每高 1000 米再加幾多個／秒
+export const OBSTACLE_MAX = 6; // 最多同時幾多個
+export const OBSTACLE_WARN_SECONDS = 1.1; // 跌之前紅色警告幾耐
+export const OBSTACLE_FALL_SPEED = 26; // 跌得幾快
+export const OBSTACLE_HIT_RADIUS = 1.7;
 export const GATE_ABOVE = 12;
 
 // ---------------- 🌗 日夜（小朋友 2026-12-17）----------------

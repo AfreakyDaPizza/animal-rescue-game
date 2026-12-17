@@ -99,7 +99,7 @@ body:not(.touch) #tip { top: calc(96px + var(--safe-t)); }
 
 /* ---------- 高度計（右邊） ---------- */
 #altimeter { position: fixed; right: calc(14px + var(--safe-r)); top: 50%; transform: translateY(-40%); z-index: 4; width: 50px; height: min(44vh, 340px); padding: 10px 6px 26px; }
-.alt-track { position: relative; height: 100%; margin: 0 auto; width: 8px; border-radius: 99px; background: linear-gradient(0deg, #66bb6a, #4fa3e8 14%, #ffcc80 20%, #ff9f43 42%, #6a4fc8 48%, #1d1446); }
+.alt-track { position: relative; height: 100%; margin: 0 auto; width: 8px; border-radius: 99px; background: linear-gradient(0deg, #66bb6a, #4fa3e8 4%, #ffcc80 5%, #ff9f43 10%, #6a4fc8 11%, #2a1d5e 23%, #1f8fae 24%, #0a2f63 37%, #eaf6ff 38%, #5d9be0 54%, #ff6a24 55%, #6a0e00 74%, #9bdc52 75%, #2d3d1e 100%); }
 
 #alt-me, #alt-lion { position: absolute; left: 50%; transform: translate(-50%, 50%); font-size: 18px; transition: bottom 0.1s linear; }
 #alt-lion { font-size: 15px; left: -6px; }

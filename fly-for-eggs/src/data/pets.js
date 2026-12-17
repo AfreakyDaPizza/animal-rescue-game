@@ -24,6 +24,42 @@ export const PETS = {
     Epic: ['Bison', 'Uncoiled Armadillo', 'Gem Dragon'],
     Legendary: ['Siberian Tiger', 'Kitsune Of Runes', 'Dreadscale'],
   },
+  // 🌊 海洋動物
+  abyss: {
+    Common: ['Sea Turtle', 'Dugong', 'Ringed Seal'],
+    Uncommon: ['Manta Ray', 'Atlantic Puffin', 'Beluga Whale'],
+    Rare: ['Narwhal', 'Puffaball', 'Dunkleosteus'],
+    Epic: ['Whale Shark', 'Blue Whale'],
+    Legendary: ['Scalloped Hammerhead Shark', 'Vaquita', 'Walrus'],
+  },
+  // 🏔️ 冰雪動物（Animal Rescue 北極 + Winter Tundra）
+  frosty: {
+    Common: ['Arctic Fox', 'Emperor Penguin', 'Flurry Hare'],
+    Uncommon: ['Snowy Owl', 'Caribou', 'Frostwing Owl'],
+    Rare: ['Tundra Ox', 'Mammoth'],
+    Epic: ['Snowy Wyvern', 'Polar Bear'],
+    Legendary: ['Glacierhorn Rhino', 'Frost Leopardess', 'Snow Leopard'],
+    Mythic: ['Glacier Emperor', 'Glaciernorath'],
+  },
+  // 🌋 火／隕石寵物
+  molten: {
+    Common: ['Imp', 'Volcano Rabbit', 'Toro'],
+    Uncommon: ['Lava Bloom', 'Meteoric Soul'],
+    Rare: ['Lava Cerberus', 'Meteor Elephant'],
+    Epic: ['Skeleton Horseman', 'Meteor Golem Bros', 'Meteoric Walrus'],
+    Legendary: ['Meteor Dragon', 'Demonic Whale'],
+    Mythic: ['Cosmic Arcadragon', 'The Golden Tyrant'],
+  },
+  // ☢️ 變種怪獸（Animal Rescue Halloween + Fuse 寵物）
+  toxic: {
+    Common: ['Toadstool', 'Hooded Gerbil', 'Whiskers'],
+    Uncommon: ['Patchwork Imp', 'Hollow Bat', 'Scarecrow'],
+    Rare: ['Haunted Scorpio', 'Crowshade', 'Rhinoblade'],
+    Epic: ['Graveyard Brute', 'Mimic Chest', 'Pumpkin Golem'],
+    Legendary: ['Ghost Reaper', 'Spirit Knight', 'Soul Phantom'],
+    Mythic: ['Endangered Combination', 'Hexed Pumpkin'],
+    Eternal: ['Xenoarch Rex', 'Yule Leviathan Rex'],
+  },
 };
 
 // 每隻寵物嘅 emoji（Index、面板用）
@@ -37,5 +73,14 @@ export const PET_EMOJI = {
   Meerkat: '🦦', Roadrunner: '🐦', Dromedary: '🐪', 'Fennec Fox': '🦊', 'Sand Cat': '🐈', Warthog: '🐗',
   'Desert Tortoise': '🐢', 'Gila Monster': '🦎', Ostrich: '🪶', 'Arabian Oryx': '🦌', Giraffe: '🦒', Camel: '🐫', Addax: '🐐', Cheetah: '🐆',
   'Snowshoe Hare': '🐇', 'Red Fox': '🦊', Reindeer: '🦌', Lynx: '🐈', 'Grey Wolf': '🐺', Wolverine: '🦡', Moose: '🫎', 'Brown Bear': '🐻',
+  'Sea Turtle': '🐢', Dugong: '🐄', 'Ringed Seal': '🦭', 'Manta Ray': '🐟', 'Atlantic Puffin': '🐧', 'Beluga Whale': '🐳', Narwhal: '🐋', Puffaball: '🐡', Dunkleosteus: '🐟',
+  'Whale Shark': '🦈', 'Blue Whale': '🐋', 'Scalloped Hammerhead Shark': '🦈', Vaquita: '🐬', Walrus: '🦭',
+  'Arctic Fox': '🦊', 'Emperor Penguin': '🐧', 'Flurry Hare': '🐇', 'Snowy Owl': '🦉', Caribou: '🦌', 'Frostwing Owl': '🦉', 'Tundra Ox': '🐂', Mammoth: '🦣',
+  'Snowy Wyvern': '🐉', 'Polar Bear': '🐻‍❄️', 'Glacierhorn Rhino': '🦏', 'Frost Leopardess': '🐆', 'Snow Leopard': '🐆', 'Glacier Emperor': '🐧', Glaciernorath: '🐲',
+  Imp: '😈', 'Volcano Rabbit': '🐇', Toro: '🐂', 'Lava Bloom': '🌺', 'Meteoric Soul': '☄️', 'Lava Cerberus': '🐕', 'Meteor Elephant': '🐘', 'Skeleton Horseman': '💀',
+  'Meteor Golem Bros': '🗿', 'Meteoric Walrus': '🦭', 'Meteor Dragon': '🐉', 'Demonic Whale': '🐋', 'Cosmic Arcadragon': '🐲', 'The Golden Tyrant': '🦖',
+  Toadstool: '🍄', 'Hooded Gerbil': '🐭', Whiskers: '🐱', 'Patchwork Imp': '👺', 'Hollow Bat': '🦇', Scarecrow: '🎃', 'Haunted Scorpio': '🦂', Crowshade: '🐦‍⬛', Rhinoblade: '🦏',
+  'Graveyard Brute': '🧟', 'Mimic Chest': '📦', 'Pumpkin Golem': '🎃', 'Ghost Reaper': '👻', 'Spirit Knight': '⚔️', 'Soul Phantom': '👻', 'Endangered Combination': '🧬', 'Hexed Pumpkin': '🎃',
+  'Xenoarch Rex': '🦖', 'Yule Leviathan Rex': '🐉',
   'Citadel Snail': '🐌', Bison: '🦬', 'Uncoiled Armadillo': '🦔', 'Gem Dragon': '🐉', 'Siberian Tiger': '🐅', 'Kitsune Of Runes': '🦊', Dreadscale: '🐲',
 };

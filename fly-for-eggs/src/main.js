@@ -12,6 +12,7 @@ import { createPlot, buildFrame, updatePlot, placeEgg, freeSlots, moneyPerSecond
 import { createBiomes, updateBiomes, spawnEgg, removeEgg, nearestEgg, refreshEggs, biomeAt, allEggs } from './biomes.js';
 import { createBoss, updateBoss, wakeBoss, bossChasing, BOSS_EMOJI } from './boss.js';
 import { dayNight, dayNightNow } from './daynight.js';
+import { createObstacles, updateObstacles, clearObstacles } from './obstacles.js';
 import { track, ensureQuests, claim, questText } from './quests.js';
 import { createPlayer, updatePlayer, refreshWings, setSkin, setCarry, teleport, maxJumps } from './player.js';
 import { setupInput, input, endFrame, isTouch } from './input.js';
@@ -81,6 +82,7 @@ ensureQuests();
 const P = createPlayer(scene, innerWidth / innerHeight);
 setMergeRenderer(renderer, scene, P.eye);
 const tutorial = createTutorial(scene);
+const obstacles = createObstacles(scene);
 
 // 翼店櫃枱擺幾對翼
 const shopWings = [2, 5, 10].map((lv, i) => {
@@ -609,7 +611,20 @@ function frame() {
 
   // 音樂
   const here = biomeAt(W, P.pos.y);
-  const mood = chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : here.def.id === 'dunes' ? 'mountain' : here.def.id === 'hollow' ? 'kingdom' : 'forest';
+  // ☄️ 天上跌落嚟嘅障礙物
+  const hitO = updateObstacles(obstacles, frozen ? 0 : dt, P, { active: mode === 'play' && !panel, biomeId: here?.def.id });
+  if (hitO) {
+    const l = Math.hypot(hitO.x, hitO.z) || 1;
+    P.vel.set((hitO.x / l) * 10, Math.min(P.vel.y, 0) - 6, (hitO.z / l) * 10);
+    P.grounded = false;
+    P.stun = 0.8;
+    P.jumpsLeft = Math.max(0, P.jumpsLeft - 1);
+    sound('hit');
+    toast('☄️ Ouch! Something fell on you: -1 jump', '#ff7043');
+  }
+  if (P.pos.y < 20 && obstacles.list.length) clearObstacles(obstacles);
+  const MOODS = { forest: 'forest', dunes: 'mountain', hollow: 'kingdom', abyss: 'ocean', frosty: 'arctic', molten: 'hell', toxic: 'lab' };
+  const mood = chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : MOODS[here.def.id] || 'forest';
   if (mode === 'play' && mood !== lastMood) {
     setMusicMood(mood);
     lastMood = mood;
@@ -621,11 +636,14 @@ function frame() {
   // 燈跟玩家（影清楚啲）
   sun.position.set(P.pos.x + 40, P.pos.y + 90, P.pos.z + 25);
   sun.target.position.set(P.pos.x, P.pos.y, P.pos.z);
-  sun.intensity = 2.2 * (1 - dn.night * 0.72);
-  sun.color.setHex(dn.night > 0.5 ? 0xbfd0ff : 0xfff4dd);
-  hemi.intensity = 1.25 * (1 - dn.night * 0.55);
-  renderer.toneMappingExposure = 1.05 - dn.night * 0.38;
-  scene.environmentIntensity = 0.45 * (1 - dn.night * 0.6);
+  // 🌙 夜晚：Hub 暗好多（燈柱就著燈）
+  sun.intensity = 2.2 * (1 - dn.night * 0.85);
+  sun.color.setHex(dn.night > 0.5 ? 0x9fb4ff : 0xfff4dd);
+  hemi.intensity = 1.25 * (1 - dn.night * 0.72);
+  hemi.color.setHex(dn.night > 0.5 ? 0x6f86c8 : 0xdff3ff);
+  renderer.toneMappingExposure = 1.05 - dn.night * 0.5;
+  scene.environmentIntensity = 0.45 * (1 - dn.night * 0.8);
+  hub.lampMat.emissiveIntensity = 0.2 + dn.night * 2.6;
   updateSky(sky, view, mode === 'start' ? 20 : P.pos.y, time, renderer, dn.night);
 
   // ⚡ Animal Rescue 嘅焊零件（少 draw call）
@@ -643,4 +661,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { state, P, W, forest, bosses, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };
+window.ffe = { state, P, W, forest, bosses, obstacles, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };

@@ -1,5 +1,5 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
-import { WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
 import { state, saveInfo } from './state.js';
@@ -154,7 +154,7 @@ export function updateHud(P, { mps, dt, boss, bosses, here, dn }) {
   // 高度計上面嘅 Boss：追緊你嗰隻；冇就係你而家嗰區嗰隻
   const showBoss = boss || (here && bosses.find((b) => b.def.id === here.def.id)) || bosses[0];
   E.altLion.style.bottom = pct(showBoss.model.g.position.y);
-  const em = { forest: '🦁', dunes: '👑', hollow: '🍄' }[showBoss.def.id] || '👹';
+  const em = BOSS_EMOJIS[showBoss.def.id] || '👹';
   if (E.altLion.textContent !== em) E.altLion.textContent = em;
   E.altLion.classList.toggle('angry', !!boss);
   E.altLabel.textContent = here ? `${here.def.emoji} ${here.def.name}` : '🏝️ Hub';
@@ -327,7 +327,7 @@ const PANELS = {
       const next = lv === cur + 1;
       return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:#ffb74d">
         <div class="rc-ic">${['🥗', '🍞', '🍝', '🍕', '🍔', '🌭', '🍗', '🥩', '🍰', '🍩', '🍟', '🧁', '🍜', '🥘', '🍱', '🍖'][i]}</div>
-        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${recs.filter(([r]) => r === lv).map(([, b]) => ` · <span class="good">${{ forest: '🦁', dunes: '👑', hollow: '🍄' }[b.id]} ${b.boss} recommended</span>`).join('')}</small></div>
+        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${recs.filter(([r]) => r === lv).map(([, b]) => ` · <span class="good">${BOSS_EMOJIS[b.id]} ${b.boss} recommended</span>`).join('')}</small></div>
         <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Eaten</span>') : next ? buyBtn('buyWeight', lv, w.cost, 'Eat') : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
       </div>`;
     }).join('');
@@ -466,12 +466,12 @@ const PANELS = {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
     const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 250, 300, 520, 550, 1000, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const open = BIOMES.map((b, bi) => [b, bi]).filter(([b]) => b.open && BIOME_CLOUDS[b.id]);
-    const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...open.flatMap(([b, bi]) => [...BIOME_CLOUDS[b.id].map((c, i) => `<button class="btn" data-act="apTp" data-arg="${bi}:${i}">${b.emoji} ${i + 1}</button>`), `<button class="btn" data-act="apTp" data-arg="gate:${bi + 1}">🚪 Gate ${bi + 2}</button>`])].join('');
+    const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...open.flatMap(([b, bi]) => [...BIOME_CLOUDS[b.id].map((c, i, a) => (i === 0 || (i + 1) % 5 === 0 || i === a.length - 1 ? `<button class="btn" data-act="apTp" data-arg="${bi}:${i}">${b.emoji} ${i + 1}</button>` : '')), `<button class="btn" data-act="apTp" data-arg="gate:${bi + 1}">🚪 Gate ${bi + 2}</button>`])].join('');
     const eggs = RARITIES.map((r) => `<button class="btn" style="border-color:${r.color}" data-act="apEgg" data-arg="${r.id}">🥚 ${r.id}</button>`).join('');
     return {
       title: '🛠️ Admin Panel',
