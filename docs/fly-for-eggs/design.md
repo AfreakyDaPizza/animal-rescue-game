@@ -17,9 +17,21 @@
 - **全部數值喺 `fly-for-eggs/src/data/balance.js`**（小朋友可以喺 GitHub 改）；邊隻蛋孵邊隻寵物喺 `data/pets.js`。
 - 測試：dev console `ffe.*`（例如 `ffe.act('apMoney', 1e6)`、`ffe.teleport(x, y, z)`、`ffe.spawnEgg(7, 'Epic')`）。
 
-## 決定（數值，第 1 階段揀嘅，小朋友可以改）
-- 錢：寵物 $/s = 生態區基本錢 × 稀有度倍數 × 大細（0.85–1.25）。生態區基本錢：Forest 5、Dunes 400K、Hollow 30B、Abyssal 2Qa、Frosty 150Qi、Molten 12Sp、Toxic 1No；稀有度：Common ×1、Uncommon ×3、Rare ×9、Epic ×30、Legendary ×120、Mythic ×1000 → Toxic Mythic = **1 Dc/s**（小朋友要求）。
-- 孵蛋：Common 15 秒、Uncommon 30、Rare 60、Epic 2 分、Legendary 4 分、Mythic 7 分（× 地塊倍數）。賣寵物 = 30 秒嘅錢。
+## 小朋友 2026-12-17 答覆 + 新要求（Issue #41 留言）
+- Molten Hell = 第 6 區，**25 朵雲**；Toxic Wasteland = 第 7 區，**30 朵雲**。
+- 新稀有度 **Eternal**（Mythic 上面），淨係 Toxic Wasteland 有；最勁寵物 = Toxic Eternal = **2.5 Ud/s**（2.5e36）。Mythic 低過佢（Toxic Mythic = 1 Ud/s）。
+- Quests 俾 **🎟️ Skin Tickets**，Skin Shop 用 Tickets 買護林員皮膚。
+- 要靚啲嘅地塊 + 招牌 + 圍欄（「wheres the fences?」）。
+- 🌗 日夜每 2.5 分鐘（跟真實時鐘 12:00:00 → 12:02:30 → 12:05:00…），每次轉雲上嘅蛋全部換過；HUD 有「Eggs refresh in m:ss」。
+
+## 決定（數值，小朋友可以改；2026-12-17 第 2 階段重新計過）
+- 錢：寵物 $/s = 生態區基本錢 × 稀有度倍數 × 大細（0.85–1.25）。生態區基本錢：Forest 5、Dunes 1M、Hollow 300B、Abyssal 70Qa、Frosty 20Sx、Molten 4Oc、Toxic 1Dc；稀有度：Common ×1、Uncommon ×3、Rare ×9、Epic ×30、Legendary ×120、Mythic ×1000、**Eternal ×2500** → Toxic Eternal = **2.5 Ud/s**。
+- 孵蛋：Common 15 秒、Uncommon 30、Rare 60、Epic 2 分、Legendary 4 分、Mythic 7 分、Eternal 10 分（× 地塊倍數）。賣寵物 = 30 秒嘅錢。
+- 價錢跟新錢數改晒（翼 Lv4 75M、Lv5 8T … Lv10 500Ud；重量、地塊一樣），全部喺 `balance.js`。
+- 🏜️ Dusty Dunes：10 朵雲（135 → 293 米）、最多 7 隻蛋、最高 Legendary、要 ⚡250；Pyramid Pharaoh 追 30 米/秒 → 推介重量 Lv5 Neon。
+- 🍄 The Hollow：15 朵雲（325 → 677 米，越上越疏）、最多 8 隻蛋、最高 Legendary、要 ⚡520；Mushroom Warden 追 36 米/秒 → 推介重量 Lv7 Molten。
+- 閘：喺每區最頂嗰朵雲上面 12 米，自己一朵細雲；未夠 Jump Power = 光頂擋住；開咗嘅閘雲 = 休息站（企上去補滿跳，我哋加嘅，小朋友唔鍾意可以喺 `GATE_REFILL` 閂）。
+- 📜 每日 Quests：每日 4 個（偷蛋、孵蛋、逃脫 Boss、Rare 蛋、彈床、去頂雲、雲 5、賣寵物），每個 2–4 張 🎟️，做晒加 3 張；皮膚 3、5、7 … 29 張。
 - 跳：每跳高度 =（2.4 米 + Jump Power × 0.06）× 翼倍數；地下跳唔使次數，半空跳用 1 次；喺生態區每 20 秒 +1，返 Hub 地下補滿。
 - 彈床：每彈一下 bar +0.25 × 翼嘅 train；滿 bar = +5 Jump Power（去到翼嘅上限為止）。
 - 翼 Lv1–10：倍數 1 → 2.5、跳 8 → 20 次、Jump Power 上限 60 → 3,500、價錢 0 / 1.5K / 40K / 30M / 800B / 50Qa / 3Sx / 200Sp / 15No / 500Dc。
@@ -28,13 +40,13 @@
 - Forest：8 朵雲（12 → 103 米）、最多 5 隻蛋、最高 Epic；Tree Lion 追落嚟 25 米/秒 → 推介重量 Lv3 Iron Steel（26 米/秒）。下一區 Dusty Dunes 要 250 Jump Power（閘鎖住）。
 
 ## 分階段
+**第 2 階段（2026-12-17 完成）**：🏜️ Dusty Dunes（沙色扁雲、沙丘島、棕櫚樹、仙人掌、細金字塔、斷柱、沙獅石像、綠洲、浮石、浮空金字塔島、沙捲粒子、金黃天空；Pyramid Pharaoh）+ 🍄 The Hollow（紫藍暗雲、青苔島、發光大菇、空心樹樁、水晶、發光藤、浮空菇島、孢子粒子；Mushroom Warden）；閘要 Jump Power；每隻 Boss 自己推介重量牌、追落 Hub、捉到搶返隻蛋；沙漠／森林寵物（Animal Rescue Catch & Tame + 魔法王國寵物）；🌗 日夜 + 換蛋；📜 每日 Quests + 🎟️ Skin Tickets；Eternal 稀有度 + 錢重新計；靚啲嘅地塊（圍欄、拱門招牌、草邊、石仔路）+ Hub 白色木欄；⚡ 每區焊埋、離遠嘅區收埋。
 **第 1 階段（2026-12-17 完成）**：開場短片（Krampus 捉你入機器 → 傳送）+ 開始畫面 + 教學；圓形 Hub（草山邊、孵蛋場、地塊、翼店、彈床、🍔 重量餐廳、💾 存檔、💰 賣寵物、👕 皮膚店、Gunner「help me… we are stuck in an alternate universe」）；跳 + 半空跳次數 + Jump Power bar；10 級翼（背脊見到，高級會發光、Lv10 羽毛會郁）；Biome 1 Forest + Tree Lion；孵蛋 → Animal Rescue 寵物賺錢；升級翼／重量／地塊；HUD（Profile、Pets、Index、Quests（淨係睇進度）、Hide pets、Slow me、Sound、AP、Help）；越高天空顏色越唔同；自動存檔；手機搖桿。
-**第 2 階段（下一步）**：Biome 2 Dusty Dunes（10 朵雲、7 隻蛋、最高 Legendary、Pyramid Pharaoh）+ Biome 3 The Hollow（15 朵雲、8 隻蛋、Mushroom Warden）；閘：夠 Jump Power 就開；每區雲形狀唔同、越高越遠。
-**第 3 階段**：Biome 4 Abyssal Heights（Leviathan）、5 Frosty Peaks（Grand Yeti，開始有 Mythic）、6 Molten Hell（Lava Colossus）、7 Toxic Wasteland（Toxic Dragon，30 朵雲）；天上跌落嚟嘅障礙物。
+**第 3 階段（下一步）**：Biome 4 Abyssal Heights（Leviathan）、5 Frosty Peaks（Grand Yeti，開始有 Mythic）、6 Molten Hell（Lava Colossus，25 朵雲）、7 Toxic Wasteland（Toxic Dragon，30 朵雲，Eternal）；天上跌落嚟嘅障礙物。
 **第 4 階段**：每 15 分鐘變異活動（Gold、Diamond、Windy、Giant、Blizzard、Cosmic、Zen、Hacked、Inferno）：新背包揸住寵物出去俾佢變異，成個地圖（連草山邊）跟住變樣。
 **第 5 階段**：Index 獎勵（地塊皮膚、護林員皮膚）、完整 Quests + 獎品、更多寵物動畫。
 
 ## 要問小朋友
-- 原稿話 6th biome 有兩個（Molten Hell、Toxic Wasteland），我哋當 Toxic 係第 7 個；Toxic 嘅「最多幾多隻蛋」原稿冇講，暫定 11。
+- Toxic Wasteland 嘅「最多幾多隻蛋」原稿冇講，暫定 12。
 - HUD「the idk button?」：暫時做咗 ❔ Help（控制說明），想要其他功能可以改。
-- Quests 暫時淨係睇進度（冇獎品），等小朋友講想要乜獎。
+- 閘雲補滿跳（休息站）係我哋加嘅：鍾唔鍾意？
