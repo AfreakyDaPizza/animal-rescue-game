@@ -131,15 +131,16 @@ function buildHills(scene) {
     const a2 = a + Math.PI / 96;
     box(deco, 0.15, 0.18, ((2 * Math.PI) / 96) * HUB_R, wood, Math.cos(a2) * (HUB_R - 0.6), 0.85, Math.sin(a2) * (HUB_R - 0.6), { ry: -a2 });
   }
-  // 花
+  // 花（貼住圍欄，莖 + 花）
   const petals = [mat(0xff80ab), mat(0xfff176), mat(0xffffff), mat(0xb388ff)];
-  for (let i = 0; i < 70; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = rand(12, HUB_R - 3);
+  const stem = mat(0x388e3c);
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2 + rand(-0.02, 0.02);
+    const r = HUB_R - rand(1.5, 3);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (Math.abs(x - PLOT_AT.x) < 14 && Math.abs(z - PLOT_AT.z) < 8) continue;
-    box(deco, 0.16, 0.16, 0.16, petals[i % 4], x, 0.1, z, { shadow: false });
+    box(deco, 0.06, 0.45, 0.06, stem, x, 0.22, z, { shadow: false });
+    box(deco, 0.26, 0.12, 0.26, petals[i % 4], x, 0.48, z, { shadow: false, ry: i });
   }
   scene.add(mergeStatic(deco));
   // 遠處地面

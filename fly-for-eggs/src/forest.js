@@ -81,10 +81,12 @@ function islandTop(parent, R, i) {
   }
   // 花、菇、石
   const fl = [mat(0xff80ab), mat(0xfff176), mat(0xffffff), mat(0xb388ff)];
+  const stem = mat(0x2e7d32);
   for (let k = 0; k < 10; k++) {
     const a = rand(0, Math.PI * 2);
-    const r = rand(R * 0.2, R * 0.8);
-    box(parent, 0.22, 0.22, 0.22, fl[k % 4], Math.cos(a) * r, 0.12, Math.sin(a) * r, { shadow: false });
+    const r = rand(R * 0.35, R * 0.8);
+    box(parent, 0.06, 0.4, 0.06, stem, Math.cos(a) * r, 0.2, Math.sin(a) * r, { shadow: false });
+    box(parent, 0.24, 0.1, 0.24, fl[k % 4], Math.cos(a) * r, 0.42, Math.sin(a) * r, { shadow: false, ry: k });
   }
   for (let k = 0; k < 2; k++) {
     const a = rand(0, Math.PI * 2);

@@ -130,11 +130,12 @@ export function buildFrame(P) {
   } else P.aurora = null;
   // 招牌
   const s = makeSign([{ text: `🟫 Your Plot · Lv${lv} ${PLOTS[lv - 1].name}`, size: 54 }, { text: `${PLOTS[lv - 1].slots} slots · hatch ×${PLOTS[lv - 1].hatch} time · E to upgrade`, size: 32, color: '#ffe0b2' }], { w: 7.5, h: 1.5, bg: '#4e342e', border: '#ffcc80' });
-  s.position.set(x, ph + 1.6, z - d / 2 - 0.2);
-  s.rotation.y = Math.PI; // 字向住 Hub 中心
+  // 招牌喺後面嗰邊（唔好遮住啲蛋），字向住 Hub 中心
+  s.position.set(x, ph + 2.6, z + d / 2 + 0.3);
+  s.rotation.y = Math.PI;
   f.add(s);
-  cyl(f, 0.12, 0.12, ph + 1, pm, x - 3.2, (ph + 1) / 2, z - d / 2 - 0.25, 6);
-  cyl(f, 0.12, 0.12, ph + 1, pm, x + 3.2, (ph + 1) / 2, z - d / 2 - 0.25, 6);
+  cyl(f, 0.14, 0.14, ph + 2, pm, x - 3.2, (ph + 2) / 2, z + d / 2 + 0.35, 6);
+  cyl(f, 0.14, 0.14, ph + 2, pm, x + 3.2, (ph + 2) / 2, z + d / 2 + 0.35, 6);
   mergeStatic(f);
   P.frame = f;
   P.root.add(f);
@@ -201,8 +202,8 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
         const egg = makeEgg(data.rarity, 0.5);
         egg.position.y = 0.3;
         g.add(egg);
-        const label = makeLabel([{ text: '🥚 0s' }], { scale: 3 });
-        label.position.y = 2.4;
+        const label = makeLabel([{ text: '🥚 0s' }], { scale: 4 });
+        label.position.y = 2.8;
         g.add(label);
         S.g.add(g);
         S.content = { g, egg, label };
@@ -223,8 +224,8 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
           { text: `${PET_EMOJI[data.name] || '🐾'} ${data.name}`, size: 58 },
           { text: data.rarity, size: 48, color: r.color },
           { text: `$${short(data.money)}/s`, size: 60, color: '#76ff03' },
-        ], { scale: 3.6, height: 230 });
-        label.position.y = hidePets ? 1.3 : 2.1 * data.size + 1.4;
+        ], { scale: 4.6, height: 230 });
+        label.position.y = hidePets ? 1.5 : 2.1 * data.size + 1.7;
         g.add(label);
         S.g.add(g);
         S.content = { g, model, spin, label, yaw: Math.random() * 6, turnAt: 0 };
