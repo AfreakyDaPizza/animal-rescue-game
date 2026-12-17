@@ -1,10 +1,10 @@
 // 🥚🪽 Fly for Eggs —— 所有數值（小朋友可以喺 GitHub 網頁改呢個檔）
 // Fly for Eggs: ALL the numbers live here. Change a number, save, and the game uses it.
 //
-// 錢點計（小朋友：最後一個生態區最勁嘅寵物 = 1 decillion/s = 1e33/s）：
+// 錢點計（小朋友 Issue #41 2026-12-17 改：最勁寵物 = Toxic Wasteland 嘅 Eternal = 2.5 Ud/s = 2.5e36/s；Mythic 要低過佢）：
 //   寵物 $/s = BIOMES[生態區].money × RARITIES[稀有度].money × 大細（SIZE_MIN–SIZE_MAX）
-//   Biome 7 Mythic = 1e30 × 1000 = 1e33 = 1 Dc/s ✔
-// 數字寫法：1e3 = 1,000（K）、1e6 = M、1e9 = B、1e12 = T、1e15 = Qa、1e18 = Qi、1e21 = Sx、1e24 = Sp、1e27 = Oc、1e30 = No、1e33 = Dc
+//   Biome 7 Eternal = 1e33 × 2500 = 2.5e36 = 2.5 Ud/s ✔；Biome 7 Mythic = 1e33 × 1000 = 1 Ud/s
+// 數字寫法：1e3 = 1,000（K）、1e6 = M、1e9 = B、1e12 = T、1e15 = Qa、1e18 = Qi、1e21 = Sx、1e24 = Sp、1e27 = Oc、1e30 = No、1e33 = Dc、1e36 = Ud
 
 // ---------------- 🥚 稀有度 Rarities ----------------
 // money = 賺錢倍數；hatch = 孵幾多秒（地塊升級會快啲）；color = 顏色
@@ -15,6 +15,7 @@ export const RARITIES = [
   { id: 'Epic', money: 30, hatch: 120, color: '#ce93d8', egg: 0xe1bee7, spots: 0x8e24aa },
   { id: 'Legendary', money: 120, hatch: 240, color: '#ffca28', egg: 0xfff3c4, spots: 0xffb300 },
   { id: 'Mythic', money: 1000, hatch: 420, color: '#ff4081', egg: 0xffd6e5, spots: 0xff1f6e },
+  { id: 'Eternal', money: 2500, hatch: 600, color: '#18ffff', egg: 0xd0fbff, spots: 0x00b8d4 }, // 小朋友新加：最高級（淨係 Toxic Wasteland）
 ];
 export const rarityIndex = (id) => Math.max(0, RARITIES.findIndex((r) => r.id === id));
 export const rarityOf = (id) => RARITIES[rarityIndex(id)];
@@ -23,15 +24,15 @@ export const SIZE_MAX = 1.25; // 大隻 ×1.25 錢
 
 // ---------------- ☁️ 生態區 Biomes（小朋友原稿：雲數、最高稀有度、最多幾多隻蛋、Boss）----------------
 // money = 呢區寵物嘅基本 $/s；needJump = 開呢區要幾多 Jump Power；dropSpeed = Boss 追落嚟幾快（米/秒）
-// open: false = 第 1 階段未做（閘鎖住）
+// open: false = 未做（閘鎖住，寫住 Coming soon）；第 2 階段開咗 Dusty Dunes 同 The Hollow
 export const BIOMES = [
   { id: 'forest', name: 'Forest', emoji: '🌳', clouds: 8, maxRarity: 'Epic', maxEggs: 5, boss: 'Tree Lion', money: 5, needJump: 0, dropSpeed: 25, open: true },
-  { id: 'dunes', name: 'Dusty Dunes', emoji: '🏜️', clouds: 10, maxRarity: 'Legendary', maxEggs: 7, boss: 'Pyramid Pharaoh', money: 4e5, needJump: 250, dropSpeed: 30, open: false },
-  { id: 'hollow', name: 'The Hollow', emoji: '🍄', clouds: 15, maxRarity: 'Legendary', maxEggs: 8, boss: 'Mushroom Warden', money: 3e10, needJump: 520, dropSpeed: 36, open: false },
-  { id: 'abyss', name: 'Abyssal Heights', emoji: '🌊', clouds: 18, maxRarity: 'Legendary', maxEggs: 9, boss: 'Leviathan', money: 2e15, needJump: 850, dropSpeed: 42, open: false },
-  { id: 'frosty', name: 'Frosty Peaks', emoji: '🏔️', clouds: 21, maxRarity: 'Mythic', maxEggs: 10, boss: 'Grand Yeti', money: 1.5e20, needJump: 1250, dropSpeed: 48, open: false },
-  { id: 'molten', name: 'Molten Hell', emoji: '🌋', clouds: 21, maxRarity: 'Mythic', maxEggs: 11, boss: 'Lava Colossus', money: 1.2e25, needJump: 1700, dropSpeed: 54, open: false },
-  { id: 'toxic', name: 'Toxic Wasteland', emoji: '☢️', clouds: 30, maxRarity: 'Mythic', maxEggs: 11, boss: 'Toxic Dragon', money: 1e30, needJump: 2300, dropSpeed: 60, open: false },
+  { id: 'dunes', name: 'Dusty Dunes', emoji: '🏜️', clouds: 10, maxRarity: 'Legendary', maxEggs: 7, boss: 'Pyramid Pharaoh', money: 1e6, needJump: 250, dropSpeed: 30, open: true },
+  { id: 'hollow', name: 'The Hollow', emoji: '🍄', clouds: 15, maxRarity: 'Legendary', maxEggs: 8, boss: 'Mushroom Warden', money: 3e11, needJump: 520, dropSpeed: 36, open: true },
+  { id: 'abyss', name: 'Abyssal Heights', emoji: '🌊', clouds: 18, maxRarity: 'Legendary', maxEggs: 9, boss: 'Leviathan', money: 7e16, needJump: 850, dropSpeed: 42, open: false },
+  { id: 'frosty', name: 'Frosty Peaks', emoji: '🏔️', clouds: 21, maxRarity: 'Mythic', maxEggs: 10, boss: 'Grand Yeti', money: 2e22, needJump: 1250, dropSpeed: 48, open: false },
+  { id: 'molten', name: 'Molten Hell', emoji: '🌋', clouds: 25, maxRarity: 'Mythic', maxEggs: 11, boss: 'Lava Colossus', money: 4e27, needJump: 1700, dropSpeed: 54, open: false },
+  { id: 'toxic', name: 'Toxic Wasteland', emoji: '☢️', clouds: 30, maxRarity: 'Eternal', maxEggs: 12, boss: 'Toxic Dragon', money: 1e33, needJump: 2300, dropSpeed: 60, open: false },
 ];
 
 // ---------------- 🌳 Biome 1 Forest ----------------
@@ -58,12 +59,68 @@ export const FOREST_EGG_ODDS = [
   [0, 10, 60, 30],
   [0, 0, 45, 55],
 ];
+
+// ---------------- 🏜️ Biome 2 Dusty Dunes + 🍄 Biome 3 The Hollow ----------------
+// 雲自動排：startY = 第一朵幾高；gap = 第一個高度差，每朵再加 grow（越上越疏）；dist = 離中心幾遠（由 dist0 去到 dist1）；
+// angle0 = 第一朵方向，step = 每朵轉幾多度；size0 → size1 = 雲大細（最後一朵 = Boss 竇，大啲）
+export function makeClouds({ n, startY, gap, grow, dist0, dist1, angle0, step, size0, size1, bossSize }) {
+  const out = [];
+  let y = startY;
+  for (let i = 0; i < n; i++) {
+    const k = n > 1 ? i / (n - 1) : 0;
+    out.push({ y: Math.round(y), dist: dist0 + (dist1 - dist0) * k, angle: angle0 + step * i, size: i === n - 1 ? bossSize : size0 + (size1 - size0) * k });
+    y += gap + grow * i;
+  }
+  out[n - 1].dist = Math.min(out[n - 1].dist, 24); // Boss 竇近返中間
+  return out;
+}
+export const DUNES_CLOUDS = makeClouds({ n: 10, startY: 135, gap: 14, grow: 0.9, dist0: 26, dist1: 46, angle0: 30, step: 47, size0: 8.5, size1: 7, bossSize: 12 });
+export const HOLLOW_CLOUDS = makeClouds({ n: 15, startY: 325, gap: 18, grow: 1.1, dist0: 28, dist1: 54, angle0: 200, step: 41, size0: 9, size1: 7, bossSize: 13 });
+// 蛋機會：最低嗰朵雲 → 最高嗰朵雲之間慢慢變（[Common, Uncommon, Rare, Epic, Legendary]）
+export const DUNES_ODDS = { low: [60, 35, 5, 0, 0], high: [0, 10, 40, 38, 12] };
+export const HOLLOW_ODDS = { low: [40, 40, 18, 2, 0], high: [0, 5, 35, 40, 20] };
+export const oddsAt = (o, i, n) => o.low.map((v, j) => v + (o.high[j] - v) * (n > 1 ? i / (n - 1) : 0));
+export const BIOME_CLOUDS = {
+  forest: FOREST_CLOUDS,
+  dunes: DUNES_CLOUDS,
+  hollow: HOLLOW_CLOUDS,
+};
+export const BIOME_ODDS = {
+  forest: (i) => FOREST_EGG_ODDS[i],
+  dunes: (i) => oddsAt(DUNES_ODDS, i, DUNES_CLOUDS.length),
+  hollow: (i) => oddsAt(HOLLOW_ODDS, i, HOLLOW_CLOUDS.length),
+};
+export const GATE_ABOVE = 12;
+
+// ---------------- 🌗 日夜（小朋友 2026-12-17）----------------
+// 跟真實時鐘：每 2.5 分鐘轉一次（12:00:00 日 → 12:02:30 夜 → 12:05:00 日…）；每次轉，雲上全部蛋換過一批新嘅
+export const DAY_NIGHT_SECONDS = 150;
+export const DAY_NIGHT_FADE = 12; // 轉之前幾多秒開始慢慢變色
+
+// ---------------- 📜 每日 Quests → 🎟️ Skin Tickets ----------------
+// 每日由 QUEST_POOL 揀 QUESTS_PER_DAY 個；n = 要做幾多次；tickets = 獎幾多張
+export const QUESTS_PER_DAY = 4;
+export const QUEST_POOL = [
+  { id: 'eggs', text: 'Steal {n} eggs', n: 6, tickets: 3 },
+  { id: 'hatch', text: 'Hatch {n} pets', n: 4, tickets: 3 },
+  { id: 'escape', text: 'Escape a boss {n} times', n: 2, tickets: 4 },
+  { id: 'rare', text: 'Steal {n} Rare or better eggs', n: 2, tickets: 4 },
+  { id: 'bounce', text: 'Bounce on the trampoline {n} times', n: 40, tickets: 2 },
+  { id: 'top', text: 'Reach the top cloud of any biome', n: 1, tickets: 3 },
+  { id: 'cloud5', text: 'Stand on cloud 5 of any biome', n: 1, tickets: 2 },
+  { id: 'sell', text: 'Sell {n} pets', n: 2, tickets: 2 },
+];
+export const QUEST_ALL_BONUS = 3; // 一日做晒全部再加幾多張
+ // 去下一區嘅閘喺最高嗰朵雲上面幾高
+export const GATE_REFILL = true; // 企喺已經開咗嘅閘雲 = 補滿跳（休息站）
+
 export const EGG_SPAWN_SECONDS = 6; // 每幾多秒出一隻新蛋（未夠 maxEggs 先出）
 export const EGG_STAY_SECONDS = 150; // 蛋冇人拎，幾耐之後消失（再喺第度出）
 
 // ---------------- 🦁 Boss（Tree Lion）----------------
 export const BOSS_WAKE_SECONDS = 1.0; // 偷咗蛋之後，Boss 吼幾耐先追（俾你跳落去嘅時間）
-export const BOSS_HIT_RANGE = 2.6; // 幾近當捉到
+export const BOSS_HIT_RANGE = 3; // 幾近當捉到
+export const BOSS_CHASE_SECONDS = 60; // 最多追幾耐（之後放棄返屋企）
 export const BOSS_STUN_SECONDS = 1.2; // 捉到你之後彈開，暈幾耐
 
 // ---------------- 🏃 跳 Jumping ----------------
@@ -88,19 +145,19 @@ export const WINGS = [
   { name: 'Wood', mult: 1.0, jumps: 8, maxPower: 60, train: 1, cost: 0, color: '#a1887f' },
   { name: 'Stone', mult: 1.15, jumps: 9, maxPower: 150, train: 1.5, cost: 1500, color: '#9e9e9e' },
   { name: 'Steel', mult: 1.3, jumps: 10, maxPower: 300, train: 2.2, cost: 40e3, color: '#b0bec5' },
-  { name: 'Iron', mult: 1.45, jumps: 11, maxPower: 550, train: 3, cost: 3e7, color: '#78909c' },
-  { name: 'Gold', mult: 1.6, jumps: 12, maxPower: 850, train: 4, cost: 8e11, color: '#ffc107' },
-  { name: 'Diamond', mult: 1.75, jumps: 13, maxPower: 1250, train: 5.5, cost: 5e16, color: '#80deea' },
-  { name: 'Wildlife', mult: 1.9, jumps: 14, maxPower: 1700, train: 7, cost: 3e21, color: '#69f0ae' },
-  { name: 'Molten', mult: 2.05, jumps: 16, maxPower: 2200, train: 9, cost: 2e26, color: '#ff6d00' },
-  { name: 'Doom', mult: 2.25, jumps: 18, maxPower: 2800, train: 12, cost: 1.5e31, color: '#c6ff00' },
-  { name: 'Arch-Platinum', mult: 2.5, jumps: 20, maxPower: 3500, train: 16, cost: 5e35, color: '#82b1ff' },
+  { name: 'Iron', mult: 1.45, jumps: 11, maxPower: 550, train: 3, cost: 7.5e7, color: '#78909c' },
+  { name: 'Gold', mult: 1.6, jumps: 12, maxPower: 850, train: 4, cost: 8e12, color: '#ffc107' },
+  { name: 'Diamond', mult: 1.75, jumps: 13, maxPower: 1250, train: 5.5, cost: 1.75e18, color: '#80deea' },
+  { name: 'Wildlife', mult: 1.9, jumps: 14, maxPower: 1700, train: 7, cost: 4e23, color: '#69f0ae' },
+  { name: 'Molten', mult: 2.05, jumps: 16, maxPower: 2200, train: 9, cost: 7e28, color: '#ff6d00' },
+  { name: 'Doom', mult: 2.25, jumps: 18, maxPower: 2800, train: 12, cost: 1.5e34, color: '#c6ff00' },
+  { name: 'Arch-Platinum', mult: 2.5, jumps: 20, maxPower: 3500, train: 16, cost: 5e38, color: '#82b1ff' },
 ];
 
 // ---------------- 🍔 重量 Weight（餐廳；名同 Animal Rescue 跑步機一樣，去到 Prehistoric Age）----------------
 // fall = 跌落嚟快幾多倍（越重越快，避開 Boss）；名由 Animal Rescue src/hub.js 嘅 TIERS 抄（Lv1–16）
 export const WEIGHT_NAMES = ['Basic', 'Starters', 'Iron Steel', 'Golden Steel', 'Neon', 'Frozen', 'Molten', 'Diamond', 'Sci-Fi', 'Hacker', 'Celebrity', 'Heavenly', 'Luminous', 'Mountain Magic', 'Astral', 'Prehistoric Age'];
-export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 8e6, 1.5e8, 5e11, 1e13, 4e16, 8e17, 3e21, 6e22, 2e26, 4e27, 1.5e31, 1e32];
+export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 2e7, 3.75e8, 5e12, 1e14, 1.4e18, 2.8e19, 4e23, 8e24, 6.7e28, 1.3e30, 1.5e34, 1e35];
 export const WEIGHT_FALL_STEP = 0.15; // 每級跌快 15%
 export const WEIGHT_KG_START = 40; // 顯示用：Lv1 幾多 kg
 export const WEIGHTS = WEIGHT_NAMES.map((name, i) => ({ name, fall: 1 + i * WEIGHT_FALL_STEP, cost: WEIGHT_COSTS[i], kg: Math.round(WEIGHT_KG_START * (1 + i * 0.35)) }));
@@ -117,19 +174,20 @@ export const PLOTS = [
   { name: 'Wood', slots: 3, hatch: 1, cost: 0 },
   { name: 'Stone', slots: 4, hatch: 0.9, cost: 800 },
   { name: 'Steel', slots: 5, hatch: 0.8, cost: 12e3 },
-  { name: 'Iron', slots: 6, hatch: 0.7, cost: 5e6 },
-  { name: 'Gold', slots: 7, hatch: 0.62, cost: 2e11 },
-  { name: 'Diamond', slots: 8, hatch: 0.55, cost: 1e16 },
-  { name: 'Wildlife', slots: 9, hatch: 0.48, cost: 8e20 },
-  { name: 'Molten', slots: 10, hatch: 0.42, cost: 6e25 },
-  { name: 'Doom', slots: 11, hatch: 0.36, cost: 4e30 },
-  { name: 'Arch-Platinum', slots: 12, hatch: 0.3, cost: 2e34 },
+  { name: 'Iron', slots: 6, hatch: 0.7, cost: 1.25e7 },
+  { name: 'Gold', slots: 7, hatch: 0.62, cost: 2e12 },
+  { name: 'Diamond', slots: 8, hatch: 0.55, cost: 3.5e17 },
+  { name: 'Wildlife', slots: 9, hatch: 0.48, cost: 1e23 },
+  { name: 'Molten', slots: 10, hatch: 0.42, cost: 2e28 },
+  { name: 'Doom', slots: 11, hatch: 0.36, cost: 4e33 },
+  { name: 'Arch-Platinum', slots: 12, hatch: 0.3, cost: 2e37 },
 ];
 
 // ---------------- 💰 其他 ----------------
 export const SELL_SECONDS = 30; // 賣寵物 = 佢 30 秒賺嘅錢
 export const START_MONEY = 0;
-// 👕 Skin Shop：Animal Rescue 護林員皮膚，價錢 = SKIN_BASE_COST × SKIN_COST_STEP^(第幾款)
-export const SKIN_BASE_COST = 2000;
-export const SKIN_COST_STEP = 4;
+// 👕 Skin Shop：Animal Rescue 護林員皮膚，用 🎟️ Skin Tickets 買（做每日 Quests 攞；小朋友 2026-12-17）
+// 價錢 = SKIN_BASE_TICKETS + SKIN_TICKET_STEP × 第幾款
+export const SKIN_BASE_TICKETS = 3;
+export const SKIN_TICKET_STEP = 2;
 export const SKIN_IDS = ['ninja', 'panda', 'astronaut', 'knight', 'golden', 'rainbow', 'pirate', 'wizard', 'cyber', 'dragon', 'king', 'ice', 'lava', 'galaxy'];

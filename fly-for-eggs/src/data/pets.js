@@ -8,13 +8,21 @@ export const PETS = {
     Rare: ['Okapi', 'Mountain Gorilla', 'Sumatran Orangutan', 'Pyrenean Desman'],
     Epic: ['Sumatran Tiger', 'Golden Snub-nosed Monkey', 'Bornean Orangutan'],
   },
-  // 第 2 階段之後嘅生態區（已經揀好，等開放）
+  // 🏜️ 沙漠動物（Animal Rescue Catch & Tame 嗰批）
   dunes: {
-    Common: ['Hyacinth Macaw', 'Arctic Fox'],
-    Uncommon: ['Sun Conure', 'Andean Cat'],
-    Rare: ['Mountain Gorilla', 'Caribou'],
-    Epic: ['California Condor', 'Bali Myna'],
-    Legendary: ['Ethiopian Wolf', 'Philippine Eagle'],
+    Common: ['Meerkat', 'Roadrunner', 'Dromedary'],
+    Uncommon: ['Fennec Fox', 'Sand Cat', 'Warthog'],
+    Rare: ['Desert Tortoise', 'Gila Monster', 'Ostrich'],
+    Epic: ['Arabian Oryx', 'Giraffe', 'California Condor'],
+    Legendary: ['Camel', 'Addax', 'Cheetah'],
+  },
+  // 🍄 森林深處（Catch & Tame taiga + 魔法王國寵物）
+  hollow: {
+    Common: ['Snowshoe Hare', 'Red Fox', 'Reindeer'],
+    Uncommon: ['Lynx', 'Grey Wolf', 'Wolverine'],
+    Rare: ['Moose', 'Brown Bear', 'Citadel Snail'],
+    Epic: ['Bison', 'Uncoiled Armadillo', 'Gem Dragon'],
+    Legendary: ['Siberian Tiger', 'Kitsune Of Runes', 'Dreadscale'],
   },
 };
 
@@ -26,4 +34,8 @@ export const PET_EMOJI = {
   'Sumatran Tiger': '🐅', 'Golden Snub-nosed Monkey': '🐵', 'Bornean Orangutan': '🦧',
   'Hyacinth Macaw': '🦜', 'Arctic Fox': '🦊', 'Sun Conure': '🦜', 'Andean Cat': '🐈', Caribou: '🦌',
   'California Condor': '🦅', 'Bali Myna': '🐦', 'Ethiopian Wolf': '🐺', 'Philippine Eagle': '🦅',
+  Meerkat: '🦦', Roadrunner: '🐦', Dromedary: '🐪', 'Fennec Fox': '🦊', 'Sand Cat': '🐈', Warthog: '🐗',
+  'Desert Tortoise': '🐢', 'Gila Monster': '🦎', Ostrich: '🪶', 'Arabian Oryx': '🦌', Giraffe: '🦒', Camel: '🐫', Addax: '🐐', Cheetah: '🐆',
+  'Snowshoe Hare': '🐇', 'Red Fox': '🦊', Reindeer: '🦌', Lynx: '🐈', 'Grey Wolf': '🐺', Wolverine: '🦡', Moose: '🫎', 'Brown Bear': '🐻',
+  'Citadel Snail': '🐌', Bison: '🦬', 'Uncoiled Armadillo': '🦔', 'Gem Dragon': '🐉', 'Siberian Tiger': '🐅', 'Kitsune Of Runes': '🦊', Dreadscale: '🐲',
 };

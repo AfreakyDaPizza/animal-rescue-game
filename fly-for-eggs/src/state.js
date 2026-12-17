@@ -29,6 +29,11 @@ const DEFAULTS = {
   tutorialDone: false,
   playSeconds: 0,
   adminUnlocked: false,
+  tickets: 0, // 🎟️ Skin Tickets（做 Quests 攞，買皮膚）
+  quests: [],
+  questDay: '',
+  questBonus: false,
+  biomesSeen: ['forest'], // 開過邊幾區（第一次開有大字）
 };
 
 function load() {

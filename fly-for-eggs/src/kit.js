@@ -46,7 +46,8 @@ export function mergeStatic(root) {
     if (!o.isMesh || o.userData.keep || o.isInstancedMesh || o.isSkinnedMesh) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.keep) return;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    const keepCol = !!o.material.vertexColors && g.attributes.color; // 雲用頂點顏色
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name) && !(keepCol && name === 'color')) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     const key = o.material.uuid + (o.castShadow ? 's' : '');

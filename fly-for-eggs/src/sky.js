@@ -1,15 +1,18 @@
 // 🌈 天空：越高顏色越唔同（小朋友原稿：「further you go up you'll notice the sky will change color」）
-// 0 米 = 藍天；Forest 中段 = 深啲嘅藍；頂 = 粉紫黃昏；再上 = 星空（之後嘅生態區）
+// 0 米 = 藍天；Forest 頂 = 光藍；🏜️ Dusty Dunes = 金黃沙塵；🍄 The Hollow = 深紫藍 + 星；
+// 🌗 日夜（daynight.js）：夜晚全部顏色撈埋深藍、星星出晒、太陽變月亮
 import * as THREE from 'three';
 
 // [高度, 頂色, 地平線色, 霧色]
 const STOPS = [
   [0, 0x4fa3e8, 0xbfe6ff, 0xcdeaff],
-  [45, 0x3d8ee0, 0xd2f0ff, 0xd5efff],
-  [90, 0x6b6fd6, 0xffd0e8, 0xf3d9f0],
-  [130, 0x3a2f8f, 0xffb38a, 0xe8c4d8],
-  [220, 0x0d0b33, 0x5a3d99, 0x3a2f6f],
+  [100, 0x3d8ee0, 0xd2f0ff, 0xd5efff],
+  [140, 0x4b8fd0, 0xffd59a, 0xf3dcb0],
+  [290, 0x8a6bb8, 0xffa860, 0xeab98a],
+  [330, 0x241a52, 0x3f7d7a, 0x2f4a5a],
+  [700, 0x0c0a26, 0x40306f, 0x241c46],
 ];
+const NIGHT = [0x070b22, 0x1d2a55, 0x16203f];
 
 export function createSky(scene) {
   const uniforms = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, stars: { value: 0 }, time: { value: 0 } };
@@ -34,14 +37,11 @@ export function createSky(scene) {
   dome.frustumCulled = false;
   dome.renderOrder = -10;
   scene.add(dome);
-  // 太陽
+  // 太陽（夜晚變月亮）
   const sun = new THREE.Mesh(new THREE.CircleGeometry(60, 32), new THREE.MeshBasicMaterial({ color: 0xfff6c8, fog: false, transparent: true, opacity: 0.9 }));
-  sun.position.set(-500, 700, -900);
-  sun.lookAt(0, 0, 0);
   scene.add(sun);
-  scene.fog = new THREE.Fog(0xcdeaff, 120, 520);
-  const S = { dome, uniforms, sun, top: new THREE.Color(), bottom: new THREE.Color(), fog: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color() };
-  return S;
+  scene.fog = new THREE.Fog(0xcdeaff, 120, 560);
+  return { dome, uniforms, sun, top: new THREE.Color(), bottom: new THREE.Color(), fog: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color(), n: new THREE.Color() };
 }
 
 const lerpStop = (y, idx, out, A, B) => {
@@ -55,16 +55,22 @@ const lerpStop = (y, idx, out, A, B) => {
   return out.copy(A).lerp(B, k);
 };
 
-// 每格：跟玩家（鏡頭）高度換色
-export function updateSky(S, camera, y, t, renderer) {
+// 每格：跟玩家（鏡頭）高度 + 日夜換色；night = 0（日）→ 1（夜）
+export function updateSky(S, camera, y, t, renderer, night = 0) {
   S.dome.position.copy(camera.position);
-  S.sun.position.set(camera.position.x - 500, camera.position.y + 700, camera.position.z - 900);
-  lerpStop(y, 1, S.top, S.a, S.b);
-  lerpStop(y, 2, S.bottom, S.a, S.b);
-  lerpStop(y, 3, S.fog, S.a, S.b);
+  // 日頭喺左上；夜晚月亮喺另一邊
+  const a = night * Math.PI * 0.9;
+  S.sun.position.set(camera.position.x - 500 * Math.cos(a), camera.position.y + 700, camera.position.z - 900);
+  S.sun.lookAt(camera.position);
+  S.sun.material.color.setHex(0xfff6c8).lerp(S.n.setHex(0xdfe8ff), night);
+  S.sun.scale.setScalar(1 - night * 0.35);
+  const k = night * 0.82;
+  lerpStop(y, 1, S.top, S.a, S.b).lerp(S.n.setHex(NIGHT[0]), k);
+  lerpStop(y, 2, S.bottom, S.a, S.b).lerp(S.n.setHex(NIGHT[1]), k);
+  lerpStop(y, 3, S.fog, S.a, S.b).lerp(S.n.setHex(NIGHT[2]), k);
   S.uniforms.top.value.copy(S.top);
   S.uniforms.bottom.value.copy(S.bottom);
-  S.uniforms.stars.value = Math.max(0, Math.min(1, (y - 120) / 80));
+  S.uniforms.stars.value = Math.max(night, Math.min(1, (y - 300) / 80));
   S.uniforms.time.value = t;
   S.dome.parent.fog.color.copy(S.fog);
   renderer.setClearColor(S.fog);

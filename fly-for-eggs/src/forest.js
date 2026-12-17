@@ -1,16 +1,14 @@
-// 🌳 Biome 1 Forest：Hub 上面 8 朵浮雲（越高越遠），雲上有草、樹、菇、藤；蛋喺雲上出（越高越稀有）
-// 頂上：Tree Lion 嘅竇；再上面：去 Biome 2 嘅閘（要 Jump Power，第 1 階段鎖住）
+// 🌳 Biome 1 Forest 嘅美術：雲頂草地島、方塊樹、菇、花、藤、Tree Lion 嘅竇（雲、蛋、閘喺 biomes.js 通用）
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BIOMES, FOREST_CLOUDS, FOREST_EGG_ODDS, EGG_SPAWN_SECONDS, EGG_STAY_SECONDS } from './data/balance.js';
-import { box, cyl, mat, makeSign, mergeStatic, polar, rand } from './kit.js';
-import { addPlatform } from './world.js';
-import { makeEgg, makeBeam, rollRarity } from './eggs.js';
-
-const BIOME = BIOMES[0];
+import { box, cyl, mat, rand } from './kit.js';
 
 // ☁️ 一朵雲：好多粒「棉花」焊埋一舊（一個 draw call）
-function cloudGeometry(R, seed) {
+// style：top／bottom = 頂同底嘅顏色、flat = 壓扁幾多（沙漠雲扁啲）
+export function cloudGeometry(R, seed, style = {}) {
+  const top = new THREE.Color().setHex(style.top ?? 0xffffff, THREE.LinearSRGBColorSpace); // 頂點顏色係 linear
+  const bot = new THREE.Color().setHex(style.bottom ?? 0xc7d9f7, THREE.LinearSRGBColorSpace);
+  const flat = style.flat ?? 0.62;
   const parts = [];
   let s = seed * 9301 + 49297;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -20,7 +18,7 @@ function cloudGeometry(R, seed) {
     const rr = R * (0.55 + rnd() * 0.4);
     const size = R * (0.32 + rnd() * 0.22);
     const g = new THREE.IcosahedronGeometry(size, 1);
-    g.scale(1, 0.62, 1);
+    g.scale(1, flat, 1);
     g.translate(Math.cos(a) * rr, -size * 0.35 - rnd() * 0.6, Math.sin(a) * rr);
     parts.push(g);
   }
@@ -36,18 +34,18 @@ function cloudGeometry(R, seed) {
   const col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const k = Math.min(1, Math.max(0, (pos.getY(i) + R * 0.8) / (R * 0.8)));
-    col[i * 3] = 0.78 + 0.22 * k;
-    col[i * 3 + 1] = 0.85 + 0.15 * k;
-    col[i * 3 + 2] = 0.97 + 0.03 * k;
+    col[i * 3] = bot.r + (top.r - bot.r) * k;
+    col[i * 3 + 1] = bot.g + (top.g - bot.g) * k;
+    col[i * 3 + 2] = bot.b + (top.b - bot.b) * k;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
   return geo;
 }
-const cloudMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, emissive: 0xc8dcf0, emissiveIntensity: 0.45 }); // 有少少自己光：底部唔會黑到似石頭
+export const cloudMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, emissive: 0xc8dcf0, emissiveIntensity: 0.45 }); // 有少少自己光：底部唔會黑到似石頭
 
 // 方塊樹
-function tree(parent, x, y, z, s = 1, kind = 0) {
+export function tree(parent, x, y, z, s = 1, kind = 0) {
   const trunk = mat(0x6d4c41);
   const L = [mat(0x2e7d32), mat(0x43a047), mat(0x66bb6a), mat(0x81c784)];
   box(parent, 0.7 * s, 2.6 * s, 0.7 * s, trunk, x, y + 1.3 * s, z);
@@ -65,7 +63,7 @@ function tree(parent, x, y, z, s = 1, kind = 0) {
 }
 
 // 雲頂：草地島 + 裝飾
-function islandTop(parent, R, i) {
+export function forestTop(parent, R, i) {
   const grass = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 0.7, 0.8, 18), mat(0x66bb6a, { flat: true }));
   grass.position.y = -0.4;
   grass.receiveShadow = true;
@@ -107,7 +105,7 @@ function islandTop(parent, R, i) {
 }
 
 // 🦁 Tree Lion 嘅竇（最高嗰朵雲）：大樹樁拱門
-function lionDen(parent, R) {
+export function lionDen(parent, R) {
   const bark = mat(0x5d4037, { flat: true });
   const moss = mat(0x7cb342, { flat: true });
   for (let k = 0; k < 10; k++) {
@@ -122,183 +120,3 @@ function lionDen(parent, R) {
   for (let k = 0; k < 5; k++) box(parent, 0.5, 0.2, 0.3, mat(0xfff8e1), rand(-2, 2), 0.1, rand(-2, 2), { ry: k });
 }
 
-export function createForest(scene) {
-  const F = { group: new THREE.Group(), clouds: [], eggs: [], spawnT: 2, gate: null, birds: null, leaves: null, lionHome: null };
-  scene.add(F.group);
-  FOREST_CLOUDS.forEach((c, i) => {
-    const p = polar(c.angle, c.dist);
-    const R = c.size;
-    const g = new THREE.Group();
-    g.position.set(p.x, c.y, p.z);
-    const cloud = new THREE.Mesh(cloudGeometry(R, i + 1), cloudMat);
-    cloud.position.y = -0.9;
-    cloud.castShadow = true;
-    cloud.receiveShadow = true;
-    g.add(cloud);
-    const deco = new THREE.Group();
-    islandTop(deco, R, i);
-    if (i === FOREST_CLOUDS.length - 1) lionDen(deco, R);
-    // 雲編號牌
-    const sign = makeSign([{ text: `☁️ ${i + 1}`, size: 80 }], { w: 1.6, h: 1.1, bg: '#1b5e20', border: '#b9f6ca', px: 256 });
-    sign.position.set(0, 2.2, R * 0.86);
-    deco.add(sign);
-    box(deco, 0.15, 1.7, 0.15, mat(0x5d4037), 0, 0.85, R * 0.84);
-    mergeStatic(deco);
-    g.add(deco);
-    F.group.add(g);
-    const plat = addPlatform({ x: p.x, z: p.z, r: R * 0.86, top: c.y, kind: 'cloud', ref: i });
-    F.clouds.push({ i, x: p.x, z: p.z, y: c.y, R, g, plat, egg: null });
-  });
-  const top = F.clouds[F.clouds.length - 1];
-  F.lionHome = new THREE.Vector3(top.x, top.y, top.z);
-
-  // 🏜️ 下一個生態區嘅閘（鎖住）：頂雲再高啲、再遠啲嘅細雲
-  const gp = polar(FOREST_CLOUDS[FOREST_CLOUDS.length - 1].angle + 40, 30);
-  const gateY = top.y + 12;
-  const gate = new THREE.Group();
-  gate.position.set(gp.x, gateY, gp.z);
-  const gc = new THREE.Mesh(cloudGeometry(7, 42), cloudMat);
-  gc.position.y = -0.9;
-  gate.add(gc);
-  const gd = new THREE.Group();
-  const sand = mat(0xffcc80, { flat: true });
-  const sand2 = mat(0xe6a85c, { flat: true });
-  const grassTop = new THREE.Mesh(new THREE.CylinderGeometry(6, 5, 0.8, 16), sand);
-  grassTop.position.y = -0.4;
-  gd.add(grassTop);
-  box(gd, 1.4, 7, 1.4, sand2, -3, 3.5, 0);
-  box(gd, 1.4, 7, 1.4, sand2, 3, 3.5, 0);
-  box(gd, 8, 1.4, 1.6, sand2, 0, 7.4, 0);
-  box(gd, 2, 1.2, 2, sand, 0, 8.6, 0, { ry: Math.PI / 4 });
-  mergeStatic(gd);
-  gate.add(gd);
-  const barrier = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.6), new THREE.MeshBasicMaterial({ color: 0xffab40, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-  barrier.position.y = 3.4;
-  gate.add(barrier);
-  const next = BIOMES[1];
-  const gs = makeSign([{ text: `${next.emoji} ${next.name}`, size: 60 }, { text: `🔒 Needs ⚡ ${next.needJump} Jump Power`, size: 38, color: '#ffe082' }, { text: 'Coming in the next update!', size: 30, color: '#ffcc80' }], { w: 6, h: 2.4, bg: '#6d4c41', border: '#ffcc80' });
-  gs.position.set(0, 10.6, 0);
-  gate.add(gs);
-  gate.rotation.y = Math.atan2(top.x - gp.x, top.z - gp.z);
-  F.group.add(gate);
-  addPlatform({ x: gp.x, z: gp.z, r: 6, top: gateY, kind: 'gate' });
-  F.gate = { g: gate, barrier, x: gp.x, y: gateY, z: gp.z, sign: gs };
-
-  // 🐦 雀仔（一個 InstancedMesh）+ 🍃 樹葉（Points）
-  const birdGeo = new THREE.BufferGeometry();
-  birdGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -0.9, 0.25, -0.1, 0, 0, -0.2, 0, 0, 0.3, 0.9, 0.25, -0.1, 0, 0, -0.2], 3));
-  birdGeo.computeVertexNormals();
-  const birds = new THREE.InstancedMesh(birdGeo, new THREE.MeshBasicMaterial({ color: 0x37474f, side: THREE.DoubleSide }), 14);
-  birds.frustumCulled = false;
-  F.group.add(birds);
-  F.birds = { mesh: birds, list: Array.from({ length: 14 }, (_, k) => ({ r: rand(25, 60), y: rand(20, 110), sp: rand(0.15, 0.3) * (k % 2 ? 1 : -1), a: rand(0, 6.28), flap: rand(0, 6) })) };
-  const NL = 160;
-  const lp = new Float32Array(NL * 3);
-  for (let k = 0; k < NL; k++) {
-    lp[k * 3] = rand(-50, 50);
-    lp[k * 3 + 1] = rand(5, 120);
-    lp[k * 3 + 2] = rand(-50, 50);
-  }
-  const lg = new THREE.BufferGeometry();
-  lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
-  const leaves = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0x9ccc65, size: 0.35, transparent: true, opacity: 0.85, depthWrite: false }));
-  leaves.frustumCulled = false;
-  F.group.add(leaves);
-  F.leaves = leaves;
-  // 唔郁嘅細雲（裝飾，企唔到）
-  for (let k = 0; k < 16; k++) {
-    const p = polar(rand(0, 360), rand(55, 110));
-    const c = new THREE.Mesh(cloudGeometry(rand(5, 10), 100 + k), cloudMat);
-    c.position.set(p.x, rand(25, 140), p.z);
-    F.group.add(c);
-  }
-  return F;
-}
-
-// 出蛋：未夠 maxEggs 就搵一朵冇蛋嘅雲
-export function spawnEgg(F, cloudIndex = -1, rarity = null) {
-  const free = F.clouds.filter((c) => !c.egg);
-  if (!free.length) return null;
-  const c = cloudIndex >= 0 ? F.clouds[cloudIndex] : free[Math.floor(Math.random() * free.length)];
-  if (c.egg) removeEgg(F, c.egg);
-  const rar = rarity || rollRarity(FOREST_EGG_ODDS[c.i]);
-  const g = new THREE.Group();
-  const a = rand(0, Math.PI * 2);
-  const r = rand(0, c.R * 0.3);
-  g.position.set(c.x + Math.cos(a) * r, c.y, c.z + Math.sin(a) * r);
-  const egg = makeEgg(rar, 0.55);
-  g.add(egg);
-  const beam = makeBeam(rar, 12 + c.i * 2);
-  g.add(beam);
-  F.group.add(g);
-  const e = { cloud: c, rarity: rar, biome: BIOME.id, g, egg, beam, born: performance.now() / 1000 };
-  c.egg = e;
-  F.eggs.push(e);
-  return e;
-}
-export function removeEgg(F, e) {
-  e.g.removeFromParent();
-  e.beam.geometry.dispose();
-  e.cloud.egg = null;
-  F.eggs = F.eggs.filter((x) => x !== e);
-}
-
-// 每格：出蛋、蛋轉、雀飛、樹葉跌
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _s = new THREE.Vector3(1, 1, 1);
-const _p = new THREE.Vector3();
-export function updateForest(F, t, dt, { paused = false } = {}) {
-  if (!paused) {
-    F.spawnT -= dt;
-    if (F.spawnT <= 0) {
-      F.spawnT = EGG_SPAWN_SECONDS;
-      if (F.eggs.length < BIOME.maxEggs) spawnEgg(F);
-    }
-    // 太耐冇人拎：消失（第度再出）
-    for (const e of [...F.eggs]) if (t - e.born > EGG_STAY_SECONDS && !e.held) removeEgg(F, e);
-  }
-  for (const e of F.eggs) {
-    e.egg.rotation.y = t * 1.2;
-    e.egg.position.y = 0.15 + Math.abs(Math.sin(t * 2 + e.cloud.i)) * 0.25;
-    if (e.egg.userData.ring) e.egg.userData.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.1);
-    e.beam.material.opacity = 0.2 + Math.sin(t * 2.5 + e.cloud.i) * 0.08;
-  }
-  F.gate.barrier.material.opacity = 0.25 + Math.sin(t * 2) * 0.1;
-  const B = F.birds;
-  B.list.forEach((b, k) => {
-    b.a += b.sp * dt;
-    _p.set(Math.cos(b.a) * b.r, b.y + Math.sin(t * 0.5 + k) * 2, Math.sin(b.a) * b.r);
-    _e.set(0, -b.a + (b.sp > 0 ? 0 : Math.PI), 0);
-    _q.setFromEuler(_e);
-    const f = 0.6 + Math.abs(Math.sin(t * 8 + b.flap)) * 0.6;
-    _s.set(1, f, 1);
-    _m.compose(_p, _q, _s);
-    B.mesh.setMatrixAt(k, _m);
-  });
-  B.mesh.instanceMatrix.needsUpdate = true;
-  const lp = F.leaves.geometry.attributes.position;
-  for (let k = 0; k < lp.count; k++) {
-    let y = lp.getY(k) - dt * (0.8 + (k % 5) * 0.2);
-    if (y < 1) y = 120;
-    lp.setY(k, y);
-    lp.setX(k, lp.getX(k) + Math.sin(t + k) * dt * 0.6);
-  }
-  lp.needsUpdate = true;
-}
-
-// 最近嘅蛋（拎得到）
-export function nearestEgg(F, pos, maxD = 2.6) {
-  let best = null;
-  let bd = maxD;
-  for (const e of F.eggs) {
-    if (e.held) continue;
-    const d = Math.hypot(pos.x - e.g.position.x, pos.z - e.g.position.z);
-    if (d < bd && Math.abs(pos.y - e.g.position.y) < 2.5) {
-      bd = d;
-      best = e;
-    }
-  }
-  return best;
-}

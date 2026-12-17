@@ -33,6 +33,10 @@ const LOOKS = [
 ];
 
 export const plotSlots = () => PLOTS[state.plot - 1].slots;
+const FENCE_GAP = 1.3; // 圍欄離泥地幾遠
+const GATE_W = 4.6; // 門口幾闊
+// 招牌顏色（每級）：[底色, 邊／字色]
+const PLOT_SIGN = [['#5d4037', '#ffcc80'], ['#616161', '#e0e0e0'], ['#455a64', '#cfd8dc'], ['#263238', '#b0bec5'], ['#8d6e00', '#ffe082'], ['#006064', '#84ffff'], ['#1b5e20', '#b9f6ca'], ['#3e1100', '#ffab40'], ['#33691e', '#eeff41'], ['#1a237e', '#82b1ff']];
 
 export function createPlot(scene) {
   const root = new THREE.Group();
@@ -52,6 +56,15 @@ export function createPlot(scene) {
     ped.position.y = 0.15;
     ped.receiveShadow = true;
     g.add(ped);
+    // 座邊石圈 + 中間泥
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.13, 6, 24), mat(0xa1887f, { flat: true }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.32;
+    g.add(rim);
+    const dirt = new THREE.Mesh(new THREE.CircleGeometry(1.0, 18), mat(0x6d4c41, { rough: 1 }));
+    dirt.rotation.x = -Math.PI / 2;
+    dirt.position.y = 0.31;
+    g.add(dirt);
     const num = makeLabel([{ text: `${i + 1}`, size: 90, color: '#8d6e63' }], { width: 128, height: 128, scale: 0.7, bg: null });
     num.position.set(0, 0.75, 0);
     g.add(num);
@@ -59,7 +72,28 @@ export function createPlot(scene) {
     P.slots.push({ g, ped, num, content: null, key: '' });
   }
   addSolid(PLOT_AT.x, PLOT_AT.z, PLOT_AT.w, PLOT_AT.d, 0.3);
-  interactables.push({ id: 'plot', x: PLOT_AT.x, z: PLOT_AT.z - PLOT_AT.d / 2 - 1.2, r: 6.5, text: '🟫 Your Plot' });
+  // 草邊 + 石仔路（門口入去）
+  const lawn = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w + 5, 0.1, PLOT_AT.d + 5), mat(0x7cc95a, { rough: 1 }));
+  lawn.position.set(PLOT_AT.x, 0.02, PLOT_AT.z);
+  lawn.receiveShadow = true;
+  root.add(lawn);
+  for (let k = 0; k < 4; k++) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.12, 8), mat(0xbdb5a6, { flat: true }));
+    st.position.set(PLOT_AT.x + (k % 2 ? 0.5 : -0.5), 0.08, PLOT_AT.z - PLOT_AT.d / 2 - 1.2 - k * 1.5);
+    st.receiveShadow = true;
+    root.add(st);
+  }
+  // 圍欄撞得到（跳得過）
+  const fx = PLOT_AT.w / 2 + FENCE_GAP;
+  const fz = PLOT_AT.d / 2 + FENCE_GAP;
+  const T = 0.5;
+  addSolid(PLOT_AT.x, PLOT_AT.z + fz, fx * 2, T, 1.45);
+  addSolid(PLOT_AT.x - fx, PLOT_AT.z, T, fz * 2, 1.45);
+  addSolid(PLOT_AT.x + fx, PLOT_AT.z, T, fz * 2, 1.45);
+  const seg = fx - GATE_W / 2;
+  addSolid(PLOT_AT.x - GATE_W / 2 - seg / 2, PLOT_AT.z - fz, seg, T, 1.45);
+  addSolid(PLOT_AT.x + GATE_W / 2 + seg / 2, PLOT_AT.z - fz, seg, T, 1.45);
+  interactables.push({ id: 'plot', x: PLOT_AT.x, z: PLOT_AT.z - PLOT_AT.d / 2 - 2.4, r: 5, text: '🟫 Your Plot' });
   interactables.push({ id: 'plot', x: PLOT_AT.x, z: PLOT_AT.z, r: 9, text: '🟫 Your Plot' });
   buildFrame(P);
   return P;
@@ -128,14 +162,40 @@ export function buildFrame(P) {
     f.add(au);
     P.aurora = au;
   } else P.aurora = null;
-  // 招牌
-  const s = makeSign([{ text: `🟫 Your Plot · Lv${lv} ${PLOTS[lv - 1].name}`, size: 54 }, { text: `${PLOTS[lv - 1].slots} slots · hatch ×${PLOTS[lv - 1].hatch} time · E to upgrade`, size: 32, color: '#ffe0b2' }], { w: 7.5, h: 1.5, bg: '#4e342e', border: '#ffcc80' });
-  // 招牌喺後面嗰邊（唔好遮住啲蛋），字向住 Hub 中心
-  s.position.set(x, ph + 2.6, z + d / 2 + 0.3);
+  // 🪵 圍欄（小朋友：「wheres the fences?」）：一圈欄，前面中間留門口；跟地塊等級換物料
+  const rail = mat(L.post, { metal: L.metal || 0, rough: 0.6 });
+  const postM = mat(L.frame, { metal: L.metal || 0, rough: L.metal ? 0.35 : 0.8, flat: L.flat });
+  const fx = w / 2 + FENCE_GAP;
+  const fz = d / 2 + FENCE_GAP;
+  const fenceLine = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.round(len / 2));
+    for (let k = 0; k <= n; k++) {
+      const px = x0 + ((x1 - x0) * k) / n;
+      const pz = z0 + ((z1 - z0) * k) / n;
+      box(f, 0.28, 1.35, 0.28, postM, x + px, 0.68, z + pz);
+      box(f, 0.4, 0.14, 0.4, rail, x + px, 1.4, z + pz);
+    }
+    const ry = -Math.atan2(z1 - z0, x1 - x0);
+    for (const h of [0.55, 1.05]) box(f, len, 0.14, 0.12, rail, x + (x0 + x1) / 2, h, z + (z0 + z1) / 2, { ry });
+  };
+  fenceLine(-fx, fz, fx, fz); // 後
+  fenceLine(-fx, -fz, -fx, fz); // 左
+  fenceLine(fx, -fz, fx, fz); // 右
+  fenceLine(-fx, -fz, -GATE_W / 2, -fz); // 前（門口兩邊）
+  fenceLine(GATE_W / 2, -fz, fx, -fz);
+  // 🚪 門口拱門 + 招牌（字向住 Hub 中心）
+  const archH = 4.4 + lv * 0.15;
+  for (const sx of [-1, 1]) {
+    box(f, 0.7, archH, 0.7, pm, x + (sx * GATE_W) / 2, archH / 2, z - fz);
+    box(f, 0.95, 0.35, 0.95, fm, x + (sx * GATE_W) / 2, archH + 0.15, z - fz);
+  }
+  box(f, GATE_W + 1.4, 0.4, 0.6, fm, x, archH - 0.2, z - fz);
+  const look = PLOT_SIGN[lv - 1] || PLOT_SIGN[0];
+  const s = makeSign([{ text: `🟫 MY PLOT`, size: 66 }, { text: `Lv${lv} ${PLOTS[lv - 1].name} · ${PLOTS[lv - 1].slots} slots · hatch ×${PLOTS[lv - 1].hatch}`, size: 32, color: look[1] }, { text: 'Press E here to upgrade', size: 28, color: '#ffffff' }], { w: 6.2, h: 2.1, bg: look[0], border: look[1] });
+  s.position.set(x, archH + 1.35, z - fz - 0.05);
   s.rotation.y = Math.PI;
   f.add(s);
-  cyl(f, 0.14, 0.14, ph + 2, pm, x - 3.2, (ph + 2) / 2, z + d / 2 + 0.35, 6);
-  cyl(f, 0.14, 0.14, ph + 2, pm, x + 3.2, (ph + 2) / 2, z + d / 2 + 0.35, 6);
   mergeStatic(f);
   P.frame = f;
   P.root.add(f);

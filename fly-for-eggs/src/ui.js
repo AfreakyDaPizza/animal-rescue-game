@@ -1,5 +1,6 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
-import { WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, FOREST_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_COST, SKIN_COST_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
 import { state, saveInfo } from './state.js';
 import { short, money } from './kit.js';
@@ -12,7 +13,7 @@ const $ = (s, r = document) => r.querySelector(s);
 let api = null; // main.js 俾：買嘢、賣嘢、傳送…
 let hudEls = null;
 
-export const skinCost = (id) => SKIN_BASE_COST * SKIN_COST_STEP ** Math.max(0, SKIN_IDS.indexOf(id));
+export const skinCost = (id) => SKIN_BASE_TICKETS + SKIN_TICKET_STEP * Math.max(0, SKIN_IDS.indexOf(id)); // 🎟️ Skin Tickets
 export const SHOP_SKINS = () => [RANGER_SKINS[0], ...SKIN_IDS.map((id) => RANGER_SKINS.find((s) => s.id === id)).filter(Boolean)];
 
 const BUTTONS = [
@@ -36,16 +37,17 @@ export function createHud(a) {
       <div class="st-money"><span class="st-ic">💰</span><b id="h-money">$0</b><small id="h-mps">+$0/s</small></div>
       <div class="st-row st-jp"><span class="st-ic">⚡</span><div class="st-col"><div class="st-line"><b id="h-jp">0</b><span class="st-dim">/ <span id="h-jpmax">60</span> Jump Power</span></div><div class="st-bar" title="Bounce on the trampoline to fill it: full bar = +${JUMP_POWER_PER_BAR} ⚡"><i id="h-bar"></i></div></div></div>
       <div class="st-row"><span class="st-ic">🦘</span><div class="st-col"><div class="st-line"><b id="h-jumps">8</b><span class="st-dim">/ <span id="h-jmax">8</span> Jumps</span><small id="h-refill" class="st-refill"></small></div><div id="h-pips" class="pips"></div></div></div>
-      <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span></div>
+      <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span><span class="chip" id="h-tix">🎟️ 0</span></div>
     </div>
+    <div id="daynight" class="glass"><span id="dn-ic">☀️</span><span id="dn-text">Eggs refresh in 2:30</span></div>
     <div id="buttons">${BUTTONS.map((b) => `<button class="hb glass" data-b="${b.id}" title="${b.label}${b.key ? ` (${b.key})` : ''}"><span class="hb-ic">${b.icon}</span><span class="hb-label">${b.label}</span>${b.key ? `<kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>
-    <div id="altimeter" class="glass"><div class="alt-track"><div id="alt-clouds"></div><div id="alt-me">🙂</div><div id="alt-lion">🦁</div></div><div class="alt-label">☁️ Forest</div></div>
+    <div id="altimeter" class="glass"><div class="alt-track"><div id="alt-clouds"></div><div id="alt-me">🙂</div><div id="alt-lion">🦁</div></div><div class="alt-label" id="alt-label">🏝️ Hub</div></div>
     <div id="carry" class="glass" hidden></div>
     <div id="prompt" class="glass" hidden></div>
     <div id="tip" class="glass" hidden><div class="tip-step"></div><div class="tip-text"></div><button class="tip-skip">Skip tutorial</button></div>
     <div id="toasts"></div>
     <div id="banner" hidden></div>
-    <div id="boss-warn" hidden>🦁 TREE LION IS CHASING YOU! <b>Jump down!</b></div>
+    <div id="boss-warn" hidden></div>
     <div id="vignette"></div>
     <div id="help" class="glass" hidden></div>
     <div id="panel" hidden><div class="pn-card"><header><h2 id="pn-title"></h2><button class="pn-x" aria-label="Close">✕</button></header><div id="pn-body"></div></div></div>`;
@@ -53,12 +55,17 @@ export function createHud(a) {
   hudEls = {
     money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), bar: $('#h-bar'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
     wing: $('#h-wing'), weight: $('#h-weight'), alt: $('#h-alt'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
-    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'),
+    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
   };
-  // 高度計上面嘅雲
-  const top = FOREST_CLOUDS[FOREST_CLOUDS.length - 1].y + 20;
+  // 高度計：每區嘅雲（細線）+ 區名
+  const open = BIOMES.filter((b) => b.open && BIOME_CLOUDS[b.id]);
+  const lastC = BIOME_CLOUDS[open[open.length - 1].id];
+  const top = lastC[lastC.length - 1].y + 30;
   hudEls.altTop = top;
-  hudEls.altClouds.innerHTML = FOREST_CLOUDS.map((c, i) => `<span style="bottom:${(c.y / top) * 100}%">${i + 1}</span>`).join('');
+  hudEls.altClouds.innerHTML = open.map((b) => {
+    const cs = BIOME_CLOUDS[b.id];
+    return cs.map((c, i) => `<span class="tick" style="bottom:${(c.y / top) * 100}%"></span>`).join('') + `<span class="bm" style="bottom:${(cs[0].y / top) * 100}%">${b.emoji}</span>`;
+  }).join('');
   hud.querySelectorAll('.hb').forEach((b) => b.addEventListener('click', () => onButton(b.dataset.b)));
   $('.pn-x').addEventListener('click', closePanel);
   $('#panel').addEventListener('pointerdown', (e) => e.target.id === 'panel' && closePanel());
@@ -120,7 +127,7 @@ export function refreshButtons() {
 
 // ---------------- 每格：數值 ----------------
 let shownMoney = 0;
-export function updateHud(P, { mps, dt, boss, lionY }) {
+export function updateHud(P, { mps, dt, boss, bosses, here, dn }) {
   const E = hudEls;
   shownMoney += (state.money - shownMoney) * Math.min(1, dt * 8);
   if (Math.abs(state.money - shownMoney) < 1) shownMoney = state.money;
@@ -144,10 +151,32 @@ export function updateHud(P, { mps, dt, boss, lionY }) {
   E.alt.textContent = `⬆ ${Math.max(0, Math.round(P.pos.y))} m`;
   const pct = (y) => `${Math.max(0, Math.min(100, (y / E.altTop) * 100))}%`;
   E.altMe.style.bottom = pct(P.pos.y);
-  E.altLion.style.bottom = pct(lionY);
+  // 高度計上面嘅 Boss：追緊你嗰隻；冇就係你而家嗰區嗰隻
+  const showBoss = boss || (here && bosses.find((b) => b.def.id === here.def.id)) || bosses[0];
+  E.altLion.style.bottom = pct(showBoss.model.g.position.y);
+  const em = { forest: '🦁', dunes: '👑', hollow: '🍄' }[showBoss.def.id] || '👹';
+  if (E.altLion.textContent !== em) E.altLion.textContent = em;
   E.altLion.classList.toggle('angry', !!boss);
+  E.altLabel.textContent = here ? `${here.def.emoji} ${here.def.name}` : '🏝️ Hub';
   E.bossWarn.hidden = !boss;
+  if (boss) {
+    const t = `${em} ${boss.def.boss.toUpperCase()} IS CHASING YOU! <b>Jump down!</b>`;
+    if (E.bossWarn.dataset.t !== t) E.bossWarn.innerHTML = E.bossWarn.dataset.t = t;
+  }
   E.vignette.classList.toggle('on', !!boss);
+  E.tix.textContent = `🎟️ ${state.tickets || 0}`;
+  // 🌗 日夜倒數
+  const m = Math.floor(dn.left / 60);
+  const s = Math.floor(dn.left % 60);
+  E.dnIc.textContent = dn.isNight ? '🌙' : '☀️';
+  E.dnText.textContent = `Eggs refresh in ${m}:${String(s).padStart(2, '0')}`;
+  E.dn.classList.toggle('night', dn.isNight);
+  const ready = questsReady();
+  const qb = document.querySelector('.hb[data-b="quests"]');
+  if (qb && qb.dataset.ready !== String(ready)) {
+    qb.dataset.ready = ready;
+    qb.classList.toggle('ping', ready > 0);
+  }
   if (P.carry) {
     E.carry.hidden = false;
     const r = rarityOf(P.carry.rarity);
@@ -291,14 +320,14 @@ const PANELS = {
   // 🍔 餐廳
   restaurant() {
     const cur = state.weight;
-    const rec = recommendedWeight(BIOMES[0].dropSpeed);
+    const recs = BIOMES.filter((b) => b.open).map((b) => [recommendedWeight(b.dropSpeed), b]);
     const rows = WEIGHTS.map((w, i) => {
       const lv = i + 1;
       const owned = lv <= cur;
       const next = lv === cur + 1;
       return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:#ffb74d">
         <div class="rc-ic">${['🥗', '🍞', '🍝', '🍕', '🍔', '🌭', '🍗', '🥩', '🍰', '🍩', '🍟', '🧁', '🍜', '🥘', '🍱', '🍖'][i]}</div>
-        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${lv === rec ? ' · <span class="good">🦁 Tree Lion recommended</span>' : ''}</small></div>
+        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${recs.filter(([r]) => r === lv).map(([, b]) => ` · <span class="good">${{ forest: '🦁', dunes: '👑', hollow: '🍄' }[b.id]} ${b.boss} recommended</span>`).join('')}</small></div>
         <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Eaten</span>') : next ? buyBtn('buyWeight', lv, w.cost, 'Eat') : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
       </div>`;
     }).join('');
@@ -329,10 +358,10 @@ const PANELS = {
       return `<div class="row-card ${on ? 'next' : ''}" style="--c:${col}">
         <div class="rc-ic skin-dot" style="background:linear-gradient(${col} 50%, #${s.pants.toString(16).padStart(6, '0')} 50%)"></div>
         <div class="rc-main"><b>${s.name}</b><small>${owned ? 'Owned' : 'Ranger skin'}</small></div>
-        <div class="rc-act">${on ? '<span class="tag">✔ Wearing</span>' : owned ? `<button class="btn go" data-act="equipSkin" data-arg="${s.id}">Wear</button>` : buyBtn('buySkin', s.id, cost)}</div>
+        <div class="rc-act">${on ? '<span class="tag">✔ Wearing</span>' : owned ? `<button class="btn go" data-act="equipSkin" data-arg="${s.id}">Wear</button>` : `<button class="btn ${(state.tickets || 0) >= cost ? 'go' : 'no'}" data-act="buySkin" data-arg="${s.id}">Buy · 🎟️ ${cost}</button>`}</div>
       </div>`;
     }).join('');
-    return { title: '👕 Skin Shop', html: rows };
+    return { title: '👕 Skin Shop', html: `<p class="pn-note">Ranger skins cost 🎟️ Skin Tickets. Get tickets from your daily 📜 Quests! You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
   },
   // 💰 賣寵物
   sell() {
@@ -378,6 +407,7 @@ const PANELS = {
         ${tile('🐣', 'Eggs hatched', state.hatched, '', '#c5e1a5')}
         ${tile('🦁', 'Boss escapes', state.bossEscapes, `caught ${state.bossCaught} times`, '#a5d6a7')}
         ${tile('💵', 'Total earned', money(state.totalEarned), '', '#76ff03')}
+        ${tile('🎟️', 'Skin Tickets', state.tickets || 0, 'from daily Quests', '#ffd54f')}
         ${tile('📖', 'Index', `${Object.keys(state.index).length}`, 'pets found', '#ce93d8')}
         ${tile('⏱️', 'Play time', mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, '', '#90caf9')}
       </div>`,
@@ -417,15 +447,18 @@ const PANELS = {
   },
   // 📜 Quests（第 1 階段：睇進度；獎品下次更新）
   quests() {
-    const qs = [
-      { t: 'Grab 5 eggs', v: state.eggsFound, max: 5 },
-      { t: 'Hatch 3 pets', v: state.hatched, max: 3 },
-      { t: 'Escape the Tree Lion 3 times', v: state.bossEscapes, max: 3 },
-      { t: 'Jump 100 m high', v: Math.floor(state.highest), max: 100 },
-      { t: 'Buy Stone Wings', v: state.wing >= 2 ? 1 : 0, max: 1 },
-    ];
-    const rows = qs.map((q) => `<div class="row-card ${q.v >= q.max ? 'owned' : ''}" style="--c:#ffd54f"><div class="rc-ic">${q.v >= q.max ? '✅' : '📜'}</div><div class="rc-main"><b>${q.t}</b><small>${Math.min(q.v, q.max)} / ${q.max}</small><div class="mini-bar"><i style="width:${Math.min(1, q.v / q.max) * 100}%"></i></div></div></div>`).join('');
-    return { title: '📜 Quests', html: `<p class="pn-note">Quest rewards are coming in the next update!</p>${rows}` };
+    const qs = ensureQuests();
+    const rows = qs.map((q, i) => {
+      const d = questDef(q.id);
+      const done = q.progress >= d.n;
+      const act = q.claimed ? '<span class="tag">✔ Claimed</span>' : done ? `<button class="btn go" data-act="claimQuest" data-arg="${i}">Claim 🎟️ ${d.tickets}</button>` : `<span class="tag dim">🎟️ ${d.tickets}</span>`;
+      return `<div class="row-card ${q.claimed ? 'owned' : ''} ${done && !q.claimed ? 'next' : ''}" style="--c:#ffd54f"><div class="rc-ic">${q.claimed ? '✅' : done ? '🎁' : '📜'}</div><div class="rc-main"><b>${questText(q)}</b><small>${q.progress} / ${d.n}</small><div class="mini-bar"><i style="width:${Math.min(1, q.progress / d.n) * 100}%"></i></div></div><div class="rc-act">${act}</div></div>`;
+    }).join('');
+    const now = new Date();
+    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const h = Math.floor((mid - now) / 3600000);
+    const mm = Math.floor(((mid - now) % 3600000) / 60000);
+    return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
   },
   // 🛠️ AP（同 Animal Rescue 一樣嘅密碼；唔同嘅能力）
   ap() {
@@ -433,11 +466,12 @@ const PANELS = {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
     const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 300, 550, 1000, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const jp = [0, 60, 150, 250, 300, 520, 550, 1000, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');
-    const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...FOREST_CLOUDS.map((c, i) => `<button class="btn" data-act="apTp" data-arg="${i}">☁️ ${i + 1}</button>`), `<button class="btn" data-act="apTp" data-arg="gate">🏜️ Gate</button>`].join('');
+    const open = BIOMES.map((b, bi) => [b, bi]).filter(([b]) => b.open && BIOME_CLOUDS[b.id]);
+    const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...open.flatMap(([b, bi]) => [...BIOME_CLOUDS[b.id].map((c, i) => `<button class="btn" data-act="apTp" data-arg="${bi}:${i}">${b.emoji} ${i + 1}</button>`), `<button class="btn" data-act="apTp" data-arg="gate:${bi + 1}">🚪 Gate ${bi + 2}</button>`])].join('');
     const eggs = RARITIES.map((r) => `<button class="btn" style="border-color:${r.color}" data-act="apEgg" data-arg="${r.id}">🥚 ${r.id}</button>`).join('');
     return {
       title: '🛠️ Admin Panel',
@@ -448,7 +482,8 @@ const PANELS = {
         <div class="ap-sec"><h4>🟫 Plot level</h4><div class="ap-row">${plots}</div></div>
         <div class="ap-sec"><h4>☁️ Teleport</h4><div class="ap-row">${tps}</div></div>
         <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>
-        <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
+        <div class="ap-sec"><h4>🎟️ Skin Tickets</h4><div class="ap-row"><button class="btn go" data-act="apTickets" data-arg="5">+5 🎟️</button><button class="btn go" data-act="apTickets" data-arg="50">+50 🎟️</button></div></div>
+        <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apNight">🌗 Day/night now (new eggs)</button><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
     };
   },
 };

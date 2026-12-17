@@ -86,11 +86,21 @@ body:not(.playing) #touch-ui { display: none; }
 .hb.on { border-color: #69f0ae; box-shadow: var(--shadow), 0 0 0 2px rgba(105, 240, 174, 0.5); }
 .hb:active { transform: translateY(2px); }
 
+/* ---------- 🌗 日夜倒數（頂中間） ---------- */
+#daynight { position: fixed; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); z-index: 5; padding: 5px 14px; border-radius: 99px; font-size: 15px; font-weight: 700; white-space: nowrap; background: linear-gradient(180deg, #ffb74d, #f57c00); border-color: rgba(255, 236, 179, 0.85); }
+#daynight.night { background: linear-gradient(180deg, #5c6bc0, #283593); border-color: rgba(197, 202, 233, 0.8); }
+#daynight span:first-child { margin-right: 6px; }
+body:not(.touch) #tip { top: calc(96px + var(--safe-t)); }
+.gold { color: #ffd54f; }
+.hb.ping { border-color: #ffd54f; animation: ping 1s ease-in-out infinite alternate; }
+@keyframes ping { from { box-shadow: var(--shadow), 0 0 0 0 rgba(255, 213, 79, 0.7); } to { box-shadow: var(--shadow), 0 0 0 5px rgba(255, 213, 79, 0.2); } }
+#alt-clouds .tick { position: absolute; left: -2px; width: 12px; height: 2px; background: rgba(255, 255, 255, 0.55); transform: translateY(50%); }
+#alt-clouds .bm { position: absolute; left: 12px; transform: translateY(50%); font-size: 12px; }
+
 /* ---------- 高度計（右邊） ---------- */
 #altimeter { position: fixed; right: calc(14px + var(--safe-r)); top: 50%; transform: translateY(-40%); z-index: 4; width: 50px; height: min(44vh, 340px); padding: 10px 6px 26px; }
-.alt-track { position: relative; height: 100%; margin: 0 auto; width: 8px; border-radius: 99px; background: linear-gradient(0deg, #66bb6a, #4fa3e8 30%, #b388ff 85%, #3a2f8f); }
-#alt-clouds span { position: absolute; left: 12px; transform: translateY(50%); font-size: 10px; color: var(--mute); }
-#alt-clouds span::before { content: ''; position: absolute; left: -14px; top: 50%; width: 10px; height: 2px; background: rgba(255, 255, 255, 0.6); }
+.alt-track { position: relative; height: 100%; margin: 0 auto; width: 8px; border-radius: 99px; background: linear-gradient(0deg, #66bb6a, #4fa3e8 14%, #ffcc80 20%, #ff9f43 42%, #6a4fc8 48%, #1d1446); }
+
 #alt-me, #alt-lion { position: absolute; left: 50%; transform: translate(-50%, 50%); font-size: 18px; transition: bottom 0.1s linear; }
 #alt-lion { font-size: 15px; left: -6px; }
 #alt-lion.angry { animation: shake 0.3s infinite; filter: drop-shadow(0 0 4px red); }
@@ -99,7 +109,7 @@ body:not(.playing) #touch-ui { display: none; }
 
 /* ---------- 提示、拎住蛋、教學 ---------- */
 #prompt { position: fixed; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); z-index: 6; padding: 8px 16px; font-size: 17px; font-weight: 700; white-space: nowrap; animation: pop 0.25s ease-out; }
-#carry { position: fixed; left: 50%; top: calc(14px + var(--safe-t)); transform: translateX(-50%); z-index: 5; padding: 7px 16px; font-size: 15px; border-radius: 99px; white-space: nowrap; }
+#carry { position: fixed; left: 50%; top: calc(54px + var(--safe-t)); transform: translateX(-50%); z-index: 5; padding: 7px 16px; font-size: 15px; border-radius: 99px; white-space: nowrap; }
 #tip { position: fixed; left: 50%; top: calc(62px + var(--safe-t)); transform: translateX(-50%); z-index: 7; width: min(520px, 92vw); padding: 10px 14px 10px; border-color: #ffd54f; text-align: center; }
 #tip .tip-step { font-size: 11px; color: #ffd54f; letter-spacing: 1px; text-transform: uppercase; }
 #tip .tip-text { font-size: 17px; line-height: 1.35; margin-top: 2px; }
@@ -121,8 +131,8 @@ body:not(.playing) #touch-ui { display: none; }
 @keyframes bannerIn { 0% { opacity: 0; transform: scale(0.7); } 10% { opacity: 1; transform: scale(1.06); } 16% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- 🦁 Boss 追緊 ---------- */
-#boss-warn { position: fixed; left: 50%; top: calc(56px + var(--safe-t)); transform: translateX(-50%); z-index: 7; padding: 8px 18px; border-radius: 99px; font-weight: 700; font-size: 18px; white-space: nowrap; color: #fff; background: linear-gradient(180deg, #ff5252, #b71c1c); border: 2px solid #ffcdd2; box-shadow: 0 0 22px rgba(255, 50, 50, 0.6); animation: pulse 0.6s ease-in-out infinite alternate; }
-body:has(#tip:not([hidden])) #boss-warn { top: calc(150px + var(--safe-t)); }
+#boss-warn { position: fixed; left: 50%; top: calc(140px + var(--safe-t)); transform: translateX(-50%); z-index: 7; padding: 8px 18px; border-radius: 99px; font-weight: 700; font-size: 18px; white-space: nowrap; color: #fff; background: linear-gradient(180deg, #ff5252, #b71c1c); border: 2px solid #ffcdd2; box-shadow: 0 0 22px rgba(255, 50, 50, 0.6); animation: pulse 0.6s ease-in-out infinite alternate; }
+body:not(.touch):has(#tip:not([hidden])) #boss-warn { top: calc(200px + var(--safe-t)); }
 #vignette { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.4s; box-shadow: inset 0 0 120px 30px rgba(255, 0, 0, 0.55); }
 #vignette.on { opacity: 1; animation: pulse 0.6s ease-in-out infinite alternate; }
 @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
@@ -198,10 +208,12 @@ body.touch .hb .hb-label, body.touch .hb kbd { display: none; }
 body.touch #altimeter { right: calc(8px + var(--safe-r)); top: auto; bottom: calc(230px + var(--safe-b)); transform: none; height: 26vh; width: 40px; }
 body.touch #prompt { bottom: calc(160px + var(--safe-b)); font-size: 15px; }
 body.touch #toasts { right: 50%; transform: translateX(50%); bottom: auto; top: 36%; align-items: center; }
-body.touch #tip { top: auto; bottom: calc(196px + var(--safe-b)); width: min(440px, 80vw); }
+body.touch #tip { top: auto; bottom: calc(222px + var(--safe-b)); width: min(440px, 80vw); }
 body.touch #tip .tip-text { font-size: 14px; }
 body.touch #carry { top: auto; bottom: calc(118px + var(--safe-b)); font-size: 13px; }
 body.touch #boss-warn { font-size: 14px; top: 42%; }
+body.touch #daynight { top: calc(124px + var(--safe-t)); bottom: auto; left: calc(10px + var(--safe-l)); transform: none; font-size: 12px; padding: 3px 10px; }
+body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 @media (max-width: 520px) {
   body.touch #stats { transform: scale(0.86); }
   body.touch .st-chips { display: none; }

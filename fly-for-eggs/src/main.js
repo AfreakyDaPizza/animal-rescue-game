@@ -2,15 +2,17 @@
 // 玩法：喺 Hub 跳上天 → 一朵朵雲咁跳上去 → 拎蛋 → 避開 Boss 跳返落嚟 → 放落地塊孵 → 寵物賺錢 → 買翼／重量／地塊升級
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WINGS, WEIGHTS, PLOTS, SELL_SECONDS, FOREST_CLOUDS, rarityOf, BIOMES } from './data/balance.js';
+import { WINGS, WEIGHTS, PLOTS, SELL_SECONDS, rarityOf, rarityIndex, BIOMES, GATE_REFILL } from './data/balance.js';
 import { PET_EMOJI } from './data/pets.js';
 import { state, save, wipe } from './state.js';
 import { money } from './kit.js';
 import { HUB_R } from './world.js';
 import { buildHub, animateHub, interactables, SPAWN, SPOTS } from './hub.js';
 import { createPlot, buildFrame, updatePlot, placeEgg, freeSlots, moneyPerSecond } from './plot.js';
-import { createForest, updateForest, spawnEgg, removeEgg, nearestEgg } from './forest.js';
-import { createBoss, updateBoss, wakeBoss, bossChasing } from './boss.js';
+import { createBiomes, updateBiomes, spawnEgg, removeEgg, nearestEgg, refreshEggs, biomeAt, allEggs } from './biomes.js';
+import { createBoss, updateBoss, wakeBoss, bossChasing, BOSS_EMOJI } from './boss.js';
+import { dayNight, dayNightNow } from './daynight.js';
+import { track, ensureQuests, claim, questText } from './quests.js';
 import { createPlayer, updatePlayer, refreshWings, setSkin, setCarry, teleport, maxJumps } from './player.js';
 import { setupInput, input, endFrame, isTouch } from './input.js';
 import { createSky, updateSky } from './sky.js';
@@ -68,8 +70,14 @@ scene.add(sun, sun.target);
 // ---------------- 世界 ----------------
 const hub = buildHub(scene);
 const plot = createPlot(scene);
-const forest = createForest(scene);
-const boss = createBoss(scene, forest.lionHome);
+const W = createBiomes(scene);
+const forest = W.list[0];
+const bosses = W.list.map((B) => createBoss(scene, B));
+const bossOf = (id) => bosses.find((b) => b.def.id === id);
+let dn = dayNightNow();
+let lastDnIdx = dn.idx;
+refreshEggs(W, state.jumpPower);
+ensureQuests();
 const P = createPlayer(scene, innerWidth / innerHeight);
 setMergeRenderer(renderer, scene, P.eye);
 const tutorial = createTutorial(scene);
@@ -155,13 +163,26 @@ function doAct(a, arg) {
       }
       break;
     case 'buySkin':
-      if (!state.ownedSkins.includes(arg) && spend(skinCost(arg))) {
+      if (state.ownedSkins.includes(arg)) break;
+      if ((state.tickets || 0) < skinCost(arg)) {
+        toast(`🎟️ Not enough Skin Tickets (need ${skinCost(arg)}). Do your 📜 Quests!`, '#ff5252');
+        sound('wrong');
+      } else {
+        state.tickets -= skinCost(arg);
         state.ownedSkins.push(arg);
         state.skin = arg;
         setSkin(P, arg);
         sound('upgrade');
       }
       break;
+    case 'claimQuest': {
+      const got = claim(n);
+      if (got) {
+        sound('tierUp');
+        banner(`🎟️ +${got} Skin Tickets!`, 'Spend them in the 👕 Skin Shop', '#ffd54f');
+      }
+      break;
+    }
     case 'equipSkin':
       if (state.ownedSkins.includes(arg)) {
         state.skin = arg;
@@ -174,6 +195,7 @@ function doAct(a, arg) {
         state.money += s.money * SELL_SECONDS;
         state.slots[n] = null;
         sound('coin');
+        questDone(track('sell'));
         toast(`💰 Sold ${s.name} for ${money(s.money * SELL_SECONDS)}`);
       }
       break;
@@ -184,6 +206,7 @@ function doAct(a, arg) {
         if (s && s.kind === 'pet' && s.rarity === 'Common') {
           got += s.money * SELL_SECONDS;
           state.slots[i] = null;
+          questDone(track('sell'));
         }
       });
       state.money += got;
@@ -223,10 +246,16 @@ function doAct(a, arg) {
     case 'apTp':
       closePanel();
       if (arg === 'hub') teleport(P, SPAWN.x, 0.5, SPAWN.z);
-      else if (arg === 'gate') teleport(P, forest.gate.x, forest.gate.y + 1, forest.gate.z + 3);
       else {
-        const c = forest.clouds[n];
-        teleport(P, c.x, c.y + 1, c.z);
+        // arg = 'biome:cloud' 或者 'gate:b'
+        const [a1, a2] = String(arg).split(':');
+        if (a1 === 'gate') {
+          const G = W.list.flatMap((B) => [B.gate, B.nextGate]).find((g) => g && g.b === Number(a2));
+          if (G) teleport(P, G.x, G.y + 1, G.z + 3);
+        } else {
+          const c = W.list[Number(a1)].clouds[Number(a2)];
+          teleport(P, c.x, c.y + 1, c.z);
+        }
       }
       break;
     case 'apEgg':
@@ -240,7 +269,13 @@ function doAct(a, arg) {
       P.jumpsLeft = maxJumps();
       break;
     case 'apBoss':
-      boss.mode = 'return';
+      for (const b of bosses) b.mode = 'return';
+      break;
+    case 'apTickets':
+      state.tickets = (state.tickets || 0) + n;
+      break;
+    case 'apNight':
+      dayNight.offset += dayNightNow().left - 1; // 跳去下次轉
       break;
     case 'apIntro':
       closePanel();
@@ -265,18 +300,27 @@ function giveEgg(rarity, biome = 'forest') {
   setCarry(P, { rarity, biome, model: makeEgg(rarity, 0.4) });
 }
 
-// 拎蛋（雲上）
+// 拎蛋（雲上）→ 嗰區嘅 Boss 醒
 function grabEgg(e) {
-  removeEgg(forest, e);
+  removeEgg(e.B, e);
   giveEgg(e.rarity, e.biome);
   P.carry.fromCloud = e.cloud.i;
   state.eggsFound++;
   sound('borrow');
   const r = rarityOf(e.rarity);
   toast(`🥚 Got a <b style="color:${r.color}">${r.id}</b> egg!`, r.color);
-  wakeBoss(boss);
+  questDone(track('eggs'));
+  if (rarityIndex(e.rarity) >= 2) questDone(track('rare'));
+  const b = bossOf(e.biome);
+  if (b) wakeBoss(b);
   sound('roar');
   setMusicMood('boss');
+}
+// Quest 做完：彈字
+function questDone(q) {
+  if (!q) return;
+  sound('ding');
+  toast(`📜 Quest done: ${questText(q)}! Claim your 🎟️ in Quests (J)`, '#ffd54f');
 }
 
 // 放蛋落地塊
@@ -286,6 +330,7 @@ function usePlot() {
     return;
   }
   const i = placeEgg(P.carry);
+  if (i >= 0) state.highestEggTier = Math.max(state.highestEggTier || 0, rarityIndex(P.carry.rarity));
   if (i < 0) {
     toast('🟫 Your plot is full! Sell a pet or upgrade your plot.', '#ff9800');
     sound('wrong');
@@ -300,7 +345,7 @@ function usePlot() {
 function interact() {
   // 1) 雲上嘅蛋
   if (!P.carry) {
-    const e = nearestEgg(forest, P.pos);
+    const e = nearestEgg(W, P.pos);
     if (e) return grabEgg(e);
   }
   const it = nearestInteract();
@@ -431,7 +476,10 @@ function frame() {
     for (const ev of P.events) {
       if (ev === 'jump') sound('boing');
       else if (ev === 'airJump') sound('swoosh');
-      else if (ev === 'bounce') sound('boing');
+      else if (ev === 'bounce') {
+        sound('boing');
+        questDone(track('bounce'));
+      }
       else if (ev === 'bar') {
         sound('ding');
         toast(`⚡ +5 Jump Power! (${state.jumpPower})`, '#80d8ff');
@@ -443,27 +491,75 @@ function frame() {
     }
   }
 
-  // 雲、蛋、Boss
-  updateForest(forest, time, dt, { paused: mode !== 'play' });
-  const safe = P.grounded && P.pos.y < 2 && Math.hypot(P.pos.x, P.pos.z) < HUB_R;
-  const r = updateBoss(boss, time, dt, { target: P.pos, carrying: !!P.carry, safe, frozen: !!panel });
-  if (r === 'caught') {
-    const egg = P.carry;
-    setCarry(P, null);
-    spawnEgg(forest, egg.fromCloud ?? -1, egg.rarity);
-    state.bossCaught++;
-    // 彈開
-    const away = new THREE.Vector3(P.pos.x - boss.lion.g.position.x, 0, P.pos.z - boss.lion.g.position.z).normalize();
-    P.vel.set(away.x * 14, 10, away.z * 14);
-    P.grounded = false;
-    P.stun = 1.2;
-    sound('hit');
-    banner('🦁 CAUGHT!', 'The Tree Lion took the egg back. Get heavier (🍔) to fall faster!', '#ff5252');
-  } else if (r === 'escaped') {
-    state.bossEscapes++;
-    sound('rescue');
-    banner('🎉 You escaped!', 'Now put the egg on your plot 🟫', '#69f0ae');
+  // 🌗 日夜：每 2.5 分鐘（真實時鐘）轉一次 → 全部蛋換過
+  dn = dayNightNow();
+  if (dn.idx !== lastDnIdx) {
+    lastDnIdx = dn.idx;
+    refreshEggs(W, state.jumpPower);
+    if (mode === 'play') {
+      sound(dn.isNight ? 'night' : 'day');
+      banner(dn.isNight ? '🌙 Night time!' : '☀️ Morning!', '🥚 New eggs on every cloud!', dn.isNight ? '#b388ff' : '#ffd54f');
+    }
   }
+
+  // 雲、蛋、閘、Boss
+  updateBiomes(W, time, dt, { paused: mode !== 'play', viewY: view.position.y, jumpPower: state.jumpPower });
+  // 🔒 下一區未開（未夠 Jump Power）：個光頂擋住你
+  for (const B of W.list) {
+    for (const G of [B.gate, B.nextGate]) {
+      if (!G || G.open || P.pos.y < G.ceil || P.pos.y > G.ceil + 30) continue;
+      P.pos.y = G.ceil;
+      P.vel.y = Math.min(P.vel.y, 0);
+      if (!P.ceilT || time - P.ceilT > 3) toast(`🔒 ${G.def.emoji} ${G.def.name} needs ⚡ ${G.def.needJump} Jump Power${G.def.open ? '' : ' (coming soon)'}`, '#ffab40');
+      P.ceilT = time;
+    }
+    // 第一次開：大字
+    if (B.b > 0 && B.gate?.open && !state.biomesSeen.includes(B.def.id)) {
+      state.biomesSeen.push(B.def.id);
+      refreshEggs(W, state.jumpPower);
+      if (mode === 'play') {
+        sound('tierUp');
+        banner(`${B.def.emoji} ${B.def.name} unlocked!`, `Gate open: fly up past the top of ${W.list[B.b - 1].def.name}`, '#69f0ae');
+      }
+    }
+  }
+  // 閘雲 = 休息站（補滿跳）
+  if (GATE_REFILL && P.grounded && P.ground?.kind === 'gate') {
+    const G = W.list.flatMap((B) => [B.gate, B.nextGate]).find((g) => g && g.b === P.ground.ref);
+    if (G?.open && P.jumpsLeft < maxJumps()) {
+      P.jumpsLeft = maxJumps();
+      toast('🦘 Jumps refilled at the gate!', '#69f0ae');
+    }
+  }
+  // 站上雲：Quest
+  if (P.grounded && P.ground?.kind === 'cloud') {
+    const B = W.list[P.ground.biome];
+    if (P.ground.ref === 4) questDone(track('cloud5'));
+    if (B && P.ground.ref === B.clouds.length - 1) questDone(track('top'));
+  }
+  const safe = P.grounded && P.pos.y < 2 && Math.hypot(P.pos.x, P.pos.z) < HUB_R;
+  for (const boss of bosses) {
+    const r = updateBoss(boss, time, dt, { target: P.pos, carrying: !!P.carry && P.carry.biome === boss.def.id, safe, frozen: !!panel, visible: boss.B.group.visible });
+    boss.model.g.visible = boss.B.group.visible || boss.mode !== 'home';
+    if (r === 'caught') {
+      const egg = P.carry;
+      setCarry(P, null);
+      spawnEgg(boss.B, egg.fromCloud ?? -1, egg.rarity);
+      state.bossCaught++;
+      const away = new THREE.Vector3(P.pos.x - boss.model.g.position.x, 0, P.pos.z - boss.model.g.position.z).normalize();
+      P.vel.set(away.x * 14, 10, away.z * 14);
+      P.grounded = false;
+      P.stun = 1.2;
+      sound('hit');
+      banner(`${BOSS_EMOJI[boss.def.id]} CAUGHT!`, `The ${boss.def.boss} took the egg back. Get heavier (🍔) to fall faster!`, '#ff5252');
+    } else if (r === 'escaped') {
+      state.bossEscapes++;
+      questDone(track('escape'));
+      sound('rescue');
+      banner('🎉 You escaped!', 'Now put the egg on your plot 🟫', '#69f0ae');
+    }
+  }
+  const chaser = bosses.find((b) => bossChasing(b));
 
   // 地塊（孵蛋）+ 錢
   updatePlot(plot, time, dt, {
@@ -471,6 +567,7 @@ function frame() {
     onHatch: ({ pet }) => {
       const rr = rarityOf(pet.rarity);
       sound('rescue');
+      questDone(track('hatch'));
       banner(`🐣 ${PET_EMOJI[pet.name] || '🐾'} ${pet.name}!`, `<span style="color:${rr.color}">${rr.id}</span> · ${money(pet.money)}/s`, rr.color);
     },
   });
@@ -483,7 +580,7 @@ function frame() {
   // 提示
   if (mode === 'play' && !panel) {
     let text = null;
-    const e = !P.carry && nearestEgg(forest, P.pos);
+    const e = !P.carry && nearestEgg(W, P.pos);
     if (e) text = `Grab the ${e.rarity} egg 🥚`;
     else {
       const it = nearestInteract();
@@ -499,30 +596,37 @@ function frame() {
   gunnerTalk.update(dt);
   shopWings.forEach((w, i) => animateWings(w, time + i, { air: true }));
   hub.hatchery.userData.sign.rotation.y = Math.atan2(view.position.x, view.position.z);
+  for (const b of bosses) b.sign.rotation.y = Math.atan2(view.position.x - b.sign.position.x, view.position.z - b.sign.position.z); // Boss 牌永遠向住你
 
   if (mode === 'play') updateTutorial(tutorial, time, dt, {
     P, forest,
     spawnEggFor: (ci) => {
-      if (!forest.eggs.length || !forest.clouds[ci].egg) spawnEgg(forest, ci, 'Common');
+      if (!forest.clouds[ci].egg) spawnEgg(forest, ci, 'Common');
     },
     onStep: () => sound('ding'),
     onDone: () => banner('🎓 Tutorial done!', 'Have fun flying for eggs!', '#69f0ae'),
   });
 
   // 音樂
-  const mood = bossChasing(boss) ? 'boss' : P.pos.y > 8 ? 'forest' : 'hub';
+  const here = biomeAt(W, P.pos.y);
+  const mood = chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : here.def.id === 'dunes' ? 'mountain' : here.def.id === 'hollow' ? 'kingdom' : 'forest';
   if (mode === 'play' && mood !== lastMood) {
     setMusicMood(mood);
     lastMood = mood;
   }
 
   // HUD
-  if (mode === 'play') updateHud(P, { mps, dt, boss: bossChasing(boss) && P.carry, lionY: boss.lion.g.position.y });
+  if (mode === 'play') updateHud(P, { mps, dt, boss: chaser && P.carry && P.carry.biome === chaser.def.id ? chaser : null, bosses, here, dn });
 
   // 燈跟玩家（影清楚啲）
   sun.position.set(P.pos.x + 40, P.pos.y + 90, P.pos.z + 25);
   sun.target.position.set(P.pos.x, P.pos.y, P.pos.z);
-  updateSky(sky, view, mode === 'start' ? 20 : P.pos.y, time, renderer);
+  sun.intensity = 2.2 * (1 - dn.night * 0.72);
+  sun.color.setHex(dn.night > 0.5 ? 0xbfd0ff : 0xfff4dd);
+  hemi.intensity = 1.25 * (1 - dn.night * 0.55);
+  renderer.toneMappingExposure = 1.05 - dn.night * 0.38;
+  scene.environmentIntensity = 0.45 * (1 - dn.night * 0.6);
+  updateSky(sky, view, mode === 'start' ? 20 : P.pos.y, time, renderer, dn.night);
 
   // ⚡ Animal Rescue 嘅焊零件（少 draw call）
   setAnimalViewer(view);
@@ -539,4 +643,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { state, P, forest, boss, plot, scene, renderer, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r) => spawnEgg(forest, i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, FOREST_CLOUDS };
+window.ffe = { state, P, W, forest, bosses, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };

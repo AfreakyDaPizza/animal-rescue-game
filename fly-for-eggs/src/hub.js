@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { box, cyl, mat, makeSign, mergeStatic, polar, rand } from './kit.js';
 import { HUB_R, addPlatform, addSolid } from './world.js';
 
-export const SPAWN = { x: 0, z: 12, yaw: 0 };
+export const SPAWN = { x: 0, z: 7, yaw: 0 }; // 唔好太近地塊拱門（鏡頭會撞埋）
 export const PLOT_AT = { x: 0, z: 27, w: 24, d: 11 };
 const at = (deg, r) => polar(deg, r);
 export const SPOTS = {
@@ -121,15 +121,22 @@ function buildHills(scene) {
     box(deco, 3.4 * s, 2.6 * s, 3.4 * s, leaves[i % 3], x, y + 3.8 * s, z);
     box(deco, 2.2 * s, 1.6 * s, 2.2 * s, leaves[(i + 1) % 3], x, y + 5.6 * s, z);
   }
-  // 圍欄（矮木欄，Hub 邊）
-  const wood = mat(0xa1887f);
-  for (let i = 0; i < 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    const x = Math.cos(a) * (HUB_R - 0.6);
-    const z = Math.sin(a) * (HUB_R - 0.6);
-    box(deco, 0.3, 1.2, 0.3, wood, x, 0.6, z);
-    const a2 = a + Math.PI / 96;
-    box(deco, 0.15, 0.18, ((2 * Math.PI) / 96) * HUB_R, wood, Math.cos(a2) * (HUB_R - 0.6), 0.85, Math.sin(a2) * (HUB_R - 0.6), { ry: -a2 });
+  // 🪵 Hub 圍欄（小朋友：「wheres the fences?」→ 高啲、白色尖頂木欄 + 兩條橫木，遠處都見到）
+  const wood = mat(0xfff8e1);
+  const woodDark = mat(0xbcaaa4);
+  const N = 120;
+  const FR = HUB_R - 0.6;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const x = Math.cos(a) * FR;
+    const z = Math.sin(a) * FR;
+    box(deco, 0.32, 1.6, 0.22, wood, x, 0.8, z, { ry: -a });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.35, 4), wood);
+    tip.position.set(x, 1.77, z);
+    tip.rotation.y = -a + Math.PI / 4;
+    deco.add(tip);
+    const a2 = a + Math.PI / N;
+    for (const h of [0.55, 1.2]) box(deco, 0.14, 0.16, ((2 * Math.PI) / N) * FR + 0.05, woodDark, Math.cos(a2) * (FR + 0.14), h, Math.sin(a2) * (FR + 0.14), { ry: -a2 });
   }
   // 花（貼住圍欄，莖 + 花）
   const petals = [mat(0xff80ab), mat(0xfff176), mat(0xffffff), mat(0xb388ff)];
