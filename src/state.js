@@ -120,6 +120,8 @@ export function markNewPets() {
 }
 
 function load() {
+  // 🥚🪽 Fly for Eggs（Issue #41）借用 Animal Rescue 嘅模型，間接 import 咗呢個檔：嗰頁唔好讀／寫 Animal Rescue 存檔
+  if (globalThis.__FFE_PAGE) return { ...DEFAULTS };
   let raw = null;
   try {
     raw = localStorage.getItem(SAVE_KEY);
@@ -157,7 +159,7 @@ const goodCount = () => ({ pets: state.pets?.length || 0, gears: state.gears?.le
 let frozen = false; // 返去自動備份之後：唔好再存（就嚟重新載入），免得舊嘢蓋返過去
 
 export function save() {
-  if (frozen) return;
+  if (frozen || globalThis.__FFE_PAGE) return; // 🥚🪽 Fly for Eggs 頁：唔好寫 Animal Rescue 存檔
   markNewPets(); // ⚙️ Issue #38：新寵物存檔前一定標好 needsMachine
   state.savedAt = Date.now(); // 帳號系統（account.js）比較雲端同本機邊份新
   const json = JSON.stringify(state);
