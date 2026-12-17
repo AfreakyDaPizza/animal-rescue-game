@@ -66,7 +66,8 @@ const lerpStop = (y, idx, out, A, B) => {
 };
 
 // 每格：跟玩家（鏡頭）高度 + 日夜換色；night = 0（日）→ 1（夜）
-export function updateSky(S, camera, y, t, renderer, night = 0) {
+// evt = { look（mutations.js LOOKS）, k（0–1）}：🌟 變異活動嗰陣成個天空換色
+export function updateSky(S, camera, y, t, renderer, night = 0, evt = null) {
   S.dome.position.copy(camera.position);
   // 日頭喺左上；夜晚月亮喺另一邊
   const a = night * Math.PI * 0.9;
@@ -78,9 +79,15 @@ export function updateSky(S, camera, y, t, renderer, night = 0) {
   lerpStop(y, 1, S.top, S.a, S.b).lerp(S.n.setHex(NIGHT[0]), k);
   lerpStop(y, 2, S.bottom, S.a, S.b).lerp(S.n.setHex(NIGHT[1]), k);
   lerpStop(y, 3, S.fog, S.a, S.b).lerp(S.n.setHex(NIGHT[2]), k);
+  if (evt && evt.k > 0.01 && evt.look) {
+    const ek = evt.k * 0.75;
+    S.top.lerp(S.n.setHex(evt.look.sky[0]), ek);
+    S.bottom.lerp(S.n.setHex(evt.look.sky[1]), ek);
+    S.fog.lerp(S.n.setHex(evt.look.sky[2]), ek);
+  }
   S.uniforms.top.value.copy(S.top);
   S.uniforms.bottom.value.copy(S.bottom);
-  S.uniforms.stars.value = Math.max(night, starsAt(y));
+  S.uniforms.stars.value = Math.max(night, starsAt(y), evt?.look?.stars ? evt.k : 0);
   S.uniforms.time.value = t;
   S.dome.parent.fog.color.copy(S.fog);
   renderer.setClearColor(S.fog);

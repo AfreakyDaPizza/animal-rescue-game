@@ -87,7 +87,15 @@ body:not(.playing) #touch-ui { display: none; }
 .hb:active { transform: translateY(2px); }
 
 /* ---------- 🌗 日夜倒數（頂中間） ---------- */
-#daynight { position: fixed; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); z-index: 5; padding: 5px 14px; border-radius: 99px; font-size: 15px; font-weight: 700; white-space: nowrap; background: linear-gradient(180deg, #ffb74d, #f57c00); border-color: rgba(255, 236, 179, 0.85); }
+#topbar { position: fixed; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; }
+#evt { padding: 5px 14px; border-radius: 99px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+#evt.on { color: #111; text-shadow: none; background: var(--ec); border-color: #fff; animation: pulse 0.7s ease-in-out infinite alternate; box-shadow: 0 0 18px var(--ec); }
+.mut-list { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.mut-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); background: rgba(0, 0, 0, 0.25); }
+.muts { letter-spacing: 1px; }
+.pn-h { margin: 12px 0 6px; font-size: 16px; }
+.dim { color: var(--mute); font-size: 14px; }
+#daynight { position: relative; z-index: 5; padding: 5px 14px; border-radius: 99px; font-size: 15px; font-weight: 700; white-space: nowrap; background: linear-gradient(180deg, #ffb74d, #f57c00); border-color: rgba(255, 236, 179, 0.85); }
 #daynight.night { background: linear-gradient(180deg, #5c6bc0, #283593); border-color: rgba(197, 202, 233, 0.8); }
 #daynight span:first-child { margin-right: 6px; }
 body:not(.touch) #tip { top: calc(96px + var(--safe-t)); }
@@ -212,7 +220,8 @@ body.touch #tip { top: auto; bottom: calc(222px + var(--safe-b)); width: min(440
 body.touch #tip .tip-text { font-size: 14px; }
 body.touch #carry { top: auto; bottom: calc(118px + var(--safe-b)); font-size: 13px; }
 body.touch #boss-warn { font-size: 14px; top: 42%; }
-body.touch #daynight { top: calc(124px + var(--safe-t)); bottom: auto; left: calc(10px + var(--safe-l)); transform: none; font-size: 12px; padding: 3px 10px; }
+body.touch #topbar { top: calc(124px + var(--safe-t)); left: calc(10px + var(--safe-l)); transform: none; flex-direction: column; align-items: flex-start; gap: 4px; }
+body.touch #daynight, body.touch #evt { font-size: 12px; padding: 3px 10px; }
 body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 @media (max-width: 520px) {
   body.touch #stats { transform: scale(0.86); }

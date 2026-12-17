@@ -13,6 +13,10 @@ import { createBiomes, updateBiomes, spawnEgg, removeEgg, nearestEgg, refreshEgg
 import { createBoss, updateBoss, wakeBoss, bossChasing, BOSS_EMOJI } from './boss.js';
 import { dayNight, dayNightNow } from './daynight.js';
 import { createObstacles, updateObstacles, clearObstacles } from './obstacles.js';
+import { eventNow, forceEvent, mutationOf, petMoney, decoratePet, createEventFx, updateEventFx, strike, LOOKS, animateWind } from './mutations.js';
+import { animateFireAuras } from '../../src/fireAura.js';
+import { petModel, plotSlots } from './plot.js';
+import { BAG_MAX, EVENT_HIT_EVERY, EVENT_HIT_CHANCE } from './data/balance.js';
 import { track, ensureQuests, claim, questText } from './quests.js';
 import { createPlayer, updatePlayer, refreshWings, setSkin, setCarry, teleport, maxJumps } from './player.js';
 import { setupInput, input, endFrame, isTouch } from './input.js';
@@ -83,6 +87,33 @@ const P = createPlayer(scene, innerWidth / innerHeight);
 setMergeRenderer(renderer, scene, P.eye);
 const tutorial = createTutorial(scene);
 const obstacles = createObstacles(scene);
+const efx = createEventFx(scene);
+let lastEvent = eventNow().kind;
+let hitT = 0;
+if (!Array.isArray(state.bag)) state.bag = [];
+
+// ✋ 手上揸住嘅寵物（🎒 Bag → Hold）：右手攞住，變異活動會打中佢
+function refreshHold() {
+  if (P.holdModel) {
+    P.holdModel.parent?.removeFromParent();
+    P.holdModel = null;
+  }
+  const pet = state.bag[state.held];
+  if (!pet || pet.kind !== 'pet') {
+    state.held = -1;
+    return;
+  }
+  const holder = new THREE.Group();
+  holder.userData.mmSkip = true; // 唔好俾 Animal Rescue 焊公仔嗰套焊埋
+  holder.position.set(0, -0.78, 0.15);
+  const m = petModel(pet.name, 0.9);
+  holder.add(m);
+  P.tp.avatar.arms[1].add(holder);
+  m.updateMatrixWorld(true);
+  decoratePet(m, pet);
+  P.holdModel = m;
+}
+refreshHold();
 
 // 翼店櫃枱擺幾對翼
 const shopWings = [2, 5, 10].map((lv, i) => {
@@ -115,6 +146,7 @@ const api = {
   },
   isMuted,
   mps: () => moneyPerSecond(),
+  carrying: () => !!P.carry,
   panelChanged: (open) => {
     if (open && document.pointerLockElement) document.exitPointerLock();
   },
@@ -177,6 +209,84 @@ function doAct(a, arg) {
         sound('upgrade');
       }
       break;
+    // ---- 🎒 背包 ----
+    case 'toBag': {
+      const s = state.slots[n];
+      if (!s) break;
+      if (state.bag.length >= BAG_MAX) {
+        toast('🎒 Your bag is full!', '#ff9800');
+        break;
+      }
+      state.bag.push(s);
+      state.slots[n] = null;
+      sound('pop');
+      break;
+    }
+    case 'toPlot': {
+      const it = state.bag[n];
+      if (!it) break;
+      let free = -1;
+      for (let i = 0; i < plotSlots(); i++) if (!state.slots[i]) {
+        free = i;
+        break;
+      }
+      if (free < 0) {
+        toast('🟫 Your plot is full!', '#ff9800');
+        break;
+      }
+      if (it.kind === 'egg') {
+        state.bag.splice(n, 1);
+        placeEgg(it);
+      } else {
+        state.slots[free] = it;
+        state.bag.splice(n, 1);
+      }
+      if (state.held === n) state.held = -1;
+      else if (state.held > n) state.held--;
+      refreshHold();
+      sound('plop');
+      break;
+    }
+    case 'hold':
+      state.held = state.held === n ? -1 : n;
+      refreshHold();
+      sound('click');
+      if (state.held >= 0) toast(eventNow().kind ? '✋ Holding your pet out. Wait for the mutation to hit it!' : '✋ Holding your pet. During a 🌟 mutation event it can get hit!', '#ffd54f');
+      break;
+    case 'storeEgg':
+      if (!P.carry || P.pos.y > 3) {
+        toast('🎒 You can only put eggs in your bag in the Hub', '#ff9800');
+        break;
+      }
+      if (state.bag.length >= BAG_MAX) break;
+      state.bag.push({ kind: 'egg', rarity: P.carry.rarity, biome: P.carry.biome });
+      setCarry(P, null);
+      sound('pop');
+      break;
+    case 'takeEgg': {
+      const it = state.bag[n];
+      if (!it || it.kind !== 'egg' || P.carry) break;
+      state.bag.splice(n, 1);
+      if (state.held > n) state.held--;
+      giveEgg(it.rarity, it.biome);
+      break;
+    }
+    case 'sellBag': {
+      const it = state.bag[n];
+      if (!it || it.kind !== 'pet') break;
+      state.money += petMoney(it) * SELL_SECONDS;
+      state.bag.splice(n, 1);
+      if (state.held === n) state.held = -1;
+      else if (state.held > n) state.held--;
+      refreshHold();
+      sound('coin');
+      questDone(track('sell'));
+      break;
+    }
+    case 'apEvent':
+      forceEvent(arg === 'end' ? null : arg);
+      closePanel();
+      break;
     case 'claimQuest': {
       const got = claim(n);
       if (got) {
@@ -194,11 +304,11 @@ function doAct(a, arg) {
     case 'sellPet': {
       const s = state.slots[n];
       if (s && s.kind === 'pet') {
-        state.money += s.money * SELL_SECONDS;
+        state.money += petMoney(s) * SELL_SECONDS;
         state.slots[n] = null;
         sound('coin');
         questDone(track('sell'));
-        toast(`💰 Sold ${s.name} for ${money(s.money * SELL_SECONDS)}`);
+        toast(`💰 Sold ${s.name} for ${money(petMoney(s) * SELL_SECONDS)}`);
       }
       break;
     }
@@ -206,7 +316,7 @@ function doAct(a, arg) {
       let got = 0;
       state.slots.forEach((s, i) => {
         if (s && s.kind === 'pet' && s.rarity === 'Common') {
-          got += s.money * SELL_SECONDS;
+          got += petMoney(s) * SELL_SECONDS;
           state.slots[i] = null;
           questDone(track('sell'));
         }
@@ -379,7 +489,7 @@ function nearestInteract() {
 // 快捷鍵
 input.onKey = (code) => {
   if (mode !== 'play') return;
-  const map = { KeyP: 'profile', KeyH: 'pets', KeyI: 'index', KeyJ: 'quests', KeyQ: 'ap' };
+  const map = { KeyP: 'profile', KeyH: 'pets', KeyI: 'index', KeyJ: 'quests', KeyQ: 'ap', KeyB: 'bag', Backquote: 'bag' };
   if (map[code]) togglePanel(map[code]);
   if (code === 'Escape' && panelOpen()) closePanel();
   if (code === 'KeyC') {
@@ -563,6 +673,47 @@ function frame() {
   }
   const chaser = bosses.find((b) => bossChasing(b));
 
+  // 🌟 變異活動（每 15 分鐘，真實時鐘）
+  const E = eventNow();
+  if (E.kind !== lastEvent) {
+    if (mode === 'play') {
+      if (E.kind) {
+        const m = mutationOf(E.kind);
+        sound('thunder');
+        banner(`${m.emoji} ${m.name} EVENT!`, '✋ Hold out a pet (🎒 Bag → Hold) to get the mutation!', m.color);
+      } else if (lastEvent) banner('🌟 Event over', 'The world is back to normal', '#b0bec5');
+    }
+    lastEvent = E.kind;
+    hitT = 0;
+  }
+  const ek = updateEventFx(efx, dt, time, E.kind, P.pos, hub);
+  const heldPet = state.bag[state.held];
+  if (E.kind && heldPet && mode === 'play' && !panel) {
+    hitT += dt;
+    if (hitT >= EVENT_HIT_EVERY) {
+      hitT = 0;
+      const m = mutationOf(E.kind);
+      const hand = new THREE.Vector3();
+      P.holdModel?.getWorldPosition(hand);
+      const already = (heldPet.mutations || []).includes(E.kind);
+      if (!already && Math.random() < EVENT_HIT_CHANCE) {
+        (heldPet.mutations ??= []).push(E.kind);
+        strike(efx, hand, parseInt(m.color.slice(1), 16));
+        sound('magic');
+        banner(`${m.emoji} ${heldPet.name} got ${m.name}!`, `Now ${money(petMoney(heldPet))}/s · put it on your plot 🟫`, m.color);
+        refreshHold();
+      } else {
+        // 差少少：喺隔籬打落嚟
+        strike(efx, hand.add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3)), parseInt(m.color.slice(1), 16));
+        if (!already) sound('zone');
+      }
+    }
+  }
+  if (P.holdModel) {
+    P.holdModel.userData.animate?.(time, 0, 'idle');
+    animateWind(P.holdModel, time);
+  }
+
   // 地塊（孵蛋）+ 錢
   updatePlot(plot, time, dt, {
     hidePets: state.hidePets,
@@ -631,7 +782,7 @@ function frame() {
   }
 
   // HUD
-  if (mode === 'play') updateHud(P, { mps, dt, boss: chaser && P.carry && P.carry.biome === chaser.def.id ? chaser : null, bosses, here, dn });
+  if (mode === 'play') updateHud(P, { E, mps, dt, boss: chaser && P.carry && P.carry.biome === chaser.def.id ? chaser : null, bosses, here, dn });
 
   // 燈跟玩家（影清楚啲）
   sun.position.set(P.pos.x + 40, P.pos.y + 90, P.pos.z + 25);
@@ -644,7 +795,8 @@ function frame() {
   renderer.toneMappingExposure = 1.05 - dn.night * 0.5;
   scene.environmentIntensity = 0.45 * (1 - dn.night * 0.8);
   hub.lampMat.emissiveIntensity = 0.2 + dn.night * 2.6;
-  updateSky(sky, view, mode === 'start' ? 20 : P.pos.y, time, renderer, dn.night);
+  updateSky(sky, view, mode === 'start' ? 20 : P.pos.y, time, renderer, dn.night, { look: LOOKS[efx.kind], k: ek });
+  animateFireAuras(time); // 🌟 變異特效（Animal Rescue fireAura.js）
 
   // ⚡ Animal Rescue 嘅焊零件（少 draw call）
   setAnimalViewer(view);
@@ -661,4 +813,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { state, P, W, forest, bosses, obstacles, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };
+window.ffe = { state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };

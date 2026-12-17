@@ -149,12 +149,13 @@ function buildHills(scene) {
     box(deco, 0.06, 0.45, 0.06, stem, x, 0.22, z, { shadow: false });
     box(deco, 0.26, 0.12, 0.26, petals[i % 4], x, 0.48, z, { shadow: false, ry: i });
   }
-  scene.add(mergeStatic(deco));
+  scene.add(mergeStatic(deco)); // （deco 喺變異活動 Giant 會跟草山一齊拉高）
   // 遠處地面
   const far = new THREE.Mesh(new THREE.CircleGeometry(600, 48), mat(0x5b9e3c, { rough: 1 }));
   far.rotation.x = -Math.PI / 2;
   far.position.y = -0.2;
   scene.add(far);
+  return { hills: m, deco };
 }
 
 // ---------------- 攤位（共用款）----------------
@@ -375,9 +376,9 @@ export function buildHub(scene) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  buildHills(scene);
+  const hl = buildHills(scene);
 
-  const hub = {};
+  const hub = { hills: hl.hills, hillDeco: hl.deco, ground };
   hub.hatchery = buildHatchery(scene);
   hub.trampoline = buildTrampoline(scene, SPOTS.trampoline);
   hub.restaurant = buildRestaurant(scene, SPOTS.restaurant);

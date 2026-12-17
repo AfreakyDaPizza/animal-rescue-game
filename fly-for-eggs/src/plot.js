@@ -10,6 +10,7 @@ import { addSolid } from './world.js';
 import { makeEgg, hatchPet } from './eggs.js';
 import { buildAnimalModel } from '../../src/animalModels.js';
 import { queueAnimalMerge } from '../../src/animalMerge.js';
+import { petMoney, mutationText, decoratePet, animateWind } from './mutations.js';
 
 export const MAX_SLOTS = 12;
 // 位：前面一行（近 Hub 中心）先，6 × 2
@@ -223,10 +224,10 @@ export const freeSlots = () => {
   for (let i = 0; i < plotSlots(); i++) if (!state.slots[i]) n++;
   return n;
 };
-export const moneyPerSecond = () => state.slots.reduce((a, s) => a + (s && s.kind === 'pet' ? s.money : 0), 0);
+export const moneyPerSecond = () => state.slots.reduce((a, s) => a + (s && s.kind === 'pet' ? petMoney(s) : 0), 0);
 
 // 寵物模型：高度大約 h 米
-function petModel(name, h) {
+export function petModel(name, h) {
   const model = buildAnimalModel({ name });
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   const k = h / Math.max(0.5, Math.max(size.y, size.x * 0.75, size.z * 0.75));
@@ -249,7 +250,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
       state.index[data.name] = (state.index[data.name] || 0) + 1;
       hatchedNow.push({ slot: i, pet: data });
     }
-    const key = data ? `${data.kind}|${data.name || data.rarity}|${hidePets}` : '';
+    const key = data ? `${data.kind}|${data.name || data.rarity}|${hidePets}|${(data.mutations || []).join()}` : '';
     if (key !== S.key) {
       if (S.content) {
         S.g.remove(S.content.g);
@@ -274,6 +275,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
         let spin = null;
         if (!hidePets) {
           model = petModel(data.name, 2.1 * data.size);
+          decoratePet(model, data); // 🌟 變異外觀
           spin = new THREE.Group(); // 轉身用外層（寵物動畫自己會寫 model 嘅 rotation）
           spin.position.y = 0.3;
           spin.add(model);
@@ -283,9 +285,9 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
         const label = makeLabel([
           { text: `${PET_EMOJI[data.name] || '🐾'} ${data.name}`, size: 58 },
           { text: data.rarity, size: 48, color: r.color },
-          { text: `$${short(data.money)}/s`, size: 60, color: '#76ff03' },
+          { text: `${mutationText(data) ? `${mutationText(data)} ` : ''}$${short(petMoney(data))}/s`, size: 60, color: '#76ff03' },
         ], { scale: 4.6, height: 230 });
-        label.position.y = hidePets ? 1.5 : 2.1 * data.size + 1.7;
+        label.position.y = hidePets ? 1.5 : 2.1 * data.size * ((data.mutations || []).includes('giant') ? 1.7 : 1) + 1.7;
         g.add(label);
         S.g.add(g);
         S.content = { g, model, spin, label, yaw: Math.random() * 6, turnAt: 0 };
@@ -313,6 +315,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       C.spin.rotation.y += d * Math.min(1, dt * 3);
       C.model.userData.animate?.(t, 0, 'idle');
+      animateWind(C.model, t);
     }
   });
   // 發光邊閃下閃下

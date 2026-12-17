@@ -188,7 +188,7 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   eye.position.set(P.pos.x, P.pos.y + 1.6, P.pos.z);
   eye.rotation.set(P.pitch, P.yaw, 0);
   const walking = Math.hypot(P.vel.x, P.vel.z) > 0.8;
-  const view = updateThirdPerson(tp, dt, { held: null, walking, feetY: P.pos.y, grounded: P.grounded, vy: P.vel.y, orbit: true, time, quality: 2 });
+  const view = updateThirdPerson(tp, dt, { held: null, oneHand: !!P.holdModel, walking, feetY: P.pos.y, grounded: P.grounded, vy: P.vel.y, orbit: true, time, quality: 2 });
   P.flap = Math.max(0, P.flap - dt * 2.2);
   if (P.wings) animateWings(P.wings, time, { flap: P.flap, air: !P.grounded, moving: walking ? 1 : 0 });
   if (P.carry?.model) {

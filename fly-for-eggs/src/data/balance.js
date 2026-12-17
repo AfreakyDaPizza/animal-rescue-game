@@ -121,6 +121,26 @@ export const OBSTACLE_FALL_SPEED = 26; // 跌得幾快
 export const OBSTACLE_HIT_RADIUS = 1.7;
 export const GATE_ABOVE = 12;
 
+// ---------------- 🌟 變異活動（小朋友原稿：每 15 分鐘）----------------
+// 跟真實時鐘：:00、:15、:30、:45 開始，玩 EVENT_LENGTH 秒；手上揸住寵物（🎒 Bag → Hold）每 EVENT_HIT_EVERY 秒有 EVENT_HIT_CHANCE 機會中
+// money = 寵物錢 ×（加埋：兩款 = 1 + (a-1) + (b-1)）；aura = 借用 Animal Rescue 嘅變異特效
+export const EVENT_EVERY = 15 * 60;
+export const EVENT_LENGTH = 180;
+export const EVENT_HIT_EVERY = 5;
+export const EVENT_HIT_CHANCE = 0.35;
+export const MUTATIONS = [
+  { id: 'gold', name: 'GOLD', emoji: '🥇', color: '#ffd54f', money: 2, aura: 'godfall' },
+  { id: 'diamond', name: 'DIAMOND', emoji: '💎', color: '#84ffff', money: 3, aura: 'starfall' },
+  { id: 'windy', name: 'WINDY', emoji: '💨', color: '#e0f7fa', money: 1.5, aura: null },
+  { id: 'giant', name: 'GIANT', emoji: '🦣', color: '#ff9800', money: 2, aura: null, scale: 1.7 },
+  { id: 'blizzard', name: 'BLIZZARD', emoji: '🌨️', color: '#b3e5fc', money: 2.5, aura: 'frozen' },
+  { id: 'cosmic', name: 'COSMIC', emoji: '🌌', color: '#ea80fc', money: 5, aura: 'cosmic' },
+  { id: 'zen', name: 'ZEN', emoji: '🌸', color: '#f8bbd0', money: 3, aura: 'aurora' },
+  { id: 'hacked', name: 'HACKED', emoji: '👾', color: '#00ff41', money: 4, aura: 'alien' },
+  { id: 'inferno', name: 'INFERNO', emoji: '🔥', color: '#ff6d00', money: 3.5, aura: 'fire' },
+];
+export const BAG_MAX = 40; // 🎒 背包最多幾多樣
+
 // ---------------- 🌗 日夜（小朋友 2026-12-17）----------------
 // 跟真實時鐘：每 2.5 分鐘轉一次（12:00:00 日 → 12:02:30 夜 → 12:05:00 日…）；每次轉，雲上全部蛋換過一批新嘅
 export const DAY_NIGHT_SECONDS = 150;

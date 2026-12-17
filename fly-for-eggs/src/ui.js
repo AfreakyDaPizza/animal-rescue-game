@@ -1,6 +1,8 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
 import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
+import { MUTATIONS, BAG_MAX } from './data/balance.js';
+import { petMoney, mutationText, mutationOf } from './mutations.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
 import { state, saveInfo } from './state.js';
 import { short, money } from './kit.js';
@@ -18,6 +20,7 @@ export const SHOP_SKINS = () => [RANGER_SKINS[0], ...SKIN_IDS.map((id) => RANGER
 
 const BUTTONS = [
   { id: 'profile', icon: '📋', label: 'Profile', key: 'P' },
+  { id: 'bag', icon: '🎒', label: 'Bag', key: 'B' },
   { id: 'pets', icon: '🥚', label: 'Pets', key: 'H' },
   { id: 'index', icon: '📖', label: 'Index', key: 'I' },
   { id: 'quests', icon: '📜', label: 'Quests', key: 'J' },
@@ -39,7 +42,7 @@ export function createHud(a) {
       <div class="st-row"><span class="st-ic">🦘</span><div class="st-col"><div class="st-line"><b id="h-jumps">8</b><span class="st-dim">/ <span id="h-jmax">8</span> Jumps</span><small id="h-refill" class="st-refill"></small></div><div id="h-pips" class="pips"></div></div></div>
       <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span><span class="chip" id="h-tix">🎟️ 0</span></div>
     </div>
-    <div id="daynight" class="glass"><span id="dn-ic">☀️</span><span id="dn-text">Eggs refresh in 2:30</span></div>
+    <div id="topbar"><div id="daynight" class="glass"><span id="dn-ic">☀️</span><span id="dn-text">Eggs refresh in 2:30</span></div><div id="evt" class="glass"></div></div>
     <div id="buttons">${BUTTONS.map((b) => `<button class="hb glass" data-b="${b.id}" title="${b.label}${b.key ? ` (${b.key})` : ''}"><span class="hb-ic">${b.icon}</span><span class="hb-label">${b.label}</span>${b.key ? `<kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>
     <div id="altimeter" class="glass"><div class="alt-track"><div id="alt-clouds"></div><div id="alt-me">🙂</div><div id="alt-lion">🦁</div></div><div class="alt-label" id="alt-label">🏝️ Hub</div></div>
     <div id="carry" class="glass" hidden></div>
@@ -55,7 +58,7 @@ export function createHud(a) {
   hudEls = {
     money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), bar: $('#h-bar'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
     wing: $('#h-wing'), weight: $('#h-weight'), alt: $('#h-alt'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
-    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
+    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), evt: $('#evt'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
   };
   // 高度計：每區嘅雲（細線）+ 區名
   const open = BIOMES.filter((b) => b.open && BIOME_CLOUDS[b.id]);
@@ -98,6 +101,7 @@ function onButton(id) {
   api.click();
   if (id === 'profile') togglePanel('profile');
   else if (id === 'pets') togglePanel('pets');
+  else if (id === 'bag') togglePanel('bag');
   else if (id === 'index') togglePanel('index');
   else if (id === 'quests') togglePanel('quests');
   else if (id === 'ap') togglePanel('ap');
@@ -127,7 +131,7 @@ export function refreshButtons() {
 
 // ---------------- 每格：數值 ----------------
 let shownMoney = 0;
-export function updateHud(P, { mps, dt, boss, bosses, here, dn }) {
+export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
   const E = hudEls;
   shownMoney += (state.money - shownMoney) * Math.min(1, dt * 8);
   if (Math.abs(state.money - shownMoney) < 1) shownMoney = state.money;
@@ -171,6 +175,19 @@ export function updateHud(P, { mps, dt, boss, bosses, here, dn }) {
   E.dnIc.textContent = dn.isNight ? '🌙' : '☀️';
   E.dnText.textContent = `Eggs refresh in ${m}:${String(s).padStart(2, '0')}`;
   E.dn.classList.toggle('night', dn.isNight);
+  // 🌟 變異活動：開緊 = 大色膠囊 + 倒數；冇 = 下一次幾時
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const ev = evNow;
+  if (ev) {
+    const m = mutationOf(ev.kind || ev.next);
+    const txt = ev.kind ? `${m.emoji} ${m.name} EVENT · ${fmt(ev.left)} left · ✋ hold a pet!` : `🌟 Next: ${m.emoji} ${m.name} in ${fmt(ev.nextIn)}`;
+    if (E.evt.dataset.t !== txt) {
+      E.evt.dataset.t = txt;
+      E.evt.textContent = txt;
+    }
+    E.evt.classList.toggle('on', !!ev.kind);
+    E.evt.style.setProperty('--ec', m.color);
+  }
   const ready = questsReady();
   const qb = document.querySelector('.hb[data-b="quests"]');
   if (qb && qb.dataset.ready !== String(ready)) {
@@ -368,8 +385,8 @@ const PANELS = {
     const pets = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet');
     const rows = pets.map(({ s, i }) => `<div class="row-card" style="--c:${rarityOf(s.rarity).color}">
         <div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div>
-        <div class="rc-main"><b>${s.name}</b><small><span style="color:${rarityOf(s.rarity).color}">${s.rarity}</span> · ${money(s.money)}/s · slot ${i + 1}</small></div>
-        <div class="rc-act"><button class="btn sell" data-act="sellPet" data-arg="${i}">Sell · ${money(s.money * SELL_SECONDS)}</button></div>
+        <div class="rc-main"><b>${s.name}</b><small><span style="color:${rarityOf(s.rarity).color}">${s.rarity}</span> · ${money(petMoney(s))}/s · slot ${i + 1} ${mutationText(s)}</small></div>
+        <div class="rc-act"><button class="btn sell" data-act="sellPet" data-arg="${i}">Sell · ${money(petMoney(s) * SELL_SECONDS)}</button></div>
       </div>`).join('');
     const commons = pets.filter((x) => x.s.rarity === 'Common');
     return {
@@ -413,6 +430,33 @@ const PANELS = {
       </div>`,
     };
   },
+  // 🎒 背包：地塊寵物 ↔ 背包；✋ Hold = 揸住出嚟（變異活動會打中佢）；蛋可以收埋
+  bag() {
+    const bag = state.bag || [];
+    const tag = (p) => (p.mutations?.length ? ` · <span class="muts">${mutationText(p)}</span>` : '');
+    const bagRows = bag.map((it, i) => {
+      if (it.kind === 'egg') {
+        const r = rarityOf(it.rarity);
+        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg</b><small>${BIOMES.find((b) => b.id === it.biome)?.name || ''}</small></div><div class="rc-act"><button class="btn" data-act="takeEgg" data-arg="${i}">Carry</button> <button class="btn go" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
+      }
+      const r = rarityOf(it.rarity);
+      const held = state.held === i;
+      return `<div class="row-card ${held ? 'next' : ''}" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[it.name] || '🐾'}</div><div class="rc-main"><b>${it.name}${held ? ' ✋' : ''}</b><small><span style="color:${r.color}">${r.id}</span> · ${money(petMoney(it))}/s${tag(it)}</small></div><div class="rc-act"><button class="btn ${held ? 'sell' : 'go'}" data-act="hold" data-arg="${i}">${held ? 'Put away' : '✋ Hold'}</button> <button class="btn" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
+    }).join('');
+    const plotRows = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet').map(({ s, i }) => {
+      const r = rarityOf(s.rarity);
+      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small>slot ${i + 1} · ${money(petMoney(s))}/s${tag(s)}</small></div><div class="rc-act"><button class="btn" data-act="toBag" data-arg="${i}">🎒 To bag</button></div></div>`;
+    }).join('');
+    const muts = MUTATIONS.map((m) => `<span class="mut-chip" style="--c:${m.color}">${m.emoji} ${m.name} ×${m.money}</span>`).join('');
+    return {
+      title: `🎒 Bag <small class="dim">${bag.length}/${BAG_MAX}</small>`,
+      html: `<p class="pn-note">Pets in your bag don't make money. <b>✋ Hold</b> a pet during a 🌟 mutation event (every 15 minutes) and it might get hit with the mutation! Then put it back on your plot.</p>
+        <div class="mut-list">${muts}</div>
+        ${api.carrying() ? '<button class="btn go wide" data-act="storeEgg">🥚 Put the egg I am carrying in my bag</button>' : ''}
+        <h3 class="pn-h">🎒 In my bag</h3>${bagRows || '<p class="empty">Empty. Move pets here from your plot.</p>'}
+        <h3 class="pn-h">🟫 On my plot</h3>${plotRows || '<p class="empty">No pets on your plot yet.</p>'}`,
+    };
+  },
   // 🥚 Pets（孵蛋時間）
   pets() {
     const n = PLOTS[state.plot - 1].slots;
@@ -426,7 +470,7 @@ const PANELS = {
         const k = 1 - left / Math.max(1, (s.hatchAt - s.placedAt) / 1000);
         return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg</b><small>Hatching in ${fmtTime(left)}</small><div class="mini-bar"><i style="width:${k * 100}%"></i></div></div></div>`;
       }
-      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · size ×${s.size}</small></div><div class="rc-act money">${money(s.money)}/s</div></div>`;
+      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · size ×${s.size}</small></div><div class="rc-act money">${mutationText(s)} ${money(petMoney(s))}/s</div></div>`;
     }).join('');
     return { title: '🥚 My Eggs & Pets', html: `<p class="pn-note">${n} slots on your plot · total ${money(api.mps())}/s</p>${rows}` };
   },
@@ -482,6 +526,7 @@ const PANELS = {
         <div class="ap-sec"><h4>🟫 Plot level</h4><div class="ap-row">${plots}</div></div>
         <div class="ap-sec"><h4>☁️ Teleport</h4><div class="ap-row">${tps}</div></div>
         <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>
+        <div class="ap-sec"><h4>🌟 Mutation event (3 min)</h4><div class="ap-row">${MUTATIONS.map((m) => `<button class="btn" style="border-color:${m.color}" data-act="apEvent" data-arg="${m.id}">${m.emoji} ${m.name}</button>`).join('')}<button class="btn sell" data-act="apEvent" data-arg="end">End event</button></div></div>
         <div class="ap-sec"><h4>🎟️ Skin Tickets</h4><div class="ap-row"><button class="btn go" data-act="apTickets" data-arg="5">+5 🎟️</button><button class="btn go" data-act="apTickets" data-arg="50">+50 🎟️</button></div></div>
         <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apNight">🌗 Day/night now (new eggs)</button><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
     };

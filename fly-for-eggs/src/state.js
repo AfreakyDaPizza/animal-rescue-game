@@ -33,7 +33,9 @@ const DEFAULTS = {
   quests: [],
   questDay: '',
   questBonus: false,
-  biomesSeen: ['forest'], // 開過邊幾區（第一次開有大字）
+  biomesSeen: ['forest'],
+  bag: [], // 🎒 背包：寵物同蛋（{ kind: 'pet'|'egg', … }）
+  held: -1, // ✋ 手上揸住背包第幾樣（-1 = 冇） // 開過邊幾區（第一次開有大字）
 };
 
 function load() {
