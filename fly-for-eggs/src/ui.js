@@ -3,6 +3,8 @@ import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SEL
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { MUTATIONS, BAG_MAX } from './data/balance.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
+import { INDEX_MILESTONES, PLOT_SKINS } from './data/balance.js';
+import { totalPets, foundPets, rewardsReady, plotSkinOf } from './indexRewards.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
 import { state, saveInfo } from './state.js';
 import { short, money } from './kit.js';
@@ -17,6 +19,8 @@ let hudEls = null;
 
 export const skinCost = (id) => SKIN_BASE_TICKETS + SKIN_TICKET_STEP * Math.max(0, SKIN_IDS.indexOf(id)); // 🎟️ Skin Tickets
 export const SHOP_SKINS = () => [RANGER_SKINS[0], ...SKIN_IDS.map((id) => RANGER_SKINS.find((s) => s.id === id)).filter(Boolean)];
+// 📖 Index 獎勵皮膚（唔賣，孵夠寵物先有）
+export const REWARD_SKINS = () => INDEX_MILESTONES.filter((m) => m.skin).map((m) => ({ ...RANGER_SKINS.find((s) => s.id === m.skin), need: m.need })).filter((s) => s.id);
 
 const BUTTONS = [
   { id: 'profile', icon: '📋', label: 'Profile', key: 'P' },
@@ -188,6 +192,8 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
     E.evt.classList.toggle('on', !!ev.kind);
     E.evt.style.setProperty('--ec', m.color);
   }
+  const ixb = document.querySelector('.hb[data-b="index"]');
+  if (ixb) ixb.classList.toggle('ping', rewardsReady() > 0);
   const ready = questsReady();
   const qb = document.querySelector('.hb[data-b="quests"]');
   if (qb && qb.dataset.ready !== String(ready)) {
@@ -363,7 +369,13 @@ const PANELS = {
         <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Done</span>') : next ? buyBtn('buyPlot', lv, p.cost, 'Upgrade') : `<span class="tag dim">🔒 ${money(p.cost)}</span>`}</div>
       </div>`;
     }).join('');
-    return { title: '🟫 Your Plot', html: `<p class="pn-note">Upgrade your plot: more slots for eggs and pets, and eggs hatch faster.</p>${rows}` };
+    const skins = PLOT_SKINS.map((s) => {
+      const owned = (state.plotSkins || ['basic']).includes(s.id);
+      const on = (state.plotSkin || 'basic') === s.id;
+      const need = INDEX_MILESTONES.find((m) => m.plotSkin === s.id)?.need;
+      return `<button class="skin-tile ${on ? 'on' : ''} ${owned ? '' : 'locked'}" style="--s:#${s.soil.toString(16).padStart(6, '0')};--l:#${s.lawn.toString(16).padStart(6, '0')}" ${owned ? `data-act="plotSkin" data-arg="${s.id}"` : ''}><i></i><b>${s.emoji} ${s.name}</b><small>${on ? '✔ Using' : owned ? 'Use' : `🔒 ${need} pets in Index`}</small></button>`;
+    }).join('');
+    return { title: '🟫 Your Plot', html: `<p class="pn-note">Upgrade your plot: more slots for eggs and pets, and eggs hatch faster.</p>${rows}<h3 class="pn-h">🎨 Plot skins (📖 Index rewards)</h3><div class="skin-grid">${skins}</div>` };
   },
   // 👕 皮膚
   skins() {
@@ -378,7 +390,17 @@ const PANELS = {
         <div class="rc-act">${on ? '<span class="tag">✔ Wearing</span>' : owned ? `<button class="btn go" data-act="equipSkin" data-arg="${s.id}">Wear</button>` : `<button class="btn ${(state.tickets || 0) >= cost ? 'go' : 'no'}" data-act="buySkin" data-arg="${s.id}">Buy · 🎟️ ${cost}</button>`}</div>
       </div>`;
     }).join('');
-    return { title: '👕 Skin Shop', html: `<p class="pn-note">Ranger skins cost 🎟️ Skin Tickets. Get tickets from your daily 📜 Quests! You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
+    const rewardRows = REWARD_SKINS().map((s) => {
+      const owned = state.ownedSkins.includes(s.id);
+      const on = state.skin === s.id;
+      const col = `#${s.shirt.toString(16).padStart(6, '0')}`;
+      return `<div class="row-card ${on ? 'next' : ''} ${owned ? '' : 'owned'}" style="--c:${col}">
+        <div class="rc-ic skin-dot" style="background:linear-gradient(${col} 50%, #${s.pants.toString(16).padStart(6, '0')} 50%)"></div>
+        <div class="rc-main"><b>${s.name}</b><small>🏆 Index reward · ${s.need} pets</small></div>
+        <div class="rc-act">${on ? '<span class="tag">✔ Wearing</span>' : owned ? `<button class="btn go" data-act="equipSkin" data-arg="${s.id}">Wear</button>` : `<span class="tag dim">🔒 ${foundPets()}/${s.need}</span>`}</div>
+      </div>`;
+    }).join('');
+    return { title: '👕 Skin Shop', html: `<p class="pn-note">Ranger skins cost 🎟️ Skin Tickets. Get tickets from your daily 📜 Quests! You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}<h3 class="pn-h">🏆 Index reward skins</h3>${rewardRows}` };
   },
   // 💰 賣寵物
   sell() {
@@ -487,7 +509,18 @@ const PANELS = {
       const found = Object.values(list).flat().filter((n) => state.index[n]).length;
       return `<div class="ix-biome"><h3>${b.emoji} ${b.name} <small>${found}/${total}</small></h3><div class="ix-grid">${cards}</div></div>`;
     }).join('');
-    return { title: '📖 Pet Index', html: `<p class="pn-note">Hatch every pet to fill your Index! (Index rewards come in a later update.)</p>${html}` };
+    const found = foundPets();
+    const total = totalPets();
+    const miles = INDEX_MILESTONES.map((m, i) => {
+      const got = (state.indexClaimed || []).includes(i);
+      const ready = !got && found >= m.need;
+      const what = [m.plotSkin && `🎨 ${plotSkinOf(m.plotSkin).name}`, m.skin && `👕 ${RANGER_SKINS.find((s) => s.id === m.skin)?.name}`].filter(Boolean).join(' + ');
+      return `<div class="mile ${got ? 'got' : ready ? 'ready' : ''}"><span class="mile-n">${m.need}</span><span class="mile-w">${what}</span>${ready ? `<button class="btn go" data-act="claimIndex" data-arg="${i}">Claim</button>` : got ? '<span class="tag">✔</span>' : ''}</div>`;
+    }).join('');
+    return {
+      title: `📖 Pet Index <small class="dim">${found}/${total}</small>`,
+      html: `<div class="ix-top"><div class="mini-bar big"><i style="width:${(found / total) * 100}%"></i></div><p class="pn-note">Hatch different pets to fill your Index and win 🎨 plot skins and 👕 ranger skins!</p><div class="miles">${miles}</div></div>${html}`,
+    };
   },
   // 📜 Quests（第 1 階段：睇進度；獎品下次更新）
   quests() {
@@ -502,7 +535,7 @@ const PANELS = {
     const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const h = Math.floor((mid - now) / 3600000);
     const mm = Math.floor(((mid - now) % 3600000) / 60000);
-    return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
+    return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}<h3 class="pn-h">🏆 Index reward skins</h3>${rewardRows}` };
   },
   // 🛠️ AP（同 Animal Rescue 一樣嘅密碼；唔同嘅能力）
   ap() {
@@ -528,7 +561,7 @@ const PANELS = {
         <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>
         <div class="ap-sec"><h4>🌟 Mutation event (3 min)</h4><div class="ap-row">${MUTATIONS.map((m) => `<button class="btn" style="border-color:${m.color}" data-act="apEvent" data-arg="${m.id}">${m.emoji} ${m.name}</button>`).join('')}<button class="btn sell" data-act="apEvent" data-arg="end">End event</button></div></div>
         <div class="ap-sec"><h4>🎟️ Skin Tickets</h4><div class="ap-row"><button class="btn go" data-act="apTickets" data-arg="5">+5 🎟️</button><button class="btn go" data-act="apTickets" data-arg="50">+50 🎟️</button></div></div>
-        <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apNight">🌗 Day/night now (new eggs)</button><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
+        <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apNight">🌗 Day/night now (new eggs)</button><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apIndex">📖 Fill Index</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
     };
   },
 };

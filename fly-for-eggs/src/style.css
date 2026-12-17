@@ -94,6 +94,21 @@ body:not(.playing) #touch-ui { display: none; }
 .mut-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); background: rgba(0, 0, 0, 0.25); }
 .muts { letter-spacing: 1px; }
 .pn-h { margin: 12px 0 6px; font-size: 16px; }
+.mini-bar.big { height: 12px; margin-bottom: 8px; }
+.miles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.mile { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 13px; opacity: 0.7; }
+.mile.ready { opacity: 1; border-color: #ffd54f; box-shadow: 0 0 10px rgba(255, 213, 79, 0.4); }
+.mile.got { opacity: 1; border-color: #69f0ae; }
+.mile-n { min-width: 34px; text-align: center; font-weight: 700; color: #ffd54f; background: rgba(0, 0, 0, 0.3); border-radius: 8px; padding: 2px 4px; }
+.mile-w { flex: 1; }
+.mile .btn { padding: 6px 10px; font-size: 13px; }
+.skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 7px; }
+.skin-tile { text-align: left; padding: 8px; border-radius: 14px; color: var(--ink); font-family: var(--font); cursor: pointer; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); }
+.skin-tile i { display: block; height: 34px; border-radius: 8px; margin-bottom: 5px; background: linear-gradient(var(--s) 60%, var(--l) 60%); border: 2px solid rgba(0, 0, 0, 0.25); }
+.skin-tile b { display: block; font-size: 13px; }
+.skin-tile small { color: var(--mute); font-size: 11.5px; }
+.skin-tile.on { border-color: #69f0ae; }
+.skin-tile.locked { opacity: 0.5; cursor: default; }
 .dim { color: var(--mute); font-size: 14px; }
 #daynight { position: relative; z-index: 5; padding: 5px 14px; border-radius: 99px; font-size: 15px; font-weight: 700; white-space: nowrap; background: linear-gradient(180deg, #ffb74d, #f57c00); border-color: rgba(255, 236, 179, 0.85); }
 #daynight.night { background: linear-gradient(180deg, #5c6bc0, #283593); border-color: rgba(197, 202, 233, 0.8); }

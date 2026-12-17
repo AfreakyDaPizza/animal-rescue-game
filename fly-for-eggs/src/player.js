@@ -189,7 +189,30 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   eye.rotation.set(P.pitch, P.yaw, 0);
   const walking = Math.hypot(P.vel.x, P.vel.z) > 0.8;
   const view = updateThirdPerson(tp, dt, { held: null, oneHand: !!P.holdModel, walking, feetY: P.pos.y, grounded: P.grounded, vy: P.vel.y, orbit: true, time, quality: 2 });
+  // 🤸 動作：半空再跳 = 轉一圈；跌得好快 = 張開雙手（skydive）；落地 = 少少蹲
+  const av = tp.avatar;
+  if (P.events.includes('airJump')) P.twirl = 0;
+  if (P.twirl !== undefined && P.twirl < 1) {
+    P.twirl = Math.min(1, P.twirl + dt * 2.6);
+    const e = P.twirl * P.twirl * (3 - 2 * P.twirl);
+    av.g.rotation.y += e * Math.PI * 2;
+  }
+  P.dive = (P.dive || 0) + (((!P.grounded && P.vel.y < -14) ? 1 : 0) - (P.dive || 0)) * Math.min(1, dt * 5);
+  if (P.dive > 0.02) {
+    const k = P.dive;
+    av.arms[0].rotation.z = av.arms[0].rotation.z * (1 - k) - 2.5 * k;
+    if (!P.holdModel) av.arms[1].rotation.z = av.arms[1].rotation.z * (1 - k) + 2.5 * k;
+    av.legs[0].rotation.z = -0.25 * k;
+    av.legs[1].rotation.z = 0.25 * k;
+    av.head.rotation.x = -0.35 * k;
+  }
+  if (P.events.includes('land') || P.events.includes('bigLand')) P.squash = 1;
+  if (P.squash > 0) {
+    P.squash = Math.max(0, P.squash - dt * 5);
+    av.g.position.y -= Math.sin(P.squash * Math.PI) * 0.18;
+  }
   P.flap = Math.max(0, P.flap - dt * 2.2);
+  if (P.dive > 0.5) P.flap = Math.max(P.flap, 0.15 + 0.1 * Math.sin(time * 9)); // 跌緊：翼都拍下拍下
   if (P.wings) animateWings(P.wings, time, { flap: P.flap, air: !P.grounded, moving: walking ? 1 : 0 });
   if (P.carry?.model) {
     P.carry.model.rotation.y = time * 1.5;

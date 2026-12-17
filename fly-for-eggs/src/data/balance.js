@@ -141,6 +141,32 @@ export const MUTATIONS = [
 ];
 export const BAG_MAX = 40; // 🎒 背包最多幾多樣
 
+// ---------------- 📖 Index 獎勵 ----------------
+// 🎨 地塊皮膚：soil = 泥地顏色；lawn = 草邊顏色；glow = 泥地發光（0 = 冇）
+export const PLOT_SKINS = [
+  { id: 'basic', name: 'Basic Soil', emoji: '🟫', soil: 0x795548, lawn: 0x7cc95a, glow: 0 },
+  { id: 'meadow', name: 'Flower Meadow', emoji: '🌼', soil: 0x6fbf4a, lawn: 0xa5d66f, glow: 0 },
+  { id: 'sandy', name: 'Sandy Oasis', emoji: '🏜️', soil: 0xf2d49b, lawn: 0xe3b873, glow: 0 },
+  { id: 'coral', name: 'Coral Reef', emoji: '🪸', soil: 0x4dd0e1, lawn: 0xe8d9a8, glow: 0x006064 },
+  { id: 'frost', name: 'Frost Field', emoji: '❄️', soil: 0xe3f2fd, lawn: 0xb3e5fc, glow: 0x1e4f7a },
+  { id: 'lava', name: 'Lava Bed', emoji: '🌋', soil: 0x3e2723, lawn: 0x4e342e, glow: 0xbf360c },
+  { id: 'galaxy', name: 'Galaxy Garden', emoji: '🌌', soil: 0x311b92, lawn: 0x1a237e, glow: 0x6a1b9a },
+];
+// 孵到幾多種唔同寵物 → 獎乜（plotSkin = 地塊皮膚 id；skin = Animal Rescue 護林員皮膚 id）
+export const INDEX_MILESTONES = [
+  { need: 5, plotSkin: 'meadow' },
+  { need: 10, skin: 'tamer' },
+  { need: 20, plotSkin: 'sandy' },
+  { need: 30, skin: 'elfRanger' },
+  { need: 40, plotSkin: 'coral' },
+  { need: 50, skin: 'snowmanRanger' },
+  { need: 60, plotSkin: 'frost' },
+  { need: 70, skin: 'runeKnight' },
+  { need: 80, plotSkin: 'lava' },
+  { need: 90, skin: 'cosmic' },
+  { need: 100, plotSkin: 'galaxy', skin: 'frostfallChampion' },
+];
+
 // ---------------- 🌗 日夜（小朋友 2026-12-17）----------------
 // 跟真實時鐘：每 2.5 分鐘轉一次（12:00:00 日 → 12:02:30 夜 → 12:05:00 日…）；每次轉，雲上全部蛋換過一批新嘅
 export const DAY_NIGHT_SECONDS = 150;

@@ -11,6 +11,7 @@ import { makeEgg, hatchPet } from './eggs.js';
 import { buildAnimalModel } from '../../src/animalModels.js';
 import { queueAnimalMerge } from '../../src/animalMerge.js';
 import { petMoney, mutationText, decoratePet, animateWind } from './mutations.js';
+import { plotSkinOf } from './indexRewards.js';
 
 export const MAX_SLOTS = 12;
 // 位：前面一行（近 Hub 中心）先，6 × 2
@@ -43,11 +44,11 @@ export function createPlot(scene) {
   const root = new THREE.Group();
   scene.add(root);
   // 泥地
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w, 0.3, PLOT_AT.d), mat(0x795548, { rough: 1 }));
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w, 0.3, PLOT_AT.d), new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 1 }));
   soil.position.set(PLOT_AT.x, 0.12, PLOT_AT.z);
   soil.receiveShadow = true;
   root.add(soil);
-  const P = { root, frame: null, slots: [], glowMats: [], aurora: null, sign: null };
+  const P = { root, soil, frame: null, slots: [], glowMats: [], aurora: null, sign: null };
   // 位：石座
   for (let i = 0; i < MAX_SLOTS; i++) {
     const s = SLOT_POS[i];
@@ -74,7 +75,8 @@ export function createPlot(scene) {
   }
   addSolid(PLOT_AT.x, PLOT_AT.z, PLOT_AT.w, PLOT_AT.d, 0.3);
   // 草邊 + 石仔路（門口入去）
-  const lawn = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w + 5, 0.1, PLOT_AT.d + 5), mat(0x7cc95a, { rough: 1 }));
+  const lawn = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w + 5, 0.1, PLOT_AT.d + 5), new THREE.MeshStandardMaterial({ color: 0x7cc95a, roughness: 1 }));
+  P.lawn = lawn;
   lawn.position.set(PLOT_AT.x, 0.02, PLOT_AT.z);
   lawn.receiveShadow = true;
   root.add(lawn);
@@ -97,7 +99,17 @@ export function createPlot(scene) {
   interactables.push({ id: 'plot', x: PLOT_AT.x, z: PLOT_AT.z - PLOT_AT.d / 2 - 2.4, r: 5, text: '🟫 Your Plot' });
   interactables.push({ id: 'plot', x: PLOT_AT.x, z: PLOT_AT.z, r: 9, text: '🟫 Your Plot' });
   buildFrame(P);
+  applyPlotSkin(P);
   return P;
+}
+
+// 🎨 地塊皮膚（📖 Index 獎勵）：泥地 + 草邊顏色、發光
+export function applyPlotSkin(P) {
+  const s = plotSkinOf(state.plotSkin);
+  P.soil.material.color.setHex(s.soil);
+  P.soil.material.emissive.setHex(s.glow || 0);
+  P.soil.material.emissiveIntensity = s.glow ? 0.6 : 0;
+  P.lawn.material.color.setHex(s.lawn);
 }
 
 // 邊框（跟地塊等級換樣）
@@ -306,20 +318,37 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
       C.egg.position.y = 0.3 + Math.abs(Math.sin(t * 3 + i)) * (left < 5 ? 0.15 : 0.04);
       if (C.egg.userData.ring) C.egg.userData.ring.rotation.z = t;
     } else if (C.model) {
-      // 寵物：企喺度做小動作，間中轉身
+      // 🐾 寵物：喺自己個座附近行嚟行去（行 → 停低做小動作 → 再行）；識飛嘅喺上面浮下浮下
+      const flyer = C.model.userData.move === 'fly' || C.model.userData.flying;
       if (t > C.turnAt) {
-        C.turnAt = t + 3 + Math.random() * 5;
-        C.yaw = Math.random() * Math.PI * 2;
+        C.turnAt = t + 2.5 + Math.random() * 4;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 0.9;
+        C.tx = Math.cos(a) * r;
+        C.tz = Math.sin(a) * r;
+      }
+      const sp = C.spin.position;
+      const dx = (C.tx ?? 0) - sp.x;
+      const dz = (C.tz ?? 0) - sp.z;
+      const dist = Math.hypot(dx, dz);
+      const moving = dist > 0.05 ? 1 : 0;
+      if (moving) {
+        const step = Math.min(dist, dt * 0.7);
+        sp.x += (dx / dist) * step;
+        sp.z += (dz / dist) * step;
+        C.yaw = Math.atan2(dx, dz);
       }
       let d = C.yaw - C.spin.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      C.spin.rotation.y += d * Math.min(1, dt * 3);
-      C.model.userData.animate?.(t, 0, 'idle');
+      C.spin.rotation.y += d * Math.min(1, dt * 4);
+      sp.y = 0.3 + (flyer ? 1.2 + Math.sin(t * 1.6 + i) * 0.3 : 0);
+      C.model.userData.animate?.(t, moving, flyer ? 'fly' : moving ? 'walk' : 'idle');
       animateWind(C.model, t);
     }
   });
   // 發光邊閃下閃下
   for (const m of P.glowMats) m.emissiveIntensity = 1.2 + Math.sin(t * 2.4) * 0.4;
+  if (P.soil.material.emissiveIntensity > 0) P.soil.material.emissiveIntensity = 0.45 + Math.sin(t * 1.5) * 0.2;
   if (P.aurora) {
     P.aurora.rotation.y = t * 0.2;
     P.aurora.material.opacity = 0.12 + Math.sin(t * 1.3) * 0.05;

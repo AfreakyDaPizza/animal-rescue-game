@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { WINGS, WEIGHTS, PLOTS, SELL_SECONDS, rarityOf, rarityIndex, BIOMES, GATE_REFILL } from './data/balance.js';
-import { PET_EMOJI } from './data/pets.js';
+import { PET_EMOJI, PETS } from './data/pets.js';
 import { state, save, wipe } from './state.js';
 import { money } from './kit.js';
 import { HUB_R } from './world.js';
@@ -15,6 +15,8 @@ import { dayNight, dayNightNow } from './daynight.js';
 import { createObstacles, updateObstacles, clearObstacles } from './obstacles.js';
 import { eventNow, forceEvent, mutationOf, petMoney, decoratePet, createEventFx, updateEventFx, strike, LOOKS, animateWind } from './mutations.js';
 import { animateFireAuras } from '../../src/fireAura.js';
+import { claimIndexReward } from './indexRewards.js';
+import { applyPlotSkin } from './plot.js';
 import { petModel, plotSlots } from './plot.js';
 import { BAG_MAX, EVENT_HIT_EVERY, EVENT_HIT_CHANCE } from './data/balance.js';
 import { track, ensureQuests, claim, questText } from './quests.js';
@@ -283,6 +285,29 @@ function doAct(a, arg) {
       questDone(track('sell'));
       break;
     }
+    case 'claimIndex': {
+      const m = claimIndexReward(n);
+      if (m) {
+        if (m.plotSkin) applyPlotSkin(plot);
+        if (m.skin) {
+          state.skin = m.skin;
+          setSkin(P, m.skin);
+        }
+        sound('tierUp');
+        banner('🏆 Index reward!', [m.plotSkin && '🎨 New plot skin', m.skin && '👕 New ranger skin'].filter(Boolean).join(' + '), '#ffd54f');
+      }
+      break;
+    }
+    case 'plotSkin':
+      if ((state.plotSkins || []).includes(arg)) {
+        state.plotSkin = arg;
+        applyPlotSkin(plot);
+        sound('click');
+      }
+      break;
+    case 'apIndex':
+      for (const list of Object.values(PETS)) for (const names of Object.values(list)) for (const nm of names) state.index[nm] ??= 1;
+      break;
     case 'apEvent':
       forceEvent(arg === 'end' ? null : arg);
       closePanel();
