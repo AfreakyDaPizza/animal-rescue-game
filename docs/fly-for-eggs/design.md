@@ -36,6 +36,8 @@
 - 🌋 Molten Hell：25 朵雲（1610 → 2160 米）、11 隻蛋、最高 Mythic、要 ⚡1700；Lava Colossus 54 米/秒 → 推介 Lv13 Luminous。
 - ☢️ Toxic Wasteland：30 朵雲（2193 → 2901 米）、12 隻蛋、Mythic + **Eternal**（最高嗰幾朵雲 2%）、要 ⚡2300；Toxic Dragon 60 米/秒 → 推介 Lv15 Astral。
 - ☄️ 天上跌落嚟嘅障礙物：140 米以上先有（每區自己一款：沙石、發光菇、海膽、冰柱、火流星、毒桶），越高越密（每秒 0.12 個 + 每 1000 米 +0.35），先閃紅色警告光柱 1.1 秒先跌；打中 = 彈開、暈 0.8 秒、少 1 次跳（唔會跌咗隻蛋）。數值 `OBSTACLE_*`。
+- 🍔 重量 v2（小朋友 2026-12-18：「the weight restaurant is the same as the trampoline feature you have to grind eating」）：企喺餐廳門口 🧺 野餐墊上自動食嘢（每 0.8 秒一啖，手拎食物舉去口邊），每啖 bar +0.25 × 嗰級食速，滿一條 = +4 kg；買嘅重量等級（Basic → Prehistoric Age）= 最重幾多 kg（68 → 490 kg）。跌速跟而家幾重：20 米/秒 ×（1 + (kg − 40) ÷ 100），490 kg = 110 米/秒。Boss 牌寫要幾多 kg（Forest 66、Dunes 91、Hollow 121、Abyssal 151、Frosty 181、Molten 212、Toxic 241）。HUD 有重量 bar。數值 `WEIGHT_*`、`KG_PER_FALL`、`BITE_*`。舊存檔：買過嘅等級直接當食飽。
+- 🥚 地塊 v2（小朋友 2026-12-18）：拎住蛋行入地塊，面前見到半透明預覽（綠 = 放得、紅 = 太近／滿咗），撳 E 就放喺嗰度；喺門口撳 E = 自動揾位。地塊等級 = 最多幾多隻蛋／寵物。寵物成個地塊周圍行，間中行去隻蛋度，撞到就爬上蛋頂、做招牌動作 + 吼一聲，再跳返落嚟（8–14 秒冷卻）。地塊泥地而家行得上去（以前當咗牆）。
 - 🌟 變異活動（第 4 階段）：跟真實時鐘每 15 分鐘（:00、:15、:30、:45）開 3 分鐘，輪住：GOLD ×2、WINDY ×1.5、DIAMOND ×3、BLIZZARD ×2.5、ZEN ×3、INFERNO ×3.5、GIANT ×2（大 1.7 倍）、HACKED ×4、COSMIC ×5（幾款疊埋 = 加埋）。🎒 Bag 揸住寵物（✋ Hold），每 5 秒一道光，35% 中。寵物外觀借用 Animal Rescue 變異特效（godfall／starfall／frozen／cosmic／aurora／alien／fire），WINDY 自己整風圈。活動期間天、霧、粒子、草山邊、地面全部變色（Giant = 草山同樹變高）。數值 `MUTATIONS`、`EVENT_*`。
 - 📖 Index 獎勵（第 5 階段）：孵到 5／10／20…100 種唔同寵物 → 🎨 地塊皮膚（Flower Meadow、Sandy Oasis、Coral Reef、Frost Field、Lava Bed、Galaxy Garden）同 👕 Animal Rescue 特別護林員皮膚（Tamer、Elf、Snowman、Rune Knight、Cosmic Meteor、Frostfall Champion）。數值 `INDEX_MILESTONES`、`PLOT_SKINS`。
 - 📜 每日 Quests：每日 4 個（偷蛋、孵蛋、逃脫 Boss、Rare 蛋、彈床、去頂雲、雲 5、賣寵物），每個 2–4 張 🎟️，做晒加 3 張；皮膚 3、5、7 … 29 張。
