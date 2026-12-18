@@ -8,10 +8,10 @@ export const SPAWN = { x: 0, z: 7, yaw: 0 }; // 唔好太近地塊拱門（鏡�
 export const PLOT_AT = { x: 0, z: 27, w: 24, d: 11 };
 const at = (deg, r) => polar(deg, r);
 export const SPOTS = {
-  trampoline: at(-45, 21),
+  trampoline: at(-145, 33), // Issue #41（小朋友 2026-12-18）：彈床同重量餐廳擺喺地塊隔籬
   gunner: at(28, 19),
   wings: at(-90, 30),
-  restaurant: at(90, 31),
+  restaurant: at(145, 35),
   skins: at(-125, 31),
   sell: at(125, 31),
   save: at(55, 31),
