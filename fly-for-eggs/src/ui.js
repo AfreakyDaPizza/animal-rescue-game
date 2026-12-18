@@ -32,7 +32,7 @@ const BUTTONS = [
   { id: 'index', icon: '📖', label: 'Index', key: 'I' },
   { id: 'quests', icon: '📜', label: 'Quests', key: 'J' },
   { id: 'hide', icon: '👁️', label: 'Hide pets', key: '' },
-  { id: 'slow', icon: '🐢', label: 'Slow me', key: 'C' },
+  { id: 'slow', icon: '🐇', label: 'Low jump', key: 'C' },
   { id: 'mute', icon: '🔊', label: 'Sound', key: 'M' },
   { id: 'ap', icon: '🛠️', label: 'AP', key: 'Q' },
   { id: 'help', icon: '❔', label: 'Help', key: '' },
@@ -130,8 +130,8 @@ function onButton(id) {
     state.hidePets = !state.hidePets;
     toast(state.hidePets ? '👁️ Pets hidden' : '👁️ Pets shown');
   } else if (id === 'slow') {
-    state.slowMe = !state.slowMe;
-    toast(state.slowMe ? '🐢 Slow walk ON' : '🐢 Slow walk OFF');
+    state.lowJump = !state.lowJump;
+    toast(state.lowJump ? '🐇 Low jump ON (small hops)' : '🐇 Low jump OFF');
   } else if (id === 'mute') {
     const m = api.toggleMute();
     toast(m ? '🔇 Sound off' : '🔊 Sound on');
@@ -146,7 +146,7 @@ export function refreshButtons() {
     if (icon) b.querySelector('.hb-ic').textContent = icon;
   };
   set('hide', state.hidePets, state.hidePets ? '🙈' : '👁️');
-  set('slow', state.slowMe);
+  set('slow', state.lowJump);
   set('mute', api.isMuted(), api.isMuted() ? '🔇' : '🔊');
 }
 

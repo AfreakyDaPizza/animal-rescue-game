@@ -330,7 +330,7 @@ function doAct(a, arg) {
       if (arg === 'sound') toggleMute();
       if (arg === 'mutfx') setMutationFxHidden(!mutationFxHidden());
       if (arg === 'pets') state.hidePets = !state.hidePets;
-      if (arg === 'slow') state.slowMe = !state.slowMe;
+      if (arg === 'slow') state.lowJump = !state.lowJump;
       refreshButtons();
       break;
     case 'reset':
@@ -584,8 +584,8 @@ input.onKey = (code) => {
   if (map[code]) togglePanel(map[code]);
   if (code === 'Escape' && panelOpen()) closePanel();
   if (code === 'KeyC') {
-    state.slowMe = !state.slowMe;
-    toast(state.slowMe ? '🐢 Slow walk ON' : '🐢 Slow walk OFF');
+    state.lowJump = !state.lowJump;
+    toast(state.lowJump ? '🐇 Low jump ON (small hops)' : '🐇 Low jump OFF');
     refreshButtons();
   }
   if (code === 'KeyM') api.toggleMute();

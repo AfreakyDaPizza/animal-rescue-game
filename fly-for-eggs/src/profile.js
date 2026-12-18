@@ -130,7 +130,7 @@ function settingsHtml() {
     ${row('🔊', 'All Sounds', 'Music and sound effects · shortcut <kbd>M</kbd>', sw('sound', !isMuted(), 'All sounds'))}
     ${row('✨', 'Mutation Effects', 'Turn OFF to hide auras and sparkles on mutated pets (faster game). Pets keep their mutations and money!', sw('mutfx', !mutationFxHidden(), 'Mutation effects'))}
     ${row('👁️', 'Show Pets', 'Turn OFF to hide pets on your plot (faster game)', sw('pets', !state.hidePets, 'Show pets'))}
-    ${row('🐢', 'Slow Walk', 'Walk slowly (easier on small clouds) · shortcut <kbd>C</kbd>', sw('slow', !!state.slowMe, 'Slow walk'))}
+    ${row('🐇', 'Low Jump', 'Small hops (easier to land on close clouds) · shortcut <kbd>C</kbd>', sw('slow', !!state.lowJump, 'Low jump'))}
   </div>`;
 }
 

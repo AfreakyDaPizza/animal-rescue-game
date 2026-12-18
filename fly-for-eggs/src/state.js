@@ -26,7 +26,7 @@ const DEFAULTS = {
   skin: 'ranger',
   ownedSkins: ['ranger'],
   hidePets: false,
-  slowMe: false,
+  lowJump: false, // 🐇 Low jump（以前係 slowMe 慢行）
   introSeen: false,
   tutorialStep: 0,
   tutorialDone: false,

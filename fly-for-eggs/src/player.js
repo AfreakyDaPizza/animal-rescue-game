@@ -1,7 +1,7 @@
 // 🏃 玩家：行、跳、半空再跳（有次數）、重量令你跌得快、彈床、第三身鏡頭
 // 公仔 = Animal Rescue 護林員（src/thirdPerson.js），背脊加 🪽 翼（wings.js）
 import * as THREE from 'three';
-import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedKg, fallFactor, WEIGHTS, WEIGHT_KG_PER_BAR, BITE_FILL, BITE_SECONDS, TRAMPS } from './data/balance.js';
+import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, LOW_JUMP_HEIGHT, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedKg, fallFactor, WEIGHTS, WEIGHT_KG_PER_BAR, BITE_FILL, BITE_SECONDS, TRAMPS } from './data/balance.js';
 import { state, pref, setPref } from './state.js';
 import { groundAt, pushOut } from './world.js';
 import { input, readMove } from './input.js';
@@ -129,7 +129,7 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
   P.stun = Math.max(0, P.stun - dt);
   const control = P.stun > 0 ? 0 : 1;
-  const speed = (P.grounded ? (state.slowMe ? SLOW_WALK_SPEED : WALK_SPEED) : state.slowMe ? SLOW_WALK_SPEED : AIR_SPEED) * control;
+  const speed = (P.grounded ? WALK_SPEED : AIR_SPEED) * control; // Issue #41（2026-12-18）：Slow me 改咗做 Low jump
   const tx = (fwd.x * m.y + right.x * m.x) * speed;
   const tz = (fwd.z * m.y + right.z * m.x) * speed;
   const k = P.grounded ? Math.min(1, dt * 14) : Math.min(1, dt * 5);
@@ -150,7 +150,7 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   const onGround = P.grounded || P.coyote > 0;
   const wantJump = (input.jump || (P.jumpBuf > 0 && onGround)) && !frozen && P.stun <= 0;
   if (wantJump) {
-    const v = Math.sqrt(2 * GRAVITY * jumpHeight());
+    const v = Math.sqrt(2 * GRAVITY * (state.lowJump ? Math.min(jumpHeight(), LOW_JUMP_HEIGHT) : jumpHeight())); // 🐇 Low jump：細細跳（跳去近嘅雲唔會飛過龍）
     if (onGround) {
       P.jumpBuf = 0;
       P.coyote = 0;

@@ -206,6 +206,7 @@ export const FALL_SPEED = 20; // 冇重量跌落嚟最快幾快（米/秒）
 export const AIR_JUMP_REFILL_SECONDS = 20; // 喺生態區，每 20 秒補返 1 次跳（小朋友原稿）
 export const WALK_SPEED = 13; // 行路幾快
 export const SLOW_WALK_SPEED = 6; // 🐢 Slow me down 掣
+export const LOW_JUMP_HEIGHT = 3; // 🐇 Low jump 開咗：最高跳幾高（米）（Issue #41 小朋友 2026-12-18：「change the slow speed thing into low jump」）
 export const AIR_SPEED = 15; // 半空左右移動幾快
 
 // ---------------- 🤸 彈床 Trampoline（儲 Jump Power）----------------
