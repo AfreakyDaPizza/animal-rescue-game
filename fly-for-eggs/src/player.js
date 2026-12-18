@@ -1,7 +1,7 @@
 // 🏃 玩家：行、跳、半空再跳（有次數）、重量令你跌得快、彈床、第三身鏡頭
 // 公仔 = Animal Rescue 護林員（src/thirdPerson.js），背脊加 🪽 翼（wings.js）
 import * as THREE from 'three';
-import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedOf, WEIGHTS } from './data/balance.js';
+import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedKg, fallFactor, WEIGHTS, WEIGHT_KG_PER_BAR, BITE_FILL, BITE_SECONDS } from './data/balance.js';
 import { state, pref, setPref } from './state.js';
 import { groundAt, pushOut } from './world.js';
 import { input, readMove } from './input.js';
@@ -72,6 +72,36 @@ export function setCarry(P, egg) {
   }
 }
 
+// 🍔 手上嘅食物（等級越高越豪華）：漢堡 → 薄餅 → 雞髀 → 蛋糕 → 史前大骨肉
+const FOODS = [
+  [0xffb74d, 0x66bb6a, 0x6d4c41], // 漢堡
+  [0xffca28, 0xe53935, 0xfff59d], // 薄餅
+  [0xd7894f, 0xfff8e1, 0xa0522d], // 雞髀
+  [0xf8bbd0, 0xffffff, 0xe91e63], // 蛋糕
+  [0x8d3a1a, 0xfff8e1, 0x5d1a0a], // 史前大骨肉
+];
+function buildFood(level) {
+  const [a, b, c] = FOODS[Math.min(FOODS.length - 1, Math.floor((level - 1) / 3.2))];
+  const g = new THREE.Group();
+  g.userData.mmSkip = true; // 唔好俾 Animal Rescue 公仔焊法焊埋
+  g.position.set(0, -0.78, 0.12);
+  const m = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
+  const s = 0.75 + Math.min(level, 16) * 0.03;
+  const bun = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * s, 0.26 * s, 0.12 * s, 12), m(a));
+  bun.position.y = 0.0;
+  g.add(bun);
+  const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.29 * s, 0.06 * s, 12), m(b));
+  mid.position.y = 0.09 * s;
+  g.add(mid);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.26 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), m(c === undefined ? a : a));
+  top.position.y = 0.12 * s;
+  g.add(top);
+  const meat = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * s, 0.27 * s, 0.07 * s, 12), m(c));
+  meat.position.y = 0.05 * s;
+  g.add(meat);
+  return g;
+}
+
 export function teleport(P, x, y, z) {
   P.pos.set(x, y, z);
   P.vel.set(0, 0, 0);
@@ -125,8 +155,10 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   }
 
   // 地心吸力：跌落嚟嗰陣重量越重越快（🍔 Weight）
-  const fallMax = fallSpeedOf(state.weight);
-  const wMul = WEIGHTS[state.weight - 1].fall;
+  const kgCap = WEIGHTS[state.weight - 1].kg;
+  if (state.weightKg > kgCap) state.weightKg = kgCap;
+  const fallMax = fallSpeedKg(state.weightKg);
+  const wMul = fallFactor(state.weightKg);
   if (!P.grounded) P.vel.y -= GRAVITY * dt * (P.vel.y < 0 ? wMul : 1);
   if (P.vel.y < -fallMax) P.vel.y = -fallMax;
 
@@ -167,6 +199,27 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
     P.grounded = false;
     P.fallT += dt;
   }
+  // 🍔 野餐墊：企定喺度 = 自動食嘢（好似彈床咁儲 bar → 重啲）
+  P.eating = P.grounded && P.ground?.kind === 'eat' && Math.hypot(P.vel.x, P.vel.z) < 1 && !P.holdModel && !frozen;
+  if (P.eating) {
+    P.biteT = (P.biteT || 0) + dt;
+    if (P.biteT >= BITE_SECONDS) {
+      P.biteT = 0;
+      P.events.push('bite');
+      if (state.weightKg < kgCap) {
+        state.weightBar = (state.weightBar || 0) + BITE_FILL * WEIGHTS[state.weight - 1].eat;
+        while (state.weightBar >= 1) {
+          state.weightBar -= 1;
+          state.weightKg = Math.min(kgCap, state.weightKg + WEIGHT_KG_PER_BAR);
+          P.events.push('kg');
+          if (state.weightKg >= kgCap) {
+            state.weightBar = 0;
+            P.events.push('maxKg');
+          }
+        }
+      } else P.events.push('fullKg');
+    }
+  } else P.biteT = 0;
   // 喺 Hub 地下 = 補滿跳；喺生態區（雲上／半空）= 每 20 秒 +1
   const inHub = P.pos.y < 3;
   if (inHub && P.grounded) {
@@ -210,6 +263,22 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   if (P.squash > 0) {
     P.squash = Math.max(0, P.squash - dt * 5);
     av.g.position.y -= Math.sin(P.squash * Math.PI) * 0.18;
+  }
+  // 🍔 食嘢動作：右手攞住食物，每啖舉去口邊（咬）、個頭點一點
+  if (P.eating && !P.food) {
+    P.food = buildFood(state.weight);
+    av.arms[1].add(P.food);
+  } else if (!P.eating && P.food) {
+    P.food.removeFromParent();
+    P.food = null;
+  }
+  if (P.food) {
+    const p = (P.biteT || 0) / BITE_SECONDS;
+    const lift = Math.pow(Math.sin(Math.PI * Math.min(1, p * 1.25)), 2);
+    av.arms[1].rotation.set(0.9 + lift * 1.75, 0, -0.35 * lift);
+    av.head.rotation.x = 0.15 * lift;
+    const munch = p > 0.75 ? 1 - (p - 0.75) * 0.8 : 1;
+    P.food.scale.setScalar(munch);
   }
   P.flap = Math.max(0, P.flap - dt * 2.2);
   if (P.dive > 0.5) P.flap = Math.max(P.flap, 0.15 + 0.1 * Math.sin(time * 9)); // 跌緊：翼都拍下拍下

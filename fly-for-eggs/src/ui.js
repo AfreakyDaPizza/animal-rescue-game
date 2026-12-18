@@ -1,5 +1,5 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
-import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, recommendedKg, fallSpeedKg, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { MUTATIONS, BAG_MAX } from './data/balance.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
@@ -44,6 +44,7 @@ export function createHud(a) {
       <div class="st-money"><span class="st-ic">💰</span><b id="h-money">$0</b><small id="h-mps">+$0/s</small></div>
       <div class="st-row st-jp"><span class="st-ic">⚡</span><div class="st-col"><div class="st-line"><b id="h-jp">0</b><span class="st-dim">/ <span id="h-jpmax">60</span> Jump Power</span></div><div class="st-bar" title="Bounce on the trampoline to fill it: full bar = +${JUMP_POWER_PER_BAR} ⚡"><i id="h-bar"></i></div></div></div>
       <div class="st-row"><span class="st-ic">🦘</span><div class="st-col"><div class="st-line"><b id="h-jumps">8</b><span class="st-dim">/ <span id="h-jmax">8</span> Jumps</span><small id="h-refill" class="st-refill"></small></div><div id="h-pips" class="pips"></div></div></div>
+      <div class="st-row st-kg"><span class="st-ic">🍔</span><div class="st-col"><div class="st-line"><b id="h-kg">40</b><span class="st-dim">/ <span id="h-kgmax">68</span> kg · <span id="h-fall">20</span> m/s fall</span></div><div class="st-bar kg" title="Eat on the picnic blanket at the Weight Restaurant to fill it"><i id="h-kgbar"></i></div></div></div>
       <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span><span class="chip" id="h-tix">🎟️ 0</span></div>
     </div>
     <div id="topbar"><div id="daynight" class="glass"><span id="dn-ic">☀️</span><span id="dn-text">Eggs refresh in 2:30</span></div><div id="evt" class="glass"></div></div>
@@ -62,7 +63,7 @@ export function createHud(a) {
   hudEls = {
     money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), bar: $('#h-bar'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
     wing: $('#h-wing'), weight: $('#h-weight'), alt: $('#h-alt'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
-    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), evt: $('#evt'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
+    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), kg: $('#h-kg'), kgmax: $('#h-kgmax'), kgbar: $('#h-kgbar'), fall: $('#h-fall'), evt: $('#evt'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
   };
   // 高度計：每區嘅雲（細線）+ 區名
   const open = BIOMES.filter((b) => b.open && BIOME_CLOUDS[b.id]);
@@ -156,6 +157,12 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
   E.refill.textContent = P.jumpsLeft < wing.jumps && P.pos.y >= 3 ? `+1 in ${Math.ceil(20 - P.refillT)}s` : '';
   E.wing.textContent = `${wingIcon(state.wing)} ${wing.name}`;
   E.weight.textContent = `🍔 ${WEIGHTS[state.weight - 1].name}`;
+  const cap = WEIGHTS[state.weight - 1].kg;
+  E.kg.textContent = Math.round(state.weightKg);
+  E.kgmax.textContent = cap;
+  E.fall.textContent = Math.round(fallSpeedKg(state.weightKg));
+  E.kgbar.style.width = `${state.weightKg >= cap ? 100 : (state.weightBar || 0) * 100}%`;
+  E.kgbar.classList.toggle('max', state.weightKg >= cap);
   E.alt.textContent = `⬆ ${Math.max(0, Math.round(P.pos.y))} m`;
   const pct = (y) => `${Math.max(0, Math.min(100, (y / E.altTop) * 100))}%`;
   E.altMe.style.bottom = pct(P.pos.y);
@@ -350,11 +357,11 @@ const PANELS = {
       const next = lv === cur + 1;
       return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:#ffb74d">
         <div class="rc-ic">${['🥗', '🍞', '🍝', '🍕', '🍔', '🌭', '🍗', '🥩', '🍰', '🍩', '🍟', '🧁', '🍜', '🥘', '🍱', '🍖'][i]}</div>
-        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>${w.kg} kg · fall ${Math.round(FALL_SPEED * w.fall)} m/s${recs.filter(([r]) => r === lv).map(([, b]) => ` · <span class="good">${BOSS_EMOJIS[b.id]} ${b.boss} recommended</span>`).join('')}</small></div>
+        <div class="rc-main"><b>Lv${lv} ${w.name}</b><small>eat up to ${w.kg} kg (falls ${Math.round(FALL_SPEED * w.fall)} m/s) · eat ×${w.eat.toFixed(1)}${recs.filter(([r]) => r === lv).map(([, b]) => ` · <span class="good">${BOSS_EMOJIS[b.id]} ${b.boss}: ${recommendedKg(b.dropSpeed)} kg</span>`).join('')}</small></div>
         <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Now</span>' : '<span class="tag dim">Eaten</span>') : next ? buyBtn('buyWeight', lv, w.cost, 'Eat') : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
       </div>`;
     }).join('');
-    return { title: '🍔 Weight Restaurant', html: `<p class="pn-note">Eat to get heavier: heavy rangers fall faster, so bosses can't catch you! Each boss has a recommended weight on its sign.</p>${rows}` };
+    return { title: '🍔 Weight Restaurant', html: `<p class="pn-note">You weigh <b class="gold">${Math.round(state.weightKg)} kg</b> (falls ${Math.round(fallSpeedKg(state.weightKg))} m/s). Stand on the 🧺 picnic blanket outside to EAT and fill your weight bar. Buying a level lets you get heavier (and eat faster). Heavy rangers fall faster, so bosses can't catch you!</p>${rows}` };
   },
   // 🟫 地塊升級
   plot() {
@@ -439,7 +446,7 @@ const PANELS = {
         ${tile('💰', 'Money', money(state.money), `${money(api.mps())}/s`, '#ffd54f')}
         ${tile('⚡', 'Jump Power', short(state.jumpPower), `max ${short(wing.maxPower)}`, '#80d8ff')}
         ${tile(wingIcon(state.wing), 'Wings', `Lv${state.wing}`, wing.name, wing.color)}
-        ${tile('🍔', 'Weight', `Lv${state.weight}`, `${WEIGHTS[state.weight - 1].name} · ${WEIGHTS[state.weight - 1].kg} kg`, '#ffb74d')}
+        ${tile('🍔', 'Weight', `${Math.round(state.weightKg)} kg`, `Lv${state.weight} ${WEIGHTS[state.weight - 1].name} · max ${WEIGHTS[state.weight - 1].kg} kg`, '#ffb74d')}
         ${tile('🟫', 'Plot', `Lv${state.plot}`, `${PLOTS[state.plot - 1].name} · ${PLOTS[state.plot - 1].slots} slots`, '#bcaaa4')}
         ${tile('⬆', 'Highest jump', `${Math.round(state.highest)} m`, '', '#b3e5fc')}
         ${tile('🥚', 'Eggs grabbed', state.eggsFound, '', '#fff59d')}
@@ -543,7 +550,7 @@ const PANELS = {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
     const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500]; const kgs = [40, 100, 200, 300, 490].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');
@@ -556,6 +563,7 @@ const PANELS = {
         <div class="ap-sec"><h4>⚡ Set Jump Power</h4><div class="ap-row">${jp}</div></div>
         <div class="ap-sec"><h4>🪽 Wing level</h4><div class="ap-row">${wings}</div></div>
         <div class="ap-sec"><h4>🍔 Weight level</h4><div class="ap-row">${weights}</div></div>
+        <div class="ap-sec"><h4>🍔 Set weight (kg, up to the level max)</h4><div class="ap-row">${kgs.map((v) => `<button class="btn" data-act="apKg" data-arg="${v}">${v} kg</button>`).join('')}</div></div>
         <div class="ap-sec"><h4>🟫 Plot level</h4><div class="ap-row">${plots}</div></div>
         <div class="ap-sec"><h4>☁️ Teleport</h4><div class="ap-row">${tps}</div></div>
         <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>

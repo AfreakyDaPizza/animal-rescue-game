@@ -2,7 +2,7 @@
 // 🌳 Tree Lion（treeLion.js）、🏜️ Pyramid Pharaoh（pharaoh.js）、🍄 Mushroom Warden（mushroomWarden.js）
 // 佢追落嚟幾快 = BIOMES[x].dropSpeed；你要夠重（🍔 Weight）先跌得快過佢（每隻 Boss 頂雲上面有推介重量牌）
 import * as THREE from 'three';
-import { BOSS_EMOJIS, WEIGHTS, FALL_SPEED, BOSS_WAKE_SECONDS, BOSS_HIT_RANGE, BOSS_CHASE_SECONDS, recommendedWeight } from './data/balance.js';
+import { BOSS_EMOJIS, WEIGHTS, BOSS_WAKE_SECONDS, BOSS_HIT_RANGE, BOSS_CHASE_SECONDS, recommendedWeight, recommendedKg } from './data/balance.js';
 import { buildTreeLion } from './treeLion.js';
 import { buildPharaoh } from './pharaoh.js';
 import { buildMushroomWarden } from './mushroomWarden.js';
@@ -29,8 +29,8 @@ export function createBoss(scene, B) {
   const sign = makeSign([
     { text: `${BOSS_EMOJI[def.id] || '👹'} ${def.boss}`, size: 58 },
     { text: `Chases you DOWN at ${def.dropSpeed} m/s`, size: 32, color: '#ffcdd2' },
-    { text: `Recommended weight: Lv${rec} ${w.name}`, size: 34, color: '#ffe082' },
-    { text: `(falls ${Math.round(FALL_SPEED * w.fall)} m/s)`, size: 28, color: '#c8e6c9' },
+    { text: `Recommended weight: ${recommendedKg(def.dropSpeed)} kg`, size: 34, color: '#ffe082' },
+    { text: `(🍔 Lv${rec} ${w.name} or better, then eat!)`, size: 28, color: '#c8e6c9' },
   ], { w: 5.6, h: 2.6, bg, border: edge });
   // 牌 + 兩條柱一齊（main.js 轉成組向住你）
   const off = new THREE.Vector3(B.home.x, 0, B.home.z).normalize().multiplyScalar(-4); // 牌企喺竇入面少少（近 Hub 中心）

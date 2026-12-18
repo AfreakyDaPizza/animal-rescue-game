@@ -72,6 +72,8 @@ body:not(.playing) #touch-ui { display: none; }
 .st-bar { height: 9px; margin-top: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); }
 .st-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #40c4ff, #b388ff); border-radius: 99px; transition: width 0.25s; }
 .st-bar i.max { background: linear-gradient(90deg, #ffd54f, #ff9100); }
+.st-bar.kg i { background: linear-gradient(90deg, #ffb74d, #e53935); }
+.st-kg .st-line b { color: #ffb74d; }
 .pips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .pips i { width: 12px; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); }
 .pips i.on { background: linear-gradient(180deg, #b9f6ca, #00e676); box-shadow: 0 0 6px rgba(0, 230, 118, 0.6); }
@@ -235,7 +237,7 @@ body.touch #tip { top: auto; bottom: calc(222px + var(--safe-b)); width: min(440
 body.touch #tip .tip-text { font-size: 14px; }
 body.touch #carry { top: auto; bottom: calc(118px + var(--safe-b)); font-size: 13px; }
 body.touch #boss-warn { font-size: 14px; top: 42%; }
-body.touch #topbar { top: calc(124px + var(--safe-t)); left: calc(10px + var(--safe-l)); transform: none; flex-direction: column; align-items: flex-start; gap: 4px; }
+body.touch #topbar { top: calc(156px + var(--safe-t)); left: calc(10px + var(--safe-l)); transform: none; flex-direction: column; align-items: flex-start; gap: 4px; }
 body.touch #daynight, body.touch #evt { font-size: 12px; padding: 3px 10px; }
 body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 @media (max-width: 520px) {

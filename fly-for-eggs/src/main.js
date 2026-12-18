@@ -17,8 +17,8 @@ import { eventNow, forceEvent, mutationOf, petMoney, decoratePet, createEventFx,
 import { animateFireAuras } from '../../src/fireAura.js';
 import { claimIndexReward } from './indexRewards.js';
 import { applyPlotSkin } from './plot.js';
-import { petModel, plotSlots } from './plot.js';
-import { BAG_MAX, EVENT_HIT_EVERY, EVENT_HIT_CHANCE } from './data/balance.js';
+import { petModel, plotSlots, placePet, inPlot, canPlaceAt, updateGhost } from './plot.js';
+import { BAG_MAX, EVENT_HIT_EVERY, EVENT_HIT_CHANCE, WEIGHT_KG_PER_BAR, fallSpeedKg } from './data/balance.js';
 import { track, ensureQuests, claim, questText } from './quests.js';
 import { createPlayer, updatePlayer, refreshWings, setSkin, setCarry, teleport, maxJumps } from './player.js';
 import { setupInput, input, endFrame, isTouch } from './input.js';
@@ -93,6 +93,11 @@ const efx = createEventFx(scene);
 let lastEvent = eventNow().kind;
 let hitT = 0;
 if (!Array.isArray(state.bag)) state.bag = [];
+// 🍔 舊存檔（重量以前即刻生效）：直接俾返嗰級嘅最重
+if (!state.weightV2) {
+  if (state.weight > 1) state.weightKg = WEIGHTS[state.weight - 1].kg;
+  state.weightV2 = true;
+}
 
 // ✋ 手上揸住嘅寵物（🎒 Bag → Hold）：右手攞住，變異活動會打中佢
 function refreshHold() {
@@ -187,7 +192,7 @@ function doAct(a, arg) {
       if (n === state.weight + 1 && spend(WEIGHTS[n - 1].cost)) {
         state.weight = n;
         sound('upgrade');
-        banner(`🍔 ${WEIGHTS[n - 1].name}!`, `${WEIGHTS[n - 1].kg} kg · you fall faster now`, '#ffb74d');
+        banner(`🍔 ${WEIGHTS[n - 1].name}!`, `Now you can eat up to ${WEIGHTS[n - 1].kg} kg · stand on the picnic blanket to eat`, '#ffb74d');
       }
       break;
     case 'buyPlot':
@@ -227,22 +232,12 @@ function doAct(a, arg) {
     case 'toPlot': {
       const it = state.bag[n];
       if (!it) break;
-      let free = -1;
-      for (let i = 0; i < plotSlots(); i++) if (!state.slots[i]) {
-        free = i;
-        break;
-      }
-      if (free < 0) {
+      const idx = it.kind === 'egg' ? placeEgg(it) : placePet(it);
+      if (idx < 0) {
         toast('🟫 Your plot is full!', '#ff9800');
         break;
       }
-      if (it.kind === 'egg') {
-        state.bag.splice(n, 1);
-        placeEgg(it);
-      } else {
-        state.slots[free] = it;
-        state.bag.splice(n, 1);
-      }
+      state.bag.splice(n, 1);
       if (state.held === n) state.held = -1;
       else if (state.held > n) state.held--;
       refreshHold();
@@ -376,6 +371,10 @@ function doAct(a, arg) {
     case 'apWeight':
       state.weight = n;
       break;
+    case 'apKg':
+      state.weightKg = Math.min(n, WEIGHTS[state.weight - 1].kg);
+      state.weightBar = 0;
+      break;
     case 'apPlot':
       state.plot = n;
       buildFrame(plot);
@@ -466,7 +465,17 @@ function usePlot() {
     openPanel('plot');
     return;
   }
-  const i = placeEgg(P.carry);
+  // 喺地塊入面：放喺你面前（預覽嗰個位）；喺門口：自動揾位
+  const at = eggSpot();
+  if (at) {
+    const ok = canPlaceAt(at.x, at.z);
+    if (!ok.ok) {
+      toast(`🥚 ${ok.why}`, '#ff9800');
+      sound('wrong');
+      return;
+    }
+  }
+  const i = placeEgg(P.carry, at);
   if (i >= 0) state.highestEggTier = Math.max(state.highestEggTier || 0, rarityIndex(P.carry.rarity));
   if (i < 0) {
     toast('🟫 Your plot is full! Sell a pet or upgrade your plot.', '#ff9800');
@@ -476,7 +485,12 @@ function usePlot() {
   const r = rarityOf(P.carry.rarity);
   setCarry(P, null);
   sound('plop');
-  toast(`🥚 ${r.id} egg is hatching in slot ${i + 1}!`, r.color);
+  toast(`🥚 ${r.id} egg placed! It hatches soon ⏱️`, r.color);
+}
+// 拎住蛋企喺地塊入面：放喺你前面 1.6 米（預覽位）
+function eggSpot() {
+  if (!P.carry || P.pos.y > 1.5 || !inPlot(P.pos.x, P.pos.z, 0)) return null;
+  return { x: P.pos.x - Math.sin(P.tp.bodyYaw ?? P.yaw) * 2.2, z: P.pos.z - Math.cos(P.tp.bodyYaw ?? P.yaw) * 2.2 };
 }
 
 function interact() {
@@ -584,6 +598,7 @@ fitCamera();
 
 // ---------------- 每格 ----------------
 let lastNow = performance.now();
+const _signPos = new THREE.Vector3();
 let time = 0;
 let lastMood = '';
 let startOrbit = 0;
@@ -625,6 +640,15 @@ function frame() {
         if (!P.noJumpT || time - P.noJumpT > 2) toast('🦘 No jumps left! Wait (+1 every 20s) or land in the Hub.', '#ff9800');
         P.noJumpT = time;
       } else if (ev === 'bigLand') sound('knock');
+      else if (ev === 'bite') sound('plop');
+      else if (ev === 'kg') {
+        sound('ding');
+        toast(`🍔 +${WEIGHT_KG_PER_BAR} kg! (${Math.round(state.weightKg)} kg · falls ${Math.round(fallSpeedKg(state.weightKg))} m/s)`, '#ffb74d');
+      } else if (ev === 'maxKg') toast(`🍔 Max weight for ${WEIGHTS[state.weight - 1].name}! Buy the next level inside the restaurant`, '#ffd54f');
+      else if (ev === 'fullKg' && (!P.fullT || time - P.fullT > 4)) {
+        P.fullT = time;
+        toast('🍔 Too full! Buy a bigger weight level to eat more', '#ff9800');
+      }
     }
   }
 
@@ -740,7 +764,10 @@ function frame() {
   }
 
   // 地塊（孵蛋）+ 錢
+  const spot = mode === 'play' && !panel ? eggSpot() : null;
+  const ghost = updateGhost(plot, !!spot, spot || P.pos);
   updatePlot(plot, time, dt, {
+    viewer: P.pos,
     hidePets: state.hidePets,
     onHatch: ({ pet }) => {
       const rr = rarityOf(pet.rarity);
@@ -762,7 +789,7 @@ function frame() {
     if (e) text = `Grab the ${e.rarity} egg 🥚`;
     else {
       const it = nearestInteract();
-      if (it) text = it.id === 'plot' && P.carry ? (freeSlots() ? 'Put the egg on your plot 🥚' : 'Plot full! (E: upgrade)') : it.text;
+      if (it) text = it.id === 'plot' && P.carry ? (ghost ? (ghost.ok ? 'Place the egg here 🥚' : ghost.why) : freeSlots() ? 'Walk inside your plot to place the egg 🥚 (or E here)' : 'Plot full! (E: upgrade)') : it.text;
     }
     setPrompt(text);
   } else setPrompt(null);
@@ -773,6 +800,7 @@ function frame() {
   gunner.armR.rotation.x = gunnerTalk.on ? Math.sin(time * 6) * 0.5 - 0.6 : Math.sin(time * 1.3) * 0.08;
   gunnerTalk.update(dt);
   shopWings.forEach((w, i) => animateWings(w, time + i, { air: true }));
+  if (plot.sign) plot.sign.material.opacity = Math.min(1, Math.max(0.15, (view.position.distanceTo(plot.sign.getWorldPosition(_signPos)) - 3) / 6));
   hub.hatchery.userData.sign.rotation.y = Math.atan2(view.position.x, view.position.z);
   for (const b of bosses) b.sign.rotation.y = Math.atan2(view.position.x - b.sign.position.x, view.position.z - b.sign.position.z); // Boss 牌永遠向住你
 
@@ -838,4 +866,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };
+window.ffe = { hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };

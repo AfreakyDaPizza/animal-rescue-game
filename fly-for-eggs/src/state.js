@@ -11,7 +11,9 @@ const DEFAULTS = {
   jumpPower: 0, // ⚡ Jump Power（彈床儲）
   bar: 0, // 0–1：彈床條 bar
   wing: 1, // 🪽 1–10
-  weight: 1, // 🍔 1–16
+  weight: 1, // 🍔 1–16（買咗嘅等級 = kg 上限）
+  weightKg: 40, // 🍔 而家幾重（喺餐廳食嘢儲）
+  weightBar: 0,
   plot: 1, // 🟫 1–10
   slots: [], // 地塊：{ kind: 'egg'|'pet', rarity, biome, name, size, money, placedAt, hatchAt }（null = 空位）
   index: {}, // 📖 孵過嘅寵物：{ 名: 幾多次 }

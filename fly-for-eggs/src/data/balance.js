@@ -234,12 +234,27 @@ export const WINGS = [
 export const WEIGHT_NAMES = ['Basic', 'Starters', 'Iron Steel', 'Golden Steel', 'Neon', 'Frozen', 'Molten', 'Diamond', 'Sci-Fi', 'Hacker', 'Celebrity', 'Heavenly', 'Luminous', 'Mountain Magic', 'Astral', 'Prehistoric Age'];
 export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 2e7, 3.75e8, 5e12, 1e14, 1.4e18, 2.8e19, 4e23, 8e24, 6.7e28, 1.3e30, 1.5e34, 1e35];
 export const WEIGHT_FALL_STEP = 0.3; // 每級跌快 30%（Issue #41 小朋友 2026-12-18：跌落嚟要快啲；Lv16 = 110 米/秒，由 Toxic 頂跌落約 26 秒）
-export const WEIGHT_KG_START = 40; // 顯示用：Lv1 幾多 kg
-export const WEIGHTS = WEIGHT_NAMES.map((name, i) => ({ name, fall: 1 + i * WEIGHT_FALL_STEP, cost: WEIGHT_COSTS[i], kg: Math.round(WEIGHT_KG_START * (1 + i * 0.35)) }));
-export const fallSpeedOf = (weightLevel) => FALL_SPEED * WEIGHTS[Math.max(0, Math.min(WEIGHTS.length - 1, weightLevel - 1))].fall;
-// Boss 推介重量 = 跌得快過 Boss 嘅最低一級
+// 🍔 小朋友 2026-12-18：重量要好似彈床咁「儲」—— 喺餐廳門口食嘢（企喺野餐墊上自動食），每食一啖 bar 加，滿一條 = +WEIGHT_KG_PER_BAR kg
+// 買嘅重量等級（Basic → Prehistoric Age）= 最多可以幾重（kg 上限，好似翼限住 Jump Power）
+// 跌落嚟幾快跟「而家幾重」：FALL_SPEED ×（1 + (kg − 起步 kg) ÷ KG_PER_FALL）；Lv16 上限 ≈ 110 米/秒
+export const WEIGHT_KG_START = 40; // 一開始幾重
+export const KG_PER_FALL = 100; // 重幾多 kg = 跌快多 1 倍 FALL_SPEED
+export const WEIGHT_KG_PER_BAR = 4; // 食滿一條 bar 重幾多
+export const BITE_FILL = 0.25; // 每啖填幾多 bar（再乘 WEIGHTS[x].eat）
+export const BITE_SECONDS = 0.8; // 幾耐食一啖
+// 每級上限：跌速 = 1 + WEIGHT_FALL_STEP × 等級 × 15/16（Lv16 = 1 + 0.3 × 15 = 5.5 → 110 米/秒）
+export const WEIGHTS = WEIGHT_NAMES.map((name, i) => {
+  const capFall = 1 + WEIGHT_FALL_STEP * (i + 1) * (15 / 16);
+  return { name, cost: WEIGHT_COSTS[i], fall: capFall, kg: Math.round(WEIGHT_KG_START + (capFall - 1) * KG_PER_FALL), eat: 1 + 0.3 * i };
+});
+export const fallFactor = (kg) => 1 + Math.max(0, kg - WEIGHT_KG_START) / KG_PER_FALL;
+export const fallSpeedKg = (kg) => FALL_SPEED * fallFactor(kg);
+export const fallSpeedOf = (weightLevel) => FALL_SPEED * WEIGHTS[Math.max(0, Math.min(WEIGHTS.length - 1, weightLevel - 1))].fall; // 嗰級食到最重
+// Boss 推介：要幾重先跌得快過佢（kg）、同埋最低要買邊級（上限夠嗰級）
+export const recommendedKg = (dropSpeed) => Math.ceil(WEIGHT_KG_START + (dropSpeed / FALL_SPEED - 1) * KG_PER_FALL + 1);
 export const recommendedWeight = (dropSpeed) => {
-  const i = WEIGHTS.findIndex((w) => FALL_SPEED * w.fall > dropSpeed);
+  const kg = recommendedKg(dropSpeed);
+  const i = WEIGHTS.findIndex((w) => w.kg >= kg);
   return i < 0 ? WEIGHTS.length : i + 1;
 };
 

@@ -47,6 +47,7 @@ export function groundAt(x, z, feetY) {
 export function pushOut(pos, radius = 0.45) {
   for (const s of solids) {
     if (pos.y >= s.top - 0.05) continue;
+    if (s.top <= 0.45) continue; // 好矮（例如地塊泥地）：當梯級，直接行上去（groundAt 會托起）
     if (pos.x < s.minX - radius || pos.x > s.maxX + radius || pos.z < s.minZ - radius || pos.z > s.maxZ + radius) continue;
     const dl = pos.x - (s.minX - radius);
     const dr = s.maxX + radius - pos.x;

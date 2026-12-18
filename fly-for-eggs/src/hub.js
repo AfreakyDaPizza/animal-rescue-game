@@ -237,6 +237,39 @@ function buildRestaurant(scene, spot) {
   const dir = new THREE.Vector3(0, 0, 4.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
   addInteract('restaurant', spot.x + dir.x, spot.z + dir.z, 4.5, '🍔 Weight Restaurant');
   g.userData.burger = burger;
+  // 🧺 野餐墊（小朋友 2026-12-18：好似彈床咁儲重量）：企上去自動食嘢
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const cx = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    cx.fillStyle = (i + j) % 2 ? '#ffffff' : '#e53935';
+    cx.fillRect(i * 16, j * 16, 16, 16);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const MAT_R = 2.4;
+  const blanket = new THREE.Mesh(new THREE.CircleGeometry(MAT_R, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  blanket.rotation.x = -Math.PI / 2;
+  blanket.position.set(0, 0.05, 8);
+  blanket.receiveShadow = true;
+  blanket.userData.keep = true;
+  g.add(blanket);
+  // 墊上面：一碟碟食物 + 籃
+  cyl(g, 0.55, 0.45, 0.4, mat(0x8d6e63), -1.4, 0.25, 8.9, 10);
+  for (const [fx, fz, c] of [[1.3, 7.4, 0xffb74d], [1.5, 8.7, 0xffeb3b], [-1.2, 7.3, 0xef5350]]) {
+    cyl(g, 0.4, 0.4, 0.05, mat(0xffffff), fx, 0.08, fz, 14);
+    const food = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(c));
+    food.position.set(fx, 0.1, fz);
+    g.add(food);
+  }
+  const eatSign = makeSign([{ text: '🍔 Stand here to EAT', size: 54 }, { text: 'Fill the bar = heavier = fall faster!', size: 30, color: '#ffe082' }], { w: 3.4, h: 0.96, bg: '#b71c1c', border: '#ffe082' });
+  eatSign.position.set(0, 2.9, 8 - MAT_R - 0.3); // 喺墊後面（近餐廳），唔會遮住鏡頭
+  g.add(eatSign);
+  box(g, 0.12, 2.8, 0.12, mat(0x5d4037), -1.2, 1.4, 8 - MAT_R - 0.32);
+  box(g, 0.12, 2.8, 0.12, mat(0x5d4037), 1.2, 1.4, 8 - MAT_R - 0.32);
+  const md = new THREE.Vector3(0, 0, 8).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+  addPlatform({ x: spot.x + md.x, z: spot.z + md.z, r: MAT_R, top: 0.06, kind: 'eat' });
+  g.userData.eatAt = { x: spot.x + md.x, z: spot.z + md.z };
   return g;
 }
 

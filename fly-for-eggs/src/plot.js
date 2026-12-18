@@ -1,4 +1,6 @@
-// 🟫 你嘅地塊：放蛋 → 倒數孵化 → 寵物企喺度賺錢（$/s）
+// 🟫 你嘅地塊：放蛋 → 倒數孵化 → 寵物喺地塊入面周圍行、賺錢（$/s）
+// 小朋友 2026-12-18：蛋可以放喺地塊入面「任何位置」（企喺度撳 E，見到半透明預覽）；地塊等級 = 最多幾多隻蛋／寵物；
+// 寵物成個地塊周圍行，行到撞到隻蛋就爬上去、吼一聲，再跳返落嚟
 // 地塊 Lv1–10（Wood → Arch-Platinum）：邊框樣唔同、多啲位、孵得快啲（數值喺 data/balance.js PLOTS）
 import * as THREE from 'three';
 import { PLOTS, rarityOf } from './data/balance.js';
@@ -6,6 +8,7 @@ import { PET_EMOJI } from './data/pets.js';
 import { state } from './state.js';
 import { box, cyl, mat, makeLabel, makeSign, mergeStatic, short } from './kit.js';
 import { PLOT_AT, interactables } from './hub.js';
+import { play } from '../../src/sound.js';
 import { addSolid } from './world.js';
 import { makeEgg, hatchPet } from './eggs.js';
 import { buildAnimalModel } from '../../src/animalModels.js';
@@ -14,6 +17,8 @@ import { petMoney, mutationText, decoratePet, animateWind } from './mutations.js
 import { plotSkinOf } from './indexRewards.js';
 
 export const MAX_SLOTS = 12;
+const EGG_GAP = 1.9; // 蛋同蛋最少隔幾遠
+const CLIMB_SECONDS = 2.6; // 寵物喺蛋上面企幾耐（連跳上跳落）
 // 位：前面一行（近 Hub 中心）先，6 × 2
 export const SLOT_POS = Array.from({ length: MAX_SLOTS }, (_, i) => ({
   x: PLOT_AT.x + 10 - (i % 6) * 4, // 由 Hub 中心望過去：1 號喺左邊
@@ -49,30 +54,26 @@ export function createPlot(scene) {
   soil.receiveShadow = true;
   root.add(soil);
   const P = { root, soil, frame: null, slots: [], glowMats: [], aurora: null, sign: null };
-  // 位：石座
+  // 每樣嘢（蛋／寵物）一個 group，位置跟 state.slots[i].x／z（寵物會自己周圍行）
   for (let i = 0; i < MAX_SLOTS; i++) {
-    const s = SLOT_POS[i];
     const g = new THREE.Group();
-    g.position.set(s.x, 0.27, s.z);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 20), mat(0xd7ccc8));
-    ped.position.y = 0.15;
-    ped.receiveShadow = true;
-    g.add(ped);
-    // 座邊石圈 + 中間泥
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.13, 6, 24), mat(0xa1887f, { flat: true }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.32;
-    g.add(rim);
-    const dirt = new THREE.Mesh(new THREE.CircleGeometry(1.0, 18), mat(0x6d4c41, { rough: 1 }));
-    dirt.rotation.x = -Math.PI / 2;
-    dirt.position.y = 0.31;
-    g.add(dirt);
-    const num = makeLabel([{ text: `${i + 1}`, size: 90, color: '#8d6e63' }], { width: 128, height: 128, scale: 0.7, bg: null });
-    num.position.set(0, 0.75, 0);
-    g.add(num);
+    g.position.set(SLOT_POS[i].x, 0.27, SLOT_POS[i].z);
     root.add(g);
-    P.slots.push({ g, ped, num, content: null, key: '' });
+    P.slots.push({ g, content: null, key: '' });
   }
+  // 👻 放蛋預覽（半透明蛋 + 圈：綠 = 放得、紅 = 唔得）
+  const ghost = new THREE.Group();
+  const gm = new THREE.MeshBasicMaterial({ color: 0x69f0ae, transparent: true, opacity: 0.45, depthWrite: false });
+  const ge = makeEgg('Common', 0.5);
+  ge.traverse((o) => o.isMesh && (o.material = gm));
+  ghost.add(ge);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(EGG_GAP * 0.45, EGG_GAP * 0.55, 32), gm);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  ghost.add(ring);
+  ghost.visible = false;
+  root.add(ghost);
+  P.ghost = { g: ghost, mat: gm };
   addSolid(PLOT_AT.x, PLOT_AT.z, PLOT_AT.w, PLOT_AT.d, 0.3);
   // 草邊 + 石仔路（門口入去）
   const lawn = new THREE.Mesh(new THREE.BoxGeometry(PLOT_AT.w + 5, 0.1, PLOT_AT.d + 5), new THREE.MeshStandardMaterial({ color: 0x7cc95a, roughness: 1 }));
@@ -208,34 +209,71 @@ export function buildFrame(P) {
   const s = makeSign([{ text: `🟫 MY PLOT`, size: 66 }, { text: `Lv${lv} ${PLOTS[lv - 1].name} · ${PLOTS[lv - 1].slots} slots · hatch ×${PLOTS[lv - 1].hatch}`, size: 32, color: look[1] }, { text: 'Press E here to upgrade', size: 28, color: '#ffffff' }], { w: 6.2, h: 2.1, bg: look[0], border: look[1] });
   s.position.set(x, archH + 1.35, z - fz - 0.05);
   s.rotation.y = Math.PI;
+  s.material.transparent = true;
   f.add(s);
+  P.sign = s; // 鏡頭太近就淡出（main.js），唔會遮住你
   mergeStatic(f);
   P.frame = f;
   P.root.add(f);
-  // 用唔到嘅位：收埋座
-  P.slots.forEach((s2, i) => {
-    const on = i < plotSlots();
-    s2.ped.material = on ? mat(0xd7ccc8) : mat(0x6d4c41, { opacity: 0.5 });
-    s2.num.visible = on && !state.slots[i];
-  });
 }
 
-// 放蛋：第一個空位；回傳位號（-1 = 滿咗）
-export function placeEgg(egg) {
+// 地塊入面（泥地，留少少邊）
+const MARGIN = 1.1;
+export const inPlot = (x, z, m = MARGIN) => Math.abs(x - PLOT_AT.x) < PLOT_AT.w / 2 - m && Math.abs(z - PLOT_AT.z) < PLOT_AT.d / 2 - m;
+export const itemCount = () => state.slots.slice(0, plotSlots()).filter(Boolean).length;
+export const freeSlots = () => plotSlots() - itemCount();
+// 呢個位放唔放得蛋：喺地塊入面、未滿、唔好太近其他蛋 → { ok, why }
+export function canPlaceAt(x, z) {
+  if (!inPlot(x, z)) return { ok: false, why: 'Inside your plot only' };
+  if (freeSlots() <= 0) return { ok: false, why: 'Plot full! Upgrade or sell a pet' };
+  for (const s of state.slots) if (s && s.kind === 'egg' && Math.hypot(s.x - x, s.z - z) < EGG_GAP) return { ok: false, why: 'Too close to another egg' };
+  return { ok: true };
+}
+// 自動揾一個位（喺地塊門口撳 E、或者由背包放）
+function autoSpot() {
+  for (let k = 0; k < 200; k++) {
+    const x = PLOT_AT.x + (Math.random() - 0.5) * (PLOT_AT.w - MARGIN * 2);
+    const z = PLOT_AT.z + (Math.random() - 0.5) * (PLOT_AT.d - MARGIN * 2);
+    if (canPlaceAt(x, z).ok) return { x, z };
+  }
+  return null;
+}
+// 放蛋：at = { x, z }（冇就自動揾位）；回傳 index（-1 = 唔得）
+export function placeEgg(egg, at = null) {
+  if (freeSlots() <= 0) return -1;
+  const spot = at && canPlaceAt(at.x, at.z).ok ? at : autoSpot();
+  if (!spot) return -1;
   const n = plotSlots();
   for (let i = 0; i < n; i++) {
     if (state.slots[i]) continue;
     const time = rarityOf(egg.rarity).hatch * PLOTS[state.plot - 1].hatch;
-    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, placedAt: Date.now(), hatchAt: Date.now() + time * 1000 };
+    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, placedAt: Date.now(), hatchAt: Date.now() + time * 1000, x: spot.x, z: spot.z };
     return i;
   }
   return -1;
 }
-export const freeSlots = () => {
-  let n = 0;
-  for (let i = 0; i < plotSlots(); i++) if (!state.slots[i]) n++;
-  return n;
-};
+// 由背包放寵物落地塊：揾個空位
+export function placePet(pet) {
+  if (freeSlots() <= 0) return -1;
+  const n = plotSlots();
+  for (let i = 0; i < n; i++) {
+    if (state.slots[i]) continue;
+    const spot = autoSpot() || { x: PLOT_AT.x, z: PLOT_AT.z };
+    state.slots[i] = { ...pet, x: spot.x, z: spot.z };
+    return i;
+  }
+  return -1;
+}
+// 每格：預覽（carry = 拎緊蛋；at = 玩家前面嘅位）
+export function updateGhost(P, show, at) {
+  P.ghost.g.visible = !!show;
+  if (!show) return null;
+  const r = canPlaceAt(at.x, at.z);
+  P.ghost.g.position.set(at.x, 0.3, at.z);
+  P.ghost.mat.color.setHex(r.ok ? 0x69f0ae : 0xff5252);
+  P.ghost.mat.opacity = 0.35 + Math.sin(performance.now() / 200) * 0.1;
+  return r;
+}
 export const moneyPerSecond = () => state.slots.reduce((a, s) => a + (s && s.kind === 'pet' ? petMoney(s) : 0), 0);
 
 // 寵物模型：高度大約 h 米
@@ -250,13 +288,25 @@ export function petModel(name, h) {
 const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${Math.ceil(s)}s`);
 
 // 每格：同步模型（蛋／寵物）、倒數、孵化；回傳啱啱孵咗嘅寵物 list
-export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
+export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null } = {}) {
   const now = Date.now();
   const hatchedNow = [];
+  // 舊存檔：未有位置 → 用以前嘅格仔位
+  state.slots.forEach((s, i) => {
+    if (s && s.x === undefined) {
+      s.x = SLOT_POS[i % MAX_SLOTS].x;
+      s.z = SLOT_POS[i % MAX_SLOTS].z;
+    }
+  });
+  const eggs = [];
+  P.slots.forEach((S, i) => {
+    const s = state.slots[i];
+    if (s && s.kind === 'egg' && S.content?.egg) eggs.push({ i, x: s.x, z: s.z, S });
+  });
   P.slots.forEach((S, i) => {
     let data = state.slots[i] || null;
     if (data && data.kind === 'egg' && now >= data.hatchAt) {
-      data = hatchPet(data);
+      data = { ...hatchPet(data), x: data.x, z: data.z };
       state.slots[i] = data;
       state.hatched++;
       state.index[data.name] = (state.index[data.name] || 0) + 1;
@@ -269,7 +319,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
         S.content = null;
       }
       S.key = key;
-      S.num.visible = !data && i < plotSlots();
+      if (data) S.g.position.set(data.x, 0.27, data.z);
       if (data && data.kind === 'egg') {
         const g = new THREE.Group();
         const egg = makeEgg(data.rarity, 0.5);
@@ -302,7 +352,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
         label.position.y = hidePets ? 1.5 : 2.1 * data.size * ((data.mutations || []).includes('giant') ? 1.7 : 1) + 1.7;
         g.add(label);
         S.g.add(g);
-        S.content = { g, model, spin, label, yaw: Math.random() * 6, turnAt: 0 };
+        S.content = { g, model, spin, label, yaw: Math.random() * 6, turnAt: 0, climbCd: t + 3 + Math.random() * 4 };
       }
     }
     const C = S.content;
@@ -312,37 +362,96 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch } = {}) {
       const total = Math.max(1, (data.hatchAt - data.placedAt) / 1000);
       const k = 1 - left / total;
       C.label.userData.set([{ text: `⏱️ ${fmtTime(left)}`, size: 70 }, { text: `${data.rarity} egg · ${Math.floor(k * 100)}%`, size: 44, color: rarityOf(data.rarity).color }]);
-      // 就嚟孵：搖得越嚟越勁
-      const shake = left < 5 ? 0.25 : left < 15 ? 0.1 : 0.03;
-      C.egg.rotation.z = Math.sin(t * (left < 5 ? 22 : 6) + i) * shake;
+      // 就嚟孵：搖得越嚟越勁；有寵物企喺上面：搖得勁啲
+      const shake = left < 5 ? 0.25 : left < 15 ? 0.1 : C.riders ? 0.12 : 0.03;
+      C.egg.rotation.z = Math.sin(t * (left < 5 || C.riders ? 22 : 6) + i) * shake;
+      C.riders = 0;
       C.egg.position.y = 0.3 + Math.abs(Math.sin(t * 3 + i)) * (left < 5 ? 0.15 : 0.04);
       if (C.egg.userData.ring) C.egg.userData.ring.rotation.z = t;
     } else if (C.model) {
-      // 🐾 寵物：喺自己個座附近行嚟行去（行 → 停低做小動作 → 再行）；識飛嘅喺上面浮下浮下
+      // 🐾 寵物：成個地塊周圍行（S.g 就係佢嘅位置）；識飛嘅喺上面浮下浮下
       const flyer = C.model.userData.move === 'fly' || C.model.userData.flying;
-      if (t > C.turnAt) {
-        C.turnAt = t + 2.5 + Math.random() * 4;
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 0.9;
-        C.tx = Math.cos(a) * r;
-        C.tz = Math.sin(a) * r;
-      }
+      const pos = S.g.position;
       const sp = C.spin.position;
-      const dx = (C.tx ?? 0) - sp.x;
-      const dz = (C.tz ?? 0) - sp.z;
-      const dist = Math.hypot(dx, dz);
-      const moving = dist > 0.05 ? 1 : 0;
-      if (moving) {
-        const step = Math.min(dist, dt * 0.7);
-        sp.x += (dx / dist) * step;
-        sp.z += (dz / dist) * step;
-        C.yaw = Math.atan2(dx, dz);
+      let moving = 0;
+      let animState = 'idle';
+      if (C.climb) {
+        // 🥚 爬上蛋 → 企喺頂吼 → 跳落嚟
+        const k = (t - C.climb.t0) / CLIMB_SECONDS;
+        const e = C.climb.egg;
+        if (k >= 1 || !state.slots[e.i] || state.slots[e.i].kind !== 'egg') {
+          C.climb = null;
+          sp.y = 0.3;
+          C.climbCd = t + 8 + Math.random() * 6;
+          C.turnAt = 0;
+        } else {
+          const top = 0.3 + 1.3; // 蛋頂
+          if (k < 0.18) {
+            const q = k / 0.18;
+            pos.x += (e.x - pos.x) * q;
+            pos.z += (e.z - pos.z) * q;
+            sp.y = 0.3 + (top - 0.3) * q + Math.sin(q * Math.PI) * 0.8;
+            animState = 'jump';
+          } else if (k < 0.82) {
+            pos.x = e.x;
+            pos.z = e.z;
+            sp.y = top;
+            animState = 'happy';
+            if (!C.climb.roared) {
+              C.climb.roared = true;
+              C.model.userData.playFidget?.('special', t);
+              if (!viewer || viewer.distanceTo(pos) < 30) play('roar');
+            }
+            C.yaw += dt * 0.8;
+          } else {
+            const q = (k - 0.82) / 0.18;
+            sp.y = top - (top - 0.3) * q + Math.sin(q * Math.PI) * 0.6;
+            pos.x = e.x + C.climb.ox * q;
+            pos.z = e.z + C.climb.oz * q;
+            animState = 'jump';
+          }
+          e.S.content && (e.S.content.riders = 1);
+        }
+      } else {
+        if (t > C.turnAt) {
+          C.turnAt = t + 3 + Math.random() * 4;
+          // 間中行去隻蛋度（想爬上去）；平時去地塊入面隨便一個位
+          const egg = eggs.length && Math.random() < 0.35 ? eggs[Math.floor(Math.random() * eggs.length)] : null;
+          if (egg) {
+            C.tx = egg.x;
+            C.tz = egg.z;
+          } else {
+            C.tx = PLOT_AT.x + (Math.random() - 0.5) * (PLOT_AT.w - 2.4);
+            C.tz = PLOT_AT.z + (Math.random() - 0.5) * (PLOT_AT.d - 2.4);
+          }
+        }
+        const dx = (C.tx ?? pos.x) - pos.x;
+        const dz = (C.tz ?? pos.z) - pos.z;
+        const dist = Math.hypot(dx, dz);
+        moving = dist > 0.1 ? 1 : 0;
+        if (moving) {
+          const step = Math.min(dist, dt * 1.3);
+          pos.x += (dx / dist) * step;
+          pos.z += (dz / dist) * step;
+          C.yaw = Math.atan2(dx, dz);
+          animState = flyer ? 'fly' : 'walk';
+        }
+        sp.y = 0.3 + (flyer ? 1.2 + Math.sin(t * 1.6 + i) * 0.3 : 0);
+        // 撞到蛋：爬上去（識飛嘅唔爬）
+        if (!flyer && t > C.climbCd) {
+          for (const e of eggs) {
+            if (Math.hypot(e.x - pos.x, e.z - pos.z) < 1.0) {
+              const a = Math.random() * Math.PI * 2;
+              C.climb = { t0: t, egg: e, ox: Math.cos(a) * 1.3, oz: Math.sin(a) * 1.3, roared: false };
+              break;
+            }
+          }
+        }
       }
       let d = C.yaw - C.spin.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       C.spin.rotation.y += d * Math.min(1, dt * 4);
-      sp.y = 0.3 + (flyer ? 1.2 + Math.sin(t * 1.6 + i) * 0.3 : 0);
-      C.model.userData.animate?.(t, moving, flyer ? 'fly' : moving ? 'walk' : 'idle');
+      C.model.userData.animate?.(t, moving, animState);
       animateWind(C.model, t);
     }
   });
