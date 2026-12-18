@@ -233,7 +233,7 @@ export const WINGS = [
 // fall = 跌落嚟快幾多倍（越重越快，避開 Boss）；名由 Animal Rescue src/hub.js 嘅 TIERS 抄（Lv1–16）
 export const WEIGHT_NAMES = ['Basic', 'Starters', 'Iron Steel', 'Golden Steel', 'Neon', 'Frozen', 'Molten', 'Diamond', 'Sci-Fi', 'Hacker', 'Celebrity', 'Heavenly', 'Luminous', 'Mountain Magic', 'Astral', 'Prehistoric Age'];
 export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 2e7, 3.75e8, 5e12, 1e14, 1.4e18, 2.8e19, 4e23, 8e24, 6.7e28, 1.3e30, 1.5e34, 1e35];
-export const WEIGHT_FALL_STEP = 0.15; // 每級跌快 15%
+export const WEIGHT_FALL_STEP = 0.3; // 每級跌快 30%（Issue #41 小朋友 2026-12-18：跌落嚟要快啲；Lv16 = 110 米/秒，由 Toxic 頂跌落約 26 秒）
 export const WEIGHT_KG_START = 40; // 顯示用：Lv1 幾多 kg
 export const WEIGHTS = WEIGHT_NAMES.map((name, i) => ({ name, fall: 1 + i * WEIGHT_FALL_STEP, cost: WEIGHT_COSTS[i], kg: Math.round(WEIGHT_KG_START * (1 + i * 0.35)) }));
 export const fallSpeedOf = (weightLevel) => FALL_SPEED * WEIGHTS[Math.max(0, Math.min(WEIGHTS.length - 1, weightLevel - 1))].fall;
