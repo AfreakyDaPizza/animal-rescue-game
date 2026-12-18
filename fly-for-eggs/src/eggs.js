@@ -1,6 +1,6 @@
 // 🥚 蛋嘅樣（雲上、拎住、地塊都用）+ 孵出邊隻寵物
 import * as THREE from 'three';
-import { RARITIES, rarityOf, rarityIndex, BIOMES, SIZE_MIN, SIZE_MAX } from './data/balance.js';
+import { RARITIES, rarityOf, rarityIndex, BIOMES, EGG_KG, EGG_KG_BIOME, KG_MONEY_MIN, KG_MONEY_MAX } from './data/balance.js';
 import { PETS } from './data/pets.js';
 import { eggGeometry } from './hub.js';
 
@@ -85,11 +85,31 @@ export function rollRarity(odds) {
   return RARITIES[0].id;
 }
 
-// 孵出寵物：{ kind: 'pet', name, rarity, biome, size, money }
+// 🥚 蛋重量（小朋友：「THERE IS EGG KG BTW」）：{ kg, kgP }；kgP = 喺嗰種蛋入面幾重（0 = 最輕、1 = 最重）
+export function rollEggKg(rarity, biomeId) {
+  const bi = Math.max(0, BIOMES.findIndex((b) => b.id === biomeId));
+  const base = (EGG_KG[rarity] || 2) * (1 + EGG_KG_BIOME * bi);
+  const kgP = Math.random();
+  return { kg: Math.round(base * (0.6 + kgP) * 10) / 10, kgP: Math.round(kgP * 1000) / 1000 };
+}
+export const kgText = (kg) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg >= 100 ? Math.round(kg) : kg.toFixed(1)} kg`);
+// 舊嘢（未有 kg）：補返（寵物用返佢以前個 size 估）
+export function ensureKg(item) {
+  if (!item || item.kg !== undefined) return item;
+  const r = rollEggKg(item.rarity, item.biome);
+  if (item.kind === 'pet' && item.size) r.kgP = Math.max(0, Math.min(1, (item.size - 0.85) / 0.4));
+  const bi = Math.max(0, BIOMES.findIndex((b) => b.id === item.biome));
+  item.kgP = r.kgP;
+  item.kg = Math.round((EGG_KG[item.rarity] || 2) * (1 + EGG_KG_BIOME * bi) * (0.6 + r.kgP) * 10) / 10;
+  return item;
+}
+// 孵出寵物：{ kind: 'pet', name, rarity, biome, kg, kgP, size, money }；重量 = 蛋嘅重量，越重越大隻、錢多啲
 export function hatchPet(egg) {
+  ensureKg(egg);
   const biome = BIOMES.find((b) => b.id === egg.biome) || BIOMES[0];
   const list = PETS[biome.id]?.[egg.rarity] || PETS.forest.Common;
   const name = list[Math.floor(Math.random() * list.length)];
-  const size = SIZE_MIN + Math.random() * (SIZE_MAX - SIZE_MIN);
-  return { kind: 'pet', name, rarity: egg.rarity, biome: biome.id, size: Math.round(size * 100) / 100, money: biome.money * rarityOf(egg.rarity).money * size };
+  const size = 0.8 + 0.6 * egg.kgP; // 大細 0.8–1.4
+  const kgMul = KG_MONEY_MIN + (KG_MONEY_MAX - KG_MONEY_MIN) * egg.kgP; // 錢 ×0.8–1.6
+  return { kind: 'pet', name, rarity: egg.rarity, biome: biome.id, kg: egg.kg, kgP: egg.kgP, size: Math.round(size * 100) / 100, money: biome.money * rarityOf(egg.rarity).money * kgMul };
 }

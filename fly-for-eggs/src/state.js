@@ -14,6 +14,7 @@ const DEFAULTS = {
   weight: 1, // 🍔 1–16（買咗嘅等級 = kg 上限）
   weightKg: 40, // 🍔 而家幾重（喺餐廳食嘢儲）
   weightBar: 0,
+  tramp: 1, // 🤸 彈床等級 1–16（bar 快啲）
   plot: 1, // 🟫 1–10
   slots: [], // 地塊：{ kind: 'egg'|'pet', rarity, biome, name, size, money, placedAt, hatchAt }（null = 空位）
   index: {}, // 📖 孵過嘅寵物：{ 名: 幾多次 }
@@ -40,7 +41,8 @@ const DEFAULTS = {
   held: -1,
   indexClaimed: [], // 📖 Index 獎勵攞咗邊幾個（INDEX_MILESTONES 位）
   plotSkins: ['basic'],
-  plotSkin: 'basic', // ✋ 手上揸住背包第幾樣（-1 = 冇） // 開過邊幾區（第一次開有大字）
+  plotSkin: 'basic',
+  indexKg: {}, // 📖 每種寵物最重嗰隻（kg） // ✋ 手上揸住背包第幾樣（-1 = 冇） // 開過邊幾區（第一次開有大字）
 };
 
 function load() {

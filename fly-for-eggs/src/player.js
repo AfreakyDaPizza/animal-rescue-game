@@ -1,7 +1,7 @@
 // 🏃 玩家：行、跳、半空再跳（有次數）、重量令你跌得快、彈床、第三身鏡頭
 // 公仔 = Animal Rescue 護林員（src/thirdPerson.js），背脊加 🪽 翼（wings.js）
 import * as THREE from 'three';
-import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedKg, fallFactor, WEIGHTS, WEIGHT_KG_PER_BAR, BITE_FILL, BITE_SECONDS } from './data/balance.js';
+import { GRAVITY, JUMP_BASE_HEIGHT, JUMP_POWER_HEIGHT, WINGS, WALK_SPEED, SLOW_WALK_SPEED, AIR_SPEED, AIR_JUMP_REFILL_SECONDS, TRAMPOLINE_BOUNCE, BAR_PER_BOUNCE, JUMP_POWER_PER_BAR, fallSpeedKg, fallFactor, WEIGHTS, WEIGHT_KG_PER_BAR, BITE_FILL, BITE_SECONDS, TRAMPS } from './data/balance.js';
 import { state, pref, setPref } from './state.js';
 import { groundAt, pushOut } from './world.js';
 import { input, readMove } from './input.js';
@@ -177,7 +177,7 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
       P.grounded = false;
       P.events.push('bounce');
       if (state.jumpPower < maxPower()) {
-        state.bar += BAR_PER_BOUNCE * wingOf().train;
+        state.bar += BAR_PER_BOUNCE * wingOf().train * (TRAMPS[(state.tramp || 1) - 1]?.fill || 1); // 🤸 彈床等級
         while (state.bar >= 1) {
           state.bar -= 1;
           state.jumpPower = Math.min(maxPower(), state.jumpPower + JUMP_POWER_PER_BAR);

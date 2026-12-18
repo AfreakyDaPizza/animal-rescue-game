@@ -3,6 +3,7 @@ import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SEL
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { MUTATIONS, BAG_MAX } from './data/balance.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
+import { kgText } from './eggs.js';
 import { INDEX_MILESTONES, PLOT_SKINS } from './data/balance.js';
 import { totalPets, foundPets, rewardsReady, plotSkinOf } from './indexRewards.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
@@ -210,7 +211,7 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
   if (P.carry) {
     E.carry.hidden = false;
     const r = rarityOf(P.carry.rarity);
-    E.carry.innerHTML = `🥚 Carrying a <b style="color:${r.color}">${r.id}</b> egg → take it to your 🟫 plot!`;
+    E.carry.innerHTML = `🥚 Carrying a <b style="color:${r.color}">${r.id}</b> egg · ⚖️ ${kgText(P.carry.kg || 0)} → take it to your 🟫 plot!`;
   } else E.carry.hidden = true;
 }
 
@@ -414,7 +415,7 @@ const PANELS = {
     const pets = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet');
     const rows = pets.map(({ s, i }) => `<div class="row-card" style="--c:${rarityOf(s.rarity).color}">
         <div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div>
-        <div class="rc-main"><b>${s.name}</b><small><span style="color:${rarityOf(s.rarity).color}">${s.rarity}</span> · ${money(petMoney(s))}/s · slot ${i + 1} ${mutationText(s)}</small></div>
+        <div class="rc-main"><b>${s.name}</b><small><span style="color:${rarityOf(s.rarity).color}">${s.rarity}</span> · ${money(petMoney(s))}/s · ⚖️ ${kgText(s.kg || 0)} ${mutationText(s)}</small></div>
         <div class="rc-act"><button class="btn sell" data-act="sellPet" data-arg="${i}">Sell · ${money(petMoney(s) * SELL_SECONDS)}</button></div>
       </div>`).join('');
     const commons = pets.filter((x) => x.s.rarity === 'Common');
@@ -466,15 +467,15 @@ const PANELS = {
     const bagRows = bag.map((it, i) => {
       if (it.kind === 'egg') {
         const r = rarityOf(it.rarity);
-        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg</b><small>${BIOMES.find((b) => b.id === it.biome)?.name || ''}</small></div><div class="rc-act"><button class="btn" data-act="takeEgg" data-arg="${i}">Carry</button> <button class="btn go" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
+        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg · ${kgText(it.kg || 0)}</b><small>${BIOMES.find((b) => b.id === it.biome)?.name || ''}</small></div><div class="rc-act"><button class="btn" data-act="takeEgg" data-arg="${i}">Carry</button> <button class="btn go" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
       }
       const r = rarityOf(it.rarity);
       const held = state.held === i;
-      return `<div class="row-card ${held ? 'next' : ''}" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[it.name] || '🐾'}</div><div class="rc-main"><b>${it.name}${held ? ' ✋' : ''}</b><small><span style="color:${r.color}">${r.id}</span> · ${money(petMoney(it))}/s${tag(it)}</small></div><div class="rc-act"><button class="btn ${held ? 'sell' : 'go'}" data-act="hold" data-arg="${i}">${held ? 'Put away' : '✋ Hold'}</button> <button class="btn" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
+      return `<div class="row-card ${held ? 'next' : ''}" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[it.name] || '🐾'}</div><div class="rc-main"><b>${it.name}${held ? ' ✋' : ''}</b><small><span style="color:${r.color}">${r.id}</span> · ⚖️ ${kgText(it.kg || 0)} · ${money(petMoney(it))}/s${tag(it)}</small></div><div class="rc-act"><button class="btn ${held ? 'sell' : 'go'}" data-act="hold" data-arg="${i}">${held ? 'Put away' : '✋ Hold'}</button> <button class="btn" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
     }).join('');
     const plotRows = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet').map(({ s, i }) => {
       const r = rarityOf(s.rarity);
-      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small>slot ${i + 1} · ${money(petMoney(s))}/s${tag(s)}</small></div><div class="rc-act"><button class="btn" data-act="toBag" data-arg="${i}">🎒 To bag</button></div></div>`;
+      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small>⚖️ ${kgText(s.kg || 0)} · ${money(petMoney(s))}/s${tag(s)}</small></div><div class="rc-act"><button class="btn" data-act="toBag" data-arg="${i}">🎒 To bag</button></div></div>`;
     }).join('');
     const muts = MUTATIONS.map((m) => `<span class="mut-chip" style="--c:${m.color}">${m.emoji} ${m.name} ×${m.money}</span>`).join('');
     return {
@@ -492,14 +493,14 @@ const PANELS = {
     const now = Date.now();
     const rows = Array.from({ length: n }, (_, i) => {
       const s = state.slots[i];
-      if (!s) return `<div class="row-card empty-slot"><div class="rc-ic">⬜</div><div class="rc-main"><b>Slot ${i + 1}</b><small>Empty · bring an egg!</small></div></div>`;
+      if (!s) return `<div class="row-card empty-slot"><div class="rc-ic">⬜</div><div class="rc-main"><b>Free space</b><small>Bring an egg and put it anywhere on your plot!</small></div></div>`;
       const r = rarityOf(s.rarity);
       if (s.kind === 'egg') {
         const left = Math.max(0, (s.hatchAt - now) / 1000);
         const k = 1 - left / Math.max(1, (s.hatchAt - s.placedAt) / 1000);
-        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg</b><small>Hatching in ${fmtTime(left)}</small><div class="mini-bar"><i style="width:${k * 100}%"></i></div></div></div>`;
+        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg · ${kgText(s.kg || 0)}</b><small>Hatching in ${fmtTime(left)}</small><div class="mini-bar"><i style="width:${k * 100}%"></i></div></div></div>`;
       }
-      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · size ×${s.size}</small></div><div class="rc-act money">${mutationText(s)} ${money(petMoney(s))}/s</div></div>`;
+      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · ⚖️ ${kgText(s.kg || 0)}</small></div><div class="rc-act money">${mutationText(s)} ${money(petMoney(s))}/s</div></div>`;
     }).join('');
     return { title: '🥚 My Eggs & Pets', html: `<p class="pn-note">${n} slots on your plot · total ${money(api.mps())}/s</p>${rows}` };
   },
@@ -510,7 +511,7 @@ const PANELS = {
       if (!b.open || !list) return `<div class="ix-biome locked"><h3>${b.emoji} ${b.name}</h3><p>🔒 Coming soon · max ${b.maxRarity} · ${b.clouds} clouds · boss: ${b.boss}</p></div>`;
       const cards = RARITIES.filter((r) => list[r.id]).flatMap((r) => list[r.id].map((name) => {
         const n = state.index[name] || 0;
-        return `<div class="ix-card ${n ? '' : 'unknown'}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}</small></div>`;
+        return `<div class="ix-card ${n ? '' : 'unknown'}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}${state.indexKg?.[name] ? `<br>⚖️ best ${kgText(state.indexKg[name])}` : ''}</small></div>`;
       })).join('');
       const total = Object.values(list).flat().length;
       const found = Object.values(list).flat().filter((n) => state.index[n]).length;
@@ -562,6 +563,7 @@ const PANELS = {
       html: `<div class="ap-sec"><h4>💰 Give money</h4><div class="ap-row">${mBtns}</div></div>
         <div class="ap-sec"><h4>⚡ Set Jump Power</h4><div class="ap-row">${jp}</div></div>
         <div class="ap-sec"><h4>🪽 Wing level</h4><div class="ap-row">${wings}</div></div>
+        <div class="ap-sec"><h4>🤸 Trampoline level</h4><div class="ap-row">${WEIGHTS.map((w, i) => `<button class="btn ${(state.tramp || 1) === i + 1 ? 'go' : ''}" data-act="apTramp" data-arg="${i + 1}">${i + 1}</button>`).join('')}</div></div>
         <div class="ap-sec"><h4>🍔 Weight level</h4><div class="ap-row">${weights}</div></div>
         <div class="ap-sec"><h4>🍔 Set weight (kg, up to the level max)</h4><div class="ap-row">${kgs.map((v) => `<button class="btn" data-act="apKg" data-arg="${v}">${v} kg</button>`).join('')}</div></div>
         <div class="ap-sec"><h4>🟫 Plot level</h4><div class="ap-row">${plots}</div></div>

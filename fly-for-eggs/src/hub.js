@@ -199,7 +199,11 @@ function buildRestaurant(scene, spot) {
   const red = mat(0xe53935);
   const white = mat(0xffffff);
   box(g, 9, 4.2, 6, wall, 0, 2.1, -0.5);
-  box(g, 9.6, 0.5, 6.6, red, 0, 4.45, -0.5);
+  const roof = box(g, 9.6, 0.5, 6.6, new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.7 }), 0, 4.45, -0.5);
+  roof.userData.keep = true; // 升級換色（upgrades.js）
+  const trim = box(g, 9.8, 0.14, 6.8, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.4 }), 0, 4.72, -0.5, { shadow: false });
+  trim.userData.keep = true;
+  g.userData.look = { roof, trim };
   for (let i = 0; i < 10; i++) box(g, 0.96, 0.7, 0.5, i % 2 ? white : red, -4.32 + i * 0.96, 4.0, 2.8, { rx: 0.5 }); // 帳篷
   box(g, 2.2, 3, 0.2, mat(0x6d4c41), 0, 1.5, 2.55); // 門
   box(g, 2.2, 1.4, 0.15, mat(0x90caf9, { rough: 0.2, metal: 0.3 }), -3, 2.2, 2.6);
@@ -277,15 +281,25 @@ function buildRestaurant(scene, spot) {
 function buildTrampoline(scene, spot) {
   const g = new THREE.Group();
   const R = 3.2;
-  const frame = new THREE.Mesh(new THREE.TorusGeometry(R, 0.22, 8, 36), mat(0x1e88e5, { rough: 0.4, metal: 0.3 }));
+  // 框、軟墊、發光圈：自己嘅物料（升級會換色，upgrades.js），唔焊
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(R, 0.22, 8, 36), new THREE.MeshStandardMaterial({ color: 0x1e88e5, roughness: 0.4, metalness: 0.3 }));
   frame.rotation.x = Math.PI / 2;
   frame.position.y = 0.9;
   frame.castShadow = true;
+  frame.userData.keep = true;
   g.add(frame);
-  const pad = new THREE.Mesh(new THREE.TorusGeometry(R - 0.05, 0.32, 6, 36), mat(0xffeb3b));
+  const pad = new THREE.Mesh(new THREE.TorusGeometry(R - 0.05, 0.32, 6, 36), new THREE.MeshStandardMaterial({ color: 0xffeb3b, roughness: 0.6 }));
   pad.rotation.x = Math.PI / 2;
   pad.position.y = 0.98;
+  pad.userData.keep = true;
   g.add(pad);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(R + 0.45, 0.08, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.rotation.x = Math.PI / 2;
+  halo.position.y = 1.2;
+  halo.userData.keep = true;
+  halo.visible = false;
+  g.add(halo);
+  g.userData.look = { frame, pad, halo };
   const matC = document.createElement('canvas');
   matC.width = matC.height = 256;
   const cx = matC.getContext('2d');
@@ -304,6 +318,21 @@ function buildTrampoline(scene, spot) {
   cx.fillText('⚡', 128, 150);
   const tex = new THREE.CanvasTexture(matC);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // 升級：彈床面嘅圈圈換色
+  g.userData.paintBed = (bg, ring) => {
+    cx.fillStyle = bg;
+    cx.fillRect(0, 0, 256, 256);
+    cx.strokeStyle = ring;
+    cx.lineWidth = 10;
+    for (let r = 30; r < 128; r += 32) {
+      cx.beginPath();
+      cx.arc(128, 128, r, 0, Math.PI * 2);
+      cx.stroke();
+    }
+    cx.fillStyle = '#fff';
+    cx.fillText('⚡', 128, 150);
+    tex.needsUpdate = true;
+  };
   const bed = new THREE.Mesh(new THREE.CircleGeometry(R - 0.1, 36), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
   bed.rotation.x = -Math.PI / 2;
   bed.position.y = 0.88;

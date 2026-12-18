@@ -10,7 +10,7 @@ import { box, cyl, mat, makeLabel, makeSign, mergeStatic, short } from './kit.js
 import { PLOT_AT, interactables } from './hub.js';
 import { play } from '../../src/sound.js';
 import { addSolid } from './world.js';
-import { makeEgg, hatchPet } from './eggs.js';
+import { makeEgg, hatchPet, ensureKg, kgText } from './eggs.js';
 import { buildAnimalModel } from '../../src/animalModels.js';
 import { queueAnimalMerge } from '../../src/animalMerge.js';
 import { petMoney, mutationText, decoratePet, animateWind } from './mutations.js';
@@ -247,7 +247,8 @@ export function placeEgg(egg, at = null) {
   for (let i = 0; i < n; i++) {
     if (state.slots[i]) continue;
     const time = rarityOf(egg.rarity).hatch * PLOTS[state.plot - 1].hatch;
-    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, placedAt: Date.now(), hatchAt: Date.now() + time * 1000, x: spot.x, z: spot.z };
+    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, kg: egg.kg, kgP: egg.kgP, placedAt: Date.now(), hatchAt: Date.now() + time * 1000, x: spot.x, z: spot.z };
+    ensureKg(state.slots[i]);
     return i;
   }
   return -1;
@@ -293,6 +294,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null 
   const hatchedNow = [];
   // 舊存檔：未有位置 → 用以前嘅格仔位
   state.slots.forEach((s, i) => {
+    if (s) ensureKg(s);
     if (s && s.x === undefined) {
       s.x = SLOT_POS[i % MAX_SLOTS].x;
       s.z = SLOT_POS[i % MAX_SLOTS].z;
@@ -346,7 +348,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null 
         }
         const label = makeLabel([
           { text: `${PET_EMOJI[data.name] || '🐾'} ${data.name}`, size: 58 },
-          { text: data.rarity, size: 48, color: r.color },
+          { text: `${data.rarity} · ${kgText(data.kg || 0)}`, size: 46, color: r.color },
           { text: `${mutationText(data) ? `${mutationText(data)} ` : ''}$${short(petMoney(data))}/s`, size: 60, color: '#76ff03' },
         ], { scale: 4.6, height: 230 });
         label.position.y = hidePets ? 1.5 : 2.1 * data.size * ((data.mutations || []).includes('giant') ? 1.7 : 1) + 1.7;
@@ -361,7 +363,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null 
       const left = Math.max(0, (data.hatchAt - now) / 1000);
       const total = Math.max(1, (data.hatchAt - data.placedAt) / 1000);
       const k = 1 - left / total;
-      C.label.userData.set([{ text: `⏱️ ${fmtTime(left)}`, size: 70 }, { text: `${data.rarity} egg · ${Math.floor(k * 100)}%`, size: 44, color: rarityOf(data.rarity).color }]);
+      C.label.userData.set([{ text: `⏱️ ${fmtTime(left)}`, size: 70 }, { text: `${data.rarity} egg · ${kgText(data.kg || 0)} · ${Math.floor(k * 100)}%`, size: 40, color: rarityOf(data.rarity).color }]);
       // 就嚟孵：搖得越嚟越勁；有寵物企喺上面：搖得勁啲
       const shake = left < 5 ? 0.25 : left < 15 ? 0.1 : C.riders ? 0.12 : 0.03;
       C.egg.rotation.z = Math.sin(t * (left < 5 || C.riders ? 22 : 6) + i) * shake;
@@ -400,7 +402,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null 
             if (!C.climb.roared) {
               C.climb.roared = true;
               C.model.userData.playFidget?.('special', t);
-              if (!viewer || viewer.distanceTo(pos) < 30) play('roar');
+              if (!viewer || viewer.distanceTo(pos) < 22) play('yawn'); // 細聲啲嘅「吼」（唔用 Boss 嗰個大吼）
             }
             C.yaw += dt * 0.8;
           } else {

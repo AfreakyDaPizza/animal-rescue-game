@@ -16,6 +16,8 @@ import { createObstacles, updateObstacles, clearObstacles } from './obstacles.js
 import { eventNow, forceEvent, mutationOf, petMoney, decoratePet, createEventFx, updateEventFx, strike, LOOKS, animateWind } from './mutations.js';
 import { animateFireAuras } from '../../src/fireAura.js';
 import { claimIndexReward } from './indexRewards.js';
+import { createUpgradeBoards, updateUpgradeBoards, applyLooks } from './upgrades.js';
+import { TRAMPS } from './data/balance.js';
 import { applyPlotSkin } from './plot.js';
 import { petModel, plotSlots, placePet, inPlot, canPlaceAt, updateGhost } from './plot.js';
 import { BAG_MAX, EVENT_HIT_EVERY, EVENT_HIT_CHANCE, WEIGHT_KG_PER_BAR, fallSpeedKg } from './data/balance.js';
@@ -25,7 +27,7 @@ import { setupInput, input, endFrame, isTouch } from './input.js';
 import { createSky, updateSky } from './sky.js';
 import { createHud, updateHud, setPrompt, toast, banner, openPanel, closePanel, togglePanel, panelOpen, renderPanel, refreshButtons, skinCost } from './ui.js';
 import { createTutorial, updateTutorial } from './tutorial.js';
-import { makeEgg } from './eggs.js';
+import { makeEgg, rollEggKg, ensureKg, kgText } from './eggs.js';
 import { buildWings, animateWings } from './wings.js';
 import { playIntro } from './intro.js';
 import { play, setMusicMood, unlockAudio, toggleMute, isMuted } from '../../src/sound.js';
@@ -89,10 +91,15 @@ const P = createPlayer(scene, innerWidth / innerHeight);
 setMergeRenderer(renderer, scene, P.eye);
 const tutorial = createTutorial(scene);
 const obstacles = createObstacles(scene);
+const upgrades = createUpgradeBoards(scene, hub);
 const efx = createEventFx(scene);
 let lastEvent = eventNow().kind;
 let hitT = 0;
 if (!Array.isArray(state.bag)) state.bag = [];
+// 🥚 舊蛋／寵物未有 kg：補返
+state.indexKg ??= {};
+state.slots.forEach((s) => ensureKg(s));
+state.bag.forEach((s) => ensureKg(s));
 // 🍔 舊存檔（重量以前即刻生效）：直接俾返嗰級嘅最重
 if (!state.weightV2) {
   if (state.weight > 1) state.weightKg = WEIGHTS[state.weight - 1].kg;
@@ -191,8 +198,17 @@ function doAct(a, arg) {
     case 'buyWeight':
       if (n === state.weight + 1 && spend(WEIGHTS[n - 1].cost)) {
         state.weight = n;
+        applyLooks(upgrades);
         sound('upgrade');
         banner(`🍔 ${WEIGHTS[n - 1].name}!`, `Now you can eat up to ${WEIGHTS[n - 1].kg} kg · stand on the picnic blanket to eat`, '#ffb74d');
+      }
+      break;
+    case 'buyTramp':
+      if (TRAMPS[n - 1] && n === (state.tramp || 1) + 1 && spend(TRAMPS[n - 1].cost)) {
+        state.tramp = n;
+        applyLooks(upgrades);
+        sound('tierUp');
+        banner(`🤸 ${TRAMPS[n - 1].name} Trampoline!`, `Each bounce fills the ⚡ bar ×${TRAMPS[n - 1].fill}`, '#80d8ff');
       }
       break;
     case 'buyPlot':
@@ -256,7 +272,7 @@ function doAct(a, arg) {
         break;
       }
       if (state.bag.length >= BAG_MAX) break;
-      state.bag.push({ kind: 'egg', rarity: P.carry.rarity, biome: P.carry.biome });
+      state.bag.push({ kind: 'egg', rarity: P.carry.rarity, biome: P.carry.biome, kg: P.carry.kg, kgP: P.carry.kgP });
       setCarry(P, null);
       sound('pop');
       break;
@@ -265,7 +281,7 @@ function doAct(a, arg) {
       if (!it || it.kind !== 'egg' || P.carry) break;
       state.bag.splice(n, 1);
       if (state.held > n) state.held--;
-      giveEgg(it.rarity, it.biome);
+      giveEgg(it.rarity, it.biome, ensureKg(it).kg !== undefined ? { kg: it.kg, kgP: it.kgP } : null);
       break;
     }
     case 'sellBag': {
@@ -368,8 +384,13 @@ function doAct(a, arg) {
       refreshWings(P);
       P.jumpsLeft = maxJumps();
       break;
+    case 'apTramp':
+      state.tramp = n;
+      applyLooks(upgrades);
+      break;
     case 'apWeight':
       state.weight = n;
+      applyLooks(upgrades);
       break;
     case 'apKg':
       state.weightKg = Math.min(n, WEIGHTS[state.weight - 1].kg);
@@ -432,19 +453,19 @@ function doAct(a, arg) {
   }
 }
 
-function giveEgg(rarity, biome = 'forest') {
-  setCarry(P, { rarity, biome, model: makeEgg(rarity, 0.4) });
+function giveEgg(rarity, biome = 'forest', kg = null) {
+  setCarry(P, { rarity, biome, ...(kg || rollEggKg(rarity, biome)), model: makeEgg(rarity, 0.4) });
 }
 
 // 拎蛋（雲上）→ 嗰區嘅 Boss 醒
 function grabEgg(e) {
   removeEgg(e.B, e);
-  giveEgg(e.rarity, e.biome);
+  giveEgg(e.rarity, e.biome, { kg: e.kg, kgP: e.kgP });
   P.carry.fromCloud = e.cloud.i;
   state.eggsFound++;
   sound('borrow');
   const r = rarityOf(e.rarity);
-  toast(`🥚 Got a <b style="color:${r.color}">${r.id}</b> egg!`, r.color);
+  toast(`🥚 Got a <b style="color:${r.color}">${r.id}</b> egg! (${kgText(e.kg)})`, r.color);
   questDone(track('eggs'));
   if (rarityIndex(e.rarity) >= 2) questDone(track('rare'));
   const b = bossOf(e.biome);
@@ -509,6 +530,12 @@ function interact() {
     return;
   }
   if (it.id === 'hatchery') return openPanel('pets');
+  if (it.id === 'trampUp' || it.id === 'weightUp') {
+    const tr = it.id === 'trampUp';
+    const next = tr ? (state.tramp || 1) + 1 : state.weight + 1;
+    if (next > 16) return toast('⭐ Already MAX level!', '#ffd54f');
+    return doAct(tr ? 'buyTramp' : 'buyWeight', next);
+  }
   openPanel(it.id);
 }
 function nearestInteract() {
@@ -773,7 +800,8 @@ function frame() {
       const rr = rarityOf(pet.rarity);
       sound('rescue');
       questDone(track('hatch'));
-      banner(`🐣 ${PET_EMOJI[pet.name] || '🐾'} ${pet.name}!`, `<span style="color:${rr.color}">${rr.id}</span> · ${money(pet.money)}/s`, rr.color);
+      if (pet.kg > (state.indexKg[pet.name] || 0)) state.indexKg[pet.name] = pet.kg; // 📖 最重紀錄
+      banner(`🐣 ${PET_EMOJI[pet.name] || '🐾'} ${pet.name}!`, `<span style="color:${rr.color}">${rr.id}</span> · ${kgText(pet.kg)} · ${money(pet.money)}/s`, rr.color);
     },
   });
   const mps = moneyPerSecond();
@@ -786,7 +814,7 @@ function frame() {
   if (mode === 'play' && !panel) {
     let text = null;
     const e = !P.carry && nearestEgg(W, P.pos);
-    if (e) text = `Grab the ${e.rarity} egg 🥚`;
+    if (e) text = `Grab the ${e.rarity} egg 🥚 · ${kgText(e.kg)}`;
     else {
       const it = nearestInteract();
       if (it) text = it.id === 'plot' && P.carry ? (ghost ? (ghost.ok ? 'Place the egg here 🥚' : ghost.why) : freeSlots() ? 'Walk inside your plot to place the egg 🥚 (or E here)' : 'Plot full! (E: upgrade)') : it.text;
@@ -796,6 +824,7 @@ function frame() {
 
   // NPC、Hub 動畫
   animateHub(hub, time);
+  updateUpgradeBoards(upgrades, time, { touch: isTouch });
   gunner.head.rotation.y = Math.sin(time * 0.7) * 0.4;
   gunner.armR.rotation.x = gunnerTalk.on ? Math.sin(time * 6) * 0.5 - 0.6 : Math.sin(time * 1.3) * 0.08;
   gunnerTalk.update(dt);
@@ -866,4 +895,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };
+window.ffe = { interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };

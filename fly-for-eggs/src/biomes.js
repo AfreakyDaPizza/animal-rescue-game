@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BIOMES, BIOME_CLOUDS, BIOME_ODDS, GATE_ABOVE, EGG_SPAWN_SECONDS, EGG_STAY_SECONDS } from './data/balance.js';
 import { box, mat, makeSign, mergeStatic, polar, rand } from './kit.js';
 import { addPlatform } from './world.js';
-import { makeEgg, makeBeam, rollRarity } from './eggs.js';
+import { makeEgg, makeBeam, rollRarity, rollEggKg } from './eggs.js';
 import { cloudGeometry, cloudMat, forestTop, lionDen } from './forest.js';
 import { DUNES_CLOUD_STYLE, dunesTop, pharaohTemple, dunesGate, dunesSky, DUNES_PARTICLES } from './dunes.js';
 import { HOLLOW_CLOUD_STYLE, hollowTop, wardenGrove, hollowGate, hollowSky, HOLLOW_PARTICLES } from './hollow.js';
@@ -180,7 +180,7 @@ export function spawnEgg(B, cloudIndex = -1, rarity = null) {
   const beam = makeBeam(rar, 12 + Math.min(c.i, 10) * 2);
   g.add(beam);
   B.group.add(g);
-  const e = { B, cloud: c, rarity: rar, biome: B.def.id, g, egg, beam, born: performance.now() / 1000 };
+  const e = { B, cloud: c, rarity: rar, biome: B.def.id, g, egg, beam, born: performance.now() / 1000, ...rollEggKg(rar, B.def.id) };
   c.egg = e;
   B.eggs.push(e);
   return e;

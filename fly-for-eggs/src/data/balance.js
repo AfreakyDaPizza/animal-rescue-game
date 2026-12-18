@@ -247,6 +247,23 @@ export const WEIGHTS = WEIGHT_NAMES.map((name, i) => {
   const capFall = 1 + WEIGHT_FALL_STEP * (i + 1) * (15 / 16);
   return { name, cost: WEIGHT_COSTS[i], fall: capFall, kg: Math.round(WEIGHT_KG_START + (capFall - 1) * KG_PER_FALL), eat: 1 + 0.3 * i };
 });
+// 🎨 16 級嘅顏色（同 Animal Rescue 跑步機 TIERS 一樣）：[機身, 邊, 發光]；彈床、餐廳升級用
+export const TIER_COLORS = [
+  [0x546e7a, 0xb0bec5, 0], [0x2e7d32, 0xf1f8e9, 0x76ff03], [0x37474f, 0x90a4ae, 0xb0bec5], [0x455a64, 0xffc107, 0xffd54f],
+  [0x121212, 0x2b2b2b, 0xff2bd6], [0xb3e5fc, 0xe1f5fe, 0x80d8ff], [0x2b1b17, 0x4e342e, 0xff6d00], [0xeceff1, 0xb2ebf2, 0xe0f7fa],
+  [0xf5f5f5, 0x263238, 0x00e5ff], [0x0a0a0a, 0x1b5e20, 0x00ff41], [0x880e4f, 0xffd700, 0xffd700], [0xfdfdfd, 0xffe082, 0xfff8e1],
+  [0x0d1b2a, 0x80deea, 0x18ffff], [0x5d4e6d, 0xb39ddb, 0xb388ff], [0x1a0b3d, 0xb388ff, 0xea80fc], [0x6b4f36, 0xefe3c8, 0xffa000],
+];
+// 🤸 彈床升級（小朋友 2026-12-18：「where is the sign to upgrade the trampoline」）：同重量一樣 16 級名；fill = 每彈一下 bar 快幾多倍（再乘翼）
+export const TRAMP_COSTS = [0, 150, 1500, 20e3, 1.5e7, 3e8, 4e12, 8e13, 1e18, 2e19, 3e23, 6e24, 5e28, 1e30, 1e34, 8e34];
+export const TRAMPS = WEIGHT_NAMES.map((name, i) => ({ name, cost: TRAMP_COSTS[i], fill: Math.round((1 + 0.35 * i) * 100) / 100 }));
+
+// 🥚 蛋嘅重量（小朋友：「THERE IS EGG KG BTW」）：基本 kg（跟稀有度）×（1 + 0.6 × 第幾區）× 隨機 0.6–1.6
+// 孵出嚟嘅寵物重量一樣；越重（喺嗰個範圍入面越高）= 越大隻 + 錢多啲：錢 × KG_MONEY_MIN–KG_MONEY_MAX
+export const EGG_KG = { Common: 2, Uncommon: 4, Rare: 8, Epic: 15, Legendary: 30, Mythic: 60, Eternal: 120 };
+export const EGG_KG_BIOME = 0.6;
+export const KG_MONEY_MIN = 0.8;
+export const KG_MONEY_MAX = 1.6;
 export const fallFactor = (kg) => 1 + Math.max(0, kg - WEIGHT_KG_START) / KG_PER_FALL;
 export const fallSpeedKg = (kg) => FALL_SPEED * fallFactor(kg);
 export const fallSpeedOf = (weightLevel) => FALL_SPEED * WEIGHTS[Math.max(0, Math.min(WEIGHTS.length - 1, weightLevel - 1))].fall; // 嗰級食到最重
