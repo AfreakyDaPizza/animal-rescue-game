@@ -4,6 +4,8 @@ import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { MUTATIONS, BAG_MAX } from './data/balance.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
 import { kgText } from './eggs.js';
+import { profileHtml, updateProfileLive } from './profile.js';
+import { setMusicVolume } from '../../src/sound.js';
 import { INDEX_MILESTONES, PLOT_SKINS } from './data/balance.js';
 import { totalPets, foundPets, rewardsReady, plotSkinOf } from './indexRewards.js';
 import { PETS, PET_EMOJI } from './data/pets.js';
@@ -77,6 +79,18 @@ export function createHud(a) {
   }).join('');
   hud.querySelectorAll('.hb').forEach((b) => b.addEventListener('click', () => onButton(b.dataset.b)));
   $('.pn-x').addEventListener('click', closePanel);
+  // 📋 Profile：Music Volume 拉桿
+  $('#pn-body').addEventListener('input', (e) => {
+    const el = e.target.closest('input[data-vol]');
+    if (!el) return;
+    setMusicVolume(Number(el.value) / 100);
+    el.style.setProperty('--v', `${el.value}%`);
+    const out = el.parentElement.querySelector('output');
+    if (out) out.textContent = `${el.value}%`;
+  });
+  $('#pn-body').addEventListener('keydown', (e) => {
+    if (e.target.matches?.('input[type="range"]')) e.stopPropagation();
+  });
   $('#panel').addEventListener('pointerdown', (e) => e.target.id === 'panel' && closePanel());
   $('.tip-skip').addEventListener('click', () => api.skipTutorial());
   showHelp(!isTouch && !localStorageFlag('help-seen'));
@@ -99,11 +113,12 @@ function showHelp(on) {
   if (!on) return;
   h.innerHTML = isTouch
     ? `<b>🎮 Controls</b><div>🕹️ Left stick: walk</div><div>⬆ JUMP: jump (again in the air!)</div><div>E USE: grab eggs, shops</div><div>👆 Drag the screen: look around</div><button class="btn small">OK!</button>`
-    : `<b>🎮 Controls</b><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</div><div><kbd>Space</kbd> jump (again in the air!)</div><div><kbd>E</kbd> grab eggs, open shops</div><div>🖱️ Click the game, move the mouse to look</div><div>🖱️ Wheel: zoom · <kbd>Esc</kbd>: free the mouse</div><button class="btn small">OK!</button>`;
+    : `<b>🎮 Controls</b><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</div><div><kbd>Space</kbd> jump (again in the air!)</div><div><kbd>E</kbd> grab eggs, open shops</div><div>🖱️ Click the game, then move the mouse to look</div><div>🖱️ Or hold a mouse button and drag to look</div><div>🖱️ Wheel: zoom · <kbd>Esc</kbd>: free the mouse for the buttons</div><button class="btn small">OK!</button>`;
   h.querySelector('button').onclick = () => (h.hidden = true);
 }
 
 function onButton(id) {
+  document.activeElement?.blur?.(); // 🐛 撳完掣唔好留住 focus（唔係撳 Space 跳會變咗再撳一次個掣）
   api.click();
   if (id === 'profile') togglePanel('profile');
   else if (id === 'pets') togglePanel('pets');
@@ -295,7 +310,17 @@ export function renderPanel(arg) {
   if (!openKind) return;
   const R = PANELS[openKind];
   if (!R) return;
-  const { title, html } = R(arg);
+  // 🐛 Issue #41（「WHY IS AP THE INDEX PAGE」）：面板整唔到（程式錯）嗰陣，以前會留住上一個面板嘅內容 → 撳 AP 見到 Index。
+  // 而家一定清走舊內容，出錯就顯示錯誤（console 都有）
+  let title;
+  let html;
+  try {
+    ({ title, html } = R(arg));
+  } catch (err) {
+    console.error('panel', openKind, err);
+    title = '⚠️ Oops';
+    html = `<p class="pn-note">This panel has a bug (${String(err.message || err).replace(/</g, '&lt;')}). Please tell us on GitHub!</p>`;
+  }
   $('#pn-title').innerHTML = title;
   const body = $('#pn-body');
   const scroll = body.scrollTop;
@@ -324,7 +349,8 @@ export function renderPanel(arg) {
 }
 // 每秒更新（倒數）
 setInterval(() => {
-  if (openKind === 'pets' || openKind === 'profile' || openKind === 'save') renderPanel();
+  if (openKind === 'pets' || openKind === 'save') renderPanel();
+  if (openKind === 'profile') updateProfileLive($('#pn-body'), api.mps());
 }, 1000);
 
 const can = (cost) => state.money >= cost;
@@ -438,27 +464,9 @@ const PANELS = {
     };
   },
   // 📋 Profile
+  // 📋 Profile：同 Animal Rescue 📋 My Stats 一樣（profile.js）
   profile() {
-    const mins = Math.floor(state.playSeconds / 60);
-    const wing = WINGS[state.wing - 1];
-    return {
-      title: '📋 My Profile',
-      html: `<div class="tiles">
-        ${tile('💰', 'Money', money(state.money), `${money(api.mps())}/s`, '#ffd54f')}
-        ${tile('⚡', 'Jump Power', short(state.jumpPower), `max ${short(wing.maxPower)}`, '#80d8ff')}
-        ${tile(wingIcon(state.wing), 'Wings', `Lv${state.wing}`, wing.name, wing.color)}
-        ${tile('🍔', 'Weight', `${Math.round(state.weightKg)} kg`, `Lv${state.weight} ${WEIGHTS[state.weight - 1].name} · max ${WEIGHTS[state.weight - 1].kg} kg`, '#ffb74d')}
-        ${tile('🟫', 'Plot', `Lv${state.plot}`, `${PLOTS[state.plot - 1].name} · ${PLOTS[state.plot - 1].slots} slots`, '#bcaaa4')}
-        ${tile('⬆', 'Highest jump', `${Math.round(state.highest)} m`, '', '#b3e5fc')}
-        ${tile('🥚', 'Eggs grabbed', state.eggsFound, '', '#fff59d')}
-        ${tile('🐣', 'Eggs hatched', state.hatched, '', '#c5e1a5')}
-        ${tile('🦁', 'Boss escapes', state.bossEscapes, `caught ${state.bossCaught} times`, '#a5d6a7')}
-        ${tile('💵', 'Total earned', money(state.totalEarned), '', '#76ff03')}
-        ${tile('🎟️', 'Skin Tickets', state.tickets || 0, 'from daily Quests', '#ffd54f')}
-        ${tile('📖', 'Index', `${Object.keys(state.index).length}`, 'pets found', '#ce93d8')}
-        ${tile('⏱️', 'Play time', mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, '', '#90caf9')}
-      </div>`,
-    };
+    return { title: '📋 My Profile', html: profileHtml(api.mps()) };
   },
   // 🎒 背包：地塊寵物 ↔ 背包；✋ Hold = 揸住出嚟（變異活動會打中佢）；蛋可以收埋
   bag() {
@@ -543,7 +551,7 @@ const PANELS = {
     const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const h = Math.floor((mid - now) / 3600000);
     const mm = Math.floor(((mid - now) % 3600000) / 60000);
-    return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}<h3 class="pn-h">🏆 Index reward skins</h3>${rewardRows}` };
+    return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
   },
   // 🛠️ AP（同 Animal Rescue 一樣嘅密碼；唔同嘅能力）
   ap() {
@@ -551,7 +559,8 @@ const PANELS = {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
     const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500]; const kgs = [40, 100, 200, 300, 490].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const kgs = [40, 100, 200, 300, 490];
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');

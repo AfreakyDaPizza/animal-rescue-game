@@ -16,6 +16,10 @@ import { createObstacles, updateObstacles, clearObstacles } from './obstacles.js
 import { eventNow, forceEvent, mutationOf, petMoney, decoratePet, createEventFx, updateEventFx, strike, LOOKS, animateWind } from './mutations.js';
 import { animateFireAuras } from '../../src/fireAura.js';
 import { claimIndexReward } from './indexRewards.js';
+import { reset as profileReset } from './profile.js';
+import { setMusicMuted, isMusicMuted } from '../../src/sound.js';
+import { setMutationFxHidden, mutationFxHidden } from '../../src/fireAura.js';
+import { setMainRenderer } from '../../src/thumbRenderer.js';
 import { createUpgradeBoards, updateUpgradeBoards, applyLooks } from './upgrades.js';
 import { TRAMPS } from './data/balance.js';
 import { applyPlotSkin } from './plot.js';
@@ -89,6 +93,7 @@ refreshEggs(W, state.jumpPower);
 ensureQuests();
 const P = createPlayer(scene, innerWidth / innerHeight);
 setMergeRenderer(renderer, scene, P.eye);
+setMainRenderer(renderer, { share: () => isTouch }); // 📋 Profile 公仔／寵物相：手機借用主 renderer（同 Animal Rescue Issue #30 一樣）
 const tutorial = createTutorial(scene);
 const obstacles = createObstacles(scene);
 const upgrades = createUpgradeBoards(scene, hub);
@@ -318,6 +323,26 @@ function doAct(a, arg) {
       break;
     case 'apIndex':
       for (const list of Object.values(PETS)) for (const names of Object.values(list)) for (const nm of names) state.index[nm] ??= 1;
+      break;
+    // ---- 📋 Profile：Settings + 🧹 Reset（同 Animal Rescue 一樣問兩次）----
+    case 'setting':
+      if (arg === 'music') setMusicMuted(!isMusicMuted());
+      if (arg === 'sound') toggleMute();
+      if (arg === 'mutfx') setMutationFxHidden(!mutationFxHidden());
+      if (arg === 'pets') state.hidePets = !state.hidePets;
+      if (arg === 'slow') state.slowMe = !state.slowMe;
+      refreshButtons();
+      break;
+    case 'reset':
+      if (arg === 'ask') profileReset.step = 1;
+      else if (arg === 'sure') {
+        profileReset.step = 2;
+        profileReset.readyAt = Date.now() + 1200;
+      } else if (arg === 'cancel') profileReset.step = 0;
+      else if (arg === 'go' && profileReset.step === 2 && Date.now() >= profileReset.readyAt) {
+        wipe();
+        location.reload();
+      }
       break;
     case 'apEvent':
       forceEvent(arg === 'end' ? null : arg);
@@ -566,6 +591,13 @@ input.onKey = (code) => {
   if (code === 'KeyM') api.toggleMute();
 };
 setupInput(renderer.domElement);
+// 鎖唔到滑鼠（例如 Esc 之後即刻再撳、或者瀏覽器唔俾）：教佢撳住拖
+let lockFailT = 0;
+input.onLockFail = () => {
+  if (performance.now() - lockFailT < 5000) return;
+  lockFailT = performance.now();
+  toast('🖱️ Hold the mouse button and drag to look around (or click again)', '#80d8ff');
+};
 
 // ---------------- 開始畫面 + 開場短片 ----------------
 const start = document.createElement('div');

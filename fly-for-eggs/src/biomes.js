@@ -71,7 +71,8 @@ export function createBiomes(scene) {
       g.add(sign);
       box(g, 0.15, 1.7, 0.15, mat(0x5d4037), 0, 0.85, R * 0.84);
       stat.add(g);
-      const plat = addPlatform({ x: p.x, z: p.z, r: R * 0.86, top: c.y, kind: 'cloud', ref: i, biome: b });
+      // 🐛 Issue #41：以前淨係島頂（0.86 R）先企得；雲嘅棉花伸出去成 1.2 R → 企喺棉花上面其實當半空，跳就用咗一次 Jumps
+      const plat = addPlatform({ x: p.x, z: p.z, r: R * 1.2, top: c.y, kind: 'cloud', ref: i, biome: b });
       B.clouds.push({ i, x: p.x, z: p.z, y: c.y, R, plat, egg: null });
     });
     if (art.sky) art.sky(stat, B.y0, B.y1);
@@ -140,7 +141,7 @@ function buildGate(scene, below, def, b, prevTop, gateArt) {
   roof.rotation.x = -Math.PI / 2;
   roof.position.set(gp.x, y + 9, gp.z);
   below.group.add(roof);
-  addPlatform({ x: gp.x, z: gp.z, r: 6, top: y, kind: 'gate', ref: b });
+  addPlatform({ x: gp.x, z: gp.z, r: 8, top: y, kind: 'gate', ref: b });
   return { def, b, g, barrier, sign, roof, x: gp.x, y, z: gp.z, ceil: y + 9, open: false };
 }
 

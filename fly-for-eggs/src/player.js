@@ -15,6 +15,8 @@ export const maxJumps = () => wingOf().jumps;
 export const maxPower = () => wingOf().maxPower;
 export const jumpHeight = () => (JUMP_BASE_HEIGHT + Math.min(state.jumpPower, maxPower()) * JUMP_POWER_HEIGHT) * wingOf().mult;
 
+const COYOTE = 0.12; // 行出雲邊之後幾耐仲當企喺地（秒）
+const JUMP_BUFFER = 0.15; // 落地前幾耐撳跳都算（秒）
 const ZOOMS = [3, 5, 7, 9, 12, 16, 20];
 
 export function createPlayer(scene, aspect) {
@@ -140,18 +142,28 @@ export function updatePlayer(P, dt, { frozen = false, time = 0 } = {}) {
   }
 
   // 跳：地下跳唔使錢；半空跳用一次「Jumps」
-  if (input.jump && !frozen && P.stun <= 0) {
+  // 🐛 Issue #41（小朋友：「WHEN YOU JUMP ON CLOUDS … DOESNT COUNT」）：雲上（任何平台）一定當「企喺地」跳：
+  // 落地之後 COYOTE 秒內（啱啱行出雲邊）都當企喺地；落地前 BUFFER 秒撳咗跳，一落地即刻跳
+  if (input.jump && !frozen) P.jumpBuf = JUMP_BUFFER;
+  P.jumpBuf = Math.max(0, (P.jumpBuf || 0) - dt);
+  P.coyote = P.grounded ? COYOTE : Math.max(0, (P.coyote || 0) - dt);
+  const onGround = P.grounded || P.coyote > 0;
+  const wantJump = (input.jump || (P.jumpBuf > 0 && onGround)) && !frozen && P.stun <= 0;
+  if (wantJump) {
     const v = Math.sqrt(2 * GRAVITY * jumpHeight());
-    if (P.grounded) {
+    if (onGround) {
+      P.jumpBuf = 0;
+      P.coyote = 0;
       P.vel.y = v;
       P.grounded = false;
       P.events.push('jump');
-    } else if (P.jumpsLeft > 0) {
+    } else if (P.jumpsLeft > 0 && input.jump) {
+      P.jumpBuf = 0;
       P.jumpsLeft--;
       P.vel.y = Math.max(P.vel.y, 0) * 0.3 + v;
       P.flap = 1;
       P.events.push('airJump');
-    } else P.events.push('noJumps');
+    } else if (input.jump) P.events.push('noJumps'); // 冇跳數：個 buffer 留住，一落地就跳
   }
 
   // 地心吸力：跌落嚟嗰陣重量越重越快（🍔 Weight）

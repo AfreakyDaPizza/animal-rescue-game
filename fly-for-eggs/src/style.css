@@ -1,3 +1,4 @@
+@import './profile.css';
 /* 🥚🪽 Fly for Eggs：同 Animal Rescue HUD v2（src/hud.css、panels.css）一樣嘅深藍磨砂玻璃 + Fredoka
    ⚠️ 唔用 backdrop-filter：3D 畫面每格都郁，好食 FPS（手機尤其） */
 :root {
@@ -242,7 +243,7 @@ body.touch #daynight, body.touch #evt { font-size: 12px; padding: 3px 10px; }
 body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 @media (max-width: 520px) {
   body.touch #stats { transform: scale(0.86); }
-  body.touch .st-chips { display: none; }
+  body.touch #stats .st-chips { display: none; }
   body.touch #altimeter { display: none; }
 }
 @media (max-height: 460px) {
