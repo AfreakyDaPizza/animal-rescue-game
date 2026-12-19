@@ -1265,3 +1265,20 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 清單喺 `main.js`（`gallery.add(...)`）：開場片（`intro` 改咗 `let`，重播 = 新 `createIntro`）、第一隻寵物出世、實驗室開閘（未開過閘：播完 `closeParkGate()` 鎖返）、實驗室 Boss 結局／爆炸逃走／秘密沙灘結局／THE COLLAB（要打贏實驗室 Boss）、5 段公告片（`cutscenes.preview(id, done)`）、Eclipse、Catch & Tame、Cosmic Arcadragon（`meteorShop.preview`）、Yeti 大戰 Mammoth（`yetiQuest.replay`，要放咗 Yeti）、Fusion Xenoarch Rex（`fusion.preview`，假寵物）、Evil Snowman（`snowBoss.previewIntro`）、Krampus 出世、Ice Forge 導賞、AA 劇本 5 段（`aaStory.preview('collapse'|'forge'|'krampus'|'talk'|'reveal', done)`，唔改 `state.aa.story`）、變異 Shard／TIME／馬鞍動畫。
 - 🚪 灰色（唔預覽，寫咗原因）：Krampus' Dimension 入面嘅（傳送門、Gunner／Dr Toxin、Wilderness、秘密 Fusion 房 —— 自己一個 scene）、Halloween Shard 傳送門（要真寵物 + 會俾變異）、Titan Peaks（係活動唔係短片）。
 - 🎅 Santa Parade 預覽：片完即刻 `winter.parade.stop()` 收返嗰場假 Parade（禮物唔會留喺地上）。測試：`game.gallery.play(id)`、`game.gallery.list()`。相：`docs/pics/admin39-cutscenes.png`。
+
+## Issue #41：🐉 Dragon update 第 1 部分（Village Trade）
+小朋友（#41，2026-12-19）：「you can trade with different types of villagers like the golem villager that trades new golems like rex of ruins, sky emperor, shadow swight, and more with different types of variation and a new rune called rune of the wild it makes the golems look like buffed and having different types of rune combined, the warden trader which trades new gears to help with the bunkers like better signaler or a better shovel, the pet seller sells pets, and idk」
+- ⏰ **時間**（我揀，`src/data/villageTrade.js`）：每個鐘 **:05–:20**（真實時間）。避開 Santa Parade :00/:30、Bunker 重設 :00/:30、Jolly Train :25–:50、Reaper :30–:40、Rune Sky :50–:55。商隊由東邊森林拖住雪橇行入 Snowy Village（9 秒）→ 4 個攤位由地面彈起 → :20 收檔、攤位縮返落地、行返出去。開檔有大字 + 聲；Dimension HUD 左上角倒數（「🛒 Village Trade in mm:ss」／「OPEN mm:ss」）；市集前面大牌每秒更新「Opens in mm:ss」／「Open! mm:ss left」。
+- 📍 **市集**：Gunner 屋同月台中間（以前留俾 Forger 嘅空地，`MARKET` 喺 `src/dimension/shape.js`）：石仔地台、由大街行過去嘅路、木欄、4 盞燈、4 個木台（冇開都見到）。
+- 💬 撳 E 同商人傾偈（Dimension 嘅泡泡，同 Rud／Gunner 一樣）→ 面板（深藍磨砂玻璃，手機全畫面）。每個鐘貨唔同（seed = 日期 + 鐘點），每樣有限購（每人每個鐘）。
+- 🗿 **Golem Villager**（石頭人商人，背囊裝滿發光符文水晶）：每個鐘 3 隻新 Golem（每隻限 1）+ 🌿 Rune of the Wild（每個鐘限 3）+ 「🌿 Make WILD」。
+  - 6 個新 Golem 樣 × 3 種符文顏色 = 18 隻（`TRADE_GOLEMS`）：🦖 Rex of Ruins（💰 money）、👑 Sky Emperor（🍀 luck）、👻 Shadow Swight（👟 speed，友善嘅斗篷影子）、🛡️ Frost Warden（🏃 treadmill）、🌋 Ember Colossus（💗 Happy Machine）、🐍 Crystal Serpent（🔮 runes）。加成 = `TRADE_GOLEM_POWER[符文] × 樣嘅 power`（例如 Clay Rex 23%、Icy Rex 34%）。價錢 = 樣嘅 ⚡💾（140–180 ⚡ + 90–130 💾）+ 5–10 粒主符文。
+  - 🌿 **Rune of the Wild**：70 ⚡ + 45 💾 + 3 🪵 + 2 🟠 一粒；Rune Sky 執符文有 3% 送一粒（`WILD_SKY_CHANCE`）。用 3 🌿 + 6 粒 Golem 自己嘅主符文 → Golem 變 **WILD**：大 1.22 倍、青苔藤蔓纏身、膊頭／頭頂青苔、葉仔皇冠 + 5 色小花、心口 5 粒唔同顏色發光符文石（🪵🟠⚙️🧱🧊 夾埋）+ 🌿、背脊 5 色符文紋、腳下綠光；加成 × 1.75（`WILD_BOOST_MULT`）。Forge 嗰 50 隻都變得。
+- 🛡️ **Warden Trader**（冰甲守衛）：永久升級（要先見過 Gunner）。📡 Warden Signaler（150 ⚡ 60 💾：range 240 m）→ 🧭 Aurora Tracker（420 ⚡ 200 💾 2 🧊：300 m + **箭咀指住最近嘅 Bunker**）→ 👁️ Warden's Eye（900 ⚡ 450 💾 1 🌿：380 m + 箭咀 + 米數）。🪏 Steel Spade（120 ⚡ 80 💾：4 下掘到、打嘢 ×1.25）→ ❄️ Frostbite Shovel（360 ⚡ 220 💾 4 ⚙️：3 下、×1.5）→ ⛏️ Titan Digger（800 ⚡ 500 💾 1 🌿：2 下、×2）。手上 📡／🪏 每級換顏色。
+- 🐾 **Pet Seller**：每個鐘 4 隻（每隻限 1），由潛水寵物 + 冬天寵物抽（`PET_POOL`）。Common 60 🍭、Rare 160 🍭、Epic 220 🍭 + 60 ⚡、Legendary 320 ⚡ + 160 💾、Mythic 750 ⚡ + 400 💾 + 3 🧊。入 🎒 背包（要先入 Happy Machine），新品種有 Index 獎金。
+- 🎁 **Mystery Trader**（「idk」嗰格，我揀）：🎁 Mystery Sack 150 🍭（限 3：⚡／💾／🍭／符文，4% 🌿）、🔮 Rune Pouch 90 ⚡ + 40 💾（限 2：12 粒符文，20% 送 🌿）、💎 Mutation Shard Box 260 ⚡ + 160 💾（限 1：Frozen／Tundra／Rune／Present／Aurora Shard，4% Astral Reroll）。
+- 🗿 你嘅 Golem 喺 Snowy Village 都會跟住你（同 Hub 一齊 sync）。
+- 效能：4 個攤位按物料焊埋（~7 mesh + 4 塊牌）；商人每關節一個 mesh（頂點顏色）；Golem ≤ 40 mesh（Wild King 啱啱 40）。
+- 控制面板 Q → 🎉 Events → 😈 Krampus' Dimension：🛒 Force the Village Trade open、📍 Go to the market、⚡💾🍭🔮🌿 Trade currencies、⏹️ Close it now。測試 `game.dim.trade.*`（見 `src/dimension/API.md`「Issue #41」）。
+- 相：`docs/pics/trade41-*.png`（closed、arrive、open、golems、wild、panel-golem／makewild／madewild／warden／pets／mystery、follow、detector、phone、phone-market、backpack）。
+- 冇試到：Bunker 入面用升級鏟打嘢嘅傷害（數字喺 code 度 × `shovelStats().damage`）；真實時鐘 :20 收檔嗰下（用 force／stop 試咗行出去動畫）。
