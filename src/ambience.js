@@ -109,6 +109,7 @@ const AREA = {
   [B(4)]: 'dust',
   [B(5)]: 'mist',
   [B(7)]: 'snow', // ❄️ Winter Tundra（Issue #25）
+  [B(10)]: 'snow', [B(11)]: 'snow', [B(12)]: 'snow', [B(13)]: 'snow', '❄️ Frostway Crossing': 'snow', // 🐉 Issue #41
   'Secret Beach': 'spray',
   Gym: 'pollen',
   'Outside the Park': 'pollen',

@@ -1,4 +1,5 @@
 // 8 個生態區嘅名同地板顏色（純資料，冇 THREE；world.js 同 Discord bot 都用）
+import { XMAS_BIOME_INFO, XMAS_MAP, XMAS_PET } from './xmasBiomes.js';
 export const BIOMES = [
   { name: 'Biome 1 - Deforestation Site', short: 'Deforestation Site', floor: 0x5f8a2e },
   { name: 'Biome 2 - Polluted Ocean', short: 'Polluted Ocean', floor: 0xd9c38f },
@@ -10,6 +11,7 @@ export const BIOMES = [
   { name: 'Biome 8 - Winter Tundra', short: 'Winter Tundra', floor: 0xeef4fb }, // ❄️ Issue #25（2026-11-29）
   { name: 'Biome 9 - Godfall', short: 'Godfall', floor: 0xf3ead2 }, // ⚔️ Issue #38（2026-12-11）
   { name: 'Biome 10 - Starfall', short: 'Starfall', floor: 0x1a2350 }, // 🌠 Issue #38（2026-12-11）
+  ...XMAS_BIOME_INFO.map(({ name, short, floor }) => ({ name, short, floor })), // 🐉 Issue #41：4 個聖誕生態區（地圖 10–13，寵物 13–16；src/data/xmasBiomes.js）
 ];
 
 // ❄️ Biome 8 Winter Tundra（Issue #25）：地圖上係 BIOMES[7]，但寵物嘅 biome 數字 7、8、9 已經俾咗 🎃 Halloween
@@ -23,6 +25,7 @@ export const GODFALL_PET_BIOME = 11;
 export const STARFALL_PET_BIOME = 12;
 const MAP_TO_PET = { [TUNDRA]: TUNDRA_PET_BIOME, [GODFALL]: GODFALL_PET_BIOME, [STARFALL]: STARFALL_PET_BIOME };
 const PET_TO_MAP = { [TUNDRA_PET_BIOME]: TUNDRA, [GODFALL_PET_BIOME]: GODFALL, [STARFALL_PET_BIOME]: STARFALL };
+XMAS_MAP.forEach((m, i) => { MAP_TO_PET[m] = XMAS_PET[i]; PET_TO_MAP[XMAS_PET[i]] = m; }); // 🐉 Issue #41：聖誕生態區 地圖 10–13 ↔ 寵物 13–16
 export const petBiomeOf = (b) => MAP_TO_PET[b] ?? b; // 地圖號碼 → 寵物號碼
 export const mapBiomeOf = (b) => PET_TO_MAP[b] ?? b; // 寵物號碼 → 地圖號碼
 // 🗑️ Issue #39（2026-12-13 小朋友：「delete the godfall and starfall pets」）：Godfall／Starfall 自己嘅 12 隻寵物刪咗。

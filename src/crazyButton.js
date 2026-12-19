@@ -12,6 +12,8 @@ import { animalsInBiome } from './data/animals.js';
 import { addFireAura } from './fireAura.js';
 import { BIOMES, kingdom, tundra } from './world.js';
 import { TUNDRA, petBiomeOf } from './data/biomeList.js';
+import { isXmasMap } from './data/xmasBiomes.js';
+import { xmasWorld } from './world.js';
 import { play } from './sound.js';
 import { announce, popup } from './hud.js';
 import { state, save } from './state.js';
@@ -78,6 +80,7 @@ function fillBiomes(cb, rescue) {
   BIOMES.forEach((_, b) => {
     if (b === 6 && !kingdom.open) return; // 魔法王國未開：唔出
     if (b === TUNDRA && !tundra.open) return; // ❄️ 雪原未開：唔出
+    if (isXmasMap(b) && !xmasWorld.open) return; // 🐉 Issue #41
     if (rescue.wild.some((w) => w.biome === b && w.crazy)) return;
     for (let tries = 0; tries < 6; tries++) {
       const n = (cb.count[b] = (cb.count[b] ?? -1) + 1);

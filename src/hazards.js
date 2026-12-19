@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { biomeRect, groundAt } from './world.js';
+import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, FROSTSPIRE } from './data/xmasBiomes.js'; // 🐉 Issue #41
 import { MOUNTAIN, SUMMIT } from './biomes.js';
 import { HAZARD_COUNT, HAZARD_SPEED, HAZARD_DASH_SPEED, HAZARD_DASH_SECONDS, HAZARD_SURPRISE_EVERY, HAZARD_TURN_CHANCE, HAZARD_JUMP_CLEAR } from './data/balance.js';
 
@@ -380,6 +381,109 @@ Object.assign(KINDS, {
       return (dt, h) => (w.rotation.x -= (h.dir * h.speed * dt) / 1.1);
     },
   },
+  // ---- 🐉 Issue #41：聖誕 4 區（原創）----
+  windupCar: {
+    title: '🚗 A wind-up toy car zoomed into you!', hx: 1.3, hz: 0.8,
+    build(g) {
+      const body = new THREE.Group();
+      g.add(body);
+      mesh(body, new THREE.BoxGeometry(2.2, 0.7, 1.3), mat(0xe53935, { roughness: 0.4, metalness: 0.3 }), 0, 0.65, 0);
+      mesh(body, new THREE.BoxGeometry(1.1, 0.55, 1.1), mat(0x1e88e5, { roughness: 0.4 }), -0.15, 1.25, 0);
+      const wheels = [];
+      for (const [x, z] of [[-0.7, -0.68], [0.7, -0.68], [-0.7, 0.68], [0.7, 0.68]]) {
+        const w = mesh(body, new THREE.CylinderGeometry(0.34, 0.34, 0.22, 12), mat(0x212121), x, 0.34, z);
+        w.rotation.x = Math.PI / 2;
+        wheels.push(w);
+      }
+      const key = new THREE.Group();
+      key.position.set(0.2, 1.6, 0);
+      body.add(key);
+      mesh(key, new THREE.BoxGeometry(0.12, 0.5, 0.12), mat(0xffc93c, { metalness: 0.8, roughness: 0.3 }), 0, 0.2, 0);
+      mesh(key, new THREE.TorusGeometry(0.22, 0.07, 6, 14), mat(0xffc93c, { metalness: 0.8, roughness: 0.3 }), 0, 0.6, 0);
+      return (dt, h, t) => {
+        body.rotation.y = h.dir > 0 ? 0 : Math.PI;
+        wheels.forEach((w) => (w.rotation.y -= h.speed * dt * 3));
+        key.rotation.y += dt * 6;
+        body.position.y = Math.abs(Math.sin(t * 14)) * 0.06;
+      };
+    },
+  },
+  toyDrum: {
+    title: '🥁 A giant rolling toy drum bumped you!', hx: 1.1, hz: 1.2,
+    build(g) {
+      const d = new THREE.Group();
+      d.position.y = 1.1;
+      g.add(d);
+      const c = mesh(d, new THREE.CylinderGeometry(1.1, 1.1, 2.2, 20), mat(0xfafafa, { roughness: 0.6 }), 0, 0, 0);
+      c.rotation.x = Math.PI / 2;
+      for (const z of [-1.05, 1.05]) {
+        const r = mesh(d, new THREE.TorusGeometry(1.1, 0.1, 6, 24), mat(0xd32f2f, { roughness: 0.5 }), 0, 0, z);
+        r.castShadow = false;
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        mesh(d, new THREE.BoxGeometry(0.07, 0.07, 2.1), mat(0xffc93c, { metalness: 0.7 }), Math.cos(a) * 1.12, Math.sin(a) * 1.12, 0).rotation.z = a;
+      }
+      return (dt, h) => (d.rotation.z -= (h.dir * h.speed * dt) / 1.1);
+    },
+  },
+  gumball: {
+    title: '🍬 A giant rolling gumball squished you!', hx: 1.0, hz: 1.0,
+    build(g) {
+      const cols = [0xff4081, 0x40c4ff, 0xffeb3b, 0x69f0ae, 0xb388ff];
+      const ball = mesh(g, new THREE.SphereGeometry(1.0, 20, 14), mat(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.25 }), 0, 1.0, 0);
+      mesh(ball, new THREE.SphereGeometry(0.22, 8, 6), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.4 }), -0.45, 0.5, -0.6);
+      return (dt, h) => (ball.rotation.z -= (h.dir * h.speed * dt) / 1.0);
+    },
+  },
+  candyWheel: {
+    title: '🍭 A rolling lollipop wheel hit you!', hx: 0.6, hz: 1.4,
+    build(g) {
+      const w = new THREE.Group();
+      w.position.y = 1.4;
+      g.add(w);
+      const disc = mesh(w, new THREE.CylinderGeometry(1.4, 1.4, 0.45, 28), mat(0xffffff, { map: swirlTexture() }), 0, 0, 0);
+      disc.rotation.x = Math.PI / 2;
+      disc.rotation.z = Math.PI / 2;
+      return (dt, h) => (w.rotation.x += (h.dir * h.speed * dt) / 1.4);
+    },
+  },
+  sledRun: {
+    title: '🛷 A runaway sled crashed into you!', hx: 1.4, hz: 0.8,
+    build(g) {
+      const sled = new THREE.Group();
+      g.add(sled);
+      mesh(sled, new THREE.BoxGeometry(2.4, 0.2, 1.1), mat(0xa1662f, { roughness: 0.8 }), 0, 0.55, 0);
+      for (const z of [-0.45, 0.45]) {
+        mesh(sled, new THREE.BoxGeometry(2.6, 0.08, 0.1), mat(0xc62828, { metalness: 0.4 }), 0, 0.12, z);
+        for (const x of [-0.8, 0.8]) mesh(sled, new THREE.BoxGeometry(0.08, 0.45, 0.08), mat(0xc62828), x, 0.33, z);
+        const tip = mesh(sled, new THREE.TorusGeometry(0.25, 0.05, 6, 10, Math.PI), mat(0xc62828), 1.3, 0.36, z);
+        tip.rotation.z = -Math.PI / 2;
+      }
+      mesh(sled, new THREE.BoxGeometry(0.9, 0.6, 0.9), mat(0x2e7d32), -0.4, 0.95, 0); // 一份禮物
+      mesh(sled, new THREE.BoxGeometry(0.95, 0.12, 0.2), mat(0xffd54f), -0.4, 1.0, 0);
+      return (dt, h, t) => {
+        sled.rotation.y = h.dir > 0 ? 0 : Math.PI;
+        sled.position.y = Math.abs(Math.sin(t * 9)) * 0.05;
+      };
+    },
+  },
+  iceWave: {
+    title: '🌊 A frost wave froze your feet!', hx: 0.7, hz: 1.6,
+    build(g) {
+      const grp = new THREE.Group();
+      g.add(grp);
+      const m = mat(0xb3e5fc, { emissive: 0x4fc3f7, emissiveIntensity: 0.6, transparent: true, opacity: 0.85, flatShading: true });
+      for (let i = 0; i < 5; i++) {
+        const c = mesh(grp, new THREE.ConeGeometry(0.35 + (i % 2) * 0.12, 1.4 + (i % 3) * 0.4, 5), m, 0, 0.7, -1.2 + i * 0.6);
+        c.rotation.z = 0.25;
+      }
+      return (dt, h, t) => {
+        grp.rotation.y = h.dir > 0 ? 0 : Math.PI;
+        grp.scale.y = 0.85 + Math.sin(t * 6) * 0.15;
+      };
+    },
+  },
   fallingStar: {
     title: '🌠 A falling star crashed on you!', hx: 0.9, hz: 0.9, still: true,
     build(g) {
@@ -426,12 +530,22 @@ const BIOME_KINDS = [
   ['icicle', 'snowball', 'spikes', 'blizzard'], // ❄️ Biome 8
   ['holyBeam', 'haloWheel', 'runeTrap'], // ⚔️ Biome 9 Godfall（Issue #38）
   ['fallingStar', 'comet', 'crystalSpikes'], // 🌠 Biome 10 Starfall（Issue #38）
+  ['windupCar', 'toyDrum'], // 🪖 Biome 11 Clockwork Toyworks（Issue #41）
+  ['gumball', 'candyWheel'], // 🍭 Biome 12 Gumdrop Grove
+  ['sledRun', 'snowball'], // 🏡 Biome 13 Hearthglow Hamlet
+  ['iceWave', 'icicle', 'spikes'], // 🏰 Biome 14 Frostspire Citadel
 ];
 
 // 每個障礙物點樣郁：axis 'x'（打橫來回）或者 'z'（打直）；oneWay = 去到尾就由頭再嚟（滾石碌落山）
 function placement(biome, i, count, rect) {
   const limit = biome === 7 ? 44 : biome >= 8 ? 48 : (rect.maxX - rect.minX) / 2 - 1.5; // ❄️ 雪原：兩邊有雪坡，障礙物喺中間
   const cx = (rect.minX + rect.maxX) / 2; // ⚔️🌠 Godfall／Starfall 唔喺 x = 0
+  if (isXmasMap(biome)) { // 🐉 Issue #41：閘口後面 14 米、Boss／龍戰場前面留位；一行行打橫來回（中間 76 米）
+    const zn = zoneOfMap(biome);
+    const d0 = 14;
+    const d1 = biome === FROSTSPIRE ? 86 : BOSS_DEPTH - 22;
+    return { axis: 'x', fixed: zoneZ(zn, d0 + ((d1 - d0) * (i + 0.5)) / count), min: zn.gate.x - 38, max: zn.gate.x + 38 };
+  }
   if (biome >= 8) { // ⚔️🌠 閘口後面留 12 米、Boss 前面留 20 米
     const span = rect.maxZ - rect.minZ - 34;
     const z = biome === 8 ? rect.maxZ - 12 - (span * (i + 0.5)) / count : rect.minZ + 12 + (span * (i + 0.5)) / count;
@@ -532,4 +646,24 @@ export function hazardHit(hazards, px, pz, feetY = 0, playerRadius = 0.4) {
     const hz = sideways ? h.kind.hx : h.kind.hz;
     return dx < hx + playerRadius && dz < hz + playerRadius && feetY - h.group.position.y < HAZARD_JUMP_CLEAR && feetY - h.group.position.y > -1.0;
   }) || null;
+}
+
+// 🍭 Issue #41：棒棒糖螺旋紋（candyWheel 用）
+let swirlTex = null;
+function swirlTexture() {
+  if (swirlTex) return swirlTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const cols = ['#ff4081', '#ffffff', '#40c4ff', '#ffffff', '#ffeb3b', '#ffffff'];
+  for (let i = 0; i < 48; i++) {
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath();
+    g.moveTo(64, 64);
+    g.arc(64, 64, 64, (i / 48) * Math.PI * 2 + i * 0.05, ((i + 1) / 48) * Math.PI * 2 + (i + 1) * 0.05);
+    g.fill();
+  }
+  swirlTex = new THREE.CanvasTexture(c);
+  swirlTex.colorSpace = THREE.SRGBColorSpace;
+  return swirlTex;
 }

@@ -22,7 +22,9 @@ import { buildMeteorDecor } from './meteorDecor.js'; // ☄️ Issue #10：Hub �
 import { makeSign, dynamicSign, makeLabel, THEMES } from './signs.js';
 import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
 import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, GODFALL_GATE, STARFALL_GATE, CROSSROADS_NAME, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
-import { buildCelestial } from './celestialWorld.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
+import { buildCelestial } from './celestialWorld.js';
+import { isXmasMap, zoneOfMap, XMAS_ZONES, FROSTWAY, FROSTWAY_NAME, GATE_BEAM_Y, inXmasWorld, xmasZoneAt } from './data/xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區（好遠嘅東北面）
+import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, HUB_WALL_H, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
@@ -72,6 +74,21 @@ const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ -
 export const inTundra = (x, z) => (x > TUNDRA_RECT.minX - 6 && x < TUNDRA_RECT.maxX + 6 && z > TUNDRA_RECT.minZ - 6 && z <= TUNDRA_RECT.maxZ) || inR(TUNDRA_TUNNEL, x, z) || inR(TUNDRA_CHAMBER, x, z);
 // ⚔️🌠 Issue #38：Godfall + Starfall（Hub 西閘出去）；open = 解鎖咗（state.newBiomesOpen，main.js 每格設定）
 export const celestial = { open: false };
+// 🐉 Issue #41：聖誕生態區（❄️ Frostway Portal 傳送去）；open = 開咗（state.xmasBiomesClosed 控制面板可以閂）
+export const xmasWorld = { open: true };
+export const xmasRoot = new THREE.Group(); // 成個聖誕世界（閂咗就收埋）
+// 行得嘅範圍：大道 + 4 個生態區 + 4 道閘口（生態區同大道中間有條 2 米嘅縫，淨係閘口過得）
+function xmasWalkable(x, z, radius) {
+  const r = radius + WALL_THICKNESS / 2;
+  const inRect = (q) => x >= q.minX + r && x <= q.maxX - r && z >= q.minZ + r && z <= q.maxZ - r;
+  if (inRect(FROSTWAY)) return true;
+  for (const zn of XMAS_ZONES) {
+    if (inRect(zn.rect)) return true;
+    const g = zn.gate;
+    if (x >= g.x - g.halfW + r && x <= g.x + g.halfW - r && z > g.z - 4 && z < g.z + 4) return true;
+  }
+  return false;
+}
 const GOD_DOOR = { minX: GODFALL_GATE.x - GODFALL_GATE.halfW, maxX: GODFALL_GATE.x + GODFALL_GATE.halfW, minZ: GODFALL_GATE.z - 4, maxZ: GODFALL_GATE.z + 4 };
 const STAR_DOOR = { minX: STARFALL_GATE.x - STARFALL_GATE.halfW, maxX: STARFALL_GATE.x + STARFALL_GATE.halfW, minZ: STARFALL_GATE.z - 4, maxZ: STARFALL_GATE.z + 4 };
 const KINGDOM_DOOR = { minX: -3.4, maxX: 3.4, minZ: -6 * BIOME_LENGTH - 4, maxZ: -6 * BIOME_LENGTH + 3 }; // 閘門個窿（接住條橋同入面嘅樓梯）
@@ -87,6 +104,7 @@ export function biomeRect(i) {
   if (i === TUNDRA) return TUNDRA_RECT; // ❄️ Biome 8 雪原：好遠嘅北邊另一塊
   if (i === GODFALL) return GODFALL_RECT; // ⚔️ Issue #38：Hub 西北
   if (i === STARFALL) return STARFALL_RECT; // 🌠 Issue #38：Hub 西南
+  if (isXmasMap(i)) return zoneOfMap(i).rect; // 🐉 Issue #41：聖誕生態區（好遠嘅東北面）
   const maxZ = STEM.maxZ - i * BIOME_LENGTH;
   return { minX: STEM.minX, maxX: STEM.maxX, minZ: maxZ - BIOME_LENGTH, maxZ };
 }
@@ -99,6 +117,10 @@ export function whereIs(x, z) {
   if (inMiniMap(x, z)) return MINI_FIELD_NAME; // 🎮 Issue #33
   if (inForgeHall(x, z)) return FORGE_HALL_NAME; // 🔮 Issue #38
   if (inAaLab(x, z)) return AA_LAB_NAME; // 🧪 12-13 Admin Abuse
+  if (inXmasWorld(x, z)) { // 🐉 Issue #41
+    const zn = xmasZoneAt(x, z);
+    return zn ? BIOMES[zn.map].name : FROSTWAY_NAME;
+  }
   if (inGodfall(x, z)) return BIOMES[GODFALL].name; // ⚔️ Issue #38
   if (inStarfall(x, z)) return BIOMES[STARFALL].name; // 🌠 Issue #38
   if (inCrossroads(x, z) && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return CROSSROADS_NAME; // 🌗 兩個生態區中間條大道
@@ -195,6 +217,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (inMiniMap(x, z)) return Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) <= MINI_FIELD.r - 0.9 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🎮 小遊戲場
   if (inForgeHall(x, z)) return forgeHallWalkable(x, z, radius) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🔮 Ice Forge 入面
   if (inAaLab(x, z)) return aaLabWalkable(x, z, radius); // 🧪 12-13 Admin Abuse：爛咗嘅實驗室
+  if (inXmasWorld(x, z)) return xmasWorld.open && xmasWalkable(x, z, radius) && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🐉 Issue #41：夜晚都開
   if (gate.locked && z < 0.8 && !(x < CROSSROADS.maxX && z > GODFALL_RECT.minZ - 2)) return false; // 閘口落咗，入唔到通道（⚔️ Godfall 喺 Hub 西面，唔關）
   if (platformWall(x, z, radius, feetY)) return false;
   const r = radius + WALL_THICKNESS / 2; // 牆有一半厚度企喺地圖入面
@@ -236,6 +259,15 @@ export function buildWorld(scene) {
       host.rotation.y = i === GODFALL ? 0 : Math.PI; // 牌面向大道
       celestialRoot.add(host);
       addBossSign(host, i, 0, { scale: 1.45, beamY: 10.6 });
+      return;
+    }
+    if (isXmasMap(i)) { // 🐉 Issue #41：閘門、地板、裝飾喺 xmasWorldArt.js；Boss 牌掛喺閘門橫樑上面，面向大道
+      const zn = zoneOfMap(i);
+      const host = new THREE.Group();
+      host.position.set(zn.gate.x, 0, zn.gate.z);
+      host.rotation.y = zn.north ? 0 : Math.PI;
+      xmasRoot.add(host);
+      addBossSign(host, i, 0, { scale: 1.3, beamY: GATE_BEAM_Y });
       return;
     }
     // Biome 7：成個王國喺 KINGDOM_Y 高；地板由 enchanted.js 起
@@ -313,6 +345,12 @@ export function buildWorld(scene) {
   bakeStatic(staticRoot, scene);
   scene.add(westGateFill); // ⚔️🌠 西閘未開時嘅普通圍牆（celestialWorld.js 控制 visible）
   animators.push(buildCelestial(scene, celestialRoot)); // ⚔️🌠 Issue #38：自己分區焊（離遠就成區唔畫）
+  scene.add(xmasRoot); // 🐉 Issue #41：聖誕世界（xmasWorldArt.js；閂咗成組收埋）
+  const xmasArt = buildXmasWorldArt(xmasRoot);
+  animators.push((dt, t) => {
+    xmasRoot.visible = xmasWorld.open;
+    if (xmasRoot.visible) xmasArt?.(dt, t, xmasCam);
+  });
   addSky(scene);
   addGate(scene);
 
@@ -425,8 +463,9 @@ function addWall(scene, x1, z1, x2, z2, material, extra = WALL_THICKNESS) {
 
 // ⚔️🌠 Issue #38：Hub 西閘位嘅普通圍牆（未開 Godfall/Starfall 時見到；celestialWorld.js 開閘就收埋）
 export const westGateFill = new THREE.Group();
-export const BIOME_THEMES = [THEMES.green, THEMES.blue, THEMES.orange, THEMES.ice, THEMES.purple, THEMES.wood, THEMES.purple, THEMES.ice, { top: '#ffd54f', bottom: '#f9a825', border: '#8d6e00', text: '#ffffff' }, { top: '#5c6bc0', bottom: '#1a237e', border: '#0d1240', text: '#ffffff' }]; // ⚔️🌠 Issue #38：金、星空藍
-const PILLAR_COLORS = [0x6d4c41, 0x546e7a, 0x8d6e63, 0xb3e5fc, 0x4a3b52, 0x5d5d5d, 0xffd54f, 0x90caf9, 0xfff3d6, 0x283593];
+export const xmasCam = new THREE.Vector3(); // 🐉 Issue #41：main.js 每格抄鏡頭位置（落雪跟住你）
+export const BIOME_THEMES = [THEMES.green, THEMES.blue, THEMES.orange, THEMES.ice, THEMES.purple, THEMES.wood, THEMES.purple, THEMES.ice, { top: '#ffd54f', bottom: '#f9a825', border: '#8d6e00', text: '#ffffff' }, { top: '#5c6bc0', bottom: '#1a237e', border: '#0d1240', text: '#ffffff' }, THEMES.orange, THEMES.purple, THEMES.wood, THEMES.ice]; // 🐉 Issue #41 聖誕 4 區 · ⚔️🌠 Issue #38：金、星空藍
+const PILLAR_COLORS = [0x6d4c41, 0x546e7a, 0x8d6e63, 0xb3e5fc, 0x4a3b52, 0x5d5d5d, 0xffd54f, 0x90caf9, 0xfff3d6, 0x283593, 0xc62828, 0xf06292, 0x8d6e63, 0x81d4fa];
 
 // 每個生態區入口：兩條方柱 + 橫樑 + 大牌（好似一道門）
 function addBanner(scene, text, z, i) {

@@ -10,10 +10,12 @@ import { state } from './state.js';
 import { setBossSkinAll } from './cowboyBossSkin.js';
 import { TUNDRA, GODFALL, STARFALL, GODFALL_GATE, STARFALL_GATE, CROSSROADS, inRectXZ, mapBiomeOf, petBiomeOf } from './data/biomeList.js';
 import { buildFallenArchonRig, buildMeteorColossusRig } from './celestialBosses.js'; // ⚔️🌠 Issue #38
+import { buildSpringjackRig, buildGumballGoliathRig, buildGrumblefrostRig, buildGlaciusRig } from './xmasBossModels.js'; // 🐉 Issue #41
+import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, DRAGON_ARENA, FROSTSPIRE, FROSTWAY, RETURN_PORTAL, SAFE_R } from './data/xmasBiomes.js';
 import { boost } from './events.js';
 import { buildGuardianRig } from './enchantedModels.js'; // 7：Enchanted Royal Guardian（方塊款）
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial } from './world.js';
+import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial, xmasWorld } from './world.js';
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
@@ -231,9 +233,9 @@ function smugglerKing() {
 // Biome 6：⛏️ Mega Digger（450M Speed）—— 2026-12-12 Issue #38 重做（方塊款巨型挖礦機械人：鑽頭、挖斗、履帶、排氣管、警告燈），模型喺 src/megaDiggerModel.js
 const megaDigger = buildMegaDiggerRig;
 
-const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, buildGuardianRig, buildIceMammothRig, buildFallenArchonRig, buildMeteorColossusRig]; // 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth、9：⚔️ Fallen Archon、10：🌠 Meteor Colossus
+const BUILDERS = [lumberjack, captainOil, hunter, oilDriller, smugglerKing, megaDigger, buildGuardianRig, buildIceMammothRig, buildFallenArchonRig, buildMeteorColossusRig, buildSpringjackRig, buildGumballGoliathRig, buildGrumblefrostRig, buildGlaciusRig]; // 11–14：🐉 Issue #41 聖誕 4 區 · 7：Enchanted Royal Guardian、8：❄️ Ice Mammoth、9：⚔️ Fallen Archon、10：🌠 Meteor Colossus
 // 每個 Boss 嘅主題色（光環同碎片）
-const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f, 0x4fc3f7, 0xffd166, 0x7fe9ff];
+const AURA_COLORS = [0xff7043, 0x7c4dff, 0xffab00, 0x00b0ff, 0xffd600, 0xff9100, 0xffd54f, 0x4fc3f7, 0xffd166, 0x7fe9ff, 0xff5252, 0xff80ab, 0xffb74d, 0x80d8ff];
 
 // 開場動畫用：攞一個 Boss 公仔
 export const buildBossRig = (i) => BUILDERS[i]();
@@ -326,11 +328,14 @@ export function createBosses(scene) {
       : biome === TUNDRA ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 18) // ❄️ 雪原：守喺最尾（同王國一樣高）
       : biome === GODFALL ? new THREE.Vector3(GODFALL_GATE.x, 0, rect.minZ + 22) // ⚔️ Issue #38：光之王座前面（閘喺南邊）
       : biome === STARFALL ? new THREE.Vector3(STARFALL_GATE.x, 0, rect.maxZ - 22) // 🌠 Issue #38：月牙石拱前面（閘喺北邊）
+      : isXmasMap(biome) ? (biome === FROSTSPIRE ? new THREE.Vector3(DRAGON_ARENA.x, 0, DRAGON_ARENA.z + 6) : new THREE.Vector3(zoneOfMap(biome).gate.x, 0, zoneZ(zoneOfMap(biome), BOSS_DEPTH))) // 🐉 Issue #41：最尾（🐉 冰龍：圓形戰場入面）
       : new THREE.Vector3(0, 0, biome === 5 ? rect.maxZ - 8 : rect.minZ + 4);
     group.position.copy(home);
     if (biome === 6) group.scale.setScalar(3); // 小朋友：最後個生態區嘅 Boss 要大隻啲（Enchanted Royal Guardian，大約 10 米高）
     if (biome === TUNDRA) group.scale.setScalar(2.4); // ❄️ Ice Mammoth／🦍 Yeti：大約 11–12 米高（rig 本身已經好大隻）
     if (biome === GODFALL || biome === STARFALL) group.scale.setScalar(2.6); // ⚔️🌠 好大隻（大約 12–13 米高）
+    if (isXmasMap(biome)) group.scale.setScalar(biome === FROSTSPIRE ? 2.6 : 2.4); // 🐉 Issue #41
+    if (isXmasMap(biome) && !zoneOfMap(biome).north) group.rotation.y = Math.PI; // 南面 3 區：面向大道（+z 係裏面）
     scene.add(group);
     const b = { biome, info, rect, group, rig, label, stars, home, aura, auraInner, auraMat, auraColor: new THREE.Color(color), shards, mode: 'guard', stun: 0, grace: 0, runPhase: 0, angry: 0 };
     queueRigMerge(b); // ⚡ lag v5（第一次見到先焊；皮膚之後先着都得）
@@ -381,7 +386,13 @@ export function updateBosses(bosses, dt, time, player) {
       b.group.visible = celestial.open; // 未解鎖：收埋（Hub 唔好望到佢個頭）
       if (!celestial.open) continue;
     }
-    const inBiome = celestialBoss ? inRectXZ(b.rect, player.x, player.z) : player.z <= b.rect.maxZ && player.z >= b.rect.minZ;
+    const xmasBoss = isXmasMap(b.biome); // 🐉 Issue #41：聖誕 4 區（好遠嘅東北面）
+    if (xmasBoss) {
+      b.group.visible = xmasWorld.open;
+      if (!xmasWorld.open) continue;
+      if (b.fight) continue; // 🐉 冰龍戰緊（xmasBiomes.js 自己郁）
+    }
+    const inBiome = celestialBoss || xmasBoss ? inRectXZ(b.rect, player.x, player.z) : player.z <= b.rect.maxZ && player.z >= b.rect.minZ;
     const dist = Math.hypot(player.x - pos.x, player.z - pos.z);
     b.grace = Math.max(0, b.grace - dt);
     // 光環同碎片動畫：追緊你就變紅、變大、轉快啲
@@ -445,6 +456,13 @@ export function updateBosses(bosses, dt, time, player) {
       // 留喺生態區通道入面：可以向 Hub 方向追出去，但唔可以入 Hub（Hub 係安全區）
       // Biome 7（天空王國）：王國入面可以行闊啲；追你嘅時候都會經閘門、條橋追出去（小朋友：佢唔好卡喺牆）
       // ❄️ 雪原 Boss：雪原 → 王國 → 閘門個窿 → 條橋 → 山 → 通道（同王國 Boss 一樣行法）
+      if (xmasBoss) { // 🐉 生態區 → 閘口 → ❄️ 大道（返 Hub 傳送門附近係安全區）
+        clampXmas(b, pos);
+        if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
+        animateRig(b, dt, time, moving);
+        if (b.mode === 'chase' && dist < CATCH_DISTANCE * b.group.scale.x && (player.feetY ?? 0) - b.group.position.y < 1.5 && !caught) caught = b;
+        continue;
+      }
       if (celestialBoss) { // ⚔️🌠 生態區 → 閘口 → 🌗 大道 → 追到 Hub 西閘為止（Hub 係安全區）
         clampCelestial(b, pos);
         if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
@@ -489,6 +507,25 @@ function clampCelestial(b, pos) {
     pos.x = THREE.MathUtils.clamp(pos.x, Q.minX + 3, Q.maxX - 2);
     pos.z = THREE.MathUtils.clamp(pos.z, Q.minZ - 2, Q.maxZ + 2);
     if (pos.z < Q.minZ + 1.5 || pos.z > Q.maxZ - 1.5) pos.x = THREE.MathUtils.clamp(pos.x, gate.x - (gate.halfW - 1.5), gate.x + (gate.halfW - 1.5));
+  }
+  pos.y = 0;
+}
+
+// 🐉 Issue #41：聖誕 4 區 Boss 可以行嘅範圍：自己個生態區、閘口、❄️ 大道（唔入返 Hub 傳送門嘅安全區）
+function clampXmas(b, pos) {
+  const zn = zoneOfMap(b.biome);
+  const R = zn.rect;
+  const g = zn.gate;
+  const inOwn = zn.north ? pos.z < R.maxZ - 1.5 : pos.z > R.minZ + 1.5;
+  if (inOwn) {
+    pos.x = THREE.MathUtils.clamp(pos.x, R.minX + 3, R.maxX - 3);
+    pos.z = THREE.MathUtils.clamp(pos.z, R.minZ + 3, R.maxZ - 3);
+    if (zn.north ? pos.z > R.maxZ - 8 : pos.z < R.minZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, g.x - (g.halfW - 1.5), g.x + (g.halfW - 1.5)); // 經閘口出去
+  } else {
+    const Q = FROSTWAY;
+    pos.x = THREE.MathUtils.clamp(pos.x, RETURN_PORTAL.x + SAFE_R, Q.maxX - 3);
+    pos.z = THREE.MathUtils.clamp(pos.z, Q.minZ - 2, Q.maxZ + 2);
+    if (pos.z < Q.minZ + 1.5 || pos.z > Q.maxZ - 1.5) pos.x = THREE.MathUtils.clamp(pos.x, g.x - (g.halfW - 1.5), g.x + (g.halfW - 1.5));
   }
   pos.y = 0;
 }
