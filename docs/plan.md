@@ -1282,3 +1282,23 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 控制面板 Q → 🎉 Events → 😈 Krampus' Dimension：🛒 Force the Village Trade open、📍 Go to the market、⚡💾🍭🔮🌿 Trade currencies、⏹️ Close it now。測試 `game.dim.trade.*`（見 `src/dimension/API.md`「Issue #41」）。
 - 相：`docs/pics/trade41-*.png`（closed、arrive、open、golems、wild、panel-golem／makewild／madewild／warden／pets／mystery、follow、detector、phone、phone-market、backpack）。
 - 冇試到：Bunker 入面用升級鏟打嘢嘅傷害（數字喺 code 度 × `shovelStats().damage`）；真實時鐘 :20 收檔嗰下（用 force／stop 試咗行出去動畫）。
+
+## Issue #41：🐉 Dragon update 第 2 部分（4 個聖誕生態區，原創）（2026-12-19）
+小朋友要 4 個聖誕生態區 + 冰龍 Boss 戰，貼咗另一隻商業遊戲嘅更新介紹 → **我哋唔抄**：名、寵物、NPC、變異、Boss 全部自己諗（禁用名單見 Issue #41 嘅對話；冇胡桃夾子、冇薑餅人）。中途小朋友話「i dont want cute」→ 全部寵物 + Boss 改做型格／霸氣款（窄眼發光、盔甲／水晶／黃銅細節），唔再係大眼公仔款。
+- **位置**：好遠嘅東北面（x ≈ 1200, z ≈ -1200）。入口 = ❄️ **Frostway Portal**：12 月喺 🎄 Christmas Hall 北牆（壁爐東面 (90, 6.4)），其他月份喺 Hub 中間大路東邊草地 (10, 35.5)（`HUB_FROST_PORTAL` 喺 `src/xmasBiomes.js`）。行入漩渦或者撳 E。
+- **❄️ Frostway Crossing**（東西大道，中間一個大雪球，西頭 🏡 返 Hub 傳送門）→ 4 道閘：北邊 🪖 **Biome 11 Clockwork Toyworks**、🍭 **Biome 12 Gumdrop Grove**；南邊 🏡 **Biome 13 Hearthglow Hamlet**、🏰 **Biome 14 Frostspire Citadel**。每區 110 × 150 米，中間留空（動物、障礙物、Boss），兩邊 10 米係裝飾。抱住動物行入返 Hub 傳送門 = 送返 Hub = 救援成功。夜晚都開（唔會俾護林員帶走）。
+- **號碼**：地圖 10–13（`BIOMES`、`BOSSES`、障礙物）↔ 寵物 13–16（`animal.biome`、錢、繁殖時間）；資料全部喺 `src/data/xmasBiomes.js`（佈局、24 隻寵物、Boss 簡介、故事）。地圖：`src/xmasWorldArt.js`；寵物樣：`src/xmasPetsToy.js`／`xmasPetsCandy.js`／`xmasPetsHamlet.js`／`xmasPetsCitadel.js`；Boss 樣：`src/xmasBossModels.js`；玩法：`src/xmasBiomes.js`。
+- **24 隻寵物**（每區 Common → Eternal，各有自己嘅簽名動作）：
+  - 🪖 Tin Beetle、Marching Penguin、Gearback Tortoise、Music Box Swan、Rocking Stallion、**Gearmane Lion**（Eternal）
+  - 🍭 Gummy Cub、Marshmallow Lamb、Lollipop Peacock、Cocoa Otter、Rock Candy Stag、**Toffee Phoenix**（Eternal）
+  - 🏡 Mitten Kitten、Scarf Hedgehog、Snowshoe Lynx、Quilted Moose、Fireside Fox、**Hearthfire Griffin**（Eternal）
+  - 🏰 Frost Ferret、Crystal Bat、Frostbloom Seahorse、Glacial Unicorn、Aurora Sabertooth、**Rimecrown Drake**（Eternal）
+- **錢**（我哋揀，小朋友可以改 `XMAS_BIOME_BASE_MONEY`）：底價 $1.6M／$2.0M／$2.6M／$3.4M（雪原 $1.2M）。例：Common $1.8M–$3.8M/秒，Eternal $1.2B–$6B/秒（Rimecrown Drake $4.4B–$5.95B，細過 Mountain Titan）。每區同時 3 隻野生（`XMAS_WILD_COUNT`）。
+- **Boss**（Speed／IQ 喺 `balance.js BOSSES`，我哋揀）：🎁 Springjack 1.3B／1.7B、🍬 Gumball Goliath 1.8B／2.2B、🧌 Grumblefrost Troll 2.4B／2.8B、🐉 **Glacius the Frost Dragon** 3.2B／3.8B。追你經閘口出大道，但唔入返 Hub 傳送門附近（安全區）；俾佢哋捉到 = 彈返 Frostway 入口（唔係飛返 Hub）。建議 Speed／IQ 牌掛喺閘門橫樑上面。
+- **🐉 冰龍戰**（故事：Krampus 用冰咒困住咗 Santa 嘅老朋友 Glacius）：Citadel 盡頭 😈 Krampus 冰咒水晶柱撳 E 開戰 → ❤️ 5 下命；龍輪住出 ❄️ 冰息（紅色扇形）、🧊 冰柱雨（紅圈）、💥 尾巴震波圈（要跳過）；出完 3 招就攰 7 秒 → 行埋去撳 E／click 打碎一粒咒水晶（3 粒）。贏：$2B + 🌨️ 1 粒 Snowglobe Shard，之後 5 分鐘先再中咒（數值 `DRAGON_*` 喺 balance.js）。輸／行出戰場 = 重嚟。平時做 Biome 14 Boss 追你時間中噴冰息（中咗慢 2.5 秒）。
+- **🌨️ SNOWGLOBE 變異 ×9**（原創）：寵物入咗一個玻璃雪球（木底座、金邊、紅絲帶、入面落雪，每 7 秒搖一搖）。攞法：贏冰龍戰（Snowglobe Shard），或者 4 區野生動物 6% 機會（`SNOWGLOBE_WILD_CHANCE`）。
+- **障礙物**：發條玩具車、玩具鼓、大波子糖、棒棒糖輪、失控雪橇、冰浪（+ 舊嘅冰柱、冰刺、雪球）。
+- **開關**：而家開（Dragon update）；控制面板 Unlocks「🐉 Christmas biomes (Frostway)」可以閂（`state.xmasBiomesClosed`）。Teleport 分頁有 Frostway、Portal、冰龍戰場、4 區。
+- **測試**：`game.xmasBiomes.go('toy'|'candy'|'hamlet'|'citadel'|'way'|'portal'|'arena')`、`.open(false)`、`.spawn('Rimecrown Drake', 'citadel')`、`.fight()`、`.tired()`、`.smash()`、`.win()`、`.lose()`、`.resetCurse()`、`.status()`。
+- **相**：`docs/pics/dragon41-pets.png`（24 隻 + 4 個 Boss）、`dragon41-zones.jpg`、`dragon41-top.jpg`、`dragon41-frostway.jpg`、`dragon41-hall-portal.jpg`、`dragon41-fight.jpg`、`dragon41-glacius-states.png`、`dragon41-snowglobe.png`、`dragon41-index.jpg`、`dragon41-phone.jpg`。
+- **要問小朋友**：寵物／Boss 個樣、名、錢、Boss Speed／IQ 啱唔啱；SNOWGLOBE 攞法夠唔夠好玩；1 月 Christmas Hall 收埋之後個傳送門擺邊。
