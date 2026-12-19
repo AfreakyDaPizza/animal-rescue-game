@@ -12,9 +12,12 @@ import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世�
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
 import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
-import { TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { mapBiomeOf, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
 import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
+import { createXmasBiomes } from './xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區（❄️ Frostway Portal、冰龍戰）
+import { XMAS_MAP, isXmasMap, inXmasWorld, XMAS_ARRIVE } from './data/xmasBiomes.js';
+import { xmasWorld, xmasCam } from './world.js';
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
 import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道 → 🧬 Fusion 大洞
@@ -694,14 +697,14 @@ function spawnAll() {
   // Biome 7：同時有 KINGDOM_WILD_COUNT 隻（Issue #23：5 隻）
   for (const seed of kingdomExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, 6, null, null, null, { seed }));
   for (const seed of tundraExtraSeeds(`day${cycle}`)) specials.push(spawnAnimal(rescue, TUNDRA, null, null, null, { seed })); // ❄️ 雪原同時 3 隻
-  for (const b of [GODFALL, STARFALL]) specials.push(spawnAnimal(rescue, b, null, null, null, { seed: `day${cycle}-b${b}-3` })); // ⚔️🌠 Issue #38：同時 3 隻
+  for (const b of [GODFALL, STARFALL, ...XMAS_MAP]) specials.push(spawnAnimal(rescue, b, null, null, null, { seed: `day${cycle}-b${b}-3` })); // ⚔️🌠 Issue #38：同時 3 隻；🐉 Issue #41 聖誕 4 區都係
   refillCrazy(crazy, rescue); // 🤪 瘋狂寵物活動緊：入夜都唔會冇咗
   announceSpecials(specials.filter((e) => e?.special && wildOpen(e.biome)));
 }
 // 小朋友 2026-11-03：Legendary+ 出現淨係講一次（同一隻唔好 reload／換日又再講），亦唔再有箭咀
 // 有 seed 嘅記喺 localStorage（最多 60 個）；控制台 spawn 冇 seed，用 group 認
 // 王國／❄️ 雪原未開：嗰度嘅稀有動物唔好公告（去唔到）
-const wildOpen = (b) => (b !== 6 || kingdom.open) && (b !== TUNDRA || tundra.open) && ((b !== GODFALL && b !== STARFALL) || celestial.open);
+const wildOpen = (b) => (b !== 6 || kingdom.open) && (b !== TUNDRA || tundra.open) && ((b !== GODFALL && b !== STARFALL) || celestial.open) && (!isXmasMap(b) || xmasWorld.open);
 const ANNOUNCED_KEY = 'animal-rescue-announced-specials';
 let announcedSeeds = [];
 try { announcedSeeds = JSON.parse(localStorage.getItem(ANNOUNCED_KEY) || '[]'); } catch { announcedSeeds = []; }
@@ -740,7 +743,7 @@ function announceSpecials(specials) {
 const dayNight = createDayNight({ scene, hemi, sun, sky }, () => {
   // 入夜：鎖住生態區，喺入面嘅人由護林員帶返 Hub
   gate.locked = true;
-  const sentHome = camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !hubElsewhere() && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name; // 🔇 Issue #39：玩緊小遊戲唔帶走
+  const sentHome = camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !hubElsewhere() && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name && !inXmasWorld(camera.position.x, camera.position.z); // 🐉 Issue #41：聖誕世界夜晚都開 // 🔇 Issue #39：玩緊小遊戲唔帶走
   if (sentHome) { // ⚔️ Godfall 夜晚都開（Issue #38） // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
     if (rescue.carrying) {
       loseAnimal(rescue);
@@ -1301,6 +1304,8 @@ function currentInteraction() {
   if (snowHit) return { prompt: snowHit === 'hand' ? '<kbd>E</kbd> / Click: SMACK his hand! 🏏' : '<kbd>E</kbd> / Click: BONK his head! 🏏', action: swingSnowBat };
   const titanAct = titan.interaction(pos); // 🏔️ Issue #38：打石
   if (titanAct) return titanAct;
+  const xmasAct = xmasBio.interaction(pos); // 🐉 Issue #41：❄️ Frostway Portal、冰龍戰
+  if (xmasAct) return xmasAct;
   const jollyAct = WINTER_EVENT_ON ? jolly.interaction(pos) : null; // 🚂 Jolly Train → ❄️ Snowy Bunker
   if (jollyAct) return jollyAct;
   const yetiAct = yetiQuest.interaction(pos); // 🦍 Yeti 冰洞／🧊 Icrohe
@@ -1679,7 +1684,10 @@ setAdminActions({
   places: () => [
     { id: 'hub', group: 'normal', emoji: '🏡', name: 'Hub' },
     { id: 'tame', group: 'normal', emoji: '🤠', name: 'Catch & Tame' },
-    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: (i === GODFALL || i === STARFALL) && !celestial.open ? 'Unlock Godfall + Starfall first (Unlocks tab)' : (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
+    ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠', '🪖', '🍭', '🏡', '🏰'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: isXmasMap(i) && !xmasWorld.open ? 'The Frostway is closed (Unlocks tab)' : (i === GODFALL || i === STARFALL) && !celestial.open ? 'Unlock Godfall + Starfall first (Unlocks tab)' : (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
+    { id: 'xmasWay', group: 'winter', emoji: '❄️', name: 'Frostway Crossing (4 Christmas biomes)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' }, // 🐉 Issue #41
+    { id: 'xmasPortal', group: 'winter', emoji: '🌀', name: 'Frostway Portal (in the Hub)' },
+    { id: 'xmasArena', group: 'winter', emoji: '🐉', name: 'Frost Dragon fight (Frostspire Citadel)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' },
     { id: 'between', group: 'normal', emoji: '🌗', name: 'Celestial Crossroads (between Godfall + Starfall)', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' }, // ⚔️🌠 Issue #38
     { id: 'godBoss', group: 'normal', emoji: '👑', name: 'Godfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
     { id: 'starBoss', group: 'normal', emoji: '☄️', name: 'Starfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
@@ -1742,7 +1750,11 @@ setAdminActions({
       const back = id === 'godBoss' ? 1 : -1; // Boss 前面（向閘門嗰邊）
       return travel(b.home.x, b.home.z + back * 16, id === 'godBoss' ? 0 : Math.PI, `${place.emoji} ${b.info.name}!`);
     }
+    if (id === 'xmasWay') return xmasBio.go('way'); // 🐉 Issue #41
+    if (id === 'xmasPortal') return xmasBio.go('portal');
+    if (id === 'xmasArena') return xmasBio.go('arena');
     const i = Number(id.slice(5));
+    if (isXmasMap(i)) return xmasBio.go(['toy', 'candy', 'hamlet', 'citadel'][i - XMAS_MAP[0]]);
     if (i === GODFALL || i === STARFALL) return goToCelestial(i === GODFALL ? 'godfall' : 'starfall'); // ⚔️🌠 Issue #38
     if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50; // 夜晚生態區落閘：直接跳去白天
     if (i === TUNDRA) return goToTundra(); // ❄️ Issue #25
@@ -1754,6 +1766,9 @@ setAdminActions({
     travel(0, -i * BIOME_LENGTH - 6, 0, `${place.emoji} ${BIOMES[i].name}`);
   },
   // ❄️ Issue #25：秘密冰隧道開／閂、喺雪原出指定寵物（sizeMul = 大幾多倍）
+  xmasBiomes(open) { // 🐉 Issue #41：開／閂 4 個聖誕生態區
+    xmasBio.setOpen(open);
+  },
   celestial(open) { // ⚔️🌠 Issue #38：開／關 Hub 西閘（Godfall + Starfall）
     openCelestial(open);
   },
@@ -1835,6 +1850,7 @@ window.addEventListener('mousedown', (e) => {
   if (xmasGames.active) return xmasGames.click(); // 🎮 小遊戲：click = 擲雪球
   if (inSnowFight()) return swingSnowBat(); // ☃️ 雪人場地：click = 揮棒
   if (titan.click(camera.position)) return; // 🏔️ Issue #38：Titan Peaks 石陣隔籬 click = 打石
+  if (xmasBio.click(camera.position)) return; // 🐉 Issue #41：冰龍攰咗 click = 打碎咒水晶
   if (aaStory.batOut && aaStory.click()) return; // 📖 Issue #38：實驗室任務 click = 揮棒（打牆、冰、Krampus）
   if (selectedHotbarItem()?.item.weapon) return; // 🔫 射嘢：weapons.js 自己聽滑鼠
   if (halloween.inside && hwWorld && fishingPress(fishing, camera.position, fishUI)) return; // 🎣 click = 拋竿／上鈎／收線
@@ -2168,7 +2184,7 @@ let safeTime = 0; // 答完問題之後幾秒唔會再撞
 async function onHazardHit(h) {
   play('hit');
   riding.knockOff(); // 🐎 撞到障礙物：跌落坐騎
-  const right = await quiz({ title: h.kind.title, biome: h.biome });
+  const right = await quiz({ title: h.kind.title, biome: petBiomeOf(h.biome) }); // 🐉 Issue #41：用寵物號碼（地圖 10–12 同寵物 10–12 撞號）
   safeTime = 2.5;
   if (right) quest('right');
   if (right) popup('✅ Correct! Keep going!');
@@ -2264,7 +2280,8 @@ function onBossCatch(boss) {
     announce(`💥 ${boss.info.name} sent you flying! The ${animal.name} ran back to its biome.`);
   } else announce(`💥 ${boss.info.name} sent you flying back to the Hub!`);
   const from = camera.position.clone();
-  fling = { from, to: new THREE.Vector3(HUB_SPAWN.x, from.y, HUB_SPAWN.z), t: 0, dur: 1.8 };
+  const home = isXmasMap(boss.biome) ? XMAS_ARRIVE : HUB_SPAWN; // 🐉 Issue #41：聖誕 4 區嘅 Boss：彈返 ❄️ Frostway 傳送門前面（唔係飛 1.7 公里返 Hub）
+  fling = { from, to: new THREE.Vector3(home.x, from.y, home.z), t: 0, dur: 1.8 };
   safeTime = 99; // 飛緊唔會再撞
 }
 let fling = null; // 彈飛緊：{ from, to, t, dur }
@@ -2303,7 +2320,7 @@ function respawnWild(rare = false, tag = null) {
   if (!tag) return spawnAll(); // 活動完咗：返返呢段白天嘅動物
   BIOMES.forEach((_, b) => {
     // Issue #17：每區 2 隻
-    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`, ...(b === TUNDRA ? tundraExtraSeeds(tag) : []), ...(b === GODFALL || b === STARFALL ? [`${tag}-b${b}-3`] : [])]) { // Issue #23：王國 5 隻；❄️ 雪原 3 隻
+    for (const seed of b === 6 ? [`${tag}-b${b}`, ...kingdomExtraSeeds(tag)] : [`${tag}-b${b}`, `${tag}-b${b}-2`, ...(b === TUNDRA ? tundraExtraSeeds(tag) : []), ...(b === GODFALL || b === STARFALL || isXmasMap(b) ? [`${tag}-b${b}-3`] : [])]) { // Issue #23：王國 5 隻；❄️ 雪原 3 隻
       const r = seededPick(seed) < 0.3 ? 'Mythic' : 'Legendary';
       spawnAnimal(rescue, b, null, null, rare ? r : null, { seed });
     }
@@ -2581,6 +2598,7 @@ function swingSnowBat() {
 }
 const inSnowFight = () => snowBoss.active && whereIs(camera.position.x, camera.position.z) === SNOW_ARENA_NAME;
 // 🏔️ Issue #38：Titan Peaks 活動（Admin Abuse act 'titanPeaks'、隨機活動 'titan'、控制面板）
+const xmasBio = createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel: (x, z, r, t) => travel(x, z, r, t), flash: () => flashScreen(), getCarrying: () => rescue.carrying }); // 🐉 Issue #41
 const titan = createTitanEvent({ scene, camera, play, popup, announce, colliders, renderHotbar, say: (t, d) => aa.say(t, d), flash: () => flashScreen() });
 const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
 const aa = createAdminAbuse({
@@ -2850,6 +2868,8 @@ renderer.setAnimationLoop((timestamp) => {
     for (const h of hazards) if (h.biome === GODFALL || h.biome === STARFALL) h.group.visible = celestial.open;
   }
   for (const w of rescue.wild) if ((w.biome === GODFALL || w.biome === STARFALL) && w.group.visible !== celestial.open) w.group.visible = celestial.open;
+  for (const w of rescue.wild) if (isXmasMap(w.biome) && w.group.visible !== xmasWorld.open) w.group.visible = xmasWorld.open; // 🐉 Issue #41
+  for (const h of hazards) if (isXmasMap(h.biome) && h.group.visible !== xmasWorld.open) h.group.visible = xmasWorld.open;
   cutscenes.update(dt, { kingdomReady });
   // 🔇 Issue #39：喺其他地方嗰陣留低咗嘅嘢，返到 Hub 1.5 秒之後先播（Legendary+ 公告、🌑 Eclipse 開場片）
   if (hubBackT > 1.5 && !intro.active && !movie.active && !isPaused() && !loading.active && !endingRunning && !cutscenes.running) {
@@ -2998,13 +3018,16 @@ renderer.setAnimationLoop((timestamp) => {
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
     titan.update(frozen ? 0 : dt, camera.position); // 🏔️ Issue #38 Titan Peaks
+    xmasCam.copy(camera.position); // 🐉 Issue #41：落雪跟住你
+    xmasBio.update(frozen ? 0 : dt, time, camera.position); // 🐉 Issue #41：傳送門、冰龍戰
     handleEvents(); // 要喺 updateDayNight 之後：活動同入夜同一刻開始（整點／半點），活動嘅動物先唔會俾入夜 spawnAll 蓋咗
     applyBeachSky(scene, sky.uniforms, hemi, sun); // 秘密沙灘：星空
     applyEclipseSky(eclipse, scene, sky.uniforms, hemi, sun); // Eclipse：成個地圖變日蝕色
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
     aaWorld.applySky(sky.uniforms, hemi, sun); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom／⭐ Starfall 天氣
     runeForge.applySky(sky.uniforms); // 🌌 Rune Sky（Issue #38）
-    tundraLight += ((location === BIOMES[TUNDRA].name ? 1 : 0) - tundraLight) * Math.min(1, dt * 1.5);
+    tundraLight += ((location === BIOMES[TUNDRA].name || inXmasWorld(pos.x, pos.z) ? 1 : 0) - tundraLight) // 🐉 Issue #41：聖誕世界都係冷冷嘅雪光
+       * Math.min(1, dt * 1.5);
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
     tundraSecretSpot.update(dt, time, pos, player.feetY); // 🧊 推冰磚
     applyTundraLight(tundraLight, scene, sky.uniforms, hemi, sun); // ❄️ 雪原：冷冷嘅藍光
@@ -3447,3 +3470,19 @@ if (import.meta.env.DEV) window.game.tundra = {
   get secret() { return tundraSecretSpot; },
 };
 if (import.meta.env.DEV) window.game.gallery = gallery; // 🎬 Issue #39 測試：game.gallery.play('eclipse')
+
+// 🐉 Issue #41 測試：game.xmasBiomes.go('toy'|'candy'|'hamlet'|'citadel'|'way'|'portal'|'arena')、.open(true/false)、
+//   .spawn('Rimecrown Drake', 'citadel', sizeMul)、.fight()、.tired()、.smash()、.win()、.lose()、.resetCurse()、.status()
+if (import.meta.env.DEV) window.game.xmasBiomes = {
+  go: (where) => xmasBio.go(where),
+  open: (v = true) => xmasBio.setOpen(v),
+  spawn(name, where = null, sizeMul = null) {
+    const a = findAnimal(name);
+    if (!a) return 'no such pet';
+    const b = where ? XMAS_MAP[['toy', 'candy', 'hamlet', 'citadel'].indexOf(where)] : mapBiomeOf(a.biome);
+    return spawnAnimal(rescue, b, a, null, null, sizeMul ? { sizeMul } : {});
+  },
+  get state() { return xmasBio.debug.status(); },
+  ...xmasBio.debug,
+  bio: xmasBio,
+};
