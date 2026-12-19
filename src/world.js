@@ -23,7 +23,7 @@ import { makeSign, dynamicSign, makeLabel, THEMES } from './signs.js';
 import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
 import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, GODFALL_GATE, STARFALL_GATE, CROSSROADS_NAME, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
 import { buildCelestial } from './celestialWorld.js';
-import { isXmasMap, zoneOfMap, XMAS_ZONES, FROSTWAY, FROSTWAY_NAME, GATE_BEAM_Y, inXmasWorld, xmasZoneAt } from './data/xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區（好遠嘅東北面）
+import { isXmasMap, zoneOfMap, XMAS_ZONES, FROSTWAY, FROSTWAY_NAME, GATE_BEAM_Y, inXmasWorld, xmasZoneAt, MINE_ROOMS, MINE_NAME, inXmasMine, mineFloorAt } from './data/xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區（好遠嘅東北面）
 import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
 
 // ---- 地圖尺寸（想改大細就改呢度）----
@@ -117,6 +117,7 @@ export function whereIs(x, z) {
   if (inMiniMap(x, z)) return MINI_FIELD_NAME; // 🎮 Issue #33
   if (inForgeHall(x, z)) return FORGE_HALL_NAME; // 🔮 Issue #38
   if (inAaLab(x, z)) return AA_LAB_NAME; // 🧪 12-13 Admin Abuse
+  if (inXmasMine(x, z)) return `${MINE_NAME} · Floor ${mineFloorAt(x) + 1}`; // ⛏️ Issue #41
   if (inXmasWorld(x, z)) { // 🐉 Issue #41
     const zn = xmasZoneAt(x, z);
     return zn ? BIOMES[zn.map].name : FROSTWAY_NAME;
@@ -217,6 +218,10 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (inMiniMap(x, z)) return Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) <= MINI_FIELD.r - 0.9 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🎮 小遊戲場
   if (inForgeHall(x, z)) return forgeHallWalkable(x, z, radius) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🔮 Ice Forge 入面
   if (inAaLab(x, z)) return aaLabWalkable(x, z, radius); // 🧪 12-13 Admin Abuse：爛咗嘅實驗室
+  if (inXmasMine(x, z)) { // ⛏️ Issue #41：礦洞（圓形）
+    const room = MINE_ROOMS[mineFloorAt(x)];
+    return Math.hypot(x - room.x, z - room.z) <= room.r - 1.2 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
+  }
   if (inXmasWorld(x, z)) return xmasWorld.open && xmasWalkable(x, z, radius) && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🐉 Issue #41：夜晚都開
   if (gate.locked && z < 0.8 && !(x < CROSSROADS.maxX && z > GODFALL_RECT.minZ - 2)) return false; // 閘口落咗，入唔到通道（⚔️ Godfall 喺 Hub 西面，唔關）
   if (platformWall(x, z, radius, feetY)) return false;

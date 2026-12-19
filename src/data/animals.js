@@ -30,6 +30,8 @@ import { BOUNTY_PETS, BOUNTY_PET_MONEY } from './gunnerShop.js'; // 💥 Krampus
 export { BOUNTY_PETS };
 import { TITAN_PETS, TITAN_PET_MONEY } from './titan.js'; // 🏔️ Titan Peaks 活動：⛰️ Mountain Titan（Issue #38）
 export { TITAN_PETS };
+import { FROSTWAY_EXTRA_PETS, FROSTWAY_EXTRA_MONEY } from './frostwayExtras.js'; // 🎁 Issue #41 Frostway Crate + 🐉 500k 里程碑寵物
+export { FROSTWAY_EXTRA_PETS };
 
 // 🤠 Catch & Tame 寵物（Issue #16）：淨係 ⭐ Special's Stall 用 🤠 Tame Tokens 買到（唔喺生態區、蛋、寶箱出）
 // 模型喺 src/luminousDragon.js；$/秒 = 你「最勁嗰隻其他寵物」嘅 LUMINOUS_DRAGON_BEST_MULT 倍（見下面 fixedMoney）
@@ -247,7 +249,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name) || DIVE_PETS.find((a) => a.name === name) || BOUNTY_PETS.find((a) => a.name === name) || TITAN_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name) || DIVE_PETS.find((a) => a.name === name) || BOUNTY_PETS.find((a) => a.name === name) || TITAN_PETS.find((a) => a.name === name) || FROSTWAY_EXTRA_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
@@ -373,8 +375,8 @@ function fixedMoney(item) {
     return item.money;
   }
   // 🌊 潛水寵物：每隻第一次計就抽一個固定 $/秒（data/divePets.js 嘅 DIVE_PET_MONEY）
-  if (DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name]) { // 💥 Bounty Experiments（data/gunnerShop.js BOUNTY_PET_MONEY）、🏔️ Mountain Titan（data/titan.js）一樣
-    const [lo, hi] = DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name];
+  if (DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name]) { // 💥 Bounty Experiments（data/gunnerShop.js BOUNTY_PET_MONEY）、🏔️ Mountain Titan（data/titan.js）一樣
+    const [lo, hi] = DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name];
     item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
     return item.money;
   }
@@ -390,7 +392,7 @@ function fixedMoney(item) {
 export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
   if (BEST_MULT[a.name]) return { mult: BEST_MULT[a.name] };
   if (isChristmasCommon({ name: a.name, rarity })) return { lo: EVENT_COMMON_MONEY[0], hi: EVENT_COMMON_MONEY[1] };
-  const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name] || TITAN_PET_MONEY[a.name]
+  const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name] || TITAN_PET_MONEY[a.name] || FROSTWAY_EXTRA_MONEY[a.name]
     || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : a.name === ULTIMATE_PET ? ULTIMATE_MONEY : null);
   if (t) return { lo: t[0], hi: t[1] };
   const [k0, k1] = a.kg || [1, 1];

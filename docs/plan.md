@@ -1302,3 +1302,16 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **測試**：`game.xmasBiomes.go('toy'|'candy'|'hamlet'|'citadel'|'way'|'portal'|'arena')`、`.open(false)`、`.spawn('Rimecrown Drake', 'citadel')`、`.fight()`、`.tired()`、`.smash()`、`.win()`、`.lose()`、`.resetCurse()`、`.status()`。
 - **相**：`docs/pics/dragon41-pets.png`（24 隻 + 4 個 Boss）、`dragon41-zones.jpg`、`dragon41-top.jpg`、`dragon41-frostway.jpg`、`dragon41-hall-portal.jpg`、`dragon41-fight.jpg`、`dragon41-glacius-states.png`、`dragon41-snowglobe.png`、`dragon41-index.jpg`、`dragon41-phone.jpg`。
 - **要問小朋友**：寵物／Boss 個樣、名、錢、Boss Speed／IQ 啱唔啱；SNOWGLOBE 攞法夠唔夠好玩；1 月 Christmas Hall 收埋之後個傳送門擺邊。
+
+### Issue #41 第 2 部分續：⛏️ 礦洞 + 👹 怪物 + 🎁 Frostway Crate + 🌟 500k（2026-12-19，小朋友：「if its just 4 normal biomes its not fun at all ... add the 500k stuff aswell」）
+小朋友再貼另一隻遊戲嘅介紹 → 照舊**唔抄**佢嘅名／NPC／設計，淨係做我哋自己原創版本嘅好玩玩法。數值全部喺 `src/data/frostwayExtras.js`（小朋友可以改），玩法 `src/frostwayExtras.js`，模型 `src/xmasExtraModels.js`。
+- **⛏️ Rimehollow Mine**（Hearthglow Hamlet 西邊石壁個礦洞口）：🦡 **Old Burrowby**（老雪獾礦工，戴礦工帽 + 頭燈、膊頭托住鋤頭）話升降機齒輪結晒冰 → 要去 🪖 Clockwork Toyworks 扭 3 條 **Jammed Crank Key**（`CRANKS`）先開。入面 3 層（`MINE_ROOMS`，好遠嘅北面 z -1700，每層一個大圓洞：牆上嵌滿水晶、木支架、燈）：Floor 1 Frost Tunnels（藍）、Floor 2 Glimmer Caverns（紫）、Floor 3 Ember-Ice Depths（金）。發光冰礦 E／click 打（3／4／5 下）→ ❄️ **Rime Shards**（1–2／2–4／4–7），40 秒再生。🪜 梯（Floor 1 ↔ 2）、🛗 升降機（1 → 2 → 3 → 1）：**每 30 分鐘（真鐘 :00／:30）壞一次**，用 15 ❄️ 修。Floor 1 出口條繩返 Hamlet。
+- **🦡 Old Burrowby's Exchange**（Floor 1）：🌨️ Snowglobe Shard 250 ❄️（一定變 SNOWGLOBE）、🧊 Frozen Shard 150、🏔️ Tundra Shard 100、🔔 3,000 Hex 200、💰 $500M 60。
+- **👹 Hexed monsters**（每區 4 隻，原創）：🪖 Hexed Bauble（爛咗嘅黑紫聖誕波波小鬼）、🍭 Snarl-light（一團纏住燈泡嘅黑電線爬蟲）、🏡 Snowgrump（嬲嬲嘅髒雪怪，煤炭牙）、🏰 三款都有。喺雪地行嚟行去，12 米內就追你，撞到 = 推你返閘口方向 9 米（唔會跌寵物）。E／click **BONK**（3–6 下）→ 🔔 **Hex Ornaments**（40–60／60–90／90–130／130–200，越後越多），15 秒再出。淨係你身處嗰區嘅怪物先郁（慳電）。
+- **🎁 Frostway Crate**（大道到達位置隔籬）：3,000 🔔 開一個（或者 10 個）→ Coalback Toad（Common 45%，$4–6M/秒）、Wreathbound Hawk（Rare 28%，$8–12M）、Garland Serpent（Epic 16%，$20–30M）、Sleighbreaker Boar（Legendary 8%，$60–90M）、Hexbane Wolf（Mythic 2.7%，$200–300M）、Yuleguard Behemoth（Eternal 0.3%，$3–4B）。
+- **🌟 500,000 里程碑**：一世人收集 500,000 🔔（使咗都唔會減；Exchange 換嚟嘅唔計）→ 🐉 **Solstice Leviathan**（Eternal，$7–9B/秒，北極光鰭天空巨獸），一次。Crate 面板有進度條。
+- **🧭 路線**：唔拆舊閘（怕整爛已經用得嘅嘢），改做大道西頭一塊 🧭 FROSTWAY ROUTE 牌 + 每道閘前面地上發光圈同 ①②③④（START HERE → NEXT → THEN → FINAL 🐉）；閘頂牌照舊顯示建議 Speed。
+- 右上角小牌：喺 Frostway／礦洞顯示 ❄️ Rime · 🔔 Hex。Index「✨ Special Pets」有 🎁 Frostway Crate 同 🌟 Frostway Milestone 兩組。控制面板 Teleport 有 ⛏️ Rimehollow Mine。
+- 測試：`game.xmasBiomes.extras.mine(0|1|2)`、`.openMine()`、`.breakElevator()`、`.rime(n)`、`.hex(n)`、`.crate(n)`、`.monsters()`、`.goMonster()`、`.bonkNearest()`、`.status()`。
+- 未做：Spirit 款進度 track（可選，冇做）；一條龍直路（保留 4 道閘）。
+- 相：`docs/pics/dragon41b-models.png`（7 隻寵物、3 款怪物、Burrowby、升降機）、`dragon41b-play.png`、`dragon41b-mine.png`、`dragon41b-phone.png`。

@@ -261,7 +261,11 @@ export function showZoneTitle(location) {
     Hell: ['🔥 Halloween World 2', '🌋 Hell', '#ff7043'], // Issue #11
     'Witch Castle': ['🔥 Halloween World 2', '🏰 Witch Castle', '#ea80fc'],
     'Catch & Tame': ['Ride, lasso & tame!', '🤠 Catch & Tame', '#ffb74d'], // Issue #16
-    '🌗 Celestial Crossroads': ['Between day and night', '🌗 Celestial Crossroads', '#ffe082'] }[location]; // ⚔️🌠 Issue #38
+    '🌗 Celestial Crossroads': ['Between day and night', '🌗 Celestial Crossroads', '#ffe082'], // ⚔️🌠 Issue #38
+    '❄️ Frostway Crossing': ['4 Christmas biomes · 🐉 Ice Dragon', '❄️ Frostway Crossing', '#80d8ff'], // 🐉 Issue #41
+    '⛏️ Rimehollow Mine · Floor 1': ['Smash ice ore for ❄️ Rime Shards', '⛏️ Mine · Floor 1', '#7fd6ff'],
+    '⛏️ Rimehollow Mine · Floor 2': ['Glimmer Caverns', '⛏️ Mine · Floor 2', '#b388ff'],
+    '⛏️ Rimehollow Mine · Floor 3': ['Ember-Ice Depths', '⛏️ Mine · Floor 3', '#ffb74d'] }[location];
   el.querySelector('small').textContent = extra ? extra[0] : i >= 0 ? `Biome ${i + 1}` : 'Welcome back to';
   el.querySelector('span').textContent = extra ? extra[1] : i >= 0 ? BIOMES[i].short : 'The Hub';
   el.style.setProperty('--zone-color', extra ? extra[2] : i >= 0 ? BIOME_THEMES[i].top : '#ffd54f');

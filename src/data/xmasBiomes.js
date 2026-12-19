@@ -57,6 +57,11 @@ const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ -
 export const inXmasWorld = (x, z) => x > 1050 && x < 1350 && z > -1380 && z < -1020;
 export const xmasZoneAt = (x, z) => XMAS_ZONES.find((zn) => inR(zn.rect, x, z)) || null;
 export const inFrostway = (x, z) => inR(FROSTWAY, x, z);
+// ⛏️ Rimehollow Mine（Hearthglow Hamlet 下面）：3 層，每層一個圓形大洞，擺喺好遠嘅北面（傳送去）
+export const MINE_ROOMS = [{ x: 1100, z: -1700, r: 24 }, { x: 1200, z: -1700, r: 24 }, { x: 1300, z: -1700, r: 24 }];
+export const MINE_NAME = '⛏️ Rimehollow Mine';
+export const inXmasMine = (x, z) => z < -1660 && z > -1740 && x > 1060 && x < 1340;
+export const mineFloorAt = (x) => (x < 1150 ? 0 : x < 1250 ? 1 : 2);
 
 // ---- 4 個生態區嘅名（加落 BIOMES）----
 export const XMAS_BIOME_INFO = [
