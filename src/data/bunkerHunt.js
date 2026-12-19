@@ -17,9 +17,9 @@ export const GROUNDS_SIZE = 640; // the forest is 640 x 640 metres
 export const GROUNDS_TREES = 2200; // pine trees (phones get half)
 
 // 📡 SIGNAL DETECTOR
-export const DETECTOR_RANGE = 170; // 0% at this distance (metres) from the nearest bunker
+export const DETECTOR_RANGE = 170; // 0% at this distance (metres) from the nearest bunker (better detectors: 🛡️ Warden Trader, villageTrade.js)
 export const DETECTOR_DIG_DIST = 3.2; // 100% when you are this close → DIG!
-export const DIG_HITS = 5; // shovel hits to dig a bunker out
+export const DIG_HITS = 5; // shovel hits to dig a bunker out (better shovels: 🛡️ Warden Trader, villageTrade.js)
 
 // 🪏 SHOVEL + YOU
 export const PLAYER_HP = 100;

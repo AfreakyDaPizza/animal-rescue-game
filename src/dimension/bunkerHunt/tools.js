@@ -241,9 +241,30 @@ export function createTools(view) {
     want = k || null;
   }
 
+  // 🛡️ Issue #41：Warden Trader 升級咗嘅樣（換物料顏色，唔使起過）
+  //   📡 0 黃 → 1 Warden Signaler 青 → 2 Aurora Tracker 紫（發光）→ 3 Warden's Eye 金（發光）
+  //   🪏 0 紅柄鐵鏟 → 1 Steel Spade 藍柄 → 2 Frostbite 冰藍發光鏟口 → 3 Titan Digger 金色發光
+  const DET_TIER = [[0xffb300, 0x000000], [0x26c6da, 0x063a40], [0x9c6bff, 0x2a0d6a], [0xeef4f8, 0x2a6f7a]]; // Lv3 = 銀白 + 冰藍光
+  const SHO_TIER = [[0xd32f2f, 0xdfe7ef, 0x34404e], [0x1e88e5, 0xe8f1ff, 0x3a4f6a], [0x26c6da, 0xbff4ff, 0x2a8fc0], [0x6d4c00, 0xffd54f, 0x8a5a00]];
+  let tierKey = '';
+  function tier(detLv = 0, shoLv = 0) {
+    const key = `${detLv}|${shoLv}`;
+    if (key === tierKey) return;
+    tierKey = key;
+    const d = DET_TIER[Math.min(DET_TIER.length - 1, detLv | 0)];
+    shell.color.setHex(d[0]);
+    shell.emissive.setHex(d[1]);
+    shell.emissiveIntensity = detLv >= 2 ? 0.6 : 0.3;
+    const s = SHO_TIER[Math.min(SHO_TIER.length - 1, shoLv | 0)];
+    red.color.setHex(s[0]);
+    steel.color.setHex(s[1]);
+    steel.emissive.setHex(s[2]);
+    steel.emissiveIntensity = shoLv >= 2 ? 0.9 : 1;
+  }
   return {
     root,
     equip,
+    tier,
     set(h) {
       // 舊 API（hunt.js 用）：邊樣 true 就拎邊樣
       equip(h.detector ? 'detector' : h.shovel ? 'shovel' : null);

@@ -29,11 +29,12 @@ import { gunnerSave, addBountyPoints, coreMult, chipMult, BOUNTY_PER_BOSS } from
 import { ICE_MONSTERS } from '../../data/iceMonsters.js';
 import { VILLAGE_TRAIN, STATION_BACK } from '../shape.js';
 import {
-  HUNT_BUNKERS, HUNT_RESET_MINUTES, HUNT_MIN_GAP, DETECTOR_RANGE, DETECTOR_DIG_DIST, DIG_HITS, PLAYER_HP, PLAYER_REGEN, SHOVEL, LOOT,
+  HUNT_BUNKERS, HUNT_RESET_MINUTES, HUNT_MIN_GAP, PLAYER_HP, PLAYER_REGEN, SHOVEL, LOOT,
   COCOA_CHANCE, COCOA_HP, MINIONS, MINION, BOSS_HP, BOSS_CORES, VAULT_LOOT, ESCAPE_SECONDS, TRAIN_RIDE, BUNKER_TYPES, THEME_MINIONS,
 } from '../../data/bunkerHunt.js';
 import { WILD_WEAPONS } from '../../data/wilderness.js';
 import { DIM_HIT_GEARS, buildHitGearModel, hitGearWeaponId, ownsGear } from '../hitGearModels.js'; // 🔨🏏🧤 Bunker 入面都用得（Issue #38 2026-12-12）
+import { detectorStats, shovelStats } from '../../data/villageTrade.js'; // 🛡️ Issue #41：Warden Trader 升級
 
 addSounds({
   kdhBeep1: (t, { tone }) => tone(660, t, 0.07, { type: 'square', vol: 0.05 }),
@@ -110,6 +111,10 @@ const fmtT = (ms) => {
 };
 
 // ---------- 存檔（dimension.js dimSave() 都會叫）----------
+// 🛡️ Issue #41：Warden Trader 嘅更好工具（data/villageTrade.js；等級存喺 state.krampusDim.detectorLv / shovelLv）
+const detNow = () => detectorStats(state.krampusDim?.detectorLv);
+const shovelNow = () => shovelStats(state.krampusDim?.shovelLv);
+const digHits = () => shovelNow().digs;
 export function huntSave() {
   if (!state.krampusDim || typeof state.krampusDim !== 'object') state.krampusDim = {};
   const d = gunnerSave(state); // 🛒 Part 3b 嘅 bounty、bountyProgress、cores、chips、coreLevel…
@@ -167,7 +172,7 @@ export function createBunkerHunt(ctx) {
     <div class="kdh-stats glass"><span class="c">⚡ <b>0</b></span><span class="h">💾 <b>0</b></span><span class="b">🎯 <b>0</b></span></div>
     <div class="kdh-timer glass"></div>
     <div class="kdh-ride glass"><div class="t">🚂 HOLLY TRAIN</div><div class="track"><i></i><span class="me">🚂</span><span class="end">🌲</span></div><div class="sub"></div></div>
-    <div class="kdh-det"><div class="ring"><b>??%</b><small></small></div></div>
+    <div class="kdh-det"><i class="arr" hidden><svg viewBox="0 0 48 48" width="48" height="48"><path d="M6 17h20V7l18 17-18 17V31H6z" fill="currentColor" stroke="#0b1326" stroke-width="3" stroke-linejoin="round"/></svg></i><div class="ring"><b>??%</b><small></small></div><span class="m" hidden></span></div>
     <div class="kdh-hp glass"><div class="lbl">❤️</div><div class="bar"><i></i></div><div class="n"></div></div>
     <div class="kdh-boss"><div class="name"></div><div class="bar"><i class="lag"></i><i class="fill"></i></div></div>
     <div class="kdh-obj glass"></div>
@@ -183,7 +188,7 @@ export function createBunkerHunt(ctx) {
   const H = {
     stats: $('.kdh-stats'), cores: $('.kdh-stats .c b'), chips: $('.kdh-stats .h b'), bounty: $('.kdh-stats .b b'),
     timer: $('.kdh-timer'), ride: $('.kdh-ride'), rideFill: $('.kdh-ride i'), rideMe: $('.kdh-ride .me'), rideEnd: $('.kdh-ride .end'), rideSub: $('.kdh-ride .sub'), rideT: $('.kdh-ride .t'),
-    det: $('.kdh-det'), detPct: $('.kdh-det b'), detSub: $('.kdh-det small'), detRing: $('.kdh-det .ring'),
+    det: $('.kdh-det'), detPct: $('.kdh-det b'), detSub: $('.kdh-det small'), detRing: $('.kdh-det .ring'), detArr: $('.kdh-det .arr'), detM: $('.kdh-det .m'),
     hp: $('.kdh-hp'), hpFill: $('.kdh-hp i'), hpN: $('.kdh-hp .n'), boss: $('.kdh-boss'), bossName: $('.kdh-boss .name'), bossFill: $('.kdh-boss .fill'), bossLag: $('.kdh-boss .lag'),
     obj: $('.kdh-obj'), alarm: $('.kdh-alarm'), alarmT: $('.kdh-alarm span'), hurt: $('.kdh-hurt'), alarmFx: $('.kdh-alarmfx'), pops: $('.kdh-pops'),
     tools: $('.kdh-tools'), toolDet: $('.kdh-tools [data-t="detector"]'), toolShovel: $('.kdh-tools [data-t="shovel"]'),
@@ -517,9 +522,9 @@ export function createBunkerHunt(ctx) {
     fx.burst(b.x, b.y + 0.3, b.z, { n: 26, color: [0.75, 0.55, 0.4], speed: 4, up: 6, life: 1, floor: b.y });
     fx.burst(b.x, b.y + 0.3, b.z, { n: 14, color: [1.6, 1.7, 1.9], speed: 3, up: 5, life: 0.8, floor: b.y });
     R.shake = Math.max(R.shake, 0.25);
-    G.mound(i, R.digN / DIG_HITS, fps.pos.x, fps.pos.z);
-    pop(b.x, b.y + 1.5, b.z, `🪏 ${R.digN}/${DIG_HITS}`, 'dig');
-    if (R.digN >= DIG_HITS) {
+    G.mound(i, R.digN / digHits(), fps.pos.x, fps.pos.z);
+    pop(b.x, b.y + 1.5, b.z, `🪏 ${R.digN}/${digHits()}`, 'dig');
+    if (R.digN >= digHits()) {
       const d = huntSave();
       if (!d.dug.includes(i)) d.dug.push(i);
       save();
@@ -739,7 +744,7 @@ export function createBunkerHunt(ctx) {
       }
     }
     // 👾 怪
-    const hits = F.swing(px, pz, dx, dz, reach, gw ? gw.damage : SHOVEL.damage, gw);
+    const hits = F.swing(px, pz, dx, dz, reach, gw ? gw.damage : SHOVEL.damage * shovelNow().damage, gw); // 🪏 × Warden 鏟
     if (tools.held === 'plasmaHammer') {
       // 🔨 震地
       fx.burst(px + dx * 2, 0.3, pz + dz * 2, { n: 60, color: [1.6, 0.8, 2.8], speed: 9, up: 5, life: 0.8 });
@@ -876,7 +881,8 @@ export function createBunkerHunt(ctx) {
       const dd = Math.hypot(b.x - fps.pos.x, b.z - fps.pos.z);
       if (dd < bd) { bd = dd; best = i; }
     }
-    const pct = best < 0 ? 0 : bd <= DETECTOR_DIG_DIST ? 100 : clamp(Math.round(100 * (1 - (bd - DETECTOR_DIG_DIST) / (DETECTOR_RANGE - DETECTOR_DIG_DIST))), 0, 99);
+    const det = detNow(); // 📡 Warden 升級：range／dig 遠啲、Lv2 有箭咀、Lv3 有米數
+    const pct = best < 0 ? 0 : bd <= det.dig ? 100 : clamp(Math.round(100 * (1 - (bd - det.dig) / (det.range - det.dig))), 0, 99);
     const heat = pct / 100;
     if (R.detOn && d.detector) {
       if (pct >= 100 && R.found !== best) {
@@ -908,7 +914,7 @@ export function createBunkerHunt(ctx) {
       const b = bunkerWorld(R.found);
       if (Math.hypot(b.x - fps.pos.x, b.z - fps.pos.z) > 14) { R.found = -1; R.digN = 0; G.mound(-1, 0); }
     }
-    tools.signal(best < 0 ? -1 : pct, heat, R.found >= 0 && bd <= DETECTOR_DIG_DIST + 1.2);
+    tools.signal(best < 0 ? -1 : pct, heat, R.found >= 0 && bd <= det.dig + 1.2);
     G.marker(R.found, R.found >= 0 ? 1 : 0, time, fps.pos);
     // HUD 📡
     H.det.hidden = !(R.detOn && d.detector);
@@ -918,14 +924,25 @@ export function createBunkerHunt(ctx) {
       H.det.style.setProperty('--k', String(heat));
       H.detPct.textContent = best < 0 ? '—' : R.found >= 0 ? 'DIG!' : `${pct}%`;
       H.detSub.textContent = best < 0 ? 'All bunkers found!' : R.found >= 0 ? '🪏 right here!' : pct === 0 ? '❄️ no signal...' : R.trend > 0 ? '🔥 warmer!' : R.trend < 0 ? '❄️ colder...' : '📡 signal';
+      // 🧭 Issue #41：Aurora Tracker（Lv2+）箭咀指住最近嘅 Bunker（有訊號先有）；Warden's Eye（Lv3）仲有米數
+      const showArr = det.arrow && best >= 0 && pct > 0 && R.found < 0;
+      H.detArr.hidden = !showArr;
+      if (showArr) {
+        const b = bunkerWorld(best);
+        view.getWorldDirection(_f);
+        const rel = Math.atan2(b.x - fps.pos.x, -(b.z - fps.pos.z)) - Math.atan2(_f.x, -_f.z); // 0 = 正前面，+ = 右邊
+        H.detArr.style.transform = `translateX(-50%) rotate(${(rel * 180) / Math.PI - 90}deg)`;
+      }
+      H.detM.hidden = !(det.metres && best >= 0 && pct > 0);
+      if (!H.detM.hidden) H.detM.textContent = `${Math.round(bd)} m`;
     }
     // 互動
     let it = null;
     if (R.found >= 0) {
       const b = bunkerWorld(R.found);
-      if (Math.hypot(b.x - fps.pos.x, b.z - fps.pos.z) < DETECTOR_DIG_DIST + 1.4) {
+      if (Math.hypot(b.x - fps.pos.x, b.z - fps.pos.z) < det.dig + 1.4) {
         if (!d.shovel) it = { html: '🪏 You need a shovel! Talk to Gunner.', action: null };
-        else it = { html: `<kbd>E</kbd> 🪏 DIG! <small>(${R.digN}/${DIG_HITS})</small>`, action: () => dig(R.found), dig: true };
+        else it = { html: `<kbd>E</kbd> 🪏 DIG! <small>(${R.digN}/${digHits()})</small>`, action: () => dig(R.found), dig: true };
       }
     }
     if (!it) {
@@ -1263,6 +1280,7 @@ export function createBunkerHunt(ctx) {
       bunkerFrame(dt, time, input, pressed);
       camera(dt);
     }
+    tools.tier(state.krampusDim?.detectorLv, state.krampusDim?.shovelLv); // 🛡️ Issue #41：升級咗嘅樣
     tools.update(dt, time, Math.min(1, Math.hypot(fps.vel.x, fps.vel.z) / 6));
     fx.update(dt);
     updateFlyers(dt);
@@ -1391,7 +1409,7 @@ export function createBunkerHunt(ctx) {
       board: (dir = 'grounds') => board(dir),
       finishRide() { if (ride && R.where === 'train') ride.skip(); },
       found() { const i = nearest(); if (i >= 0) { R.found = i; R.detOn = true; } return i; },
-      dig() { if (R.found < 0) this.found(); for (let k = 0; k < DIG_HITS; k++) { R.digCd = 0; dig(R.found); } },
+      dig() { if (R.found < 0) this.found(); for (let k = 0, n = digHits(); k < n; k++) { R.digCd = 0; dig(R.found); } },
       enter(i) { const k = i ?? layout.findIndex((_, j) => G.bunkers[j].mode === 'open'); if (k >= 0) enterBunker(k); return k; },
       killBoss() { if (F?.boss && !F.boss.dead) { F.wake(); F.damage(F.list.find((f) => f.boss), 99999, fps.pos.x, fps.pos.z); } },
       tpBoss() { if (map) { fps.place(map.boss.x, 0, map.boss.z + 6); ctx.face(0); } },
