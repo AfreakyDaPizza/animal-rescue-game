@@ -1,0 +1,145 @@
+// 🐉 Issue #41「Dragon update」第 2 部分：4 個原創聖誕生態區（純資料，冇 THREE）
+// 小朋友要 4 個聖誕生態區 + 冰龍 Boss 戰。全部名、寵物、Boss、變異都係我哋自己諗（唔抄其他遊戲）。
+// 故事：😈 Krampus 用冰咒困住咗 🎅 Santa 嘅老朋友 —— 冰龍 Glacius，仲派咗 3 個搗蛋鬼守住其他 3 區。
+//
+// 位置：好遠嘅東北面（x ≈ 1200, z ≈ -1200），經 🎄 Christmas Hall 入面嘅 ❄️ Frostway Portal 傳送去
+// （1 月 Christmas Hall 收埋之後：控制面板 Teleport／Hub 西南嘅傳送門，見 src/xmasBiomes.js）
+//
+//              ┌── 🪖 TOYWORKS ──┐ ┌── 🍭 GUMDROP ──┐        北（-z）
+//              │   Biome 11     │ │   Biome 12     │
+//              └──────┐閘┌──────┘ └──────┐閘┌──────┘
+//   🌀 返 Hub   ═══════ ❄️ FROSTWAY CROSSING（大道，中間大雪球）═══════
+//              ┌──────┘閘└──────┐ ┌──────┘閘└──────┐
+//              │ 🏡 HEARTHGLOW  │ │ 🏰 FROSTSPIRE  │
+//              │   Biome 13     │ │ Biome 14 🐉    │        南（+z）
+//              └────────────────┘ └────────────────┘
+//
+// 地圖號碼（BIOMES、BOSSES、障礙物）= 10、11、12、13；寵物號碼（animal.biome、錢、繁殖時間）= 13、14、15、16
+// （寵物 7–9 係 🎃 Halloween、10 Tundra、11 Godfall、12 Starfall）
+
+export const XMAS_MAP = [10, 11, 12, 13]; // Toyworks、Gumdrop、Hearthglow、Frostspire（地圖號碼）
+export const XMAS_PET = [13, 14, 15, 16]; // 同一次序（寵物號碼）
+export const TOYWORKS = 10, GUMDROP = 11, HEARTHGLOW = 12, FROSTSPIRE = 13;
+
+export const XW = { cx: 1200, cz: -1200 }; // 成個世界中心
+// ❄️ Frostway Crossing：東西向大道（24 米闊）
+export const FROSTWAY = { minX: 1064, maxX: 1336, minZ: -1212, maxZ: -1188 };
+export const FROSTWAY_NAME = '❄️ Frostway Crossing';
+// 4 個生態區：每個 110 × 150 米；north = true → 閘喺 maxZ（大道嗰邊），Boss 守喺 minZ 嗰頭
+export const XMAS_ZONES = [
+  { map: TOYWORKS, pet: 13, key: 'toy', north: true, rect: { minX: 1085, maxX: 1195, minZ: -1362, maxZ: -1212 }, gate: { x: 1140, z: -1212, halfW: 5 } },
+  { map: GUMDROP, pet: 14, key: 'candy', north: true, rect: { minX: 1205, maxX: 1315, minZ: -1362, maxZ: -1212 }, gate: { x: 1260, z: -1212, halfW: 5 } },
+  { map: HEARTHGLOW, pet: 15, key: 'hamlet', north: false, rect: { minX: 1085, maxX: 1195, minZ: -1188, maxZ: -1038 }, gate: { x: 1140, z: -1188, halfW: 5 } },
+  { map: FROSTSPIRE, pet: 16, key: 'citadel', north: false, rect: { minX: 1205, maxX: 1315, minZ: -1188, maxZ: -1038 }, gate: { x: 1260, z: -1188, halfW: 5 } },
+];
+export const zoneOfMap = (b) => XMAS_ZONES.find((z) => z.map === b) || null;
+export const zoneOfPet = (b) => XMAS_ZONES.find((z) => z.pet === b) || null;
+export const isXmasMap = (b) => b >= 10 && b <= 13;
+export const isXmasPet = (b) => b >= 13 && b <= 16;
+export const GATE_BEAM_Y = 9.5; // 閘門橫樑頂（Boss 牌企喺上面）
+// 每區入面：閘口後面 12 米、Boss 前面 26 米唔放障礙物；兩邊 SIDE_STRIP 米係裝飾（樹、屋），中間留空俾動物同障礙物
+export const SIDE_STRIP = 10;
+// 從閘口量入去幾多米 → 世界 z
+export const zoneZ = (zone, depth) => (zone.north ? zone.rect.maxZ - depth : zone.rect.minZ + depth);
+export const ZONE_DEPTH = 150;
+// Boss 屋企：最尾嗰頭（閘口入去 128 米）；🐉 Frostspire：龍嘅圓形戰場中心（閘口入去 120 米，半徑 ARENA_R）
+export const BOSS_DEPTH = 128;
+export const DRAGON_ARENA = { x: 1260, z: zoneZ(XMAS_ZONES[3], 118), r: 24 };
+export const CURSE_PILLAR = { x: 1260, z: zoneZ(XMAS_ZONES[3], 90) }; // 😈 Krampus 冰咒水晶柱（撳 E 開戰）
+// 返 Hub 傳送門（大道西頭）+ 到達位置
+export const RETURN_PORTAL = { x: 1071, z: -1200 };
+export const XMAS_ARRIVE = { x: 1084, z: -1200, rotY: -Math.PI / 2 }; // 望東
+export const SNOWGLOBE_CENTER = { x: 1200, z: -1200, r: 6.5 }; // 大道中間嘅大雪球（裝飾 + 變異展示）
+export const SAFE_R = 16; // 返 Hub 傳送門附近：Boss 唔入（安全區）
+
+const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
+// 喺呢個世界入面（包埋圍牆外少少）
+export const inXmasWorld = (x, z) => x > 1050 && x < 1350 && z > -1380 && z < -1020;
+export const xmasZoneAt = (x, z) => XMAS_ZONES.find((zn) => inR(zn.rect, x, z)) || null;
+export const inFrostway = (x, z) => inR(FROSTWAY, x, z);
+
+// ---- 4 個生態區嘅名（加落 BIOMES）----
+export const XMAS_BIOME_INFO = [
+  { name: 'Biome 11 - Clockwork Toyworks', short: 'Clockwork Toyworks', floor: 0xd9c7a3, emoji: '🪖', color: '#ef5350' },
+  { name: 'Biome 12 - Gumdrop Grove', short: 'Gumdrop Grove', floor: 0xf8bbd0, emoji: '🍭', color: '#f06292' },
+  { name: 'Biome 13 - Hearthglow Hamlet', short: 'Hearthglow Hamlet', floor: 0xf1f5fb, emoji: '🏡', color: '#ffb74d' },
+  { name: 'Biome 14 - Frostspire Citadel', short: 'Frostspire Citadel', floor: 0xcfe8ff, emoji: '🏰', color: '#4fc3f7' },
+];
+
+// ---- 24 隻寵物（全部原創魔法動物；知識卡講真動物）----
+const MAGIC = 'Magical (not a real animal!)';
+const P = (biome, list) => list.map((p) => ({ ...p, biome, magical: true, status: MAGIC, xmas: true }));
+export const XMAS_ANIMALS = [
+  // 🪖 Biome 11 Clockwork Toyworks（寵物 13）：發條玩具
+  ...P(13, [
+    { name: 'Tin Beetle', rarity: 'Common', emoji: '🪲', kg: [1, 3], move: 'Wind-up Zoom',
+      fact: 'A tin wind-up beetle with a brass key! Real beetles are the biggest group of animals on Earth - but many forest beetles are losing their old trees.' },
+    { name: 'Marching Penguin', rarity: 'Rare', emoji: '🐧', kg: [8, 18], move: 'Drum Roll',
+      fact: 'A little drummer penguin in a toy band jacket! Real African Penguins are Endangered: fewer than 10,000 pairs are left.' },
+    { name: 'Gearback Tortoise', rarity: 'Epic', emoji: '🐢', kg: [80, 160], move: 'Clockwork Spin',
+      fact: 'Its shell is a ticking clock! Real Radiated Tortoises from Madagascar are Critically Endangered.' },
+    { name: 'Music Box Swan', rarity: 'Legendary', emoji: '🦢', kg: [6, 12], move: 'Pirouette',
+      fact: 'It twirls on a little music box stage! Real Trumpeter Swans almost disappeared, but people protected them and now there are thousands again.' },
+    { name: 'Rocking Stallion', rarity: 'Mythic', emoji: '🐴', kg: [250, 450], move: 'Rocking Gallop',
+      fact: 'A painted rocking horse that came alive! Real wild Przewalski\'s Horses were Extinct in the Wild, but zoos brought them back to Mongolia.' },
+    { name: 'Gearmane Lion', rarity: 'Eternal', emoji: '🦁', kg: [1800, 3200], move: 'Steam Roar',
+      fact: 'A giant brass lion with a mane of spinning gears! Not real - but real Asiatic Lions live in only one forest in India, and rangers keep them safe.' },
+  ]),
+  // 🍭 Biome 12 Gumdrop Grove（寵物 14）：糖果森林
+  ...P(14, [
+    { name: 'Gummy Cub', rarity: 'Common', emoji: '🐻', kg: [2, 6], move: 'Jelly Wobble',
+      fact: 'A wobbly gummy bear cub! Real Sun Bears are the smallest bears and are Vulnerable because their forests are cut down.' },
+    { name: 'Marshmallow Lamb', rarity: 'Rare', emoji: '🐑', kg: [20, 45], move: 'Puff Up',
+      fact: 'Its wool is made of fluffy marshmallows! Real wild sheep like the Argali are Near Threatened.' },
+    { name: 'Lollipop Peacock', rarity: 'Epic', emoji: '🦚', kg: [4, 7], move: 'Swirl Fan',
+      fact: 'Its tail is full of swirly lollipops! Real Green Peafowl are Endangered.' },
+    { name: 'Cocoa Otter', rarity: 'Legendary', emoji: '🦦', kg: [10, 30], move: 'Cocoa Float',
+      fact: 'A chocolate otter that floats with a tiny mug of cocoa! Real Sea Otters are Endangered - they hold hands while they sleep so they do not drift apart.' },
+    { name: 'Rock Candy Stag', rarity: 'Mythic', emoji: '🦌', kg: [150, 300], move: 'Sugar Sparkle',
+      fact: 'Its antlers are glowing rock candy crystals! Real Hangul deer from Kashmir are Critically Endangered.' },
+    { name: 'Toffee Phoenix', rarity: 'Eternal', emoji: '🐦‍🔥', kg: [400, 900], move: 'Sprinkle Storm',
+      fact: 'A phoenix made of warm golden toffee and rainbow sprinkles! Phoenixes are from old stories - but real birds like the Kakapo were saved from almost vanishing.' },
+  ]),
+  // 🏡 Biome 13 Hearthglow Hamlet（寵物 15）：溫暖雪村
+  ...P(15, [
+    { name: 'Mitten Kitten', rarity: 'Common', emoji: '🐱', kg: [1, 4], move: 'Cozy Stretch',
+      fact: 'A kitten that sleeps in a knitted mitten! Real Pallas\'s Cats live in cold mountains and have the fluffiest fur of any wild cat.' },
+    { name: 'Scarf Hedgehog', rarity: 'Rare', emoji: '🦔', kg: [0.6, 1.5], move: 'Snowball Roll',
+      fact: 'A hedgehog with a long striped scarf! Real European Hedgehogs are now Near Threatened in many places - leave a gap in your fence for them.' },
+    { name: 'Snowshoe Lynx', rarity: 'Epic', emoji: '🐈', kg: [10, 20], move: 'Snow Pounce',
+      fact: 'Its giant fluffy paws work like snowshoes! Real Iberian Lynx were down to about 100, but now there are over 2,000.' },
+    { name: 'Quilted Moose', rarity: 'Legendary', emoji: '🫎', kg: [400, 700], move: 'Twinkle Antlers',
+      fact: 'A moose with a cozy patchwork quilt and fairy lights on its antlers! Real moose need cold winters - warmer weather brings ticks that make them sick.' },
+    { name: 'Fireside Fox', rarity: 'Mythic', emoji: '🦊', kg: [6, 12], move: 'Ember Tail',
+      fact: 'Its tail glows like a warm fireplace! Real Darwin\'s Foxes from Chile are Endangered.' },
+    { name: 'Hearthfire Griffin', rarity: 'Eternal', emoji: '🦅', kg: [700, 1400], move: 'Knitted Wings',
+      fact: 'A griffin with warm knitted wings and a glowing ember heart! Griffins are from old stories - but real Steller\'s Sea Eagles are Vulnerable.' },
+  ]),
+  // 🏰 Biome 14 Frostspire Citadel（寵物 16）：冰城堡
+  ...P(16, [
+    { name: 'Frost Ferret', rarity: 'Common', emoji: '🦡', kg: [0.7, 1.6], move: 'Zigzag Dash',
+      fact: 'A snowy ferret with icy blue tips! Real Black-footed Ferrets were thought to be extinct, but a few were found and saved.' },
+    { name: 'Crystal Bat', rarity: 'Rare', emoji: '🦇', kg: [0.05, 0.2], move: 'Ice Flip',
+      fact: 'Its wings are made of thin ice crystals! Real bats eat lots of insects, and many kinds are threatened by a sickness called white-nose syndrome.' },
+    { name: 'Frostbloom Seahorse', rarity: 'Epic', emoji: '🌊', kg: [1, 3], move: 'Snowflake Swirl',
+      fact: 'A floating seahorse made of frozen flower petals! Real seahorse dads carry the babies, and many kinds are Vulnerable.' },
+    { name: 'Glacial Unicorn', rarity: 'Legendary', emoji: '🦄', kg: [300, 550], move: 'Crystal Rear',
+      fact: 'Its horn is a shining ice crystal! Unicorns are not real - but the real Saola, the "Asian unicorn", is Critically Endangered.' },
+    { name: 'Aurora Sabertooth', rarity: 'Mythic', emoji: '🐅', kg: [250, 400], move: 'Aurora Roar',
+      fact: 'A sabertooth cat with glowing northern-lights stripes! Real sabertooth cats are extinct, but their big-cat cousins like the Amur Tiger need our help.' },
+    { name: 'Rimecrown Drake', rarity: 'Eternal', emoji: '🐉', kg: [3000, 6000], move: 'Frost Breath',
+      fact: 'A royal ice dragon with a crown of icicles! Dragons are not real - but real glaciers are shrinking fast, so let\'s keep our planet cool.' },
+  ]),
+];
+
+// ---- 4 個 Boss（原創）：名、Speed、IQ 喺 balance.js BOSSES（小朋友可以改）----
+export const XMAS_BOSS_INFO = [
+  { key: 'springjack', emoji: '🎁', title: 'Springjack', desc: 'A giant jack-in-the-box on a huge spring. Krampus wound him up too tight!' },
+  { key: 'gumball', emoji: '🍬', title: 'Gumball Goliath', desc: 'A walking gumball machine golem that spits sticky gumballs.' },
+  { key: 'troll', emoji: '🧌', title: 'Grumblefrost Troll', desc: 'A grumpy blue snow troll with a giant snow shovel.' },
+  { key: 'dragon', emoji: '🐉', title: 'Glacius the Frost Dragon', desc: "Santa's old sky friend, frozen by Krampus's curse. Free him!" },
+];
+
+// ---- 🌨️ SNOWGLOBE 變異 ----
+// 樣：寵物入面一個透明雪球 + 木底座 + 金邊 + 雪花喺入面轉（fireAura.js BUILD.snowglobe）
+// 攞法：1) 打贏 🐉 Glacius 冰龍戰 → 🌨️ Snowglobe Shard；2) 呢 4 區嘅野生動物有 SNOWGLOBE_WILD_CHANCE% 係 SNOWGLOBE
