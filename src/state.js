@@ -63,7 +63,7 @@ const DEFAULTS = {
   runeForge: null, // 🔨 Rune Giant：{ crafted: [recipe id…]（once 嘅記錄）, chestSky, chestN（今次 Rune Sky 打咗幾多個 Rune Chest）, skyMuts（今次 Rune Sky 已經擲過骰嘅 key）}
   runeBossSkin: false, // 🗿 Rune Boss Skin（Rune Giant 打；Boss 隔籬撳 E 換，runeCosmetics.js setBossRune）
   krampusDimEarly: false, // 😈 Issue #38：提早開 Krampus' Dimension 傳送門（src/data/krampusDim.js KRAMPUS_DIM_OPEN_DATE）
-  krampusDim: null, // 😈 Issue #38：{ labDone, runs, bestTime, phewSeen, visits, + 🤿 潛水：suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught, + 💥 Bunker Hunt：gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides, + 🌲 Wilderness：survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins, wildWeapon }（dimension.js dimSave() + dive/dive.js diveSave() + bunkerHunt/hunt.js huntSave() + wilderness/wilderness.js wildSave()）
+  krampusDim: null, // 😈 Issue #38：{ labDone, runs, bestTime, phewSeen, visits, + 🤿 潛水：suit, net, dives, caught, firstFisch, secretKey, rudMet, hintSeen, keyTalked, bestDepth, diveBoost, diveCaught, + 💥 Bunker Hunt：gunnerMet, detector, shovel, cores, chips, bounty, huntEpoch, huntSalt, raided, dug, bunkersRaided, bossesBeaten, rides, perfectRides, + 🌲 Wilderness：survivoMet, bat, fireOre, wildVisits, wildKills, oreFound, bossesSummoned, bossWins, wildWeapon, + 🛒 Issue #41：trade { hour, bought, total, met }, detectorLv, shovelLv }（dimension.js dimSave() + dive/dive.js diveSave() + bunkerHunt/hunt.js huntSave() + wilderness/wilderness.js wildSave()）
   soulDust: 0, // 💀 Halloween：捉鬼得嘅 Soul Dust
   hwShards: 0, // 🔮 Halloween Shard（可以疊）
   vacuumLevel: 0, // 🧹 Ghost Vacuum 等級（0 = 未有，1–5）

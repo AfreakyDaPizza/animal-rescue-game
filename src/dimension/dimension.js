@@ -19,6 +19,8 @@
 //   → S.where = 'vault'（秘密房，fuseVault.js）→ 祭壇撳 E = secretFusion.js 面板 → 動畫（sf.cine 擁有鏡頭）→ 樓梯底撳 E 返村
 // 🌲 第 4 階段（The Wilderness）：村尾 Wilderness 閘行入去 → wilderness/wilderness.js（黑幕 → 行入黑森林動畫）→ S.where = 'wild'（wildFrame）
 //   → 🧔 Mr Survivo（對話泡泡用返呢度嘅 talkStart）→ 打冰怪、🔥 礦石、🗿 召喚 Boss → 拱門返村
+// 🛒 Issue #41 Village Trade：每個鐘 :05–:20 商隊行入村（trade/trade.js）→ 撳 E 同 🗿🛡️🐾🎁 商人傾偈 → 面板（trade/tradePanel.js）
+//   測試：game.dim.trade.force()／stop()／status()／go()／open('golem')／buy('golem', 0)／loot()
 // 測試（console，DEV）：game.dim.enter()、game.dim.village()、game.dim.lab()、game.dim.tp(-280)、game.dim.god = true、game.dim.leave()、game.dim.reset()
 
 import * as THREE from 'three';
@@ -43,8 +45,9 @@ import { createGunnerShop } from './bunkerHunt/gunnerShopUI.js'; // 🛒 Part 3b
 import { createWilderness, wildSave } from './wilderness/wilderness.js'; // 🌲 第 4 階段：The Wilderness
 import { buildFuseVault } from './fuseVault.js'; // 🗝️ Gunner 屋秘密 Fusion 房（美術）
 import { createSecretFusion, giveFusionPets } from './secretFusion.js'; // 🗝️🧬 ULTIMATE Fusion（面板 + 溶 + 動畫）
-import { SECRET_DOOR, SECRET_DOOR_USE, SECRET_DOOR_BACK, FUSE_VAULT, VAULT_ARRIVE, VAULT_EXIT, VAULT_PEDS } from './shape.js';
+import { SECRET_DOOR, SECRET_DOOR_USE, SECRET_DOOR_BACK, FUSE_VAULT, VAULT_ARRIVE, VAULT_EXIT, VAULT_PEDS, MARKET } from './shape.js';
 import { ULTIMATE_PET, ULTIMATE_RECIPE } from '../data/fusion.js';
+import { createVillageTrade } from './trade/trade.js'; // 🛒 Issue #41：Village Trade（每個鐘 :05–:20 嘅市集）
 
 addSounds({
   kdPortalIn: (t, { tone, noise, arp }) => {
@@ -214,7 +217,7 @@ export function createKrampusDimension(ctx) {
   const fps = createFps();
   const boxesNear = (x, z, r) => {
     const list = W.near(x, z, r);
-    if (z > ZX - 4 || S.where === 'village') return list.concat(W.lab.dynBoxes());
+    if (z > ZX - 4 || S.where === 'village') return list.concat(W.lab.dynBoxes(), trade.boxes()); // 🛒 攤位（開緊先有）
     return list;
   };
   const R = {
@@ -393,9 +396,9 @@ export function createKrampusDimension(ctx) {
       pressed.add('KeyE');
       return;
     }
-    if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch, .kdf')) return;
+    if (e.target?.closest?.('#kd-hud button, .kd-bubble, .kds, .kdv-catch, .kdf, .kvt')) return;
     if (!controls.isLocked && !controls.virtual) {
-      if (shop?.isOpen || gShop?.isOpen || W?.sf.isOpen) return; // 🛒 開緊 Dive Shop／Gunner's Shop／🧬 Fusion 面板：唔好鎖滑鼠
+      if (shop?.isOpen || gShop?.isOpen || W?.sf.isOpen || trade?.isOpen) return; // 🛒 開緊 Dive Shop／Gunner's Shop／🧬 Fusion 面板／Village Trade：唔好鎖滑鼠
       if (controls.dragLook || !document.getElementById('start')?.hidden || e.target?.closest?.('button, input, a, .panel, #loading-screen')) return;
       e.stopImmediatePropagation();
       grabMouse();
@@ -430,6 +433,17 @@ export function createKrampusDimension(ctx) {
   });
   // 🛒 Gunner's Shop（Part 3b）：同 Gunner 傾完偈開
   const gShop = createGunnerShop({ root: hud, play, onClose: () => grabMouse(), equipRanger: (skin) => ctx.equipRanger?.(skin), renderer: ctx.renderer, isMobile: ctx.isMobile }); // ✨ 3D 轉盤借遊戲個 renderer
+  // 🛒 Issue #41：Village Trade（市集喺村入面第一次入村先起；倒數／開檔公告喺 Dimension 入面每格做）
+  const trade = createVillageTrade({
+    scene, hudRoot: hud, play, isMobile: ctx.isMobile, renderer: ctx.renderer, banner, toast: (t, sec) => toast(t, sec),
+    talk: (npc, lines, onDone) => talkStart(npc, lines, onDone),
+    openUI: () => {
+      talkEnd();
+      keys.clear();
+      if (controls.isLocked) controls.unlock();
+    },
+    closeUI: () => grabMouse(),
+  });
 
   // ---------- 🌀 入 ----------
   // ⚡ 第一次入：喺入場動畫嗰 1.5 秒入面喺背景編譯晒 Dimension 啲 shader（compileAsync），轉場唔會卡
@@ -599,8 +613,10 @@ export function createKrampusDimension(ctx) {
     if (S.where === 'vault') return vaultInteraction();
     if (S.where !== 'village') return null;
     const { x, z } = fps.pos;
-    if (shop.isOpen || gShop.isOpen) return null;
+    if (shop.isOpen || gShop.isOpen || trade.isOpen) return null;
     if (talk) return { prompt: '<kbd>E</kbd> Next', action: talkNext };
+    const tr = trade.interaction(x, z); // 🛒 Village Trade 商人 / 倒數牌
+    if (tr) return tr;
     for (const n of W.village.npcs) {
       if (Math.hypot(x - n.x, z - n.z) >= 3.4) continue;
       if (n.id === 'rud') return { prompt: '<kbd>E</kbd> 💬 Talk to Rud 🤿', action: () => talkRud(n) };
@@ -1134,6 +1150,8 @@ export function createKrampusDimension(ctx) {
       }
     }
 
+    // 🛒 Village Trade：開檔／收檔、倒數、商隊、你嘅 Golem 跟住你（村）
+    trade.update(frozen ? 0 : dt, time, { where: S.where, pos: fps.pos, feetY: fps.pos.y, yaw: yaw(), cam: view.position });
     // 🤿 水底：自己一套（dive/dive.js）
     if (S.where === 'dive') return diveFrame(dt, time, frozen);
     // 💥 第 3a 階段：Gunner 短片 / 火車 / 森林 / Bunker（bunkerHunt/hunt.js）
@@ -1142,7 +1160,7 @@ export function createKrampusDimension(ctx) {
     if (HUNT_PLACES.has(S.where)) return huntFrame(dt, time, frozen);
 
     // ---- 輸入 ----
-    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen || gShop.isOpen || L.sf.isOpen || !!L.sf.cine;
+    const lock = frozen || R.frozenT > 0 || R.fallT > 0 || !!S.anim || shop.isOpen || gShop.isOpen || trade.isOpen || L.sf.isOpen || !!L.sf.cine;
     const y = yaw();
     const input = {
       fwd: lock ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0),
@@ -1287,7 +1305,7 @@ export function createKrampusDimension(ctx) {
 
     // ---- 互動（E）----
     const it = frozen || S.anim ? null : interaction();
-    const needClick = !it && !frozen && !shop.isOpen && !gShop.isOpen && !L.sf.isOpen && !L.sf.cine && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
+    const needClick = !it && !frozen && !shop.isOpen && !gShop.isOpen && !trade.isOpen && !L.sf.isOpen && !L.sf.cine && !controls.isLocked && !controls.virtual && !controls.dragLook && !ctx.isMobile?.();
     H.prompt.hidden = !it && !needClick;
     if (it) H.prompt.innerHTML = it.prompt;
     else if (needClick) H.prompt.innerHTML = '🖱️ Click to look around';
@@ -1721,6 +1739,38 @@ export function createKrampusDimension(ctx) {
   S.openGunnerShop = () => gShop.open(); // 🛒 Part 3b：Gunner's Shop（bunkerHunt/gunnerShopUI.js）
   S.wild = wildAdmin; // 🌲 第 4 階段（控制面板）：go() goNow() ore(n) gear() hammer() summon(kind) stats()
   S.vault = { go: goVault, give: () => giveFusionPets() }; // 🗝️ 秘密 Fusion 房（控制面板）：go()、give() = 3 隻 Fusion 寵物
+  // 🛒 Issue #41：Village Trade（控制面板 + 測試）：force() 即刻開 15 分鐘、stop()、go() 去市集前面、status()
+  function goMarket() {
+    const place = () => {
+      if (S.where !== 'village') toVillage(true);
+      fps.place(MARKET.stallX - 5.2, 0, MARKET.z);
+      face(-PI / 2);
+    };
+    dimSave().labDone = true;
+    save();
+    if (!S.active) {
+      enter();
+      const wait = () => (S.active && !S.anim && S.where === 'village' ? place() : setTimeout(wait, 200));
+      setTimeout(wait, 300);
+      return;
+    }
+    if (S.where === 'dive') { W.dive.stop(); W.sky.visible = true; }
+    if (S.where === 'lab') W.chasers.hide();
+    if (S.where === 'wild') W.wild.stop();
+    talkEnd();
+    place();
+  }
+  S.trade = {
+    force: (min) => trade.force(min),
+    stop: () => trade.stop(),
+    go: goMarket,
+    status: () => trade.status(),
+    get open() { return trade.open; },
+    ...{ open: (kind) => trade.debug.open(kind), buy: (k, i) => trade.debug.buy(k, i), loot: (n) => trade.debug.loot(n), wild: (id) => trade.debug.wild(id), stock: () => trade.debug.stock() },
+    get world() { return trade.debug.world; },
+    get panel() { return trade.debug.panel; },
+    followers: trade.followers,
+  };
   Object.defineProperty(S, 'wildBoss', { get: () => (S.where === 'wild' && W?.wild.fighting ? W.wild.bossKind || 'summon' : null) }); // 🎵 main.js musicFor
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
@@ -1753,6 +1803,7 @@ export function createKrampusDimension(ctx) {
     shop: () => { if (S.where === 'village') openShop(); },
     rud: () => { if (S.where === 'village') { fps.place(RUD.x + 2.6, 0, RUD.z); face(Math.PI / 2); } },
     get dv() { return W?.dive.debug; },
+    trade: S.trade, // 🛒 Issue #41：game.dim.trade.force() / go() / open('golem') / buy('pets', 0) / loot() / status()
     get dive2() { return W?.dive; },
     get shopOpen() { return shop.isOpen; },
     set god(v) { S.god = !!v; },

@@ -508,12 +508,24 @@ function krampusDimHtml() {
     ${btns(`<button data-admin="kdim" data-v="dive">🌊 Start a dive</button><button data-admin="kdim" data-v="canes">🍭 +1,000 Candy Canes</button><button data-admin="kdim" data-v="key">🗝️ Give the Secret Christmas Key</button><button data-admin="kdim" data-v="resetDive" class="grey">🔄 Reset dive progress</button>`)}
     <p class="ap-status">🧬 Secret Fusion Vault (behind Gunner's house): <b>${dv.vaultVisits || 0}</b> visits · <b>${dv.ultimateFusions || 0}</b> ULTIMATE fusions</p>
     ${btns(`<button data-admin="kdim" data-v="vaultGo">🧬 Go to the secret fusion room</button><button data-admin="kdim" data-v="vaultPets">🐉❄️🦣 Give the 3 fusion pets</button>`)}
+    ${tradeHtml(k)}
     <p class="ap-status">💥 Bunker Hunt: 📡 <b>${dv.detector ? 'yes' : 'no'}</b> · ⚡ <b>${(dv.cores || 0).toLocaleString()}</b> Cores · 💾 <b>${(dv.chips || 0).toLocaleString()}</b> Chips · 🎯 <b>${dv.bounty || 0}</b> Bounty · 💥 <b>${dv.bunkersRaided || 0}</b> bunkers blown up</p>
     ${btns(`<button data-admin="kdim" data-v="huntGear">📡 Give detector + 🪏 shovel</button><button data-admin="kdim" data-v="huntLoot">⚡💾 +500 Cores &amp; Chips</button><button data-admin="kdim" data-v="huntBounty">🎯 +10 Bounty Points</button><button data-admin="kdim" data-v="huntGo">🌲 Go to the Bunker Grounds</button><button data-admin="kdim" data-v="huntNear">📍 Teleport to the nearest bunker</button><button data-admin="kdim" data-v="huntReset" class="grey">🔄 Reset the bunkers now</button>`)}
     <p class="ap-status">🌲 The Wilderness: 🔥 <b>${dv.fireOre || 0}</b> Fire Summoner Ore · 🏏 Bat: <b>${dv.bat ? 'yes' : 'no'}</b> · 👾 <b>${dv.wildKills || 0}</b> monsters · 👑 <b>${Object.values(dv.bossWins || {}).reduce((a, b) => a + b, 0)}</b> bosses beaten</p>
     ${btns(`<button data-admin="kdim" data-v="wildGo">🌲 Go to The Wilderness</button><button data-admin="kdim" data-v="wildOre">🔥 +20 Fire Summoner Ore</button><button data-admin="kdim" data-v="wildGear">🏏 Give the Bat + Shovel</button><button data-admin="kdim" data-v="wildHammer">🔨 Give the Plasma Hammer</button>`)}
     ${btns(`<button data-admin="kdim" data-v="wildBoss:krampus">😈 Summon Krampus</button><button data-admin="kdim" data-v="wildBoss:snowman">⛄ Summon the Evil Snowman</button><button data-admin="kdim" data-v="wildBoss:toxin">🧪 Summon Dr Toxin</button><button data-admin="kdim" data-v="wildBoss:titan">⛰️ Summon Titan Peaks</button><button data-admin="kdim" data-v="wildBoss:aurora">👑 Summon the Aurora King</button>`)}`,
   "The portal is next to the Mini Game portal (south side of the Hub). Enter / Skip work even when it's locked.");
+}
+
+// 🛒 Village Trade（Issue #41，src/dimension/trade/）：每個鐘 :05–:20
+function tradeHtml(k) {
+  const t = k.trade?.();
+  if (!t) return '';
+  const now = Date.now();
+  const mmss = (ms) => `${Math.floor(Math.max(0, ms) / 60000)}:${String(Math.floor((Math.max(0, ms) % 60000) / 1000)).padStart(2, '0')}`;
+  const st = t.open ? `OPEN${t.forced ? ' (forced)' : ''} · ${mmss(t.end - now)} left` : `closed · opens in ${mmss(t.next - now)}`;
+  return `<p class="ap-status">🛒 Village Trade (Snowy Village market, every hour :05–:20): <b>${st}</b> · 📡 Lv ${k.dive?.().detectorLv || 0} · 🪏 Lv ${k.dive?.().shovelLv || 0}</p>
+    ${btns(`<button data-admin="kdim" data-v="tradeForce" class="sell">🛒 Force the Village Trade open (15 min)</button><button data-admin="kdim" data-v="tradeGo">📍 Go to the market</button><button data-admin="kdim" data-v="tradeLoot">⚡💾🍭🔮🌿 Trade currencies</button><button data-admin="kdim" data-v="tradeStop" class="grey">⏹️ Close it now</button>`)}`;
 }
 
 // 🔮 Ice Forge：Rune 階段（Issue #38，src/runeForge.js）
@@ -804,7 +816,10 @@ $('panel-body').addEventListener('click', (e) => {
       break;
     case 'kdim': // 😈 Issue #38
       adminExtras.krampusDim?.admin(d.v);
-      if (['go', 'lab', 'village', 'leave', 'dive', 'huntGo', 'huntNear', 'wildGo', 'vaultGo'].includes(d.v) || d.v.startsWith('wildBoss:')) return;
+      if (['go', 'lab', 'village', 'leave', 'dive', 'huntGo', 'huntNear', 'wildGo', 'vaultGo', 'tradeGo'].includes(d.v) || d.v.startsWith('wildBoss:')) return;
+      if (d.v === 'tradeForce') toast('🛒 The Village Trade is open for 15 minutes! (Snowy Village market)');
+      if (d.v === 'tradeStop') toast('🛒 The traders are packing up');
+      if (d.v === 'tradeLoot') toast('⚡💾🍭 +2,000 · 🔮 +100 of every rune · 🌿 +10 Runes of the Wild');
       if (d.v === 'vaultPets') toast('🐉❄️🦣 Abyssal Icejaw + Glaciernorath + Grand Yule Mammoth (in your 🎒 backpack)');
       if (d.v === 'wildOre') toast('🔥 +20 Fire Summoner Ore');
       if (d.v === 'wildGear') toast('🏏 Candy Cane Bat + 🪏 Shovel!');

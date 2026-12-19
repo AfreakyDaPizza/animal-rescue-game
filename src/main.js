@@ -2733,8 +2733,14 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     // 🗝️ Gunner 屋秘密 Fusion 房
     if (v === 'vaultGo') { togglePanel('admin'); dim.vault.go(); }
     if (v === 'vaultPets') { dim.vault.give(); }
+    // 🛒 Issue #41：Village Trade
+    if (v === 'tradeForce') { dim.trade.force(); }
+    if (v === 'tradeStop') { dim.trade.stop(); }
+    if (v === 'tradeGo') { togglePanel('admin'); dim.trade.go(); }
+    if (v === 'tradeLoot') { dim.trade.loot(2000); }
   },
   dive: () => ({ ...(state.krampusDim || {}) }),
+  trade: () => dim.trade.status(),
 };
 adminExtras.aa = {
   status: () => aa.status(),

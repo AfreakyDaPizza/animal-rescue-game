@@ -290,8 +290,8 @@ export function buildVillage(scene) {
   B.box('wood', GH.x - 6, GH.x - 4.8, 0, 1.1, GH.z - 9.5, GH.z - 8.3, 0x9b7247, { col: true });
   B.box('wood', GH.x - 5.9, GH.x - 4.9, 1.1, 1.9, GH.z - 9.3, GH.z - 8.5, 0x8a6440, { col: true });
   B.box('hazard', GH.x - 6, GH.x - 4.8, 0.5, 0.7, GH.z - 9.55, GH.z - 8.25, 0xffffff);
-  // 🔨 留俾之後嘅 Forger：雪堆
-  B.geo('snow', new THREE.SphereGeometry(2.2, 8, 6), FORGE_PLOT.x, -0.6, FORGE_PLOT.z, 0xf4f8ff, { sy: 0.55 });
+  // 🔨 FORGE_PLOT：Issue #41 變咗 🛒 Village Trade 市集（trade/trade.js），雪堆拆咗
+  void FORGE_PLOT;
 
   // ================= ⛲ 廣場：結冰噴水池 =================
   const S = VILLAGE.square;

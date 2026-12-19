@@ -43,7 +43,9 @@ export const GUNNER_HOUSE = { x: 17, z: -369 }; // 💥 村口入嚟右前面第
 export const GUNNER = { x: GUNNER_HOUSE.x - 6.3, z: GUNNER_HOUSE.z - 7.2, rotY: -Math.PI / 2 }; // 企喺自己屋側邊（面向 -x = 大街）
 export const STATION = { x: 26, z: -398 }; // 🚂 Holly Train 月台（右邊，廣場後面）
 export const WILDERNESS = { x: 0, z: -418 }; // 🌲 去 The Wilderness 嘅閘（大街盡頭，正前面）
-export const FORGE_PLOT = { x: 36, z: -383 }; // 🔨 留俾之後嘅 Forger（而家空地 + 雪堆）
+export const FORGE_PLOT = { x: 36, z: -383 }; // 🔨 以前留俾 Forger 嘅空地 → Issue #41 變咗 🛒 Village Trade 市集（MARKET）
+// 🛒 Issue #41：Village Trade 市集（每個鐘 :05–:20，trade/trade.js）：4 個攤位沿 x = MARKET.stallX 排，面向 -x（大街嗰邊）
+export const MARKET = { x: 38, z: -381, x0: 29, x1: 48, z0: -394, z1: -367, stallX: 43.5, stallZ: [-390, -384, -378, -372], signX: 31.5 };
 export const RETURN_PORTAL = { x: -8.5, z: -351.5, rotY: Math.PI }; // ⬅ 返 Hub 傳送門（村口入咗少少，門面向 -z = 村入面）
 export const VILLAGE_ARRIVE = { x: -8.5, z: -356.5, rotY: -0.1 }; // 由 Hub 嚟（做完 Lab 之後）企喺傳送門前面，望住廣場（-z）：Rud／Gunner／月台／閘全部喺畫面入面
 export const LAB_AGAIN = { x: 0, z: -304 }; // 喺出口大閘外面撳 E：再跑一次 Frozen Lab

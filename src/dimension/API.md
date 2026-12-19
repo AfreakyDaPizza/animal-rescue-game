@@ -298,3 +298,27 @@ sf.open() / sf.close(silent) / sf.isOpen, sf.owned(), sf.cine（{ p, l, fov } �
 - 存檔（`state.krampusDim` 加）：`vaultVisits, ultimateFusions`。
 - 控制面板：🧬 Go to the secret fusion room（`dim.vault.go()`，順手俾鎖匙）、🐉❄️🦣 Give the 3 fusion pets（`dim.vault.give()`）。
 - 測試（console，DEV）：`game.dim.vault()`、`game.dim.door()`（企喺地窖門前面）、`game.dim.give3(['fire', null, 'eclipse'])`、`game.dim.altar()`、`game.dim.fusePanel()`、`game.dim.sf.fuse()`（唔問直接溶 + 播片）、`game.dim.sf.outcome()`、`game.dim.skipFuse()`、`game.dim.W.sf.cineT`。
+
+---
+
+## 🛒 Issue #41：Village Trade（`trade/`，2026-12-19）
+
+每個鐘 **:05–:20**（真實時間；Santa Parade :00/:30、Bunker 重設 :00/:30、Jolly Train :25–:50、Reaper :30、Rune Sky :50 都唔撞）商隊由東邊森林拖住雪橇行入村 → 攤位由地面升起 → :20 收檔行返出去。市集 = `shape.js MARKET`（以前 `FORGE_PLOT` 空地，Gunner 屋同月台中間；雪堆拆咗）。
+
+| 檔 | 做咩 |
+|---|---|
+| `trade/trade.js` | 主控：起市集（地台、圍欄、燈、倒數牌、攤位、商人、雪橇、彩旗）、行入／行出動畫、HUD 倒數（`.kvt-pill`）、開檔大字、撳 E、🗿 Golem 跟住你（村入面自己一套 `createGolemFollowers`） |
+| `trade/traders.js` | 4 個商人模型（`buildTrader('golem'|'warden'|'pets'|'mystery')`，頂點顏色每關節焊一個 mesh）、`buildStall(kind, group)`、`buildSled(group)` |
+| `trade/tradeShop.js` | 邏輯（冇 THREE）：`tradeWindow(now)`、`forceTrade()`／`stopTrade()`、`tradeStock(win)`（每個鐘 seed 固定）、`have/pay/costList`、`buyOffer(offer)`、`buffGolem(id)`、`tradeSave()` |
+| `trade/tradePanel.js` + `trade.css` | 面板（Dimension 磨砂玻璃；手機全畫面） |
+| `../data/villageTrade.js` | 所有數字（小朋友可以改）：時間、新 Golem、🌿、Warden 工具、寵物、神秘袋 |
+
+- dimension.js：`const trade = createVillageTrade({ scene, hudRoot, play, isMobile, banner, toast, talk, openUI, closeUI })`；每格 `trade.update(dt, time, { where, pos, feetY, yaw, cam })`（喺任何地方都叫：開檔公告 + 倒數）；村 `interaction()` 先問 `trade.interaction(x, z)`；`boxesNear` 加 `trade.boxes()`（開咗先有）；`trade.isOpen` 鎖住行路／唔鎖滑鼠。
+- 傾偈：用返 Dimension 嘅 `talkStart`（同 Rud／Gunner 一樣嘅泡泡）→ 講完開面板。第一次講兩句，之後一句（`state.krampusDim.trade.met`）。
+- 🗿 新 Golem：`data/villageTrade.js TRADE_GOLEMS`（id `trade-<樣>-<符文>`），`data/runeForge.js golemInfo()` 認得；模型 6 個新樣喺 `golemModels.js SHAPES`（`rex`、`skyEmperor`、`swight`、`frostWarden`、`ember`、`serpent`，每隻 ≤ 32 mesh）。Forge 面板 🗿 Golems 分頁下面有「🛒 Village Trade golems」（可以 Equip）。
+- 🌿 Rune of the Wild：`state.runes.wild`（`runeSave()` 補）；`runeInfo('wild')` = `WILD_RUNE`（唔入 `RUNES` → 唔會喺 Rune Sky 跌，但執符文有 `WILD_SKY_CHANCE`% 送一粒）。`makeGolemWild(id)` → `state.golems.wild[id] = true`：模型 `golemWild.js addWildLook()`（藤蔓 + 青苔 + 葉皇冠 + 心口 5 色符文石 + 綠光；≤ 40 mesh）、大 `WILD_SIZE` 倍、加成 × `WILD_BOOST_MULT`（`golemPct(id)`）。`golemVersion()` 一變，Hub 同村兩套跟住你嘅 Golem 自動 sync。
+- 🛡️ Warden：`state.krampusDim.detectorLv`／`shovelLv`（0–3）→ `bunkerHunt/hunt.js` 用 `detectorStats(lv)`（range、dig、arrow、metres）同 `shovelStats(lv)`（digs、damage）；`tools.tier(detLv, shoLv)` 換 📡／🪏 顏色；HUD `.kdh-det .arr`（箭咀）+ `.m`（米數）。
+- 🐾 寵物：`state.pets.push(...)`（入背包，要入 Happy Machine）+ 新品種 Index 獎金（同潛水一樣）。
+- 存檔（`state.krampusDim` 加）：`trade: { hour, bought: { offerId: n }, total, met }`、`detectorLv`、`shovelLv`；`state.golems.wild`、`state.runes.wild`。
+- 控制面板（Q → 🎉 Events → 😈 Krampus' Dimension）：🛒 Force the Village Trade open（15 分鐘）、📍 Go to the market、⚡💾🍭🔮🌿 Trade currencies、⏹️ Close it now。
+- 測試（console，DEV）：`game.dim.trade.force()`、`.stop()`、`.go()`、`.status()`、`.stock()`、`.open('golem'|'warden'|'pets'|'mystery')`、`.buy('golem'|'wild'|'detector'|'shovel'|'pets'|'mystery', i)`、`.wild(golemId)`、`.loot(n)`、`.world`、`.followers`。
