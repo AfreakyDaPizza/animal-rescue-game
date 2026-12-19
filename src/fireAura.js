@@ -2245,6 +2245,85 @@ BUILD.starfall = (e) => {
   };
 };
 
+// 🌨️ SNOWGLOBE（Issue #41 Dragon update，原創變異）：隻寵物好似住咗喺一個聖誕雪球入面 ——
+// 透明玻璃球（前面一抹反光）+ 木底座 + 金邊 + 紅絲帶，球入面啲雪一路慢慢轉、落、間中「搖一搖」成球雪捲起
+// 效能：玻璃 2 個 mesh、底座 3 個（共用 geometry／物料）、雪 1 個 Points
+const SG_GEO = { ball: new THREE.SphereGeometry(1, 24, 16), base: new THREE.CylinderGeometry(1, 1.12, 1, 24), rim: new THREE.TorusGeometry(1, 0.06, 6, 32), shine: new THREE.SphereGeometry(1, 10, 8) };
+const SG_MAT = {
+  glass: new THREE.MeshStandardMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.3, emissive: 0x4fa3d8, emissiveIntensity: 0.12, depthWrite: false, side: THREE.FrontSide }),
+  edge: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: {}, vertexShader: 'varying float vR; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vR = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying float vR; void main() { float k = pow(vR, 2.2); gl_FragColor = vec4(mix(vec3(0.55, 0.8, 0.98), vec3(1.0), k * 0.5), 0.08 + k * 0.75); }' }), // 玻璃邊：邊位發光（好似真玻璃球）
+  shine: additiveBasic({ color: 0xffffff, opacity: 0.4 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x6d3f22, roughness: 0.7 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffc93c, metalness: 0.8, roughness: 0.25, emissive: 0x5a3a00, emissiveIntensity: 0.4 }),
+  ribbon: new THREE.MeshStandardMaterial({ color: 0xd81b3c, roughness: 0.5 }),
+};
+BUILD.snowglobe = (e) => {
+  const r = Math.max(e.R * 0.95, e.H * 0.6) + 0.05 * e.s; // 球半徑：包住成隻寵物
+  const cy = e.minY + r * 0.86; // 球心（底少少埋落底座）
+  const glass = new THREE.Mesh(SG_GEO.ball, SG_MAT.glass);
+  glass.position.set(e.c.x, cy, e.c.z);
+  glass.scale.setScalar(r);
+  glass.renderOrder = 4;
+  const edge = new THREE.Mesh(SG_GEO.ball, SG_MAT.edge);
+  edge.position.copy(glass.position);
+  edge.scale.setScalar(r * 1.015);
+  edge.renderOrder = 4;
+  const shine = new THREE.Mesh(SG_GEO.shine, SG_MAT.shine);
+  shine.scale.set(r * 0.06, r * 0.16, r * 0.03);
+  shine.renderOrder = 5;
+  const baseH = Math.max(0.1 * e.s, r * 0.2);
+  const base = new THREE.Mesh(SG_GEO.base, SG_MAT.wood);
+  base.position.set(e.c.x, e.minY - baseH * 0.35, e.c.z);
+  base.scale.set(r * 0.78, baseH, r * 0.78);
+  const rim = new THREE.Mesh(SG_GEO.rim, SG_MAT.gold);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(e.c.x, e.minY + baseH * 0.15, e.c.z);
+  rim.scale.setScalar(r * 0.8);
+  const ribbon = new THREE.Mesh(SG_GEO.rim, SG_MAT.ribbon);
+  ribbon.rotation.x = Math.PI / 2;
+  ribbon.position.set(e.c.x, e.minY - baseH * 0.35, e.c.z);
+  ribbon.scale.set(r * 0.84, r * 0.84, baseH * 6);
+  const snow = cloud(e, 40, 'glow', false, { colors: pal(0xffffff, 0xeaf6ff, 0xdff1ff) });
+  e.g.add(glass, edge, base, rim, ribbon, snow.pts);
+  if (e.layer === 0) e.g.add(shine);
+  const born = { t: null };
+  return {
+    anchor: snow.pts,
+    secondary: [],
+    big: [glass, edge, base, rim, ribbon, shine],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      glass.scale.setScalar(r * pop);
+      edge.scale.setScalar(r * 1.015 * pop);
+      // 反光：跟住鏡頭望過嚟嗰邊（冇鏡頭資料就擺左上）
+      const dx = (e.camX ?? e.c.x - 5) - e.c.x;
+      const dz = (e.camZ ?? e.c.z - 5) - e.c.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const a = Math.atan2(dz, dx) + 0.55;
+      shine.position.set(e.c.x + Math.cos(a) * r * 0.86 * pop, cy + r * 0.38, e.c.z + Math.sin(a) * r * 0.86 * pop);
+      shine.rotation.y = -a;
+      void d;
+      // 每 7 秒「搖一搖」：雪捲起再慢慢落返
+      const shake = Math.max(0, 1 - fract((t + e.seed * 7) / 7) * 3.5);
+      const n = cnt(40, mul);
+      const S = snow.seeds;
+      for (let i = 0; i < n; i++) {
+        const fall = fract(S[i * 4 + 2] - t * (0.05 + S[i * 4 + 1] * 0.05) + shake * 0.4);
+        const yy = -0.85 + fall * 1.75; // 由頂（+0.9）落到底（-0.85）
+        const rr = Math.sqrt(Math.max(0, 1 - yy * yy)) * 0.9 * Math.sqrt(S[i * 4 + 3]);
+        const ang = S[i * 4] * TAU + t * (0.25 + shake * 3) * (i % 2 ? 1 : -1);
+        snow.pos[i * 3] = e.c.x + Math.cos(ang) * rr * r;
+        snow.pos[i * 3 + 1] = cy + yy * r * 0.95;
+        snow.pos[i * 3 + 2] = e.c.z + Math.sin(ang) * rr * r;
+        snow.size[i] = e.s * (0.06 + 0.05 * S[i * 4 + 1]) * pop;
+        snow.alpha[i] = 0.9;
+      }
+      flush(snow, n);
+    },
+  };
+};
+
 const SKIN = {
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },
@@ -2264,6 +2343,7 @@ const SKIN = {
   godfall: { color: 0xffc940, rim: 1.9, tint: 0.18, pow: 1.6, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
   wanted: { color: 0xffb300, rim: 1.8, tint: 0.12, pow: 1.8, stars: 0.3 }, // 📜 Issue #38：金色警長邊
   rune: { color: 0xb388ff, rim: 2.0, tint: 0.14, dark: 0.08, pow: 1.7, glyph: 1 },
+  snowglobe: { color: 0xcfeeff, rim: 1.3, tint: 0.06, pow: 2.0, stars: 0.3 }, // 🌨️ Issue #41：淡淡雪白邊
   starfall: { color: 0x8fb4ff, rim: 1.9, tint: 0.16, dark: 0.08, pow: 1.7, stars: 1.1 }, // 🌟 Issue #38（12-13 Admin Abuse）：淡藍星光邊 + 身上閃閃星 // 🔮 Issue #38：紫色邊 + 身上符文線（glyph）
 };
 const skinTime = { value: 0 };
