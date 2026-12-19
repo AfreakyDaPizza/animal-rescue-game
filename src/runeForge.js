@@ -35,7 +35,8 @@ import { rangerSkinPic } from './skinPics.js';
 import { RANGER_SKINS } from './skins.js';
 import { buildForgeHall } from './runeForgeHall.js';
 import { createRuneSky, runeSave, runeTotal, runeSkyStatus } from './runeSky.js';
-import { buildGolem, createGolemFollowers, golemSave, golemsOwned, forgeGolem, equipGolem, unequipGolem, golemPic, golemBoostSummary, applyGolemBoosts } from './runeGolems.js';
+import { buildGolem, createGolemFollowers, golemSave, golemsOwned, forgeGolem, equipGolem, unequipGolem, golemPic, golemBoostSummary, applyGolemBoosts, golemPct, isWildGolem } from './runeGolems.js';
+import { TRADE_GOLEMS } from './data/villageTrade.js'; // 🛒 Issue #41：Village Trade 嘅新 Golem（喺 Dimension 村買）
 import { HUB_SPAWN } from './hubShape.js';
 import { FORGE_ARRIVE, FORGE_EXIT, GIANT_ANVIL, SACRIFICE_SPOT, GOLEM_PEDESTAL, inForgeHall } from './runeForgeShape.js';
 import { RUNES, RUNE_IDS, runeInfo, FORGE_RECIPES, forgeRecipe, RUNE_CHEST_PER_SKY, RUNE_SKY_MINUTE, RUNE_SKY_MINUTES, GOLEMS, GOLEM_EQUIP_MAX, GOLEM_FORGE_COST, GOLEM_BOOSTS, GOLEM_MATERIAL_NAMES, GOLEM_SHAPES, golemInfo, golemCost, SACRIFICE_RECIPES, sacrificeRecipe, SLAP, SLAP_BOSS_COOLDOWN } from './data/runeForge.js';
@@ -320,7 +321,7 @@ export function createRuneForge(ctx) {
     if (!isIceForgeOpen()) return '<span class="rf-pill rf-sky">🌌 Rune Sky: after the Ice Forge opens</span>';
     return `<span class="rf-pill rf-sky">🌌 Next Rune Sky: <b>${new Date(s.nextAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</b></span>`;
   };
-  const runePills = () => RUNES.map((r) => `<span class="rf-pill" style="--c:${r.glow}" title="${r.name}">${r.emoji} <b>${state.runes?.[r.id] || 0}</b></span>`).join('');
+  const runePills = () => RUNES.map((r) => `<span class="rf-pill" style="--c:${r.glow}" title="${r.name}">${r.emoji} <b>${state.runes?.[r.id] || 0}</b></span>`).join('') + (state.runes?.wild ? `<span class="rf-pill" style="--c:#76ff03" title="Rune of the Wild">🌿 <b>${state.runes.wild}</b></span>` : ''); // 🌿 Issue #41
   function recipeCard(r) {
     const have = r.once && owned(r);
     const limited = r.kind === 'chest';
@@ -380,14 +381,28 @@ export function createRuneForge(ctx) {
       const b = GOLEM_BOOSTS[g.boost];
       const color = runeInfo(g.material).glow;
       if (!n) return `<div class="rf-golem" style="--gc:${color}">${golemPic(g.id, { locked: true })}<b>???</b><small>${runeInfo(g.material).emoji} ${GOLEM_MATERIAL_NAMES[g.material]}</small></div>`;
-      return `<div class="rf-golem have ${on ? 'on' : ''}" style="--gc:${color}">${golemPic(g.id)}<b>${g.name.replace(' Golem', '')}</b><small>${b.emoji} ${b.text(g.pct)}${n > 1 ? ` · x${n}` : ''}</small>
+      return `<div class="rf-golem have ${on ? 'on' : ''}" style="--gc:${color}">${golemPic(g.id)}<b>${isWildGolem(g.id) ? '🌿 ' : ''}${g.name.replace(' Golem', '')}</b><small>${b.emoji} ${b.text(golemPct(g.id))}${n > 1 ? ` · x${n}` : ''}</small>
         ${on ? `<button class="grey" data-rf="unequip" data-id="${g.id}">✔ Following</button>` : `<button data-rf="equip" data-id="${g.id}">Equip</button>`}</div>`;
     }).join('');
+    // 🛒 Issue #41：Village Trade 嘅 Golem（Krampus' Dimension 村，每個鐘 :05–:20 嘅 🗿 Golem Villager）
+    const tradeList = TRADE_GOLEMS.map((g) => {
+      const n = s.owned[g.id] || 0;
+      const on = s.equipped.includes(g.id);
+      const b = GOLEM_BOOSTS[g.boost];
+      const color = runeInfo(g.material).glow;
+      if (!n) return `<div class="rf-golem" style="--gc:${color}">${golemPic(g.id, { locked: true })}<b>???</b><small>${g.emoji} ${runeInfo(g.material).emoji}</small></div>`;
+      return `<div class="rf-golem have ${on ? 'on' : ''}" style="--gc:${color}">${golemPic(g.id)}<b>${isWildGolem(g.id) ? '🌿 ' : ''}${g.name}</b><small>${b.emoji} ${b.text(golemPct(g.id))}${n > 1 ? ` · x${n}` : ''}</small>
+        ${on ? `<button class="grey" data-rf="unequip" data-id="${g.id}">✔ Following</button>` : `<button data-rf="equip" data-id="${g.id}">Equip</button>`}</div>`;
+    }).join('');
+    const tradeOwned = TRADE_GOLEMS.filter((g) => s.owned[g.id] > 0).length;
     return `<div class="rf-say">🗿 <b>Rune Giant:</b> "Put runes in my anvil and I will make you a <b>MINI RUNE GOLEM</b>! There are <b>50</b> different ones. Pick a main rune and a shape: the same runes always make the same golem. One golem follows you, and each one gives you a different boost!"</div>
       ${forgeCards}
       <h4>🗿 YOUR GOLEMS: ${golemsOwned().length}/${GOLEMS.length}</h4>
       <div class="rf-boosts">${boosts.length ? boosts.map((t) => `<span>${t}</span>`).join('') : '<span style="border-color:#90a4ae;background:none">No golem is following you yet</span>'}</div>
-      <div class="rf-golems">${list}</div>`;
+      <div class="rf-golems">${list}</div>
+      <h4>🛒 VILLAGE TRADE GOLEMS: ${tradeOwned}/${TRADE_GOLEMS.length}</h4>
+      <div class="rf-say">🗿 Trade for these with the <b>Golem Villager</b> in Krampus' Dimension (Snowy Village, every hour :05–:20). Give any golem a <b>🌿 Rune of the Wild</b> there to make it bigger and stronger!</div>
+      <div class="rf-golems">${tradeList}</div>`;
   }
   // ---------- 🔨 SACRIFICE ANVIL ----------
   // 小朋友：「SACRUFICE PETS TO MAKE BATS AND GEARS THAT SLAP ANIMALS FLING ANIMALS AND YOU CANT MAKE MORE THAN ONE DUPE = RETURN
@@ -603,7 +618,7 @@ export function createRuneForge(ctx) {
     bar.hidden = !show;
     if (show) {
       const head = s.active ? `🌌 RUNE SKY <span class="rs-t">${fmtLeft(s.left)}</span>` : '🔮 Runes';
-      const html = `${head}<span class="rs-r">${RUNES.map((r) => `${r.emoji} ${state.runes?.[r.id] || 0}`).join(' ')}</span>`;
+      const html = `${head}<span class="rs-r">${RUNES.map((r) => `${r.emoji} ${state.runes?.[r.id] || 0}`).join(' ')}${state.runes?.wild ? ` 🌿 ${state.runes.wild}` : ''}</span>`; // 🌿 Issue #41
       if (force || bar.dataset.h !== html) {
         bar.dataset.h = html;
         bar.innerHTML = html;

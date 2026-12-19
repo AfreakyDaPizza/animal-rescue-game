@@ -20,6 +20,7 @@ import { gearCount } from './data/gears.js';
 import { addFireAura } from './fireAura.js';
 import { RUNES, RUNE_IDS, runeInfo, RUNE_SKY_MINUTE, RUNE_SKY_MINUTES, RUNE_DROP_EVERY, RUNE_MAX_ON_GROUND, RUNE_PICK_RADIUS, RUNE_WILD_CHANCE, RUNE_ZOO_CHANCE } from './data/runeForge.js';
 import { glyphAtlas, glyphUV, GLYPH_COUNT, runeCircleTexture, softDot, glyphGeometry } from './runeArt.js';
+import { WILD_RUNE, WILD_SKY_CHANCE } from './data/villageTrade.js'; // 🌿 Issue #41
 
 const PI = Math.PI;
 
@@ -39,6 +40,7 @@ export function runeSkyStatus(now = Date.now()) {
 export const runeSave = () => {
   if (!state.runes || typeof state.runes !== 'object') state.runes = {};
   for (const id of RUNE_IDS) state.runes[id] = Math.max(0, Math.floor(Number(state.runes[id]) || 0));
+  state.runes.wild = Math.max(0, Math.floor(Number(state.runes.wild) || 0)); // 🌿 Issue #41：Rune of the Wild
   return state.runes;
 };
 export const runeTotal = () => RUNE_IDS.reduce((n, id) => n + (state.runes?.[id] || 0), 0);
@@ -461,6 +463,12 @@ export function createRuneSky(ctx) {
             burst(d.x, 1, d.z, r.glow, 22, 5);
             ctx.play?.(`rune_${d.id}`);
             ctx.popup?.(`+${n} ${r.emoji} ${r.name}${n > 1 ? ' (BONUS!)' : ''}`);
+            // 🌿 Issue #41：好少有機會順手執到一粒 Rune of the Wild
+            if (Math.random() * 100 < WILD_SKY_CHANCE) {
+              runeSave().wild = (Number(runeSave().wild) || 0) + 1;
+              burst(d.x, 1.4, d.z, WILD_RUNE.glow, 30, 6);
+              setTimeout(() => ctx.popup?.(`🌿 WOW! A ${WILD_RUNE.name} was hiding inside! (trade with the 🗿 Golem Villager)`), 700);
+            }
             drops.splice(i, 1);
             ctx.onRunes?.(d.id, n);
             save();

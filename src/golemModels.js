@@ -262,6 +262,8 @@ export function golemMats(material) {
     crack: new THREE.MeshBasicMaterial({ color: glowC.clone().multiplyScalar(p.crackK) }), // > 1 → bloom 發光
     eye: new THREE.MeshBasicMaterial({ color: glowC.clone().lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(2.6) }),
     aura: new THREE.MeshBasicMaterial({ map: softDot(), color: glowC, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }),
+    // 🛒 Issue #41：Sky Emperor 坐嘅白雲（每種物料都係白色，淡淡發光）
+    cloud: new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: 1, emissive: 0x9fb4d8, emissiveIntensity: 0.35 }),
   };
   matCache.set(material, out);
   return out;
@@ -775,7 +777,238 @@ const SHAPES = {
     orbiters(R, gi, 1.0, 0.7);
     return { mode: 'walk', auraR: 0.6 };
   },
+
+  // ================= 🛒 Issue #41：Village Trade 嘅 6 個新樣（Golem Villager 先有得換）=================
+  // 🦖 Rex of Ruins：古廟爛石砌嘅恐龍（背脊插住斷柱、條尾一節節石柱、大口有牙）
+  rex(R, m, gi) {
+    legs(R, m, 0.36, 0.17, 0.2, 0.26);
+    const b = R.joint('body', 0, 0.36, 0.05);
+    b.box('body', 0.6, 0.46, 0.86, 0, 0.62, 0.05, -0.12, 0, 0, 0.2);
+    b.box('dark', 0.46, 0.14, 0.7, 0, 0.4, -0.02, -0.12, 0, 0, 0.25); // 肚
+    b.box('trim', 0.62, 0.05, 0.2, 0, 0.66, -0.3, -0.12, 0, 0, 0.2);
+    b.box('trim', 0.62, 0.05, 0.2, 0, 0.6, 0.3, -0.12, 0, 0, 0.2);
+    // 背脊：斷咗嘅古廟石柱（高低唔同）+ 石屑
+    for (const [x, z, h] of [[-0.14, -0.18, 0.26], [0.12, 0.05, 0.34], [-0.1, 0.3, 0.2]]) {
+      b.cyl('body', 0.07, 0.08, h, x, 0.86 + h / 2, z, 0, 0, 8);
+      b.cyl('trim', 0.09, 0.09, 0.04, x, 0.87, z, 0, 0, 8);
+      b.cyl('dark', 0.072, 0.072, 0.03, x, 0.86 + h, z, 0.25, 0.2, 7); // 斷口
+    }
+    for (const s of [-1, 1]) b.glyph('glow', gi + (s > 0 ? 2 : 4), 0.16, s * 0.305, 0.62, 0.05, s > 0 ? PI / 2 : -PI / 2);
+    cracks(b, 0, 0.62, -0.38, 0.4, 0.25, gi, 2);
+    matTop(b, m, 0, 0.84, 0.15, 0.4, 0.3, gi);
+    for (const [name, s] of [['armL', -1], ['armR', 1]]) {
+      const a = R.joint(name, s * 0.22, 0.62, -0.34, 'body');
+      a.box('body', 0.09, 0.2, 0.1, s * 0.24, 0.52, -0.4, 0.5, 0, 0, 0.3);
+      for (let i = 0; i < 2; i++) a.cone('trim', 0.02, 0.07, s * 0.24 + (i - 0.5) * 0.04, 0.42, -0.48, -1.1, 0, 4);
+    }
+    const t = R.joint('seg2', 0, 0.62, 0.45, 'body'); // 條尾（animate 會擺）
+    for (let i = 0; i < 4; i++) {
+      const k = 1 - i * 0.2;
+      t.box('body', 0.34 * k, 0.28 * k, 0.24, 0, 0.6 - i * 0.07, 0.55 + i * 0.22, -0.25, 0, 0, 0.2);
+      t.box('trim', 0.36 * k, 0.04, 0.04, 0, 0.6 - i * 0.07, 0.44 + i * 0.22, -0.25, 0, 0, 0.2);
+    }
+    t.gem('glow', 0.06, 0, 0.36, 1.32, 1.6, 1.2);
+    t.cone('dark', 0.05, 0.12, 0, 0.78, 0.6, -0.4, 0, 4);
+    const h = R.joint('head', 0, 0.84, -0.4, 'body');
+    h.box('body', 0.4, 0.3, 0.42, 0, 0.98, -0.62, 0, 0, 0, 0.2);
+    h.box('body', 0.34, 0.12, 0.26, 0, 0.9, -0.88, 0, 0, 0, 0.25); // 上顎
+    h.box('dark', 0.3, 0.08, 0.24, 0, 0.8, -0.82, 0.18, 0, 0, 0.25); // 下顎
+    for (let i = 0; i < 4; i++) h.cone('trim', 0.022, 0.06, (i - 1.5) * 0.07, 0.83, -0.97, PI, 0, 4);
+    h.box('dark', 0.44, 0.06, 0.1, 0, 1.1, -0.8, 0, 0, 0, 0.3); // 眉骨
+    h.glyph('glow', gi + 1, 0.1, 0, 1.06, -0.835);
+    crest(h, m, 0, 1.13, -0.55, 0.9);
+    const e = R.joint('eyes', 0, 1.02, -0.835, 'head');
+    eyePair(e, 1.02, -0.835, 0.07, 0.06, 0.12);
+    orbiters(R, gi, 0.95, 0.72, 3, 1.1);
+    return { mode: 'walk', auraR: 0.75, stomp: true };
+  },
+  // 👑 Sky Emperor：坐喺一朵白雲上面嘅皇帝（金皇冠、大羽毛翼、浮住嘅拳頭）
+  skyEmperor(R, m, gi) {
+    const b = R.joint('body', 0, 0.3, 0);
+    for (const [x, y, z, r] of [[0, 0.32, 0, 0.26], [-0.24, 0.28, 0.05, 0.19], [0.24, 0.28, 0.05, 0.19], [0, 0.27, -0.2, 0.18], [0.1, 0.25, 0.22, 0.17], [-0.12, 0.25, 0.2, 0.16]]) b.ball('cloud', r, x, y, z, [1, 0.7, 1], 9);
+    b.box('body', 0.5, 0.48, 0.38, 0, 0.72, 0, 0, 0, 0, 0.25);
+    b.box('trim', 0.52, 0.06, 0.4, 0, 0.52, 0, 0, 0, 0, 0.2);
+    b.box('dark', 0.54, 0.1, 0.42, 0, 0.96, 0, 0, 0, 0, 0.35); // 領
+    chestRune(b, gi, 0, 0.74, -0.195, 0.15);
+    cracks(b, 0, 0.7, -0.193, 0.35, 0.25, gi, 1, 0.8);
+    for (const s of [-1, 1]) b.box('trim', 0.18, 0.1, 0.3, s * 0.3, 0.94, 0, 0, 0, s * -0.3, 0.3); // 金膊頭
+    for (const [name, s] of [['wingL', -1], ['wingR', 1]]) {
+      const w = R.joint(name, s * 0.2, 0.86, 0.16, 'body');
+      for (let i = 0; i < 4; i++) w.box(i === 0 ? 'trim' : 'body', 0.07, 0.5 - i * 0.08, 0.13, s * (0.32 + i * 0.12), 0.9 - i * 0.02, 0.2 + i * 0.02, 0, 0, s * (0.5 + i * 0.12), 0.4);
+      w.glyph('glow', gi + 3, 0.11, s * 0.5, 0.92, 0.2, s > 0 ? PI / 2 : -PI / 2, 0.02, 0.16);
+    }
+    for (const [name, s] of [['armL', -1], ['armR', 1]]) {
+      const a = R.joint(name, s * 0.36, 0.7, -0.05, 'body');
+      fist(a, s * 0.4, 0.6, -0.08, 0.85, gi);
+    }
+    const h = R.joint('head', 0, 0.98, 0, 'body');
+    h.box('body', 0.38, 0.32, 0.34, 0, 1.15, 0, 0, 0, 0, 0.25);
+    h.box('dark', 0.3, 0.06, 0.06, 0, 1.22, -0.17, 0, 0, 0, 0.3);
+    h.box('trim', 0.42, 0.07, 0.38, 0, 1.34, 0, 0, 0, 0, 0.2); // 皇冠底
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      h.cone('trim', 0.045, 0.18, Math.sin(a) * 0.15, 1.46, -Math.cos(a) * 0.15, 0, 0, 4, PI / 4);
+      h.gem('glow', 0.028, Math.sin(a) * 0.15, 1.56, -Math.cos(a) * 0.15, 1.4);
+    }
+    h.gem('glow', 0.045, 0, 1.34, -0.2, 1.3);
+    const e = R.joint('eyes', 0, 1.13, -0.175, 'head');
+    eyePair(e, 1.13, -0.175, 0.075, 0.06, 0.08);
+    orbiters(R, gi, 0.55, 0.62, 3, 1, 'body');
+    return { mode: 'hover', auraR: 0.6, hoverY: 0.22, wings: true, floatArms: true };
+  },
+  // 👻 Shadow Swight：連帽斗篷嘅影子（友善嘅圓發光眼、破爛斗篷尾、浮住嘅長袖）
+  swight(R, m, gi) {
+    const b = R.joint('body', 0, 0.3, 0);
+    b.put('dark', new THREE.CylinderGeometry(0.2, 0.42, 0.86, 10, 1, true), 0, 0.6, 0);
+    b.cyl('dark', 0.2, 0.2, 0.05, 0, 1.03, 0, 0, 0, 10);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      b.cone('dark', 0.08, 0.22 + (i % 3) * 0.06, Math.sin(a) * 0.36, 0.12, Math.cos(a) * 0.36, PI, 0, 4); // 破爛斗篷尾
+    }
+    b.torus('trim', 0.27, 0.025, 0, 0.66, 0, PI / 2, 0, 0, 16); // 鏈腰帶
+    b.gem('glow', 0.05, 0, 0.66, -0.29, 1.3);
+    b.glyph('glow', gi, 0.16, 0, 0.84, -0.3, PI, 0.03, 0.15, -0.25);
+    cracks(b, 0, 0.45, -0.35, 0.3, 0.2, gi, 2, 0.8);
+    for (const s of [-1, 1]) b.box('body', 0.2, 0.1, 0.24, s * 0.2, 1.0, 0, 0, 0, s * -0.4, 0.3); // 膊頭甲
+    for (const [name, s] of [['armL', -1], ['armR', 1]]) {
+      const a = R.joint(name, s * 0.32, 0.9, 0, 'body');
+      a.cone('dark', 0.1, 0.42, s * 0.36, 0.7, -0.04, 0, s * 0.25, 6);
+      a.box('trim', 0.12, 0.04, 0.12, s * 0.4, 0.52, -0.05, 0, 0, 0, 0.3);
+      for (let i = 0; i < 3; i++) a.cone('body', 0.022, 0.12, s * 0.4 + (i - 1) * 0.035, 0.44, -0.08, PI - 0.3, 0, 4);
+    }
+    const h = R.joint('head', 0, 1.02, 0, 'body');
+    h.cone('dark', 0.26, 0.5, 0, 1.28, 0.03, -0.2, 0, 8); // 兜帽
+    h.ball('dark', 0.23, 0, 1.15, 0, [1, 1, 1], 10);
+    h.box('body', 0.3, 0.22, 0.05, 0, 1.14, -0.2, 0, 0, 0, 0.4); // 面具
+    for (const s of [-1, 1]) h.cone('trim', 0.03, 0.12, s * 0.12, 1.3, -0.18, -0.4, s * -0.5, 4);
+    const e = R.joint('eyes', 0, 1.15, -0.23, 'head');
+    for (const s of [-1, 1]) e.cyl('eye', 0.05, 0.05, 0.03, s * 0.075, 1.15, -0.23, PI / 2, 0, 10);
+    const o = R.joint('orbit', 0, 0.7, 0, 'root');
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU;
+      o.ball('glow', 0.045, Math.cos(a) * 0.55, 0.7 + (i % 2) * 0.12, Math.sin(a) * 0.55, null, 6);
+      o.ball('crack', 0.022, Math.cos(a + 0.4) * 0.5, 0.62, Math.sin(a + 0.4) * 0.5, null, 5);
+    }
+    return { mode: 'hover', auraR: 0.5, hoverY: 0.28, floatArms: true, spinOrbit: 1.1 };
+  },
+  // 🛡️ Frost Warden：高大守衛（角頭盔、塔盾、提住燈籠嘅長杖、披風）
+  frostWarden(R, m, gi) {
+    legs(R, m, 0.42, 0.14, 0.18, 0.22);
+    const b = R.joint('body', 0, 0.42, 0);
+    b.box('body', 0.6, 0.56, 0.38, 0, 0.74, 0, 0, 0, 0, 0.18);
+    b.box('trim', 0.62, 0.06, 0.4, 0, 0.48, 0, 0, 0, 0, 0.2);
+    chestRune(b, gi, 0, 0.76, -0.195, 0.15);
+    cracks(b, 0, 0.66, -0.193, 0.45, 0.25, gi, 2, 0.9);
+    for (const s of [-1, 1]) {
+      b.box('body', 0.26, 0.16, 0.34, s * 0.36, 1.0, 0, 0, 0, s * -0.25, 0.25);
+      b.box('trim', 0.28, 0.04, 0.36, s * 0.37, 1.07, 0, 0, 0, s * -0.25, 0.2);
+    }
+    matTop(b, m, 0, 1.03, 0, 0.36, 0.3, gi);
+    const c = R.joint('cape', 0, 1.02, 0.2, 'body');
+    c.box('dark', 0.58, 0.78, 0.04, 0, 0.62, 0.22, 0.08, 0, 0, 0.1);
+    c.box('trim', 0.58, 0.04, 0.045, 0, 0.24, 0.25, 0.08, 0, 0, 0.1);
+    c.glyph('glow', gi + 5, 0.2, 0, 0.66, 0.25, 0, 0.02, 0.14, 0.08);
+    // 左手：塔盾
+    const aL = R.joint('armL', -0.36, 0.98, 0, 'body');
+    aL.box('body', 0.16, 0.42, 0.18, -0.42, 0.78, 0, 0, 0, 0.1, 0.25);
+    aL.box('body', 0.07, 0.66, 0.46, -0.56, 0.66, -0.06, 0, 0, 0, 0.15); // 盾
+    aL.box('trim', 0.08, 0.7, 0.05, -0.565, 0.66, -0.3, 0, 0, 0, 0.1);
+    aL.box('trim', 0.08, 0.05, 0.48, -0.565, 0.99, -0.06, 0, 0, 0, 0.1);
+    aL.glyph('glow', gi + 2, 0.2, -0.6, 0.68, -0.06, -PI / 2);
+    // 右手：長杖 + 燈籠
+    const aR = R.joint('armR', 0.36, 0.98, 0, 'body');
+    aR.box('body', 0.16, 0.42, 0.18, 0.42, 0.78, 0, 0, 0, -0.1, 0.25);
+    aR.box('trim', 0.18, 0.06, 0.2, 0.44, 0.6, 0, 0, 0, 0, 0.25);
+    const sp = R.joint('scepter', 0.45, 0.55, -0.06, 'armR');
+    sp.cyl('trim', 0.022, 0.022, 1.1, 0.45, 0.62, -0.12, 0, 0, 6);
+    sp.box('dark', 0.13, 0.17, 0.13, 0.45, 1.24, -0.12, 0, 0, 0, 0.2); // 燈籠框
+    sp.ball('glow', 0.06, 0.45, 1.24, -0.12, null, 8);
+    sp.cone('dark', 0.1, 0.08, 0.45, 1.36, -0.12, 0, 0, 4, PI / 4);
+    const h = R.joint('head', 0, 1.06, 0, 'body');
+    h.box('body', 0.36, 0.34, 0.34, 0, 1.23, 0, 0, 0, 0, 0.2);
+    h.box('dark', 0.3, 0.07, 0.06, 0, 1.21, -0.17, 0, 0, 0, 0.3); // 頭盔隙
+    h.box('trim', 0.38, 0.05, 0.36, 0, 1.39, 0, 0, 0, 0, 0.2);
+    for (const s of [-1, 1]) {
+      h.cone('trim', 0.045, 0.24, s * 0.22, 1.46, 0, 0, s * -0.6, 5); // 角
+      h.cone('accent', 0.03, 0.12, s * 0.3, 1.58, 0, 0, s * -0.9, 4);
+    }
+    h.box('accent', 0.06, 0.16, 0.3, 0, 1.47, 0.02, 0, 0, 0, 0.4); // 頭盔冠
+    const e = R.joint('eyes', 0, 1.21, -0.175, 'head');
+    eyePair(e, 1.21, -0.175, 0.07, 0.04, 0.08);
+    return { mode: 'walk', auraR: 0.55 };
+  },
+  // 🌋 Ember Colossus：迷你火山巨人（熔岩裂紋、膊頭火山口、身邊浮住啲石）
+  ember(R, m, gi) {
+    legs(R, m, 0.28, 0.2, 0.26, 0.28, { boot: 1.15 });
+    const b = R.joint('body', 0, 0.28, 0.02);
+    b.box('body', 0.86, 0.6, 0.62, 0, 0.62, 0.02, 0.1, 0, 0, 0.3);
+    b.box('dark', 0.7, 0.18, 0.5, 0, 0.32, 0.02, 0, 0, 0, 0.3);
+    b.box('trim', 0.72, 0.05, 0.52, 0, 0.42, 0.02, 0, 0, 0, 0.2);
+    chestRune(b, gi, 0, 0.64, -0.3, 0.18);
+    cracks(b, -0.2, 0.62, -0.3, 0.3, 0.4, gi, 3, 1.1);
+    cracks(b, 0.22, 0.55, -0.3, 0.3, 0.3, gi + 3, 2, 1.1);
+    for (const s of [-1, 1]) {
+      b.cone('dark', 0.2, 0.26, s * 0.42, 1.0, 0.04, 0, s * -0.2, 7); // 火山口
+      b.cyl('crack', 0.07, 0.09, 0.04, s * 0.44, 1.12, 0.04, 0, s * -0.2, 7); // 熔岩
+      b.ball('glow', 0.05, s * 0.45, 1.18, 0.04, null, 6);
+    }
+    for (const [name, s] of [['armL', -1], ['armR', 1]]) {
+      const a = R.joint(name, s * 0.54, 0.86, 0.02, 'body');
+      a.box('body', 0.26, 0.32, 0.28, s * 0.6, 0.68, 0.02, 0, 0, s * 0.1, 0.3);
+      cracks(a, s * 0.6, 0.68, -0.13, 0.15, 0.2, gi + s, 1, 0.8);
+      fist(a, s * 0.62, 0.42, -0.02, 1.35, gi);
+    }
+    const h = R.joint('head', 0, 0.94, -0.12, 'body');
+    h.box('body', 0.34, 0.26, 0.3, 0, 1.02, -0.16, 0, 0, 0, 0.3);
+    h.box('dark', 0.38, 0.06, 0.08, 0, 1.11, -0.3, 0, 0, 0, 0.3);
+    crest(h, m, 0, 1.15, -0.16, 0.8);
+    const e = R.joint('eyes', 0, 1.02, -0.315, 'head');
+    eyePair(e, 1.02, -0.315, 0.07, 0.05, 0.08);
+    const r = R.joint('rubble', 0, 0.8, 0, 'root'); // 浮石（animate 會轉）
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      r.box('body', 0.12, 0.1, 0.11, Math.cos(a) * 0.72, 0.72 + (i % 2) * 0.18, Math.sin(a) * 0.72, a, a * 2, 0, 0.3);
+      r.ball('glow', 0.03, Math.cos(a + 0.3) * 0.7, 0.86, Math.sin(a + 0.3) * 0.7, null, 5);
+    }
+    return { mode: 'walk', auraR: 0.75, stomp: true };
+  },
+  // 🐍 Crystal Serpent：盤住嘅水晶蛇（三圈身、背脊水晶、抬起嘅頭有水晶冠）
+  serpent(R, m, gi) {
+    const b = R.joint('body', 0, 0.1, 0);
+    b.torus('body', 0.36, 0.12, 0, 0.12, 0.05, PI / 2, 0, 0, 18);
+    b.torus('body', 0.26, 0.11, 0, 0.32, 0.05, PI / 2, 0, 0.4, 16);
+    b.torus('trim', 0.36, 0.03, 0, 0.12, 0.05, PI / 2, 0, 0, 18, PI * 0.9);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.3;
+      b.gem('accent', 0.05 + (i % 2) * 0.02, Math.cos(a) * 0.36, 0.26, 0.05 + Math.sin(a) * 0.36, 2.2, Math.sin(a) * 0.3, -Math.cos(a) * 0.3);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + 1;
+      b.glyph('glow', gi + i, 0.1, Math.cos(a) * 0.48, 0.12, 0.05 + Math.sin(a) * 0.48, -a + PI / 2, 0.02, 0.16);
+    }
+    cracks(b, 0, 0.12, -0.42, 0.3, 0.08, gi, 1, 0.7);
+    const n = R.joint('seg2', 0, 0.36, 0.05, 'body'); // 抬起嘅上身（animate 會擺）
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      const y = 0.42 + t * 0.62;
+      const z = 0.05 - Math.sin(t * PI * 0.8) * 0.16;
+      n.box('body', 0.2 - t * 0.04, 0.18, 0.2 - t * 0.04, 0, y, z, -0.2 + t * 0.4, 0, 0, 0.4);
+      n.box('dark', 0.12, 0.12, 0.04, 0, y, z - 0.1 + t * 0.01, 0, 0, 0, 0.3); // 肚鱗
+      if (i % 2 === 0) n.gem('accent', 0.04, 0, y + 0.02, z + 0.11, 2, 0.6);
+    }
+    const h = R.joint('head', 0, 1.08, -0.05, 'seg2');
+    h.box('body', 0.3, 0.2, 0.36, 0, 1.12, -0.16, 0, 0, 0, 0.35);
+    h.box('dark', 0.24, 0.06, 0.24, 0, 1.0, -0.2, 0.12, 0, 0, 0.3);
+    for (const s of [-1, 1]) h.cone('trim', 0.018, 0.07, s * 0.06, 0.98, -0.3, PI, 0, 4); // 牙
+    for (let i = 0; i < 5; i++) h.gem('accent', 0.045, (i - 2) * 0.07, 1.28 - Math.abs(i - 2) * 0.03, -0.05 + Math.abs(i - 2) * 0.02, 2.4, -0.3, (i - 2) * 0.25); // 水晶冠
+    h.gem('glow', 0.045, 0, 1.24, -0.28, 1.4);
+    const e = R.joint('eyes', 0, 1.15, -0.335, 'head');
+    eyePair(e, 1.15, -0.335, 0.06, 0.05, 0.08);
+    orbiters(R, gi, 0.45, 0.66, 3, 0.9);
+    return { mode: 'hover', auraR: 0.6, hoverY: 0.05, spinOrbit: 1.6 };
+  },
 };
+export const TRADE_SHAPE_IDS = ['rex', 'skyEmperor', 'swight', 'frostWarden', 'ember', 'serpent']; // 🛒 Issue #41（runeGolems.js 用嚟計 gi）
 function crabLeg(k, s, z) {
   k.box('body', 0.34, 0.1, 0.11, s * 0.5, 0.58, z, 0, 0, s * 0.5, 0.3);
   k.box('trim', 0.12, 0.12, 0.13, s * 0.66, 0.66, z, 0, 0, s * 0.5, 0.35);
