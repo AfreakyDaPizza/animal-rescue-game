@@ -2,7 +2,7 @@
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
 import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, EVENT_COMMON_MONEY, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY, RUNE_MONEY, STARFALL_MONEY, SNOWGLOBE_MONEY, MECHA_MONEY } from './balance.js';
-import { XMAS_ANIMALS } from './xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區嘅 24 隻寵物（寵物號碼 13–16）
+import { XMAS_ANIMALS, XMAS_PET_SIZE } from './xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區嘅 24 隻寵物（寵物號碼 13–16）
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
 import { CHEST_PETS } from './echoChest.js'; // 🐕 Echo 嘅 Zombified Chest 寵物（淨係箱度開到）
@@ -402,7 +402,8 @@ export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
 }
 // 越重越大隻：同一種動物，最輕嗰隻 ×0.8，最重嗰隻 ×1.25（小朋友：大細要跟重量）
 export function kgScale(item) {
-  const [lo, hi] = findAnimal(item.name).kg;
+  const a = findAnimal(item.name);
+  const [lo, hi] = a.kg;
   const t = hi > lo ? Math.min(1, Math.max(0, (kgOf(item) - lo) / (hi - lo))) : 0.5;
-  return 0.8 + t * 0.45;
+  return (0.8 + t * 0.45) * (a.xmas || a.crate || a.milestone ? XMAS_PET_SIZE : 1); // 🐉 Issue #41 v3：Frostway 寵物大隻啲
 }

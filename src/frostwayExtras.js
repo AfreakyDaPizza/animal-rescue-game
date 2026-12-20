@@ -22,7 +22,7 @@ import { makeSign, makeLabel, dynamicSign, THEMES } from './signs.js';
 import { addSounds } from './sound.js';
 import { addCollider, isWalkable, bakeStatic, xmasWorld } from './world.js';
 import { extraPanels, openPanel, closePanel } from './hud.js';
-import { XMAS_ZONES, FROSTWAY, XMAS_ARRIVE, XMAS_ANIMALS, DRAGON_ARENA, XMAS_BIOME_INFO, inXmasWorld, xmasZoneAt, zoneZ } from './data/xmasBiomes.js';
+import { XMAS_ZONES, FROSTWAY, XMAS_ARRIVE, XMAS_ANIMALS, DRAGON_ARENA, XMAS_MONSTER_SIZE, ZONE_HALF, XMAS_BIOME_INFO, inXmasWorld, xmasZoneAt, zoneZ } from './data/xmasBiomes.js';
 import { BOSSES } from './data/balance.js';
 import { MINE_ROOMS, inXmasMine, mineFloorAt } from './data/xmasBiomes.js';
 import * as X from './data/frostwayExtras.js';
@@ -96,10 +96,10 @@ function rng(seed) {
 // ✨ 礦洞閃閃：一個 Points（慢慢升 + 閃），回傳 Points；update 喺 userData.tick
 function mineSparkles(room, col, seed) {
   const r = rng(seed);
-  const n = 70;
+  const n = 140;
   const pos = new Float32Array(n * 3);
   const sd = [];
-  for (let k = 0; k < n; k++) sd.push([r() * PI * 2, 2 + r() * (room.r - 3), r() * 10, r() * 6]);
+  for (let k = 0; k < n; k++) sd.push([r() * PI * 2, 2 + r() * (room.r - 3), r() * 20, r() * 6]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: 0.22, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -108,7 +108,7 @@ function mineSparkles(room, col, seed) {
     for (let k = 0; k < n; k++) {
       const [a, d, y, ph] = sd[k];
       pos[k * 3] = room.x + Math.cos(a + t * 0.05) * d;
-      pos[k * 3 + 1] = ((y + t * 0.35) % 10) + 0.2;
+      pos[k * 3 + 1] = ((y + t * 0.35) % 20) + 0.2;
       pos[k * 3 + 2] = room.z + Math.sin(a + t * 0.05) * d;
     }
     geo.attributes.position.needsUpdate = true;
@@ -121,17 +121,17 @@ function mineSparkles(room, col, seed) {
 const HAMLET = XMAS_ZONES[2];
 const TOY = XMAS_ZONES[0];
 // 礦洞入口：Hamlet 西邊（閘口入去 36 米），門口向東（+x）
-export const MINE_DOOR = { x: HAMLET.gate.x - 31.5, z: zoneZ(HAMLET, 30) }; // v2：區縮細咗
-const BURROWBY_OUT = { x: MINE_DOOR.x + 2.6, z: MINE_DOOR.z + 4.2 };
+export const MINE_DOOR = { x: HAMLET.gate.x - ZONE_HALF + 0.4, z: zoneZ(HAMLET, 30) }; // v3：西牆個大石崖（洞口喺牆線）
+const BURROWBY_OUT = { x: MINE_DOOR.x + 3.2, z: MINE_DOOR.z + 7.5 };
 // 🪖 Toyworks 3 條 Jammed Crank Key（兩邊，唔擋障礙物行嘅路）
 export const CRANKS = [
-  { x: TOY.gate.x + 30.5, z: zoneZ(TOY, 24) },
-  { x: TOY.gate.x - 30.5, z: zoneZ(TOY, 48) },
-  { x: TOY.gate.x + 30.5, z: zoneZ(TOY, 72) },
+  { x: TOY.gate.x + ZONE_HALF - 3, z: zoneZ(TOY, 20) },
+  { x: TOY.gate.x - ZONE_HALF + 3, z: zoneZ(TOY, 44) },
+  { x: TOY.gate.x + ZONE_HALF - 3, z: zoneZ(TOY, 66) },
 ];
 // 🎁 Crate 攤位 + 🧭 路線牌（大道西頭，到達位置附近）
-const CRATE_SPOT = { x: XMAS_ARRIVE.x + 16, z: FROSTWAY.maxZ - 3.2 };
-const ROUTE_SPOT = { x: XMAS_ARRIVE.x + 13, z: FROSTWAY.minZ + 2.2 };
+const CRATE_SPOT = { x: FROSTWAY.maxX - 6, z: FROSTWAY.maxZ - 8 }; // v3：廣場東南
+const ROUTE_SPOT = { x: FROSTWAY.maxX - 8, z: FROSTWAY.minZ + 10 }; // 廣場東北（望南）
 
 export function createFrostwayExtras({ scene, camera, player, popup, announce, play, travel, flash, getCarrying, renderHotbar }) {
   const S = (state.frostway ??= {});
@@ -267,57 +267,113 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
   });
 
   // =============== ⛏️ 礦洞入口（Hamlet）===============
+  // v3（小朋友：「the cave entrance and the cave they are all so ugly and small」）：西牆一座 20 米高嘅大石崖，
+  //   中間一個 11 米闊 × 10 米高嘅洞口（入面黑 + 礦車路軌伸入去 + 大木支架 + 燈籠 + 洞頂冰柱），本地 +z = 向住條街（東）
   const door = new THREE.Group();
   door.position.set(MINE_DOOR.x, 0, MINE_DOOR.z);
-  door.rotation.y = -PI / 2; // 門面向 +x
+  door.rotation.y = PI / 2; // 門面向 +x（條街）
   root.add(door);
+  const doorStat = new THREE.Group();
   {
-    const rock = matC(0x6f7b8c, { flatShading: true, roughness: 0.95 });
+    const rock = matC(0x5e6878, { flatShading: true, roughness: 0.95 });
+    const rock2 = matC(0x4a5262, { flatShading: true, roughness: 0.95 });
     const snow = matC(0xf4f8ff);
-    const wood = matC(0x7a5233);
+    const wood = matC(0x6b4a2e, { roughness: 0.8 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a2e36, metalness: 0.7, roughness: 0.35 });
+    const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeeff, emissive: 0x3a8fd8, emissiveIntensity: 0.5, roughness: 0.1, flatShading: true });
+    const crys = glowM(0x7fd6ff, 1.8, { flatShading: true });
     const r = rng(41);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 11) * PI;
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + r() * 0.9, 0), rock);
-      m.position.set(Math.cos(a) * 3.6, Math.sin(a) * 4.1, 0.3 + r() * 0.6);
+    const HW = 5.5; // 洞口一半闊
+    const HH = 10; // 洞口高
+    // 大石崖（洞口兩邊 + 頂），向外（-z）伸 14 米
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1;
+      const top = i >= 18;
+      const s0 = 3 + r() * 3.5;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s0, 0), r() < 0.5 ? rock : rock2);
+      if (top) m.position.set((r() - 0.5) * 22, HH + 2 + r() * 8, -3 - r() * 8);
+      else m.position.set(side * (HW + s0 * 0.7 + r() * 6), s0 * 0.6 + r() * 12, -2 - r() * 10);
+      m.scale.set(1, 1.2 + r() * 0.5, 1);
       m.rotation.set(r() * 3, r() * 3, 0);
-      door.add(m);
+      doorStat.add(m);
+      if (m.position.y > 8) {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(s0 * 0.85, 8, 5, 0, PI * 2, 0, PI / 2), snow);
+        cap.position.set(m.position.x, m.position.y + s0 * 0.9, m.position.z);
+        cap.scale.set(1, 0.4, 1);
+        doorStat.add(cap);
+      }
     }
-    const capS = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 6, 0, PI * 2, 0, PI / 2), snow);
-    capS.position.set(0, 4.6, 0.6);
-    capS.scale.set(1.6, 0.5, 0.8);
-    door.add(capS);
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24, 0, PI), new THREE.MeshBasicMaterial({ color: 0x06080d }));
-    hole.position.set(0, 0.02, 0.05);
-    door.add(hole);
-    const holeBox = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), new THREE.MeshBasicMaterial({ color: 0x06080d }));
-    holeBox.position.set(0, 0.6, 0.04);
-    door.add(holeBox);
-    for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.4, 0.35), wood);
-      post.position.set(s * 2.0, 1.7, 0.3);
-      door.add(post);
+    // 洞入面：黑色隧道（拱形）
+    const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(HW, HW, 16, 20, 1, true, -PI / 2, PI), new THREE.MeshBasicMaterial({ color: 0x05070c, side: THREE.BackSide }));
+    tunnel.rotation.x = PI / 2;
+    tunnel.position.set(0, HH - HW, -8);
+    tunnel.scale.set(1, 1, (HH - HW + 0.5) / HW);
+    doorStat.add(tunnel);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HH), new THREE.MeshBasicMaterial({ color: 0x020305 }));
+    back.position.set(0, HH / 2, -15.5);
+    doorStat.add(back);
+    const lowerWalls = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 0.2, HH - HW, 16), new THREE.MeshBasicMaterial({ color: 0x05070c, side: THREE.BackSide }));
+    lowerWalls.position.set(0, (HH - HW) / 2, -8);
+    doorStat.add(lowerWalls);
+    // 大木支架（3 道，越入越暗）+ 鐵箍
+    for (const [z, k] of [[0.6, 1], [-4, 0.92], [-9, 0.84]]) {
+      for (const sx of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.9, HH * k, 0.9), wood);
+        post.position.set(sx * (HW - 0.6) * k, (HH * k) / 2, z);
+        doorStat.add(post);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 * k + 1, 1.0, 1.0), wood);
+      beam.position.set(0, HH * k - 0.3, z);
+      doorStat.add(beam);
+      for (const sx of [-1, 1]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.25, 1.05), iron);
+        band.position.set(sx * (HW - 0.6) * k, HH * k * 0.3, z);
+        doorStat.add(band);
+      }
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 0.4), wood);
-    beam.position.set(0, 3.5, 0.3);
-    door.add(beam);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), glowM(0xffc36b, 2.2));
-    lamp.position.set(1.6, 3.0, 0.7);
-    door.add(lamp);
-    // 封門木板（未開）
+    // 礦車路軌（伸入洞）
+    for (const sx of [-0.7, 0.7]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 20), iron);
+      rail.position.set(sx, 0.12, -6);
+      doorStat.add(rail);
+    }
+    for (let z = 3; z > -15; z -= 1.2) {
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.35), wood);
+      sl.position.set(0, 0.06, z);
+      doorStat.add(sl);
+    }
+    // 洞頂冰柱 + 兩邊發光冰晶
+    for (let i = 0; i < 14; i++) {
+      const ic = new THREE.Mesh(new THREE.ConeGeometry(0.35 + r() * 0.3, 1.5 + r() * 2.5, 5), iceM);
+      ic.rotation.x = PI;
+      ic.position.set(-HW + 0.6 + (i / 13) * (HW * 2 - 1.2), HH - 0.8, 0.9 + r() * 0.4);
+      doorStat.add(ic);
+    }
+    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.6 + r() * 0.5, 2.5 + r() * 3, 5), crys);
+      c.position.set(sx * (HW + 1.5 + r() * 2), 1.2 + r(), 1 + r() * 2);
+      c.rotation.set((r() - 0.5) * 0.6, r() * 3, sx * (0.3 + r() * 0.3));
+      doorStat.add(c);
+    }
+    bakeStatic(doorStat, door);
+    // 會郁／發光：兩盞大燈籠、木牌、封門木板
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.9), glowM(0xffb347, 2.6));
+      l.position.set(sx * (HW - 0.6), 6.5, 1.5);
+      door.add(l);
+    }
     const boards = new THREE.Group();
     door.add(boards);
-    for (let i = 0; i < 4; i++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.12), wood);
-      b.position.set(0, 0.6 + i * 0.75, 0.5);
-      b.rotation.z = (i % 2 ? 1 : -1) * 0.12;
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 - 0.6, 0.6, 0.2), wood);
+      b.position.set(0, 1 + i * 1.4, 0.9);
+      b.rotation.z = (i % 2 ? 1 : -1) * 0.1;
       boards.add(b);
     }
-    const sign = makeSign([{ text: '⛏️ RIMEHOLLOW MINE', size: 0.3, color: '#fff3c4' }, { text: 'Ice ore → ❄️ Rime Shards', size: 0.18 }], 3.6, 1.2, THEMES.wood);
-    sign.position.set(0, 4.25, 0.8);
+    const sign = makeSign([{ text: '⛏️ RIMEHOLLOW MINE', size: 0.32, color: '#fff3c4' }, { text: 'Ice ore → ❄️ Rime Shards', size: 0.19 }], 7, 2.2, THEMES.wood);
+    sign.position.set(0, HH + 1.6, 1.2);
     door.add(sign);
     updates.push(() => (boards.visible = !mineOpen()));
-    for (const s of [-1, 1]) addCollider(MINE_DOOR.x - 0.3, MINE_DOOR.z + s * 3.2, 1.5);
   }
   // 🦡 Old Burrowby（外面：門口隔籬；開咗礦就落咗去第 1 層開舖）
   let burrowbyOut = null;
@@ -354,12 +410,12 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
     floor.position.set(room.x, 0.01, room.z);
     floor.receiveShadow = true;
     stat.add(floor);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(room.r + 1, room.r + 3, 11, 36, 1, true), matC(C.rock, { flatShading: true, side: THREE.BackSide, emissive: C.rock, emissiveIntensity: 1.0 }));
-    wall.position.set(room.x, 5.5, room.z);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(room.r + 1, room.r + 5, 24, 40, 3, true), matC(C.rock, { flatShading: true, side: THREE.BackSide, emissive: C.rock, emissiveIntensity: 1.0 }));
+    wall.position.set(room.x, 12, room.z); // v3：洞高 24 米（以前 11）
     stat.add(wall);
     const ceil = new THREE.Mesh(new THREE.CircleGeometry(room.r + 2, 36), matC(0x10131c, { side: THREE.DoubleSide }));
     ceil.rotation.x = PI / 2;
-    ceil.position.set(room.x, 11, room.z);
+    ceil.position.set(room.x, 24, room.z);
     stat.add(ceil);
     // 牆上嵌滿水晶 + 石柱
     const r = rng(500 + f);
@@ -377,44 +433,45 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * PI * 2 + 0.8;
       for (let k = 0; k < 5; k++) {
-        const h = 2.2 + r() * 3.2;
-        const cr = new THREE.Mesh(new THREE.ConeGeometry(0.45 + r() * 0.4, h, 5), cm);
+        const h = 4.5 + r() * 7;
+        const cr = new THREE.Mesh(new THREE.ConeGeometry(0.9 + r() * 0.8, h, 5), cm);
         const aa = a + (r() - 0.5) * 0.18;
         cr.position.set(room.x + Math.cos(aa) * (room.r - 1.6), h / 2, room.z + Math.sin(aa) * (room.r - 1.6));
         cr.rotation.set((r() - 0.5) * 0.6, r() * 3, (r() - 0.5) * 0.6);
         stat.add(cr);
       }
     }
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 70; i++) {
       const a = r() * PI * 2;
-      const y = 0.6 + r() * 8;
-      const cr = new THREE.Mesh(new THREE.ConeGeometry(0.25 + r() * 0.35, 0.9 + r() * 1.4, 5), cm);
+      const y = 0.6 + r() * 20;
+      const cr = new THREE.Mesh(new THREE.ConeGeometry(0.5 + r() * 0.7, 1.8 + r() * 2.8, 5), cm);
       cr.position.set(room.x + Math.cos(a) * (room.r + 0.4), y, room.z + Math.sin(a) * (room.r + 0.4));
       cr.lookAt(room.x, y, room.z);
       cr.rotateX(PI / 2);
       stat.add(cr);
     }
     const stalM = matC(C.rock, { flatShading: true });
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 24; i++) {
       const a = r() * PI * 2;
       const d = 4 + r() * (room.r - 6);
-      const st = new THREE.Mesh(new THREE.ConeGeometry(0.4 + r() * 0.6, 1.6 + r() * 2.4, 6), stalM);
+      const L = 3 + r() * 6;
+      const st = new THREE.Mesh(new THREE.ConeGeometry(0.9 + r() * 1.2, L, 6), stalM);
       st.rotation.x = PI;
-      st.position.set(room.x + Math.cos(a) * d, 11 - 1, room.z + Math.sin(a) * d);
+      st.position.set(room.x + Math.cos(a) * d, 24 - L / 2, room.z + Math.sin(a) * d);
       stat.add(st);
     }
     // 木支架（幾條拱）
     const wood = matC(0x6d4c41);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * PI * 2 + 0.3;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * PI * 2 + 0.3;
       const bx = room.x + Math.cos(a) * (room.r - 0.6);
       const bz = room.z + Math.sin(a) * (room.r - 0.6);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), wood);
-      post.position.set(bx, 3, bz);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12, 0.8), wood);
+      post.position.set(bx, 6, bz);
       stat.add(post);
       const lampM = glowM(0xffc36b, 2.6);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), lampM);
-      lamp.position.set(bx - Math.cos(a) * 0.4, 4.6, bz - Math.sin(a) * 0.4);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), lampM);
+      lamp.position.set(bx - Math.cos(a) * 0.7, 9, bz - Math.sin(a) * 0.7);
       stat.add(lamp);
     }
     // 層名牌
@@ -466,24 +523,24 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
       mineRoot.add(g);
       const rockB = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), matC(C.rock, { flatShading: true }));
       rockB.position.y = 0.45;
-      rockB.scale.set(1.3, 0.7, 1.1);
+      rockB.scale.set(2.0, 1.1, 1.7); // v3：大粒啲
       g.add(rockB);
       const crystals = new THREE.Group();
       g.add(crystals);
       for (let k = 0; k < 5; k++) {
         const c = new THREE.Mesh(oreGeo, oreM);
-        c.scale.set(0.28, 0.75 + r() * 0.5, 0.28);
-        c.position.set((r() - 0.5) * 0.9, 1.0 + r() * 0.3, (r() - 0.5) * 0.9);
+        c.scale.set(0.45, 1.2 + r() * 0.8, 0.45);
+        c.position.set((r() - 0.5) * 1.4, 1.5 + r() * 0.4, (r() - 0.5) * 1.4);
         c.rotation.set((r() - 0.5) * 0.7, r() * 3, (r() - 0.5) * 0.7);
         crystals.add(c);
       }
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.7, 28), ringMat(C.ore, 0.4));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.5, 28), ringMat(C.ore, 0.4));
       ring.rotation.x = -PI / 2;
       ring.position.y = 0.04;
       g.add(ring);
-      addCollider(g.position.x, g.position.z, 0.9);
+      addCollider(g.position.x, g.position.z, 1.4);
       const crack = new THREE.Mesh(oreGeo, glowM(0xffffff, 3, { flatShading: true, transparent: true, opacity: 0 }));
-      crack.position.y = 1.1;
+      crack.position.y = 1.6;
       crack.scale.setScalar(0.55);
       g.add(crack);
       ores.push({ f, g, crystals, ring, crack, col: C.ore, hits: 0, max: X.MINE_ORE_HITS[f], downUntil: 0, shake: 0, grow: 1 });
@@ -691,7 +748,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
   {
     const g = new THREE.Group();
     g.position.set(CRATE_SPOT.x, 0, CRATE_SPOT.z);
-    g.rotation.y = PI; // 面向北（大道中間）
+    g.rotation.y = -PI / 2; // v3：面向西（廣場中間）
     root.add(g);
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.5, 8), matC(0xdfe9f5));
     pod.position.y = 0.25;
@@ -868,8 +925,8 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
   const warnGeo = new THREE.RingGeometry(1.7, 2.2, 32);
   const WINDUP = 0.75; // 蓄力幾耐（秒）
   const LUNGE = 0.22; // 撲幾耐
-  const LUNGE_DIST = 2.6; // 撲幾遠
-  const HIT_R = 1.6; // 撲完仲喺呢個距離 = 中
+  const LUNGE_DIST = 3.4; // 撲幾遠（v3 怪物大隻咗）
+  const HIT_R = 2.2; // 撲完仲喺呢個距離 = 中
   const NAME_OF = { hexBauble: 'Hexed Bauble', snarlLight: 'Snarl-light', snowgrump: 'Snowgrump' };
   const monsters = [];
   XMAS_ZONES.forEach((zn, zi) => {
@@ -884,9 +941,11 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
         g.userData = {};
       }
       const holder = new THREE.Group();
+      g.scale.setScalar(XMAS_MONSTER_SIZE); // v3 小朋友：「the monsters ... should be bigger」
+      g.userData.height = (g.userData.height || 1.4) * XMAS_MONSTER_SIZE;
       holder.add(g);
-      const lbl = makeLabel([{ text: `👹 ${NAME_OF[kind]}`, color: '#ff8a80' }], 0.8);
-      lbl.position.y = (g.userData.height || 1.4) + 0.6;
+      const lbl = makeLabel([{ text: `👹 ${NAME_OF[kind]}`, color: '#ff8a80' }], 0.9);
+      lbl.position.y = g.userData.height + 0.6;
       holder.add(lbl);
       // ⚠️ v2：蓄力警告（地上紅圈慢慢收窄 + 頭頂「!」）→ 0.75 秒後先撲過嚟；走開或者 BONK 佢就冇事
       const warn = new THREE.Mesh(warnGeo, ringMat(0xff1744, 0.75));
@@ -907,7 +966,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
   function placeMonster(m) {
     m.warn.visible = m.bang.visible = false;
     const zn = m.zn;
-    m.holder.position.set(zn.gate.x + (Math.random() * 2 - 1) * 24, 0, zoneZ(zn, 16 + Math.random() * (m.zi === 3 ? 34 : 56))); // 🏰 唔好喺龍戰場出
+    m.holder.position.set(zn.gate.x + (Math.random() * 2 - 1) * 15, 0, zoneZ(zn, 14 + Math.random() * (m.zi === 3 ? 18 : 46))); // 🏰 唔好喺龍戰場出
     m.home = m.holder.position.clone();
     m.target.copy(m.home);
     m.hp = X.MONSTER_HP[m.zi];
@@ -945,7 +1004,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
     const now = performance.now();
     for (const m of monsters) {
       const near = Math.hypot(m.holder.position.x - pos.x, m.holder.position.z - pos.z);
-      const active = xmasWorld.open && (m.zn === zn || near < 70);
+      const active = xmasWorld.open && (m.zn === zn || near < 20); // v3：淨係你身處嗰區先見到（唔好一到就見晒）
       m.holder.visible = active && (m.state !== 'dead' || m.stateT > 0);
       if (!active) continue;
       if (m.state === 'dead') {
@@ -982,7 +1041,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
         m.stateT -= dt;
         const step = (LUNGE_DIST / LUNGE) * dt;
         const R = m.zn.rect;
-        p.x = THREE.MathUtils.clamp(p.x + m.dir.x * step, R.minX + 8, R.maxX - 8);
+        p.x = THREE.MathUtils.clamp(p.x + m.dir.x * step, R.minX + 7, R.maxX - 7);
         p.z = THREE.MathUtils.clamp(p.z + m.dir.z * step, R.minZ + 6, R.maxZ - 6);
         moving = 1;
         if (m.stateT <= 0) {
@@ -1026,7 +1085,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
           const nz = p.z + (dz / d) * step;
           // 留喺自己區中間
           const R = m.zn.rect;
-          p.x = THREE.MathUtils.clamp(nx, R.minX + 8, R.maxX - 8);
+          p.x = THREE.MathUtils.clamp(nx, R.minX + 7, R.maxX - 7);
           p.z = THREE.MathUtils.clamp(nz, R.minZ + 6, R.maxZ - 6);
           m.holder.rotation.y = Math.atan2(-dx, -dz);
           moving = chase ? 1 : 0.5;
@@ -1038,7 +1097,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
           }
         }
         // 行近咗：開始蓄力（⚠️ 紅圈 + ❗），唔會即刻撞你
-        if (chase && near < 2.9 && knockCd <= 0) {
+        if (chase && near < 3.8 && knockCd <= 0) {
           m.state = 'windup';
           m.stateT = WINDUP;
           m.bang.visible = true; // 紅圈由模型自己畫（windup 狀態）
@@ -1078,7 +1137,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
     }
     return best;
   }
-  function nearestOre(pos, max = 3.2) {
+  function nearestOre(pos, max = 4.2) {
     let best = null;
     let bd = max;
     const now = performance.now();
@@ -1199,7 +1258,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
         return null;
       }
       if (!inXmasWorld(pos.x, pos.z)) return null;
-      const m = nearestMonster(pos, 3);
+      const m = nearestMonster(pos, 4.2);
       if (m) return { prompt: `<kbd>E</kbd> / Click: 💥 BONK the ${NAME_OF[m.kind]}!`, action: () => bonk(m) };
       if (Math.hypot(pos.x - CRATE_SPOT.x, pos.z - CRATE_SPOT.z) < 4.2) return { prompt: '<kbd>E</kbd> 🎁 Open the Frostway Crate', action: () => openPanel('frostCrate') };
       if (Math.hypot(pos.x - MINE_DOOR.x, pos.z - MINE_DOOR.z) < 5 || Math.hypot(pos.x - BURROWBY_OUT.x, pos.z - BURROWBY_OUT.z) < 3) {
@@ -1221,7 +1280,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
         return false;
       }
       if (!inXmasWorld(pos.x, pos.z)) return false;
-      const m = nearestMonster(pos, 3.2);
+      const m = nearestMonster(pos, 4.4);
       if (m) {
         bonk(m);
         return true;

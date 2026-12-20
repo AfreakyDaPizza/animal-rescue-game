@@ -29,7 +29,7 @@ import { DRAGON_HEARTS, DRAGON_SHARDS, DRAGON_TIRED_SECONDS, DRAGON_COOLDOWN, DR
 
 const PI = Math.PI;
 // 🌀 Frostway Gate（大道西頭）：主 scene 入面飛入去嗰道門（dim.enter 嘅 portal；門面向 +x = 東）
-export const FROSTWAY_GATE_PORTAL = { x: RETURN_PORTAL.x, z: RETURN_PORTAL.z, rotY: PI / 2, y: 3.6 };
+export const FROSTWAY_GATE_PORTAL = { x: RETURN_PORTAL.x, z: RETURN_PORTAL.z, rotY: PI, y: 3.6 }; // v3：廣場南面，門面向北
 
 addSounds({
   // 冰龍吼：低沉 + 冰風
@@ -159,11 +159,11 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
     { text: 'His castle is the 🏰 Frostspire Citadel.', size: 0.18 },
     { text: 'Break the curse crystals to free him! 🎅', size: 0.18 },
   ], 4.6, 2.6, THEMES.red);
-  letter.position.set(XMAS_ARRIVE.x + 4, 2.4, XMAS_ARRIVE.z - 9);
-  letter.rotation.y = 0.35;
+  letter.position.set(XMAS_ARRIVE.x - 15, 2.4, XMAS_ARRIVE.z - 6);
+  letter.rotation.y = 0.6;
   scene.add(letter);
   const letterPost = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.2, 0.25), new THREE.MeshStandardMaterial({ color: 0x6d4c41 }));
-  letterPost.position.set(XMAS_ARRIVE.x + 4, 0.6, XMAS_ARRIVE.z - 9.1);
+  letterPost.position.set(XMAS_ARRIVE.x - 15, 0.6, XMAS_ARRIVE.z - 6.1);
   scene.add(letterPost);
 
   const dragonBoss = () => bosses.find((b) => b.biome === FROSTSPIRE);
@@ -182,7 +182,7 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
   function go(where = 'way') {
     const zone = { toy: XMAS_ZONES[0], candy: XMAS_ZONES[1], hamlet: XMAS_ZONES[2], citadel: XMAS_ZONES[3] }[where];
     if (where === 'portal') return goVillage?.(); // ❄️ 道門喺 Krampus' Dimension 嘅 Snowy Village
-    if (where === 'arena') return travel(DRAGON_ARENA.x, DRAGON_ARENA.z - DRAGON_ARENA.r + 6, PI, '🐉 The Frost Dragon arena!'); // 咒水晶柱後面、戰場入面，望住龍
+    if (where === 'arena') return travel(DRAGON_ARENA.x, DRAGON_ARENA.z + DRAGON_ARENA.r - 6, 0, '🐉 The Frost Dragon arena!'); // v3：閘口嗰邊（南），望北 // 咒水晶柱後面、戰場入面，望住龍
     if (zone) return travel(zone.gate.x, zoneZ(zone, 8), zone.north ? 0 : PI, `${XMAS_BIOME_INFO[zone.map - 10].emoji} ${XMAS_BIOME_INFO[zone.map - 10].name}`);
     travel(XMAS_ARRIVE.x, XMAS_ARRIVE.z, XMAS_ARRIVE.rotY, '❄️ Welcome to the FROSTWAY! ❄️');
   }
@@ -266,7 +266,7 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
       setTimeout(() => popup('🎒 Use the 🌨️ Snowglobe Shard on a pet in your Inventory (Gears) for the SNOWGLOBE mutation (x9)!'), 3200);
     } else if (result === 'lose') {
       announce('💥 Glacius knocked you out! Catch your breath and try again!');
-      travel(CURSE_PILLAR.x, CURSE_PILLAR.z - 7, PI, '🏰 Frostspire Citadel');
+      travel(CURSE_PILLAR.x, CURSE_PILLAR.z + 7, 0, '🏰 Frostspire Citadel');
     } else if (result === 'ran') announce('🏃 You ran away! Glacius flew back to his nest.');
     if (b) {
       b.fight = false;
@@ -518,7 +518,7 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
       if (inside && !isAway?.()) {
         const gd = Math.hypot(pos.x - RETURN_PORTAL.x, pos.z - RETURN_PORTAL.z);
         if (gd > 8) gateArmed = true;
-        if (gateArmed && Math.abs(pos.z - RETURN_PORTAL.z) < 4 && pos.x < RETURN_PORTAL.x + 2.2) leaveWorld();
+        if (gateArmed && Math.abs(pos.x - RETURN_PORTAL.x) < 4 && pos.z > RETURN_PORTAL.z - 2.2) leaveWorld(); // v3：門喺廣場南面
       }
       // 第一次入每一區：大字公告
       const zn = inside ? xmasZoneAt(pos.x, pos.z) : null;

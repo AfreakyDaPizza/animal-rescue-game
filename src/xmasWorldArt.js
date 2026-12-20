@@ -10,7 +10,7 @@
 // 唔郁嘅嘢全部 chunks（celestialKit.js）焊埋；會郁嘅（齒輪、發條匙、玩具火車、煙、雪球入面嘅雪、傳送門）另外放
 // 每區用「本地座標」砌：lx = 左右（0 = 中線），d = 由閘口行入去幾多米；本地 +z 向住大道
 import * as THREE from 'three';
-import { FROSTWAY, XMAS_ZONES, XMAS_BIOME_INFO, GATE_BEAM_Y, SIDE_STRIP, MID, ZONE_HALF, zoneZ, DRAGON_ARENA, CURSE_PILLAR, RETURN_PORTAL, SNOWGLOBE_CENTER, ZONE_DEPTH, NEST_SPOTS, inXmasWorld } from './data/xmasBiomes.js';
+import { FROSTWAY, XMAS_ZONES, XMAS_BIOME_INFO, GATE_BEAM_Y, SIDE_STRIP, MID, ZONE_HALF, zoneZ, DRAGON_ARENA, CURSE_PILLAR, RETURN_PORTAL, ZONE_DEPTH, NEST_SPOTS, inXmasWorld } from './data/xmasBiomes.js';
 import { mat, glow, additive, makeChunks, put, rng, runeTexture, dotTexture } from './celestialKit.js';
 import { addCollider } from './world.js';
 import { makeSign, THEMES } from './signs.js';
@@ -593,9 +593,9 @@ export function buildXmasWorldArt(root) {
   };
 
   // ---- 地面：最底一大塊雪（圍牆外都係雪）----
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(320, 340), new THREE.MeshStandardMaterial({ map: snowTex(32, 34), roughness: 0.95 }));
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(300, 520), new THREE.MeshStandardMaterial({ map: snowTex(30, 52), roughness: 0.95 }));
   base.rotation.x = -PI / 2;
-  base.position.set(1195, -0.06, -1200);
+  base.position.set(1200, -0.06, -1290);
   base.receiveShadow = true;
   root.add(base);
 
@@ -614,121 +614,49 @@ export function buildXmasWorldArt(root) {
 // ❄️ Frostway Crossing（大道）
 // =====================================================================
 function buildFrostway(root, C, M, updates, r) {
+  // v3：南面嘅細廣場（到達位置）：四面冰石牆，北面 = 第 1 區嘅閘（由 buildZone 起），南面 = 🌀 返村門
   const F = FROSTWAY;
-  const W = F.maxX - F.minX + 4;
+  const W = F.maxX - F.minX;
   const D = F.maxZ - F.minZ;
   const cx = (F.minX + F.maxX) / 2;
   const cz = (F.minZ + F.maxZ) / 2;
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 1, D), new THREE.MeshStandardMaterial({ map: cobbleTex(W / 6, D / 6), roughness: 0.85 }));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 1, D + 2), new THREE.MeshStandardMaterial({ map: cobbleTex((W + 4) / 6, (D + 2) / 6), roughness: 0.85 }));
   floor.position.set(cx, -0.5, cz);
   floor.receiveShadow = true;
   root.add(floor);
-  // 中間兩條發光冰線 + 雪花地磚（平面，唔擋路）
-  for (const s of [-1, 1]) put(C, new THREE.BoxGeometry(W - 20, 0.04, 0.3), M.cyan, cx + 4, 0.02, cz + s * 5.5, 0, 0, 0, false);
-  const flakeTex = tex(256, (g, S) => {
-    g.clearRect(0, 0, S, S);
-    g.strokeStyle = '#7fc8ff';
-    g.lineWidth = 10;
-    g.lineCap = 'round';
-    const c = S / 2;
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * PI * 2;
-      g.beginPath();
-      g.moveTo(c, c);
-      g.lineTo(c + Math.cos(a) * 110, c + Math.sin(a) * 110);
-      for (const t of [55, 85]) {
-        g.moveTo(c + Math.cos(a) * t, c + Math.sin(a) * t);
-        g.lineTo(c + Math.cos(a + 0.45) * (t + 22), c + Math.sin(a + 0.45) * (t + 22));
-        g.moveTo(c + Math.cos(a) * t, c + Math.sin(a) * t);
-        g.lineTo(c + Math.cos(a - 0.45) * (t + 22), c + Math.sin(a - 0.45) * (t + 22));
-      }
-      g.stroke();
-    }
-  });
-  const flakeMat = new THREE.MeshStandardMaterial({ map: flakeTex, transparent: true, emissive: 0x3aa0ff, emissiveMap: flakeTex, emissiveIntensity: 0.6, roughness: 0.3, depthWrite: false });
-  const flakeGeo = new THREE.PlaneGeometry(7, 7);
-  for (let x = F.minX + 30; x < F.maxX - 6; x += 30) {
-    if (Math.abs(x - SNOWGLOBE_CENTER.x) < 14) continue;
-    put(C, flakeGeo, flakeMat, x, 0.025, cz, -PI / 2, 0, 0, false);
-  }
-
-  // ---- 大道兩邊：唔係生態區前面嘅位（西頭、兩區中間、東頭）= 冰石柱牆 ----
-  // 生態區前面嗰段牆由 buildZone 用自己主題起（大道兩邊一望就見到 4 種圍邊）
-  const zoneSpans = XMAS_ZONES.filter((zn) => zn.north).map((zn) => [zn.rect.minX, zn.rect.maxX]);
-  const gaps = [];
-  let x0 = F.minX - 2;
-  for (const [a, b] of zoneSpans.sort((p, q) => p[0] - q[0])) {
-    if (a > x0) gaps.push([x0, a]);
-    x0 = b;
-  }
-  gaps.push([x0, F.maxX + 2]);
-  const WALL_H = 6.5;
-  for (const z of [F.minZ, F.maxZ]) {
-    for (const [a, b] of gaps) {
-      const len = b - a;
-      const mx = (a + b) / 2;
-      const wallGeo = new THREE.BoxGeometry(len, WALL_H, 1.6);
-      const uv = wallGeo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 6), uv.getY(i) * (WALL_H / 6));
-      put(C, wallGeo, M.stone, mx, WALL_H / 2, z);
-      put(C, new THREE.BoxGeometry(len + 0.2, 0.5, 2.0), M.snow, mx, WALL_H + 0.2, z, 0, 0, 0, false);
-      frostPillars(C, M, a, b, z, WALL_H, r);
-    }
-  }
-  // 兩頭牆（西頭有 🌀 Frostway Gate）
-  for (const x of [F.minX - 2.8, F.maxX + 2.8]) {
-    put(C, new THREE.BoxGeometry(1.6, WALL_H + 2, D + 3.2), M.stone, x, (WALL_H + 2) / 2, cz);
-    put(C, new THREE.BoxGeometry(2.1, 0.6, D + 3.6), M.snow, x, WALL_H + 2.25, cz, 0, 0, 0, false);
-    for (const zz of [F.minZ + 0.5, F.maxZ - 0.5]) iceSpireCluster(C, M, x, zz, 1.4, r);
-  }
-  // 東頭：大冰晶 + 符文圈
-  {
-    const ex = F.maxX + 1.6;
-    iceSpireCluster(C, M, ex, cz, 2.4, r);
-    const rune = new THREE.Mesh(new THREE.CircleGeometry(4.6, 40), additive(0x8fe0ff, 0.55, { map: runeTexture('#a8e8ff', 77) }));
-    rune.position.set(ex - 0.9, 5.4, cz);
-    rune.rotation.y = -PI / 2;
-    root.add(rune);
-    updates.push((t) => (rune.rotation.z = t * 0.2));
-  }
-
-  // ---- 🏮 路燈 + 冰柱樁 ----
+  // 中間一條發光冰線（指住第 1 區閘口）
+  put(C, new THREE.BoxGeometry(0.35, 0.04, D - 6), M.cyan, cx, 0.02, cz - 1, 0, 0, 0, false);
+  // 冰石牆：東、西、南（南牆中間留門）
+  const WALL_H = 7.5;
+  const wall = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const g = new THREE.BoxGeometry(len, WALL_H, 1.6);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 6), uv.getY(i) * (WALL_H / 6));
+    const ry = -Math.atan2(z1 - z0, x1 - x0);
+    put(C, g, M.stone, (x0 + x1) / 2, WALL_H / 2, (z0 + z1) / 2, 0, ry, 0);
+    put(C, new THREE.BoxGeometry(len + 0.2, 0.5, 2.0), M.snow, (x0 + x1) / 2, WALL_H + 0.2, (z0 + z1) / 2, 0, ry, 0, false);
+  };
+  wall(F.minX - 1, F.minZ, F.minX - 1, F.maxZ + 1);
+  wall(F.maxX + 1, F.minZ, F.maxX + 1, F.maxZ + 1);
+  wall(F.minX - 1, F.maxZ + 1, cx - 7, F.maxZ + 1);
+  wall(cx + 7, F.maxZ + 1, F.maxX + 1, F.maxZ + 1);
+  frostPillars(C, M, F.minX - 1, cx - 7, F.maxZ + 1, WALL_H, r);
+  frostPillars(C, M, cx + 7, F.maxX + 1, F.maxZ + 1, WALL_H, r);
+  for (const x of [F.minX - 1, F.maxX + 1]) for (let z = F.minZ + 4; z < F.maxZ; z += 9) iceSpireCluster(C, M, x, z, 1.1, r);
+  // 🏮 冰燈 + 冰柱樁
   const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 4.6, 8);
-  const postBase = new THREE.CylinderGeometry(0.32, 0.4, 0.5, 8);
   const headGeo = new THREE.OctahedronGeometry(0.42, 0);
   const capGeo = new THREE.ConeGeometry(0.55, 0.7, 6);
-  const ringGeo = new THREE.TorusGeometry(0.42, 0.06, 6, 16);
   const lamp = (x, z) => {
-    put(C, postBase, M.iron, x, 0.25, z, 0, 0, 0, false);
+    put(C, new THREE.CylinderGeometry(0.32, 0.4, 0.5, 8), M.iron, x, 0.25, z, 0, 0, 0, false);
     put(C, postGeo, M.iron, x, 2.3, z);
-    put(C, ringGeo, M.gold, x, 4.6, z, PI / 2, 0, 0, false);
     put(C, headGeo, M.cyan, x, 5.0, z, 0, 0, 0, false);
     put(C, capGeo, M.iron, x, 5.6, z, 0, 0, 0, false);
     addCollider(x, z, 0.4);
   };
-  const bollGeo = new THREE.CylinderGeometry(0.28, 0.36, 1.1, 6);
-  const bollTop = new THREE.OctahedronGeometry(0.34, 0);
-  const bollard = (x, z) => {
-    put(C, bollGeo, M.frostDark, x, 0.55, z, 0, 0, 0, false);
-    put(C, bollTop, M.iceTop, x, 1.3, z, 0, 0, 0, false);
-    addCollider(x, z, 0.35);
-  };
-  const busyX = (x, z) => x < F.minX + 14 || Math.abs(x - SNOWGLOBE_CENTER.x) < 11 || XMAS_ZONES.some((zn) => zn.gate.z === z && Math.abs(x - zn.gate.x) < 11);
-  for (let x = F.minX + 18; x < F.maxX - 4; x += 14) {
-    if (!busyX(x, F.minZ)) lamp(x, F.minZ + 2);
-    if (!busyX(x, F.maxZ)) lamp(x, F.maxZ - 2);
-  }
-  for (const zn of XMAS_ZONES) {
-    const inward = zn.north ? 1 : -1;
-    for (const s of [-1, 1]) bollard(zn.gate.x + s * 9.2, zn.gate.z + inward * 2.4);
-  }
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * PI * 2 + PI / 8;
-    bollard(SNOWGLOBE_CENTER.x + Math.cos(a) * 9.2, SNOWGLOBE_CENTER.z + Math.sin(a) * 9.2);
-  }
-
-  buildSnowGlobe(root, C, M, updates);
-  buildReturnPortal(root, C, M, updates);
+  for (const z of [F.minZ + 8, F.minZ + 20]) for (const s of [-1, 1]) lamp(cx + s * 10, z);
+  buildReturnPortal(root, C, M, updates); // （v3：廣場細咗，大雪球冇咗）
 }
 
 // 冰石柱（牆段兩頭 + 每 8 米）
@@ -760,81 +688,16 @@ function iceSpireCluster(C, M, x, z, s, r) {
   }
 }
 
-// ---- 🌨️ 大雪球 ----
-function buildSnowGlobe(root, C, M, updates) {
-  const { x, z } = SNOWGLOBE_CENTER;
-  const R = 6;
-  const theta = 0.7 * PI;
-  const baseTop = 2.4;
-  const yc = baseTop - Math.cos(theta) * R; // 球心
-  const ringR = Math.sin(theta) * R;
-  const woodM = mat(0x3b2416, { roughness: 0.55, metalness: 0.05 });
-  put(C, new THREE.CylinderGeometry(6.0, 6.5, 0.6, 40), M.gold, x, 0.3, z);
-  put(C, new THREE.CylinderGeometry(5.4, 6.0, 1.5, 40), woodM, x, 1.35, z);
-  put(C, new THREE.CylinderGeometry(5.5, 5.5, 0.3, 40), M.gold, x, 2.25, z, 0, 0, 0, false);
-  put(C, new THREE.TorusGeometry(5.75, 0.12, 6, 60), M.gold, x, 0.95, z, PI / 2, 0, 0, false);
-  for (let k = 0; k < 24; k++) {
-    const a = (k / 24) * PI * 2;
-    put(C, new THREE.IcosahedronGeometry(0.16, 0), M.bulbs[2], x + Math.cos(a) * 5.78, 1.35, z + Math.sin(a) * 5.78, 0, 0, 0, false);
-  }
-  // 入面：雪山 + 細細嘅冰城堡（Frostspire 縮細版）+ 冰龍剪影
-  const mound = new THREE.Mesh(new THREE.SphereGeometry(ringR, 32, 10, 0, PI * 2, 0, PI / 2), M.snow);
-  mound.scale.y = 0.18;
-  mound.position.set(x, baseTop, z);
-  C.add(mound);
-  const iceM = mat(0xcfeaff, { roughness: 0.12, metalness: 0.1, emissive: 0x2a7fd0, emissiveIntensity: 0.3, flatShading: true });
-  for (const [dx, dz, h, rad] of [[0, 0, 3.4, 0.7], [-1.4, 0.6, 2.4, 0.5], [1.4, 0.6, 2.4, 0.5], [-0.8, -1.1, 2.0, 0.42], [0.8, -1.1, 2.0, 0.42]]) {
-    put(C, new THREE.CylinderGeometry(rad, rad * 1.1, h, 8), iceM, x + dx, baseTop + 0.6 + h / 2, z + dz, 0, 0, 0, false);
-    put(C, new THREE.ConeGeometry(rad * 1.1, h * 0.7, 8), M.cyan, x + dx, baseTop + 0.6 + h + h * 0.35, z + dz, 0, 0, 0, false);
-  }
-  // 玻璃（Fresnel：邊位亮、中間透明）
-  const glass = new THREE.Mesh(
-    new THREE.SphereGeometry(R, 48, 32, 0, PI * 2, 0, theta),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: { uT: { value: 0 } },
-      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 wp = modelMatrix*vec4(position,1.); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix*viewMatrix*wp; }',
-      fragmentShader: 'uniform float uT; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(normalize(vN), vV)), 2.4); float hi = pow(max(dot(normalize(vN), normalize(vec3(-0.4,0.8,0.45))),0.),40.); vec3 c = mix(vec3(0.75,0.9,1.), vec3(1.), f); gl_FragColor = vec4(c, 0.05 + f*0.55 + hi*0.8); }',
-    }),
-  );
-  glass.position.set(x, yc, z);
-  glass.renderOrder = 2;
-  root.add(glass);
-  const N = 220;
-  const pr = rng(9);
-  const flakes = Array.from({ length: N }, () => ({ a: pr() * PI * 2, rad: 0.4 + pr() * (R - 1.2), y: pr(), sp: 0.3 + pr() * 0.5, ph: pr() * 6 }));
-  const pos = new Float32Array(N * 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, map: dotTexture(), transparent: true, depthWrite: false, opacity: 0.95 }));
-  pts.frustumCulled = false;
-  pts.renderOrder = 1;
-  root.add(pts);
-  const yLo = baseTop + 0.4;
-  const yHi = yc + R * 0.8;
-  updates.push((t, dt, cam) => {
-    if (cam && Math.hypot(cam.x - x, cam.z - z) > 90) return; // 離遠唔使郁
-    for (let i = 0; i < N; i++) {
-      const f = flakes[i];
-      const k = mod(f.y - t * 0.05 * f.sp, 1);
-      const yy = yLo + k * (yHi - yLo);
-      const maxR = Math.sqrt(Math.max(0.2, R * R - (yy - yc) ** 2)) - 0.4;
-      const rad = Math.min(f.rad, maxR);
-      const a = f.a + t * f.sp * 0.6;
-      pos[i * 3] = x + Math.cos(a) * rad;
-      pos[i * 3 + 1] = yy + Math.sin(t + f.ph) * 0.1;
-      pos[i * 3 + 2] = z + Math.sin(a) * rad;
-    }
-    geo.attributes.position.needsUpdate = true;
-  });
-  addCollider(x, z, SNOWGLOBE_CENTER.r || 6.5);
-}
-
 // ---- 🌀 Frostway Gate：返 😈 Krampus' Dimension Snowy Village（大道西頭，望東）----
-function buildReturnPortal(root, C, M, updates) {
-  const { x, z } = RETURN_PORTAL;
+function buildReturnPortal(root, C0, M, updates) {
+  // v3：門喺廣場南面、面向北 → 喺本地（面向 +x）砌，成組轉 90°
+  const x = 0, z = 0;
+  const PG = new THREE.Group();
+  PG.position.set(RETURN_PORTAL.x, 0, RETURN_PORTAL.z);
+  PG.rotation.y = PI / 2;
+  const LG = PG.clone();
+  const C = { add: (o) => PG.add(o) };
+  const wcol = (lz, rad) => addCollider(RETURN_PORTAL.x + lz, RETURN_PORTAL.z, rad);
   const iceM = mat(0xbfe6ff, { roughness: 0.15, metalness: 0.1, emissive: 0x2f8fd8, emissiveIntensity: 0.35, flatShading: true });
   const krampM = mat(0x2a1626, { roughness: 0.6, flatShading: true });
   const W2 = 4;
@@ -853,7 +716,7 @@ function buildReturnPortal(root, C, M, updates) {
       C.add(m);
     }
     put(C, new THREE.OctahedronGeometry(0.9, 0), M.cyan, x, H + 2.0, pz, 0, 0, 0, false);
-    addCollider(x, pz, 1.4);
+    wcol(pz, 1.4);
   }
   const arch = new THREE.Mesh(new THREE.TorusGeometry(W2 + 1.0, 0.6, 6, 28, PI), iceM);
   arch.position.set(x, H + 0.6, z);
@@ -890,12 +753,14 @@ function buildReturnPortal(root, C, M, updates) {
   );
   swirl.position.set(x + 0.05, 0.6, z);
   swirl.rotation.y = PI / 2;
-  root.add(swirl);
+  LG.add(swirl);
   updates.push((t) => (swirl.material.uniforms.uT.value = t));
   const sign = makeSign([{ text: '😈 Back to the Snowy Village', size: 0.42 }, { text: 'Carrying a pet? It goes to your Hub!', size: 0.24, color: '#b3e5fc' }], 8.4, 1.9, THEMES.ice);
   sign.position.set(x + 0.9, H + W2 + 3.4, z);
   sign.rotation.y = PI / 2;
-  root.add(sign);
+  LG.add(sign);
+  C0.add(PG);
+  root.add(LG);
 }
 
 // =====================================================================
@@ -939,7 +804,7 @@ function buildZone(root, C, Mz, updates, zn, i) {
   const hole = GATE_PX + 1.7;
   wallRun(Z, -HALF, 0, -HALF, ZONE_DEPTH, wall, 'side');
   wallRun(Z, HALF, ZONE_DEPTH, HALF, 0, wall, 'side');
-  wallRun(Z, -HALF, ZONE_DEPTH, HALF, ZONE_DEPTH, wall, 'back');
+  if (i === XMAS_ZONES.length - 1) wallRun(Z, -HALF, ZONE_DEPTH, HALF, ZONE_DEPTH, wall, 'back'); // v3：直通道，淨係最尾一區有尾牆（其他區嘅尾 = 下一區嘅閘）
   wallRun(Z, -HALF, 0, -hole, 0, wall, 'front');
   wallRun(Z, hole, 0, HALF, 0, wall, 'front');
   // 區入面嘅嘢
@@ -1149,8 +1014,9 @@ function hamletWall(Z, M) {
   };
   return (g, gL, len, kind) => {
     const front = kind === 'front';
-    const T = front ? 1.6 : 4.0;
-    const H = front ? 6.5 : 8;
+    const side = kind === 'side'; // v3：兩邊係矮城牆（後面係大屋）
+    const T = front ? 1.6 : side ? 1.4 : 4.0;
+    const H = front ? 6.5 : side ? 3.4 : 8;
     const zc = front ? 0 : -T / 2;
     const wg = new THREE.BoxGeometry(len, H, T);
     const uv = wg.attributes.uv;
@@ -1165,11 +1031,11 @@ function hamletWall(Z, M) {
     }
     // 燈籠（每 7 米；入面嗰面，前面牆兩面都有）
     for (let x = -len / 2 + 3.5; x < len / 2 - 2; x += 7) {
-      lantern(g, x, H - 2.4, zc + T / 2, 1);
+      lantern(g, x, side ? H + 0.9 : H - 2.4, zc + T / 2, 1);
       if (front) lantern(g, x, H - 2.4, zc - T / 2, -1);
     }
     // 哨塔：每 ~22 米（前面牆唔放）
-    if (!front) {
+    if (kind === 'back') {
       const n = Math.max(1, Math.round(len / 22));
       for (let k = 0; k <= n; k++) {
         const x = -len / 2 + (k * len) / n;
@@ -1407,7 +1273,7 @@ function buildNests(Z, M) {
   const r = rng(3300 + i);
   const ringCol = [0xffb74d, 0xff80ab, 0xffcc80, 0x80d8ff][i];
   const ringM = additive(ringCol, 0.5);
-  const ringGeo = new THREE.RingGeometry(1.9, 2.3, 40);
+  const ringGeo = new THREE.RingGeometry(2.6, 3.1, 40); // v3：寵物大咗，巢都大啲
   const rings = [];
   Z.updates.push((t) => rings.forEach((q, k) => {
     q.scale.setScalar(1 + Math.sin(t * 2 + k) * 0.05);
@@ -1419,6 +1285,7 @@ function buildNests(Z, M) {
     const g = new THREE.Group();
     g.position.set(n.lx, 0, -n.d);
     g.rotation.y = r() * 6;
+    g.scale.setScalar(1.4);
     Z.S.add(g);
     if (i === 0) {
       // 🪖 打開咗嘅玩具木箱 + 稻草 + 黃銅角
@@ -1519,16 +1386,16 @@ function toyZone(Z, M) {
     L.add(k);
     keys.push(k);
   };
-  const plan = [[-1, 10, sentry], [1, 10, sentry], [-1, 36, stack], [1, 40, stack], [-1, 62, sentry], [1, 60, stack], [-1, 84, stack], [1, 88, sentry]];
-  for (const [side, d, fn] of plan) fn(side * 31.5, d);
-  for (const [side, d] of [[-1, 24], [1, 74]]) keyAt(side * 33.6, d);
+  const plan = [[-1, 8, sentry], [1, 8, sentry], [-1, 34, stack], [1, 32, stack], [-1, 56, sentry], [1, 56, stack], [-1, 78, stack], [1, 80, sentry]];
+  for (const [side, d, fn] of plan) fn(side * (HALF - 3), d);
+  for (const [side, d] of [[-1, 24], [1, 70]]) keyAt(side * (HALF - 1.3), d);
   Z.updates.push((t) => keys.forEach((k, i) => (k.rotation.x = t * 1.2 + i)));
   // 牆外：🕰️ 大鐘樓（最尾後面，望入區）
-  clockTower(Z, M, 0, ZONE_DEPTH + 16, brass);
+  clockTower(Z, M, -(HALF + 13), 46, brass); // v3：喺西牆外面（直通道，後面係下一區）
   // 中間地上：彈珠、細積木（平、唔擋）
   const marble = new THREE.SphereGeometry(0.28, 8, 6);
   const marbleMats = [glow(0x4fc3f7, 0.4, { roughness: 0.1 }), glow(0xff8a80, 0.4, { roughness: 0.1 }), glow(0xffe082, 0.4, { roughness: 0.1 })];
-  for (let k = 0; k < 24; k++) add(S, marble, marbleMats[k % 3], (r() - 0.5) * RW, 0.28, -(8 + r() * 80), 0, 0, 0, false);
+  for (let k = 0; k < 20; k++) add(S, marble, marbleMats[k % 3], (r() - 0.5) * RW, 0.28, -(8 + r() * 74), 0, 0, 0, false);
 }
 
 function clockTower(Z, M, lx, d, brass) {
@@ -1546,6 +1413,7 @@ function clockTower(Z, M, lx, d, brass) {
   add(g, new THREE.SphereGeometry(0.8, 12, 8), M.gold, 0, 39.2, 0, 0, 0, 0, false);
   for (const sx of [-1, 1]) add(g, new THREE.BoxGeometry(0.3, 6, 0.3), glow(0xff8a2a, 2), sx * 2, 14, 3.75, 0, 0, 0, false);
   g.position.set(lx, 0, -d);
+  g.rotation.y = lx < 0 ? PI / 2 : lx > 0 ? -PI / 2 : 0; // 鐘面望入區
   Z.S.add(g);
   const hands = new THREE.Group();
   const hm = mat(0x1c1410);
@@ -1554,8 +1422,12 @@ function clockTower(Z, M, lx, d, brass) {
   const mn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.5, 0.08), hm);
   mn.geometry.translate(0, 1.15, 0);
   hands.add(hr, mn);
-  hands.position.set(lx, 28, -d + 4.7);
-  Z.L.add(hands);
+  const holder = new THREE.Group();
+  holder.position.copy(g.position);
+  holder.rotation.y = g.rotation.y;
+  hands.position.set(0, 28, 4.7);
+  holder.add(hands);
+  Z.L.add(holder);
   Z.updates.push((t) => {
     mn.rotation.z = -t * 0.5;
     hr.rotation.z = -t * 0.5 / 12 - 1;
@@ -1596,15 +1468,16 @@ function candyZone(Z, M) {
   }
   // 牆外：糖晶山（最尾後面）+ 巨型波板糖
   const peakCols = [0xff5fa2, 0xc65bff, 0x5ff2c8];
-  for (let k = 0; k < 9; k++) {
-    const lx = -40 + k * 10 + (r() - 0.5) * 4;
+  for (let k = 0; k < 10; k++) {
+    const side = k % 2 ? 1 : -1; // v3：喺兩邊牆外（直通道）
+    const lx = side * (HALF + 10 + r() * 8);
     const h = 18 + r() * 16;
-    const m = add(S, new THREE.ConeGeometry(4 + r() * 3, h, 6), mat(peakCols[k % 3], { roughness: 0.1, emissive: peakCols[k % 3], emissiveIntensity: 0.3, flatShading: true }), lx, h / 2, -(ZONE_DEPTH + 10 + r() * 8), (r() - 0.5) * 0.2, r() * 3, (r() - 0.5) * 0.2, false);
+    const m = add(S, new THREE.ConeGeometry(4 + r() * 3, h, 6), mat(peakCols[k % 3], { roughness: 0.1, emissive: peakCols[k % 3], emissiveIntensity: 0.3, flatShading: true }), lx, h / 2, -(6 + (k >> 1) * 18 + r() * 6), (r() - 0.5) * 0.2, r() * 3, (r() - 0.5) * 0.2, false);
     m.castShadow = false;
   }
-  for (const lx of [-26, 26]) {
-    add(S, new THREE.CylinderGeometry(0.6, 0.7, 20, 10), stick, lx, 10, -(ZONE_DEPTH + 7));
-    add(S, new THREE.CylinderGeometry(6, 6, 1.2, 36), swirlMats[lx > 0 ? 1 : 0], lx, 24, -(ZONE_DEPTH + 7), PI / 2, 0, 0);
+  for (const [lx, d] of [[-(HALF + 8), 30], [HALF + 8, 62]]) {
+    add(S, new THREE.CylinderGeometry(0.6, 0.7, 20, 10), stick, lx, 10, -d);
+    add(S, new THREE.CylinderGeometry(6, 6, 1.2, 36), swirlMats[lx > 0 ? 1 : 0], lx, 24, -d, PI / 2, 0, PI / 2);
   }
   // ✨ 糖粒閃光（一個 Points）
   L.add(sparkles(Z, 160, [0xffc1e3, 0xc6a0ff, 0xa8ffe8], 0.22));
@@ -1678,43 +1551,52 @@ function hamletZone(Z, M) {
   path.position.set(0, 0.015, -ZONE_DEPTH / 2);
   path.receiveShadow = true;
   L.add(path);
-  // 🏠 小屋（兩邊條，望中間；細啲）+ 煙囪煙
+  // 🏠 大屋（v3 小朋友：「tiny village for gnomes HELL NO」）：兩層高嘅雪村大屋，排喺兩邊矮城牆外面，屋面望入條街 + 煙囪煙
   const chimneys = [];
+  const SC = 2.2; // 以前個樣 × 2.2
   const cottage = (lx, d, k) => {
     const g = new THREE.Group();
-    const W = 6;
-    const D = 5;
-    const H = 3.8;
+    const W = 6 * SC;
+    const D = 5 * SC;
+    const H = 3.8 * SC;
     add(g, new THREE.BoxGeometry(W, H, D), plaster[k % 3], 0, H / 2, 0);
-    for (const x of [-W / 2, W / 2]) add(g, new THREE.BoxGeometry(0.35, H, 0.35), timber, x, H / 2, D / 2, 0, 0, 0, false);
-    add(g, new THREE.BoxGeometry(W, 0.35, 0.35), timber, 0, H, D / 2, 0, 0, 0, false);
-    add(g, roofGeo(D + 1.4, 2.8, W + 1), roofs[k % 3], 0, H, 0, 0, PI / 2, 0);
-    add(g, roofGeo(D + 1.6, 1.1, W + 1.2), M.snow, 0, H + 1.9, 0, 0, PI / 2, 0, false);
-    add(g, new THREE.BoxGeometry(1.3, 2.3, 0.2), mat(0x4a2614), 0, 1.15, D / 2 + 0.1, 0, 0, 0, false);
-    for (const x of [-1.9, 1.9]) add(g, new THREE.BoxGeometry(1.1, 1.1, 0.12), winM, x, 2.2, D / 2 + 0.06, 0, 0, 0, false);
-    const chx = W / 2 - 1.2;
-    add(g, new THREE.BoxGeometry(0.9, 3, 0.9), mat(0x6b3a2e, { roughness: 0.9 }), chx, H + 2, -1);
+    add(g, new THREE.BoxGeometry(W + 0.3, 1.4, D + 0.3), mat(0x5c6370, { roughness: 0.9, flatShading: true }), 0, 0.7, 0); // 石腳
+    for (const x of [-W / 2, 0, W / 2]) add(g, new THREE.BoxGeometry(0.6, H, 0.6), timber, x, H / 2, D / 2 + 0.05, 0, 0, 0, false);
+    for (const y of [H * 0.5, H]) add(g, new THREE.BoxGeometry(W, 0.55, 0.55), timber, 0, y, D / 2 + 0.05, 0, 0, 0, false);
+    add(g, roofGeo(D + 2.6, 2.8 * SC, W + 2), roofs[k % 3], 0, H, 0, 0, PI / 2, 0);
+    add(g, roofGeo(D + 2.9, 1.1 * SC, W + 2.3), M.snow, 0, H + 1.9 * SC, 0, 0, PI / 2, 0, false);
+    // 門（大）+ 門燈 + 花環
+    add(g, new THREE.BoxGeometry(2.6, 4.6, 0.3), mat(0x4a2614), 0, 2.3, D / 2 + 0.15, 0, 0, 0, false);
+    add(g, new THREE.TorusGeometry(0.9, 0.3, 6, 16), M.green, 0, 5.4, D / 2 + 0.35, 0, 0, 0, false);
+    for (const x of [-1.9, 1.9]) add(g, new THREE.BoxGeometry(0.5, 0.7, 0.5), winM, x, 4.2, D / 2 + 0.5, 0, 0, 0, false);
+    // 兩層窗（暖光）+ 窗台雪
+    for (const y of [2.6, 6.2]) for (const x of [-4.4, 4.4, ...(y > 5 ? [-1.6, 1.6] : [])]) {
+      add(g, new THREE.BoxGeometry(1.8, 1.8, 0.15), winM, x, y, D / 2 + 0.08, 0, 0, 0, false);
+      add(g, new THREE.BoxGeometry(2.1, 0.3, 0.6), M.snow, x, y - 1.05, D / 2 + 0.3, 0, 0, 0, false);
+    }
+    const chx = W / 2 - 2.4;
+    add(g, new THREE.BoxGeometry(1.8, 6, 1.8), mat(0x6b3a2e, { roughness: 0.9 }), chx, H + 4, -2);
     g.position.set(lx, 0, -d);
     const ry = Z.face(lx);
     g.rotation.y = ry;
     S.add(g);
-    Z.col(lx, d, 3.4);
-    const cxl = lx + Math.cos(ry) * chx + Math.sin(ry) * -1;
-    const czl = -d + (-Math.sin(ry) * chx + Math.cos(ry) * -1);
-    chimneys.push(new THREE.Vector3(cxl, H + 3.6, czl));
+    const cxl = lx + Math.cos(ry) * chx + Math.sin(ry) * -2;
+    const czl = -d + (-Math.sin(ry) * chx + Math.cos(ry) * -2);
+    chimneys.push(new THREE.Vector3(cxl, H + 7.2, czl));
   };
   let k = 0;
-  for (const side of [-1, 1]) for (let d = 12 + (side > 0 ? 10 : 0); d < 92; d += 26) {
-    if (side < 0 && Math.abs(d - 30) < 8) continue; // 西邊 d 30 = ⛏️ 礦洞門口
-    cottage(side * 31.2, d, k++);
+  const HX = HALF + 1.5 + (5 * SC) / 2; // 屋中心（牆外）
+  for (const side of [-1, 1]) for (let d = 12 + (side > 0 ? 8 : 0); d < 84; d += 21) {
+    if (side < 0 && d > 14 && d < 46) continue; // 西邊 = ⛏️ 礦洞大石崖
+    cottage(side * HX, d, k++);
   }
-  for (const [side, d] of [[-1, 8], [1, 50], [-1, 70], [1, 92]]) {
-    pine(S, side * 32, -d, 1.0 + r() * 0.3);
-    Z.col(side * 32, d, 1.1);
+  for (const [side, d] of [[-1, 6], [1, 50], [-1, 70], [1, 80]]) {
+    pine(S, side * (HALF - 3), -d, 1.0 + r() * 0.3);
+    Z.col(side * (HALF - 3), d, 1.1);
   }
   // ❄️ 結冰池塘（平）
   const pondM = new THREE.MeshStandardMaterial({ color: 0xbfe3ff, roughness: 0.05, metalness: 0.3, emissive: 0x3d7fbf, emissiveIntensity: 0.15 });
-  const pond = decal(S, new THREE.CircleGeometry(4.5, 40), pondM, 10, 78, 0.02);
+  const pond = decal(S, new THREE.CircleGeometry(4, 40), pondM, 9, 70, 0.02);
   pond.scale.set(1, 0.7, 1);
   // 🎄 村廣場大樹（牆外最尾，望到）
   const tg = new THREE.Group();
@@ -1730,9 +1612,10 @@ function hamletZone(Z, M) {
     add(tg, new THREE.SphereGeometry(0.34, 8, 6), M.bulbs[i % 4], Math.cos(a) * rad, 3 + h * 17, Math.sin(a) * rad, 0, 0, 0, false);
   }
   add(tg, new THREE.OctahedronGeometry(1.4, 0), glow(0xffe066, 2.2), 0, 24.5, 0, 0, 0, 0, false);
-  tg.position.set(0, 0, -(ZONE_DEPTH + 14));
+  tg.position.set(HALF + 26, 0, -48); // v3：東邊屋後面（高過啲屋，望到）
+  tg.scale.setScalar(1.3);
   S.add(tg);
-  for (let lx = -36; lx <= 36; lx += 9) if (Math.abs(lx) > 12) pine(S, lx, -(ZONE_DEPTH + 9 + r() * 5), 1.6 + r() * 0.6);
+  for (let d = 8; d < 86; d += 11) for (const side of [-1, 1]) pine(S, side * (HALF + 22 + r() * 6), -d, 1.8 + r() * 0.7);
   // 煙（InstancedMesh）
   const PER = 5;
   const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.6, 1), new THREE.MeshStandardMaterial({ color: 0xe6e9ee, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false }), Math.max(1, chimneys.length * PER));
@@ -1826,9 +1709,9 @@ function citadelZone(Z, M) {
     Z.col(lx, d, 1);
   };
   for (const side of [-1, 1]) {
-    for (let d = 8; d < 96; d += 11) {
-      if (Math.round(d / 11) % 2) cluster(side * 31.5, d + r() * 3, 0.85 + r() * 0.4);
-      else brazier(side * 30.5, d);
+    for (let d = 8; d < 84; d += 11) {
+      if (Math.round(d / 11) % 2) cluster(side * (HALF - 3.4), d + r() * 3, 0.75 + r() * 0.3);
+      else brazier(side * (HALF - 4), d);
     }
   }
   // 🐉 圓形戰場（DRAGON_ARENA）
@@ -1873,7 +1756,7 @@ function citadelZone(Z, M) {
   for (let k = 0; k < 10; k++) {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.7 + r() * 0.6, 0), k % 3 ? cyan : violet);
     const side = k % 2 ? 1 : -1;
-    m.position.set(side * (30 + r() * 4), 9 + r() * 7, -(8 + r() * 86));
+    m.position.set(side * (HALF + 3 + r() * 4), 9 + r() * 7, -(8 + r() * 76));
     m.scale.y = 1.8;
     L.add(m);
     floaters.push({ m, y: m.position.y, p: r() * 6 });
@@ -1896,8 +1779,8 @@ function buildDistant(C, r) {
     const rad = 200 + r() * 40;
     const h = 55 + r() * 55;
     const w = 45 + r() * 35;
-    const x = 1195 + Math.cos(a) * rad * 1.1;
-    const z = -1200 + Math.sin(a) * rad;
+    const x = 1200 + Math.cos(a) * rad * 0.8;
+    const z = -1290 + Math.sin(a) * rad * 1.3;
     put(C, new THREE.ConeGeometry(w, h, 6 + Math.floor(r() * 3)), k % 2 ? m1 : m2, x, h / 2 - 4, z, 0, r() * 6, 0, false);
     put(C, new THREE.ConeGeometry(w * 0.32, h * 0.32, 7), m1, x, h - 4 - h * 0.16 + 0.5, z, 0, r() * 6, 0, false);
   }

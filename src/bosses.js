@@ -11,7 +11,7 @@ import { setBossSkinAll } from './cowboyBossSkin.js';
 import { TUNDRA, GODFALL, STARFALL, GODFALL_GATE, STARFALL_GATE, CROSSROADS, inRectXZ, mapBiomeOf, petBiomeOf } from './data/biomeList.js';
 import { buildFallenArchonRig, buildMeteorColossusRig } from './celestialBosses.js'; // ⚔️🌠 Issue #38
 import { buildSpringjackRig, buildGumballGoliathRig, buildGrumblefrostRig, buildGlaciusRig } from './xmasBossModels.js'; // 🐉 Issue #41
-import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, DRAGON_ARENA, FROSTSPIRE, FROSTWAY, RETURN_PORTAL, SAFE_R } from './data/xmasBiomes.js';
+import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, DRAGON_ARENA, FROSTSPIRE, FROSTWAY, SAFE_R, XMAS_ZONES } from './data/xmasBiomes.js';
 import { boost } from './events.js';
 import { buildGuardianRig } from './enchantedModels.js'; // 7：Enchanted Royal Guardian（方塊款）
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -512,20 +512,16 @@ function clampCelestial(b, pos) {
 }
 
 // 🐉 Issue #41：聖誕 4 區 Boss 可以行嘅範圍：自己個生態區、閘口、❄️ 大道（唔入返 Hub 傳送門嘅安全區）
+//   Issue #41 v3：4 區排成一條直通道（好似主遊戲）→ Boss 可以經閘口追返出去前面幾區、入到廣場，但唔入返村門嘅安全區
 function clampXmas(b, pos) {
   const zn = zoneOfMap(b.biome);
   const R = zn.rect;
-  const g = zn.gate;
-  const inOwn = zn.north ? pos.z < R.maxZ - 1.5 : pos.z > R.minZ + 1.5;
-  if (inOwn) {
-    pos.x = THREE.MathUtils.clamp(pos.x, R.minX + 3, R.maxX - 3);
-    pos.z = THREE.MathUtils.clamp(pos.z, R.minZ + 3, R.maxZ - 3);
-    if (zn.north ? pos.z > R.maxZ - 8 : pos.z < R.minZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, g.x - (g.halfW - 1.5), g.x + (g.halfW - 1.5)); // 經閘口出去
-  } else {
-    const Q = FROSTWAY;
-    pos.x = THREE.MathUtils.clamp(pos.x, RETURN_PORTAL.x + SAFE_R, Q.maxX - 3);
-    pos.z = THREE.MathUtils.clamp(pos.z, Q.minZ - 2, Q.maxZ + 2);
-    if (pos.z < Q.minZ + 1.5 || pos.z > Q.maxZ - 1.5) pos.x = THREE.MathUtils.clamp(pos.x, g.x - (g.halfW - 1.5), g.x + (g.halfW - 1.5));
+  pos.x = THREE.MathUtils.clamp(pos.x, R.minX + 3, R.maxX - 3);
+  pos.z = THREE.MathUtils.clamp(pos.z, R.minZ + 3, FROSTWAY.maxZ - SAFE_R);
+  // 區同區之間（同廣場）係牆：淨係閘口過得
+  for (const q of XMAS_ZONES) {
+    const g = q.gate;
+    if (g.z >= R.maxZ - 0.1 && Math.abs(pos.z - g.z) < 2) pos.x = THREE.MathUtils.clamp(pos.x, g.x - (g.halfW - 1.5), g.x + (g.halfW - 1.5));
   }
   pos.y = 0;
 }

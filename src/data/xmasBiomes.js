@@ -17,60 +17,73 @@
 // 地圖號碼（BIOMES、BOSSES、障礙物）= 10、11、12、13；寵物號碼（animal.biome、錢、繁殖時間）= 13、14、15、16
 // （寵物 7–9 係 🎃 Halloween、10 Tundra、11 Godfall、12 Starfall）
 
+// 🐉 Issue #41 v3（小朋友：「the monsters and the pets there should be bigger size as base」）：Frostway 寵物（野生 + 孵出嚟）大幾倍
+export const XMAS_PET_SIZE = 1.8;
+export const XMAS_MONSTER_SIZE = 1.8; // 👹 Hexed monsters 大幾倍
 export const XMAS_MAP = [10, 11, 12, 13]; // Toyworks、Gumdrop、Hearthglow、Frostspire（地圖號碼）
 export const XMAS_PET = [13, 14, 15, 16]; // 同一次序（寵物號碼）
 export const TOYWORKS = 10, GUMDROP = 11, HEARTHGLOW = 12, FROSTSPIRE = 13;
 
-export const XW = { cx: 1200, cz: -1200 }; // 成個世界中心
-// 🔧 Issue #41 v2（小朋友 2026-12-20：「dont make the biomes too big there」）：每區由 110 × 150 縮到 70 × 100（約 42%），大道 272 → 196 米
-export const ZONE_HALF = 35; // 每區一半闊
-export const ZONE_DEPTH = 100; // 閘口行到最尾
-// ❄️ Frostway Crossing：東西向大道（24 米闊）
-export const FROSTWAY = { minX: 1094, maxX: 1290, minZ: -1212, maxZ: -1188 };
+export const XW = { cx: 1200, cz: -1290 }; // 成個世界中心
+// 🔧 Issue #41 v3（小朋友 2026-12-20：「make the biomes like the rest only | | shape not a square inside with squares」）：
+//   好似主遊戲啲生態區咁：一條直通道（同 BIOME_HALF_W 26／BIOME_LENGTH 86 一樣），4 區一個接一個向北（-z）排，龍喺最尾。
+//   到達 = 南面一個細廣場（❄️ Frostway Crossing：返村嘅門、Crate、進度牌），望住第 1 區嘅閘（其他區俾牆遮住，入到先見到）
+//
+//        🏰 Biome 14（最尾：🐉 冰龍戰場）   z -1390 … -1476
+//        🏡 Biome 13（西牆 ⛏️ 礦洞）        z -1304 … -1390
+//        🍭 Biome 12                       z -1218 … -1304
+//        🪖 Biome 11                       z -1132 … -1218
+//        ❄️ 廣場（🌀 返村門喺南面）           z -1100 … -1132
+export const ZONE_HALF = 26; // 每區一半闊（同主遊戲 BIOME_HALF_W）
+export const ZONE_DEPTH = 86; // 閘口行到最尾（同主遊戲 BIOME_LENGTH）
+const CX = 1200;
+const Z0 = -1132; // 第 1 區閘口（廣場北邊）
+// ❄️ Frostway Crossing：到達廣場
+export const FROSTWAY = { minX: CX - 24, maxX: CX + 24, minZ: Z0, maxZ: Z0 + 32 };
 export const FROSTWAY_NAME = '❄️ Frostway Crossing';
-// 4 個生態區：每個 70 × 100 米；north = true → 閘喺 maxZ（大道嗰邊），Boss 守喺 minZ 嗰頭
-const zr = (cx, north) => ({ minX: cx - ZONE_HALF, maxX: cx + ZONE_HALF, minZ: north ? -1212 - ZONE_DEPTH : -1188, maxZ: north ? -1212 : -1188 + ZONE_DEPTH });
+// 4 個生態區：全部 north = true（閘喺 maxZ = 南邊，Boss 守喺 minZ 嗰頭）
+const zr = (i) => ({ minX: CX - ZONE_HALF, maxX: CX + ZONE_HALF, minZ: Z0 - (i + 1) * ZONE_DEPTH, maxZ: Z0 - i * ZONE_DEPTH });
+const gt = (i) => ({ x: CX, z: Z0 - i * ZONE_DEPTH, halfW: 5 });
 export const XMAS_ZONES = [
-  { map: TOYWORKS, pet: 13, key: 'toy', north: true, rect: zr(1160, true), gate: { x: 1160, z: -1212, halfW: 5 } },
-  { map: GUMDROP, pet: 14, key: 'candy', north: true, rect: zr(1240, true), gate: { x: 1240, z: -1212, halfW: 5 } },
-  { map: HEARTHGLOW, pet: 15, key: 'hamlet', north: false, rect: zr(1160, false), gate: { x: 1160, z: -1188, halfW: 5 } },
-  { map: FROSTSPIRE, pet: 16, key: 'citadel', north: false, rect: zr(1240, false), gate: { x: 1240, z: -1188, halfW: 5 } },
+  { map: TOYWORKS, pet: 13, key: 'toy', north: true, rect: zr(0), gate: gt(0) },
+  { map: GUMDROP, pet: 14, key: 'candy', north: true, rect: zr(1), gate: gt(1) },
+  { map: HEARTHGLOW, pet: 15, key: 'hamlet', north: true, rect: zr(2), gate: gt(2) },
+  { map: FROSTSPIRE, pet: 16, key: 'citadel', north: true, rect: zr(3), gate: gt(3) },
 ];
 export const zoneOfMap = (b) => XMAS_ZONES.find((z) => z.map === b) || null;
 export const zoneOfPet = (b) => XMAS_ZONES.find((z) => z.pet === b) || null;
 export const isXmasMap = (b) => b >= 10 && b <= 13;
 export const isXmasPet = (b) => b >= 13 && b <= 16;
 export const GATE_BEAM_Y = 9.5; // 閘門橫樑頂（Boss 牌企喺上面）
-// 每區入面：兩邊 SIDE_STRIP 米係主題圍邊（齒輪塔、糖晶崖…），中間 |lx| < MID 留空俾動物、巢、障礙物、怪物
-export const SIDE_STRIP = 7;
-export const MID = ZONE_HALF - SIDE_STRIP; // 28
+// 每區入面：兩邊 SIDE_STRIP 米係主題圍邊，中間 |lx| < MID 留空俾動物、巢、障礙物、怪物
+export const SIDE_STRIP = 6;
+export const MID = ZONE_HALF - SIDE_STRIP; // 20
 // 從閘口量入去幾多米 → 世界 z
 export const zoneZ = (zone, depth) => (zone.north ? zone.rect.maxZ - depth : zone.rect.minZ + depth);
-// Boss 屋企：最尾嗰頭（閘口入去 84 米）；🐉 Frostspire：龍嘅圓形戰場中心（閘口入去 77 米，半徑 19）
-export const BOSS_DEPTH = 84;
-export const DRAGON_ARENA = { x: 1240, z: zoneZ(XMAS_ZONES[3], 77), r: 19 };
-export const CURSE_PILLAR = { x: 1240, z: zoneZ(XMAS_ZONES[3], 52) }; // 😈 Krampus 冰咒水晶柱（撳 E 開戰）
-// 🪹 野生動物嘅巢（本地：lx 左右、d 由閘口入去）：每區 6 個，野生動物喺空嘅巢出現（animals.js）
+// Boss 屋企：最尾嗰頭（閘口入去 74 米）；🐉 Frostspire：龍嘅圓形戰場中心（閘口入去 64 米，半徑 18）
+export const BOSS_DEPTH = 74;
+export const DRAGON_ARENA = { x: CX, z: zoneZ(XMAS_ZONES[3], 64), r: 18 };
+export const CURSE_PILLAR = { x: CX, z: zoneZ(XMAS_ZONES[3], 40) }; // 😈 Krampus 冰咒水晶柱（撳 E 開戰）
+// 🪹 野生動物嘅巢（本地：lx 左右、d 由閘口入去）：每區 6 個
 export const NEST_SPOTS = [
-  { lx: -16, d: 22 }, { lx: 15, d: 30 }, { lx: -6, d: 42 }, { lx: 18, d: 52 }, { lx: -19, d: 60 }, { lx: 4, d: 66 },
+  { lx: -13, d: 18 }, { lx: 12, d: 26 }, { lx: -4, d: 36 }, { lx: 14, d: 46 }, { lx: -14, d: 54 }, { lx: 3, d: 62 },
 ];
 export const nestWorld = (zone, n) => ({ x: zone.gate.x + (zone.north ? n.lx : -n.lx), z: zoneZ(zone, n.d) });
-// 🌀 Frostway Gate（大道西頭）：返 😈 Krampus' Dimension 嘅 Snowy Village + 到達位置
-// （Issue #41 v2 小朋友：「the frostway portal should be in the krampus dimension」→ 入口喺 Snowy Village；抱住動物行入去 = 救援成功，寵物送去 Hub）
-export const RETURN_PORTAL = { x: 1101, z: -1200 };
-export const XMAS_ARRIVE = { x: 1114, z: -1200, rotY: -Math.PI / 2 }; // 望東
-export const SNOWGLOBE_CENTER = { x: 1200, z: -1200, r: 6.5 }; // 大道中間嘅大雪球（裝飾 + 變異展示）
+// 🌀 Frostway Gate（廣場南面，門面向北）：返 😈 Krampus' Dimension 嘅 Snowy Village；抱住動物行入去 = 救援成功
+export const RETURN_PORTAL = { x: CX, z: Z0 + 29 };
+export const XMAS_ARRIVE = { x: CX, z: Z0 + 18, rotY: 0 }; // 望北（第 1 區閘口）
+export const SNOWGLOBE_CENTER = { x: CX - 17, z: Z0 + 23, r: 4.2 }; // 廣場西南角嘅雪球（裝飾 + 變異展示）
 export const SAFE_R = 14; // 返村傳送門附近：Boss 唔入（安全區）
 
 const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
 // 喺呢個世界入面（包埋圍牆外少少）
-export const inXmasWorld = (x, z) => x > 1070 && x < 1320 && z > -1335 && z < -1065;
+export const inXmasWorld = (x, z) => x > 1140 && x < 1260 && z > -1490 && z < -1092;
 export const xmasZoneAt = (x, z) => XMAS_ZONES.find((zn) => inR(zn.rect, x, z)) || null;
 export const inFrostway = (x, z) => inR(FROSTWAY, x, z);
 // ⛏️ Rimehollow Mine（Hearthglow Hamlet 下面）：3 層，每層一個圓形大洞，擺喺好遠嘅北面（傳送去）
-export const MINE_ROOMS = [{ x: 1100, z: -1700, r: 24 }, { x: 1200, z: -1700, r: 24 }, { x: 1300, z: -1700, r: 24 }];
+export const MINE_ROOMS = [{ x: 1100, z: -1700, r: 40 }, { x: 1200, z: -1700, r: 40 }, { x: 1300, z: -1700, r: 40 }]; // v3：大好多（以前 r 24）
 export const MINE_NAME = '⛏️ Rimehollow Mine';
-export const inXmasMine = (x, z) => z < -1660 && z > -1740 && x > 1060 && x < 1340;
+export const inXmasMine = (x, z) => z < -1652 && z > -1748 && x > 1052 && x < 1348;
 export const mineFloorAt = (x) => (x < 1150 ? 0 : x < 1250 ? 1 : 2);
 
 // ---- 4 個生態區嘅名（加落 BIOMES）----
