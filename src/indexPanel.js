@@ -20,6 +20,7 @@ import { petPic } from './animalPics.js';
 import { PLOT_SKIN_REWARDS, rewardForBiome, rewardForList, rewardProgress, rewardHint, MUTATION_REWARDS, mutationsOwned } from './data/plotSkinRewards.js';
 import { MUTATIONS, mutationInfo, baseMoneyRange } from './data/animals.js';
 import { CRATE_PETS, MILESTONE_PET } from './data/frostwayExtras.js'; // 🐉 Issue #41
+import { FESTIVE_PETS } from './data/festiveStar.js'; // 🌟 Issue #41 Festive Star：🎁 Festive Chest
 import { plotSkinSwatch } from './plotSkins.js';
 
 const fmt = short;
@@ -74,6 +75,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '💥', title: 'Bounty Experiments', list: BOUNTY_PETS, how: "Beat Bosses in the bunkers with 🔫 Gunner in 😈 Krampus' Dimension: every 100 🎯 Bounty Points gives you #001 The Abomination, #002 Hydra Aurora or #003 Yeti Duke! 🧪 Experiment #102 hatches from an egg in Gunner's Shop.", color: '#ffb300', locked: 'Not found yet' },
   { icon: '🏔️', title: 'Titan Peaks', list: TITAN_PETS, how: '🏔️ TITAN PEAKS event (Admin Abuse and special events): go to the biome on the warning, smash through the golden rocks and wake up the ⛰️ Mountain Titan! (one per event)', color: '#ffc107', locked: 'Not woken up yet' },
   { icon: '🎁', title: 'Frostway Crate', list: CRATE_PETS, how: 'Bonk 👹 hexed monsters in the 4 Christmas biomes for 🔔 Hex Ornaments, then open a 🎁 Frostway Crate on the ❄️ Frostway Crossing!', color: '#80d8ff', locked: 'Not opened yet' }, // 🐉 Issue #41
+  { icon: '🌟', title: 'Festive Chest', list: FESTIVE_PETS, how: '🌟 FESTIVE STAR event (every hour at :35 from Christmas Day): collect ✨ Star Ore, craft a 🎁 Festive Chest at the ⭐ Star Forge and open it! 1 in 3 for each pet.', color: '#ffd54f', locked: 'Not opened yet' }, // 🌟 Issue #41
   { icon: '🌟', title: 'Frostway Milestone', list: [MILESTONE_PET], how: 'Collect 500,000 🔔 Hex Ornaments in your whole life (spending them does not reset it)!', color: '#b388ff', locked: 'Keep collecting Hex Ornaments' },
   { icon: '👼', title: 'Kingdom Parkour', list: KINGDOM_PETS, how: 'Bounce on the glowing 🍄 mushrooms up the floating islands in the 👑 Enchanted Kingdom and reach the top!', color: '#fff176' },
   ...[['savanna', '🦒', 'Savanna'], ['desert', '🐪', 'Desert'], ['taiga', '🌲', 'Taiga']].map(([map, icon, title]) => ({ icon, title, list: TAME_ANIMALS.filter((a) => a.map === map), how: 'Go through the Catch & Tame portal, lasso wild animals and tame them with your flute!', color: '#a1887f', locked: 'Not tamed yet', group: '🤠 Catch & Tame' })),

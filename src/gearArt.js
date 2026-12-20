@@ -21,7 +21,8 @@ import { gearInfo } from './data/gears.js';
 import { mutationInfo } from './data/animals.js';
 import { GUNNER_GEAR_STYLES, GUNNER_GEAR_MOTIFS } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 Gunner 嘅店：📜 Wanted Shard、🔨 Plasma Hammer、🧪 #102 蛋
 import { RUNE_GEAR_STYLES, RUNE_GEAR_MOTIFS } from './runeCosmetics.js'; // 🔮 Issue #38 Ice Forge：🧲 Rune Magnet、🏮 Rune Lantern、🧰 Rune Chest
-import { SACRIFICE_GEAR_STYLES, SACRIFICE_GEAR_MOTIFS } from './sacrificeGear.js'; // 🔨 Issue #38 Sacrifice Anvil：🏏 Frost Slap Bat、🏏 Rune Bonk Bat、🧤 Frost Fling Glove
+import { SACRIFICE_GEAR_STYLES, SACRIFICE_GEAR_MOTIFS } from './sacrificeGear.js';
+import { FESTIVE_GEAR_STYLES, FESTIVE_GEAR_MOTIFS } from './festiveStarCosmetics.js'; // 🌟 Issue #41 Festive Star：⭐ Star Remover、🪢 Star Lasso、🏮 Starlight Lantern、🎁 Festive Chest // 🔨 Issue #38 Sacrifice Anvil：🏏 Frost Slap Bat、🏏 Rune Bonk Bat、🧤 Frost Fling Glove
 
 // body：[亮, 中, 暗]；glow：外光；accent：圖案顏色
 const STYLES = {
@@ -45,6 +46,7 @@ const STYLES = {
   starfall: { body: ['#fff8e1', '#5c7cff', '#0d1440'], glow: '#ffd54f', accent: '#ffffff', motif: 'stars' }, // 🌟 Starfall Shard（Issue #38 12-13 Admin Abuse）
   ...RUNE_GEAR_STYLES, // 🔮 Issue #38 Ice Forge
   ...SACRIFICE_GEAR_STYLES, // 🔨 Issue #38 Sacrifice Anvil
+  ...FESTIVE_GEAR_STYLES, // 🌟 Issue #41 Festive Star
   ...GUNNER_GEAR_STYLES, // 💥 Issue #38：樣喺 src/dimension/bunkerHunt/rewardModels.js（model = 手上自己個 3D）
 };
 
@@ -1036,6 +1038,7 @@ MOTIFS.leash = {
 Object.assign(MOTIFS, GUNNER_GEAR_MOTIFS); // 💥 Issue #38 Gunner 嘅店
 Object.assign(MOTIFS, RUNE_GEAR_MOTIFS); // 🔮 Issue #38 Ice Forge
 Object.assign(MOTIFS, SACRIFICE_GEAR_MOTIFS); // 🔨 Issue #38 Sacrifice Anvil
+Object.assign(MOTIFS, FESTIVE_GEAR_MOTIFS); // 🌟 Issue #41 Festive Star
 
 // 光環（橢圓）：from–to 角度（後半 / 前半分開畫，似圍住水晶）
 function ring(c, st, from, to) {

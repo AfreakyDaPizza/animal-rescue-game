@@ -21,6 +21,7 @@ import { fitBoss, group } from './bossSkinFit.js';
 import { setBossSanta, animateSanta } from './santaBossSkin.js'; // 🎅 Santa Boss Skin（Issue #25）：同 Cowboy 一齊輪
 import { setBossTundra, animateTundra } from './tundraBossSkin.js'; // 🦴 Tundra Boss Skin（Issue #25 Seasonal Shop）
 import { setBossBounty, animateBounty } from './bountyBossSkin.js'; // 📜 Bounty Boss Skin（Issue #38 🔫 Gunner 嘅店；v2 度身款）
+import { setBossFestive, animateFestive } from './festiveStarCosmetics.js'; // 👑 Festive Star Boss Skin（Issue #41 ⭐ Star Forge）
 import { setBossRune, animateRune } from './runeCosmetics.js'; // 🗿 Rune Boss Skin（Issue #38 Ice Forge 🗿 Rune Giant）
 
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
@@ -207,12 +208,14 @@ export function setBossSkinAll(b, id) {
   setBossTundra(b, false);
   setBossBounty(b, false);
   setBossRune(b, false);
-  setBossSkin(b, id === 'cowboy' || id === 'santa' || id === 'tundra' || id === 'bounty' || id === 'rune' ? 'normal' : id);
+  setBossFestive(b, false);
+  setBossSkin(b, id === 'cowboy' || id === 'santa' || id === 'tundra' || id === 'bounty' || id === 'rune' || id === 'festive' ? 'normal' : id);
   if (id === 'cowboy') setBossCowboy(b, true);
   if (id === 'santa') setBossSanta(b, true);
   if (id === 'tundra') setBossTundra(b, true);
   if (id === 'bounty') setBossBounty(b, true); // 📜
   if (id === 'rune') setBossRune(b, true); // 🗿
+  if (id === 'festive') setBossFestive(b, true); // 👑 Issue #41
 }
 
 export function createCowboyBossSkins(bosses) {
@@ -222,6 +225,7 @@ export function createCowboyBossSkins(bosses) {
   for (const b of bosses) if (state.bossSkins?.[b.biome] === 'tundra') setBossTundra(b, true); // 🦴
   for (const b of bosses) if (state.bossSkins?.[b.biome] === 'bounty') setBossBounty(b, true); // 📜
   for (const b of bosses) if (state.bossSkins?.[b.biome] === 'rune') setBossRune(b, true); // 🗿
+  for (const b of bosses) if (state.bossSkins?.[b.biome] === 'festive') setBossFestive(b, true); // 👑 Issue #41
 
   return {
     update(dt, time) {
@@ -230,6 +234,7 @@ export function createCowboyBossSkins(bosses) {
         if (b.tundraDecor) animateTundra(b, time); // 🦴 呼白氣
         if (b.bountyDecor) animateBounty(b, time); // 📜 WANTED 海報浮下浮下
         if (b.runeDecor) animateRune(b, time); // 🗿 符文石轉
+        if (b.festiveDecor) animateFestive(b, time); // 👑 節日星轉
         const d = b.cowboyDecor;
         if (!d) continue;
         // 追人嗰陣：頭頂揮套索（轉 + 斜斜搖）
@@ -242,13 +247,13 @@ export function createCowboyBossSkins(bosses) {
     },
     // 買咗先理（未買：null → demonicBossSkin／meteorBossSkin 照舊處理）；🎅 Santa（Issue #25）都喺呢度輪
     interaction(pos, carrying) {
-      if (carrying || !(state.cowboyBossSkin || state.santaBossSkin || state.tundraBossSkin || state.bountyBossSkin || state.runeBossSkin)) return null;
+      if (carrying || !(state.cowboyBossSkin || state.santaBossSkin || state.tundraBossSkin || state.bountyBossSkin || state.runeBossSkin || state.festiveStarBossSkin)) return null;
       const b = bosses.find((x) => x.mode !== 'chase' && Math.hypot(pos.x - x.group.position.x, pos.z - x.group.position.z) < Math.min(7, 3 * x.group.scale.x));
       if (!b) return null;
-      const order = ['normal', ...(state.meteorBossSkin ? ['meteoric'] : []), ...(state.demonicBossSkin ? ['demonic'] : []), ...(state.cowboyBossSkin ? ['cowboy'] : []), ...(state.santaBossSkin ? ['santa'] : []), ...(state.tundraBossSkin ? ['tundra'] : []), ...(state.bountyBossSkin ? ['bounty'] : []), ...(state.runeBossSkin ? ['rune'] : [])];
+      const order = ['normal', ...(state.meteorBossSkin ? ['meteoric'] : []), ...(state.demonicBossSkin ? ['demonic'] : []), ...(state.cowboyBossSkin ? ['cowboy'] : []), ...(state.santaBossSkin ? ['santa'] : []), ...(state.tundraBossSkin ? ['tundra'] : []), ...(state.bountyBossSkin ? ['bounty'] : []), ...(state.runeBossSkin ? ['rune'] : []), ...(state.festiveStarBossSkin ? ['festive'] : [])];
       const now = skins()[b.biome] || 'normal';
       const next = order[(Math.max(0, order.indexOf(now)) + 1) % order.length];
-      const text = { normal: `🦹 Change ${b.info.name} back to the normal skin`, meteoric: `☄️ Give ${b.info.name} the METEORIC skin!`, demonic: `😈 Give ${b.info.name} the DEMONIC skin!`, cowboy: `🤠 Give ${b.info.name} the COWBOY skin! Yee-haw!`, santa: `🎅 Give ${b.info.name} the SANTA skin! Ho ho ho!`, tundra: `🦴 Give ${b.info.name} the TUNDRA caveman skin! Brrr!`, bounty: `📜 Make ${b.info.name} a WANTED outlaw!`, rune: `🗿 Give ${b.info.name} the RUNE skin: glowing rune crown!` }[next];
+      const text = { normal: `🦹 Change ${b.info.name} back to the normal skin`, meteoric: `☄️ Give ${b.info.name} the METEORIC skin!`, demonic: `😈 Give ${b.info.name} the DEMONIC skin!`, cowboy: `🤠 Give ${b.info.name} the COWBOY skin! Yee-haw!`, santa: `🎅 Give ${b.info.name} the SANTA skin! Ho ho ho!`, tundra: `🦴 Give ${b.info.name} the TUNDRA caveman skin! Brrr!`, bounty: `📜 Make ${b.info.name} a WANTED outlaw!`, rune: `🗿 Give ${b.info.name} the RUNE skin: glowing rune crown!`, festive: `👑 Give ${b.info.name} the FESTIVE STAR skin: gold star crown!` }[next];
       return {
         prompt: `<kbd>E</kbd> ${text}`,
         action: () => {

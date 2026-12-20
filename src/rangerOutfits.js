@@ -17,6 +17,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from './rangerTextures.js';
 import { bountyOutfits } from './dimension/bunkerHunt/rewardModels.js'; // 💥 Issue #38 Gunner 嘅店：🤠 Bounty Ranger、🤖 Core Bot Ranger
+import { festiveOutfits } from './festiveStarCosmetics.js'; // 🌟 Issue #41 Festive Star：Star Monarch Ranger
 import { runeOutfits } from './runeCosmetics.js'; // 🔮 Issue #38 Ice Forge：🧑‍🏭 Rune Smith、🛡️ Rune Knight
 
 const PI = Math.PI;
@@ -2107,6 +2108,8 @@ OUTFITS.frostfallChampion = {
 Object.assign(OUTFITS, bountyOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt, gloves, boots, cape, particles, hair, SKIN }));
 // 🔮 Issue #38 Ice Forge：🧑‍🏭 Rune Smith、🛡️ Rune Knight（樣喺 src/runeCosmetics.js）
 Object.assign(OUTFITS, runeOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt, gloves, boots, cape, particles, hair, SKIN }));
+// 🌟 Issue #41 Festive Star：🌟 Star Monarch Ranger（樣喺 src/festiveStarCosmetics.js）
+Object.assign(OUTFITS, festiveOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt, gloves, boots, cape, particles, hair, SKIN }));
 
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
 function genericOutfit(skin) {

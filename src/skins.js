@@ -44,6 +44,8 @@ export const RANGER_SKINS = [
   // 🔮 Issue #38 Ice Forge：🗿 Rune Giant 用符文打（價錢 data/runeForge.js；樣 src/runeCosmetics.js runeOutfits）
   { id: 'runeSmith', name: 'Rune Smith Ranger', cost: 0, season: true, rune: true, where: '🗿 Rune Giant (❄️ Ice Forge)', shirt: 0x8d6e63, pants: 0x4e4a46, skin: 0xf5c99b, hat: 0x5d4037, shoes: 0x3e2723 },
   { id: 'runeKnight', name: 'Rune Knight Ranger', cost: 0, season: true, rune: true, where: '🗿 Rune Giant (❄️ Ice Forge)', shirt: 0x6f7b88, pants: 0x3c4550, skin: 0xf5c99b, hat: 0x7d8794, shoes: 0x37414b, metal: true },
+  // 🌟 Issue #41 Festive Star：⭐ Star Forge 用 ✨ Star Ore 打（價錢 data/festiveStar.js；樣 src/festiveStarCosmetics.js festiveOutfits）
+  { id: 'starMonarch', name: 'Star Monarch Ranger', cost: 0, season: true, festive: true, where: '⭐ Star Forge (✨ Star Ore)', shirt: 0x1a2160, pants: 0x10143e, skin: 0xf5c99b, hat: 0xffd36b, shoes: 0x0b0f33 },
   { id: 'coreBotRanger', name: 'Core Bot Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (⚡ Cores)", shirt: 0x1f2a36, pants: 0x455a64, skin: 0x90a4ae, hat: 0xb0bec5, shoes: 0x263238, metal: true },
 ];
 

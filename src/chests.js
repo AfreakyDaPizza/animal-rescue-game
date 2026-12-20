@@ -34,6 +34,8 @@ import { rollRoyalChest, ROYAL_CHEST_DROPS } from './data/winter.js';
 import { buildExperiment102Egg, rollExperiment102Egg } from './dimension/bunkerHunt/rewardModels.js'; // 🧪 Issue #38 Gunner 嘅店
 import { buildRuneChest } from './runeCosmetics.js'; // 🧰 Issue #38 Ice Forge：Rune Chest
 import { rollRuneChest, RUNE_CHEST_DROPS } from './data/runeForge.js';
+import { buildFestiveChest } from './festiveStarCosmetics.js'; // 🎁 Issue #41 Festive Star：Festive Chest
+import { rollFestiveChest, FESTIVE_PETS } from './data/festiveStar.js';
 import { makeLabel } from './signs.js';
 import { candyCorn } from './echoPetModels.js';
 import { play } from './sound.js';
@@ -87,6 +89,14 @@ export const CHEST_TYPES = {
   runeChest: {
     name: 'Rune Chest', build: buildRuneChest, glow: 0x6e7bff, label: '🔮', debris: 0x4a5260, where: 'the 🗿 Rune Giant during the 🌌 Rune Sky',
     roll: (forced) => (forced ? { ...RUNE_CHEST_DROPS.find((x) => x.name === forced) } : rollRuneChest()),
+  },
+  // 🎁 Festive Chest（Issue #41 Festive Star：⭐ Star Forge 用 ✨ Star Ore 打）：🌠 Star Wisher／🦕 Star Longneck（Mythic）／❄️ Starfrost Immortal（Eternal），每隻 1/3
+  festiveChest: {
+    name: 'Festive Chest', build: buildFestiveChest, glow: 0xffd54f, label: '🌟', debris: 0x1a2160, where: 'the ⭐ Star Forge',
+    roll: (forced) => {
+      const p = forced && FESTIVE_PETS.find((x) => x.name === forced);
+      return p ? { name: p.name, rarity: p.rarity, chance: p.chance } : rollFestiveChest();
+    },
   },
 };
 

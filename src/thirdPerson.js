@@ -415,7 +415,7 @@ const SKIN_STYLE = {
   snowmanRanger: { wobble: 1, emote: 'snowWobble' }, panda: { wobble: 0.6, emote: 'bellyRub' },
   elfRanger: { hop: 1, emote: 'jig' }, presentRanger: { hop: 0.5, emote: 'giftShake' }, ranger2026: { hop: 0.4, emote: 'cheer' },
   knight: { heavy: 1, emote: 'salute' }, runeKnight: { heavy: 1, emote: 'swordUp' }, coreBotRanger: { heavy: 0.8, emote: 'robot' },
-  runeSmith: { heavy: 0.6, emote: 'hammer' }, bountyRanger: { heavy: 0.4, swagger: 0.5, emote: 'quickDraw' },
+  runeSmith: { heavy: 0.6, emote: 'hammer' }, starMonarch: { heavy: 0.4, emote: 'swordUp' }, bountyRanger: { heavy: 0.4, swagger: 0.5, emote: 'quickDraw' },
   astronaut: { floaty: 1, emote: 'moonJump' }, galaxy: { floaty: 0.5, emote: 'stargaze' }, cosmic: { floaty: 0.4, emote: 'heroPose' },
   pirate: { swagger: 1, emote: 'spyglass' }, king: { swagger: 0.6, emote: 'royalWave' },
   ninja: { light: 1, emote: 'ninjaPose' }, cyber: { light: 0.5, emote: 'glitch' },

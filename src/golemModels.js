@@ -233,6 +233,33 @@ const PAINT = {
       x.fillRect(r() * 128, r() * 128, 1.5, 1.5);
     }
   },
+  // ✨ Star Ore（🌟 Issue #41 Festive Star）：午夜藍切面 + 金色礦脈 + 細細星點
+  star(x, r) {
+    x.fillStyle = '#1b2350';
+    x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 16; i++) {
+      x.fillStyle = r() < 0.5 ? `rgba(70,90,190,${0.18 + r() * 0.2})` : `rgba(8,10,40,${0.2 + r() * 0.2})`;
+      x.beginPath();
+      const cx = r() * 128;
+      const cy = r() * 128;
+      for (let k = 0; k < 4; k++) x.lineTo(cx + (r() - 0.5) * 50, cy + (r() - 0.5) * 50);
+      x.fill();
+    }
+    x.strokeStyle = 'rgba(255,205,90,0.85)';
+    x.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      x.beginPath();
+      let px = r() * 128;
+      let py = r() * 128;
+      x.moveTo(px, py);
+      for (let k = 0; k < 4; k++) x.lineTo((px += (r() - 0.5) * 30), (py += (r() - 0.5) * 30));
+      x.stroke();
+    }
+    for (let i = 0; i < 40; i++) {
+      x.fillStyle = r() < 0.7 ? 'rgba(255,255,255,0.85)' : 'rgba(255,215,90,0.9)';
+      x.fillRect(r() * 128, r() * 128, 1.5, 1.5);
+    }
+  },
 };
 
 // ---------- 每種物料嘅一套物料（共用）----------
@@ -242,6 +269,7 @@ const PAL = {
   copper: { glow: '#ffb347', glowK: 1.6, crackK: 1.8, dark: 0x5a260c, trim: 0xffd36b, trimE: 0xb06f00, accent: 0x3fbfa0, accentE: 0x0c4a3c, accentE2: 0.35, metal: 0.3, rough: 0.45 },
   iron: { glow: '#80d8ff', glowK: 1.9, crackK: 2.0, dark: 0x27313b, trim: 0xe8c068, trimE: 0x8a5a00, accent: 0x55636f, accentE: 0x000000, accentE2: 0, metal: 0.35, rough: 0.4 },
   clay: { glow: '#ff7a45', glowK: 1.7, crackK: 1.9, dark: 0x4a2216, trim: 0xffc93c, trimE: 0xa86a00, accent: 0xf1dcb3, accentE: 0x5a3a20, accentE2: 0.15, metal: 0, rough: 0.95 },
+  star: { glow: '#ffd54f', glowK: 1.8, crackK: 1.9, dark: 0x0d1230, trim: 0xffd36b, trimE: 0xb07a00, accent: 0xfff3c4, accentE: 0xffc93c, accentE2: 0.8, metal: 0.25, rough: 0.35 }, // 🌟 Issue #41
   icy: { glow: '#3ff8ff', glowK: 1.5, crackK: 1.7, dark: 0x2c5d7a, trim: 0xe6f6ff, trimE: 0x4fc3f7, accent: 0xcff6ff, accentE: 0x40c4ff, accentE2: 0.7, metal: 0.1, rough: 0.12 },
 };
 export const golemGlowColor = (material) => (PAL[material] || PAL.wood).glow;
@@ -1007,6 +1035,66 @@ const SHAPES = {
     orbiters(R, gi, 0.45, 0.66, 3, 0.9);
     return { mode: 'hover', auraR: 0.6, hoverY: 0.05, spinOrbit: 1.6 };
   },
+};
+// 🌟 Issue #41 Festive Star：Star Monarch Golem（⭐ Star Forge 打）—— 細細個星礦君王：五角星皇冠、星斗篷、揸住星權杖、身邊三粒金星轉
+function starGeo(r, depth = 0.04, inner = 0.45) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + PI / 2;
+    const rr = i % 2 ? r * inner : r;
+    if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: depth * 0.4, bevelThickness: depth * 0.4, bevelSegments: 1 });
+  g.translate(0, 0, -depth / 2);
+  return g;
+}
+SHAPES.starMonarch = (R, m, gi) => {
+  legs(R, m, 0.3, 0.15, 0.17, 0.2, { boot: 1.1 });
+  const b = R.joint('body', 0, 0.3, 0);
+  b.box('body', 0.56, 0.5, 0.42, 0, 0.6, 0, 0, 0, 0, 0.25); // 切面星礦身
+  b.box('dark', 0.6, 0.12, 0.46, 0, 0.38, 0, 0, 0, 0, 0.2); // 腰帶
+  b.box('trim', 0.62, 0.04, 0.48, 0, 0.45, 0, 0, 0, 0, 0.2);
+  b.put('glow', starGeo(0.12, 0.04), 0, 0.64, -0.23, 0, PI, 0); // 心口大星
+  b.torus('trim', 0.16, 0.02, 0, 0.64, -0.22, 0, 0, 0, 24);
+  cracks(b, 0, 0.6, -0.215, 0.44, 0.3, gi, 2, 0.9);
+  for (const s of [-1, 1]) {
+    b.box('trim', 0.24, 0.1, 0.3, s * 0.36, 0.84, 0, 0, 0, s * -0.25, 0.3); // 金肩甲
+    b.gem('accent', 0.05, s * 0.4, 0.92, 0, 2, 0, s * -0.4);
+  }
+  const c = R.joint('cape', 0, 0.84, 0.18, 'body'); // 星斗篷（animate 會擺）
+  c.box('dark', 0.58, 0.66, 0.04, 0, 0.5, 0.24, 0.12, 0, 0, 0.15);
+  c.box('trim', 0.6, 0.04, 0.05, 0, 0.18, 0.28, 0.12, 0, 0, 0.2);
+  for (let i = 0; i < 5; i++) c.put('glow', starGeo(0.035, 0.02), ((i * 37) % 5 - 2) * 0.1, 0.32 + ((i * 53) % 4) * 0.12, 0.27, 0.12, 0, 0);
+  for (const [name, s] of [['armL', -1], ['armR', 1]]) {
+    const a = R.joint(name, s * 0.33, 0.8, 0, 'body');
+    a.box('body', 0.15, 0.36, 0.17, s * 0.38, 0.62, 0, 0, 0, s * 0.08, 0.3);
+    a.box('trim', 0.17, 0.05, 0.19, s * 0.39, 0.48, 0, 0, 0, 0, 0.3);
+    fist(a, s * 0.4, 0.38, -0.01, 0.62, gi);
+  }
+  // ⭐ 權杖（右手）
+  const sp = R.joint('scepter', 0.4, 0.36, -0.06, 'armR');
+  sp.cyl('trim', 0.022, 0.022, 0.9, 0.4, 0.5, -0.1, 0, 0, 6);
+  sp.put('glow', starGeo(0.1, 0.04), 0.4, 1.0, -0.1, 0, PI, 0);
+  sp.torus('trim', 0.12, 0.012, 0.4, 1.0, -0.1, 0, 0, 0, 20);
+  const h = R.joint('head', 0, 0.86, 0, 'body');
+  h.box('body', 0.4, 0.34, 0.36, 0, 1.04, 0, 0, 0, 0, 0.25);
+  h.box('dark', 0.32, 0.08, 0.05, 0, 1.06, -0.18, 0, 0, 0, 0.3); // 面罩隙
+  h.box('trim', 0.44, 0.06, 0.4, 0, 1.23, 0, 0, 0, 0, 0.2); // 皇冠圈
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + PI / 2;
+    h.cone('trim', 0.05, i === 0 ? 0.26 : 0.18, Math.cos(a) * 0.17, 1.33 + (i === 0 ? 0.04 : 0), Math.sin(a) * 0.16, 0, 0, 4); // 五個尖
+  }
+  h.put('glow', starGeo(0.07, 0.03), 0, 1.36, -0.2, 0, PI, 0); // 皇冠前面一粒星
+  const e = R.joint('eyes', 0, 1.06, -0.2, 'head');
+  eyePair(e, 1.06, -0.2, 0.07, 0.04, 0.08);
+  // 身邊三粒金星
+  const o = R.joint('orbit', 0, 0.7, 0, 'root');
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU;
+    o.put('glow', starGeo(0.07, 0.03), Math.cos(a) * 0.62, 0.7 + (i % 2) * 0.12, Math.sin(a) * 0.62, 0, -a + PI / 2, 0);
+  }
+  return { mode: 'walk', auraR: 0.6, spinOrbit: 1.4 };
 };
 export const TRADE_SHAPE_IDS = ['rex', 'skyEmperor', 'swight', 'frostWarden', 'ember', 'serpent']; // 🛒 Issue #41（runeGolems.js 用嚟計 gi）
 function crabLeg(k, s, z) {
