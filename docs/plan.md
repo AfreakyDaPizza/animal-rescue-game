@@ -1442,3 +1442,16 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - Christmas Hall 冇咗慳返好多；由東南門口望出去多咗係因為大聖誕樹、禮物堆、Santa 雪橇而家喺門口外面（以前喺好遠嘅 Hall 入面）。小精靈、倒數牌、Fly for Eggs 加埋大約 8 個。
 - 相：`docs/pics/hubx-minigym*.png`、`hubx-before-dec25-aerial.png`（未開）、`hubx-ring-aerial.png`、`hubx-ring-krampus-festive.png`、`hubx-ring-tree-fly.png`、`hubx-ring-door-from-hub.png`、`hubx-ring-door-ne.png`、`hubx-ring-countdown.png`、`hubx-ring-starforge.png`、`hubx-ring-fly-for-eggs.png`、`hubx-ring-elf.png`、`hubx-ring-phone.png`。
 - **未做／要問**：個「O」淨係東半邊（西邊 1 月 3 號係 Godfall／Starfall）；木板地同 Hub 一樣高（冇樓梯）—— 如果小朋友想真係高一層，要將聖誕樹、車站、傳送門全部升高，風險大，先問佢。
+
+### Issue #41（2026-12-20 第 4 輪）：🎄 Hub 擴建改做「大 O 木板地」喺牆頂高度（小朋友：「ITS LIKE ON THE BORDER IS LIKE THE HUB O AND THERES ONE MORE BIG 'O' COVERING THE SMALL O ... THE BIG 'O' FLOOR HEIGHT IS MATCHING WITH THE HUB BORDER HEIGHT」）
+- 改咗第 3 輪：而家係**成個圈**（唔再淨係東半邊），塊地喺 **7.8 米高**（`DECK_Y`，啱啱高過圍牆瓦頂），由牆頂伸出去離中心 68 米（`RING.r0/r1` 38.4 → 68）。
+- **下面照行**：生態區條路（北）、大門前院（南）、西閘外面（Godfall／Starfall）喺塊地下面行過（塊地 = 一個石台，`bottom` 7.45 米，地面行得過）；生態區 1 兩邊嘅山喺塊地下面矮咗（變撐住塊地嘅牆，`biomeBorders.js`），前院同塊地下面唔種樹、山丘變平（`hubOutskirts.js`）。下面有柱撐住（路過嘅位唔起柱）。
+- **點上去**：兩道牆門（-26°、+40°）出去地面平台 → 兩條 20 級直樓梯（`RING_STAIRS`）上塊地（塊地喺樓梯上面開窿，窿邊有欄杆，樓梯頂有金色拱架）。
+- **唔會跌落去**：喺塊地上面淨係行得塊地 + 樓梯（`isWalkable` 嘅 deck 模式），外邊、內邊（Hub 入面）都有欄杆，行唔出邊。
+- **搬咗上塊地**（全部加咗高度：`hubShape.js` 位置 + `y`；`winterHub.js` 用升高咗嘅 group + `setBuildLift`；`santaRng.js`、`xmasGames.js`、`krampusPortal.js`、`festiveStar.js`、`winterEvent.js` 讀 `y`）：🚂 Jolly Train 車站 + 路軌 + 火車、🎄 大聖誕樹 + 月曆、🎰 Santa RNG、🛷 Santa 雪橇 + 🎅 Parade（兜圈高度都加咗）、Parade 禮物（一半跌喺塊地）、❄️ Season 牌、😈 Krampus 傳送門（東北，重新觸發邏輯照舊，入門判斷用隻腳離塊地幾高）、🎮 小遊戲傳送門、⭐ Star Forge（`FESTIVE_STAR_SPOT.y`）、🥚🪽 Fly for Eggs、📅 倒數牌、🧝 小精靈（行喺塊地上面）。
+- **傳送／返嚟**：控制台、Krampus' Dimension 返嚟、Jolly Train 返嚟用 `placePlayer(…, y)`；萬一有傳送落咗塊地下面行唔到嘅位，main.js 每格會即刻擺返上塊地。`whereIs` 用隻腳高度分得出喺塊地上（= Hub）定下面（生態區／前院）。
+- **Collider**：塊地上面放喺地面條路正上面嘅嘢用 `minY`（淨係喺塊地高度先撞到），唔會擋住下面。
+- **測試**（無畫面 Chromium，電腦 + 手機）：未開 = 同以前一樣；開咗：兩條樓梯一級級行得上去去到 7.8 米再行入塊地；塊地上面行唔出外邊、唔會跌入 Hub；生態區 1、前院（大門鎖住 = 入唔到）照舊；`whereIs` 下面 = 生態區、上面 = Hub；Fly for Eggs、Santa RNG、月曆、Season Pass、Star Forge、小精靈 E 提示全部喺塊地上面出；冇 console error。
+- **Draw call**（未開 → 開咗，冇寵物同野生動物、固定時間）：電腦中畫質：出世點北 1,374 → 1,379、南 1,476 → 1,496、Safety Zoo 855 → 825、Mini Gym 1,160 → 1,093、聖誕區 537 → 464、東南門口 834 → 933；手機最低畫質：295 → 292、383 → 300、410 → 401、183 → 186、243 → 143、136 → 216。塊地、樓梯、柱、欄杆、裝飾全部焊入新圍牆嗰舊（0 個新 draw call）；東南門口多咗係因為聖誕樹、Santa 等而家喺門口外面。
+- 相：`docs/pics/hubx2-aerial.png`、`hubx2-deck-east.png`、`hubx2-stairs.png`、`hubx2-under-biome-gate.png`、`hubx2-starforge.png`、`hubx2-countdown.png`、`hubx2-fly-for-eggs.png`、`hubx2-tree.png`、`hubx2-phone.png`。
+- **未試／要留意**：1 月 3 號開 Godfall／Starfall 之後，西閘道門／兩個生態區近 Hub 嗰邊有冇高嘢穿過塊地（未開唔睇到）；真機；Jolly Train :25 上車。
