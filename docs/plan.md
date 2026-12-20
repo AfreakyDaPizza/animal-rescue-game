@@ -1387,3 +1387,10 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 三角形多咗 3–15%（牆外山丘 + 森林約 6–9 萬個），每格時間 swiftshader 唔準冇比較。
 - 測試：Hub 每 1 米「行唔行得」新舊比較：冇新增出 Hub 嘅位；少咗嘅格係木亭柱、機、Afreaky；圖書館條路行到入 Mini Gym；生態區、南大門（開咗）、西閘（開咗）都行得；12 月開／關都試過；4 部機都加到 Speed／IQ（無畫面：Speed 100 → 125、IQ 100 → 116）；Afreaky 撳 E 講嘢；冇 console error。
 - 相：`docs/pics/hubnew2-aerial-before/after.png`、`hubnew2-overwall-*`（由 Hub 入面望過牆頂）、`hubnew2-outNE-*`、`hubnew2-gym.png`、`hubnew2-gym-bench.png`、`hubnew2-gym-pullup.png`、`hubnew2-gym-afreaky.png`、`hubnew2-phone-gym.png`、`hubnew2-phone-outside.png`。
+### Issue #41 第 2 部分 v3：🐛 傳送 loop + 直通道 + 大隻啲 + 大礦洞（2026-12-20 下晝，小朋友 06:28–06:30Z）
+- 🐛 **「once entered frostway village it instantly teleports you back … stuck in the dimension」**（commit cb1a7cd，先 push）：原因係 12-20 Admin Abuse 嘅 `robotKrampus` act（t = 540 秒）每格叫 `ready()` → main.js `aaPullHome()` 一見你喺 Krampus' Dimension 就 `dim.leaveNow()` → 一入 Dimension（Hub 嘅門、或者去 Frostway 嘅路）即刻俾人扯返 Hub。改：`aaPullHome` 唔再扯你出 Dimension／Frostway／礦洞，AA 等你自己返 Hub 先開（個鐘本身停住等），每分鐘最多提一次。另外全部門都要「上膛」：到咗之後要行開過先會再觸發（Hub Krampus 門 4.5 米、村兩道門 4.5 米、Frostway Gate 8 米），Dimension 忙緊 Frostway Gate 唔理，返村時主 scene 個位擺返去廣場到達位置。
+- 🛤️ **「make the biomes like the rest only | | shape」**：4 區改做好似主遊戲嘅直通道（52 × 86，同 `BIOME_HALF_W`／`BIOME_LENGTH`），一個接一個向北排（`src/data/xmasBiomes.js` 有圖）：南面細廣場（🌀 返村門、🎁 Crate、🧭 進度牌）→ 🪖 → 🍭 → 🏡 → 🏰（🐉 龍戰場喺最尾）。區同區之間係主題牆 + 閘門，到達時淨係見到第 1 區嘅閘（後面幾區俾牆遮住）；怪物淨係你身處嗰區先出現。Boss 可以經閘口追返出前面幾區／廣場，但唔入返村門安全區（`clampXmas`）。舊大道同大雪球冇咗。
+- 🐾👹 **大隻啲**：`XMAS_PET_SIZE` = 1.8（野生 + 孵出嚟，經 `kgScale`）、`XMAS_MONSTER_SIZE` = 1.8（怪物蓄力距離、撲幾遠、BONK 範圍跟住放大）；巢大 1.4 倍。
+- ⛏️🏡 **「tiny village for gnomes HELL NO」**：礦洞入口改做 Hamlet 西牆一座 20 米高大石崖 + 11 × 10 米洞口（大木支架、礦車路軌、冰柱、發光冰晶、大燈籠、大木牌）；礦洞 3 層半徑 24 → 40、洞高 11 → 24、牆上水晶／鐘乳石／礦石都大好多；Hamlet 啲屋 × 2.2（兩層高大屋，排喺兩邊矮城牆外面望入條街），大聖誕樹喺東邊屋後面。
+- 「inventory there is on」：試玩到達 Frostway 時冇見到背包（🎒）自己打開，淨係平時嘅背包掣；未搞清小朋友講咩，可能要問。
+- 相：`docs/pics/frostway3-*.png`。
