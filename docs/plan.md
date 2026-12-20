@@ -1366,3 +1366,24 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 試過每 20 米焊一舊 → 有一個位 draw call 多咗 13，改做每 60° 一舊（牆 + 裝飾同一舊）先全部少咗。每格時間（swiftshader 用 CPU 扮 GPU，仲有另一個瀏覽器搶 CPU）好唔準，冇用嚟比較。
 - 相：`docs/pics/hubnew-spawn-before/after.png`、`hubnew-aerial-*`、`hubnew-gate-*`（守門塔）、`hubnew-south-gate-*`、`hubnew-phone-*`。
 - 測試：Hub 每 1 米一格「行唔行得」新舊比較：冇新增可以行出 Hub 嘅位；少咗嘅格全部係新燈柱／樹／櫈／噴水池／石碑／守門塔角落，路冇擋；生態區、南大門（開咗）、西閘（開咗）都行得；12 月開／關都試過，冇 console error。
+
+### Issue #41（2026-12-20 第 2 輪）：🏞️ 牆外風景 + 🍕 Afreaky's Mini Gym（小朋友：「make the outside of the gate look better as you can see the thing is whole open theres nothing to cover it」「add a mini ranger gym built by Afreaky」）
+- **🏞️ 牆外**（`src/hubOutskirts.js`）：以前 Hub 牆外（除咗南門前院）一片空。而家一圈起伏山丘（離牆越遠越高、頂係石色、12 月鋪雪）+ 一條條森林帶（橡樹、松樹）+ 最遠一圈雪頂大山（由 Hub 入面望過牆頂都見到）+ 南門外條路兩邊燈柱 + 路牌。前院森林（舊 `hubPark.js` 嘅樹 + 巨型樹）、前院條路同大草地都搬咗入嚟（位置一樣）。
+  - 唔擋路：生態區通道 + 邊界山、南門前院 + 實驗室、12 月 Christmas Square、Boss Arena 方向都係平地／唔起山；西邊（Celestial）Godfall／Starfall 開咗就換一舊冇西邊嘅（`update(celestial.open)`）。
+  - 唔 lag：全部（地面、山丘、森林、大山、燈柱、巨型樹）焊做**一舊**（同新圍牆同一隻物料）= 成個牆外 1 個 draw call、唔投影。試過樹用 InstancedMesh（每款樹一個 draw call + 西邊另一舊）→ 焊埋更少。最低畫質（手機）換一舊遠處少一半樹嘅（`setOutskirtsQuality`，main.js applyQuality 叫）。
+- **🍕 Afreaky's Mini Gym**（`src/miniGym.js`，位置 `src/miniGymShape.js`）：Hub 西南（Happy Machines 同 Luck Machine 中間，圖書館門口條直路一直行落嚟就到入口）一座開放式木亭（石地台、木柱、青瓦頂、半身白灰木牆、燈籠、「🍕 AFREAKY'S MINI GYM」大牌）。門口企住 🍕 Afreaky（`snowBoss.js buildPizza`），撳 E 講三句（`speechBubble.js`）。舊符文石碑同嗰度兩棵樹讓咗位。
+  - 4 部機（企上去自動練，同大 Ranger Gym 一樣做法：`gym.js registerGymStations`，公仔動作 `gymPoses.js`，新加 `pullup` 動作 + 世界座標 `st.world`）：🏃 Mini Treadmill（Speed）、🥊 Punching Bag（Speed）、🏋️ Weights Bench（IQ）、💪 Pull-up Bar（Speed + IQ）。
+  - 數值（`balance.js MINI_GYM_*`，小朋友可以改）：Treadmill 0.5 × 每 2.5 秒、Bag 0.6 × 每 3 秒、Bench 0.5 × 每 3 秒（IQ）、Pull-up 0.3 × 每 3 秒（Speed + IQ）；「1 ×」= Hub 跑步機／學生桌每秒加嘅數 → 大約係大機嘅 1/5。
+  - 唔 lag：木亭 + 機身 + Afreaky 焊入隔籬嗰舊新圍牆（`absorbIntoHubWall`，0 個新 draw call）；會郁嘅（跑步帶間條、沙包、槓鈴）用 motionMerge 公仔模式焊做一舊；加大牌 = 2 個。
+- **其他慳位**：`hubPark.js` 唔郁嘅大門柱、鐵花窗、前院木欄、吊床、細枱、Safety Zoo 圓形石路、Happy Machines 牌柱 → `park.kitDonor` → `hubKit.addObject` 焊入新圍牆（少十幾個物料 draw call）。
+- **量度**（無畫面 Chromium + swiftshader，固定時間 + 固定隨機數、冇寵物同野生動物（每次出唔同會亂），每格 draw call；舊 = 第 1 輪新圍牆版本 b6f8c2c）：
+  | 位 | 電腦（中畫質，有影）舊 → 新 | 手機（390×844，最低畫質）舊 → 新 |
+  |---|---|---|
+  | 出世點（向北） | 1,376 → 1,371 | 291 → 284 |
+  | 出世點（向南望入 Hub） | 1,492 → 1,467 | 395 → 382 |
+  | Owner's Garden | 1,967 → 1,950 | 456 → 443 |
+  | Safety Zoo 入面 | 827 → 810 | 383 → 381 |
+  | Mini Gym 前面 | 1,151 → 1,118 | 188 → 175 |
+  - 三角形多咗 3–15%（牆外山丘 + 森林約 6–9 萬個），每格時間 swiftshader 唔準冇比較。
+- 測試：Hub 每 1 米「行唔行得」新舊比較：冇新增出 Hub 嘅位；少咗嘅格係木亭柱、機、Afreaky；圖書館條路行到入 Mini Gym；生態區、南大門（開咗）、西閘（開咗）都行得；12 月開／關都試過；4 部機都加到 Speed／IQ（無畫面：Speed 100 → 125、IQ 100 → 116）；Afreaky 撳 E 講嘢；冇 console error。
+- 相：`docs/pics/hubnew2-aerial-before/after.png`、`hubnew2-overwall-*`（由 Hub 入面望過牆頂）、`hubnew2-outNE-*`、`hubnew2-gym.png`、`hubnew2-gym-bench.png`、`hubnew2-gym-pullup.png`、`hubnew2-gym-afreaky.png`、`hubnew2-phone-gym.png`、`hubnew2-phone-outside.png`。
