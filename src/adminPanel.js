@@ -11,6 +11,7 @@
 //   樣：深藍磨砂玻璃（同 panels.css 一樣）+ Fredoka（adminPanel.css）。
 //   以前有 handler 但冇掣嘅（🗼 Witch Tower 入塔／跳層、🐉 Reaper、🚂 Phantom Express、🧙 塔獎品、👑 開王國、🎃 Halloween 傳送）而家都有掣。
 import { WINTER_EVENT_ON, WINTER_FORCE_KEY, winterForced } from './data/winter.js'; // 🎄 Issue #25
+import { HUB_EXPANSION_ON, HUB_EXPANSION_DATE, HUB_EXPANSION_FORCE_KEY, hubExpansionForced } from './data/hubExpansion.js'; // 🎄 Issue #41
 import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.js';
 import { short } from './format.js';
 import { play } from './sound.js';
@@ -450,6 +451,14 @@ function winterHtml() {
     ${btns(`<button data-admin="wforce" data-v="1" class="${f === true ? '' : 'grey'}">❄️ Force ON</button><button data-admin="wforce" data-v="0" class="${f === false ? '' : 'grey'}">⛔ Force OFF</button><button data-admin="wforce" data-v="" class="${f == null ? '' : 'grey'}">📅 By date</button>`)}${live}`, 'Force ON/OFF is saved in this browser and reloads the game.');
 }
 
+// 🎄 Issue #41：12 月 25 號 Hub 擴建（外面嗰圈木地板）：強制開／閂（存喺呢個瀏覽器，重新載入先生效）
+function hubExpansionHtml() {
+  const f = hubExpansionForced();
+  const mode = f === true ? 'FORCED ON' : f === false ? 'FORCED OFF' : `by date (from ${HUB_EXPANSION_DATE})`;
+  return section('🎄 Hub Expansion (ring floor)', `<p class="ap-status">Now: <b>${HUB_EXPANSION_ON ? 'OPEN' : 'CLOSED'}</b> (${mode})</p>
+    ${btns(`<button data-admin="hexforce" data-v="1" class="${f === true ? '' : 'grey'}">🔓 Open early</button><button data-admin="hexforce" data-v="0" class="${f === false ? '' : 'grey'}">⛔ Force OFF</button><button data-admin="hexforce" data-v="" class="${f == null ? '' : 'grey'}">📅 By date</button>`)}`, 'The big wooden ring outside the Hub wall (train, tree, RNG, Krampus portal, Fly for Eggs, countdown, elves). The Christmas Hall goes away. Saved in this browser and reloads the game.');
+}
+
 // ❄️ Season Pass（Issue #25 第 2 階段）：set tier、加 XP、俾 Petals、重設
 function seasonHtml() {
   const s = adminExtras.season;
@@ -580,6 +589,7 @@ function eventsHtml() {
     ${aaHtml()}
     ${titanHtml()}
     ${winterHtml()}
+    ${hubExpansionHtml()}
     ${seasonHtml()}
     ${bunkerHtml()}
     ${krampusDimHtml()}
@@ -816,6 +826,16 @@ $('panel-body').addEventListener('click', (e) => {
     case 'trailOff': state.trail = null; save(); play('click'); toast('🌈 Trail off'); break;
     case 'trailLock': state.trails = (state.trails || []).filter((x) => x !== d.id); if (state.trail === d.id) state.trail = null; save(); toast('🔒 Trail locked'); break;
     case 'trailAll': state.trails = TRAILS.map((t) => t.id); save(); play('magic'); toast('🌈 Every trail unlocked!'); break;
+    case 'hexforce': // 🎄 Issue #41：Hub 擴建強制開／閂（重新載入）
+      try {
+        if (d.v === '') localStorage.removeItem(HUB_EXPANSION_FORCE_KEY);
+        else localStorage.setItem(HUB_EXPANSION_FORCE_KEY, d.v);
+      } catch {
+        // 存唔到就算
+      }
+      save();
+      location.reload();
+      return;
     case 'wforce': // 🎄 Winter Event 強制開／閂（重新載入）
       try {
         if (d.v === '') localStorage.removeItem(WINTER_FORCE_KEY);

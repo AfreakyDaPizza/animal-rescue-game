@@ -22,6 +22,8 @@ import { addCollider, addPlatform, bakeStatic } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
 import { wallWreathSpots } from './hubWalls.js'; // 🏰 Issue #41：新圍牆掛花環嘅位
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, RING_DOORS, ringDoorPoint } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號擴建
+import { buildRingSeasonBoard } from './hubExpansion.js';
 import { M, GLOW, add, box, rbox, cyl, sphere, seeded, glowTexture, buildPresent, buildHollyTrain, snowman, wreath, GOLD } from './winterModels.js';
 
 const PI = Math.PI;
@@ -534,7 +536,8 @@ export function buildWinterHub({ scene }) {
     const ab = a0 + ((a1 - a0) * (i + 1)) / segs;
     const mid = ptAt((aa + ab) / 2);
     if (mid.z > HUB.cz && Math.abs(mid.x) < 5) continue; // 大門頂
-    if (mid.x > 0 && mid.z > XMAS_SQUARE.openZ0 - 1 && mid.z < XMAS_SQUARE.openZ1 + 1) continue; // 🎄 Christmas Square 個大窿（Issue #33）
+    if (XMAS_HALL_ON && mid.x > 0 && mid.z > XMAS_SQUARE.openZ0 - 1 && mid.z < XMAS_SQUARE.openZ1 + 1) continue; // 🎄 Christmas Square 個大窿（Issue #33）
+    if (HUB_EXPANSION_ON && RING_DOORS.some((door) => { const p = ringDoorPoint(door, HUB.r); return Math.hypot(mid.x - p.x, mid.z - p.z) < door.half + 1.6; })) continue; // 🎄 Issue #41：門口
     const wire = [];
     swag(ptAt(aa), ptAt(ab), 0.55, 0.42, bulbs, wire);
     wires.push(wire);
@@ -613,7 +616,8 @@ export function buildWinterHub({ scene }) {
   buildPlaza(root);
   const tree = buildTree(root, live, bulbs);
   buildSantaCorner(root); // 🛷 Santa 休息位
-  const square = buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }); // 🎄 Issue #33：Hub 東面嘅 Christmas Square
+  const square = XMAS_HALL_ON ? buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) : { update() {} }; // 🎄 Issue #33：Hub 東面嘅 Christmas Square（Issue #41：12 月 25 號擴建之後冇咗）
+  if (HUB_EXPANSION_ON) buildRingSeasonBoard(root); // ❄️ Season Pass 大牌搬咗去外面木地板
   // 7) 🚂 車站
   const S = HOLLY_TRAIN_ON ? buildHollyStation({ root, live, bulbs, scene, swag }) : { update() {}, station: null }; // 🚂 Issue #33：Holly Train 收咗
   // 🚂 Issue #33：Jolly Train（:25–:50 到站，載你去 ❄️ Snowy Bunker；時間表 + 上車喺 src/bunker/jollyTrain.js）
@@ -645,7 +649,7 @@ export function buildWinterHub({ scene }) {
     const a = rand() * PI * 2;
     const rr = Math.sqrt(rand()) * (HUB.r + 4);
     let x = HUB.cx + Math.cos(a) * rr;
-    if (x > HALL.fx - 1.4) x = 2 * (HALL.fx - 1.4) - x; // 🏠 Issue #38：Christmas Hall 有屋頂，入面唔落雪
+    if (XMAS_HALL_ON && x > HALL.fx - 1.4) x = 2 * (HALL.fx - 1.4) - x; // 🏠 Issue #38：Christmas Hall 有屋頂，入面唔落雪
     return { x, z: Math.max(-2, HUB.cz + Math.sin(a) * rr), y: rand() * 26, s: 0.5 + rand() * 0.9, p: rand() * 6 };
   });
   const snowGeo = new THREE.BufferGeometry();
@@ -668,7 +672,7 @@ export function buildWinterHub({ scene }) {
         if (orig.emissive) snowy.emissive.copy(orig.emissive);
       }
     }
-    const near = inHub || (camPos && (inHubXZ(camPos.x, camPos.z, 25) || (camPos.x > HUB.r && camPos.x < XMAS_SQUARE.maxX + 20 && camPos.z > -10 && camPos.z < 60)) && camPos.y < 40);
+    const near = inHub || (camPos && (inHubXZ(camPos.x, camPos.z, 25) || (camPos.x > HUB.r && camPos.x < (XMAS_HALL_ON ? XMAS_SQUARE.maxX : 80) + 20 && camPos.z > -10 && camPos.z < 90)) && camPos.y < 40);
     live.visible = true;
     snowPts.visible = !!near;
     if (!near) return S.update(dt, time), J.update(dt, time); // 火車照行（唔見都要轉狀態）

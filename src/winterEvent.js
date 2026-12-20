@@ -34,6 +34,7 @@ import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
 import { addSounds } from './sound.js';
 import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH, SANTA_REST, XMAS_SQUARE } from './hubShape.js';
+import { HUB_EXPANSION_ON, RING } from './data/hubExpansion.js'; // 🎄 Issue #41
 import { dynamicSign, THEMES } from './signs.js';
 import { short as fmt } from './format.js';
 import { createHollyTrainGame } from './hollyTrain.js';
@@ -532,12 +533,19 @@ function presentSpots(key, isWalkable) {
     const d = Math.sqrt(rand()) * (HUB.r - 3);
     const inSq = rand() < 0.5; // 🎄 Issue #33：一半跌喺 Christmas Square（Parade 喺嗰度上面飛）
     const Q = XMAS_SQUARE;
-    const x = inSq ? Q.minX + 10 + rand() * (Q.maxX - Q.minX - 13) : HUB.cx + Math.cos(a) * d;
-    const z = inSq ? Q.minZ + 3 + rand() * (Q.maxZ - Q.minZ - 6) : HUB.cz + Math.sin(a) * d;
+    let x = inSq ? Q.minX + 10 + rand() * (Q.maxX - Q.minX - 13) : HUB.cx + Math.cos(a) * d;
+    let z = inSq ? Q.minZ + 3 + rand() * (Q.maxZ - Q.minZ - 6) : HUB.cz + Math.sin(a) * d;
+    if (inSq && HUB_EXPANSION_ON) { // 🎄 Issue #41：冇咗 Christmas Square → 一半跌喺外面嗰圈木地板
+      const ra = (-0.6 + rand() * 1.75);
+      const rr = RING.r0 + 2 + rand() * (RING.r1 - RING.r0 - 10);
+      x = RING.cx + Math.cos(ra) * rr;
+      z = RING.cz + Math.sin(ra) * rr;
+    }
     if (z < 2.5) continue;
     if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 2) continue;
     if (Math.abs(x - SANTA_REST.x) < 3 * (SANTA_REST.s || 1) && z > SANTA_REST.z - 15 && z < SANTA_REST.z + 5) continue; // 🛷 雪橇 + 鹿
     if (x > 20 && x < 28.5 && z > 32 && z < 42.5) continue; // 🚂 車站大樓
+    if (HUB_EXPANSION_ON && x > RING.r0 + 18 && z > 4 && z < 44) continue; // 🚂 Jolly Train 月台 + 路軌（外面木地板東邊）
     if (x > HOLLY_STATION.platformX - 2 && z > HOLLY_STATION.z0 - 1 && z < HOLLY_STATION.z1 + 1) continue;
     if (isWalkable && !isWalkable(x, z, 0.7)) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;

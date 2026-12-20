@@ -167,6 +167,8 @@ import { settingsHooks } from './statsPanel.js';
 import { setMainRenderer } from './thumbRenderer.js';
 import { setOutskirtsQuality } from './hubOutskirts.js'; // 🏞️ Issue #41：Hub 牆外風景
 import { buildMiniGym } from './miniGym.js'; // 🍕 Issue #41：Afreaky's Mini Gym
+import { HUB_EXPANSION_ON } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { createHubExpansion } from './hubExpansion.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
@@ -1441,6 +1443,8 @@ function currentInteraction() {
   if (ownerAct) return ownerAct;
   const miniGymAct = miniGym.interaction(pos); // 🍕 Afreaky
   if (miniGymAct) return miniGymAct;
+  const ringAct = hubExp?.interaction(pos); // 🎄 Fly for Eggs 傳送門、小精靈
+  if (ringAct) return ringAct;
   if (WINTER_EVENT_ON && SEASON_ON && Math.hypot(pos.x - SEASON_BOARD.x, pos.z - SEASON_BOARD.z) < 4.2) return { prompt: '<kbd>E</kbd> ❄️ Open the Season Pass', action: () => season.open('pass') }; // Issue #34
   const gameAct = xmasGames.interaction(pos); // 🎮 小遊戲舞台
   if (gameAct) return gameAct;
@@ -1755,7 +1759,7 @@ setAdminActions({
     if (id === 'tame') return travel(TAME_PORTAL.x - 6, TAME_PORTAL.z, -Math.PI / 2, '🤠 Catch & Tame!');
     if (id === 'gym') return travel(GYM_FRONT.x, GYM_FRONT.z, Math.PI, '💪 The Ranger Gym!');
     if (id === 'xmas') return travel(WINTER_TREE.x - WINTER_TREE.r - 4, WINTER_TREE.z, -Math.PI / 2, '🎄 The Christmas Tree!');
-    if (id === 'xmasHall') return travel(XMAS_SQUARE.minX + 4, (XMAS_SQUARE.openZ0 + XMAS_SQUARE.openZ1) / 2, -Math.PI / 2, '🏛️ The Christmas Hall!');
+    if (id === 'xmasHall') return HUB_EXPANSION_ON ? travel(41.5, 26, -Math.PI / 2, '🎄 The Festive Ring!') : travel(XMAS_SQUARE.minX + 4, (XMAS_SQUARE.openZ0 + XMAS_SQUARE.openZ1) / 2, -Math.PI / 2, '🏛️ The Christmas Hall!'); // 🎄 Issue #41：擴建之後冇咗 Christmas Hall
     if (id === 'station') return travel(HOLLY_STATION.platformX - 3.2, HOLLY_STATION.boardZ, -Math.PI / 2, '🚂 Holly Train Station!');
     if (id === 'tundraBoss' || id === 'tundraTunnel' || id === 'tundraChamber') {
       if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
@@ -2871,6 +2875,8 @@ gateWhere.inChamber = () => !!state.tundraTunnelOpen && inTundraChamber(camera.p
 
 // 🍕 Issue #41：Afreaky's Mini Gym（Hub 西南）：4 部細機 + Afreaky 撳 E 講嘢
 const miniGym = buildMiniGym({ scene, play });
+// 🎄 Issue #41：12 月 25 號 Hub 擴建（外面嗰圈木地板）：倒數牌、Fly for Eggs 傳送門、小精靈
+const hubExp = HUB_EXPANSION_ON ? createHubExpansion({ scene, play }) : null;
 
 // 👔 Owner 幫手（Issue #27）：自動收 Happy Machine 嘅寵物（每次之後瞓 1 分鐘）+ 撳 E 聽升級建議
 const ownerHelper = createOwnerHelper({
@@ -3254,6 +3260,7 @@ renderer.setAnimationLoop((timestamp) => {
   setHubHush(hubAway);
   ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
   miniGym.update(dt, time, camera.position); // 🍕 Afreaky's Mini Gym
+  hubExp?.update(dt, time, camera.position); // 🎄 Hub 擴建
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   if (!hubAway) chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）

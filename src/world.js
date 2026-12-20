@@ -28,10 +28,11 @@ import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38�
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
-import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #33：12 月先有 Christmas Square
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, inRing, inRingDoor } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
 import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
 import { buildHubOutskirts } from './hubOutskirts.js'; // 🏞️ Issue #41：牆外風景
+import { buildRingStatic } from './hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
 import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
 import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 Issue #33 Yeti 冰洞
@@ -133,7 +134,8 @@ export function whereIs(x, z) {
   if (labStatus.gone && x >= GYM.minX && x <= GYM.maxX && z >= GYM.minZ && z <= GYM.maxZ) return 'Gym'; // 實驗室爆咗：原位係 Gym
   if (z > LAB_DOOR_Z + 0.5 && !labStatus.gone) return 'Laboratory';
   if (x > BEACH.minX && z > BEACH.minZ && z < BEACH.maxZ) return 'Secret Beach';
-  if (WINTER_EVENT_ON && inXmasSquare(x, z, -0.5)) return 'Hub'; // 🎄 Christmas Square 都算 Hub（Issue #33）
+  if (XMAS_HALL_ON && inXmasSquare(x, z, -0.5)) return 'Hub'; // 🎄 Christmas Square 都算 Hub（Issue #33）
+  if (HUB_EXPANSION_ON && (inRing(x, z, -0.5) || inRingDoor(x, z))) return 'Hub'; // 🎄 Issue #41：外面嗰圈木地板都算 Hub
   if (z > STEM.maxZ && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return 'Outside the Park';
   if (z > STEM.maxZ) return 'Hub';
   if (inTundra(x, z)) return BIOMES[TUNDRA].name; // ❄️ Issue #25（連秘密隧道）
@@ -239,7 +241,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   const inKingdom = kingdom.open && (inRect(biomeRect(6)) || inRect(KINGDOM_DOOR));
   // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
   const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inTundraChamber(x, z, r))));
-  const inSquare = WINTER_EVENT_ON && inXmasSquare(x, z, r); // 🎄 Issue #33：Hub 東面嘅 Christmas Square
+  const inSquare = (XMAS_HALL_ON && inXmasSquare(x, z, r)) || (HUB_EXPANSION_ON && (inRing(x, z, r) || inRingDoor(x, z, radius))); // 🎄 Issue #33：Hub 東面嘅 Christmas Square；Issue #41：12 月 25 號之後 = 外面嗰圈木地板 + 兩道門
   // ⚔️🌠 Issue #38：Hub 西閘 → 大道 → 兩道閘 → Godfall／Starfall（未解鎖：西閘關住）
   const inSky = celestial.open && (inRect(HUB_WEST_LANE) || inRect(CROSSROADS) || inRect(GOD_DOOR) || inRect(STAR_DOOR) || inRect(GODFALL_RECT) || inRect(STARFALL_RECT));
   if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow && !inSquare && !inSky) return false;
@@ -294,12 +296,13 @@ export function buildWorld(scene) {
   const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
   buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
   hubKit.addObject(park.kitDonor); // hubPark.js 唔郁嘅大門柱、木欄、吊床、細枱
+  if (HUB_EXPANSION_ON) buildRingStatic(hubKit); // 🎄 Issue #41：12 月 25 號 Hub 擴建：外面嗰圈木地板（同圍牆焊埋）
   hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
   const outskirts = buildHubOutskirts(scene); // 🏞️ Issue #41：牆外山丘、森林、大山（西邊 Celestial 開咗就收埋）
   animators.push(() => outskirts.update(celestial.open));
 
-  // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓
-  if (WINTER_EVENT_ON) {
+  // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓（Issue #41：擴建之後冇咗）
+  if (XMAS_HALL_ON) {
     const Q = XMAS_SQUARE;
     const fw = Q.maxX - (HUB.r - 6);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(fw, 1, Q.maxZ - Q.minZ + 1), new THREE.MeshStandardMaterial({ map: noiseTexture(0xf1f6fc, 0.035, fw / 4, (Q.maxZ - Q.minZ) / 4), roughness: 0.95 }));

@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { addPlatform, bakeStatic } from './world.js';
+import { HUB_EXPANSION_ON, RING_SPOTS } from './data/hubExpansion.js';
 
 // 門口中心（地面）；rotY = -π/2 → 門面（local +z）向西（world -x）
 // Issue #38（小朋友 2026-12-09：「PUT THE KRAMPUS PORTAL STICK TO THE WALL」→ 10:34「put the krampus portal next to the minigame」）：
@@ -22,7 +23,8 @@ import { addPlatform, bakeStatic } from './world.js';
 // （圓形 Hub 中心 (0, 24) 半徑 38；離中心 33.8 米 → 後面兩個角啱啱喺牆入面）
 const WALL_A = (106 * Math.PI) / 180;
 const WALL_R = 33.8;
-export const KRAMPUS_PORTAL = { x: WALL_R * Math.cos(WALL_A), z: 24 + WALL_R * Math.sin(WALL_A), rotY: Math.atan2(-Math.cos(WALL_A), -Math.sin(WALL_A)) };
+// 🎄 Issue #41（2026-12-20）：12 月 25 號 Hub 擴建之後搬上外面嗰圈木地板（東北，面向南）
+export const KRAMPUS_PORTAL = HUB_EXPANSION_ON ? RING_SPOTS.krampus : { x: WALL_R * Math.cos(WALL_A), z: 24 + WALL_R * Math.sin(WALL_A), rotY: Math.atan2(-Math.cos(WALL_A), -Math.sin(WALL_A)) };
 export const KRAMPUS_PORTAL_LOCKED_TEXT = "🔒 Krampus' Dimension is locked... coming soon!";
 
 const DAIS1 = 0.25; // 第一級台面

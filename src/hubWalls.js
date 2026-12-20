@@ -16,7 +16,8 @@ import { WINTER_EVENT_ON } from './data/winter.js';
 import { HUB_WEST_GATE, BIOME_HALF_W } from './data/biomeList.js';
 import { KRAMPUS_PORTAL } from './krampusPortal.js';
 import { createKit, look, PAT, hash01 } from './hubKit.js';
-import { MINI_GYM } from './miniGymShape.js'; // 🍕 Issue #41：Mini Gym 後面唔放牆腳花槽
+import { MINI_GYM } from './miniGymShape.js';
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, RING_DOORS, ringDoorPoint } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號擴建 // 🍕 Issue #41：Mini Gym 後面唔放牆腳花槽
 
 const H = HUB_WALL_H; // 7
 const PI = Math.PI;
@@ -51,7 +52,7 @@ const AVOID = [
   { x: LUCK_MACHINE.x, z: LUCK_MACHINE.z, r: 3.6 },
   { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, r: 6.8 },
 ];
-const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.r) || (WINTER_EVENT_ON && x > 27) || (x > MINI_GYM.minX - 3 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 3); // 🍕 Mini Gym 背脊貼牆：唔好有燈籠／旗插落屋頂 // 🎄 Christmas Hall 喺東面牆頂
+const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.r) || (XMAS_HALL_ON && x > 27) || (HUB_EXPANSION_ON && RING_DOORS.some((door) => { const p = ringDoorPoint(door, HUB.r); return Math.hypot(x - p.x, z - p.z) < 5.5; })) || (x > MINI_GYM.minX - 3 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 3); // 🍕 Mini Gym 背脊貼牆：唔好有燈籠／旗插落屋頂 // 🎄 Christmas Hall 喺東面牆頂
 // 牆腳花槽：再避開 Training Zone／Shop Street 地磚、1 月嘅 🤠 Catch & Tame 牧場
 const avoidBorder = (x, z) =>
   avoidInner(x, z) || (x > MINI_GYM.minX - 2.5 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 2.5) || (x > -31 && x < -9 && z < 14.5) || (x > 7.5 && x < 27.5 && z < 10) || (!WINTER_EVENT_ON && x > TAME_AREA.minX - 1 && z > TAME_AREA.minZ - 1 && z < TAME_AREA.maxZ + 1);
@@ -72,7 +73,46 @@ export function absorbIntoHubWall(scene, geometry, x, z) {
   return true;
 }
 
-export const wallWreathSpots = []; // { x, z, a }：冇旗嘅牆段中間（winterHub.js 掛花環）
+export const wallWreathSpots = [];
+// 🎄 Issue #41：牆上兩道門（出去外面嗰圈木地板）：呢個角度（弧度）係咪喺門入面
+const doorAt = (a) => RING_DOORS.some((door) => {
+  let d = a - (door.deg * PI) / 180;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return Math.abs(d) * HUB.r < door.half + 1.0;
+});
+// 門框：兩條石柱 + 木拱 + 瓦頂 + 燈籠（kit）
+function doorArch(kit, door) {
+  const a = (door.deg * PI) / 180;
+  const ux = Math.cos(a);
+  const uz = Math.sin(a);
+  const tx = -uz;
+  const tz = ux;
+  const ry = Math.atan2(ux, uz); // 本地 +z = 向外
+  const w = door.half + 1.0;
+  const P = (along, side) => [HUB.cx + ux * along + tx * side, HUB.cz + uz * along + tz * side];
+  for (const s of [-1, 1]) {
+    const [x, z] = P(HUB.r, s * (w + 0.55));
+    kit.box(1.5, 1.0, 1.9, x, 0.5, z, ry, L.footStone);
+    kit.box(1.2, 7.4, 1.6, x, 4.2, z, ry, L.wallStone);
+    kit.box(1.45, 0.3, 1.85, x, 7.95, z, ry, L.lightStone);
+    kit.cone(1.1, 1.4, 4, x, 8.8, z, L.roof, ry + PI / 4);
+    kit.sphere(0.2, x, 9.6, z, L.gold, 8, 6);
+    for (const f of [-1, 1]) {
+      const [lx, lz] = P(HUB.r + f * 1.15, s * (w + 0.55));
+      kit.box(0.3, 0.42, 0.3, lx, 4.6, lz, ry, L.lantern);
+      kit.cone(0.3, 0.24, 4, lx, 4.93, lz, L.iron, ry + PI / 4);
+      const [rx, rz] = P(HUB.r + f * 0.85, s * (w + 0.55));
+      kit.box(0.56, 0.74, 0.05, rx, 2.6, rz, ry, L.runeSlab);
+      kit.box(0.07, 0.52, 0.04, rx + ux * f * 0.03, 2.6, rz + uz * f * 0.03, ry, L.rune);
+    }
+  }
+  // 木拱（橫樑）+ 金邊
+  const [bx, bz] = P(HUB.r, 0);
+  kit.box(2 * w + 2.4, 0.6, 1.7, bx, 6.6, bz, ry, L.timber);
+  kit.box(2 * w + 2.6, 0.12, 1.8, bx, 6.95, bz, ry, L.gold);
+  kit.box(2 * w + 1.2, 1.0, 1.2, bx, 7.5, bz, ry, L.plaster);
+  for (const s of [-1, 1]) kit.box(2 * w + 2.8, 0.14, 1.2, bx + ux * s * 0.5, 8.25, bz + uz * s * 0.5, ry, L.roof, s * 0.5);
+} // { x, z, a }：冇旗嘅牆段中間（winterHub.js 掛花環）
 
 // 一段牆：(x1,z1) → (x2,z2)，(nx,nz) = 向 Hub 嘅方向；i = 第幾段
 // opts.roof = 有冇瓦頂（Christmas Hall 喺上面起就冇）；opts.detail = 內面柱／燈／旗；opts.border = 牆腳花槽
@@ -306,16 +346,17 @@ export function buildHubWalls(scene, { westGateFill, addCollider }) {
     const mx = (x1 + x2) / 2;
     const mz = (z1 + z2) / 2;
     if (Math.abs(mx) < 3.2 && z1 > HUB.cz) continue; // 大門口
-    if (WINTER_EVENT_ON && mx > 0 && mz > XMAS_SQUARE.openZ0 && mz < XMAS_SQUARE.openZ1) continue; // 🎄 Christmas Square 個大窿
+    if (XMAS_HALL_ON && mx > 0 && mz > XMAS_SQUARE.openZ0 && mz < XMAS_SQUARE.openZ1) continue; // 🎄 Christmas Square 個大窿
+    if (HUB_EXPANSION_ON && doorAt(Math.atan2(mz - HUB.cz, mx - HUB.cx))) continue; // 🎄 Issue #41：出去外面木地板嘅門
     const d = Math.hypot(HUB.cx - mx, HUB.cz - mz);
     const nx = (HUB.cx - mx) / d;
     const nz = (HUB.cz - mz) / d;
     const west = mx < 0 && mz > HUB_WEST_GATE.z0 && mz < HUB_WEST_GATE.z1; // ⚔️🌠 西閘：未開先見到呢截牆
-    const roof = !(WINTER_EVENT_ON && mx > 27); // 🎄 Christmas Hall 喺呢幾段牆頂再起
+    const roof = !(XMAS_HALL_ON && mx > 27); // 🎄 Christmas Hall 喺呢幾段牆頂再起
     wallSegment(west ? westKit : kit, x1, z1, x2, z2, nx, nz, i, { roof, wreaths: !west });
   }
-  // 🎄 Christmas Square 三幅牆（Christmas Hall 喺上面再起 → 冇瓦頂；室內柱 + 燈）
-  if (WINTER_EVENT_ON) {
+  // 🎄 Christmas Square 三幅牆（Christmas Hall 喺上面再起 → 冇瓦頂；室內柱 + 燈）；Issue #41 擴建之後冇咗
+  if (XMAS_HALL_ON) {
     const Q = XMAS_SQUARE;
     const edgeX = (z) => HUB.cx + Math.sqrt(Math.max(0, HUB.r ** 2 - (z - HUB.cz) ** 2)) - 0.6;
     const walls = [
@@ -346,10 +387,13 @@ export function buildHubWalls(scene, { westGateFill, addCollider }) {
   const towers = [-14, 12, 37, 60, 76, 126, 149, 171];
   for (const deg of towers) {
     const [cx, cz] = tAt(deg);
-    if (WINTER_EVENT_ON && cx > 25) continue; // 🎄 Christmas Hall
+    if (XMAS_HALL_ON && cx > 25) continue; // 🎄 Christmas Hall
     if (Math.hypot(cx - KRAMPUS_PORTAL.x, cz - KRAMPUS_PORTAL.z) < 9) continue;
+    if (HUB_EXPANSION_ON && RING_DOORS.some((door) => Math.abs(door.deg - deg) < 9)) continue; // 🎄 門口唔起塔
     tower(kit, cx, cz, { h: 10 + (deg % 3) * 0.6 });
+    if (HUB_EXPANSION_ON && cx > 0) addCollider?.(cx, cz, 2.1); // 🎄 外面木地板行得到 → 塔要撞得到
   }
+  if (HUB_EXPANSION_ON) for (const door of RING_DOORS) doorArch(kit, door);
   // 北面生態區入口兩邊兩座大塔（由出世點望過去，兩邊高高嘅守門塔）
   for (const sgn of [-1, 1]) {
     const cx = sgn * (BIOME_HALF_W + 2.6);

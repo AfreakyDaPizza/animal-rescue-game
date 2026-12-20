@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUB, XMAS_SQUARE } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js';
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, RING } from './data/hubExpansion.js'; // 🎄 Issue #41
 import { BIOME_HALF_W, STARFALL_RECT } from './data/biomeList.js';
 import { GYM_PORTAL } from './labShape.js';
 import { createKit, look, PAT, hash01, kitMaterial, fillKitAttributes } from './hubKit.js';
@@ -28,10 +29,14 @@ const FLAT = [
   { minX: -BIOME_HALF_W - 20, maxX: BIOME_HALF_W + 20, minZ: -1000, maxZ: 3 }, // 生態區通道 + 邊界山
   { minX: -84, maxX: 84, minZ: HUB.cz + HUB.r - 4, maxZ: 205 }, // 南門前院、實驗室、前院森林
 ];
-if (WINTER_EVENT_ON) FLAT.push({ minX: XMAS_SQUARE.minX - 4, maxX: XMAS_SQUARE.maxX + 8, minZ: XMAS_SQUARE.minZ - 6, maxZ: XMAS_SQUARE.maxZ + 6 }); // 🎄 Christmas Square／Hall
+if (XMAS_HALL_ON) FLAT.push({ minX: XMAS_SQUARE.minX - 4, maxX: XMAS_SQUARE.maxX + 8, minZ: XMAS_SQUARE.minZ - 6, maxZ: XMAS_SQUARE.maxZ + 6 }); // 🎄 Christmas Square／Hall
 const distRect = (r, x, z) => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
 const flatK = (x, z) => {
   let k = 1;
+  if (HUB_EXPANSION_ON && x > -4) { // 🎄 Issue #41：外面嗰圈木地板（同外面 12 米）要平
+    const d = Math.hypot(x - RING.cx, z - RING.cz);
+    k = Math.min(k, THREE.MathUtils.smoothstep(d - RING.r1, 0, 14));
+  }
   for (const r of FLAT) k = Math.min(k, THREE.MathUtils.smoothstep(distRect(r, x, z), 2, 26));
   return k;
 };
