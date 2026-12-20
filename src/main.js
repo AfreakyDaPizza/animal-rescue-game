@@ -15,7 +15,7 @@ import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkabl
 import { mapBiomeOf, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
 import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
-import { createXmasBiomes } from './xmasBiomes.js';
+import { createXmasBiomes, FROSTWAY_GATE_PORTAL } from './xmasBiomes.js';
 import { createFrostwayExtras } from './frostwayExtras.js'; // ⛏️👹🎁 Issue #41：礦洞、怪物、Frostway Crate // 🐉 Issue #41：4 個聖誕生態區（❄️ Frostway Portal、冰龍戰）
 import { XMAS_MAP, isXmasMap, inXmasWorld, XMAS_ARRIVE, inXmasMine } from './data/xmasBiomes.js';
 import { xmasWorld, xmasCam } from './world.js';
@@ -955,9 +955,11 @@ const dim = createKrampusDimension({
   hubScene: scene,
   hubView: () => (thirdPerson.zoom > 0 ? thirdPerson.view : camera), // 入場動畫由你而家睇緊嘅位置飛入漩渦
   hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 },
+  frostwayOpen: () => xmasWorld.open, // ❄️ Issue #41 v2：村嘅 Frostway Portal（控制面板可以閂）
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), // 🛒 Gunner's Shop 買皮膚即刻着
   hub, // 🗝️ 秘密 Fusion 房：用咗嘅寵物如果喺 Safety Zoo，要拎走地塊上面個模型
-  goHome: () => {
+  goHome: (dest) => {
+    if (dest === 'frostway') return xmasBio.enterWorld(); // ❄️ Issue #41 v2：村嘅 Frostway Portal → 主 scene 嘅 4 個聖誕生態區
     // 返嚟：企喺 Hub 傳送門前面 6.5 米，背住道門（望住 Hub 中心）
     const P = KRAMPUS_PORTAL;
     teleportPlayer(player, P.x + Math.sin(P.rotY) * 6.5, P.z + Math.cos(P.rotY) * 6.5);
@@ -1690,7 +1692,7 @@ setAdminActions({
     { id: 'tame', group: 'normal', emoji: '🤠', name: 'Catch & Tame' },
     ...BIOMES.map((b, i) => ({ id: `biome${i}`, group: 'normal', emoji: ['🌳', '🌊', '🐦', '🧊', '📦', '⛰️', '👑', '❄️', '⚔️', '🌠', '🪖', '🍭', '🏡', '🏰'][i] || '🌿', name: b.name.replace(/^Biome \d+ - /, `${i + 1}. `), locked: isXmasMap(i) && !xmasWorld.open ? 'The Frostway is closed (Unlocks tab)' : (i === GODFALL || i === STARFALL) && !celestial.open ? 'Unlock Godfall + Starfall first (Unlocks tab)' : (i === 6 || i === TUNDRA) && !kingdom.open ? 'Unlock the Enchanted Kingdom first' : i === TUNDRA && !tundra.open ? 'The Winter Tundra is closed for now' : '' })),
     { id: 'xmasWay', group: 'winter', emoji: '❄️', name: 'Frostway Crossing (4 Christmas biomes)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' }, // 🐉 Issue #41
-    { id: 'xmasPortal', group: 'winter', emoji: '🌀', name: 'Frostway Portal (in the Hub)' },
+    { id: 'xmasPortal', group: 'winter', emoji: '🌀', name: "Frostway Portal (Krampus' Dimension village)" },
     { id: 'xmasMine', group: 'winter', emoji: '⛏️', name: 'Rimehollow Mine (Floor 1)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' }, // ⛏️ Issue #41
     { id: 'xmasArena', group: 'winter', emoji: '🐉', name: 'Frost Dragon fight (Frostspire Citadel)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' },
     { id: 'between', group: 'normal', emoji: '🌗', name: 'Celestial Crossroads (between Godfall + Starfall)', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' }, // ⚔️🌠 Issue #38
@@ -1756,7 +1758,7 @@ setAdminActions({
       return travel(b.home.x, b.home.z + back * 16, id === 'godBoss' ? 0 : Math.PI, `${place.emoji} ${b.info.name}!`);
     }
     if (id === 'xmasWay') return xmasBio.go('way'); // 🐉 Issue #41
-    if (id === 'xmasPortal') return xmasBio.go('portal');
+    if (id === 'xmasPortal') return dim.frostPortal(); // ❄️ Issue #41 v2：道門喺 Krampus' Dimension 嘅 Snowy Village
     if (id === 'xmasArena') return xmasBio.go('arena');
     if (id === 'xmasMine') return frostFx.debug.mine(0);
     const i = Number(id.slice(5));
@@ -2606,7 +2608,20 @@ function swingSnowBat() {
 }
 const inSnowFight = () => snowBoss.active && whereIs(camera.position.x, camera.position.z) === SNOW_ARENA_NAME;
 // 🏔️ Issue #38：Titan Peaks 活動（Admin Abuse act 'titanPeaks'、隨機活動 'titan'、控制面板）
-const xmasBio = createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel: (x, z, r, t) => travel(x, z, r, t), flash: () => flashScreen(), getCarrying: () => rescue.carrying }); // 🐉 Issue #41
+const xmasBio = createXmasBiomes({
+  scene, camera, player, bosses, popup, announce, play, travel: (x, z, r, t) => travel(x, z, r, t), flash: () => flashScreen(), getCarrying: () => rescue.carrying,
+  // ❄️ Issue #41 v2：大道西頭嘅 Frostway Gate → 抱住動物 = 即刻救援成功（同返到 Hub 一樣）→ 返 Krampus' Dimension 嘅 Snowy Village
+  deliverCarry: () => {
+    if (!rescue.carrying) return;
+    const res = deliver(rescue);
+    setCarrying(null);
+    rescueDone(res);
+  },
+  goVillage: () => {
+    if (dim.busy) return;
+    dim.enter({ spot: 'frostway', portal: FROSTWAY_GATE_PORTAL });
+  },
+}); // 🐉 Issue #41
 const frostFx = createFrostwayExtras({ scene, camera, player, popup, announce, play, travel: (x, z, r, t) => travel(x, z, r, t), flash: () => flashScreen(), getCarrying: () => rescue.carrying, renderHotbar }); // ⛏️👹🎁 Issue #41
 const titan = createTitanEvent({ scene, camera, play, popup, announce, colliders, renderHotbar, say: (t, d) => aa.say(t, d), flash: () => flashScreen() });
 const aaBiomeName = (b) => BIOMES[b]?.name?.replace(/^Biome \d+ - /, '') || 'the wild';
@@ -2752,6 +2767,7 @@ adminExtras.krampusDim = { // 😈 Issue #38 控制面板
     if (v === 'early') { state.krampusDimEarly = !state.krampusDimEarly; save(); }
     if (v === 'go') { togglePanel('admin'); if (dim.active) dim.lab(); else dim.enter({ lab: !state.krampusDim?.labDone ? true : false }); }
     if (v === 'village') { togglePanel('admin'); dim.village(); }
+    if (v === 'frostPortal') { togglePanel('admin'); dim.frostPortal(); } // ❄️ Issue #41 v2
     if (v === 'lab') { togglePanel('admin'); dim.lab(); }
     if (v === 'leave') { togglePanel('admin'); dim.leaveNow(); }
     if (v === 'reset') { dim.reset(); }

@@ -1,19 +1,20 @@
 // 🐉 Issue #41「Dragon update」第 2 部分：4 個原創聖誕生態區 —— 玩法控制（傳送門、冰龍戰、Boss 冰息、第一次入嚟嘅公告）
 // 地圖／裝飾：src/xmasWorldArt.js；寵物：src/xmasPets*.js；Boss 樣：src/xmasBossModels.js；位置同資料：src/data/xmasBiomes.js
 //
-// 流程：
-//   🎄 Christmas Hall（12 月）／Hub（其他月份）入面一道 ❄️ Frostway Portal → ❄️ Frostway Crossing（大道）
+// 流程（Issue #41 v2：入口搬咗去 😈 Krampus' Dimension）：
+//   Snowy Village 嘅 ❄️ Frostway Portal（src/dimension/village.js）→ 出場動畫 → main.js goHome('frostway') → enterWorld() → ❄️ Frostway Crossing（大道）
 //   → 4 道閘：🪖 Clockwork Toyworks、🍭 Gumdrop Grove、🏡 Hearthglow Hamlet、🏰 Frostspire Citadel
-//   → 抱住動物行入大道西頭嘅 🌀 返 Hub 傳送門 = 送返 Hub（救援成功）
+//   → 大道西頭嘅 🌀 Frostway Gate = 返 Snowy Village（dim.enter({ spot: 'frostway' })）；抱住動物行入去 = 即刻救援成功（寵物送去 Hub）
 //   🏰 Citadel 盡頭：😈 Krampus 冰咒水晶柱，撳 E → 🐉 冰龍戰（Glacius）：
 //      ❤️ 5 下命；龍輪住出 3 招（❄️ 冰息扇形、🧊 冰柱雨、💥 尾巴震波圈 —— 跳過佢！），出完就攰（DRAGON_TIRED_SECONDS 秒）
 //      → 行埋去撳 E 打碎佢身上一粒咒水晶；打碎晒 3 粒 = 救返 Glacius → 💰 + 🌨️ Snowglobe Shard（SNOWGLOBE 變異）
 //   平時（唔係打緊）Glacius 係 Biome 14 嘅 Boss：你抱住佢區嘅寵物就追你，追緊間中噴冰息（中咗 = 慢落嚟）
 //
 // 用法（main.js）：
-//   const xmasBio = createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying })
+//   const xmasBio = createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying, deliverCarry, goVillage })
+//   deliverCarry()：抱住嘅動物當救咗（main.js deliver + rescueDone）；goVillage()：返 Krampus' Dimension 嘅 Snowy Village
 //   每格：xmasBio.update(dt, time, camera.position)；E：xmasBio.interaction(pos)；滑鼠：xmasBio.click(pos)
-//   測試：game.xmasBiomes.go('toy'|'candy'|'hamlet'|'citadel'|'way'|'portal')、.open(bool)、.spawn(name)、.fight()、.win()、.lose()、.state
+//   測試：game.xmasBiomes.go('toy'|'candy'|'hamlet'|'citadel'|'way'|'portal'|'arena')、.open(bool)、.spawn(name)、.fight()、.win()、.lose()、.state
 import * as THREE from 'three';
 import { state, save } from './state.js';
 import { addGear } from './data/gears.js';
@@ -23,15 +24,12 @@ import { addSounds } from './sound.js';
 import { moveOpts } from './player.js';
 import { animateRig } from './bosses.js';
 import { xmasWorld, addCollider } from './world.js';
-import { WINTER_EVENT_ON } from './data/winter.js';
 import { XMAS_ZONES, FROSTSPIRE, DRAGON_ARENA, CURSE_PILLAR, RETURN_PORTAL, XMAS_ARRIVE, inXmasWorld, xmasZoneAt, zoneZ, XMAS_BIOME_INFO, FROSTWAY_NAME } from './data/xmasBiomes.js';
 import { DRAGON_HEARTS, DRAGON_SHARDS, DRAGON_TIRED_SECONDS, DRAGON_COOLDOWN, DRAGON_REWARD_MONEY, DRAGON_REWARD_SHARDS } from './data/balance.js';
 
 const PI = Math.PI;
-// ❄️ Frostway Portal（Hub 嗰邊）：12 月喺 🎄 Christmas Hall 北牆（壁爐東面），其他月份喺 Hub 中間大路東邊嘅草地（面向大路）
-// rotY：門面向邊（0 = 面向 +z）
-export const HUB_FROST_PORTAL = WINTER_EVENT_ON ? { x: 90, z: 6.4, rotY: 0, where: 'the 🎄 Christmas Hall' } : { x: 10, z: 35.5, rotY: -PI / 2, where: 'the Hub' };
-const portalFront = (p, d = 3.2) => ({ x: p.x + Math.sin(p.rotY) * d, z: p.z + Math.cos(p.rotY) * d });
+// 🌀 Frostway Gate（大道西頭）：主 scene 入面飛入去嗰道門（dim.enter 嘅 portal；門面向 +x = 東）
+export const FROSTWAY_GATE_PORTAL = { x: RETURN_PORTAL.x, z: RETURN_PORTAL.z, rotY: PI / 2, y: 3.6 };
 
 addSounds({
   // 冰龍吼：低沉 + 冰風
@@ -63,91 +61,6 @@ addSounds({
 // ---------- 小工具 ----------
 const glowM = (c, k = 1.6, extra = {}) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.3, ...extra });
 const addM = (c, o = 0.6) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-
-// 傳送門（冰拱門 + 轉緊嘅漩渦），回傳 { group, update(t) }
-function buildPortal(scene, p, { title, sub, theme = THEMES.ice }) {
-  const g = new THREE.Group();
-  g.position.set(p.x, 0, p.z);
-  g.rotation.y = p.rotY;
-  scene.add(g);
-  const ice = new THREE.MeshStandardMaterial({ color: 0xcfeeff, roughness: 0.15, metalness: 0.1, emissive: 0x4fa8e0, emissiveIntensity: 0.35, flatShading: true });
-  const snow = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffc93c, metalness: 0.8, roughness: 0.3, emissive: 0x5a3a00, emissiveIntensity: 0.4 });
-  const W = 2.4; // 門口一半闊
-  const H = 5.2;
-  // 台
-  const dais = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.9, 0.3, 28), snow);
-  dais.position.y = 0.15;
-  dais.receiveShadow = true;
-  g.add(dais);
-  // 兩條冰柱（拐杖糖紋：紅白相間嘅環）
-  for (const s of [-1, 1]) {
-    addCollider(p.x + Math.cos(p.rotY) * s * (W + 0.45), p.z - Math.sin(p.rotY) * s * (W + 0.45), 0.6); // 柱擋路
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, H, 8), ice);
-    col.position.set(s * (W + 0.45), H / 2 + 0.3, 0);
-    col.castShadow = true;
-    g.add(col);
-    for (let i = 0; i < 5; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.08, 6, 14), i % 2 ? red : snow);
-      ring.rotation.x = PI / 2;
-      ring.position.set(s * (W + 0.45), 0.9 + i * 0.95, 0);
-      g.add(ring);
-    }
-    const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), glowM(0x9fe6ff, 1.4, { flatShading: true }));
-    cap.scale.y = 1.6;
-    cap.position.set(s * (W + 0.45), H + 0.9, 0);
-    g.add(cap);
-  }
-  // 拱頂
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(W + 0.45, 0.42, 8, 24, PI), ice);
-  arch.position.y = H + 0.3;
-  arch.castShadow = true;
-  g.add(arch);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), glowM(0xffe082, 2.2));
-  star.position.y = H + W + 1.4;
-  g.add(star);
-  for (const s of [-1, 1]) {
-    const bow = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), red);
-    bow.scale.set(1.4, 0.8, 0.6);
-    bow.position.set(s * 0.45, H + W + 0.55, 0.3);
-    g.add(bow);
-  }
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), gold);
-  knot.position.set(0, H + W + 0.55, 0.35);
-  g.add(knot);
-  // 漩渦：幾層轉緊嘅透明圈
-  const swirl = new THREE.Group();
-  swirl.position.y = 0.3 + (H + W) / 2 - 0.2;
-  g.add(swirl);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(W + 0.1, 40), addM(0x4fc3f7, 0.35));
-  disc.scale.y = (H + W) / (2 * (W + 0.1)) * 0.95;
-  swirl.add(disc);
-  const rings = [];
-  for (let i = 0; i < 4; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.6 + i * 0.5, 0.07, 6, 40, PI * 1.4), addM(i % 2 ? 0xffffff : 0x80d8ff, 0.7));
-    r.scale.y = disc.scale.y;
-    r.position.z = 0.02 * i;
-    swirl.add(r);
-    rings.push(r);
-  }
-  // 牌
-  const sign = makeSign([{ text: title, size: 0.34, color: '#ffffff' }, { text: sub, size: 0.2 }], 5.2, 1.6, theme);
-  sign.position.set(0, H + W + 2.9, 0.1);
-  g.add(sign);
-  const back = sign.clone();
-  back.rotation.y = PI;
-  back.position.z = -0.1;
-  g.add(back);
-  return {
-    group: g,
-    update(t) {
-      rings.forEach((r, i) => (r.rotation.z = t * (1.2 + i * 0.5) * (i % 2 ? -1 : 1)));
-      disc.material.opacity = 0.3 + Math.sin(t * 2.2) * 0.08;
-      star.rotation.y = t * 1.5;
-    },
-  };
-}
 
 // 😈 Krampus 冰咒水晶柱（撳 E 開戰）；救咗龍就收埋，冷卻完再出返
 function buildCursePillar(scene) {
@@ -232,11 +145,10 @@ function buildFightFx(scene) {
   return { group: g, warnCone, markers, wave };
 }
 
-export function createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying }) {
+export function createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying, deliverCarry, goVillage }) {
   const xs = (state.xmasBiomes ??= { visited: [], freed: 0, freedAt: 0 });
   xs.visited ??= [];
   xmasWorld.open = !state.xmasBiomesClosed;
-  const hubPortal = buildPortal(scene, HUB_FROST_PORTAL, { title: '❄️ FROSTWAY PORTAL', sub: '4 Christmas biomes + the 🐉 ICE DRAGON!' });
   const pillar = buildCursePillar(scene);
   const fx = buildFightFx(scene);
   // 📜 Santa 封信（到達位置隔籬）
@@ -269,11 +181,8 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
   // ---- 去邊 ----
   function go(where = 'way') {
     const zone = { toy: XMAS_ZONES[0], candy: XMAS_ZONES[1], hamlet: XMAS_ZONES[2], citadel: XMAS_ZONES[3] }[where];
-    if (where === 'portal') {
-      const f = portalFront(HUB_FROST_PORTAL, 4.5);
-      return travel(f.x, f.z, HUB_FROST_PORTAL.rotY, '❄️ The Frostway Portal!');
-    }
-    if (where === 'arena') return travel(DRAGON_ARENA.x, CURSE_PILLAR.z + 7, PI, '🐉 The Frost Dragon arena!'); // 咒水晶柱後面、戰場入面，望住龍
+    if (where === 'portal') return goVillage?.(); // ❄️ 道門喺 Krampus' Dimension 嘅 Snowy Village
+    if (where === 'arena') return travel(DRAGON_ARENA.x, DRAGON_ARENA.z - DRAGON_ARENA.r + 6, PI, '🐉 The Frost Dragon arena!'); // 咒水晶柱後面、戰場入面，望住龍
     if (zone) return travel(zone.gate.x, zoneZ(zone, 8), zone.north ? 0 : PI, `${XMAS_BIOME_INFO[zone.map - 10].emoji} ${XMAS_BIOME_INFO[zone.map - 10].name}`);
     travel(XMAS_ARRIVE.x, XMAS_ARRIVE.z, XMAS_ARRIVE.rotY, '❄️ Welcome to the FROSTWAY! ❄️');
   }
@@ -286,9 +195,14 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
       setTimeout(() => announce("🐉 Krampus froze Santa's dragon friend GLACIUS! Free him in the 🏰 Frostspire Citadel!"), 2600);
     }
   }
+  // 🌀 Frostway Gate：抱住動物 = 即刻救援成功（寵物送去 Hub），然後返 Snowy Village
+  let leaving = 0;
   function leaveWorld() {
-    const f = portalFront(HUB_FROST_PORTAL, 4.2);
-    travel(f.x, f.z, HUB_FROST_PORTAL.rotY + PI, getCarrying() ? '🏡 Back in the Hub with your animal!' : '🏡 Back to the Hub!');
+    if (performance.now() < leaving) return;
+    leaving = performance.now() + 4000;
+    if (fight) endFight('ran');
+    if (getCarrying()) deliverCarry?.();
+    goVillage?.();
   }
 
   // ---- 冰龍戰 HUD ----
@@ -590,28 +504,14 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
   }
 
   return {
-    hubPortal: HUB_FROST_PORTAL,
     get fight() { return fight; },
     update(dt, time, pos) {
       tAll = time;
       xmasWorld.open = !state.xmasBiomesClosed;
-      hubPortal.update(time);
       pillar.update(time);
       const inside = inXmasWorld(pos.x, pos.z);
-      // 返 Hub 傳送門（大道西頭）
-      if (inside && Math.abs(pos.z - RETURN_PORTAL.z) < 4 && pos.x < RETURN_PORTAL.x + 2.2) leaveWorld(); // 行入漩渦（門口 8 米闊）
-      // Hub 嗰邊嘅 Frostway Portal：行入漩渦
-      if (!inside && xmasWorld.open) {
-        const c = HUB_FROST_PORTAL;
-        const lx = (pos.x - c.x) * Math.cos(c.rotY) - (pos.z - c.z) * Math.sin(c.rotY);
-        const lz = (pos.x - c.x) * Math.sin(c.rotY) + (pos.z - c.z) * Math.cos(c.rotY);
-        if (Math.abs(lx) < 2.2 && Math.abs(lz) < 0.9 && (player.feetY ?? 0) < 2) {
-          if (getCarrying()) {
-            if (!this._warned) popup('🐾 Bring your animal into the Hub first!');
-            this._warned = true;
-          } else enterWorld();
-        } else this._warned = false;
-      }
+      // 🌀 Frostway Gate（大道西頭）：行入漩渦 = 返 Snowy Village（門口 8 米闊）
+      if (inside && Math.abs(pos.z - RETURN_PORTAL.z) < 4 && pos.x < RETURN_PORTAL.x + 2.2) leaveWorld();
       // 第一次入每一區：大字公告
       const zn = inside ? xmasZoneAt(pos.x, pos.z) : null;
       const zk = zn ? zn.key : inside ? 'way' : null;
@@ -640,6 +540,7 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
         if (cursed && xs.freedAt && inside) announce("😈 Krampus's curse is BACK on Glacius! Free him again!");
       }
       pillar.label.visible = !fight;
+      pillar.group.visible = cursed && !fight; // v2：打緊唔好擋住鏡頭
       if (fight) updateFight(dt, time, pos);
       else if (inside) updateChaseBreath(dt, pos);
       // 冰息中咗：慢落嚟（2.5 秒）
@@ -653,22 +554,14 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
       }
     },
     interaction(pos) {
-      if (!inXmasWorld(pos.x, pos.z)) {
-        const c = HUB_FROST_PORTAL;
-        if (Math.hypot(pos.x - c.x, pos.z - c.z) < 4.5) {
-          if (!xmasWorld.open) return { prompt: '🔒 The Frostway is closed right now' };
-          if (getCarrying()) return { prompt: '🐾 Bring your animal into the Hub first!' };
-          return { prompt: '<kbd>E</kbd> ❄️ Go to the FROSTWAY (4 Christmas biomes + 🐉 Ice Dragon)', action: enterWorld };
-        }
-        return null;
-      }
+      if (!inXmasWorld(pos.x, pos.z)) return null;
       if (fight?.phase === 'tired' && nearHeart(pos)) return { prompt: '<kbd>E</kbd> / Click: 💜 SMASH a curse crystal!', action: smash };
       if (!fight && Math.hypot(pos.x - CURSE_PILLAR.x, pos.z - CURSE_PILLAR.z) < 4.5) {
         if (!curseBack()) return { prompt: `💙 Glacius is free! The curse comes back in ${Math.ceil((DRAGON_COOLDOWN * 1000 - (Date.now() - xs.freedAt)) / 1000)}s` };
         if (getCarrying()) return { prompt: '🐾 Bring your animal home before the dragon fight!' };
         return { prompt: "<kbd>E</kbd> 🐉 Touch Krampus's curse crystal: FIGHT the Frost Dragon!", action: startFight };
       }
-      if (Math.hypot(pos.x - RETURN_PORTAL.x, pos.z - RETURN_PORTAL.z) < 5) return { prompt: '🌀 Walk into the portal to go back to the Hub', action: leaveWorld };
+      if (Math.hypot(pos.x - RETURN_PORTAL.x, pos.z - RETURN_PORTAL.z) < 5) return { prompt: getCarrying() ? '<kbd>E</kbd> 🌀 Send your animal to the Hub + back to the Snowy Village' : '<kbd>E</kbd> 🌀 Back to the 😈 Snowy Village', action: leaveWorld };
       return null;
     },
     click(pos) {

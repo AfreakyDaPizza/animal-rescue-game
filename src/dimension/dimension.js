@@ -34,7 +34,7 @@ import { createBurstFx, createSnowFx } from './fx.js';
 import { buildLab } from './lab.js';
 import { buildVillage } from './village.js';
 import { createChasers } from './chasers.js';
-import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK, WILDERNESS, RUD, GUNNER } from './shape.js';
+import { LAB, CHECKPOINTS, SECTIONS, VILLAGE, VILLAGE_ARRIVE, LAB_AGAIN, DIVE_HOLE, PIER_BACK, WILDERNESS, RUD, GUNNER, FROSTWAY_PORTAL, FROSTWAY_BACK } from './shape.js';
 import { LAB_FROZEN_SECONDS } from '../data/krampusDim.js';
 import { DIVE_HINT_AFTER, DIVE_SUITS } from '../data/dive.js';
 import { createDive, diveSave } from './dive/dive.js'; // 🤿 第 2 階段：潛水
@@ -463,14 +463,15 @@ export function createKrampusDimension(ctx) {
     for (const o of tmp) o.visible = false;
   }
 
-  function enter({ lab = false } = {}) {
+  // spot：'frostway' = 由 🎄 Frostway 返嚟（企喺村嘅 ❄️ Frostway Portal 前面）；portal = 主 scene 入面飛入去嗰道門（冇就用 Hub 傳送門）
+  function enter({ lab = false, spot = null, portal = null } = {}) {
     if (S.busy) return false;
     build();
     warm();
     const from = ctx.hubView?.() || mainCamera;
-    const P = ctx.hubPortal;
+    const P = portal || ctx.hubPortal;
     S.anim = {
-      kind: 'in', t: 0, hub: true, forceLab: lab,
+      kind: 'in', t: 0, hub: true, forceLab: lab, spot,
       p0: from.getWorldPosition(new THREE.Vector3()), q0: from.getWorldQuaternion(new THREE.Quaternion()), fov0: from.fov || 75,
       c: new THREE.Vector3(P.x, P.y ?? 4.6, P.z), f: new THREE.Vector3(Math.sin(P.rotY), 0, Math.cos(P.rotY)),
     };
@@ -486,7 +487,7 @@ export function createKrampusDimension(ctx) {
     grabMouse();
     return true;
   }
-  function switchIn(forceLab) {
+  function switchIn(forceLab, spot = null) {
     build();
     view.far = DIM_FAR;
     view.updateProjectionMatrix();
@@ -496,7 +497,8 @@ export function createKrampusDimension(ctx) {
     S.renderScene = scene;
     document.body.classList.add('in-bunker', 'in-dim');
     hud.hidden = false;
-    if (dimSave().labDone && !forceLab) toVillage(true);
+    if (spot === 'frostway') toVillage(true, 'frostway'); // ❄️ 由 Frostway 返嚟（一定行過 Lab 先去到）
+    else if (dimSave().labDone && !forceLab) toVillage(true);
     else startLab();
   }
 
@@ -561,7 +563,7 @@ export function createKrampusDimension(ctx) {
   }
 
   // ---------- 🏘️ 村 ----------
-  function toVillage(arrive) {
+  function toVillage(arrive, spot = null) {
     const L = build();
     if (L.wild.on) {
       L.wild.stop(); // 🌲 由 Wilderness 直接嚟（控制面板）
@@ -573,9 +575,10 @@ export function createKrampusDimension(ctx) {
     L.lab.reset();
     L.lab.exit.set(false);
     if (arrive) {
-      fps.place(VILLAGE_ARRIVE.x, 0, VILLAGE_ARRIVE.z);
-      face(VILLAGE_ARRIVE.rotY);
-      banner('🏘️ SNOWY VILLAGE', "Krampus' Dimension", { color: '#ffe08a', glow: 'rgba(255,190,60,.85)', time: 2.4 });
+      const A = spot === 'frostway' ? FROSTWAY_BACK : VILLAGE_ARRIVE;
+      fps.place(A.x, 0, A.z);
+      face(A.rotY);
+      banner('🏘️ SNOWY VILLAGE', spot === 'frostway' ? 'Back from the ❄️ Frostway!' : "Krampus' Dimension", { color: '#ffe08a', glow: 'rgba(255,190,60,.85)', time: 2.4 });
     }
     talkEnd();
   }
@@ -636,6 +639,11 @@ export function createKrampusDimension(ctx) {
         return { prompt: '<kbd>E</kbd> 🚂 Ride to the Bunker Grounds!', action: () => W.hunt.board('grounds') };
       }
       return { prompt: `<kbd>E</kbd> 👀 ${s.prompt}`, action: () => talkStart(s) };
+    }
+    // ❄️ Frostway Portal（Issue #41 v2）
+    if (Math.hypot(x - FROSTWAY_PORTAL.x, z - FROSTWAY_PORTAL.z) < 5) {
+      if (ctx.frostwayOpen && !ctx.frostwayOpen()) return { prompt: '🔒 The Frostway is closed right now' };
+      return { prompt: '<kbd>E</kbd> ❄️ Go to the FROSTWAY (4 Christmas biomes + 🐉 Ice Dragon)', action: goFrostway };
     }
     // 🗝️ Gunner 屋後面嘅地窖門
     if (Math.hypot(x - SECRET_DOOR_USE.x, z - SECRET_DOOR_USE.z) < 2.7) {
@@ -903,23 +911,25 @@ export function createKrampusDimension(ctx) {
   }
 
   // ---------- ⬅ 出 ----------
-  function leave() {
+  // dest：null = 返 Hub；'frostway' = ❄️ Frostway Portal → 主 scene 嘅 4 個聖誕生態區（Issue #41 v2）
+  function leave(dest = null) {
     if (!S.active || S.anim) return;
     if (S.where === 'dive') return surface('button');
     if (W.hunt.cine || W.sf.cine) return;
-    const pp = W.village.portal;
+    const pp = dest === 'frostway' ? W.village.frostPortal : W.village.portal;
     const inLab = S.where === 'lab';
     const here = HUNT_PLACES.has(S.where) || S.where === 'wild' || S.where === 'vault'; // 💥 火車／森林／Bunker／🌲 Wilderness：喺你前面開個漩渦
     view.getWorldDirection(_v);
     S.anim = {
       kind: 'out', t: 0, hub: false,
       p0: view.position.clone(), q0: view.quaternion.clone(),
-      c: inLab ? new THREE.Vector3(fps.pos.x, 2, fps.pos.z - 4) : here ? view.position.clone().addScaledVector(_v, 4) : new THREE.Vector3(pp.x, 2.85, pp.z),
+      c: inLab ? new THREE.Vector3(fps.pos.x, 2, fps.pos.z - 4) : here ? view.position.clone().addScaledVector(_v, 4) : new THREE.Vector3(pp.x, dest === 'frostway' ? 3.6 : 2.85, pp.z),
+      dest,
     };
     talkEnd();
     play('kdPortalOut');
   }
-  function finishLeave() {
+  function finishLeave(dest = null) {
     if (S.where === 'dive') W.dive.stop();
     W?.hunt.stop(); // 💥 收埋森林／拆 Bunker、還原燈
     W?.wild.stop(); // 🌲 收埋 Wilderness（打緊 Boss = 退返礦石）
@@ -941,7 +951,7 @@ export function createKrampusDimension(ctx) {
     keys.clear();
     talkEnd();
     save();
-    ctx.goHome?.();
+    ctx.goHome?.(dest);
   }
 
   // ---------- 每格 ----------
@@ -982,7 +992,7 @@ export function createKrampusDimension(ctx) {
       } else {
         if (a.hub) {
           a.hub = false;
-          switchIn(a.forceLab);
+          switchIn(a.forceLab, a.spot);
           R.roll = 1.4;
           view.fov = 125;
         }
@@ -1003,8 +1013,8 @@ export function createKrampusDimension(ctx) {
         setWarp(smooth(0.3, 1.05, a.t));
       } else {
         if (S.active) {
-          finishLeave();
-          ctx.announce?.("😈 Back from Krampus' Dimension!", { bunker: true });
+          finishLeave(a.dest);
+          if (!a.dest) ctx.announce?.("😈 Back from Krampus' Dimension!", { bunker: true });
         }
         setWarp(1 - smooth(1.1, 1.9, a.t));
         if (a.t > 1.9) {
@@ -1278,7 +1288,9 @@ export function createKrampusDimension(ctx) {
     // ---- 🏘️ 村 ----
     if (S.where === 'village' && !frozen && !S.anim) {
       const [lx, lz] = L.village.portalLocal(fps.pos.x, fps.pos.z);
+      const [fx, fz] = L.village.frostLocal(fps.pos.x, fps.pos.z);
       if (Math.abs(lx) < 1.7 && Math.abs(lz) < 0.85) leave();
+      else if (Math.abs(fx) < 2.2 && Math.abs(fz) < 0.9) goFrostway(); // ❄️ Issue #41 v2
       // 🌲 行入 Wilderness 閘 = 入去（第 4 階段）
       else if (Math.abs(fps.pos.x - WILDERNESS.x) < 3.4 && fps.pos.z < WILDERNESS.z + 1.1) L.wild.enter();
     }
@@ -1674,6 +1686,14 @@ export function createKrampusDimension(ctx) {
     if (!S.active) return enter();
     toVillage(true);
   }
+  // ❄️ 企喺村嘅 Frostway Portal 前面（控制面板 Teleport）
+  function goFrostPortal() {
+    dimSave().labDone = true;
+    save();
+    if (!S.active) return enter({ spot: 'frostway' });
+    toVillage(true, 'frostway');
+  }
+  S.frostPortal = goFrostPortal;
   function goLab() {
     if (!S.active) return enter({ lab: true });
     startLab();
@@ -1682,6 +1702,18 @@ export function createKrampusDimension(ctx) {
     state.krampusDim = null;
     dimSave();
     save();
+  }
+  // ❄️ Issue #41 v2：Frostway Portal → 出場動畫 → ctx.goHome('frostway')（main.js 傳送去主 scene 嘅 Frostway）
+  let frostWarnT = 0;
+  function goFrostway() {
+    if (!S.active || S.anim || S.where !== 'village') return;
+    if (ctx.frostwayOpen && !ctx.frostwayOpen()) {
+      if (performance.now() > frostWarnT) toast('🔒 The Frostway is closed right now.', 2.5);
+      frostWarnT = performance.now() + 3000;
+      return;
+    }
+    W.village.frostPortal.mat.uniforms.uFlare && (W.village.frostPortal.mat.uniforms.uFlare.value = 1);
+    leave('frostway');
   }
   // 唔使動畫即刻出返去（控制面板／出事）
   function leaveNow() {
@@ -1694,6 +1726,8 @@ export function createKrampusDimension(ctx) {
   S.enter = enter;
   S.leave = leave;
   S.leaveNow = leaveNow;
+  S.goFrostway = goFrostway;
+  S.frostPortalSpot = FROSTWAY_PORTAL;
   S.update = update;
   S.village = goVillage;
   S.lab = goLab;
@@ -1774,6 +1808,9 @@ export function createKrampusDimension(ctx) {
   Object.defineProperty(S, 'wildBoss', { get: () => (S.where === 'wild' && W?.wild.fighting ? W.wild.bossKind || 'summon' : null) }); // 🎵 main.js musicFor
   S.debug = {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
+    frostPortal: goFrostPortal, frostway: () => goFrostway(), // ❄️ Issue #41 v2：game.dim.frostPortal()／game.dim.frostway()
+    now: () => ({ active: S.active, where: S.where, anim: S.anim?.kind || null }), // 試玩 script 用
+    lookFrostPortal: () => { if (S.where === 'village') { fps.place(FROSTWAY_BACK.x + 5, 0, FROSTWAY_BACK.z + 1.5); face(PI / 2 + 0.15); } }, // 影相用：望住 Frostway Portal
     // 🤿 第 2 階段：game.dim.dive()、surface()、shop()、rud()、dv.tp(100)、dv.cave()、dv.inCave()、dv.spawn('Aurora Manta')、dv.catchNow()、dv.key()、dv.air(5)、giveKey()、resetDive()
     dive: goDive, resetDive, giveKey,
     // 💥 第 3a 階段：game.dim.gunner()（企喺 Gunner 前面）、huntGo()、train()、h.finishRide()、h.found()、h.dig()、h.enter()、h.tpBoss()、h.killBoss()、

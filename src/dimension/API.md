@@ -322,3 +322,12 @@ sf.open() / sf.close(silent) / sf.isOpen, sf.owned(), sf.cine（{ p, l, fov } �
 - 存檔（`state.krampusDim` 加）：`trade: { hour, bought: { offerId: n }, total, met }`、`detectorLv`、`shovelLv`；`state.golems.wild`、`state.runes.wild`。
 - 控制面板（Q → 🎉 Events → 😈 Krampus' Dimension）：🛒 Force the Village Trade open（15 分鐘）、📍 Go to the market、⚡💾🍭🔮🌿 Trade currencies、⏹️ Close it now。
 - 測試（console，DEV）：`game.dim.trade.force()`、`.stop()`、`.go()`、`.status()`、`.stock()`、`.open('golem'|'warden'|'pets'|'mystery')`、`.buy('golem'|'wild'|'detector'|'shovel'|'pets'|'mystery', i)`、`.wild(golemId)`、`.loot(n)`、`.world`、`.followers`。
+
+---
+
+## ❄️ Issue #41 v2：Frostway Portal（2026-12-20）
+
+村入面 `FROSTWAY_PORTAL`（`shape.js`，村口左手邊，門面向大街）去主 scene 嘅 🎄 Frostway（4 個聖誕生態區）。美術喺 `village.js`（`v.frostPortal`、`v.frostLocal(x, z)`）。
+- 行入漩渦／撳 E → `goFrostway()` → `leave('frostway')`（出場動畫飛入呢道門）→ `finishLeave('frostway')` → `ctx.goHome('frostway')`（main.js 叫 `xmasBio.enterWorld()`）。`ctx.frostwayOpen()` = false 就唔俾入。
+- 返嚟：main.js `dim.enter({ spot: 'frostway', portal: FROSTWAY_GATE_PORTAL })` → 入場動畫飛入 Frostway 西頭道門 → `toVillage(true, 'frostway')` 企喺 `FROSTWAY_BACK`。
+- `dim.frostPortal()`（控制面板）、debug：`game.dim.frostPortal()`、`.frostway()`、`.lookFrostPortal()`、`.now()`。

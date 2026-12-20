@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { createBuilder, plainSign, vortexMaterial, rng } from './kit.js';
-import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB, DIVE_SPOT, DIVE_HOLE, FORGE_PLOT } from './shape.js';
+import { VILLAGE, RUD, PIER, GUNNER, GUNNER_HOUSE, STATION, WILDERNESS, RETURN_PORTAL, LAB, DIVE_SPOT, DIVE_HOLE, FORGE_PLOT, FROSTWAY_PORTAL } from './shape.js';
 import { buildRud } from './dive/rud.js'; // 🤿 第 2 階段：新 Rud（會郁）
 
 const PI = Math.PI;
@@ -465,6 +465,84 @@ export function buildVillage(scene) {
     B.solid({ x0: wx - 0.6, x1: wx + 0.6, y0: 0, y1: 6, z0: wz - 0.7, z1: wz + 0.7 });
   }
 
+  // ================= ❄️ Frostway Portal（Issue #41 v2：去 4 個聖誕生態區 + 🐉 冰龍）=================
+  // 巨型冰拱門：兩叢斜斜嘅冰刺柱、冰晶拱、頂上轉緊嘅大雪花、冰藍漩渦；門面向 +x（大街）。行入去 = dimension.js leave('frostway')
+  const FP = FROSTWAY_PORTAL;
+  const fg = new THREE.Group();
+  fg.position.set(FP.x, 0, FP.z);
+  fg.rotation.y = FP.rotY;
+  const fb = createBuilder();
+  const FW = 2.6; // 門口一半闊
+  const FH = 6.4; // 門口高
+  fb.box('dark', -4.6, 4.6, 0, 0.35, -2.2, 2.2, 0x1d2840);
+  fb.box('glow', -4.0, 4.0, 0.36, 0.42, 1.6, 1.8, [0.4, 1.6, 2.6]);
+  for (const s of [-1, 1]) {
+    const cx = s * (FW + 0.9);
+    fb.geo('dark', new THREE.CylinderGeometry(0.95, 1.25, 1.2, 6), cx, 0.95, 0, 0x26324c);
+    fb.geo('ice', new THREE.CylinderGeometry(0.62, 0.9, FH + 1.2, 5), cx, 1.35 + (FH + 1.2) / 2, 0, 0xcfefff);
+    // 斜出去嘅冰刺
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * PI * 2 + 0.3;
+      const h = 2.2 + (k % 3) * 1.3;
+      fb.geo(k % 2 ? 'ice' : 'glow', new THREE.ConeGeometry(0.32, h, 5), cx + Math.cos(a) * 0.95, 1.2 + h / 2, Math.sin(a) * 0.95, k % 2 ? 0xdaf4ff : [0.5, 1.9, 2.8], { rx: Math.sin(a) * 0.4, rz: -Math.cos(a) * 0.4 });
+    }
+    fb.geo('glow', new THREE.OctahedronGeometry(0.75, 0), cx, FH + 3.3, 0, [0.7, 2.0, 2.8], { sy: 1.7 });
+  }
+  // 冰晶拱：一圈尖尖嘅冰晶沿住半圓排
+  for (let k = 0; k <= 12; k++) {
+    const a = (k / 12) * PI;
+    const R = FW + 0.9;
+    const x = Math.cos(a) * R;
+    const y = FH + 1.0 + Math.sin(a) * R;
+    const len = 1.3 + (k % 3 === 1 ? 1.4 : 0.4);
+    fb.geo(k % 3 === 1 ? 'glow' : 'ice', new THREE.ConeGeometry(0.42, len, 5), x + Math.cos(a) * len * 0.35, y + Math.sin(a) * len * 0.35, 0, k % 3 === 1 ? [0.5, 1.8, 2.8] : 0xe6f8ff, { rz: a - PI / 2 });
+    fb.geo('ice', new THREE.DodecahedronGeometry(0.55, 0), x, y, 0, 0xbfe6ff);
+  }
+  fb.build(fg);
+  const frostMat = vortexMaterial({ a: [0.05, 0.25, 0.6], b: [0.7, 1.9, 2.6], aspect: (FW * 2) / (FH + FW) });
+  const fv = new THREE.Mesh(new THREE.PlaneGeometry(FW * 2, FH + FW * 0.9), frostMat);
+  fv.position.set(0, 0.4 + (FH + FW * 0.9) / 2, 0);
+  fg.add(fv);
+  // 頂上大雪花（會轉）
+  const flake = new THREE.Group();
+  const flakeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.8, 2.6), toneMapped: false });
+  for (let k = 0; k < 3; k++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), flakeMat);
+    bar.rotation.z = (k / 3) * PI;
+    flake.add(bar);
+  }
+  flake.position.set(0, FH + FW + 2.9, 0);
+  fg.add(flake);
+  const fSign = hiSign(5.6, 1.35, '❄️ FROSTWAY PORTAL', '4 Christmas biomes + 🐉 ICE DRAGON', { bg: '#0b2740', border: '#8fe6ff', glow: 1.6 });
+  fSign.position.set(0, FH + FW + 1.2, 0.3);
+  fg.add(fSign);
+  const fSign2 = fSign.clone();
+  fSign2.position.z = -0.3;
+  fSign2.rotation.y = PI;
+  fg.add(fSign2);
+  // 光柱（好遠都見到）
+  const fBeamMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uTime; varying vec2 vUv; void main(){ float f = (1.0 - vUv.y); float band = 0.65 + 0.35 * sin(vUv.y * 40.0 - uTime * 3.0); gl_FragColor = vec4(vec3(0.5, 1.6, 2.4) * band, (0.06 + 0.2 * f * f) * smoothstep(0.0, 0.03, vUv.y)); }',
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
+  const fBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.4, 46, 16, 1, true), fBeamMat);
+  fBeam.position.set(0, 23, -1.4);
+  fBeam.renderOrder = 3;
+  fg.add(fBeam);
+  group.add(fg);
+  {
+    const toW = (lx, lz) => [FP.x + lx * Math.cos(FP.rotY) + lz * Math.sin(FP.rotY), FP.z - lx * Math.sin(FP.rotY) + lz * Math.cos(FP.rotY)];
+    for (const s of [-1, 1]) {
+      const [wx, wz] = toW(s * (FW + 0.9), 0);
+      B.solid({ x0: wx - 1.0, x1: wx + 1.0, y0: 0, y1: 8, z0: wz - 1.0, z1: wz + 1.0 });
+    }
+    // 門後面擋住（唔好由後面行入去）
+    const [bx, bz] = toW(0, -1.2);
+    B.solid({ x0: bx - 0.5, x1: bx + 0.5, y0: 0, y1: 8, z0: bz - FW, z1: bz + FW });
+  }
+
   // ================= 🧭 廣場大路牌（箭咀指住 4 個玩嘅地方）=================
   // 每塊牌 = 兩面（前後都睇到）+ 尖頭（3D 箭咀），由柱向目的地伸出去
   const post = { x: S.x, z: S.z };
@@ -580,6 +658,15 @@ export function buildVillage(scene) {
   const V = {
     group, boxes: B.boxes, npcs, spots, ward, wardMat, beacons,
     portal: { x: RP.x, z: RP.z, rotY: RP.rotY, mat: portalMat, group: pg },
+    frostPortal: { x: FP.x, z: FP.z, rotY: FP.rotY, mat: frostMat, group: fg }, // ❄️ Issue #41 v2
+    // ❄️ Frostway Portal 本地座標（門面 +z；|lx| < 2.2 + |lz| < 0.9 = 行咗入去）
+    frostLocal(x, z) {
+      const dx = x - FP.x;
+      const dz = z - FP.z;
+      const c = Math.cos(FP.rotY);
+      const s = Math.sin(FP.rotY);
+      return [dx * c - dz * s, dx * s + dz * c];
+    },
     // 傳送門本地座標（門面 +z；|lx| < 1.7 + |lz| < 0.8 = 行咗入去）
     portalLocal(x, z) {
       const dx = x - RP.x;
@@ -590,6 +677,9 @@ export function buildVillage(scene) {
     },
     update(dt, time, pos, camPos = pos) {
       portalMat.uniforms.uTime.value = time;
+      frostMat.uniforms.uTime.value = time;
+      fBeamMat.uniforms.uTime.value = time;
+      flake.rotation.z = time * 0.6;
       // ✨ 光柱 + 大字牌（牌面向鏡頭、浮吓浮吓；行得好近就淡少少，唔好遮住 NPC）
       for (const b of beacons) {
         b.mat.uniforms.uTime.value = time;

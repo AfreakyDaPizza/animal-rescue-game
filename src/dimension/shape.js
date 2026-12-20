@@ -48,7 +48,12 @@ export const FORGE_PLOT = { x: 36, z: -383 }; // 🔨 以前留俾 Forger 嘅空
 export const MARKET = { x: 38, z: -381, x0: 29, x1: 48, z0: -394, z1: -367, stallX: 43.5, stallZ: [-390, -384, -378, -372], signX: 31.5 };
 export const RETURN_PORTAL = { x: -8.5, z: -351.5, rotY: Math.PI }; // ⬅ 返 Hub 傳送門（村口入咗少少，門面向 -z = 村入面）
 export const VILLAGE_ARRIVE = { x: -8.5, z: -356.5, rotY: -0.1 }; // 由 Hub 嚟（做完 Lab 之後）企喺傳送門前面，望住廣場（-z）：Rud／Gunner／月台／閘全部喺畫面入面
-export const LAB_AGAIN = { x: 0, z: -304 }; // 喺出口大閘外面撳 E：再跑一次 Frozen Lab
+export const LAB_AGAIN = { x: 0, z: -304 };
+// ❄️ Issue #41 v2（小朋友 2026-12-20：「the frostway portal should be in the krampus dimension」）：
+//   Frostway Portal 喺村口入嚟左手邊（返 Hub 傳送門隔籬、Rud 碼頭前面），門面向 +x（大街）。
+//   行入去 / 撳 E → 出場動畫 → 主 scene 嘅 🎄 Frostway（4 個聖誕生態區）；Frostway 西頭嘅門 → 返嚟企喺 FROSTWAY_BACK
+export const FROSTWAY_PORTAL = { x: -16.5, z: -359.5, rotY: Math.PI / 2 };
+export const FROSTWAY_BACK = { x: -11.5, z: -359.5, rotY: -Math.PI / 2 }; // 背住道門，望住大街（+x） // 喺出口大閘外面撳 E：再跑一次 Frozen Lab
 
 // 🌊 第 2 階段：冰下海底（src/dimension/dive/ocean.js）—— 擺喺好遠（村喺鏡頭 far 之外），本地 (0, 0, 0) = 潛水洞
 export const OCEAN = { x: 1000, z: -400 };
