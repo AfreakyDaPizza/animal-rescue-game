@@ -68,7 +68,9 @@ export const RING_SPOTS = {
   flyForEggs: { x: 45, z: 64.5 }, // 🥚🪽 Fly for Eggs portal
   countdown: { x: 57.5, z: 47.5 }, // 📅 big countdown sign
 };
-// 🌟 Festive Star Monarch event (another file builds it): a clear round plaza on the ring, nothing else inside r.
-export const FESTIVE_STAR_SPOT = { x: 54.5, z: 14, r: 5.5, y: 0 };
+// 🌟 Festive Star Monarch event (src/festiveStar.js): its ⭐ Star Forge stall stands on a clear round plaza on the ring (nothing else inside r).
+// Only exported while the expansion is open; before that it is null and festiveStar.js uses its own spot inside the Hub.
+export const FESTIVE_STAR_PLAZA = { x: 54.5, z: 14, r: 5.5, y: 0, rotY: Math.atan2(RING.cx - 54.5, RING.cz - 14) }; // rotY: front (+z) faces the Hub
+export const FESTIVE_STAR_SPOT = HUB_EXPANSION_ON ? FESTIVE_STAR_PLAZA : null;
 // 🥚🪽 The other game (same website, relative path works with Vite base './')
 export const FLY_FOR_EGGS_URL = './fly-for-eggs/';

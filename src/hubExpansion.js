@@ -12,7 +12,7 @@
 //       main.js：const hubExp = createHubExpansion({ scene, play }); hubExp.interaction(pos)；hubExp.update(dt, time, camPos)
 //       winterHub.js：buildRingSeasonBoard(root)（12 月）
 import * as THREE from 'three';
-import { RING, RING_SPOTS, FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing } from './data/hubExpansion.js';
+import { RING, RING_SPOTS, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing } from './data/hubExpansion.js';
 import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
 import { addCollider } from './world.js';
@@ -190,6 +190,10 @@ export function buildRingStatic(kit) {
     const sg = new THREE.ShapeGeometry(star);
     sg.rotateX(-PI / 2);
     kit.add(sg, kit.mat(F.x, 0.125, F.z), D.starGlow);
+    { // 牌柱（塊牌喺 createHubExpansion）
+      const a = angOf(F.x, F.z);
+      kit.box(0.16, 1.9, 0.16, F.x - Math.cos(a) * (F.r + 1.6), 0.95, F.z - Math.sin(a) * (F.r + 1.6), 0, D.rail);
+    }
     for (let k = 0; k < 8; k++) {
       const a = (k * PI) / 4;
       const x = F.x + Math.cos(a) * (F.r + 0.9);
@@ -288,7 +292,7 @@ function buildElf(k) {
   const box = (parent, w, h, d, c, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
     m.position.set(x, y, z);
-    m.castShadow = true;
+    m.castShadow = false; // 細細隻，唔投影（少啲 draw call）
     parent.add(m);
     return m;
   };
@@ -432,9 +436,6 @@ export function createHubExpansion({ scene, play = () => {} }) {
     sg.position.set(sx, 2.4, sz);
     sg.rotation.y = Math.atan2(R.cx - sx, R.cz - sz);
     live.add(sg);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.16), new THREE.MeshStandardMaterial({ color: 0x5b3a22 }));
-    legs.position.set(sx, 0.95, sz);
-    live.add(legs);
   }
 
   // ---- 🧝 小精靈 ----
