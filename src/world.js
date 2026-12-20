@@ -28,7 +28,7 @@ import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38�
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
-import { HUB_EXPANSION_ON, XMAS_HALL_ON, inRing, inRingDoor } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, DECK_Y, RING_STAIRS, STAIR_STEPS, inRing, inRingGround, nearRing, stairTopAt } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
 import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
 import { buildHubOutskirts } from './hubOutskirts.js'; // 🏞️ Issue #41：牆外風景
@@ -135,7 +135,7 @@ export function whereIs(x, z) {
   if (z > LAB_DOOR_Z + 0.5 && !labStatus.gone) return 'Laboratory';
   if (x > BEACH.minX && z > BEACH.minZ && z < BEACH.maxZ) return 'Secret Beach';
   if (XMAS_HALL_ON && inXmasSquare(x, z, -0.5)) return 'Hub'; // 🎄 Christmas Square 都算 Hub（Issue #33）
-  if (HUB_EXPANSION_ON && (inRing(x, z, -0.5) || inRingDoor(x, z))) return 'Hub'; // 🎄 Issue #41：外面嗰圈木地板都算 Hub
+  if (HUB_EXPANSION_ON && nearRing(x, z) && ((worldFeet.y > DECK_Y - 2 && inRing(x, z, -1)) || inRingGround(x, z))) return 'Hub'; // 🎄 Issue #41：大木板地（7.8 米高）+ 門 + 樓梯都算 Hub；下面（生態區、前院）照舊
   if (z > STEM.maxZ && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return 'Outside the Park';
   if (z > STEM.maxZ) return 'Hub';
   if (inTundra(x, z)) return BIOMES[TUNDRA].name; // ❄️ Issue #25（連秘密隧道）
@@ -162,7 +162,18 @@ export const gymArea = { open: false };
 // { minX, maxX, minZ, maxZ, top }：top 係台面有幾高
 export const platforms = [];
 // bottom（可以唔俾）：塊台有幾厚 → 例如天橋，下面夠高就可以喺下面行過（唔會當牆）
+// 🎄 Issue #41：起大木板地上面嘅嘢（車站月台、Krampus 傳送門台…）嗰陣：setBuildLift(DECK_Y) → 呢段時間 addPlatform 嘅高度自動加上去
+let buildLift = 0;
+export function setBuildLift(y) {
+  buildLift = y || 0;
+}
+// 而家玩家隻腳幾高（main.js 每格設定）：whereIs 分得出喺大木板地上面定喺下面（生態區、前院）
+export const worldFeet = { y: 0 };
 export function addPlatform(rect, top, bottom = null) {
+  if (buildLift) {
+    top += buildLift;
+    bottom = bottom === null ? buildLift - 0.3 : bottom + buildLift; // 下面（地面）行得過
+  }
   const p = { ...rect, top, bottom };
   platforms.push(p);
   return p;
@@ -189,7 +200,7 @@ function onRing(p, x, z, m) {
   return Math.abs(a) * p.rr >= p.gapHalf - m; // 閘口（gapHalf 係米：沿住個圓量）；公仔有闊度，閘口要窄返少少
 }
 // 🔥 圓形台（Hell 嘅轉石／石島）：{ cx, cz, r }；長方形就睇 minX…maxZ（m = 額外闊度）
-const onPlat = (p, x, z, m = 0) => (p.ring ? onRing(p, x, z, m) : p.r ? (x - p.cx) ** 2 + (z - p.cz) ** 2 <= (p.r + m) ** 2 : x >= p.minX - m && x <= p.maxX + m && z >= p.minZ - m && z <= p.maxZ + m);
+const onPlat = (p, x, z, m = 0) => (p.fn ? p.fn(x, z, m) : p.ring ? onRing(p, x, z, m) : p.r ? (x - p.cx) ** 2 + (z - p.cz) ** 2 <= (p.r + m) ** 2 : x >= p.minX - m && x <= p.maxX + m && z >= p.minZ - m && z <= p.maxZ + m);
 const HEADROOM = 2.2; // 喺天橋下面行要幾高位
 const STEP_UP = 0.45; // 低過呢個高度嘅台，行過去自動踏上去（例如跑步機）
 
@@ -208,7 +219,7 @@ function platformWall(x, z, radius, feetY) {
     // 矮嘅樓梯級唔計公仔闊度（級太淺，計埋就會俾第二級擋住，踏唔上第一級）
     if (p.bottom !== null && feetY + HEADROOM < p.bottom) continue; // 喺天橋下面行過
     const m = p.top - feetY <= STEP_UP * 2.2 ? 0 : radius;
-    if (feetY + STEP_UP < p.top && (p.ring ? onRing(p, x, z, m) : p.r ? (x - p.cx) ** 2 + (z - p.cz) ** 2 < (p.r + m) ** 2 : x > p.minX - m && x < p.maxX + m && z > p.minZ - m && z < p.maxZ + m)) return true;
+    if (feetY + STEP_UP < p.top && (p.fn ? p.fn(x, z, m) : p.ring ? onRing(p, x, z, m) : p.r ? (x - p.cx) ** 2 + (z - p.cz) ** 2 < (p.r + m) ** 2 : x > p.minX - m && x < p.maxX + m && z > p.minZ - m && z < p.maxZ + m)) return true;
   }
   return false;
 }
@@ -228,6 +239,12 @@ export function isWalkable(x, z, radius, feetY = 0) {
     return Math.hypot(x - room.x, z - room.z) <= room.r - 1.2 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
   }
   if (inXmasWorld(x, z)) return xmasWorld.open && xmasWalkable(x, z, radius) && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🐉 Issue #41：夜晚都開
+  // 🎄 Issue #41：大木板地（7.8 米高）：隻腳喺上面嗰陣淨係行得地板 + 樓梯（唔會跌落 Hub 入面或者外面）
+  if (HUB_EXPANSION_ON && feetY > DECK_Y - 1.6 && nearRing(x, z)) {
+    const st = stairTopAt(x, z);
+    const ok = inRing(x, z, radius) || (st >= 0 && feetY - st < 1.3);
+    return ok && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
+  }
   if (gate.locked && z < 0.8 && !(x < CROSSROADS.maxX && z > GODFALL_RECT.minZ - 2)) return false; // 閘口落咗，入唔到通道（⚔️ Godfall 喺 Hub 西面，唔關）
   if (platformWall(x, z, radius, feetY)) return false;
   const r = radius + WALL_THICKNESS / 2; // 牆有一半厚度企喺地圖入面
@@ -241,11 +258,11 @@ export function isWalkable(x, z, radius, feetY = 0) {
   const inKingdom = kingdom.open && (inRect(biomeRect(6)) || inRect(KINGDOM_DOOR));
   // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
   const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inTundraChamber(x, z, r))));
-  const inSquare = (XMAS_HALL_ON && inXmasSquare(x, z, r)) || (HUB_EXPANSION_ON && (inRing(x, z, r) || inRingDoor(x, z, radius))); // 🎄 Issue #33：Hub 東面嘅 Christmas Square；Issue #41：12 月 25 號之後 = 外面嗰圈木地板 + 兩道門
+  const inSquare = (XMAS_HALL_ON && inXmasSquare(x, z, r)) || (HUB_EXPANSION_ON && inRingGround(x, z, radius)); // 🎄 Issue #33：Hub 東面嘅 Christmas Square；Issue #41：12 月 25 號之後 = 地面嘅兩道門 + 樓梯（大木板地喺上面，見上面 deck 模式）
   // ⚔️🌠 Issue #38：Hub 西閘 → 大道 → 兩道閘 → Godfall／Starfall（未解鎖：西閘關住）
   const inSky = celestial.open && (inRect(HUB_WEST_LANE) || inRect(CROSSROADS) || inRect(GOD_DOOR) || inRect(STAR_DOOR) || inRect(GODFALL_RECT) || inRect(STARFALL_RECT));
   if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow && !inSquare && !inSky) return false;
-  return colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
+  return colliders.every((c) => (c.minY !== undefined && feetY < c.minY - 1.5) || Math.hypot(x - c.x, z - c.z) >= c.r + radius); // minY：大木板地上面嘅嘢，喺下面（地面）唔撞
 }
 
 // ---- 起成個世界 ----
@@ -296,7 +313,17 @@ export function buildWorld(scene) {
   const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
   buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
   hubKit.addObject(park.kitDonor); // hubPark.js 唔郁嘅大門柱、木欄、吊床、細枱
-  if (HUB_EXPANSION_ON) buildRingStatic(hubKit); // 🎄 Issue #41：12 月 25 號 Hub 擴建：外面嗰圈木地板（同圍牆焊埋）
+  if (HUB_EXPANSION_ON) {
+    buildRingStatic(hubKit); // 🎄 Issue #41：12 月 25 號 Hub 擴建：大木板地（同圍牆焊埋）
+    // 塊地 = 一個石台（下面 7.45 米以下行得過 = 生態區、前院、西閘喺下面照行）+ 每條樓梯 20 級
+    platforms.push({ fn: (x, z, m) => inRing(x, z, -m), top: DECK_Y, bottom: DECK_Y - 0.35 });
+    for (const st of RING_STAIRS) for (let k = 0; k < STAIR_STEPS; k++) {
+      const a0 = st.min + ((st.max - st.min) * k) / STAIR_STEPS;
+      const a1 = st.min + ((st.max - st.min) * (k + 1)) / STAIR_STEPS;
+      const rect = st.axis === 'x' ? { minX: a0, maxX: a1, minZ: st.w0, maxZ: st.w1 } : { minX: st.w0, maxX: st.w1, minZ: a0, maxZ: a1 };
+      addPlatform(rect, ((k + 1) * DECK_Y) / STAIR_STEPS);
+    }
+  }
   hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
   const outskirts = buildHubOutskirts(scene); // 🏞️ Issue #41：牆外山丘、森林、大山（西邊 Celestial 開咗就收埋）
   animators.push(() => outskirts.update(celestial.open));

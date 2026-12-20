@@ -33,7 +33,7 @@ if (XMAS_HALL_ON) FLAT.push({ minX: XMAS_SQUARE.minX - 4, maxX: XMAS_SQUARE.maxX
 const distRect = (r, x, z) => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
 const flatK = (x, z) => {
   let k = 1;
-  if (HUB_EXPANSION_ON && x > -4) { // 🎄 Issue #41：外面嗰圈木地板（同外面 12 米）要平
+  if (HUB_EXPANSION_ON) { // 🎄 Issue #41：大木板地下面（同外面 14 米）要平
     const d = Math.hypot(x - RING.cx, z - RING.cz);
     k = Math.min(k, THREE.MathUtils.smoothstep(d - RING.r1, 0, 14));
   }
@@ -169,6 +169,7 @@ export function buildHubOutskirts(scene) {
   const geos = treeGeometries(snow);
   const lists = { oak: [], pine: [], giant: [] };
   const add = (kind, x, z, y = null, s = 1) => {
+    if (HUB_EXPANSION_ON && Math.hypot(x - RING.cx, z - RING.cz) < RING.r1 + 4) return; // 🎄 Issue #41：大木板地下面唔種樹（會穿出塊地）
     lists[kind].push([x, y ?? Math.max(0, outskirtsHeight(x, z)) - 0.15, z, s, hash01(x, z) * PI * 2, x < WEST_X]);
   };
   yardTrees(add);

@@ -4,6 +4,8 @@
 
 import * as THREE from 'three';
 import { STEM, biomeRect } from './world.js';
+import { HUB_EXPANSION_ON, DECK_Y, RING } from './data/hubExpansion.js'; // 🎄 Issue #41
+const DECK_UNDER_Z = RING.cz - RING.r1 - 4; // 大木板地最北去到邊
 
 function seededRandom(seed) {
   return () => {
@@ -55,15 +57,18 @@ export function buildBiomeBorders(root) {
       for (let z = rect.maxZ; z > rect.minZ - 0.01; z -= STEP_Z) {
         const len = Math.min(STEP_Z + 0.6, z - rect.minZ + 0.6);
         const cz = z - len / 2 + 0.3;
-        hill(root, style, wallX, side, cz, len, rand);
+        // 🎄 Issue #41：12 月 25 號 Hub 擴建：大木板地喺 Hub 外面 7.8 米高 → 喺佢下面嘅山矮返（變做撐住塊地嘅石牆），唔好穿出地板
+        hill(root, style, wallX, side, cz, len, rand, HUB_EXPANSION_ON && i === 0 && cz > DECK_UNDER_Z ? DECK_Y - 0.9 : Infinity);
       }
     }
   }
 }
 
 // 一嚿山：由牆邊向外一級級升高（steep 就直上直落似懸崖），頂有裝飾
-function hill(root, style, wallX, side, cz, len, rand) {
-  const H = style.h[0] + rand() * (style.h[1] - style.h[0]);
+function hill(root, style, wallX, side, cz, len, rand, capH = Infinity) {
+  const H0 = style.h[0] + rand() * (style.h[1] - style.h[0]);
+  const H = Math.min(H0, capH);
+  const capped = H0 > capH;
   const sideM = mat(style.side);
   const topM = mat(style.top);
   const levels = style.steep ? [[0, 1]] : [[0, 0.45], [0.3, 0.75], [0.55, 1]]; // [由牆外幾遠開始（0–1）, 高幾成]
@@ -87,7 +92,7 @@ function hill(root, style, wallX, side, cz, len, rand) {
       block(root, sideM, wallX + side * 0.6, 1 + rand() * (H - 4) + bh / 2, cz + (rand() - 0.5) * len * 0.6, 1.4, bh, 1.5 + rand() * 2);
     }
   }
-  decorate(root, style.deco, topX, topY, cz, len, side, H, wallX, rand);
+  decorate(capped ? new THREE.Group() : root, style.deco, topX, topY, cz, len, side, H, wallX, rand); // 矮咗：上面唔放裝飾（照抽隨機數，其他位置唔變）
 }
 
 function pine(root, x, y, z, s) {

@@ -93,10 +93,8 @@ function doorArch(kit, door) {
   for (const s of [-1, 1]) {
     const [x, z] = P(HUB.r, s * (w + 0.55));
     kit.box(1.5, 1.0, 1.9, x, 0.5, z, ry, L.footStone);
-    kit.box(1.2, 7.4, 1.6, x, 4.2, z, ry, L.wallStone);
-    kit.box(1.45, 0.3, 1.85, x, 7.95, z, ry, L.lightStone);
-    kit.cone(1.1, 1.4, 4, x, 8.8, z, L.roof, ry + PI / 4);
-    kit.sphere(0.2, x, 9.6, z, L.gold, 8, 6);
+    kit.box(1.2, 6.5, 1.6, x, 4.15, z, ry, L.wallStone); // 頂喺大木板地下面（7.8 米）
+    kit.box(1.45, 0.3, 1.85, x, 7.45, z, ry, L.lightStone);
     for (const f of [-1, 1]) {
       const [lx, lz] = P(HUB.r + f * 1.15, s * (w + 0.55));
       kit.box(0.3, 0.42, 0.3, lx, 4.6, lz, ry, L.lantern);
@@ -110,8 +108,7 @@ function doorArch(kit, door) {
   const [bx, bz] = P(HUB.r, 0);
   kit.box(2 * w + 2.4, 0.6, 1.7, bx, 6.6, bz, ry, L.timber);
   kit.box(2 * w + 2.6, 0.12, 1.8, bx, 6.95, bz, ry, L.gold);
-  kit.box(2 * w + 1.2, 1.0, 1.2, bx, 7.5, bz, ry, L.plaster);
-  for (const s of [-1, 1]) kit.box(2 * w + 2.8, 0.14, 1.2, bx + ux * s * 0.5, 8.25, bz + uz * s * 0.5, ry, L.roof, s * 0.5);
+  kit.box(2 * w + 1.2, 0.5, 1.2, bx, 7.2, bz, ry, L.plaster);
 } // { x, z, a }：冇旗嘅牆段中間（winterHub.js 掛花環）
 
 // 一段牆：(x1,z1) → (x2,z2)，(nx,nz) = 向 Hub 嘅方向；i = 第幾段
@@ -391,7 +388,7 @@ export function buildHubWalls(scene, { westGateFill, addCollider }) {
     if (Math.hypot(cx - KRAMPUS_PORTAL.x, cz - KRAMPUS_PORTAL.z) < 9) continue;
     if (HUB_EXPANSION_ON && RING_DOORS.some((door) => Math.abs(door.deg - deg) < 9)) continue; // 🎄 門口唔起塔
     tower(kit, cx, cz, { h: 10 + (deg % 3) * 0.6 });
-    if (HUB_EXPANSION_ON && cx > 0) addCollider?.(cx, cz, 2.1); // 🎄 外面木地板行得到 → 塔要撞得到
+    if (HUB_EXPANSION_ON) addCollider?.(cx, cz, 2.1); // 🎄 大木板地行得到 → 塔（穿過塊地）要撞得到
   }
   if (HUB_EXPANSION_ON) for (const door of RING_DOORS) doorArch(kit, door);
   // 北面生態區入口兩邊兩座大塔（由出世點望過去，兩邊高高嘅守門塔）

@@ -259,12 +259,14 @@ export function createKit({ sectorOf = () => 'all', snow = false } = {}) {
   const v = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
   let count = 0;
+  let lift = 0;
 
   function add(g, matrix, L, sector = null) {
     g = g.index ? g.toNonIndexed() : g;
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.applyMatrix4(matrix);
+    if (lift) g.translate(0, lift, 0); // 🎄 Issue #41：大木板地上面嘅嘢（setLift(DECK_Y)）
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
     const rm = new Float32Array(n * 2);
@@ -306,6 +308,9 @@ export function createKit({ sectorOf = () => 'all', snow = false } = {}) {
   const api = {
     get count() {
       return count;
+    },
+    setLift(y) {
+      lift = y || 0;
     },
     add: (g, matrix, L, sector) => add(g, matrix, L, sector),
     mat,
