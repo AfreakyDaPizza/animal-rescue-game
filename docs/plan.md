@@ -1331,5 +1331,5 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 💾 `state.aa.story2 = { phase: 'intro'|'portal'|'fight1'|'glacius'|'fight2'|'ending'|'done', broken, rewarded, fightAt }`；reload：短片中途 = 去下一步（intro → 傳送門、Glacius 片 → 第 2 段、結局 → 再播結局再俾獎）。
 - 🔐 控制面板 🎉 Events →「📢 Admin Abuse」：🤖 12-20 story: intro／🌀 portal／🤖 fight Krampus／🐉 Glacius arrives／❄️ fight both／💙 ending（未開始就開 12-20 劇本、跳去 540 秒）。12-13 嗰幾粒掣（Starfall、崩塌、實驗室、Titan）而家用返 12-13 劇本開。🎬 Cutscenes 分頁加咗 3 段（Robot Krampus arrives、Glacius joins Krampus、Glacius is free）。
 - 測試（DEV）：`game.aaStory2.go(phase)`、`.overheat()`、`.smash()`、`.win()`（贏而家呢一段）、`.god()`、`.skip()`、`.state()`、`.fight()`。
-- 相：`docs/pics/aa20-*.png`。
+- 相：`docs/pics/aa20-*.png`（intro-sky／intro-krampus／intro-glacius、portal、travel、fight1、overheat、glacius、fight2、ending-break、ending-friends、after；手機 aa20-phone-*）。手機打緊收埋左邊任務卡（唔遮 Boss 血條）。
 - ❓ 要問小朋友：Robot Krampus 個樣、核心 5 下夠唔夠、MECHA ×8 啱唔啱、下個星期日 Krampus 去咗邊（故事伏筆）。

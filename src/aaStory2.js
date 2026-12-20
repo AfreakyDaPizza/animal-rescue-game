@@ -210,6 +210,7 @@ export function createAaStory2(ctx) {
 #aa20-boss .dragon { margin-top: 2px; font-size: 13px; color: #b3e5fc; }
 #aa20-hurt { position: fixed; inset: 0; z-index: 8; pointer-events: none; box-shadow: inset 0 0 120px 40px rgba(255,0,40,0.65); opacity: 0; transition: opacity 0.35s; }
 body.mobile #aa20 { top: calc(150px + env(safe-area-inset-top, 0px)); max-width: 42vw; font-size: 10.5px; }
+body.mobile #aa20.fighting { display: none; }
 body.mobile #aa20 .card { padding: 6px 8px; border-radius: 12px; }
 body.mobile #aa20 .t { font-size: 11.5px; margin-bottom: 3px; }
 body.mobile #aa20-boss { top: calc(92px + env(safe-area-inset-top, 0px)); font-size: 12px; width: min(420px, 60vw); }
@@ -239,6 +240,7 @@ body.in-movie #aa20, body.in-movie #aa20-boss, body.movie #aa20, body.movie #aa2
     const on = !!s && ['portal', 'fight1', 'fight2'].includes(s.phase) && !movie.active;
     hud.hidden = !on;
     bossHud.hidden = !(fighting && !movie.active);
+    hud.classList.toggle('fighting', !bossHud.hidden); // 📱 手機：打緊收埋任務卡（唔好遮住 Boss 血條）
     if (on) {
       const order = ['portal', 'fight1', 'fight2'];
       const cur = order.indexOf(s.phase);
