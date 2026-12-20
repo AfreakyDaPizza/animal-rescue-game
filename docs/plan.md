@@ -1333,3 +1333,19 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 測試（DEV）：`game.aaStory2.go(phase)`、`.overheat()`、`.smash()`、`.win()`（贏而家呢一段）、`.god()`、`.skip()`、`.state()`、`.fight()`。
 - 相：`docs/pics/aa20-*.png`（intro-sky／intro-krampus／intro-glacius、portal、travel、fight1、overheat、glacius、fight2、ending-break、ending-friends、after；手機 aa20-phone-*）。手機打緊收埋左邊任務卡（唔遮 Boss 血條）。
 - ❓ 要問小朋友：Robot Krampus 個樣、核心 5 下夠唔夠、MECHA ×8 啱唔啱、下個星期日 Krampus 去咗邊（故事伏筆）。
+
+### Issue #41 第 2 部分 v2：🎄 Frostway 大執（2026-12-20，小朋友：「the frostway portal should be in the krampus dimension」「dont make the biomes too big there」「the walls there are not cool at all」「all of the new pets and monsters and gameplay there is bad」「the bosses are just unbelievably ugly」）
+- **❄️ 入口搬咗去 😈 Krampus' Dimension**：Snowy Village 村口入嚟左手邊（返 Hub 傳送門隔籬、Rud 碼頭前面），`FROSTWAY_PORTAL` (-16.5, -359.5) 喺 `src/dimension/shape.js`，門面向大街（巨型冰拱門、冰刺柱、冰藍漩渦、轉緊嘅大雪花、光柱、牌「❄️ FROSTWAY PORTAL」）。Hub／Christmas Hall 嗰道門拆咗（`HUB_FROST_PORTAL` 冇咗；Hub 檔案冇改）。
+  - **點樣駁**（揀咗穩陣做法）：Frostway 留喺主 scene。行入村嘅門／撳 E → Dimension 出場動畫（`leave('frostway')`）→ `ctx.goHome('frostway')` → `xmasBio.enterWorld()`。大道西頭嘅 🌀 Frostway Gate（舊「返 Hub」門）→ `dim.enter({ spot: 'frostway', portal: FROSTWAY_GATE_PORTAL })` → 入場動畫 → 企喺村嘅 `FROSTWAY_BACK`。**抱住動物行入 Frostway Gate = 即刻救援成功**（main.js `deliverCarry` = 同返到 Hub 一樣 `deliver` + `rescueDone`），然後先返村。
+  - 控制面板：Teleport「🌀 Frostway Portal (Krampus' Dimension village)」= `dim.frostPortal()`；🎉 Events → 😈 Krampus' Dimension 加「❄️ Go to the Frostway Portal」；Unlocks 閂 Frostway 時村嘅門會話「closed」（`ctx.frostwayOpen`）。測試：`game.dim.frostPortal()`、`game.dim.frostway()`、`game.dim.lookFrostPortal()`、`game.dim.now()`。
+- **細咗**：每區 110 × 150 → **70 × 100**（約 42%），大道 272 → 196 米（`ZONE_HALF`、`ZONE_DEPTH`、`MID` 喺 `src/data/xmasBiomes.js`）。Boss 喺閘口入去 84 米；🐉 戰場中心 77 米、半徑 19；咒水晶柱 52 米。障礙物數量 `HAZARD_COUNT` 聖誕 4 區改做 8／9／10／8（區細咗）。礦洞門、Crank Key、怪物位置跟住縮。
+- **🧱 新圍邊**（`src/xmasWorldArt.js` 重寫，每區 4 邊同大道前面都用自己主題）：🪖 鋼板牆 + 發條鐘塔（火爐窗、鐘面、齒輪皇冠）+ 會轉嘅大齒輪；🍭 糖晶崖（一叢叢尖尖發光硬糖水晶 + 焦糖滴 + 糖岩）；🏡 雪石城牆（垛口、燈籠、尖頂哨塔、紅旗花環）；🏰 參差冰刺尖塔 + 發光符文石（會閃）。新閘門：發條大閘（轉緊嘅半個大齒輪 + 活塞）、糖晶拱門（浮喺頂嘅大糖晶）、石門樓（吊起嘅鐵閘 + 火盆）、冰符文大閘（浮冰晶楔石）。牆外背景：大鐘樓、糖晶山 + 巨型波板糖、大聖誕樹、冰城堡。
+- **🪹 巢**：每區 6 個（`NEST_SPOTS`），野生動物喺巢出現、喺巢附近行（玩具木箱／糖霜碗 + 糖晶／稻草巢 + 燈籠／冰晶搖籃，地上光圈）。
+- **全部重做樣**（4 個 helper agent 平行做，冇改名、冇改錢）：4 個 Boss（`xmasBossModels.js` + `fw2BossKit.js`；Glacius API 冇變：`rig.dragon.*`、`neck`、`tail`，Robot Krampus 故事照用）、24 隻寵物（Toy/Candy：`fw2PetKit.js`、`fw2ToyPets.js`、`fw2CandyPets.js`；Hamlet/Citadel：`fw2BeastKit.js` + 原檔）、6 隻 Crate 寵物 + Solstice Leviathan + 3 款怪物 + Old Burrowby + 升降機（`xmasExtraModels.js` + `fw2ExtrasKit.js`）。每隻 ≤ 80 mesh，Boss ≤ 100。
+- **玩法**（`src/frostwayExtras.js`）：
+  - 👹 怪物唔再一撞就推走：行近 2.9 米 → **蓄力 0.75 秒**（頭頂 ❗、模型縮低／舉手、腳下紅圈、警告聲）→ 撲 2.6 米 → 撲完仲喺 1.6 米內先中（推返閘口）→ 喘氣 0.7 秒（反擊時間）。蓄力中 BONK 佢 = 打斷（暈 0.8 秒）。🏰 怪物唔入冰龍戰場、你喺戰場入面佢哋唔追。
+  - ⛏️ 礦洞光啲（地板／牆發光、大水晶叢、地上水晶紋、閃閃粒子）；打礦：碎晶粒子、越打越光、飄字「+n ❄️」、爆開閃閃聲、再生由細長大 + 聲。
+  - 🎁 開箱動畫：收埋面板 → 箱震 + 裂縫射出稀有度顏色光柱 → 爆開（衝擊圈、閃光）→ 寵物升起轉圈做簽名動作 + 「ETERNAL! 🐻‍❄️ Yuleguard Behemoth」（`game.xmasBiomes.extras.reveal(name)`）。
+  - 🧭 進度牌：大道西頭「FROSTWAY PROGRESS」每 2 秒更新（每區搵到幾多隻寵物 /6、Crank、礦洞、冰龍救咗幾次、Crate／500k 進度）；每道閘入面一塊細牌（呢區寵物 n/6、Boss Speed、怪物跌幾多 🔔）；閘頂橫額寫「1st／2nd／3rd／FINAL」。
+- 相（之前 vs 之後）：`docs/pics/frostway2-before-bosses.png`、`frostway2-early-*.png`（Boss、Toy/Candy 寵物、Crate 寵物 + 怪物）、`frostway2-pets-hamlet-citadel.png`、`frostway2-map.png`、`frostway2-dim-portal.png`、`frostway2-back-village.png`、`frostway2-crate-reveal.png`、`frostway2-dragon-fight.png`、`frostway2-mine.png`、`frostway2-monster-nest.png`、`frostway2-progress-board.png`、`frostway2-phone.png`。舊樣：`dragon41-*.png`。
+- 冇試到：真手機（淨係 playwright 手機 viewport）；Bloom 開住嘅寵物樣（預覽冇 bloom）；真實時間由頭行到尾（試玩用傳送）。

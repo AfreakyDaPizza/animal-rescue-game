@@ -110,6 +110,8 @@
 - 2026-12-19：Issue #41 續：⛏️ Rimehollow Mine（Hamlet 西邊；🦡 Old Burrowby；先扭 Toyworks 3 條 Crank Key；3 層，升降機每 30 分鐘壞要用 ❄️ 修）→ ❄️ Rime Shards → Burrowby's Exchange（Snowglobe Shard 等）；👹 Hexed monsters（4 區，撞你推返閘口，E／click Bonk）→ 🔔 Hex Ornaments → 🎁 Frostway Crate（6 隻）+ 🌟 一世人 500,000 🔔 → 🐉 Solstice Leviathan；路線牌 ①②③④。數值 `src/data/frostwayExtras.js`，玩法 `src/frostwayExtras.js`，模型 `src/xmasExtraModels.js`；測試 `game.xmasBiomes.extras.*`。
 
 - 2026-12-20：Issue #41 📢 12-20 Admin Abuse（`AA_DEC_20`，`AA_VERSION` 3：今朝開咗舊劇本嘅即刻轉新）+ 🤖 Robot Krampus 故事（`src/aaStory2.js`／`robotKrampus.js`／`robotKrampusModel.js`，天空冰台 `src/aa20Shape.js` x 6400 z 2400；act `robotKrampus` 個鐘停住；`state.aa.story2`；Glacius 用 `buildGlaciusRig`）、新變異 🤖 MECHA ×8（`BUILD.mecha`）。測試 `game.aaStory2.*`。詳情 `docs/plan.md`「Issue #41：📢 12-20 Admin Abuse」。
+- 2026-12-20：Issue #41 Frostway v2（小朋友話 portal／大細／牆／寵物／怪物／Boss 全部唔掂）：❄️ Frostway Portal 搬入 😈 Krampus' Dimension Snowy Village（`FROSTWAY_PORTAL` 喺 `src/dimension/shape.js`；Frostway 留喺主 scene，Dimension `leave('frostway')` → main.js `goHome('frostway')`；大道西頭 Frostway Gate → `dim.enter({ spot: 'frostway' })`，抱住動物行入去 = 即刻救援）、Hub 嗰道門拆咗；每區 70 × 100（`ZONE_HALF`／`ZONE_DEPTH`）、主題圍邊 + 新閘門 + 🪹 巢（`NEST_SPOTS`）、4 Boss／31 寵物／3 怪物全部重做（`fw2*Kit.js`）、怪物蓄力警告、礦洞效果、開箱動畫、進度牌。詳情 `docs/plan.md`「第 2 部分 v2」。
+
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。
 - `npm run dev` → 瀏覽器開 http://localhost:5180（固定 5180，因為 5173 俾另一個項目用緊）。
