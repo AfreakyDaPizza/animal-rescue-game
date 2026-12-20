@@ -456,6 +456,7 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
   let flare = 0;
   let shake = 0;
   let wasOpen = false;
+  let armed = true;
   function update(dt, time, pos, feetY = 0) {
     msgCd = Math.max(0, msgCd - dt);
     const [lx, lz] = toLocal(pos.x, pos.z);
@@ -468,7 +469,11 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
       lock.visible = !open;
     }
     // 開咗：行入漩渦 = 入 Krampus' Dimension
-    if (open && onEnter && !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3 && msgCd <= 0) {
+    // 🐛 Issue #41：要行出過道門先可以再入（返嚟企喺門前都唔會即刻再觸發）
+    const inDoor = !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3;
+    if (!inDoor && Math.hypot(lx, lz) > 4.5) armed = true;
+    if (open && onEnter && inDoor && armed && msgCd <= 0) {
+      armed = false;
       msgCd = 2.5;
       flare = 1;
       onEnter();

@@ -571,6 +571,7 @@ export function createKrampusDimension(ctx) {
     }
     timers.length = 0;
     S.where = 'village';
+    R.doorsArmed = false;
     L.chasers.hide();
     L.lab.reset();
     L.lab.exit.set(false);
@@ -1289,8 +1290,10 @@ export function createKrampusDimension(ctx) {
     if (S.where === 'village' && !frozen && !S.anim) {
       const [lx, lz] = L.village.portalLocal(fps.pos.x, fps.pos.z);
       const [fx, fz] = L.village.frostLocal(fps.pos.x, fps.pos.z);
-      if (Math.abs(lx) < 1.7 && Math.abs(lz) < 0.85) leave();
-      else if (Math.abs(fx) < 2.2 && Math.abs(fz) < 0.9) goFrostway(); // ❄️ Issue #41 v2
+      // 🐛 兩道門都要「上咗膛」：到咗村之後要行開過（離兩道門 4.5 米以上）先會觸發
+      if (Math.hypot(lx, lz) > 4.5 && Math.hypot(fx, fz) > 4.5) R.doorsArmed = true;
+      if (R.doorsArmed && Math.abs(lx) < 1.7 && Math.abs(lz) < 0.85) { R.doorsArmed = false; leave(); }
+      else if (R.doorsArmed && Math.abs(fx) < 2.2 && Math.abs(fz) < 0.9) { R.doorsArmed = false; goFrostway(); } // ❄️ Issue #41 v2
       // 🌲 行入 Wilderness 閘 = 入去（第 4 階段）
       else if (Math.abs(fps.pos.x - WILDERNESS.x) < 3.4 && fps.pos.z < WILDERNESS.z + 1.1) L.wild.enter();
     }
@@ -1810,6 +1813,8 @@ export function createKrampusDimension(ctx) {
     enter: () => enter(), leave, leaveNow, village: goVillage, lab: goLab, reset,
     frostPortal: goFrostPortal, frostway: () => goFrostway(), // ❄️ Issue #41 v2：game.dim.frostPortal()／game.dim.frostway()
     now: () => ({ active: S.active, where: S.where, anim: S.anim?.kind || null }), // 試玩 script 用
+    place: (x, z, rot) => { fps.place(x, 0, z); face(rot); }, // 試玩 script 用：企位 + 方向（之後用 W 真係行）
+    pos: () => ({ x: +fps.pos.x.toFixed(1), z: +fps.pos.z.toFixed(1) }),
     lookFrostPortal: () => { if (S.where === 'village') { fps.place(FROSTWAY_BACK.x + 5, 0, FROSTWAY_BACK.z + 1.5); face(PI / 2 + 0.15); } }, // 影相用：望住 Frostway Portal
     // 🤿 第 2 階段：game.dim.dive()、surface()、shop()、rud()、dv.tp(100)、dv.cave()、dv.inCave()、dv.spawn('Aurora Manta')、dv.catchNow()、dv.key()、dv.air(5)、giveKey()、resetDive()
     dive: goDive, resetDive, giveKey,

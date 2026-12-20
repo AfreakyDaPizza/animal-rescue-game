@@ -145,7 +145,7 @@ function buildFightFx(scene) {
   return { group: g, warnCone, markers, wave };
 }
 
-export function createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying, deliverCarry, goVillage }) {
+export function createXmasBiomes({ scene, camera, player, bosses, popup, announce, play, travel, flash, getCarrying, deliverCarry, goVillage, isAway }) {
   const xs = (state.xmasBiomes ??= { visited: [], freed: 0, freedAt: 0 });
   xs.visited ??= [];
   xmasWorld.open = !state.xmasBiomesClosed;
@@ -188,6 +188,7 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
   }
   function enterWorld() {
     if (!xmasWorld.open) return popup('🔒 The Frostway is closed right now.');
+    gateArmed = false;
     go('way');
     if (!xs.seenIntro) {
       xs.seenIntro = true;
@@ -197,9 +198,12 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
   }
   // 🌀 Frostway Gate：抱住動物 = 即刻救援成功（寵物送去 Hub），然後返 Snowy Village
   let leaving = 0;
+  // 🐛 道門要「上咗膛」先會觸發：到咗之後要行開過道門 8 米（唔會一到就彈返去）
+  let gateArmed = false;
   function leaveWorld() {
-    if (performance.now() < leaving) return;
+    if (performance.now() < leaving || isAway?.()) return;
     leaving = performance.now() + 4000;
+    gateArmed = false;
     if (fight) endFight('ran');
     if (getCarrying()) deliverCarry?.();
     goVillage?.();
@@ -511,7 +515,11 @@ export function createXmasBiomes({ scene, camera, player, bosses, popup, announc
       pillar.update(time);
       const inside = inXmasWorld(pos.x, pos.z);
       // 🌀 Frostway Gate（大道西頭）：行入漩渦 = 返 Snowy Village（門口 8 米闊）
-      if (inside && Math.abs(pos.z - RETURN_PORTAL.z) < 4 && pos.x < RETURN_PORTAL.x + 2.2) leaveWorld();
+      if (inside && !isAway?.()) {
+        const gd = Math.hypot(pos.x - RETURN_PORTAL.x, pos.z - RETURN_PORTAL.z);
+        if (gd > 8) gateArmed = true;
+        if (gateArmed && Math.abs(pos.z - RETURN_PORTAL.z) < 4 && pos.x < RETURN_PORTAL.x + 2.2) leaveWorld();
+      }
       // 第一次入每一區：大字公告
       const zn = inside ? xmasZoneAt(pos.x, pos.z) : null;
       const zk = zn ? zn.key : inside ? 'way' : null;

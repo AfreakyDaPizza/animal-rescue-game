@@ -2619,8 +2619,11 @@ const xmasBio = createXmasBiomes({
   },
   goVillage: () => {
     if (dim.busy) return;
-    dim.enter({ spot: 'frostway', portal: FROSTWAY_GATE_PORTAL });
+    if (!dim.enter({ spot: 'frostway', portal: FROSTWAY_GATE_PORTAL })) return;
+    // 🐛 主 scene 個位唔好留喺道門入面（以前會不停再觸發）：擺返去大道到達位置（喺 Dimension 入面睇唔到）
+    setTimeout(() => { if (dim.busy) teleportPlayer(player, XMAS_ARRIVE.x, XMAS_ARRIVE.z); }, 1600);
   },
+  isAway: () => !!dim.busy,
 }); // 🐉 Issue #41
 const frostFx = createFrostwayExtras({ scene, camera, player, popup, announce, play, travel: (x, z, r, t) => travel(x, z, r, t), flash: () => flashScreen(), getCarrying: () => rescue.carrying, renderHotbar }); // ⛏️👹🎁 Issue #41
 const titan = createTitanEvent({ scene, camera, play, popup, announce, colliders, renderHotbar, say: (t, d) => aa.say(t, d), flash: () => flashScreen() });
@@ -2678,11 +2681,18 @@ const forgeTour = createAaForgeTour({
 // 📖 Issue #38：12-13 Admin Abuse 劇本（src/aaStory.js；act 'collapse'）—— 崩塌 → 實驗室任務 → Krampus → 短片 → 修好地圖
 let aaKick = false;
 // 🔇 Issue #39：Admin Abuse 要你喺 Hub 嘅環節：喺 Krampus' Dimension／Snowy Bunker 就叫你返嚟（Bunker 淨係叫一次）；true = 已經喺 Hub
+// 🐛 Issue #41（2026-12-20 小朋友：「once entered frostway village it instantly teleports you back」）：
+//   以前喺 Dimension 會即刻俾 dim.leaveNow() 扯返 Hub（每次入都扯）→ 而家唔扯：等你自己返嚟先開（個鐘停住等），彈一次提示；
+//   喺 🎄 Frostway／⛏️ 礦洞都一樣等你返 Hub
+let aaWaitNote = 0;
+function aaWaitAway(where) {
+  if (performance.now() > aaWaitNote) popup(`📢 Admin Abuse: the next part starts when you come back to the Hub from ${where}!`);
+  aaWaitNote = performance.now() + 60000;
+  return false;
+}
 function aaPullHome() {
-  if (dim.active) {
-    dim.leaveNow();
-    return false;
-  }
+  if (dim.active || dim.busy) return dim.active ? aaWaitAway("Krampus' Dimension") : false;
+  if (inXmasWorld(camera.position.x, camera.position.z) || inXmasMine(camera.position.x, camera.position.z)) return aaWaitAway('the Frostway');
   if (bunker.active) {
     if (!aaKick) {
       aaKick = true;
@@ -2690,7 +2700,6 @@ function aaPullHome() {
     }
     return false;
   }
-  if (dim.busy) return false; // 入緊／出緊 Dimension（動畫）
   aaKick = false;
   return true;
 }
