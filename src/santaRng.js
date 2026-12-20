@@ -59,8 +59,8 @@ function pick() {
 // ---------- 部機（可愛「Bro」）----------
 function buildMachine(scene) {
   const g = new THREE.Group();
-  g.position.set(SANTA_RNG.x, 0, SANTA_RNG.z);
-  g.lookAt(SANTA_RNG.x, 0, 24); // 面向廣場中間條路（+z = 前面）
+  g.position.set(SANTA_RNG.x, SANTA_RNG.y || 0, SANTA_RNG.z); // 🎄 Issue #41：可能喺大木板地上面（y）
+  g.lookAt(SANTA_RNG.x, SANTA_RNG.y || 0, 24); // 面向廣場中間條路（+z = 前面）
   const add = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -206,7 +206,7 @@ export function createSantaRng(ctx) {
   scene.add(holoRoot);
   // 投影台：金屬底座 + 發光圈 + 光柱 + 兩條光環 + 光點
   const stand = new THREE.Group();
-  stand.position.set(HOLO_POS.x, 0, HOLO_POS.z);
+  stand.position.set(HOLO_POS.x, SANTA_RNG.y || 0, HOLO_POS.z);
   scene.add(stand);
   const metal = new THREE.MeshStandardMaterial({ color: 0x37474f, metalness: 0.75, roughness: 0.3 });
   const sMesh = (geo, mat, y) => {

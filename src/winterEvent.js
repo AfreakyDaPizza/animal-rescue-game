@@ -34,7 +34,7 @@ import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
 import { addSounds } from './sound.js';
 import { HUB, WINTER_TREE, HOLLY_STATION, PARADE_PATH, SANTA_REST, XMAS_SQUARE } from './hubShape.js';
-import { HUB_EXPANSION_ON, RING } from './data/hubExpansion.js'; // 🎄 Issue #41
+import { HUB_EXPANSION_ON, RING, DECK_Y, inRing } from './data/hubExpansion.js'; // 🎄 Issue #41
 import { dynamicSign, THEMES } from './signs.js';
 import { short as fmt } from './format.js';
 import { createHollyTrainGame } from './hollyTrain.js';
@@ -482,7 +482,7 @@ const ENTER = 9; // 頭 9 秒：由休息位（SANTA_REST）起飛，飛上去�
 const LEAVE = 10; // 尾 10 秒：飛返休息位降落
 const DROP_FALL = 2.4; // 禮物由 Santa 隻手拋落地要幾耐（秒）
 const LOOP_SEC = 34; // 兜一圈幾多秒
-const REST_POS = new THREE.Vector3(SANTA_REST.x, 0, SANTA_REST.z);
+const REST_POS = new THREE.Vector3(SANTA_REST.x, SANTA_REST.y || 0, SANTA_REST.z); // 🎄 Issue #41：可能喺大木板地上面
 
 // 兜圈（順時針；由上面望）
 function loopAt(t, out = new THREE.Vector3()) {
@@ -535,9 +535,9 @@ function presentSpots(key, isWalkable) {
     const Q = XMAS_SQUARE;
     let x = inSq ? Q.minX + 10 + rand() * (Q.maxX - Q.minX - 13) : HUB.cx + Math.cos(a) * d;
     let z = inSq ? Q.minZ + 3 + rand() * (Q.maxZ - Q.minZ - 6) : HUB.cz + Math.sin(a) * d;
-    if (inSq && HUB_EXPANSION_ON) { // 🎄 Issue #41：冇咗 Christmas Square → 一半跌喺外面嗰圈木地板
-      const ra = (-0.6 + rand() * 1.75);
-      const rr = RING.r0 + 2 + rand() * (RING.r1 - RING.r0 - 10);
+    if (inSq && HUB_EXPANSION_ON) { // 🎄 Issue #41：冇咗 Christmas Square → 一半跌喺大木板地（7.8 米高）上面
+      const ra = (-1.0 + rand() * 2.2);
+      const rr = RING.r0 + 2 + rand() * (RING.r1 - RING.r0 - 5);
       x = RING.cx + Math.cos(ra) * rr;
       z = RING.cz + Math.sin(ra) * rr;
     }
@@ -545,9 +545,9 @@ function presentSpots(key, isWalkable) {
     if (Math.hypot(x - WINTER_TREE.x, z - WINTER_TREE.z) < WINTER_TREE.r + 2) continue;
     if (Math.abs(x - SANTA_REST.x) < 3 * (SANTA_REST.s || 1) && z > SANTA_REST.z - 15 && z < SANTA_REST.z + 5) continue; // 🛷 雪橇 + 鹿
     if (x > 20 && x < 28.5 && z > 32 && z < 42.5) continue; // 🚂 車站大樓
-    if (HUB_EXPANSION_ON && x > RING.r0 + 18 && z > 4 && z < 44) continue; // 🚂 Jolly Train 月台 + 路軌（外面木地板東邊）
+    if (HUB_EXPANSION_ON && x > 53 && z > 4 && z < 44) continue; // 🚂 Jolly Train 月台 + 路軌（大木板地東邊）
     if (x > HOLLY_STATION.platformX - 2 && z > HOLLY_STATION.z0 - 1 && z < HOLLY_STATION.z1 + 1) continue;
-    if (isWalkable && !isWalkable(x, z, 0.7)) continue;
+    if (isWalkable && !isWalkable(x, z, 0.7, HUB_EXPANSION_ON && inRing(x, z) ? DECK_Y : 0)) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
     out.push({ x, z });
   }
@@ -804,7 +804,7 @@ export function createWinterEvent(ctx) {
       root.add(ring);
       root.visible = false;
       scene.add(root);
-      const y = groundAt ? groundAt(s.x, s.z) || 0 : 0;
+      const y = HUB_EXPANSION_ON && inRing(s.x, s.z) ? DECK_Y : groundAt ? groundAt(s.x, s.z) || 0 : 0; // 🎄 Issue #41：跌喺大木板地上面
       const dropT = ENTER + 2 + (i * (PARADE_SECONDS - ENTER - LEAVE - 6)) / Math.max(1, P.spots.length - 1);
       return { i, root, box, beam, ring, x: s.x, z: s.z, y, dropT, from: null, thrown: false, taken: taken.includes(i) };
     });
@@ -1023,7 +1023,7 @@ export function createWinterEvent(ctx) {
 
   // ---- 🛷 Santa 休息位個牌（喺雪橇隔籬，向住 Hub 中間）----
   const santaSign = dynamicSign(3.2, 1.5);
-  santaSign.mesh.position.set(SANTA_REST.x - 3.6 * (SANTA_REST.s || 1), 2.35 * (SANTA_REST.s || 1), SANTA_REST.z + 0.4 * (SANTA_REST.s || 1));
+  santaSign.mesh.position.set(SANTA_REST.x - 3.6 * (SANTA_REST.s || 1), (SANTA_REST.y || 0) + 2.35 * (SANTA_REST.s || 1), SANTA_REST.z + 0.4 * (SANTA_REST.s || 1));
   santaSign.mesh.scale.setScalar(SANTA_REST.s || 1);
   santaSign.mesh.rotation.y = -PI / 2;
   scene.add(santaSign.mesh);

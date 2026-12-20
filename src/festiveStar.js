@@ -320,7 +320,7 @@ export function createFestiveStar(ctx) {
   // ---------- ⭐ Star Forge 攤位 ----------
   const forge = buildStarForge();
   const SP = STAR_FORGE_SPOT;
-  forge.position.set(SP.x, 0, SP.z);
+  forge.position.set(SP.x, SP.y || 0, SP.z); // 🎄 Hub 擴建：FESTIVE_STAR_SPOT 有 y（大木板地高度）
   forge.rotation.y = SP.rotY || 0;
   scene.add(forge);
   addCollider(SP.x, SP.z, 1.6);

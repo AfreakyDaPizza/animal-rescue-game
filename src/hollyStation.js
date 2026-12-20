@@ -538,7 +538,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {})
       if (kk >= 1) {
         st.phase = 'here';
         train.updateMatrixWorld(true);
-        chimneyWorld.copy(train.userData.chimney).applyMatrix4(train.matrixWorld);
+        chimneyWorld.copy(train.userData.chimney).applyMatrix4(train.matrix); // 🎄 Issue #41：train 同 puff 同一個 parent（可能喺大木板地上面，升咗高）→ 用本地 matrix
         for (let i = 0; i < 6; i++) puff(chimneyWorld, 1.8);
       }
     } else if (st.phase === 'leaving') {
@@ -557,7 +557,7 @@ export function buildHollyStation({ root, live, bulbs, scene, swag }, opts = {})
       if (st.puffT <= 0) {
         st.puffT = speed > 0.5 ? 0.12 : 0.7;
         train.updateMatrixWorld(true);
-        chimneyWorld.copy(train.userData.chimney).applyMatrix4(train.matrixWorld);
+        chimneyWorld.copy(train.userData.chimney).applyMatrix4(train.matrix); // 🎄 Issue #41：train 同 puff 同一個 parent（可能喺大木板地上面，升咗高）→ 用本地 matrix
         puff(chimneyWorld, speed > 0.5 ? 1.3 : 0.8);
       }
     }

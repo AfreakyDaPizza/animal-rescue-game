@@ -129,7 +129,7 @@ export function createXmasGames(ctx) {
 
   // ---- 🎮 Hub 入面嘅傳送門（撳 E 去小遊戲場）----
   const portal = new THREE.Group();
-  portal.position.set(P.x, 0, P.z);
+  portal.position.set(P.x, P.y || 0, P.z); // 🎄 Issue #41：可能喺大木板地上面
   // 面向 Hub 中間（group 嘅 +z = 前面）
   const toC = { x: 0 - P.x, z: 24 - P.z };
   const toL = Math.hypot(toC.x, toC.z);

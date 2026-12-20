@@ -18,7 +18,7 @@ import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
 import { createXmasBiomes, FROSTWAY_GATE_PORTAL } from './xmasBiomes.js';
 import { createFrostwayExtras } from './frostwayExtras.js'; // ⛏️👹🎁 Issue #41：礦洞、怪物、Frostway Crate // 🐉 Issue #41：4 個聖誕生態區（❄️ Frostway Portal、冰龍戰）
 import { XMAS_MAP, isXmasMap, inXmasWorld, XMAS_ARRIVE, inXmasMine } from './data/xmasBiomes.js';
-import { xmasWorld, xmasCam } from './world.js';
+import { xmasWorld, xmasCam, worldFeet } from './world.js';
 import { applyTundraLight } from './tundraArt.js';
 import { setRoarListener } from './tundraPets.js'; // ❄️ Glaciernorath 間中吼
 import { createTundraSecret } from './tundraSecret.js'; // 🧊 推冰磚 → 秘密隧道 → 🧬 Fusion 大洞
@@ -167,7 +167,7 @@ import { settingsHooks } from './statsPanel.js';
 import { setMainRenderer } from './thumbRenderer.js';
 import { setOutskirtsQuality } from './hubOutskirts.js'; // 🏞️ Issue #41：Hub 牆外風景
 import { buildMiniGym } from './miniGym.js'; // 🍕 Issue #41：Afreaky's Mini Gym
-import { HUB_EXPANSION_ON } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { HUB_EXPANSION_ON, DECK_Y, inRing } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { createHubExpansion } from './hubExpansion.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
@@ -948,7 +948,7 @@ const bunker = createBunker({
     if (!player.controls.isLocked) player.controls.lock();
   },
   goHome: () => {
-    teleportPlayer(player, JOLLY_STATION.platformX - 3, JOLLY_STATION.boardZ);
+    placePlayer(JOLLY_STATION.platformX - 3, JOLLY_STATION.y || 0, JOLLY_STATION.boardZ); // 🎄 Issue #41：月台可能喺大木板地上面
     faceTo(Math.PI / 2);
   },
 });
@@ -961,7 +961,7 @@ const dim = createKrampusDimension({
   isMobile: () => mobileOn,
   hubScene: scene,
   hubView: () => (thirdPerson.zoom > 0 ? thirdPerson.view : camera), // 入場動畫由你而家睇緊嘅位置飛入漩渦
-  hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 },
+  hubPortal: { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, rotY: KRAMPUS_PORTAL.rotY, y: 4.6 + (KRAMPUS_PORTAL.y || 0) }, // 🎄 Issue #41：可能喺大木板地上面
   frostwayOpen: () => xmasWorld.open, // ❄️ Issue #41 v2：村嘅 Frostway Portal（控制面板可以閂）
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), // 🛒 Gunner's Shop 買皮膚即刻着
   hub, // 🗝️ 秘密 Fusion 房：用咗嘅寵物如果喺 Safety Zoo，要拎走地塊上面個模型
@@ -969,7 +969,7 @@ const dim = createKrampusDimension({
     if (dest === 'frostway') return xmasBio.enterWorld(); // ❄️ Issue #41 v2：村嘅 Frostway Portal → 主 scene 嘅 4 個聖誕生態區
     // 返嚟：企喺 Hub 傳送門前面 6.5 米，背住道門（望住 Hub 中心）
     const P = KRAMPUS_PORTAL;
-    teleportPlayer(player, P.x + Math.sin(P.rotY) * 6.5, P.z + Math.cos(P.rotY) * 6.5);
+    placePlayer(P.x + Math.sin(P.rotY) * 6.5, P.y || 0, P.z + Math.cos(P.rotY) * 6.5); // 🎄 Issue #41：大木板地上面就企喺塊地度
     faceTo(P.rotY + Math.PI);
   },
 });
@@ -1443,8 +1443,6 @@ function currentInteraction() {
   if (ownerAct) return ownerAct;
   const miniGymAct = miniGym.interaction(pos); // 🍕 Afreaky
   if (miniGymAct) return miniGymAct;
-  const ringAct = hubExp?.interaction(pos); // 🎄 Fly for Eggs 傳送門、小精靈
-  if (ringAct) return ringAct;
   if (WINTER_EVENT_ON && SEASON_ON && Math.hypot(pos.x - SEASON_BOARD.x, pos.z - SEASON_BOARD.z) < 4.2) return { prompt: '<kbd>E</kbd> ❄️ Open the Season Pass', action: () => season.open('pass') }; // Issue #34
   const gameAct = xmasGames.interaction(pos); // 🎮 小遊戲舞台
   if (gameAct) return gameAct;
@@ -1456,6 +1454,8 @@ function currentInteraction() {
   if (ranchAct) return ranchAct;
   const tameAct = tameStalls.interaction(pos); // 🤠 Catch & Tame 傳送門、3 個攤位
   if (tameAct) return tameAct;
+  const ringAct = hubExp?.interaction(pos); // 🎄 Fly for Eggs 傳送門、小精靈（排喺其他攤位之後）
+  if (ringAct) return ringAct;
   return hubInteraction(hub, pos.x, pos.z, selectedHotbarItem(), hubActions) || ridePickInteraction();
 }
 // 🐎 揀咗 Ride 格、冇其他嘢做：E = 換另一隻坐騎（有 2 隻以上先出）
@@ -1759,7 +1759,7 @@ setAdminActions({
     if (id === 'tame') return travel(TAME_PORTAL.x - 6, TAME_PORTAL.z, -Math.PI / 2, '🤠 Catch & Tame!');
     if (id === 'gym') return travel(GYM_FRONT.x, GYM_FRONT.z, Math.PI, '💪 The Ranger Gym!');
     if (id === 'xmas') return travel(WINTER_TREE.x - WINTER_TREE.r - 4, WINTER_TREE.z, -Math.PI / 2, '🎄 The Christmas Tree!');
-    if (id === 'xmasHall') return HUB_EXPANSION_ON ? travel(41.5, 26, -Math.PI / 2, '🎄 The Festive Ring!') : travel(XMAS_SQUARE.minX + 4, (XMAS_SQUARE.openZ0 + XMAS_SQUARE.openZ1) / 2, -Math.PI / 2, '🏛️ The Christmas Hall!'); // 🎄 Issue #41：擴建之後冇咗 Christmas Hall
+    if (id === 'xmasHall') return HUB_EXPANSION_ON ? travel(42, 26, -Math.PI / 2, '🎄 The Festive Deck!') : travel(XMAS_SQUARE.minX + 4, (XMAS_SQUARE.openZ0 + XMAS_SQUARE.openZ1) / 2, -Math.PI / 2, '🏛️ The Christmas Hall!'); // 🎄 Issue #41：擴建之後冇咗 Christmas Hall
     if (id === 'station') return travel(HOLLY_STATION.platformX - 3.2, HOLLY_STATION.boardZ, -Math.PI / 2, '🚂 Holly Train Station!');
     if (id === 'tundraBoss' || id === 'tundraTunnel' || id === 'tundraChamber') {
       if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
@@ -3188,6 +3188,9 @@ renderer.setAnimationLoop((timestamp) => {
   if (!hubAway) { // 🔇 Issue #39：Hub 裝飾，喺其他 scene 唔使郁
     santaRng.update(frozen ? 0 : dt, time, camera.position);
     krampusPortal.update(frozen ? 0 : dt, time, camera.position, player.feetY);
+    worldFeet.y = player.feetY; // 🎄 Issue #41：whereIs 分得出喺大木板地上面定下面
+    // 🎄 Issue #41：傳送（控制台、活動、返 Hub…）落咗大木板地下面行唔到嘅位（地面）→ 即刻擺返上塊地
+    if (HUB_EXPANSION_ON && player.feetY < 1 && player.grounded && inRing(camera.position.x, camera.position.z) && !isWalkable(camera.position.x, camera.position.z, 0.3, player.feetY) && isWalkable(camera.position.x, camera.position.z, 0.3, DECK_Y)) placePlayer(camera.position.x, DECK_Y, camera.position.z);
   }
   aaStory.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 📖 Issue #38（短片入面都要郁）
   aaStory2.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 🤖 Issue #41

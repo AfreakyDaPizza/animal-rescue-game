@@ -13,7 +13,7 @@
 // 唔郁嘅部分用 bakeStatic 焊埋（Winter Event 會自動喺上面鋪雪；發光嘅唔鋪：noSnow）
 
 import * as THREE from 'three';
-import { addPlatform, bakeStatic } from './world.js';
+import { addPlatform, bakeStatic, setBuildLift } from './world.js';
 import { HUB_EXPANSION_ON, RING_SPOTS } from './data/hubExpansion.js';
 
 // 門口中心（地面）；rotY = -π/2 → 門面（local +z）向西（world -x）
@@ -68,7 +68,7 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
   const stat = new THREE.Group(); // 唔郁（焊埋）
   const live = new THREE.Group(); // 會郁
   const root = new THREE.Group();
-  root.position.set(P.x, 0, P.z);
+  root.position.set(P.x, P.y || 0, P.z); // 🎄 Issue #41：可能喺大木板地上面
   root.rotation.y = P.rotY;
   root.add(stat, live);
 
@@ -445,6 +445,7 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
     }
     return out;
   };
+  setBuildLift(P.y || 0); // 🎄 Issue #41：喺大木板地上面 → 台嘅高度加返上去
   for (const r of rects(5.5, 3.1)) addPlatform(r, DAIS1);
   for (const r of rects(4.7, 2.1)) addPlatform(r, DAIS2);
   for (const r of rects(PILLAR_X + PILLAR_W / 2 + 0.3, 1.15, 0.4)) addPlatform(r, 14); // 柱 + 漩渦 + 鐵鏈：高到跳唔上
@@ -452,6 +453,7 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
     const [fx, fz] = toWorld(s * 4.7, 2.45);
     addPlatform({ minX: fx - 0.5, maxX: fx + 0.5, minZ: fz - 0.5, maxZ: fz + 0.5 }, 2.4); // 火盆
   }
+  setBuildLift(0);
 
   // ---------- 每格 ----------
   let msgCd = 0;
@@ -472,7 +474,8 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
     }
     // 開咗：行入漩渦 = 入 Krampus' Dimension
     // 🐛 Issue #41：要行出過道門先可以再入（返嚟企喺門前都唔會即刻再觸發）
-    const inDoor = !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3;
+    const fy = feetY - (P.y || 0); // 🎄 Issue #41：傳送門可能喺大木板地上面
+    const inDoor = !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && fy < 3 && fy > -1.5;
     if (!inDoor && Math.hypot(lx, lz) > 4.5) armed = true;
     if (open && onEnter && inDoor && armed && msgCd <= 0) {
       armed = false;
@@ -481,7 +484,7 @@ export function createKrampusPortal({ scene, popup, play, isOpen = null, onEnter
       onEnter();
     }
     // 撞到道門：彈訊息（唔傳送）
-    if (!open && !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && feetY < 3 && msgCd <= 0) {
+    if (!open && !far && Math.abs(lx) < 3.3 && Math.abs(lz) < 2.0 && fy < 3 && fy > -1.5 && msgCd <= 0) {
       msgCd = 3.5;
       flare = 1;
       shake = 1;

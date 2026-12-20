@@ -12,10 +12,10 @@
 //       main.js：const hubExp = createHubExpansion({ scene, play }); hubExp.interaction(pos)；hubExp.update(dt, time, camPos)
 //       winterHub.js：buildRingSeasonBoard(root)（12 月）
 import * as THREE from 'three';
-import { RING, RING_SPOTS, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing } from './data/hubExpansion.js';
+import { RING, RING_SPOTS, RING_STAIRS, STAIR_STEPS, DECK_Y, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing, stairTopAt } from './data/hubExpansion.js';
 import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
-import { addCollider } from './world.js';
+import { addCollider, colliders } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { createTalk } from './speechBubble.js';
 import { queueMotionMerge } from './motionMerge.js';
@@ -42,104 +42,148 @@ const D = {
 };
 const polar = (a, r) => [R.cx + Math.cos(a) * r, R.cz + Math.sin(a) * r];
 const angOf = (x, z) => Math.atan2(z - R.cz, x - R.cx);
-// 圈嘅角度範圍：北邊 z = minZ、南邊 x = southX 之間
-const A0 = -Math.asin((R.cz - R.minZ) / R.r0) - 0.02; // 大概（實際用 inRing 逐格睇）
-const A1 = Math.PI / 2 + 0.45;
+// 塊地下面要留空（地面嘅路喺下面行）：生態區條路（北）、大門前院（南）、西閘外面（Godfall／Starfall）→ 唔起柱
+const passageBelow = (x, z) => (z < 3 && Math.abs(x) < 48) || (z > 55 && Math.abs(x) < 28) || x < -34;
 
-// ======================== 🪵 地板 + 欄杆 + 燈 + 裝飾（焊入 hubKit）========================
+// ======================== 🪵 大木板地 + 樓梯 + 欄杆 + 燈 + 裝飾（焊入 hubKit）========================
 export function buildRingStatic(kit) {
-  // 木板地：極座標格（每格睇吓喺唔喺圈入面），uv = 半徑（一圈圈木板）、弧長
-  const NA = 150;
-  const NR = 14;
-  const pos = [];
-  const uv = [];
+  // ---- 樓梯（地面 → 塊地；喺地面起，唔使 lift）----
+  for (const st of RING_STAIRS) {
+    const n = STAIR_STEPS;
+    const len = (st.max - st.min) / n;
+    const wd = st.w1 - st.w0;
+    const wc = (st.w0 + st.w1) / 2;
+    for (let k = 0; k < n; k++) {
+      const top = ((k + 1) * DECK_Y) / n;
+      const a = st.min + (k + 0.5) * len;
+      const [x, z] = st.axis === 'x' ? [a, wc] : [wc, a];
+      const [bw, bd] = st.axis === 'x' ? [len + 0.02, wd] : [wd, len + 0.02];
+      kit.box(bw, top, bd, x, top / 2, z, 0, k % 2 ? D.plank : D.plankDark);
+      kit.box(st.axis === 'x' ? 0.08 : wd, 0.05, st.axis === 'x' ? wd : 0.08, st.axis === 'x' ? a + len / 2 - 0.04 : wc, top + 0.01, st.axis === 'x' ? wc : a + len / 2 - 0.04, 0, D.goldGlow); // 金色級邊（易睇）
+      // 兩邊扶手柱 + 扶手
+      if (k % 3 === 0) for (const side of [st.w0 - 0.12, st.w1 + 0.12]) {
+        const [px, pz] = st.axis === 'x' ? [a, side] : [side, a];
+        kit.box(0.14, 1.1, 0.14, px, top + 0.55, pz, 0, D.rail);
+      }
+    }
+    for (const side of [st.w0 - 0.12, st.w1 + 0.12]) {
+      const run = st.max - st.min;
+      const hyp = Math.hypot(run, DECK_Y);
+      const ang = Math.atan2(DECK_Y, run);
+      const mid = (st.min + st.max) / 2;
+      const [x, z] = st.axis === 'x' ? [mid, side] : [side, mid];
+      if (st.axis === 'x') kit.box(hyp, 0.12, 0.12, x, DECK_Y / 2 + 1.05, z, 0, D.red, 0, ang);
+      else kit.box(0.12, 0.12, hyp, x, DECK_Y / 2 + 1.05, z, 0, D.red, -ang, 0);
+    }
+    // 地面嘅木板平台（門口 → 樓梯腳）
+    const Lg = st.landing;
+    kit.box(Lg.maxX - Lg.minX, 0.06, Lg.maxZ - Lg.minZ, (Lg.minX + Lg.maxX) / 2, 0.03, (Lg.minZ + Lg.maxZ) / 2, 0, D.plank);
+  }
+
+  // ---- 撐住塊地嘅柱（地面路過嘅位唔起）----
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * PI * 2;
+    for (const r of [R.r1 - 1.2, (R.r0 + R.r1) / 2 + 2]) {
+      const [x, z] = polar(a, r);
+      if (passageBelow(x, z) || stairTopAt(x, z) >= 0) continue;
+      kit.box(1.1, 0.5, 1.1, x, 0.25, z, -a, L.footStone);
+      kit.box(0.7, DECK_Y - 0.6, 0.7, x, (DECK_Y - 0.6) / 2 + 0.3, z, -a, D.rail);
+      kit.box(1.0, 0.4, 1.0, x, DECK_Y - 0.55, z, -a, D.rail);
+    }
+  }
+
+  // ---- 以下全部喺塊地上面（y 由地板面計）----
+  kit.setLift(DECK_Y);
+  // 木板地：極座標格（樓梯窿唔鋪），面 + 底
+  const NA = 240;
+  const NR = 12;
+  const top = [];
+  const topUv = [];
+  const bot = [];
   for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) {
-    const a0 = A0 + ((A1 - A0) * i) / NA;
-    const a1 = A0 + ((A1 - A0) * (i + 1)) / NA;
+    const a0 = (i / NA) * PI * 2;
+    const a1 = ((i + 1) / NA) * PI * 2;
     const r0 = R.r0 + ((R.r1 - R.r0) * j) / NR;
     const r1 = R.r0 + ((R.r1 - R.r0) * (j + 1)) / NR;
     const [mx, mz] = polar((a0 + a1) / 2, (r0 + r1) / 2);
-    if (!inRing(mx, mz, -0.8)) continue;
-    const q = [[a0, r0], [a1, r0], [a1, r1], [a0, r1]].map(([a, r]) => {
-      const [x, z] = polar(a, r);
-      return [Math.max(x, 0), 0.06, Math.max(z, R.minZ - 0.3), r / 1.6, (a * r) / 2.2];
-    });
+    if (!inRing(mx, mz, -0.3)) continue;
+    const q = [[a0, r0], [a1, r0], [a1, r1], [a0, r1]].map(([a, r]) => [...polar(a, r), r / 1.6, (a * r) / 2.2]);
     for (const k of [0, 1, 2, 0, 2, 3]) {
-      pos.push(q[k][0], q[k][1], q[k][2]);
-      uv.push(q[k][3], q[k][4]);
+      top.push(q[k][0], 0.01, q[k][1]);
+      topUv.push(q[k][2], q[k][3]);
     }
+    for (const k of [0, 2, 1, 0, 3, 2]) bot.push(q[k][0], -0.35, q[k][1]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  // 法線向上（三角形次序可能反咗）
-  const n = g.attributes.normal;
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  kit.add(g, new THREE.Matrix4(), D.plank, 'w3'); // 焊入東面嗰舊圍牆（hubWall:w3），唔使多一個 draw call
-  // 木板底（厚度：外邊同兩頭睇到）
-  for (let i = 0; i < 90; i++) {
-    const a = A0 + ((A1 - A0) * (i + 0.5)) / 90;
-    const [x, z] = polar(a, R.r1 - 0.15);
-    if (!inRing(x, z, -1)) continue;
-    kit.box(((A1 - A0) / 90) * R.r1 + 0.1, 0.16, 0.3, x, -0.02, z, -a + PI / 2, D.plankDark);
+  const sheet = (pos, uv, ny) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? ny : 0)), 3));
+    return g;
+  };
+  // 每 60° 一舊（同圍牆嗰幾舊焊埋）：分開幾份加
+  kit.add(sheet(top, topUv, 1), new THREE.Matrix4(), D.plank, 'w3');
+  kit.add(sheet(bot, null, -1), new THREE.Matrix4(), D.plankDark, 'w3');
+  // 外邊木條（由下面望到個邊）
+  for (let i = 0; i < 120; i++) {
+    const a = ((i + 0.5) / 120) * PI * 2;
+    const [x, z] = polar(a, R.r1 - 0.05);
+    kit.box(((PI * 2) / 120) * R.r1 + 0.1, 0.42, 0.2, x, -0.16, z, -a + PI / 2, D.rail);
   }
-  // ---- 外邊欄杆（柱 + 兩條橫木）+ 燈柱 + 花環燈泡 ----
-  const railAt = (x1, z1, x2, z2, lampEvery = 0, k0 = 0) => {
+
+  // ---- 欄杆（外邊 + 內邊 + 樓梯窿）+ 燈柱 + 花環燈泡 ----
+  const railAt = (x1, z1, x2, z2, lamp = false, bulbs = false, k = 0) => {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const ry = -Math.atan2(z2 - z1, x2 - x1);
     const mx = (x1 + x2) / 2;
     const mz = (z1 + z2) / 2;
-    for (const y of [0.55, 1.0]) kit.box(len + 0.05, 0.1, 0.12, mx, y, mz, ry, D.rail);
-    kit.box(len + 0.08, 0.06, 0.18, mx, 1.08, mz, ry, D.red);
+    kit.box(len + 0.05, 0.1, 0.12, mx, 0.55, mz, ry, D.rail);
+    kit.box(len + 0.08, 0.08, 0.18, mx, 1.08, mz, ry, D.red);
     kit.box(0.18, 1.15, 0.18, x1, 0.58, z1, ry, D.rail);
-    kit.cone(0.13, 0.16, 4, x1, 1.24, z1, D.white, ry + PI / 4);
-    if (lampEvery && k0 % lampEvery === 0) {
+    if (lamp) {
       kit.box(0.5, 0.3, 0.5, x1, 0.15, z1, 0, L.footStone);
       kit.cyl(0.08, 0.1, 3.0, 6, x1, 1.6, z1, L.iron);
       kit.box(0.34, 0.48, 0.34, x1, 3.3, z1, 0, L.lantern);
       kit.cone(0.36, 0.3, 4, x1, 3.7, z1, L.iron, PI / 4);
       kit.add(new THREE.TorusGeometry(0.22, 0.07, 5, 10), kit.mat(x1, 2.3, z1, 0, PI / 2, 0), D.green);
-      for (let k = 0; k < 6; k++) kit.box(0.22, 0.06, 0.06, x1 + Math.cos(k * 1.2) * 0.1, 0.5 + k * 0.32, z1 + Math.sin(k * 1.2) * 0.1, -k * 1.2, D.red, 0, 0.45);
+    }
+    if (bulbs) for (let b = 1; b < 4; b++) {
+      const t = b / 4;
+      kit.sphere(0.07, x1 + (x2 - x1) * t, 1.32 - Math.sin(t * PI) * 0.12, z1 + (z2 - z1) * t, D.bulbs[(k * 3 + b) % D.bulbs.length], 5, 4);
     }
   };
-  // 外圈
-  const outer = [];
-  for (let i = 0; i <= 72; i++) {
-    const a = A0 + ((A1 - A0) * i) / 72;
-    const p = polar(a, R.r1 - 0.35);
-    if (inRing(p[0], p[1], -0.6)) outer.push(p);
-  }
-  for (let i = 0; i < outer.length - 1; i++) {
-    railAt(outer[i][0], outer[i][1], outer[i + 1][0], outer[i + 1][1], 3, i);
-    // 花環燈泡（燈柱之間垂低）
-    for (let k = 1; k < 4; k++) {
-      const t = k / 4;
-      const bx = outer[i][0] + (outer[i + 1][0] - outer[i][0]) * t;
-      const bz = outer[i][1] + (outer[i + 1][1] - outer[i][1]) * t;
-      kit.sphere(0.07, bx, 1.32 - Math.sin(t * PI) * 0.12, bz, D.bulbs[(i * 3 + k) % D.bulbs.length], 5, 4);
+  for (const [r, n, lamps] of [[R.r1 - 0.35, 120, true], [R.r0 + 0.35, 72, false]]) {
+    for (let i = 0; i < n; i++) {
+      const [x1, z1] = polar((i / n) * PI * 2, r);
+      const [x2, z2] = polar(((i + 1) / n) * PI * 2, r);
+      railAt(x1, z1, x2, z2, lamps && i % 4 === 0, lamps, i);
     }
   }
-  // 北邊（z = minZ）同南邊（x = southX）欄杆：由牆邊去到外圈
-  const northX0 = Math.sqrt(Math.max(0, R.r0 ** 2 - (R.minZ - R.cz) ** 2)) + 0.3;
-  const northX1 = Math.sqrt(R.r1 ** 2 - (R.minZ - R.cz) ** 2) - 0.4;
-  const southZ0 = R.cz + Math.sqrt(R.r0 ** 2 - R.southX ** 2) + 0.3;
-  const southZ1 = R.cz + Math.sqrt(R.r1 ** 2 - R.southX ** 2) - 0.4;
-  const line = (x1, z1, x2, z2, n) => {
-    for (let k = 0; k < n; k++) railAt(x1 + ((x2 - x1) * k) / n, z1 + ((z2 - z1) * k) / n, x1 + ((x2 - x1) * (k + 1)) / n, z1 + ((z2 - z1) * (k + 1)) / n, 3, k);
-  };
-  line(northX0, R.minZ + 0.2, northX1, R.minZ + 0.2, 12);
-  line(R.southX + 0.2, southZ0, R.southX + 0.2, southZ1, 10);
+  // 樓梯窿：兩條長邊 + 低嗰頭
+  for (const st of RING_STAIRS) {
+    const P = (a, b) => (st.axis === 'x' ? [a, b] : [b, a]);
+    for (const w of [st.w0 - 0.2, st.w1 + 0.2]) {
+      const n = 6;
+      for (let k = 0; k < n; k++) railAt(...P(st.min + ((st.max - 0.6 - st.min) * k) / n, w), ...P(st.min + ((st.max - 0.6 - st.min) * (k + 1)) / n, w));
+    }
+    railAt(...P(st.min - 0.2, st.w0 - 0.2), ...P(st.min - 0.2, st.w1 + 0.2));
+    // 樓梯頂：拱門 + 牌位
+    const [ax, az] = P(st.max - 0.3, (st.w0 + st.w1) / 2);
+    for (const w of [st.w0 - 0.35, st.w1 + 0.35]) {
+      const [px, pz] = P(st.max - 0.3, w);
+      kit.box(0.3, 3.2, 0.3, px, 1.6, pz, 0, D.rail);
+      kit.ico(0.25, px, 3.35, pz, D.starGlow, 1, 0);
+    }
+    kit.box(st.axis === 'x' ? 0.3 : st.w1 - st.w0 + 1.2, 0.35, st.axis === 'x' ? st.w1 - st.w0 + 1.2 : 0.3, ax, 3.05, az, 0, D.red);
+  }
 
-  // ---- 🎄 細松樹（有燈 + 星）+ 禮物堆：擺喺欄杆邊（唔擋路）----
+  // ---- 🎄 細松樹（有燈 + 星）+ 禮物堆：成圈擺（避開每樣嘢）----
   const smallTree = (x, z, s = 1) => {
     kit.box(0.4 * s, 0.8 * s, 0.4 * s, x, 0.4 * s, z, 0, look(0x5d4037, { r: 0.9, p: PAT.wood, s: 0.5 }));
     [[2.4, 1.1, 1.2], [1.8, 1.0, 2.1], [1.1, 0.9, 2.9]].forEach(([w, h, y], i) => kit.box(w * s, h * s, w * s, x, y * s, z, i * 0.5, D.pine));
     for (let k = 0; k < 8; k++) {
       const a = k * 0.8;
-      const yy = (1.1 + (k % 3) * 0.75) * s;
-      const rr = (1.1 - (k % 3) * 0.3) * s;
-      kit.sphere(0.1 * s, x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr, D.bulbs[k % D.bulbs.length], 5, 4);
+      kit.sphere(0.1 * s, x + Math.cos(a) * (1.1 - (k % 3) * 0.3) * s, (1.1 + (k % 3) * 0.75) * s, z + Math.sin(a) * (1.1 - (k % 3) * 0.3) * s, D.bulbs[k % D.bulbs.length], 5, 4);
     }
     kit.ico(0.22 * s, x, 3.55 * s, z, D.starGlow, 1, 0);
   };
@@ -154,15 +198,23 @@ export function buildRingStatic(kit) {
       kit.box(0.08, s * 0.8 + 0.02, s + 0.02, px, s * 0.4, pz, ry, D.ribbon);
     }
   };
-  const decoSpots = [[58, 4.5], [36.5, 2.5], [66, 48], [56, 67], [36, 70], [28.5, 60]];
-  decoSpots.forEach(([x, z], k) => {
-    if (!inRing(x, z, 1.2)) return;
-    smallTree(x, z, 0.9 + (k % 3) * 0.15);
-    addCollider(x, z, 1.1);
-    presents(x + 1.8, z + 0.6, 3, k + 2);
-  });
+  const busy = [...Object.values(RING_SPOTS).map((p) => [p.x ?? p.cx ?? p.platformX, p.z ?? p.cz ?? p.boardZ]), [FESTIVE_STAR_SPOT.x, FESTIVE_STAR_SPOT.z], ...WORKBENCHES];
+  let k2 = 0;
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * PI * 2 + 0.05;
+    const r = i % 2 ? R.r1 - 3.2 : R.r0 + 3.6;
+    const [x, z] = polar(a, r);
+    if (!inRing(x, z, 2) || busy.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 11)) continue;
+    if (x > 52 && x < 66 && z > 2 && z < 46) continue; // 🚂 車站 + 路軌
+    const below = passageBelow(x, z); // 下面係地面條路：唔放 collider（collider 唔分高低，會擋住下面）
+    smallTree(x, z, 0.9 + (k2 % 3) * 0.15);
+    if (below) colliders.push({ x, z, r: 1.1, minY: DECK_Y }); // 下面係地面條路：淨係喺塊地上面先撞到
+    else addCollider(x, z, 1.1);
+    presents(x + 1.6, z + 0.5, 2 + (k2 % 2), k2 + 2);
+    k2++;
+  }
 
-  // ---- 🧝 小精靈工作枱（兩張，喺聖誕樹附近）----
+  // ---- 🧝 小精靈工作枱 ----
   for (const [x, z, ry] of WORKBENCHES) {
     kit.box(2.2, 0.12, 1.0, x, 0.95, z, ry, D.rail);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -240,11 +292,12 @@ export function buildRingStatic(kit) {
     kit.box(7.8, 3.6, 0.2, C.x - sn * 0.14, 4.0, C.z - c * 0.14, ry, look(0x3e2723, { r: 0.8 }));
     kit.box(8.1, 0.25, 0.4, C.x, 5.95, C.z, ry, D.red);
   }
+  kit.setLift(0);
 }
 
 // 面向 Hub 中間嘅角度（group 嘅 +z = 前面）
 const faceHub = (P) => Math.atan2(R.cx - P.x, R.cz - P.z);
-const WORKBENCHES = [[57, 57, 0.8], [39.5, 46, -0.6]];
+const WORKBENCHES = [[56, 60, 0.8], [38, 58, -0.6]];
 
 // ======================== ❄️ Season Pass 大牌（由 xmasSquare.js 抄過嚟；Christmas Hall 冇咗）========================
 export function buildRingSeasonBoard(root) {
@@ -343,9 +396,9 @@ function buildElf(k) {
 }
 // 行嘅路（世界座標，來回行）；working = 企喺工作枱前面做嘢
 const ELF_PATHS = [
-  { pts: [[41.8, 18.5], [41.8, 33]], speed: 1.2 },
-  { pts: [[33.5, 56.5], [39.5, 60.5], [52, 61], [60, 56.5]], speed: 1.3 },
-  { pts: [[37.5, 10.5], [46.5, 10.5]], speed: 1.1 },
+  { pts: [[40.6, 22.5], [40.6, 29.5]], speed: 1.2 },
+  { pts: [[35.5, 61], [42, 62.5], [50, 63.5], [57, 55]], speed: 1.3 },
+  { pts: [[45, -11.5], [54, -11.5]], speed: 1.1 },
   { work: WORKBENCHES[0] },
   { work: WORKBENCHES[1] },
 ];
@@ -359,7 +412,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
   // ---- 📅 倒數大牌 ----
   const C = RING_SPOTS.countdown;
   const cd = dynamicSign(7.4, 3.3);
-  cd.mesh.position.set(C.x, 4.0, C.z);
+  cd.mesh.position.set(C.x, DECK_Y + 4.0, C.z);
   cd.mesh.rotation.y = faceHub(C);
   live.add(cd.mesh);
   const fmt = (ms) => {
@@ -419,11 +472,11 @@ export function createHubExpansion({ scene, play = () => {} }) {
     return t;
   })();
   const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), new THREE.MeshBasicMaterial({ map: swirlTex, side: THREE.DoubleSide, toneMapped: false }));
-  swirl.position.set(P.x, 2.45, P.z);
+  swirl.position.set(P.x, DECK_Y + 2.45, P.z);
   swirl.rotation.y = faceHub(P);
   live.add(swirl);
   const flySign = makeSign([{ text: '🥚🪽 FLY FOR EGGS', size: 0.34 }, { text: 'A whole other game! Walk in + press E', size: 0.17 }], 4.6, 1.2, THEMES.blue);
-  flySign.position.set(P.x, 6.0, P.z);
+  flySign.position.set(P.x, DECK_Y + 6.0, P.z);
   flySign.rotation.y = faceHub(P);
   live.add(flySign);
 
@@ -433,7 +486,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
     const sg = makeSign([{ text: '🌟 FESTIVE STAR PLAZA', size: 0.32 }, { text: 'Something sparkly lands here…', size: 0.18 }], 4.8, 1.2, THEMES.purple);
     const a = angOf(F.x, F.z);
     const [sx, sz] = [F.x - Math.cos(a) * (F.r + 1.6), F.z - Math.sin(a) * (F.r + 1.6)];
-    sg.position.set(sx, 2.4, sz);
+    sg.position.set(sx, DECK_Y + 2.4, sz);
     sg.rotation.y = Math.atan2(R.cx - sx, R.cz - sz);
     live.add(sg);
   }
@@ -446,7 +499,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
     const st = { e, path, seg: 0, t: hash01(k, 3), dir: 1, name: ['Jingle', 'Tinsel', 'Sprout', 'Pip', 'Holly'][k], line: k };
     if (path.work) {
       const [x, z, ry] = path.work;
-      e.g.position.set(x - Math.sin(ry) * 1.1, 0, z - Math.cos(ry) * 1.1);
+      e.g.position.set(x - Math.sin(ry) * 1.1, DECK_Y, z - Math.cos(ry) * 1.1);
       e.g.rotation.y = ry;
     }
     return st;
@@ -468,6 +521,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
 
   return {
     interaction(pos) {
+      if (pos.y < DECK_Y + 0.5) return null; // 淨係喺大木板地上面先得（下面係地面）
       // 🥚🪽 Fly for Eggs
       if (Math.hypot(pos.x - P.x, pos.z - P.z) < 3.4) {
         return {
@@ -507,7 +561,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
         talkTo = null;
       }
       talk.update(dt);
-      const near = !camPos || camPos.x > 0;
+      const near = !camPos || Math.hypot(camPos.x - R.cx, camPos.z - R.cz) < R.r1 + 60;
       cdT -= dt;
       if (cdT <= 0 && near) {
         cdT = 1;
@@ -551,7 +605,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
         }
         const p0 = path.pts[el.seg];
         const p1 = path.pts[el.seg + 1];
-        e.g.position.set(p0[0] + (p1[0] - p0[0]) * el.t, Math.abs(Math.sin(time * 9)) * 0.05, p0[1] + (p1[1] - p0[1]) * el.t);
+        e.g.position.set(p0[0] + (p1[0] - p0[0]) * el.t, DECK_Y + Math.abs(Math.sin(time * 9)) * 0.05, p0[1] + (p1[1] - p0[1]) * el.t);
         e.g.rotation.y = Math.atan2((p1[0] - p0[0]) * el.dir, (p1[1] - p0[1]) * el.dir);
         const sw = Math.sin(time * 9 + el.line) * 0.6;
         e.legs[0].rotation.x = sw;
