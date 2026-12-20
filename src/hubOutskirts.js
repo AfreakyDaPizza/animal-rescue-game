@@ -1,15 +1,16 @@
 // 🏞️ Hub 牆外風景（Issue #41，2026-12-20 小朋友：「make the outside of the gate look better as you can see the thing is whole open theres nothing to cover it」）
 // 以前 Hub 圍牆外面（除咗南門外面嘅前院森林）係一片空，由閘口、牆頂、高處望出去見到天空色嘅「虛空」。
 // 而家成個 Hub 外面一圈：
-//   ⛰️ 起伏山丘（離牆越遠越高，頂係石色；12 月鋪雪）+ 🌲 森林帶（InstancedMesh：橡樹、松樹、粉紅花樹、巨型樹）
+//   ⛰️ 起伏山丘（離牆越遠越高，頂係石色；12 月鋪雪）+ 🌲 森林帶（橡樹、松樹、前院巨型樹）
 //   🏔️ 最遠一圈雪頂大山（霧入面嘅剪影）
-//   🛤️ 南門外面條路兩邊加燈柱 + 路牌；前院森林（舊 hubPark.js 嘅樹）改用同一套 InstancedMesh
+//   🛤️ 南門外面條路兩邊加燈柱 + 路牌；前院森林（舊 hubPark.js 嘅樹）都焊埋落去
 // 唔擋路：生態區通道 + 邊界山、南門前院 + 實驗室、12 月 Christmas Square、西閘外面 Celestial（開咗就收埋西邊）
-// 全部唔投影（好大嘅嘢投影好貴）；地面 2 舊（西邊一舊）、大山南北兩舊、樹每款一個 InstancedMesh（西邊嗰啲 Celestial 開咗縮做 0）
+// 全部唔投影（好大嘅嘢投影好貴）；全部焊做一舊 = 成個牆外 1 個 draw call（Celestial 開咗換一舊冇西邊嘅；最低畫質換一舊遠處少一半樹嘅）
 //
 // 用法（world.js）：const outskirts = buildHubOutskirts(scene); 每格 outskirts.update(celestialOpen)
 //                     setOutskirtsQuality(level)（main.js applyQuality：最低畫質樹少一半）
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUB, XMAS_SQUARE } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js';
 import { BIOME_HALF_W, STARFALL_RECT } from './data/biomeList.js';
@@ -80,7 +81,7 @@ function groundGeometry(west) {
   return fillKitAttributes(g);
 }
 
-// ---- 樹款（每款一個 geometry，畀 InstancedMesh 用）----
+// ---- 樹款（每款一個 geometry，複製去每個位再焊埋）----
 function treeGeometries(snow) {
   const mk = (fn) => {
     const k = createKit({ snow });
@@ -90,7 +91,6 @@ function treeGeometries(snow) {
   const bark = look(0x6b4a2f, { r: 0.9, p: PAT.wood, s: 0.5 });
   const leaf = [0x2e7a3a, 0x43a047, 0x7bc96f].map((c) => look(c, { r: 0.95, p: PAT.leaf, s: 0.8 }));
   const pine = [0x1f5e34, 0x2b7a43].map((c) => look(c, { r: 0.95, p: PAT.leaf, s: 0.7 }));
-  const pink = [0xe86fa0, 0xf59cc0].map((c) => look(c, { r: 0.9, p: PAT.leaf, s: 0.7 }));
   return {
     oak: mk((k) => {
       k.box(0.7, 4.2, 0.7, 0, 2.1, 0, 0, bark);
@@ -101,11 +101,6 @@ function treeGeometries(snow) {
     pine: mk((k) => {
       k.box(0.55, 2.4, 0.55, 0, 1.2, 0, 0, bark);
       [[3.4, 1.4, 2.2], [2.6, 1.3, 3.4], [1.8, 1.2, 4.5], [0.9, 1.0, 5.4]].forEach(([w, h, y], i) => k.box(w, h, w, 0, y, 0, i * 0.45, pine[i % 2]));
-    }),
-    blossom: mk((k) => {
-      k.box(0.6, 3.8, 0.6, 0, 1.9, 0, 0, bark);
-      k.box(3.4, 1.7, 3.4, 0, 4.6, 0, 0, pink[0]);
-      k.box(2.4, 1.3, 2.4, 0.3, 5.8, 0.2, 0.4, pink[1]);
     }),
     giant: mk((k) => {
       k.box(2.2, 22, 2.2, 0, 11, 0, 0, look(0x4e342e, { r: 0.9, p: PAT.wood, s: 1 }));
@@ -152,36 +147,22 @@ function yardTrees(add) {
 }
 
 let quality = 3;
-const forests = [];
+let refreshLand = () => {};
 export function setOutskirtsQuality(level) {
   quality = level;
-  for (const f of forests) f.mesh.count = level === 0 ? f.lowCount : f.list.length; // 最低畫質：遠嗰半樹唔畫（近嘅排先）
+  refreshLand(); // 最低畫質：遠嗰半森林唔要（近嘅排先）
 }
 
 export function buildHubOutskirts(scene) {
   const snow = WINTER_EVENT_ON;
   const root = new THREE.Group();
   root.name = 'hubOutskirts';
-  const west = new THREE.Group(); // Celestial 開咗就收埋
-  west.name = 'hubOutskirtsWest';
-  scene.add(root, west);
+  scene.add(root);
   const material = kitMaterial({ snow });
 
-  // 1) 地面 + 山丘
-  for (const [isWest, parent] of [[false, root], [true, west]]) {
-    const g = groundGeometry(isWest);
-    if (!g.attributes.position.count) continue;
-    const m = new THREE.Mesh(g, material);
-    m.receiveShadow = true;
-    m.castShadow = false;
-    m.name = isWest ? 'outskirtsGroundWest' : 'outskirtsGround';
-    m.userData.noSnow = true;
-    parent.add(m);
-  }
-
-  // 2) 森林（InstancedMesh）
+  // 2) 森林（樹款 geometry；位置）
   const geos = treeGeometries(snow);
-  const lists = { oak: [], pine: [], blossom: [], giant: [] };
+  const lists = { oak: [], pine: [], giant: [] };
   const add = (kind, x, z, y = null, s = 1) => {
     lists[kind].push([x, y ?? Math.max(0, outskirtsHeight(x, z)) - 0.15, z, s, hash01(x, z) * PI * 2, x < WEST_X]);
   };
@@ -197,41 +178,20 @@ export function buildHubOutskirts(scene) {
     const band = 0.5 + 0.5 * Math.sin(a * 5 + r * 0.05); // 一條條森林帶
     if (hash01(k, 3) > 0.25 + band * 0.75) continue;
     const roll = hash01(k, 4);
-    add(roll < 0.45 ? 'pine' : roll < 0.85 ? 'oak' : 'blossom', x, z, null, 0.85 + hash01(k, 5) * 0.6);
+    add(roll < 0.45 ? 'pine' : 'oak', x, z, null, 0.85 + hash01(k, 5) * 0.6);
     n++;
   }
-  // 每款樹一個 InstancedMesh（西邊嗰啲 Celestial 開咗就縮做 0，唔使另外一組 draw call）
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
-  const writeTrees = (f, hideWest) => {
-    f.list.forEach(([x, y, z, s, ry, isWest], i) => {
-      const k = hideWest && isWest ? 0 : s;
-      f.mesh.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(k, k, k)));
-    });
-    f.mesh.instanceMatrix.needsUpdate = true;
-  };
-  for (const kind of Object.keys(lists)) {
-    const list = lists[kind];
-    if (!list.length) continue;
-    // 近 Hub 嘅排先（最低畫質淨係畫前面嗰啲）
-    list.sort((p, o) => Math.hypot(p[0] - HUB.cx, p[2] - HUB.cz) - Math.hypot(o[0] - HUB.cx, o[2] - HUB.cz));
-    const mesh = new THREE.InstancedMesh(geos[kind], material, list.length);
-    const f = { mesh, list, lowCount: kind === 'giant' ? list.length : Math.ceil(list.length * 0.5) };
-    writeTrees(f, false);
-    mesh.computeBoundingSphere();
-    mesh.castShadow = false;
-    mesh.receiveShadow = true;
-    mesh.name = `outskirtsTrees:${kind}`;
-    mesh.userData.noSnow = true;
-    root.add(mesh);
-    forests.push(f);
-  }
+  // 山丘上嘅樹：近 Hub 嘅排先（最低畫質淨係要前面一半）
+  const hillTrees = [...lists.oak.map((t) => ['oak', t]), ...lists.pine.map((t) => ['pine', t])];
+  hillTrees.sort((p, o) => Math.hypot(p[1][0] - HUB.cx, p[1][2] - HUB.cz) - Math.hypot(o[1][0] - HUB.cx, o[1][2] - HUB.cz));
 
   // 3) 最遠一圈大山（雪頂）+ 南門外面條路嘅燈柱、路牌
-  const kit = createKit({ sectorOf: (x, z) => (z < HUB.cz ? 'mN' : 'mS'), snow }); // 大山：南北兩舊（本身喺霧邊，唔使分細）
+  const kit = createKit({ snow });
   const rockA = look(0x7d7a70, { r: 0.95, p: PAT.stone, s: 6 });
   const rockB = look(0x6a675f, { r: 0.95, p: PAT.stone, s: 6 });
   const cap = look(0xf4f8ff, { r: 0.8 });
@@ -252,8 +212,13 @@ export function buildHubOutskirts(scene) {
     kit.cone(r2, h2, 6, x + Math.cos(a + PI / 2) * rad * 0.8, h2 / 2 - 2, z + Math.sin(a + PI / 2) * rad * 0.8, i % 2 ? rockB : rockA, ry + 0.5);
     kit.cone(r2 * 0.34, h2 * 0.34, 6, x + Math.cos(a + PI / 2) * rad * 0.8, h2 - (h2 * 0.34) / 2 - 1.2, z + Math.sin(a + PI / 2) * rad * 0.8, cap, ry + 0.5);
   }
-  // 南門外面：燈柱 + 路牌（條路 x ±3，去實驗室）
+  // 南門外面：條路（去實驗室門口）+ 大草地（以前喺 hubPark.js buildGate，位置一樣）+ 燈柱 + 路牌
   const gz = HUB.cz + HUB.r;
+  kit.box(6, 0.05, 38, 0, 0.02, gz + 19, 0, look(0x616161, { r: 0.6 }));
+  {
+    const gx0 = Math.max(-75, STARFALL_RECT.maxX + 2); // 🌠 西邊係 Starfall → 草地由佢東邊開始
+    kit.box(75 - gx0, 0.5, 130, (gx0 + 75) / 2, -0.27, gz + 65, 0, look(0x689f38, { r: 0.6 }));
+  }
   const lampAt = (x, z) => {
     kit.box(0.6, 0.36, 0.6, x, 0.18, z, 0, L.footStone, 0, 0, 'road');
     kit.cyl(0.08, 0.11, 2.9, 6, x, 2.1, z, L.iron, 0, 0, 0, 'road');
@@ -270,14 +235,46 @@ export function buildHubOutskirts(scene) {
     kit.box(1.7, 0.42, 0.08, x + 0.75, 1.7, z, 0.2, look(0xe8d3a8, { r: 0.8, p: PAT.wood, s: 0.5 }), 0, 0, 'road');
     kit.cone(0.2, 0.25, 4, x + 1.95, 2.25, z, L.timber, PI / 4, 0, 0, 'road');
   }
-  kit.build(root, { castShadow: false, name: 'outskirts' });
+  // 1) 全部焊做一舊（一個 draw call）：地面 + 山丘 + 森林 + 大山 + 南路燈柱 + 前院巨型樹
+  //    （試過樹用 InstancedMesh：每款樹一個 draw call，仲要另外一舊西邊地面 → 焊埋更少；樣一樣）
+  //    兩個情況要換一舊：Celestial 開咗（西邊唔要）、最低畫質（遠嗰半森林唔要）→ 用嗰陣先焊，焊完記住
+  const fixedParts = kit.geometry();
+  const treeGeo = (kind, [x, y, z, s, ry]) => geos[kind].clone().applyMatrix4(m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), sc.set(s, s, s)));
+  const cache = new Map();
+  const landGeometry = (withWest, lite) => {
+    const key = `${withWest}|${lite}`;
+    if (cache.has(key)) return cache.get(key);
+    const parts = [groundGeometry(false), fixedParts];
+    if (withWest) parts.push(groundGeometry(true));
+    for (const t of lists.giant) parts.push(treeGeo('giant', t));
+    const keep = lite ? Math.ceil(hillTrees.length * 0.5) : hillTrees.length;
+    hillTrees.slice(0, keep).forEach(([kind, t]) => {
+      if (withWest || !t[5]) parts.push(treeGeo(kind, t));
+    });
+    const g = mergeGeometries(parts.filter((p) => p.attributes.position.count));
+    g.computeBoundingSphere();
+    cache.set(key, g);
+    return g;
+  };
+  const land = new THREE.Mesh(landGeometry(true, false), material);
+  land.name = 'outskirtsLand';
+  land.receiveShadow = true;
+  land.castShadow = false;
+  land.userData.noSnow = true;
+  land.matrixAutoUpdate = false;
+  root.add(land);
+  let wantWest = true;
+  refreshLand = () => {
+    const g = landGeometry(wantWest, quality === 0);
+    if (land.geometry !== g) land.geometry = g;
+  };
 
   setOutskirtsQuality(quality);
   return {
     update(celestialOpen) {
-      if (west.visible === !celestialOpen) return;
-      west.visible = !celestialOpen;
-      for (const f of forests) writeTrees(f, celestialOpen);
+      if (wantWest === !celestialOpen) return;
+      wantWest = !celestialOpen;
+      refreshLand();
     },
   };
 }

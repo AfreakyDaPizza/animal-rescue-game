@@ -339,6 +339,19 @@ export function createKit({ sectorOf = () => 'all', snow = false } = {}) {
     ico(r, x, y, z, L, sy = 1, ry = 0, sector = null) {
       return add(new THREE.IcosahedronGeometry(r, 0), mat(x, y, z, ry, 0, 0, 1, sy, 1), L, sector);
     },
+    // 將一組普通 mesh（有自己物料）焊入嚟：顏色、粗糙度、金屬、發光照抄（MeshBasic 用發光扮）；冇貼圖嘅先得
+    addObject(obj) {
+      obj.updateMatrixWorld(true);
+      obj.traverse((o) => {
+        if (!o.isMesh || !o.material?.color || Array.isArray(o.material)) return;
+        const m = o.material;
+        const c = m.color;
+        const em = new THREE.Color(0, 0, 0);
+        if (m.emissive) em.copy(m.emissive).multiplyScalar(m.emissiveIntensity ?? 1);
+        if (!m.isMeshStandardMaterial) em.copy(c).multiplyScalar(0.85);
+        add(o.geometry.clone(), o.matrixWorld, { cr: c.r, cg: c.g, cb: c.b, r: m.roughness ?? 0.8, m: m.metalness ?? 0, er: em.r, eg: em.g, eb: em.b, p: 0, s: 1 });
+      });
+    },
     // 唔分區：成堆零件焊做一個 geometry（俾 InstancedMesh 用，例如 hubOutskirts.js 嘅樹）
     geometry() {
       const all = [];

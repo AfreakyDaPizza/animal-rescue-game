@@ -8,7 +8,6 @@ import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE } from './hubShape.js';
 import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js'; // 🦏🐯 Issue #39：石像位置（同犀牛後面個掣一齊）
-import { STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #38：Starfall 喺 Hub 西南（門外森林西邊讓位）
 import { addCollider } from './world.js';
 import { buildAnimalModel } from './animalModels.js';
 import { findAnimal } from './data/animals.js';
@@ -27,7 +26,10 @@ export const DESK = { x: -14.2, z: 51 }; // 吊床隔籬張枱（有杯水同 pi
 export const PARK_GATE = { x: 0, z: HUB.cz + HUB.r }; // Hub 底嘅大門口（開場動畫架車由呢度入）
 
 // 開場動畫要郁嘅嘢
-export const park = { owner: null, glass: null, water: null, gateDoors: [], gateOpen: 0, pizza: null };
+export const park = { owner: null, glass: null, water: null, gateDoors: [], gateOpen: 0, pizza: null, kitDonor: null };
+// ⚡ Issue #41：唔郁嘅大門柱、鐵花窗、前院木欄、吊床、細枱 → 放喺 donor（唔加入場景），world.js 交俾 hubKit 焊入新圍牆嗰舊（顏色寫落頂點，少十幾個 draw call）
+const donor = new THREE.Group();
+park.kitDonor = donor;
 
 const materials = new Map();
 const mat = (color, extra = {}) => {
@@ -79,7 +81,7 @@ function buildHammock(root, live) {
   // 繩 + 布（彎彎嘅網）
   const rope = mat(0xd7ccc8);
   for (const s of [-1, 1]) {
-    const r = add(root, new THREE.BoxGeometry(0.06, 0.06, 1.3), rope, x + s * 3.1, 1.85, z);
+    const r = add(donor, new THREE.BoxGeometry(0.06, 0.06, 1.3), rope, x + s * 3.1, 1.85, z);
     r.rotation.y = Math.PI / 2;
     r.rotation.x = s * 0.5;
   }
@@ -91,7 +93,7 @@ function buildHammock(root, live) {
     seg.rotation.z = t * 1.6;
   }
   cloth.position.set(x, 0, z);
-  root.add(cloth);
+  donor.add(cloth);
   addCollider(x, z, 1.4);
 
   // Owner 瞓喺吊床（開場動畫會郁佢）
@@ -107,9 +109,9 @@ function buildHammock(root, live) {
   // 細枱：一杯水、一盒 pizza
   const d = DESK;
   const wood = mat(0x8d6e63);
-  add(root, rbox(1.4, 0.12, 1.0), wood, d.x, 1.0, d.z);
-  for (const [sx, sz] of [[-0.55, -0.38], [0.55, -0.38], [-0.55, 0.38], [0.55, 0.38]]) add(root, new THREE.BoxGeometry(0.1, 1.0, 0.1), wood, d.x + sx, 0.5, d.z + sz);
-  add(root, rbox(0.7, 0.08, 0.7), mat(0xfff3e0), d.x + 0.25, 1.1, d.z); // pizza 盒
+  add(donor, rbox(1.4, 0.12, 1.0), wood, d.x, 1.0, d.z);
+  for (const [sx, sz] of [[-0.55, -0.38], [0.55, -0.38], [-0.55, 0.38], [0.55, 0.38]]) add(donor, new THREE.BoxGeometry(0.1, 1.0, 0.1), wood, d.x + sx, 0.5, d.z + sz);
+  add(donor, rbox(0.7, 0.08, 0.7), mat(0xfff3e0), d.x + 0.25, 1.1, d.z); // pizza 盒
   const pizza = add(live, new THREE.CylinderGeometry(0.28, 0.28, 0.04, 3), mat(0xffb300), d.x + 0.25, 1.17, d.z, false); // 一件 pizza
   for (let i = 0; i < 3; i++) add(pizza, new THREE.CylinderGeometry(0.04, 0.04, 0.02, 8), mat(0xd32f2f), (i - 1) * 0.08, 0.03, 0.03 * i);
   park.pizza = pizza;
@@ -151,19 +153,19 @@ function buildGate(root, live) {
   // 小朋友 2026-10-22：圍牆高咗一倍（7 米）→ 門柱、橫樑、牌一齊升高 UP 米，大門仍然高過圍牆
   const UP = 3.2;
   for (const s of [-1, 1]) {
-    add(root, rbox(1.4, 6.5 + UP, 1.4), pillar, x + s * 3.6, (6.5 + UP) / 2, z);
-    add(root, rbox(1.7, 0.5, 1.7), cap, x + s * 3.6, 6.7 + UP, z);
+    add(donor, rbox(1.4, 6.5 + UP, 1.4), pillar, x + s * 3.6, (6.5 + UP) / 2, z);
+    add(donor, rbox(1.7, 0.5, 1.7), cap, x + s * 3.6, 6.7 + UP, z);
   }
-  add(root, rbox(8.6, 0.7, 0.8), cap, x, 6.0 + UP, z);
+  add(donor, rbox(8.6, 0.7, 0.8), cap, x, 6.0 + UP, z);
   // 柱頂金色球 + 柱身爬藤 + 底座（小朋友 2026-10-19：要型啲）
   const goldTop = mat(0xffc107, { metalness: 0.6, roughness: 0.35 });
   const ivy = mat(0x388e3c);
   for (const s of [-1, 1]) {
-    add(root, new THREE.SphereGeometry(0.45, 14, 10), goldTop, x + s * 3.6, 7.4 + UP, z);
-    add(root, rbox(2.0, 0.6, 2.0), cap, x + s * 3.6, 0.3, z);
-    for (let k = 0; k < 7; k++) add(root, new THREE.BoxGeometry(0.5, 0.7 + (k % 2) * 0.5, 0.1), ivy, x + s * 3.6 + ((k % 4) - 1.5) * 0.3, 1.2 + k * 1.15, z - 0.74, false);
+    add(donor, new THREE.SphereGeometry(0.45, 14, 10), goldTop, x + s * 3.6, 7.4 + UP, z);
+    add(donor, rbox(2.0, 0.6, 2.0), cap, x + s * 3.6, 0.3, z);
+    for (let k = 0; k < 7; k++) add(donor, new THREE.BoxGeometry(0.5, 0.7 + (k % 2) * 0.5, 0.1), ivy, x + s * 3.6 + ((k % 4) - 1.5) * 0.3, 1.2 + k * 1.15, z - 0.74, false);
   }
-  const crest = add(root, new THREE.OctahedronGeometry(0.5, 0), goldTop, x, 7.9 + UP, z);
+  const crest = add(donor, new THREE.OctahedronGeometry(0.5, 0), goldTop, x, 7.9 + UP, z);
   crest.scale.y = 1.4;
   const sign = makeSign([{ text: 'ANIMAL RESCUE PARK', size: 0.4 }], 6.6, 1.1, THEMES.green);
   sign.position.set(x, 7.1 + UP, z - 0.45);
@@ -182,18 +184,14 @@ function buildGate(root, live) {
   });
   // 鐵閘上面（門頂到橫樑）：固定嘅鐵花窗，大門高咗都唔會穿窿
   const grille = mat(0x37474f, { metalness: 0.7, roughness: 0.4 });
-  for (const y of [5.0, 8.6]) add(root, new THREE.BoxGeometry(5.8, 0.18, 0.18), grille, x, y, z, false);
-  for (let i = 0; i < 11; i++) add(root, new THREE.BoxGeometry(0.12, 3.6, 0.12), grille, x - 2.75 + i * 0.55, 6.8, z, false);
-  add(root, new THREE.TorusGeometry(1.1, 0.1, 6, 20), grille, x, 6.8, z, false);
+  for (const y of [5.0, 8.6]) add(donor, new THREE.BoxGeometry(5.8, 0.18, 0.18), grille, x, y, z, false);
+  for (let i = 0; i < 11; i++) add(donor, new THREE.BoxGeometry(0.12, 3.6, 0.12), grille, x - 2.75 + i * 0.55, 6.8, z, false);
+  add(donor, new THREE.TorusGeometry(1.1, 0.1, 6, 20), grille, x, 6.8, z, false);
   // 門外：一條路（去 Laboratory 門口）+ 大草地（開場動畫架車喺呢度行）
-  add(root, new THREE.BoxGeometry(6, 0.05, 38), mat(0x616161), x, 0.02, z + 19, false);
-  // 🌠 Issue #38：西邊（x < STARFALL_RECT.maxX）而家係 Starfall → 草地由佢東邊開始
-  const gx0 = Math.max(x - 75, STARFALL_RECT.maxX + 2);
-  const outside = add(root, new THREE.BoxGeometry(x + 75 - gx0, 0.5, 130), mat(0x689f38), (gx0 + x + 75) / 2, -0.27, z + 65, false);
-  outside.receiveShadow = true;
+  // Issue #41：條路同大草地搬咗去 hubOutskirts.js（同牆外風景焊做一舊，少啲 draw call；位置、顏色一樣）
   // 前院兩邊：白色尖頂木欄（小朋友 2026-10-19），每隔幾條柱有金色寶石；只係裝飾（前院本身已經行唔出去）
   const picket = { post: mat(0xfafafa), rail: mat(0xf5f5f5), trim: mat(0x90a4ae), h: 1.25, w: 0.24, cap: 'pyramid', rails: [0.35, 0.85], pickets: 0.32, pickH: 1.0, spacing: 2.4, gemEvery: 4, gem: mat(0xffd54f, { emissive: 0xffb300, emissiveIntensity: 0.9 }) };
-  for (const s of [-1, 1]) fenceLine(root, [[x + s * 24.7, z + 1.2], [x + s * 24.7, z + 38]], picket);
+  for (const s of [-1, 1]) fenceLine(donor, [[x + s * 24.7, z + 1.2], [x + s * 24.7, z + 38]], picket);
   // 🌲 前院森林（樹 + 巨型高樹）：Issue #41 搬咗去 hubOutskirts.js（InstancedMesh，位置一樣）
 }
 
@@ -311,7 +309,7 @@ export function buildHubPark(root, live) {
   pathStrip(root, ringE, TAME_AREA.gateZ, TAME_AREA.minX + 1, TAME_AREA.gateZ, 3.4); // 去 🤠 Catch & Tame 入口
   // 圓形地塊（Issue #17）：圍欄外面一圈圓形石路 + 深色邊
   for (const [r1, r2, c, y] of [[PLOT.r - 0.1, PLOT.r + 1.9, 0x8a7d68, 0.05], [PLOT.r + 0.05, PLOT.r + 1.7, 0xe1d1ae, 0.06]]) {
-    const ring = add(root, new THREE.RingGeometry(r1, r2, 72), mat(c), PLOT.cx, y, PLOT.cz, false);
+    const ring = add(donor, new THREE.RingGeometry(r1, r2, 72), mat(c), PLOT.cx, y, PLOT.cz, false);
     ring.rotation.x = -Math.PI / 2;
     ring.receiveShadow = true;
   }
@@ -335,8 +333,8 @@ export function buildHubPark(root, live) {
   const sx = MACHINE_ROW.x - 3.2;
   const szc = (mz[0] + mz[mz.length - 1]) / 2;
   for (const s of [-1, 1]) {
-    add(root, rbox(0.5, 7.2, 0.5), mat(0xf8bbd0), sx, 3.6, szc + s * 4.4);
-    add(root, rbox(0.8, 0.35, 0.8), mat(0xec407a), sx, 7.3, szc + s * 4.4);
+    add(donor, rbox(0.5, 7.2, 0.5), mat(0xf8bbd0), sx, 3.6, szc + s * 4.4);
+    add(donor, rbox(0.8, 0.35, 0.8), mat(0xec407a), sx, 7.3, szc + s * 4.4);
     addCollider(sx, szc + s * 4.4, 0.45);
   }
   const lab = makeSign([{ text: '😊 HAPPY MACHINES', size: 0.5 }], 8.4, 1.4, THEMES.pink);

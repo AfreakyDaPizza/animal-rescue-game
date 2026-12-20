@@ -10,6 +10,7 @@
 // 用法（world.js）：const kit = buildHubWalls(scene, { westGateFill, addCollider }); buildHubDecor({ kit, addCollider }); kit.build(scene)
 // winterHub.js 用 wallWreathSpots（冇旗嘅牆段，掛花環）
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUB, HUB_WALL_H, XMAS_SQUARE, LIBRARY, LUCK_MACHINE, TAME_AREA } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js';
 import { HUB_WEST_GATE, BIOME_HALF_W } from './data/biomeList.js';
@@ -57,6 +58,19 @@ const avoidBorder = (x, z) =>
 
 // 每段牆屬邊個區（同一區焊做一舊）：圓心角度每 60° 一區（少啲 draw call；一區太細反而多咗）
 const sectorOf = (x, z) => `w${Math.floor(((Math.atan2(z - HUB.cz, x - HUB.cx) + PI) * 180) / PI / 60)}`;
+
+// 遲啲先起嘅唔郁嘅嘢（例如 miniGym.js，喺 main.js 起）：焊入嗰個方向嘅圍牆 mesh（同一隻物料），唔使多一個 draw call
+// 搵唔到（例如名唔啱）就回傳 false，自己加返做一舊
+export function absorbIntoHubWall(scene, geometry, x, z) {
+  const host = scene.getObjectByName(`hubWall:${sectorOf(x, z)}`);
+  if (!host) return false;
+  const merged = mergeGeometries([host.geometry, geometry]);
+  if (!merged) return false;
+  host.geometry.dispose();
+  host.geometry = merged;
+  merged.computeBoundingSphere();
+  return true;
+}
 
 export const wallWreathSpots = []; // { x, z, a }：冇旗嘅牆段中間（winterHub.js 掛花環）
 

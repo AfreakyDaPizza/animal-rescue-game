@@ -16,10 +16,10 @@ import { registerGymStations } from './gym.js';
 import { benchBarY } from './gymPoses.js';
 import { buildPizza } from './snowBoss.js';
 import { createTalk } from './speechBubble.js';
+import { makeSign, THEMES } from './signs.js';
 import { queueMotionMerge } from './motionMerge.js';
-import { makeSign, makeLabel, THEMES } from './signs.js';
 import { createKit, look, PAT, kitMaterial } from './hubKit.js';
-import { L } from './hubWalls.js';
+import { L, absorbIntoHubWall } from './hubWalls.js';
 import { state } from './state.js';
 import { MINI_GYM, AFREAKY_SPOT } from './miniGymShape.js';
 import { boost } from './events.js';
@@ -87,6 +87,19 @@ export function buildMiniGym({ scene, play = () => {} }) {
 
   const stations = [];
   const updates = [];
+  // 會郁嘅零件（跑步帶間條、沙包、槓鈴）全部放喺 rig：motionMerge.js 公仔模式焊做一舊（每個 Group = 一個關節）
+  const rig = new THREE.Group();
+  rig.name = 'miniGymRig';
+  live.add(rig);
+  const mats = new Map();
+  const part = (parent, geo, color, x, y, z, extra = {}) => {
+    const key = color + JSON.stringify(extra);
+    if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra }));
+    const m = new THREE.Mesh(geo, mats.get(key));
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
 
   // ---------- 🏃 Mini Treadmill（沿 z，人面向北）----------
   {
@@ -100,26 +113,18 @@ export function buildMiniGym({ scene, play = () => {} }) {
     }
     kit.box(1.6, 0.6, 0.3, x, 2.0, z - 1.55, 0, K.rubber, -0.3);
     kit.box(1.2, 0.36, 0.04, x, 2.05, z - 1.39, 0, look(0x00e5ff, { r: 0.3, e: 0x00b8d4, ei: 1.6 }), -0.3);
-    const beltTex = (() => {
-      const c = document.createElement('canvas');
-      c.width = 32;
-      c.height = 64;
-      const g = c.getContext('2d');
-      g.fillStyle = '#1b1b1b';
-      g.fillRect(0, 0, 32, 64);
-      g.fillStyle = '#ff7a1a';
-      g.fillRect(0, 28, 32, 6);
-      const t = new THREE.CanvasTexture(c);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(1, 4);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    })();
-    const belt = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.9), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.8 }));
-    belt.rotation.x = -PI / 2;
-    belt.position.set(x, 0.46, z + 0.1);
-    belt.receiveShadow = true;
-    live.add(belt);
+    // 跑步帶：黑色帶（焊埋）+ 一組橙色間條（郁：每格向後移，0.4 米一個循環，兩頭有滾筒蓋住）
+    kit.box(1.3, 0.02, 2.9, x, 0.46, z + 0.1, 0, look(0x1b1b1b, { r: 0.8 }));
+    for (const dz of [-1.38, 1.58]) kit.cyl(0.11, 0.11, 1.36, 10, x, 0.5, z + dz, K.steel, 0, 0, PI / 2);
+    const stripes = new THREE.Group();
+    stripes.position.set(x, 0.475, z + 0.1);
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 });
+    for (let k = 0; k < 7; k++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.012, 0.09), stripeMat);
+      m.position.z = -1.2 + k * 0.4;
+      stripes.add(m);
+    }
+    rig.add(stripes);
     addCollider(x, z - 1.75, 0.6);
     const st = {
       kind: 'treadmill', world: true, name: 'Mini Treadmill', x, z, standHeight: 0.46,
@@ -130,7 +135,11 @@ export function buildMiniGym({ scene, play = () => {} }) {
       active: false,
     };
     stations.push(st);
-    updates.push((dt) => (beltTex.offset.y -= dt * (st.active ? 4 : 0.3)));
+    let beltT = 0;
+    updates.push((dt) => {
+      beltT += dt * (st.active ? 4 : 0.3);
+      stripes.position.z = z + 0.1 + (beltT % 0.4);
+    });
   }
 
   // ---------- 🥊 Punching Bag（掛喺樑，人企北面打）----------
@@ -139,18 +148,14 @@ export function buildMiniGym({ scene, play = () => {} }) {
     const bagZ = 44.5;
     const standZ = bagZ - 1.35;
     const top = H - 0.05;
-    const bk = createKit();
-    bk.cyl(0.02, 0.02, 1.0, 4, 0, -0.5, 0, L.iron);
-    bk.cyl(0.42, 0.42, 1.5, 10, 0, -1.75, 0, K.red);
-    bk.cyl(0.44, 0.44, 0.18, 10, 0, -1.05, 0, K.rubber);
-    bk.cyl(0.44, 0.44, 0.16, 10, 0, -2.45, 0, K.rubber);
-    bk.box(0.5, 0.2, 0.02, 0, -1.75, 0.43, 0, look(0xffffff, { r: 0.6 })); // 白色間條
-    const bag = new THREE.Mesh(bk.geometry(), kitMaterial({ snow: false }));
-    bag.castShadow = true;
     const pivot = new THREE.Group();
     pivot.position.set(x, top, bagZ);
-    pivot.add(bag);
-    live.add(pivot);
+    part(pivot, new THREE.CylinderGeometry(0.02, 0.02, 1.0, 4), 0x2a2b30, 0, -0.5, 0);
+    part(pivot, new THREE.CylinderGeometry(0.42, 0.42, 1.5, 10), 0xd83a3a, 0, -1.75, 0);
+    part(pivot, new THREE.CylinderGeometry(0.44, 0.44, 0.18, 10), 0x1c1f24, 0, -1.05, 0);
+    part(pivot, new THREE.CylinderGeometry(0.44, 0.44, 0.16, 10), 0x1c1f24, 0, -2.45, 0);
+    part(pivot, new THREE.BoxGeometry(0.5, 0.2, 0.02), 0xffffff, 0, -1.75, 0.43);
+    rig.add(pivot);
     for (const s of [-1, 1]) kit.box(0.24, 0.03, 0.4, x + s * 0.25, 0.17, standZ + (s > 0 ? 0.2 : -0.12), 0, look(0xffd600, { r: 0.6 }));
     addCollider(x, bagZ, 0.55);
     const st = {
@@ -197,17 +202,16 @@ export function buildMiniGym({ scene, play = () => {} }) {
       kit.box(0.14, 2.3, 0.14, x + s * 1.0, 1.15, z - 1.2, 0, K.steel);
       kit.box(0.34, 0.1, 0.26, x + s * 1.0, 2.1, z - 1.05, 0, K.steel);
     }
-    const bk = createKit();
-    bk.cyl(0.05, 0.05, 3.4, 8, 0, 0, 0, K.steel, 0, 0, PI / 2);
-    for (const s of [-1, 1]) {
-      bk.cyl(0.42, 0.42, 0.14, 14, s * 1.35, 0, 0, K.rubber, 0, 0, PI / 2);
-      bk.cyl(0.3, 0.3, 0.12, 14, s * 1.52, 0, 0, K.rubber, 0, 0, PI / 2);
-      bk.cyl(0.12, 0.12, 0.16, 8, s * 1.62, 0, 0, K.orange, 0, 0, PI / 2);
-    }
-    const bar = new THREE.Mesh(bk.geometry(), kitMaterial({ snow: false }));
-    bar.castShadow = true;
+    const bar = new THREE.Group();
     bar.position.set(x, 2.25, z - 1.05);
-    live.add(bar);
+    const side = (g) => g.rotateZ(PI / 2);
+    part(bar, side(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 8)), 0xa7b3bd, 0, 0, 0, { metalness: 0.8, roughness: 0.3 });
+    for (const sx of [-1, 1]) {
+      part(bar, side(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 14)), 0x1c1f24, sx * 1.35, 0, 0);
+      part(bar, side(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 14)), 0x1c1f24, sx * 1.52, 0, 0);
+      part(bar, side(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 8)), 0xff7a1a, sx * 1.62, 0, 0);
+    }
+    rig.add(bar);
     addCollider(x - 1.0, z - 1.2, 0.25);
     addCollider(x + 1.0, z - 1.2, 0.25);
     const st = {
@@ -263,8 +267,24 @@ export function buildMiniGym({ scene, play = () => {} }) {
     });
   }
   registerGymStations(stations);
+  queueMotionMerge(rig, null, { rig: true, joints: 'groups', maxTries: 40 });
 
-  kit.build(scene, { name: 'miniGym' });
+  // ---------- 🍕 Afreaky（snowBoss.js buildPizza）：企定喺門口，焊入同一舊（顏色寫落頂點，唔使自己幾十個 draw call）----------
+  const pizza = buildPizza();
+  pizza.scale.setScalar(0.95);
+  pizza.position.set(AFREAKY_SPOT.x, 0, AFREAKY_SPOT.z);
+  pizza.rotation.y = Math.atan2(-25.5 - AFREAKY_SPOT.x, 34 - AFREAKY_SPOT.z); // 望住圖書館條路行落嚟嘅人
+  kit.addObject(pizza);
+  addCollider(AFREAKY_SPOT.x, AFREAKY_SPOT.z, 0.8);
+
+  // 唔郁嘅部分焊入隔籬嗰舊新圍牆（hubWalls.js，同一隻物料）→ 成座 Mini Gym 唔使多一個 draw call
+  const gymGeo = kit.geometry();
+  if (!absorbIntoHubWall(scene, gymGeo, cx, cz)) {
+    const m = new THREE.Mesh(gymGeo, kitMaterial({ snow: WINTER_EVENT_ON }));
+    m.castShadow = m.receiveShadow = true;
+    m.name = 'miniGym';
+    scene.add(m);
+  }
 
   // ---------- 🪧 大牌 ----------
   const sign = makeSign([{ text: "🍕 AFREAKY'S MINI GYM", size: 0.38 }, { text: 'Built for you, Ranger! Stand on a machine to train', size: 0.17 }], 6.6, 1.25, THEMES.orange);
@@ -273,18 +293,6 @@ export function buildMiniGym({ scene, play = () => {} }) {
   sign.rotation.x = -0.12;
   live.add(sign);
 
-  // ---------- 🍕 Afreaky ----------
-  const pizza = buildPizza();
-  pizza.scale.setScalar(0.95);
-  pizza.position.set(AFREAKY_SPOT.x, 0, AFREAKY_SPOT.z);
-  const faceY = Math.atan2(-25.5 - AFREAKY_SPOT.x, 34 - AFREAKY_SPOT.z);
-  pizza.rotation.y = faceY;
-  live.add(pizza);
-  addCollider(AFREAKY_SPOT.x, AFREAKY_SPOT.z, 0.8);
-  queueMotionMerge(pizza, null, { rig: true, joints: 'groups', maxTries: 40 });
-  const label = makeLabel([{ text: '🍕 AFREAKY', color: '#ffd54f' }], 0.9);
-  label.position.set(AFREAKY_SPOT.x, 2.95, AFREAKY_SPOT.z);
-  live.add(label);
   const anchor = new THREE.Vector3(AFREAKY_SPOT.x, 3.7, AFREAKY_SPOT.z);
   const talk = createTalk({ scene, play, anchor: () => anchor });
   const near = (pos, r = 3.6) => Math.hypot(pos.x - AFREAKY_SPOT.x, pos.z - AFREAKY_SPOT.z) < r;
@@ -305,11 +313,8 @@ export function buildMiniGym({ scene, play = () => {} }) {
     update(dt, time, camPos) {
       if (talk.on && camPos && !near(camPos, 9)) talk.end();
       talk.update(dt);
-      label.visible = !talk.on;
       // 唔喺附近就唔郁（慳啲）
       if (camPos && Math.hypot(camPos.x - cx, camPos.z - cz) > 60) return;
-      pizza.position.y = Math.abs(Math.sin(time * 2.2)) * 0.08;
-      pizza.rotation.y = faceY + Math.sin(time * 0.9) * 0.15;
       for (const u of updates) u(dt, time);
     },
   };

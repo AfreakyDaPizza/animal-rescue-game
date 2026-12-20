@@ -15,7 +15,7 @@ import { buildHubGrass } from './hubFloor.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticBatch } from './motionMerge.js'; // ⚡ lag v6：bakeStatic 焊完再用顏色／物料表焊法
 import { decorateBiome } from './biomes.js';
-import { buildHubPark } from './hubPark.js';
+import { buildHubPark, park } from './hubPark.js';
 import { boost } from './events.js';
 import { buildBiomeBorders } from './biomeBorders.js';
 import { buildMeteorDecor } from './meteorDecor.js'; // ☄️ Issue #10：Hub 圍牆頂同生態區山丘嘅發光隕石、水晶
@@ -293,6 +293,7 @@ export function buildWorld(scene) {
   if (METEOR_EVENT_ON) animators.push(buildMeteorDecor(staticRoot, { scene, sky, bake: bakeStatic })); // 2026-10-22：仲有撞擊坑、裂縫、地標、飄浮水晶、巨型隕石、北極光
   const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
   buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
+  hubKit.addObject(park.kitDonor); // hubPark.js 唔郁嘅大門柱、木欄、吊床、細枱
   hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
   const outskirts = buildHubOutskirts(scene); // 🏞️ Issue #41：牆外山丘、森林、大山（西邊 Celestial 開咗就收埋）
   animators.push(() => outskirts.update(celestial.open));
