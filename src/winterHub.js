@@ -21,6 +21,7 @@ import { buildXmasSquare, HALL } from './xmasSquare.js'; // 🎄 Issue #33（Iss
 import { addCollider, addPlatform, bakeStatic } from './world.js';
 import { makeSign, dynamicSign, THEMES } from './signs.js';
 import { buildHollyStation } from './hollyStation.js';
+import { wallWreathSpots } from './hubWalls.js'; // 🏰 Issue #41：新圍牆掛花環嘅位
 import { M, GLOW, add, box, rbox, cyl, sphere, seeded, glowTexture, buildPresent, buildHollyTrain, snowman, wreath, GOLD } from './winterModels.js';
 
 const PI = Math.PI;
@@ -545,14 +546,11 @@ export function buildWinterHub({ scene }) {
     swag(new THREE.Vector3(x, WALL_TOP - 0.1, 0.62), new THREE.Vector3(x + 3.4, WALL_TOP - 0.1, 0.62), 0.55, 0.42, bulbs, wire);
     wires.push(wire);
   }
-  // 牆上花環（每隔一段，向 Hub 中間）
-  for (let i = 1; i < 14; i++) {
-    const a = a0 + ((a1 - a0) * (i + 0.5)) / 14;
-    const p = ptAt(a);
-    if (p.z > HUB.cz && Math.abs(p.x) < 6) continue;
-    if (p.x > 31 && p.z > 5 && p.z < 44) continue; // 火車隧道附近
-    wreath(root, HUB.cx + Math.cos(a) * (WALL_R + 0.05), 4.6, HUB.cz + Math.sin(a) * (WALL_R + 0.05), 0.75, -a - PI / 2);
-  }
+  // 牆上花環：Issue #41 新圍牆 → 掛喺冇旗嘅牆段中間（hubWalls.js wallWreathSpots），每隔兩個一個
+  wallWreathSpots.forEach((w, k) => {
+    if (k % 2) return;
+    wreath(root, w.x, 3.9, w.z, 0.7, -w.a - PI / 2);
+  });
 
   // 3b) 入口兩邊花圃：冬天冇花（收埋 hubPark.js 嘅花）→ 一堆堆雪 + 冬青（紅莓）
   scene.traverse((o) => {
@@ -580,19 +578,12 @@ export function buildWinterHub({ scene }) {
     }
   }
 
-  // 4) 拐杖糖燈柱：入口條路 + 去大門條路 + 上面條橫路
-  const ringS = PLOT.maxZ + 1.5;
-  for (const z of [12.6]) for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s); // Issue #38：入口少啲（以前 z 2.5／7.5／12.6）
-  for (let z = ringS + 3; z < HUB.cz + HUB.r - 4; z += 5.5) {
-    if (Math.abs(WINTER_TREE.x) < WINTER_TREE.plazaR && Math.abs(z - WINTER_TREE.z) < WINTER_TREE.plazaR + 1.5) continue; // 🎄 廣場喺條路上面先要讓位
-    for (const s of [-1, 1]) candyLamp(root, s * 3.2, z, -s);
-  }
+  // 4) 拐杖糖燈柱：Issue #41 Hub 入面條路改用新燈柱（hubDecor.js，12 月有紅白絲帶 + 花環），呢度淨係留聖誕樹廣場四角
   // 🎄 廣場四角拐杖糖燈柱（避開南北條路）
   for (const a of [PI * 0.2, PI * 0.8, PI * 1.2, PI * 1.8]) {
     const lr = WINTER_TREE.plazaR - 0.6;
     candyLamp(root, WINTER_TREE.x + Math.cos(a) * lr, WINTER_TREE.z + Math.sin(a) * lr, Math.cos(a) > 0 ? -1 : 1);
   }
-  for (const x of [-22, 22]) candyLamp(root, x, 12.6, 1); // Issue #38：上面條橫路少啲（以前 4 支）
 
   // 5) 雪人 + 禮物堆
   // 雪人：廣場門口兩邊（面向行過嚟嘅人）

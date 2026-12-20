@@ -6,10 +6,9 @@
 import * as THREE from 'three';
 import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE, SANTA_REST } from './hubShape.js';
+import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE } from './hubShape.js';
 import { GYM_PORTAL } from './labShape.js';
 import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js'; // 🦏🐯 Issue #39：石像位置（同犀牛後面個掣一齊）
-import { KRAMPUS_PORTAL } from './krampusPortal.js'; // 😈 Issue #39：傳送門周圍唔種樹
 import { STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #38：Starfall 喺 Hub 西南（門外森林西邊讓位）
 import { addCollider } from './world.js';
 import { buildAnimalModel } from './animalModels.js';
@@ -74,15 +73,12 @@ function tree(root, x, z, s = 1, kind = 0) {
 
 // ---------- 石像（大門兩邊：銅犀牛、金老虎；Issue #16 刪咗噴水池嗰兩隻） ----------
 function buildStatues(root) {
-  const plinth = mat(0x9e9e9e);
-  const plinthTop = mat(0xbdbdbd);
   const list = [
     ['Black Rhinoceros', 'golden', RHINO_STATUE.x, RHINO_STATUE.z, Math.PI],
     ['Sumatran Tiger', 'marble', TIGER_STATUE.x, TIGER_STATUE.z, Math.PI],
   ];
   for (const [name, skin, x, z, rot] of list) {
-    add(root, rbox(2.6, 1.2, 2.6), plinth, x, 0.6, z);
-    add(root, rbox(2.9, 0.2, 2.9), plinthTop, x, 1.25, z);
+    // 底座：Issue #41 改用新裝飾套裝（hubDecor.js plinth）
     const model = buildAnimalModel(findAnimal(name));
     if (skin === 'marble') model.traverse((o) => o.isMesh && !o.material.isMeshBasicMaterial && (o.material = mat(0xeceff1, { roughness: 0.35 })));
     else applyPetSkin(model, skin);
@@ -99,8 +95,7 @@ function buildStatues(root) {
 // ---------- 吊床 + Owner + 枱（有杯水、pizza） ----------
 function buildHammock(root, live) {
   const { x, z } = HAMMOCK;
-  tree(root, x - 4, z, 1.0, 2);
-  tree(root, x + 4, z, 1.0, 0);
+  // 兩棵樹：Issue #41 改喺 hubDecor.js 起（新樣，位置一樣）
   addCollider(x - 4, z, 0.7);
   addCollider(x + 4, z, 0.7);
   // 繩 + 布（彎彎嘅網）
@@ -342,34 +337,7 @@ function zoneSign(live, x, z, text, theme, fx = HUB.cx, fz = HUB.cz) {
   g.rotation.y = Math.atan2(fx - x, fz - z);
   live.add(g);
 }
-const hedgeMat = mat(0x2e7d32);
-const hedgeTop = mat(0x388e3c);
 const flowerColors = [0xff6b6b, 0xffd93d, 0xff9ff3, 0xffffff, 0x74b9ff, 0xba68c8];
-// 一段直嘅矮樹籬，上面有花
-const planterMat = mat(0xd7ccc8);
-const planterTrim = mat(0x8d6e63);
-function hedge(root, x1, z1, x2, z2, ends = false) {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const h = add(root, new THREE.BoxGeometry(0.8, 0.8, len), hedgeMat, (x1 + x2) / 2, 0.4, (z1 + z2) / 2);
-  h.rotation.y = Math.atan2(x2 - x1, z2 - z1);
-  // 石花槽（小朋友 2026-10-19：圍欄要型啲）：樹籬企喺一個淺色石槽入面，有深色邊
-  add(root, new THREE.BoxGeometry(1.05, 0.32, len + 0.12), planterMat, (x1 + x2) / 2, 0.16, (z1 + z2) / 2, false).rotation.y = h.rotation.y;
-  add(root, new THREE.BoxGeometry(1.12, 0.08, len + 0.18), planterTrim, (x1 + x2) / 2, 0.34, (z1 + z2) / 2, false).rotation.y = h.rotation.y;
-  if (ends) {
-    // 兩頭：圓圓嘅修剪樹球企喺石柱上面
-    for (const [ex, ez] of [[x1, z1], [x2, z2]]) {
-      add(root, rbox(0.9, 0.6, 0.9), planterMat, ex, 0.3, ez);
-      add(root, new THREE.SphereGeometry(0.42, 12, 8), hedgeTop, ex, 0.98, ez);
-    }
-  }
-  const top = add(root, new THREE.BoxGeometry(0.85, 0.12, len + 0.05), hedgeTop, (x1 + x2) / 2, 0.85, (z1 + z2) / 2, false);
-  top.rotation.y = h.rotation.y;
-  const n = Math.floor(len / 0.9);
-  for (let i = 0; i < n; i++) {
-    const k = (i + 0.5) / n;
-    add(root, new THREE.BoxGeometry(0.18, 0.18, 0.18), mat(flowerColors[i % flowerColors.length]), x1 + (x2 - x1) * k, 0.98, z1 + (z2 - z1) * k, false);
-  }
-}
 // ================= 起晒成個 Hub =================
 // 排位（Issue #16，2026-11-06，詳細見 hubShape.js）：
 //   最上：左 🏃 Training Zone ── 入口（出世點）── 右 🛍️ Shop Street
@@ -439,25 +407,7 @@ export function buildHubPark(root, live) {
   buildGate(root, live);
   updates.push(buildBirds(live));
 
-  // 路兩邊嘅矮樹籬（去大門條路）
-  for (const s of [-1, 1]) {
-    if (plazaOnRoad) hedge(root, s * 3.2, 56.6, s * 3.2, 58.5, true); // 🎄 樹籬讓位俾 Christmas Plaza（winterHub.js）
-    else hedge(root, s * 3.2, 44, s * 3.2, 58, true);
-  }
-  // 圍牆內邊種一圈樹（只喺下半部分，避開大門、吊床、右邊 Catch & Tame、左邊 Happy Machines／圖書館）
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    const tx = cx + Math.cos(a) * (r - 2.6);
-    const tz = cz + Math.sin(a) * (r - 2.6);
-    if (tz < 44) continue;
-    if (Math.abs(tx) < 7) continue; // 大門
-    if (tx > TAME_AREA.minX - 1 && tz < TAME_AREA.maxZ + 2) continue; // 🤠 Catch & Tame
-    if (Math.hypot(tx - HAMMOCK.x, tz - HAMMOCK.z) < 6) continue;
-    if (Math.hypot(tx - KRAMPUS_PORTAL.x, tz - KRAMPUS_PORTAL.z) < 9.5) continue; // 😈 Issue #39（9.5 米：7.5 米嗰棵仲掂到傳送門個台西邊）：以前有兩棵樹插穿 Krampus 傳送門（一棵喺漩渦後面凸出嚟）
-    if (WINTER_EVENT_ON && Math.hypot(tx - WINTER_TREE.x, tz - WINTER_TREE.z) < WINTER_TREE.plazaR + 3) continue; // 🎄 聖誕廣場
-    if (WINTER_EVENT_ON && Math.abs(tx - SANTA_REST.x) < 6 && tz > SANTA_REST.z - 12 && tz < SANTA_REST.z + 5) continue; // 🛷 Santa
-    tree(root, tx, tz, 0.85 + ((i * 37) % 10) / 25, i % 3 === 0 ? 1 : i % 5 === 0 ? 2 : 0);
-  }
+  // 🌳 Issue #41（2026-12-20）：舊樹籬、圍牆內邊一圈樹拆咗 → 新裝飾喺 hubDecor.js（樹、燈柱、花槽、櫈、噴水池、符文石碑）
 
   return (dt, time) => updates.forEach((u) => u(dt, time));
 }
