@@ -1349,3 +1349,20 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 🧭 進度牌：大道西頭「FROSTWAY PROGRESS」每 2 秒更新（每區搵到幾多隻寵物 /6、Crank、礦洞、冰龍救咗幾次、Crate／500k 進度）；每道閘入面一塊細牌（呢區寵物 n/6、Boss Speed、怪物跌幾多 🔔）；閘頂橫額寫「1st／2nd／3rd／FINAL」。
 - 相（之前 vs 之後）：`docs/pics/frostway2-before-bosses.png`、`frostway2-early-*.png`（Boss、Toy/Candy 寵物、Crate 寵物 + 怪物）、`frostway2-pets-hamlet-citadel.png`、`frostway2-map.png`、`frostway2-dim-portal.png`、`frostway2-back-village.png`、`frostway2-crate-reveal.png`、`frostway2-dragon-fight.png`、`frostway2-mine.png`、`frostway2-monster-nest.png`、`frostway2-progress-board.png`、`frostway2-phone.png`。舊樣：`dragon41-*.png`。
 - 冇試到：真手機（淨係 playwright 手機 viewport）；Bloom 開住嘅寵物樣（預覽冇 bloom）；真實時間由頭行到尾（試玩用傳送）。
+
+### Issue #41：🏰 Hub 新圍牆 + 新裝飾（2026-12-20，小朋友：「make the whole hub walls and decorations absolutely new without lag」）
+- **🏰 圍牆**（`src/hubWalls.js`）：「Sanctuary Wall」石 + 木：深色石腳 → 石磚牆身 → 淺色石線 → 白灰交叉木框 → 青灰瓦頂（有屋脊）。牆內面每兩段一條石柱（發青光符文石 + 吊燈籠）、每四段一幅綠色 🐾 旗、隨機爬藤 + 細花、牆腳一圈花槽（避開 Training Zone／Shop Street 地磚、圖書館、Luck Machine、Krampus 傳送門、1 月牧場）。牆外 8 座圓石塔（瞭望層發光窗、青光符文環、尖瓦頂、金頂 + 細旗）+ 生態區入口兩邊兩座大守門塔（長旗 + 燈籠）；Biome 1 大門兩條柱改做同款石柱（橫樑同 Boss 牌照舊）。
+  - 位置／高度（7 米）／厚度同舊牆一樣 → 撞牆（`isWalkable` 個圓）、全部閘口（生態區、南大門、西閘 `westGateFill`、實驗室、Krampus 傳送門）、Christmas Hall（喺牆頂再起）、12 月牆頂燈串都唔使改。塔企喺牆外（內面同牆面齊）。大守門塔有 collider。
+- **🌳 裝飾**（`src/hubDecor.js`）：新款樹（綠橡樹、粉紅花樹、松樹，石樹圈 + 青苔，有啲吊燈籠）、🏮 燈柱（入口、橫路兩頭、去大門條路）、🪑 木櫈（Safety Zoo 外面）、⛲ Sanctuary Fountain（Hub 東南，Mini Game 傳送門東邊）、🗿 符文石碑（Hub 西南）、🌸 去大門條路兩邊花槽（取代舊樹籬）、石像新底座、吊床兩棵樹（位置唔變）。舊樹籬、圍牆內邊舊樹圈拆咗（`hubPark.js`）。玩法嘅嘢一件都冇郁。
+- **🎄 12 月**：雪喺新物料個 shader 入面鋪（向上嘅面變白，發光嘅唔鋪）；燈柱加紅白絲帶 + 細花環（取代 Hub 入面條路嘅拐杖糖燈，`winterHub.js`）；牆上花環掛喺冇旗嘅牆段（`wallWreathSpots`）。
+- **⚡ 唔 lag**（`src/hubKit.js`）：全部零件用**同一隻物料**，顏色、粗糙度、金屬、發光、花紋（石磚／木紋／瓦／葉／白灰…一張 512×256 灰色圖，shader 按頂點揀格，遠處淡出）全部寫落頂點；牆 + 裝飾每 60° 焊做一舊（約 7 舊）；冇 PointLight（燈籠、符文、窗用發光 + Bloom）。
+- **量度**（無畫面 Chromium + swiftshader，滿級存檔，固定時間 2026-12-18 10:10 等兩個版本見到一樣嘅活動，每格 draw call／三角形）：
+  | 位 | 電腦（中畫質，有影）舊 → 新 | 手機（390×844，最低畫質）舊 → 新 |
+  |---|---|---|
+  | 出世點（向北） | 1,590 → 1,570（228 萬 → 215 萬） | 333 → 332（67 萬 → 64 萬） |
+  | 出世點（向南望入 Hub） | 1,950 → 1,917（332 萬 → 322 萬） | 674 → 668（153 萬 → 147 萬） |
+  | Owner's Garden（Hub 南面） | 2,442 → 2,392（335 萬 → 320 萬） | 498 → 442（76 萬 → 68 萬） |
+  | Safety Zoo 入面 | 1,262 → 1,200（269 萬 → 257 萬） | 604 → 566（135 萬 → 133 萬） |
+  - 試過每 20 米焊一舊 → 有一個位 draw call 多咗 13，改做每 60° 一舊（牆 + 裝飾同一舊）先全部少咗。每格時間（swiftshader 用 CPU 扮 GPU，仲有另一個瀏覽器搶 CPU）好唔準，冇用嚟比較。
+- 相：`docs/pics/hubnew-spawn-before/after.png`、`hubnew-aerial-*`、`hubnew-gate-*`（守門塔）、`hubnew-south-gate-*`、`hubnew-phone-*`。
+- 測試：Hub 每 1 米一格「行唔行得」新舊比較：冇新增可以行出 Hub 嘅位；少咗嘅格全部係新燈柱／樹／櫈／噴水池／石碑／守門塔角落，路冇擋；生態區、南大門（開咗）、西閘（開咗）都行得；12 月開／關都試過，冇 console error。
