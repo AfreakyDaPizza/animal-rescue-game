@@ -51,7 +51,7 @@ const AVOID = [
   { x: LUCK_MACHINE.x, z: LUCK_MACHINE.z, r: 3.6 },
   { x: KRAMPUS_PORTAL.x, z: KRAMPUS_PORTAL.z, r: 6.8 },
 ];
-const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.r) || (WINTER_EVENT_ON && x > 27); // 🎄 Christmas Hall 喺東面牆頂
+const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.r) || (WINTER_EVENT_ON && x > 27) || (x > MINI_GYM.minX - 3 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 3); // 🍕 Mini Gym 背脊貼牆：唔好有燈籠／旗插落屋頂 // 🎄 Christmas Hall 喺東面牆頂
 // 牆腳花槽：再避開 Training Zone／Shop Street 地磚、1 月嘅 🤠 Catch & Tame 牧場
 const avoidBorder = (x, z) =>
   avoidInner(x, z) || (x > MINI_GYM.minX - 2.5 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 2.5) || (x > -31 && x < -9 && z < 14.5) || (x > 7.5 && x < 27.5 && z < 10) || (!WINTER_EVENT_ON && x > TAME_AREA.minX - 1 && z > TAME_AREA.minZ - 1 && z < TAME_AREA.maxZ + 1);

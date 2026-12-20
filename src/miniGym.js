@@ -56,8 +56,8 @@ export function buildMiniGym({ scene, play = () => {} }) {
   kit.box(w, 0.03, d, cx, 0.045, cz, 0, K.floor);
   kit.box(w - 1.2, 0.02, d - 1.2, cx, 0.07, cz + 0.2, 0, K.mat); // 膠地墊
   // 柱（四角 + 前面、側面中間）
-  const H = 3.6;
-  const posts = [[minX, minZ], [maxX, minZ], [minX, maxZ], [maxX, maxZ], [minX, cz], [cx, maxZ]];
+  const H = G.h;
+  const posts = [[minX, minZ], [maxX, minZ], [minX, maxZ], [maxX, maxZ], [minX, cz], [cx, maxZ], [maxX, cz]]; // 前面（北）正中唔放柱：圖書館條路直入
   for (const [x, z] of posts) {
     kit.box(0.5, 0.35, 0.5, x, 0.28, z, 0, L.lightStone);
     kit.box(0.32, H, 0.32, x, 0.1 + H / 2, z, 0, L.timber);
@@ -66,7 +66,7 @@ export function buildMiniGym({ scene, play = () => {} }) {
   // 橫樑
   for (const z of [minZ, maxZ]) kit.box(w + 0.4, 0.3, 0.3, cx, H + 0.1, z, 0, L.timber);
   for (const x of [minX, maxX]) kit.box(0.3, 0.3, d + 0.4, x, H + 0.1, cz, 0, L.timber);
-  kit.box(w, 0.22, 0.22, cx, H + 0.05, cz + 1.4, 0, L.timber); // 掛沙包／引體上升嗰條樑（東西走向）
+  kit.box(w, 0.22, 0.22, cx, H + 0.05, 42.6, 0, L.timber); // 掛沙包嗰條樑（東西走向）
   // 後面、西面矮木牆（半身高，白灰木框）
   kit.box(w, 1.1, 0.16, cx, 0.65, maxZ - 0.05, 0, L.plaster);
   kit.box(0.16, 1.1, d, minX + 0.05, 0.65, cz, 0, L.plaster);
@@ -74,10 +74,10 @@ export function buildMiniGym({ scene, play = () => {} }) {
   kit.box(0.24, 0.12, d + 0.1, minX + 0.05, 1.24, cz, 0, L.timber);
   // 瓦頂（兩邊斜，屋脊東西走向）
   const sl = 0.42;
-  const half = d / 2 + 0.7;
+  const half = d / 2 + 0.35; // 屋簷唔好伸太出（西南角近牆）
   const rw = half / Math.cos(sl);
-  for (const s of [-1, 1]) kit.box(w + 1.2, 0.14, rw, cx, H + 0.3 + (half / 2) * Math.tan(sl), cz + s * (half / 2), 0, L.roof, s * sl);
-  kit.box(w + 1.3, 0.16, 0.3, cx, H + 0.32 + half * Math.tan(sl), cz, 0, L.ridge);
+  for (const s of [-1, 1]) kit.box(w + 0.7, 0.14, rw, cx, H + 0.3 + (half / 2) * Math.tan(sl), cz + s * (half / 2), 0, L.roof, s * sl);
+  kit.box(w + 0.8, 0.16, 0.3, cx, H + 0.32 + half * Math.tan(sl), cz, 0, L.ridge);
   // 燈籠（前面兩角）
   for (const x of [minX + 0.2, maxX - 0.2]) {
     kit.box(0.06, 0.3, 0.06, x, H - 0.2, minZ - 0.2, 0, L.iron);
@@ -103,8 +103,8 @@ export function buildMiniGym({ scene, play = () => {} }) {
 
   // ---------- 🏃 Mini Treadmill（沿 z，人面向北）----------
   {
-    const x = -27.6;
-    const z = 41.2;
+    const x = -28.2;
+    const z = 39.0;
     kit.box(1.7, 0.3, 3.2, x, 0.3, z, 0, K.rubber);
     for (const s of [-1, 1]) {
       kit.box(0.08, 0.08, 3.2, x + s * 0.82, 0.47, z, 0, K.neon);
@@ -144,10 +144,11 @@ export function buildMiniGym({ scene, play = () => {} }) {
 
   // ---------- 🥊 Punching Bag（掛喺樑，人企北面打）----------
   {
-    const x = -27.6;
-    const bagZ = 44.5;
+    const x = -27.8;
+    const bagZ = 42.6;
     const standZ = bagZ - 1.35;
-    const top = H - 0.05;
+    const top = 3.6; // 沙包高度同人啱（亭高咗：條鏈由樑吊落嚟）
+    kit.box(0.05, H - top, 0.05, x, (H + top) / 2, bagZ, 0, L.iron);
     const pivot = new THREE.Group();
     pivot.position.set(x, top, bagZ);
     part(pivot, new THREE.CylinderGeometry(0.02, 0.02, 1.0, 4), 0x2a2b30, 0, -0.5, 0);
@@ -194,7 +195,7 @@ export function buildMiniGym({ scene, play = () => {} }) {
   // ---------- 🏋️ Weights Bench（臥推，頭向北）----------
   {
     const x = -23.3;
-    const z = 40.6;
+    const z = 38.6;
     kit.box(1.0, 0.3, 3.4, x, 0.8, z + 0.6, 0, K.rubber);
     kit.box(1.05, 0.1, 3.45, x, 0.62, z + 0.6, 0, K.orange);
     for (const dz of [-0.8, 2.0]) kit.box(0.7, 0.62, 0.26, x, 0.31, z + dz, 0, K.steel);
@@ -236,7 +237,7 @@ export function buildMiniGym({ scene, play = () => {} }) {
   // ---------- 💪 Pull-up Bar（兩條柱 + 一條槓，人面向北）----------
   {
     const x = -23.3;
-    const z = 44.2;
+    const z = 43.5;
     for (const s of [-1, 1]) {
       kit.box(0.14, 2.95, 0.14, x + s * 1.0, 1.48, z, 0, K.steel);
       kit.box(0.4, 0.12, 0.4, x + s * 1.0, 0.2, z, 0, K.rubber);
@@ -273,7 +274,7 @@ export function buildMiniGym({ scene, play = () => {} }) {
   const pizza = buildPizza();
   pizza.scale.setScalar(0.95);
   pizza.position.set(AFREAKY_SPOT.x, 0, AFREAKY_SPOT.z);
-  pizza.rotation.y = Math.atan2(-25.5 - AFREAKY_SPOT.x, 34 - AFREAKY_SPOT.z); // 望住圖書館條路行落嚟嘅人
+  pizza.rotation.y = Math.atan2(-25.6 - AFREAKY_SPOT.x, 30 - AFREAKY_SPOT.z); // 望住圖書館條路行落嚟嘅人
   kit.addObject(pizza);
   addCollider(AFREAKY_SPOT.x, AFREAKY_SPOT.z, 0.8);
 
