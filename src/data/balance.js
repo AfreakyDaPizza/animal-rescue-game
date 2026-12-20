@@ -150,6 +150,7 @@ export const STARFALL_WILD_CHANCE = 25; // ⭐ Starfall Heights event: % chance 
 // 🌨️ SNOWGLOBE (Issue #41 Dragon update): a snow globe around the pet. Win the 🐉 Frost Dragon fight (Snowglobe Shard),
 // or find a wild animal with it in the 4 Christmas biomes
 export const SNOWGLOBE_MONEY = 9;
+export const MECHA_MONEY = 8; // 🤖 Issue #41（12-20 Admin Abuse）：打贏 Robot Krampus 故事 → 🤖 Mecha Shard
 export const SNOWGLOBE_WILD_CHANCE = 6; // % chance a wild animal in the 4 Christmas biomes spawns with 🌨️ SNOWGLOBE
 export const AURORA_MONEY = 9; // 🌌 AURORA (Issue #33 Snowy Bunker Frozen Shop: Aurora Shard): pets earn this many times more money
 export const COSMIC_WEATHER_CHANCE = 25; // 🌌 Cosmic Weather: % chance a wild animal spawns with the COSMIC mutation

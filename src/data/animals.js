@@ -1,7 +1,7 @@
 // 50 隻瀕危動物（原稿 30 隻 + 小朋友加嘅每區 2 隻 + Biome 6 嘅 10 隻）（原稿：docs/design-prompt.md）
 // biome：0 = Biome 1 … 4 = Biome 5
 // status：IUCN 紅色名錄保育狀況（2026 年資料，有啲物種係「整體唔算瀕危，但部分族群好危險」）
-import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, EVENT_COMMON_MONEY, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY, RUNE_MONEY, STARFALL_MONEY, SNOWGLOBE_MONEY } from './balance.js';
+import { BIOME_PET_BOOST, EVENT_LOW_RARITY_MULT, EVENT_COMMON_MONEY, FUSE_PET_BOOST, MUTATIONS_ADD_UP, petMoney, FIRE_MONEY, ECLIPSE_MONEY, SPECTRAL_MONEY, PHANTOM_MONEY, METEORIC_MONEY, ASTRAL_MONEY, DEMONIC_MONEY, TIME_MONEY, TAME_MONEY, ALIEN_MONEY, PRESENT_MONEY, TUNDRA_MUTATION_MONEY, FROZEN_MONEY, COSMIC_MONEY, AURORA_MONEY, GODFALL_MONEY, WANTED_MONEY, RUNE_MONEY, STARFALL_MONEY, SNOWGLOBE_MONEY, MECHA_MONEY } from './balance.js';
 import { XMAS_ANIMALS } from './xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區嘅 24 隻寵物（寵物號碼 13–16）
 import { HALLOWEEN_PETS } from './halloween.js'; // 🎃 Halloween 蛋寵物（唔喺 ANIMALS：唔會喺普通生態區出）
 export { HALLOWEEN_PETS };
@@ -273,7 +273,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe', 'mecha'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -294,6 +294,7 @@ const MUTATION_INFO = {
   present: { emoji: '🎁', name: 'PRESENT', color: '#ff5252', money: PRESENT_MONEY }, // 🎄 Issue #25：Santa Parade 禮物 → Present Shard；樣喺 fireAura.js BUILD.present（包裝紙 + 絲帶 + 蝴蝶結）
   starfall: { emoji: '🌟', name: 'STARFALL', color: '#8fb4ff', money: STARFALL_MONEY }, // 🌟 Issue #38（12-13 Admin Abuse）：⭐ Starfall Heights 天氣；樣喺 fireAura.js BUILD.starfall（頭頂細星環 + 細流星跌落嚟）
   snowglobe: { emoji: '🌨️', name: 'SNOWGLOBE', color: '#b3e5fc', money: SNOWGLOBE_MONEY }, // 🐉 Issue #41：冰龍戰獎品 Snowglobe Shard／聖誕生態區野生；樣喺 fireAura.js BUILD.snowglobe（透明雪球 + 木底座 + 入面落雪）
+  mecha: { emoji: '🤖', name: 'MECHA', color: '#ff5252', money: MECHA_MONEY }, // 🤖 Issue #41（12-20 Admin Abuse）：打贏 Robot Krampus 故事；樣喺 fireAura.js BUILD.mecha（頭頂轉緊嘅鐵齒輪 + 紅色火花）
   rune: { emoji: '🔮', name: 'RUNE', color: '#6e7bff', money: RUNE_MONEY }, // 🔮 Issue #38 Ice Forge：🌌 Rune Sky（每個鐘 :50）／Rune Shard（Rune Giant 打）；樣喺 fireAura.js BUILD.rune（腰圍一圈細符文 + 皮膚發光符文線，commit 04132a3）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];

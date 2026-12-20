@@ -2324,6 +2324,57 @@ BUILD.snowglobe = (e) => {
   };
 };
 
+// 🤖 MECHA（Issue #41，12-20 Admin Abuse 獎品）：頭頂一個轉緊嘅鐵齒輪（紅色發光齒）+ 身邊細細紅橙火花
+const MECHA_MAT = {
+  steel: new THREE.MeshStandardMaterial({ color: 0x8a93a3, metalness: 0.85, roughness: 0.3 }),
+  red: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.35, 0.35), toneMapped: false }),
+};
+const MECHA_GEO = { ring: new THREE.TorusGeometry(1, 0.16, 6, 24), tooth: new THREE.BoxGeometry(0.34, 0.3, 0.22), hub: new THREE.CylinderGeometry(0.32, 0.32, 0.18, 10).rotateX(Math.PI / 2) };
+BUILD.mecha = (e) => {
+  const gear = new THREE.Group();
+  gear.add(new THREE.Mesh(MECHA_GEO.ring, MECHA_MAT.steel));
+  gear.add(new THREE.Mesh(MECHA_GEO.hub, MECHA_MAT.red));
+  for (let i = 0; i < 8; i++) {
+    const t = new THREE.Mesh(MECHA_GEO.tooth, i % 2 ? MECHA_MAT.steel : MECHA_MAT.red);
+    const a = (i / 8) * TAU;
+    t.position.set(Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0);
+    t.rotation.z = a;
+    gear.add(t);
+  }
+  const gs = Math.max(0.18 * e.s, e.R * 0.32);
+  gear.rotation.x = -Math.PI / 2;
+  const top = e.maxY + gs * 0.9;
+  gear.position.set(e.c.x, top, e.c.z);
+  const sparks = cloud(e, 24, 'glow', true, { colors: pal(0xff5252, 0xffab40, 0xffd180) });
+  e.g.add(gear, sparks.pts);
+  const born = { t: null };
+  return {
+    anchor: sparks.pts,
+    secondary: [],
+    big: [gear],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      gear.scale.setScalar(gs * pop);
+      gear.rotation.z = t * 1.6;
+      gear.position.y = top + Math.sin(t * 2 + e.seed * 6) * 0.04 * e.s;
+      const n = cnt(24, mul);
+      const S = sparks.seeds;
+      for (let i = 0; i < n; i++) {
+        const k = fract(S[i * 4 + 2] + t * (0.6 + S[i * 4 + 1] * 0.6));
+        const a = S[i * 4] * TAU + t * 0.8;
+        const rr = e.R * (0.6 + 0.5 * S[i * 4 + 3]);
+        sparks.pos[i * 3] = e.c.x + Math.cos(a) * rr;
+        sparks.pos[i * 3 + 1] = e.minY + e.H * (0.2 + 0.9 * k);
+        sparks.pos[i * 3 + 2] = e.c.z + Math.sin(a) * rr;
+        sparks.size[i] = e.s * 0.07 * pop * (1 - k);
+        sparks.alpha[i] = 1 - k;
+      }
+      flush(sparks, n);
+    },
+  };
+};
+
 const SKIN = {
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },
@@ -2343,6 +2394,7 @@ const SKIN = {
   godfall: { color: 0xffc940, rim: 1.9, tint: 0.18, pow: 1.6, stars: 0.6 }, // ⚔️ Issue #37：金色神聖發光邊 + 閃閃金點
   wanted: { color: 0xffb300, rim: 1.8, tint: 0.12, pow: 1.8, stars: 0.3 }, // 📜 Issue #38：金色警長邊
   rune: { color: 0xb388ff, rim: 2.0, tint: 0.14, dark: 0.08, pow: 1.7, glyph: 1 },
+  mecha: { color: 0xff5252, rim: 1.8, tint: 0.1, dark: 0.12, pow: 1.8 }, // 🤖 Issue #41：紅色鐵甲邊
   snowglobe: { color: 0xcfeeff, rim: 1.3, tint: 0.06, pow: 2.0, stars: 0.3 }, // 🌨️ Issue #41：淡淡雪白邊
   starfall: { color: 0x8fb4ff, rim: 1.9, tint: 0.16, dark: 0.08, pow: 1.7, stars: 1.1 }, // 🌟 Issue #38（12-13 Admin Abuse）：淡藍星光邊 + 身上閃閃星 // 🔮 Issue #38：紫色邊 + 身上符文線（glyph）
 };

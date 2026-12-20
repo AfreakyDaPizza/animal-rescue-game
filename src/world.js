@@ -36,6 +36,7 @@ import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 
 import { MINI_FIELD, MINI_FIELD_NAME, inMiniMap } from './miniFieldShape.js'; // 🎮 Issue #33 小遊戲場（自己一個地圖）
 import { FORGE_HALL_NAME, inForgeHall, forgeHallWalkable } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面（好遠嘅東北面）
 import { AA_LAB_NAME, inAaLab, aaLabWalkable } from './aaLabShape.js'; // 🧪 12-13 Admin Abuse 劇本：爛咗嘅實驗室（好遠嘅東面）
+import { AA20_NAME, inAa20, aa20Walkable } from './aa20Shape.js'; // 🤖 12-20 Admin Abuse：Robot Krampus 天空冰台
 import { beach } from './secretBeach.js';
 import { inHalloween, hwWalkable, hwZoneAt } from './halloweenShape.js'; // 🎃 Halloween 世界（好遠嘅西邊）
 import { inHell } from './hellShape.js'; // 🔥 Halloween World 2
@@ -117,6 +118,7 @@ export function whereIs(x, z) {
   if (inMiniMap(x, z)) return MINI_FIELD_NAME; // 🎮 Issue #33
   if (inForgeHall(x, z)) return FORGE_HALL_NAME; // 🔮 Issue #38
   if (inAaLab(x, z)) return AA_LAB_NAME; // 🧪 12-13 Admin Abuse
+  if (inAa20(x, z)) return AA20_NAME; // 🤖 12-20 Admin Abuse
   if (inXmasMine(x, z)) return `${MINE_NAME} · Floor ${mineFloorAt(x) + 1}`; // ⛏️ Issue #41
   if (inXmasWorld(x, z)) { // 🐉 Issue #41
     const zn = xmasZoneAt(x, z);
@@ -218,6 +220,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (inMiniMap(x, z)) return Math.hypot(x - MINI_FIELD.x, z - MINI_FIELD.z) <= MINI_FIELD.r - 0.9 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🎮 小遊戲場
   if (inForgeHall(x, z)) return forgeHallWalkable(x, z, radius) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🔮 Ice Forge 入面
   if (inAaLab(x, z)) return aaLabWalkable(x, z, radius); // 🧪 12-13 Admin Abuse：爛咗嘅實驗室
+  if (inAa20(x, z)) return aa20Walkable(x, z, radius); // 🤖 12-20 Admin Abuse：天空冰台
   if (inXmasMine(x, z)) { // ⛏️ Issue #41：礦洞（圓形）
     const room = MINE_ROOMS[mineFloorAt(x)];
     return Math.hypot(x - room.x, z - room.z) <= room.r - 1.2 - radius && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);

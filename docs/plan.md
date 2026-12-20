@@ -1315,3 +1315,21 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 測試：`game.xmasBiomes.extras.mine(0|1|2)`、`.openMine()`、`.breakElevator()`、`.rime(n)`、`.hex(n)`、`.crate(n)`、`.monsters()`、`.goMonster()`、`.bonkNearest()`、`.status()`。
 - 未做：Spirit 款進度 track（可選，冇做）；一條龍直路（保留 4 道閘）。
 - 相：`docs/pics/dragon41b-models.png`（7 隻寵物、3 款怪物、Burrowby、升降機）、`dragon41b-play.png`、`dragon41b-mine.png`、`dragon41b-phone.png`。
+
+## Issue #41：📢 12-20 Admin Abuse + 🤖 Robot Krampus 故事（2026-12-20，星期日當日寫）
+- 小朋友（#41，03:34Z／03:37Z）：「ok make up the admin abuse」+「krampus is now a robot helping the frost dragon and theres a story mode in the AA」。
+- 📜 **劇本** `AA_DEC_20`（`src/adminAbuse.js`，`scriptFor('2026-12-20')` 揀佢）。今朝已經開咗 12-13 舊劇本嘅存檔：`AA_VERSION` 3 → 今日玩緊舊版就算未完都即刻轉新一場（`newVersion` 唔再要等 `!run()`）。時間表（秒，故事入面個鐘停住）：0 歡迎 → 12 🍀×3／💰×2／🦣×2 → 25 SNOWGLOBE Gearmane Lion、42 巨型 Glacial Unicorn → 55–63 介紹 Frostway 4 區 → 75 🎅 Parade → 90 ⚙️×5 → 110 SNOWGLOBE Toffee Phoenix → 140 Glacius 被咒 → 150 🌌 Cosmic（4 分鐘）→ 180 🏃📚×3 → 200 巨型 Hearthfire Griffin → 240–252 🛒 Village Trade（:05–:20）→ 300 🎁×10 → 330 SNOWGLOBE Rimecrown Drake → 360–368 ⛏️ Rimehollow Mine／🔔 Hex／Frostway Crate／500k → 400 🍀×5 → 420 巨型 Aurora Sabertooth → 470–520 「雷達響… 有角嘅機械人？！」→ **540 🤖 `robotKrampus`**（故事）→ 546 多謝 → 554 🍀×10 💰×5 + 🌸 Blossom → 600 巨型 SNOWGLOBE Rock Candy Stag → **660 ☃️ Evil Snowman（10 分鐘）** → 1280 🌑 Eclipse 去到完 → 1290 🍀×6 ⚙️×50 🏃📚×5 去到完 → 1300 🌸 Super Santa → 1360 SNOWGLOBE Rocking Stallion → 1420 LIMITED Snowshoe Lynx → 1500 🎁 Giant Present（$2B、🌨️ Snowglobe Shard、2 👑、1 🧰、1,500 🍭）→ 1560 💰×5 → 1620 SNOWGLOBE+FROZEN Fireside Fox → 1680 🤠 Tame Shards → 1740 「Krampus 去咗邊？下個星期日見」。
+- 🤖 **故事**（`src/aaStory2.js` 主控、`src/robotKrampus.js` 打、`src/robotKrampusModel.js` 樣、`src/aa20Shape.js` 位置）：
+  1. 🎬 Hub 天空（36 秒）：Afreaky 叫大家望天 → **Robot Krampus**（原創：鐵甲身、金屬彎角、紅色發光眼罩、兩隻手鐵鏈鞭、噴射靴、4 粒 ⚡ 核心）由天降落，介紹佢新拍檔 🐉 Glacius（後面兜圈、被咒紅眼），話要凍住 Frostway 再凍 Hub → 叫你去佢嘅天空冰台 → 飛走。
+  2. 🌀 Afreaky 喺你前面開 Admin 傳送門（Hub 出生點前面 6 米）→ 行入去／E → 🎬 飛上 **❄️ Frozen Sky Platform**（x 6400 z 2400，圓形 r 26，下面雲海，遠處 Frostspire 尖塔剪影；`world.js` 加咗 3 行 whereIs／isWalkable）。
+  3. 🤖 **第 1 段**：⛓️ Chain Whip（紅色長路）、🚀 Rocket Stomp（飛上天，紅圈跟你，砸落嚟）、🎯 Missile Rain（細紅圈）；每 3 招 🔥 過熱 7.5 秒 → 行埋去 🏏（E／click）打發光核心，`CORE_HITS` 5 下爆一粒。爆 2 粒（兩邊膊頭）→
+  4. 🎬 Glacius 飛嚟（13 秒）→ **第 2 段**：Krampus 慢少少 + Stomp 多一圈冰波（要跳），🐉 Glacius 圍住冰台飛，輪住 ❄️ Frost Breath（紅色闊路穿過你）同 🧊 Icicle Rain；Krampus 過熱嗰陣 Glacius 唔出新招。再爆 2 粒（胸口、背脊）→
+  5. 🎬 結局（34 秒）：機械人散、火花 → Krampus「I'll be BACK」化紅煙走咗 → Glacius 3 粒咒水晶逐粒碎、變光藍、降落 → 多謝你，變返朋友 → Afreaky →「To be continued NEXT SUNDAY 👀」。
+  - ❤️ 5 個；冇晒 = 呢一段由頭再嚟（打爆咗嘅核心照計）。短片全部 ⏭ Skip。打咗 8 分鐘出「⏭ Skip to the end」掣。
+- 🎁 **獎品**（`AA20_REWARD`，一次，`state.aa.story2.rewarded`）：$2.5B + 🤖 **MECHA Shard** + 🌨️ Snowglobe Shard + 2 👑 Royal Chests。新變異 **🤖 MECHA ×8**（`MECHA_MONEY` 喺 balance.js；樣 `fireAura.js BUILD.mecha`：頭頂轉緊嘅鐵齒輪（紅齒）+ 紅橙火花，皮膚紅色鐵甲邊）。
+- 🐉 Glacius 用 Frostway 嘅 `buildGlaciusRig()`（`rig.dragon.setFly/setBreath/roar/setCurse/setFreed`），冇改佢哋個檔；Frostway 入面嗰場冰龍戰照舊。
+- 💾 `state.aa.story2 = { phase: 'intro'|'portal'|'fight1'|'glacius'|'fight2'|'ending'|'done', broken, rewarded, fightAt }`；reload：短片中途 = 去下一步（intro → 傳送門、Glacius 片 → 第 2 段、結局 → 再播結局再俾獎）。
+- 🔐 控制面板 🎉 Events →「📢 Admin Abuse」：🤖 12-20 story: intro／🌀 portal／🤖 fight Krampus／🐉 Glacius arrives／❄️ fight both／💙 ending（未開始就開 12-20 劇本、跳去 540 秒）。12-13 嗰幾粒掣（Starfall、崩塌、實驗室、Titan）而家用返 12-13 劇本開。🎬 Cutscenes 分頁加咗 3 段（Robot Krampus arrives、Glacius joins Krampus、Glacius is free）。
+- 測試（DEV）：`game.aaStory2.go(phase)`、`.overheat()`、`.smash()`、`.win()`（贏而家呢一段）、`.god()`、`.skip()`、`.state()`、`.fight()`。
+- 相：`docs/pics/aa20-*.png`。
+- ❓ 要問小朋友：Robot Krampus 個樣、核心 5 下夠唔夠、MECHA ×8 啱唔啱、下個星期日 Krampus 去咗邊（故事伏筆）。
