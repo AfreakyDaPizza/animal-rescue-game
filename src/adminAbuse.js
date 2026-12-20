@@ -172,9 +172,78 @@ const AA_DEC_13 = [
   { at: 1680, spawn: { name: 'Snowy Wyvern', biome: TUNDRA, muts: ['starfall'] } },
   { at: 1740, say: 'Krampus said he will come back... stay ready! See you next Sunday! BYE! 👋', dur: 6 },
 ];
+// 🐉 2026-12-20（星期日）：第三場 Admin Abuse（Issue #41，小朋友 2026-12-20：「ok make up the admin abuse」+「krampus is now a robot helping the frost dragon and theres a story mode in the AA」）
+// 主題：🎄 Dragon update（Frostway 4 個聖誕生態區、🐉 Glacius、🛒 Village Trade、⛏️ Rimehollow Mine）
+// → 中段 🤖 Robot Krampus 故事（act 'robotKrampus' → aaStory2.js；個鐘停住等你做完）→ ☃️ Evil Snowman → 尾段
+const TOYWORKS = 10, GUMDROP = 11, HEARTHGLOW = 12, FROSTSPIRE = 13; // data/xmasBiomes.js 嘅地圖號碼
+const AA_DEC_20 = [
+  { at: 0, say: 'Welcome to ADMIN ABUSE number 3!!! 🎄🐉', dur: 4 },
+  { at: 5, say: "The DRAGON UPDATE is here... and I've got ANOTHER story for you later 👀", dur: 5 },
+  { at: 12, boost: { kind: 'luck', x: 3 }, dur: 180 },
+  { at: 12, boost: { kind: 'money', x: 2 }, dur: 180 },
+  { at: 12, boost: { kind: 'size', x: 2 }, dur: 150 },
+  { at: 13, say: 'Here you go: LUCK, MONEY and GIANT pets to start!', dur: 4 },
+  { at: 25, spawn: { name: 'Gearmane Lion', biome: TOYWORKS, muts: ['snowglobe'] } },
+  { at: 42, spawn: { name: 'Glacial Unicorn', biome: FROSTSPIRE, size: 2 } },
+  { at: 55, say: 'Have you been to the new FROSTWAY yet? FOUR new Christmas biomes! ❄️', dur: 5 },
+  { at: 63, say: 'Clockwork Toyworks, Gumdrop Grove, Hearthglow Hamlet and the FROSTSPIRE CITADEL 🏰', dur: 6 },
+  { at: 75, act: 'parade', dur: 300, label: '🎅 Santa Parade' },
+  { at: 90, boost: { kind: 'machine', x: 5 }, dur: 300 },
+  { at: 110, spawn: { name: 'Toffee Phoenix', biome: GUMDROP, muts: ['snowglobe'] } },
+  { at: 111, say: 'A SNOWGLOBE Toffee Phoenix in Gumdrop Grove! GO GO GO! 🍭', dur: 5 },
+  { at: 140, say: 'Deep in the Citadel lives GLACIUS the Frost Dragon... Krampus put a curse on him 🐉', dur: 6 },
+  { at: 150, act: 'cosmic', dur: 240, label: '🌌 Cosmic Weather' },
+  { at: 151, say: 'COSMIC WEATHER! Wild animals can be 🌌 COSMIC now!', dur: 5 },
+  { at: 180, boost: { kind: 'treadmill', x: 3 }, dur: 600 },
+  { at: 180, boost: { kind: 'table', x: 3 }, dur: 600 },
+  { at: 200, spawn: { name: 'Hearthfire Griffin', biome: HEARTHGLOW, size: 2 } },
+  { at: 240, say: "Krampus' Dimension has a VILLAGE TRADE now! 🛒 A caravan visits the Snowy Village every hour at :05!", dur: 7 },
+  { at: 252, say: 'Trade your Cores, Chips and Candy Canes for rare stuff before it leaves at :20!', dur: 6 },
+  { at: 300, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
+  { at: 301, say: '10 GOLDEN PRESENTS in the Hub - go find them! 🎁', dur: 5 },
+  { at: 330, spawn: { name: 'Rimecrown Drake', biome: FROSTSPIRE, muts: ['snowglobe'] } },
+  { at: 331, say: 'A SNOWGLOBE RIMECROWN DRAKE?! Careful, Glacius guards that biome 😱', dur: 5 },
+  { at: 360, say: 'In the RIMEHOLLOW MINE you can BONK hexed monsters for 🔔 Hex and open FROSTWAY CRATES!', dur: 6 },
+  { at: 368, say: 'Collect 500,000 Hex for the SOLSTICE LEVIATHAN 🌟', dur: 5 },
+  { at: 400, boost: { kind: 'luck', x: 5 }, dur: 200 },
+  { at: 420, spawn: { name: 'Aurora Sabertooth', biome: FROSTSPIRE, size: 3 } },
+  { at: 470, say: 'Hmm... my admin radar is beeping... 📡', dur: 4 },
+  { at: 490, say: 'Something made of METAL is flying towards the Hub... 🤖', dur: 5 },
+  { at: 520, say: 'Is that... a ROBOT?! With HORNS?! 😨', dur: 4 },
+  { at: 540, act: 'robotKrampus', label: '🤖 Robot Krampus story!' }, // 📖 aaStory2.js：短片 → 傳送門 → 打 Robot Krampus → Glacius 加入 → 救返 Glacius → 尾段片（個鐘停住）
+  // ---- 劇情完 ----
+  { at: 546, say: "WE DID IT!!! Krampus' robot is SCRAP METAL and GLACIUS is FREE! 💙", dur: 6 },
+  { at: 554, boost: { kind: 'luck', x: 10 }, dur: 300 },
+  { at: 554, boost: { kind: 'money', x: 5 }, dur: 300 },
+  { at: 555, act: 'blossom', dur: 240, label: '🌸 Blossom Weather' },
+  { at: 556, say: 'A reward for saving Glacius: 10x LUCK, 5x MONEY and BLOSSOM trees with Royal Chests! 👑', dur: 6 },
+  { at: 600, spawn: { name: 'Rock Candy Stag', biome: GUMDROP, size: 3, muts: ['snowglobe'] } },
+  { at: 640, say: 'Next up... someone is BACK from the snow arena... ☃️', dur: 5 },
+  { at: 650, say: 'The EVIL SNOWMAN! 10 minutes - team up and beat him for the GOOD SNOWMAN!', dur: 6 },
+  { at: 660, act: 'boss', dur: 600, label: '☃️ Evil Snowman' },
+  { at: 1265, say: 'Phew, that snowman is TOUGH! 😅', dur: 4 },
+  { at: 1280, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1290, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1290, boost: { kind: 'machine', x: 50 }, dur: REST },
+  { at: 1290, boost: { kind: 'treadmill', x: 5 }, dur: REST },
+  { at: 1290, boost: { kind: 'table', x: 5 }, dur: REST },
+  { at: 1291, say: 'BOOSTS UNTIL THE END! 6x Luck, 50x Machine, 5x Treadmill and Table!', dur: 5 },
+  { at: 1300, act: 'superSanta', dur: 300, label: '🌸 Super Santa' },
+  { at: 1360, spawn: { name: 'Rocking Stallion', biome: TOYWORKS, size: 2, muts: ['snowglobe'] } },
+  { at: 1420, spawn: { name: 'Snowshoe Lynx', biome: HEARTHGLOW, size: 3, limited: true } },
+  { at: 1421, say: 'GO GET THAT LIMITED!!!', dur: 4 },
+  { at: 1500, act: 'present', label: '🎁 Giant Present', money: 2e9, rewards: [{ gear: 'shard_snowglobe', n: 1 }, { gear: 'royalChest', n: 2 }, { gear: 'runeChest', n: 1 }, { canes: 1500 }], text: '+$2B, a 🌨️ Snowglobe Shard, 2 👑 Royal Chests, a 🧰 Rune Chest and 1,500 🍭' },
+  { at: 1501, say: 'One GIANT PRESENT in the middle of the Hub 👀', dur: 5 },
+  { at: 1560, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1561, say: "AA's almost over... thanks for saving Glacius today, rangers! 🐉💙", dur: 5 },
+  { at: 1620, spawn: { name: 'Fireside Fox', biome: HEARTHGLOW, size: 3, muts: ['snowglobe', 'frozen'] } },
+  { at: 1680, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
+  { at: 1740, say: "Krampus' robot is broken... but where did KRAMPUS go? 🤔 See you next Sunday! BYE! 👋", dur: 6 },
+];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
   '2026-12-13': AA_DEC_13,
+  '2026-12-20': AA_DEC_20,
 };
 for (const steps of Object.values(AA_SCRIPTS)) steps.forEach((s, i) => (s.i = i));
 // 揀劇本：嗰日有就用嗰日，冇就用最近（之前）嗰份，再冇就第一份
@@ -199,7 +268,8 @@ const endOf = (s) => Math.min(AA_LENGTH, s.dur === REST ? AA_LENGTH : s.at + (s.
 const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD（本地）
 // 劇本版本：當日劇本有改（例如 2026-12-06 加咗介紹新嘢 + Krampus 短片），已經玩過嘅人可以再開一場新版
 // 2026-12-06 小朋友：「the scientist cutscene and the new admin abuse didnt change」→ 佢朝早已經玩咗舊版
-export const AA_VERSION = 2;
+// 3：2026-12-20 劇本今朝先出（之前今日開咗嘅 = 12-13 舊劇本）→ 今日玩緊舊版嘅存檔即刻轉新版（就算未完都轉）
+export const AA_VERSION = 3;
 
 // ctx：{ play, isCalm(), spawn(step, n), handlers: { act: (step, { resume }) => … }, popup }
 export function createAdminAbuse(ctx) {
@@ -383,7 +453,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     // 開場：星期日、今日未玩過、得閒（冇短片）、入咗遊戲最少 4 秒
     const today = dayKey();
     const newVersion = state.aa?.key === today && (state.aa?.ver || 1) < AA_VERSION; // 今日玩咗舊版 → 再開一場新版
-    if (!run() && new Date().getDay() === AA_DAY && (state.aa?.key !== today || newVersion) && ctx.isCalm?.()) {
+    if ((!run() || newVersion) && new Date().getDay() === AA_DAY && (state.aa?.key !== today || newVersion) && ctx.isCalm?.()) {
       joinedAt ||= now();
       if (now() - joinedAt > 4000) start(today);
     } else if (!ctx.isCalm?.()) joinedAt = 0;
