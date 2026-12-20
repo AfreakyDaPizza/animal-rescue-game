@@ -15,6 +15,7 @@ import { WINTER_EVENT_ON } from './data/winter.js';
 import { HUB_WEST_GATE, BIOME_HALF_W } from './data/biomeList.js';
 import { KRAMPUS_PORTAL } from './krampusPortal.js';
 import { createKit, look, PAT, hash01 } from './hubKit.js';
+import { MINI_GYM } from './miniGymShape.js'; // 🍕 Issue #41：Mini Gym 後面唔放牆腳花槽
 
 const H = HUB_WALL_H; // 7
 const PI = Math.PI;
@@ -52,7 +53,7 @@ const AVOID = [
 const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.r) || (WINTER_EVENT_ON && x > 27); // 🎄 Christmas Hall 喺東面牆頂
 // 牆腳花槽：再避開 Training Zone／Shop Street 地磚、1 月嘅 🤠 Catch & Tame 牧場
 const avoidBorder = (x, z) =>
-  avoidInner(x, z) || (x > -31 && x < -9 && z < 14.5) || (x > 7.5 && x < 27.5 && z < 10) || (!WINTER_EVENT_ON && x > TAME_AREA.minX - 1 && z > TAME_AREA.minZ - 1 && z < TAME_AREA.maxZ + 1);
+  avoidInner(x, z) || (x > MINI_GYM.minX - 2.5 && x < MINI_GYM.maxX && z > MINI_GYM.minZ - 1 && z < MINI_GYM.maxZ + 2.5) || (x > -31 && x < -9 && z < 14.5) || (x > 7.5 && x < 27.5 && z < 10) || (!WINTER_EVENT_ON && x > TAME_AREA.minX - 1 && z > TAME_AREA.minZ - 1 && z < TAME_AREA.maxZ + 1);
 
 // 每段牆屬邊個區（同一區焊做一舊）：圓心角度每 60° 一區（少啲 draw call；一區太細反而多咗）
 const sectorOf = (x, z) => `w${Math.floor(((Math.atan2(z - HUB.cz, x - HUB.cx) + PI) * 180) / PI / 60)}`;

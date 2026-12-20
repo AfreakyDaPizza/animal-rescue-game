@@ -163,6 +163,8 @@ import { createRanchGames } from './ranchGames.js'; // 🎪 牧場小遊戲輪�
 import { WINTER_EVENT_ON, HOLLY_TRAIN_ON } from './data/winter.js'; // 🎄 Issue #25 第 3 階段：12 月 1–31 號（或者控制面板強制開）
 import { settingsHooks } from './statsPanel.js';
 import { setMainRenderer } from './thumbRenderer.js';
+import { setOutskirtsQuality } from './hubOutskirts.js'; // 🏞️ Issue #41：Hub 牆外風景
+import { buildMiniGym } from './miniGym.js'; // 🍕 Issue #41：Afreaky's Mini Gym
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
@@ -431,6 +433,7 @@ function applyQuality() {
   setAmbienceQuality(ambience, q); // ✨ 粒子：最低 = 冇、低 = 一半
   setAuraQuality(q); // ✨ 變異特效粒子跟畫質
   setPetVfxQuality(q, state.device === 'mobile'); // 🐾✨ Issue #39：寵物特效：最低 = 冇、低 = 一半、手機再少
+  setOutskirtsQuality(q); // 🏞️ Issue #41：Hub 牆外森林：最低畫質遠嗰半唔畫
   const size = q >= 2 ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
@@ -1426,6 +1429,8 @@ function currentInteraction() {
   if (winterAct) return winterAct;
   const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
   if (ownerAct) return ownerAct;
+  const miniGymAct = miniGym.interaction(pos); // 🍕 Afreaky
+  if (miniGymAct) return miniGymAct;
   if (WINTER_EVENT_ON && SEASON_ON && Math.hypot(pos.x - SEASON_BOARD.x, pos.z - SEASON_BOARD.z) < 4.2) return { prompt: '<kbd>E</kbd> ❄️ Open the Season Pass', action: () => season.open('pass') }; // Issue #34
   const gameAct = xmasGames.interaction(pos); // 🎮 小遊戲舞台
   if (gameAct) return gameAct;
@@ -2847,6 +2852,9 @@ adminExtras.aa = {
 };
 gateWhere.inChamber = () => !!state.tundraTunnelOpen && inTundraChamber(camera.position.x, camera.position.z) && player.feetY > KINGDOM_Y - 3; // 🔐 Issue #31：要喺 ❄️ 冰洞先打得密碼
 
+// 🍕 Issue #41：Afreaky's Mini Gym（Hub 西南）：4 部細機 + Afreaky 撳 E 講嘢
+const miniGym = buildMiniGym({ scene, play });
+
 // 👔 Owner 幫手（Issue #27）：自動收 Happy Machine 嘅寵物（每次之後瞓 1 分鐘）+ 撳 E 聽升級建議
 const ownerHelper = createOwnerHelper({
   scene, hub, owner: park.owner, play, popup,
@@ -3226,6 +3234,7 @@ renderer.setAnimationLoop((timestamp) => {
   winter.update(dt, time, { pos: camera.position, feetY: player.feetY, paused: isPaused() || inMovie || loading.active || hubAway, quiet: hubElsewhere() && !winter.train.active }); // 🔇 Issue #39 quiet：小遊戲入面唔講 Parade、唔響鈴 // 🎄 Parade 禮物、車站、火車小遊戲（🔇 Issue #39：喺其他 scene 唔執禮物）
   setHubHush(hubAway);
   ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
+  miniGym.update(dt, time, camera.position); // 🍕 Afreaky's Mini Gym
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   if (!hubAway) chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）

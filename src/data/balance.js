@@ -426,6 +426,18 @@ export const GYM_BAG_EVERY = [1.5, 2.5];
 export const GYM_ROW_MULTI = 1.5;
 export const GYM_ROW_EVERY = 2.5;
 
+// 🍕 AFREAKY'S MINI GYM (Issue #41, kid 2026-12-20): a little gym in the Hub (next to the Happy Machines).
+// Smaller than the main Treadmills / Student Tables (they give 1x every 1 second).
+// MULTI = how many times one main-station gain, EVERY = seconds between gains.
+export const MINI_GYM_TREADMILL_MULTI = 0.5; // 🏃 Mini Treadmill: Speed
+export const MINI_GYM_TREADMILL_EVERY = 2.5;
+export const MINI_GYM_BAG_MULTI = 0.6; // 🥊 Punching Bag: Speed
+export const MINI_GYM_BAG_EVERY = 3;
+export const MINI_GYM_BENCH_MULTI = 0.5; // 🏋️ Weights Bench: IQ
+export const MINI_GYM_BENCH_EVERY = 3;
+export const MINI_GYM_PULLUP_MULTI = 0.3; // 💪 Pull-up Bar: Speed AND IQ
+export const MINI_GYM_PULLUP_EVERY = 3;
+
 // ---- 🤪 CRAZY PET FRENZY (kid 2026-10-18): a VERY hidden button on the Secret Beach ----
 // Press it → for a while, every biome is full of crazy pets (only Legendary / Mythic, often GIANT, sometimes 🔥 Fire or 🌑 Eclipse)
 export const CRAZY_FRENZY_SECONDS = 60; // how long the frenzy lasts

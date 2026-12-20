@@ -833,7 +833,14 @@ function buildPortal(root, live, updates) {
 
 // ================= 訓練（main.js 每格畫面叫）=================
 // 玩家企喺邊部 Gym 機（冇 / 未開門就 null）
+// 🍕 Issue #41：Afreaky's Mini Gym（miniGym.js）嘅機用世界座標、唔使等大 Gym 開門
+const extraStations = [];
+export function registerGymStations(list) {
+  extraStations.push(...list);
+}
 export function gymStationAt(x, z) {
+  const extra = extraStations.find((s) => s.inZone(x, z));
+  if (extra) return extra;
   if (!gym.open || !gym.holder?.visible) return null;
   const p = gymToLocal(x, z);
   return gym.stations.find((s) => s.inZone(p.x, p.z)) || null;
@@ -844,6 +851,7 @@ let next = 0;
 // 回傳今格加咗啲乜：[{ key, label, amount }]（已經加咗落 state）
 export function trainInGym(st, dt) {
   for (const s of gym.stations) s.active = s === st;
+  for (const s of extraStations) s.active = s === st;
   if (st !== current) {
     current = st;
     timer = 0;

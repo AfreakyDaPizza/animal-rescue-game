@@ -24,16 +24,21 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, k) => a + (b - a) * k;
 const v3 = new THREE.Vector3();
 
+// 座標系：大 Gym 用「設計座標」；🍕 Afreaky's Mini Gym（Issue #41，miniGym.js）嘅機 st.world = true → 直接用世界座標
+const GYM_FRAME = { toWorld: gymToWorld, toLocal: gymToLocal, turn: GYM_TURN };
+const WORLD_FRAME = { toWorld: (x, z) => ({ x, z }), toLocal: (x, z) => ({ x, z }), turn: 0 };
+let F = GYM_FRAME;
 function place(avatar, lx, y, lz, localYaw) {
-  const w = gymToWorld(lx, lz);
+  const w = F.toWorld(lx, lz);
   avatar.g.position.set(w.x, y, w.z);
-  avatar.g.rotation.set(0, localYaw + GYM_TURN, 0, 'YXZ');
+  avatar.g.rotation.set(0, localYaw + F.turn, 0, 'YXZ');
 }
-const local = (eye) => gymToLocal(eye.position.x, eye.position.z);
+const local = (eye) => F.toLocal(eye.position.x, eye.position.z);
 
 
 // 回傳 true = 已經擺好姿勢（thirdPerson.js 唔使再做行路動畫）
 export function poseGym(tp, st, { feetY, dt, time }) {
+  F = st.world ? WORLD_FRAME : GYM_FRAME;
   const { avatar, eye } = tp;
   const [L, R] = avatar.legs;
   const [AL, AR] = avatar.arms;
@@ -153,6 +158,19 @@ export function poseGym(tp, st, { feetY, dt, time }) {
     return true;
   }
 
+  if (st.kind === 'pullup') {
+    // 🍕 Mini Gym 引體上升：雙手打直捉住條槓，成個人上上落落（st.pull 0 → 1）
+    const k = st.pull || 0;
+    place(avatar, st.x, 0.12 + k * 0.42, st.z, 0);
+    AL.rotation.x = AR.rotation.x = Math.PI - k * 0.25;
+    AL.rotation.z = -0.22;
+    AR.rotation.z = 0.22;
+    L.rotation.x = 0.35;
+    R.rotation.x = 0.15;
+    avatar.head.rotation.x = -0.2 + k * 0.1;
+    return true;
+  }
+
   if (st.kind === 'row') {
     // 🚣 划艇：縮埋（膝頭高、手向前）→ 推腳、身向後、手拉到肚
     const d = st.drive || 0;
@@ -175,6 +193,7 @@ export function poseGym(tp, st, { feetY, dt, time }) {
 
 // 第一身：每部機嘅鏡頭小動作；回傳要畫嘅鏡頭（view），冇就 null（照用 eye）
 export function gymFirstPerson(tp, st, { time }) {
+  F = st.world ? WORLD_FRAME : GYM_FRAME;
   const { eye, view } = tp;
   const copy = () => {
     view.position.copy(eye.position);
@@ -187,9 +206,9 @@ export function gymFirstPerson(tp, st, { time }) {
     view.position.y += Math.abs(Math.sin(time * 10)) * 0.05;
   } else if (st.kind === 'bench') {
     // 瞓低望上：睇住個腦槓鈴上上落落
-    const head = gymToWorld(st.x, st.z + BENCH_POSE.feetDz - 2.15);
-    const bar = gymToWorld(st.x, st.z - 1.05);
-    const headDir = gymToWorld(st.x, st.z - 10);
+    const head = F.toWorld(st.x, st.z + BENCH_POSE.feetDz - 2.15);
+    const bar = F.toWorld(st.x, st.z - 1.05);
+    const headDir = F.toWorld(st.x, st.z - 10);
     view.position.set(head.x, BENCH_POSE.lieY + 0.38, head.z);
     view.up.set(headDir.x - head.x, 0, headDir.z - head.z).normalize();
     view.lookAt(bar.x, benchBarY(st.lift || 0) + 0.15, bar.z); // 望住個槓鈴
@@ -206,6 +225,9 @@ export function gymFirstPerson(tp, st, { time }) {
     eye.getWorldDirection(v3);
     view.position.addScaledVector(v3, e * 0.12);
     view.rotateZ((st.hand ? -1 : 1) * e * 0.025);
+  } else if (st.kind === 'pullup') {
+    copy();
+    view.position.y += (st.pull || 0) * 0.42;
   } else if (st.kind === 'row') {
     copy();
     eye.getWorldDirection(v3);

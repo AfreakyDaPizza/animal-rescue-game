@@ -1,7 +1,7 @@
 // 🌳 Hub 新裝飾（Issue #41，2026-12-20 小朋友：「make the whole hub walls and decorations absolutely new without lag」）
 // 同新圍牆（hubWalls.js）一套樣：石 + 深色木 + 金 + 青光符文 + 暖黃燈籠
 //   🌳 樹（綠橡樹、粉紅花樹、松樹；石樹圈 + 青苔）· 🏮 燈柱（12 月有紅白絲帶 + 花環）· 🪑 木櫈 · ⛲ Sanctuary Fountain
-//   🗿 符文石碑（Sanctuary Stone）· 🌸 去大門條路兩邊嘅花槽 · 石像底座（犀牛、老虎）· 吊床兩棵樹
+//   🌸 去大門條路兩邊嘅花槽 · 石像底座（犀牛、老虎）· 吊床兩棵樹
 // 冇郁任何玩法嘅嘢（地塊、跑步機、繁殖機、攤位、Safety Zoo、NPC、傳送門、Christmas Square），全部擺喺路邊／草地，唔擋路。
 // 唔 lag：同 hubWalls.js 一樣用 hubKit.js（一隻物料、每 20 米一舊、冇 PointLight）。
 //
@@ -15,6 +15,7 @@ import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js';
 import { HAMMOCK, DESK } from './hubPark.js';
 import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
+import { MINI_GYM, AFREAKY_SPOT } from './miniGymShape.js';
 
 const PI = Math.PI;
 const D = {
@@ -142,29 +143,6 @@ function fountain(kit, x, z) {
   }
 }
 
-// ---------- 🗿 符文石碑 ----------
-function runeStone(kit, x, z) {
-  kit.box(2.5, 0.34, 2.5, x, 0.17, z, PI / 4, L.footStone);
-  kit.box(1.9, 0.34, 1.9, x, 0.51, z, PI / 4, L.lightStone);
-  kit.cyl(0.46, 0.66, 5.2, 4, x, 3.28, z, L.wallStone, 0);
-  for (let k = 0; k < 4; k++) {
-    const a = (k * PI) / 2 + PI / 4;
-    for (let j = 0; j < 4; j++) {
-      const y = 1.6 + j * 1.05;
-      const rr = (0.66 - (0.2 * (y - 0.68)) / 5.2) * Math.SQRT1_2 + 0.02;
-      kit.box(0.08, 0.6, 0.04, x + Math.sin(a) * rr, y, z + Math.cos(a) * rr, a, L.rune);
-      kit.box(0.3, 0.06, 0.04, x + Math.sin(a) * rr, y + (j % 2 ? 0.2 : -0.2), z + Math.cos(a) * rr, a, L.rune);
-    }
-  }
-  kit.cone(0.52, 0.8, 4, x, 6.3, z, L.gold);
-  kit.ico(0.42, x, 7.35, z, L.rune, 1.6);
-  for (let k = 0; k < 4; k++) {
-    const a = (k * PI) / 2;
-    kit.box(0.6, 0.5, 0.6, x + Math.cos(a) * 1.55, 0.6, z + Math.sin(a) * 1.55, a, L.ivyDark);
-    kit.box(0.16, 0.16, 0.16, x + Math.cos(a) * 1.55, 0.92, z + Math.sin(a) * 1.55, a, FLOWERS[(k * 2) % FLOWERS.length]);
-  }
-}
-
 // ---------- 🌸 長花槽（沿住一條直線；lamps = 喺花槽入面起燈柱嘅位置）----------
 function flowerBed(kit, x, z1, z2, w = 1.1) {
   const len = z2 - z1;
@@ -229,10 +207,7 @@ export function buildHubDecor({ kit, addCollider }) {
   bench(kit, F.x + 4.7, F.z + 1.0, -PI / 2 - 0.2);
   col(F.x + 4.7, F.z + 1.0, 0.7);
 
-  // 🗿 符文石碑（Hub 西南、Happy Machines 牌後面）
-  const R = { x: -27, z: 43.5 };
-  runeStone(kit, R.x, R.z);
-  col(R.x, R.z, 1.4);
+  // 🗿 符文石碑：Issue #41（2026-12-20）嗰個位讓咗俾 🍕 Afreaky's Mini Gym（miniGym.js），拎走咗
 
   // 吊床兩棵樹（位置同舊嘅一樣：Owner 瞓喺中間）
   tree(kit, HAMMOCK.x - 4, HAMMOCK.z, 1.0, 1, true);
@@ -245,13 +220,14 @@ export function buildHubDecor({ kit, addCollider }) {
     { x: MINI_PORTAL.x, z: MINI_PORTAL.z, r: 4.2 },
     { x: F.x, z: F.z, r: 5.2 },
     { x: F.x + 4.7, z: F.z + 1.0, r: 2.2 },
-    { x: R.x, z: R.z, r: 3.6 },
+    { x: MINI_GYM.cx, z: MINI_GYM.cz, r: 7 }, // 🍕 Afreaky's Mini Gym
+    { x: AFREAKY_SPOT.x, z: AFREAKY_SPOT.z, r: 2.6 },
     { x: MACHINE_SIGN.x, z: MACHINE_SIGN.z, r: 3.5 },
     { x: DESK.x, z: DESK.z, r: 2.5 },
     { x: -7.5, z: 46, r: 3 }, // 🌴 Owner's Garden 牌
     { x: LUCK_MACHINE.x, z: LUCK_MACHINE.z, r: 4.5 },
   ];
-  const spots = [[-30.4, 40.8, 1], [-22.6, 41.6, 0], [15.2, 54.6, 1], [23.2, 44.4, 2], [-12.4, 41.2, 2]];
+  const spots = [[15.2, 54.6, 1], [23.2, 44.4, 2], [-12.4, 41.2, 2]];
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * PI * 2;
     const tx = HUB.cx + Math.cos(a) * (HUB.r - 4.2);
