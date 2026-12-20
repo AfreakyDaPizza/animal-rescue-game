@@ -27,9 +27,10 @@ import { isXmasMap, zoneOfMap, XMAS_ZONES, FROSTWAY, FROSTWAY_NAME, GATE_BEAM_Y,
 import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
 
 // ---- 地圖尺寸（想改大細就改呢度）----
-import { HUB, HUB_WALL_H, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
+import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #33：12 月先有 Christmas Square
-import { fenceMat, roundBox } from './fences.js'; // 🪵 圍牆裝飾
+import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
+import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
 import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
 import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 Issue #33 Yeti 冰洞
@@ -42,7 +43,6 @@ import { inHalloween, hwWalkable, hwZoneAt } from './halloweenShape.js'; // 🎃
 import { inHell } from './hellShape.js'; // 🔥 Halloween World 2
 import { inRodeo } from './rodeoShape.js'; // 🤠 Catch & Tame（好遠嘅東邊，Issue #16）
 export { HUB };
-const HUB_TOP_HALF = Math.sqrt(HUB.r ** 2 - HUB.cz ** 2); // 頂嗰條直線有幾闊（一半）
 // 生態區大細喺 src/data/biomeList.js（Issue #17 小朋友：「enlarge biome areas」→ 52×86，以前 42×62）
 export { BIOME_LENGTH };
 export const STEM = { minX: -BIOME_HALF_W, maxX: BIOME_HALF_W, minZ: -6 * BIOME_LENGTH, maxZ: 0 }; // 直嘅通道（小朋友 2026-10-15：生態區大啲、長啲）；Biome 7 喺閘門後面，另外計（KINGDOM）
@@ -94,7 +94,6 @@ const GOD_DOOR = { minX: GODFALL_GATE.x - GODFALL_GATE.halfW, maxX: GODFALL_GATE
 const STAR_DOOR = { minX: STARFALL_GATE.x - STARFALL_GATE.halfW, maxX: STARFALL_GATE.x + STARFALL_GATE.halfW, minZ: STARFALL_GATE.z - 4, maxZ: STARFALL_GATE.z + 4 };
 const KINGDOM_DOOR = { minX: -3.4, maxX: 3.4, minZ: -6 * BIOME_LENGTH - 4, maxZ: -6 * BIOME_LENGTH + 3 }; // 閘門個窿（接住條橋同入面嘅樓梯）
 
-const WALL_HEIGHT = HUB_WALL_H; // 小朋友 2026-10-22：「Hub 圍牆高啲」→ 3.5 → 7 米（數值喺 hubShape.js）
 const WALL_THICKNESS = 1;
 
 export { BIOMES }; // 名同顏色喺 src/data/biomeList.js（Discord bot 都用）
@@ -287,60 +286,16 @@ export function buildWorld(scene) {
     animators.push(decorateBiome(staticRoot, i, rect, scene));
   });
 
-  // 圍牆：通道（直）+ Hub 頂嘅兩截直線 + Hub 個圓弧（大門口留個窿）
-  const wallMaterial = new THREE.MeshStandardMaterial({ map: stoneTexture() });
-  // 生態區兩邊同最尾：唔再係石牆，改做好高嘅山丘（每個生態區唔同樣，見 biomeBorders.js）
-  // 圍牆而家放入 staticRoot 一齊焊埋（以前每幅牆一個 draw call）
-  addWall(staticRoot, -HUB_TOP_HALF, 0, STEM.minX, 0, wallMaterial);
-  addWall(staticRoot, STEM.maxX, 0, HUB_TOP_HALF, 0, wallMaterial);
-  decorateWall(staticRoot, -HUB_TOP_HALF, 0, STEM.minX, 0, 0, 1, wallMaterial, 0);
-  decorateWall(staticRoot, STEM.maxX, 0, HUB_TOP_HALF, 0, 0, 1, wallMaterial, 1);
+  // 🏰 Issue #41（2026-12-20）：Hub 圍牆全部重做 → src/hubWalls.js（石 + 木 Sanctuary Wall、塔、旗、燈籠、符文、花槽）
+  // 一隻物料、每個區焊做一舊（hubKit.js）；位置／高度／厚度同舊牆一樣（撞牆照用 isWalkable 個圓）；西閘嗰截放 westGateFill
   buildBiomeBorders(staticRoot);
   if (METEOR_EVENT_ON) animators.push(buildMeteorDecor(staticRoot, { scene, sky, bake: bakeStatic })); // 2026-10-22：仲有撞擊坑、裂縫、地標、飄浮水晶、巨型隕石、北極光
-  const a0 = Math.asin(-HUB.cz / HUB.r); // 右上角（z = 0）嘅角度
-  const a1 = Math.PI - a0; // 左上角
-  const SEGMENTS = 60;
-  const arc = (a) => [HUB.cx + Math.cos(a) * HUB.r, HUB.cz + Math.sin(a) * HUB.r];
-  for (let i = 0; i < SEGMENTS; i++) {
-    const [x1, z1] = arc(a0 + ((a1 - a0) * i) / SEGMENTS);
-    const [x2, z2] = arc(a0 + ((a1 - a0) * (i + 1)) / SEGMENTS);
-    if (Math.abs((x1 + x2) / 2) < 3.2 && z1 > HUB.cz) continue; // 大門口
-    if (WINTER_EVENT_ON && (x1 + x2) / 2 > 0 && (z1 + z2) / 2 > XMAS_SQUARE.openZ0 && (z1 + z2) / 2 < XMAS_SQUARE.openZ1) continue; // 🎄 去 Christmas Square 嘅大窿
-    if ((x1 + x2) / 2 < 0 && (z1 + z2) / 2 > HUB_WEST_GATE.z0 && (z1 + z2) / 2 < HUB_WEST_GATE.z1) {
-      // ⚔️🌠 Issue #38：西閘（celestialWorld.js 起道門）。未開之前（小朋友：「remove this blud」）呢截係普通圍牆，開咗先收埋
-      addWall(westGateFill, x1, z1, x2, z2, wallMaterial, 0.15);
-      const fx = (x1 + x2) / 2, fz = (z1 + z2) / 2, fd = Math.hypot(HUB.cx - fx, HUB.cz - fz);
-      decorateWall(westGateFill, x1, z1, x2, z2, (HUB.cx - fx) / fd, (HUB.cz - fz) / fd, wallMaterial, i);
-      continue;
-    }
-    addWall(staticRoot, x1, z1, x2, z2, wallMaterial, 0.15);
-    const mx = (x1 + x2) / 2;
-    const mz = (z1 + z2) / 2;
-    const d = Math.hypot(HUB.cx - mx, HUB.cz - mz);
-    decorateWall(staticRoot, x1, z1, x2, z2, (HUB.cx - mx) / d, (HUB.cz - mz) / d, wallMaterial, i);
-  }
+  buildHubWalls(scene, { westGateFill, addCollider });
+  buildHubDecor(scene, { addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
 
-  // 🎄 Issue #33：Christmas Square 三幅牆（北、東、南）+ 雪地；西面駁住 Hub 個圓
+  // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓
   if (WINTER_EVENT_ON) {
     const Q = XMAS_SQUARE;
-    const edgeX = (z) => HUB.cx + Math.sqrt(Math.max(0, HUB.r ** 2 - (z - HUB.cz) ** 2)) - 0.6; // 圓牆喺呢個 z 嘅 x
-    const walls = [
-      [edgeX(Q.minZ), Q.minZ, Q.maxX, Q.minZ, 0, 1],
-      [Q.maxX, Q.minZ, Q.maxX, Q.maxZ, -1, 0],
-      [Q.maxX, Q.maxZ, edgeX(Q.maxZ), Q.maxZ, 0, -1],
-    ];
-    for (const [x1, z1, x2, z2, nx, nz] of walls) {
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      const n = Math.ceil(len / 6);
-      for (let i = 0; i < n; i++) {
-        const ax = x1 + ((x2 - x1) * i) / n;
-        const az = z1 + ((z2 - z1) * i) / n;
-        const bx = x1 + ((x2 - x1) * (i + 1)) / n;
-        const bz = z1 + ((z2 - z1) * (i + 1)) / n;
-        addWall(staticRoot, ax, az, bx, bz, wallMaterial, 0.15);
-        decorateWall(staticRoot, ax, az, bx, bz, nx, nz, wallMaterial, i + 7);
-      }
-    }
     const fw = Q.maxX - (HUB.r - 6);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(fw, 1, Q.maxZ - Q.minZ + 1), new THREE.MeshStandardMaterial({ map: noiseTexture(0xf1f6fc, 0.035, fw / 4, (Q.maxZ - Q.minZ) / 4), roughness: 0.95 }));
     floor.position.set(Q.maxX - fw / 2, -0.52, (Q.minZ + Q.maxZ) / 2);
@@ -399,76 +354,6 @@ function addHubFloor(scene) {
   buildHubGrass(scene, HUB);
 }
 
-// 圍牆裝飾（小朋友 2026-10-19：要型啲）：頂邊石、城垛、每隔幾段一條粗柱（柱頂石球）、
-// 向 Hub 嗰面掛旗同爬藤。(nx, nz) = 向 Hub 中間嘅方向；i = 第幾段（決定邊度起柱／掛旗）
-const BANNER_COLORS = [0x2e7d32, 0xffb300, 0x1565c0, 0xc62828];
-function decorateWall(root, x1, z1, x2, z2, nx, nz, stone, i) {
-  const coping = fenceMat(0xd7ccc8, { roughness: 0.8 });
-  const dark = fenceMat(0x8d8378, { roughness: 0.9 });
-  const ivy = fenceMat(0x388e3c, { roughness: 0.9 });
-  const gold = fenceMat(0xffc107, { metalness: 0.6, roughness: 0.35 });
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const ry = -Math.atan2(z2 - z1, x2 - x1);
-  const put = (g, m, x, y, z, rot = ry, shadow = true) => {
-    const mesh = new THREE.Mesh(g, m);
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = rot;
-    mesh.castShadow = shadow;
-    root.add(mesh);
-    return mesh;
-  };
-  const mx = (x1 + x2) / 2;
-  const mz = (z1 + z2) / 2;
-  // 頂邊石 + 底腳線 + 半腰一條石線（圍牆高咗，中間加條線先唔會成幅好悶）
-  put(new THREE.BoxGeometry(len + 0.2, 0.28, WALL_THICKNESS + 0.3), coping, mx, WALL_HEIGHT + 0.14, mz);
-  put(new THREE.BoxGeometry(len + 0.15, 0.45, WALL_THICKNESS + 0.18), dark, mx, 0.22, mz, ry, false);
-  put(new THREE.BoxGeometry(len + 0.12, 0.3, WALL_THICKNESS + 0.16), dark, mx, WALL_HEIGHT * 0.5, mz, ry, false);
-  // 城垛：一嚿嚿凸起
-  const n = Math.max(1, Math.round(len / 1.6));
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n;
-    put(roundBox(0.75, 0.55, WALL_THICKNESS + 0.1, 0.08), coping, x1 + (x2 - x1) * t, WALL_HEIGHT + 0.55, z1 + (z2 - z1) * t);
-  }
-  // 爬藤（隨機幾嚿，向 Hub 嗰面）
-  for (let k = 0; k < 3; k++) {
-    const h = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-    const r = h - Math.floor(h);
-    if (r > 0.55) continue;
-    const t = 0.2 + 0.6 * ((k + r) / 3);
-    const vh = (1.2 + r * 2) * (WALL_HEIGHT / 3.5) * 0.8; // 牆高咗，爬藤都長啲
-    put(new THREE.BoxGeometry(0.5 + r * 0.6, vh, 0.12), ivy, x1 + (x2 - x1) * t + nx * (WALL_THICKNESS / 2 + 0.04), WALL_HEIGHT - vh / 2, z1 + (z2 - z1) * t + nz * (WALL_THICKNESS / 2 + 0.04), ry, false);
-  }
-  if (i % 5 !== 0) return;
-  // 粗柱 + 柱頂石球
-  const px = x1;
-  const pz = z1;
-  put(roundBox(1.6, WALL_HEIGHT + 1.3, 1.6, 0.12), stone, px, (WALL_HEIGHT + 1.3) / 2, pz);
-  put(roundBox(1.9, 0.3, 1.9, 0.08), coping, px, WALL_HEIGHT + 1.45, pz);
-  put(new THREE.SphereGeometry(0.5, 12, 8), coping, px, WALL_HEIGHT + 2.05, pz);
-  // 旗（向 Hub）：金色棍 + 一幅布 + 白色圓形徽號
-  if (nx === 0 && nz === 0) return;
-  const c = BANNER_COLORS[(i / 5) % BANNER_COLORS.length | 0];
-  const bx = px + nx * 0.86;
-  const bz = pz + nz * 0.86;
-  const fy = Math.atan2(nx, nz);
-  // 牆高咗：旗都大啲、長啲
-  put(new THREE.BoxGeometry(1.6, 0.1, 0.1), gold, bx, WALL_HEIGHT + 0.6, bz, fy, false);
-  put(new THREE.BoxGeometry(1.4, 3.2, 0.05), fenceMat(c, { roughness: 0.9 }), bx, WALL_HEIGHT - 1.0, bz, fy, false);
-  put(new THREE.ConeGeometry(0.7, 0.55, 3), fenceMat(c, { roughness: 0.9 }), bx, WALL_HEIGHT - 2.87, bz, fy, false).rotation.z = Math.PI;
-  put(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 16), fenceMat(0xfffde7), bx + nx * 0.04, WALL_HEIGHT - 0.7, bz + nz * 0.04, 0, false).rotation.set(Math.PI / 2, fy, 0, "YXZ");
-}
-
-// 一幅直線牆，由 (x1,z1) 去 (x2,z2)；extra = 兩頭加長幾多（轉角位唔會有窿）
-function addWall(scene, x1, z1, x2, z2, material, extra = WALL_THICKNESS) {
-  const length = Math.hypot(x2 - x1, z2 - z1) + extra;
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(length, WALL_HEIGHT, WALL_THICKNESS), material);
-  wall.position.set((x1 + x2) / 2, WALL_HEIGHT / 2, (z1 + z2) / 2);
-  wall.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-  wall.castShadow = true;
-  wall.receiveShadow = true;
-  scene.add(wall);
-}
-
 // ⚔️🌠 Issue #38：Hub 西閘位嘅普通圍牆（未開 Godfall/Starfall 時見到；celestialWorld.js 開閘就收埋）
 export const westGateFill = new THREE.Group();
 export const xmasCam = new THREE.Vector3(); // 🐉 Issue #41：main.js 每格抄鏡頭位置（落雪跟住你）
@@ -480,6 +365,8 @@ function addBanner(scene, text, z, i) {
   const pillar = new THREE.MeshStandardMaterial({ color: PILLAR_COLORS[i], roughness: 0.7 });
   const cap = new THREE.MeshStandardMaterial({ color: 0xfff3e0, roughness: 0.5 });
   for (const x of [STEM.minX + 1.2, STEM.maxX - 1.2]) {
+    addCollider(x, z, 0.8);
+    if (i === 0) continue; // 🏰 Issue #41：Biome 1 大門（Hub 出口）兩條柱改喺 hubWalls.js 起（同新圍牆一個樣）
     const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 6.5, 1.0), pillar);
     p.position.set(x, 3.25, z);
     p.castShadow = true;
@@ -487,7 +374,6 @@ function addBanner(scene, text, z, i) {
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 1.3), cap);
     top.position.set(x, 6.6, z);
     scene.add(top);
-    addCollider(x, z, 0.8);
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(STEM.maxX - STEM.minX - 2, 0.5, 0.6), pillar);
   beam.position.set(0, 5.75, z); // Issue #17：低咗少少，上面放 Boss 牌
@@ -699,28 +585,6 @@ export function noiseTexture(color, variation, repeatX = 1, repeatY = 1) {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.repeat.set(repeatX, repeatY);
-  return texture;
-}
-
-// 石磚牆紋理
-function stoneTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#8a8478'; // 磚之間嘅灰
-  ctx.fillRect(0, 0, 128, 128);
-  const shades = ['#c9c1b0', '#bdb5a3', '#d3cbbb', '#b8af9c'];
-  for (let row = 0; row < 4; row++) {
-    const offset = row % 2 ? 16 : 0;
-    for (let col = -1; col < 4; col++) {
-      ctx.fillStyle = shades[(row * 3 + col + 4) % shades.length];
-      ctx.fillRect(col * 32 + offset + 2, row * 32 + 2, 28, 28);
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(12, WALL_HEIGHT / 3.5); // 牆高咗：磚嘅大細唔變（多幾行磚）
   return texture;
 }
 
