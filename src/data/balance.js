@@ -279,7 +279,7 @@ export const VOCAB_CHANCE = 0.4;
 
 // ---- 障礙物：每個生態區幾多個、郁得幾快 ----
 // Kid 2026-10-18: "make obstacles harder to dodge" → +2 each, about 40% faster, sudden dashes, harder to jump over
-export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 10, 11, 12, 13]; // 11th–14th = 🐉 Christmas biomes (Issue #41) // 8th = ❄️ Winter Tundra, 9th = ⚔️ Godfall, 10th = 🌠 Starfall
+export const HAZARD_COUNT = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 8, 9, 10, 8]; // 11th–14th = 🐉 Christmas biomes (Issue #41; v2 2026-12-20: biomes are smaller now, so a few less) // 8th = ❄️ Winter Tundra, 9th = ⚔️ Godfall, 10th = 🌠 Starfall
 export const HAZARD_SPEED = [4.2, 5.6, 7, 8.4, 10.5, 12.6, 14, 15, 16, 17, 14, 15, 16, 17];
 // Every few seconds an obstacle may suddenly DASH (this many times faster for a moment) or turn around
 export const HAZARD_DASH_SPEED = 2.2;

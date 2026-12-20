@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { biomeRect, groundAt } from './world.js';
-import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, FROSTSPIRE } from './data/xmasBiomes.js'; // 🐉 Issue #41
+import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, FROSTSPIRE, MID, CURSE_PILLAR } from './data/xmasBiomes.js'; // 🐉 Issue #41
 import { MOUNTAIN, SUMMIT } from './biomes.js';
 import { HAZARD_COUNT, HAZARD_SPEED, HAZARD_DASH_SPEED, HAZARD_DASH_SECONDS, HAZARD_SURPRISE_EVERY, HAZARD_TURN_CHANCE, HAZARD_JUMP_CLEAR } from './data/balance.js';
 
@@ -540,11 +540,11 @@ const BIOME_KINDS = [
 function placement(biome, i, count, rect) {
   const limit = biome === 7 ? 44 : biome >= 8 ? 48 : (rect.maxX - rect.minX) / 2 - 1.5; // ❄️ 雪原：兩邊有雪坡，障礙物喺中間
   const cx = (rect.minX + rect.maxX) / 2; // ⚔️🌠 Godfall／Starfall 唔喺 x = 0
-  if (isXmasMap(biome)) { // 🐉 Issue #41：閘口後面 14 米、Boss／龍戰場前面留位；一行行打橫來回（中間 76 米）
+  if (isXmasMap(biome)) { // 🐉 Issue #41 v2：閘口後面 12 米、Boss／龍戰場前面留位；一行行打橫來回（中間 2 × (MID - 2) 米）
     const zn = zoneOfMap(biome);
-    const d0 = 14;
-    const d1 = biome === FROSTSPIRE ? 86 : BOSS_DEPTH - 22;
-    return { axis: 'x', fixed: zoneZ(zn, d0 + ((d1 - d0) * (i + 0.5)) / count), min: zn.gate.x - 38, max: zn.gate.x + 38 };
+    const d0 = 12;
+    const d1 = biome === FROSTSPIRE ? Math.abs(CURSE_PILLAR.z - zn.gate.z) - 6 : BOSS_DEPTH - 16;
+    return { axis: 'x', fixed: zoneZ(zn, d0 + ((d1 - d0) * (i + 0.5)) / count), min: zn.gate.x - (MID - 2), max: zn.gate.x + (MID - 2) };
   }
   if (biome >= 8) { // ⚔️🌠 閘口後面留 12 米、Boss 前面留 20 米
     const span = rect.maxZ - rect.minZ - 34;

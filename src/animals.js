@@ -6,7 +6,7 @@ import { addFireAura } from './fireAura.js';
 import { animalsInBiome, formatKg, kgScale, findAnimal, addMutation, itemMoney } from './data/animals.js';
 import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Cosmic Weather
 import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, CELESTIAL_WILD_COUNT, COSMIC_WEATHER_CHANCE, STARFALL_WILD_CHANCE, XMAS_WILD_COUNT, SNOWGLOBE_WILD_CHANCE } from './data/balance.js';
-import { isXmasMap, zoneOfMap, zoneZ } from './data/xmasBiomes.js'; // 🐉 Issue #41
+import { isXmasMap, zoneOfMap, NEST_SPOTS, nestWorld } from './data/xmasBiomes.js'; // 🐉 Issue #41
 import { RUNE_WILD_CHANCE } from './data/runeForge.js'; // 🔮 Issue #38 Rune Sky
 import { TUNDRA, GODFALL, STARFALL, CELESTIAL_X, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
@@ -141,15 +141,16 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
     if (biome === GODFALL || biome === STARFALL) { // ⚔️🌠 Issue #38：中間大道兩邊、Boss 前面嗰大半個生態區（Godfall 閘喺 maxZ，Starfall 閘喺 minZ）
       p.set(CELESTIAL_X + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 34), 0, biome === GODFALL ? rect.minZ + 40 + Math.random() * 110 : rect.maxZ - 40 - Math.random() * 110);
     }
-    if (isXmasMap(biome)) { // 🐉 Issue #41：閘口入去 30–100 米、中間 80 米闊（兩邊係裝飾）
+    if (isXmasMap(biome)) { // 🐉 Issue #41 v2：喺一個 🪹 巢出現（NEST_SPOTS，巢嘅樣喺 xmasWorldArt.js）；揀離其他動物最遠嘅巢
       const zn = zoneOfMap(biome);
-      p.set(zn.gate.x + (Math.random() * 2 - 1) * 36, 0, zoneZ(zn, 30 + Math.random() * 70));
+      const n = nestWorld(zn, NEST_SPOTS[Math.floor(Math.random() * NEST_SPOTS.length)]);
+      p.set(n.x, 0, n.z);
     }
     const gap = Math.min(99, ...others.map((o) => Math.hypot(o.x - p.x, o.z - p.z)));
     if (gap > bestGap) [home, bestGap] = [p, gap];
     if (gap > 12) break;
   }
-  let wander = 3;
+  let wander = isXmasMap(biome) ? 1.2 : 3; // 🪹 聖誕 4 區：喺巢附近行（唔好行走）
   if (biome === 5) {
     // Mining Mountain：動物企喺山頂，要跳上去先救到
     // 山頂：喺頂層範圍入面行，唔會落山
