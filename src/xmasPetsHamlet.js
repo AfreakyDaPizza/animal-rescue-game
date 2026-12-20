@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, pivot, ball, material, slab } from './modelKit.js';
 import { blink, sig, sp, bump, jumpK, smooth } from './petKit39.js';
+import * as K from './fw2BeastKit.js'; // 🎨 Frostway v2 寵物重做工具（雕形、水晶、VFX）
 
 const PI = Math.PI;
 export const BLUSH = 0xff8fa3;
@@ -515,539 +516,765 @@ export function makeWing(parent, side, x, y, z, len, m, { shape = FEATHER_WING, 
   };
 }
 
-
 // ======================================================================
-// 🐱 Mitten Kitten（Common）：兔猻（Pallas's Cat）BB，瞓喺 Fair-Isle 冷手套入面，臭臉、窄長黃綠眼
+// 🎨 Frostway v2（2026-12-20，小朋友：「all of the new pets ... is bad」「i dont want cute」）
+//   6 隻全部重做：雕出嚟嘅身形（sculpt）、毛尖結霜（vertex color）、冷織 + 鐵嘅「盔甲」配件、炭火發光、
+//   窄長發光眼、簽名動作有 VFX（火星、雪粉、衝擊波圈）。工具喺 fw2PetKit.js（K.）
 // ======================================================================
-function mittenKitten() {
-  const g = new THREE.Group();
-  const root = ap(g);
-  const mit = ap(root, 0, 0.25, 0.05);
-  const knit = knitMat([0x8e1b1b, 0xf3e6cc, 0x1f4d2b], 1.4, 1.2);
-  mbox(mit, 0.66, 0.46, 0.82, knit, 0, 0, 0, 0.45);
-  const thumb = pivot(mit, 0.3, 0.02, -0.06);
-  thumb.rotation.set(0, -0.6, -0.25);
-  mbox(thumb, 0.22, 0.22, 0.36, knit, 0.08, 0, -0.08, 0.45);
-  mbox(mit, 0.72, 0.52, 0.2, ribMat(0xf3e6cc, 5, 1), 0, 0.01, -0.42, 0.38);
-  bl(mit, 0.22, 0.15, 0.03, 0x2a0c0c, 0, 0.05, -0.525);
-  tube(mit, [[-0.33, -0.1, -0.4], [-0.42, -0.2, -0.1], [-0.4, -0.22, 0.25], [-0.3, -0.18, 0.45]], 0.016, 0x8e1b1b, { seg: 20, radial: 5 });
-  cone(mit, 0.05, 0.14, 0xf3e6cc, -0.3, -0.2, 0.5, 8).rotation.x = 0.4; // 流蘇
-  // 兔猻
-  const FUR = 0x9a948a, LIGHT = 0xd6cfc0, DARK = 0x2f2924;
-  const kit = ap(root, 0, 0.33, -0.44);
-  bl(kit, 0.17, 0.15, 0.2, fluffy(FUR), 0, -0.04, 0.08);
-  const head = ap(kit, 0, 0.13, -0.08);
-  const H = catHead(head, { w: 0.36, h: 0.27, d: 0.3, fur: FUR, light: LIGHT, eyeC: 0xd4ee3c, fang: 0.035, brow: DARK });
-  const { jaw, eyes } = H;
-  for (let i = 0; i < 4; i++) bl(head, 0.014, 0.014, 0.01, DARK, (i - 1.5) * 0.045, 0.1 + (i % 2) * 0.02, -0.152);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 2; i++) {
-      const st = mbox(head, 0.09, 0.013, 0.02, DARK, s * 0.13, -0.03 - i * 0.035, -0.135, 0.3);
-      st.rotation.z = s * -0.25;
-    }
-    bl(head, 0.07, 0.09, 0.09, fluffy(LIGHT), s * 0.18, -0.05, -0.01);
+// 收尾：先用 prebake 焊（保留 vertex color），再交俾 finish()
+const done = (g, o) => {
+  g.userData.animate?.(0, 0, null);
+  K.prebake(g);
+  return finish(g, o);
+};
+const KNIT_RED = [0x6e1414, 0xd9c7a0, 0x24402a];
+const EMBER = 0xff7a1a;
+const IRON = 0x34363c;
+// 冷織 + 鐵頸圈（盔甲款）：喺 parent 嘅 (0, y, z) 圍一圈；r = 半徑；回傳發光炭石 mesh
+function knitCollar(parent, r, y, z, { tilt = 0.5, knit = KNIT_RED, gem = EMBER, studs = 8, thick = 0.035 } = {}) {
+  const c = K.piv(parent, 0, y, z);
+  c.userData.anim = false;
+  c.rotation.x = tilt;
+  const band = new THREE.Mesh(geo(`kc${r}|${thick}`, () => new THREE.TorusGeometry(r, thick, 8, 28)), knitMat(knit, 6, 0.6));
+  band.rotation.x = PI / 2;
+  c.add(band);
+  const rim = new THREE.Mesh(geo(`kcr${r}|${thick}`, () => new THREE.TorusGeometry(r * 1.02, thick * 0.32, 5, 28)), K.metalMat(IRON, 0.4));
+  rim.rotation.x = PI / 2;
+  rim.position.y = -thick * 0.85;
+  c.add(rim);
+  for (let i = 0; i < studs; i++) {
+    const a = (i / studs) * PI * 2;
+    K.add(c, geo('stud', () => new THREE.ConeGeometry(0.012, 0.03, 6)), K.metalMat(0x8a8e96, 0.3), Math.sin(a) * (r + thick * 0.9), 0, Math.cos(a) * (r + thick * 0.9), PI / 2, 0, 0).lookAt(Math.sin(a) * 9, 0, Math.cos(a) * 9);
   }
-  whiskers(head, 0.08, -0.07, -0.2, 0.09);
-  const ears = [-1, 1].map((s) => earCone(head, s * 0.15, 0.09, 0.04, 0.07, 0.09, FUR, DARK, 1.05));
-  const paws = [-1, 1].map((s) => {
-    const pw = ap(kit, s * 0.12, -0.02, -0.12);
-    bl(pw, 0.07, 0.055, 0.1, fluffy(FUR), 0, 0, -0.06);
-    for (const k of [-1, 0, 1]) cone(pw, 0.009, 0.04, 0x1a1410, k * 0.028, -0.01, -0.16, 5).rotation.x = -PI / 2;
-    return pw;
-  });
-  // 粗毛尾，黑間 + 黑尾尖（由手套口邊伸出嚟）
-  const segs = chain(root, 4, 0.1, (s, i) => {
-    s.rotation.set(0.25, 0, -0.45);
-    mbox(s, 0.1, 0.12, 0.1, fluffy(i === 3 ? DARK : FUR), 0, 0.05, 0, 0.4);
-    if (i < 3) mbox(s, 0.105, 0.025, 0.105, DARK, 0, 0.1, 0, 0.3);
-  }, { x0: 0.26, y0: 0.36, z0: -0.5 });
-  const blinkOff = Math.random() * 3;
-  g.userData.animate = (t, moving = 0, info) => {
-    const jk = jumpK(info);
-    const hop = Math.abs(Math.sin(t * 6)) * moving;
-    root.position.set(0, hop * 0.08 + jk * 0.05, 0);
-    root.rotation.set(-Math.cos(t * 6) * 0.08 * moving, 0, 0);
-    mit.scale.set(1 + hop * 0.03, 1 - hop * 0.05 + Math.sin(t * 2) * 0.01, 1);
-    kit.position.set(0, 0.33, -0.44);
-    head.rotation.set(-jk * 0.2, Math.sin(t * 0.6) * 0.3 * (1 - moving), 0);
-    jaw.rotation.set(0, 0, 0);
-    paws.forEach((pw, i) => pw.rotation.set(Math.sin(t * 12 + i * PI) * 0.5 * moving - jk * 0.6, 0, 0));
-    ears.forEach((e, i) => (e.rotation.x = Math.max(0, Math.sin(t * 1.3 + i * 2) - 0.85) * 3));
-    segs.forEach((s, i) => (s.rotation.z = -0.45 + Math.sin(t * 1.8 - i * 0.7) * 0.22));
-    let shut = 0;
-    // 簽名：Cozy Stretch（探頭 → 打喊露 → 伸懶腰（爪伸出）→ 縮返入去）
-    const p = sp(info);
-    if (p >= 0) {
-      const rise = smooth(p / 0.2) * (1 - smooth((p - 0.82) / 0.16));
-      const yawn = bump(p, 0.2, 0.6);
-      const st = bump(p, 0.35, 0.85);
-      kit.position.y += rise * 0.17;
-      kit.position.z -= rise * 0.1;
-      head.rotation.x += -yawn * 0.45 + st * 0.15;
-      head.rotation.y *= 1 - rise;
-      jaw.rotation.x = -yawn * 0.75;
-      paws.forEach((pw, i) => {
-        pw.rotation.x += -st * 1.9;
-        pw.rotation.z = (i ? -1 : 1) * st * 0.25;
-      });
-      ears.forEach((e) => (e.rotation.x = yawn * 0.5));
-      shut = yawn;
-    }
-    blink(eyes, t, blinkOff);
-    if (shut > 0.2) for (const e of eyes) e.scale.y = Math.max(0.1, 1 - shut * 1.2);
-  };
-  return finish(g, { move: 'walk', gait: 'hop', dur: 3.6 });
+  // 前面掛一粒炭火石（鐵框）
+  const gm = K.add(c, K.crystalGeo(thick * 0.9, thick * 2.6, { sides: 6 }), K.ownGlowB(gem, 2.6), 0, -thick * 2.2, -r - thick * 0.9, PI, 0, 0);
+  K.add(c, geo(`gemf${thick}`, () => new THREE.TorusGeometry(thick * 1.1, thick * 0.22, 5, 10)), K.metalMat(IRON, 0.4), 0, -thick * 1.2, -r - thick * 0.9);
+  return gm;
 }
-
-// ======================================================================
-// 🦔 Scarf Hedgehog（Rare）：尖刺帶冰藍發光尖、長頸巾、冰藍窄眼
-// ======================================================================
-function scarfHedgehog() {
-  const g = new THREE.Group();
-  const root = ap(g);
-  const BROWN = 0x6e5038, FACE = 0xcdb08e;
-  const R0 = 0.34;
-  const roll = ap(root, 0, 0.37, 0);
-  bl(roll, R0, R0 * 0.9, R0 * 1.15, BROWN, 0, 0, 0.02);
-  const qm = [material(0x4a3322, { roughness: 0.5 }), material(0x2e2016, { roughness: 0.5 }), material(0x6b5038, { roughness: 0.5 }), ice(0xbfeaff, 1, 0.9)];
-  let n = 0;
-  for (let a = 0; a < 7; a++) for (let b = 0; b < 8; b++) {
-    const th = -0.1 + (a / 6) * 1.55;
-    const ph = -1.5 + (b / 7) * 3.0 + (a % 2) * 0.18;
-    const dir = new THREE.Vector3(Math.sin(ph) * Math.cos(th * 0.9), Math.cos(ph) * 0.9 + 0.15, Math.sin(th) * 1.1);
-    if (dir.y < -0.3) continue;
-    dir.normalize();
-    const len = 0.22 + hash(n) * 0.08;
-    const c = cone(roll, 0.03, len, qm[n % 4], dir.x * R0 * 0.92, dir.y * R0 * 0.85, dir.z * R0 * 1.05 + 0.02, 5);
-    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().add(new THREE.Vector3(0, 0, 0.5)).normalize());
-    c.position.addScaledVector(dir, len * 0.3);
-    n++;
-  }
-  // 面：尖長口鼻
-  const face = ap(roll, 0, -0.03, -0.25);
-  bl(face, 0.22, 0.2, 0.2, FACE, 0, 0, 0);
-  const snout = pivot(face, 0, -0.05, -0.16);
-  snout.rotation.x = -0.12;
-  cone(snout, 0.09, 0.26, FACE, 0, 0, -0.08, 10).rotation.x = -PI / 2;
-  bl(snout, 0.04, 0.035, 0.04, glossy(INK), 0, 0.005, -0.21);
-  const eyes = glare(face, 0.095, 0.06, -0.165, 0.038, 0.018, 0x7fdcff, { brow: 0x2e2016, turn: 0.45, k: 2.6 });
-  for (const s of [-1, 1]) bl(face, 0.05, 0.06, 0.03, 0x8a6a4c, s * 0.16, 0.15, -0.04);
-  // 頸巾
-  const scf = knitMat([0x9e1b1b, 0xf3e6cc, 0x1f4d2b], 1, 0.5);
-  const ring = torus(roll, 0.23, 0.07, scf, 0, -0.04, -0.13);
-  ring.rotation.x = -0.25;
-  ring.scale.set(1.1, 0.95, 1.6);
-  const sTail = chain(root, 6, 0.15, (s, i) => {
-    mbox(s, 0.16, 0.04, 0.16, scf, 0, 0, 0.075, 0.25);
-    if (i === 5) for (let k = -1; k <= 1; k++) mbox(s, 0.025, 0.025, 0.08, fluffy(0x9e1b1b), k * 0.05, 0, 0.18, 0.3);
-  }, { x0: 0.16, y0: 0.43, z0: -0.08 });
-  const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => {
-    const l = ap(root, sx * 0.16, 0.11, sz * 0.15);
-    bl(l, 0.055, 0.08, 0.07, 0x3d2a1c, 0, -0.05, -0.02);
-    if (sz < 0) for (const k of [-1, 1]) cone(l, 0.01, 0.05, 0xd8d0c0, k * 0.025, -0.1, -0.08, 5).rotation.x = -PI / 2;
-    return l;
-  });
-  // 雪球殼（Snowball Roll 先出）：尖刺會穿出嚟
-  const snow = ap(roll, 0, 0, 0.02);
-  bl(snow, 0.36, 0.35, 0.38, material(0xeef6ff, { roughness: 0.85 }), 0, 0, 0);
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4;
-    bl(snow, 0.08, 0.08, 0.08, ice(0xdff4ff, 1, 0.4), Math.cos(a) * 0.36, Math.cos(i * 1.3) * 0.32, Math.sin(a) * 0.36);
-  }
-  snow.scale.setScalar(0.001);
-  snow.visible = false;
-  const blinkOff = Math.random() * 3;
-  g.userData.animate = (t, moving = 0, info) => {
-    const jk = jumpK(info);
-    root.position.set(0, Math.abs(Math.sin(t * 10)) * 0.025 * moving, 0);
-    root.rotation.set(0, 0, Math.sin(t * 10) * 0.05 * moving);
-    roll.rotation.set(0, 0, 0);
-    roll.scale.set(1, 1 + Math.sin(t * 2.5) * 0.02, 1);
-    face.position.set(0, -0.03, -0.25);
-    face.rotation.set(-jk * 0.2, Math.sin(t * 0.8) * 0.3 * (1 - moving), 0);
-    face.scale.setScalar(1);
-    legs.forEach((l, i) => {
-      l.rotation.set(Math.sin(t * 14 + (i === 0 || i === 3 ? 0 : PI)) * 0.7 * moving - jk * 0.5, 0, 0);
-      l.scale.setScalar(1);
-    });
-    sTail.forEach((s, i) => s.rotation.set(0.2 + i * 0.1 - moving * 0.22 + Math.sin(t * (moving ? 9 : 2.5) - i * 0.9) * (0.06 + moving * 0.12), Math.sin(t * 1.7 - i) * 0.14, 0));
-    snow.visible = false;
-    const p = sp(info);
-    if (p >= 0) {
-      const curl = smooth(p / 0.15) * (1 - smooth((p - 0.85) / 0.13));
-      const rot = smooth((p - 0.12) / 0.75) * PI * 4;
-      roll.rotation.x = -rot;
-      root.position.z = -Math.sin(smooth((p - 0.12) / 0.75) * PI) * 0.5;
-      root.position.y += Math.abs(Math.sin(rot)) * 0.04 * curl;
-      face.position.z = -0.25 + curl * 0.12;
-      face.scale.setScalar(1 - curl * 0.4);
-      legs.forEach((l) => l.scale.setScalar(Math.max(0.01, 1 - curl)));
-      snow.visible = curl > 0.05;
-      snow.scale.setScalar(Math.max(0.001, curl));
-    }
-    blink(eyes, t, blinkOff);
-  };
-  return finish(g, { move: 'walk', gait: 'waddle', dur: 3.2 });
+// 鐵護臂（腳上兩條鐵箍 + 冷織）
+function bracer(parent, y, r, h = 0.06) {
+  K.add(parent, geo(`brc${r}|${h}`, () => new THREE.CylinderGeometry(r, r * 1.05, h, 12, 1, true)), knitMat(KNIT_RED, 3, 0.4, { side: THREE.DoubleSide }), 0, y, 0);
+  for (const s of [-1, 1]) K.add(parent, geo(`brr${r}`, () => new THREE.TorusGeometry(r * 1.06, r * 0.13, 5, 16)), K.metalMat(IRON, 0.4), 0, y + s * h * 0.5, 0, PI / 2, 0, 0);
 }
-
-// 落地噴雪：一圈白波波，k = 0 → 1 散開；fn.node = 轉軸
-function snowPuff(parent, n = 9, r = 0.5, size = 0.12) {
-  const p = ap(parent);
-  const balls = [];
-  for (let i = 0; i < n; i++) {
-    const b = bl(p, size, size, size, material(0xf4f9ff, { roughness: 0.9 }), 0, 0, 0);
-    b.userData.keep = true;
-    balls.push(b);
-  }
-  p.visible = false;
-  const fn = (k) => {
-    p.visible = k > 0.01 && k < 0.99;
-    balls.forEach((b, i) => {
-      const a = (i / n) * PI * 2;
-      const d = r * (0.3 + k * 1.1);
-      b.position.set(Math.cos(a) * d, size * 0.6 + Math.sin(k * PI) * 0.25 * (0.6 + hash(i) * 0.8), Math.sin(a) * d);
-      b.scale.setScalar(size * (1.4 - k));
-    });
-  };
-  fn.node = p;
-  return fn;
-}
+// 雪粉（落地 / 撲）：一個向上散開會跌落嚟嘅 burst
+const snowBurst = (parent, n = 26, reach = 0.9, size = 0.07) => K.burst(parent, n, { color: 0xeaf6ff, size, reach, spread: 1.4, dir: [0, 0.6, 0], gravity: 0.35, rate: 1.6 });
 
 // ======================================================================
-// 🐈 Snowshoe Lynx（Epic）：長腳、巨型雪鞋爪、耳尖長黑毛、冷織護耳、臉頰長鬚毛
+// 🐈 Snowshoe Lynx（Epic）：精瘦猞猁，大雪鞋毛腳、長黑耳簇、大腮毛、琥珀發光眼；冷織鐵頸圈 + 鐵護臂
+//   簽名「Snow Pounce」：伏低擺尾 → 飛撲（前爪張開、雪粉尾跡）→ 落地衝擊波 + 噴雪
 // ======================================================================
 function snowshoeLynx() {
-  const FUR = 0xc6ab88, LIGHT = 0xf0e6d6, DARK = 0x2b231c, SPOT = 0x8a6d50;
-  const p = beast({
-    len: 1.05, rF: 0.3, rB: 0.27, ys: 1.05, legH: 0.62, legR: 0.06, pawW: 0.28, pawH: 0.12, pawD: 0.34, pawRound: true,
-    fur: FUR, paw: fluffy(LIGHT), neckH: 0.26, neckF: 0.16, neckR: 0.15, walk: 7, stride: 0.5,
+  const FUR = 0xa88e6c, BACK = 0x6e5a44, BELLY = 0xf3eee4;
+  const col = K.furCol({ base: FUR, back: BACK, belly: BELLY, frostK: 0.12, mottle: 0.22,
+    stripe: (p, q, c) => { if (K.noise3(q.x * 22 + 3, q.y * 22, q.z * 22) > 0.68 && p.y > -0.5) c.multiplyScalar(0.45); } });
+  const legCol = (q, c) => {
+    c.set(FUR).lerp(new THREE.Color(0xf2f4f6), K.clamp01((0.14 - q.y) * 8));
+    if (K.noise3(q.x * 25, q.y * 25, q.z * 25) > 0.72 && q.y > 0.25) c.multiplyScalar(0.5);
+    return c.multiplyScalar(0.9 + 0.2 * K.noise3(q.x * 13, q.y * 13, q.z * 13));
+  };
+  const p = K.quadBeast({
+    H: 0.5, len: 0.8, col, fur: 0.018, furFreq: 9,
+    prof: [[0, 0.12, 0.15, 0], [0.22, 0.15, 0.18, 0.01], [0.58, 0.115, 0.135, -0.01], [0.86, 0.14, 0.16, 0.03], [1, 0.1, 0.12, 0.03]],
+    legR: [0.06, 0.042, 0.04], legRB: [0.08, 0.048, 0.04], paw: [0.15, 0.07, 0.17], pawB: [0.14, 0.07, 0.17], legCol, thighBulk: true, claws: true,
+    hipX: 0.085, hipXB: 0.09,
+    neck: { up: 0.13, fwd: 0.11, r0: 0.11, r1: 0.085, y: 0.3, back: 0.1 },
+    skull: { w: 0.28, h: 0.22, d: 0.24, snout: 0.055, snoutW: 0.42, snoutH: 0.32, snoutY: -0.35, brow: 0.035, cheek: 0.3, flat: 0.25 },
+    walk: 8, stride: 0.55,
   });
-  const { head, body, tail, legs, knees } = p;
-  const { jaw, eyes } = catHead(head, { w: 0.42, h: 0.34, d: 0.38, fur: FUR, light: LIGHT, eyeC: 0xf0b020, fang: 0.03, brow: DARK });
-  p.eyes = eyes;
-  mbox(head, 0.03, 0.1, 0.02, DARK, 0, 0.1, -0.195, 0.3); // 額頭黑線
-  // 耳：高尖 + 長黑毛
+  const { head, root, neck } = p;
+  // 腮毛（向下向外尖嘅毛簇，淺色 + 黑間）
+  const ruffGeo = K.sculpt((q, out) => {
+    const a = Math.atan2(q.x, q.z);
+    const spike = Math.pow(Math.abs(Math.sin(a * 5)), 3) * 0.07 * K.clamp01(-q.y + 0.2);
+    out.set(q.x * 0.15, q.y * 0.07 - spike, q.z * 0.09);
+    out.x *= 1 + spike * 4;
+  }, { seg: [32, 12], col: (q, qq, c) => (Math.abs(Math.sin(Math.atan2(q.x, q.z) * 2.5)) > 0.85 && q.y < 0 ? c.set(0x2a2018) : c.set(0xefe6d6).multiplyScalar(0.9 + 0.2 * K.noise3(qq.x * 30, qq.y * 30, 1))) });
+  K.add(head, ruffGeo, p.furM, 0, -0.075, 0.06);
+  // 口鼻、下巴（張口用）
+  const z0 = p.headZ(0, -0.04);
+  K.add(head, geo('lynxNose', () => K.plate([[-0.025, 0], [0.025, 0], [0, -0.022]], 0.02, { bevel: 0.006 })), K.flatMat(0x2a1a16, 0.35), 0, -0.02, z0 + 0.008, -0.5, 0, 0);
+  const jaw = K.piv(head, 0, -0.06, -0.04);
+  K.add(jaw, K.sculpt((q, out) => out.set(q.x * 0.055, q.y * 0.022, q.z * 0.07 - 0.04), { seg: [12, 8], col: (q, qq, c) => c.set(0xf1ece2) }), p.furM);
+  K.add(jaw, geo('lynxMouth', () => new THREE.BoxGeometry(0.07, 0.01, 0.1)), K.flatMat(0x4a1218, 0.7), 0, 0.016, -0.04);
+  for (const s of [-1, 1]) K.add(head, geo('lynxFang', () => new THREE.ConeGeometry(0.008, 0.035, 5).rotateX(PI)), K.flatMat(0xf4efe3, 0.3), s * 0.022, -0.07, z0 + 0.03);
+  // 長尖耳 + 黑耳簇
   const ears = [-1, 1].map((s) => {
-    const e = earCone(head, s * 0.14, 0.15, 0.05, 0.075, 0.22, FUR, DARK, 0.12);
-    cone(e, 0.016, 0.18, DARK, 0, 0.29, 0, 4);
+    const e = K.piv(head, s * 0.075, 0.07, 0.03);
+    e.rotation.set(-0.1, 0, -s * 0.18);
+    K.add(e, geo('lynxEar', () => K.plate([[-0.045, 0], [0.045, 0], [0.004, 0.13]], 0.022, { bevel: 0.006 })), K.flatMat(0x3b2e22, 0.9));
+    K.add(e, geo('lynxEarIn', () => K.plate([[-0.03, 0.01], [0.03, 0.01], [0.003, 0.1]], 0.01, { bevel: 0 })), K.flatMat(0xe9dccb, 0.9), 0, 0, -0.013);
+    K.add(e, K.horn([[0, 0.12, 0], [s * 0.01, 0.17, 0.005], [s * 0.004, 0.22, 0.01]], 0.01), K.flatMat(0x120e0b, 0.9));
     return e;
   });
-  // 臉頰長鬚毛（向下向外）
-  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
-    const c = cone(head, 0.07, 0.24 - i * 0.05, fluffy(i ? DARK : LIGHT), s * (0.21 + i * 0.01), -0.13 - i * 0.03, 0.02 + i * 0.03, 6);
-    c.rotation.z = PI - s * (0.55 + i * 0.2);
-  }
-  whiskers(head, 0.08, -0.1, -0.29, 0.1);
-  // 冷織護耳：Fair-Isle 圓碟 + 鐵箍
-  const muffM = knitMat([0x0f5e6b, 0xf0e6d6, 0x9e1b1b], 0.6, 0.6);
-  for (const s of [-1, 1]) {
-    const m = cyl(head, 0.1, 0.1, 0.07, muffM, s * 0.235, 0.02, 0.05, 16);
-    m.rotation.z = PI / 2;
-    torus(head, 0.1, 0.012, material(0x9aa6ae, { metalness: 0.8, roughness: 0.3 }), s * 0.272, 0.02, 0.05).rotation.y = PI / 2;
-  }
-  torus(head, 0.235, 0.014, material(0x9aa6ae, { metalness: 0.8, roughness: 0.3 }), 0, 0.03, 0.06, PI).scale.y = 1.05;
-  // 斑點
-  for (let i = 0; i < 12; i++) {
-    const s = i % 2 ? 1 : -1;
-    const z = -0.36 + Math.floor(i / 2) * 0.14;
-    const sp_ = bl(body, 0.05, 0.035, 0.018, SPOT, s * 0.285 * (1 - Math.abs(z) * 0.5), 0.06 - ((i * 7) % 3) * 0.07, z);
-    sp_.rotation.y = s * PI / 2;
-  }
-  // 大爪：黑爪尖
-  knees.forEach((kn, i) => {
-    const lo = kn.children.find((c) => c.geometry?.type === 'CylinderGeometry');
-    const y = lo ? lo.position.y * 2 - 0.05 : -0.3;
-    for (const k of [-1, 0, 1]) cone(kn, 0.014, 0.07, 0x1a1410, k * 0.08, y + 0.01, -0.25, 5).rotation.x = -PI / 2;
+  // 眼（琥珀火光）
+  const ez = p.headZ(0.055, 0.015);
+  p.eyes = K.fierceEyes(head, 0.06, 0.018, ez - 0.002, 0.032, 0.012, 0xffb020, { tilt: 0.3, yaw: 0.35 });
+  // 面上黑紋（眼角拖落嚟）
+  for (const s of [-1, 1]) K.add(head, geo('lynxMark', () => K.plate([[0, 0], [0.012, -0.004], [0.05, -0.05], [0.04, -0.052]], 0.006, { bevel: 0 })), K.flatMat(0x1c140f, 0.9), s * 0.085, 0.01, p.headZ(0.09, -0.01) + 0.003, 0, s * 0.6, 0).scale.x = s;
+  // 頸圈 + 護臂
+  const gem = knitCollar(neck, 0.1, 0.02, -0.02, { tilt: 0.75, studs: 9, thick: 0.03 });
+  p.legs.slice(0, 2).forEach((l) => bracer(l.knee, -0.06, 0.047, 0.06));
+  // 短尾（黑尾尖）
+  p.tail = K.tailChain(root, 2, 0, p.by + 0.11, 0.4, (s, i) => {
+    s.userData.rx = 0.6 - i * 0.3;
+    K.add(s, K.sculpt(K.chainFn((q, out) => out.set(q.x * 0.05, q.y * 0.05, q.z * 0.07 + 0.06), K.furry(0.02, 9)), { seg: [12, 8], col: (q, qq, c) => (i === 1 && q.z > 0 ? c.set(0x14100c) : c.set(FUR).multiplyScalar(0.95)) }), p.furM);
+    return [0, 0, 0.11];
   });
-  // 短尾 + 黑尾尖
-  mbox(tail, 0.12, 0.12, 0.2, FUR, 0, 0.04, 0.08, 0.4).rotation.x = -0.6;
-  bl(tail, 0.065, 0.065, 0.07, DARK, 0, 0.12, 0.16);
-  const puff = snowPuff(p.sc, 10, 0.6, 0.13);
-  p.anims.push((t, moving, info) => {
-    ears.forEach((e, i) => (e.rotation.x = Math.max(0, Math.sin(t * 1.1 + i * 2.2) - 0.9) * 4));
+  // VFX
+  const fx = K.piv(p.g);
+  const ring = K.shock(fx, 0xdff3ff, { r: 1.6 });
+  const snow = snowBurst(fx, 30, 1.1, 0.08);
+  const trail = K.burst(root, 24, { color: 0xe6f4ff, size: 0.06, reach: 0.7, dir: [0, 0.2, 1], spread: 0.5, rate: 2.2, y: p.by, z: 0.3 });
+  p.anims.push((t) => {
+    ears.forEach((e, i) => (e.rotation.x = -0.1 + Math.max(0, Math.sin(t * 1.1 + i * 2) - 0.9) * 4));
+    gem.material.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.6;
     jaw.rotation.x = 0;
-    const k = sp(info);
-    puff(0);
-    if (k < 0) return;
-    const crouch = bump(k, 0.0, 0.42);
-    const leap = bump(k, 0.3, 0.72);
-    const fly = smooth((k - 0.3) / 0.42);
-    p.root.position.y += -crouch * 0.18 + leap * 0.6;
-    p.root.position.z -= fly * 0.8 * (1 - smooth((k - 0.8) / 0.2));
-    p.root.rotation.x = crouch * 0.12 - leap * 0.2;
-    p.root.rotation.z = Math.sin(t * 22) * 0.04 * crouch;
-    legs.forEach((l, i) => (l.rotation.x = i < 2 ? -leap * 1.1 + crouch * 0.4 : leap * 0.9 - crouch * 0.5));
-    knees.forEach((kn, i) => (kn.rotation.x = i < 2 ? crouch * -0.6 + leap * 0.3 : crouch * 0.9 + leap * 0.2));
-    jaw.rotation.x = -leap * 0.5;
-    p.tail.rotation.y += Math.sin(t * 20) * 0.6 * crouch;
-    p.neck.rotation.x -= crouch * 0.2;
-    puff.node.position.z = -0.8;
-    if (k > 0.66) puff(smooth((k - 0.66) / 0.34));
+    ring.set(0);
+    snow.update(t, 0);
+    trail.update(t, 0);
   });
-  return finish(p.g, { move: 'walk', dur: 3.0 });
+  p.after = (t, moving, info) => {
+    const pr = sp(info);
+    if (pr < 0) return;
+    const crouch = bump(pr, 0, 0.36);
+    const air = pr > 0.3 && pr < 0.72 ? (pr - 0.3) / 0.42 : -1;
+    const land = bump(pr, 0.68, 1);
+    const legs = p.legs;
+    if (crouch > 0 && air < 0) {
+      // 伏低：前腳彎、屁股擰
+      root.position.y -= crouch * 0.14;
+      legs.forEach((l, i) => {
+        l.hip.rotation.x += i < 2 ? -crouch * 0.7 : crouch * 0.9;
+        l.knee.rotation.x += i < 2 ? crouch * 1.4 : -crouch * 1.5;
+        if (l.ankle) l.ankle.rotation.x += i < 2 ? -crouch * 0.6 : crouch * 0.7;
+      });
+      root.rotation.z = Math.sin(t * 14) * 0.04 * crouch;
+      neck.rotation.x += crouch * 0.5;
+    }
+    if (air >= 0) {
+      const h = K.arcK(air);
+      root.position.y += h * 0.55;
+      root.position.z -= Math.sin(air * PI) * 0.35;
+      root.rotation.x += 0.35 - air * 0.7;
+      legs.forEach((l, i) => {
+        if (i < 2) { l.hip.rotation.x = -1.3; l.knee.rotation.x = 0.2; l.ankle.rotation.x = -0.5; }
+        else { l.hip.rotation.x = 1.1; l.knee.rotation.x = 0.3; l.ankle.rotation.x = 0.4; }
+      });
+      neck.rotation.x = -0.25;
+      jaw.rotation.x = 0.5;
+      trail.update(t, 1);
+    }
+    if (land > 0) {
+      const k = (pr - 0.68) / 0.32;
+      ring.set(k);
+      snow.update(k * 0.6, Math.min(1, land * 2));
+      root.position.y -= land * 0.06;
+    }
+    p.tail.forEach((s) => (s.rotation.y += Math.sin(t * 16) * 0.4 * crouch));
+  };
+  return done(p.g, { move: 'walk', dur: 3.0 });
 }
 
 // ======================================================================
-// 🫎 Quilted Moose（Legendary）：雄偉板角（有尖叉）掛彩燈、背住百家被馬衣（金邊 + 流蘇）
+// 🐱 Mitten Kitten（Common）：兔猻（Pallas's Cat）—— 矮壯、超厚毛、扁闊臭臉、黃綠發光眼、間條粗尾
+//   著住「冷織手套甲」：冷織披肩（鐵邊 + 鉚釘）+ 炭火護符
+//   簽名「Cozy Stretch」：前腳伸盡、屁股翹高、打個大喊露（露尖牙），背脊冒暖煙 + 火星
 // ======================================================================
-const ANTLER = [[0, 0], [0.25, 0.05], [0.42, 0.22], [0.5, 0.5], [0.58, 0.36], [0.68, 0.66], [0.76, 0.42], [0.88, 0.7], [0.94, 0.44], [1.08, 0.56], [1.04, 0.3], [0.9, 0.12], [0.6, -0.02], [0.3, -0.08]];
-function quiltedMoose() {
-  const FUR = 0x553826, DARK = 0x3a271a, HOOF = 0x17110c, SNOUT = 0x6b4a34, GOLD = 0xd8a628;
-  const p = beast({
-    S: 0.8, len: 1.6, rF: 0.5, rB: 0.4, ys: 1.12, legH: 1.08, legR: 0.07, pawW: 0.15, pawH: 0.12, pawD: 0.18, fur: FUR, leg: DARK, paw: HOOF,
-    neckH: 0.34, neckF: 0.34, neckR: 0.24, walk: 5.5, stride: 0.4,
+function mittenKitten() {
+  const FUR = 0x8e7f6c, BACK = 0x5e5346, BELLY = 0xd9cfbd;
+  const col = K.furCol({ base: FUR, back: BACK, belly: BELLY, frostK: 0.15, mottle: 0.22 });
+  const p = K.quadBeast({
+    H: 0.2, len: 0.5, by: 0.27, col, fur: 0.03, furFreq: 10,
+    prof: [[0, 0.11, 0.11, 0], [0.25, 0.145, 0.135, 0.01], [0.6, 0.14, 0.13, 0], [0.88, 0.13, 0.12, 0.01], [1, 0.09, 0.09, 0.01]],
+    legR: [0.05, 0.04, 0.036], legRB: [0.06, 0.042, 0.036], paw: [0.08, 0.04, 0.09], legCol: K.grad(0x5e584f, FUR, 0.02, 0.25), claws: true,
+    hipX: 0.075, hipXB: 0.08, thighBulk: true,
+    neck: { up: 0.05, fwd: 0.08, r0: 0.1, r1: 0.095, y: 0.25, back: 0.06 },
+    skull: { w: 0.27, h: 0.17, d: 0.2, snout: 0.025, snoutW: 0.5, snoutH: 0.3, snoutY: -0.4, brow: 0.03, cheek: 0.45, flat: 0.4 },
+    walk: 9, stride: 0.5,
   });
-  const { head, body } = p;
-  bl(body, 0.36, 0.3, 0.45, FUR, 0, 0.44, -0.42); // 肩膊駝峰
-  // 頭：長馬臉 + 垂鼻 + 鬚袋
-  mbox(head, 0.34, 0.34, 0.38, FUR, 0, 0, 0, 0.3);
-  mbox(head, 0.28, 0.3, 0.5, SNOUT, 0, -0.1, -0.38, 0.35);
-  bl(head, 0.16, 0.15, 0.14, SNOUT, 0, -0.12, -0.62);
-  for (const s of [-1, 1]) bl(head, 0.035, 0.05, 0.03, INK, s * 0.08, -0.1, -0.74);
-  mbox(head, 0.22, 0.06, 0.3, DARK, 0, -0.25, -0.45, 0.3);
-  bl(head, 0.06, 0.18, 0.07, DARK, 0, -0.38, -0.08);
-  p.eyes = glare(head, 0.17, 0.05, -0.14, 0.05, 0.022, 0xffb347, { turn: 1.0, brow: DARK, k: 1.8, angle: 0.25 });
-  for (const s of [-1, 1]) earCone(head, s * 0.18, 0.12, 0.12, 0.07, 0.22, FUR, DARK, 1.1);
-  // 鹿角
-  const bulbMats = [0xff4040, 0x40ff7a, 0x40b8ff, 0xffd23d, 0xff5ef0].map((c) => ownGlow(c, 1.4));
-  const ANT = 0xd9c49a;
-  const antM = material(ANT, { roughness: 0.55 });
-  for (const s of [-1, 1]) {
-    const a = pivot(head, s * 0.15, 0.16, 0.08);
-    a.rotation.set(0, s > 0 ? -0.25 : PI + 0.25, 0.3);
-    cyl(a, 0.045, 0.055, 0.25, antM, 0.08, 0.05, 0, 8).rotation.z = -1.1;
-    const palm = slab(a, ANTLER, 0.06, 0, { key: 'mooseAntler2', plane: 'front', bevel: 0.025, extra: antM, bend: (x) => x * x * 0.15, smooth: false });
-    palm.scale.set(1.05, 1.05, 1);
-    palm.position.set(0.15, 0.05, 0);
-    const pts = [[0.2, 0.1, 0.06], [0.45, 0.3, 0.08], [0.62, 0.45, 0.1], [0.84, 0.52, 0.12], [1.05, 0.42, 0.15], [1.1, 0.22, 0.14]];
-    tube(a, pts, 0.009, 0x1b3a20, { seg: 30, radial: 4 });
-    const curve = new THREE.CatmullRomCurve3(pts.map(V));
-    const P = new THREE.Vector3();
-    for (let i = 0; i < 6; i++) {
-      curve.getPointAt((i + 0.5) / 6, P);
-      bl(a, 0.035, 0.05, 0.035, bulbMats[(i + (s > 0 ? 2 : 0)) % 5], P.x, P.y - 0.035, P.z);
-    }
+  const { head, neck, root } = p;
+  const hz = (x, y) => p.headZ(x, y);
+  // 額頭黑點、腮黑紋、細圓耳（擺喺兩邊低位）
+  for (let i = 0; i < 5; i++) K.add(head, geo('manulDot', () => new THREE.SphereGeometry(0.009, 6, 4)), K.flatMat(0x1d1712, 0.9), (i - 2) * 0.024, 0.055 + (i % 2) * 0.012, hz((i - 2) * 0.024, 0.06) + 0.004);
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+    K.add(head, geo('manulStripe', () => K.plate([[0, 0], [0.06, -0.012], [0.06, -0.02], [0, -0.008]], 0.006, { bevel: 0 })), K.flatMat(0x1d1712, 0.9), s * 0.075, -0.01 - i * 0.025, hz(0.1, -0.02) + 0.01, 0, s * 0.9, 0).scale.x = s;
   }
-  // 百家被馬衣：奶白底 + Fair-Isle／素色格 + 金邊 + 流蘇
-  const PATCH = [0x9e1b1b, 0x1f4d2b, 0xe9dcc0, 0x1d3f75, 0xb8861b, 0x5b2a6e];
-  const qp = pivot(body, 0, 0.5 * p.ys - 0.04, 0.05);
-  const BW = 0.92, BD = 1.05;
-  mbox(qp, BW + 0.1, 0.05, BD, fluffy(0xf3e6cc), 0, 0, 0, 0.3);
-  const cols = 2, rows = 3, pw = BW / cols, pd = (BD - 0.08) / rows;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const col = PATCH[(r * 2 + c * 3) % PATCH.length];
-    mbox(qp, pw - 0.04, 0.05, pd - 0.04, (r + c) % 2 === 0 ? knitMat([col, 0xf3e6cc, 0xb8861b], 0.6, 0.6) : fluffy(col), (c - 0.5) * pw, 0.025, (r - 1) * pd, 0.3);
+  const ears = [-1, 1].map((s) => {
+    const e = K.piv(head, s * 0.1, 0.035, 0.03);
+    e.rotation.z = -s * 1.0;
+    K.add(e, geo('manulEar', () => new THREE.SphereGeometry(0.035, 10, 6, 0, PI * 2, 0, PI / 2).scale(1, 0.9, 0.45)), K.flatMat(0x5d554c, 0.95));
+    return e;
+  });
+  const z0 = hz(0, -0.035);
+  K.add(head, geo('manulNose', () => K.plate([[-0.02, 0], [0.02, 0], [0, -0.016]], 0.015, { bevel: 0.004 })), K.flatMat(0x2a1a16, 0.35), 0, -0.02, z0 + 0.004, -0.4, 0, 0);
+  const jaw = K.piv(head, 0, -0.055, -0.03);
+  K.add(jaw, K.sculpt(K.ell(0.05, 0.018, 0.055, 0, 0, -0.035), { seg: [12, 8], col: () => new THREE.Color(0xe7e0d2) }), p.furM);
+  K.add(jaw, geo('manulMouth', () => new THREE.BoxGeometry(0.06, 0.008, 0.07)), K.flatMat(0x4a1218, 0.7), 0, 0.014, -0.035);
+  for (const s of [-1, 1]) K.add(head, geo('manulFang', () => new THREE.ConeGeometry(0.007, 0.03, 5).rotateX(PI)), K.flatMat(0xf4efe3, 0.3), s * 0.02, -0.058, z0 + 0.025);
+  const ez = hz(0.055, 0.012);
+  p.eyes = K.fierceEyes(head, 0.056, 0.012, ez - 0.002, 0.028, 0.01, 0xc6f03a, { tilt: 0.42, yaw: 0.3 });
+  // 冷織披肩甲（蓋住膊頭，鐵邊 + 鉚釘）
+  const mantle = K.grp(p.body, 0, 0.02, -0.1);
+  const mGeo = geo('manulMantle', () => new THREE.SphereGeometry(1, 20, 8, 0, PI * 2, 0, PI * 0.36));
+  K.add(mantle, mGeo, knitMat(KNIT_RED, 4, 1), 0, -0.02, 0).scale.set(0.17, 0.15, 0.15);
+  K.add(mantle, geo('manulMantleRim', () => new THREE.TorusGeometry(1, 0.06, 5, 24)), K.metalMat(IRON, 0.4), 0, -0.02 + 0.15 * Math.cos(PI * 0.36), 0, PI / 2, 0, 0).scale.set(0.17 * Math.sin(PI * 0.36), 0.15 * Math.sin(PI * 0.36), 0.17 * Math.sin(PI * 0.36));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * PI * 2;
+    K.add(mantle, geo('stud2', () => new THREE.SphereGeometry(0.009, 5, 4)), K.metalMat(0x9a9ea6, 0.3), Math.cos(a) * 0.17 * Math.sin(PI * 0.36) * 1.06, -0.02 + 0.15 * Math.cos(PI * 0.36), Math.sin(a) * 0.15 * Math.sin(PI * 0.36) * 1.06);
   }
-  for (const s of [-1, 1]) {
-    const side = pivot(qp, s * (BW / 2 + 0.07), -0.26, 0);
-    side.rotation.z = s * 0.12;
-    mbox(side, 0.05, 0.52, BD, fluffy(0xf3e6cc), 0, 0, 0, 0.3);
-    for (let r = 0; r < 3; r++) mbox(side, 0.05, 0.42, BD * 0.3, (r % 2 ? fluffy : (c) => knitMat([c, 0xf3e6cc, 0xb8861b], 0.6, 0.6))(PATCH[(r * 2 + (s > 0 ? 1 : 4)) % PATCH.length]), s * 0.012, 0.02, (r - 1) * BD * 0.32, 0.3);
-    mbox(side, 0.06, 0.04, BD + 0.02, glossy(GOLD), s * 0.01, -0.27, 0, 0.3);
-    for (let r = 0; r < 5; r++) cone(side, 0.03, 0.12, glossy(GOLD), s * 0.01, -0.34, (r - 2) * BD * 0.22, 6).rotation.x = PI;
-  }
-  mbox(p.tail, 0.1, 0.16, 0.08, FUR, 0, -0.05, 0.03, 0.4);
-  const sparkle = particles(head, 14, { color: 0xfff3b0, size: 0.09, r: 0.9, h: 0.9, y0: 0.2, speed: 0.6, swirl: 1.2 });
-  p.anims.push((t, moving, info) => {
-    const s = sig(info);
-    const k = sp(info);
-    bulbMats.forEach((m, i) => {
-      const slow = 0.9 + 0.6 * Math.max(0, Math.sin(t * 2.2 + i * 1.3));
-      const chase = (Math.floor(t * 10) + i) % 5 === 0 ? 3.4 : 0.35;
-      m.emissiveIntensity = slow * (1 - s) + chase * s;
+  const gem = knitCollar(neck, 0.095, 0.0, 0.0, { tilt: 0.4, studs: 0, thick: 0.022 });
+  // 粗尾：黑間 + 黑尾尖
+  p.tail = K.tailChain(root, 4, 0, p.by + 0.03, 0.24, (s, i) => {
+    s.userData.rx = 0.35 + i * 0.05;
+    K.add(s, K.sculpt(K.chainFn(K.ell(0.05, 0.05, 0.065, 0, 0, 0.05), K.furry(0.025, 9)), { seg: [12, 8], col: (q, qq, c) => (i === 3 && q.z > 0) || Math.abs(q.z) > 0.82 ? c.set(0x1d1712) : c.set(FUR) }), p.furM);
+    return [0, 0, 0.1];
+  });
+  const fx = K.piv(p.g);
+  const steam = K.burst(fx, 24, { color: 0xffb070, size: 0.06, reach: 0.6, dir: [0, 1, 0.1], spread: 0.5, rate: 0.9, y: 0.35, z: 0.05 });
+  const ring = K.shock(fx, 0xffa060, { r: 0.9 });
+  p.anims.push((t) => {
+    ears.forEach((e, i) => (e.rotation.x = Math.max(0, Math.sin(t * 1.2 + i * 2.2) - 0.9) * 3));
+    gem.material.emissiveIntensity = 2 + Math.sin(t * 2.4) * 0.6;
+    jaw.rotation.x = 0;
+    steam.update(t, 0);
+    ring.set(0);
+  });
+  p.after = (t, moving, info) => {
+    const pr = sp(info);
+    if (pr < 0) return;
+    const st = K.bumpK(pr, 0.05, 0.95);
+    const yawn = K.bumpK(pr, 0.25, 0.8);
+    // 前腳伸前、胸貼地、屁股翹高
+    root.position.y -= st * 0.05;
+    root.rotation.x -= st * 0.3;
+    p.legs.forEach((l, i) => {
+      if (i < 2) { l.hip.rotation.x += -st * 1.2; l.knee.rotation.x += st * 0.2; l.ankle.rotation.x += st * 0.5; }
+      else { l.hip.rotation.x += -st * 0.35; l.knee.rotation.x += st * 0.2; }
     });
-    if (k >= 0) {
-      const shake = bump(k, 0.25, 0.85);
-      p.neck.rotation.y = Math.sin(t * 16) * 0.35 * shake;
-      p.neck.rotation.x -= s * 0.25;
-      p.head.rotation.z = Math.sin(t * 16 + 1) * 0.18 * shake;
-    }
-    sparkle.update(t, s);
-  });
-  return finish(p.g, { move: 'walk', fidgets: ['look', 'sniff', 'scratch'], dur: 3.4 });
+    neck.rotation.x += -yawn * 0.5;
+    jaw.rotation.x = yawn * 0.8;
+    p.shut = yawn * 0.85;
+    p.tail.forEach((s, i) => (s.rotation.x += st * (0.5 - i * 0.1)));
+    steam.update(t, st);
+    ring.set((pr * 1.4) % 1, st);
+    gem.material.emissiveIntensity += st * 2;
+  };
+  return done(p.g, { move: 'walk', dur: 3.6 });
 }
 
 // ======================================================================
-// 🦊 Fireside Fox（Mythic）：修長火狐、黑襪、長冷織帽；尾巴好似壁爐咁發光、噴火星
+// 🦔 Scarf Hedgehog（Rare）：戰鬥刺蝟 —— 一百幾枝深色刺、刺尖係發光冰晶；長冷織戰巾（鐵扣）隨風飄
+//   簽名「Snowball Roll」：捲做刺球（冰尖發光）狂轉碌，後面噴雪 + 衝擊波
+// ======================================================================
+function quillGeo(n, rx, ry, rz) {
+  return geo(`quills${n}|${rx}|${ry}|${rz}`, () => {
+    const list = [], tips = [];
+    const base = new THREE.ConeGeometry(0.009, 1, 5, 1);
+    base.translate(0, 0.5, 0);
+    const tip = K.crystalGeo(0.0055, 0.022, { sides: 4 });
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < n; i++) {
+      // 黃金角分佈，淨係上面同後面（唔包個面同肚）
+      const yy = 1 - (i + 0.5) / n * 1.15;
+      const r = Math.sqrt(Math.max(0, 1 - yy * yy));
+      const a = i * 2.39996;
+      const d = new THREE.Vector3(Math.cos(a) * r, yy, Math.sin(a) * r);
+      if (d.z < -0.55 && d.y < 0.5) continue;
+      if (d.y < -0.15) continue;
+      const pos = new THREE.Vector3(d.x * rx * 0.85, d.y * ry * 0.85, d.z * rz * 0.85);
+      const dir = d.clone().add(new THREE.Vector3(0, 0.1, 0.7)).normalize();
+      const L = 0.075 + K.hs(i) * 0.045;
+      const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
+      const g = base.clone();
+      g.scale(1, L, 1);
+      g.applyQuaternion(q);
+      g.translate(pos.x, pos.y, pos.z);
+      K.paint(g, (v, c) => c.set(0x1e140e).lerp(new THREE.Color(0xa89478), K.clamp01((v.clone().sub(pos).length() / L - 0.35) * 1.4)));
+      list.push(g.toNonIndexed());
+      const tg = tip.clone();
+      tg.applyQuaternion(q);
+      const tp = pos.clone().addScaledVector(dir, L * 0.92);
+      tg.translate(tp.x, tp.y, tp.z);
+      tips.push(tg);
+    }
+    const strip = (g) => {
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+      return g;
+    };
+    return { q: mergeGeometries(list.map(strip)), t: mergeGeometries(tips.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); return g; })) };
+  });
+}
+function scarfHedgehog() {
+  const g = new THREE.Group();
+  const root = K.piv(g);
+  const body = K.piv(root, 0, 0.15, 0.02);
+  const furM = K.vmat(0.9);
+  const bodyGeo = K.sculpt(K.chainFn(K.ell(0.17, 0.13, 0.2), (p, out) => { if (p.y < -0.3) out.y = -0.13 * 0.3 + (out.y + 0.039) * 0.6; }, K.furry(0.015, 9)),
+    { col: K.furCol({ base: 0x4a3426, back: 0x2c1d14, belly: 0xcbb89c, frostK: 0.2 }) });
+  K.add(body, bodyGeo, furM);
+  const Q = quillGeo(260, 0.17, 0.13, 0.2);
+  K.add(body, Q.q, K.vmat(0.6, 0, true));
+  const tipM = K.ownGlowB(0x6fd8ff, 1.2, { flatShading: true });
+  K.add(body, Q.t, tipM);
+  // 頭：尖口鼻
+  const head = K.piv(body, 0, -0.02, -0.15);
+  const headGeo = K.sculpt(K.skullFn({ w: 0.17, h: 0.13, d: 0.15, snout: 0.1, snoutW: 0.35, snoutH: 0.35, snoutY: -0.3, brow: 0.02, cheek: 0.1, flat: 0.2 }),
+    { col: (p, q, c) => c.set(0xcdb898).lerp(new THREE.Color(0x3a2a20), K.clamp01(p.y * 2 + p.z * 1.5)).multiplyScalar(0.9 + 0.2 * K.noise3(q.x * 30, q.y * 30, q.z * 30)) });
+  K.add(head, headGeo, furM);
+  const nz = K.surfaceZ(headGeo, 0, -0.02);
+  K.add(head, geo('hhNose', () => new THREE.SphereGeometry(0.016, 8, 6)), K.smoothMat(0x120c0a, 0.2), 0, -0.022, nz + 0.004);
+  const ez = K.surfaceZ(headGeo, 0.04, 0.012);
+  const eyes = K.fierceEyes(head, 0.04, 0.012, ez - 0.002, 0.022, 0.009, 0xff6a2a, { tilt: 0.4, yaw: 0.5 });
+  for (const s of [-1, 1]) K.add(head, geo('hhEar', () => new THREE.SphereGeometry(0.02, 8, 5).scale(1, 1, 0.4)), K.flatMat(0x3a2a20, 0.9), s * 0.06, 0.04, 0.02);
+  // 腳（短爪）
+  const feet = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => {
+    const f = K.piv(root, sx * 0.1, 0.06, sz * 0.09);
+    K.add(f, K.paint(K.tubeR([[0, 0, 0], [0, -0.05, -0.01]], 0.022, { seg: 3, radial: 7 }), K.solid(0x2c1d14)), furM);
+    K.add(f, geo('hhPaw', () => new THREE.SphereGeometry(0.028, 8, 5).scale(1, 0.5, 1.3)), K.flatMat(0x3a2a20, 0.8), 0, -0.055, -0.02);
+    for (const k of [-1, 0, 1]) K.add(f, geo('hhClaw', () => new THREE.ConeGeometry(0.004, 0.02, 4).rotateX(-PI / 2)), K.flatMat(0xe8e0d0, 0.4), k * 0.01, -0.06, -0.05);
+    return f;
+  });
+  // 戰巾：頸一圈 + 兩條尾飄後面（每條 3 節）
+  const knit = knitMat([0x7a1010, 0xe9dcc0, 0x1f3d29], 4, 1);
+  const scarf = K.grp(body, 0, -0.01, -0.09, 0.35, 0, 0);
+  K.add(scarf, geo('hhScarf', () => new THREE.TorusGeometry(0.105, 0.03, 8, 24)), knit, 0, 0, 0, PI / 2, 0, 0).scale.set(1.15, 1, 1);
+  K.add(scarf, geo('hhClasp', () => new THREE.CylinderGeometry(0.03, 0.03, 0.015, 6).rotateX(PI / 2)), K.metalMat(0x6e7178, 0.3), 0.11, -0.01, -0.03, 0, 0.9, 0);
+  const clasp = K.add(scarf, geo('hhClaspGem', () => new THREE.SphereGeometry(0.012, 6, 4)), K.ownGlowB(EMBER, 2.5), 0.115, -0.01, -0.04);
+  const tails = [0, 1].map((k) => K.tailChain(body, 3, 0.1 + k * 0.025, 0.0, -0.05, (s, i) => {
+    K.add(s, geo('hhScarfSeg', () => new THREE.BoxGeometry(0.05, 0.012, 0.1).translate(0, 0, 0.05)), knit);
+    if (i === 2) for (let j = 0; j < 4; j++) K.add(s, geo('hhFringe', () => new THREE.BoxGeometry(0.006, 0.004, 0.03)), knitMat([0xe9dcc0, 0xe9dcc0, 0xe9dcc0], 1, 1), -0.018 + j * 0.012, 0, 0.11);
+    return [0, 0, 0.1];
+  }));
+  const fx = K.piv(g);
+  const snow = K.burst(fx, 30, { color: 0xeaf6ff, size: 0.06, reach: 0.7, dir: [0, 0.5, 1], spread: 0.7, rate: 2, y: 0.05, z: 0.15, gravity: 0.15 });
+  const ring = K.shock(fx, 0xbfe9ff, { r: 0.9 });
+  const sparks = K.orbit(body, 20, { color: 0xb3ecff, size: 0.04, r: 0.24, h: 0.2, y0: -0.1, speed: 6, rise: 0.4 });
+  const blinkOff = K.hs(3) * 3;
+  g.userData.animate = (t, moving = 0, info) => {
+    const jk = jumpK(info);
+    const pr = sp(info);
+    const roll = pr >= 0 ? K.rampK(pr, 0.05, 0.2) * (1 - K.rampK(pr, 0.85, 0.98)) : 0;
+    root.position.set(0, Math.abs(Math.sin(t * 10)) * 0.015 * moving + jk * 0.08, 0);
+    root.rotation.set(0, 0, Math.sin(t * 10) * 0.05 * moving);
+    body.rotation.set(0, 0, 0);
+    body.scale.set(1, 1 + Math.sin(t * 2.4) * 0.02, 1);
+    head.rotation.set(Math.sin(t * 3.1) * 0.06 * (1 - moving), Math.sin(t * 0.7) * 0.3 * (1 - moving), 0);
+    head.position.set(0, -0.02, -0.15);
+    feet.forEach((f, i) => f.rotation.set(Math.sin(t * 10 + (i === 0 || i === 3 ? 0 : PI)) * 0.6 * moving, 0, 0));
+    tails.forEach((tl, k) => tl.forEach((s, i) => s.rotation.set(0.5 + Math.sin(t * 3 + i + k) * 0.15 + moving * 0.1, (k - 0.5) * 0.4 + Math.sin(t * 4 - i * 0.8 + k) * (0.15 + moving * 0.2), 0)));
+    tipM.emissiveIntensity = 1 + Math.sin(t * 2) * 0.3 + roll * 2.5;
+    clasp.material.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.5;
+    snow.update(t, 0);
+    ring.set(0);
+    sparks.update(t, 0);
+    let shut = 0;
+    if (roll > 0) {
+      // 捲埋：頭縮入、腳收埋、個身變圓球、轉
+      head.position.z += roll * 0.08;
+      head.position.y -= roll * 0.04;
+      head.rotation.x += roll * 1.2;
+      body.scale.set(1 + roll * 0.05, 1 + roll * 0.25, 1 - roll * 0.12);
+      feet.forEach((f) => f.rotation.set(roll * 1.4, 0, 0));
+      body.position.y = 0.15 + roll * 0.04;
+      body.rotation.x = -pr * PI * 8 * roll;
+      root.position.z = -Math.sin(pr * PI) * 0.4;
+      root.position.y += Math.abs(Math.sin(pr * PI * 8)) * 0.04 * roll;
+      snow.update(t, roll);
+      sparks.update(t, roll);
+      ring.set((pr * 2.2) % 1, roll);
+      shut = roll;
+    } else body.position.y = 0.15;
+    blinkEyes(eyes, t, blinkOff, shut);
+  };
+  return done(g, { move: 'walk', gait: 'waddle', dur: 3.2 });
+}
+function blinkEyes(eyes, t, off, shut) {
+  K.blinkEyes(eyes, t, off, shut);
+}
+
+// ======================================================================
+// 🫎 Quilted Moose（Legendary）：巨型公鹿 —— 膊頭大駝峰、長臉 + 喉囊、超大掌形鹿角掛住鐵框炭火燈籠；
+//   身披「百家被戰衣」（縫線方格 + 鐵邊 + 鉚釘），頸掛鐵鐘
+//   簽名「Twinkle Antlers」：昂頭甩角，燈籠一個接一個爆光，火星由鹿角升起 + 地上暖光圈
+// ======================================================================
+function quiltTex() {
+  return K.tex('quilt', 256, (x, s) => {
+    const cols = ['#6b1a1a', '#2b4a33', '#8a5a1c', '#3b2d52', '#7a2a12', '#1f3b4d'];
+    const n = 4, w = s / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      x.fillStyle = cols[(i * 3 + j * 5) % cols.length];
+      x.fillRect(i * w, j * w, w, w);
+      // 每格入面菱形縫線 + 小花紋
+      x.strokeStyle = 'rgba(240,220,170,0.55)';
+      x.lineWidth = 2;
+      x.setLineDash([5, 4]);
+      x.beginPath();
+      x.moveTo(i * w + w / 2, j * w + 6);
+      x.lineTo(i * w + w - 6, j * w + w / 2);
+      x.lineTo(i * w + w / 2, j * w + w - 6);
+      x.lineTo(i * w + 6, j * w + w / 2);
+      x.closePath();
+      x.stroke();
+      x.setLineDash([]);
+      x.fillStyle = 'rgba(0,0,0,0.25)';
+      x.fillRect(i * w, j * w, w, 3);
+      x.fillRect(i * w, j * w, 3, w);
+    }
+  }, [3, 1.5]);
+}
+function quiltedMoose() {
+  const FUR = 0x3d2b20, BACK = 0x2a1d16, BELLY = 0x5a4434;
+  const col = K.furCol({ base: FUR, back: BACK, belly: BELLY, frostK: 0.12, mottle: 0.14 });
+  const p = K.quadBeast({
+    H: 0.95, len: 1.35, col, fur: 0.03, furFreq: 7,
+    prof: [[0, 0.24, 0.3, 0.04], [0.2, 0.3, 0.38, 0.1], [0.5, 0.26, 0.31, 0.02], [0.85, 0.25, 0.29, 0], [1, 0.18, 0.22, 0]],
+    legR: [0.075, 0.05, 0.045], legRB: [0.095, 0.055, 0.045], paw: [0.11, 0.08, 0.12], hoof: true, pawMat: K.flatMat(0x1a1512, 0.4),
+    legCol: K.grad(0xb8a58a, FUR, 0.1, 0.7), thighBulk: true,
+    hipX: 0.17, hipXB: 0.16,
+    neck: { up: 0.22, fwd: 0.3, r0: 0.2, r1: 0.14, y: 0.15, back: 0.12 },
+    skull: { w: 0.24, h: 0.24, d: 0.48, snout: 0.12, snoutW: 0.55, snoutH: 0.5, snoutY: -0.25, brow: 0.03, cheek: 0.05, flat: 0.1, jowl: 0.05 },
+    walk: 5.5, stride: 0.42,
+  });
+  const { head, neck, body } = p;
+  // 頭向下傾（長臉）
+  const face = head;
+  const hz = (x, y) => p.headZ(x, y);
+  // 大鼻（垂唇）
+  K.add(face, K.sculpt(K.ell(0.11, 0.09, 0.12, 0, -0.06, -0.3), { seg: [16, 10], col: K.furCol({ base: 0x2e2019, mottle: 0.1 }) }), p.furM);
+  for (const s of [-1, 1]) K.add(face, geo('mooseNostril', () => new THREE.SphereGeometry(0.018, 6, 4).scale(1, 1.4, 0.6)), K.flatMat(0x0d0907, 0.9), s * 0.04, -0.06, -0.415);
+  // 喉囊 + 鐵鐘
+  K.add(face, K.paint(K.tubeR([[0, -0.1, 0.06], [0, -0.2, 0.08], [0, -0.27, 0.11]], (u) => 0.035 * (1 - u * 0.5), { seg: 6, radial: 7 }), K.solid(0x2a1d16)), p.furM);
+  K.add(face, geo('mooseBell', () => new THREE.CylinderGeometry(0.02, 0.05, 0.08, 10, 1, true)), K.metalMat(0x5c5f66, 0.35), 0, -0.32, 0.11);
+  const bellGlow = K.ownGlowB(EMBER, 2);
+  K.add(face, geo('mooseBellIn', () => new THREE.SphereGeometry(0.018, 6, 4)), bellGlow, 0, -0.355, 0.11);
+  const ez = hz(0.085, 0.04);
+  p.eyes = K.fierceEyes(face, 0.088, 0.04, ez, 0.034, 0.013, 0xffa030, { tilt: 0.35, yaw: 0.85 });
+  for (const s of [-1, 1]) {
+    const e = K.grp(face, s * 0.12, 0.08, 0.1, 0, 0, -s * 1.1);
+    K.add(e, geo('mooseEar', () => K.plate([[-0.035, 0], [0.035, 0], [0.01, 0.16], [-0.01, 0.16]], 0.02, { smooth: true, bevel: 0.006 })), K.flatMat(0x2f2119, 0.9));
+  }
+  // 掌形鹿角（左右）：骨色漸變 + 尖枝；燈籠掛喺枝上
+  const antlerM = K.vmat(0.7);
+  const lanterns = [];
+  const lantGlows = [];
+  const antlers = [-1, 1].map((s) => {
+    const a = K.piv(face, s * 0.08, 0.11, 0.08);
+    a.rotation.set(0.25, 0, -s * 0.25);
+    const g2 = K.grp(a);
+    g2.scale.x = s;
+    // 角柄
+    K.add(g2, K.paint(K.tubeR([[0, 0, 0], [0.1, 0.06, 0], [0.2, 0.1, 0.02]], (u) => 0.035 - u * 0.012, { seg: 6, radial: 7 }), K.grad(0x5a4535, 0xc9b89a, 0, 0.12)), antlerM);
+    // 掌：一塊彎曲擠出片
+    const palm = [[0.15, 0.05], [0.55, 0.12], [0.75, 0.32], [0.78, 0.5], [0.66, 0.44], [0.6, 0.6], [0.5, 0.42], [0.42, 0.58], [0.36, 0.38], [0.28, 0.5], [0.24, 0.3], [0.16, 0.2]];
+    const pg = geo('moosePalm', () => {
+      const gg = K.plate(palm, 0.035, { bevel: 0.012, smooth: false });
+      const ps = gg.attributes.position;
+      for (let i = 0; i < ps.count; i++) ps.setZ(i, ps.getZ(i) + ps.getX(i) * ps.getX(i) * 0.25);
+      gg.computeVertexNormals();
+      return K.paint(gg, K.grad(0x5e4a38, 0xcdbb9c, 0.05, 0.6, 0.18));
+    });
+    K.add(g2, pg, antlerM, 0.02, 0.02, 0, 0.5, 0, 0.25);
+    // 燈籠：鐵框 + 炭火心（掛喺掌下面）
+    [[0.55, 0.12], [0.72, 0.3], [0.38, 0.2]].forEach(([u, v], i) => {
+      const L = K.grp(g2, u + 0.02, v * 0.5 - 0.06, v * 0.25 - 0.04);
+      L.scale.setScalar(1.7);
+      K.add(L, geo('lantChain', () => new THREE.CylinderGeometry(0.003, 0.003, 0.06, 4)), K.metalMat(IRON), 0, 0.03, 0);
+      K.add(L, geo('lantCage', () => new THREE.CylinderGeometry(0.022, 0.026, 0.05, 6, 1, true)), K.metalMat(IRON, 0.4, 0.8, { wireframe: false, side: THREE.DoubleSide }), 0, -0.025, 0);
+      K.add(L, geo('lantCap', () => new THREE.ConeGeometry(0.03, 0.022, 6)), K.metalMat(IRON), 0, 0.006, 0);
+      const gm = K.ownGlowB(i % 2 ? 0xffc04a : EMBER, 2.4);
+      lantGlows.push(gm);
+      K.add(L, geo('lantFire', () => K.crystalGeo(0.018, 0.045, { sides: 6 })), gm, 0, -0.048, 0);
+      lanterns.push(L);
+    });
+    return a;
+  });
+  // 百家被戰衣（蓋住背）：球殼一截 + 鐵邊 + 鉚釘 + 流蘇
+  const cap = K.grp(body, 0, 0.03, 0.05);
+  const qm = new THREE.MeshStandardMaterial({ map: quiltTex(), roughness: 0.92, side: THREE.DoubleSide });
+  K.add(cap, geo('quiltShell', () => new THREE.SphereGeometry(1, 28, 10, 0, PI * 2, 0, PI * 0.34)), qm).scale.set(0.31, 0.38, 0.57);
+  const rimR = Math.sin(PI * 0.34), rimY = Math.cos(PI * 0.34);
+  K.add(cap, geo('quiltRim', () => new THREE.TorusGeometry(1, 0.035, 5, 32)), K.metalMat(IRON, 0.4), 0, rimY * 0.37, 0, PI / 2, 0, 0).scale.set(0.3 * rimR * 1.02, 0.56 * rimR * 1.02, 0.4);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * PI * 2;
+    K.add(cap, geo('quiltStud', () => new THREE.SphereGeometry(0.012, 5, 4)), K.metalMat(0xa8acb4, 0.3), Math.cos(a) * 0.3 * rimR * 1.04, rimY * 0.37, Math.sin(a) * 0.56 * rimR * 1.04);
+    K.add(cap, geo('quiltTassel', () => new THREE.ConeGeometry(0.012, 0.06, 5).rotateX(PI)), knitMat(KNIT_RED, 1, 1), Math.cos(a) * 0.3 * rimR * 1.04, rimY * 0.37 - 0.04, Math.sin(a) * 0.56 * rimR * 1.04);
+  }
+  // 頸毛鬃（深色粗毛）
+  K.add(neck, K.paint(K.tubeR([[0, 0.12, 0.04], [0, 0.2, -0.12], [0, 0.22, -0.26]], (u) => 0.05 * (1 - u * 0.5), { seg: 8, radial: 7, sx: 0.5 }), K.solid(0x1d140f, 0.2)), p.furM);
+  // 短尾
+  K.add(p.body, K.sculpt(K.ell(0.05, 0.07, 0.05, 0, 0.12, 0.68), { seg: [10, 6], col: K.furCol({ base: BACK }) }), p.furM);
+  const fx = K.piv(p.g);
+  const sparks = [-1, 1].map((s) => K.burst(antlers[s < 0 ? 0 : 1], 18, { color: 0xffb347, size: 0.06, reach: 0.9, dir: [s * 0.3, 1, 0], spread: 0.6, rate: 1.1, x: s * 0.4, y: 0.25 }));
+  const ring = K.shock(fx, 0xffa040, { r: 2.6 });
+  const halo = K.haloDisc(fx, 1.4, 0xff9a3c, 0);
+  p.anims.push((t) => {
+    lantGlows.forEach((m, i) => (m.emissiveIntensity = 1.8 + Math.sin(t * 2 + i * 1.3) * 0.5));
+    lanterns.forEach((L, i) => (L.rotation.z = Math.sin(t * 1.6 + i) * 0.12));
+    bellGlow.emissiveIntensity = 1.6 + Math.sin(t * 2.2) * 0.4;
+    sparks.forEach((s) => s.update(t, 0));
+    ring.set(0);
+    halo.material.opacity = 0;
+  });
+  p.after = (t, moving, info) => {
+    const pr = sp(info);
+    if (pr < 0) return;
+    const k = K.bumpK(pr, 0.05, 0.95);
+    neck.rotation.x += -k * 0.35 + Math.sin(pr * PI * 6) * 0.12 * k;
+    head.rotation.z += Math.sin(pr * PI * 4) * 0.15 * k;
+    p.root.position.y += K.bumpK(pr, 0.3, 0.6) * 0.06;
+    lantGlows.forEach((m, i) => {
+      const ph = (pr * 3 - i / lantGlows.length) % 1;
+      m.emissiveIntensity = 1.8 + k * (ph > 0 && ph < 0.35 ? 6 : 1.5);
+    });
+    lanterns.forEach((L, i) => (L.rotation.z += Math.sin(t * 9 + i) * 0.3 * k));
+    sparks.forEach((s) => s.update(t, k));
+    ring.set((pr * 1.6) % 1, k);
+    halo.material.opacity = k * 0.5;
+  };
+  return done(p.g, { move: 'walk', fidgets: ['look', 'sniff', 'scratch'], dur: 3.4 });
+}
+
+// ======================================================================
+// 🦊 Fireside Fox（Mythic）：炭灰色狐狸，毛底透出炭火紅、大黑背耳、金色發光眼；
+//   尾巴後半段變成真火（三層火舌 + 火星）；冷織鐵扣頸巾
+//   簽名「Ember Tail」：尾巴企直、火變大三倍，火星螺旋圍住佢轉 + 地上火圈
 // ======================================================================
 function firesideFox() {
-  const FUR = 0xd95a1e, LIGHT = 0xf6ead8, DARK = 0x1e130d;
-  const p = beast({
-    S: 2.5, len: 0.88, rF: 0.2, rB: 0.18, ys: 1.1, legH: 0.44, legR: 0.035, pawW: 0.08, pawH: 0.04, pawD: 0.11,
-    fur: FUR, leg: DARK, paw: DARK, neckH: 0.2, neckF: 0.12, neckR: 0.11, walk: 9, stride: 0.6,
+  const FUR = 0x8c2e12, BACK = 0x3a1a10, BELLY = 0xe9e2d6;
+  const col = K.furCol({ base: FUR, back: BACK, belly: BELLY, frost: 0xffd2a0, frostK: 0.18, mottle: 0.16,
+    stripe: (p, q, c) => c.lerp(new THREE.Color(0x24120c), K.clamp01((p.z - 0.4) * 1.2)) });
+  const legCol = (q, c) => c.set(FUR).lerp(new THREE.Color(0x120a08), K.clamp01((0.26 - q.y) * 5)).multiplyScalar(0.9 + 0.2 * K.noise3(q.x * 20, q.y * 20, q.z * 20));
+  const p = K.quadBeast({
+    H: 0.34, len: 0.6, col, fur: 0.018, furFreq: 9,
+    prof: [[0, 0.09, 0.11, 0], [0.22, 0.11, 0.13, 0.01], [0.6, 0.085, 0.1, 0], [0.88, 0.1, 0.11, 0.01], [1, 0.07, 0.08, 0.01]],
+    legR: [0.04, 0.028, 0.024], legRB: [0.055, 0.032, 0.024], paw: [0.06, 0.035, 0.08], legCol, thighBulk: true, claws: true,
+    hipX: 0.06, hipXB: 0.065,
+    neck: { up: 0.13, fwd: 0.09, r0: 0.08, r1: 0.06, y: 0.35, back: 0.07 },
+    skull: { w: 0.17, h: 0.14, d: 0.2, snout: 0.13, snoutW: 0.3, snoutH: 0.32, snoutY: -0.35, brow: 0.03, cheek: 0.35, flat: 0.25 },
+    headCol: (p2, q, c) => {
+      c.set(FUR).lerp(new THREE.Color(0xf2ece2), K.clamp01(-p2.y * 2.2 - 0.1 + (Math.abs(p2.x) > 0.5 ? 0.4 : 0)));
+      c.lerp(new THREE.Color(0x2a120a), K.clamp01((q.z < -0.16 ? 1 : 0) * (p2.y + 0.2) * 3));
+      return c.multiplyScalar(0.9 + 0.2 * K.noise3(q.x * 25, q.y * 25, q.z * 25));
+    },
+    walk: 9, stride: 0.55,
   });
-  const { head, body, neck } = p;
-  bl(neck, 0.12, 0.16, 0.1, fluffy(LIGHT), 0, 0.02, -0.08); // 心口白毛
-  bl(body, 0.12, 0.06, 0.36, LIGHT, 0, -0.17, -0.06); // 肚
-  // 頭：頭殼 + 長尖口鼻 + 兩邊白頰
-  mbox(head, 0.26, 0.2, 0.24, FUR, 0, 0, 0, 0.32);
-  const mz = pivot(head, 0, -0.04, -0.12);
-  mz.rotation.x = 0.08;
-  mbox(mz, 0.13, 0.09, 0.22, LIGHT, 0, -0.01, -0.1, 0.35);
-  mbox(mz, 0.14, 0.06, 0.2, FUR, 0, 0.03, -0.08, 0.35);
-  bl(mz, 0.03, 0.025, 0.025, glossy(INK), 0, 0.02, -0.215);
-  for (const s of [-1, 1]) {
-    const c = cone(head, 0.05, 0.14, fluffy(LIGHT), s * 0.13, -0.07, 0.0, 6);
-    c.rotation.z = s * -2.1;
-  }
-  p.eyes = glare(head, 0.065, 0.03, -0.121, 0.032, 0.014, 0xffb020, { brow: DARK, turn: 0.4, k: 2.8 });
+  const { head, neck, root } = p;
+  const hz = (x, y) => p.headZ(x, y);
+  const nz = hz(0, -0.035);
+  K.add(head, geo('foxNose', () => new THREE.SphereGeometry(0.014, 8, 6)), K.smoothMat(0x0c0807, 0.2), 0, -0.03, nz + 0.002);
+  const ez = hz(0.042, 0.012);
+  p.eyes = K.fierceEyes(head, 0.042, 0.012, ez - 0.002, 0.026, 0.01, 0xffc23a, { tilt: 0.42, yaw: 0.55 });
+  // 大耳（黑背、內耳發光炭火）
+  const earGlow = K.ownGlowB(0xff5a1a, 1.2);
   const ears = [-1, 1].map((s) => {
-    const e = earCone(head, s * 0.08, 0.07, 0.03, 0.06, 0.2, FUR, DARK, 0.2);
-    cone(e, 0.035, 0.07, DARK, 0, 0.18, 0.008, 4).rotation.y = PI / 4;
+    const e = K.piv(head, s * 0.05, 0.05, 0.04);
+    e.rotation.set(-0.15, 0, -s * 0.28);
+    K.add(e, geo('foxEar', () => K.plate([[-0.04, 0], [0.04, 0], [0.004, 0.12]], 0.018, { bevel: 0.005 })), K.flatMat(0x1a0d08, 0.9));
+    K.add(e, geo('foxEarIn', () => K.plate([[-0.026, 0.01], [0.026, 0.01], [0.003, 0.09]], 0.008, { bevel: 0 })), earGlow, 0, 0, -0.011);
     return e;
   });
-  // 長冷織帽（向後垂 + 流蘇）
-  const hm = knitMat([0x1f4d2b, 0xf3e6cc, 0x9e1b1b], 1.2, 0.6);
-  const hat = pivot(head, 0, 0.08, 0.03);
-  hat.rotation.x = 0.15;
-  mbox(hat, 0.24, 0.05, 0.22, ribMat(0x9e1b1b, 5, 1), 0, 0, 0, 0.4);
-  bl(hat, 0.11, 0.07, 0.11, hm, 0, 0.03, 0);
-  const sock = ap(hat, 0, 0.06, 0.04);
-  const sk = cone(sock, 0.08, 0.3, hm, 0, 0.0, 0.13, 10);
-  sk.rotation.x = PI / 2 + 0.5;
-  cone(sock, 0.03, 0.1, fluffy(0xf3e6cc), 0, -0.1, 0.27, 6).rotation.x = PI;
-  // 火爐尾
-  const tailMats = [material(FUR), ownGlow(0xff6a10, 0.7, { roughness: 0.7 }), ownGlow(0xff8a30, 1.1, { roughness: 0.6 }), ownGlow(0xffd54f, 1.7, { roughness: 0.5 })];
-  const R = [0.08, 0.11, 0.12, 0.1];
-  const segs = chain(p.tail, 4, (i) => R[i] * 1.45, (s, i) => {
-    bl(s, R[i], R[i], R[i] * 1.8, tailMats[i], 0, 0, R[i] * 0.85);
-  }, { z0: 0.03 });
-  bl(segs[3], 0.06, 0.06, 0.08, ownGlow(0xfff6d8, 2.4), 0, 0.01, R[3] * 2.2);
-  const flameMat = ownGlow(0xffb340, 1.9, { transparent: true, opacity: 0.85 });
-  const flames = [];
-  for (let i = 0; i < 4; i++) {
-    const f = ap(segs[1 + (i % 3)], (i % 2 ? 1 : -1) * 0.04, 0.07, 0.1);
-    cone(f, 0.035, 0.16, flameMat, 0, 0.07, 0, 6);
-    flames.push(f);
-  }
-  const sparks = particles(p.sc, 18, { color: 0xffb347, size: 0.12, r: 0.22, h: 1.0, y0: 0.55, z0: 0.75, speed: 0.4, swirl: 1.4, opacity: 0.9 });
-  glowRing(p.g, 1.4, 0xff9a3c, 0.3);
-  p.anims.push((t, moving, info) => {
-    const s = sig(info);
-    ears.forEach((e, i) => (e.rotation.x = Math.max(0, Math.sin(t * 1.2 + i * 2) - 0.85) * 3));
-    sock.rotation.x = Math.sin(t * (moving ? 9 : 2)) * 0.12 + moving * 0.2;
-    segs.forEach((sg, i) => {
-      sg.rotation.x = (i ? -0.25 : -0.5) + moving * 0.12 + s * (i ? -0.4 : -0.7);
-      sg.rotation.y = Math.sin(t * (moving ? 7 : 2.2) - i * 0.8) * (0.15 + moving * 0.1) * (1 - s * 0.6);
-    });
-    const fl = 1 + Math.sin(t * 9) * 0.1;
-    tailMats[1].emissiveIntensity = 0.7 + s * 1.2;
-    tailMats[2].emissiveIntensity = (1.1 + s * 1.8) * fl;
-    tailMats[3].emissiveIntensity = (1.7 + s * 2.4) * fl;
-    flames.forEach((f, i) => f.scale.set(1, 0.7 + Math.abs(Math.sin(t * 8 + i * 2)) * 0.6 + s * 1.5, 1));
-    segs[0].scale.setScalar(1 + s * 0.15);
-    const k = sp(info);
-    if (k >= 0) {
-      const sit = bump(k, 0.02, 0.98);
-      p.legs[2].rotation.x = p.legs[3].rotation.x = -sit * 0.6;
-      p.knees[2].rotation.x = p.knees[3].rotation.x = sit * 1.0;
-      p.root.rotation.x = sit * -0.25;
-      p.root.position.y -= sit * 0.06;
-      p.neck.rotation.y = Math.sin(k * PI * 2) * 0.6 * sit;
-    }
-    sparks.update(t * (1 + s * 2), 0.45 + s * 0.6, 1 + s * 1.5);
-    sparks.pts.position.y = s * 0.3;
+  // 臉上炭火紋（發光細線）
+  const vein = K.ownGlowB(0xff6a20, 1.6);
+  for (const s of [-1, 1]) K.add(head, geo('foxVein', () => K.plate([[0, 0], [0.01, 0.004], [0.05, 0.03], [0.045, 0.034]], 0.004, { bevel: 0 })), vein, s * 0.06, 0.03, hz(0.06, 0.03) + 0.006, 0, s * 0.5, 0).scale.x = s;
+  const gem = knitCollar(neck, 0.075, 0.03, -0.02, { tilt: 0.7, studs: 7, thick: 0.024 });
+  // 大尾：前半毛（深色）、後半火
+  const tailSegs = K.tailChain(root, 4, 0, p.by + 0.06, 0.27, (s, i) => {
+    s.userData.rx = 0.55 - i * 0.22;
+    if (i < 2) K.add(s, K.sculpt(K.chainFn(K.ell(0.06 + i * 0.02, 0.06 + i * 0.02, 0.1, 0, 0, 0.08), K.furry(0.03, 8)), { seg: [14, 9], col: (q, qq, c) => c.set(0x2a120a).lerp(new THREE.Color(0xff5a14), K.clamp01((q.z + 0.3) * 0.6 + i * 0.35)).multiplyScalar(0.8 + 0.3 * K.noise3(qq.x * 30, qq.y * 30, qq.z * 30)) }), p.furM);
+    return [0, 0, 0.14];
   });
-  return finish(p.g, { move: 'walk', dur: 3.4 });
+  p.tail = tailSegs;
+  const tailFire = K.flame(tailSegs[2], { h: 0.3, r: 0.09, x: 0, y: 0, z: 0.02, colors: [0xb02000, 0xff5a00, 0xffa030] });
+  tailFire.g.rotation.x = PI / 2 + 0.4;
+  const tailFire2 = K.flame(tailSegs[3], { h: 0.24, r: 0.06, colors: [0xd03000, 0xff7a00, 0xffc060] });
+  tailFire2.g.rotation.x = PI / 2 + 0.6;
+  const embers = K.burst(tailSegs[3], 18, { color: 0xffa040, size: 0.04, reach: 0.5, dir: [0, 1, 0.3], spread: 0.6, rate: 0.9 });
+  const fx = K.piv(p.g);
+  const spiral = K.orbit(fx, 40, { color: 0xff8a2a, size: 0.05, r: 0.5, h: 0.9, speed: 5, rise: 0.6 });
+  const ring = K.shock(fx, 0xff6a20, { r: 1.3 });
+  p.anims.push((t) => {
+    ears.forEach((e, i) => (e.rotation.x = -0.15 + Math.max(0, Math.sin(t * 1.3 + i * 2) - 0.9) * 3));
+    const f = 1 + Math.sin(t * 4) * 0.1;
+    tailFire.update(t, f);
+    tailFire2.update(t * 1.2, f);
+    embers.update(t, 0.8);
+    vein.emissiveIntensity = earGlow.emissiveIntensity = 1.3 + Math.sin(t * 2.5) * 0.4;
+    gem.material.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.5;
+    spiral.update(t, 0);
+    ring.set(0);
+  });
+  p.after = (t, moving, info) => {
+    const pr = sp(info);
+    if (pr < 0) return;
+    const k = K.bumpK(pr, 0.05, 0.95);
+    tailSegs.forEach((s, i) => (s.rotation.x = (s.userData.rx ?? 0) * (1 - k) + k * (i === 0 ? 1.2 : 0.15)));
+    tailSegs.forEach((s, i) => (s.rotation.y = Math.sin(t * 6 - i) * 0.1 * k));
+    tailFire.update(t, 1 + k * 2.2);
+    tailFire2.update(t * 1.2, 1 + k * 2.5);
+    embers.update(t, 1);
+    spiral.update(t, k, 0.7 + pr * 0.6);
+    ring.set((pr * 1.8) % 1, k);
+    neck.rotation.x -= k * 0.3;
+    vein.emissiveIntensity = earGlow.emissiveIntensity = 1.4 + k * 3;
+    p.shut = 0;
+  };
+  return done(p.g, { move: 'walk', dur: 3.4 });
 }
 
 // ======================================================================
-// 🦅 Hearthfire Griffin（Eternal）：鷹頭獅身、Fair-Isle 冷衫翼、心口發光炭火核、頸巾
+// 🦅 Hearthfire Griffin（Eternal）：炭火心獅鷲 —— 前面鷹（白銅羽頭、金鈎嘴、火眼、利爪），後面厚毛雪獅；
+//   巨翼：冷織 + 鐵邊嘅覆羽甲、外圈主羽由銅色燒到發光橙紅；心口鐵籠入面一粒炭火心不停跳；尾尖係火
+//   簽名「Knitted Wings」：企起身、雙翼全開向上，火焰旋風 + 翼尖噴火星 + 心火爆光 + 地上火圈
 // ======================================================================
+const FEATHER = [[0, 0], [0.18, 0.06], [0.75, 0.05], [1, 0], [0.75, -0.05], [0.18, -0.06]];
+function featherWing(parent, side, x, y, z, S, mats) {
+  // 打橫：+x = 向外（右翼；左翼鏡像），羽毛向後（+z）
+  const sh = K.piv(parent, x, y, z);
+  const inner = K.grp(sh);
+  inner.scale.x = side;
+  const arm = K.piv(inner, 0, 0, 0);
+  const elbow = K.piv(arm, 0.42 * S, 0, 0.02 * S);
+  const wrist = K.piv(elbow, 0.42 * S, 0, -0.03 * S);
+  const fg = geo('featherG', () => K.plate(FEATHER, 0.012, { bevel: 0.004, smooth: true }));
+  const put = (p, m, x0, z0, len, ang, yy = 0, wide = 2.6) => K.add(p, fg, m, x0, yy, z0, -PI / 2, 0, -ang).scale.set(len, len * wide, 1);
+  // 骨（覆羽包住）
+  K.add(arm, K.tubeR([[0, 0, 0], [0.42 * S, 0, 0.02 * S]], (u) => (0.06 - u * 0.02) * S, { seg: 4, radial: 8, sy: 0.6 }), mats.covert);
+  K.add(elbow, K.tubeR([[0, 0, 0], [0.42 * S, 0, -0.03 * S]], (u) => (0.045 - u * 0.02) * S, { seg: 4, radial: 8, sy: 0.6 }), mats.covert);
+  K.add(arm, geo(`wRim${S}`, () => new THREE.BoxGeometry(0.44 * S, 0.012 * S, 0.02 * S)), K.metalMat(IRON, 0.4), 0.21 * S, 0.02 * S, -0.04 * S);
+  K.add(elbow, geo(`wRim2${S}`, () => new THREE.BoxGeometry(0.42 * S, 0.012 * S, 0.02 * S)), K.metalMat(IRON, 0.4), 0.21 * S, 0.02 * S, -0.04 * S);
+  // 次級飛羽（elbow + arm）
+  for (let i = 0; i < 6; i++) put(arm, mats.inner, (0.05 + i * 0.07) * S, 0.03 * S, (0.32 + i * 0.01) * S, PI / 2 + 0.05 * i, -0.005 * i);
+  for (let i = 0; i < 6; i++) put(elbow, i < 3 ? mats.inner : mats.mid, (0.03 + i * 0.07) * S, 0.02 * S, (0.36 + i * 0.015) * S, PI / 2 + 0.08 + 0.04 * i, -0.005 * i);
+  // 覆羽甲（冷織）
+  // 覆羽甲：一大塊冷織板（後緣波浪）+ 一排銅鱗羽
+  const panel = geo(`wPanel${S}`, () => {
+    const pts = [[0, 0.04]];
+    for (let i = 0; i <= 6; i++) pts.push([i * 0.07, -0.14 - (i % 2) * 0.03]);
+    pts.push([0.42, 0.04]);
+    return K.plate(pts.map(([a, b]) => [a * S, b * S]), 0.02 * S, { bevel: 0.006 * S });
+  });
+  K.add(arm, panel, mats.knit, 0, 0.018 * S, -0.02 * S, -PI / 2, 0, 0);
+  K.add(elbow, panel, mats.knit, 0, 0.018 * S, -0.02 * S, -PI / 2, 0, 0).scale.set(1, 0.85, 1);
+  for (let i = 0; i < 6; i++) put(elbow, mats.covert, (0.03 + i * 0.07) * S, 0.12 * S, 0.12 * S, PI / 2 + 0.1, 0.022 * S, 3);
+  // 初級飛羽（wrist，扇形，外圈發光）
+  for (let i = 0; i < 7; i++) put(wrist, i > 3 ? mats.hot : mats.mid, 0.02 * S + i * 0.012 * S, 0, (0.44 + i * 0.035) * S, PI / 2 - 0.05 - i * 0.12, -0.004 * i);
+  return {
+    sh,
+    tip: wrist,
+    set(spread, flap = 0) {
+      // spread 0 = 收埋喺背後；1 = 全開
+      const f = 1 - spread;
+      arm.rotation.set(0, -f * 1.5, flap + f * 0.35);
+      elbow.rotation.set(0, f * 0.3, -flap * 0.3 - f * 0.2);
+      wrist.rotation.set(0, -f * 0.1, -flap * 0.4 - f * 0.1);
+    },
+  };
+}
 function hearthfireGriffin() {
-  const LION = 0xc08a48, FEATH = 0xf2eadb, BEAK = 0xe0a020, TALON = 0x1d1510, SCALE = 0xd8a62a;
-  const p = beast({
-    S: 2.9, len: 1.1, rF: 0.32, rB: 0.27, ys: 1.1, legH: 0.56, legR: 0.055, pawW: 0.15, pawH: 0.06, pawD: 0.17,
-    fur: LION, legF: FEATH, shin: undefined, paw: LION, neckH: 0.32, neckF: 0.14, neckR: 0.17, neckC: FEATH, walk: 7, stride: 0.45,
+  const FUR = 0xc9a26e, BACK = 0x8c6a42, BELLY = 0xf1e6d2;
+  const col = K.furCol({ base: FUR, back: BACK, belly: BELLY, frostK: 0.4, mottle: 0.16 });
+  const p = K.quadBeast({
+    H: 0.62, len: 1.05, col, fur: 0.025, furFreq: 8,
+    prof: [[0, 0.2, 0.24, 0.03], [0.22, 0.24, 0.28, 0.05], [0.58, 0.18, 0.2, 0], [0.86, 0.21, 0.23, 0.02], [1, 0.15, 0.17, 0.02]],
+    legR: [0.06, 0.04, 0.035], legRB: [0.09, 0.05, 0.04], paw: [0.1, 0.05, 0.12], pawB: [0.12, 0.06, 0.13], claws: true, clawMat: K.metalMat(0xd8a840, 0.3),
+    legCol: (q, c) => c.set(q.y > 0.3 ? 0xf2ece0 : 0xe0b040).multiplyScalar(0.9 + 0.2 * K.noise3(q.x * 30, q.y * 30, q.z * 30)), thighBulk: true,
+    hipX: 0.13, hipXB: 0.14,
+    neck: { up: 0.3, fwd: 0.14, r0: 0.17, r1: 0.12, y: 0.3, back: 0.12 },
+    skull: { w: 0.22, h: 0.22, d: 0.26, snout: 0.02, brow: 0.05, cheek: 0.1, flat: 0.2 },
+    headCol: (p2, q, c) => c.set(0xf4efe6).lerp(new THREE.Color(0x9a6a3a), K.clamp01(p2.z * 0.8 + 0.2)).multiplyScalar(0.92 + 0.16 * K.noise3(q.x * 30, q.y * 30, q.z * 30)),
+    neckCol: (q, c) => c.set(0xf4efe6).lerp(new THREE.Color(0xb88550), K.clamp01(-q.y * 2 + 0.3)),
+    walk: 6.5, stride: 0.45,
   });
-  const { head, body, neck, legs, knees } = p;
-  // 前腳：鷹腳（金鱗 + 黑爪）
-  [0, 1].forEach((i) => {
-    knees[i].children.forEach((c) => c.geometry?.type === 'CylinderGeometry' && (c.material = glossy(SCALE)));
-    for (const k of [-1, 0, 1]) cone(knees[i], 0.016, 0.1, TALON, k * 0.05, -0.27, -0.13, 6).rotation.x = -PI / 2 - 0.3;
-  });
-  // 前半身羽毛（胸 + 頸毛）
-  bl(body, 0.3, 0.3, 0.28, fluffy(FEATH), 0, 0.03, -0.38);
+  const { head, neck, root, body } = p;
+  // 前腳改做鷹爪（黃色鱗 + 金爪）—— 用 legCol 已經染咗；後腳獅爪
+  // 鈎嘴（金屬金）
+  const beakM = K.metalMat(0xe0a83a, 0.3, 0.6);
+  const bz = p.headZ(0, -0.01);
+  K.add(head, K.horn([[0, 0.03, bz + 0.05], [0, 0.01, bz - 0.08], [0, -0.06, bz - 0.17], [0, -0.15, bz - 0.15]], 0.08, { sx: 0.7, seg: 14, radial: 10 }), beakM);
+  K.add(head, K.horn([[0, -0.06, bz + 0.03], [0, -0.08, bz - 0.09]], 0.045, { sx: 0.7 }), beakM);
+  // 眉骨（尖，鐵色）+ 火眼
+  const ez = p.headZ(0.065, 0.03);
+  p.eyes = K.fierceEyes(head, 0.068, 0.03, ez, 0.04, 0.014, 0xff7a1a, { tilt: 0.38, yaw: 0.6, core: 0xffe0a0 });
+  for (const s of [-1, 1]) K.add(head, geo('grifBrow', () => K.plate([[-0.05, 0], [0.05, 0.02], [0.06, 0.04], [-0.04, 0.025]], 0.03, { bevel: 0.008 })), K.flatMat(0xe9e0cf, 0.8), s * 0.065, 0.065, ez + 0.01, 0.3, s * 0.4, -s * 0.35);
+  // 頭後羽冠（向後尖羽）
+  const crestM = K.vmat(0.7, 0, true);
   for (let i = 0; i < 7; i++) {
     const a = (i - 3) * 0.32;
-    const c = cone(neck, 0.06, 0.24, FEATH, Math.sin(a) * 0.17, 0.02 - Math.abs(i - 3) * 0.02, -Math.cos(a) * 0.12, 5);
-    c.rotation.set(PI - 0.35, 0, -a * 0.4);
+    K.add(head, K.paint(K.horn([[0, 0, 0], [0, 0.04, 0.1], [0, 0.03, 0.22 + (3 - Math.abs(i - 3)) * 0.03]], 0.035, { sx: 0.4 }), K.grad(0xf4efe6, 0xff6a1a, 0.0, 0.06, 0.05)), crestM, Math.sin(a) * 0.09, 0.07 - Math.abs(a) * 0.05, 0.06, 0, a * 0.5, 0);
   }
-  // 頭：頭殼 + 重眉骨 + 金勾嘴
-  mbox(head, 0.3, 0.28, 0.34, FEATH, 0, 0, 0, 0.32);
-  const beak = pivot(head, 0, -0.04, -0.16);
-  mbox(beak, 0.15, 0.12, 0.16, glossy(BEAK), 0, 0, -0.06, 0.35);
-  const hook = taper(beak, [[0, 0.03, -0.08], [0, 0.02, -0.18], [0, -0.04, -0.24], [0, -0.1, -0.23]], 0.06, 0.008, glossy(BEAK), 12, 8);
-  hook.castShadow = true;
-  mbox(beak, 0.12, 0.04, 0.12, glossy(0xb87a10), 0, -0.06, -0.06, 0.3);
-  p.eyes = glare(head, 0.1, 0.04, -0.171, 0.05, 0.022, 0xffa01a, { brow: 0x8a6a3a, turn: 0.45, k: 2.6, angle: 0.45, browW: 1.9 });
-  // 冠羽：向後掃、尖端炭火色
-  const crestM = glowMat(0xff5a10, 1.3);
-  const crest = [];
-  for (let i = 0; i < 5; i++) {
-    const c = ap(head, (i - 2) * 0.06, 0.1, 0.06);
-    c.rotation.set(-1.15 - Math.abs(i - 2) * 0.1, 0, 0);
-    c.rotation.z = (i - 2) * 0.18;
-    cone(c, 0.035, 0.3 - Math.abs(i - 2) * 0.05, FEATH, 0, 0.15, 0, 5);
-    cone(c, 0.02, 0.1, crestM, 0, 0.32 - Math.abs(i - 2) * 0.05, 0, 5);
-    crest.push(c);
+  // 頸羽領（一圈尖羽片）
+  const ruffM = K.vmat(0.75, 0, true);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2;
+    K.add(neck, K.paint(K.horn([[0, 0, 0], [0, -0.06, 0.03], [0, -0.14, 0.05]], 0.045, { sx: 0.35 }), K.grad(0xb88550, 0xf4efe6, -0.12, 0.0)), ruffM, Math.sin(a) * 0.14, 0.18, Math.cos(a) * 0.1 - 0.06, 0.3 * Math.cos(a), a, 0);
   }
-  // 炭火心口核
-  const heartMat = ownGlow(0xff6a10, 1.8);
-  const core = ap(body, 0, -0.02, -0.62);
-  bl(core, 0.09, 0.1, 0.05, heartMat, 0, 0, 0);
-  bl(core, 0.045, 0.05, 0.03, ownGlow(0xffe9a8, 2.8), 0, 0, -0.03);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2 + 0.3;
-    const c = mbox(core, 0.016, 0.12, 0.02, heartMat, Math.cos(a) * 0.12, Math.sin(a) * 0.13, 0.02, 0.3);
-    c.rotation.z = a + PI / 2;
-  }
-  // 頸巾
-  const scf = knitMat([0x9e1b1b, 0xf3e6cc, 0x1d3f75], 1.2, 0.5);
-  const ring = torus(neck, 0.17, 0.05, scf, 0, 0.2, -0.02);
-  ring.rotation.x = PI / 2 + 0.4;
-  ring.scale.set(1.15, 1, 1.4);
-  const scTail = ap(neck, 0.14, 0.18, -0.08);
-  mbox(scTail, 0.1, 0.34, 0.04, scf, 0, -0.16, 0, 0.3);
-  // 獅子尾 + 炭火尾毛
-  const ts = chain(p.tail, 3, 0.2, (s, i) => {
-    s.rotation.x = i ? 0.35 : -0.5;
-    mbox(s, 0.06, 0.06, 0.22, LION, 0, 0, 0.1, 0.4);
-  }, { z0: 0.02 });
-  const tuft = ownGlow(0xff6a10, 1.4);
-  cone(ts[2], 0.09, 0.22, tuft, 0, 0, 0.3, 8).rotation.x = PI / 2;
-  // Fair-Isle 冷衫翼：主翼 + 撞色內層
-  const wingM = knitMat([0x9e1b1b, 0xf3e6cc, 0x1f4d2b], 3, 3);
-  const wingM2 = knitMat([0x1d3f75, 0xf3e6cc, 0xd8a62a], 3, 3);
-  const wings = [-1, 1].map((s) => makeWing(body, s, s * 0.2, 0.26, -0.25, 1.25, wingM, { key: 'grifWing', extra: [{ m: wingM2, s: 0.6, y: 0.035 }] }));
-  const swirl = particles(p.sc, 26, { color: 0xffa040, size: 0.11, r: 0.9, h: 1.6, y0: 0.1, speed: 0.45, swirl: 2.6 });
-  const snow = particles(p.sc, 26, { color: 0xffffff, size: 0.1, r: 1.1, h: 1.7, y0: 0.1, speed: 0.3, swirl: -2.2, mode: 'fall' });
-  glowRing(p.g, 2.4, 0xffa040, 0.28);
-  p.anims.push((t, moving, info, jk) => {
-    const s = sig(info);
-    const k = sp(info);
-    let flap = 0.06 + Math.sin(t * 9) * 0.1 * moving + jk * 0.5;
-    let fold = 1 - jk * 0.7;
-    if (k >= 0) {
-      const open = bump(k, 0.05, 0.95);
-      fold *= 1 - open;
-      flap += open * (0.75 + Math.sin(t * 5) * 0.35);
-      p.root.rotation.x = -open * 0.25;
-      p.root.position.y += open * 0.1;
-      legs[0].rotation.x -= open * 0.9;
-      legs[1].rotation.x -= open * 0.6;
-      knees[0].rotation.x -= open * 0.8;
-      p.neck.rotation.x -= open * 0.3;
-    }
-    wings.forEach((w) => w.set(flap, fold, -0.95));
-    crest.forEach((c, i) => (c.rotation.x = -1.15 - Math.abs(i - 2) * 0.1 + Math.sin(t * 3 + i) * 0.05));
-    ts.forEach((sg, i) => (sg.rotation.y = Math.sin(t * 2 - i * 0.8) * 0.3));
-    heartMat.emissiveIntensity = 1.6 + Math.sin(t * 3) * 0.4 + s * 1.5;
-    tuft.emissiveIntensity = 1.2 + Math.sin(t * 4) * 0.3 + s;
-    swirl.update(t * (1 + s), 0.25 + s, 1 + s * 0.6);
-    snow.update(t * (1 + s), 0.2 + s, 1 + s * 0.6);
+  // 炭火心：鐵籠 + 發光水晶
+  const heartM = K.ownGlowB(0xff6a10, 3);
+  const heart = K.piv(body, 0, -0.02, -0.5);
+  K.add(heart, K.crystalGeo(0.06, 0.16, { sides: 7 }), heartM, 0, -0.08, 0);
+  for (let i = 0; i < 5; i++) K.add(heart, geo('cageBar', () => new THREE.TorusGeometry(0.085, 0.008, 4, 12, PI)), K.metalMat(IRON, 0.4), 0, 0, 0, 0, (i / 5) * PI, PI / 2);
+  K.add(heart, geo('cageRing', () => new THREE.TorusGeometry(0.088, 0.012, 5, 16)), K.metalMat(0x8a8e96, 0.3), 0, 0, 0, PI / 2, 0, 0);
+  // 翼
+  const mats = {
+    covert: K.flatMat(0x8a5a30, 0.7),
+    inner: K.flatMat(0xb07a42, 0.6),
+    mid: K.ownGlowB(0xff7a1a, 0.6, { flatShading: true, color: 0xc4561a }),
+    hot: K.ownGlowB(0xff5a10, 1.8, { flatShading: true }),
+    knit: knitMat(KNIT_RED, 5, 5),
+  };
+  const wings = [-1, 1].map((s) => featherWing(body, s, s * 0.17, 0.18, -0.25, 1.05, mats));
+  // 獅尾 + 火尾尖
+  const tail = K.tailChain(root, 4, 0, p.by + 0.12, 0.52, (s, i) => {
+    s.userData.rx = 0.9 - i * 0.35;
+    K.add(s, K.paint(K.tubeR([[0, 0, 0], [0, 0, 0.16]], (u) => 0.035 - i * 0.005 - u * 0.004, { seg: 3, radial: 7 }), K.solid(FUR)), p.furM);
+    return [0, 0, 0.16];
   });
-  return finish(p.g, { move: 'walk', fidgets: ['look', 'sniff'], dur: 3.6 });
+  p.tail = tail;
+  const tailFire = K.flame(tail[3], { h: 0.26, r: 0.07, z: 0.14 });
+  tailFire.g.rotation.x = PI / 2;
+  const fx = K.piv(p.g);
+  const embers = K.orbit(fx, 30, { color: 0xffa040, size: 0.05, r: 0.8, h: 1.4, speed: 0.8, rise: 0.35 });
+  const storm = K.orbit(fx, 60, { color: 0xff6a1a, size: 0.08, r: 1.6, h: 2.2, speed: 5, rise: 0.8 });
+  const tipFire = wings.map((w) => K.burst(w.tip, 20, { color: 0xffb040, size: 0.07, reach: 0.8, dir: [1, 0.4, 0.4], spread: 0.6, rate: 1.4, x: 0.5 }));
+  const ring = K.shock(fx, 0xff7a20, { r: 3 });
+  const halo = K.haloDisc(fx, 1.2, 0xff7a20, 0.35);
+  p.anims.push((t, moving) => {
+    const fl = Math.sin(t * 1.4) * 0.05;
+    wings.forEach((w) => w.set(0.05 + Math.max(0, Math.sin(t * 0.5) - 0.8) * 0.8, fl));
+    heartM.emissiveIntensity = 2.5 + Math.pow(Math.max(0, Math.sin(t * 3.2)), 8) * 3;
+    heart.scale.setScalar(1 + Math.pow(Math.max(0, Math.sin(t * 3.2)), 8) * 0.12);
+    mats.hot.emissiveIntensity = 1.6 + Math.sin(t * 2.6) * 0.4;
+    tailFire.update(t, 1);
+    embers.update(t, 0.9);
+    storm.update(t, 0);
+    tipFire.forEach((b) => b.update(t, 0));
+    ring.set(0);
+    halo.material.opacity = 0.3 + Math.sin(t * 3.2) * 0.08;
+  });
+  p.after = (t, moving, info) => {
+    const pr = sp(info);
+    if (pr < 0) return;
+    const k = K.bumpK(pr, 0.03, 0.97);
+    const rear = K.rampK(pr, 0.05, 0.3) * (1 - K.rampK(pr, 0.8, 0.97));
+    // 企起：繞後腳轉
+    K.pitchAbout(root, p.len * 0.32, 0, rear * 0.55);
+    p.legs.forEach((l, i) => {
+      if (i < 2) { l.hip.rotation.x += -rear * 1.0 + Math.sin(t * 8 + i * PI) * 0.4 * rear; l.knee.rotation.x += rear * 1.2; }
+      else { l.hip.rotation.x += -rear * 0.5; l.knee.rotation.x += rear * 0.3; }
+    });
+    neck.rotation.x += -rear * 0.5;
+    head.rotation.x += rear * 0.3;
+    wings.forEach((w) => w.set(Math.min(1, k * 1.6), 0.85 * k + Math.sin(t * 7) * 0.2 * k));
+    heartM.emissiveIntensity = 3 + k * 6;
+    mats.hot.emissiveIntensity = 2 + k * 3;
+    tailFire.update(t, 1 + k * 1.5);
+    storm.update(t, k, 0.6 + pr * 0.6);
+    tipFire.forEach((b) => b.update(t, k));
+    ring.set((pr * 1.5) % 1, k);
+    halo.material.opacity = 0.35 + k * 0.5;
+    halo.scale.setScalar(1.2 + k * 1.2);
+  };
+  return done(p.g, { move: 'walk', fidgets: ['look', 'sniff'], dur: 3.6 });
 }
 
 export const HAMLET_MODELS = {
