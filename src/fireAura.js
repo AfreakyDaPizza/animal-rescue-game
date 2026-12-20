@@ -2375,7 +2375,64 @@ BUILD.mecha = (e) => {
   };
 };
 
+// 💫 STARSTRUCK（Issue #41 Festive Star：天上嘅星跌中咗，x0.8，唔開心嘅變異）：隻動物好似「眼冒金星」——
+// 頭頂五粒暗淡嘅灰金星打圈（慢、一閃一閃、有啲熄咗咁）+ 間中一粒暗星屑跌落嚟；唔傷害動物，淨係望落有啲暈
+// 效能：一個 Points（5 + 6 粒），冇地光
+const SS_ORBIT = 5;
+const SS_FALL = 6;
+const SS_DIM = lin(0xb8a878);
+const SS_GREY = lin(0x8a8f9e);
+BUILD.starstruck = (e) => {
+  const sp = cloud(e, SS_ORBIT + SS_FALL, 'star', true);
+  e.g.add(sp.pts);
+  const hr = Math.min(e.R * 0.5, 0.36 * e.s);
+  const hy = e.maxY + 0.12 * e.s;
+  const born = { t: null };
+  return {
+    anchor: sp.pts,
+    secondary: [],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const S = sp.seeds;
+      for (let i = 0; i < SS_ORBIT; i++) {
+        const a = (i / SS_ORBIT) * TAU + t * 1.1;
+        const fl = 0.35 + 0.35 * Math.abs(Math.sin(t * (1.1 + S[i * 4] * 1.5) + i * 2.3)); // 暗暗哋閃，唔夠光
+        sp.pos[i * 3] = e.c.x + Math.cos(a) * hr * pop;
+        sp.pos[i * 3 + 1] = hy + Math.sin(a * 2 + t) * hr * 0.15;
+        sp.pos[i * 3 + 2] = e.c.z + Math.sin(a) * hr * pop;
+        sp.size[i] = e.s * 0.15 * pop * (0.7 + 0.3 * fl);
+        sp.alpha[i] = fl;
+        const c = i % 2 ? SS_GREY : SS_DIM;
+        sp.col[i * 3] = c.r;
+        sp.col[i * 3 + 1] = c.g;
+        sp.col[i * 3 + 2] = c.b;
+      }
+      const n = cnt(SS_FALL, mul);
+      for (let j = 0; j < SS_FALL; j++) {
+        const i = SS_ORBIT + j;
+        if (j >= n) {
+          sp.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * 0.35 * (0.6 + S[i * 4 + 1] * 0.6) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU;
+        sp.pos[i * 3] = e.c.x + Math.cos(a) * hr * 0.8;
+        sp.pos[i * 3 + 1] = hy - u * e.H * 0.9;
+        sp.pos[i * 3 + 2] = e.c.z + Math.sin(a) * hr * 0.8;
+        sp.size[i] = e.s * 0.07 * (1 - u);
+        sp.alpha[i] = (1 - u) * 0.55;
+        sp.col[i * 3] = SS_DIM.r;
+        sp.col[i * 3 + 1] = SS_DIM.g;
+        sp.col[i * 3 + 2] = SS_DIM.b;
+      }
+      flush(sp, SS_ORBIT + SS_FALL, true);
+    },
+  };
+};
+
 const SKIN = {
+  starstruck: { color: 0xb8a878, rim: 0.9, tint: 0.16, dark: 0.18, pow: 2.3, stars: 0.12 }, // 💫 Issue #41：暗淡灰金邊、成隻暗少少
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },
   spectral: { color: 0x84ffff, rim: 2.2, tint: 0.28, pow: 1.4, flicker: 1 },
@@ -2690,6 +2747,28 @@ export function addFireAura(model, kind = 'fire', { force = false } = {}) {
   (model.userData.auraEntries ??= []).push(e);
   restack(model);
   applySkin(model); // ✨ 寵物本身變色 + 發光邊
+}
+
+// 💫 Issue #41 Festive Star：⭐ Star Remover 拔走咗星 → 拆走嗰層特效（同埋寵物皮膚變返）
+export function removeFireAura(model, kind) {
+  if (!model?.userData.fireAuras?.[kind]) return false;
+  unmergeWithin(model);
+  const list = model.userData.auraEntries || [];
+  for (const e of list) {
+    if (e.kind !== kind) continue;
+    for (const r of e.roots || []) r.removeFromParent();
+    e.g.removeFromParent();
+    all.delete(e);
+    seen.delete(e);
+  }
+  model.userData.auraEntries = list.filter((e) => e.kind !== kind);
+  delete model.userData.fireAuras[kind];
+  const left = Object.values(model.userData.fireAuras);
+  model.userData.fireAura = left[left.length - 1] || null;
+  model.userData.auraLayers = Math.max(0, (model.userData.auraLayers || 1) - 1);
+  restack(model);
+  applySkin(model);
+  return true;
 }
 
 // 🧩 Issue #39（小朋友：「yo umm why does it look like this」，疊咗 6 種變異嘅寵物俾特效遮晒）：

@@ -9,3 +9,5 @@ export const eventMult = { luck: 1 };
 //   money → events.js boost.money；luck → events.js eventMult.luck；machine → events.js boost.machine
 //   speed／train／iq → boosts.js boostMult('speed'／'treadmill'／'table')；runes → runeSky.js 執符文
 export const golemMult = { money: 1, speed: 1, train: 1, iq: 1, luck: 1, machine: 1, runes: 1 };
+// 🌟 Issue #41 Festive Star：🏮 Starlight Lantern 喺 🎒 → luck（festiveStar.js 每格設；events.js 乘落 eventMult.luck）
+export const festiveMult = { luck: 1 };

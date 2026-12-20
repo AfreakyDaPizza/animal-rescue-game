@@ -8,7 +8,7 @@ import { hasMutation, mutationInfo, MUTATIONS } from './animals.js';
 import { SHARD_PHANTOM_CHANCE } from './balance.js';
 
 // 🖱️ Issue #38（小朋友：「press click to hit with gear not e」）：打嘢嘅 Gear（🔨 🏏 🧤）用滑鼠左鍵；手機 = USE 掣
-export const HIT_GEARS = ['plasmaHammer', 'frostBat', 'runeBat', 'frostGlove'];
+export const HIT_GEARS = ['plasmaHammer', 'frostBat', 'runeBat', 'frostGlove', 'starRemover', 'starLasso']; // ⭐🪢 Issue #41 Festive Star（festiveStar.js）
 const isMobileUI = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
 export const hitKey = () => (isMobileUI() ? 'USE' : 'Click'); // 提示字用：<kbd>${hitKey()}</kbd>
 export const hitVerb = () => (isMobileUI() ? 'tap USE' : 'CLICK');
@@ -161,6 +161,36 @@ export const GEARS = {
     mutate: () => null,
     canUse: () => false,
   },
+  // 🌟 Issue #41 Festive Star Monarch（src/festiveStar.js；價錢 data/festiveStar.js；樣 src/festiveStarCosmetics.js）
+  // ⭐ Star Remover：活動開始自動入 🎒 + 快捷欄，完咗收返；拎住喺 STARSTRUCK 野生動物隔籬 click → 拔星小遊戲
+  starRemover: {
+    name: 'Star Remover', emoji: '⭐', color: '#ffd54f', rarity: 'Legendary', art: 'starRemover', tool: true, unique: true,
+    desc: () => `Only during the 🌟 Festive Star event! Walk up to a 💫 STARSTRUCK wild animal and ${hitVerb()} to pull the star out (+✨ Star Ore). Miss, and the star stays FOREVER (x0.8 money)!`,
+    where: 'You get it free when the 🌟 Festive Star event starts (every hour at :35)',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  starLasso: {
+    name: 'Star Lasso', emoji: '🪢', color: '#ffe082', rarity: 'Mythic', art: 'starLasso', tool: true, unique: true,
+    desc: () => `Hold it in a biome and ${hitVerb()}: a rope of starlight pulls a far-away wild animal right next to you!`,
+    where: '⭐ Craft it at the Star Forge with ✨ Star Ore',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  starLantern: {
+    name: 'Starlight Lantern', emoji: '🏮', color: '#ffd740', rarity: 'Mythic', art: 'starLantern', tool: true, unique: true,
+    desc: () => 'Keep it in your 🎒: +20% luck for rare wild animals, and fallen ✨ Star Ore flies to you from far away!',
+    where: '⭐ Craft it at the Star Forge with ✨ Star Ore',
+    mutate: () => null,
+    canUse: () => false,
+  },
+  festiveChest: {
+    name: 'Festive Chest', emoji: '🎁', color: '#ffd54f', rarity: 'Mythic', chest: true, art: 'festiveChest',
+    desc: () => 'Put it in your hotbar and click to open it! 🌠 Star Wisher (Mythic), 🦕 Star Longneck (Mythic) or ❄️ Starfrost Immortal (ETERNAL) - 1 in 3 each!',
+    where: '⭐ Craft it at the Star Forge with ✨ Star Ore',
+    mutate: () => null,
+    canUse: () => false,
+  },
   fireOre: {
     name: 'Fire Ore', emoji: '🔥', color: '#ff6d00', rarity: 'Legendary', art: 'fire',
     desc: () => 'A burning ore from the bosses of The Wilderness. It does something special in the ❄️ Tundra biome... (coming soon!)',
@@ -182,6 +212,7 @@ const SHARD_WHERE = { demonic: 'Win it in the 🧙 Witch Tower', time: 'Falls fr
 const niceName = (m) => mutationInfo(m).name[0] + mutationInfo(m).name.slice(1).toLowerCase();
 for (const m of MUTATIONS) {
   if (Object.values(GEARS).some((g) => g.mutation === m)) continue;
+  if (mutationInfo(m).debuff) continue; // 💫 STARSTRUCK（x0.8）唔整 Shard（冇人想要）
   GEARS[`shard_${m}`] = {
     name: `${niceName(m)} Shard`, emoji: mutationInfo(m).emoji, color: mutationInfo(m).color, rarity: SHARD_RARITY[m] || 'Epic', art: m, mutation: m,
     desc: () => `Pick a pet: it becomes ${mutationInfo(m).emoji} ${mutationInfo(m).name} x${mutationInfo(m).money}!`,

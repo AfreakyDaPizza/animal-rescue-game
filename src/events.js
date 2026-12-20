@@ -2,7 +2,7 @@
 // 每次揀邊個活動係「固定隨機」：同一個時段，邊部電腦玩都係同一個活動
 
 import { METEOR_OPEN_DATE, METEOR_EVENT_ON } from './data/balance.js';
-import { aaMult, eventMult, golemMult } from './aaBoost.js';
+import { aaMult, eventMult, golemMult, festiveMult } from './aaBoost.js';
 const SLOT_MS = 15 * 60 * 1000;
 
 export const EVENTS = [
@@ -101,7 +101,7 @@ export function updateEvents() {
   boost.cosmic = s.active && s.ev.id === 'cosmic'; // 🌌（aaWorld.js 天氣，main.js handleEvents 開）
   boost.blossom = s.active && s.ev.id === 'blossom'; // 🌸
   boost.starfall = s.active && s.ev.id === 'starfall'; // ⭐ Issue #38（aaWorld.js 天氣）
-  eventMult.luck = (s.active && s.ev.id === 'luck' ? SPAWN_LUCK_EVENT : 1) * golemMult.luck; // 🍀（🗿 Rune Golem 運氣都乘埋）
+  eventMult.luck = (s.active && s.ev.id === 'luck' ? SPAWN_LUCK_EVENT : 1) * golemMult.luck * festiveMult.luck; // 🍀（🗿 Rune Golem 運氣都乘埋；🏮 Starlight Lantern Issue #41）
   // 📢 Admin Abuse（Issue #31）：同上面嘅活動疊埋（相乘）
   boost.size *= aaMult.size;
   boost.money *= aaMult.money * golemMult.money; // 🗿 Rune Golem（Issue #38）

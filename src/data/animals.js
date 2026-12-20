@@ -32,6 +32,8 @@ import { TITAN_PETS, TITAN_PET_MONEY } from './titan.js'; // 🏔️ Titan Peaks
 export { TITAN_PETS };
 import { FROSTWAY_EXTRA_PETS, FROSTWAY_EXTRA_MONEY } from './frostwayExtras.js'; // 🎁 Issue #41 Frostway Crate + 🐉 500k 里程碑寵物
 export { FROSTWAY_EXTRA_PETS };
+import { FESTIVE_PETS, FESTIVE_PET_MONEY, STARSTRUCK_MONEY } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch：🎁 Festive Chest 3 隻寵物 + 💫 STARSTRUCK（x0.8）
+export { FESTIVE_PETS };
 
 // 🤠 Catch & Tame 寵物（Issue #16）：淨係 ⭐ Special's Stall 用 🤠 Tame Tokens 買到（唔喺生態區、蛋、寶箱出）
 // 模型喺 src/luminousDragon.js；$/秒 = 你「最勁嗰隻其他寵物」嘅 LUMINOUS_DRAGON_BEST_MULT 倍（見下面 fixedMoney）
@@ -249,7 +251,7 @@ export const animalsInBiome = (biome) => (biome >= 7 && biome <= 9 ? HALLOWEEN_P
 
 // 舊名（2026-10-17 小朋友改名）
 const OLD_NAMES = { 'Enchanted Sunlion': 'Celestial Sunlion' };
-export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name) || DIVE_PETS.find((a) => a.name === name) || BOUNTY_PETS.find((a) => a.name === name) || TITAN_PETS.find((a) => a.name === name) || FROSTWAY_EXTRA_PETS.find((a) => a.name === name);
+export const findAnimal = (name) => (OLD_NAMES[name] ? findAnimal(OLD_NAMES[name]) : null) || ANIMALS.find((a) => a.name === name) || FUSE_PETS.find((a) => a.name === name) || HALLOWEEN_PETS.find((a) => a.name === name) || CHEST_PETS.find((a) => a.name === name) || METEOR_PETS.find((a) => a.name === name) || DEMONIC_PETS.find((a) => a.name === name) || TAME_ANIMALS.find((a) => a.name === name) || TAME_PETS.find((a) => a.name === name) || KINGDOM_PETS.find((a) => a.name === name) || WINTER_PETS.find((a) => a.name === name) || ROYAL_PETS.find((a) => a.name === name) || SEASON_PETS.find((a) => a.name === name) || FUSION_ALTAR_PETS.find((a) => a.name === name) || AA_PETS.find((a) => a.name === name) || SANTA_PETS.find((a) => a.name === name) || MINI_PETS.find((a) => a.name === name) || DIVE_PETS.find((a) => a.name === name) || BOUNTY_PETS.find((a) => a.name === name) || TITAN_PETS.find((a) => a.name === name) || FROSTWAY_EXTRA_PETS.find((a) => a.name === name) || FESTIVE_PETS.find((a) => a.name === name);
 
 // 隨機重量（喺真實範圍入面），小過 10 kg 留一個小數位
 export function randomKg(animal) {
@@ -273,7 +275,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe', 'mecha'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe', 'mecha', 'starstruck'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -295,6 +297,8 @@ const MUTATION_INFO = {
   starfall: { emoji: '🌟', name: 'STARFALL', color: '#8fb4ff', money: STARFALL_MONEY }, // 🌟 Issue #38（12-13 Admin Abuse）：⭐ Starfall Heights 天氣；樣喺 fireAura.js BUILD.starfall（頭頂細星環 + 細流星跌落嚟）
   snowglobe: { emoji: '🌨️', name: 'SNOWGLOBE', color: '#b3e5fc', money: SNOWGLOBE_MONEY }, // 🐉 Issue #41：冰龍戰獎品 Snowglobe Shard／聖誕生態區野生；樣喺 fireAura.js BUILD.snowglobe（透明雪球 + 木底座 + 入面落雪）
   mecha: { emoji: '🤖', name: 'MECHA', color: '#ff5252', money: MECHA_MONEY }, // 🤖 Issue #41（12-20 Admin Abuse）：打贏 Robot Krampus 故事；樣喺 fireAura.js BUILD.mecha（頭頂轉緊嘅鐵齒輪 + 紅色火花）
+  // 💫 Issue #41 Festive Star Monarch：天上嘅星跌落野生動物身上 → 用 ⭐ Star Remover 拎唔出 = 永遠 x0.8（debuff：喺其他變異加埋之後先乘）；樣喺 fireAura.js BUILD.starstruck（頭頂幾粒暗淡星轉圈）
+  starstruck: { emoji: '💫', name: 'STARSTRUCK', color: '#b8a878', money: STARSTRUCK_MONEY, debuff: true },
   rune: { emoji: '🔮', name: 'RUNE', color: '#6e7bff', money: RUNE_MONEY }, // 🔮 Issue #38 Ice Forge：🌌 Rune Sky（每個鐘 :50）／Rune Shard（Rune Giant 打）；樣喺 fireAura.js BUILD.rune（腰圍一圈細符文 + 皮膚發光符文線，commit 04132a3）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];
@@ -309,14 +313,18 @@ export const addMutation = (x, m) => joinMutations([...mutationList(x), m]);
 // 淨係改資料：之後記得 save()，地塊／手上嘅模型要 refresh（inventory.js 嘅 mutatePet 會幫你做晒）
 export function applyMutation(pet, id, { replace = false } = {}) {
   if (!MUTATION_INFO[id]) return pet;
-  pet.mutation = replace ? id : addMutation(pet, id);
+  pet.mutation = replace ? (hasMutation(pet, 'starstruck') && id !== 'starstruck' ? joinMutations([id, 'starstruck']) : id) : addMutation(pet, id); // 💫 STARSTRUCK 係「永遠」：reroll 都洗唔走
   return pet;
 }
 // Issue #38（小朋友 2026-12-10：「DONT MAKE MUTATIONS LIKE FIRE x4 + ECLIPSE x6 = x24 INSTEAD DO 4X + 6X = 10X」）：疊變異 = 加埋（MUTATIONS_ADD_UP）
 export const mutationMoneyMulti = (x) => {
   const ms = mutationList(x);
   if (!ms.length) return 1;
-  return MUTATIONS_ADD_UP ? ms.reduce((k, m) => k + (MUTATION_INFO[m].money || 1), 0) : ms.reduce((k, m) => k * (MUTATION_INFO[m].money || 1), 1);
+  // 💫 debuff（STARSTRUCK x0.8）：唔加埋，喺最後乘（Fire x4 + Starstruck = x3.2，唔係 x4.8）
+  const good = ms.filter((m) => !MUTATION_INFO[m].debuff);
+  const bad = ms.reduce((k, m) => (MUTATION_INFO[m].debuff ? k * MUTATION_INFO[m].money : k), 1);
+  if (!good.length) return bad;
+  return bad * (MUTATIONS_ADD_UP ? good.reduce((k, m) => k + (MUTATION_INFO[m].money || 1), 0) : good.reduce((k, m) => k * (MUTATION_INFO[m].money || 1), 1));
 };
 export const mutationEmoji = (x) => mutationList(x).map((m) => MUTATION_INFO[m].emoji).join('');
 export const mutationText = (x) => mutationList(x).map((m) => `${MUTATION_INFO[m].emoji} ${MUTATION_INFO[m].name}`).join(' ');
@@ -376,8 +384,8 @@ function fixedMoney(item) {
     return item.money;
   }
   // 🌊 潛水寵物：每隻第一次計就抽一個固定 $/秒（data/divePets.js 嘅 DIVE_PET_MONEY）
-  if (DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name]) { // 💥 Bounty Experiments（data/gunnerShop.js BOUNTY_PET_MONEY）、🏔️ Mountain Titan（data/titan.js）一樣
-    const [lo, hi] = DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name];
+  if (DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name] || FESTIVE_PET_MONEY[item.name]) { // 💥 Bounty Experiments（data/gunnerShop.js BOUNTY_PET_MONEY）、🏔️ Mountain Titan（data/titan.js）一樣
+    const [lo, hi] = DIVE_PET_MONEY[item.name] || BOUNTY_PET_MONEY[item.name] || TITAN_PET_MONEY[item.name] || FROSTWAY_EXTRA_MONEY[item.name] || FESTIVE_PET_MONEY[item.name];
     item.money = Math.round((lo + Math.random() * (hi - lo)) / 1e5) * 1e5;
     return item.money;
   }
@@ -393,7 +401,7 @@ function fixedMoney(item) {
 export function baseMoneyRange(a, rarity = a.rarity || 'Common') {
   if (BEST_MULT[a.name]) return { mult: BEST_MULT[a.name] };
   if (isChristmasCommon({ name: a.name, rarity })) return { lo: EVENT_COMMON_MONEY[0], hi: EVENT_COMMON_MONEY[1] };
-  const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name] || TITAN_PET_MONEY[a.name] || FROSTWAY_EXTRA_MONEY[a.name]
+  const t = OP_PET_MONEY[a.name] || AA_PET_MONEY[a.name] || MINI_PET_MONEY[a.name] || DIVE_PET_MONEY[a.name] || BOUNTY_PET_MONEY[a.name] || TITAN_PET_MONEY[a.name] || FROSTWAY_EXTRA_MONEY[a.name] || FESTIVE_PET_MONEY[a.name]
     || (a.name === 'Cosmic Arcadragon' ? ARCADRAGON_MONEY : a.name === XENOARCH_REX ? XENOARCH_MONEY : a.name === ULTIMATE_PET ? ULTIMATE_MONEY : null);
   if (t) return { lo: t[0], hi: t[1] };
   const [k0, k1] = a.kg || [1, 1];

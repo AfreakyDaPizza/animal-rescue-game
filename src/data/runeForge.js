@@ -5,6 +5,7 @@
 //   (… 50 DIFF VARIATIONS FOR GOLEMS AND GOLEMS FOLLOW YOU AND CAN GIVE BOOSTS EACH OF THEM IS DIFFERENT)」
 // 呢個檔淨係數字同清單（冇 THREE），小朋友可以喺 GitHub 網頁改。
 import { TRADE_GOLEMS, WILD_RUNE } from './villageTrade.js'; // 🛒 Issue #41
+import { FESTIVE_GOLEMS } from './festiveStar.js'; // 🌟 Issue #41 Festive Star：⭐ Star Forge 嘅 Star Monarch Golem
 // 邏輯：src/runeForge.js（面板 + 打鐵）、src/runeSky.js（天空 + 跌符文 + 變異）、src/runeGolems.js（Golem）
 
 // ============================================================================================
@@ -27,7 +28,8 @@ export const RUNES = [
   { id: 'icy', emoji: '🧊', name: 'Icy Rune', color: '#b3ecff', glow: '#18ffff', weight: 5 },
 ];
 export const RUNE_IDS = RUNES.map((r) => r.id);
-export const runeInfo = (id) => RUNES.find((r) => r.id === id) || (id === WILD_RUNE.id ? WILD_RUNE : undefined); // 🌿 Issue #41：Rune of the Wild（唔跌落 Rune Sky 嘅 RUNES 表）
+const STAR_ORE_INFO = { id: 'star', emoji: '✨', name: 'Star Ore', color: '#fff3c4', glow: '#ffd54f' }; // 🌟 Issue #41：Festive Star Golem 嘅物料（唔係符文，唔跌落 Rune Sky）
+export const runeInfo = (id) => RUNES.find((r) => r.id === id) || (id === WILD_RUNE.id ? WILD_RUNE : id === 'star' ? STAR_ORE_INFO : undefined); // 🌿 Issue #41：Rune of the Wild（唔跌落 Rune Sky 嘅 RUNES 表）
 
 // ============================================================================================
 // 🔨 FORGE RECIPES (✏️ The kid can change prices!)
@@ -139,7 +141,7 @@ export const GOLEMS = RUNE_IDS.flatMap((m) => GOLEM_SHAPES.map((s) => ({
   boost: s.boost, pct: Math.round(GOLEM_POWER[m] * s.power),
 })));
 // 🛒 Issue #41：Village Trade 嘅新 Golem（data/villageTrade.js TRADE_GOLEMS）都認得；GOLEMS 照舊 = Forge 嗰 50 隻
-export const golemInfo = (id) => GOLEMS.find((g) => g.id === id) || TRADE_GOLEMS.find((g) => g.id === id) || null;
+export const golemInfo = (id) => GOLEMS.find((g) => g.id === id) || TRADE_GOLEMS.find((g) => g.id === id) || FESTIVE_GOLEMS.find((g) => g.id === id) || null; // 🌟 Festive Star Golem 都認得
 // how many runes one golem costs (main rune + the shape's extra runes)
 export function golemCost(id) {
   const g = golemInfo(id);
