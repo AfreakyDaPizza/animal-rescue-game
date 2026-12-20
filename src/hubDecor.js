@@ -5,7 +5,7 @@
 // 冇郁任何玩法嘅嘢（地塊、跑步機、繁殖機、攤位、Safety Zoo、NPC、傳送門、Christmas Square），全部擺喺路邊／草地，唔擋路。
 // 唔 lag：同 hubWalls.js 一樣用 hubKit.js（一隻物料、每 20 米一舊、冇 PointLight）。
 //
-// 用法（world.js）：buildHubDecor(scene, { addCollider })
+// 用法（world.js）：buildHubDecor({ kit, addCollider })：加落 hubWalls.js 個 kit（同一區嘅牆 + 裝飾焊做同一舊）
 import * as THREE from 'three';
 import { HUB, PLOT, PLOT_RING, TAME_AREA, MACHINE_SIGN, LUCK_MACHINE } from './hubShape.js';
 import { MINI_PORTAL } from './miniFieldShape.js';
@@ -13,7 +13,7 @@ import { WINTER_EVENT_ON } from './data/winter.js';
 import { KRAMPUS_PORTAL } from './krampusPortal.js';
 import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js';
 import { HAMMOCK, DESK } from './hubPark.js';
-import { createKit, look, PAT, hash01 } from './hubKit.js';
+import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
 
 const PI = Math.PI;
@@ -32,7 +32,6 @@ const D = {
 };
 const FLOWERS = [0xff6b8a, 0xffd34d, 0xffffff, 0xb07cff, 0xff9f43, 0x7ec8ff].map((c) => look(c, { r: 0.7 }));
 
-const sectorOf = (x, z) => `d${Math.floor(x / 20)},${Math.floor(z / 20)}`;
 
 // ---------- 🌳 樹 ----------
 // kind 0 = 綠橡樹、1 = 粉紅花樹、2 = 松樹；lantern = 樹枝吊盞燈籠
@@ -193,8 +192,7 @@ function plinth(kit, x, z) {
 }
 
 // ================= 起晒 =================
-export function buildHubDecor(scene, { addCollider }) {
-  const kit = createKit({ sectorOf, snow: WINTER_EVENT_ON });
+export function buildHubDecor({ kit, addCollider }) {
   const col = (x, z, r) => addCollider?.(x, z, r);
   const tame = (x, z, m = 1.5) => !WINTER_EVENT_ON && x > TAME_AREA.minX - m && z > TAME_AREA.minZ - m && z < TAME_AREA.maxZ + m; // 🤠 1 月嘅牧場
   const ringS = PLOT.maxZ + PLOT_RING / 2 + 0.2;
@@ -274,6 +272,5 @@ export function buildHubDecor(scene, { addCollider }) {
     k++;
   }
 
-  const meshes = kit.build(scene, { name: 'hubDecor' });
-  return { meshes, triangles: meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0) };
+  return kit;
 }

@@ -290,8 +290,9 @@ export function buildWorld(scene) {
   // 一隻物料、每個區焊做一舊（hubKit.js）；位置／高度／厚度同舊牆一樣（撞牆照用 isWalkable 個圓）；西閘嗰截放 westGateFill
   buildBiomeBorders(staticRoot);
   if (METEOR_EVENT_ON) animators.push(buildMeteorDecor(staticRoot, { scene, sky, bake: bakeStatic })); // 2026-10-22：仲有撞擊坑、裂縫、地標、飄浮水晶、巨型隕石、北極光
-  buildHubWalls(scene, { westGateFill, addCollider });
-  buildHubDecor(scene, { addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
+  const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
+  buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
+  hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
 
   // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓
   if (WINTER_EVENT_ON) {

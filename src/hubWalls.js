@@ -7,7 +7,7 @@
 // Christmas Hall（喺牆頂再起）、12 月牆頂燈串全部唔使改。塔企喺牆外面（內面同牆面齊），唔會撞到 Hub 入面嘅嘢。
 // 唔 lag：全部用 hubKit.js（一隻物料、每個區焊做一舊、冇 PointLight）。
 //
-// 用法（world.js）：buildHubWalls(scene, { westGateFill, addCollider })
+// 用法（world.js）：const kit = buildHubWalls(scene, { westGateFill, addCollider }); buildHubDecor({ kit, addCollider }); kit.build(scene)
 // winterHub.js 用 wallWreathSpots（冇旗嘅牆段，掛花環）
 import * as THREE from 'three';
 import { HUB, HUB_WALL_H, XMAS_SQUARE, LIBRARY, LUCK_MACHINE, TAME_AREA } from './hubShape.js';
@@ -54,8 +54,8 @@ const avoidInner = (x, z) => AVOID.some((a) => Math.hypot(x - a.x, z - a.z) < a.
 const avoidBorder = (x, z) =>
   avoidInner(x, z) || (x > -31 && x < -9 && z < 14.5) || (x > 7.5 && x < 27.5 && z < 10) || (!WINTER_EVENT_ON && x > TAME_AREA.minX - 1 && z > TAME_AREA.minZ - 1 && z < TAME_AREA.maxZ + 1);
 
-// 每段牆屬邊個區（同一區焊做一舊）：圓心角度每 40° 一區
-const sectorOf = (x, z) => `w${Math.floor(((Math.atan2(z - HUB.cz, x - HUB.cx) + PI) * 180) / PI / 40)}`;
+// 每段牆屬邊個區（同一區焊做一舊）：圓心角度每 60° 一區（少啲 draw call；一區太細反而多咗）
+const sectorOf = (x, z) => `w${Math.floor(((Math.atan2(z - HUB.cz, x - HUB.cx) + PI) * 180) / PI / 60)}`;
 
 export const wallWreathSpots = []; // { x, z, a }：冇旗嘅牆段中間（winterHub.js 掛花環）
 
@@ -344,7 +344,7 @@ export function buildHubWalls(scene, { westGateFill, addCollider }) {
   }
   // Biome 1 大門（由 Hub 行入生態區）兩條柱：石柱 + 木框 + 瓦頂 + 燈籠 + 符文（橫樑同 Boss 牌照舊喺 world.js addBanner）
   for (const sgn of [-1, 1]) gatePier(kit, sgn * (BIOME_HALF_W - 1.2), -0.5);
-  const meshes = kit.build(scene, { name: 'hubWall' });
   westKit.build(westGateFill, { name: 'hubWallWest' });
-  return { meshes, triangles: meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0) };
+  // 主體未焊：hubDecor.js 嘅裝飾加埋落同一個 kit（同一區嘅牆 + 裝飾焊做同一舊，draw call 再少啲），world.js 最後叫 kit.build
+  return kit;
 }
