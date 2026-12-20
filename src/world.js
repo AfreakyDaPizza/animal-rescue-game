@@ -31,6 +31,7 @@ import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #33：12 月先有 Christmas Square
 import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
 import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
+import { buildHubOutskirts } from './hubOutskirts.js'; // 🏞️ Issue #41：牆外風景
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
 import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
 import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 Issue #33 Yeti 冰洞
@@ -293,6 +294,8 @@ export function buildWorld(scene) {
   const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
   buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
   hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
+  const outskirts = buildHubOutskirts(scene); // 🏞️ Issue #41：牆外山丘、森林、大山（西邊 Celestial 開咗就收埋）
+  animators.push(() => outskirts.update(celestial.open));
 
   // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓
   if (WINTER_EVENT_ON) {

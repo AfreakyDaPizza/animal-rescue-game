@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HUB, PLOT, PLOT_RING, LIBRARY, METEOR_SHOP, LIBRARY_WALK_X, MACHINE_ROW, TAME_AREA, WINTER_TREE } from './hubShape.js';
-import { GYM_PORTAL } from './labShape.js';
 import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js'; // 🦏🐯 Issue #39：石像位置（同犀牛後面個掣一齊）
 import { STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #38：Starfall 喺 Hub 西南（門外森林西邊讓位）
 import { addCollider } from './world.js';
@@ -46,28 +45,7 @@ function add(parent, geo, material, x, y, z, shadow = true) {
 }
 const rbox = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.15);
 
-// 方塊大樹（同 biomes.js 嗰款一樣，大細可以改）
-const trunkMat = mat(0x6b4423);
-const leafA = mat(0x2e7d32);
-const leafB = mat(0x43a047);
-const leafC = mat(0x66bb6a);
-// 💪 Gym 門口（前院）嘅傳送門：唔好種樹（Gym 本身喺實驗室原位，嗰度本來冇樹）
-const gymClearing = (x, z) => Math.hypot(x - GYM_PORTAL.x, z - GYM_PORTAL.z) < 5;
-function tree(root, x, z, s = 1, kind = 0) {
-  if (gymClearing(x, z)) return;
-  add(root, new THREE.BoxGeometry(0.7 * s, 4.4 * s, 0.7 * s), trunkMat, x, 2.2 * s, z);
-  if (kind === 1) {
-    // 松樹
-    [[3.2, 1.4, 3], [2.4, 1.2, 4.1], [1.5, 1.1, 5.1]].forEach(([w, h, y], i) => {
-      add(root, new THREE.BoxGeometry(w * s, h * s, w * s), i % 2 ? leafB : leafA, x, y * s, z).rotation.y = i * 0.4;
-    });
-    return;
-  }
-  add(root, new THREE.BoxGeometry(3.4 * s, 2.2 * s, 3.4 * s), leafA, x, 4.9 * s, z);
-  add(root, new THREE.BoxGeometry(2.4 * s, 1.6 * s, 2.4 * s), leafB, x + 0.7 * s, 6.2 * s, z + 0.3 * s);
-  add(root, new THREE.BoxGeometry(1.8 * s, 1.3 * s, 1.8 * s), leafC, x - 0.9 * s, 5.6 * s, z - 0.8 * s);
-  if (kind === 2) for (const [dx, dz] of [[1.2, 1.0], [-1.0, 1.3], [0.4, -1.4]]) add(root, new THREE.BoxGeometry(0.3 * s, 0.3 * s, 0.3 * s), mat(0xff7043), x + dx * s, 4.2 * s, z + dz * s); // 生果
-}
+// 🌳 樹：Issue #41 Hub 入面嘅喺 hubDecor.js、前院森林喺 hubOutskirts.js
 
 // 路、中間廣場、區域地磚：Issue #8 重做咗，喺 hubFloor.js（有紋理、石邊、唔會閃）
 
@@ -216,42 +194,7 @@ function buildGate(root, live) {
   // 前院兩邊：白色尖頂木欄（小朋友 2026-10-19），每隔幾條柱有金色寶石；只係裝飾（前院本身已經行唔出去）
   const picket = { post: mat(0xfafafa), rail: mat(0xf5f5f5), trim: mat(0x90a4ae), h: 1.25, w: 0.24, cap: 'pyramid', rails: [0.35, 0.85], pickets: 0.32, pickH: 1.0, spacing: 2.4, gemEvery: 4, gem: mat(0xffd54f, { emissive: 0xffb300, emissiveIntensity: 0.9 }) };
   for (const s of [-1, 1]) fenceLine(root, [[x + s * 24.7, z + 1.2], [x + s * 24.7, z + 38]], picket);
-  // 樹種喺前院同實驗室外面（Issue #2：中間留位俾實驗室）
-  for (let i = 0; i < 26; i++) {
-    const side = i % 2 ? 1 : -1;
-    if (side < 0 && x - (34 + (i * 7) % 16) < STARFALL_RECT.maxX + 3) continue; // 🌠 Issue #38：Starfall 入面唔種
-    tree(root, x + side * (34 + (i * 7) % 16), z + 4 + i * 4.4, 0.9 + (i % 3) * 0.15, i % 3 === 0 ? 1 : 0);
-  }
-  // 森林（小朋友：外面要有森林，最外面用巨型高樹做邊界）
-  let seed = 21;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 90; i++) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    const tx = x + side * (36 + rnd() * 34);
-    const tz = z + 4 + rnd() * 124;
-    const ts = 0.8 + rnd() * 0.6;
-    const tk = rnd() < 0.5 ? 1 : 0;
-    if (tx < STARFALL_RECT.maxX + 3 && tz < STARFALL_RECT.maxZ + 6) continue; // 🌠 Starfall 入面唔種（隨機數照抽，其他樹位置唔變）
-    tree(root, tx, tz, ts, tk);
-  }
-  for (let tz = z + 2; tz <= z + 128; tz += 9) for (const side of [-1, 1]) {
-    const gs = 1 + rnd() * 0.4;
-    if (side < 0 && x - 72 < STARFALL_RECT.maxX + 3 && tz < STARFALL_RECT.maxZ + 6) continue; // 🌠
-    giantTree(root, x + side * 72, tz + (side > 0 ? 4 : 0), gs);
-  }
-  for (let tx = x - 63; tx <= x + 63; tx += 9) {
-    if (Math.abs(tx - x) <= 6) continue;
-    const gs = 1 + rnd() * 0.4;
-    if (!(tx < STARFALL_RECT.maxX + 3 && z + 128 < STARFALL_RECT.maxZ + 6)) giantTree(root, tx, z + 128, gs);
-  }
-}
-
-// 巨型高樹（20–30 米）：森林邊界
-function giantTree(root, x, z, s) {
-  add(root, new THREE.BoxGeometry(2.2 * s, 22 * s, 2.2 * s), mat(0x4e342e), x, 11 * s, z);
-  add(root, new THREE.BoxGeometry(11 * s, 6 * s, 11 * s), leafA, x, 23 * s, z);
-  add(root, new THREE.BoxGeometry(8 * s, 4 * s, 8 * s), leafB, x + 1.5 * s, 27.5 * s, z - 1 * s);
-  add(root, new THREE.BoxGeometry(5 * s, 3 * s, 5 * s), leafC, x - 1.5 * s, 30 * s, z + 1.2 * s);
+  // 🌲 前院森林（樹 + 巨型高樹）：Issue #41 搬咗去 hubOutskirts.js（InstancedMesh，位置一樣）
 }
 
 // 閘門開幾多（0 關、1 開），開場動畫用

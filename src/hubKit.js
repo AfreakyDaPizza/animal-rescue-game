@@ -181,8 +181,13 @@ export function kitMaterial({ snow = false } = {}) {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vRM = aRM; vEm = aEm; vKit = aKit;
-        vKitW = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vKitN = normalize(mat3(modelMatrix) * objectNormal);`,
+        #ifdef USE_INSTANCING
+          vKitW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          vKitN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+        #else
+          vKitW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vKitN = normalize(mat3(modelMatrix) * objectNormal);
+        #endif`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace(
@@ -334,6 +339,13 @@ export function createKit({ sectorOf = () => 'all', snow = false } = {}) {
     ico(r, x, y, z, L, sy = 1, ry = 0, sector = null) {
       return add(new THREE.IcosahedronGeometry(r, 0), mat(x, y, z, ry, 0, 0, 1, sy, 1), L, sector);
     },
+    // 唔分區：成堆零件焊做一個 geometry（俾 InstancedMesh 用，例如 hubOutskirts.js 嘅樹）
+    geometry() {
+      const all = [];
+      for (const list of buckets.values()) all.push(...list);
+      buckets.clear();
+      return mergeGeometries(all);
+    },
     // 焊：每個區一舊 mesh（全部投影；平嘅嘢投影都唔使多計幾多）
     build(parent, { castShadow = true, name = 'hubKit' } = {}) {
       const material = kitMaterial({ snow });
@@ -363,3 +375,17 @@ export const hash01 = (i, k = 0) => {
   const h = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return h - Math.floor(h);
 };
+
+// 自己整好嘅 geometry（已經有 color 頂點色）：補返 kit 物料要嘅 aRM／aEm／aKit（冇花紋、冇發光）
+export function fillKitAttributes(g, { r = 0.95, m = 0 } = {}) {
+  const n = g.attributes.position.count;
+  const rm = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    rm[i * 2] = r;
+    rm[i * 2 + 1] = m;
+  }
+  g.setAttribute('aRM', new THREE.BufferAttribute(rm, 2));
+  g.setAttribute('aEm', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('aKit', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  return g;
+}
