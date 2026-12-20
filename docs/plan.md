@@ -1417,3 +1417,28 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 測試（DEV）：`game.festiveStar.start()`／`.stop()`／`.hit(3)`／`.strikeNearest()`／`.openRemover(w)`／`.pullAt(true|false)`／`.ore(200)`／`.drop(8)`／`.remover()`／`.craft(id)`／`.open()`／`.status()`。
 - 相：`docs/pics/festivestar-*.png`（sky、monarch、starstruck、remover、remover-fail、forge、forge-owned、ranger-golem、chest、boss-skin、index、pet-*、phone-*）。
 - ❓ 要問小朋友：Star Remover 難度（3 入 / 2 錯）啱唔啱、Star Ore 價錢、Star Forge 最後擺邊（等 Hub 擴建）、Monarch 個樣。
+
+### Issue #41（2026-12-20 第 3 輪）：🍕 Mini Gym 修正 + 🎄 12 月 25 號 Hub 擴建（小朋友：「THE MINI GYM IS OUTSIDE THE GATE ... MAKE IT A BIT BIGGER」「at the 25th of december will be the hub expansion update having a second floor ... like O but the white lines are thicker」）
+- **🍕 Mini Gym 修正**（先單獨 push，7b98cef）：木亭大咗（9.5 × 9 米、高 4.4 米），由牆角推出嚟（`MINI_GYM` 喺 `src/miniGymShape.js`），前面正對圖書館條直路（正中冇柱擋路），Afreaky 企喺入口東北角；牆上燈籠／旗唔會插落屋頂。4 部機照用得。（小朋友覺得「喺閘外面」應該係因為佢以前縮喺牆角、喺 Happy Machines 大牌後面。）
+- **🎄 Hub 擴建**（`src/data/hubExpansion.js` 數值／位置、`src/hubExpansion.js` 起嘢）：
+  - **幾時開**：`HUB_EXPANSION_DATE = '2026-12-25'`（本地時間）；控制面板 🎉 Events →「🎄 Hub Expansion」Open early／Force OFF／By date（存喺瀏覽器 `animal-rescue-hub-expansion`，會重新載入）。未開之前 Hub 同以前一樣（Christmas Hall 照舊）。
+  - **木板地**：Hub 牆外東半邊一大圈（`RING`：離中心 39.7–74 米）。西邊係 Godfall／Starfall（1 月 3 號開）、北邊係生態區條路、南邊係大門後面前院 → 個「O」喺嗰三度停咗（唔擋路、唔可以避開大門偷入前院）。同 Hub 一樣高（地面），經牆上兩道新石拱門出去（-26°、+40°，`RING_DOORS`；避開 1 月牧場）。欄杆、燈柱（紅白絲帶 + 花環）、花環燈泡、細聖誕樹、禮物堆。地板 + 裝飾焊入新圍牆嗰舊（0 個新 draw call）；牆外風景喺圈入面變平地。
+  - **🏠 Christmas Hall 冇咗**：返返普通 Sanctuary 牆（`XMAS_HALL_ON = WINTER_EVENT_ON && !HUB_EXPANSION_ON`）。入面啲嘢搬上木板地：🚂 Jolly Train 車站（東邊，路軌南北，同以前一樣 z 6–42）、🎄 大聖誕樹 + 月曆（東南）、🎰 Santa RNG、🛷 Santa 雪橇 + 🎅 Parade（Parade 喺上面兜）、❄️ Season Pass 大牌；😈 Krampus 傳送門（東北，面向南，重新觸發邏輯冇改）；🎮 小遊戲傳送門。全部只係改位置常數（`hubShape.js`、`krampusPortal.js`、`miniFieldShape.js`），原本嘅代碼照用。
+  - **🌟 Festive Star 廣場**：`FESTIVE_STAR_SPOT = { x: 54.5, z: 14, r: 5.5, rotY }`（擴建開咗先 export，未開係 `null` → `festiveStar.js` 用佢自己 Hub 入面嗰個位）；星星地磚 + 一圈星燈 + 牌，中間留俾 ⭐ Star Forge 攤位。
+  - **🥚🪽 Fly for Eggs 傳送門**：行埋去出「E 🥚🪽 Go play Fly for Eggs? (saves first)」→ 存檔 → 去 `./fly-for-eggs/`。
+  - **📅 倒數大牌**：🎄 Christmas Eve in …／It's Christmas Eve!／Merry Christmas!、📢 Next Admin Abuse in …（星期日）／TODAY、🎆 2027 in …／Happy 2027!（每秒更新）。
+  - **🧝 5 隻小精靈**（Jingle、Tinsel、Sprout、Pip、Holly）：3 隻沿住路行嚟行去、2 隻喺工作枱包禮物；撳 E 講一句（`speechBubble.js`）；每隻焊做一舊（motionMerge 公仔模式），唔投影。
+  - 其他跟住改：`winterEvent.js` Parade 禮物一半跌喺木板地、`winterHub.js` 牆頂燈串避開門口、控制面板傳送「Christmas Hall」→ 木板地。
+- **測試**（無畫面 Chromium，電腦 + 手機 390×844）：開／未開兩個狀態都試：未開 = Hub 每 1 米「行唔行得」同之前一模一樣；開咗 = 兩道門、木板地行得，圈外面行唔出去，前院（大門鎖住）入唔到；Fly for Eggs、Santa RNG、月曆、Season Pass、小精靈嘅 E 提示都出；Star Forge 攤位企喺 Festive Star 廣場；冇 console error。
+- **Draw call**（無畫面 swiftshader，固定時間 + 隨機數，冇寵物同野生動物；未開 → 開咗）：
+  | 位 | 電腦（中畫質） | 手機（最低畫質） |
+  |---|---|---|
+  | 出世點（向北） | 1,370 → 1,401 | 295 → 312 |
+  | 出世點（向南） | 1,476 → 1,492 | 382 → 298 |
+  | Safety Zoo | 855 → 838 | 411 → 389 |
+  | Mini Gym | 1,160 → 1,087 | 183 → 179 |
+  | 聖誕區（以前 Christmas Hall 入面 → 而家木板地） | 539 → 500 | 243 → 141 |
+  | 東南門口（望出木板地聖誕樹） | 835 → 947 | 136 → 214 |
+  - Christmas Hall 冇咗慳返好多；由東南門口望出去多咗係因為大聖誕樹、禮物堆、Santa 雪橇而家喺門口外面（以前喺好遠嘅 Hall 入面）。小精靈、倒數牌、Fly for Eggs 加埋大約 8 個。
+- 相：`docs/pics/hubx-minigym*.png`、`hubx-before-dec25-aerial.png`（未開）、`hubx-ring-aerial.png`、`hubx-ring-krampus-festive.png`、`hubx-ring-tree-fly.png`、`hubx-ring-door-from-hub.png`、`hubx-ring-door-ne.png`、`hubx-ring-countdown.png`、`hubx-ring-starforge.png`、`hubx-ring-fly-for-eggs.png`、`hubx-ring-elf.png`、`hubx-ring-phone.png`。
+- **未做／要問**：個「O」淨係東半邊（西邊 1 月 3 號係 Godfall／Starfall）；木板地同 Hub 一樣高（冇樓梯）—— 如果小朋友想真係高一層，要將聖誕樹、車站、傳送門全部升高，風險大，先問佢。
