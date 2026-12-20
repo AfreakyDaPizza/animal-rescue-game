@@ -15,6 +15,7 @@ import { state, save, SAVE_KEY, autoBackups, restoreAutoBackup } from './state.j
 import { short } from './format.js';
 import { play } from './sound.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
+import { FESTIVE_OPEN_DATE } from './data/festiveStar.js'; // 🌟 Issue #41
 import { TITAN_PETS } from './data/titan.js'; // 🏔️ Titan Peaks 活動
 import { BOUNTY_PETS, gunnerSave, BOUNTY_REWARD_AT } from './data/gunnerShop.js'; // 💥 Krampus' Dimension Gunner 嘅店
 import { RUNES } from './data/runeForge.js'; // 🔮 Issue #38：Rune 貨幣
@@ -288,6 +289,7 @@ const BOSS_SKINS = [
   { id: 'tundra', emoji: '🦴', name: 'Tundra Boss Skin', key: 'tundraBossSkin' }, // ❄️ Issue #25 Seasonal Shop 500 🌸
   { id: 'bounty', emoji: '🤠', name: 'Bounty Boss Skin', key: 'bountyBossSkin' }, // 💥 Issue #38 Gunner 嘅店（Krampus' Dimension）
   { id: 'rune', emoji: '🗿', name: 'Rune Boss Skin', key: 'runeBossSkin' }, // 🔮 Issue #38 Ice Forge 🗿 Rune Giant
+  { id: 'festive', emoji: '👑', name: 'Festive Star Boss Skin', key: 'festiveStarBossSkin' }, // 🌟 Issue #41 ⭐ Star Forge
 ];
 const skinTag = (s) => (s.meteor ? '☄️ Meteoric Shop' : s.tower ? '🧙 Witch Tower' : s.tame ? "⭐ Special's Stall" : s.winter || s.season ? s.where || '🎄 Winter Event' : s.cost ? `🎟️ ${s.cost}` : 'Free');
 const baseSkin = (kind) => (kind === 'ranger' ? 'ranger' : 'none');
@@ -561,6 +563,17 @@ function aaHtml() {
   'It starts by itself every Sunday the first time you join (once per account). Use this to test.');
 }
 
+// 🌟 Festive Star Monarch（Issue #41，src/festiveStar.js）
+function festiveHtml() {
+  const f = adminExtras.festive;
+  if (!f) return '';
+  const st = f.status();
+  const now = st.active ? `ON (${Math.floor(st.left / 60)}:${String(Math.floor(st.left % 60)).padStart(2, '0')} left)` : st.open ? `next at ${new Date(st.nextAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'LOCKED until 12-25';
+  return section('🌟 Festive Star Monarch', `<p class="ap-status">Event: <b>${now}</b> · ${st.early ? '🔓 unlocked early' : ''} · ✨ <b>${st.ore}</b> Star Ore · 💫 ${st.stats.hits} hits · ⭐ ${st.stats.extracted} pulled out · ${st.stats.failed} stuck forever</p>
+    ${btns(`<button data-admin="festive" data-v="early" class="sell">${st.early ? '🔒 Lock it again (wait for 12-25)' : '🔓 Unlock the Festive Star early'}</button><button data-admin="festive" data-v="start" class="sell">🌟 Start the Festive Star sky now</button><button data-admin="festive" data-v="stop" class="grey">⏹️ Stop it</button><button data-admin="festive" data-v="hit">💫 Drop stars on 5 wild animals</button><button data-admin="festive" data-v="remover">⭐ Give the Star Remover</button><button data-admin="festive" data-v="ore">✨ +200 Star Ore</button><button data-admin="festive" data-v="drop">✨ Drop 10 Star Ore around me</button><button data-admin="festive" data-v="chest">🎁 +5 Festive Chests</button><button data-admin="festive" data-v="gears">🪢🏮 Give Star Lasso + Lantern</button><button data-admin="festive" data-v="go">📍 Go to the Star Forge</button>`)}`,
+  'Every hour at :35 for 10 minutes from Christmas Day (2026-12-25). Start works even when it is locked.');
+}
+
 function eventsHtml() {
   return `${section('🎉 Start a random event', `${btns(EVENTS.map((e) => `<button data-admin="event" data-id="${e.id}" title="${esc(e.desc || '')}">${e.emoji} ${e.name}</button>`).join(''))}
     ${btns('<button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button>')}`, 'Each event runs for its normal time, then the clock events come back.')}
@@ -571,6 +584,7 @@ function eventsHtml() {
     ${bunkerHtml()}
     ${krampusDimHtml()}
     ${runeHtml()}
+    ${festiveHtml()}
     ${section('🐉 Halloween bosses and trains', btns('<button data-admin="reaper">🐉 Wake the Pumpkin Reaper Dragon</button><button data-admin="train">🚂 Phantom Express now</button>'), 'The dragon wakes in 5 seconds at the Abandoned Manor door.')}`;
 }
 
@@ -583,6 +597,7 @@ const FUTURE = [
   { emoji: '💪', name: 'Ranger Gym', date: GYM_OPEN_DATE, open: (s) => s.gymDate, early: () => state.gymEarly && actions.status().gymPresent },
   { emoji: '🎃', name: 'Halloween World', date: HALLOWEEN_OPEN_DATE, open: (s) => s.halloweenDate, early: () => state.halloweenEarly },
   { emoji: '🐕', name: "Echo's Halloween Quests", date: ECHO_QUESTS_DATE, open: () => new Date().toLocaleDateString('en-CA') >= ECHO_QUESTS_DATE && !state.echoQuestsEarly, early: () => state.echoQuestsEarly },
+  { emoji: '🌟', name: 'Festive Star Monarch', date: FESTIVE_OPEN_DATE, open: () => new Date().toLocaleDateString('en-CA') >= FESTIVE_OPEN_DATE, early: () => !!state.festiveStarEarly }, // 🌟 Issue #41
 ];
 
 function progressHtml() {
@@ -841,6 +856,12 @@ $('panel-body').addEventListener('click', (e) => {
       const g = adminExtras.rune?.admin(d.v);
       if (d.v === 'go') return;
       toast({ sky: '🌌 The Rune Sky is here!', skyStop: '⏹️ Rune Sky stopped', runes: '🔮 +100 of every rune', drop: '✨ Runes are falling around you!', allGolems: '🗿 All 50 golems unlocked', sacGears: '🏏🧤 Frost Slap Bat, Rune Bonk Bat and Frost Fling Glove are in your 🎒', early: state.iceForgeEarly ? '🔓 The Ice Forge is open!' : '🔒 The Ice Forge is locked again' }[d.v] || (g ? `🗿 You got the ${g.name}!` : ''));
+      break;
+    }
+    case 'festive': { // 🌟 Issue #41
+      adminExtras.festive?.admin(d.v);
+      if (d.v === 'go') return;
+      toast({ start: '🌟 The Festive Star sky is here!', stop: '⏹️ Festive Star stopped', early: state.festiveStarEarly ? '🔓 Festive Star unlocked early (every hour at :35)' : '🔒 Festive Star locked until 12-25', hit: '💫 Stars are falling on wild animals!', remover: '⭐ Star Remover is in your 🎒', ore: '✨ +200 Star Ore', drop: '✨ Star Ore is falling around you!', chest: '🎁 +5 Festive Chests in your 🎒', gears: '🪢🏮 Star Lasso + Starlight Lantern in your 🎒' }[d.v]);
       break;
     }
     case 'titan': { // 🏔️ Issue #38

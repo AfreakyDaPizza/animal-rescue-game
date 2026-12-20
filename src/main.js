@@ -150,7 +150,9 @@ import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLL
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
 import { createTitanEvent } from './titanEvent.js'; // 🏔️ Issue #38 Titan Peaks 活動 + ⛰️ Mountain Titan
-import { createRuneForge } from './runeForge.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
+import { createRuneForge } from './runeForge.js';
+import { createFestiveStar } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch（每個鐘 :35，12-25 開）
+import { inForgeHall } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
 import { createXmasGames } from './xmasGames.js'; // 🎮 Christmas 小遊戲（Issue #33）
 import { createSantaRng } from './santaRng.js'; // 🎰 Santa RNG Machine（Issue #33）
@@ -1388,6 +1390,8 @@ function currentInteraction() {
     if (batInRange(fight, pos)) return { prompt: '<kbd>E</kbd> / Click: SMACK him with your bat! 🏏', action: swingBat };
     return { prompt: '🏏 Get closer to the Scientist to hit him!' };
   }
+  const festiveAct = festive.interaction(pos); // ⭐ Star Forge（Issue #41；Hub 擴建個位可能喺 Hub 圓形外面，所以放喺 Hub 判斷之前）
+  if (festiveAct) return festiveAct;
   // ⚙️ 快捷欄揀咗 Gear（例如 Shard）：E／撳滑鼠 = 開背包揀寵物
   const gearSel = selectedHotbarItem();
   if (gearSel?.kind === 'gear' && gearSel.item.gear === 'leash') { // 🪢 Leash（Issue #16）：附近有野生動物 = 用繩拖住佢
@@ -1403,6 +1407,12 @@ function currentInteraction() {
     if (near?.needSpeed && state.speed < near.needSpeed) return { prompt: `🤡 You need ${short(near.needSpeed)} Speed to rescue this ${near.animal.name}!` };
     if (near) return { prompt: `<kbd>${hitKey()}</kbd> 🔨 SMASH the ${near.animal.name} all the way to your Hub!`, action: () => plasmaSmash(near), hit: true };
     if (whereIs(pos.x, pos.z) !== 'Hub') return { prompt: `🔨 Walk up to an animal, then ${hitVerb()} to send it flying to your Hub!` };
+  }
+  if (gearSel?.kind === 'gear' && festive.isGear(gearSel.item.gear)) { // ⭐ Star Remover／🪢 Star Lasso（Issue #41 Festive Star）
+    const lab3 = labInteraction(pos);
+    if (lab3) return lab3;
+    const fAct = festive.gearInteraction(pos, gearSel.item.gear);
+    if (fAct && (fAct.action || whereIs(pos.x, pos.z) !== 'Hub')) return fAct;
   }
   if (gearSel?.kind === 'gear' && runeForge.isSacGear(gearSel.item.gear)) { // 🏏 Frost Slap Bat／Rune Bonk Bat、🧤 Frost Fling Glove（Issue #38 Sacrifice Anvil）
     const lab3 = labInteraction(pos);
@@ -1619,6 +1629,7 @@ setAdminActions({
     state.halloweenEarly = true; // 🎃
     state.meteorEarly = true; // ☄️
     state.echoQuestsEarly = true; // 🐕
+    state.festiveStarEarly = true; // 🌟 Issue #41 Festive Star Monarch
     if (!gym.present) return this.gotoGym();
     save();
     this.unlockEarly();
@@ -2585,6 +2596,12 @@ const runeForge = createRuneForge({
   flash: () => flashScreen(), refreshPlot: () => refreshPlotPets(hub), equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), gymForge: gymRuins.forge,
   bosses, fling: (w) => plasmaSmash(w), borrow: (w) => borrowAnimal(w), // 🔨 Sacrifice Anvil 嘅 🏏🧤（打飛用返 Plasma Hammer 嗰套）
 });
+// 🌟 Issue #41：Festive Star Monarch 活動 + ⭐ Star Forge 攤位
+const festive = createFestiveStar({
+  scene, camera, play, popup, announce, isWalkable, groundAt, rescue, renderHotbar, togglePanel,
+  equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), getFeetY: () => player.feetY,
+  teleport: (x, z) => travel(x, z, 0, '⭐ The Star Forge'),
+});
 const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
@@ -3080,6 +3097,7 @@ renderer.setAnimationLoop((timestamp) => {
     yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
+    festive.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, inside: inForgeHall(pos.x, pos.z) || location === 'Boss Arena' || tower.inside || reaper.inside }); // 🌟 Issue #41
     titan.update(frozen ? 0 : dt, camera.position); // 🏔️ Issue #38 Titan Peaks
     xmasCam.copy(camera.position); // 🐉 Issue #41：落雪跟住你
     xmasBio.update(frozen ? 0 : dt, time, camera.position); // 🐉 Issue #41：傳送門、冰龍戰
@@ -3090,6 +3108,7 @@ renderer.setAnimationLoop((timestamp) => {
     applyMeteorSky(meteor, scene, sky.uniforms); // ☄️ METEORIC：天空帶藍紫色
     aaWorld.applySky(sky.uniforms, hemi, sun); // 📢 Admin Abuse：🌌 Cosmic／🌸 Blossom／⭐ Starfall 天氣
     runeForge.applySky(sky.uniforms); // 🌌 Rune Sky（Issue #38）
+    festive.applySky(sky.uniforms); // 🌟 Festive Star（Issue #41）
     tundraLight += ((location === BIOMES[TUNDRA].name || inXmasWorld(pos.x, pos.z) || inXmasMine(pos.x, pos.z) ? 1 : 0) - tundraLight) // 🐉 Issue #41：聖誕世界都係冷冷嘅雪光
        * Math.min(1, dt * 1.5);
     tundraSecretSpot ??= createTundraSecret(scene, { popup, announce, play, onAltar: () => fusion.open() });
@@ -3514,6 +3533,7 @@ if (import.meta.env.DEV) window.game.away = { // 🔇 Issue #39 測試：game.aw
 };
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
+if (import.meta.env.DEV) window.game.festiveStar = festive; // 🌟 Issue #41：game.festiveStar.start()/stop()/hit(3)/ore(200)/drop(8)/remover()/strikeNearest()/open()
 if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')
 if (import.meta.env.DEV) window.game.iceForge = gymRuins.debug.forge; // ❄️ game.iceForge.open()/lock()/go()（Issue #38）
 if (import.meta.env.DEV) window.game.yeti = yetiQuest.debug; // 🦍 game.yeti.fall()/go()/free()/icrohe()/king()/reset() // 🎮 game.xmasGames.debug.start()
