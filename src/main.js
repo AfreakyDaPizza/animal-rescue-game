@@ -167,7 +167,7 @@ import { settingsHooks } from './statsPanel.js';
 import { setMainRenderer } from './thumbRenderer.js';
 import { setOutskirtsQuality } from './hubOutskirts.js'; // 🏞️ Issue #41：Hub 牆外風景
 import { buildMiniGym } from './miniGym.js'; // 🍕 Issue #41：Afreaky's Mini Gym
-import { HUB_EXPANSION_ON, DECK_Y, inRing } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { HUB_EXPANSION_ON, DECK_Y, inRing, RING, WALL_JUMP } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { createHubExpansion } from './hubExpansion.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
@@ -2877,6 +2877,63 @@ gateWhere.inChamber = () => !!state.tundraTunnelOpen && inTundraChamber(camera.p
 const miniGym = buildMiniGym({ scene, play });
 // 🎄 Issue #41：12 月 25 號 Hub 擴建（外面嗰圈木地板）：倒數牌、Fly for Eggs 傳送門、小精靈
 const hubExp = HUB_EXPANSION_ON ? createHubExpansion({ scene, play }) : null;
+// 🧗 Issue #41（12-21，小朋友：「you climb up by just jumping to the wall — stick to the wall and jump, your jump will instantly increase」）：
+//   喺 Hub 入面貼住圍牆、望住牆撳跳（手機 JUMP 掣一樣）→ 先黐住牆滑少少，再一下彈上大木板地（缺口嗰度唔得）；落返去：由內邊行出去跳落 Hub
+let wallClimb = null;
+const wallFx = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+wallFx.visible = false;
+scene.add(wallFx);
+const _wcDir = new THREE.Vector3();
+function tryWallClimb() {
+  if (!HUB_EXPANSION_ON || wallClimb || player.feetY > 3) return false;
+  const p = camera.position;
+  const dx = p.x - RING.cx;
+  const dz = p.z - RING.cz;
+  const d = Math.hypot(dx, dz);
+  if (d < HUB.r - 0.5 - WALL_JUMP.reach || d > HUB.r || p.z < 1) return false; // 要貼住牆（Hub 入面）
+  const ux = dx / d;
+  const uz = dz / d;
+  camera.getWorldDirection(_wcDir);
+  if (_wcDir.x * ux + _wcDir.z * uz < 0.25) return false; // 要望住牆
+  const to = { x: RING.cx + ux * WALL_JUMP.landR, z: RING.cz + uz * WALL_JUMP.landR };
+  if (!isWalkable(to.x, to.z, 0.4, DECK_Y)) return false; // 上面係缺口／有嘢擋住
+  wallClimb = { t: 0, from: { x: p.x, z: p.z, y: player.feetY }, to };
+  wallFx.position.set(RING.cx + ux * (HUB.r - 0.6), player.feetY + 1.2, RING.cz + uz * (HUB.r - 0.6));
+  wallFx.rotation.set(0, Math.atan2(ux, uz), 0);
+  wallFx.visible = true;
+  play('swoosh');
+  return true;
+}
+function updateWallClimb(dt) {
+  const W = wallClimb;
+  W.t += dt;
+  const k = Math.min(1, W.t / WALL_JUMP.seconds);
+  const cling = 0.18; // 頭 0.18：黐住牆滑落少少
+  let x = W.from.x;
+  let z = W.from.z;
+  let y = W.from.y;
+  if (k < cling) y = W.from.y + 0.6 - (k / cling) * 0.25;
+  else {
+    const u = (k - cling) / (1 - cling);
+    const e = u * u * (3 - 2 * u);
+    y = THREE.MathUtils.lerp(W.from.y + 0.35, DECK_Y, e) + Math.sin(u * Math.PI) * 2.2;
+    const h = Math.max(0, (u - 0.35) / 0.65);
+    x = THREE.MathUtils.lerp(W.from.x, W.to.x, h * h * (3 - 2 * h));
+    z = THREE.MathUtils.lerp(W.from.z, W.to.z, h * h * (3 - 2 * h));
+  }
+  placePlayer(x, y, z);
+  player.grounded = false;
+  wallFx.scale.setScalar(1 + k * 3);
+  wallFx.material.opacity = 0.9 * (1 - k);
+  wallFx.position.y += dt * 4;
+  if (k >= 1) {
+    placePlayer(W.to.x, DECK_Y, W.to.z);
+    wallClimb = null;
+    wallFx.visible = false;
+    play('boing');
+    popup('🧗 Up on the Festive Deck! (walk off the inner edge to drop back down)');
+  }
+}
 
 // 👔 Owner 幫手（Issue #27）：自動收 Happy Machine 嘅寵物（每次之後瞓 1 分鐘）+ 撳 E 聽升級建議
 const ownerHelper = createOwnerHelper({
@@ -3000,6 +3057,7 @@ renderer.setAnimationLoop((timestamp) => {
     watchVideos(!!station?.video);
 
     if (fling) updateFling(dt);
+    else if (wallClimb) updateWallClimb(dt); // 🧗 Issue #41：貼牆跳上大木板地
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
     else if (!bunker.active && !dim.busy && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
@@ -3029,7 +3087,7 @@ renderer.setAnimationLoop((timestamp) => {
     if (player.jumped) {
       player.jumped = false;
       quest('jump');
-      play('boing');
+      if (!tryWallClimb()) play('boing'); // 🧗 Issue #41：貼住圍牆跳 = 一下彈上大木板地
     }
     // 腳步聲
     if (player.walking && Math.floor(player.bob / Math.PI) !== lastStep) {

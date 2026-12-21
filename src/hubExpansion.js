@@ -12,7 +12,7 @@
 //       main.js：const hubExp = createHubExpansion({ scene, play }); hubExp.interaction(pos)；hubExp.update(dt, time, camPos)
 //       winterHub.js：buildRingSeasonBoard(root)（12 月）
 import * as THREE from 'three';
-import { RING, RING_SPOTS, RING_STAIRS, STAIR_STEPS, DECK_Y, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing, stairTopAt } from './data/hubExpansion.js';
+import { RING, RING_SPOTS, RING_SLOTS, RING_GAPS, DECK_Y, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing, inRingGap } from './data/hubExpansion.js';
 import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
 import { addCollider, colliders } from './world.js';
@@ -25,7 +25,15 @@ import { save } from './state.js';
 const PI = Math.PI;
 const R = RING;
 const D = {
-  plank: look(0xa8743f, { r: 0.85, p: PAT.wood, s: 1 }),
+  plank: look(0xc08a52, { r: 0.85, p: PAT.wood, s: 0.9 }),
+  plank2: look(0xa7703e, { r: 0.85, p: PAT.wood, s: 0.9 }),
+  trim: look(0x6b4226, { r: 0.8, p: PAT.wood, s: 0.6 }),
+  redBanner: look(0xb71c1c, { r: 0.95 }),
+  blue: look(0x1e88e5, { r: 0.6 }),
+  purple: look(0x8e24aa, { r: 0.6 }),
+  rug: look(0xf3e6c8, { r: 0.85, p: PAT.brick, s: 0.7 }),
+  bark: look(0x6b4a2f, { r: 0.9, p: PAT.wood, s: 0.5 }),
+  leaf: [0x2e7a3a, 0x43a047, 0x7bc96f].map((c) => look(c, { r: 0.95, p: PAT.leaf, s: 0.7 })),
   plankDark: look(0x7a5230, { r: 0.85, p: PAT.wood, s: 1 }),
   rail: look(0x5b3a22, { r: 0.8, p: PAT.wood, s: 0.6 }),
   red: look(0xc62828, { r: 0.5 }),
@@ -42,96 +50,75 @@ const D = {
 };
 const polar = (a, r) => [R.cx + Math.cos(a) * r, R.cz + Math.sin(a) * r];
 const angOf = (x, z) => Math.atan2(z - R.cz, x - R.cx);
-// 塊地下面要留空（地面嘅路喺下面行）：生態區條路（北）、大門前院（南）、西閘外面（Godfall／Starfall）→ 唔起柱
-const passageBelow = (x, z) => (z < 3 && Math.abs(x) < 48) || (z > 55 && Math.abs(x) < 28) || x < -34;
+// 撐住塊地嘅柱：下面係地面條路（生態區兩邊山、前院、Godfall／Starfall）就唔起
+const passageBelow = (x, z) => inRingGap(x, z, 3) || (z < 3 && Math.abs(x) < 34) || (z > 52 && Math.abs(x) < 30);
+const degPos = (deg, r) => polar((deg * PI) / 180, r);
+const nearSlot = (x, z, d) => RING_SLOTS.some((s) => { const [sx, sz] = degPos(s, 51); return Math.hypot(x - sx, z - sz) < d; });
 
-// ======================== 🪵 大木板地 + 樓梯 + 欄杆 + 燈 + 裝飾（焊入 hubKit）========================
+// ======================== 🪵 大木板地 + 欄杆 + 燈 + 花槽 + 裝飾（焊入 hubKit）========================
 export function buildRingStatic(kit) {
-  // ---- 樓梯（地面 → 塊地；喺地面起，唔使 lift）----
-  for (const st of RING_STAIRS) {
-    const n = STAIR_STEPS;
-    const len = (st.max - st.min) / n;
-    const wd = st.w1 - st.w0;
-    const wc = (st.w0 + st.w1) / 2;
-    for (let k = 0; k < n; k++) {
-      const top = ((k + 1) * DECK_Y) / n;
-      const a = st.min + (k + 0.5) * len;
-      const [x, z] = st.axis === 'x' ? [a, wc] : [wc, a];
-      const [bw, bd] = st.axis === 'x' ? [len + 0.02, wd] : [wd, len + 0.02];
-      kit.box(bw, top, bd, x, top / 2, z, 0, k % 2 ? D.plank : D.plankDark);
-      kit.box(st.axis === 'x' ? 0.08 : wd, 0.05, st.axis === 'x' ? wd : 0.08, st.axis === 'x' ? a + len / 2 - 0.04 : wc, top + 0.01, st.axis === 'x' ? wc : a + len / 2 - 0.04, 0, D.goldGlow); // 金色級邊（易睇）
-      // 兩邊扶手柱 + 扶手
-      if (k % 3 === 0) for (const side of [st.w0 - 0.12, st.w1 + 0.12]) {
-        const [px, pz] = st.axis === 'x' ? [a, side] : [side, a];
-        kit.box(0.14, 1.1, 0.14, px, top + 0.55, pz, 0, D.rail);
-      }
-    }
-    for (const side of [st.w0 - 0.12, st.w1 + 0.12]) {
-      const run = st.max - st.min;
-      const hyp = Math.hypot(run, DECK_Y);
-      const ang = Math.atan2(DECK_Y, run);
-      const mid = (st.min + st.max) / 2;
-      const [x, z] = st.axis === 'x' ? [mid, side] : [side, mid];
-      if (st.axis === 'x') kit.box(hyp, 0.12, 0.12, x, DECK_Y / 2 + 1.05, z, 0, D.red, 0, ang);
-      else kit.box(0.12, 0.12, hyp, x, DECK_Y / 2 + 1.05, z, 0, D.red, -ang, 0);
-    }
-    // 地面嘅木板平台（門口 → 樓梯腳）
-    const Lg = st.landing;
-    kit.box(Lg.maxX - Lg.minX, 0.06, Lg.maxZ - Lg.minZ, (Lg.minX + Lg.maxX) / 2, 0.03, (Lg.minZ + Lg.maxZ) / 2, 0, D.plank);
-  }
-
-  // ---- 撐住塊地嘅柱（地面路過嘅位唔起）----
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * PI * 2;
-    for (const r of [R.r1 - 1.2, (R.r0 + R.r1) / 2 + 2]) {
+  // ---- 撐住塊地嘅柱（地面）----
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * PI * 2;
+    for (const r of [R.r1 - 1.4, (R.r0 + R.r1) / 2 + 1]) {
       const [x, z] = polar(a, r);
-      if (passageBelow(x, z) || stairTopAt(x, z) >= 0) continue;
+      if (!inRing(x, z, 1) || passageBelow(x, z)) continue;
       kit.box(1.1, 0.5, 1.1, x, 0.25, z, -a, L.footStone);
       kit.box(0.7, DECK_Y - 0.6, 0.7, x, (DECK_Y - 0.6) / 2 + 0.3, z, -a, D.rail);
-      kit.box(1.0, 0.4, 1.0, x, DECK_Y - 0.55, z, -a, D.rail);
+      kit.box(1.4, 0.35, 0.9, x, DECK_Y - 0.55, z, -a, D.rail);
     }
   }
 
   // ---- 以下全部喺塊地上面（y 由地板面計）----
   kit.setLift(DECK_Y);
-  // 木板地：極座標格（樓梯窿唔鋪），面 + 底
-  const NA = 240;
-  const NR = 12;
-  const top = [];
-  const topUv = [];
-  const bot = [];
-  for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) {
-    const a0 = (i / NA) * PI * 2;
-    const a1 = ((i + 1) / NA) * PI * 2;
-    const r0 = R.r0 + ((R.r1 - R.r0) * j) / NR;
-    const r1 = R.r0 + ((R.r1 - R.r0) * (j + 1)) / NR;
-    const [mx, mz] = polar((a0 + a1) / 2, (r0 + r1) / 2);
-    if (!inRing(mx, mz, -0.3)) continue;
-    const q = [[a0, r0], [a1, r0], [a1, r1], [a0, r1]].map(([a, r]) => [...polar(a, r), r / 1.6, (a * r) / 2.2]);
-    for (const k of [0, 1, 2, 0, 2, 3]) {
-      top.push(q[k][0], 0.01, q[k][1]);
-      topUv.push(q[k][2], q[k][3]);
+  // 木板地：一圈圈兩隻色（暖木），外邊、內邊深色邊 + 金線；缺口位唔鋪
+  const NA = 288;
+  const bands = [
+    [R.r0, R.r0 + 0.9, D.trim],
+    ...Array.from({ length: 10 }, (_, j) => {
+      const a = R.r0 + 0.9 + ((R.r1 - R.r0 - 2.2) * j) / 10;
+      const b = R.r0 + 0.9 + ((R.r1 - R.r0 - 2.2) * (j + 1)) / 10;
+      return [a, b, j % 2 ? D.plank : D.plank2];
+    }),
+    [R.r1 - 1.3, R.r1, D.trim],
+  ];
+  for (const [r0, r1, lk] of bands) {
+    const top = [];
+    const uv = [];
+    const bot = [];
+    for (let i = 0; i < NA; i++) {
+      const a0 = (i / NA) * PI * 2;
+      const a1 = ((i + 1) / NA) * PI * 2;
+      const [mx, mz] = polar((a0 + a1) / 2, (r0 + r1) / 2);
+      if (!inRing(mx, mz, -0.05)) continue;
+      const q = [[a0, r0], [a1, r0], [a1, r1], [a0, r1]].map(([a, r]) => [...polar(a, r), r / 1.4, (a * r) / 2.4]);
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        top.push(q[k][0], 0.01, q[k][1]);
+        uv.push(q[k][2], q[k][3]);
+      }
+      for (const k of [0, 2, 1, 0, 3, 2]) bot.push(q[k][0], -0.35, q[k][1]);
     }
-    for (const k of [0, 2, 1, 0, 3, 2]) bot.push(q[k][0], -0.35, q[k][1]);
+    const sheet = (pos, uvs, ny) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      if (uvs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? ny : 0)), 3));
+      return g;
+    };
+    kit.add(sheet(top, uv, 1), new THREE.Matrix4(), lk, 'w3');
+    kit.add(sheet(bot, null, -1), new THREE.Matrix4(), D.plankDark, 'w3');
   }
-  const sheet = (pos, uv, ny) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? ny : 0)), 3));
-    return g;
-  };
-  // 每 60° 一舊（同圍牆嗰幾舊焊埋）：分開幾份加
-  kit.add(sheet(top, topUv, 1), new THREE.Matrix4(), D.plank, 'w3');
-  kit.add(sheet(bot, null, -1), new THREE.Matrix4(), D.plankDark, 'w3');
-  // 外邊木條（由下面望到個邊）
-  for (let i = 0; i < 120; i++) {
-    const a = ((i + 0.5) / 120) * PI * 2;
-    const [x, z] = polar(a, R.r1 - 0.05);
-    kit.box(((PI * 2) / 120) * R.r1 + 0.1, 0.42, 0.2, x, -0.16, z, -a + PI / 2, D.rail);
+  // 金線（外、內）+ 外邊木條
+  for (let i = 0; i < 144; i++) {
+    const a = ((i + 0.5) / 144) * PI * 2;
+    for (const [r, h, w, lk, y] of [[R.r1 - 1.32, 0.03, 0.12, D.goldGlow, 0.03], [R.r0 + 0.92, 0.03, 0.12, D.goldGlow, 0.03], [R.r1 - 0.05, 0.42, 0.2, D.rail, -0.16]]) {
+      const [x, z] = polar(a, r);
+      if (!inRing(x, z, -0.3)) continue;
+      kit.box(((PI * 2) / 144) * r + 0.05, h, w, x, y, z, -a + PI / 2, lk);
+    }
   }
 
-  // ---- 欄杆（外邊 + 內邊 + 樓梯窿）+ 燈柱 + 花環燈泡 ----
+  // ---- 欄杆（外邊）+ 燈柱 + 花環燈泡；內邊 = 矮石邊 + 燈泡（可以由呢度跳落 Hub）----
   const railAt = (x1, z1, x2, z2, lamp = false, bulbs = false, k = 0) => {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const ry = -Math.atan2(z2 - z1, x2 - x1);
@@ -140,6 +127,7 @@ export function buildRingStatic(kit) {
     kit.box(len + 0.05, 0.1, 0.12, mx, 0.55, mz, ry, D.rail);
     kit.box(len + 0.08, 0.08, 0.18, mx, 1.08, mz, ry, D.red);
     kit.box(0.18, 1.15, 0.18, x1, 0.58, z1, ry, D.rail);
+    kit.cone(0.13, 0.16, 4, x1, 1.24, z1, D.white, ry + PI / 4);
     if (lamp) {
       kit.box(0.5, 0.3, 0.5, x1, 0.15, z1, 0, L.footStone);
       kit.cyl(0.08, 0.1, 3.0, 6, x1, 1.6, z1, L.iron);
@@ -152,43 +140,104 @@ export function buildRingStatic(kit) {
       kit.sphere(0.07, x1 + (x2 - x1) * t, 1.32 - Math.sin(t * PI) * 0.12, z1 + (z2 - z1) * t, D.bulbs[(k * 3 + b) % D.bulbs.length], 5, 4);
     }
   };
-  for (const [r, n, lamps] of [[R.r1 - 0.35, 120, true], [R.r0 + 0.35, 72, false]]) {
+  const ringRail = (r, n, fn) => {
     for (let i = 0; i < n; i++) {
-      const [x1, z1] = polar((i / n) * PI * 2, r);
-      const [x2, z2] = polar(((i + 1) / n) * PI * 2, r);
-      railAt(x1, z1, x2, z2, lamps && i % 4 === 0, lamps, i);
+      const p1 = polar((i / n) * PI * 2, r);
+      const p2 = polar(((i + 1) / n) * PI * 2, r);
+      if (!inRing(p1[0], p1[1], -0.6) || !inRing(p2[0], p2[1], -0.6)) continue;
+      fn(p1, p2, i);
     }
-  }
-  // 樓梯窿：兩條長邊 + 低嗰頭
-  for (const st of RING_STAIRS) {
-    const P = (a, b) => (st.axis === 'x' ? [a, b] : [b, a]);
-    for (const w of [st.w0 - 0.2, st.w1 + 0.2]) {
-      const n = 6;
-      for (let k = 0; k < n; k++) railAt(...P(st.min + ((st.max - 0.6 - st.min) * k) / n, w), ...P(st.min + ((st.max - 0.6 - st.min) * (k + 1)) / n, w));
+  };
+  ringRail(R.r1 - 0.35, 144, (p1, p2, i) => railAt(p1[0], p1[1], p2[0], p2[1], i % 4 === 0, true, i));
+  ringRail(R.r0 + 0.3, 120, (p1, p2, i) => {
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const ry = -Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+    kit.box(len + 0.05, 0.22, 0.4, (p1[0] + p2[0]) / 2, 0.11, (p1[1] + p2[1]) / 2, ry, L.lightStone);
+    kit.sphere(0.08, (p1[0] + p2[0]) / 2, 0.3, (p1[1] + p2[1]) / 2, D.bulbs[i % D.bulbs.length], 5, 4);
+  });
+  // 缺口兩邊：欄杆 + 燈柱石墩（乾淨收口）
+  for (const g of RING_GAPS) {
+    const edges = [];
+    if (g.minX > -900) edges.push(['x', g.minX]);
+    if (g.maxX < 900) edges.push(['x', g.maxX]);
+    if (g.minZ > -900) edges.push(['z', g.minZ]);
+    if (g.maxZ < 900) edges.push(['z', g.maxZ]);
+    for (const [ax, v] of edges) {
+      const pts = [];
+      for (let t = -70; t <= 70; t += 1.5) {
+        const [x, z] = ax === 'x' ? [v + (v === g.minX ? -0.35 : 0.35), t] : [t, v + (v === g.minZ ? -0.35 : 0.35)];
+        const d = Math.hypot(x - R.cx, z - R.cz);
+        const inside = ax === 'x' ? z > g.minZ - 0.5 && z < g.maxZ + 0.5 : x > g.minX - 0.5 && x < g.maxX + 0.5;
+        if (d > R.r0 + 0.2 && d < R.r1 - 0.2 && inside) pts.push([x, z]);
+      }
+      for (let k = 0; k < pts.length - 1; k++) railAt(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], false, true, k);
+      for (const p of [pts[0], pts[pts.length - 1]]) {
+        if (!p) continue;
+        kit.box(1.0, 1.6, 1.0, p[0], 0.8, p[1], 0, L.wallStone);
+        kit.box(1.2, 0.2, 1.2, p[0], 1.7, p[1], 0, L.lightStone);
+        kit.box(0.4, 0.55, 0.4, p[0], 2.1, p[1], 0, L.lantern);
+        kit.cone(0.4, 0.35, 4, p[0], 2.55, p[1], L.iron, PI / 4);
+      }
     }
-    railAt(...P(st.min - 0.2, st.w0 - 0.2), ...P(st.min - 0.2, st.w1 + 0.2));
-    // 樓梯頂：拱門 + 牌位
-    const [ax, az] = P(st.max - 0.3, (st.w0 + st.w1) / 2);
-    for (const w of [st.w0 - 0.35, st.w1 + 0.35]) {
-      const [px, pz] = P(st.max - 0.3, w);
-      kit.box(0.3, 3.2, 0.3, px, 1.6, pz, 0, D.rail);
-      kit.ico(0.25, px, 3.35, pz, D.starGlow, 1, 0);
-    }
-    kit.box(st.axis === 'x' ? 0.3 : st.w1 - st.w0 + 1.2, 0.35, st.axis === 'x' ? st.w1 - st.w0 + 1.2 : 0.3, ax, 3.05, az, 0, D.red);
   }
 
-  // ---- 🎄 細松樹（有燈 + 星）+ 禮物堆：成圈擺（避開每樣嘢）----
-  const smallTree = (x, z, s = 1) => {
-    kit.box(0.4 * s, 0.8 * s, 0.4 * s, x, 0.4 * s, z, 0, look(0x5d4037, { r: 0.9, p: PAT.wood, s: 0.5 }));
-    [[2.4, 1.1, 1.2], [1.8, 1.0, 2.1], [1.1, 0.9, 2.9]].forEach(([w, h, y], i) => kit.box(w * s, h * s, w * s, x, y * s, z, i * 0.5, D.pine));
-    for (let k = 0; k < 8; k++) {
-      const a = k * 0.8;
-      kit.sphere(0.1 * s, x + Math.cos(a) * (1.1 - (k % 3) * 0.3) * s, (1.1 + (k % 3) * 0.75) * s, z + Math.sin(a) * (1.1 - (k % 3) * 0.3) * s, D.bulbs[k % D.bulbs.length], 5, 4);
+  // ---- 🌲 外邊一圈花槽（有樹）+ 旗桿（以前 Hub 外面啲樹 + 牆邊塔，而家喺塊地上面）----
+  const tree = (x, z, s, kind) => {
+    kit.box(2.4, 0.7, 2.4, x, 0.35, z, 0, L.lightStone);
+    kit.box(2.5, 0.12, 2.5, x, 0.74, z, 0, D.trim);
+    kit.box(2.1, 0.1, 2.1, x, 0.72, z, 0, L.moss);
+    if (kind === 0) {
+      kit.box(0.5 * s, 2.6 * s, 0.5 * s, x, 0.7 + 1.3 * s, z, 0, D.bark);
+      kit.box(2.6 * s, 1.3 * s, 2.6 * s, x, 0.7 + 3.0 * s, z, 0.3, D.leaf[0]);
+      kit.box(1.9 * s, 1.0 * s, 1.9 * s, x + 0.2 * s, 0.7 + 3.9 * s, z, 0.6, D.leaf[1]);
+      kit.box(1.1 * s, 0.8 * s, 1.1 * s, x - 0.2 * s, 0.7 + 4.6 * s, z, 0.9, D.leaf[2]);
+    } else {
+      [[2.4, 1.0, 1.4], [1.8, 0.9, 2.2], [1.1, 0.8, 3.0], [0.5, 0.6, 3.6]].forEach(([w, h, y], k) => kit.box(w * s, h * s, w * s, x, 0.7 + y * s, z, k * 0.45, D.pine));
+      for (let k = 0; k < 7; k++) {
+        const a = k * 0.9;
+        kit.sphere(0.09 * s, x + Math.cos(a) * (1.0 - (k % 3) * 0.28) * s, 0.7 + (1.3 + (k % 3) * 0.75) * s, z + Math.sin(a) * (1.0 - (k % 3) * 0.28) * s, D.bulbs[k % D.bulbs.length], 5, 4);
+      }
+      kit.ico(0.2 * s, x, 0.7 + 4.05 * s, z, D.starGlow, 1, 0);
     }
-    kit.ico(0.22 * s, x, 3.55 * s, z, D.starGlow, 1, 0);
   };
-  const presents = (x, z, n, seed) => {
-    for (let k = 0; k < n; k++) {
+  let n = 0;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * PI * 2;
+    const [x, z] = polar(a, R.r1 - 2.6);
+    if (!inRing(x, z, 1.6) || nearSlot(x, z, 9)) continue;
+    if (i % 2 === 0) {
+      tree(x, z, 0.9 + hash01(i, 2) * 0.3, n % 3 === 1 ? 0 : 1);
+      colliders.push({ x, z, r: 1.3, minY: DECK_Y });
+    } else if (i % 4 === 1) {
+      // 旗桿：綠／紅旗 + 金頂
+      kit.box(0.6, 0.3, 0.6, x, 0.15, z, -a, L.footStone);
+      kit.cyl(0.07, 0.09, 6.0, 6, x, 3.1, z, L.iron);
+      kit.sphere(0.16, x, 6.2, z, L.gold, 8, 6);
+      const ry = -a; // 旗面向 Hub
+      kit.box(1.2, 2.2, 0.05, x + Math.cos(a + PI / 2) * 0.65, 4.8, z + Math.sin(a + PI / 2) * 0.65, ry + PI / 2, n % 2 ? D.redBanner : L.banner);
+      kit.box(1.24, 0.1, 0.07, x + Math.cos(a + PI / 2) * 0.65, 5.92, z + Math.sin(a + PI / 2) * 0.65, ry + PI / 2, L.gold);
+      colliders.push({ x, z, r: 0.4, minY: DECK_Y });
+    }
+    n++;
+  }
+
+  // ---- 🎨 每個位一塊圓形花紋地毯（唔同顏色 = 唔同區）----
+  RING_SLOTS.forEach((deg, k) => {
+    if (deg === -18) return; // ⭐ Star Forge 有自己嘅星星廣場
+    const [x, z] = degPos(deg, 51);
+    const ring = [D.red, L.banner, D.goldGlow, D.blue, D.purple, D.red, L.banner][k % 7];
+    kit.cyl(6.6, 6.6, 0.03, 32, x, 0.03, z, ring);
+    kit.cyl(6.1, 6.1, 0.03, 32, x, 0.045, z, D.rug);
+    for (let s = 0; s < 8; s++) {
+      const a = (s * PI) / 4;
+      kit.box(0.25, 0.02, 4.8, x + Math.cos(a) * 3.3, 0.06, z + Math.sin(a) * 3.3, -a + PI / 2, ring);
+    }
+    kit.cyl(1.0, 1.0, 0.03, 16, x, 0.065, z, D.goldGlow);
+  });
+
+  // ---- 🎁 禮物堆（每個位附近）----
+  const presents = (x, z, cnt, seed) => {
+    for (let k = 0; k < cnt; k++) {
       const s = 0.45 + hash01(seed, k) * 0.4;
       const px = x + (hash01(k, seed) - 0.5) * 1.6;
       const pz = z + (hash01(seed + 3, k) - 0.5) * 1.6;
@@ -198,21 +247,10 @@ export function buildRingStatic(kit) {
       kit.box(0.08, s * 0.8 + 0.02, s + 0.02, px, s * 0.4, pz, ry, D.ribbon);
     }
   };
-  const busy = [...Object.values(RING_SPOTS).map((p) => [p.x ?? p.cx ?? p.platformX, p.z ?? p.cz ?? p.boardZ]), [FESTIVE_STAR_SPOT.x, FESTIVE_STAR_SPOT.z], ...WORKBENCHES];
-  let k2 = 0;
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * PI * 2 + 0.05;
-    const r = i % 2 ? R.r1 - 3.2 : R.r0 + 3.6;
-    const [x, z] = polar(a, r);
-    if (!inRing(x, z, 2) || busy.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 11)) continue;
-    if (x > 52 && x < 66 && z > 2 && z < 46) continue; // 🚂 車站 + 路軌
-    const below = passageBelow(x, z); // 下面係地面條路：唔放 collider（collider 唔分高低，會擋住下面）
-    smallTree(x, z, 0.9 + (k2 % 3) * 0.15);
-    if (below) colliders.push({ x, z, r: 1.1, minY: DECK_Y }); // 下面係地面條路：淨係喺塊地上面先撞到
-    else addCollider(x, z, 1.1);
-    presents(x + 1.6, z + 0.5, 2 + (k2 % 2), k2 + 2);
-    k2++;
-  }
+  RING_SLOTS.forEach((deg, k) => {
+    const [x, z] = degPos(deg + 11, 56);
+    if (inRing(x, z, 1.5)) presents(x, z, 3, k + 2);
+  });
 
   // ---- 🧝 小精靈工作枱 ----
   for (const [x, z, ry] of WORKBENCHES) {
@@ -224,7 +262,7 @@ export function buildRingStatic(kit) {
     }
     presents(x, z, 2, 11);
     kit.box(0.6, 0.45, 0.6, x + 0.4 * Math.cos(ry), 1.24, z - 0.4 * Math.sin(ry), ry + 0.3, D.present[1]);
-    addCollider(x, z, 1.2);
+    colliders.push({ x, z, r: 1.2, minY: DECK_Y });
   }
 
   // ---- 🌟 Festive Star 廣場：金色星星地磚 + 一圈星燈（中間留空俾活動）----
@@ -297,7 +335,7 @@ export function buildRingStatic(kit) {
 
 // 面向 Hub 中間嘅角度（group 嘅 +z = 前面）
 const faceHub = (P) => Math.atan2(R.cx - P.x, R.cz - P.z);
-const WORKBENCHES = [[56, 60, 0.8], [38, 58, -0.6]];
+const WORKBENCHES = [[58, 24, Math.PI / 2], [-47.5, 57.3, -0.96]]; // 兩個位之間（0°、145°），精靈企近 Hub 嗰邊
 
 // ======================== ❄️ Season Pass 大牌（由 xmasSquare.js 抄過嚟；Christmas Hall 冇咗）========================
 export function buildRingSeasonBoard(root) {
@@ -395,10 +433,11 @@ function buildElf(k) {
   return { g, legs, arms, head };
 }
 // 行嘅路（世界座標，來回行）；working = 企喺工作枱前面做嘢
+const arcPts = (d0, d1, r, n = 6) => Array.from({ length: n + 1 }, (_, k) => polar(((d0 + ((d1 - d0) * k) / n) * PI) / 180, r));
 const ELF_PATHS = [
-  { pts: [[40.6, 22.5], [40.6, 29.5]], speed: 1.2 },
-  { pts: [[35.5, 61], [42, 62.5], [50, 63.5], [57, 55]], speed: 1.3 },
-  { pts: [[45, -11.5], [54, -11.5]], speed: 1.1 },
+  { pts: arcPts(-45, 40, 43.5, 10), speed: 1.3 }, // 東邊（內圈）
+  { pts: arcPts(135, 178, 43.5, 6), speed: 1.2 }, // 西南（內圈）
+  { pts: arcPts(24, 46, 58.5, 4), speed: 1.1 }, // 東南（外圈）
   { work: WORKBENCHES[0] },
   { work: WORKBENCHES[1] },
 ];

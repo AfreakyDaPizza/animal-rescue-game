@@ -169,7 +169,7 @@ export function buildHubOutskirts(scene) {
   const geos = treeGeometries(snow);
   const lists = { oak: [], pine: [], giant: [] };
   const add = (kind, x, z, y = null, s = 1) => {
-    if (HUB_EXPANSION_ON && Math.hypot(x - RING.cx, z - RING.cz) < RING.r1 + 4) return; // 🎄 Issue #41：大木板地下面唔種樹（會穿出塊地）
+    if (HUB_EXPANSION_ON && kind !== 'giant' && Math.hypot(x - RING.cx, z - RING.cz) < 110) return; // 🎄 Issue #41（12-21）：小朋友話啲樹遮晒 → 大木板地附近唔種（樹搬咗上塊地嘅花槽）
     lists[kind].push([x, y ?? Math.max(0, outskirtsHeight(x, z)) - 0.15, z, s, hash01(x, z) * PI * 2, x < WEST_X]);
   };
   yardTrees(add);

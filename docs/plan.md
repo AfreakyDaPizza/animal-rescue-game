@@ -1455,3 +1455,14 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **Draw call**（未開 → 開咗，冇寵物同野生動物、固定時間）：電腦中畫質：出世點北 1,374 → 1,379、南 1,476 → 1,496、Safety Zoo 855 → 825、Mini Gym 1,160 → 1,093、聖誕區 537 → 464、東南門口 834 → 933；手機最低畫質：295 → 292、383 → 300、410 → 401、183 → 186、243 → 143、136 → 216。塊地、樓梯、柱、欄杆、裝飾全部焊入新圍牆嗰舊（0 個新 draw call）；東南門口多咗係因為聖誕樹、Santa 等而家喺門口外面。
 - 相：`docs/pics/hubx2-aerial.png`、`hubx2-deck-east.png`、`hubx2-stairs.png`、`hubx2-under-biome-gate.png`、`hubx2-starforge.png`、`hubx2-countdown.png`、`hubx2-fly-for-eggs.png`、`hubx2-tree.png`、`hubx2-phone.png`。
 - **未試／要留意**：1 月 3 號開 Godfall／Starfall 之後，西閘道門／兩個生態區近 Hub 嗰邊有冇高嘢穿過塊地（未開唔睇到）；真機；Jolly Train :25 上車。
+
+### Issue #41（2026-12-21 第 5 輪）：大 O 改版（小朋友：「for the openings like the gate and stuff there WON'T be the floor … EQUALLY placed … the TRAIN and the CALENDAR TREE will STAY on the FIRST floor … climb up by just jumping to the wall … the trees are blocking everything … the second floor is just UGLY」）
+- **缺口**（`RING_GAPS` 喺 `src/data/hubExpansion.js`）：生態區條路（北）、大門前院（南）、西閘（Godfall／Starfall）上面冇地板（開天），塊地喺缺口兩邊收口：欄杆 + 石墩燈籠。冇咗橋 / 隧道。
+- **平均分佈**：塊地上嘅嘢擺喺 `RING_SLOTS`（-54°、-18°、18°、46°、128°、162°、234°，避開缺口）：🎰 Santa RNG、⭐ Star Forge（`FESTIVE_STAR_SPOT`）、🛷 Santa 雪橇 + 🎅 Parade、❄️ Season 牌 + 📅 倒數牌、🥚🪽 Fly for Eggs、🎮 小遊戲傳送門、😈 Krampus 傳送門（面向 Hub）。每個位一塊唔同顏色嘅圓形花紋地毯 + 禮物堆；🧝 小精靈沿住圈行、兩張工作枱喺位之間。
+- **一樓（地面）**：🎄 大聖誕樹 + 月曆 (17.5, 22)、🚂 Jolly Train 車站 + 路軌（x 26.5–30.7，z 6–42，沿東牆）搬返落 Hub 入面東邊（12 月牧場收埋咗嗰度）。
+- **🧗 貼牆跳**（main.js `tryWallClimb`／`updateWallClimb`，數值 `WALL_JUMP`）：喺 Hub 入面貼住圍牆（離牆 2.4 米內）、望住牆撳跳（手機 JUMP 掣一樣）→ 黐住牆滑少少，再一下彈上塊地（0.8 秒，有光圈）；缺口嗰度唔得。落返去：由塊地內邊行出去，跌返落 Hub（外邊、缺口邊有欄杆行唔出）。樓梯、牆門拆咗。
+- **樹 / 牆外塔**：大木板地附近（110 米內）唔再種牆外樹、唔起牆外塔（遮住）；改喺塊地外邊一圈花槽種樹（松樹有燈 + 星、綠樹）+ 旗桿（綠／紅旗）。
+- **靚啲**：暖色木板一圈圈兩隻色、內外深色木邊 + 金線、外邊欄杆有燈柱 + 花環 + 彩燈、內邊矮石邊 + 燈泡；全部焊入新圍牆嗰幾舊（0 個新 draw call）。
+- **測試**（無畫面 Chromium，電腦 + 手機）：未開 = 同以前一樣（只係另一個 agent 嘅 Star Forge 臨時位喺 (-28, 12)）；開咗：貼牆跳由 (36.4, 24) 上到 (40.2, 24) 7.8 米、缺口嗰度跳唔會上；塊地上 Santa RNG、Star Forge、Santa、Season Pass、Fly for Eggs 嘅 E 提示都出；地面月曆 E 提示出；生態區 1 照行、前院照鎖；冇 console error。
+- **Draw call**（未開 → 開咗，冇寵物／野生動物）：電腦中畫質：出世點北 1,365 → 1,462、南 1,466 → 1,504、Safety Zoo 854 → 916、Mini Gym 1,154 → 1,124、聖誕區 531 → 377、東南 827 → 817；手機最低：292 → 291、385 → 308、409 → 442、183 → 183、243 → 132、136 → 149。電腦多咗嘅主要係聖誕樹 + 車站而家喺 Hub 入面（出世點望到），塊地本身冇加 draw call。
+- 相：`docs/pics/hubx3-*.png`（aerial、deck-east、deck-southwest、gap-biome-path、gap-park-gate、ground-tree-train、krampus、fly-for-eggs、phone）。

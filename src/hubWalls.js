@@ -386,7 +386,7 @@ export function buildHubWalls(scene, { westGateFill, addCollider }) {
     const [cx, cz] = tAt(deg);
     if (XMAS_HALL_ON && cx > 25) continue; // 🎄 Christmas Hall
     if (Math.hypot(cx - KRAMPUS_PORTAL.x, cz - KRAMPUS_PORTAL.z) < 9) continue;
-    if (HUB_EXPANSION_ON && RING_DOORS.some((door) => Math.abs(door.deg - deg) < 9)) continue; // 🎄 門口唔起塔
+    if (HUB_EXPANSION_ON) continue; // 🎄 Issue #41（12-21）：有大木板地就唔起牆外啲塔（會插穿塊地、遮住；裝飾改喺塊地上面）
     tower(kit, cx, cz, { h: 10 + (deg % 3) * 0.6 });
     if (HUB_EXPANSION_ON) addCollider?.(cx, cz, 2.1); // 🎄 大木板地行得到 → 塔（穿過塊地）要撞得到
   }

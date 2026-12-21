@@ -591,12 +591,11 @@ export function buildWinterHub({ scene }) {
   dLive.position.y = deckLift;
   live.add(dLive);
   const dBulbs = deckLift ? [] : bulbs;
-  setBuildLift(deckLift);
   // 4) 拐杖糖燈柱：Issue #41 Hub 入面條路改用新燈柱（hubDecor.js，12 月有紅白絲帶 + 花環），呢度淨係留聖誕樹廣場四角
   // 🎄 廣場四角拐杖糖燈柱（避開南北條路）
   for (const a of [PI * 0.2, PI * 0.8, PI * 1.2, PI * 1.8]) {
     const lr = WINTER_TREE.plazaR - 0.6;
-    candyLamp(dRoot, WINTER_TREE.x + Math.cos(a) * lr, WINTER_TREE.z + Math.sin(a) * lr, Math.cos(a) > 0 ? -1 : 1);
+    candyLamp(root, WINTER_TREE.x + Math.cos(a) * lr, WINTER_TREE.z + Math.sin(a) * lr, Math.cos(a) > 0 ? -1 : 1);
   }
 
   // 5) 雪人 + 禮物堆
@@ -606,7 +605,7 @@ export function buildWinterHub({ scene }) {
     const a = (WINTER_TREE.gateA ?? -PI / 2) + da;
     const sx = WINTER_TREE.x + Math.cos(a) * (WINTER_TREE.plazaR + 1.3);
     const sz = WINTER_TREE.z + Math.sin(a) * (WINTER_TREE.plazaR + 1.3);
-    snowman(dRoot, sx, sz, sc, Math.atan2(-(sx - WINTER_TREE.x), -(sz - WINTER_TREE.z)), col); // 面向外（迎住行過嚟嘅人）
+    snowman(root, sx, sz, sc, Math.atan2(-(sx - WINTER_TREE.x), -(sz - WINTER_TREE.z)), col); // 面向外（迎住行過嚟嘅人）
     snowAt.push([sx, sz, sc * 0.78]);
   }
   // Issue #38：入口前面嗰個雪人拎走咗（太多裝飾）
@@ -617,22 +616,24 @@ export function buildWinterHub({ scene }) {
       const p = buildPresent(i + seed, 0.7 + r() * 0.5);
       p.position.set(x + (r() - 0.5) * 1.6, 0.04, z + (r() - 0.5) * 1.6);
       p.rotation.y = r() * PI;
-      dLive.add(p);
+      live.add(p);
     }
   };
   pile(WINTER_TREE.x + Math.cos(0.5) * (WINTER_TREE.plazaR + 1.1), WINTER_TREE.z + Math.sin(0.5) * (WINTER_TREE.plazaR + 1.1) - 1.5, 3, 9); // 廣場東南
   // pile(-9.6, 54.2)：Issue #38 Krampus 傳送門搬咗嚟呢度附近 (-9.3, 56.5) → 拎走
 
   // 6) 🎄 聖誕樹（喺 Christmas Plaza 中間）
-  buildPlaza(dRoot);
-  const tree = buildTree(dRoot, dLive, dBulbs);
-  buildSantaCorner(dRoot); // 🛷 Santa 休息位
+  buildPlaza(root);
+  const tree = buildTree(root, live, bulbs); // 🎄 Issue #41（12-21）：聖誕樹留喺地面（一樓）
+  setBuildLift(deckLift);
+  buildSantaCorner(dRoot); // 🛷 Santa 休息位（擴建之後喺大木板地上面）
   const square = XMAS_HALL_ON ? buildXmasSquare({ root, live, bulbs, wires, swag, candyLamp }) : { update() {} }; // 🎄 Issue #33：Hub 東面嘅 Christmas Square（Issue #41：12 月 25 號擴建之後冇咗）
   if (HUB_EXPANSION_ON) buildRingSeasonBoard(dRoot); // ❄️ Season Pass 大牌搬咗去大木板地
+  setBuildLift(0);
   // 7) 🚂 車站
   const S = HOLLY_TRAIN_ON ? buildHollyStation({ root, live, bulbs, scene, swag }) : { update() {}, station: null }; // 🚂 Issue #33：Holly Train 收咗
   // 🚂 Issue #33：Jolly Train（:25–:50 到站，載你去 ❄️ Snowy Bunker；時間表 + 上車喺 src/bunker/jollyTrain.js）
-  const J = buildHollyStation({ root: dRoot, live: dLive, bulbs: dBulbs, scene: deckLift ? dLive : scene, swag }, {
+  const J = buildHollyStation({ root, live, bulbs, scene, swag }, { // 🚂 Issue #41（12-21）：Jolly Train 留喺地面（一樓）
     S: JOLLY_STATION, title: '🚂 JOLLY TRAIN', subtitle: 'To the ❄️ Snowy Bunker • every hour :25 - :50', dest: ['SNOWY BUNKER', 'FROZEN CITY', '❄ SURVIVAL'],
     plate: 'JOLLY EXPRESS', signX: JOLLY_STATION.platformX - 7.5, signZ: JOLLY_STATION.boardZ + 9,
   });

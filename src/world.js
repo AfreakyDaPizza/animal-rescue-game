@@ -28,7 +28,7 @@ import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38�
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
-import { HUB_EXPANSION_ON, XMAS_HALL_ON, DECK_Y, RING_STAIRS, STAIR_STEPS, inRing, inRingGround, nearRing, stairTopAt } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, DECK_Y, RING, RING_STAIRS, STAIR_STEPS, inRing, inRingGround, nearRing } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
 import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
 import { buildHubOutskirts } from './hubOutskirts.js'; // 🏞️ Issue #41：牆外風景
@@ -241,8 +241,8 @@ export function isWalkable(x, z, radius, feetY = 0) {
   if (inXmasWorld(x, z)) return xmasWorld.open && xmasWalkable(x, z, radius) && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius); // 🐉 Issue #41：夜晚都開
   // 🎄 Issue #41：大木板地（7.8 米高）：隻腳喺上面嗰陣淨係行得地板 + 樓梯（唔會跌落 Hub 入面或者外面）
   if (HUB_EXPANSION_ON && feetY > DECK_Y - 1.6 && nearRing(x, z)) {
-    const st = stairTopAt(x, z);
-    const ok = inRing(x, z, radius) || (st >= 0 && feetY - st < 1.3);
+    // 由內邊行出去 = 跳落 Hub（安全）；外邊、缺口邊行唔出
+    const ok = inRing(x, z, radius) || Math.hypot(x - HUB.cx, z - HUB.cz) < RING.r0 + radius;
     return ok && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
   }
   if (gate.locked && z < 0.8 && !(x < CROSSROADS.maxX && z > GODFALL_RECT.minZ - 2)) return false; // 閘口落咗，入唔到通道（⚔️ Godfall 喺 Hub 西面，唔關）

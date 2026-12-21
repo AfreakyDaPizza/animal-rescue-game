@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { HUB, PLOT, PLOT_RING, TAME_AREA, MACHINE_SIGN, LUCK_MACHINE } from './hubShape.js';
 import { MINI_PORTAL } from './miniFieldShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js';
+import { HUB_EXPANSION_ON } from './data/hubExpansion.js';
 import { KRAMPUS_PORTAL } from './krampusPortal.js';
 import { RHINO_STATUE, TIGER_STATUE } from './statueButton.js';
 import { HAMMOCK, DESK } from './hubPark.js';
@@ -191,7 +192,7 @@ export function buildHubDecor({ kit, addCollider }) {
     col(s * 7.4 - 0.5, ringS + 2.3, 0.45);
     col(s * 7.4 + 0.5, ringS + 2.3, 0.45);
   }
-  if (!tame(12.6, 21, 0.5)) {
+  if (!tame(12.6, 21, 0.5) && !(HUB_EXPANSION_ON && WINTER_EVENT_ON)) { // 🎄 擴建 + 12 月：呢度係聖誕樹廣場
     bench(kit, 12.7, 20.5, -PI / 2);
     col(12.7, 20, 0.45);
     col(12.7, 21, 0.45);

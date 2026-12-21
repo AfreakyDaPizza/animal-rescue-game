@@ -30,81 +30,58 @@ export const HUB_EXPANSION_ON = (() => forced() ?? isHubExpansionDate())();
 export const XMAS_HALL_ON = WINTER_EVENT_ON && !HUB_EXPANSION_ON;
 
 // ---- 📐 The deck (metres; Hub centre is x 0, z 24, the wall is 38 m from the centre and 7 m high) ----
+// Kid 2026-12-21: no floor above the openings (biome path, the big park gate, the west gate), things spread EQUALLY round the circle,
+// the train + the Christmas tree stay on the ground, and you get up by jumping against the wall (wall-jump, main.js).
 export const DECK_Y = 7.8; // deck floor height (just above the Hub wall roof)
-export const RING = { cx: 0, cz: 24, r0: 38.4, r1: 68 }; // from the wall top out to 68 m
-// Doors through the Hub wall (ground level) → stairs up to the deck (angle in degrees around the Hub centre: 0 = east, 90 = south)
-export const RING_DOORS = [{ deg: -26, half: 2.4 }, { deg: 40, half: 2.4 }];
-// Stairs (straight, under a hole in the deck): from the ground landing outside each door up to the deck.
-// axis 'x' = climbs towards +x, 'z' = climbs towards +z; 20 steps.
-export const RING_STAIRS = [
-  { axis: 'x', min: 38.6, max: 50.6, w0: 5.1, w1: 8.3, landing: { minX: 34.6, maxX: 39.8, minZ: 3.6, maxZ: 9.4 } },
-  { axis: 'z', min: 52.4, max: 64.4, w0: 29.1, w1: 32.3, landing: { minX: 27.4, maxX: 33.8, minZ: 47.2, maxZ: 53.6 } },
+export const RING = { cx: 0, cz: 24, r0: 38.4, r1: 64 }; // from the wall top out to 64 m
+// 🕳️ Gaps (open sky, no deck): rectangles in world x/z
+export const RING_GAPS = [
+  { name: 'biome path', minX: -27, maxX: 27, minZ: -999, maxZ: 6 }, // north: the biome path + its gate towers
+  { name: 'park gate', minX: -27, maxX: 27, minZ: 52, maxZ: 999 }, // south: the big ANIMAL RESCUE PARK gate + yard
+  { name: 'west gate', minX: -999, maxX: 0, minZ: 4, maxZ: 17 }, // west: the gate to Godfall / Starfall
 ];
+export const inRingGap = (x, z, m = 0) => RING_GAPS.some((g) => x > g.minX - m && x < g.maxX + m && z > g.minZ - m && z < g.maxZ + m);
+// (old stairs/doors idea — not used any more; kept empty so older code paths stay simple)
+export const RING_DOORS = [];
+export const RING_STAIRS = [];
 export const STAIR_STEPS = 20;
-// top of the stair step under (x, z), or -1 if not on a stair
-export function stairTopAt(x, z) {
-  for (const s of RING_STAIRS) {
-    const a = s.axis === 'x' ? x : z;
-    const b = s.axis === 'x' ? z : x;
-    if (a < s.min || a > s.max || b < s.w0 || b > s.w1) continue;
-    const k = Math.min(STAIR_STEPS - 1, Math.floor(((a - s.min) / (s.max - s.min)) * STAIR_STEPS));
-    return ((k + 1) * DECK_Y) / STAIR_STEPS;
-  }
-  return -1;
-}
-const inHole = (x, z, m = 0) => RING_STAIRS.some((s) => {
-  const a = s.axis === 'x' ? x : z;
-  const b = s.axis === 'x' ? z : x;
-  return a > s.min - m && a < s.max - 0.6 + m && b > s.w0 - m && b < s.w1 + m;
-});
-// on the deck floor? (m = keep this far from the edges; the stair holes are not floor)
+export const stairTopAt = () => -1;
+export const inRingGround = () => false;
+export const inRingDoor = () => false;
+export const ringDoorPoint = (door, r) => ({ x: RING.cx + Math.cos((door.deg * Math.PI) / 180) * r, z: RING.cz + Math.sin((door.deg * Math.PI) / 180) * r });
+// on the deck floor? (m = keep this far from the edges)
 export function inRing(x, z, m = 0) {
   const d = Math.hypot(x - RING.cx, z - RING.cz);
-  return d >= RING.r0 + m && d <= RING.r1 - m && !inHole(x, z, m);
+  return d >= RING.r0 + m && d <= RING.r1 - m && !inRingGap(x, z, m);
 }
-// inside one of the door passages through the wall (ground level)?
-const rad = (d) => (d * Math.PI) / 180;
-export function inRingDoor(x, z, m = 0) {
-  for (const door of RING_DOORS) {
-    const a = rad(door.deg);
-    const dx = x - RING.cx;
-    const dz = z - RING.cz;
-    const along = dx * Math.cos(a) + dz * Math.sin(a);
-    const side = -dx * Math.sin(a) + dz * Math.cos(a);
-    if (along > 35.5 && along < RING.r0 + 1.6 && Math.abs(side) < door.half - m) return true;
-  }
-  return false;
-}
-// ground-level walkable bits outside the wall: door passages, stair landings, stairs
-export function inRingGround(x, z, m = 0) {
-  if (inRingDoor(x, z, m)) return true;
-  for (const s of RING_STAIRS) {
-    const L = s.landing;
-    if (x > L.minX + m && x < L.maxX - m && z > L.minZ + m && z < L.maxZ - m) return true;
-  }
-  return stairTopAt(x, z) >= 0 && inHole(x, z, -m);
-}
-export const ringDoorPoint = (door, r) => ({ x: RING.cx + Math.cos(rad(door.deg)) * r, z: RING.cz + Math.sin(rad(door.deg)) * r });
 // near the Hub (so the deck rules only apply here, not in far away worlds)
 export const nearRing = (x, z) => Math.hypot(x - RING.cx, z - RING.cz) < RING.r1 + 6;
+// 🧗 wall-jump: how far from the wall you can be, and how long the climb takes
+export const WALL_JUMP = { reach: 2.4, seconds: 0.8, landR: RING.r0 + 1.8 };
 
-// ---- 📍 Where things go on the deck (y = deck height) ----
+// ---- 📍 Where things go: on the deck they are spread EQUALLY by angle (every 36°, skipping the gaps) ----
 const Y = DECK_Y;
+export const RING_SLOTS = [-54, -18, 18, 46, 128, 162, 234]; // degrees round the Hub centre (0 = east, 90 = south)
+const slot = (deg, r = 51) => ({ x: RING.cx + Math.cos((deg * Math.PI) / 180) * r, z: RING.cz + Math.sin((deg * Math.PI) / 180) * r, deg });
+const face = (p) => Math.atan2(RING.cx - p.x, RING.cz - p.z); // front (+z) faces the Hub
+const tang = (p, d) => ({ x: p.x - Math.sin((p.deg * Math.PI) / 180) * d, z: p.z + Math.cos((p.deg * Math.PI) / 180) * d }); // move along the circle
 export const RING_SPOTS = {
-  krampus: { x: 40, z: -6, y: Y, rotY: 0 }, // 😈 Krampus' Dimension portal (north-east, faces south / +z)
-  santaRng: { x: 52, z: -4, y: Y }, // 🎰
-  santaRest: { x: 47, z: 38, y: Y, s: 1.4 }, // 🛷 sleigh centre, reindeer in front (-z)
-  seasonBoard: { x: 41.5, z: 33, y: Y }, // ❄️
-  tree: { x: 48, z: 52, y: Y, r: 4.6, h: 15.5, plazaR: 7.0, gateA: Math.PI }, // 🎄
-  parade: { cx: 50, cz: 28, r: 12.5, y: Y + 10.5 }, // 🎅 Santa Parade circle
-  jolly: { platformX: 56.4, trackX: 62, z0: 6, z1: 42, boardZ: 24, y: Y }, // 🚂 Jolly Train (track north-south, same z as before)
-  miniPortal: { x: 34, z: 70, y: Y }, // 🎮 Christmas minigames portal
-  flyForEggs: { x: 44, z: 66, y: Y }, // 🥚🪽 Fly for Eggs portal
-  countdown: { x: 40, z: 45, y: Y }, // 📅 big countdown sign
+  santaRng: { ...slot(-54), y: Y }, // 🎰
+  santaRest: { ...slot(18, 52), y: Y, s: 1.4 }, // 🛷 sleigh centre, reindeer in front (-z)
+  parade: { cx: slot(18).x, cz: slot(18).z, r: 12.5, y: Y + 10.5 }, // 🎅 Santa Parade circle (over the sleigh)
+  seasonBoard: { ...tang(slot(46), -4.2), y: Y }, // ❄️ (shares a slot with the countdown)
+  countdown: { ...tang(slot(46), 4.4), y: Y }, // 📅 big countdown sign
+  flyForEggs: { ...slot(128), y: Y }, // 🥚🪽 Fly for Eggs portal
+  miniPortal: { ...slot(162), y: Y }, // 🎮 Christmas minigames portal
+  krampus: { ...slot(234, 54), y: Y, rotY: face(slot(234, 54)) }, // 😈 Krampus' Dimension portal (faces the Hub)
+  // 🏠 on the GROUND (first floor), inside the Hub's east side (the old Christmas Hall is gone; in December the ranch is put away)
+  tree: { x: 17.5, z: 22, r: 4.6, h: 15.5, plazaR: 6.0, gateA: Math.PI }, // 🎄 big tree + Calendar
+  jolly: { platformX: 26.5, trackX: 30.7, z0: 6, z1: 42, boardZ: 24 }, // 🚂 Jolly Train (track north-south by the east wall)
 };
-// 🌟 Festive Star Monarch event (src/festiveStar.js): its ⭐ Star Forge stall stands on a clear round plaza on the deck.
+// 🌟 Festive Star Monarch event (src/festiveStar.js): its ⭐ Star Forge stall stands on a round plaza on the deck (slot -18°).
 // Only exported while the expansion is open; before that it is null and festiveStar.js uses its own spot inside the Hub.
-export const FESTIVE_STAR_PLAZA = { x: 46, z: 16, r: 5.5, y: Y, rotY: Math.atan2(RING.cx - 46, RING.cz - 16) }; // rotY: front (+z) faces the Hub
+const FS = slot(-18);
+export const FESTIVE_STAR_PLAZA = { x: FS.x, z: FS.z, r: 5.5, y: Y, rotY: face(FS) };
 export const FESTIVE_STAR_SPOT = HUB_EXPANSION_ON ? FESTIVE_STAR_PLAZA : null;
 // 🥚🪽 The other game (same website, relative path works with Vite base './')
 export const FLY_FOR_EGGS_URL = './fly-for-eggs/';
