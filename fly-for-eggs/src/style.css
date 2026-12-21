@@ -59,27 +59,60 @@ body:not(.playing) #touch-ui { display: none; }
 .btn.wide { display: block; width: 100%; margin: 8px 0; padding: 13px; font-size: 17px; }
 
 /* ---------- 📊 數值盒（左下） ---------- */
-#stats { position: fixed; left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); z-index: 5; padding: 10px 14px 10px 12px; min-width: 250px; font-weight: 600; }
-.st-money { display: flex; align-items: baseline; gap: 6px; }
-.st-money b { font-size: 30px; color: var(--gold); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
-.st-money small { font-size: 15px; color: #76ff03; }
-.st-ic { width: 26px; text-align: center; font-size: 20px; flex: none; }
-.st-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-.st-col { flex: 1; min-width: 0; }
-.st-line { display: flex; align-items: baseline; gap: 5px; font-size: 14px; }
-.st-line b { font-size: 19px; color: #80d8ff; }
-.st-dim { color: var(--mute); }
-.st-refill { margin-left: auto; color: #ffcc80; font-size: 12px; }
-.st-bar { height: 9px; margin-top: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); }
-.st-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #40c4ff, #b388ff); border-radius: 99px; transition: width 0.25s; }
-.st-bar i.max { background: linear-gradient(90deg, #ffd54f, #ff9100); }
-.st-bar.kg i { background: linear-gradient(90deg, #ffb74d, #e53935); }
-.st-kg .st-line b { color: #ffb74d; }
-.pips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
-.pips i { width: 12px; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); }
-.pips i.on { background: linear-gradient(180deg, #b9f6ca, #00e676); box-shadow: 0 0 6px rgba(0, 230, 118, 0.6); }
-.st-chips { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
-.chip { font-size: 12.5px; padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); }
+/* ---------- 🎮 HUD v3（小朋友 2026-12-21：「make the HUD better」）---------- */
+/* 💰 左上：錢膠囊（錢、$/s、🎟️ Skin Tickets） */
+#hud-left { position: fixed; left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t)); z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#moneybox { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(60, 46, 10, 0.92), rgba(30, 22, 4, 0.92)); border-color: rgba(255, 213, 79, 0.65); }
+#moneybox .mb-ic { width: 34px; height: 34px; display: grid; place-items: center; font-size: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff59d, #ffb300); box-shadow: 0 2px 0 #8d6e00; }
+#moneybox b { font-size: 26px; color: var(--gold); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+#moneybox small { font-size: 14px; color: #b2ff59; }
+#moneybox .mb-tix { margin-left: 4px; padding: 2px 9px; border-radius: 99px; font-size: 13px; background: rgba(179, 136, 255, 0.22); border: 1px solid rgba(179, 136, 255, 0.55); color: #e1d5ff; }
+/* 左下：🦘 跳數 + 貨幣盒（淨係 ⚡ Jump Power、⚖️ Weight） */
+#hud-bl { position: fixed; left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#jumpbox { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 8px; border-radius: 999px; font-weight: 700; }
+#jumpbox .jb-ic { font-size: 18px; }
+#jumpbox b { font-size: 17px; color: #b9f6ca; }
+.st-dim { color: var(--mute); font-size: 13px; }
+.st-refill { color: #ffcc80; font-size: 12px; }
+.st-refill:empty { display: none; }
+.pips { display: flex; flex-wrap: wrap; gap: 3px; max-width: 170px; }
+.pips i { width: 9px; height: 13px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); transition: background 0.2s; }
+.pips i.on { background: linear-gradient(180deg, #b9f6ca, #00e676); box-shadow: 0 0 6px rgba(0, 230, 118, 0.55); }
+#stats { display: flex; gap: 8px; padding: 8px; font-weight: 600; }
+.cur { display: flex; align-items: center; gap: 9px; min-width: 156px; padding: 7px 12px 7px 8px; border-radius: 13px; background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)); border: 1px solid rgba(255, 255, 255, 0.12); position: relative; overflow: hidden; }
+.cur::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--c); }
+.cur-jp { --c: #40c4ff; }
+.cur-kg { --c: #ffb74d; }
+.cur-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; font-size: 21px; border-radius: 12px;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 72%, #fff), color-mix(in srgb, var(--c) 55%, #000)); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 35%, #000); }
+.cur-txt { display: flex; flex-direction: column; line-height: 1.12; min-width: 0; }
+.cur-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--mute); }
+.cur-val b { font-size: 22px; color: var(--c); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
+.cur-val small { font-size: 13px; color: var(--mute); margin-left: 3px; }
+.cur-sub { font-size: 11.5px; color: #cfd8e8; white-space: nowrap; }
+.cur.bump .cur-val b { animation: stat-bump 0.4s ease-out; }
+@keyframes stat-bump { 40% { transform: scale(1.25); } }
+.cur-val b { display: inline-block; }
+/* 🤸🍔 正中下面嘅大 bar：儲緊先出 */
+#trainbar { position: fixed; left: 50%; bottom: calc(26px + var(--safe-b)); z-index: 7; width: min(560px, 76vw); padding: 10px 16px 9px; border-radius: 20px; transform: translate(-50%, 24px); opacity: 0; transition: opacity 0.35s, transform 0.35s; pointer-events: none; }
+#trainbar.show { opacity: 1; transform: translate(-50%, 0); }
+#trainbar[data-kind="jp"] { --c: #40c4ff; --c2: #b388ff; border-color: rgba(128, 216, 255, 0.75); }
+#trainbar[data-kind="kg"] { --c: #ffb74d; --c2: #e53935; border-color: rgba(255, 204, 128, 0.75); }
+.tb-top { display: flex; align-items: center; gap: 8px; }
+.tb-ic { font-size: 24px; }
+.tb-top b { font-size: 20px; }
+.tb-val { margin-left: auto; font-size: 20px; font-weight: 700; color: var(--c); }
+.tb-bar { position: relative; height: 22px; margin-top: 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.4); overflow: hidden; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45); }
+.tb-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, var(--c), var(--c2)); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16), 0 0 14px var(--c); }
+.tb-bar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent); background-size: 60px 100%; animation: tb-shine 1.1s linear infinite; }
+@keyframes tb-shine { from { background-position: -60px 0; } to { background-position: 600px 0; } }
+.tb-bar span { position: absolute; inset: 0; text-align: center; font: 700 13px/22px var(--font); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.tb-sub { margin-top: 5px; font-size: 13px; color: #dfe8f7; text-align: center; }
+#trainbar.max .tb-bar i { background: linear-gradient(90deg, #ffd54f, #ff9100); }
+#trainbar.flash { animation: tb-flash 0.5s ease-out; }
+@keyframes tb-flash { 30% { box-shadow: var(--shadow), 0 0 0 4px var(--c), 0 0 40px var(--c); } }
+body:has(#trainbar.show) #prompt { bottom: calc(150px + var(--safe-b)); }
 
 /* ---------- 右上掣 ---------- */
 #buttons { position: fixed; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); z-index: 6; display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
@@ -124,13 +157,14 @@ body:not(.touch) #tip { top: calc(96px + var(--safe-t)); }
 #alt-clouds .bm { position: absolute; left: 12px; transform: translateY(50%); font-size: 12px; }
 
 /* ---------- 高度計（右邊） ---------- */
-#altimeter { position: fixed; right: calc(14px + var(--safe-r)); top: 50%; transform: translateY(-40%); z-index: 4; width: 50px; height: min(44vh, 340px); padding: 10px 6px 26px; }
+#altimeter { position: fixed; right: calc(14px + var(--safe-r)); top: 50%; transform: translateY(-40%); z-index: 4; width: 50px; height: min(44vh, 340px); padding: 10px 6px 36px; }
 .alt-track { position: relative; height: 100%; margin: 0 auto; width: 8px; border-radius: 99px; background: linear-gradient(0deg, #66bb6a, #4fa3e8 4%, #ffcc80 5%, #ff9f43 10%, #6a4fc8 11%, #2a1d5e 23%, #1f8fae 24%, #0a2f63 37%, #eaf6ff 38%, #5d9be0 54%, #ff6a24 55%, #6a0e00 74%, #9bdc52 75%, #2d3d1e 100%); }
 
 #alt-me, #alt-lion { position: absolute; left: 50%; transform: translate(-50%, 50%); font-size: 18px; transition: bottom 0.1s linear; }
 #alt-lion { font-size: 15px; left: -6px; }
 #alt-lion.angry { animation: shake 0.3s infinite; filter: drop-shadow(0 0 4px red); }
-.alt-label { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--mute); }
+.alt-label { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--mute); }
+.alt-label::after { content: attr(data-m); display: block; font-size: 11px; font-weight: 700; color: #fff; }
 @keyframes shake { 0%, 100% { margin-left: 0; } 50% { margin-left: 2px; } }
 
 /* ---------- 提示、拎住蛋、教學 ---------- */
@@ -142,7 +176,7 @@ body:not(.touch) #tip { top: calc(96px + var(--safe-t)); }
 #tip .tip-skip { position: absolute; right: 8px; top: 6px; font: 600 11px var(--font); background: none; border: none; color: var(--mute); cursor: pointer; text-decoration: underline; }
 #tip.pop { animation: pop 0.35s ease-out; }
 @keyframes pop { 0% { transform: translateX(-50%) scale(0.85); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
-#help { position: fixed; left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t)); z-index: 6; padding: 10px 14px; font-size: 14px; line-height: 1.6; max-width: 300px; }
+#help { position: fixed; left: calc(12px + var(--safe-l)); top: calc(66px + var(--safe-t)); z-index: 6; padding: 10px 14px; font-size: 14px; line-height: 1.6; max-width: 300px; }
 #help b { color: #ffd54f; }
 
 /* ---------- 彈出字、大字 ---------- */
@@ -225,9 +259,24 @@ body:not(.touch):has(#tip:not([hidden])) #boss-warn { top: calc(200px + var(--sa
 #btn-use { right: calc(116px + var(--safe-r)); bottom: calc(22px + var(--safe-b)); width: 62px; height: 62px; background: linear-gradient(180deg, #ffca28, #ef6c00) !important; }
 #zoom-btns { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(126px + var(--safe-b)); width: 40px; height: 88px; }
 #zoom-btns button { position: static; width: 40px; height: 40px; margin-bottom: 6px; font-size: 20px; border-radius: 12px; }
-body.touch #stats { top: calc(8px + var(--safe-t)); bottom: auto; left: calc(8px + var(--safe-l)); min-width: 0; padding: 6px 10px; transform-origin: top left; }
-body.touch .st-money b { font-size: 22px; }
-body.touch .st-chips .chip { font-size: 11px; }
+/* 📱 手機：左上一條直行 = 錢 → 跳數 → 貨幣盒 → 日夜／活動；大 bar 喺 JUMP 掣上面 */
+body.touch #hud-left { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); }
+body.touch #hud-bl { position: static; }
+body.touch #moneybox { padding: 3px 11px 3px 4px; }
+body.touch #moneybox .mb-ic { width: 28px; height: 28px; font-size: 16px; }
+body.touch #moneybox b { font-size: 20px; }
+body.touch #moneybox small, body.touch #moneybox .mb-tix { font-size: 11.5px; }
+body.touch #jumpbox { padding: 3px 10px 3px 6px; }
+body.touch .pips { max-width: 120px; }
+body.touch .pips i { width: 7px; height: 11px; }
+body.touch #stats { gap: 5px; padding: 5px; }
+body.touch .cur { min-width: 0; padding: 5px 9px 5px 5px; gap: 6px; }
+body.touch .cur-ic { width: 30px; height: 30px; font-size: 17px; border-radius: 10px; }
+body.touch .cur-val b { font-size: 18px; }
+body.touch .cur-sub { display: none; }
+body.touch #trainbar { bottom: calc(200px + var(--safe-b)); width: 86vw; padding: 8px 12px 7px; }
+body.touch .tb-top b, body.touch .tb-val { font-size: 16px; }
+body.touch .tb-sub { font-size: 11.5px; }
 body.touch #buttons { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); grid-template-columns: repeat(3, 44px); gap: 4px; }
 body.touch .hb { width: 44px; height: 44px; border-radius: 12px; }
 body.touch .hb .hb-label, body.touch .hb kbd { display: none; }
@@ -238,16 +287,19 @@ body.touch #tip { top: auto; bottom: calc(222px + var(--safe-b)); width: min(440
 body.touch #tip .tip-text { font-size: 14px; }
 body.touch #carry { top: auto; bottom: calc(118px + var(--safe-b)); font-size: 13px; }
 body.touch #boss-warn { font-size: 14px; top: 42%; }
-body.touch #topbar { top: calc(156px + var(--safe-t)); left: calc(10px + var(--safe-l)); transform: none; flex-direction: column; align-items: flex-start; gap: 4px; }
+body.touch #topbar { position: static; transform: none; flex-direction: column; align-items: flex-start; gap: 4px; }
 body.touch #daynight, body.touch #evt { font-size: 12px; padding: 3px 10px; }
 body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 @media (max-width: 520px) {
-  body.touch #stats { transform: scale(0.86); }
-  body.touch #stats .st-chips { display: none; }
+  body.touch .cur-lbl { display: none; }
   body.touch #altimeter { display: none; }
 }
 @media (max-height: 460px) {
-  body.touch #stats { transform: scale(0.8); }
+  body.touch #hud-left { transform: scale(0.85); transform-origin: top left; }
   body.touch #tip { bottom: auto; top: calc(8px + var(--safe-t)); width: 46vw; }
   body.touch #prompt { bottom: calc(110px + var(--safe-b)); }
 }
+
+body.touch:has(#trainbar.show) #tip { visibility: hidden; }
+/* 電腦窄啲（左下貨幣盒會撞到）：大 bar 升高少少，喺貨幣盒上面 */
+@media (max-width: 1250px) { body:not(.touch) #trainbar { bottom: calc(150px + var(--safe-b)); } body:not(.touch):has(#trainbar.show) #prompt { bottom: calc(270px + var(--safe-b)); } }

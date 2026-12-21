@@ -1,5 +1,5 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
-import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, recommendedKg, fallSpeedKg, FALL_SPEED, JUMP_POWER_PER_BAR } from './data/balance.js';
+import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, recommendedKg, fallSpeedKg, FALL_SPEED, JUMP_POWER_PER_BAR, WEIGHT_KG_PER_BAR } from './data/balance.js';
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
 import { MUTATIONS, BAG_MAX } from './data/balance.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
@@ -43,13 +43,20 @@ export function createHud(a) {
   const hud = document.createElement('div');
   hud.id = 'hud';
   hud.innerHTML = `
-    <div id="stats" class="glass">
-      <div class="st-money"><span class="st-ic">💰</span><b id="h-money">$0</b><small id="h-mps">+$0/s</small></div>
-      <div class="st-row st-jp"><span class="st-ic">⚡</span><div class="st-col"><div class="st-line"><b id="h-jp">0</b><span class="st-dim">/ <span id="h-jpmax">60</span> Jump Power</span></div><div class="st-bar" title="Bounce on the trampoline to fill it: full bar = +${JUMP_POWER_PER_BAR} ⚡"><i id="h-bar"></i></div></div></div>
-      <div class="st-row"><span class="st-ic">🦘</span><div class="st-col"><div class="st-line"><b id="h-jumps">8</b><span class="st-dim">/ <span id="h-jmax">8</span> Jumps</span><small id="h-refill" class="st-refill"></small></div><div id="h-pips" class="pips"></div></div></div>
-      <div class="st-row st-kg"><span class="st-ic">🍔</span><div class="st-col"><div class="st-line"><b id="h-kg">40</b><span class="st-dim">/ <span id="h-kgmax">68</span> kg · <span id="h-fall">20</span> m/s fall</span></div><div class="st-bar kg" title="Eat on the picnic blanket at the Weight Restaurant to fill it"><i id="h-kgbar"></i></div></div></div>
-      <div class="st-chips"><span class="chip" id="h-wing">🪵 Wood</span><span class="chip" id="h-weight">🍔 Basic</span><span class="chip" id="h-alt">⬆ 0 m</span><span class="chip" id="h-tix">🎟️ 0</span></div>
+    <!-- 🎮 HUD v3（小朋友 Issue #41 2026-12-21：「make the HUD better … only the jump power and weight」）
+         左上：💰 錢膠囊；左下：⚡ Jump Power + ⚖️ Weight 兩格（貨幣盒）+ 🦘 跳數；儲緊（彈床／食嘢）先喺正中下面出大 bar -->
+    <div id="hud-left">
+      <div id="moneybox" class="glass"><span class="mb-ic">💰</span><b id="h-money">$0</b><small id="h-mps">+$0/s</small><span class="mb-tix" id="h-tix" title="Skin Tickets">🎟️ 0</span></div>
     </div>
+    <div id="hud-bl">
+      <div id="jumpbox" class="glass" title="Air jumps left (+1 every 20 s up in the sky, all back in the Hub)"><span class="jb-ic">🦘</span><div id="h-pips" class="pips"></div><b id="h-jumps">8</b><span class="st-dim">/<span id="h-jmax">8</span></span><small id="h-refill" class="st-refill"></small></div>
+      <div id="stats" class="glass">
+        <div class="cur cur-jp"><span class="cur-ic">⚡</span><div class="cur-txt"><span class="cur-lbl">Jump Power</span><span class="cur-val"><b id="h-jp">0</b><small>/ <span id="h-jpmax">60</span></small></span><span class="cur-sub" id="h-wing">🪵 Wood Wings</span></div></div>
+        <div class="cur cur-kg"><span class="cur-ic">⚖️</span><div class="cur-txt"><span class="cur-lbl">Weight</span><span class="cur-val"><b id="h-kg">40</b><small>/ <span id="h-kgmax">68</span> kg</small></span><span class="cur-sub"><span id="h-weight">Basic</span> · falls <span id="h-fall">20</span> m/s</span></div></div>
+      </div>
+    </div>
+    <!-- 🤸🍔 儲緊先出：正中下面嘅大 bar（彈床 = Jump Power、野餐墊 = Weight） -->
+    <div id="trainbar" class="glass" hidden><div class="tb-top"><span class="tb-ic" id="tb-ic">⚡</span><b id="tb-title">Jump Power</b><span class="tb-val" id="tb-val">0 / 60</span></div><div class="tb-bar"><i id="tb-fill"></i><span id="tb-pct"></span></div><div class="tb-sub" id="tb-sub"></div></div>
     <div id="topbar"><div id="daynight" class="glass"><span id="dn-ic">☀️</span><span id="dn-text">Eggs refresh in 2:30</span></div><div id="evt" class="glass"></div></div>
     <div id="buttons">${BUTTONS.map((b) => `<button class="hb glass" data-b="${b.id}" title="${b.label}${b.key ? ` (${b.key})` : ''}"><span class="hb-ic">${b.icon}</span><span class="hb-label">${b.label}</span>${b.key ? `<kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>
     <div id="altimeter" class="glass"><div class="alt-track"><div id="alt-clouds"></div><div id="alt-me">🙂</div><div id="alt-lion">🦁</div></div><div class="alt-label" id="alt-label">🏝️ Hub</div></div>
@@ -63,10 +70,12 @@ export function createHud(a) {
     <div id="help" class="glass" hidden></div>
     <div id="panel" hidden><div class="pn-card"><header><h2 id="pn-title"></h2><button class="pn-x" aria-label="Close">✕</button></header><div id="pn-body"></div></div></div>`;
   document.body.appendChild(hud);
+  // 📱 手機：跳數、貨幣盒、日夜／活動全部排喺左上錢膠囊下面（一條直行，唔會疊埋）
+  if (isTouch) $('#hud-left').append($('#hud-bl'), $('#topbar'));
   hudEls = {
-    money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), bar: $('#h-bar'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
-    wing: $('#h-wing'), weight: $('#h-weight'), alt: $('#h-alt'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
-    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), kg: $('#h-kg'), kgmax: $('#h-kgmax'), kgbar: $('#h-kgbar'), fall: $('#h-fall'), evt: $('#evt'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
+    money: $('#h-money'), mps: $('#h-mps'), jp: $('#h-jp'), jpmax: $('#h-jpmax'), jumps: $('#h-jumps'), jmax: $('#h-jmax'), pips: $('#h-pips'), refill: $('#h-refill'),
+    wing: $('#h-wing'), weight: $('#h-weight'), prompt: $('#prompt'), carry: $('#carry'), bossWarn: $('#boss-warn'), vignette: $('#vignette'),
+    altMe: $('#alt-me'), altLion: $('#alt-lion'), altClouds: $('#alt-clouds'), altLabel: $('#alt-label'), tix: $('#h-tix'), kg: $('#h-kg'), kgmax: $('#h-kgmax'), tb: $('#trainbar'), tbIc: $('#tb-ic'), tbTitle: $('#tb-title'), tbVal: $('#tb-val'), tbFill: $('#tb-fill'), tbPct: $('#tb-pct'), tbSub: $('#tb-sub'), fall: $('#h-fall'), evt: $('#evt'), dnIc: $('#dn-ic'), dnText: $('#dn-text'), dn: $('#daynight'),
   };
   // 高度計：每區嘅雲（細線）+ 區名
   const open = BIOMES.filter((b) => b.open && BIOME_CLOUDS[b.id]);
@@ -161,8 +170,6 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
   const wing = WINGS[state.wing - 1];
   E.jp.textContent = short(state.jumpPower);
   E.jpmax.textContent = short(wing.maxPower);
-  E.bar.style.width = `${state.jumpPower >= wing.maxPower ? 100 : state.bar * 100}%`;
-  E.bar.classList.toggle('max', state.jumpPower >= wing.maxPower);
   E.jumps.textContent = P.jumpsLeft;
   E.jmax.textContent = wing.jumps;
   const pipKey = `${P.jumpsLeft}/${wing.jumps}`;
@@ -171,15 +178,14 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
     E.pips.innerHTML = Array.from({ length: wing.jumps }, (_, i) => `<i class="${i < P.jumpsLeft ? 'on' : ''}"></i>`).join('');
   }
   E.refill.textContent = P.jumpsLeft < wing.jumps && P.pos.y >= 3 ? `+1 in ${Math.ceil(20 - P.refillT)}s` : '';
-  E.wing.textContent = `${wingIcon(state.wing)} ${wing.name}`;
+  E.wing.textContent = `${wingIcon(state.wing)} ${wing.name} Wings`;
   E.weight.textContent = `🍔 ${WEIGHTS[state.weight - 1].name}`;
   const cap = WEIGHTS[state.weight - 1].kg;
   E.kg.textContent = Math.round(state.weightKg);
   E.kgmax.textContent = cap;
   E.fall.textContent = Math.round(fallSpeedKg(state.weightKg));
-  E.kgbar.style.width = `${state.weightKg >= cap ? 100 : (state.weightBar || 0) * 100}%`;
-  E.kgbar.classList.toggle('max', state.weightKg >= cap);
-  E.alt.textContent = `⬆ ${Math.max(0, Math.round(P.pos.y))} m`;
+  updateTrainBar(P, dt, wing, cap);
+  E.altLabel.dataset.m = `${Math.max(0, Math.round(P.pos.y))} m`;
   const pct = (y) => `${Math.max(0, Math.min(100, (y / E.altTop) * 100))}%`;
   E.altMe.style.bottom = pct(P.pos.y);
   // 高度計上面嘅 Boss：追緊你嗰隻；冇就係你而家嗰區嗰隻
@@ -195,7 +201,7 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
     if (E.bossWarn.dataset.t !== t) E.bossWarn.innerHTML = E.bossWarn.dataset.t = t;
   }
   E.vignette.classList.toggle('on', !!boss);
-  E.tix.textContent = `🎟️ ${state.tickets || 0}`;
+  E.tix.textContent = `🎟️ ${short(state.tickets || 0)}`;
   // 🌗 日夜倒數
   const m = Math.floor(dn.left / 60);
   const s = Math.floor(dn.left % 60);
@@ -228,6 +234,62 @@ export function updateHud(P, { E: evNow, mps, dt, boss, bosses, here, dn }) {
     const r = rarityOf(P.carry.rarity);
     E.carry.innerHTML = `🥚 Carrying a <b style="color:${r.color}">${r.id}</b> egg · ⚖️ ${kgText(P.carry.kg || 0)} → take it to your 🟫 plot!`;
   } else E.carry.hidden = true;
+}
+
+// 🤸🍔 正中下面嘅大 bar：彈緊彈床（最近 1.6 秒有彈）或者食緊嘢先出，之後淡出
+const TB = { kind: null, lastT: -99, t: 0, shownFill: 0, bars: 0 };
+function updateTrainBar(P, dt, wing, cap) {
+  const E = hudEls;
+  TB.t = performance.now() / 1000; // 真時間（慢機都準時收）
+  const bounced = P.events.includes('bounce');
+  if (bounced) {
+    TB.kind = 'jp';
+    TB.lastT = TB.t;
+  } else if (P.eating) {
+    TB.kind = 'kg';
+    TB.lastT = TB.t;
+  }
+  if (P.events.includes('bar') || P.events.includes('kg')) {
+    const cur = document.querySelector(P.events.includes('bar') ? '.cur-jp' : '.cur-kg');
+    cur?.classList.remove('bump');
+    void cur?.offsetWidth;
+    cur?.classList.add('bump');
+    E.tb.classList.remove('flash');
+    void E.tb.offsetWidth;
+    E.tb.classList.add('flash');
+  }
+  const showing = TB.kind && TB.t - TB.lastT < 1.6;
+  if (!TB.kind) return;
+  E.tb.hidden = false;
+  E.tb.classList.toggle('show', !!showing);
+  if (!showing) {
+    if (TB.t - TB.lastT > 2.2) E.tb.hidden = true;
+    return;
+  }
+  E.tb.dataset.kind = TB.kind;
+  let fill;
+  let max;
+  if (TB.kind === 'jp') {
+    max = state.jumpPower >= wing.maxPower;
+    fill = max ? 1 : state.bar;
+    E.tbIc.textContent = '⚡';
+    E.tbTitle.textContent = 'Jump Power';
+    E.tbVal.textContent = `${short(state.jumpPower)} / ${short(wing.maxPower)}`;
+    E.tbSub.textContent = max ? `MAX for ${wing.name} Wings · buy better wings 🪽 to go higher` : `Full bar = +${JUMP_POWER_PER_BAR} ⚡ · keep bouncing!`;
+  } else {
+    max = state.weightKg >= cap;
+    fill = max ? 1 : state.weightBar || 0;
+    E.tbIc.textContent = '🍔';
+    E.tbTitle.textContent = 'Weight';
+    E.tbVal.textContent = `${Math.round(state.weightKg)} / ${cap} kg`;
+    E.tbSub.textContent = max ? `MAX for ${WEIGHTS[state.weight - 1].name} · upgrade on the 🍔 board to eat more` : `Full bar = +${WEIGHT_KG_PER_BAR} kg · falls ${Math.round(fallSpeedKg(state.weightKg))} m/s · keep eating!`;
+  }
+  // 填 bar 動畫：慢慢追上（滿咗再由 0 開始就即刻跳返）
+  if (fill < TB.shownFill - 0.3) TB.shownFill = 0;
+  TB.shownFill += (fill - TB.shownFill) * Math.min(1, dt * 10);
+  E.tbFill.style.width = `${Math.max(2, TB.shownFill * 100)}%`;
+  E.tbPct.textContent = max ? 'MAX' : `${Math.floor(fill * 100)}%`;
+  E.tb.classList.toggle('max', max);
 }
 
 export function setPrompt(text) {
