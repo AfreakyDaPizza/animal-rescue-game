@@ -1,6 +1,6 @@
 // 🔊 All sounds are made with WebAudio maths (no sound files): drones, static, knocks, screams, gunshots.
 const SAVE = 'one-block-audio';
-let ctx = null, master, sfxBus, musicBus, noiseBuf, listenerPos = { x: 0, y: 0, z: 0 };
+let ctx = null, master, sfxBus, musicBus, noiseBuf, reverbIn, echoIn, listenerPos = { x: 0, y: 0, z: 0 };
 const settings = (() => { try { return { volume: 0.8, music: 0.6, mute: false, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { return { volume: 0.8, music: 0.6, mute: false }; } })();
 const saveSettings = () => { try { localStorage.setItem(SAVE, JSON.stringify(settings)); } catch {} };
 
@@ -12,19 +12,42 @@ export const audio = {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.connect(ctx.destination);
+    // 🛡️ limiter: scary but never ear-splitting
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -10; lim.knee.value = 0; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.2;
+    master.connect(lim); lim.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // room reverb (made-up impulse: decaying noise) + a distant echo
+    const ir = ctx.createBuffer(2, ctx.sampleRate * 2.2, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 3); }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    reverbIn = ctx.createGain(); reverbIn.gain.value = 0.5; reverbIn.connect(conv); conv.connect(sfxBus);
+    echoIn = ctx.createGain();
+    const dly = ctx.createDelay(1.5); dly.delayTime.value = 0.42;
+    const fb = ctx.createGain(); fb.gain.value = 0.45;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    echoIn.connect(dly); dly.connect(lp); lp.connect(fb); fb.connect(dly); lp.connect(sfxBus);
     applyVolumes();
     mood.cur = null;
   },
   setVolume(v) { settings.volume = v; applyVolumes(); saveSettings(); },
   setMusic(v) { settings.music = v; applyVolumes(); saveSettings(); },
   setMute(m) { settings.mute = m; applyVolumes(); saveSettings(); },
-  setListener(p, yaw) { listenerPos = { x: p.x, y: p.y, z: p.z, yaw }; },
+  setListener(p, yaw) {
+    listenerPos = { x: p.x, y: p.y + 1.6, z: p.z, yaw };
+    if (!ctx) return;
+    const L = ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if (L.positionX) {
+      L.positionX.value = listenerPos.x; L.positionY.value = listenerPos.y; L.positionZ.value = listenerPos.z;
+      L.forwardX.value = fx; L.forwardY.value = 0; L.forwardZ.value = fz; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+    } else { L.setPosition(listenerPos.x, listenerPos.y, listenerPos.z); L.setOrientation(fx, 0, fz, 0, 1, 0); }
+  },
+  // 👾 each monster's own voice: kind = 'idle' | 'chase' | 'attack' | 'reveal' | 'rage'
+  voice(id, kind, pos, vol = 1) { if (!ctx || settings.mute) return; try { const v = VOICES[id] || VOICES.default; (v[kind] || v.idle)({ pos, vol }); } catch (e) { /* ignore */ } },
   play(name, opts = {}) { if (!ctx || settings.mute) return; try { SFX[name]?.(opts); } catch (e) { /* ignore */ } },
   setMood(m) { if (ctx) setMood(m); },
   // continuous static, 0..1
@@ -43,16 +66,15 @@ const now = () => ctx.currentTime;
 function out(opts) {
   // optional 3D position -> panner + distance fade
   if (!opts.pos) return sfxBus;
-  const dx = opts.pos.x - listenerPos.x, dy = opts.pos.y - listenerPos.y, dz = opts.pos.z - listenerPos.z;
-  const dist = Math.hypot(dx, dy, dz);
+  // 🎧 real 3D sound (HRTF): you can hear which way it is and how far
   const g = ctx.createGain();
-  g.gain.value = Math.min(1, 6 / Math.max(6, dist)) * (opts.vol ?? 1);
-  const yaw = listenerPos.yaw || 0;
-  // listener looks along -z rotated by yaw
-  const rx = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
-  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  if (pan) { pan.pan.value = Math.max(-1, Math.min(1, rx / Math.max(3, dist))); g.connect(pan); pan.connect(sfxBus); }
-  else g.connect(sfxBus);
+  g.gain.value = opts.vol ?? 1;
+  const p = ctx.createPanner();
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 3; p.maxDistance = 80; p.rolloffFactor = 1.1;
+  if (p.positionX) { p.positionX.value = opts.pos.x; p.positionY.value = (opts.pos.y || 0) + 1; p.positionZ.value = opts.pos.z; } else p.setPosition(opts.pos.x, (opts.pos.y || 0) + 1, opts.pos.z);
+  g.connect(p); p.connect(sfxBus);
+  if (opts.reverb) { const r = ctx.createGain(); r.gain.value = opts.reverb; p.connect(r); r.connect(reverbIn); }
+  if (opts.echo) { const e = ctx.createGain(); e.gain.value = opts.echo; p.connect(e); e.connect(echoIn); }
   return g;
 }
 function env(g, t, a, peak, d, end = 0.0001) {
@@ -88,6 +110,90 @@ function distortion() {
   if (!distCurve) { distCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = (i / 512) - 1; distCurve[i] = Math.tanh(x * 6); } }
   const w = ctx.createWaveShaper(); w.curve = distCurve; return w;
 }
+
+// ---------- 👾 monster voices (all synthesized — no recordings) ----------
+// formant "voice": noise through vowel filters + a detuned growl with a slow pitch wobble
+function garble(dst, t, dur, pitch, wobble, bright = 1, dist = false) {
+  const out2 = dist ? (() => { const d = distortion(); d.connect(dst); return d; })() : dst;
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator();
+  o.type = 'sawtooth'; o2.type = 'sawtooth';
+  o.frequency.value = pitch; o2.frequency.value = pitch * 1.03;
+  const lfo = ctx.createOscillator(), lg = ctx.createGain();
+  lfo.frequency.value = 3 + Math.random() * 3; lg.gain.value = wobble;
+  lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700 * bright;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out2);
+  // syllables: the volume jumps up and down like broken words
+  let tt = t;
+  while (tt < t + dur) { const len = 0.07 + Math.random() * 0.13; g.gain.setTargetAtTime(0.05 + Math.random() * 0.14, tt, 0.015); g.gain.setTargetAtTime(0.008, tt + len * 0.7, 0.02); tt += len; }
+  g.gain.setTargetAtTime(0.0001, t + dur, 0.05);
+  for (const x of [o, o2, lfo]) { x.start(t); x.stop(t + dur + 0.3); }
+  // vowel formants on noise
+  for (const [f, q] of [[500 + Math.random() * 300, 6], [1100 + Math.random() * 700, 8]]) {
+    const n = noise(out2, t, dur, 'bandpass', f * bright, q, 0.09, 0.05);
+    n.f.frequency.setValueAtTime(f * bright, t); n.f.frequency.linearRampToValueAtTime(f * bright * (0.7 + Math.random() * 0.6), t + dur);
+  }
+}
+function knockOnce(dst, t, heavy = 1) {
+  noise(dst, t, 0.05, 'bandpass', 600 + Math.random() * 200, 2.5, 0.7 * heavy);
+  tone(dst, t, 0.14, 'sine', 130, 55, 0.55 * heavy);
+}
+function knockPattern(o) {
+  const t = now(); const dst = out({ ...o, reverb: 0.8 });
+  [0, 0.6, 1.2].forEach((dt) => knockOnce(dst, t + dt, 1));           // knock... knock... knock...
+  for (let i = 0; i < 5; i++) knockOnce(dst, t + 2.3 + i * 0.13, 0.8); // pause... knockknockknockknock
+}
+function shriek(dst, t, f0, f1, dur, rasp = 0.3) {
+  const d = distortion(); d.connect(dst);
+  for (const k of [1, 1.012, 0.497]) {
+    const r = tone(d, t, dur, 'sawtooth', f0 * k, f1 * k, 0.09, 0.04);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 11; lg.gain.value = f0 * 0.03; lfo.connect(lg); lg.connect(r.o.frequency); lfo.start(t); lfo.stop(t + dur + 0.1);
+  }
+  noise(dst, t, dur, 'bandpass', 2800, 1.5, rasp * 0.4, 0.03);
+}
+function clicks(dst, t, n, gap = 0.06) { for (let i = 0; i < n; i++) noise(dst, t + i * gap * (0.8 + Math.random() * 0.4), 0.012, 'highpass', 3500, 1, 0.35); }
+function huff(dst, t, n = 3) { for (let i = 0; i < n; i++) noise(dst, t + i * 0.32, 0.18, 'bandpass', 700, 0.9, 0.3, 0.04); }
+function creak(dst, t, dur) { const o = tone(dst, t, dur, 'square', 90, 60, 0.05, 0.1); const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 18; lg.gain.value = 25; lfo.connect(lg); lg.connect(o.o.frequency); lfo.start(t); lfo.stop(t + dur + 0.2); }
+const V = (fn, extra = {}) => (o) => { const t = now(); fn(out({ ...o, ...extra }), t, o); };
+const VOICES = {
+  // 🐄 The Mimic: garbled half-animal "voice", a reveal sting and a rising enraged shriek
+  mimic: {
+    idle: V((d, t) => { garble(d, t, 1.2, 105, 14, 0.8); tone(d, t + 0.1, 0.9, 'sawtooth', 140, 95, 0.05, 0.2); }),
+    chase: V((d, t) => garble(d, t, 0.9, 80, 30, 1, true)),
+    attack: V((d, t) => { garble(d, t, 0.4, 70, 40, 1.4, true); noise(d, t, 0.3, 'bandpass', 900, 1, 0.4); }),
+    reveal: V((d, t) => { tone(d, t, 0.5, 'sawtooth', 160, 40, 0.25, 0.01); garble(d, t + 0.3, 1.0, 60, 25, 1.2, true); }, { reverb: 0.4 }),
+    rage: V((d, t) => { shriek(d, t, 220, 1400, 1.8, 0.5); garble(d, t, 1.5, 55, 40, 1.5, true); }, { reverb: 0.5 }),
+  },
+  // 🚪 The Knocker: knock... knock... knock... pause... knockknockknock (with a room echo)
+  knocker: {
+    idle: (o) => knockPattern(o),
+    chase: V((d, t) => { for (let i = 0; i < 6; i++) knockOnce(d, t + i * 0.11, 0.7); tone(d, t, 0.8, 'sawtooth', 65, 50, 0.08, 0.1); }, { reverb: 0.6 }),
+    attack: V((d, t) => knockOnce(d, t, 1.6), { reverb: 0.5 }),
+  },
+  // 🦌 Antlerfiend: high raspy shrieks, clicking, huffing breaths, far-away calls with echo
+  antlerfiend: {
+    idle: V((d, t) => { shriek(d, t, 700, 1100, 1.1, 0.6); clicks(d, t + 1.3, 6); }, { echo: 0.7, vol: 0.6 }),
+    chase: V((d, t) => { huff(d, t, 3); clicks(d, t + 0.2, 8, 0.05); }),
+    attack: V((d, t) => shriek(d, t, 900, 1500, 0.6, 0.8)),
+  },
+  fogwalker: { idle: V((d, t) => { noise(d, t, 1.6, 'bandpass', 300, 1, 0.25, 0.6); tone(d, t, 1.6, 'sine', 70, 62, 0.12, 0.6); }, { reverb: 0.5 }), chase: V((d, t) => tone(d, t, 1.2, 'triangle', 180, 120, 0.12, 0.3)), attack: V((d, t) => noise(d, t, 0.4, 'bandpass', 1200, 0.7, 0.5, 0.1)) },
+  paleCrawler: { idle: V((d, t) => clicks(d, t, 10, 0.04)), chase: V((d, t) => { clicks(d, t, 14, 0.035); noise(d, t, 0.6, 'highpass', 3000, 1, 0.2, 0.1); }), attack: V((d, t) => shriek(d, t, 1300, 1700, 0.35, 0.9)) },
+  grinToon: { idle: V((d, t) => { for (let i = 0; i < 5; i++) tone(d, t + i * 0.11, 0.09, 'square', 640 - i * 30, 520, 0.08); }), chase: V((d, t) => { for (let i = 0; i < 9; i++) tone(d, t + i * 0.07, 0.06, 'square', 760 - (i % 2) * 180, 600, 0.08); }), attack: V((d, t) => tone(d, t, 0.25, 'square', 300, 900, 0.15)) },
+  hollowDweller: { idle: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.25, 0.2, 'bandpass', 3000 + Math.random() * 2000, 4, 0.14, 0.05); }, { reverb: 0.4 }), chase: V((d, t) => { noise(d, t, 0.7, 'bandpass', 1400, 2, 0.3, 0.1); tone(d, t, 0.7, 'sawtooth', 200, 160, 0.05, 0.1); }), attack: V((d, t) => shriek(d, t, 600, 1000, 0.45, 0.7)) },
+  watcher: { idle: V((d, t) => tone(d, t, 2, 'sine', 55, 54, 0.15, 0.8)), chase: V((d, t) => noise(d, t, 1.2, 'bandpass', 2400, 0.6, 0.25, 0.6)), attack: V((d, t) => tone(d, t, 0.3, 'sine', 1800, 300, 0.2)) },
+  hornedHowler: { idle: V((d, t) => { const g = distortion(); g.connect(d); tone(g, t, 1, 'sawtooth', 70, 50, 0.2, 0.1); }), chase: V((d, t) => shriek(d, t, 380, 900, 1.2, 0.5), { reverb: 0.4 }), attack: V((d, t) => { const g = distortion(); g.connect(d); tone(g, t, 0.6, 'sawtooth', 110, 45, 0.35); }) },
+  staticTower: { idle: V((d, t) => { noise(d, t, 0.9, 'bandpass', 2400, 0.6, 0.3); tone(d, t, 0.9, 'square', 440 + Math.random() * 300, 300, 0.03); }), chase: V((d, t) => noise(d, t, 1.4, 'bandpass', 1800, 0.4, 0.45, 0.2)), attack: V((d, t) => { noise(d, t, 0.3, 'highpass', 2000, 1, 0.6); tone(d, t, 0.3, 'sawtooth', 1200, 200, 0.12); }) },
+  trailkeeper: { idle: V((d, t) => { noise(d, t, 0.04, 'highpass', 2500, 1, 0.6); noise(d, t + 0.05, 0.03, 'bandpass', 1800, 3, 0.4); }), chase: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.25, 0.2, 'bandpass', 3500, 4, 0.14, 0.05); }), attack: V((d, t) => { noise(d, t, 0.05, 'highpass', 2500, 1, 0.8); shriek(d, t + 0.05, 500, 800, 0.4, 0.5); }) },
+  glitch: { idle: V((d, t) => { for (let i = 0; i < 5; i++) tone(d, t + i * 0.05, 0.03, 'square', 200 + Math.random() * 1600, 100 + Math.random() * 800, 0.06); }), chase: V((d, t) => { for (let i = 0; i < 10; i++) tone(d, t + i * 0.04, 0.025, 'square', 100 + Math.random() * 2400, 80, 0.06); }), attack: V((d, t) => { noise(d, t, 0.25, 'bandpass', 900, 0.5, 0.4); tone(d, t, 0.25, 'square', 60, 2000, 0.1); }) },
+  listener: { idle: V((d, t) => clicks(d, t, 6, 0.09), { reverb: 0.6 }), chase: V((d, t) => { clicks(d, t, 12, 0.05); const g = distortion(); g.connect(d); tone(g, t, 0.6, 'sawtooth', 75, 55, 0.12); }), attack: V((d, t) => { const g = distortion(); g.connect(d); tone(g, t, 0.7, 'sawtooth', 90, 40, 0.35); }) },
+  copycat: { idle: V((d, t) => garble(d, t, 0.8, 180, 10, 1.3)), chase: V((d, t) => garble(d, t, 0.8, 120, 35, 1.2, true)), attack: V((d, t) => shriek(d, t, 500, 1200, 0.5, 0.6)), reveal: V((d, t) => { garble(d, t, 0.5, 200, 5, 1.3); tone(d, t + 0.5, 0.6, 'sawtooth', 200, 50, 0.2); }) },
+  unlit: { idle: V((d, t) => noise(d, t, 1, 'bandpass', 500, 2, 0.18, 0.4)), chase: V((d, t) => huff(d, t, 2)), attack: V((d, t) => noise(d, t, 0.5, 'highpass', 1800, 1, 0.5, 0.05)) },
+  anomaly: { idle: V((d, t) => { for (const f of [220, 233, 311]) tone(d, t, 1.6, 'sine', f, f * 0.97, 0.05, 0.5); }, { reverb: 0.6 }), chase: V((d, t) => tone(d, t, 1.0, 'triangle', 120, 900, 0.1, 0.8)), attack: V((d, t) => { noise(d, t, 0.18, 'highpass', 3000, 1, 0.5); tone(d, t, 0.15, 'sawtooth', 1200, 300, 0.12); }) },
+  bloodGiant: { idle: V((d, t) => { const g = distortion(); g.connect(d); tone(g, t, 1.4, 'sawtooth', 45, 38, 0.25, 0.2); }, { reverb: 0.5 }), chase: V((d, t) => { const g = distortion(); g.connect(d); tone(g, t, 1.2, 'sawtooth', 70, 40, 0.3, 0.1); }), attack: V((d, t) => { tone(d, t, 0.6, 'sine', 70, 30, 0.8); noise(d, t, 0.5, 'lowpass', 400, 1, 0.7); }) },
+  hanger: { idle: V((d, t) => creak(d, t, 1.2)), chase: V((d, t) => creak(d, t, 0.6)), attack: V((d, t) => shriek(d, t, 800, 1300, 0.4, 0.6)) },
+  default: { idle: V((d, t) => noise(d, t, 0.6, 'bandpass', 600, 1.5, 0.2, 0.2)) },
+};
 
 const MAT = { stone: [900, 1.2], dirt: [420, 0.8], wood: [650, 2.5], sand: [2200, 0.5], glass: [3500, 6], leaf: [1800, 0.6], ice: [2800, 3] };
 

@@ -60,6 +60,8 @@ export function buildHub(world, scene) {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { set(sx + x, 2, sz + z, 'pineLog'); set(sx + x, 3, sz + z, 'pineLog'); }
   for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) set(sx + x, 4, sz + z, 'brick');
   set(sx, 1, sz, 'hubGem');
+  // 🤫 a strange little button hidden behind the first monster cage
+  set(-13, 1, -6, 'hubButton');
   // little trees + pumpkins
   for (const [x, z] of [[7, 9], [-5, 10], [11, -4], [2, 11]]) {
     for (let y = 1; y <= 4; y++) set(x, y, z, 'pineLog');

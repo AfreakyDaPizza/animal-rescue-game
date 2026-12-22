@@ -3,29 +3,42 @@
 // Bullets only hit MONSTERS (animals are skipped) and stop on blocks.
 import * as THREE from 'three';
 import { buildGunModel } from './gunModels.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHeldItem } from './character.js';
 import { GUNS, HEADSHOT_MULT, BURST_SHOTS } from './data/balance.js';
 import { ITEMS } from './data/items.js';
 import { audio } from './audio.js';
 
 const gunCache = {};
+const WHITE = new THREE.Color(0xffffff);
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 
 export function createViewmodel(renderer, mainCamera, jacketColor) {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1);
-  const dir = new THREE.DirectionalLight(0xffffff, 1.2);
-  dir.position.set(-1, 2, 1);
+  // 💡 the held item has its OWN studio lights (key, fill, rim) so guns keep their detail at night / in fog / on a Blood Moon.
+  // Only a slight tint comes from the world light.
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 0.9);
+  const dir = new THREE.DirectionalLight(0xfff4e6, 1.7); // key
+  dir.position.set(-1, 2, 1.2);
+  const fill = new THREE.DirectionalLight(0xcfe0ff, 0.55);
+  fill.position.set(1.5, 0.3, 0.8);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.9);
+  rim.position.set(0.5, 1, -2);
   const flashL = new THREE.PointLight(0xffb050, 0, 3, 2);
-  scene.add(hemi, dir, flashL);
+  scene.add(hemi, dir, fill, rim, flashL);
+  try {
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; // small studio reflection map
+    pm.dispose();
+  } catch (e) { /* no env map, still fine */ }
   const root = new THREE.Group(); // sway / bob / recoil
   scene.add(root);
   const holder = new THREE.Group(); // positions held item
   root.add(holder);
 
   // arms
-  const sleeve = new THREE.MeshLambertMaterial({ color: jacketColor });
+  const sleeve = new THREE.MeshLambertMaterial({ color: new THREE.Color(jacketColor).multiplyScalar(0.7) });
   const skin = new THREE.MeshLambertMaterial({ color: 0xe8b48a });
   const glove = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
   const mkArm = () => {
@@ -288,8 +301,13 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       renderer.clearDepth();
       renderer.render(scene, cam);
     },
-    setLight(amb) { hemi.intensity = 0.35 + amb * 0.75; dir.intensity = 0.3 + amb; },
-    setJacket(c) { sleeve.color.set(c); },
+    setLight(amb, tint) {
+      if (vm.oldLighting) { if (scene.environment) { vm._env = scene.environment; scene.environment = null; } hemi.intensity = 0.35 + amb * 0.75; dir.intensity = 0.3 + amb; fill.intensity = rim.intensity = 0; return; } // (only for the before/after picture)
+      if (vm._env) { scene.environment = vm._env; vm._env = null; }
+      hemi.intensity = 0.8 + amb * 0.2; dir.intensity = 1.5 + amb * 0.3; fill.intensity = 0.55; rim.intensity = 0.9;
+      if (tint) hemi.color.copy(tint).lerp(WHITE, 0.85); // just a hint of the world colour (e.g. a red Blood Moon)
+    },
+    setJacket(c) { sleeve.color.set(c).multiplyScalar(0.7); },
   };
   return vm;
 }

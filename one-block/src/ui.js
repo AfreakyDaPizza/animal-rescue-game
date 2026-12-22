@@ -2,6 +2,7 @@
 import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES } from './data/items.js';
 import { GUNS, CLASSES, DIFFICULTY, DEFENCE_RECIPES } from './data/balance.js';
 import { itemIcon } from './textures.js';
+import { BLOCKS as BLOCK_DEFS } from './data/blocks.js';
 import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS, ARMOUR_SLOTS, ARMOUR_SLOT, armourReduction } from './inventory.js';
 import { audio } from './audio.js';
 
@@ -35,6 +36,37 @@ const KEY_LABELS = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Rig
 const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
+// 🌈 rarity colours for item names
+export function rarityOf(id) {
+  const it = ITEMS[id];
+  if (!it) return '#ffffff';
+  const gold = ['lmg', 'dmr', 'sniper', 'abyssShard', 'glimmerShard', 'abyssCore'], purple = ['smg', 'rifle', 'burstRifle', 'revolver'];
+  if (gold.includes(id)) return '#ffd54a';
+  if (purple.includes(id) || it.armour === 'riot' || it.tier === 'gunmetal') return '#c58bff';
+  if (it.gun || it.armour === 'plate' || it.tier === 'iron' || (it.block && (BLOCK_DEFS[it.block]?.defence || BLOCK_DEFS[it.block]?.rare))) return '#6fb6ff';
+  if (it.armour || it.tier === 'stone' || it.ammo || it.food || it.heal) return '#7dff9e';
+  return '#ffffff';
+}
+export function itemLine(stack, inv) {
+  const it = ITEMS[stack.id];
+  if (!it) return stack.id;
+  if (it.gun) { const G = GUNS[it.gun]; return `${it.name} · ${ITEMS[G.ammo].name.replace(" Rounds", "").replace(" Shells", "")} · ${stack.loaded ?? G.mag}/${inv ? inv.count(G.ammo) : '?'}`; }
+  return it.name + (stack.n > 1 ? ` ×${stack.n}` : '');
+}
+function itemStats(stack) {
+  const it = ITEMS[stack.id];
+  if (!it) return '';
+  const L = [];
+  if (it.gun) { const G = GUNS[it.gun]; L.push(`Damage ${G.dmg}${G.pellets > 1 ? ' ×' + G.pellets : ''}`, `Fire rate ${G.rpm}/min`, `Magazine ${G.mag}`, `Ammo: ${ITEMS[G.ammo].name}`, `Modes: ${G.modes.join(' / ')}`); }
+  if (it.tool) L.push(`${it.tool === 'sword' ? 'Blade' : it.tool} · ${it.tier}`);
+  if (it.armour) L.push(`Armour (${it.slot}) · ${it.armour}`);
+  if (it.food) L.push(`Food +${it.food}`);
+  if (it.heal) L.push(`Heals ${it.heal}`);
+  if (it.ammo) L.push('Ammo');
+  if (it.block) { const b = BLOCK_DEFS[it.block]; if (b?.tier) L.push(`Needs a ${['', 'Wood', 'Stone', 'Iron', 'Gunmetal'][b.tier]} pickaxe`); if (b?.reinforced) L.push('Monsters can\'t break it'); }
+  return L.join('<br>');
+}
+
 export function createUI(game) {
   const root = h('div', '', '');
   root.id = 'ui';
@@ -49,7 +81,7 @@ export function createUI(game) {
       <div id="hotbar"></div>
       <div id="ammo" hidden></div>
       <div id="bossbar" hidden><b></b><div><i></i></div></div>
-      <div id="radarhud" class="pill" hidden></div><div id="sprintpill" class="pill" hidden></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
+      <div id="radarhud" class="pill" hidden></div><div id="sprintpill" class="pill" hidden></div><div id="itemname"></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
       <div id="scope" hidden><div class="lens"></div></div>
       <div id="helpbox" class="glass"></div>
     </div>
@@ -170,6 +202,15 @@ export function createUI(game) {
       e.hidden = !k;
       e.textContent = on ? '🏃 Sprinting' : '🧎 Crouching';
     },
+    // 🏷️ item name above the hotbar for 2 s (block-game style), in rarity colour
+    showItemName(stack) {
+      const e = $('#itemname');
+      if (!stack) { e.classList.remove('on'); return; }
+      e.textContent = itemLine(stack, game.inv);
+      e.style.color = rarityOf(stack.id);
+      e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+      clearTimeout(ui._inT); ui._inT = setTimeout(() => e.classList.remove('on'), 2000);
+    },
     toggleHelp() { $('#helpbox').classList.toggle('hide'); },
     fade(on) { $('#fade').classList.toggle('on', on); },
   };
@@ -179,12 +220,14 @@ export function createUI(game) {
   function fillSlot(el, s) {
     const img = el.querySelector('img'), n = el.querySelector('.n'), bar = el.querySelector('.bar');
     el.classList.toggle('full', !!s);
-    if (!s) { img.removeAttribute('src'); img.style.visibility = 'hidden'; n.textContent = ''; if (bar) bar.style.display = 'none'; el.title = el.dataset.hint || ''; return; }
+    if (!s) { delete el.dataset.item; el._stack = null; img.removeAttribute('src'); img.style.visibility = 'hidden'; n.textContent = ''; if (bar) bar.style.display = 'none'; el.title = el.dataset.hint || ''; return; }
     img.src = itemIcon(s.id);
     img.style.visibility = 'visible';
     const it = ITEMS[s.id];
     n.textContent = it?.gun ? s.loaded : s.n > 1 ? s.n : '';
-    el.title = it?.name || s.id;
+    el.title = '';
+    el.dataset.item = s.id;
+    el._stack = s;
     if (bar) {
       if (it?.gun) { bar.style.display = 'block'; bar.firstChild.style.width = (s.loaded / GUNS[it.gun].mag) * 100 + '%'; } else bar.style.display = 'none';
     }
@@ -511,6 +554,8 @@ export function createUI(game) {
       buildKeypad(data);
     } else if (kind === 'trade') {
       buildTrade();
+    } else if (kind === 'custom') {
+      data.build(pbody, ui);
     } else if (kind === 'settings') {
       buildSettings();
     } else if (kind === 'play') {
@@ -743,5 +788,17 @@ export function createUI(game) {
   $('#btnPlay').onclick = () => { audio.init(); audio.play('ui'); ui.openPanel('play'); };
   $('#btnClasses').onclick = () => { audio.init(); audio.play('ui'); ui.openPanel('classes'); };
   $('#btnSettings').onclick = () => { audio.init(); ui.openPanel('settings'); };
+  // 🔎 hover tooltip for items in any panel
+  const tip = h('div', '', '');
+  tip.id = 'itemtip';
+  document.body.appendChild(tip);
+  addEventListener('mouseover', (e) => {
+    const el = e.target.closest?.('.slot');
+    if (!el || !el._stack || !ui.panelOpen) { tip.style.display = 'none'; return; }
+    const s = el._stack;
+    tip.innerHTML = `<b style="color:${rarityOf(s.id)}">${itemLine(s, game.inv)}</b>${itemStats(s) ? '<div>' + itemStats(s) + '</div>' : ''}`;
+    tip.style.display = 'block';
+  });
+  addEventListener('mousemove', (e) => { if (tip.style.display === 'block') { tip.style.left = e.clientX + 16 + 'px'; tip.style.top = e.clientY + 12 + 'px'; } });
   return ui;
 }

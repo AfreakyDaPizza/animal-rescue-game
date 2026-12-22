@@ -15,9 +15,14 @@ export const BLOOD_MOON_EVERY = 5; // every 5th night is a Blood Moon
 export const BLOOD_MOON_MONSTER_MULT = 2; // 2x monsters on a Blood Moon
 
 // ---------- 👾 Monsters ----------
-export const MAX_MONSTERS = { night: 4, midnight: 7 }; // alive at once (x2 on Blood Moon)
-export const MONSTER_SPAWN_EVERY = 9; // seconds between spawn tries at night
-export const MONSTER_EXTRA_PER_NIGHT = 0.5; // +0.5 max monsters every night survived
+// How many monsters can be alive at the same time (kid: "TOO MANY MONSTERS SPAWN AT ONCE")
+// [from night, max]: night 1-2 = 2, night 3-4 = 4, night 5+ = 6. Blood Moon doubles it. Easy/Hard multiply it (monsterCount).
+export const MONSTER_CAP = [[1, 2], [3, 4], [5, 6]];
+export const MONSTER_SPAWN_MIN = 15; // seconds between two monsters spawning (one at a time, never bursts)
+export const MONSTER_SPAWN_MAX = 25;
+export const MAX_MONSTERS = { night: 4, midnight: 7 }; // (old, not used any more)
+export const MONSTER_SPAWN_EVERY = 9; // (old, not used any more)
+export const MONSTER_EXTRA_PER_NIGHT = 0.5; // (old, not used any more)
 export const TORCH_SAFE_RADIUS = 5; // monsters don't spawn this close to a torch
 
 // ---------- 🧍 Player ----------
@@ -37,8 +42,8 @@ export const PLAYER = {
 
 // ---------- 🟢🔴 Difficulty ----------
 export const DIFFICULTY = {
-  easy: { name: 'Easy', monsterHp: 0.75, monsterDmg: 0.6, monsterCount: 0.8, keepItems: true, gemMult: 1 },
-  hard: { name: 'Hard', monsterHp: 1.4, monsterDmg: 1.5, monsterCount: 1.3, keepItems: false, gemMult: 2 },
+  easy: { name: 'Easy', monsterHp: 0.75, monsterDmg: 0.6, monsterCount: 0.75, keepItems: true, gemMult: 1 },
+  hard: { name: 'Hard', monsterHp: 1.4, monsterDmg: 1.5, monsterCount: 1.25, keepItems: false, gemMult: 2 },
 };
 
 // ---------- 💎 Gems (you get them when you press Esc and leave the run) ----------

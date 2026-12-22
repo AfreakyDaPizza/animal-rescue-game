@@ -114,9 +114,10 @@ export function createMonsters(scene, world, fx) {
       if (!m.alive) return;
       m.hp -= dmg;
       m.hurtT = 0.12;
-      if (m.id === 'mimic' && m.reveal < 1 && !m.revealing) { m.revealing = true; audio.play('reveal', { pos: m.pos }); }
+      if (m.id === 'mimic' && m.reveal < 1 && !m.revealing) { m.revealing = true; audio.voice('mimic', 'reveal', m.pos); }
       if (m.id === 'watcher') m.lookT += 0.4;
-      if (m.id === 'copycat' && !m.revealing) { m.revealing = true; audio.play('reveal', { pos: m.pos }); }
+      if (m.id === 'copycat' && !m.revealing) { m.revealing = true; audio.voice('copycat', 'reveal', m.pos); }
+      if (m.id === 'mimic' && !m.raged && m.hp < m.maxHp * 0.5) { m.raged = true; m.dmg *= 1.3; audio.voice('mimic', 'rage', m.pos); } // 😡 enraged: rising shriek
       if (m.def.blind) { m.heard = null; m.huntT = 3; m.hearHurt = true; }
       if (m.hp <= 0) kill(m, ctx);
     },
@@ -183,7 +184,7 @@ export function createMonsters(scene, world, fx) {
 
         // ----- per-type behaviour -----
         if (m.id === 'mimic' && !m.guardian) {
-          if (!m.revealing && distP < 5.5) { m.revealing = true; audio.play('reveal', { pos: m.pos }); ctx.shake(0.3); }
+          if (!m.revealing && distP < 5.5) { m.revealing = true; audio.voice('mimic', 'reveal', m.pos); ctx.shake(0.3); }
           if (m.revealing) m.reveal = Math.min(1, m.reveal + dt * 1.8);
           if (m.reveal < 1) {
             // pretend to graze
@@ -198,7 +199,7 @@ export function createMonsters(scene, world, fx) {
         if (m.id === 'copycat' && !m.guardian) {
           tmp.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.5 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize();
           if (tmp.dot(ctx.player.dir) > 0.95) m.lookT += dt;
-          if (!m.revealing && (distP < 6 || m.lookT > 2.5)) { m.revealing = true; audio.play('reveal', { pos: m.pos }); ctx.shake(0.3); }
+          if (!m.revealing && (distP < 6 || m.lookT > 2.5)) { m.revealing = true; audio.voice('copycat', 'reveal', m.pos); ctx.shake(0.3); }
           if (m.revealing) m.reveal = Math.min(1, m.reveal + dt * 1.5);
           if (m.reveal < 1) { speed = 0; wantAttack = false; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
         }
@@ -465,7 +466,7 @@ export function createMonsters(scene, world, fx) {
         // ----- attack -----
         m.attackCd -= dt;
         // wind-up first (you can see it coming), then the hit lands if you are still close
-        if (wantAttack && m.attackCd <= 0 && m.reveal >= 1 && !(m.windup > 0)) { m.windup = def.boss ? 0.5 : 0.3; m.attackT = 0.8; }
+        if (wantAttack && m.attackCd <= 0 && m.reveal >= 1 && !(m.windup > 0)) { m.windup = def.boss ? 0.5 : 0.3; m.attackT = 0.8; audio.voice(m.id, 'attack', m.pos); }
         if (m.windup > 0) {
           m.windup -= dt;
           if (m.windup <= 0) {
@@ -479,9 +480,14 @@ export function createMonsters(scene, world, fx) {
         // ----- ambient sounds -----
         m.soundT -= dt;
         if (m.soundT <= 0) {
-          m.soundT = 5 + Math.random() * 8;
-          if (distP < 30 && def.sound && def.sound !== 'static' && !(m.id === 'mimic' && m.reveal < 1)) audio.play(def.sound, { pos: m.pos, vol: 0.7 });
+          const chasing = distP < 14 && speed > 0 && m.reveal >= 1;
+          m.soundT = chasing ? 2.5 + Math.random() * 2.5 : 5 + Math.random() * 7;
           if (m.id === 'mimic' && m.reveal < 1) audio.play('moo', { pos: m.pos });
+          else if (distP < 40) {
+            // 🚪 the Knocker knocks on one of YOUR blocks near you (so you hear it from that side, even if you can't see it)
+            const at = m.id === 'knocker' && !chasing ? (findPlaced(P) ? new THREE.Vector3(...findPlaced(P)) : m.pos) : m.pos;
+            audio.voice(m.id, chasing ? 'chase' : 'idle', at, 0.9);
+          }
         }
 
         const hs = Math.hypot(m.vel.x, m.vel.z);

@@ -68,6 +68,7 @@ export const BLOCK_LIST = [
   { id: 'reinforcedBrick', name: 'Reinforced Brick', hard: 4.5, tool: 'pick', tier: 2, tiles: ['rBrick'], reinforced: true },
   { id: 'reinforcedGlass', name: 'Reinforced Glass', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rGlass'], cutout: true, reinforced: true },
   { id: 'ammoBox', name: 'Ammo Box', hard: 1.4, tool: 'axe', tiles: ['ammoBoxTop', 'ammoBoxSide', 'ammoBoxTop'], use: 'ammobox' },
+  { id: 'hubButton', name: 'Strange Button', hard: 999, tiles: ['hubButton'], drop: null },
 ];
 
 export const BLOCKS = {};

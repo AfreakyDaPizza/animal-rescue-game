@@ -12,6 +12,7 @@ import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
+import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
 import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
 import { createUI } from './ui.js';
@@ -22,7 +23,7 @@ import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
 import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS } from './data/items.js';
 import { MONSTERS } from './data/monsters.js';
 import {
-  DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MAX_MONSTERS, MONSTER_SPAWN_EVERY, MONSTER_EXTRA_PER_NIGHT,
+  DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE,
 } from './data/balance.js';
@@ -92,8 +93,11 @@ function refillHeld(id) {
     if (s && s.id === id && i !== inv.sel) { inv.slots[inv.sel] = s; inv.slots[i] = null; inv.changed(); return; }
   }
 }
+let lastHeldKey = null;
 function hookInv() {
   game.inv.onChange = () => {
+    const h = game.inv.held, hk = game.inv.sel + ':' + (h?.id || '');
+    if (hk !== lastHeldKey) { lastHeldKey = hk; if (game.mode === 'run') ui.showItemName(h); }
     ui.renderHotbar();
     vm.setHeld(game.inv.held);
     player.char.setArmour?.(game.inv.armor);
@@ -186,6 +190,19 @@ const game = {
 };
 const ui = createUI(game);
 game.renderPlayerPreview = renderPlayerPreview;
+// 🛠️ admin panel (secret button in the Hub; F8 after unlocking)
+const admin = createAdmin({
+  game, ui,
+  giveGems: (n) => { meta.gems = Math.max(0, meta.gems + n); game.saveMeta(); ui.setGems(meta.gems); ui.toast(`💎 ${n >= 0 ? '+' : ''}${n} gems`); },
+  setNextBlock: (id) => { if (!game.run) return; game.run.obNext = id; setOneBlockLook(id); },
+  queueBlock: (id) => { if (!game.run) return; (game.run.obQueue ||= []).push(id); },
+  clearQueue: () => { if (game.run) game.run.obQueue = []; },
+  spawnMonster: (id) => { if (game.run) game.dev.spawn(id, 7); },
+  giveItem: (id, n) => { game.inv.add(id, n); },
+  setNight: (n) => { if (game.run) game.run.night = n; },
+  setTime: (t) => { if (game.run) game.run.time = t; },
+});
+addEventListener('keydown', (e) => { if (e.code === 'F8' && adminUnlocked() && (game.mode === 'run' || game.mode === 'hub')) { e.preventDefault(); if (ui.panelOpen) ui.closePanel(true); admin.open(); } });
 hookInv();
 
 // gun icons for the hotbar (rendered once from the real 3D models)
@@ -284,7 +301,9 @@ function hubUpdate(dt, t) {
   }
   const [sx, , sz] = HUB.stall;
   const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
-  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : null);
+  const nearSecret = Math.hypot(player.pos.x + 12.5, player.pos.z + 5.5) < 1.9;
+  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : nearSecret ? '<kbd>E</kbd> ?' : null);
+  if (nearSecret && input.pressed(KEY.inventory) && !ui.panelOpen) { audio.play('click'); admin.open(); return; }
   if (nearStall && input.pressed(KEY.inventory)) { audio.play('ui'); ui.openPanel('classes'); }
   if (player.pos.y < -20) player.teleport(...HUB.spawn);
 }
@@ -342,6 +361,7 @@ function setOneBlockLook(id) {
   world.setOneBlockLook(tiles);
 }
 function rollOneBlock(run) {
+  if (run.obQueue?.length) return run.obQueue.shift(); // 🛠️ admin queue
   const ph = ONE_BLOCK_PHASES[obPhaseIndex(run.ob)];
   if (Math.random() < CHEST_CHANCE || run.ob + 1 >= run.nextChest) return 'chest';
   const stageI = obPhaseIndex(run.ob);
@@ -531,7 +551,7 @@ game.respawn = () => {
 };
 function hurt(dmg, from, m) {
   const run = game.run;
-  if (game.dead || !run) return;
+  if (game.dead || !run || game.god) return;
   const D = DIFFICULTY[run.diff];
   const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - armourReduction(game.inv)) : dmg;
   run.hp -= real;
@@ -894,21 +914,26 @@ function spawnDayMonsters(dt, run) {
     }
   }
 }
+function monsterCap(run, blood) {
+  let cap = 2;
+  for (const [n, c] of MONSTER_CAP) if (run.night >= n) cap = c;
+  return Math.max(1, Math.round(cap * DIFFICULTY[run.diff].monsterCount * (blood ? BLOOD_MOON_MONSTER_MULT : 1)));
+}
 function spawnMonsters(dt, run, phase, blood) {
   if (game.noSpawn) return;
   if (phase.id !== 'night' && phase.id !== 'midnight') { spawnDayMonsters(dt, run); return; }
   spawnT -= dt;
   if (spawnT > 0) return;
-  spawnT = MONSTER_SPAWN_EVERY * rand(0.6, 1.2) / (blood ? 1.6 : 1);
+  spawnT = rand(MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX) / (blood ? 1.5 : 1);
   const D = DIFFICULTY[run.diff];
-  const max = Math.round((MAX_MONSTERS[phase.id] + run.night * MONSTER_EXTRA_PER_NIGHT) * D.monsterCount * (blood ? BLOOD_MOON_MONSTER_MULT : 1));
+  const max = monsterCap(run, blood);
   if (monsters.count() >= max) return;
   const pool = {};
   const stage = obPhaseIndex(run.ob);
   for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage) pool[id] = m.weight;
   const id = weighted(pool);
   const def = MONSTERS[id];
-  const n = def.pack ? irand(2, def.pack) : 1;
+  const n = Math.min(def.pack ? irand(2, def.pack) : 1, max - monsters.count());
   for (let i = 0; i < n; i++) {
     let landing = null;
     for (let tries = 0; tries < 6 && !landing; tries++) {
@@ -989,7 +1014,7 @@ function runUpdate(dt) {
     audio.play('rooster');
     monsters.fadeAway((m) => !m.guardian);
   }
-  const blood = run.night > 0 && run.night % BLOOD_MOON_EVERY === 0 && run.time > 0.45;
+  const blood = (game.forceBlood || (run.night > 0 && run.night % BLOOD_MOON_EVERY === 0)) && run.time > 0.45;
   if (lastPhase !== phase.id + blood) {
     lastPhase = phase.id + blood;
     audio.setMood(blood && phase.id !== 'day' && phase.id !== 'dawn' ? 'blood' : phase.id === 'dusk' ? 'day' : phase.id);
@@ -1008,7 +1033,8 @@ function runUpdate(dt) {
   const zoom = isGun && ads ? GUNS[heldIt.gun].zoom : 1;
   const r = player.update(dt, input, mods(), enabled, zoom * vm.ads + (1 - vm.ads));
   if (r.fallDmg) hurt(r.fallDmg, null, null);
-  if (player.pos.y < PLAYER.voidY && !game.dead) die('the void');
+  if (player.pos.y < PLAYER.voidY && !game.dead) { if (game.god) player.teleport(0.5, topOfOneBlock(), 0.5); else die('the void'); }
+  if (game.god) run.hunger = PLAYER.maxHunger;
 
   // hotbar keys
   if (enabled) {
@@ -1202,7 +1228,7 @@ function runUpdate(dt) {
   }
   tickKilns(dt);
   // 🪵 drops on the ground + 🌱 saplings
-  drops.update(dt, player, game.inv, (id, n) => floaters.add(player.pos.clone().setY(player.pos.y + 1.9), `+${n} ${ITEMS[id].name}`, '#fff'));
+  drops.update(dt, player, game.inv, (id, n) => { floaters.add(player.pos.clone().setY(player.pos.y + 1.9), `+${n} ${ITEMS[id].name}`, '#fff'); ui.showItemName({ id, n }); });
   run.clock = (run.clock || 0) + dt;
   growSaplings(run);
 
@@ -1271,7 +1297,7 @@ function frame(now) {
     player.placeCamera(dt, info.ads && vm.ads > 0.5);
     audio.setListener(player.pos, player.yaw);
     vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: info.ads, lookDX: input.look.x, lookDY: input.look.y, onGround: player.onGround, thirdPerson: player.thirdPerson && !info.ads });
-    vm.setLight(sky.hemi.intensity);
+    vm.setLight(sky.hemi.intensity, sky.hemi.color);
     // fov / scope
     const fovT = 75 / (1 + (info.zoom - 1) * vm.ads) + (player.sprint && player.moving ? 8 : 0); // 🏃 sprint FOV kick
     ui.sprint?.(player.sprint && player.moving, player.crouching);

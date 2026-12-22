@@ -244,9 +244,51 @@ The kid said: "CONTROLS DOESNT WORK YOU CANT CROUCH", "EZ BRIDGE … AUTO CROUCH
 {'id': 'bloodGiant', 'fell': False, 'reachedAt': 5, 'minDist': 0, 'hits': 26}
 ```
 
+## v6 (2026-12-22)
+
+- **"TOO MANY MONSTERS SPAWN AT ONCE":** `MONSTER_CAP` in `balance.js` sets how many monsters can be alive at the same time.
+
+  | Nights | Max alive |
+  |---|---|
+  | 1–2 | 2 |
+  | 3–4 | 4 |
+  | 5+ | 6 |
+
+  - Blood Moon doubles the cap. Easy is ×0.75 and Hard ×1.25.
+  - Monsters arrive **one at a time**, every 15–25 s (`MONSTER_SPAWN_MIN` / `MONSTER_SPAWN_MAX`). Pale Crawler packs never go over the cap.
+- **Creepy voices, all our own WebAudio synths** (no downloaded clips). Every monster has its own idle, chase and attack sound in `VOICES` in `audio.js`.
+
+  | Monster | Voice |
+  |---|---|
+  | Mimic | Garbled half-animal "words" (noise through vowel filters plus a detuned growl with a slow pitch wobble), a reveal sting, and a rising layered shriek when it gets **enraged** below half health (it also hits harder). |
+  | Knocker | Knock… knock… knock… pause… knockknockknock, with a room echo, played from one of YOUR blocks near you so you hear which side. |
+  | Antlerfiend | High raspy shrieks, clicking, huffing breaths, and far-away calls with echo. |
+
+  - Sound is real 3D (HRTF panner), so you can tell direction and distance.
+  - A limiter on the master keeps it from being ear-splitting, and the volume slider still applies.
+- **"Guns look crazy in the UI but when holding it all the textures gone":** the held view model now has its own studio lighting.
+  - It has key, fill and rim lights plus a small RoomEnvironment reflection map, and it is drawn in its own pass with no fog.
+  - Only a slight tint of the world light reaches it (for example red on a Blood Moon).
+  - Compare `ob6-gun-night-before.png` with `ob6-gun-night-after.png`.
+- **Secret admin:** a red "Strange Button" is hidden behind the first monster cage in the Hub. Press E and type the password.
+  - The code stores only a cyrb53 hash, in `one-block/src/admin.js`.
+  - Once unlocked (remembered in `localStorage`), **F8** opens it in the Hub or during a run.
+  - What it can do:
+    - choose the next One Block block, or a queue of blocks, or a Loot Crate;
+    - spawn any monster;
+    - give gems;
+    - give any item, gun or ammo;
+    - set the night number;
+    - force a Blood Moon;
+    - set the time of day;
+    - turn on god mode.
+- **"It doesn't say what it is when you hold it out":** switching slot or picking something up shows the item name above the hotbar for 2 s, in a rarity colour (white, green, blue, purple, gold).
+  - For guns it also shows the calibre and ammo, for example "Ranger-7 Rifle · 5.56mm · 30/90".
+  - Hovering an item in any panel shows a tooltip with its stats.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

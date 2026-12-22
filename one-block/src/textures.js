@@ -177,6 +177,7 @@ const PAINT = {
   radarSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#6dff9e'); p.px(5, 6, '#ff3030'); },
   ammoBoxTop: (p) => { noise(p, ['#55633f', '#4d5a3a']); frame(p, '#2a3020'); for (let x = 5; x < 11; x++) { p.px(x, 7, '#8a939e'); p.px(x, 8, '#5d6670'); } },
   ammoBoxSide: (p) => { noise(p, ['#55633f', '#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) p.px(x, y, '#d8cfa0'); for (const x of [4, 7, 10]) p.px(x, 7, '#2a3020'); p.px(2, 4, '#8a939e'); p.px(13, 4, '#8a939e'); },
+  hubButton: (p) => { PAINT.hubStone(p); for (let x = 6; x < 10; x++) for (let y = 6; y < 10; y++) p.px(x, y, (x === 6 || y === 6) ? '#ff8a8a' : '#c62f2f'); },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },

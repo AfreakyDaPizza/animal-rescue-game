@@ -351,3 +351,17 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 .ctrls > b, .ctrls > small { grid-column: 1 / -1; }
 .ctrls label { font-size: 13px; }
 .ctrls .keybtn { min-width: 70px; margin: 0; }
+
+/* 🏷️ item name over the hotbar + hover tooltip */
+#itemname { position: absolute; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); font: 700 17px 'Pixelify Sans', var(--font); text-shadow: 2px 2px 0 #000; opacity: 0; white-space: nowrap; pointer-events: none; }
+#itemname.on { animation: inName 2s ease-out forwards; }
+@keyframes inName { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+#itemtip { position: fixed; z-index: 60; display: none; pointer-events: none; padding: 6px 9px; background: rgba(16, 4, 24, 0.94); border: 2px solid #2d0f4f; outline: 1px solid #5a2a9a; font: 14px 'Pixelify Sans', var(--font); color: #ddd; max-width: 260px; line-height: 1.35; }
+#itemtip div { color: #a8a8a8; font-size: 12px; margin-top: 3px; }
+.admin { width: min(640px, 92vw); text-align: left; }
+.admin section { padding: 8px; margin: 6px 0; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.admin section.off { opacity: 0.45; pointer-events: none; }
+.admin select, .admin input[type=number] { font: 14px var(--font); padding: 3px; max-width: 220px; }
+.admin input[type=number] { width: 70px; }
+.adminpw { text-align: center; }
+.adminpw input { font: 20px var(--font); padding: 6px; width: 200px; }
