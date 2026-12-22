@@ -52,6 +52,21 @@ export const BLOCK_LIST = [
   { id: 'copperOre', name: 'Copper Ore', hard: 2.8, tool: 'pick', tier: 2, tiles: ['copperOre'], drop: 'rawCopper' },
   { id: 'goldOre', name: 'Gold Ore', hard: 3.2, tool: 'pick', tier: 3, tiles: ['goldOre'], drop: 'rawGold' },
   { id: 'sapling', name: 'Driftwood Sapling', hard: 0.1, tool: 'any', tiles: ['sapling'], cutout: true, cross: true, passable: true },
+  // 🛡️ defences (made at the Defence Bench; rare drops late in the One Block). defence = monsters can't break them
+  { id: 'defenceBench', name: 'Defence Bench', hard: 2.4, tool: 'pick', tiles: ['defBenchTop', 'defBenchSide', 'driftPlanks'], use: 'defence', crafting: true, defence: true },
+  { id: 'laserEmitter', name: 'Laser Emitter', hard: 2.0, tool: 'pick', tiles: ['laserTop', 'laserSide', 'laserTop'], glow: true, defence: true, rare: true },
+  { id: 'laserHot', name: 'Burning Laser Emitter', hard: 2.4, tool: 'pick', tiles: ['laserTop', 'laserHotSide', 'laserTop'], glow: true, defence: true, rare: true },
+  { id: 'sentry', name: 'Sentry Turret', hard: 3.0, tool: 'pick', tiles: ['sentryTop', 'sentrySide', 'sentryTop'], use: 'sentry', defence: true, rare: true },
+  { id: 'tesla', name: 'Tesla Coil', hard: 3.0, tool: 'pick', tiles: ['teslaTop', 'teslaSide', 'teslaTop'], defence: true, rare: true },
+  { id: 'mine', name: 'Hidden Mine', hard: 0.6, tool: 'shovel', tiles: ['turfTop', 'mineSide', 'loam'], defence: true, rare: true },
+  { id: 'keypadDoor', name: 'Keypad Door', hard: 3.0, tool: 'pick', tiles: ['doorTop', 'doorSide', 'doorTop'], use: 'keypad', defence: true },
+  { id: 'keypadDoorOpen', name: 'Keypad Door (open)', hard: 3.0, tool: 'pick', tiles: ['doorTop', 'doorOpen', 'doorTop'], cutout: true, passable: true, use: 'keypad', defence: true, drop: 'keypadDoor' },
+  { id: 'motionLight', name: 'Motion Light', hard: 1.0, tool: 'pick', tiles: ['motionLight'], glow: true, defence: true, rare: true },
+  { id: 'radar', name: 'Alarm Radar', hard: 2.0, tool: 'pick', tiles: ['radarTop', 'radarSide', 'radarTop'], defence: true, rare: true },
+  { id: 'reinforcedCobble', name: 'Reinforced Cobble', hard: 4.0, tool: 'pick', tier: 2, tiles: ['rCobble'], reinforced: true, rare: true },
+  { id: 'reinforcedPlanks', name: 'Reinforced Planks', hard: 3.4, tool: 'axe', tiles: ['rPlanks'], reinforced: true },
+  { id: 'reinforcedBrick', name: 'Reinforced Brick', hard: 4.5, tool: 'pick', tier: 2, tiles: ['rBrick'], reinforced: true },
+  { id: 'reinforcedGlass', name: 'Reinforced Glass', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rGlass'], cutout: true, reinforced: true },
 ];
 
 export const BLOCKS = {};
@@ -65,4 +80,6 @@ BLOCK_LIST.forEach((b, i) => {
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+// rare tech / defence blocks the One Block can give late in the game
+export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare).map((b) => b.id);

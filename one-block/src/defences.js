@@ -1,0 +1,249 @@
+// 🛡️ Defences: Laser Emitters, Sentry Turret, Tesla Coil, Hidden Mine, Keypad Door, Motion Light, Alarm Radar.
+// They ONLY ever target monsters — never you, animals or Villagers.
+import * as THREE from 'three';
+import { BLOCK_BY_NUM, B } from './data/blocks.js';
+import { DEFENCE } from './data/balance.js';
+import { audio } from './audio.js';
+
+const key = (x, y, z) => `${x},${y},${z}`;
+const TYPES = new Set(['laserEmitter', 'laserHot', 'sentry', 'tesla', 'mine', 'motionLight', 'radar', 'keypadDoor', 'keypadDoorOpen']);
+
+export function createDefences(scene, world, monsters, fx) {
+  const items = new Map(); // key -> { id, x, y, z, mesh?, t }
+  const beams = []; // { a, b, axis, from, to, y, c, hot, mesh, alarmT }
+  let beamsDirty = true;
+  const lights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xfff2c0, 0, 10, 1.5); scene.add(l); return l; });
+
+  // shared meshes
+  const mats = {
+    dark: new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.7, roughness: 0.4 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x8a939e, metalness: 0.8, roughness: 0.35 }),
+    copper: new THREE.MeshStandardMaterial({ color: 0xc87a43, metalness: 0.8, roughness: 0.35 }),
+    glowBlue: new THREE.MeshBasicMaterial({ color: 0x7fe6ff }),
+    beam: new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.75, depthWrite: false }),
+    beamHot: new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.85, depthWrite: false }),
+    zap: new THREE.LineBasicMaterial({ color: 0xaef4ff }),
+    dish: new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.5, roughness: 0.4, side: THREE.DoubleSide }),
+  };
+  function sentryHead() {
+    const g = new THREE.Group();
+    const yaw = new THREE.Group();
+    g.add(yaw);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.5), mats.dark);
+    body.position.y = 0.15;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), mats.steel);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0.08, 0.17, 0.42);
+    const barrel2 = barrel.clone(); barrel2.position.x = -0.08;
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.02), mats.glowBlue);
+    eye.position.set(0, 0.24, 0.26);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x4d5a3a }));
+    box.position.set(0.3, 0.12, -0.05);
+    yaw.add(body, barrel, barrel2, eye, box);
+    g.userData.yaw = yaw;
+    return g;
+  }
+  function teslaTop() {
+    const g = new THREE.Group();
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.9, 8), mats.copper);
+    rod.position.y = 0.45;
+    g.add(rod);
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2 - i * 0.04, 0.03, 6, 16), mats.copper); r.rotation.x = Math.PI / 2; r.position.y = 0.3 + i * 0.22; g.add(r); }
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), mats.glowBlue);
+    ball.position.y = 1.0;
+    g.add(ball);
+    return g;
+  }
+  function radarTop() {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 6), mats.steel);
+    pole.position.y = 0.2;
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3), mats.dish);
+    dish.rotation.x = -Math.PI / 2.6; dish.position.y = 0.45;
+    const spin = new THREE.Group(); spin.add(dish);
+    g.add(pole, spin);
+    g.userData.spin = spin;
+    return g;
+  }
+
+  function add(x, y, z, id) {
+    const it = { id, x, y, z, t: Math.random(), cd: 0 };
+    let mesh = null;
+    if (id === 'sentry') mesh = sentryHead();
+    if (id === 'tesla') mesh = teslaTop();
+    if (id === 'radar') mesh = radarTop();
+    if (mesh) { mesh.position.set(x + 0.5, y + 1, z + 0.5); scene.add(mesh); it.mesh = mesh; }
+    items.set(key(x, y, z), it);
+  }
+  function remove(k) {
+    const it = items.get(k);
+    if (!it) return;
+    if (it.mesh) scene.remove(it.mesh);
+    items.delete(k);
+  }
+  // keep track of defence blocks as the world changes
+  const prev = world.onChange;
+  world.onChange = (x, y, z, num, old) => {
+    prev && prev(x, y, z, num, old);
+    const k = key(x, y, z);
+    const nb = BLOCK_BY_NUM[num], ob = BLOCK_BY_NUM[old];
+    if (ob && TYPES.has(ob.id)) remove(k);
+    if (nb && TYPES.has(nb.id)) add(x, y, z, nb.id);
+    beamsDirty = true; // any block change can cut or open a laser beam
+  };
+
+  function rebuildBeams() {
+    beamsDirty = false;
+    for (const b of beams) scene.remove(b.mesh);
+    beams.length = 0;
+    const lasers = [...items.values()].filter((i) => i.id === 'laserEmitter' || i.id === 'laserHot');
+    const done = new Set();
+    for (const a of lasers) {
+      for (const [dx, dz, axis] of [[1, 0, 'x'], [0, 1, 'z']]) {
+        for (let s = 1; s <= DEFENCE.laserRange; s++) {
+          const x = a.x + dx * s, z = a.z + dz * s;
+          const n = world.get(x, a.y, z);
+          if (!n) continue;
+          const nb = BLOCK_BY_NUM[n];
+          if (nb.id === 'laserEmitter' || nb.id === 'laserHot') {
+            const k = key(a.x, a.y, a.z) + '>' + key(x, a.y, z);
+            if (!done.has(k) && s > 1) {
+              done.add(k);
+              const hot = a.id === 'laserHot' || nb.id === 'laserHot';
+              const len = s - 1;
+              const mesh = new THREE.Mesh(new THREE.BoxGeometry(axis === 'x' ? len + 0.2 : 0.04, 0.04, axis === 'z' ? len + 0.2 : 0.04), hot ? mats.beamHot : mats.beam);
+              const cx = axis === 'x' ? a.x + 0.5 + s / 2 : a.x + 0.5, cz = axis === 'z' ? a.z + 0.5 + s / 2 : a.z + 0.5;
+              mesh.position.set(cx, a.y + 0.5, cz);
+              scene.add(mesh);
+              beams.push({ axis, from: axis === 'x' ? a.x + 1 : a.z + 1, to: axis === 'x' ? x : z, c: axis === 'x' ? a.z + 0.5 : a.x + 0.5, y: a.y + 0.5, hot, mesh, alarmT: 0 });
+            }
+          }
+          if (!nb.passable && !nb.torch) break; // any other block blocks the beam
+        }
+      }
+    }
+  }
+
+  const zaps = [];
+  function zap(from, to) {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const p = from.clone().lerp(to, i / 8);
+      if (i > 0 && i < 8) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5));
+      pts.push(p);
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mats.zap);
+    scene.add(line);
+    zaps.push({ line, life: 0.15 });
+  }
+
+  function nearestMonster(p, r, needLOS) {
+    let best = null, bd = r;
+    for (const m of monsters.list) {
+      if (!m.alive || m.hanging && false) continue;
+      const c = m.pos.clone().setY(m.pos.y + Math.min(1.2, (m.model.height || 2) * m.scale * 0.5));
+      const d = c.distanceTo(p);
+      if (d < bd && (!needLOS || world.clearLine(p, c))) { bd = d; best = { m, c }; }
+    }
+    return best;
+  }
+
+  const api = {
+    items,
+    lightSpots: [],
+    // ctx: { night, run, hurtMonster(m, dmg), alarm(text), player }
+    update(dt, ctx) {
+      if (beamsDirty) rebuildBeams();
+      const lightSpots = [];
+      let litN = 0;
+      let radarCount = 0, hasRadar = false;
+      for (const it of items.values()) {
+        it.cd -= dt;
+        it.t += dt;
+        const c = new THREE.Vector3(it.x + 0.5, it.y + 1.3, it.z + 0.5);
+        if (it.id === 'sentry') {
+          const tgt = nearestMonster(c, DEFENCE.sentryRange, true);
+          const yaw = it.mesh.userData.yaw;
+          if (tgt) {
+            const want = Math.atan2(tgt.c.x - c.x, tgt.c.z - c.z);
+            yaw.rotation.y += Math.atan2(Math.sin(want - yaw.rotation.y), Math.cos(want - yaw.rotation.y)) * Math.min(1, dt * 10);
+            if (it.cd <= 0) {
+              it.cd = DEFENCE.sentryEvery;
+              const ammo = ctx.takeSentryAmmo(it);
+              if (ammo) {
+                ctx.hurtMonster(tgt.m, DEFENCE.sentryDmg);
+                fx.tracer(c, tgt.c);
+                fx.sparks(tgt.c);
+                audio.play('shoot', { gun: 'smg', pos: c });
+              } else if (!it.warned) { it.warned = true; ctx.alarm('🔫 A Sentry Turret is out of ammo! Put 9mm / 5.56 / 7.62 rounds in its ammo box (E).'); }
+            }
+          } else yaw.rotation.y += dt * 0.6; // scanning
+        } else if (it.id === 'tesla') {
+          it.mesh.children[it.mesh.children.length - 1].scale.setScalar(1 + Math.sin(it.t * 8) * 0.1);
+          if (it.cd <= 0) {
+            const tgt = nearestMonster(c.clone().setY(it.y + 2), DEFENCE.teslaRange, false);
+            if (tgt) {
+              it.cd = DEFENCE.teslaEvery;
+              zap(new THREE.Vector3(it.x + 0.5, it.y + 2, it.z + 0.5), tgt.c);
+              ctx.hurtMonster(tgt.m, DEFENCE.teslaDmg);
+              audio.play('zap', { pos: c });
+            }
+          }
+        } else if (it.id === 'mine') {
+          for (const m of monsters.list) {
+            if (!m.alive || m.hanging || m.def.flies) continue;
+            if (Math.floor(m.pos.x) === it.x && Math.floor(m.pos.z) === it.z && Math.abs(m.pos.y - (it.y + 1)) < 0.3) {
+              const p = new THREE.Vector3(it.x + 0.5, it.y + 1, it.z + 0.5);
+              for (const o of monsters.list) if (o.alive && o.pos.distanceTo(p) < DEFENCE.mineRadius) ctx.hurtMonster(o, DEFENCE.mineDmg);
+              fx.burst(p, ['#ffb347', '#ff5f1f', '#333333', '#777777'], 30, 6, 0.14, 0.7, 8, { spread: 1 });
+              fx.flash(p, 8);
+              audio.play('pound', { pos: p });
+              world.set(it.x, it.y, it.z, B('loam')); // the mine is used up
+              break;
+            }
+          }
+        } else if (it.id === 'motionLight') {
+          const near = ctx.night > 0.4 && (ctx.player.pos.distanceTo(c) < DEFENCE.motionRange || nearestMonster(c, DEFENCE.motionRange, false));
+          it.on = near ? 3 : Math.max(0, (it.on || 0) - dt);
+          if (it.on > 0) { lightSpots.push(c); if (litN < lights.length) { lights[litN].position.copy(c); lights[litN].intensity = 2.5; litN++; } }
+        } else if (it.id === 'radar') {
+          hasRadar = true;
+          it.mesh.userData.spin.rotation.y += dt * 2.5;
+          for (const m of monsters.list) if (m.alive && m.pos.distanceTo(c) < DEFENCE.radarRange) radarCount++;
+        } else if (it.id === 'keypadDoorOpen') {
+          const door = ctx.run.doors?.[key(it.x, it.y, it.z)];
+          const P = ctx.player.pos;
+          const inside = Math.abs(P.x - (it.x + 0.5)) < 0.8 && Math.abs(P.z - (it.z + 0.5)) < 0.8 && P.y < it.y + 1 && P.y + 1.8 > it.y;
+          if ((!door || ctx.run.clock > door.openUntil) && !inside) world.set(it.x, it.y, it.z, B('keypadDoor'));
+        }
+      }
+      for (let i = litN; i < lights.length; i++) lights[i].intensity = 0;
+      api.lightSpots = lightSpots;
+      // laser beams
+      for (const b of beams) {
+        b.alarmT -= dt;
+        for (const m of monsters.list) {
+          if (!m.alive) continue;
+          const along = b.axis === 'x' ? m.pos.x : m.pos.z, across = b.axis === 'x' ? m.pos.z : m.pos.x;
+          const r = Math.max(0.35, (m.model.radius || 0.5) * m.scale);
+          const h = (m.model.height || 2) * m.scale;
+          if (along > b.from - r && along < b.to + r && Math.abs(across - b.c) < r && b.y > m.pos.y - 0.1 && b.y < m.pos.y + h) {
+            if (b.hot) { ctx.hurtMonster(m, DEFENCE.laserDps * dt); if (Math.random() < dt * 10) fx.sparks(new THREE.Vector3(b.axis === 'x' ? m.pos.x : b.c, b.y, b.axis === 'x' ? b.c : m.pos.z)); }
+            if (b.alarmT <= 0) { b.alarmT = 4; audio.play('alarm'); ctx.alarm(`🔴 Laser tripped by ${m.def.name}!`); }
+          }
+        }
+        b.mesh.material.opacity = 0.55 + Math.sin(performance.now() * 0.02) * 0.2;
+      }
+      // radar
+      ctx.radar(hasRadar ? radarCount : -1);
+      // zaps fade
+      for (let i = zaps.length - 1; i >= 0; i--) { zaps[i].life -= dt; if (zaps[i].life <= 0) { scene.remove(zaps[i].line); zaps[i].line.geometry.dispose(); zaps.splice(i, 1); } }
+    },
+    clear() {
+      for (const k of [...items.keys()]) remove(k);
+      for (const b of beams) scene.remove(b.mesh);
+      beams.length = 0;
+      for (const l of lights) l.intensity = 0;
+    },
+  };
+  return api;
+}

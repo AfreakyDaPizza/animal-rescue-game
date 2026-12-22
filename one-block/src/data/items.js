@@ -82,6 +82,8 @@ export const RECIPES = [
   { out: 'brick', n: 4, shape: ['CC', 'CC'], key: { C: 'clay' } },
   { out: 'sandstone', n: 1, shape: ['SS', 'SS'], key: { S: 'duneSand' } },
   // Gun Smith Table + Ammo Table (make them at a Workbench, then use them to make guns and ammo)
+  { out: 'defenceBench', n: 1, shape: ['ICI', 'PPP'], key: { I: 'ironIngot', C: 'copperIngot', P: 'driftPlanks' } },
+  { out: 'reinforcedCobble', n: 8, shape: ['CCC', 'CGC', 'CCC'], key: { C: 'cobble', G: 'gunmetalIngot' } },
   { out: 'gunsmithTable', n: 1, shape: ['LLL', 'IGI', 'I I'], key: { L: 'driftLog', I: 'ironIngot', G: 'gunmetalScrap' } },
   { out: 'ammoTable', n: 1, shape: [' I ', 'BCB'], key: { I: 'ironIngot', B: 'blastPowder', C: 'lootCrate' } },
 ];

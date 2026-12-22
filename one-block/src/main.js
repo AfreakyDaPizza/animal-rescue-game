@@ -11,6 +11,7 @@ import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from './gunModels.j
 import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS } from './animals.js';
 import { createDrops } from './drops.js';
+import { createDefences } from './defences.js';
 import { createInventory, HOTBAR } from './inventory.js';
 import { createUI } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
@@ -22,9 +23,9 @@ import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MAX_MONSTERS, MONSTER_SPAWN_EVERY, MONSTER_EXTRA_PER_NIGHT,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
-  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS,
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE,
 } from './data/balance.js';
-import { END_BLOCKS } from './data/blocks.js';
+import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
 const META_KEY = 'one-block-meta';
 const RUN_KEY = (d) => 'one-block-run-' + d;
@@ -64,6 +65,7 @@ const gunner = createGunner(vm, camera);
 const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
 const drops = createDrops(scene, world);
+const defences = createDefences(scene, world, monsters, fx);
 
 // block highlight + cracks
 const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
@@ -171,6 +173,7 @@ function clearWorld() {
   monsters.clear();
   animals.clear();
   drops.clear();
+  defences.clear();
   swaps.length = 0;
   clearFlares();
   fx.clear();
@@ -225,6 +228,7 @@ function startRun(diff) {
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops);
   run.saplings ||= {};
+  run.doors ||= {};
   run.clock ||= 0;
   for (const p of run.platforms) { addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); }
   if (run.bag) makeBagMesh();
@@ -245,6 +249,8 @@ function setOneBlockLook(id) {
 function rollOneBlock(run) {
   const ph = ONE_BLOCK_PHASES[obPhaseIndex(run.ob)];
   if (Math.random() < CHEST_CHANCE || run.ob + 1 >= run.nextChest) return 'chest';
+  const stageI = obPhaseIndex(run.ob);
+  if (stageI >= DEFENCE.rareFromStage && Math.random() < DEFENCE.rareChance) return RARE_BLOCKS[Math.floor(Math.random() * RARE_BLOCKS.length)]; // 🛡️ rare tech block!
   if (ph.weights === 'any') return END_BLOCKS[Math.floor(Math.random() * END_BLOCKS.length)];
   return weighted(ph.weights);
 }
@@ -535,6 +541,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
     if (run.chests[k]) { for (const s of run.chests[k]) if (s) dropItem(s.id, s.n, x, y, z, false, s.loaded !== undefined ? { loaded: s.loaded } : undefined); delete run.chests[k]; }
     if (run.kilns[k]) { const kk = run.kilns[k]; for (const s of [kk.in, kk.fuel, kk.out]) if (s) dropItem(s.id, s.n, x, y, z, false); delete run.kilns[k]; }
     delete run.saplings[k];
+    delete run.doors[k];
     world.set(x, y, z, 0);
   }
   run.stats.blocks++;
@@ -556,6 +563,24 @@ function tryUse(hit) {
     audio.play('chest');
     ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
+  else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
+  else if (b.use === 'sentry') { run.chests[k] ||= Array(9).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🔫 Sentry ammo box (9mm / 5.56 / 7.62)' }); }
+  else if (b.use === 'keypad') {
+    if (b.id === 'keypadDoorOpen') { world.set(hit.x, hit.y, hit.z, B('keypadDoor')); audio.play('magIn'); return true; }
+    const door = run.doors[k];
+    if (!door) ui.openPanel('keypad', { mode: 'set', done: (code) => { run.doors[k] = { code, openUntil: 0 }; ui.toast(`🔢 Code set: ${code}`); } });
+    else ui.openPanel('keypad', { mode: 'enter', done: (code) => {
+      if (code === door.code) {
+        // open this door and the door blocks right above / below it
+        for (const dy of [0, 1, -1, 2, -2]) {
+          const kk = keyOf(hit.x, hit.y + dy, hit.z);
+          if (world.get(hit.x, hit.y + dy, hit.z) === B('keypadDoor') && run.doors[kk]?.code === code) { run.doors[kk].openUntil = run.clock + DEFENCE.doorOpenSeconds; world.set(hit.x, hit.y + dy, hit.z, B('keypadDoorOpen')); }
+        }
+        audio.play('coin');
+      }
+      else { audio.play('dry'); ui.toast('❌ Wrong code'); }
+    } });
+  }
   else if (b.use === 'gunsmith') { audio.play('ui'); ui.openPanel('gunsmith'); }
   else if (b.use === 'ammo') { audio.play('ui'); ui.openPanel('ammo'); }
   else if (b.use === 'kiln') { run.kilns[k] ||= { in: null, fuel: null, out: null, prog: 0, burn: 0 }; audio.play('ui'); ui.openPanel('kiln', { kiln: run.kilns[k] }); }
@@ -623,6 +648,12 @@ function tryPlace(hit) {
   }
   world.set(x, y, z, B(it.block));
   game.inv.useHeld(1);
+  if (it.block === 'keypadDoor') {
+    const k = keyOf(x, y, z);
+    const pair = game.run.doors[keyOf(x, y - 1, z)] || game.run.doors[keyOf(x, y + 1, z)];
+    if (pair) { game.run.doors[k] = { code: pair.code, openUntil: 0 }; ui.toast('🔢 Same code as the door next to it'); return true; }
+    setTimeout(() => ui.openPanel('keypad', { mode: 'set', done: (code) => { game.run.doors[k] = { code, openUntil: 0 }; ui.toast(`🔢 Code set: ${code} — press E on the door to open it`); } }), 50);
+  }
   audio.play('place', { mat: matOf(BLOCKS[it.block]), pos: { x, y, z } });
   player.swing = 1; vm.swing();
   return true;
@@ -984,6 +1015,23 @@ function runUpdate(dt) {
     if (!lastT || lastT.p.distanceTo(player.pos) > 1) { game.trail.push({ id: game.trailId++, p: player.pos.clone() }); if (game.trail.length > 60) game.trail.shift(); }
   }
   updateFlares(dt);
+  // 🛡️ defences
+  defences.update(dt, {
+    run, player, night: 1 - Math.min(1, sky.hemi.intensity / 0.95),
+    hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
+    alarm: (text) => { if (performance.now() - (game.alarmAt || 0) > 3000) { game.alarmAt = performance.now(); ui.toast(text, '#ff5a5a'); } },
+    radar: (n) => { ui.radar(n); game.radarT = (game.radarT || 0) - dt; if (n > 0 && game.radarT <= 0) { game.radarT = 2; audio.play('beep'); } },
+    takeSentryAmmo: (it) => {
+      const box = run.chests[keyOf(it.x, it.y, it.z)];
+      if (!box) return false;
+      for (let i = 0; i < box.length; i++) {
+        const s = box[i];
+        if (s && (s.id === 'rounds9mm' || s.id === 'rounds556' || s.id === 'rounds762')) { s.n--; if (s.n <= 0) box[i] = null; it.warned = false; return true; }
+      }
+      return false;
+    },
+  });
+  monsters.lights = monsters.lights.concat(defences.lightSpots);
   const mres = monsters.update(dt, {
     player: { pos: player.pos, eye, dir }, blood, noise: game.noise, trail: game.trail,
     headlamp: headLamp.intensity > 0, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,

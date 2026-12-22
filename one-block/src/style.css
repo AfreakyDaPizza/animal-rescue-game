@@ -234,3 +234,11 @@ body.touch #ammo b { font-size: 28px; }
 body.glitching #topbar .pill, body.glitching #ammo, body.glitching #hint { text-shadow: 2px 0 rgba(255, 0, 80, 0.8), -2px 0 rgba(0, 255, 230, 0.8); }
 body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 @keyframes gjit { 0%, 86%, 100% { transform: translateX(-50%); } 88% { transform: translateX(calc(-50% + 4px)); } 92% { transform: translateX(calc(-50% - 3px)); } }
+
+/* 🛡️ defences */
+#radarhud { position: absolute; right: 14px; top: calc(56px + var(--safe-t)); font-size: 13px; }
+#radarhud.alert { border-color: #ff5a5a; }
+.keypad { text-align: center; width: 260px; }
+.kpscreen { font: 700 30px monospace; letter-spacing: 6px; background: #0b1a10; color: #6dff9e; padding: 8px; margin: 8px 0; border: 2px solid #2a3a2a; }
+.kpgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kpgrid .btn { margin: 0; font-size: 20px; }

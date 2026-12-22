@@ -159,6 +159,22 @@ const PAINT = {
   gunsmithSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let y = 3; y < 13; y++) for (const x of [3, 12]) p.px(x, y, '#3b4046'); for (let x = 3; x < 13; x++) p.px(x, 3, '#3b4046'); for (let x = 5; x < 11; x++) { p.px(x, 6, '#9aa0a6'); p.px(x, 9, '#9aa0a6'); } p.px(7, 7, '#c9a227'); p.px(8, 8, '#c9a227'); frame(p, '#2b241c'); },
   ammoTop: (p) => { noise(p, ['#4d5a3a', '#55633f', '#46532f']); frame(p, '#2a3020'); for (const bx of [3, 6, 9, 12]) for (let y = 4; y < 12; y++) { p.px(bx, y, y < 6 ? '#b87333' : '#d9a441'); } },
   ammoSide: (p) => { noise(p, ['#4d5a3a', '#55633f', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 6; y < 10; y++) p.px(x, y, '#d8cfa0'); for (let x = 4; x < 12; x += 2) p.px(x, 8, '#2a3020'); p.px(7, 3, '#9aa0a6'); p.px(8, 3, '#9aa0a6'); },
+  defBenchTop: (p) => { planks(p, ['#4a5560', '#424c56'], '#2b3138'); for (let i = 2; i < 14; i++) p.px(i, 8, '#ff3030'); p.px(4, 4, '#7fe6ff'); p.px(11, 4, '#7fe6ff'); frame(p, '#1e2328'); },
+  defBenchSide: (p) => { planks(p, ['#4a5560', '#424c56'], '#2b3138'); for (let x = 4; x < 12; x++) for (let y = 5; y < 10; y++) p.px(x, y, (x + y) % 3 ? '#2b3138' : '#ffcc33'); frame(p, '#1e2328'); },
+  laserTop: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 6; a < 10; a++) for (let b = 6; b < 10; b++) p.px(a, b, '#ff3030'); },
+  laserSide: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 5; a < 11; a++) for (let b = 5; b < 11; b++) p.px(a, b, (a === 5 || a === 10 || b === 5 || b === 10) ? '#8a939e' : '#ff3030'); p.px(7, 7, '#ffd0d0'); },
+  laserHotSide: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 5; a < 11; a++) for (let b = 5; b < 11; b++) p.px(a, b, (a === 5 || a === 10 || b === 5 || b === 10) ? '#c9a227' : '#ffa020'); p.px(7, 7, '#fff2b0'); },
+  sentryTop: (p) => { noise(p, ['#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let i = 3; i < 13; i++) { p.px(i, 3, '#8a939e'); p.px(i, 12, '#8a939e'); } },
+  sentrySide: (p) => { noise(p, ['#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let x = 2; x < 14; x += 3) for (let y = 2; y < 14; y += 11) p.px(x, y, '#c9c9c9'); for (let x = 4; x < 12; x++) for (let y = 6; y < 10; y++) p.px(x, y, (x + y) % 4 < 2 ? '#ffcc33' : '#222'); },
+  teslaTop: (p) => { noise(p, ['#8a5a32', '#7a4f2b']); frame(p, '#4a2f18'); for (let a = 6; a < 10; a++) for (let b = 6; b < 10; b++) p.px(a, b, '#7fe6ff'); },
+  teslaSide: (p) => { noise(p, ['#3a3f46', '#33383e']); for (let y = 1; y < 16; y += 3) for (let x = 2; x < 14; x++) p.px(x, y, '#c87a43'); frame(p, '#22262b'); },
+  mineSide: (p) => { PAINT.turfSide(p); p.px(7, 9, '#8a939e'); p.px(8, 9, '#8a939e'); p.px(7, 10, '#3a3f46'); },
+  doorTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); },
+  doorSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let y = 2; y < 14; y++) p.px(7, y, '#30363c'); for (let a = 10; a < 14; a++) for (let b = 6; b < 11; b++) p.px(a, b, '#1b1f23'); p.px(11, 7, '#6dff9e'); p.px(12, 7, '#6dff9e'); p.px(11, 9, '#ccc'); p.px(12, 9, '#ccc'); },
+  doorOpen: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); frame(p, '#5d6670'); for (let y = 0; y < 16; y++) { p.px(1, y, '#30363c'); p.px(14, y, '#30363c'); } },
+  motionLight: (p) => { noise(p, ['#fff2c0', '#ffe8a0', '#fff8d8']); frame(p, '#8a939e'); for (let i = 3; i < 13; i += 3) for (let j = 3; j < 13; j += 3) p.px(i, j, '#ffffff'); },
+  radarTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let r = 2; r < 7; r += 2) for (let a = 0; a < 24; a++) p.px(Math.round(8 + Math.cos(a / 3.8) * r), Math.round(8 + Math.sin(a / 3.8) * r), '#6dff9e'); },
+  radarSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#6dff9e'); p.px(5, 6, '#ff3030'); },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
@@ -172,6 +188,15 @@ const PAINT = {
   portalEasy: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, p.r() < 0.35 ? null : pick(p.r, ['#3cff8f', '#1fd66d', '#8dffbd'])); },
   portalHard: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, p.r() < 0.35 ? null : pick(p.r, ['#ff3c3c', '#d61f1f', '#ff8d8d'])); },
 };
+for (const [nm, base] of [['rCobble', 'cobble'], ['rPlanks', 'driftPlanks'], ['rBrick', 'brick'], ['rGlass', 'glass']]) {
+  PAINT[nm] = (p) => {
+    PAINT[base](p);
+    // iron frame + rivets on top
+    for (let i = 0; i < 16; i++) { p.px(i, 0, '#9aa3ad'); p.px(i, 15, '#5d6670'); p.px(0, i, '#9aa3ad'); p.px(15, i, '#5d6670'); }
+    for (let i = 1; i < 15; i++) { p.px(i, i, '#7d8691'); p.px(15 - i, i, '#7d8691'); }
+    for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) p.px(x, y, '#e0e6ec');
+  };
+}
 for (let k = 0; k < 5; k++) {
   PAINT['crack' + k] = (p) => {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null);

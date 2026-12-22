@@ -1,6 +1,6 @@
 // 🖥️ All the HTML screens: HUD, hotbar, inventory + crafting, chest, kiln, pause, death, hub menu, class shop.
 import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES } from './data/items.js';
-import { GUNS, CLASSES, DIFFICULTY, ARMOUR } from './data/balance.js';
+import { GUNS, CLASSES, DIFFICULTY, ARMOUR, DEFENCE_RECIPES } from './data/balance.js';
 import { itemIcon } from './textures.js';
 import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS } from './inventory.js';
 import { audio } from './audio.js';
@@ -45,7 +45,7 @@ export function createUI(game) {
       <div id="hotbar"></div>
       <div id="ammo" hidden></div><div id="armour" class="pill" hidden></div>
       <div id="bossbar" hidden><b></b><div><i></i></div></div>
-      <div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
+      <div id="radarhud" class="pill" hidden></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
       <div id="scope" hidden><div class="lens"></div></div>
       <div id="helpbox" class="glass"></div>
     </div>
@@ -105,6 +105,15 @@ export function createUI(game) {
     setPhase(html, blood) { if (ui._corrupt && Math.random() < 0.08) html = html.replace(/[A-Za-z0-9]/g, (c) => (Math.random() < 0.3 ? '▓░█?#'[Math.floor(Math.random() * 5)] : c)); if (ui._ph === html) return; ui._ph = html; $('#phase').innerHTML = html; $('#phase').classList.toggle('blood', !!blood); document.body.classList.toggle('bloodmoon', !!blood); },
     setOB(html) { if (ui._ob === html) return; ui._ob = html; $('#obphase').innerHTML = html; },
     setArmour(it) { const e = $('#armour'); const k = it ? it.id : null; if (ui._ar === k) return; ui._ar = k; e.hidden = !it; if (it) e.innerHTML = `🛡️ ${it.name} <small>-${Math.round(ARMOUR[it.armour] * 100)}%</small>`; },
+    radar(n) {
+      const e = $('#radarhud');
+      const k = n < 0 ? -1 : n;
+      if (ui._rd === k) return;
+      ui._rd = k;
+      e.hidden = n < 0;
+      e.innerHTML = n > 0 ? `📡 <b style="color:#ff7070">${n}</b> monster${n > 1 ? 's' : ''} near` : '📡 all clear';
+      e.classList.toggle('alert', n > 0);
+    },
     noise(v, show) {
       const e = $('#noise');
       if (!show) { if (!e.hidden) e.hidden = true; return; }
@@ -363,6 +372,10 @@ export function createUI(game) {
       buildGunsmith(data?.tab || 'Pistols');
     } else if (kind === 'ammo') {
       buildAmmo();
+    } else if (kind === 'defence') {
+      buildDefence();
+    } else if (kind === 'keypad') {
+      buildKeypad(data);
     } else if (kind === 'trade') {
       buildTrade();
     } else if (kind === 'settings') {
@@ -467,6 +480,54 @@ export function createUI(game) {
       box.appendChild(e);
     }
   }
+  const DEF_INFO = {
+    laserEmitter: 'Place two in a straight line (up to 10 apart): the red beam sounds an alarm when a monster crosses it.',
+    laserHot: 'Like a Laser Emitter, but the orange beam BURNS monsters that cross it.',
+    sentry: 'Shoots monsters only. Press E on it to fill its ammo box with 9mm, 5.56 or 7.62 rounds.',
+    tesla: 'Zaps the nearest monster with lightning. No ammo needed.',
+    mine: 'Looks just like Mossy Turf. Pops when a monster steps on it.',
+    keypadDoor: 'You pick a 4-digit code. Monsters can\'t break it.',
+    motionLight: 'Lights up at night when something moves near it. Light-hating monsters hate it.',
+    radar: 'Shows how many monsters are near and beeps.',
+    reinforcedCobble: 'Monsters can\'t break reinforced blocks. You can still mine them (stone pickaxe).',
+    reinforcedPlanks: 'Monsters can\'t break reinforced blocks.',
+    reinforcedBrick: 'Monsters can\'t break reinforced blocks.',
+    reinforcedGlass: 'See-through and monsters can\'t break it.',
+  };
+  function buildDefence() {
+    pbody.innerHTML = `<div class="smith"><h2>🛡️ Defence Bench</h2><p class="mute small">Defences only ever hit monsters — never you, animals or Villagers.</p><div class="ammolist"></div></div>`;
+    const box = $('.ammolist', pbody);
+    for (const [id, r] of Object.entries(DEFENCE_RECIPES)) {
+      const ok = have(r.cost);
+      const e = h('div', 'arow' + (ok ? ' can' : ''));
+      e.innerHTML = `<img src="${itemIcon(id)}"><div class="an"><b>${ITEMS[id].name}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${DEF_INFO[id] || ''}</small><span class="have">You have ${game.inv.count(id)}</span></div><div class="costs">${costHTML(r.cost)}</div><button class="btn">Make</button>`;
+      $('button', e).onclick = () => {
+        if (!have(r.cost)) { audio.play('dry'); return; }
+        pay(r.cost);
+        game.inv.add(id, r.n);
+        audio.play('levelUp');
+        buildDefence();
+      };
+      box.appendChild(e);
+    }
+  }
+  function buildKeypad(d) {
+    let code = '';
+    const draw = () => {
+      pbody.innerHTML = `<div class="keypad"><h2>🔢 Keypad Door</h2><p class="mute small">${d.mode === 'set' ? 'Choose a 4-digit code for your new door:' : 'Type the code to open the door:'}</p><div class="kpscreen">${(code + '____').slice(0, 4).split('').map((c) => (c === '_' ? '_' : d.mode === 'set' ? c : '•')).join(' ')}</div><div class="kpgrid">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'OK'].map((k) => `<button class="btn kp" data-k="${k}">${k}</button>`).join('')}</div></div>`;
+      pbody.querySelectorAll('.kp').forEach((b) => (b.onclick = () => press(b.dataset.k)));
+    };
+    const press = (k) => {
+      audio.play('click');
+      if (k === 'C') code = '';
+      else if (k === 'OK') { if (code.length === 4) { ui.closePanel(); d.done(code); } else audio.play('dry'); return; }
+      else if (code.length < 4) code += k;
+      draw();
+    };
+    ui._keypadKey = (e) => { if (/^Digit\d$/.test(e.code)) press(e.code.slice(5)); if (e.code === 'Enter') press('OK'); if (e.code === 'Backspace') press('C'); };
+    draw();
+  }
+  addEventListener('keydown', (e) => { if (ui.panelOpen === 'keypad' && ui._keypadKey) ui._keypadKey(e); });
   function buildTrade() {
     pbody.innerHTML = `<div class="smith"><h2>🧑‍🌾 Villager</h2><p class="mute small">"Got any emeralds, friend? The nights are long out here." You have 💚 <b>${game.inv.count('emerald')}</b></p><div class="ammolist"></div></div>`;
     const box = $('.ammolist', pbody);

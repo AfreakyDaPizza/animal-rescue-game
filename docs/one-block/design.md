@@ -164,9 +164,27 @@ All of them are in `data/monsters.js`, with models in `monsterModels.js` and bra
 
 Monsters that are not used as night-platform guardians: Watcher, Mimic, Pale Crawler, Hanger, Copycat, Colossus, Unwound, Unlit, Trailkeeper, Null Shade.
 
+## v4 (2026-12-22): "HOW ABOUT THE LASER STUFF AND THE REINFORCE THING"
+
+Defences are made at the 🛡️ **Defence Bench**. You build the bench at a Workbench from iron, copper and planks. The recipes and all the numbers are in `DEFENCE_RECIPES` and `DEFENCE` in `balance.js`; the code is in `one-block/src/defences.js`. Defences only ever hurt **monsters**, never you, animals or Villagers. Monsters (the Knocker, for example) can't break defence blocks or reinforced blocks.
+
+| Block | What it does |
+|---|---|
+| 🔴 **Laser Emitter** | Place two in a straight line, up to 10 apart, with open air between. A red beam links them, and a monster crossing it sounds an alarm. Any block in the way cuts the beam. |
+| 🟠 **Burning Laser Emitter** | Made from 2 Laser Emitters plus gold and coal. The orange beam also burns monsters (14 damage per second). |
+| 🔫 **Sentry Turret** | A turret head turns and shoots monsters within 14 blocks that it can see. It uses 1 round per shot from its own ammo box: press E on it and put in 9mm, 5.56 or 7.62 rounds. It warns you when it runs dry. |
+| ⚡ **Tesla Coil** | Zaps the nearest monster within 6 blocks with lightning every 1.4 s. No ammo needed. |
+| 💥 **Hidden Mine** | Looks like Mossy Turf. It pops when a walking monster steps on it (45 damage, 3-block radius) and is used up. |
+| 🔢 **Keypad Door** | When you place it, you choose a 4-digit code. Press E and type the code to open it for 4 seconds; it closes again once you're through, or press E on it while it's open. A door placed on top of another door copies its code, so 2-high doors work. |
+| 💡 **Motion Light** | At night it lights up when you or a monster come within 7 blocks. Light-hating monsters (Hollow Dweller, The Unlit) treat it like a torch. |
+| 📡 **Alarm Radar** | Spinning dish. The HUD shows "📡 3 monsters near" and it beeps while monsters are within 22 blocks. |
+| 🧱 **Reinforced Cobble / Planks / Brick / Glass** | A block plus iron at the Defence Bench (4 per iron), or 8 cobble plus 1 gunmetal ingot in a crafting grid. Monsters can't break them. You can still mine them; cobble, brick and glass need a stone pickaxe. |
+
+- **Rare drops:** from the Deepdark stage onward, and in THE END, each One Block break has a 3% chance (`DEFENCE.rareChance`) of giving a defence block instead. That can be a laser, a sentry, a tesla coil, a mine, a motion light, a radar or reinforced cobble.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.
@@ -174,7 +192,7 @@ Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-n
 ## Next (not done yet)
 
 - **Attachment Table + Z inspect view:** scopes, silencers, lasers, grips and extended mags that snap onto the 3D gun.
-- **Defence blocks** (rare drops in later stages and THE END): Sentry turret (shoots monsters), tesla tower, laser tripwire, landmines disguised as blocks, keypad door with a 4-digit code, cameras plus a monitor, motion lights, alarm/radar.
+- **More defence blocks:** cameras with a monitor (the other defences were done in v4).
 - **Hiring Villagers with emeralds:**
   - Workers: miner, lumberjack, farmer, builder.
   - Guards: melee, shield, bow, with follow and hold orders. Guards only fight monsters.

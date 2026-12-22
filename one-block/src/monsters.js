@@ -364,7 +364,7 @@ export function createMonsters(scene, world, fx) {
               setTimeout(() => {
                 if (!m.alive) return;
                 const n = world.get(b[0], b[1], b[2]);
-                if (n && n !== B('oneBlock') && !BLOCK_BY_NUM[n].use) { world.set(b[0], b[1], b[2], 0); fx.blockBreak(b[0], b[1], b[2], ['#555', '#777']); }
+                if (n && n !== B('oneBlock') && !BLOCK_BY_NUM[n].use && !BLOCK_BY_NUM[n].reinforced && !BLOCK_BY_NUM[n].defence) { world.set(b[0], b[1], b[2], 0); fx.blockBreak(b[0], b[1], b[2], ['#555', '#777']); }
               }, 650);
             } else if (distP < 14) audio.play('knock', { pos: m.pos, vol: 0.6 });
           }
@@ -466,7 +466,8 @@ export function createMonsters(scene, world, fx) {
     for (let r = 1; r <= 2; r++)
       for (let x = -r; x <= r; x++) for (let y = 0; y <= 2; y++) for (let z = -r; z <= r; z++) {
         const n = world.get(cx + x, cy + y, cz + z);
-        if (n && n !== B('oneBlock') && !BLOCK_BY_NUM[n].use && !(x === 0 && z === 0 && y === -1)) return [cx + x, cy + y, cz + z];
+        const nb = BLOCK_BY_NUM[n];
+        if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && !(x === 0 && z === 0 && y === -1)) return [cx + x, cy + y, cz + z];
       }
     return null;
   }

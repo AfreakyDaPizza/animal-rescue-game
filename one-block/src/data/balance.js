@@ -126,6 +126,35 @@ export const GUNS = {
   flareLauncher: { name: 'Sunburst Flare Gun', ammo: 'flares', modes: ['semi'], cat: 'Special', dmg: 25, rpm: 60, mag: 1, reload: 1.8, spread: 0.5, pellets: 1, zoom: 1.2, range: 60, recoil: 3, breakAction: true, flare: true },
 };
 export const FLARE_SECONDS = 30;
+
+// ---------- 🛡️ Defences (they only ever hit MONSTERS) ----------
+export const DEFENCE = {
+  laserRange: 10, // blocks between two Laser Emitters in a straight line
+  laserDps: 14, // Burning Laser damage per second
+  sentryRange: 14, sentryDmg: 4, sentryEvery: 0.35, // uses 1 round per shot from its ammo box
+  teslaRange: 6, teslaDmg: 9, teslaEvery: 1.4,
+  mineDmg: 45, mineRadius: 3,
+  motionRange: 7,
+  radarRange: 22,
+  doorOpenSeconds: 4,
+  rareChance: 0.03, // chance the One Block gives a rare defence block (from stage Deepdark, and in THE END)
+  rareFromStage: 6,
+};
+// Defence Bench recipes: n = how many you get
+export const DEFENCE_RECIPES = {
+  laserEmitter: { n: 2, cost: { ironIngot: 2, copperIngot: 2, glimmerShard: 1 } },
+  laserHot: { n: 2, cost: { laserEmitter: 2, goldIngot: 2, sootLump: 2 } },
+  sentry: { n: 1, cost: { ironIngot: 6, gunmetalIngot: 3, copperIngot: 4, blastPowder: 2 } },
+  tesla: { n: 1, cost: { copperIngot: 8, goldIngot: 2, ironIngot: 4 } },
+  mine: { n: 2, cost: { blastPowder: 3, ironIngot: 1, mossyTurf: 2 } },
+  keypadDoor: { n: 1, cost: { ironIngot: 4, copperIngot: 1, driftPlanks: 2 } },
+  motionLight: { n: 2, cost: { torch: 2, copperIngot: 1, ironIngot: 1 } },
+  radar: { n: 1, cost: { copperIngot: 3, goldIngot: 1, ironIngot: 2 } },
+  reinforcedCobble: { n: 4, cost: { cobble: 4, ironIngot: 1 } },
+  reinforcedPlanks: { n: 4, cost: { driftPlanks: 4, ironIngot: 1 } },
+  reinforcedBrick: { n: 4, cost: { brick: 4, ironIngot: 1 } },
+  reinforcedGlass: { n: 4, cost: { glass: 4, ironIngot: 1 } },
+};
 export const FLARE_LIGHT_RADIUS = 12;
 
 // ---------- ⚔️ Melee (tools hit monsters too) ----------
