@@ -23,7 +23,7 @@ export function createPlayer(camera, world, scene, jacket) {
     update(dt, input, mods, enabled, fovMul = 1) {
       // look
       if (enabled) {
-        const s = p.sens * (input.isTouch ? 0.6 : 1) / Math.max(1, fovMul * 0.8);
+        const s = p.sens / Math.max(1, fovMul * 0.8);
         p.yaw -= input.look.x * s;
         p.pitch -= input.look.y * s;
         p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch));
@@ -38,17 +38,16 @@ export function createPlayer(camera, world, scene, jacket) {
         if (input.down(K.back) || input.down('ArrowDown')) mz -= 1;
         if (input.down(K.left) || input.down('ArrowLeft')) mx -= 1;
         if (input.down(K.right) || input.down('ArrowRight')) mx += 1;
-        mx += input.move.x; mz += input.move.y;
         // double-tap forward = sprint
         if (input.pressed(K.forward)) { const t = performance.now(); if (t - p.lastFwd < 300) p.sprintLatch = true; p.lastFwd = t; }
-        if (!input.down(K.forward) && !input.move.y) p.sprintLatch = false;
+        if (!input.down(K.forward)) p.sprintLatch = false;
       }
       // 🧎 crouch (Shift by default, C also works, phones: crouch button)
-      p.crouching = enabled && (input.down(K.crouch) || input.down('KeyC') || !!input.crouchToggle);
+      p.crouching = enabled && (input.down(K.crouch) || input.down('KeyC'));
       p.eyeH += ((p.crouching ? EYE - 0.3 : EYE) - p.eyeH) * Math.min(1, dt * 12);
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
-      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || input.down('ControlRight') || p.sprintLatch || input.sprint) && mz > 0.3;
+      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || input.down('ControlRight') || p.sprintLatch) && mz > 0.3;
       const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;

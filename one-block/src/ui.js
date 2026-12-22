@@ -128,7 +128,6 @@ export function createUI(game) {
         const md = (G.modes || ['semi'])[(held.mode || 0) % (G.modes || ['semi']).length];
         am.innerHTML = `<b>${held.loaded}</b><small>/ ${inv.count(G.ammo)}</small><div>${G.name} <span class="fm">${md.toUpperCase()}</span></div><div class="at">${ITEMS[G.ammo].name}${G.modes.length > 1 ? ' · <kbd>B</kbd> mode' : ''}</div>`;
       } else am.hidden = true;
-      game.input.setFireIcon?.(held && ITEMS[held.id]?.gun ? '🔫' : '⛏️');
     },
     setVitals(hp, max, hunger, maxH) {
       const key = `${Math.ceil(hp)}|${max}|${Math.ceil(hunger)}`;
@@ -189,10 +188,9 @@ export function createUI(game) {
     crosshairSpread(px) { $('#crosshair').style.setProperty('--gap', px + 'px'); },
     bossbar(name, frac) { const b = $('#bossbar'); if (!name) { b.hidden = true; return; } b.hidden = false; b.querySelector('b').textContent = name; b.querySelector('i').style.width = Math.max(0, frac * 100) + '%'; },
     setHelp() {
-      const t = game.input.isTouch;
       const K = game.settings.keys || {};
       const k = (c) => `<kbd>${keyName(c)}</kbd>`;
-      $('#helpbox').innerHTML = t ? '' : `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
     },
     sprint(on, crouch) {
       const e = $('#sprintpill');

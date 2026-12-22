@@ -45,11 +45,10 @@ const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true,
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
 const input = createInput(canvas);
-if (input.isTouch && load(SETTINGS_KEY, null) === null) settings.low = true;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !input.isTouch, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.autoClear = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-function applyPixelRatio() { renderer.setPixelRatio(Math.min(devicePixelRatio, settings.low ? 1 : input.isTouch ? 1.5 : 2)); }
+function applyPixelRatio() { renderer.setPixelRatio(Math.min(devicePixelRatio, settings.low ? 1 : 2)); }
 applyPixelRatio();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 500);
@@ -1025,11 +1024,11 @@ function runUpdate(dt) {
   ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
 
   const panel = !!ui.panelOpen;
-  const enabled = !panel && !game.dead && (input.locked || input.isTouch || game.forceInput);
+  const enabled = !panel && !game.dead && (input.locked || game.forceInput);
   const held = game.inv.held;
   const heldIt = held && ITEMS[held.id];
   const isGun = !!heldIt?.gun;
-  const ads = isGun && enabled && (input.mouse.right || input.aimToggle);
+  const ads = isGun && enabled && input.mouse.right;
   const zoom = isGun && ads ? GUNS[heldIt.gun].zoom : 1;
   const r = player.update(dt, input, mods(), enabled, zoom * vm.ads + (1 - vm.ads));
   if (r.fallDmg) hurt(r.fallDmg, null, null);
@@ -1279,10 +1278,9 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   clock += dt;
-  if (input.isTouch && input.pressed('Escape')) { if (game.mode === 'run') { if (ui.panelOpen === 'pause') ui.closePanel(); else if (!ui.panelOpen) openPause(); } }
   let info = { ads: false, isGun: false, zoom: 1, blood: false };
   if (game.mode === 'hub') {
-    const enabled = !ui.panelOpen && (input.locked || input.isTouch);
+    const enabled = !ui.panelOpen && input.locked;
     player.update(dt, input, {}, enabled);
     hubUpdate(dt, clock);
     sky.update(0.47, false, camera.position);

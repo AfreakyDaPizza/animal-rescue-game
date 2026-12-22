@@ -34,7 +34,7 @@ Parent rules (2026-12-22): realistic guns are OK, but you can shoot **monsters o
 | H | Hide the help box |
 | Esc | Pause. Press it again (or tap the button) to leave to the Hub and collect 💎 gems |
 
-Phones get a joystick, Break/Fire, Place/Use, Jump, Aim and Reload buttons, plus 👁️ 🎒 ⏸ at the top right.
+PC only since v7. Phones and tablets show a "play on a computer" screen.
 
 ## Decisions (our own versions)
 
@@ -285,6 +285,15 @@ The kid said: "CONTROLS DOESNT WORK YOU CANT CROUCH", "EZ BRIDGE … AUTO CROUCH
 - **"It doesn't say what it is when you hold it out":** switching slot or picking something up shows the item name above the hotbar for 2 s, in a rarity colour (white, green, blue, purple, gold).
   - For guns it also shows the calibre and ammo, for example "Ranger-7 Rifle · 5.56mm · 30/90".
   - Hovering an item in any panel shows a tooltip with its stats.
+
+## v7 (2026-12-22): PC only
+
+The kid said: "NO MOBILE VERSION ONLY PC".
+
+- `one-block/src/boot.js` checks the device before the game loads.
+- Touch-only phones and tablets (no fine pointer) get a full-screen **"🖥️ One Block Horror is PC only. Play on a computer with a keyboard and mouse."** card in the game's style (`ob7-pc-only.png`), and the game is not loaded at all.
+- A touch laptop with a mouse or trackpad still plays. It reports `(any-pointer: fine)`.
+- The touch joystick and buttons, the phone crouch button and the phone low-graphics default are removed.
 
 ## Pictures
 

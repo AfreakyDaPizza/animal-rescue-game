@@ -369,8 +369,7 @@ export function createGunner(vm, camera) {
         ctx.inv.changed();
       }
       const mode = modes[st.mode % modes.length];
-      const tap = ctx.input.pressed('Mouse0') || (ctx.input.isTouch && ctx.input.mouse.left && !g.burstHeld);
-      if (ctx.input.isTouch) g.burstHeld = ctx.input.mouse.left;
+      const tap = ctx.input.pressed('Mouse0');
       let trigger;
       if (mode === 'auto') trigger = ctx.input.mouse.left;
       else if (mode === 'burst') { if (tap && !(g.burstLeft > 0)) g.burstLeft = BURST_SHOTS; trigger = g.burstLeft > 0; }
