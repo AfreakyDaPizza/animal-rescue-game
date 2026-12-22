@@ -22,7 +22,8 @@ Parent rules (2026-12-22): realistic guns are OK, but you can shoot **monsters o
 
 | Key | What it does |
 |---|---|
-| WASD / Space / Shift / C | Move, jump, run, sneak (sneaking stops you walking off edges) |
+| WASD / Space | Move, jump |
+| Shift (or C) / Ctrl or double-tap W | Crouch (stops you walking off edges) / sprint. You can change these keys in Settings. |
 | Left click (hold) | Break a block, hit with a tool, shoot |
 | Right click | Place a block, open a block, eat or wear the held item, aim down sights with a gun |
 | E | Open the block you look at, talk to an animal or Villager, or open your bag + crafting |
@@ -182,9 +183,70 @@ Defences are made at the 🛡️ **Defence Bench**. You build the bench at a Wor
 
 - **Rare drops:** from the Deepdark stage onward, and in THE END, each One Block break has a 3% chance (`DEFENCE.rareChance`) of giving a defence block instead. That can be a laser, a sentry, a tesla coil, a mine, a motion light, a radar or reinforced cobble.
 
+## v5 (2026-12-22): the kid played it
+
+The kid said: "CONTROLS DOESNT WORK YOU CANT CROUCH", "EZ BRIDGE … AUTO CROUCH AVAILABLE IN SETTINGS", "THERES ARMOUR … INVENTORY UI IS SOO UGLY I WANT THE REAL LOOKING ONE", "THE HOLLOW DWELLERS AI SO STUPID IT JUMPS OFF THE PLAYFORM…", "AMMO BOX IS TO STORE AMMO", and "I DONT THINK SPRINTING WORKS".
+
+- **Controls:**
+  - **Shift = crouch** (held; C also works, and phones get a 🧎 toggle button). Crouching lowers the camera, makes you 3× slower and quiet for The Listener, and stops you walking off edges.
+  - **Ctrl or double-tap W = sprint.** Sprint is about 1.6× walk speed (7.4 vs 4.6 m/s), adds a small FOV kick and a 🏃 HUD pill, and drains hunger 2× as fast.
+  - Ctrl+W closes a browser tab, so during a run the page asks "Leave site?" first.
+  - ⏸ → Settings → **Controls** lets you change every key.
+  - Measured by `game.dev.testMove()`: walk 4.55, sprint 7.32, double-tap W 7.32, crouch 1.59 m/s.
+- **Easy Bridge** (Settings toggle, on by default): walk off an edge while holding a block and a block goes under your feet.
+  - It uses real blocks. When the hotbar stack runs out it refills from the same block type in your bag.
+  - When you have no blocks left, **Auto crouch at edges** (its own setting, also on) stops you at the edge.
+  - Tested by `game.dev.testBridge()`: 5 + 10 cobble gave 15 blocks placed, 0 left, and the player stopped at the end of the bridge. No infinite blocks.
+- **Inventory:** a new classic grey bevelled pixel-style inventory (Pixelify Sans font, our own CSS). It has:
+  - a player preview, 4 armour slots (helmet, chest, legs, boots) and an off-hand slot (a torch there lights up around you);
+  - 2×2 crafting, 27 bag slots and the hotbar;
+  - drag and drop, click, right-click split and shift-click.
+
+  The Workbench, Kiln, chests, Gun Smith, Ammo Table, Defence Bench and Villager use the same style. There are new helmets, leggings and boots in Padded, Plate and Riot. A full set protects 20%, 40% or 60% (max 80%), split head 20%, chest 40%, legs 25%, boots 15%. The armour shows on your character.
+- **Ammo Box:** now a block you place to **store ammo** (ammo only, stacks up to 999), opened with E.
+  - Guns reload from your bag first, then from Ammo Boxes within 6 blocks.
+  - Loot gives **Ammo Packs** instead (F = random ammo).
+  - The Sentry keeps its own ammo box.
+- **Monster AI overhaul** (`monsters.js`):
+  - BFS pathfinding over the block grid, recomputed every ~0.5 s: walk, step up 1 block, drop up to 3, jump 1–2 block gaps.
+  - An **edge guard** means monsters never walk or lunge off into the void.
+  - Attacks have a wind-up and a cooldown, and hits land reliably.
+  - If a monster can't reach you: climbers climb, the Knocker smashes non-reinforced blocks, and the rest wait, then after 20 s crumble and come back closer.
+  - Stalkers still freeze when watched, but rush you after 6 s of staring.
+  - **Day spawns in dark places** (under roofs with no torch, and sometimes in the gloomy stages): Hollow Dweller, Pale Crawler, Knocker, Grin Toon.
+  - Knockback is gentler.
+- **AI test** (`game.dev.testAI(ids, 60)`): every monster gets 60 s on a small island with a bridge, a 1-block gap and a step up.
+
+  | Island | Result |
+  |---|---|
+  | Small island (player reachable) | **No monster fell off; every one reached the player and hit.** The Watcher is the slowest because it teleports (reached at 13 s). |
+  | Player on a far island nobody can reach | **None fell**; they waited or respawned closer. |
+
+  Small-island results:
+
+```
+{'id': 'fogwalker', 'fell': False, 'reachedAt': 5, 'minDist': 0, 'hits': 39}
+{'id': 'paleCrawler', 'fell': False, 'reachedAt': 2, 'minDist': 0, 'hits': 42}
+{'id': 'grinToon', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'mimic', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'hollowDweller', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'knocker', 'fell': False, 'reachedAt': 4, 'minDist': 0, 'hits': 40}
+{'id': 'antlerfiend', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'watcher', 'fell': False, 'reachedAt': 13, 'minDist': 1.4, 'hits': 24}
+{'id': 'hornedHowler', 'fell': False, 'reachedAt': 5, 'minDist': 0, 'hits': 39}
+{'id': 'staticTower', 'fell': False, 'reachedAt': 5, 'minDist': 0, 'hits': 39}
+{'id': 'trailkeeper', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'glitch', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 40}
+{'id': 'listener', 'fell': False, 'reachedAt': 3, 'minDist': 0, 'hits': 41}
+{'id': 'copycat', 'fell': False, 'reachedAt': 2, 'minDist': 0, 'hits': 41}
+{'id': 'unlit', 'fell': False, 'reachedAt': 2, 'minDist': 0, 'hits': 41}
+{'id': 'anomaly', 'fell': False, 'reachedAt': 6, 'minDist': 0, 'hits': 39}
+{'id': 'bloodGiant', 'fell': False, 'reachedAt': 5, 'minDist': 0, 'hits': 26}
+```
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

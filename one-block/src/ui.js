@@ -1,8 +1,8 @@
 // 🖥️ All the HTML screens: HUD, hotbar, inventory + crafting, chest, kiln, pause, death, hub menu, class shop.
 import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES } from './data/items.js';
-import { GUNS, CLASSES, DIFFICULTY, ARMOUR, DEFENCE_RECIPES } from './data/balance.js';
+import { GUNS, CLASSES, DIFFICULTY, DEFENCE_RECIPES } from './data/balance.js';
 import { itemIcon } from './textures.js';
-import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS } from './inventory.js';
+import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS, ARMOUR_SLOTS, ARMOUR_SLOT, armourReduction } from './inventory.js';
 import { audio } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,6 +31,10 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
+const KEY_LABELS = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help' };
+const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH' };
+const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
+
 export function createUI(game) {
   const root = h('div', '', '');
   root.id = 'ui';
@@ -43,9 +47,9 @@ export function createUI(game) {
       <div id="toasts"></div>
       <div id="vitals"><canvas id="hearts"></canvas><canvas id="hunger"></canvas></div>
       <div id="hotbar"></div>
-      <div id="ammo" hidden></div><div id="armour" class="pill" hidden></div>
+      <div id="ammo" hidden></div>
       <div id="bossbar" hidden><b></b><div><i></i></div></div>
-      <div id="radarhud" class="pill" hidden></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
+      <div id="radarhud" class="pill" hidden></div><div id="sprintpill" class="pill" hidden></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
       <div id="scope" hidden><div class="lens"></div></div>
       <div id="helpbox" class="glass"></div>
     </div>
@@ -104,7 +108,7 @@ export function createUI(game) {
     },
     setPhase(html, blood) { if (ui._corrupt && Math.random() < 0.08) html = html.replace(/[A-Za-z0-9]/g, (c) => (Math.random() < 0.3 ? '▓░█?#'[Math.floor(Math.random() * 5)] : c)); if (ui._ph === html) return; ui._ph = html; $('#phase').innerHTML = html; $('#phase').classList.toggle('blood', !!blood); document.body.classList.toggle('bloodmoon', !!blood); },
     setOB(html) { if (ui._ob === html) return; ui._ob = html; $('#obphase').innerHTML = html; },
-    setArmour(it) { const e = $('#armour'); const k = it ? it.id : null; if (ui._ar === k) return; ui._ar = k; e.hidden = !it; if (it) e.innerHTML = `🛡️ ${it.name} <small>-${Math.round(ARMOUR[it.armour] * 100)}%</small>`; },
+    setArmour() {}, // (old armour pill — armour now lives in the bag screen's 4 slots)
     radar(n) {
       const e = $('#radarhud');
       const k = n < 0 ? -1 : n;
@@ -154,7 +158,17 @@ export function createUI(game) {
     bossbar(name, frac) { const b = $('#bossbar'); if (!name) { b.hidden = true; return; } b.hidden = false; b.querySelector('b').textContent = name; b.querySelector('i').style.width = Math.max(0, frac * 100) + '%'; },
     setHelp() {
       const t = game.input.isTouch;
-      $('#helpbox').innerHTML = t ? '' : `<b>Controls</b><br><kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run · <kbd>C</kbd> sneak<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br><kbd>E</kbd> bag + crafting · <kbd>R</kbd> reload · <kbd>V</kbd> camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>F</kbd> eat · <kbd>H</kbd> hide help · <kbd>Esc</kbd> pause / leave`;
+      const K = game.settings.keys || {};
+      const k = (c) => `<kbd>${keyName(c)}</kbd>`;
+      $('#helpbox').innerHTML = t ? '' : `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+    },
+    sprint(on, crouch) {
+      const e = $('#sprintpill');
+      const k = on ? 's' : crouch ? 'c' : '';
+      if (ui._sp === k) return;
+      ui._sp = k;
+      e.hidden = !k;
+      e.textContent = on ? '🏃 Sprinting' : '🧎 Crouching';
     },
     toggleHelp() { $('#helpbox').classList.toggle('hide'); },
     fade(on) { $('#fade').classList.toggle('on', on); },
@@ -164,7 +178,8 @@ export function createUI(game) {
 
   function fillSlot(el, s) {
     const img = el.querySelector('img'), n = el.querySelector('.n'), bar = el.querySelector('.bar');
-    if (!s) { img.removeAttribute('src'); img.style.visibility = 'hidden'; n.textContent = ''; if (bar) bar.style.display = 'none'; el.title = ''; return; }
+    el.classList.toggle('full', !!s);
+    if (!s) { img.removeAttribute('src'); img.style.visibility = 'hidden'; n.textContent = ''; if (bar) bar.style.display = 'none'; el.title = el.dataset.hint || ''; return; }
     img.src = itemIcon(s.id);
     img.style.visibility = 'visible';
     const it = ITEMS[s.id];
@@ -179,43 +194,62 @@ export function createUI(game) {
   const panel = $('#panel'), pbody = $('.pbody', panel);
   $('.x', panel).addEventListener('click', () => ui.closePanel());
   panel.addEventListener('mousedown', (e) => { if (e.target === panel) ui.closePanel(); });
-  let cursor = null; // stack held by mouse
+  let cursor = null; // stack held by the mouse
   const cursorEl = $('#cursorstack');
-  addEventListener('mousemove', (e) => { cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; });
+  addEventListener('mousemove', (e) => { cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; });
   addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t) { cursorEl.style.left = t.clientX + 'px'; cursorEl.style.top = t.clientY + 'px'; } }, { passive: true });
   function drawCursor() {
     if (!cursor) { cursorEl.innerHTML = ''; return; }
     cursorEl.innerHTML = `<img src="${itemIcon(cursor.id)}"><span>${cursor.n > 1 ? cursor.n : ''}</span>`;
   }
+  // 🖱️ drag and drop: press on a slot (picks the stack up), let go over another slot (drops it there)
+  let drag = null;
+  addEventListener('mouseup', (e) => {
+    const d = drag;
+    drag = null;
+    if (!d || !d.moved || !cursor || e.button !== 0) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.slot');
+    if (el && el !== d.el && el._click) el._click(false, false);
+  });
 
-  // Generic slot container: get(i) / set(i, stack)
-  function slotEl(container, i, accept = () => true, onTake) {
-    const el = h('div', 'slot');
+  // Generic slot. container: { get(i), set(i, stack), quick?(i), max?: number (stack size inside), accept?(id) }
+  function slotEl(container, i, accept = () => true, onTake, cls = '') {
+    const el = h('div', 'slot' + (cls ? ' ' + cls : ''));
     el.innerHTML = '<img alt=""><span class="n"></span><span class="bar"><i></i></span>';
+    const can = (id) => accept(id) && (!container.accept || container.accept(id));
+    const max = (id) => (container.max ? Math.max(container.max, maxStack(id)) : maxStack(id));
     const click = (right, shift) => {
       const cur = container.get(i);
-      if (shift && cur && container.quick) { container.quick(i); refreshAll(); return; }
+      if (shift && cur && container.quick) { container.quick(i); audio.play('click'); refreshAll(); return; }
       if (onTake) { onTake(right); refreshAll(); return; }
       if (!cursor) {
         if (!cur) return;
         if (right && cur.n > 1) { const k = Math.ceil(cur.n / 2); cursor = { ...cur, n: k }; cur.n -= k; container.set(i, cur); }
         else { cursor = cur; container.set(i, null); }
       } else {
-        if (!accept(cursor.id)) return;
+        if (!can(cursor.id)) { audio.play('dry'); return; }
+        const m = max(cursor.id);
         if (!cur) {
           if (right) { container.set(i, { ...cursor, n: 1 }); cursor.n--; if (cursor.n <= 0) cursor = null; }
+          else if (cursor.n > m) { container.set(i, { ...cursor, n: m }); cursor.n -= m; }
           else { container.set(i, cursor); cursor = null; }
-        } else if (cur.id === cursor.id && maxStack(cur.id) > 1) {
-          const room = maxStack(cur.id) - cur.n;
+        } else if (cur.id === cursor.id && m > 1 && cur.loaded === undefined) {
+          const room = m - cur.n;
           const k = Math.min(room, right ? 1 : cursor.n);
           cur.n += k; cursor.n -= k; container.set(i, cur);
           if (cursor.n <= 0) cursor = null;
-        } else { container.set(i, cursor); cursor = cur; }
+        } else if (cursor.n <= m) { container.set(i, cursor); cursor = cur; }
       }
       audio.play('click');
       refreshAll();
     };
-    el.addEventListener('mousedown', (e) => { e.preventDefault(); click(e.button === 2, e.shiftKey); });
+    el._click = click;
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const hadCursor = !!cursor;
+      click(e.button === 2, e.shiftKey);
+      if (e.button === 0 && !hadCursor && cursor) drag = { el, x: e.clientX, y: e.clientY, moved: false };
+    });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.touches[0]; cursorEl.style.left = t.clientX + 'px'; cursorEl.style.top = t.clientY + 'px'; click(false, false); }, { passive: false });
     el.refresh = () => fillSlot(el, container.get(i));
@@ -234,57 +268,124 @@ export function createUI(game) {
     quick: (i) => {
       const s = game.inv.slots[i];
       if (ui.quickTarget) { const left = ui.quickTarget(s); if (left <= 0) game.inv.slots[i] = null; else s.n = left; return; }
-      // hotbar <-> main
+      // armour in the bag: shift-click puts it on
+      const slot = ARMOUR_SLOT(s.id);
+      if (slot && ui.panelOpen === 'inventory') { const old = game.inv.armor[slot]; game.inv.armor[slot] = { id: s.id, n: 1 }; game.inv.slots[i] = old; updatePreview(); return; }
+      // hotbar <-> bag
       const range = i < HOTBAR ? [HOTBAR, SLOTS] : [0, HOTBAR];
+      for (let j = range[0]; j < range[1]; j++) {
+        const t = game.inv.slots[j];
+        if (t && t.id === s.id && t.loaded === undefined && t.n < maxStack(s.id)) { const k = Math.min(maxStack(s.id) - t.n, s.n); t.n += k; s.n -= k; if (s.n <= 0) { game.inv.slots[i] = null; return; } }
+      }
       for (let j = range[0]; j < range[1]; j++) if (!game.inv.slots[j]) { game.inv.slots[j] = s; game.inv.slots[i] = null; return; }
     },
   };
-  function invGrid() {
+  // the bag (27) + hotbar (9) in the classic layout
+  function invGrid(title = 'Inventory') {
     const wrap = h('div', 'invgrid');
     const main = h('div', 'grid9');
     for (let i = HOTBAR; i < SLOTS; i++) { const e = slotEl(invContainer, i); main.appendChild(e); refreshers.push(e.refresh); }
     const hot = h('div', 'grid9 hot');
     for (let i = 0; i < HOTBAR; i++) { const e = slotEl(invContainer, i); hot.appendChild(e); refreshers.push(e.refresh); }
-    wrap.append(h('div', 'lbl', '🎒 Bag'), main, h('div', 'lbl', 'Hotbar'), hot);
+    wrap.append(h('div', 'lbl', title), main, hot);
     return wrap;
   }
 
-  // crafting grid (2 = in bag, 3 = workbench)
-  function craftArea(w) {
+  // crafting grid (2 = in your bag, 3 = Workbench)
+  function craftArea(w, title) {
     const grid = Array(w * w).fill(null);
     const box = h('div', 'craft');
     const g = h('div', 'cgrid c' + w);
     const cont = { get: (i) => grid[i], set: (i, s) => { grid[i] = s; } };
     for (let i = 0; i < w * w; i++) { const e = slotEl(cont, i); g.appendChild(e); refreshers.push(e.refresh); }
     const outCont = { get: () => { const r = matchRecipe(grid.map((s) => s?.id || null), w); return r ? { id: r.out, n: r.n } : null; }, set: () => {} };
-    const outEl = slotEl(outCont, 0, () => false, () => {
+    const takeOut = (all) => {
       const r = matchRecipe(grid.map((s) => s?.id || null), w);
-      if (!r) return;
-      if (cursor && (cursor.id !== r.out || cursor.n + r.n > maxStack(r.out))) return;
+      if (!r) return false;
+      if (all) { // shift-click: craft as many as fit straight into the bag
+        let made = 0;
+        while (made < 64 && matchRecipe(grid.map((s) => s?.id || null), w) === r) {
+          for (let i = 0; i < grid.length; i++) if (grid[i]) { grid[i].n--; if (grid[i].n <= 0) grid[i] = null; }
+          game.inv.add(r.out, r.n);
+          made++;
+        }
+        if (made) { audio.play('pop'); game.onCraft?.(r.out); }
+        return true;
+      }
+      if (cursor && (cursor.id !== r.out || cursor.n + r.n > maxStack(r.out))) return false;
       for (let i = 0; i < grid.length; i++) if (grid[i]) { grid[i].n--; if (grid[i].n <= 0) grid[i] = null; }
       if (cursor) cursor.n += r.n; else cursor = { ...(ITEMS[r.out].gun ? { loaded: GUNS[r.out].mag } : {}), id: r.out, n: r.n };
       audio.play('pop');
       game.onCraft?.(r.out);
-    });
-    outEl.classList.add('out');
+      return true;
+    };
+    outCont.quick = () => takeOut(true);
+    const outEl = slotEl(outCont, 0, () => false, () => takeOut(false), 'out');
     refreshers.push(outEl.refresh);
-    box.append(h('div', 'lbl', w === 3 ? '🛠️ Workbench' : '🛠️ Crafting'), h('div', 'crow'));
-    box.lastChild.append(g, h('div', 'arrow', '➜'), outEl);
-    ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { const left = game.inv.add(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; void left; } };
+    box.append(h('div', 'lbl', title || (w === 3 ? 'Crafting' : 'Crafting')), h('div', 'crow'));
+    box.lastChild.append(g, h('div', 'arrow', ''), outEl);
+    ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { game.inv.add(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; } };
     return box;
   }
 
-  // recipe book: tap to craft straight from your bag
+  // 🧍 player preview + 4 armour slots + off-hand
+  const ARMOUR_HINT = { head: 'Helmet', chest: 'Chestplate / Vest', legs: 'Leggings', feet: 'Boots' };
+  let previewImg = null;
+  function updatePreview() {
+    clearTimeout(ui._pvT);
+    ui._pvT = setTimeout(() => {
+      if (!previewImg) return;
+      const url = game.renderPlayerPreview?.();
+      if (url) { previewImg.src = url; previewImg.hidden = false; previewImg.nextSibling.hidden = true; }
+      else { previewImg.hidden = true; previewImg.nextSibling.hidden = false; }
+    }, 30);
+  }
+  function armourArea() {
+    const wrap = h('div', 'invtop');
+    const pv = h('div', 'preview');
+    previewImg = h('img');
+    previewImg.alt = 'You';
+    pv.append(previewImg, h('div', 'pvph', '<i></i><b>YOU</b>'));
+    const col = h('div', 'armcol');
+    for (const slot of ARMOUR_SLOTS) {
+      const cont = {
+        get: () => game.inv.armor[slot],
+        set: (_, s) => { game.inv.armor[slot] = s ? { ...s, n: 1 } : null; updatePreview(); },
+        quick: () => { const s = game.inv.armor[slot]; if (s && game.inv.add(s.id, 1) <= 0) { game.inv.armor[slot] = null; updatePreview(); } },
+        max: 1,
+      };
+      const e = slotEl(cont, 0, (id) => ARMOUR_SLOT(id) === slot, null, 'arm a-' + slot);
+      e.dataset.hint = ARMOUR_HINT[slot];
+      col.appendChild(e);
+      refreshers.push(e.refresh);
+    }
+    const offCont = {
+      get: () => game.inv.offhand,
+      set: (_, s) => { game.inv.offhand = s; updatePreview(); },
+      quick: () => { const s = game.inv.offhand; if (s) { const left = game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); game.inv.offhand = left > 0 ? { ...s, n: left } : null; updatePreview(); } },
+    };
+    const off = slotEl(offCont, 0, () => true, null, 'arm a-off');
+    off.dataset.hint = 'Off-hand';
+    refreshers.push(off.refresh);
+    const offWrap = h('div', 'offwrap');
+    offWrap.append(off);
+    const prot = h('div', 'prot');
+    refreshers.push(() => { prot.textContent = `🛡 ${Math.round(armourReduction(game.inv) * 100)}%`; prot.title = 'Less damage from monsters'; });
+    pv.appendChild(prot);
+    wrap.append(col, pv, offWrap);
+    updatePreview();
+    return wrap;
+  }
+
+  // recipe book: tap to craft straight from your bag (great on phones)
   function recipeBook(w) {
-    const box = h('div', 'book');
-    box.appendChild(h('div', 'lbl', '📖 Recipes <small>(tap to craft)</small>'));
+    const box = h('div', 'book mcbox');
+    box.appendChild(h('div', 'lbl', 'Recipe Book <small>(tap to craft)</small>'));
     const list = h('div', 'rlist');
     box.appendChild(list);
-    const seen = new Set();
     const draw = () => {
       list.innerHTML = '';
-      const rs = RECIPES.filter((r) => { const k = r.out + JSON.stringify(r.key); if (seen.has(k)) return false; return true; });
-      const rows = rs.map((r) => {
+      const rows = RECIPES.map((r) => {
         const need = recipeNeeds(r);
         const fits = recipeFits(r, w);
         const can = fits && Object.entries(need).every(([id, n]) => game.inv.count(id) >= n);
@@ -308,47 +409,81 @@ export function createUI(game) {
     refreshers.push(() => { clearTimeout(box._t); box._t = setTimeout(draw, 50); });
     return box;
   }
+  // a classic grey panel box
+  const mcbox = (...kids) => { const b = h('div', 'mcbox'); b.append(...kids); return b; };
+  const bookToggle = (book) => {
+    const b = h('button', 'mcbtn booktog', '📖 Recipes');
+    b.onclick = () => { book.classList.toggle('open'); audio.play('click'); };
+    return b;
+  };
 
+  // panels that use the classic grey block-game look
+  const MC = new Set(['inventory', 'craft', 'chest', 'kiln', 'gunsmith', 'ammo', 'defence', 'trade']);
   ui.openPanel = (kind, data) => {
     if (ui.panelOpen) ui.closePanel(true);
     ui.panelOpen = kind;
     refreshers = [];
     ui.quickTarget = null;
+    previewImg = null;
     pbody.innerHTML = '';
     panel.hidden = false;
-    panel.className = 'p-' + kind;
+    panel.className = 'p-' + kind + (MC.has(kind) ? ' mc' : '');
     game.input.unlock();
-    if (kind === 'inventory' || kind === 'craft') {
-      const w = kind === 'craft' ? 3 : 2;
-      const left = h('div', 'pcol');
-      left.append(craftArea(w), invGrid());
-      pbody.append(left, recipeBook(w));
+    if (kind === 'inventory') {
+      const top = h('div', 'invhead');
+      top.append(armourArea(), craftArea(2));
+      const book = recipeBook(2);
+      const main = mcbox(top, invGrid());
+      main.prepend(bookToggle(book));
+      pbody.append(main, book);
+    } else if (kind === 'craft') {
+      const book = recipeBook(3);
+      const main = mcbox(craftArea(3, 'Workbench'), invGrid());
+      main.prepend(bookToggle(book));
+      pbody.append(main, book);
     } else if (kind === 'chest') {
-      const chest = data.items; // array of 27
-      const cont = { get: (i) => chest[i], set: (i, s) => { chest[i] = s; }, quick: (i) => { const s = chest[i]; const left = game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); if (left <= 0) chest[i] = null; else s.n = left; } };
+      const chest = data.items; // array (27 for crates, 9 for small boxes)
+      const accept = data.accept || null;
+      const cmax = data.maxStack || 0;
+      const cont = {
+        get: (i) => chest[i], set: (i, s) => { chest[i] = s; }, accept, max: cmax,
+        quick: (i) => { const s = chest[i]; const left = game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); if (left <= 0) chest[i] = null; else s.n = left; },
+      };
       const g = h('div', 'grid9');
       for (let i = 0; i < chest.length; i++) { const e = slotEl(cont, i); g.appendChild(e); refreshers.push(e.refresh); }
-      const take = h('button', 'btn', '⬇ Take all');
+      const take = h('button', 'mcbtn', 'Take all');
       take.onclick = () => { for (let i = 0; i < chest.length; i++) if (chest[i]) cont.quick(i); audio.play('pop'); refreshAll(); };
-      ui.quickTarget = (s) => { for (let i = 0; i < chest.length; i++) if (!chest[i]) { chest[i] = s; return 0; } return s.n; };
-      const col = h('div', 'pcol');
-      col.append(h('div', 'lbl', data.title || '📦 Loot Crate'), g, take, invGrid());
-      pbody.append(col);
+      const store = h('button', 'mcbtn', accept ? 'Put in all I can' : 'Put in all');
+      store.onclick = () => {
+        for (let i = 0; i < SLOTS; i++) { const s = game.inv.slots[i]; if (s && i !== game.inv.sel && (!accept || accept(s.id))) { const left = ui.quickTarget(s); if (left <= 0) game.inv.slots[i] = null; else s.n = left; } }
+        audio.play('pop'); refreshAll();
+      };
+      ui.quickTarget = (s) => {
+        if (accept && !accept(s.id)) return s.n;
+        const m = cmax ? Math.max(cmax, maxStack(s.id)) : maxStack(s.id);
+        let left = s.n;
+        if (s.loaded === undefined) for (const c of chest) if (left > 0 && c && c.id === s.id && c.n < m) { const k = Math.min(m - c.n, left); c.n += k; left -= k; }
+        for (let i = 0; i < chest.length && left > 0; i++) if (!chest[i]) { const k = Math.min(m, left); chest[i] = { ...s, n: k }; left -= k; }
+        return left;
+      };
+      const btns = h('div', 'mcrow');
+      btns.append(take, store);
+      pbody.append(mcbox(h('div', 'lbl', data.title || 'Loot Crate'), g, btns, invGrid()));
     } else if (kind === 'kiln') {
       const k = data.kiln; // { in, fuel, out, prog, burn }
-      const cont = { get: (i) => k[['in', 'fuel', 'out'][i]], set: (i, s) => { k[['in', 'fuel', 'out'][i]] = s; } };
+      const cont = { get: (i) => k[['in', 'fuel', 'out'][i]], set: (i, s) => { k[['in', 'fuel', 'out'][i]] = s; }, quick: (i) => { const key = ['in', 'fuel', 'out'][i]; const s = k[key]; if (s) { const left = game.inv.add(s.id, s.n); k[key] = left > 0 ? { ...s, n: left } : null; } } };
       const box = h('div', 'kiln');
       const ein = slotEl(cont, 0, (id) => !!SMELT[id]);
       const efu = slotEl(cont, 1, (id) => !!FUEL[id]);
-      const eout = slotEl(cont, 2, () => false);
+      const eout = slotEl(cont, 2, () => false, null, 'out');
       refreshers.push(ein.refresh, efu.refresh, eout.refresh);
       const prog = h('div', 'kprog', '<i></i>');
-      const fire = h('div', 'kfire', '🔥');
-      box.innerHTML = '<div class="lbl">🔥 Kiln <small>ore + fuel → ingots</small></div>';
+      const fire = h('div', 'kfire', '<i></i>');
+      box.innerHTML = '<div class="lbl">Kiln</div>';
       const row = h('div', 'krow');
       const colA = h('div', 'kcol'); colA.append(ein, fire, efu);
       row.append(colA, prog, eout);
-      box.append(row, h('div', 'khelp', 'Top: Raw Rustvein, Gunmetal Scrap, Dune Sand, eggs, Grumpkin, Riverclay, logs.<br>Bottom: fuel (Soot Lump, logs, planks, sticks).'));
+      box.append(row, h('div', 'khelp', 'Top: Raw Iron, Raw Copper, Raw Gold, Gunmetal Scrap, Dune Sand, eggs, Grumpkin, Riverclay, logs.<br>Bottom: fuel (Coal, logs, planks, sticks).'));
       ui.quickTarget = (s) => {
         const slot = SMELT[s.id] ? 'in' : FUEL[s.id] ? 'fuel' : null;
         if (!slot) return s.n;
@@ -356,10 +491,8 @@ export function createUI(game) {
         if (k[slot].id === s.id) { const room = maxStack(s.id) - k[slot].n; const m = Math.min(room, s.n); k[slot].n += m; return s.n - m; }
         return s.n;
       };
-      const col = h('div', 'pcol');
-      col.append(box, invGrid());
-      pbody.append(col);
-      ui._kilnTick = () => { prog.firstChild.style.width = (k.prog || 0) * 100 + '%'; fire.style.opacity = k.burn > 0 ? 1 : 0.25; eout.refresh(); ein.refresh(); efu.refresh(); };
+      pbody.append(mcbox(box, invGrid()));
+      ui._kilnTick = () => { prog.firstChild.style.width = (k.prog || 0) * 100 + '%'; fire.firstChild.style.height = (k.burn > 0 ? 100 : 0) + '%'; eout.refresh(); ein.refresh(); efu.refresh(); };
     } else if (kind === 'pause') {
       buildPause(data);
     } else if (kind === 'classes') {
@@ -420,6 +553,12 @@ export function createUI(game) {
       <label>🖱️ Look speed <input type="range" id="sSens" min="0.0008" max="0.005" step="0.0002" value="${game.settings.sens}"></label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
+      <label class="chk"><input type="checkbox" id="sBridge" ${game.settings.easyBridge ? 'checked' : ''}> 🧱 Easy Bridge (walk off an edge holding a block = it places one under you)</label>
+      <label class="chk"><input type="checkbox" id="sCrouch" ${game.settings.autoCrouch ? 'checked' : ''}> 🧎 Auto crouch at edges (stops you falling off)</label>
+      <div class="ctrls"><b>⌨️ Controls</b> <small>click a key, then press the new one</small>
+        ${Object.entries(KEY_LABELS).map(([a, l]) => `<label>${l} <button class="btn small keybtn" data-a="${a}">${keyName(game.settings.keys[a])}</button></label>`).join('')}
+        <button class="btn small" id="sKeysReset">Reset keys</button>
+      </div>
     </div>`;
   }
   function wireSettings() {
@@ -428,6 +567,19 @@ export function createUI(game) {
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
+    $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);
+    $('#sCrouch').onchange = (e) => game.setSetting('autoCrouch', e.target.checked);
+    pbody.querySelectorAll('.keybtn').forEach((b) => (b.onclick = () => {
+      b.textContent = 'press a key…';
+      const grab = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        removeEventListener('keydown', grab, true);
+        if (e.code !== 'Escape') game.setSetting('keys', { [b.dataset.a]: e.code });
+        b.textContent = keyName(game.settings.keys[b.dataset.a]);
+      };
+      addEventListener('keydown', grab, true);
+    }));
+    $('#sKeysReset').onclick = () => { game.setSetting('keys', { ...DEFAULT_KEYS }); pbody.querySelectorAll('.keybtn').forEach((b) => (b.textContent = keyName(game.settings.keys[b.dataset.a]))); };
   }
   function buildSettings() {
     pbody.innerHTML = `<div class="pause"><h2>⚙️ Settings</h2>${settingsHTML(audio.settings)}</div>`;
@@ -468,7 +620,7 @@ export function createUI(game) {
       const users = Object.values(GUNS).filter((g) => g.ammo === id).map((g) => g.name);
       const ok = have(r.cost);
       const e = h('div', 'arow' + (ok ? ' can' : ''));
-      e.innerHTML = `<img src="${itemIcon(id)}"><div class="an"><b>${ITEMS[id].name} ×${r.n}</b><small>${users.length ? 'for ' + users.join(', ') : '3 random ammo packs inside'}</small><span class="have">You have ${game.inv.count(id)}</span></div><div class="costs">${costHTML(r.cost)}</div><button class="btn">Make</button><button class="btn small">×5</button>`;
+      e.innerHTML = `<img src="${itemIcon(id)}"><div class="an"><b>${ITEMS[id].name} ×${r.n}</b><small>${users.length ? 'for ' + users.join(', ') : 'A box you place to STORE ammo (E). Guns reload from it when you are close.'}</small><span class="have">You have ${game.inv.count(id)}</span></div><div class="costs">${costHTML(r.cost)}</div><button class="btn">Make</button><button class="btn small">×5</button>`;
       const make = (times) => {
         let made = 0;
         for (let i = 0; i < times && have(r.cost); i++) { pay(r.cost); game.inv.add(id, r.n); made++; }

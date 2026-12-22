@@ -1,11 +1,24 @@
 // 🎒 Inventory data + crafting recipe matching (no HTML here — that's in ui.js).
 import { ITEMS, RECIPES } from './data/items.js';
-import { GUNS } from './data/balance.js';
+import { GUNS, ARMOUR, ARMOUR_SHARE, ARMOUR_MAX } from './data/balance.js';
 
 export const HOTBAR = 9;
 export const SLOTS = 36;
 
 export const maxStack = (id) => ITEMS[id]?.stack ?? 64;
+export const ARMOUR_SLOTS = ['head', 'chest', 'legs', 'feet'];
+// which armour slot an item goes in ('head' | 'chest' | 'legs' | 'feet'), or null
+export const ARMOUR_SLOT = (id) => ITEMS[id]?.slot || null;
+// total damage reduction from worn armour, 0 .. ARMOUR_MAX
+export function armourReduction(inv) {
+  let r = 0;
+  for (const slot of ARMOUR_SLOTS) {
+    const s = inv?.armor?.[slot];
+    const it = s && ITEMS[s.id];
+    if (it?.armour && ARMOUR[it.armour]) r += ARMOUR[it.armour] * ARMOUR_SHARE[slot];
+  }
+  return Math.min(ARMOUR_MAX, r);
+}
 export function makeStack(id, n = 1) {
   const s = { id, n };
   if (ITEMS[id]?.gun) s.loaded = GUNS[id].mag; // guns come loaded
@@ -16,6 +29,9 @@ export function createInventory(saved) {
   const inv = {
     slots: saved?.slots ? saved.slots.map((s) => (s ? { ...s } : null)) : Array(SLOTS).fill(null),
     sel: saved?.sel ?? 0,
+    // 🛡️ worn armour + off-hand (not part of slots: add()/remove()/count() never touch them)
+    armor: { head: null, chest: null, legs: null, feet: null, ...(saved?.armor || {}) },
+    offhand: saved?.offhand || null,
     onChange: null,
     changed() { this.onChange && this.onChange(); },
     get held() { return this.slots[this.sel]; },
@@ -51,7 +67,16 @@ export function createInventory(saved) {
       this.changed();
     },
     clear() { this.slots = Array(SLOTS).fill(null); this.changed(); },
-    toJSON() { return { slots: this.slots, sel: this.sel }; },
+    // put an armour piece on; returns the piece it replaced (or null)
+    equip(stack) {
+      const slot = ARMOUR_SLOT(stack?.id);
+      if (!slot) return stack;
+      const old = this.armor[slot];
+      this.armor[slot] = { id: stack.id, n: 1 };
+      this.changed();
+      return old;
+    },
+    toJSON() { return { slots: this.slots, sel: this.sel, armor: this.armor, offhand: this.offhand }; },
   };
   return inv;
 }

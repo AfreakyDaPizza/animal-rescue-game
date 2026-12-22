@@ -310,7 +310,8 @@ export function createGunner(vm, camera) {
       if (!st || !ITEMS[st.id]?.gun) { g.reloading = false; return; }
       const id = ITEMS[st.id].gun;
       const G = GUNS[id];
-      const reserve = ctx.inv.count(G.ammo);
+      const A = ctx.ammo || ctx.inv; // bag first, then nearby Ammo Boxes
+      const reserve = A.count(G.ammo);
       const reloadMul = ctx.mods.reload || 1;
       // reload
       if (g.reloading) {
@@ -318,13 +319,13 @@ export function createGunner(vm, camera) {
         if (id === 'shotgun' || id === 'sniper') {
           // one at a time
           if (g.reloadLeft <= 0) {
-            if (st.loaded < G.mag && ctx.inv.count(G.ammo) > 0) { ctx.inv.remove(G.ammo, 1); st.loaded++; audio.play('shellIn'); }
-            if (st.loaded >= G.mag || ctx.inv.count(G.ammo) <= 0 || (ctx.input.mouse.left && st.loaded > 0)) { g.reloading = false; vm.endReload(); vm.action(id === 'sniper' ? 0.5 : 0.35); }
+            if (st.loaded < G.mag && A.count(G.ammo) > 0) { A.remove(G.ammo, 1); st.loaded++; audio.play('shellIn'); }
+            if (st.loaded >= G.mag || A.count(G.ammo) <= 0 || (ctx.input.mouse.left && st.loaded > 0)) { g.reloading = false; vm.endReload(); vm.action(id === 'sniper' ? 0.5 : 0.35); }
             else g.reloadLeft = (G.reload / G.mag) * 1.6 * reloadMul;
           }
         } else if (g.reloadLeft <= 0) {
           const need = G.mag - st.loaded;
-          const got = ctx.inv.remove(G.ammo, need);
+          const got = A.remove(G.ammo, need);
           st.loaded += got;
           g.reloading = false;
           vm.endReload();
@@ -332,7 +333,8 @@ export function createGunner(vm, camera) {
         }
         return;
       }
-      const wantReload = ctx.input.pressed('KeyR') || (st.loaded <= 0 && ctx.input.mouse.left && reserve > 0 && g.cooldown <= 0);
+      const K = ctx.keys || {};
+      const wantReload = ctx.input.pressed(K.reload || 'KeyR') || (st.loaded <= 0 && ctx.input.mouse.left && reserve > 0 && g.cooldown <= 0);
       if (wantReload && st.loaded < G.mag && reserve > 0) {
         g.reloading = true;
         if (id === 'shotgun' || id === 'sniper') { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
@@ -342,7 +344,7 @@ export function createGunner(vm, camera) {
       // fire modes (B or G): semi / burst / auto
       st.mode = st.mode || 0;
       const modes = G.modes || ['semi'];
-      if ((ctx.input.pressed('KeyB') || ctx.input.pressed('KeyG')) && modes.length > 1) {
+      if ((ctx.input.pressed(K.fireMode || 'KeyB') || ctx.input.pressed('KeyG')) && modes.length > 1) {
         st.mode = (st.mode + 1) % modes.length;
         audio.play('mode');
         ctx.onMode?.(modes[st.mode]);

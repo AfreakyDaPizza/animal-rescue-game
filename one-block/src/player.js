@@ -14,8 +14,8 @@ export function createPlayer(camera, world, scene, jacket) {
     pos: new THREE.Vector3(0.5, 1, 0.5), vel: new THREE.Vector3(),
     yaw: 0, pitch: 0, onGround: false, thirdPerson: false, char,
     recoilP: 0, shake: 0, stepT: 0, fallStart: null, sens: 0.0022, swing: 0, moving: false, sprint: false,
-    fov: 75,
-    eye: () => new THREE.Vector3(p.pos.x, p.pos.y + EYE, p.pos.z),
+    fov: 75, crouching: false, eyeH: EYE, keys: null, onEdge: null, lastFwd: 0, sprintLatch: false, wasSupported: true,
+    eye: () => new THREE.Vector3(p.pos.x, p.pos.y + p.eyeH, p.pos.z),
     dir: () => new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')),
     teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.fallStart = null; },
     setJacket(c) { scene.remove(p.char.group); p.char = buildCharacter(c); scene.add(p.char.group); },
@@ -32,30 +32,42 @@ export function createPlayer(camera, world, scene, jacket) {
       if (p.recoilP > 0) { const r = Math.min(p.recoilP, dt * 0.25); p.pitch -= r * 0.7; p.recoilP -= r; }
       // move
       let mx = 0, mz = 0;
+      const K = p.keys || { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft' };
       if (enabled) {
-        if (input.down('KeyW') || input.down('ArrowUp')) mz += 1;
-        if (input.down('KeyS') || input.down('ArrowDown')) mz -= 1;
-        if (input.down('KeyA') || input.down('ArrowLeft')) mx -= 1;
-        if (input.down('KeyD') || input.down('ArrowRight')) mx += 1;
+        if (input.down(K.forward) || input.down('ArrowUp')) mz += 1;
+        if (input.down(K.back) || input.down('ArrowDown')) mz -= 1;
+        if (input.down(K.left) || input.down('ArrowLeft')) mx -= 1;
+        if (input.down(K.right) || input.down('ArrowRight')) mx += 1;
         mx += input.move.x; mz += input.move.y;
+        // double-tap forward = sprint
+        if (input.pressed(K.forward)) { const t = performance.now(); if (t - p.lastFwd < 300) p.sprintLatch = true; p.lastFwd = t; }
+        if (!input.down(K.forward) && !input.move.y) p.sprintLatch = false;
       }
+      // 🧎 crouch (Shift by default, C also works, phones: crouch button)
+      p.crouching = enabled && (input.down(K.crouch) || input.down('KeyC') || !!input.crouchToggle);
+      p.eyeH += ((p.crouching ? EYE - 0.3 : EYE) - p.eyeH) * Math.min(1, dt * 12);
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
-      p.sprint = enabled && (input.down('ShiftLeft') || input.down('ShiftRight') || input.sprint) && mz > 0.3;
-      const speed = (p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
+      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || input.down('ControlRight') || p.sprintLatch || input.sprint) && mz > 0.3;
+      const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
       const acc = p.onGround ? 14 : 5;
       p.vel.x += (wx - p.vel.x) * Math.min(1, dt * acc);
       p.vel.z += (wz - p.vel.z) * Math.min(1, dt * acc);
-      if (enabled && (input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
+      if (enabled && (input.down(K.jump) || input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
       p.vel.y -= PLAYER.gravity * dt;
       if (p.vel.y < -40) p.vel.y = -40;
-      // sneak: don't walk off edges while holding Ctrl / C
-      const sneaking = enabled && (input.down('ControlLeft') || input.down('KeyC'));
       const before = p.pos.clone();
       const res = world.moveBox(p.pos, p.vel, dt, W, H, 0);
-      if (sneaking && p.onGround && !world.boxHits(p.pos.x, p.pos.y - 0.1, p.pos.z, W * 0.4, 0.1)) { p.pos.x = before.x; p.pos.z = before.z; }
+      // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
+      const supported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
+      if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled) {
+        const r = p.crouching ? 'stop' : p.onEdge ? p.onEdge(before) : null;
+        if (r === 'placed') { p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
+        else if (r === 'stop') { p.pos.x = before.x; p.pos.z = before.z; p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
+      }
+      p.wasSupported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
       const wasGround = p.onGround;
       p.onGround = res.onGround;
       // fall damage (gentle)
@@ -98,6 +110,8 @@ export function createPlayer(camera, world, scene, jacket) {
       p.char.head.rotation.x = -p.pitch * 0.6;
       p.swing = Math.max(0, p.swing - dt * 4);
       p.char.update(dt, Math.hypot(p.vel.x, p.vel.z), Math.sin(p.swing * Math.PI), aiming);
+      p.char.group.position.y -= p.crouching ? 0.18 : 0;
+      p.char.body.rotation.x = p.crouching ? 0.35 : 0;
     },
   };
   return p;

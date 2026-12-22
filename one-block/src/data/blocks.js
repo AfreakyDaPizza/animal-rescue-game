@@ -67,6 +67,7 @@ export const BLOCK_LIST = [
   { id: 'reinforcedPlanks', name: 'Reinforced Planks', hard: 3.4, tool: 'axe', tiles: ['rPlanks'], reinforced: true },
   { id: 'reinforcedBrick', name: 'Reinforced Brick', hard: 4.5, tool: 'pick', tier: 2, tiles: ['rBrick'], reinforced: true },
   { id: 'reinforcedGlass', name: 'Reinforced Glass', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rGlass'], cutout: true, reinforced: true },
+  { id: 'ammoBox', name: 'Ammo Box', hard: 1.4, tool: 'axe', tiles: ['ammoBoxTop', 'ammoBoxSide', 'ammoBoxTop'], use: 'ammobox' },
 ];
 
 export const BLOCKS = {};

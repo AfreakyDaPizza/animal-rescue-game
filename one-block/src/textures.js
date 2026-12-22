@@ -175,6 +175,8 @@ const PAINT = {
   motionLight: (p) => { noise(p, ['#fff2c0', '#ffe8a0', '#fff8d8']); frame(p, '#8a939e'); for (let i = 3; i < 13; i += 3) for (let j = 3; j < 13; j += 3) p.px(i, j, '#ffffff'); },
   radarTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let r = 2; r < 7; r += 2) for (let a = 0; a < 24; a++) p.px(Math.round(8 + Math.cos(a / 3.8) * r), Math.round(8 + Math.sin(a / 3.8) * r), '#6dff9e'); },
   radarSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#6dff9e'); p.px(5, 6, '#ff3030'); },
+  ammoBoxTop: (p) => { noise(p, ['#55633f', '#4d5a3a']); frame(p, '#2a3020'); for (let x = 5; x < 11; x++) { p.px(x, 7, '#8a939e'); p.px(x, 8, '#5d6670'); } },
+  ammoBoxSide: (p) => { noise(p, ['#55633f', '#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) p.px(x, y, '#d8cfa0'); for (const x of [4, 7, 10]) p.px(x, 7, '#2a3020'); p.px(2, 4, '#8a939e'); p.px(13, 4, '#8a939e'); },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
@@ -428,6 +430,30 @@ export function itemPixels(id) {
       }
       for (let x = 4; x < 12; x++) set(x, 8, shade(col, 0.6));
       set(5, 10, shade(col, 1.4)); set(10, 10, shade(col, 1.4));
+      break;
+    case 'helmet':
+      for (let y = 3; y < 12; y++) for (let x = 3; x < 13; x++) {
+        const top = y < 5 && (x < 5 || x > 10);
+        if (top) continue;
+        if (y > 7 && x > 4 && x < 11) continue; // face opening
+        set(x, y, y === 3 ? shade(col, 1.35) : x < 5 || y < 6 ? col : shade(col, 0.78));
+      }
+      for (let x = 5; x < 11; x++) set(x, 7, shade(col, 0.55));
+      set(5, 4, shade(col, 1.5));
+      break;
+    case 'legs':
+      for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++) {
+        if (y > 5 && x > 6 && x < 9) continue; // gap between the legs
+        set(x, y, y < 4 ? shade(col, 0.6) : x === 3 || x === 9 ? shade(col, 1.3) : y > 12 ? shade(col, 0.75) : col);
+      }
+      set(7, 3, '#d4a83a'); set(8, 3, '#d4a83a');
+      break;
+    case 'boots':
+      for (const bx of [2, 9]) {
+        for (let y = 5; y < 13; y++) for (let x = bx; x < bx + 4; x++) set(x, y, x === bx ? shade(col, 1.3) : col);
+        for (let x = bx; x < bx + 6; x++) { set(x, 12, col); set(x, 13, shade(col, 0.5)); }
+        set(bx + 1, 7, shade(col, 0.6)); set(bx + 1, 9, shade(col, 0.6));
+      }
       break;
     case 'box':
       for (let y = 5; y < 14; y++) for (let x = 2; x < 14; x++) set(x, y, y === 5 ? shade(col, 1.3) : col);

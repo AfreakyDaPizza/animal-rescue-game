@@ -24,7 +24,7 @@ export const TORCH_SAFE_RADIUS = 5; // monsters don't spawn this close to a torc
 export const PLAYER = {
   maxHp: 20,
   walkSpeed: 4.6,
-  sprintSpeed: 7.0,
+  sprintSpeed: 7.4, // about 1.6x walking
   jump: 8.2,
   gravity: 24,
   reach: 5.5,
@@ -161,8 +161,13 @@ export const FLARE_LIGHT_RADIUS = 12;
 export const HEADSHOT_MULT = 1.75; // headshots = red critical numbers
 export const BURST_SHOTS = 3;
 
-// ---------- 🛡️ Armour (wear it with F or right-click). armor = % less damage ----------
-export const ARMOUR = { paddedVest: 0.15, plateVest: 0.3, riotVest: 0.45 };
+// ---------- 🛡️ Armour: 4 slots (helmet, chest, legs, boots) in your bag screen ----------
+// ARMOUR = how much LESS damage you take wearing the FULL set of that kind (0.4 = 40% less).
+// ARMOUR_SHARE = how much of that each piece gives (they add up to 1).
+// Example: Plate helmet alone = 0.4 x 0.2 = 8% less damage. Total is capped at 80%.
+export const ARMOUR = { padded: 0.2, plate: 0.4, riot: 0.6 };
+export const ARMOUR_SHARE = { head: 0.2, chest: 0.4, legs: 0.25, feet: 0.15 };
+export const ARMOUR_MAX = 0.8;
 
 export const MELEE = { hand: 1, wood: 3, stone: 4, iron: 6, gunmetal: 8, swordBonus: 2.5 };
 export const TOOL_SPEED = { hand: 1, wood: 2, stone: 4, iron: 6, gunmetal: 9 };

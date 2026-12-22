@@ -12,7 +12,8 @@ import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
-import { createInventory, HOTBAR } from './inventory.js';
+import { createInventory, HOTBAR, armourReduction } from './inventory.js';
+import { buildCharacter } from './character.js';
 import { createUI } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
 import { setHeldAtlas } from './character.js';
@@ -37,7 +38,11 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
-const settings = { sens: 0.0022, low: false, ...load(SETTINGS_KEY, {}) };
+// ⌨️ default keys (change them in ⚙️ Settings → Controls)
+export const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH' };
+const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, ...load(SETTINGS_KEY, {}) };
+settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
+const KEY = settings.keys;
 const input = createInput(canvas);
 if (input.isTouch && load(SETTINGS_KEY, null) === null) settings.low = true;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !input.isTouch, powerPreference: 'high-performance' });
@@ -59,6 +64,94 @@ const cls = () => CLASSES.find((c) => c.id === meta.cls) || CLASSES[0];
 const mods = () => cls().mods;
 const player = createPlayer(camera, world, scene, cls().color);
 player.sens = settings.sens;
+player.keys = KEY;
+// 🧱 Easy Bridge: walking off an edge while holding a block puts a block under your feet
+player.onEdge = (before) => {
+  if (game.mode !== 'run' || !game.run) return settings.autoCrouch ? 'stop' : null;
+  const s = game.inv.held;
+  const it = s && ITEMS[s.id];
+  const b = it?.block && BLOCKS[it.block];
+  if (settings.easyBridge && b && !b.torch && !b.cross && !b.use) {
+    const x = Math.floor(player.pos.x), y = Math.floor(before.y) - 1, z = Math.floor(player.pos.z);
+    if (!world.get(x, y, z)) {
+      world.set(x, y, z, B(it.block));
+      game.inv.useHeld(1);
+      refillHeld(s.id);
+      audio.play('place', { mat: matOf(b), pos: { x, y, z } });
+      return 'placed';
+    }
+  }
+  return settings.autoCrouch ? 'stop' : null; // out of blocks (or not holding one): stop at the edge
+};
+// when the hotbar stack runs out, pull more of the same block from the bag
+function refillHeld(id) {
+  const inv = game.inv;
+  if (inv.held) return;
+  for (let i = inv.slots.length - 1; i >= 0; i--) {
+    const s = inv.slots[i];
+    if (s && s.id === id && i !== inv.sel) { inv.slots[inv.sel] = s; inv.slots[i] = null; inv.changed(); return; }
+  }
+}
+function hookInv() {
+  game.inv.onChange = () => {
+    ui.renderHotbar();
+    vm.setHeld(game.inv.held);
+    player.char.setArmour?.(game.inv.armor);
+    player.char.setOffhand?.(game.inv.offhand?.id || null);
+  };
+}
+// 🧍 player picture for the inventory (drawn once per change with the main renderer)
+let previewKey = null, previewURL = null;
+const previewChar = { c: null, color: null };
+function renderPlayerPreview() {
+  const inv = game.inv;
+  const key = JSON.stringify([cls().color, inv.armor, inv.offhand?.id]);
+  if (key === previewKey && previewURL) return previewURL;
+  const W = 160, H = 240;
+  const rt = new THREE.WebGLRenderTarget(W, H, { colorSpace: THREE.SRGBColorSpace });
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x556677, 1.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(2, 3, 4); sc.add(dl);
+  if (!previewChar.c || previewChar.color !== cls().color) { previewChar.c = buildCharacter(cls().color); previewChar.color = cls().color; }
+  const ch = previewChar.c;
+  ch.setArmour?.(inv.armor);
+  ch.setOffhand?.(inv.offhand?.id || null);
+  ch.update(0, 0, 0, false);
+  ch.group.rotation.y = 0.5;
+  sc.add(ch.group);
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 20);
+  cam.position.set(0, 1.05, 4.4); cam.lookAt(0, 0.95, 0);
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+  const buf = new Uint8Array(W * H * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+  renderer.setRenderTarget(null);
+  rt.dispose();
+  sc.remove(ch.group);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const img = cv.getContext('2d').createImageData(W, H);
+  for (let y = 0; y < H; y++) img.data.set(buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  cv.getContext('2d').putImageData(img, 0, 0);
+  previewKey = key; previewURL = cv.toDataURL();
+  return previewURL;
+}
+// 🧰 ammo for reloading: your bag first, then Ammo Boxes within 6 blocks
+function nearAmmoBoxes() {
+  const run = game.run, out = [];
+  if (!run) return out;
+  for (const [k, items] of Object.entries(run.chests)) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (world.get(x, y, z) === B('ammoBox') && Math.hypot(x + 0.5 - player.pos.x, y - player.pos.y, z + 0.5 - player.pos.z) < 6) out.push(items);
+  }
+  return out;
+}
+const ammoSource = {
+  count(id) { let n = game.inv.count(id); for (const box of nearAmmoBoxes()) for (const s of box) if (s && s.id === id) n += s.n; return n; },
+  remove(id, n) {
+    let got = game.inv.remove(id, n);
+    for (const box of nearAmmoBoxes()) for (let i = 0; i < box.length && got < n; i++) { const s = box[i]; if (s && s.id === id) { const k = Math.min(s.n, n - got); s.n -= k; got += k; if (s.n <= 0) box[i] = null; } }
+    return got;
+  },
+};
 try { applyGunEnvironment(renderer); } catch (e) { console.warn(e); }
 const vm = createViewmodel(renderer, camera, cls().color);
 const gunner = createGunner(vm, camera);
@@ -87,12 +180,13 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { settings[k] = v; save(SETTINGS_KEY, settings); if (k === 'sens') player.sens = v; if (k === 'low') { applyPixelRatio(); resize(); } },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'low') { applyPixelRatio(); resize(); } },
   runInfo() { const o = {}; for (const d of ['easy', 'hard']) { const r = load(RUN_KEY(d), null); o[d] = r ? { night: r.night, blocks: r.stats.blocks } : null; } return o; },
   deleteRun(d) { localStorage.removeItem(RUN_KEY(d)); },
 };
 const ui = createUI(game);
-game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+game.renderPlayerPreview = renderPlayerPreview;
+hookInv();
 
 // gun icons for the hotbar (rendered once from the real 3D models)
 function makeGunIcons() {
@@ -159,7 +253,7 @@ function enterHub() {
   player.teleport(...HUB.spawn);
   player.yaw = 0; player.pitch = -0.08;
   game.inv = createInventory();
-  game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+  hookInv();
   vm.setHeld(null);
   ui.showHUD(false);
   ui.showHub(true);
@@ -191,7 +285,7 @@ function hubUpdate(dt, t) {
   const [sx, , sz] = HUB.stall;
   const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
   ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : null);
-  if (nearStall && input.pressed('KeyE')) { audio.play('ui'); ui.openPanel('classes'); }
+  if (nearStall && input.pressed(KEY.inventory)) { audio.play('ui'); ui.openPanel('classes'); }
   if (player.pos.y < -20) player.teleport(...HUB.spawn);
 }
 
@@ -220,7 +314,8 @@ function startRun(diff) {
   setOneBlockLook(run.obNext);
   world.flush();
   game.inv = createInventory(run.inv);
-  game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+  hookInv();
+  if (run.armour) { if (!game.inv.armor.chest) game.inv.armor.chest = { id: run.armour, n: 1 }; delete run.armour; }
   if (!run.inv && mods().startKits) game.inv.add('mendKit', mods().startKits);
   player.teleport(...run.pos);
   player.yaw = run.yaw || 0; player.pitch = 0;
@@ -438,7 +533,7 @@ function hurt(dmg, from, m) {
   const run = game.run;
   if (game.dead || !run) return;
   const D = DIFFICULTY[run.diff];
-  const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - (run.armour ? ARMOUR[ITEMS[run.armour].armour] : 0)) : dmg;
+  const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - armourReduction(game.inv)) : dmg;
   run.hp -= real;
   game.hurtFlash = Math.min(1, (game.hurtFlash || 0) + 0.5);
   player.shake = Math.min(1.5, player.shake + 0.4);
@@ -563,6 +658,7 @@ function tryUse(hit) {
     audio.play('chest');
     ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
+  else if (b.use === 'ammobox') { run.chests[k] ||= Array(18).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🧰 Ammo Box — stores ammo only', accept: (id) => !!ITEMS[id]?.ammo, maxStack: 999 }); }
   else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
   else if (b.use === 'sentry') { run.chests[k] ||= Array(9).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🔫 Sentry ammo box (9mm / 5.56 / 7.62)' }); }
   else if (b.use === 'keypad') {
@@ -591,16 +687,15 @@ function eatHeld() {
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
   if (!it) return false;
-  if (it.armour) {
-    const old = run.armour;
-    run.armour = s.id;
-    game.inv.slots[game.inv.sel] = old ? { id: old, n: 1 } : null;
+  if (it.armour && it.slot) {
+    const old = game.inv.equip(s);
+    game.inv.slots[game.inv.sel] = old || null;
     game.inv.changed();
     audio.play('magIn');
-    ui.toast(`🛡️ Wearing ${it.name} (-${Math.round(ARMOUR[it.armour] * 100)}% damage)`);
+    ui.toast(`🛡️ Wearing ${it.name} — protection ${Math.round(armourReduction(game.inv) * 100)}%`);
     return true;
   }
-  if (it.use === 'ammoBox') {
+  if (it.use === 'ammoPack') {
     game.inv.useHeld(1);
     const got = [];
     for (let i = 0; i < 3; i++) {
@@ -610,7 +705,7 @@ function eatHeld() {
       got.push(`${n} ${ITEMS[id].name}`);
     }
     audio.play('chest');
-    ui.toast(`🧰 Ammo Box: ${got.join(', ')}`);
+    ui.toast(`🧰 Ammo Pack: ${got.join(', ')}`);
     return true;
   }
   if (it.heal) {
@@ -726,6 +821,15 @@ function swappedOriginal(x, y, z) {
   const n = swaps[i][3];
   swaps.splice(i, 1);
   return n;
+}
+// 🔦 a torch in your off-hand lights up around you
+const handLight = new THREE.PointLight(0xffb060, 0, 9, 1.6);
+scene.add(handLight);
+function updateOffhandLight() {
+  const on = game.inv.offhand?.id === 'torch';
+  handLight.intensity = on ? 2 : 0;
+  if (on) handLight.position.copy(player.pos).setY(player.pos.y + 1.4);
+  monsters.handLight = on ? player.pos : null;
 }
 function growSaplings(run) {
   for (const [k, t] of Object.entries(run.saplings)) {
@@ -910,9 +1014,9 @@ function runUpdate(dt) {
   if (enabled) {
     for (let i = 0; i < HOTBAR; i++) if (input.pressed('Digit' + (i + 1))) { game.inv.sel = i; game.inv.changed(); }
     if (input.wheel) { game.inv.sel = (game.inv.sel + input.wheel + HOTBAR) % HOTBAR; game.inv.changed(); }
-    if (input.pressed('KeyV')) player.thirdPerson = !player.thirdPerson;
-    if (input.pressed('KeyH')) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
-    if (input.pressed('KeyF')) eatHeld();
+    if (input.pressed(KEY.camera)) player.thirdPerson = !player.thirdPerson;
+    if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
+    if (input.pressed(KEY.eat)) eatHeld();
   }
 
   // target block
@@ -941,7 +1045,7 @@ function runUpdate(dt) {
   ui.hint(enabled ? hintText : null);
 
   // E: use block / animal / bag
-  if (!game.dead && input.pressed('KeyE')) {
+  if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade'); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
@@ -962,6 +1066,7 @@ function runUpdate(dt) {
         if (m.guardian) game.bossTarget = m;
       },
       recoilCam: (p, y) => player.recoil(p, y),
+      keys: KEY, ammo: ammoSource,
       onShot: (gid) => { game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35)); },
       onFlare: (o, d) => fireFlare(o, d),
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
@@ -1002,7 +1107,7 @@ function runUpdate(dt) {
     } else breaking = null;
     // right click: use / eat / place
     if (input.pressed('Mouse2')) {
-      if (hit && BLOCK_BY_NUM[hit.num].use && !input.down('ControlLeft')) tryUse(hit);
+      if (hit && BLOCK_BY_NUM[hit.num].use && !player.crouching) tryUse(hit);
       else if (!eatHeld() && hit) tryPlace(hit);
     }
   } else breaking = null;
@@ -1010,10 +1115,10 @@ function runUpdate(dt) {
   if (crack.visible) { crack.position.set(breaking.x + 0.5, breaking.y + 0.5, breaking.z + 0.5); crack.material.map = crackTex[Math.min(4, Math.floor((breaking.t / breaking.need) * 5))]; }
 
   if (player.slowT > 0) player.slowT -= dt; else player.slow = 1;
-  ui.setArmour(run.armour ? ITEMS[run.armour] : null);
+  updateOffhandLight();
   // vitals
   const maxHp = PLAYER.maxHp * (mods().maxHp || 1);
-  run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 1.6 : 1));
+  run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 2 : 1));
   game.regenT = (game.regenT || 0) + dt;
   if (run.hunger >= PLAYER.maxHunger * 0.6 && run.hp < maxHp && game.regenT > PLAYER.regenEvery / (mods().regen || 1)) { run.hp = Math.min(maxHp, run.hp + 1); game.regenT = 0; }
   if (run.hunger <= 0 && game.regenT > PLAYER.starveEvery) { game.regenT = 0; hurt(1, null, null); if (run.hp <= 0) die('hunger'); }
@@ -1032,7 +1137,7 @@ function runUpdate(dt) {
     audio.play('bell');
   }
   // 👂 noise (for The Listener): running loud, walking quiet, sneaking / standing still silent
-  const sneaking = input.down('ControlLeft') || input.down('KeyC');
+  const sneaking = player.crouching;
   if (player.moving && player.onGround && !sneaking) game.noise += dt * (player.sprint ? 0.55 : 0.1);
   game.noise = Math.max(0, Math.min(1, game.noise - dt * (sneaking || !player.moving ? 0.45 : 0.25)));
   // 🌲 your trail (for The Trailkeeper)
@@ -1129,7 +1234,7 @@ addEventListener('keydown', (e) => {
 });
 // touch "pause" button sends Escape via input.press
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
-addEventListener('beforeunload', saveRun);
+addEventListener('beforeunload', (e) => { saveRun(); if (game.mode === 'run') { e.preventDefault(); e.returnValue = ''; } }); // Ctrl+W (sprint key + forward) asks before closing
 
 // ---------- loop ----------
 function resize() {
@@ -1168,7 +1273,8 @@ function frame(now) {
     vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: info.ads, lookDX: input.look.x, lookDY: input.look.y, onGround: player.onGround, thirdPerson: player.thirdPerson && !info.ads });
     vm.setLight(sky.hemi.intensity);
     // fov / scope
-    const fovT = 75 / (1 + (info.zoom - 1) * vm.ads);
+    const fovT = 75 / (1 + (info.zoom - 1) * vm.ads) + (player.sprint && player.moving ? 8 : 0); // 🏃 sprint FOV kick
+    ui.sprint?.(player.sprint && player.moving, player.crouching);
     camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
     camera.updateProjectionMatrix();
     const scoped = info.isGun && GUNS[game.inv.held?.id]?.scope && vm.ads > 0.85;
@@ -1239,6 +1345,7 @@ game.dev = {
       world.update(20);
       player.placeCamera(dt, false);
       each && each(t);
+      input.endFrame();
     }
   },
   // 🧪 AI test: every monster on a small island with a bridge, a gap and a step; nobody should fall off
@@ -1275,6 +1382,48 @@ game.dev = {
     }
     game.noSpawn = false;
     monsters.clear();
+    return out;
+  },
+  // 🏃 movement test: how far do you get in 2 s walking / sprinting / crouching?
+  testMove() {
+    const out = {};
+    const w = world;
+    for (let x = -40; x <= 40; x++) for (let z = -3; z <= 3; z++) w.set(x, -5, z, B('cobble'));
+    w.flush();
+    game.forceInput = true; game.noSpawn = true;
+    for (const [name, keys] of [['walk', [KEY.forward]], ['sprint (Ctrl)', [KEY.forward, KEY.sprint]], ['crouch (Shift)', [KEY.forward, KEY.crouch]]]) {
+      player.teleport(-30.5, -4, 0.5); player.yaw = -Math.PI / 2; player.pitch = 0;
+      this.simulate(0.5);
+      keys.forEach((k) => input.keys.add(k));
+      const x0 = player.pos.x;
+      this.simulate(2);
+      out[name] = Math.round((player.pos.x - x0) / 2 * 100) / 100 + ' m/s';
+      keys.forEach((k) => input.keys.delete(k));
+    }
+    // double-tap W
+    player.teleport(-30.5, -4, 0.5); this.simulate(0.3);
+    input.keys.add(KEY.forward); input.press(KEY.forward); this.simulate(0.1); input.keys.delete(KEY.forward); this.simulate(0.1);
+    input.keys.add(KEY.forward); input.press(KEY.forward);
+    const x1 = player.pos.x; this.simulate(2); out['double-tap W'] = Math.round((player.pos.x - x1) / 2 * 100) / 100 + ' m/s';
+    input.keys.delete(KEY.forward);
+    game.forceInput = false; game.noSpawn = false;
+    return out;
+  },
+  // 🧱 Easy Bridge test: walk off the edge holding 5 cobble (+10 in the bag)
+  testBridge() {
+    const w = world;
+    for (let x = -3; x <= 0; x++) for (let z = -1; z <= 1; z++) w.set(x, 10, z, B('cobble'));
+    w.flush();
+    game.forceInput = true; game.noSpawn = true;
+    game.inv.clear(); game.inv.sel = 0; game.inv.slots[0] = { id: 'cobble', n: 5 }; game.inv.slots[20] = { id: 'cobble', n: 10 }; game.inv.changed();
+    player.teleport(-1.5, 11, 0.5); player.yaw = -Math.PI / 2; player.pitch = 0;
+    this.simulate(0.3);
+    input.keys.add(KEY.forward);
+    this.simulate(8);
+    input.keys.delete(KEY.forward);
+    const placed = []; for (let x = 1; x <= 30; x++) if (w.get(x, 10, 0)) placed.push(x);
+    const out = { blocksPlaced: placed.length, cobbleLeft: game.inv.count('cobble'), playerX: Math.round(player.pos.x * 10) / 10, playerY: Math.round(player.pos.y * 10) / 10, stillOnBridge: player.pos.y > 10.5 };
+    game.forceInput = false; game.noSpawn = false;
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },

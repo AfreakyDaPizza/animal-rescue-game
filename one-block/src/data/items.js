@@ -58,13 +58,18 @@ add('shells12', { name: '12 Gauge Shells', icon: 'shell', color: '#c62f2f', ammo
 add('rounds308', { name: '.308 Rounds', icon: 'ammoLong', color: '#e0c060', ammo: true, stack: 128 });
 add('rounds762', { name: '7.62mm Belt Rounds', icon: 'ammoLong', color: '#b8b06a', ammo: true, stack: 256 });
 add('flares', { name: 'Flare Shells', icon: 'shell', color: '#ff7a1a', ammo: true, stack: 32 });
-add('ammoBox', { name: 'Ammo Box', icon: 'box', color: '#4d5a3a', stack: 16, use: 'ammoBox' });
+// 🧰 the Ammo Box is now a BLOCK you place to store ammo (see blocks.js). Ammo Packs are loot you open with F.
+add('ammoPack', { name: 'Ammo Pack', icon: 'box', color: '#6b5a2a', stack: 16, use: 'ammoPack' });
 // 💚 Emeralds: turned into 💎 gems when you leave the run (and Villagers trade for them)
 add('emerald', { name: 'Emerald', icon: 'gem', color: '#2fd66d', stack: 256 });
 // 🛡️ Armour (F or right-click to wear)
-add('paddedVest', { name: 'Padded Vest', icon: 'vest', color: '#8a7a5a', armour: 'paddedVest', stack: 1 });
-add('plateVest', { name: 'Plate Vest', icon: 'vest', color: '#9aa3ad', armour: 'plateVest', stack: 1 });
-add('riotVest', { name: 'Riot Vest', icon: 'vest', color: '#2f3a4a', armour: 'riotVest', stack: 1 });
+// armour = which kind (padded / plate / riot), slot = where it goes (head / chest / legs / feet)
+for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap'], ['plate', 'Plate', '#9aa3ad', 'Helmet'], ['riot', 'Riot', '#2f3a4a', 'Helmet']]) {
+  add(tier + 'Helmet', { name: `${label} ${helm}`, icon: 'helmet', color, armour: tier, slot: 'head', stack: 1 });
+  add(tier + 'Vest', { name: `${label} Vest`, icon: 'vest', color, armour: tier, slot: 'chest', stack: 1 });
+  add(tier + 'Legs', { name: `${label} ${tier === 'padded' ? 'Trousers' : 'Leggings'}`, icon: 'legs', color, armour: tier, slot: 'legs', stack: 1 });
+  add(tier + 'Boots', { name: `${label} Boots`, icon: 'boots', color, armour: tier, slot: 'feet', stack: 1 });
+}
 
 // ---------- 🛠️ Crafting ----------
 // shape rows (max 3x3). Bigger than 2x2 = needs a Workbench.
@@ -118,7 +123,7 @@ export const AMMO_RECIPES = {
   rounds308: { n: 5, cost: { gunmetalIngot: 1, copperIngot: 1, blastPowder: 2 } },
   rounds762: { n: 30, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
   flares: { n: 3, cost: { copperIngot: 1, sootLump: 2, blastPowder: 1 } },
-  ammoBox: { n: 1, cost: { ironIngot: 2, blastPowder: 3, driftPlanks: 2 } },
+  ammoBox: { n: 1, cost: { ironIngot: 2, driftPlanks: 4 } }, // storage box for ammo
 };
 
 // ---------- 🔥 Kiln ----------
@@ -143,15 +148,24 @@ export const SMELT_SECONDS = 3;
 export const CHEST_LOOT = [
   ['emerald', 2, 6, 0.85],
   ['emerald', 1, 4, 0.4],
-  ['ammoBox', 1, 2, 0.45],
+  ['ammoPack', 1, 2, 0.45],
   ['rounds9mm', 16, 40, 0.5],
   ['shells12', 6, 14, 0.3],
   ['rounds556', 15, 40, 0.3],
   ['rounds357', 6, 18, 0.2],
   ['rounds308', 4, 10, 0.12],
-  ['paddedVest', 1, 1, 0.18],
-  ['plateVest', 1, 1, 0.08],
-  ['riotVest', 1, 1, 0.03],
+  ['paddedVest', 1, 1, 0.14],
+  ['paddedHelmet', 1, 1, 0.14],
+  ['paddedLegs', 1, 1, 0.12],
+  ['paddedBoots', 1, 1, 0.14],
+  ['plateVest', 1, 1, 0.06],
+  ['plateHelmet', 1, 1, 0.06],
+  ['plateLegs', 1, 1, 0.05],
+  ['plateBoots', 1, 1, 0.06],
+  ['riotVest', 1, 1, 0.02],
+  ['riotHelmet', 1, 1, 0.02],
+  ['riotLegs', 1, 1, 0.02],
+  ['riotBoots', 1, 1, 0.02],
   ['mendKit', 1, 2, 0.3],
   ['duskberry', 2, 5, 0.3],
   ['torch', 2, 6, 0.3],
@@ -179,13 +193,19 @@ export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flare
 export const NIGHT_CACHE_LOOT = [
   ['mendKit', 2, 4, 1],
   ['emerald', 6, 14, 1],
-  ['ammoBox', 1, 3, 0.8],
+  ['ammoPack', 1, 3, 0.8],
   ['rounds9mm', 24, 60, 0.7],
   ['rounds556', 20, 50, 0.6],
   ['shells12', 8, 20, 0.5],
   ['rounds308', 5, 15, 0.4],
   ['plateVest', 1, 1, 0.25],
+  ['plateHelmet', 1, 1, 0.25],
+  ['plateLegs', 1, 1, 0.2],
+  ['plateBoots', 1, 1, 0.25],
   ['riotVest', 1, 1, 0.1],
+  ['riotHelmet', 1, 1, 0.08],
+  ['riotLegs', 1, 1, 0.08],
+  ['riotBoots', 1, 1, 0.08],
   ['ironIngot', 3, 8, 0.8],
   ['gunmetalIngot', 2, 5, 0.6],
   ['glimmerShard', 1, 4, 0.5],
@@ -200,9 +220,14 @@ export const TRADES = [
   { give: { emerald: 3 }, get: ['rounds556', 20] },
   { give: { emerald: 3 }, get: ['mendKit', 1] },
   { give: { emerald: 2 }, get: ['roastGrumpkin', 2] },
-  { give: { emerald: 5 }, get: ['ammoBox', 1] },
+  { give: { emerald: 5 }, get: ['ammoPack', 1] },
+  { give: { emerald: 3 }, get: ['ammoBox', 1] },
   { give: { emerald: 4 }, get: ['ironIngot', 4] },
   { give: { emerald: 9 }, get: ['plateVest', 1] },
+  { give: { emerald: 7 }, get: ['plateHelmet', 1] },
+  { give: { emerald: 8 }, get: ['plateLegs', 1] },
+  { give: { emerald: 6 }, get: ['plateBoots', 1] },
+  { give: { emerald: 3 }, get: ['paddedBoots', 1] },
   { give: { emerald: 14 }, get: ['pistol', 1] },
   { give: { emerald: 30 }, get: ['rifle', 1] },
   { give: { cobble: 24 }, get: ['emerald', 1] },

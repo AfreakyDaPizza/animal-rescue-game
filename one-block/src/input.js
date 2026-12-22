@@ -74,6 +74,7 @@ function setupTouch(inp) {
       <button data-k="Use" class="t-use">🧱</button>
       <button data-k="Jump" class="t-jump">⤒</button>
       <button data-k="Aim" class="t-aim">🎯</button>
+      <button data-k="Crouch" class="t-crouch">🧎</button>
       <button data-k="KeyR" class="t-reload">🔄</button>
     </div>
     <div class="ttop">
@@ -129,6 +130,7 @@ function setupTouch(inp) {
       if (k === 'Fire') { inp.mouse.left = true; inp.press('Mouse0'); }
       if (k === 'Use') inp.press('Mouse2');
       if (k === 'Aim') inp.aimToggle = !inp.aimToggle;
+      if (k === 'Crouch') { inp.crouchToggle = !inp.crouchToggle; b.classList.toggle('lock', inp.crouchToggle); }
       if (k === 'Jump') inp.keys.add('Space');
       b.classList.add('on');
     }, { passive: false });
