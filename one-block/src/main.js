@@ -444,7 +444,7 @@ function hurt(dmg, from, m) {
   player.shake = Math.min(1.5, player.shake + 0.4);
   audio.play('hurt');
   if (from) {
-    const k = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize().multiplyScalar(5);
+    const k = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize().multiplyScalar(3);
     player.vel.x += k.x; player.vel.z += k.z; player.vel.y = Math.max(player.vel.y, 3);
   }
   if (run.hp <= 0) die(m ? m.def.name : 'a long fall');
@@ -763,8 +763,36 @@ function tickKilns(dt) {
 }
 
 // ----- monsters spawning -----
+// 🌑 a dark spot: a roof over it (or a dark stage) and no torch / light near
+function isDarkSpot(x, y, z, stage) {
+  if (monsters.nearTorch(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), 6)) return false;
+  for (let h = 2; h <= 8; h++) if (world.solid(x, y + h, z)) return true;
+  return [1, 6, 7, 8].includes(stage) && Math.random() < 0.25; // The Mines / Deepdark / Bonefields / Nightmare are gloomy
+}
+let daySpawnT = 20;
+function spawnDayMonsters(dt, run) {
+  daySpawnT -= dt;
+  if (daySpawnT > 0) return;
+  daySpawnT = rand(15, 28);
+  if (monsters.list.filter((m) => m.alive && m.daySpawn).length >= 2) return;
+  const stage = obPhaseIndex(run.ob);
+  for (let i = 0; i < 30; i++) {
+    const x = Math.floor(player.pos.x + rand(-18, 18)), z = Math.floor(player.pos.z + rand(-18, 18));
+    if (Math.hypot(x - player.pos.x, z - player.pos.z) < 6) continue;
+    for (let y = Math.floor(player.pos.y) + 4; y >= Math.floor(player.pos.y) - 4; y--) {
+      if (!monsters.standable(x, y, z)) continue;
+      if (!isDarkSpot(x, y, z, stage)) break;
+      const id = weighted({ hollowDweller: 50, paleCrawler: 20, knocker: 15, grinToon: 15 });
+      const m = monsters.spawn(id, new THREE.Vector3(x + 0.5, y, z + 0.5), { hpMult: DIFFICULTY[run.diff].monsterHp });
+      m.daySpawn = true;
+      if (Math.random() < 0.6) audio.play('whisper', { pos: m.pos, vol: 0.7 });
+      return;
+    }
+  }
+}
 function spawnMonsters(dt, run, phase, blood) {
-  if (phase.id !== 'night' && phase.id !== 'midnight') return;
+  if (game.noSpawn) return;
+  if (phase.id !== 'night' && phase.id !== 'midnight') { spawnDayMonsters(dt, run); return; }
   spawnT -= dt;
   if (spawnT > 0) return;
   spawnT = MONSTER_SPAWN_EVERY * rand(0.6, 1.2) / (blood ? 1.6 : 1);
@@ -1203,6 +1231,52 @@ game.dev = {
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),
+  // ⏩ run the game logic without drawing (for tests)
+  simulate(seconds, dt = 1 / 20, each) {
+    for (let t = 0; t < seconds; t += dt) {
+      runUpdate(dt);
+      sky.update(game.run.time, false, camera.position);
+      world.update(20);
+      player.placeCamera(dt, false);
+      each && each(t);
+    }
+  },
+  // 🧪 AI test: every monster on a small island with a bridge, a gap and a step; nobody should fall off
+  testAI(ids, seconds = 60, far = false) {
+    const w = world, set = (x, y, z, id) => w.set(x, y, z, B(id));
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (x || z) set(x, 0, z, 'cobble');
+    for (let x = 4; x <= 6; x++) set(x, 0, 0, 'driftPlanks'); // bridge
+    for (let x = 8; x <= 10; x++) for (let z = -1; z <= 1; z++) set(x, 0, z, 'cobble'); // after a 1-block gap
+    for (let z = -1; z <= 1; z++) set(10, 1, z, 'cobble'); // a step up
+    set(-2, 1, -2, 'driftLog'); set(-2, 2, -2, 'driftLog');
+    for (let x = 19; x <= 21; x++) for (let z = -1; z <= 1; z++) set(x, 0, z, 'cobble'); // a far island nobody can reach
+    w.flush();
+    game.noSpawn = true;
+    const out = [];
+    monsters.clear(); player.teleport(10.5, 2, 0.5); this.simulate(1); // warm up
+    for (const id of ids) {
+      monsters.clear();
+      game.run.time = 0.75; game.run.night = 6;
+      player.teleport(far ? 20.5 : 10.5, far ? 1 : 2, 0.5);
+      const m = monsters.spawn(id, new THREE.Vector3(-2.5, 1, 2.5), { hpMult: 50 });
+      m.revealing = true;
+      let fell = false, reachedAt = -1, minD = 99;
+      const hits0 = monsters.hits || 0, falls0 = monsters.falls || 0;
+      this.simulate(seconds, 1 / 20, (t) => {
+        game.run.hp = 999; game.noise = 1;
+        if (player.pos.y < 0.5) player.teleport(far ? 20.5 : 10.5, far ? 1 : 2, 0.5); // keep the test player on the platform
+        if (!m.alive) return;
+        if (m.pos.y < -5 && m.state !== 'emerge') fell = true;
+        const d = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
+        minD = Math.min(minD, d);
+        if (d < 2.6 && reachedAt < 0) reachedAt = Math.round(t);
+      });
+      out.push({ id, fell: fell || (monsters.falls || 0) > falls0, reachedAt, minDist: Math.round(minD * 10) / 10, hits: (monsters.hits || 0) - hits0 });
+    }
+    game.noSpawn = false;
+    monsters.clear();
+    return out;
+  },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };

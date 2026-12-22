@@ -7,7 +7,7 @@ import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
 
 const V = () => new THREE.Vector3();
-const tmp = V(), tmp2 = V();
+const tmp = V(), tmp2 = V(), tmp3 = V();
 
 export function createMonsters(scene, world, fx) {
   const list = [];
@@ -141,7 +141,7 @@ export function createMonsters(scene, world, fx) {
         const distP = Math.hypot(toP.x, toP.z);
         const dy = P.y - m.pos.y;
         let speed = def.speed;
-        let wantAttack = distP < radius(m) + 0.9 && Math.abs(dy) < height(m) + 0.5;
+        let wantAttack = distP < radius(m) + (def.teleports ? 2.2 : 1.1) && Math.abs(dy) < height(m) + 0.5;
         let target = P;
 
         // ----- guardians stay near home -----
@@ -296,7 +296,8 @@ export function createMonsters(scene, world, fx) {
           looked = tmp.dot(ctx.player.dir) > 0.9 && distP < 26;
         }
         if (def.stalks && !m.guardian && m.lungeT <= 0) {
-          if (looked && distP > 3.5) {
+          m.frozenT = looked ? (m.frozenT || 0) + dt : 0;
+          if (looked && distP > 3.5 && m.frozenT < 6) {
             speed = 0; wantAttack = false; m.frozen = true;
             if (!m.wasFrozen) { m.wasFrozen = true; if (Math.random() < 0.5) audio.play('breath', { pos: m.pos, vol: 0.6 }); }
           } else {
@@ -305,7 +306,8 @@ export function createMonsters(scene, world, fx) {
           }
         }
         m.lungeCd = (m.lungeCd ?? 2) - dt;
-        if (def.lunges && m.lungeCd <= 0 && distP < 6 && distP > 1.6 && m.onGround && !(def.stalks && looked && distP > 3.5)) {
+        const lungeSafe = () => { const d = tmp.set(P.x - m.pos.x, 0, P.z - m.pos.z).normalize(); for (const k of [1, 2, 3]) { const g = world.groundBelow(m.pos.x + d.x * k, m.pos.y + 1.5, m.pos.z + d.z * k); if (g === null || g < m.pos.y - 1.5) return false; } return true; };
+        if (def.lunges && m.lungeCd <= 0 && distP < 6 && distP > 1.6 && m.onGround && !(def.stalks && looked && distP > 3.5 && m.frozenT < 6) && lungeSafe()) {
           m.lungeCd = 3 + Math.random() * 2;
           m.lungeT = 0.55;
           tmp.subVectors(P, m.pos).setY(0).normalize();
@@ -372,22 +374,60 @@ export function createMonsters(scene, world, fx) {
 
         // ----- movement -----
         const flying = def.flies || def.teleports;
-        if (speed > 0) walkToward(m, target, speed, dt);
-        else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
         if (flying && def.flies) {
+          if (speed > 0) walkToward(m, target, speed, dt); else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
           // float toward player height
           const ty = target.y + 0.2;
           m.vel.y += ((ty - m.pos.y) * 1.5 - m.vel.y) * Math.min(1, dt * 3);
           m.pos.addScaledVector(m.vel, dt);
         } else if (def.teleports) {
+          m.vel.x *= 0.8; m.vel.z *= 0.8;
           // stands still; drop to ground under it
           const g = world.groundBelow(m.pos.x, m.pos.y + 1, m.pos.z);
           if (g !== null && g > m.pos.y - 6) m.pos.y = g;
         } else {
+          // 🧭 find a path over the blocks to the target (BFS on the block grid, every ~0.5 s)
+          m.pathT = (m.pathT ?? 0) - dt;
+          if (m.pathT <= 0 && speed > 0) {
+            m.pathT = 0.4 + Math.random() * 0.2;
+            m.path = findPath(m.pos, target);
+            m.pathI = 1;
+          }
+          let steer = target, jumpUp = false, gap = false;
+          const path = m.path;
+          if (path && path.nodes.length > 1) {
+            while (m.pathI < path.nodes.length - 1) {
+              const n = path.nodes[m.pathI];
+              if (Math.hypot(n.x + 0.5 - m.pos.x, n.z + 0.5 - m.pos.z) < 0.35 && Math.abs(n.y - m.pos.y) < 0.6) m.pathI++;
+              else break;
+            }
+            const n = path.nodes[Math.min(m.pathI, path.nodes.length - 1)];
+            steer = tmp3.set(n.x + 0.5, n.y, n.z + 0.5);
+            jumpUp = n.y > Math.floor(m.pos.y + 0.01) + 0.5;
+            gap = !!n.gap;
+            // can't reach you: count, then do our own thing
+            if (!path.reached) m.stuckT = (m.stuckT || 0) + dt; else m.stuckT = 0;
+          } else if (!path || !path.reached) m.stuckT = (m.stuckT || 0) + dt;
+          const reachable = path && path.reached;
+          // climbers go straight at you and climb; others walk the path
+          if (!reachable && def.climbs) steer = target;
+          if (speed > 0) walkToward(m, steer, speed * (gap ? 1.15 : 1), dt);
+          else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
+          if (m.onGround && (jumpUp || gap) && speed > 0 && Math.hypot(steer.x - m.pos.x, steer.z - m.pos.z) < (gap ? 3.3 : 1.3)) {
+            m.vel.y = gap ? 8.2 : 7.6;
+            if (gap) { m.gapT = 0.7; const d = tmp.set(steer.x - m.pos.x, 0, steer.z - m.pos.z).normalize(); m.vel.x = d.x * 5.2; m.vel.z = d.z * 5.2; }
+          }
+          m.gapT = Math.max(0, (m.gapT || 0) - dt);
+          // 🛑 edge guard: never step off into the void (unless jumping a gap on purpose)
+          if (m.onGround && m.gapT <= 0 && (m.vel.x || m.vel.z)) {
+            const hv = Math.hypot(m.vel.x, m.vel.z) || 1;
+            const ax = m.pos.x + (m.vel.x / hv) * 0.55, az = m.pos.z + (m.vel.z / hv) * 0.55;
+            const g = world.groundBelow(ax, m.pos.y + 1.2, az);
+            if (g === null || g < m.pos.y - 3) { m.vel.x = 0; m.vel.z = 0; m.edgeStop = true; } else m.edgeStop = false;
+          }
           m.vel.y -= 24 * dt;
           const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.7), Math.min(1.9, height(m)), 1.05);
           m.onGround = r.onGround;
-          m.hopT -= dt;
           if ((r.hitX || r.hitZ) && speed > 0) {
             if (def.climbs) {
               // 🧗 climb straight up the wall
@@ -395,32 +435,44 @@ export function createMonsters(scene, world, fx) {
               if (m.climb < 0.1) audio.play('climb', { pos: m.pos, vol: 0.7 });
               m.climb = Math.min(1, m.climb + dt * 6);
             } else if (m.onGround) m.vel.y = 7.5;
-          } else m.climb = Math.max(0, m.climb - dt * 4);
-          // leap across gaps toward the player
-          if (m.onGround && speed > 0 && distP > 2) {
-            const ax = m.pos.x + Math.sin(m.yaw) * 0.9, az = m.pos.z + Math.cos(m.yaw) * 0.9;
-            const g = world.groundBelow(ax, m.pos.y + 0.5, az);
-            if (g === null || g < m.pos.y - 4 || (def.hops && m.hopT <= 0)) {
-              m.hopT = 1.1;
-              m.vel.y = def.hops ? 9 : 8;
-              const k = def.hops ? 1.4 : 1.25;
-              m.vel.x *= k; m.vel.z *= k;
+            // 🔨 the Knocker smashes through (not reinforced / defence blocks) when it can't reach you
+            if (def.breaksBlocks && !reachable) {
+              m.smashT = (m.smashT ?? 1.5) - dt;
+              if (m.smashT <= 0) {
+                m.smashT = 1.8;
+                const fx2 = Math.floor(m.pos.x + Math.sin(m.yaw) * 0.8), fz2 = Math.floor(m.pos.z + Math.cos(m.yaw) * 0.8);
+                for (const yy of [Math.floor(m.pos.y), Math.floor(m.pos.y) + 1]) {
+                  const n = world.get(fx2, yy, fz2), nb = BLOCK_BY_NUM[n];
+                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play('knock', { pos: m.pos }); m.attackT = 0.8; break; }
+                }
+              }
             }
+          } else m.climb = Math.max(0, m.climb - dt * 4);
+          // can't reach you for a long time: crumble away and come back closer
+          if (m.stuckT > 20 && !m.guardian && !def.boss) {
+            m.stuckT = 0;
+            const l = landingNear(P);
+            if (l) { fx.crumble(m.pos, height(m)); m.state = 'emerge'; m.landing = l; m.pos.set(l.x + (Math.random() - 0.5) * 6, l.y - 12, l.z + (Math.random() - 0.5) * 6); }
           }
-          // fell into the void? rise again
+          // fell into the void anyway? rise again
           if (m.pos.y < (ctx.player.pos.y - 14)) {
             m.state = 'emerge';
             m.landing = landingNear(P) || P.clone();
+            api.falls = (api.falls || 0) + 1;
           }
         }
 
         // ----- attack -----
         m.attackCd -= dt;
-        if (wantAttack && m.attackCd <= 0 && (m.reveal >= 1)) {
-          m.attackCd = 1.2;
-          m.attackT = 0.5;
-          ctx.hurt(m.dmg, m.pos, m);
-          audio.play('hit', { pos: m.pos });
+        // wind-up first (you can see it coming), then the hit lands if you are still close
+        if (wantAttack && m.attackCd <= 0 && m.reveal >= 1 && !(m.windup > 0)) { m.windup = def.boss ? 0.5 : 0.3; m.attackT = 0.8; }
+        if (m.windup > 0) {
+          m.windup -= dt;
+          if (m.windup <= 0) {
+            m.attackCd = def.boss ? 1.6 : 1.1;
+            const d2 = Math.hypot(P.x - m.pos.x, P.z - m.pos.z);
+            if (d2 < radius(m) + (def.teleports ? 2.6 : 1.5) && Math.abs(P.y - m.pos.y) < height(m) + 0.8) { ctx.hurt(m.dmg, m.pos, m); audio.play('hit', { pos: m.pos }); api.hits = (api.hits || 0) + 1; }
+          }
         }
         if (m.attackT > 0) m.attackT -= dt;
 
@@ -498,6 +550,64 @@ export function createMonsters(scene, world, fx) {
     m.hanging = anchor;
     return m;
   };
+  // 🧭 BFS over the block grid. Cells are "standable" when there is a block under them and 2 free blocks of air.
+  // Moves: walk, step up 1, drop down up to 3, jump a 1-2 block gap. Returns { nodes, reached }.
+  const standable = (x, y, z) => world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z);
+  function floorCell(p) {
+    const x = Math.floor(p.x), z = Math.floor(p.z);
+    let y = Math.floor(p.y + 0.05);
+    for (let k = 0; k < 6 && !standable(x, y, z); k++) y--;
+    return standable(x, y, z) ? { x, y, z } : null;
+  }
+  function findPath(fromP, toP) {
+    const s = floorCell(fromP);
+    if (!s) return null;
+    const g = floorCell(toP) || { x: Math.floor(toP.x), y: Math.floor(toP.y), z: Math.floor(toP.z) };
+    const k = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 512 + (y + 128);
+    const prevMap = new Map([[k(s.x, s.y, s.z), null]]);
+    const queue = [s];
+    let best = s, bestD = Math.hypot(s.x - g.x, (s.y - g.y) * 1.5, s.z - g.z);
+    let qi = 0;
+    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (qi < queue.length && qi < 1800) {
+      const c = queue[qi++];
+      if (c.x === g.x && c.z === g.z && Math.abs(c.y - g.y) <= 1) { best = c; bestD = 0; break; }
+      for (const [dx, dz] of DIRS) {
+        const nx = c.x + dx, nz = c.z + dz;
+        if (Math.abs(nx - s.x) > 32 || Math.abs(nz - s.z) > 32) continue;
+        let n = null;
+        if (standable(nx, c.y, nz)) n = { x: nx, y: c.y, z: nz };
+        else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) n = { x: nx, y: c.y + 1, z: nz };
+        else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) {
+          for (let d = 1; d <= 3; d++) { if (world.solid(nx, c.y - d, nz)) { if (standable(nx, c.y - d + 1, nz) && d > 1) n = { x: nx, y: c.y - d + 1, z: nz }; break; } }
+          if (!n) {
+            // a gap: try to jump 1 or 2 blocks across (same level or one lower)
+            for (const far of [2, 3]) {
+              const fx2 = c.x + dx * far, fz2 = c.z + dz * far;
+              let clear = !world.solid(c.x, c.y + 2, c.z);
+              for (let t = 1; t < far && clear; t++) clear = !world.solid(c.x + dx * t, c.y, c.z + dz * t) && !world.solid(c.x + dx * t, c.y + 1, c.z + dz * t) && !world.solid(c.x + dx * t, c.y + 2, c.z + dz * t);
+              if (!clear) break;
+              if (standable(fx2, c.y, fz2)) { n = { x: fx2, y: c.y, z: fz2, gap: true }; break; }
+              if (standable(fx2, c.y - 1, fz2)) { n = { x: fx2, y: c.y - 1, z: fz2, gap: true }; break; }
+            }
+          }
+        }
+        if (!n) continue;
+        const nk = k(n.x, n.y, n.z);
+        if (prevMap.has(nk)) continue;
+        prevMap.set(nk, c);
+        queue.push(n);
+        const d = Math.hypot(n.x - g.x, (n.y - g.y) * 1.5, n.z - g.z);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+    }
+    const nodes = [];
+    for (let c = best; c; c = prevMap.get(k(c.x, c.y, c.z))) nodes.push(c);
+    nodes.reverse();
+    return { nodes, reached: bestD < 1.6 };
+  }
+  api.findPath = findPath;
+  api.standable = standable;
   api.landingNear = landingNear;
   api.nearTorch = nearTorch;
   return api;
