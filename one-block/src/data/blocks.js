@@ -1,0 +1,61 @@
+// 🧱 Block types. Every texture is drawn by code in textures.js (our own pixel art).
+// hard = seconds to break by hand. tool = which tool breaks it fast. drop = item id (default = same id).
+// tiles: names of painters in textures.js (top / side / bottom).
+
+export const BLOCK_LIST = [
+  { id: 'air' },
+  { id: 'mossyTurf', name: 'Mossy Turf', hard: 0.7, tool: 'shovel', tiles: ['turfTop', 'turfSide', 'loam'], drop: 'loam' },
+  { id: 'loam', name: 'Loam', hard: 0.6, tool: 'shovel', tiles: ['loam'] },
+  { id: 'cobble', name: 'Cobble', hard: 2.2, tool: 'pick', tiles: ['cobble'] },
+  { id: 'slate', name: 'Slate', hard: 2.0, tool: 'pick', tiles: ['slate'], drop: 'cobble' },
+  { id: 'gravel', name: 'Gravel', hard: 0.7, tool: 'shovel', tiles: ['gravel'] },
+  { id: 'sootOre', name: 'Soot Ore', hard: 2.6, tool: 'pick', tiles: ['sootOre'], drop: 'sootLump' },
+  { id: 'rustOre', name: 'Rustvein Ore', hard: 3.0, tool: 'pick', tier: 1, tiles: ['rustOre'], drop: 'rawIron' },
+  { id: 'glimmerOre', name: 'Glimmer Ore', hard: 3.4, tool: 'pick', tier: 2, tiles: ['glimmerOre'], drop: 'glimmerShard' },
+  { id: 'gunmetalOre', name: 'Gunmetal Ore', hard: 4.0, tool: 'pick', tier: 2, tiles: ['gunmetalOre'], drop: 'gunmetalScrap' },
+  { id: 'driftLog', name: 'Driftwood Log', hard: 1.6, tool: 'axe', tiles: ['driftLogTop', 'driftLogSide', 'driftLogTop'] },
+  { id: 'driftPlanks', name: 'Driftwood Planks', hard: 1.4, tool: 'axe', tiles: ['driftPlanks'] },
+  { id: 'pineLog', name: 'Pine Log', hard: 1.6, tool: 'axe', tiles: ['pineLogTop', 'pineLogSide', 'pineLogTop'] },
+  { id: 'gloomleaf', name: 'Gloomleaf', hard: 0.3, tool: 'axe', tiles: ['gloomleaf'], cutout: true },
+  { id: 'duneSand', name: 'Dune Sand', hard: 0.6, tool: 'shovel', tiles: ['duneSand'] },
+  { id: 'sandstone', name: 'Sandstone', hard: 1.6, tool: 'pick', tiles: ['sandstoneTop', 'sandstoneSide', 'sandstoneTop'] },
+  { id: 'clay', name: 'Riverclay', hard: 0.8, tool: 'shovel', tiles: ['clay'] },
+  { id: 'cactus', name: 'Prickle Cactus', hard: 0.5, tool: 'axe', tiles: ['cactusTop', 'cactusSide', 'cactusTop'] },
+  { id: 'pumpkin', name: 'Grumpkin', hard: 1.0, tool: 'axe', tiles: ['pumpkinTop', 'pumpkinFace', 'pumpkinTop'], light: 0 },
+  { id: 'frostpack', name: 'Frostpack', hard: 0.6, tool: 'shovel', tiles: ['frostpack'] },
+  { id: 'rimeIce', name: 'Rime Ice', hard: 1.0, tool: 'pick', tiles: ['rimeIce'] },
+  { id: 'voidstone', name: 'Voidstone', hard: 5.0, tool: 'pick', tier: 2, tiles: ['voidstone'] },
+  { id: 'bonebrick', name: 'Bonebrick', hard: 2.6, tool: 'pick', tiles: ['bonebrick'] },
+  { id: 'ashBlock', name: 'Ash Block', hard: 0.8, tool: 'shovel', tiles: ['ashBlock'] },
+  { id: 'glowshroom', name: 'Glowshroom Cap', hard: 0.6, tool: 'axe', tiles: ['glowshroom'], glow: true },
+  { id: 'abyssCore', name: 'Abyss Core', hard: 6.0, tool: 'pick', tier: 3, tiles: ['abyssCore'], glow: true, drop: 'abyssShard' },
+  { id: 'glass', name: 'Clear Pane', hard: 0.4, tool: 'pick', tiles: ['glass'], cutout: true, drop: null },
+  { id: 'workbench', name: 'Workbench', hard: 1.6, tool: 'axe', tiles: ['benchTop', 'benchSide', 'driftPlanks'], use: 'craft', crafting: true },
+  { id: 'gunsmithTable', name: 'Gun Smith Table', hard: 2.4, tool: 'axe', tiles: ['gunsmithTop', 'gunsmithSide', 'driftPlanks'], use: 'gunsmith', crafting: true },
+  { id: 'ammoTable', name: 'Ammo Table', hard: 2.0, tool: 'axe', tiles: ['ammoTop', 'ammoSide', 'driftPlanks'], use: 'ammo', crafting: true },
+  { id: 'kiln', name: 'Kiln', hard: 2.6, tool: 'pick', tiles: ['kilnTop', 'kilnFront', 'kilnTop'], use: 'kiln', crafting: true },
+  { id: 'lootCrate', name: 'Loot Crate', hard: 1.4, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop'], use: 'chest' },
+  { id: 'nightCache', name: 'Night Cache', hard: 99, tool: 'axe', tiles: ['cacheTop', 'cacheSide', 'cacheTop'], use: 'chest', glow: true, drop: null },
+  { id: 'torch', name: 'Torch', hard: 0.05, tool: 'any', tiles: ['torchIcon'], torch: true, light: 1 },
+  { id: 'brick', name: 'Red Brick', hard: 2.4, tool: 'pick', tiles: ['brick'] },
+  { id: 'nightstone', name: 'Nightstone', hard: 3.5, tool: 'pick', tiles: ['nightstone'], drop: 'cobble' },
+  { id: 'oneBlock', name: 'The One Block', hard: 0, tiles: ['loam'] },
+  // Hub-only decoration
+  { id: 'hubPlanks', name: 'Lantern Planks', hard: 999, tiles: ['hubPlanks'], drop: null },
+  { id: 'hubStone', name: 'Old Stone', hard: 999, tiles: ['hubStone'], drop: null },
+  { id: 'hubGem', name: 'Gem Block', hard: 999, tiles: ['hubGem'], glow: true, drop: null },
+  { id: 'portalEasy', name: 'Easy Portal', hard: 999, tiles: ['portalEasy'], glow: true, drop: null, noCollide: true, cutout: true },
+  { id: 'portalHard', name: 'Hard Portal', hard: 999, tiles: ['portalHard'], glow: true, drop: null, noCollide: true, cutout: true },
+];
+
+export const BLOCKS = {};
+export const BLOCK_BY_NUM = [];
+BLOCK_LIST.forEach((b, i) => {
+  b.num = i;
+  if (b.drop === undefined) b.drop = b.id;
+  BLOCKS[b.id] = b;
+  BLOCK_BY_NUM[i] = b;
+});
+export const B = (id) => BLOCKS[id].num;
+// THE END stage: every natural block can appear (no crafting blocks, no special blocks)
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && b.id !== 'glass' && b.id !== 'oneBlock').map((b) => b.id);

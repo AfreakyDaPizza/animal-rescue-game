@@ -1,0 +1,115 @@
+// 🧍 Player movement + camera (first person, V = third person).
+import * as THREE from 'three';
+import { buildCharacter } from './character.js';
+import { PLAYER } from './data/balance.js';
+import { audio } from './audio.js';
+import { BLOCK_BY_NUM } from './data/blocks.js';
+
+const W = 0.3, H = 1.8, EYE = 1.62;
+
+export function createPlayer(camera, world, scene, jacket) {
+  const char = buildCharacter(jacket);
+  scene.add(char.group);
+  const p = {
+    pos: new THREE.Vector3(0.5, 1, 0.5), vel: new THREE.Vector3(),
+    yaw: 0, pitch: 0, onGround: false, thirdPerson: false, char,
+    recoilP: 0, shake: 0, stepT: 0, fallStart: null, sens: 0.0022, swing: 0, moving: false, sprint: false,
+    fov: 75,
+    eye: () => new THREE.Vector3(p.pos.x, p.pos.y + EYE, p.pos.z),
+    dir: () => new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')),
+    teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.fallStart = null; },
+    setJacket(c) { scene.remove(p.char.group); p.char = buildCharacter(c); scene.add(p.char.group); },
+    recoil(pitch, yaw) { p.pitch = Math.min(1.5, p.pitch + pitch); p.yaw += yaw; p.recoilP += pitch; },
+    update(dt, input, mods, enabled, fovMul = 1) {
+      // look
+      if (enabled) {
+        const s = p.sens * (input.isTouch ? 0.6 : 1) / Math.max(1, fovMul * 0.8);
+        p.yaw -= input.look.x * s;
+        p.pitch -= input.look.y * s;
+        p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch));
+      }
+      // recoil recovery
+      if (p.recoilP > 0) { const r = Math.min(p.recoilP, dt * 0.25); p.pitch -= r * 0.7; p.recoilP -= r; }
+      // move
+      let mx = 0, mz = 0;
+      if (enabled) {
+        if (input.down('KeyW') || input.down('ArrowUp')) mz += 1;
+        if (input.down('KeyS') || input.down('ArrowDown')) mz -= 1;
+        if (input.down('KeyA') || input.down('ArrowLeft')) mx -= 1;
+        if (input.down('KeyD') || input.down('ArrowRight')) mx += 1;
+        mx += input.move.x; mz += input.move.y;
+      }
+      const ml = Math.hypot(mx, mz);
+      if (ml > 1) { mx /= ml; mz /= ml; }
+      p.sprint = enabled && (input.down('ShiftLeft') || input.down('ShiftRight') || input.sprint) && mz > 0.3;
+      const speed = (p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
+      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+      const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
+      const acc = p.onGround ? 14 : 5;
+      p.vel.x += (wx - p.vel.x) * Math.min(1, dt * acc);
+      p.vel.z += (wz - p.vel.z) * Math.min(1, dt * acc);
+      if (enabled && (input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
+      p.vel.y -= PLAYER.gravity * dt;
+      if (p.vel.y < -40) p.vel.y = -40;
+      // sneak: don't walk off edges while holding Ctrl / C
+      const sneaking = enabled && (input.down('ControlLeft') || input.down('KeyC'));
+      const before = p.pos.clone();
+      const res = world.moveBox(p.pos, p.vel, dt, W, H, 0);
+      if (sneaking && p.onGround && !world.boxHits(p.pos.x, p.pos.y - 0.1, p.pos.z, W * 0.4, 0.1)) { p.pos.x = before.x; p.pos.z = before.z; }
+      const wasGround = p.onGround;
+      p.onGround = res.onGround;
+      // fall damage (gentle)
+      let fallDmg = 0;
+      if (!p.onGround && p.fallStart === null) p.fallStart = p.pos.y;
+      if (p.onGround) {
+        if (p.fallStart !== null && !wasGround) { const h = p.fallStart - p.pos.y; if (h > 5) fallDmg = Math.floor((h - 4) * 0.8); }
+        p.fallStart = null;
+      }
+      if (p.vel.y > 0) p.fallStart = p.pos.y;
+      p.moving = ml > 0.1;
+      // footsteps
+      if (p.onGround && p.moving) {
+        p.stepT -= dt * (p.sprint ? 1.5 : 1);
+        if (p.stepT <= 0) {
+          p.stepT = 0.42;
+          const n = world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.1), Math.floor(p.pos.z));
+          audio.play('step', { mat: matOf(BLOCK_BY_NUM[n]) });
+        }
+      }
+      return { fallDmg };
+    },
+    placeCamera(dt, aiming) {
+      p.shake = Math.max(0, p.shake - dt * 1.5);
+      const sx = (Math.random() - 0.5) * p.shake * 0.06, sy = (Math.random() - 0.5) * p.shake * 0.06;
+      const eye = p.eye();
+      camera.rotation.set(p.pitch + sy, p.yaw + sx, 0, 'YXZ');
+      const third = p.thirdPerson && !aiming;
+      if (third) {
+        const back = new THREE.Vector3(0.6, 0.3, 3.6).applyEuler(camera.rotation);
+        const dir = back.clone().normalize();
+        const hit = world.raycast(eye, dir, back.length(), true);
+        const d = hit ? Math.max(0.3, hit.dist - 0.25) : back.length();
+        camera.position.copy(eye).addScaledVector(dir, d);
+      } else camera.position.copy(eye);
+      // character
+      p.char.group.visible = third;
+      p.char.group.position.copy(p.pos);
+      p.char.group.rotation.y = p.yaw + Math.PI;
+      p.char.head.rotation.x = -p.pitch * 0.6;
+      p.swing = Math.max(0, p.swing - dt * 4);
+      p.char.update(dt, Math.hypot(p.vel.x, p.vel.z), Math.sin(p.swing * Math.PI), aiming);
+    },
+  };
+  return p;
+}
+
+export function matOf(b) {
+  if (!b || !b.tool) return 'dirt';
+  if (b.id === 'gloomleaf') return 'leaf';
+  if (b.id === 'glass') return 'glass';
+  if (b.id === 'rimeIce') return 'ice';
+  if (b.id === 'duneSand' || b.id === 'gravel' || b.id === 'frostpack' || b.id === 'ashBlock') return 'sand';
+  if (b.tool === 'pick') return 'stone';
+  if (b.tool === 'axe') return 'wood';
+  return 'dirt';
+}

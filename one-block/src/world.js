@@ -1,0 +1,300 @@
+// 🧱 Voxel world: block storage, chunk meshes (one merged mesh per 16³ chunk), raycast, collision.
+import * as THREE from 'three';
+import { BLOCK_BY_NUM, B } from './data/blocks.js';
+import { tileUV } from './textures.js';
+
+const CS = 16;
+const enc = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 512 + (y + 128);
+const dec = (k) => {
+  const y = (k % 512) - 128;
+  const r = Math.floor(k / 512);
+  const z = (r % 1024) - 512;
+  const x = Math.floor(r / 1024) - 512;
+  return [x, y, z];
+};
+const ckey = (cx, cy, cz) => `${cx},${cy},${cz}`;
+
+// face: dir, 4 corners (unit cube), uv order
+const FACES = [
+  { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 1, s: 0.8 },
+  { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], t: 1, s: 0.8 },
+  { n: [0, 1, 0], c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], t: 0, s: 1.0 },
+  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], t: 2, s: 0.55 },
+  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.9 },
+  { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.7 },
+];
+
+export class World {
+  constructor(scene, atlas) {
+    this.scene = scene;
+    this.blocks = new Map();
+    this.chunks = new Map(); // ckey -> { keys:Set, meshes:[], dirty }
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.matOpaque = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
+    this.matCutout = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.matGlow = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
+    this.torches = new Map(); // key -> mesh
+    this.torchGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+    this.torchGeo.translate(0, 0.3, 0);
+    this.torchMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2f });
+    this.flameMat = new THREE.MeshBasicMaterial({ color: 0xffc04a });
+    this.flameGeo = new THREE.BoxGeometry(0.16, 0.18, 0.16);
+    this.oneBlockPos = null;
+    this.oneBlockTile = 'loam';
+    this.onChange = null;
+  }
+
+  get(x, y, z) { return this.blocks.get(enc(x, y, z)) || 0; }
+  def(x, y, z) { return BLOCK_BY_NUM[this.get(x, y, z)]; }
+  has(x, y, z) { return this.blocks.has(enc(x, y, z)); }
+
+  set(x, y, z, num) {
+    x |= 0; y |= 0; z |= 0;
+    const k = enc(x, y, z);
+    const old = this.blocks.get(k) || 0;
+    if (old === num) return;
+    if (num) this.blocks.set(k, num); else this.blocks.delete(k);
+    const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cz = Math.floor(z / CS);
+    const ch = this.chunk(cx, cy, cz);
+    if (num) ch.keys.add(k); else ch.keys.delete(k);
+    ch.dirty = true;
+    // neighbours on chunk edges
+    const lx = x - cx * CS, ly = y - cy * CS, lz = z - cz * CS;
+    if (lx === 0) this.markDirty(cx - 1, cy, cz);
+    if (lx === CS - 1) this.markDirty(cx + 1, cy, cz);
+    if (ly === 0) this.markDirty(cx, cy - 1, cz);
+    if (ly === CS - 1) this.markDirty(cx, cy + 1, cz);
+    if (lz === 0) this.markDirty(cx, cy, cz - 1);
+    if (lz === CS - 1) this.markDirty(cx, cy, cz + 1);
+    // torches
+    if (BLOCK_BY_NUM[old].torch) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
+    if (num && BLOCK_BY_NUM[num].torch) this.addTorch(x, y, z, k);
+    this.onChange && this.onChange(x, y, z, num, old);
+  }
+
+  addTorch(x, y, z, k) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(this.torchGeo, this.torchMat));
+    const f = new THREE.Mesh(this.flameGeo, this.flameMat);
+    f.position.y = 0.66;
+    g.add(f);
+    g.position.set(x + 0.5, y, z + 0.5);
+    g.userData.flame = f;
+    this.group.add(g);
+    this.torches.set(k, g);
+  }
+
+  chunk(cx, cy, cz) {
+    const k = ckey(cx, cy, cz);
+    let ch = this.chunks.get(k);
+    if (!ch) { ch = { cx, cy, cz, keys: new Set(), meshes: [], dirty: true }; this.chunks.set(k, ch); }
+    return ch;
+  }
+  markDirty(cx, cy, cz) { const ch = this.chunks.get(ckey(cx, cy, cz)); if (ch) ch.dirty = true; }
+
+  solid(x, y, z) {
+    const n = this.get(Math.floor(x), Math.floor(y), Math.floor(z));
+    if (!n) return false;
+    const b = BLOCK_BY_NUM[n];
+    return !b.noCollide && !b.torch;
+  }
+  opaqueAt(x, y, z) {
+    const n = this.get(x, y, z);
+    if (!n) return false;
+    const b = BLOCK_BY_NUM[n];
+    return !b.cutout && !b.torch;
+  }
+
+  clear() {
+    for (const ch of this.chunks.values()) for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
+    for (const t of this.torches.values()) this.group.remove(t);
+    this.torches.clear();
+    this.chunks.clear();
+    this.blocks.clear();
+  }
+
+  // Rebuild dirty chunks (a few per frame)
+  update(maxPerFrame = 6) {
+    let n = 0;
+    for (const ch of this.chunks.values()) {
+      if (!ch.dirty) continue;
+      this.rebuild(ch);
+      if (++n >= maxPerFrame) break;
+    }
+    // torch flicker
+    const t = performance.now() * 0.001;
+    for (const g of this.torches.values()) { const f = g.userData.flame; f.scale.y = 1 + Math.sin(t * 13 + g.position.x * 3) * 0.15; }
+  }
+  flush() { for (const ch of this.chunks.values()) if (ch.dirty) this.rebuild(ch); }
+
+  rebuild(ch) {
+    ch.dirty = false;
+    for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
+    ch.meshes = [];
+    if (!ch.keys.size) return;
+    const bufs = [this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow
+    for (const k of ch.keys) {
+      const num = this.blocks.get(k);
+      const b = BLOCK_BY_NUM[num];
+      if (b.torch) continue;
+      const [x, y, z] = dec(k);
+      const isOne = num === B('oneBlock');
+      const buf = b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
+      for (const f of FACES) {
+        const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
+        const nn = this.get(nx, ny, nz);
+        if (nn) {
+          const nb = BLOCK_BY_NUM[nn];
+          if (!nb.cutout && !nb.torch) continue;
+          if (b.cutout && nn === num) continue;
+        }
+        const tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
+        this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow);
+      }
+    }
+    const mats = [this.matOpaque, this.matCutout, this.matGlow];
+    bufs.forEach((buf, i) => {
+      if (!buf.pos.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+      g.setIndex(buf.idx);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats[i]);
+      m.matrixAutoUpdate = false;
+      this.group.add(m);
+      ch.meshes.push(m);
+    });
+  }
+  get oneBlockTiles() { return this._obt || ['loam']; }
+  setOneBlockLook(tiles) {
+    this._obt = tiles;
+    if (this.oneBlockPos) { const [x, y, z] = this.oneBlockPos; this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS)); }
+  }
+
+  newBuf() { return { pos: [], nor: [], uv: [], col: [], idx: [] }; }
+
+  pushFace(buf, x, y, z, f, tileName, noAO) {
+    const [u0, v0, u1, v1] = tileUV(tileName);
+    const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    const base = buf.pos.length / 3;
+    const ao = [];
+    for (let i = 0; i < 4; i++) {
+      const c = f.c[i];
+      buf.pos.push(x + c[0], y + c[1], z + c[2]);
+      buf.nor.push(f.n[0], f.n[1], f.n[2]);
+      buf.uv.push(uvs[i][0], uvs[i][1]);
+      let a = 1;
+      if (!noAO) {
+        // ambient occlusion: look at the 3 blocks around this corner, in front of the face
+        const ox = x + f.n[0], oy = y + f.n[1], oz = z + f.n[2];
+        const d = [c[0] * 2 - 1, c[1] * 2 - 1, c[2] * 2 - 1];
+        const axes = [0, 1, 2].filter((ax) => f.n[ax] === 0);
+        const p1 = [ox, oy, oz], p2 = [ox, oy, oz], p3 = [ox, oy, oz];
+        p1[axes[0]] += d[axes[0]] > 0 ? 1 : -1;
+        p2[axes[1]] += d[axes[1]] > 0 ? 1 : -1;
+        p3[axes[0]] += d[axes[0]] > 0 ? 1 : -1;
+        p3[axes[1]] += d[axes[1]] > 0 ? 1 : -1;
+        const s1 = this.opaqueAt(...p1) ? 1 : 0, s2 = this.opaqueAt(...p2) ? 1 : 0, s3 = this.opaqueAt(...p3) ? 1 : 0;
+        const occ = s1 && s2 ? 3 : s1 + s2 + s3;
+        a = 1 - occ * 0.17;
+      }
+      ao.push(a);
+      const s = f.s * a;
+      buf.col.push(s, s, s);
+    }
+    if (ao[0] + ao[2] < ao[1] + ao[3]) buf.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+    else buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  // Voxel raycast (Amanatides & Woo). Returns hit block + face normal.
+  raycast(o, d, maxDist, skipTorch = false) {
+    let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+    const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+    const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
+    let tmx = sx ? (sx > 0 ? x + 1 - o.x : o.x - x) * tdx : Infinity;
+    let tmy = sy ? (sy > 0 ? y + 1 - o.y : o.y - y) * tdy : Infinity;
+    let tmz = sz ? (sz > 0 ? z + 1 - o.z : o.z - z) * tdz : Infinity;
+    let nx = 0, ny = 0, nz = 0, t = 0;
+    for (let i = 0; i < 256 && t <= maxDist; i++) {
+      const n = this.get(x, y, z);
+      if (n && !(skipTorch && BLOCK_BY_NUM[n].torch) && !BLOCK_BY_NUM[n].noCollide) return { x, y, z, nx, ny, nz, num: n, dist: t };
+      if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; nx = -sx; ny = 0; nz = 0; }
+      else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; nx = 0; ny = -sy; nz = 0; }
+      else { z += sz; t = tmz; tmz += tdz; nx = 0; ny = 0; nz = -sz; }
+    }
+    return null;
+  }
+
+  // Does an AABB (feet-centre pos, half width w, height h) overlap any solid block?
+  boxHits(px, py, pz, w, h) {
+    for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++)
+      for (let y = Math.floor(py); y <= Math.floor(py + h - 1e-6); y++)
+        for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) if (this.solid(x, y, z)) return true;
+    return false;
+  }
+
+  // Move a box by (dx,dy,dz) with collisions. Returns { onGround, hitX, hitZ }.
+  moveBox(pos, vel, dt, w, h, stepUp = 0) {
+    const res = { onGround: false, hitX: false, hitZ: false, hitY: false };
+    const steps = Math.ceil(Math.max(Math.abs(vel.x), Math.abs(vel.y), Math.abs(vel.z)) * dt / 0.4) || 1;
+    const sdt = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      // Y
+      let ny = pos.y + vel.y * sdt;
+      if (this.boxHits(pos.x, ny, pos.z, w, h)) {
+        if (vel.y < 0) { ny = Math.floor(ny) + 1; res.onGround = true; } else ny = Math.ceil(ny + h) - h - 1;
+        if (this.boxHits(pos.x, ny, pos.z, w, h)) ny = pos.y;
+        vel.y = 0; res.hitY = true;
+      }
+      pos.y = ny;
+      for (const ax of ['x', 'z']) {
+        const v = vel[ax] * sdt;
+        if (!v) continue;
+        const np = pos[ax] + v;
+        const tx = ax === 'x' ? np : pos.x, tz = ax === 'z' ? np : pos.z;
+        if (!this.boxHits(tx, pos.y, tz, w, h)) pos[ax] = np;
+        else if (stepUp && this._grounded(pos, w) && !this.boxHits(tx, pos.y + stepUp, tz, w, h)) {
+          pos[ax] = np; pos.y += stepUp;
+        } else { if (ax === 'x') res.hitX = true; else res.hitZ = true; }
+      }
+    }
+    if (!res.onGround && vel.y <= 0 && this.boxHits(pos.x, pos.y - 0.02, pos.z, w, 0.02)) res.onGround = true;
+    return res;
+  }
+  _grounded(pos, w) { return this.boxHits(pos.x, pos.y - 0.05, pos.z, w, 0.05); }
+
+  // Highest solid block top at column (x,z) below y. Returns y of top surface or null.
+  groundBelow(x, y, z) {
+    const bx = Math.floor(x), bz = Math.floor(z);
+    for (let yy = Math.floor(y); yy > -64; yy--) if (this.solid(bx, yy, bz)) return yy + 1;
+    return null;
+  }
+
+  // Line of sight between two points (blocks only)
+  clearLine(a, b) {
+    const d = new THREE.Vector3().subVectors(b, a);
+    const len = d.length();
+    if (len < 0.01) return true;
+    d.divideScalar(len);
+    const hit = this.raycast(a, d, len, true);
+    return !hit || hit.dist >= len - 0.3;
+  }
+
+  serialize() {
+    // "x,y,z,n;..." packed as numbers
+    const out = [];
+    for (const [k, n] of this.blocks) out.push(k, n);
+    return out;
+  }
+  load(arr) {
+    for (let i = 0; i < arr.length; i += 2) {
+      const [x, y, z] = dec(arr[i]);
+      this.set(x, y, z, arr[i + 1]);
+    }
+  }
+  forEach(fn) { for (const [k, n] of this.blocks) { const [x, y, z] = dec(k); fn(x, y, z, n); } }
+}

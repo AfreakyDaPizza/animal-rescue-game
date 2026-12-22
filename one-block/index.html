@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- 🧱🔫 One Block Horror but Guns（小朋友 Issue #41）：Animal Rescue repo 入面第三個 Vite 頁，網址 /one-block/ -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>One Block Horror but Guns</title>
+    <script>
+      if (!/[?&]frame_id=/.test(location.search)) {
+        const font = document.createElement('link');
+        font.rel = 'stylesheet';
+        font.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap';
+        document.head.appendChild(font);
+      }
+    </script>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="boot">
+      <div class="boot-card">
+        <div class="boot-block"></div>
+        <div class="boot-title">One Block <span>Horror</span></div>
+        <div class="boot-sub">but Guns</div>
+        <div class="boot-bar"><i></i></div>
+      </div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

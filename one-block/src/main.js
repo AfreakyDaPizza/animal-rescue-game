@@ -1,0 +1,976 @@
+// 🧱🔫 One Block Horror but Guns — main loop. Two modes: 'hub' and 'run'.
+import * as THREE from 'three';
+import { buildAtlas, tileTexture, setGunIcons } from './textures.js';
+import { World } from './world.js';
+import { createSky } from './daynight.js';
+import { createInput } from './input.js';
+import { createPlayer, matOf } from './player.js';
+import { createFx, createFloaters } from './fx.js';
+import { createViewmodel, createGunner } from './guns.js';
+import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from './gunModels.js';
+import { createMonsters } from './monsters.js';
+import { createAnimals, ANIMALS } from './animals.js';
+import { createInventory, HOTBAR } from './inventory.js';
+import { createUI } from './ui.js';
+import { buildHub, HUB, textSprite } from './hub.js';
+import { setHeldAtlas } from './character.js';
+import { audio } from './audio.js';
+import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
+import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT } from './data/items.js';
+import { MONSTERS } from './data/monsters.js';
+import {
+  DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MAX_MONSTERS, MONSTER_SPAWN_EVERY, MONSTER_EXTRA_PER_NIGHT,
+  TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR,
+} from './data/balance.js';
+import { END_BLOCKS } from './data/blocks.js';
+
+const META_KEY = 'one-block-meta';
+const RUN_KEY = (d) => 'one-block-run-' + d;
+const SETTINGS_KEY = 'one-block-settings';
+const load = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('save failed', e); } };
+
+// ---------- renderer ----------
+const canvas = document.createElement('canvas');
+canvas.id = 'game';
+document.body.prepend(canvas);
+const settings = { sens: 0.0022, low: false, ...load(SETTINGS_KEY, {}) };
+const input = createInput(canvas);
+if (input.isTouch && load(SETTINGS_KEY, null) === null) settings.low = true;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !input.isTouch, powerPreference: 'high-performance' });
+renderer.autoClear = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+function applyPixelRatio() { renderer.setPixelRatio(Math.min(devicePixelRatio, settings.low ? 1 : input.isTouch ? 1.5 : 2)); }
+applyPixelRatio();
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 500);
+scene.add(camera);
+const atlas = buildAtlas();
+setHeldAtlas(atlas);
+const world = new World(scene, atlas);
+const sky = createSky(scene);
+const fx = createFx(scene, camera);
+const floaters = createFloaters(camera);
+const meta = { gems: 0, owned: ['survivor'], cls: 'survivor', ...load(META_KEY, {}) };
+const cls = () => CLASSES.find((c) => c.id === meta.cls) || CLASSES[0];
+const mods = () => cls().mods;
+const player = createPlayer(camera, world, scene, cls().color);
+player.sens = settings.sens;
+try { applyGunEnvironment(renderer); } catch (e) { console.warn(e); }
+const vm = createViewmodel(renderer, camera, cls().color);
+const gunner = createGunner(vm, camera);
+const monsters = createMonsters(scene, world, fx);
+const animals = createAnimals(scene, world, fx);
+
+// block highlight + cracks
+const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
+hl.visible = false;
+scene.add(hl);
+const crackTex = [0, 1, 2, 3, 4].map((i) => tileTexture('crack' + i));
+const crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+crack.visible = false;
+scene.add(crack);
+// one block glow outline
+const obGlow = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03)), new THREE.LineBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.8, fog: false }));
+scene.add(obGlow);
+const torchLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffb060, 0, 11, 1.6); scene.add(l); return l; });
+const headLamp = new THREE.SpotLight(0xfff0c0, 0, 22, 0.55, 0.6, 1.2);
+camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0); headLamp.target.position.set(0, 0, -1);
+
+// ---------- game object (shared with UI) ----------
+const game = {
+  mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
+  saveMeta: () => save(META_KEY, meta),
+  setSetting(k, v) { settings[k] = v; save(SETTINGS_KEY, settings); if (k === 'sens') player.sens = v; if (k === 'low') { applyPixelRatio(); resize(); } },
+  runInfo() { const o = {}; for (const d of ['easy', 'hard']) { const r = load(RUN_KEY(d), null); o[d] = r ? { night: r.night, blocks: r.stats.blocks } : null; } return o; },
+  deleteRun(d) { localStorage.removeItem(RUN_KEY(d)); },
+};
+const ui = createUI(game);
+game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+
+// gun icons for the hotbar (rendered once from the real 3D models)
+function makeGunIcons() {
+  const W = 128, H = 64;
+  const rt = new THREE.WebGLRenderTarget(W, H, { colorSpace: THREE.SRGBColorSpace });
+  const s = new THREE.Scene();
+  s.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6));
+  const d = new THREE.DirectionalLight(0xffffff, 1.8); d.position.set(1, 2, 3); s.add(d);
+  const cam = new THREE.OrthographicCamera(-1, 1, 0.5, -0.5, 0.1, 10);
+  const icons = {};
+  const buf = new Uint8Array(W * H * 4);
+  for (const id of GUN_MODEL_IDS) {
+    const m = buildGunModel(id);
+    m.group.rotation.y = -Math.PI / 2;
+    const box = new THREE.Box3().setFromObject(m.group);
+    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    m.group.position.sub(c);
+    s.add(m.group);
+    const k = Math.max(size.x / 1.9, size.y / 0.95);
+    cam.left = -k; cam.right = k; cam.top = k / 2; cam.bottom = -k / 2;
+    cam.position.set(0, 0, 5); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(s, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const img = cv.getContext('2d').createImageData(W, H);
+    for (let y = 0; y < H; y++) img.data.set(buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    cv.getContext('2d').putImageData(img, 0, 0);
+    icons[id] = cv.toDataURL();
+    s.remove(m.group);
+  }
+  renderer.setRenderTarget(null);
+  setGunIcons(icons);
+}
+makeGunIcons();
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const irand = (a, b) => Math.floor(rand(a, b + 1));
+function weighted(obj) {
+  const e = Object.entries(obj);
+  let t = e.reduce((s, [, w]) => s + w, 0) * Math.random();
+  for (const [k, w] of e) { t -= w; if (t <= 0) return k; }
+  return e[0][0];
+}
+const keyOf = (x, y, z) => `${x},${y},${z}`;
+function phaseOf(t) { let p = PHASES[0]; for (const ph of PHASES) if (t >= ph.from) p = ph; return p; }
+const obPhaseIndex = (n) => { let i = 0; ONE_BLOCK_PHASES.forEach((p, k) => { if (n >= p.at) i = k; }); return i; };
+function blockColors(b) {
+  const map = { mossyTurf: ['#4f8a3a', '#6b4a2f'], loam: ['#6b4a2f', '#835c3b'], driftLog: ['#8a735c', '#c9ab83'], driftPlanks: ['#b38d62'], gloomleaf: ['#2f5a3c', '#40744d'], duneSand: ['#dcc58f'], frostpack: ['#eef4fa'], rimeIce: ['#9fd0ef'], voidstone: ['#221a2e', '#4b2f73'], glowshroom: ['#22b3a1'], pumpkin: ['#d9771f'] };
+  return map[b.id] || ['#777', '#999', '#555'];
+}
+
+// ---------- 🏠 HUB ----------
+let hub = null;
+function enterHub() {
+  game.mode = 'hub';
+  ui.closePanel(true);
+  clearWorld();
+  hub = buildHub(world, scene);
+  world.flush();
+  player.teleport(...HUB.spawn);
+  player.yaw = 0; player.pitch = -0.08;
+  game.inv = createInventory();
+  game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+  vm.setHeld(null);
+  ui.showHUD(false);
+  ui.showHub(true);
+  ui.setGems(meta.gems);
+  input.wantLock = true;
+  audio.setMood('hub');
+  obGlow.visible = false;
+}
+function clearWorld() {
+  world.clear();
+  monsters.clear();
+  animals.clear();
+  fx.clear();
+  if (hub) { hub.dispose(); hub = null; }
+  for (const p of platformLabels) scene.remove(p);
+  platformLabels.length = 0;
+  if (bagMesh) { scene.remove(bagMesh); bagMesh = null; }
+}
+function hubUpdate(dt, t) {
+  hub.update(dt, t);
+  // portals
+  for (const [d, [px, , pz]] of Object.entries(HUB.portals)) {
+    if (Math.abs(player.pos.x - (px + 0.5)) < 1.6 && Math.abs(player.pos.z - (pz + 0.5)) < 0.8 && player.pos.y < 5) { startRun(d); return; }
+  }
+  const [sx, , sz] = HUB.stall;
+  const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
+  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : null);
+  if (nearStall && input.pressed('KeyE')) { audio.play('ui'); ui.openPanel('classes'); }
+  if (player.pos.y < -20) player.teleport(...HUB.spawn);
+}
+
+// ---------- 🧱 RUN ----------
+function newRun(diff) {
+  return {
+    v: 1, diff, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
+    stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0 },
+    hp: PLAYER.maxHp * (mods().maxHp || 1), hunger: PLAYER.maxHunger, chests: {}, kilns: {}, platforms: [], bag: null,
+    pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
+  };
+}
+function startRun(diff) {
+  audio.init();
+  ui.closePanel(true);
+  ui.fade(true);
+  setTimeout(() => ui.fade(false), 400);
+  clearWorld();
+  const saved = load(RUN_KEY(diff), null);
+  const run = saved && saved.v === 1 ? saved : newRun(diff);
+  game.run = run;
+  game.mode = 'run';
+  world.oneBlockPos = [0, 0, 0];
+  if (run.world) world.load(run.world);
+  world.set(0, 0, 0, B('oneBlock'));
+  setOneBlockLook(run.obNext);
+  world.flush();
+  game.inv = createInventory(run.inv);
+  game.inv.onChange = () => { ui.renderHotbar(); vm.setHeld(game.inv.held); };
+  if (!run.inv && mods().startKits) game.inv.add('mendKit', mods().startKits);
+  player.teleport(...run.pos);
+  player.yaw = run.yaw || 0; player.pitch = 0;
+  player.setJacket(cls().color); vm.setJacket(cls().color);
+  for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
+  for (const p of run.platforms) { addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); }
+  if (run.bag) makeBagMesh();
+  ui.showHub(false);
+  ui.showHUD(true);
+  input.wantLock = true;
+  input.lock();
+  game.inv.changed();
+  lastPhase = null;
+  ui.banner(run.stats.blocks ? `Welcome back!` : 'THE ONE BLOCK', run.stats.blocks ? `${DIFFICULTY[diff].name} · Night ${run.night}` : 'Break it. It gives you a new block every time.', '');
+  obGlow.visible = true;
+}
+function setOneBlockLook(id) {
+  const tiles = id === 'chest' ? BLOCKS.lootCrate.tiles : BLOCKS[id].tiles;
+  world.setOneBlockLook(tiles);
+}
+function rollOneBlock(run) {
+  const ph = ONE_BLOCK_PHASES[obPhaseIndex(run.ob)];
+  if (Math.random() < CHEST_CHANCE || run.ob + 1 >= run.nextChest) return 'chest';
+  if (ph.weights === 'any') return END_BLOCKS[Math.floor(Math.random() * END_BLOCKS.length)];
+  return weighted(ph.weights);
+}
+
+function saveRun() {
+  const run = game.run;
+  if (!run || game.mode !== 'run') return;
+  run.world = world.serialize();
+  run.inv = game.inv.toJSON();
+  run.pos = [player.pos.x, Math.max(player.pos.y, -5), player.pos.z];
+  run.yaw = player.yaw;
+  run.animals = animals.serialize();
+  save(RUN_KEY(run.diff), run);
+}
+function gemsFor(run) {
+  const c = run.cash, s = run.stats;
+  const d = { nights: s.nights - c.nights, monsters: s.monsters - c.monsters, guardians: s.guardians - c.guardians, blocks: s.blocks - c.blocks };
+  const mg = mods().monsterGems || 1;
+  const parts = [d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem)];
+  const mult = DIFFICULTY[run.diff].gemMult;
+  const emeralds = game.inv.count('emerald');
+  return { total: Math.floor(parts.reduce((a, b) => a + b, 0) * mult) + emeralds, d, parts, mult, emeralds };
+}
+function openPause() {
+  const run = game.run;
+  const g = gemsFor(run);
+  ui.openPanel('pause', {
+    night: run.night, diff: DIFFICULTY[run.diff].name, blocks: run.stats.blocks, gems: g.total,
+    gemLines: `🌙 ${g.d.nights} nights · 👾 ${g.d.monsters} monsters · 👑 ${g.d.guardians} guardians · 🧱 ${g.d.blocks} blocks${g.mult > 1 ? ` · ×${g.mult} Hard` : ''}${g.emeralds ? ` · 💚 ${g.emeralds} emeralds` : ''}`,
+  });
+}
+game.leaveRun = () => {
+  const run = game.run;
+  const g = gemsFor(run);
+  meta.gems += g.total;
+  if (g.emeralds) game.inv.remove('emerald', g.emeralds);
+  run.cash = { ...run.stats };
+  saveRun();
+  game.saveMeta();
+  audio.play('coin');
+  game.run = null;
+  enterHub();
+  if (g.total > 0) ui.toast(`💎 +${g.total} gems!`, '#2fd6c8');
+};
+game.startRun = startRun;
+game.onPanelClosed = (k) => { if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death') input.lock(); } };
+game.onCraft = (id) => { if (ITEMS[id].gun) ui.toast(`🔫 You made a ${ITEMS[id].name}!`); };
+
+// ----- loot -----
+function rollLoot(table, n) {
+  const out = [];
+  for (const [id, a, b, ch] of table) if (Math.random() < ch) out.push({ id, n: irand(a, b) });
+  while (out.length > n) out.splice(Math.floor(Math.random() * out.length), 1);
+  return out;
+}
+function fillChest(items, list) {
+  const arr = Array(27).fill(null);
+  const idx = [...Array(27).keys()].sort(() => Math.random() - 0.5);
+  list.forEach((s, i) => { if (i < 27) arr[idx[i]] = ITEMS[s.id].gun ? { id: s.id, n: 1, loaded: GUNS[s.id].mag } : s; });
+  return arr;
+}
+function makeChestLoot(run, night) {
+  const pi = obPhaseIndex(run.ob);
+  const list = rollLoot(CHEST_LOOT, 6);
+  if (Math.random() < CHEST_GUN_CHANCE || run.stats.chests === undefined) {
+    const gun = weighted(GUN_WEIGHTS[Math.min(GUN_WEIGHTS.length - 1, pi)]);
+    list.push({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 2 });
+    run.stats.chests = (run.stats.chests || 0) + 1;
+  }
+  void night;
+  return fillChest(null, list);
+}
+
+// ----- night platform -----
+const platformLabels = [];
+function spawnPlatform(run) {
+  const a = Math.random() * Math.PI * 2;
+  const d = rand(PLATFORM.distMin, PLATFORM.distMax);
+  const cx = Math.round(Math.cos(a) * d), cz = Math.round(Math.sin(a) * d);
+  const cy = irand(PLATFORM.heightMin, PLATFORM.heightMax);
+  for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
+    const r = Math.hypot(x, z);
+    if (r > 3.3) continue;
+    world.set(cx + x, cy, cz + z, B(r > 2.5 ? 'bonebrick' : 'nightstone'));
+    if (r < 2.2) world.set(cx + x, cy - 1, cz + z, B('nightstone'));
+    if (r < 1.2) world.set(cx + x, cy - 2, cz + z, B('voidstone'));
+  }
+  for (const [x, z] of [[-2, -2], [2, 2], [-2, 2], [2, -2]]) world.set(cx + x, cy + 1, cz + z, B('torch'));
+  world.set(cx, cy + 1, cz, B('nightCache'));
+  const pi = obPhaseIndex(run.ob);
+  const gunTier = Math.min(GUN_WEIGHTS.length - 1, pi + 1 + Math.floor(run.night / 4));
+  const gun = weighted(GUN_WEIGHTS[gunTier]);
+  const list = rollLoot(NIGHT_CACHE_LOOT, 9);
+  list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
+  const key = keyOf(cx, cy + 1, cz);
+  run.chests[key] = fillChest(null, list);
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && m !== 'watcher' && m !== 'mimic' && m !== 'paleCrawler');
+  const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: false, night: run.night };
+  run.platforms.push(p);
+  spawnGuardian(p);
+  addPlatformLabel(p);
+  return p;
+}
+function addPlatformLabel(p) {
+  const s = textSprite(p.cleared ? `✔ Night ${p.night} Cache` : `👑 Night ${p.night} Platform`, p.cleared ? '#9effc0' : '#e0b8ff', 40);
+  s.position.set(p.x + 0.5, p.y + 4.2, p.z + 0.5);
+  s.userData.platform = p;
+  scene.add(s);
+  platformLabels.push(s);
+}
+function spawnGuardian(p) {
+  const run = game.run;
+  const D = DIFFICULTY[run.diff];
+  const m = monsters.spawn(p.guardian, new THREE.Vector3(p.x + 1.5, p.y, p.z + 1.5), {
+    guardian: true, scale: PLATFORM.guardianScale, hpMult: PLATFORM.guardianHpMult * D.monsterHp * (1 + run.night * 0.08), dmgMult: PLATFORM.guardianDmgMult * D.monsterDmg,
+    home: new THREE.Vector3(p.x + 0.5, p.y, p.z + 0.5), platform: p,
+  });
+  m.reveal = 1;
+  return m;
+}
+
+// ----- lost bag (Hard mode) -----
+let bagMesh = null;
+function makeBagMesh() {
+  if (bagMesh) scene.remove(bagMesh);
+  const b = game.run.bag;
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.4), new THREE.MeshLambertMaterial({ color: 0x5a3d6b, emissive: 0x2a0d3b }));
+  box.position.y = 0.25;
+  const lbl = textSprite('💀 Lost Bag', '#ffd0ff', 40);
+  lbl.position.y = 1.2;
+  g.add(box, lbl);
+  g.position.set(b.x, b.y, b.z);
+  scene.add(g);
+  bagMesh = g;
+}
+
+// ----- respawn / death -----
+function topOfOneBlock() {
+  let y = 1;
+  while (world.solid(0, y, 0) || world.solid(0, y + 1, 0)) y++;
+  return y;
+}
+let deathBy = null;
+function die(by) {
+  const run = game.run;
+  if (game.dead) return;
+  game.dead = true;
+  audio.play('death');
+  const D = DIFFICULTY[run.diff];
+  const fellInVoid = player.pos.y < PLAYER.voidY + 5;
+  if (!D.keepItems) {
+    const items = game.inv.slots.filter(Boolean);
+    if (items.length) {
+      const pos = fellInVoid ? { x: 0.5, y: topOfOneBlock(), z: 0.5 } : { x: player.pos.x, y: Math.floor(player.pos.y), z: player.pos.z };
+      // merge with an old bag
+      const old = run.bag?.items || [];
+      run.bag = { ...pos, items: [...old, ...items] };
+      game.inv.clear();
+      makeBagMesh();
+    }
+  }
+  gunner.cancel();
+  deathBy = by;
+  ui.openPanel('death', { by, hard: !D.keepItems && run.bag });
+  input.unlock();
+}
+game.respawn = () => {
+  const run = game.run;
+  game.dead = false;
+  run.hp = PLAYER.maxHp * (mods().maxHp || 1);
+  run.hunger = Math.max(run.hunger, PLAYER.maxHunger * 0.6);
+  if (mods().startKits) game.inv.add('mendKit', mods().startKits);
+  player.teleport(0.5, topOfOneBlock(), 0.5);
+  input.lock();
+  game.hurtFlash = 0;
+};
+function hurt(dmg, from, m) {
+  const run = game.run;
+  if (game.dead || !run) return;
+  const D = DIFFICULTY[run.diff];
+  const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - (run.armour ? ARMOUR[ITEMS[run.armour].armour] : 0)) : dmg;
+  run.hp -= real;
+  game.hurtFlash = Math.min(1, (game.hurtFlash || 0) + 0.5);
+  player.shake = Math.min(1.5, player.shake + 0.4);
+  audio.play('hurt');
+  if (from) {
+    const k = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize().multiplyScalar(5);
+    player.vel.x += k.x; player.vel.z += k.z; player.vel.y = Math.max(player.vel.y, 3);
+  }
+  if (run.hp <= 0) die(m ? m.def.name : 'a long fall');
+}
+
+// ----- break / place / use -----
+let breaking = null; // { x,y,z, t, need }
+let lastPhase = null, spawnT = 3, saveT = 10;
+function breakTime(b, stack) {
+  const it = stack && ITEMS[stack.id];
+  let speed = 1;
+  let canDrop = true;
+  if (it?.tool && (it.tool === b.tool || b.tool === 'any')) speed = TOOL_SPEED[it.tier];
+  if (b.tier && (!it?.tool || it.tool !== 'pick' || it.tierNum < b.tier)) { speed *= 0.3; canDrop = false; }
+  speed *= mods().breakSpeed || 1;
+  return { need: Math.max(0.05, b.hard / speed), canDrop };
+}
+function onBlockBroken(x, y, z, num, canDrop) {
+  const run = game.run;
+  const b = BLOCK_BY_NUM[num];
+  const isOne = num === B('oneBlock');
+  let dropId = null;
+  if (isOne) {
+    const cur = run.obNext;
+    const cb = BLOCKS[cur === 'chest' ? 'lootCrate' : cur];
+    dropId = cur === 'chest' ? null : cb.drop;
+    fx.blockBreak(x, y, z, blockColors(cb));
+    audio.play('break', { mat: matOf(cb), pos: { x, y, z } });
+    if (cur === 'chest') {
+      // chest pops out on top of the one block
+      let cy = y + 1;
+      while (world.get(x, cy, z) && cy < y + 6) cy++;
+      if (!world.get(x, cy, z)) {
+        world.set(x, cy, z, B('lootCrate'));
+        run.chests[keyOf(x, cy, z)] = makeChestLoot(run);
+        ui.toast('📦 A Loot Crate popped out!', '#ffd54a');
+        audio.play('chest');
+      }
+      run.nextChest = run.ob + 1 + GUARANTEED_CHEST_EVERY;
+    } else if (cb.drop === 'loam' && cur === 'mossyTurf') dropId = 'mossyTurf';
+    if (cb.id === 'gloomleaf' && Math.random() < 0.4) game.inv.add('duskberry', 1);
+    const before = obPhaseIndex(run.ob);
+    run.ob++;
+    const after = obPhaseIndex(run.ob);
+    if (after !== before) { ui.banner(`NEW PHASE: ${ONE_BLOCK_PHASES[after].name.toUpperCase()}`, 'The One Block feels different...', 'phase'); audio.play('levelUp'); }
+    run.obNext = rollOneBlock(run);
+    setOneBlockLook(run.obNext);
+    world.set(0, 0, 0, B('oneBlock'));
+    world.markDirty(0, 0, 0);
+    if (mods().bonusBlock && dropId && Math.random() < mods().bonusBlock) game.inv.add(dropId, 1);
+    // 🐾 mobs can pop out of the One Block
+    const popAt = new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
+    if (after <= 2 && Math.random() < BLOCK_MOBS.animal && animals.list.length < 6) {
+      const id = ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)];
+      animals.spawn(id, popAt);
+      ui.toast(`🐾 A ${ANIMALS[id].name} popped out! Press E next to it.`);
+    } else if (Math.random() < BLOCK_MOBS.villager && animals.list.filter((a) => a.id === 'villager').length < 3) {
+      animals.spawn('villager', popAt);
+      ui.toast('🧑‍🌾 A Villager popped out! Press E to trade emeralds.', '#2fd66d');
+      audio.play('hmm');
+    } else if (after >= 1 && Math.random() < BLOCK_MOBS.monster) {
+      const pool = Object.keys(MONSTERS).filter((k) => MONSTERS[k].from <= Math.max(2, run.night + 1) && k !== 'watcher');
+      const id = pool[irand(0, pool.length - 1)];
+      monsters.spawn(id, popAt.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), { hpMult: DIFFICULTY[run.diff].monsterHp });
+      ui.banner('SURPRISE!', `${MONSTERS[id].name} crawled out of the block!`, 'blood');
+      audio.play('reveal', { pos: popAt });
+    }
+  } else {
+    fx.blockBreak(x, y, z, blockColors(b));
+    audio.play('break', { mat: matOf(b), pos: { x, y, z } });
+    dropId = b.drop;
+    if (b.id === 'mossyTurf') dropId = 'mossyTurf';
+    if (b.id === 'gloomleaf') dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null;
+    const k = keyOf(x, y, z);
+    if (run.chests[k]) { for (const s of run.chests[k]) if (s) game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); delete run.chests[k]; }
+    if (run.kilns[k]) { const kk = run.kilns[k]; for (const s of [kk.in, kk.fuel, kk.out]) if (s) game.inv.add(s.id, s.n); delete run.kilns[k]; }
+    world.set(x, y, z, 0);
+  }
+  run.stats.blocks++;
+  if (dropId && canDrop) {
+    const left = game.inv.add(dropId, 1);
+    floaters.add(new THREE.Vector3(x + 0.5, y + 1, z + 0.5), `+1 ${ITEMS[dropId]?.name || dropId}`, left ? '#f88' : '#fff');
+  }
+}
+
+function tryUse(hit) {
+  const run = game.run;
+  const b = BLOCK_BY_NUM[hit.num];
+  if (!b.use) return false;
+  const k = keyOf(hit.x, hit.y, hit.z);
+  if (b.use === 'chest') {
+    if (b.id === 'nightCache') {
+      const p = run.platforms.find((pp) => pp.key === k);
+      if (p && !p.cleared) { ui.toast('👑 Defeat the guardian first!', '#b366ff'); audio.play('guardian'); return true; }
+    }
+    run.chests[k] ||= Array(27).fill(null);
+    audio.play('chest');
+    ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
+  } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
+  else if (b.use === 'gunsmith') { audio.play('ui'); ui.openPanel('gunsmith'); }
+  else if (b.use === 'ammo') { audio.play('ui'); ui.openPanel('ammo'); }
+  else if (b.use === 'kiln') { run.kilns[k] ||= { in: null, fuel: null, out: null, prog: 0, burn: 0 }; audio.play('ui'); ui.openPanel('kiln', { kiln: run.kilns[k] }); }
+  return true;
+}
+function eatHeld() {
+  const run = game.run;
+  const s = game.inv.held;
+  const it = s && ITEMS[s.id];
+  if (!it) return false;
+  if (it.armour) {
+    const old = run.armour;
+    run.armour = s.id;
+    game.inv.slots[game.inv.sel] = old ? { id: old, n: 1 } : null;
+    game.inv.changed();
+    audio.play('magIn');
+    ui.toast(`🛡️ Wearing ${it.name} (-${Math.round(ARMOUR[it.armour] * 100)}% damage)`);
+    return true;
+  }
+  if (it.use === 'ammoBox') {
+    game.inv.useHeld(1);
+    const got = [];
+    for (let i = 0; i < 3; i++) {
+      const id = weighted({ rounds9mm: 5, rounds556: 4, shells12: 3, rounds357: 2, rounds308: 1 });
+      const n = { rounds9mm: 24, rounds556: 20, shells12: 10, rounds357: 10, rounds308: 6 }[id];
+      game.inv.add(id, n);
+      got.push(`${n} ${ITEMS[id].name}`);
+    }
+    audio.play('chest');
+    ui.toast(`🧰 Ammo Box: ${got.join(', ')}`);
+    return true;
+  }
+  if (it.heal) {
+    const max = PLAYER.maxHp * (mods().maxHp || 1);
+    if (run.hp >= max) { ui.toast('Already full health'); return true; }
+    run.hp = Math.min(max, run.hp + it.heal);
+    game.inv.useHeld(1);
+    audio.play('heal');
+    return true;
+  }
+  if (it.food) {
+    if (run.hunger >= PLAYER.maxHunger) { ui.toast('Not hungry'); return true; }
+    run.hunger = Math.min(PLAYER.maxHunger, run.hunger + it.food);
+    game.inv.useHeld(1);
+    audio.play('eat');
+    return true;
+  }
+  return false;
+}
+function tryPlace(hit) {
+  const s = game.inv.held;
+  const it = s && ITEMS[s.id];
+  if (!it?.block) return false;
+  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  if (world.get(x, y, z)) return false;
+  if (it.block === 'torch' && hit.ny !== 1) return false;
+  // not inside the player or a monster
+  const P = player.pos;
+  if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return false;
+  if (Math.abs(x) > 400 || Math.abs(z) > 400 || y > 200 || y < -60) return false;
+  world.set(x, y, z, B(it.block));
+  game.inv.useHeld(1);
+  audio.play('place', { mat: matOf(BLOCKS[it.block]), pos: { x, y, z } });
+  player.swing = 1; vm.swing();
+  return true;
+}
+
+// ----- kilns tick -----
+function tickKilns(dt) {
+  for (const k of Object.values(game.run.kilns)) {
+    const out = k.in && SMELT[k.in.id];
+    const canOut = out && (!k.out || (k.out.id === out && k.out.n < 64));
+    if (k.burn <= 0 && canOut && k.fuel) { k.burn = FUEL[k.fuel.id] * SMELT_SECONDS; k.fuel.n--; if (k.fuel.n <= 0) k.fuel = null; }
+    if (k.burn > 0) {
+      k.burn -= dt;
+      if (canOut) {
+        k.prog += dt / SMELT_SECONDS;
+        if (k.prog >= 1) {
+          k.prog = 0;
+          k.in.n--; if (k.in.n <= 0) k.in = null;
+          if (k.out) k.out.n++; else k.out = { id: out, n: 1 };
+        }
+      } else k.prog = 0;
+    } else k.prog = Math.max(0, k.prog - dt);
+  }
+  ui._kilnTick?.();
+}
+
+// ----- monsters spawning -----
+function spawnMonsters(dt, run, phase, blood) {
+  if (phase.id !== 'night' && phase.id !== 'midnight') return;
+  spawnT -= dt;
+  if (spawnT > 0) return;
+  spawnT = MONSTER_SPAWN_EVERY * rand(0.6, 1.2) / (blood ? 1.6 : 1);
+  const D = DIFFICULTY[run.diff];
+  const max = Math.round((MAX_MONSTERS[phase.id] + run.night * MONSTER_EXTRA_PER_NIGHT) * D.monsterCount * (blood ? BLOOD_MOON_MONSTER_MULT : 1));
+  if (monsters.count() >= max) return;
+  const pool = {};
+  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night)) pool[id] = m.weight;
+  const id = weighted(pool);
+  const def = MONSTERS[id];
+  const n = def.pack ? irand(2, def.pack) : 1;
+  for (let i = 0; i < n; i++) {
+    let landing = null;
+    for (let tries = 0; tries < 6 && !landing; tries++) {
+      const l = monsters.landingNear(player.pos);
+      if (l && !monsters.nearTorch(l, TORCH_SAFE_RADIUS) && l.distanceTo(player.pos) > 4) landing = l;
+    }
+    if (!landing) { const a = rand(0, 6.28); landing = new THREE.Vector3(0.5 + Math.cos(a) * 2.5, topOfOneBlock(), 0.5 + Math.sin(a) * 2.5); if (landing.distanceTo(player.pos) < 2) continue; }
+    const opts = { hpMult: D.monsterHp * (1 + run.night * 0.05), dmgMult: 1, blood };
+    if (id === 'mimic' || id === 'watcher') {
+      const far = monsters.landingNear(player.pos) || landing;
+      monsters.spawn(id, far, opts);
+    } else {
+      const a = rand(0, 6.28);
+      const start = landing.clone().add(new THREE.Vector3(Math.cos(a) * 8, -14, Math.sin(a) * 8));
+      monsters.spawn(id, start, { ...opts, emerge: true, landing });
+    }
+  }
+  if (Math.random() < 0.5) audio.play(def.sound === 'static' ? 'whisper' : def.sound, { pos: player.pos.clone().add(new THREE.Vector3(rand(-10, 10), 0, rand(-10, 10))), vol: 0.6 });
+}
+
+function onMonsterKilled(m) {
+  const run = game.run;
+  if (!run) return;
+  if (m.guardian) {
+    run.stats.guardians++;
+    const p = m.platform;
+    if (p) {
+      p.cleared = true;
+      for (const s of platformLabels) if (s.userData.platform === p) scene.remove(s);
+      addPlatformLabel(p);
+    }
+    ui.banner('GUARDIAN DEFEATED', 'The Night Cache is open! 🔓', 'gold');
+    audio.play('levelUp');
+  } else {
+    run.stats.monsters++;
+    floaters.add(m.pos.clone().setY(m.pos.y + 2), `👾 ${m.def.name}`, '#d0c0ff');
+    if (Math.random() < 0.35) {
+      const drop = weighted({ rounds9mm: 4, shells12: 2, rounds556: 2, emerald: 3, sootLump: 2, blastPowder: 2, gunmetalScrap: 1 });
+      const n = ITEMS[drop].ammo ? irand(4, 10) : irand(1, 2);
+      game.inv.add(drop, n);
+      floaters.add(m.pos.clone().setY(m.pos.y + 1.4), `+${n} ${ITEMS[drop].name}`, '#ffe08a');
+    }
+  }
+}
+
+// ---------- main run update ----------
+function runUpdate(dt) {
+  const run = game.run;
+  const prevT = run.time;
+  run.time += dt / DAY_SECONDS;
+  const phase = phaseOf(run.time);
+  const nightStart = PHASES.find((p) => p.id === 'night').from;
+  if (prevT < nightStart && run.time >= nightStart) {
+    run.night++;
+    const blood = run.night % BLOOD_MOON_EVERY === 0;
+    if (blood) { ui.banner('🩸 BLOOD MOON 🩸', `Night ${run.night} — twice the monsters. Survive until dawn.`, 'blood'); audio.play('bell'); }
+    else { ui.banner(`NIGHT ${run.night}`, 'A floating platform has appeared... 👑', 'night'); audio.play('bell'); }
+    spawnPlatform(run);
+  }
+  if (run.time >= 1) {
+    run.time -= 1;
+    run.stats.nights++;
+    ui.banner(`YOU SURVIVED NIGHT ${run.night}!`, '☀️ The monsters crumble in the sunlight.', 'gold');
+    audio.play('rooster');
+    monsters.fadeAway((m) => !m.guardian);
+  }
+  const blood = run.night > 0 && run.night % BLOOD_MOON_EVERY === 0 && run.time > 0.45;
+  if (lastPhase !== phase.id + blood) {
+    lastPhase = phase.id + blood;
+    audio.setMood(blood && phase.id !== 'day' && phase.id !== 'dawn' ? 'blood' : phase.id === 'dusk' ? 'day' : phase.id);
+  }
+  ui.setPhase(`${blood && phase.id !== 'day' ? '🩸' : phase.icon} <b>${blood && (phase.id === 'night' || phase.id === 'midnight') ? 'Blood Moon' : phase.name}</b> · Night ${Math.max(run.night, 0)}${phase.id === 'day' || phase.id === 'dawn' ? ` <small>· next in ${Math.max(0, Math.ceil((((nightStart - run.time) + 1) % 1) * DAY_SECONDS))}s</small>` : ''}`, blood && phase.id !== 'day');
+  const opi = obPhaseIndex(run.ob);
+  const nextP = ONE_BLOCK_PHASES[opi + 1];
+  ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
+
+  const panel = !!ui.panelOpen;
+  const enabled = !panel && !game.dead && (input.locked || input.isTouch);
+  const held = game.inv.held;
+  const heldIt = held && ITEMS[held.id];
+  const isGun = !!heldIt?.gun;
+  const ads = isGun && enabled && (input.mouse.right || input.aimToggle);
+  const zoom = isGun && ads ? GUNS[heldIt.gun].zoom : 1;
+  const r = player.update(dt, input, mods(), enabled, zoom * vm.ads + (1 - vm.ads));
+  if (r.fallDmg) hurt(r.fallDmg, null, null);
+  if (player.pos.y < PLAYER.voidY && !game.dead) die('the void');
+
+  // hotbar keys
+  if (enabled) {
+    for (let i = 0; i < HOTBAR; i++) if (input.pressed('Digit' + (i + 1))) { game.inv.sel = i; game.inv.changed(); }
+    if (input.wheel) { game.inv.sel = (game.inv.sel + input.wheel + HOTBAR) % HOTBAR; game.inv.changed(); }
+    if (input.pressed('KeyV')) player.thirdPerson = !player.thirdPerson;
+    if (input.pressed('KeyH')) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
+    if (input.pressed('KeyF')) eatHeld();
+  }
+
+  // target block
+  const eye = player.eye(), dir = player.dir();
+  const hit = enabled ? world.raycast(eye, dir, PLAYER.reach) : null;
+  hl.visible = !!hit && !isGun;
+  if (hit) hl.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+  // interaction hint
+  let hintText = null;
+  const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
+  if (hit && BLOCK_BY_NUM[hit.num].use) {
+    const b = BLOCK_BY_NUM[hit.num];
+    hintText = `<kbd>E</kbd> open ${b.name}`;
+  } else if (nearAnimal) {
+    const A = ANIMALS[nearAnimal.id];
+    hintText = A.trade ? `<kbd>E</kbd> trade with the Villager 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
+  } else if (hit && hit.num === B('oneBlock')) {
+    const nx = run.obNext === 'chest' ? '📦 Loot Crate!' : BLOCKS[run.obNext].name;
+    hintText = `The One Block · inside: <b>${nx}</b>`;
+  }
+  if (heldIt && (heldIt.food || heldIt.heal || heldIt.armour || heldIt.use) && !hintText) hintText = `<kbd>F</kbd> ${heldIt.armour ? 'wear' : heldIt.food ? 'eat' : 'use'} ${heldIt.name}`;
+  ui.hint(enabled ? hintText : null);
+
+  // E: use block / animal / bag
+  if (!game.dead && input.pressed('KeyE')) {
+    if (panel) ui.closePanel();
+    else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
+    else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade'); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
+    else { audio.play('ui'); ui.openPanel('inventory'); }
+  }
+  if (enabled && input.pressed('Tab')) ui.openPanel('inventory');
+
+  // guns / melee / break
+  if (enabled) {
+    gunner.update(dt, {
+      stack: held, inv: game.inv, input, mods: mods(), world, monsters, fx, moving: player.moving,
+      onHit: (m, dmg, at, head) => {
+        monsters.hurt(m, dmg, { onKill: onMonsterKilled });
+        fx.burst(at, head ? ['#fff2a0', '#ffffff'] : ['#3a2f4a', '#16121c'], head ? 8 : 5, 2.5, 0.06, 0.4, 3);
+        audio.play('hit', { pos: at });
+        floaters.add(at, head ? `CRIT ${Math.round(dmg)}!` : `${Math.round(dmg)}`, head ? '#ff2d2d' : '#fff');
+        if (head) audio.play('crit');
+        if (m.guardian) game.bossTarget = m;
+      },
+      recoilCam: (p, y) => player.recoil(p, y),
+      onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
+    });
+  } else gunner.cancel?.();
+  if (enabled && !isGun) {
+    // melee a monster in front?
+    if (input.pressed('Mouse0')) {
+      const mh = monsters.rayHit(eye, dir, 3.2);
+      if (mh && (!hit || mh.dist < hit.dist)) {
+        const tier = heldIt?.tool ? heldIt.tier : 'hand';
+        const dmg = MELEE[tier] * (heldIt?.tool === 'sword' ? MELEE.swordBonus : 1);
+        monsters.hurt(mh.monster, dmg, { onKill: onMonsterKilled });
+        mh.monster.vel.addScaledVector(dir, 6);
+        audio.play('hit', { pos: mh.monster.pos });
+        floaters.add(mh.monster.pos.clone().setY(mh.monster.pos.y + 1.6), `${Math.round(dmg)}`, '#fff');
+        player.swing = 1; vm.swing();
+        breaking = null;
+        game.meleeCd = 0.35;
+      }
+    }
+    game.meleeCd = Math.max(0, (game.meleeCd || 0) - dt);
+    if (input.mouse.left && hit && game.meleeCd <= 0) {
+      const b = BLOCK_BY_NUM[hit.num];
+      const isOne = hit.num === B('oneBlock');
+      const target = isOne ? BLOCKS[run.obNext === 'chest' ? 'lootCrate' : run.obNext] : b;
+      if (!breaking || breaking.x !== hit.x || breaking.y !== hit.y || breaking.z !== hit.z) breaking = { x: hit.x, y: hit.y, z: hit.z, t: 0, ...breakTime(target, held), snd: 0 };
+      if (target.hard < 90) {
+        breaking.t += dt;
+        breaking.snd -= dt;
+        if (breaking.snd <= 0) { breaking.snd = 0.22; audio.play('dig', { mat: matOf(target) }); player.swing = 1; vm.swing(); }
+        if (breaking.t >= breaking.need) {
+          onBlockBroken(hit.x, hit.y, hit.z, hit.num, breaking.canDrop);
+          if (!breaking.canDrop) ui.toast('⛏️ You need a better pickaxe to get that ore!');
+          breaking = null;
+        }
+      }
+    } else breaking = null;
+    // right click: use / eat / place
+    if (input.pressed('Mouse2')) {
+      if (hit && BLOCK_BY_NUM[hit.num].use && !input.down('ControlLeft')) tryUse(hit);
+      else if (!eatHeld() && hit) tryPlace(hit);
+    }
+  } else breaking = null;
+  crack.visible = !!breaking && breaking.t > 0.05;
+  if (crack.visible) { crack.position.set(breaking.x + 0.5, breaking.y + 0.5, breaking.z + 0.5); crack.material.map = crackTex[Math.min(4, Math.floor((breaking.t / breaking.need) * 5))]; }
+
+  if (player.slowT > 0) player.slowT -= dt; else player.slow = 1;
+  ui.setArmour(run.armour ? ITEMS[run.armour] : null);
+  // vitals
+  const maxHp = PLAYER.maxHp * (mods().maxHp || 1);
+  run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 1.6 : 1));
+  game.regenT = (game.regenT || 0) + dt;
+  if (run.hunger >= PLAYER.maxHunger * 0.6 && run.hp < maxHp && game.regenT > PLAYER.regenEvery / (mods().regen || 1)) { run.hp = Math.min(maxHp, run.hp + 1); game.regenT = 0; }
+  if (run.hunger <= 0 && game.regenT > PLAYER.starveEvery) { game.regenT = 0; hurt(1, null, null); if (run.hp <= 0) die('hunger'); }
+  if (!panel || ui.panelOpen === 'pause') ui.setVitals(Math.max(0, run.hp), maxHp, run.hunger, PLAYER.maxHunger);
+  game.hurtFlash = Math.max(0, (game.hurtFlash || 0) - dt * 1.5);
+  ui.damage(game.hurtFlash + (run.hp < maxHp * 0.3 ? 0.25 + Math.sin(performance.now() * 0.006) * 0.1 : 0));
+
+  // monsters / animals
+  spawnMonsters(dt, run, phase, blood);
+  const mres = monsters.update(dt, {
+    player: { pos: player.pos, eye, dir }, blood,
+    hurt: (d, from, m) => hurt(d, from, m), onKill: onMonsterKilled,
+    shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
+    slow: (v) => { player.slow = v; player.slowT = 1; },
+  });
+  ui.staticFx(mres.staticLevel);
+  if (phase.id === 'day' && animals.list.length < 4 && world.blocks.size > 25 && Math.random() < dt * 0.01) {
+    const l = monsters.landingNear(player.pos);
+    if (l && world.get(Math.floor(l.x), Math.floor(l.y) - 1, Math.floor(l.z)) === B('mossyTurf')) animals.spawn(['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], l);
+  }
+  animals.update(dt, player.pos);
+  // boss bar for nearby guardian
+  const g = monsters.list.find((m) => m.guardian && m.alive && m.pos.distanceTo(player.pos) < 16);
+  ui.bossbar(g ? `👑 ${g.def.name} (Guardian)` : null, g ? g.hp / g.maxHp : 0);
+
+  // lost bag pickup
+  if (run.bag && bagMesh) {
+    bagMesh.rotation.y += dt;
+    if (player.pos.distanceTo(new THREE.Vector3(run.bag.x, run.bag.y, run.bag.z)) < 1.6) {
+      for (const s of run.bag.items) game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined);
+      run.bag = null; scene.remove(bagMesh); bagMesh = null;
+      ui.toast('💀 You got your Lost Bag back!', '#d0a0ff'); audio.play('chest');
+    }
+  }
+  tickKilns(dt);
+
+  // torch lights (nearest 4) + head lamp at night
+  const night = 1 - Math.min(1, sky.hemi.intensity / 0.95);
+  const ts = [...world.torches.values()].map((t) => [t, t.position.distanceToSquared(player.pos)]).sort((a, b) => a[1] - b[1]);
+  torchLights.forEach((l, i) => { const t = ts[i]; if (t && t[1] < 900) { l.position.copy(t[0].position).setY(t[0].position.y + 0.8); l.intensity = 2.2 * Math.max(0.3, night); } else l.intensity = 0; });
+  headLamp.intensity = night > 0.5 ? 1.2 * night : 0;
+
+  // misc
+  obGlow.position.set(0.5, 0.5, 0.5);
+  obGlow.material.opacity = 0.5 + Math.sin(performance.now() * 0.004) * 0.3;
+  saveT -= dt;
+  if (saveT <= 0) { saveT = 10; saveRun(); }
+  return { ads, isGun, zoom, blood, phase };
+}
+
+// ---------- pause / unlock ----------
+input.onUnlock = () => {
+  if (game.mode === 'run' && !ui.panelOpen && !game.dead) openPause();
+};
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape') return;
+  if (game.mode === 'run') {
+    if (ui.panelOpen === 'pause') { ui.closePanel(true); game.leaveRun(); }
+    else if (ui.panelOpen && ui.panelOpen !== 'death') ui.closePanel();
+    else if (!ui.panelOpen) openPause();
+  } else if (ui.panelOpen) ui.closePanel();
+});
+// touch "pause" button sends Escape via input.press
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+addEventListener('beforeunload', saveRun);
+
+// ---------- loop ----------
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let last = performance.now(), clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  clock += dt;
+  if (input.isTouch && input.pressed('Escape')) { if (game.mode === 'run') { if (ui.panelOpen === 'pause') ui.closePanel(); else if (!ui.panelOpen) openPause(); } }
+  let info = { ads: false, isGun: false, zoom: 1, blood: false };
+  if (game.mode === 'hub') {
+    const enabled = !ui.panelOpen && (input.locked || input.isTouch);
+    player.update(dt, input, {}, enabled);
+    hubUpdate(dt, clock);
+    sky.update(0.47, false, camera.position);
+  } else if (game.mode === 'run') {
+    info = runUpdate(dt);
+    sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0);
+  }
+  if (game.mode === 'hub' || game.mode === 'run') {
+    world.update();
+    fx.update(dt);
+    floaters.update(dt);
+    player.placeCamera(dt, info.ads && vm.ads > 0.5);
+    audio.setListener(player.pos, player.yaw);
+    vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: info.ads, lookDX: input.look.x, lookDY: input.look.y, onGround: player.onGround, thirdPerson: player.thirdPerson && !info.ads });
+    vm.setLight(sky.hemi.intensity);
+    // fov / scope
+    const fovT = 75 / (1 + (info.zoom - 1) * vm.ads);
+    camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
+    camera.updateProjectionMatrix();
+    const scoped = info.isGun && game.inv.held?.id === 'sniper' && vm.ads > 0.85;
+    ui.scope(scoped);
+    vm.visible = !scoped;
+    // held item in third person hand
+    updateHandItem();
+  }
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 1);
+  renderer.clear();
+  renderer.render(scene, camera);
+  if (game.mode === 'run' && !player.thirdPerson || (game.mode === 'run' && info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 60 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  input.endFrame();
+}
+let handId = null, handObj = null;
+function updateHandItem() {
+  const id = game.inv.held?.id || null;
+  if (id === handId) return;
+  handId = id;
+  if (handObj) handObj.removeFromParent();
+  handObj = null;
+  if (!id) return;
+  if (ITEMS[id].gun) {
+    const m = buildGunModel(ITEMS[id].gun);
+    handObj = m.group;
+    handObj.scale.setScalar(1.4);
+    handObj.rotation.set(-Math.PI / 2, Math.PI, 0);
+    handObj.position.set(0, -0.05, -0.1);
+  } else {
+    const vmModel = vm.model;
+    if (!vmModel) return;
+    handObj = (vmModel.group || vmModel).clone();
+    handObj.rotation.set(-Math.PI / 2, 0, 0);
+    handObj.scale.setScalar(1.3);
+  }
+  player.char.hand.add(handObj);
+}
+
+// ---------- boot ----------
+document.getElementById('boot')?.classList.add('done');
+setTimeout(() => document.getElementById('boot')?.remove(), 700);
+enterHub();
+addEventListener('pointerdown', () => audio.init(), { once: true });
+addEventListener('keydown', () => audio.init(), { once: true });
+requestAnimationFrame(frame);
+
+// 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
+game.dev = {
+  time(t) { if (game.run) game.run.time = t; },
+  night(n) { if (game.run) { game.run.night = n - 1; game.run.time = 0.519; } },
+  give(id, n = 1) { game.inv.add(id, n); },
+  spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
+  ob(n) { if (game.run) game.run.ob = n; },
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+};
+window.game = game;

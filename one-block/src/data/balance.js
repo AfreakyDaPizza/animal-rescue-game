@@ -1,0 +1,120 @@
+// 🧱🔫 One Block Horror but Guns — all the numbers (kid can edit these on GitHub!)
+// Change a number, save, and the game uses the new value.
+
+// ---------- 🌗 Day / night ----------
+// One full day in seconds (real time). Phases are fractions of the day.
+export const DAY_SECONDS = 420;
+export const PHASES = [
+  { id: 'day', name: 'Day', icon: '☀️', from: 0.0 },
+  { id: 'dusk', name: 'Dusk', icon: '🌇', from: 0.46 },
+  { id: 'night', name: 'Night', icon: '🌙', from: 0.52 },
+  { id: 'midnight', name: 'Midnight', icon: '🌑', from: 0.7 },
+  { id: 'dawn', name: 'Dawn', icon: '🌅', from: 0.9 },
+];
+export const BLOOD_MOON_EVERY = 5; // every 5th night is a Blood Moon
+export const BLOOD_MOON_MONSTER_MULT = 2; // 2x monsters on a Blood Moon
+
+// ---------- 👾 Monsters ----------
+export const MAX_MONSTERS = { night: 4, midnight: 7 }; // alive at once (x2 on Blood Moon)
+export const MONSTER_SPAWN_EVERY = 9; // seconds between spawn tries at night
+export const MONSTER_EXTRA_PER_NIGHT = 0.5; // +0.5 max monsters every night survived
+export const TORCH_SAFE_RADIUS = 5; // monsters don't spawn this close to a torch
+
+// ---------- 🧍 Player ----------
+export const PLAYER = {
+  maxHp: 20,
+  walkSpeed: 4.6,
+  sprintSpeed: 7.0,
+  jump: 8.2,
+  gravity: 24,
+  reach: 5.5,
+  maxHunger: 20,
+  hungerDrainPerMin: 1.3, // hunger points lost per minute
+  regenEvery: 3, // seconds per +1 HP while hunger is high
+  starveEvery: 5, // seconds per -1 HP while hunger is 0
+  voidY: -40, // fall below this = you fell into the void
+};
+
+// ---------- 🟢🔴 Difficulty ----------
+export const DIFFICULTY = {
+  easy: { name: 'Easy', monsterHp: 0.75, monsterDmg: 0.6, monsterCount: 0.8, keepItems: true, gemMult: 1 },
+  hard: { name: 'Hard', monsterHp: 1.4, monsterDmg: 1.5, monsterCount: 1.3, keepItems: false, gemMult: 2 },
+};
+
+// ---------- 💎 Gems (you get them when you press Esc and leave the run) ----------
+export const GEMS = {
+  perNight: 6, // each night survived
+  perMonster: 1, // each monster defeated
+  perGuardian: 8, // each night-platform guardian defeated
+  blocksPerGem: 12, // 1 gem for every 12 blocks broken
+};
+
+// ---------- 🧢 Classes (bought with gems in the Hub) ----------
+export const CLASSES = [
+  { id: 'survivor', name: 'Survivor', icon: '🧢', cost: 0, color: '#4f7cac', perk: 'No perk. Just you and the block.', mods: {} },
+  { id: 'gunslinger', name: 'Gunslinger', icon: '🔫', cost: 40, color: '#8d5a2b', perk: '+25% gun damage, reload 30% faster.', mods: { gunDmg: 1.25, reload: 0.7 } },
+  { id: 'miner', name: 'Miner', icon: '⛏️', cost: 30, color: '#c9a227', perk: 'Break blocks 60% faster. 25% chance of a bonus block.', mods: { breakSpeed: 1.6, bonusBlock: 0.25 } },
+  { id: 'tank', name: 'Tank', icon: '🛡️', cost: 50, color: '#5b6b73', perk: '+50% max health, take 20% less damage.', mods: { maxHp: 1.5, armor: 0.8 } },
+  { id: 'scout', name: 'Scout', icon: '👟', cost: 45, color: '#3f9b5b', perk: '+25% speed, higher jump, hunger lasts longer.', mods: { speed: 1.25, jump: 1.15, hunger: 0.6 } },
+  { id: 'medic', name: 'Medic', icon: '💉', cost: 60, color: '#c94b4b', perk: 'Heal twice as fast. Start every life with 2 Mend Kits.', mods: { regen: 2, startKits: 2 } },
+  { id: 'nightOwl', name: 'Night Owl', icon: '🦉', cost: 80, color: '#5a3f9b', perk: 'See further at night. Monsters drop double gems.', mods: { nightVision: 1, monsterGems: 2 } },
+];
+
+// ---------- 🧱 The One Block ----------
+// STAGES: the One Block moves to the next stage after this many TOTAL blocks mined from it.
+// 100 > 200 > 350 > 500 > 700 > 950 > 1250 > 1600 > 2000 > THE END (forever, any block except crafting blocks)
+// weights = how likely each block is in that stage.
+export const ONE_BLOCK_PHASES = [
+  { name: 'Meadow', at: 0, weights: { mossyTurf: 30, loam: 22, driftLog: 18, gloomleaf: 12, cobble: 6, pumpkin: 3 } },
+  { name: 'Quarry', at: 100, weights: { slate: 26, cobble: 18, sootOre: 14, rustOre: 12, loam: 8, driftLog: 8, gravel: 6 } },
+  { name: 'Dunes', at: 200, weights: { duneSand: 26, sandstone: 14, driftLog: 12, clay: 10, rustOre: 10, sootOre: 8, cactus: 6, glimmerOre: 4 } },
+  { name: 'Frostbite', at: 350, weights: { frostpack: 22, rimeIce: 14, slate: 12, rustOre: 12, glimmerOre: 8, gunmetalOre: 6, pineLog: 14 } },
+  { name: 'Deepdark', at: 500, weights: { voidstone: 18, bonebrick: 14, gunmetalOre: 14, glimmerOre: 10, sootOre: 10, ashBlock: 12, glowshroom: 6, slate: 8 } },
+  { name: 'Rustlands', at: 700, weights: { brick: 12, gravel: 12, rustOre: 18, clay: 10, gunmetalOre: 14, ashBlock: 12, driftLog: 10, sootOre: 10 } },
+  { name: 'Bonefields', at: 950, weights: { bonebrick: 22, ashBlock: 16, sootOre: 12, glowshroom: 10, voidstone: 12, gunmetalOre: 10, pineLog: 8 } },
+  { name: 'Glimmer Caves', at: 1250, weights: { glimmerOre: 18, slate: 16, rimeIce: 12, glowshroom: 12, gunmetalOre: 14, rustOre: 10, cobble: 8 } },
+  { name: 'Nightmare', at: 1600, weights: { nightstone: 20, voidstone: 18, bonebrick: 12, gunmetalOre: 14, glimmerOre: 10, abyssCore: 4, ashBlock: 10 } },
+  { name: 'THE END', at: 2000, weights: 'any' }, // 'any' = every natural block, equal chance (never crafting blocks)
+];
+export const CHEST_CHANCE = 0.1; // 10% chance a Loot Crate pops out each time you break the One Block
+export const GUARANTEED_CHEST_EVERY = 25; // ...and if you are unlucky, you always get one after 25 breaks
+// Mobs that can pop out of the One Block when you break it
+export const BLOCK_MOBS = {
+  animal: 0.03, // a friendly farm animal (only in the first 3 stages)
+  villager: 0.012, // a friendly Villager you can trade emeralds with
+  monster: 0.015, // a surprise monster! (from stage 2)
+};
+
+// ---------- 🌙 Night platform ----------
+export const PLATFORM = {
+  distMin: 13,
+  distMax: 22,
+  heightMin: 3,
+  heightMax: 8,
+  guardianHpMult: 6,
+  guardianScale: 1.6,
+  guardianDmgMult: 1.5,
+};
+
+// ---------- 🔫 Guns ----------
+// dmg = per bullet, rpm = shots per minute, mag = bullets per magazine, reload = seconds
+// spread = degrees, pellets = bullets per shot (shotgun), modes = fire modes (B or G to switch), zoom = aim zoom
+// ammo = which calibre it uses (make more at the Ammo Table)
+export const GUNS = {
+  pistol: { name: 'Vex-9 Pistol', ammo: 'rounds9mm', modes: ['semi', 'burst'], cat: 'Pistols', dmg: 7, rpm: 380, mag: 12, reload: 1.4, spread: 1.6, pellets: 1, auto: false, zoom: 1.25, range: 60, recoil: 1.6 },
+  revolver: { name: 'Ironhide Revolver', ammo: 'rounds357', modes: ['semi'], cat: 'Pistols', dmg: 18, rpm: 140, mag: 6, reload: 2.4, spread: 0.9, pellets: 1, auto: false, zoom: 1.35, range: 70, recoil: 4 },
+  smg: { name: 'Hornet SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 5, rpm: 820, mag: 30, reload: 1.9, spread: 3.2, pellets: 1, auto: true, zoom: 1.3, range: 45, recoil: 0.9 },
+  rifle: { name: 'Ranger-7 Rifle', ammo: 'rounds556', modes: ['auto', 'burst', 'semi'], cat: 'Rifles', dmg: 9, rpm: 620, mag: 30, reload: 2.2, spread: 1.8, pellets: 1, auto: true, zoom: 1.6, range: 90, recoil: 1.3 },
+  shotgun: { name: 'Thunder Pump', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 5, rpm: 75, mag: 6, reload: 2.8, spread: 7, pellets: 9, auto: false, zoom: 1.2, range: 28, recoil: 5 },
+  sniper: { name: 'Longwatch Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 60, rpm: 45, mag: 5, reload: 3.0, spread: 0.15, pellets: 1, auto: false, zoom: 4.5, range: 160, recoil: 6 },
+};
+
+// ---------- ⚔️ Melee (tools hit monsters too) ----------
+export const HEADSHOT_MULT = 1.75; // headshots = red critical numbers
+export const BURST_SHOTS = 3;
+
+// ---------- 🛡️ Armour (wear it with F or right-click). armor = % less damage ----------
+export const ARMOUR = { paddedVest: 0.15, plateVest: 0.3, riotVest: 0.45 };
+
+export const MELEE = { hand: 1, wood: 3, stone: 4, iron: 6, gunmetal: 8, swordBonus: 2.5 };
+export const TOOL_SPEED = { hand: 1, wood: 2, stone: 4, iron: 6, gunmetal: 9 };

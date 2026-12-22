@@ -14,6 +14,8 @@ export default {
       input: {
         main: resolve(root, 'index.html'),
         flyForEggs: resolve(root, 'fly-for-eggs/index.html'),
+        // 🧱🔫 Issue #41：One Block Horror but Guns（網址 /one-block/）
+        oneBlock: resolve(root, 'one-block/index.html'),
       },
     },
   },
