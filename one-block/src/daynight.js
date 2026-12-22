@@ -81,7 +81,7 @@ export function createSky(scene) {
 
   return {
     sky, sunLight, hemi,
-    update(t, blood, cam, nightVision = 0, fogBoost = 1) {
+    update(t, blood, cam, nightVision = 0, fogBoost = 1, warp = 0) {
       const top = lerpKey(t, 1), hor = lerpKey(t, 2), fog = lerpKey(t, 3);
       let sunI = lerpKey(t, 4), amb = lerpKey(t, 5), near = lerpKey(t, 6), far = lerpKey(t, 7);
       const nightness = 1 - Math.min(1, amb / 0.95) ** 0.6;
@@ -91,6 +91,12 @@ export function createSky(scene) {
         moon.material.color.set(b > 0.5 ? 0xff3b3b : 0xffffff);
         hemi.color.set(b > 0.5 ? 0xff9a9a : 0xdfefff);
       } else { moon.material.color.set(0xffffff); hemi.color.set(0xdfefff); }
+      // 🌀 The Unwound twists the sky colours and swallows the moon
+      if (warp > 0.02) {
+        const hs = performance.now() * 0.00025;
+        for (const c of [top, hor, fog]) { const hsl = {}; c.getHSL(hsl); c.lerp(c1.setHSL((hsl.h + 0.45 + Math.sin(hs) * 0.15) % 1, Math.min(1, hsl.s + 0.4), Math.max(0.12, hsl.l)), warp); }
+      }
+      moon.visible = sky.visible && warp < 0.3;
       if (nightVision) { amb = Math.max(amb, 0.32); far *= 1.6; near *= 1.5; }
       far *= fogBoost; near *= fogBoost;
       uniforms.top.value.copy(top); uniforms.hor.value.copy(hor);

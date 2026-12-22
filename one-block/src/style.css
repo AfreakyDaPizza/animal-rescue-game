@@ -221,3 +221,16 @@ body.touch #ammo b { font-size: 28px; }
 #banner { background: #0c0616; border-top: 2px solid #3a2a52; border-bottom: 2px solid #3a2a52; padding: 12px 40px; }
 #hint, .toast { border-radius: 0; background: #140c1e; }
 .pill { background: #140c1e; }
+
+/* 👂 noise meter (The Listener) */
+#noise { position: absolute; left: 50%; bottom: calc(118px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 3px 10px; background: #140c1e; border: 2px solid #3a2a52; font-size: 13px; }
+#noise div { width: 120px; height: 8px; background: #000; }
+#noise i { display: block; height: 100%; width: 0; background: #6dff9e; transition: width 0.15s; }
+#noise.loud i { background: #ff5a5a; }
+#noise small { color: var(--mute); }
+/* 👾 Null Shade glitch: soft RGB split + slow scanline drift (no flashing) */
+#glitchfx { position: absolute; inset: 0; pointer-events: none; opacity: calc(var(--glitch, 0) * 0.5); background: repeating-linear-gradient(0deg, rgba(255, 0, 80, 0.08) 0 1px, transparent 1px 3px, rgba(0, 255, 230, 0.06) 3px 4px, transparent 4px 7px); animation: gdrift 3s linear infinite; }
+@keyframes gdrift { from { background-position: 0 0; } to { background-position: 0 70px; } }
+body.glitching #topbar .pill, body.glitching #ammo, body.glitching #hint { text-shadow: 2px 0 rgba(255, 0, 80, 0.8), -2px 0 rgba(0, 255, 230, 0.8); }
+body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
+@keyframes gjit { 0%, 86%, 100% { transform: translateX(-50%); } 88% { transform: translateX(calc(-50% + 4px)); } 92% { transform: translateX(calc(-50% - 3px)); } }

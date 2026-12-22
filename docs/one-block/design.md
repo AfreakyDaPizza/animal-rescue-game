@@ -129,9 +129,44 @@ Phones get a joystick, Break/Fire, Place/Use, Jump, Aim and Reload buttons, plus
 - Dev preview pages for the models are at `one-block/dev/guns.html` and `one-block/dev/monsters.html` (not part of the build).
 - Console test helpers: `game.dev.time(0.75)`, `game.dev.night(5)`, `game.dev.give('rifle')`, `game.dev.spawn('knocker')`, `game.dev.ob(1999)`.
 
+## v3 (2026-12-22): "ADD MORE GUNS AND ADD MORE MONSTERS"
+
+### 6 new guns
+
+All of them are in `GUNS` in `balance.js`, with models in `gunModels.js`. Each has a Gun Smith recipe (`GUNSMITH` in `items.js`), and each appears in the `GUN_WEIGHTS` rows for the stages listed below. Those rows give the drop chance for Loot Crates (22% gun chance) and night platforms (one stage later). Blood Moon night caches and the Colossus pick from `BLOOD_MOON_GUNS` instead.
+
+| Gun | Calibre | What's special | Stages where it drops |
+|---|---|---|---|
+| Wasp Machine Pistol | 9mm | Auto, burst or semi; very fast | Coal & Copper, Gold & Iron |
+| Twin Thunder | 12 Gauge | Double-barrel break-action: barrels tip open, shells pop out | Forest, Mines, Gold & Iron, Dunes |
+| Tri-Shot Bullpup | 5.56 | Burst rifle with a glowing optic | Frostbite → THE END |
+| Sentinel DMR | .308 | Marksman rifle with a scope | Dunes → THE END, Blood Moon |
+| Grinder LMG | **7.62mm Belt Rounds** (new calibre) | 100-round box | Deepdark → THE END, Blood Moon |
+| Sunburst Flare Gun | **Flare Shells** (new calibre) | See below | Forest → Coal & Copper, Blood Moon |
+
+- **Sunburst Flare Gun:** the flare flies in an arc, burns for 30 seconds (`FLARE_SECONDS`) and **lights up the dark**. Light-hating monsters (Hollow Dweller, The Unlit) keep away from it. A direct hit does 25 damage.
+- The Ammo Table makes the new calibres, and Ammo Boxes can contain them.
+
+### 8 new monsters (our own ideas, inspired by the kid's list)
+
+All of them are in `data/monsters.js`, with models in `monsterModels.js` and brains in `monsters.js`. They crumble to dust like the others.
+
+| Monster | From | What it does |
+|---|---|---|
+| 🌲 **The Trailkeeper** | night 3 | Remembers your footsteps and follows your trail. Twigs snap and whispers come from your left or right (stereo). Then it ambushes you from behind. |
+| 👾 **Null Shade** | night 4 | Skips through space in short blinks. Near it the screen glitches **softly**: RGB split, slow scanlines, the hotbar jitters, "corrupted" HUD text, tiny stutters. **No flashing or strobe.** |
+| 🪝 **Rafter Hanger** | night 4 | Hangs under leaves and overhangs and grabs you when you walk underneath. Break its block and it vanishes. |
+| 👂 **The Listener** | night 5 | Blind; hunts by **noise**. Running, shooting and mining are loud. Sneaking (C) or standing still makes it lose you. It hits hard (9) but isn't instant death. A 👂 noise meter shows on the HUD when it's near. |
+| 🧍 **The Copycat** | night 5 | Looks like another blocky survivor waving at you. If you get close or stare, it reveals itself. |
+| 🌑 **The Unlit** | night 7, Gold & Iron stage | Only moves in the dark. Torches, flares, or looking at it with your head-lamp freeze it. |
+| 🌀 **The Unwound** | night 6, Frostbite stage | Twists reality: the sky changes colour, the moon disappears, about 10 nearby blocks swap textures, and animals spin and hop. Everything goes back to normal when it's beaten or far away. Swapped blocks are never saved, and breaking one gives the real block. |
+| 👹 **The Crimson Colossus** | Blood Moon at midnight, from night 10 | A 7 m boss with a ground pound. Loot: 30 emeralds, a Blood Moon gun, ammo and ingots, plus 25 gems (`GEMS.perBoss`). |
+
+Monsters that are not used as night-platform guardians: Watcher, Mimic, Pale Crawler, Hanger, Copycat, Colossus, Unwound, Unlit, Trailkeeper, Null Shade.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

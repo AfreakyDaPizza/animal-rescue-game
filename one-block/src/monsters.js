@@ -64,6 +64,7 @@ export function createMonsters(scene, world, fx) {
 
   function nearTorch(p, r) {
     for (const t of world.torches.values()) if (t.position.distanceToSquared(p) < r * r) return true;
+    for (const l of api.lights) if (l.distanceToSquared(p) < (r + 6) * (r + 6)) return true; // 🔥 flares light a big area
     return false;
   }
 
@@ -81,6 +82,7 @@ export function createMonsters(scene, world, fx) {
 
   const api = {
     list,
+    lights: [], // extra light spots (burning flares)
     spawn,
     count: () => list.filter((m) => m.alive && !m.guardian).length,
     clear() { for (const m of [...list]) remove(m); },
@@ -114,6 +116,8 @@ export function createMonsters(scene, world, fx) {
       m.hurtT = 0.12;
       if (m.id === 'mimic' && m.reveal < 1 && !m.revealing) { m.revealing = true; audio.play('reveal', { pos: m.pos }); }
       if (m.id === 'watcher') m.lookT += 0.4;
+      if (m.id === 'copycat' && !m.revealing) { m.revealing = true; audio.play('reveal', { pos: m.pos }); }
+      if (m.def.blind) { m.heard = null; m.huntT = 3; m.hearHurt = true; }
       if (m.hp <= 0) kill(m, ctx);
     },
     killAll(ctx, filter = () => true) { for (const m of list) if (m.alive && filter(m)) kill(m, ctx, false); },
@@ -122,7 +126,7 @@ export function createMonsters(scene, world, fx) {
     // ctx: { player:{pos, eye, dir}, hurt(dmg, from), onKill, blood, night, shake(v) }
     update(dt, ctx) {
       const P = ctx.player.pos;
-      let staticLevel = 0;
+      let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false;
       for (const m of [...list]) {
         m.t += dt;
         if (!m.alive) {
@@ -148,6 +152,19 @@ export function createMonsters(scene, world, fx) {
           if (def.teleports) speed = 2.5;
         }
 
+        // ----- 🪝 Rafter Hanger: hangs under a block, snatches you when you walk beneath -----
+        if (m.hanging) {
+          const A = m.hanging;
+          if (!world.solid(A.x, A.y, A.z)) { m.alive = false; m.dying = 1; fx.crumble(m.pos, height(m)); audio.play('vanish', { pos: m.pos }); continue; }
+          const under = Math.hypot(P.x - (A.x + 0.5), P.z - (A.z + 0.5)) < 1.7 && P.y < A.y && P.y > A.y - 5;
+          m.attackCd -= dt;
+          if (under && m.attackCd <= 0) { m.attackCd = 1.4; m.attackT = 0.6; ctx.hurt(m.dmg, m.pos, m); audio.play('lunge', { pos: m.pos }); }
+          if (m.attackT > 0) m.attackT -= dt;
+          m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+          m.model.update(dt, { speed: 0, attack: m.attackT > 0 ? 1 - m.attackT / 0.6 : 0, time: m.t, reveal: 1, alert: distP < 5 });
+          place(m);
+          continue;
+        }
         // ----- emerge from the void -----
         if (m.state === 'emerge') {
           const L = m.landing;
@@ -176,6 +193,101 @@ export function createMonsters(scene, world, fx) {
             if (m.t % 6 < 0.02 || m.pos.distanceTo(m.wander) < 0.5) m.wander = m.pos.clone().add(tmp.set(Math.random() * 4 - 2, 0, Math.random() * 4 - 2));
             target = m.wander;
           }
+        }
+        // 🧍 The Copycat: waves like another survivor, then reveals itself
+        if (m.id === 'copycat' && !m.guardian) {
+          tmp.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.5 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize();
+          if (tmp.dot(ctx.player.dir) > 0.95) m.lookT += dt;
+          if (!m.revealing && (distP < 6 || m.lookT > 2.5)) { m.revealing = true; audio.play('reveal', { pos: m.pos }); ctx.shake(0.3); }
+          if (m.revealing) m.reveal = Math.min(1, m.reveal + dt * 1.5);
+          if (m.reveal < 1) { speed = 0; wantAttack = false; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
+        }
+        // 👂 The Listener: blind, hunts by noise (sneak or stand still to lose it)
+        if (def.blind) {
+          listenerNear = listenerNear || distP < 40;
+          if (ctx.noise > 0.3 && distP < 8 + ctx.noise * 30) {
+            m.heard = P.clone(); m.huntT = 3;
+            if (!m.alerted) { m.alerted = true; audio.play('listen', { pos: m.pos }); }
+          }
+          m.huntT = (m.huntT ?? 0) - dt;
+          if (m.heard) {
+            target = m.heard;
+            speed = m.huntT > 0 ? def.speed : def.speed * 0.45;
+            if (m.huntT <= 0 && Math.hypot(m.heard.x - m.pos.x, m.heard.z - m.pos.z) < 1.2) { m.heard = null; m.alerted = false; }
+          } else {
+            speed = 0.7;
+            m.wander = m.wander && m.pos.distanceTo(m.wander) > 0.6 ? m.wander : m.pos.clone().add(tmp.set(Math.random() * 6 - 3, 0, Math.random() * 6 - 3));
+            target = m.wander;
+          }
+          wantAttack = wantAttack && m.huntT > -1.5;
+        }
+        // 🌲 The Trailkeeper: follows your footsteps, snaps twigs beside you, ambushes from behind
+        if (def.trails && !m.guardian && ctx.trail) {
+          const next = ctx.trail.find((t) => t.id > (m.trailId ?? -1));
+          if (distP > 7 && next) {
+            target = next.p;
+            if (Math.hypot(next.p.x - m.pos.x, next.p.z - m.pos.z) < 1.2) m.trailId = next.id;
+          }
+          m.twigT = (m.twigT ?? 3) - dt;
+          if (m.twigT <= 0 && distP < 28) {
+            m.twigT = 3 + Math.random() * 4;
+            const side = Math.random() < 0.5 ? -1 : 1;
+            const right = tmp.set(-ctx.player.dir.z, 0, ctx.player.dir.x).normalize();
+            const at = P.clone().addScaledVector(right, side * 5);
+            audio.play(Math.random() < 0.6 ? 'twig' : 'whisper', { pos: at, vol: 0.9 });
+          }
+          m.ambushCd = (m.ambushCd ?? 8) - dt;
+          tmp.set(m.pos.x - P.x, 0, m.pos.z - P.z).normalize();
+          const seen = tmp.dot(tmp2.set(ctx.player.dir.x, 0, ctx.player.dir.z).normalize()) > 0.3;
+          if (m.ambushCd <= 0 && distP < 12 && !seen) {
+            const behind = P.clone().addScaledVector(tmp2.set(-ctx.player.dir.x, 0, -ctx.player.dir.z).normalize(), 2.4);
+            const g = world.groundBelow(behind.x, P.y + 2, behind.z);
+            if (g !== null && Math.abs(g - P.y) < 3) {
+              m.ambushCd = 14;
+              m.pos.set(behind.x, g, behind.z);
+              m.attackCd = 0.35;
+              audio.play('breath', { pos: m.pos });
+            } else m.ambushCd = 2;
+          }
+          tmp2.subVectors(P, m.pos);
+        }
+        // 👾 Null Shade: skips through space, glitches your screen
+        if (def.glitches) {
+          glitchLevel = Math.max(glitchLevel, Math.max(0, 1 - distP / 24));
+          m.blinkT = (m.blinkT ?? 2) - dt;
+          if (def.blinks && m.blinkT <= 0 && distP > 3) {
+            m.blinkT = 2 + Math.random() * 2;
+            const step = tmp.set(P.x - m.pos.x, 0, P.z - m.pos.z).normalize().multiplyScalar(Math.min(3.5, distP - 2));
+            const g = world.groundBelow(m.pos.x + step.x, m.pos.y + 3, m.pos.z + step.z);
+            if (g !== null && Math.abs(g - m.pos.y) < 4) { m.pos.set(m.pos.x + step.x, g, m.pos.z + step.z); audio.play('glitch', { pos: m.pos, vol: 0.7 }); }
+          }
+        }
+        // 🌀 The Unwound: twists the world around it (main.js does the sky / blocks / animals)
+        if (def.warps) warpLevel = Math.max(warpLevel, Math.max(0, 1 - distP / 32));
+        // 🌑 The Unlit: frozen by light (torches, flares, or your head-lamp when you look at it)
+        if (def.darkOnly) {
+          tmp.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.2 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize();
+          const lamp = ctx.headlamp && tmp.dot(ctx.player.dir) > 0.9 && distP < 22;
+          const lit = lamp || nearTorch(m.pos, 6) || !ctx.dark;
+          m.frozen = lit;
+          if (lit) { speed = 0; wantAttack = false; }
+          m.model.setFrozen?.(lit);
+        }
+        // 👹 Crimson Colossus: ground pound
+        if (def.boss) {
+          m.poundT = (m.poundT ?? 3) - dt;
+          if (m.poundT <= 0 && distP < 7.5) {
+            m.poundT = 3.5; m.attackT = 0.8;
+            audio.play('growl', { pos: m.pos });
+            setTimeout(() => {
+              if (!m.alive) return;
+              fx.burst(m.pos.clone().setY(m.pos.y + 0.3), ['#5a0a0a', '#ff3b3b', '#2a0505'], 30, 6, 0.18, 0.8, 8, { spread: 3 });
+              audio.play('pound', { pos: m.pos });
+              ctx.shake(1.2);
+              if (Math.hypot(P.x - m.pos.x, P.z - m.pos.z) < 5 && Math.abs(P.y - m.pos.y) < 3) ctx.hurt(m.dmg, m.pos, m);
+            }, 450);
+          }
+          wantAttack = wantAttack && distP < 3;
         }
         // 👀 stalkers: follow at a distance, freeze when you look at them, then lunge when close
         let looked = false;
@@ -321,11 +433,11 @@ export function createMonsters(scene, world, fx) {
         }
 
         const hs = Math.hypot(m.vel.x, m.vel.z);
-        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: distP < 12 || m.frozen });
+        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : distP < 12 || m.frozen });
         place(m);
       }
       audio.setStatic(staticLevel);
-      return { staticLevel };
+      return { staticLevel, glitchLevel, warpLevel, listenerNear };
     },
   };
 
@@ -367,6 +479,24 @@ export function createMonsters(scene, world, fx) {
     }
     return null;
   }
+  // a block with open air under it (leaves, overhangs) for the Rafter Hanger
+  function findCeiling(P) {
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(P.x + (Math.random() - 0.5) * 24), z = Math.floor(P.z + (Math.random() - 0.5) * 24);
+      if (Math.hypot(x - P.x, z - P.z) < 4) continue;
+      for (let y = Math.floor(P.y) + 7; y >= Math.floor(P.y) + 2; y--) {
+        if (world.solid(x, y, z) && !world.solid(x, y - 1, z) && !world.solid(x, y - 2, z) && !world.solid(x, y - 3, z)) return { x, y, z };
+      }
+    }
+    return null;
+  }
+  api.findCeiling = findCeiling;
+  api.spawnHanger = (anchor, opts = {}) => {
+    const m = spawn('hanger', new THREE.Vector3(anchor.x + 0.5, 0, anchor.z + 0.5), opts);
+    m.pos.y = anchor.y - height(m);
+    m.hanging = anchor;
+    return m;
+  };
   api.landingNear = landingNear;
   api.nearTorch = nearTorch;
   return api;

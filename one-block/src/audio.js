@@ -100,6 +100,11 @@ const SFX = {
   place: (o) => { const [f, q] = MAT[o.mat] || MAT.dirt; noise(out(o), now(), 0.09, 'bandpass', f * 0.7, q, 0.45); tone(out(o), now(), 0.06, 'sine', 160, 90, 0.25); },
   step: (o) => { const [f] = MAT[o.mat] || MAT.dirt; noise(out(o), now(), 0.05, 'lowpass', f * 0.6, 1, 0.12 * (o.vol ?? 1)); },
   jump: () => noise(sfxBus, now(), 0.06, 'lowpass', 500, 1, 0.12),
+  twig: (o) => { const t = now(); const dst = out(o); noise(dst, t, 0.04, 'highpass', 2500, 1, 0.6); noise(dst, t + 0.05, 0.03, 'bandpass', 1800, 3, 0.4); },
+  listen: (o) => { const t = now(); const dst = out(o); for (let i = 0; i < 6; i++) tone(dst, t + i * 0.07, 0.02, 'square', 2600 - i * 120, 2200, 0.08); },
+  glitch: (o) => { const t = now(); const dst = out(o); for (let i = 0; i < 5; i++) tone(dst, t + i * 0.05, 0.03, 'square', 200 + Math.random() * 1600, 100 + Math.random() * 800, 0.06); },
+  pound: (o) => { const t = now(); const dst = out(o); tone(dst, t, 0.6, 'sine', 70, 30, 0.8); noise(dst, t, 0.5, 'lowpass', 400, 1, 0.7); },
+  flare: () => { const t = now(); noise(sfxBus, t, 0.6, 'bandpass', 1200, 0.8, 0.3, 0.02); tone(sfxBus, t, 0.5, 'sawtooth', 300, 900, 0.06); },
   pickup: () => { const t = now(); tone(sfxBus, t, 0.05, 'square', 880, 1320, 0.07); tone(sfxBus, t + 0.05, 0.07, 'triangle', 1320, 1760, 0.08); },
   pop: () => { tone(sfxBus, now(), 0.08, 'sine', 500, 1100, 0.2); },
   chest: () => { const t = now(); noise(sfxBus, t, 0.2, 'bandpass', 500, 3, 0.4); tone(sfxBus, t + 0.12, 0.3, 'triangle', 523, 523, 0.12); tone(sfxBus, t + 0.22, 0.4, 'triangle', 784, 784, 0.12); },
@@ -114,6 +119,7 @@ const SFX = {
     const P = {
       pistol: [1800, 0.5, 120, 0.12], revolver: [1100, 0.8, 80, 0.22], smg: [2200, 0.45, 140, 0.09],
       rifle: [1500, 0.6, 95, 0.14], shotgun: [800, 0.9, 60, 0.3], sniper: [1000, 1, 55, 0.45],
+      lmg: [1300, 0.7, 90, 0.15], burstRifle: [1600, 0.6, 100, 0.12], dmr: [1100, 0.9, 70, 0.3], doubleBarrel: [700, 1, 55, 0.35], machinePistol: [2400, 0.45, 150, 0.08], flareLauncher: [600, 0.5, 80, 0.35],
     }[o.gun] || [1500, 0.6, 100, 0.15];
     const d = distortion();
     const g = ctx.createGain(); g.gain.value = 0.9;
@@ -121,7 +127,7 @@ const SFX = {
     noise(d, t, P[3], 'lowpass', P[0] * 3, 0.7, P[1]);
     noise(sfxBus, t, P[3] * 0.6, 'highpass', 3000, 0.7, P[1] * 0.4);
     tone(d, t, P[3] * 0.8, 'sine', P[2] * 2, P[2] * 0.5, P[1]);
-    if (o.gun === 'sniper' || o.gun === 'shotgun') noise(sfxBus, t + 0.05, 0.9, 'lowpass', 350, 0.5, 0.25, 0.05); // echo tail
+    if (o.gun === 'sniper' || o.gun === 'shotgun' || o.gun === 'doubleBarrel' || o.gun === 'dmr') noise(sfxBus, t + 0.05, 0.9, 'lowpass', 350, 0.5, 0.25, 0.05); // echo tail
   },
   dry: () => tone(sfxBus, now(), 0.03, 'square', 1800, 1500, 0.1),
   magOut: () => { const t = now(); noise(sfxBus, t, 0.05, 'bandpass', 2500, 5, 0.3); tone(sfxBus, t, 0.04, 'square', 700, 500, 0.08); },

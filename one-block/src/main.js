@@ -17,12 +17,12 @@ import { buildHub, HUB, textSprite } from './hub.js';
 import { setHeldAtlas } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
-import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT } from './data/items.js';
+import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS } from './data/items.js';
 import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MAX_MONSTERS, MONSTER_SPAWN_EVERY, MONSTER_EXTRA_PER_NIGHT,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
-  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS,
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS,
 } from './data/balance.js';
 import { END_BLOCKS } from './data/blocks.js';
 
@@ -77,6 +77,7 @@ scene.add(crack);
 const obGlow = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03)), new THREE.LineBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.8, fog: false }));
 scene.add(obGlow);
 const torchLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffb060, 0, 11, 1.6); scene.add(l); return l; });
+const flareLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xff8a3a, 0, FLARE_LIGHT_RADIUS * 1.6, 1.4); scene.add(l); return l; });
 const headLamp = new THREE.SpotLight(0xfff0c0, 0, 22, 0.55, 0.6, 1.2);
 camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0); headLamp.target.position.set(0, 0, -1);
 
@@ -170,6 +171,8 @@ function clearWorld() {
   monsters.clear();
   animals.clear();
   drops.clear();
+  swaps.length = 0;
+  clearFlares();
   fx.clear();
   if (hub) { hub.dispose(); hub = null; }
   for (const p of platformLabels) scene.remove(p);
@@ -193,7 +196,7 @@ function hubUpdate(dt, t) {
 function newRun(diff) {
   return {
     v: 1, diff, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
-    stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0 },
+    stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 },
     hp: PLAYER.maxHp * (mods().maxHp || 1), hunger: PLAYER.maxHunger, chests: {}, kilns: {}, platforms: [], bag: null,
     pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
   };
@@ -231,6 +234,7 @@ function startRun(diff) {
   input.lock();
   game.inv.changed();
   lastPhase = null;
+  game.trail = []; game.trailId = 0; game.noise = 0; game.warp = 0; clearFlares();
   ui.banner(run.stats.blocks ? `Welcome back!` : 'THE ONE BLOCK', run.stats.blocks ? `${DIFFICULTY[diff].name} · Night ${run.night}` : 'Break it. It gives you a new block every time.', '');
   obGlow.visible = true;
 }
@@ -248,7 +252,11 @@ function rollOneBlock(run) {
 function saveRun() {
   const run = game.run;
   if (!run || game.mode !== 'run') return;
+  // 🌀 never save the twisted blocks: put them back, save, then twist again
+  const twisted = swaps.map(([x, y, z]) => [x, y, z, world.get(x, y, z)]);
+  unswapBlocks();
   run.world = world.serialize();
+  for (const [x, y, z, n] of twisted) { swaps.push([x, y, z, world.get(x, y, z)]); world.set(x, y, z, n); }
   run.inv = game.inv.toJSON();
   run.pos = [player.pos.x, Math.max(player.pos.y, -5), player.pos.z];
   run.yaw = player.yaw;
@@ -258,9 +266,9 @@ function saveRun() {
 }
 function gemsFor(run) {
   const c = run.cash, s = run.stats;
-  const d = { nights: s.nights - c.nights, monsters: s.monsters - c.monsters, guardians: s.guardians - c.guardians, blocks: s.blocks - c.blocks };
+  const d = { nights: s.nights - c.nights, monsters: s.monsters - c.monsters, guardians: s.guardians - c.guardians, blocks: s.blocks - c.blocks, bosses: (s.bosses || 0) - (c.bosses || 0) };
   const mg = mods().monsterGems || 1;
-  const parts = [d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem)];
+  const parts = [d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem), d.bosses * GEMS.perBoss];
   const mult = DIFFICULTY[run.diff].gemMult;
   const emeralds = game.inv.count('emerald');
   return { total: Math.floor(parts.reduce((a, b) => a + b, 0) * mult) + emeralds, d, parts, mult, emeralds };
@@ -334,12 +342,12 @@ function spawnPlatform(run) {
   world.set(cx, cy + 1, cz, B('nightCache'));
   const pi = obPhaseIndex(run.ob);
   const gunTier = Math.min(GUN_WEIGHTS.length - 1, pi + 1 + Math.floor(run.night / 4));
-  const gun = weighted(GUN_WEIGHTS[gunTier]);
+  const gun = weighted(run.night % BLOOD_MOON_EVERY === 0 ? BLOOD_MOON_GUNS : GUN_WEIGHTS[gunTier]);
   const list = rollLoot(NIGHT_CACHE_LOOT, 9);
   list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
-  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && m !== 'watcher' && m !== 'mimic' && m !== 'paleCrawler');
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch'].includes(m));
   const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: false, night: run.night };
   run.platforms.push(p);
   spawnGuardian(p);
@@ -467,6 +475,7 @@ function dropItem(id, n, x, y, z, isOne, extra) {
 }
 function onBlockBroken(x, y, z, num, canDrop) {
   const run = game.run;
+  num = swappedOriginal(x, y, z) || num;
   const b = BLOCK_BY_NUM[num];
   const isOne = num === B('oneBlock');
   let dropId = null;
@@ -510,7 +519,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
       ui.toast('🧑‍🌾 A Villager popped out! Press E to trade emeralds.', '#2fd66d');
       audio.play('hmm');
     } else if (after >= 1 && Math.random() < BLOCK_MOBS.monster) {
-      const pool = Object.keys(MONSTERS).filter((k) => MONSTERS[k].from <= Math.max(2, run.night + 1) && k !== 'watcher');
+      const pool = Object.keys(MONSTERS).filter((k) => MONSTERS[k].from <= Math.max(2, run.night + 1) && !['watcher', 'hanger', 'bloodGiant', 'anomaly'].includes(k));
       const id = pool[irand(0, pool.length - 1)];
       monsters.spawn(id, popAt.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), { hpMult: DIFFICULTY[run.diff].monsterHp });
       ui.banner('SURPRISE!', `${MONSTERS[id].name} crawled out of the block!`, 'blood');
@@ -529,6 +538,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
     world.set(x, y, z, 0);
   }
   run.stats.blocks++;
+  game.noise = Math.min(1, (game.noise || 0) + 0.12); // 👂 mining is noisy
   if (dropId && canDrop) dropItem(dropId, 1, x, y, z, isOne);
 }
 
@@ -569,8 +579,8 @@ function eatHeld() {
     game.inv.useHeld(1);
     const got = [];
     for (let i = 0; i < 3; i++) {
-      const id = weighted({ rounds9mm: 5, rounds556: 4, shells12: 3, rounds357: 2, rounds308: 1 });
-      const n = { rounds9mm: 24, rounds556: 20, shells12: 10, rounds357: 10, rounds308: 6 }[id];
+      const id = weighted({ rounds9mm: 5, rounds556: 4, shells12: 3, rounds357: 2, rounds308: 1, rounds762: 2, flares: 1 });
+      const n = { rounds9mm: 24, rounds556: 20, shells12: 10, rounds357: 10, rounds308: 6, rounds762: 40, flares: 2 }[id];
       game.inv.add(id, n);
       got.push(`${n} ${ITEMS[id].name}`);
     }
@@ -619,6 +629,73 @@ function tryPlace(hit) {
 }
 
 // ----- kilns tick -----
+// ---------- 🔥 flares ----------
+const flares = [];
+const flareGeo = new THREE.SphereGeometry(0.09, 8, 6);
+const flareMat = new THREE.MeshBasicMaterial({ color: 0xffb050 });
+function fireFlare(o, d) {
+  if (flares.length >= flareLights.length) removeFlare(flares[0]);
+  const mesh = new THREE.Mesh(flareGeo, flareMat);
+  const f = { pos: o.clone().addScaledVector(d, 0.8), vel: d.clone().multiplyScalar(26), mesh, life: FLARE_SECONDS, landed: false };
+  scene.add(mesh);
+  flares.push(f);
+  audio.play('flare');
+}
+function removeFlare(f) { scene.remove(f.mesh); flares.splice(flares.indexOf(f), 1); }
+function clearFlares() { for (const f of [...flares]) removeFlare(f); }
+function updateFlares(dt) {
+  const t = performance.now() * 0.02;
+  for (const f of [...flares]) {
+    f.life -= dt;
+    if (!f.landed) {
+      const step = f.vel.clone().multiplyScalar(dt);
+      const len = step.length();
+      const dir = step.clone().normalize();
+      const mh = monsters.rayHit(f.pos, dir, len);
+      if (mh) {
+        monsters.hurt(mh.monster, GUNS.flareLauncher.dmg * (mods().gunDmg || 1), { onKill: onMonsterKilled });
+        floaters.add(mh.monster.pos.clone().setY(mh.monster.pos.y + 1.8), `🔥${GUNS.flareLauncher.dmg}`, '#ffb050');
+        f.vel.multiplyScalar(0.1);
+      }
+      const bh = world.raycast(f.pos, dir, len, true);
+      if (bh) { f.pos.addScaledVector(dir, Math.max(0, bh.dist - 0.1)); f.landed = true; }
+      else { f.pos.add(step); f.vel.y -= 12 * dt; }
+      fx.burst(f.pos, ['#ffd27a', '#ff7a1a'], 1, 0.5, 0.05, 0.4, -1);
+    } else if (Math.random() < dt * 8) fx.burst(f.pos, ['#ffd27a', '#ff7a1a', '#ffffff'], 2, 1.2, 0.04, 0.5, 2);
+    f.mesh.position.copy(f.pos);
+    if (f.life <= 0 || f.pos.y < PLAYER.voidY) removeFlare(f);
+  }
+  flareLights.forEach((l, i) => { const f = flares[i]; if (f) { l.position.copy(f.pos).setY(f.pos.y + 0.4); l.intensity = 3.2 + Math.sin(t + i) * 0.5; } else l.intensity = 0; });
+  monsters.lights = flares.map((f) => f.pos);
+}
+// ---------- 🌀 The Unwound's block swaps (always put back) ----------
+const swaps = [];
+function swapBlocks() {
+  const P = player.pos;
+  for (let i = 0; i < 60 && swaps.length < 10; i++) {
+    const x = Math.floor(P.x + rand(-7, 7)), y = Math.floor(P.y + rand(-3, 3)), z = Math.floor(P.z + rand(-7, 7));
+    const n = world.get(x, y, z);
+    if (!n || n === B('oneBlock')) continue;
+    const b = BLOCK_BY_NUM[n];
+    if (b.use || b.torch || b.cross || b.hard >= 90) continue;
+    const to = END_BLOCKS[Math.floor(Math.random() * END_BLOCKS.length)];
+    if (to === b.id || BLOCKS[to].cross) continue;
+    swaps.push([x, y, z, n]);
+    world.set(x, y, z, B(to));
+  }
+  audio.play('glitch');
+}
+function unswapBlocks() {
+  for (const [x, y, z, n] of swaps) if (world.get(x, y, z)) world.set(x, y, z, n);
+  swaps.length = 0;
+}
+function swappedOriginal(x, y, z) {
+  const i = swaps.findIndex((s) => s[0] === x && s[1] === y && s[2] === z);
+  if (i < 0) return 0;
+  const n = swaps[i][3];
+  swaps.splice(i, 1);
+  return n;
+}
 function growSaplings(run) {
   for (const [k, t] of Object.entries(run.saplings)) {
     if (run.clock < t) continue;
@@ -664,7 +741,8 @@ function spawnMonsters(dt, run, phase, blood) {
   const max = Math.round((MAX_MONSTERS[phase.id] + run.night * MONSTER_EXTRA_PER_NIGHT) * D.monsterCount * (blood ? BLOOD_MOON_MONSTER_MULT : 1));
   if (monsters.count() >= max) return;
   const pool = {};
-  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night)) pool[id] = m.weight;
+  const stage = obPhaseIndex(run.ob);
+  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage) pool[id] = m.weight;
   const id = weighted(pool);
   const def = MONSTERS[id];
   const n = def.pack ? irand(2, def.pack) : 1;
@@ -676,7 +754,12 @@ function spawnMonsters(dt, run, phase, blood) {
     }
     if (!landing) { const a = rand(0, 6.28); landing = new THREE.Vector3(0.5 + Math.cos(a) * 2.5, topOfOneBlock(), 0.5 + Math.sin(a) * 2.5); if (landing.distanceTo(player.pos) < 2) continue; }
     const opts = { hpMult: D.monsterHp * (1 + run.night * 0.05), dmgMult: 1, blood };
-    if (id === 'mimic' || id === 'watcher') {
+    if (id === 'hanger') {
+      const anchor = monsters.findCeiling(player.pos);
+      if (anchor) monsters.spawnHanger(anchor, opts);
+      continue;
+    }
+    if (id === 'mimic' || id === 'watcher' || id === 'copycat') {
       const far = monsters.landingNear(player.pos) || landing;
       monsters.spawn(id, far, opts);
     } else {
@@ -691,6 +774,15 @@ function spawnMonsters(dt, run, phase, blood) {
 function onMonsterKilled(m) {
   const run = game.run;
   if (!run) return;
+  if (m.def.boss) {
+    run.stats.bosses = (run.stats.bosses || 0) + 1;
+    const gun = weighted(BLOOD_MOON_GUNS);
+    const loot = [['emerald', 30], [gun, 1], [GUNS[gun].ammo, GUNS[gun].mag * 3], ['mendKit', 3], ['gunmetalIngot', 4], ['goldIngot', 4]];
+    for (const [id, n] of loot) game.inv.add(id, n, ITEMS[id].gun ? { loaded: GUNS[id].mag } : undefined);
+    ui.banner('THE CRIMSON COLOSSUS FALLS', `Loot: 💚 30, ${ITEMS[gun].name} + more. +${GEMS.perBoss} 💎 when you leave!`, 'gold');
+    audio.play('levelUp');
+    return;
+  }
   if (m.guardian) {
     run.stats.guardians++;
     const p = m.platform;
@@ -811,6 +903,8 @@ function runUpdate(dt) {
         if (m.guardian) game.bossTarget = m;
       },
       recoilCam: (p, y) => player.recoil(p, y),
+      onShot: (gid) => { game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35)); },
+      onFlare: (o, d) => fireFlare(o, d),
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
     });
   } else gunner.cancel?.();
@@ -870,8 +964,29 @@ function runUpdate(dt) {
 
   // monsters / animals
   spawnMonsters(dt, run, phase, blood);
+  // 👹 Blood Moon boss from night 10 (once per Blood Moon, at midnight)
+  if (blood && run.night >= 10 && phase.id === 'midnight' && run.bossNight !== run.night) {
+    run.bossNight = run.night;
+    const l = monsters.landingNear(player.pos) || new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
+    monsters.spawn('bloodGiant', l.clone().add(new THREE.Vector3(0, -16, 0)), { emerge: true, landing: l, hpMult: DIFFICULTY[run.diff].monsterHp, blood: true });
+    ui.banner('👹 THE CRIMSON COLOSSUS', 'The Blood Moon boss has risen!', 'blood');
+    audio.play('bell');
+  }
+  // 👂 noise (for The Listener): running loud, walking quiet, sneaking / standing still silent
+  const sneaking = input.down('ControlLeft') || input.down('KeyC');
+  if (player.moving && player.onGround && !sneaking) game.noise += dt * (player.sprint ? 0.55 : 0.1);
+  game.noise = Math.max(0, Math.min(1, game.noise - dt * (sneaking || !player.moving ? 0.45 : 0.25)));
+  // 🌲 your trail (for The Trailkeeper)
+  game.trailT = (game.trailT || 0) - dt;
+  if (game.trailT <= 0) {
+    game.trailT = 0.8;
+    const lastT = game.trail[game.trail.length - 1];
+    if (!lastT || lastT.p.distanceTo(player.pos) > 1) { game.trail.push({ id: game.trailId++, p: player.pos.clone() }); if (game.trail.length > 60) game.trail.shift(); }
+  }
+  updateFlares(dt);
   const mres = monsters.update(dt, {
-    player: { pos: player.pos, eye, dir }, blood,
+    player: { pos: player.pos, eye, dir }, blood, noise: game.noise, trail: game.trail,
+    headlamp: headLamp.intensity > 0, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
     hurt: (d, from, m) => hurt(d, from, m), onKill: onMonsterKilled,
     shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
     slow: (v) => { player.slow = v; player.slowT = 1; },
@@ -881,7 +996,16 @@ function runUpdate(dt) {
     const l = monsters.landingNear(player.pos);
     if (l && world.get(Math.floor(l.x), Math.floor(l.y) - 1, Math.floor(l.z)) === B('mossyTurf')) animals.spawn(['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], l);
   }
-  animals.update(dt, player.pos);
+  // 🌀 The Unwound: sky colour, swapped blocks, weird animals — all fixed again when it is gone
+  game.warp += ((mres.warpLevel || 0) - game.warp) * Math.min(1, dt * 1.5);
+  if (game.warp > 0.55 && !swaps.length) swapBlocks();
+  if (game.warp < 0.15 && swaps.length) unswapBlocks();
+  // 👾 Null Shade: soft glitch effects + short stutters
+  ui.glitch(mres.glitchLevel || 0);
+  ui.corrupt((mres.glitchLevel || 0) > 0.3);
+  if ((mres.glitchLevel || 0) > 0.5 && Math.random() < dt * 0.25) game.stutter = 0.12;
+  ui.noise(game.noise, mres.listenerNear);
+  animals.update(dt, player.pos, game.warp > 0.4);
   // boss bar for nearby guardian
   const g = monsters.list.find((m) => m.guardian && m.alive && m.pos.distanceTo(player.pos) < 16);
   ui.bossbar(g ? `👑 ${g.def.name} (Guardian)` : null, g ? g.hp / g.maxHp : 0);
@@ -957,7 +1081,7 @@ function frame(now) {
     sky.update(0.47, false, camera.position);
   } else if (game.mode === 'run') {
     info = runUpdate(dt);
-    sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0);
+    sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0);
   }
   if (game.mode === 'hub' || game.mode === 'run') {
     world.update();
@@ -971,7 +1095,7 @@ function frame(now) {
     const fovT = 75 / (1 + (info.zoom - 1) * vm.ads);
     camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
     camera.updateProjectionMatrix();
-    const scoped = info.isGun && game.inv.held?.id === 'sniper' && vm.ads > 0.85;
+    const scoped = info.isGun && GUNS[game.inv.held?.id]?.scope && vm.ads > 0.85;
     ui.scope(scoped);
     document.getElementById('crosshair').style.visibility = info.isGun && vm.ads > 0.6 ? 'hidden' : '';
     vm.visible = !scoped;
@@ -980,6 +1104,7 @@ function frame(now) {
   }
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
+  if (game.stutter > 0) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter
   if (game.panelFrames > 2 && game.panelFrames % 15 !== 0) { input.endFrame(); return; }
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);

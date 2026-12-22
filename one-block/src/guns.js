@@ -88,6 +88,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
           m.homeBolt = m.bolt ? { p: m.bolt.position.clone(), r: m.bolt.rotation.z } : null;
           m.homeCyl = m.cylinder ? m.cylinder.rotation.z : 0;
           m.homeHammer = m.hammer ? m.hammer.rotation.x : 0;
+          m.homeBreak = m.breakAction ? m.breakAction.rotation.x : 0;
         }
         if (m.mag && m.homeMag) { m.mag.position.copy(m.homeMag); m.mag.visible = true; }
         holder.add(m.group);
@@ -124,7 +125,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       if (m.hammer) vm.hammerT = 0.15;
       if (m.cylinder) m.cylinder.rotation.z += Math.PI / 3;
       // casing
-      if (gunId !== 'revolver' && gunId !== 'shotgun' && gunId !== 'sniper') vm.ejectCasing(casingMat);
+      if (!['revolver', 'shotgun', 'sniper', 'doubleBarrel', 'flareLauncher'].includes(gunId)) vm.ejectCasing(casingMat);
     },
     ejectCasing(mat, big) {
       const m = vm.model;
@@ -255,6 +256,13 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         m.cylinder.position.x = (m.homeCylX ??= m.cylinder.position.x) - Math.sin(Math.min(1, t) * Math.PI) * 0.03;
         if (t > 0.25 && !vm.dropped) { vm.dropped = true; for (let i = 0; i < 3; i++) vm.ejectCasing(casingMat); audio.play('magOut'); }
         if (t > 0.7 && !vm.inserted) { vm.inserted = true; audio.play('magIn'); }
+      } else if (vm.reloadKind === 'break' && m.breakAction) {
+        // break-action: tip the barrels open, shells pop out, new ones go in, snap shut
+        const open = t < 0.25 ? t / 0.25 : t < 0.8 ? 1 : Math.max(0, 1 - (t - 0.8) / 0.15);
+        m.breakAction.rotation.x = (m.homeBreak ?? 0) + open * 0.75;
+        if (t > 0.3 && !vm.dropped) { vm.dropped = true; (m.shells || []).forEach((s) => (s.visible = false)); for (let i = 0; i < (m.shells || [1]).length; i++) vm.ejectCasing(vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })), true); audio.play('magOut'); }
+        if (t > 0.6 && !vm.inserted) { vm.inserted = true; (m.shells || []).forEach((s) => (s.visible = true)); audio.play('shellIn'); }
+        if (t > 0.92 && !vm.racked) { vm.racked = true; audio.play('rack'); }
       } else if (vm.reloadKind === 'shell' || vm.reloadKind === 'single') {
         const k = (vm.reloadT % vm.reloadDur) / vm.reloadDur;
         holder.position.y -= Math.sin(k * Math.PI) * 0.01;
@@ -268,6 +276,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
     endReload() {
       vm.reloadKind = null;
       const m = vm.model;
+      if (m?.breakAction) { m.breakAction.rotation.x = m.homeBreak ?? 0; (m.shells || []).forEach((s) => (s.visible = true)); }
       if (m?.mag && m.homeMag) { m.mag.position.copy(m.homeMag); m.mag.visible = true; }
       if (m?.cylinder && m.homeCylX !== undefined) m.cylinder.position.x = m.homeCylX;
     },
@@ -327,7 +336,7 @@ export function createGunner(vm, camera) {
       if (wantReload && st.loaded < G.mag && reserve > 0) {
         g.reloading = true;
         if (id === 'shotgun' || id === 'sniper') { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
-        else { g.reloadLeft = G.reload * reloadMul; vm.startReload(id === 'revolver' ? 'cylinder' : 'mag', G.reload * reloadMul); }
+        else { g.reloadLeft = G.reload * reloadMul; vm.startReload(G.breakAction ? 'break' : id === 'revolver' ? 'cylinder' : 'mag', G.reload * reloadMul); }
         return;
       }
       // fire modes (B or G): semi / burst / auto
@@ -366,6 +375,8 @@ export function createGunner(vm, camera) {
       const tracerStart = origin.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.12, 0).applyQuaternion(camera.quaternion).multiplyScalar(1 - ads));
       ctx.fx.flash(origin.clone().addScaledVector(fwd, 1), id === 'sniper' || id === 'shotgun' ? 9 : 5);
       void muzzleW;
+      ctx.onShot?.(id);
+      if (G.flare) { ctx.onFlare(origin, fwd); return; }
       const spreadDeg = (G.spread + g.spreadBloom) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1);
       g.spreadBloom = Math.min(4, g.spreadBloom + G.recoil * 0.25);
       const dmg = G.dmg * (ctx.mods.gunDmg || 1);

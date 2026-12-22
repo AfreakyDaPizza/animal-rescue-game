@@ -56,6 +56,8 @@ add('rounds357', { name: '.357 Magnum Rounds', icon: 'ammo', color: '#c9c2b0', a
 add('rounds556', { name: '5.56mm Rounds', icon: 'ammoLong', color: '#c47a2c', ammo: true, stack: 128 });
 add('shells12', { name: '12 Gauge Shells', icon: 'shell', color: '#c62f2f', ammo: true, stack: 128 });
 add('rounds308', { name: '.308 Rounds', icon: 'ammoLong', color: '#e0c060', ammo: true, stack: 128 });
+add('rounds762', { name: '7.62mm Belt Rounds', icon: 'ammoLong', color: '#b8b06a', ammo: true, stack: 256 });
+add('flares', { name: 'Flare Shells', icon: 'shell', color: '#ff7a1a', ammo: true, stack: 32 });
 add('ammoBox', { name: 'Ammo Box', icon: 'box', color: '#4d5a3a', stack: 16, use: 'ammoBox' });
 // 💚 Emeralds: turned into 💎 gems when you leave the run (and Villagers trade for them)
 add('emerald', { name: 'Emerald', icon: 'gem', color: '#2fd66d', stack: 256 });
@@ -94,6 +96,12 @@ for (const [tier, , mat] of TIERS) {
 export const GUNSMITH = {
   pistol: { ironIngot: 4, blastPowder: 2, driftPlanks: 1 },
   revolver: { ironIngot: 4, goldIngot: 1, blastPowder: 2 },
+  machinePistol: { ironIngot: 5, copperIngot: 2, blastPowder: 2 },
+  doubleBarrel: { ironIngot: 4, driftPlanks: 4, blastPowder: 2 },
+  flareLauncher: { copperIngot: 4, ironIngot: 2, blastPowder: 2 },
+  burstRifle: { ironIngot: 6, gunmetalIngot: 4, goldIngot: 1, glimmerShard: 1 },
+  dmr: { gunmetalIngot: 5, ironIngot: 4, goldIngot: 2, glimmerShard: 1, driftPlanks: 2 },
+  lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
   smg: { ironIngot: 6, gunmetalIngot: 2, blastPowder: 3 },
   shotgun: { ironIngot: 5, driftPlanks: 4, blastPowder: 3 },
   rifle: { ironIngot: 6, gunmetalIngot: 4, blastPowder: 4, driftPlanks: 2 },
@@ -106,6 +114,8 @@ export const AMMO_RECIPES = {
   rounds556: { n: 15, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
   shells12: { n: 8, cost: { copperIngot: 1, driftPlanks: 1, blastPowder: 2 } },
   rounds308: { n: 5, cost: { gunmetalIngot: 1, copperIngot: 1, blastPowder: 2 } },
+  rounds762: { n: 30, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
+  flares: { n: 3, cost: { copperIngot: 1, sootLump: 2, blastPowder: 1 } },
   ammoBox: { n: 1, cost: { ironIngot: 2, blastPowder: 3, driftPlanks: 2 } },
 };
 
@@ -148,14 +158,22 @@ export const CHEST_LOOT = [
 ];
 // Chance of a gun in a normal chest, and which guns (weights by phase index)
 export const CHEST_GUN_CHANCE = 0.22;
+// One line per One Block stage (Forest, Mines, Coal & Copper, Gold & Iron, Frostbite, Dunes, Deepdark, Bonefields, Nightmare, THE END).
+// Bigger number = more likely. Night platforms use the line one step later.
 export const GUN_WEIGHTS = [
-  { pistol: 10, shotgun: 3 },
-  { pistol: 8, shotgun: 5, revolver: 3, smg: 2 },
-  { pistol: 4, shotgun: 5, revolver: 4, smg: 4, rifle: 2 },
-  { shotgun: 4, revolver: 4, smg: 5, rifle: 4, sniper: 1 },
-  { smg: 4, rifle: 6, sniper: 3, shotgun: 3 },
-  { rifle: 6, sniper: 5, smg: 3, shotgun: 3 },
+  { pistol: 10, doubleBarrel: 4, flareLauncher: 3 },
+  { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3 },
+  { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2 },
+  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3 },
+  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3 },
+  { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3 },
+  { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1 },
+  { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2 },
+  { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3 },
+  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3 },
 ];
+// 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
+export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2 };
 export const NIGHT_CACHE_LOOT = [
   ['mendKit', 2, 4, 1],
   ['emerald', 6, 14, 1],

@@ -10,8 +10,10 @@
 // each monster instance owns only its eye material (so setEyeColor is per monster).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildCharacter } from './character.js';
 
-export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon'];
+export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon', 'listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
+export const NEW_MONSTER_IDS = ['listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
 export const ANIMAL_MODEL_IDS = ['cow', 'sheep', 'hen', 'pig'];
 
 // ───────────────────────── caches + tiny kit ─────────────────────────
@@ -852,7 +854,459 @@ function grinToon() {
   });
 }
 
-const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon };
+
+// ───────────────────────── 🆕 wave 2 monsters ─────────────────────────
+const T2 = {
+  listener: () => texMat('listenSkin', ['#6b6f78', '#62666f', '#747882', '#5a5e66'], (g, w, h, r) => {
+    for (let i = 0; i < 8; i++) { g.fillStyle = '#4c4f57'; g.fillRect(r() * w | 0, r() * h | 0, 2, 1); }
+  }),
+  listenEar: () => texMat('listenEar', ['#c9a9b0', '#bb9aa2', '#d6b8be'], (g) => {
+    g.fillStyle = '#7a5a62'; for (let x = 1; x < 16; x += 3) g.fillRect(x, 0, 1, 16); // ribbed flaps
+    g.fillStyle = '#e8d2d6'; g.fillRect(0, 0, 16, 1);
+  }),
+  coreA: () => texMat('unwoundA', ['#2a1846', '#331d55', '#22123a'], (g) => {
+    g.fillStyle = '#7ef9e0'; g.fillRect(1, 1, 14, 1); g.fillRect(1, 14, 14, 1); g.fillRect(1, 1, 1, 14); g.fillRect(14, 1, 1, 14);
+  }),
+  coreB: () => texMat('unwoundB', ['#c8ffef', '#b7f5e4', '#d9fff5'], (g) => { // "inverted" faces
+    g.fillStyle = '#3a1f63'; g.fillRect(4, 4, 8, 8);
+  }),
+  null: () => texMat('nullBody', ['#1b1d22', '#22252b', '#17191d', '#2a2d34'], (g, w, h, r) => {
+    for (let i = 0; i < 5; i++) { g.fillStyle = '#3c4250'; g.fillRect(r() * w | 0, 0, 1, 16); } // scan streaks
+  }),
+  checker: () => texMat('nullChecker', ['#000000'], (g) => { // our own "broken texture" checker: teal + plum
+    for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x += 4) { g.fillStyle = ((x + y) / 4) % 2 ? '#2fd6c8' : '#5a1f63'; g.fillRect(x, y, 4, 4); }
+  }),
+  leafCloak: () => texMat('trailCloak', ['#4a3a22', '#5a4628', '#3d2f1b', '#5d5a2c', '#3f4a24'], (g, w, h, r) => {
+    for (let i = 0; i < 14; i++) { g.fillStyle = r() < 0.5 ? '#7a5a2a' : '#2f3a1c'; g.fillRect(r() * w | 0, r() * h | 0, 2, 1); }
+  }),
+  twig: () => texMat('trailTwig', ['#3b2c1e', '#45331f', '#33261a']),
+  barkMask: () => M('trailMask', () => new THREE.MeshLambertMaterial({
+    map: canvasTex('trailMask', 16, 16, (g, w, h, r) => {
+      speckle(g, w, h, r, ['#d8cfbd', '#cbc1ad', '#e2dac8']);
+      g.fillStyle = '#9d927c'; for (let y = 1; y < 16; y += 3) g.fillRect(r() * 4 | 0, y, 3 + (r() * 6 | 0), 1); // bark lines
+      g.fillStyle = '#050405'; g.fillRect(3, 5, 3, 4); g.fillRect(10, 5, 3, 4); // hollow eye holes
+      g.fillStyle = '#5c5240'; g.fillRect(7, 11, 2, 2);
+    }),
+  })),
+  void: () => flat('copyVoid', '#06050a'),
+  hangSkin: () => texMat('hangSkin', ['#9a9488', '#8e887c', '#a6a094'], (g, w, h, r) => {
+    for (let i = 0; i < 6; i++) { g.fillStyle = '#6f6a60'; g.fillRect(r() * w | 0, r() * h | 0, 1, 2); }
+  }),
+  hangFace: () => M('hangFace', () => new THREE.MeshLambertMaterial({
+    map: canvasTex('hangFace', 16, 16, (g, w, h, r) => {
+      speckle(g, w, h, r, ['#e6e1d6', '#dcd6ca', '#efeae0']);
+      g.fillStyle = '#1a1416'; g.fillRect(4, 4, 8, 2); // a long thin smile (we see it upside down)
+    }),
+  })),
+  smoke: () => M('unlitSmoke', () => new THREE.MeshLambertMaterial({ color: '#050407', transparent: true, opacity: 0.92 })),
+  smokeEdge: () => M('unlitEdge', () => new THREE.MeshLambertMaterial({ color: '#0b0a10', transparent: true, opacity: 0.35, depthWrite: false })),
+  crimson: () => texMat('crimsonStone', ['#4a1010', '#3e0d0d', '#571414', '#360b0b'], (g, w, h, r) => {
+    g.fillStyle = '#ff3b2a'; // glowing cracks
+    let x = r() * 16 | 0;
+    for (let y = 0; y < 16; y++) { g.fillRect(x, y, 1, 1); x = Math.max(0, Math.min(15, x + ((r() * 3) | 0) - 1)); }
+    let yy = r() * 16 | 0;
+    for (let xx = 0; xx < 16; xx += 1) { if (r() < 0.6) g.fillRect(xx, yy, 1, 1); yy = Math.max(0, Math.min(15, yy + ((r() * 3) | 0) - 1)); }
+  }),
+  bone: () => texMat('crimsonBone', ['#e2dccb', '#d6cfbd', '#ebe6d6']),
+};
+
+// 11 👂 The Listener — blind; huge ribbed ear-fins hunt by sound
+function listener() {
+  const g = new THREE.Group();
+  const skin = T2.listener();
+  const ear = T2.listenEar();
+  const eyeMat = eyeMaterial('#ff9a3c'); // tiny glowing nostril-slits (it has no eyes)
+  const root = pivot(g, 0, 0, 0);
+  const legs = [limb(root, -0.28, 1.05, 0, 0.26, 1.05, 0.3, skin), limb(root, 0.28, 1.05, 0, 0.26, 1.05, 0.3, skin)];
+  const torso = pivot(root, 0, 1.0, 0);
+  torso.rotation.x = 0.35; // hunched
+  part(torso, 0.8, 0.8, 0.5, skin, 0, 0.4, 0);
+  part(torso, 1.25, 0.32, 0.6, skin, 0, 0.88, 0); // very wide shoulders
+  const head = pivot(torso, 0, 1.05, 0.15);
+  part(head, 0.46, 0.5, 0.5, skin, 0, 0.2, 0.05); // smooth, eyeless
+  const eyes = [part(head, 0.04, 0.12, 0.02, eyeMat, -0.07, 0.08, 0.31), part(head, 0.04, 0.12, 0.02, eyeMat, 0.07, 0.08, 0.31)];
+  const ears = [];
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      // big fan-shaped ear fins sticking out sideways, stacked top to bottom
+      const p = pivot(head, side * 0.23, 0.38 - k * 0.13, -0.02);
+      part(p, 0.62 - k * 0.12, 0.2 - k * 0.03, 0.05, ear, side * (0.31 - k * 0.06), 0, 0);
+      ears.push({ p, side, k });
+    }
+  }
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const sh = pivot(torso, side * 0.66, 0.85, 0);
+    part(sh, 0.24, 0.95, 0.26, skin, 0, -0.47, 0);
+    const el = pivot(sh, 0, -0.92, 0);
+    part(el, 0.22, 0.8, 0.24, skin, 0, -0.38, 0);
+    part(el, 0.42, 0.34, 0.36, skin, 0, -0.9, 0.04); // heavy slab hands
+    arms.push({ sh, el });
+  }
+  const step = stepper(2.4);
+  let flare = 0;
+  return makeApi(g, 2.6, 0.7, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw, amt } = step(dt, s.speed || 0);
+    legs[0].rotation.x = sw * 0.55; legs[1].rotation.x = -sw * 0.55;
+    root.position.y = Math.abs(sw) * 0.06;
+    flare = lerp(flare, s.alert ? 1 : 0, Math.min(1, dt * 6));
+    ears.forEach(({ p, side, k }) => {
+      const tw = Math.sin(t * 7 + k * 1.3 + side) > 0.9 ? 0.25 : 0; // twitch toward sounds
+      p.rotation.y = side * (-0.35 + flare * 0.5 + tw); // fold back when calm, swing forward when listening
+      p.rotation.z = side * (0.25 - k * 0.25 + flare * 0.35);
+    });
+    head.rotation.y = Math.sin(t * 0.8) * 0.5 * (1 - flare) + Math.sin(t * 13) * 0.04 * flare; // tilts, listening
+    head.rotation.z = Math.sin(t * 0.6) * 0.2;
+    arms[0].sh.rotation.x = -sw * 0.4; arms[1].sh.rotation.x = sw * 0.4;
+    arms[0].el.rotation.x = -0.25; arms[1].el.rotation.x = -0.25;
+    const a = s.attack || 0;
+    if (a > 0) { // both hands up... SLAM
+      const up = a < 0.6 ? a / 0.6 : 1 - (a - 0.6) / 0.4 * 1.4;
+      arms.forEach((ar) => { ar.sh.rotation.x = -2.6 * Math.max(-0.2, up); ar.el.rotation.x = -0.4 * Math.max(0, up); });
+      torso.rotation.x = 0.35 + (a > 0.6 ? 0.35 : -0.1);
+    } else torso.rotation.x = 0.35 + amt * 0.1;
+  });
+}
+
+// 12 🌀 The Unwound — a floating, broken geometric core with an orbit of blocks
+function anomaly() {
+  const g = new THREE.Group();
+  const a = T2.coreA();
+  const b = T2.coreB();
+  const tealGlow = glow('unwoundTeal', '#5ff5d8');
+  const eyeMat = eyeMaterial('#d77bff');
+  const root = pivot(g, 0, 1.6, 0);
+  const frags = [];
+  const fs = [[0.7, 0, 0, 0], [0.45, 0.35, 0.3, 0.2], [0.45, -0.35, -0.25, -0.15], [0.35, 0.3, -0.35, 0.35], [0.38, -0.28, 0.32, -0.3], [0.3, 0.05, 0.45, 0.4]];
+  fs.forEach(([sz, x, y, z], i) => {
+    const p = pivot(root, x, y, z);
+    part(p, sz, sz, sz, i % 2 ? b : a);
+    frags.push({ p, i, base: new THREE.Vector3(x, y, z) });
+  });
+  const eyes = [part(root, 0.16, 0.16, 0.16, eyeMat, 0, 0, 0.42)];
+  const ring = pivot(root, 0, 0, 0);
+  ring.rotation.x = 0.5;
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    part(ring, 0.22, 0.22, 0.22, i % 3 === 0 ? tealGlow : i % 2 ? a : b, Math.cos(ang) * 1.15, 0, Math.sin(ang) * 1.15, ang, ang * 2, 0);
+  }
+  const tail = [];
+  for (let i = 0; i < 4; i++) tail.push(part(root, 0.18 - i * 0.03, 0.18 - i * 0.03, 0.18 - i * 0.03, i % 2 ? a : tealGlow, 0, -0.6 - i * 0.3, 0));
+  return makeApi(g, 2.8, 0.7, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    root.position.y = 1.6 + Math.sin(t * 1.3) * 0.15;
+    const att = s.attack ? Math.sin(s.attack * Math.PI) : 0;
+    frags.forEach(({ p, i, base }) => { // never quite line up
+      p.rotation.set(t * (0.3 + i * 0.11), t * (0.5 - i * 0.07), t * 0.2 * (i % 2 ? 1 : -1));
+      const k = 1 + Math.sin(t * 0.9 + i) * 0.15 + att * 0.8;
+      p.position.copy(base).multiplyScalar(k);
+    });
+    ring.rotation.y = t * 0.6;
+    ring.rotation.z = Math.sin(t * 0.3) * 0.4;
+    tail.forEach((m, i) => { m.position.x = Math.sin(t * 2 + i) * 0.12 * i; m.rotation.y = t + i; });
+  });
+}
+
+// 13 📺 Null Shade — misaligned cube chunks that jitter, one white pixel eye
+function glitch() {
+  const g = new THREE.Group();
+  const body = T2.null();
+  const chk = T2.checker();
+  const eyeMat = eyeMaterial('#ffffff');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [limb(root, -0.17, 0.95, 0, 0.2, 0.95, 0.22, body), limb(root, 0.17, 0.95, 0, 0.2, 0.95, 0.22, chk)];
+  const torso = pivot(root, 0, 0.95, 0);
+  const chunks = [
+    part(torso, 0.56, 0.42, 0.3, body, 0, 0.21, 0),
+    part(torso, 0.5, 0.36, 0.28, chk, 0.06, 0.6, 0.02),
+    part(torso, 0.22, 0.22, 0.22, body, -0.32, 0.72, 0.05),
+  ];
+  const head = pivot(torso, 0, 0.85, 0);
+  const headChunks = [part(head, 0.4, 0.22, 0.38, body, 0, 0.11, 0), part(head, 0.38, 0.2, 0.36, body, 0.05, 0.32, 0)];
+  const eyes = [part(head, 0.06, 0.06, 0.02, eyeMat, 0.09, 0.18, 0.2)];
+  const arms = [limb(torso, -0.36, 0.76, 0, 0.16, 0.8, 0.18, chk), limb(torso, 0.36, 0.76, 0, 0.16, 0.8, 0.18, body)];
+  const all = [...chunks, ...headChunks];
+  const home = all.map((m) => m.position.clone());
+  const step = stepper(3);
+  let jt = 0;
+  return makeApi(g, 2.2, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].rotation.x = sw * 0.6; legs[1].rotation.x = -sw * 0.6;
+    arms[0].rotation.x = -sw * 0.5; arms[1].rotation.x = sw * 0.5;
+    // small, slow-ish jitter: re-rolls about 8 times a second, offsets of a few cm (no strobing)
+    jt -= dt;
+    if (jt <= 0) {
+      jt = 0.12;
+      all.forEach((m, i) => {
+        const big = Math.random() < 0.08;
+        m.position.set(home[i].x + (Math.random() - 0.5) * (big ? 0.18 : 0.05), home[i].y + (Math.random() - 0.5) * 0.03, home[i].z + (Math.random() - 0.5) * 0.04);
+      });
+      head.rotation.y = Math.random() < 0.1 ? (Math.random() - 0.5) * 0.8 : head.rotation.y * 0.5;
+    }
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x = -1.6 * k; arms[1].rotation.x = -1.6 * k; arms[0].rotation.z = 0.3 * k; arms[1].rotation.z = -0.3 * k; }
+    else { arms[0].rotation.z = 0.05; arms[1].rotation.z = -0.05; }
+    void t;
+  });
+}
+
+// 14 🍂 The Trailkeeper — tall leaf-cloaked stalker with a pale bark mask and twig fingers
+function trailkeeper() {
+  const g = new THREE.Group();
+  const cloak = T2.leafCloak();
+  const twig = T2.twig();
+  const mask = T2.barkMask();
+  const eyeMat = eyeMaterial('#e8ffb0', { transparent: true, opacity: 0.85 });
+  const root = pivot(g, 0, 0, 0);
+  const legs = [limb(root, -0.14, 1.25, 0, 0.12, 1.25, 0.12, twig), limb(root, 0.14, 1.25, 0, 0.12, 1.25, 0.12, twig)];
+  const torso = pivot(root, 0, 1.2, 0);
+  part(torso, 0.85, 1.1, 0.55, cloak, 0, 0.35, -0.02); // cloak bell
+  part(torso, 0.6, 0.6, 0.42, cloak, 0, 1.05, 0);
+  part(torso, 0.7, 0.18, 0.5, cloak, 0, 1.35, 0); // mossy hood rim
+  const head = pivot(torso, 0, 1.4, 0.12);
+  part(head, 0.42, 0.42, 0.4, cloak, 0, 0.2, -0.05); // hood
+  part(head, 0.34, 0.44, 0.06, fronted(twig, mask), 0, 0.12, 0.17);
+  const eyes = [part(head, 0.04, 0.04, 0.02, eyeMat, -0.065, 0.2, 0.15), part(head, 0.04, 0.04, 0.02, eyeMat, 0.065, 0.2, 0.15)];
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const sh = pivot(torso, side * 0.4, 1.25, 0.05);
+    part(sh, 0.1, 0.9, 0.1, twig, 0, -0.45, 0);
+    const el = pivot(sh, 0, -0.88, 0);
+    part(el, 0.08, 0.7, 0.08, twig, 0, -0.34, 0);
+    for (let f = 0; f < 3; f++) part(el, 0.025, 0.4, 0.025, twig, (f - 1) * 0.05, -0.85, 0.02, 0.15 * (f - 1), 0, (f - 1) * 0.12); // long twig fingers
+    arms.push({ sh, el });
+  }
+  const step = stepper(2.2);
+  let crouch = 0;
+  return makeApi(g, 3.0, 0.45, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw, amt } = step(dt, s.speed || 0);
+    crouch = lerp(crouch, s.alert ? 1 : 0, Math.min(1, dt * 3));
+    legs[0].rotation.x = sw * 0.45 - crouch * 0.6; legs[1].rotation.x = -sw * 0.45 - crouch * 0.6;
+    root.position.y = -crouch * 0.35 + Math.abs(sw) * 0.04;
+    torso.rotation.x = 0.3 + crouch * 0.55; // creeps low
+    head.rotation.x = -0.2 - crouch * 0.4;
+    head.rotation.z = Math.sin(t * 0.5) * 0.18 + (Math.sin(t * 3.7) > 0.97 ? 0.3 : 0); // eerie head tilt
+    arms.forEach((ar, i) => {
+      ar.sh.rotation.x = (i ? sw : -sw) * 0.35 - 0.3 - crouch * 0.5;
+      ar.el.rotation.x = -0.5 - crouch * 0.3;
+      ar.sh.rotation.z = (i ? -1 : 1) * 0.08;
+    });
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms.forEach((ar) => { ar.sh.rotation.x -= k * 1.4; ar.el.rotation.x += k * 0.4; }); }
+    void amt;
+  });
+}
+
+// 15 🧍 The Copycat — looks just like a ranger and waves... then it doesn't
+function copycat() {
+  const g = new THREE.Group();
+  const ch = buildCharacter('#4f7cac');
+  g.add(ch.group);
+  const voidM = T2.void();
+  const eyeMat = eyeMaterial('#ffffff');
+  // the "real face": a split head with a dark void and white ring eyes (hidden at reveal 0)
+  const split = pivot(ch.head, 0, 0, 0);
+  const inner = part(split, 0.44, 0.44, 0.44, voidM, 0, 0, 0);
+  const eyes = [];
+  for (const x of [-0.1, 0.1]) {
+    const ring = pivot(split, x, 0.02, 0.23);
+    for (const [w, h, ox, oy] of [[0.1, 0.025, 0, 0.045], [0.1, 0.025, 0, -0.045], [0.025, 0.1, 0.045, 0], [0.025, 0.1, -0.045, 0]]) eyes.push(part(ring, w, h, 0.02, eyeMat, ox, oy, 0));
+  }
+  split.visible = false;
+  // top + bottom of the head shell that open apart
+  const headMesh = ch.head;
+  const step = stepper(3);
+  const baseArm = ch.armL.children[0].scale.y;
+  let h = 1.85;
+  const api = makeApi(g, 1.85, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const r = clamp01(s.reveal || 0);
+    const sp = s.speed || 0;
+    ch.update(dt, sp, 0, false);
+    if (r < 0.05) {
+      // friendly wave (right arm high, swinging)
+      if (sp < 0.3) { ch.armR.rotation.x = Math.PI; ch.armR.rotation.z = -0.4 + Math.sin(t * 6) * 0.35; }
+      ch.head.rotation.z = Math.sin(t * 1.2) * 0.08;
+    } else {
+      ch.armR.rotation.z = 0;
+    }
+    // stretch taller
+    const st = 1 + r * 0.5;
+    ch.group.scale.set(1, st, 1);
+    ch.armL.scale.y = 1 + r * 0.7; ch.armR.scale.y = 1 + r * 0.7;
+    void baseArm;
+    // head splits: shell shrinks away, void + eyes appear
+    split.visible = r > 0.3;
+    headMesh.material.forEach?.((m) => { m.transparent = r > 0.3; m.opacity = 1 - clamp01((r - 0.3) * 2); });
+    split.scale.set(1, 1 + r * 0.3, 1);
+    inner.scale.setScalar(0.95);
+    ch.head.rotation.x = r > 0.3 ? Math.sin(t * 9) * 0.06 * r : ch.head.rotation.x;
+    const a = s.attack || 0;
+    if (a > 0 && r >= 1) { const k = Math.sin(a * Math.PI); ch.armL.rotation.x = -2 * k; ch.armR.rotation.x = -2 * k; }
+    h = 1.85 * st + r * 0.1;
+    api.height = h;
+  });
+  return api;
+}
+
+// 16 🦇 Rafter Hanger — hangs upside-down under blocks, long arms dangling
+// Built upside-down: feet grip at y = height (the underside of a block), face near the bottom.
+function hanger() {
+  const g = new THREE.Group();
+  const skin = T2.hangSkin();
+  const face = T2.hangFace();
+  const dark = texMat('hangCloth', ['#4a4250', '#3e3745', '#554c5c'], (g, w, h, r) => { for (let i = 0; i < 6; i++) { g.fillStyle = '#2a2430'; g.fillRect(r() * w | 0, 12 + (r() * 4 | 0), 1, 4); } });
+  const eyeMat = eyeMaterial('#ffe8a0');
+  const H = 3.0;
+  const top = pivot(g, 0, H, 0);
+  // feet gripping the ceiling
+  part(top, 0.18, 0.12, 0.34, skin, -0.12, -0.06, 0);
+  part(top, 0.18, 0.12, 0.34, skin, 0.12, -0.06, 0);
+  const legs = [limb(top, -0.12, -0.1, 0, 0.12, 0.7, 0.12, skin), limb(top, 0.12, -0.1, 0, 0.12, 0.7, 0.12, skin)];
+  const body = pivot(top, 0, -0.75, 0);
+  part(body, 0.5, 0.8, 0.3, dark, 0, -0.4, 0); // ragged body (upside-down)
+  part(body, 0.6, 0.2, 0.34, dark, 0, -0.78, 0); // shoulders (lower)
+  const head = pivot(body, 0, -0.9, 0.04);
+  part(head, 0.48, 0.48, 0.44, fronted(skin, face), 0, -0.24, 0);
+  const eyes = [part(head, 0.05, 0.05, 0.02, eyeMat, -0.08, -0.26, 0.19), part(head, 0.05, 0.05, 0.02, eyeMat, 0.08, -0.26, 0.19)];
+  head.rotation.z = Math.PI; // face reads upside-down
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const sh = pivot(body, side * 0.32, -0.7, 0);
+    sh.rotation.z = side * 0.35;
+    part(sh, 0.09, 0.95, 0.09, skin, 0, -0.47, 0); // dangling down, splayed out
+    const el = pivot(sh, 0, -0.92, 0);
+    part(el, 0.08, 0.85, 0.08, skin, 0, -0.42, 0);
+    part(el, 0.2, 0.28, 0.08, skin, 0, -0.94, 0); // long hands near the floor
+    part(el, 0.03, 0.2, 0.03, skin, -0.06, -1.18, 0); part(el, 0.03, 0.2, 0.03, skin, 0.06, -1.18, 0); // fingers
+    arms.push({ sh, el, side });
+  }
+  return makeApi(g, H, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    body.rotation.z = Math.sin(t * 0.7) * 0.08; // slow pendulum sway
+    body.rotation.x = Math.sin(t * 0.5) * 0.05;
+    legs[0].rotation.x = Math.sin(t * 0.7) * 0.05; legs[1].rotation.x = -legs[0].rotation.x;
+    arms.forEach(({ sh, el, side }, i) => {
+      sh.rotation.z = side * 0.35 + Math.sin(t * 1.1 + i) * 0.06;
+      el.rotation.z = -side * 0.3;
+      sh.rotation.x = Math.sin(t * 0.9 + i * 2) * 0.12;
+      el.rotation.x = 0.1 + Math.sin(t * 1.4 + i) * 0.08; // fingers twitch
+    });
+    head.rotation.y = Math.sin(t * 0.4) * 0.5;
+    const a = s.attack || 0;
+    if (a > 0) { // snatch forward-down then yank up
+      const k = Math.sin(a * Math.PI);
+      arms.forEach(({ sh, el }) => { sh.rotation.x = -1.3 * k; el.rotation.x = -0.6 * k; });
+      body.rotation.x = -0.4 * k;
+    }
+  });
+}
+
+// 17 🕯️ The Unlit — a smoky black shape that only moves in the dark
+function unlit() {
+  const g = new THREE.Group();
+  const smoke = T2.smoke();
+  const edge = T2.smokeEdge();
+  const eyeMat = eyeMaterial('#ff6a1a');
+  const root = pivot(g, 0, 0, 0);
+  const coat = pivot(root, 0, 0, 0);
+  part(coat, 0.7, 1.3, 0.5, smoke, 0, 0.65, 0); // long coat-like body
+  part(coat, 0.95, 1.1, 0.7, edge, 0, 0.6, 0); // soft smoky edge
+  part(coat, 0.55, 0.7, 0.42, smoke, 0, 1.6, 0);
+  part(coat, 0.8, 0.9, 0.62, edge, 0, 1.55, 0);
+  const head = pivot(root, 0, 2.0, 0.02);
+  part(head, 0.36, 0.42, 0.36, smoke, 0, 0.2, 0);
+  part(head, 0.5, 0.55, 0.5, edge, 0, 0.2, 0);
+  const eyes = [part(head, 0.035, 0.035, 0.02, eyeMat, -0.07, 0.24, 0.19), part(head, 0.035, 0.035, 0.02, eyeMat, 0.07, 0.24, 0.19)];
+  const wisps = [];
+  for (let i = 0; i < 4; i++) wisps.push(part(root, 0.3, 0.3, 0.3, edge, (i - 1.5) * 0.2, 0.15, (i % 2 ? 0.15 : -0.15)));
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const sh = pivot(root, side * 0.38, 1.85, 0);
+    part(sh, 0.14, 1.0, 0.14, smoke, 0, -0.5, 0);
+    part(sh, 0.24, 1.05, 0.24, edge, 0, -0.5, 0);
+    arms.push({ sh, side });
+  }
+  let frozen = false, fz = 0;
+  const api = makeApi(g, 2.4, 0.45, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    fz = lerp(fz, frozen ? 1 : 0, Math.min(1, dt * 8));
+    const sway = 1 - fz;
+    coat.rotation.z = Math.sin(t * 1.1) * 0.05 * sway;
+    coat.position.y = Math.sin(t * 1.7) * 0.03 * sway;
+    head.rotation.y = Math.sin(t * 0.6) * 0.3 * sway;
+    wisps.forEach((w, i) => { w.position.y = 0.15 + ((t * 0.4 + i * 0.25) % 1) * 0.5 * sway; w.scale.setScalar(1 - ((t * 0.4 + i * 0.25) % 1) * 0.6); });
+    arms.forEach(({ sh, side }, i) => {
+      // frozen = hands raised up against the light
+      sh.rotation.x = lerp(Math.sin(t + i) * 0.1 - (s.speed || 0) * 0.1, -2.4, fz);
+      sh.rotation.z = lerp(side * 0.1, side * 0.35, fz);
+    });
+    const a = s.attack || 0;
+    if (a > 0 && !frozen) { const k = Math.sin(a * Math.PI); arms.forEach(({ sh }) => { sh.rotation.x = -1.7 * k; }); root.position.z = 0.2 * k; } else root.position.z = 0;
+  });
+  api.setFrozen = (v) => { frozen = !!v; };
+  return api;
+}
+
+// 18 🩸 The Crimson Colossus — Blood Moon boss, a huge cracked red-stone giant
+function bloodGiant() {
+  const g = new THREE.Group();
+  const stone = T2.crimson();
+  const bone = T2.bone();
+  const crack = glow('crimsonGlow', '#ff1a0a');
+  const eyeMat = eyeMaterial('#ffdd55');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const hip = pivot(root, side * 0.7, 2.6, 0);
+    part(hip, 0.9, 1.3, 0.9, stone, 0, -0.65, 0);
+    const knee = pivot(hip, 0, -1.3, 0);
+    part(knee, 1.0, 1.3, 1.0, stone, 0, -0.65, 0);
+    part(knee, 1.15, 0.3, 1.3, stone, 0, -1.15, 0.1); // big feet
+    legs.push({ hip, knee });
+  }
+  const torso = pivot(root, 0, 2.6, 0);
+  part(torso, 2.2, 1.6, 1.3, stone, 0, 0.8, 0);
+  part(torso, 2.9, 0.9, 1.5, stone, 0, 2.0, 0); // massive shoulders
+  part(torso, 0.5, 1.2, 0.05, crack, 0.2, 1.0, 0.66, 0, 0, 0.3); // glowing chest crack
+  const head = pivot(torso, 0, 2.5, 0.1);
+  part(head, 1.0, 0.9, 0.9, stone, 0, 0.45, 0);
+  const eyes = [part(head, 0.18, 0.1, 0.02, eyeMat, -0.22, 0.5, 0.46), part(head, 0.18, 0.1, 0.02, eyeMat, 0.22, 0.5, 0.46)];
+  for (let i = 0; i < 5; i++) part(head, 0.12, 0.55 - Math.abs(i - 2) * 0.1, 0.12, bone, (i - 2) * 0.22, 1.1, -0.1, -0.15, 0, (i - 2) * 0.18); // crown of bone spikes
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const sh = pivot(torso, side * 1.6, 2.1, 0);
+    part(sh, 0.8, 1.5, 0.8, stone, 0, -0.75, 0);
+    const el = pivot(sh, 0, -1.5, 0);
+    part(el, 0.75, 1.2, 0.75, stone, 0, -0.6, 0);
+    part(el, 1.1, 0.9, 1.1, stone, 0, -1.55, 0.05); // heavy fists
+    arms.push({ sh, el, side });
+  }
+  const step = stepper(1.6);
+  return makeApi(g, 7.0, 1.6, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].hip.rotation.x = sw * 0.4; legs[1].hip.rotation.x = -sw * 0.4;
+    legs[0].knee.rotation.x = Math.max(0, -sw) * 0.3; legs[1].knee.rotation.x = Math.max(0, sw) * 0.3;
+    root.position.y = Math.abs(sw) * 0.15;
+    torso.rotation.z = sw * 0.05;
+    torso.rotation.x = 0.1;
+    head.rotation.y = Math.sin(t * 0.4) * 0.2;
+    crack.color.setRGB(1, 0.04 + Math.sin(t * 2) * 0.03, 0.01); // slow pulse
+    arms.forEach(({ sh, el, side }, i) => { sh.rotation.x = (i ? sw : -sw) * 0.3; sh.rotation.z = side * 0.08; el.rotation.x = -0.2; });
+    const a = s.attack || 0;
+    if (a > 0) { // both fists overhead, then GROUND POUND
+      const up = a < 0.55 ? a / 0.55 : Math.max(-0.3, 1 - (a - 0.55) / 0.45 * 1.3);
+      arms.forEach(({ sh, el }) => { sh.rotation.x = -2.9 * Math.max(0, up) + (up < 0 ? 0.4 : 0); el.rotation.x = -0.3 * Math.max(0, up); });
+      torso.rotation.x = 0.1 + (up < 0.3 ? 0.35 : -0.15);
+    }
+  });
+}
+
+const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon, listener, anomaly, glitch, trailkeeper, copycat, hanger, unlit, bloodGiant };
 
 export function buildMonster(id) {
   const b = MONSTER_BUILDERS[id];

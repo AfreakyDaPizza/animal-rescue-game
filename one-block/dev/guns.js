@@ -19,6 +19,7 @@ sun.position.set(1, 2, 1.5);
 scene.add(sun);
 const gun = buildGunModel(id);
 scene.add(gun.group);
+if (q.get('open') && gun.breakAction) gun.breakAction.rotation.x = +q.get('open');
 const box = new THREE.Box3().setFromObject(gun.group);
 const c = box.getCenter(new THREE.Vector3());
 const sz = box.getSize(new THREE.Vector3()).length();
@@ -48,5 +49,6 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-document.getElementById('info').textContent = `${id}  meshes=${gun.meshCount}  len=${gun.length}  ids=${GUN_MODEL_IDS.join(',')}`;
+if (q.get('noinfo')) document.getElementById('info').remove();
+else document.getElementById('info').textContent = `${id}  meshes=${gun.meshCount}  len=${gun.length}  ids=${GUN_MODEL_IDS.join(',')}`;
 window.__ready = true;

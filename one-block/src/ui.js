@@ -45,7 +45,7 @@ export function createUI(game) {
       <div id="hotbar"></div>
       <div id="ammo" hidden></div><div id="armour" class="pill" hidden></div>
       <div id="bossbar" hidden><b></b><div><i></i></div></div>
-      <div id="dmg" hidden></div><div id="staticfx" hidden></div>
+      <div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
       <div id="scope" hidden><div class="lens"></div></div>
       <div id="helpbox" class="glass"></div>
     </div>
@@ -102,9 +102,25 @@ export function createUI(game) {
       drawIcons($('#hearts'), hp, max, HEART, false);
       drawIcons($('#hunger'), hunger, maxH, FOOD, true);
     },
-    setPhase(html, blood) { if (ui._ph === html) return; ui._ph = html; $('#phase').innerHTML = html; $('#phase').classList.toggle('blood', !!blood); document.body.classList.toggle('bloodmoon', !!blood); },
+    setPhase(html, blood) { if (ui._corrupt && Math.random() < 0.08) html = html.replace(/[A-Za-z0-9]/g, (c) => (Math.random() < 0.3 ? '▓░█?#'[Math.floor(Math.random() * 5)] : c)); if (ui._ph === html) return; ui._ph = html; $('#phase').innerHTML = html; $('#phase').classList.toggle('blood', !!blood); document.body.classList.toggle('bloodmoon', !!blood); },
     setOB(html) { if (ui._ob === html) return; ui._ob = html; $('#obphase').innerHTML = html; },
     setArmour(it) { const e = $('#armour'); const k = it ? it.id : null; if (ui._ar === k) return; ui._ar = k; e.hidden = !it; if (it) e.innerHTML = `🛡️ ${it.name} <small>-${Math.round(ARMOUR[it.armour] * 100)}%</small>`; },
+    noise(v, show) {
+      const e = $('#noise');
+      if (!show) { if (!e.hidden) e.hidden = true; return; }
+      e.hidden = false;
+      const w = Math.round(Math.min(1, v) * 100);
+      if (ui._nz !== w) { ui._nz = w; e.querySelector('i').style.width = w + '%'; e.classList.toggle('loud', v > 0.3); }
+    },
+    glitch(v) {
+      const k = Math.round(v * 10) / 10;
+      if (ui._gl === k) return;
+      ui._gl = k;
+      $('#glitchfx').hidden = k <= 0;
+      document.body.classList.toggle('glitching', k > 0.15);
+      document.body.style.setProperty('--glitch', k);
+    },
+    corrupt(on) { ui._corrupt = on; },
     hint(text) { const e = $('#hint'); if (ui._hint === text) return; ui._hint = text; if (!text) { e.hidden = true; return; } e.hidden = false; e.innerHTML = text; },
     toast(text, color) {
       const t = h('div', 'toast', text);

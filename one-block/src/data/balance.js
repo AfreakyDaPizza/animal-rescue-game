@@ -47,6 +47,7 @@ export const GEMS = {
   perMonster: 1, // each monster defeated
   perGuardian: 8, // each night-platform guardian defeated
   blocksPerGem: 12, // 1 gem for every 12 blocks broken
+  perBoss: 25, // The Crimson Colossus (Blood Moon boss)
 };
 
 // ---------- 🧢 Classes (bought with gems in the Hub) ----------
@@ -114,8 +115,18 @@ export const GUNS = {
   smg: { name: 'Hornet SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 5, rpm: 820, mag: 30, reload: 1.9, spread: 3.2, pellets: 1, auto: true, zoom: 1.3, range: 45, recoil: 0.9 },
   rifle: { name: 'Ranger-7 Rifle', ammo: 'rounds556', modes: ['auto', 'burst', 'semi'], cat: 'Rifles', dmg: 9, rpm: 620, mag: 30, reload: 2.2, spread: 1.8, pellets: 1, auto: true, zoom: 1.6, range: 90, recoil: 1.3 },
   shotgun: { name: 'Thunder Pump', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 5, rpm: 75, mag: 6, reload: 2.8, spread: 7, pellets: 9, auto: false, zoom: 1.2, range: 28, recoil: 5 },
-  sniper: { name: 'Longwatch Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 60, rpm: 45, mag: 5, reload: 3.0, spread: 0.15, pellets: 1, auto: false, zoom: 4.5, range: 160, recoil: 6 },
+  sniper: { name: 'Longwatch Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 60, rpm: 45, mag: 5, reload: 3.0, spread: 0.15, pellets: 1, auto: false, zoom: 4.5, range: 160, recoil: 6, scope: true },
+  // ---- 🆕 more guns (kid: "ADD MORE GUNS") ----
+  machinePistol: { name: 'Wasp Machine Pistol', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'Pistols', dmg: 4, rpm: 1100, mag: 25, reload: 1.6, spread: 4, pellets: 1, zoom: 1.25, range: 35, recoil: 0.8 },
+  doubleBarrel: { name: 'Twin Thunder', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 7, rpm: 320, mag: 2, reload: 2.2, spread: 8, pellets: 10, zoom: 1.15, range: 22, recoil: 6, breakAction: true },
+  burstRifle: { name: 'Tri-Shot Bullpup', ammo: 'rounds556', modes: ['burst', 'semi'], cat: 'Rifles', dmg: 11, rpm: 900, mag: 30, reload: 2.2, spread: 1.2, pellets: 1, zoom: 1.8, range: 100, recoil: 1.1 },
+  dmr: { name: 'Sentinel DMR', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 30, rpm: 220, mag: 20, reload: 2.6, spread: 0.4, pellets: 1, zoom: 3, range: 140, recoil: 3, scope: true },
+  lmg: { name: 'Grinder LMG', ammo: 'rounds762', modes: ['auto'], cat: 'Heavy', dmg: 10, rpm: 700, mag: 100, reload: 4.2, spread: 2.6, pellets: 1, zoom: 1.3, range: 90, recoil: 1.2 },
+  // 🔥 the flare flies in an arc, burns on the ground for FLARE_SECONDS and LIGHTS UP THE DARK (light-hating monsters stay away)
+  flareLauncher: { name: 'Sunburst Flare Gun', ammo: 'flares', modes: ['semi'], cat: 'Special', dmg: 25, rpm: 60, mag: 1, reload: 1.8, spread: 0.5, pellets: 1, zoom: 1.2, range: 60, recoil: 3, breakAction: true, flare: true },
 };
+export const FLARE_SECONDS = 30;
+export const FLARE_LIGHT_RADIUS = 12;
 
 // ---------- ⚔️ Melee (tools hit monsters too) ----------
 export const HEADSHOT_MULT = 1.75; // headshots = red critical numbers

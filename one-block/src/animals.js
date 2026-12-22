@@ -41,9 +41,11 @@ export function createAnimals(scene, world, fx) {
       inv.add(def.gives, 1);
       return def.gives;
     },
-    update(dt, playerPos) {
+    update(dt, playerPos, weird = false) {
       for (const a of list) {
         a.t += dt;
+        // 🌀 near The Unwound animals act strange: spin on the spot and hop
+        if (weird) { a.yaw += dt * 6; if (Math.random() < dt * 0.8 && a.vel.y <= 0) a.vel.y = 6; }
         a.cd = Math.max(0, a.cd - dt);
         if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.1) {
           a.goal = Math.random() < 0.4 ? null : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3));
