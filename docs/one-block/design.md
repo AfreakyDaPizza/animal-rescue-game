@@ -89,6 +89,13 @@ Phones get a joystick, Break/Fire, Place/Use, Jump, Aim and Reload buttons, plus
 - Dev preview pages for the models are at `one-block/dev/guns.html` and `one-block/dev/monsters.html` (not part of the build).
 - Console test helpers: `game.dev.time(0.75)`, `game.dev.night(5)`, `game.dev.give('rifle')`, `game.dev.spawn('knocker')`, `game.dev.ob(1999)`.
 
+## Pictures
+
+Pictures are in `docs/pics/ob1-*.png`:
+- Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
+- Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
+- Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.
+
 ## Next (not done yet)
 
 - **Attachment Table + Z inspect view:** scopes, silencers, lasers, grips and extended mags that snap onto the 3D gun.

@@ -98,7 +98,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const g = new THREE.Group();
         g.add(mesh);
         if (it.block && !it.tool) { mesh.rotation.set(0.3, 0.6, 0); }
-        else { mesh.rotation.set(0, -Math.PI / 2 - 0.1, 0); mesh.position.set(0, 0.17, -0.04); mesh.scale.setScalar(0.95); }
+        else { mesh.rotation.set(0, -Math.PI / 2 - 0.1, 0); mesh.position.set(0, 0.11, -0.03); mesh.scale.setScalar(0.62); }
         holder.add(g);
         vm.model = g; vm.kind = it.block ? 'block' : 'tool';
       } else vm.kind = 'hand';
@@ -170,7 +170,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const eye = vm.gun === 'sniper' ? -0.16 : vm.gun === 'pistol' || vm.gun === 'revolver' ? -0.3 : -0.27;
         adsPos = new THREE.Vector3(-m.aim.x, -m.aim.y, eye - m.aim.z);
       } else if (vm.kind === 'block') hip = new THREE.Vector3(0.28, -0.3, -0.5);
-      else hip = new THREE.Vector3(0.3, -0.33, -0.48);
+      else hip = new THREE.Vector3(0.3, -0.3, -0.55);
       const pos = adsPos ? hip.clone().lerp(adsPos, vm.ads) : hip;
       pos.x += Math.sin(vm.bobT) * 0.012 * bobA + vm.swayX;
       pos.y += Math.abs(Math.cos(vm.bobT)) * 0.012 * bobA + vm.swayY - vm.equipT * 0.6;
