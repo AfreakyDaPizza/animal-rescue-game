@@ -167,7 +167,7 @@ export function buildHeldBlock(blockId, size = 0.3) {
 export function buildHeldItem(id) {
   const it = ITEMS[id];
   if (!it) return null;
-  if (it.block && !BLOCKS[it.block].torch) return buildHeldBlock(it.block);
+  if (it.block && !BLOCKS[it.block].torch && !BLOCKS[it.block].cross) return buildHeldBlock(it.block);
   if (it.block) return buildPixelItem(id, 0.45);
   return buildPixelItem(id, 0.5);
 }

@@ -40,9 +40,49 @@ Phones get a joystick, Break/Fire, Place/Use, Jump, Aim and Reload buttons, plus
 - **Hub:** a floating island. Walk into the green portal for Easy or the red one for Hard, or press ▶ Play. The Class Stall (press E) sells 7 classes for gems. Cages show statues of the monsters.
 - **Classes:** Survivor (free), Gunslinger, Miner, Tank, Scout, Medic, Night Owl. The numbers are in `CLASSES` in `one-block/src/data/balance.js`.
 - **The One Block:** 9 stages plus THE END (`ONE_BLOCK_PHASES`):
-  - Meadow → Quarry → Dunes → Frostbite → Deepdark → Rustlands → Bonefields → Glimmer Caves → Nightmare → THE END. THE END can give any natural block.
+  - Stage order (changed 2026-12-22 because the kid asked):
+
+    | Stage | Starts at | What comes out |
+    |---|---|---|
+    | 🌲 Forest | 0 | grass, dirt, logs, leaves, saplings, animals |
+    | ⛏️ The Mines | 100 | stone, cobble, gravel, clay, glowshrooms |
+    | Coal & Copper | 200 | |
+    | Gold & Iron | 350 | |
+    | ❄️ Frostbite | 500 | |
+    | 🏜️ Dunes | 700 | |
+    | 🌑 Deepdark | 950 | |
+    | 🦴 Bonefields | 1250 | |
+    | 😱 Nightmare | 1600 | |
+    | THE END | 2000 | any natural block |
+
+    The old Rustlands and Glimmer Caves stages were dropped to fit the 10 thresholds. Their blocks moved into Dunes, Deepdark and Bonefields.
   - Each break has a 10% chance of a 📦 Loot Crate (`CHEST_CHANCE`). If you are unlucky, a crate is guaranteed every 25 breaks.
-  - Animals, a 🧑‍🌾 Villager or a surprise monster can pop out of the block (`BLOCK_MOBS`).
+  - Animals, a 🧑‍🌾 Villager or a surprise monster can pop out of the block (`BLOCK_MOBS`). Animals come twice as often in the Forest.
+- **Drops:** a broken block drops a small spinning item on the ground. Walk near it and it flies to you (magnet, `DROP_MAGNET`) with a pickup sound.
+  - Drops from the One Block always land on top of it, so they never fall off.
+  - Drops from other blocks pop out where the block was. If nothing is under them, they fall into the void and are lost.
+  - Drops blink and disappear after 5 minutes (`DROP_LIFETIME`). They are saved with your island.
+  - Breaking a Loot Crate or Kiln drops what was inside it.
+- **Pickaxe tiers** (`tier` in `one-block/src/data/blocks.js`; any block that is mined with a pickaxe needs one):
+
+  | Block | Pickaxe needed |
+  |---|---|
+  | Stone, Cobble, Coal and other stone-type blocks | Wood (or better) |
+  | Copper Ore, Iron Ore | Stone |
+  | Gold Ore, Gunmetal Ore | Iron |
+  | Glimmer Ore, Voidstone, Abyss Core | Gunmetal |
+
+  - With the wrong tool, mining is very slow (speed ×0.2), the crack overlay still shows, and **nothing drops**. A hint "⛏️ Needs Stone Pickaxe" shows when you look at the block (on the One Block it shows what is inside).
+  - Gunmetal Ore needs only an Iron pick, so you can always make a Gunmetal pick.
+  - **Fair rule:** breaking the One Block with the wrong tool still counts toward the stage and gives you the next block, so you can never get stuck. It just drops nothing.
+  - **Progression check:**
+    1. The Forest (100 breaks, about 20 logs) gives far more wood than you need: 3 logs make a Workbench, sticks and a Wood Pickaxe.
+    2. The Mines give cobble for a Stone Pickaxe and a Kiln.
+    3. Coal & Copper gives fuel and copper.
+    4. Gold & Iron gives iron for an Iron Pickaxe.
+    5. A few logs keep appearing in later stages, and you can plant saplings.
+- **Saplings:** they drop from leaves. Plant one on Mossy Turf or Loam and it grows into a tree after about 60 seconds (`SAPLING_GROW_SECONDS`).
+- **New ores:** Copper (copper ingots make ammo casings) and Gold (Villagers buy it; it is used in the Revolver and Sniper). Soot Ore is renamed Coal Ore, Rustvein is renamed Iron Ore, and Slate is renamed Stone.
 - **Loot Crates:** mostly 💚 emeralds, armour, Ammo Boxes and ammo packs, with a 22% chance of a gun. Emeralds turn into 💎 gems when you leave. Villagers also trade with them.
 - **Night platforms:** every night a floating nightstone platform appears 13–22 blocks away with a 👑 guardian (a big monster with a purple ring). Build a bridge, beat the guardian, and the 🌙 Night Cache opens: a better gun, lots of ammo and emeralds. Platforms stay forever.
 - **Day and night:** a whole day is 7 minutes (`DAY_SECONDS`): day → dusk → night → midnight → dawn. Every 5th night is a 🩸 Blood Moon with a red sky, red eyes, twice the monsters and a heartbeat sound. At dawn the monsters crumble.
@@ -91,7 +131,7 @@ Phones get a joystick, Break/Fire, Place/Use, Jump, Aim and Reload buttons, plus
 
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`:
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

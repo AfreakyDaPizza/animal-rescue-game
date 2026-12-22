@@ -57,6 +57,7 @@ button { font-family: var(--font); }
 #banner.night b { color: #c8b0ff; }
 #banner.gold b, #banner.phase b { color: var(--gold); }
 @keyframes bannerIn { from { opacity: 0; } }
+.needpick { color: #ffb36b; font-weight: 700; }
 #hint { position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); padding: 5px 12px; border-radius: 10px; background: rgba(10, 6, 18, 0.7); font-size: 15px; white-space: nowrap; }
 #toasts { position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .toast { padding: 6px 14px; border-radius: 99px; background: rgba(18, 10, 30, 0.88); border: 1.5px solid var(--edge); font-size: 15px; transition: opacity 0.5s, transform 0.5s; animation: tin 0.25s ease-out; }

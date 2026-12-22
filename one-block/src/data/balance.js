@@ -62,20 +62,28 @@ export const CLASSES = [
 
 // ---------- 🧱 The One Block ----------
 // STAGES: the One Block moves to the next stage after this many TOTAL blocks mined from it.
-// 100 > 200 > 350 > 500 > 700 > 950 > 1250 > 1600 > 2000 > THE END (forever, any block except crafting blocks)
+// Forest > The Mines (100) > Coal & Copper (200) > Gold & Iron (350) > Frostbite (500) > Dunes (700)
+// > Deepdark (950) > Bonefields (1250) > Nightmare (1600) > THE END (2000, forever, any block except crafting blocks)
+// ⛏️ Pickaxes: Stone + Coal need Wood pick, Copper + Iron need Stone pick, Gold + Gunmetal need Iron pick,
+//    Glimmer / Voidstone / Abyss Core need Gunmetal pick (see 'tier' in blocks.js)
 // weights = how likely each block is in that stage.
 export const ONE_BLOCK_PHASES = [
-  { name: 'Meadow', at: 0, weights: { mossyTurf: 30, loam: 22, driftLog: 18, gloomleaf: 12, cobble: 6, pumpkin: 3 } },
-  { name: 'Quarry', at: 100, weights: { slate: 26, cobble: 18, sootOre: 14, rustOre: 12, loam: 8, driftLog: 8, gravel: 6 } },
-  { name: 'Dunes', at: 200, weights: { duneSand: 26, sandstone: 14, driftLog: 12, clay: 10, rustOre: 10, sootOre: 8, cactus: 6, glimmerOre: 4 } },
-  { name: 'Frostbite', at: 350, weights: { frostpack: 22, rimeIce: 14, slate: 12, rustOre: 12, glimmerOre: 8, gunmetalOre: 6, pineLog: 14 } },
-  { name: 'Deepdark', at: 500, weights: { voidstone: 18, bonebrick: 14, gunmetalOre: 14, glimmerOre: 10, sootOre: 10, ashBlock: 12, glowshroom: 6, slate: 8 } },
-  { name: 'Rustlands', at: 700, weights: { brick: 12, gravel: 12, rustOre: 18, clay: 10, gunmetalOre: 14, ashBlock: 12, driftLog: 10, sootOre: 10 } },
-  { name: 'Bonefields', at: 950, weights: { bonebrick: 22, ashBlock: 16, sootOre: 12, glowshroom: 10, voidstone: 12, gunmetalOre: 10, pineLog: 8 } },
-  { name: 'Glimmer Caves', at: 1250, weights: { glimmerOre: 18, slate: 16, rimeIce: 12, glowshroom: 12, gunmetalOre: 14, rustOre: 10, cobble: 8 } },
-  { name: 'Nightmare', at: 1600, weights: { nightstone: 20, voidstone: 18, bonebrick: 12, gunmetalOre: 14, glimmerOre: 10, abyssCore: 4, ashBlock: 10 } },
+  { name: 'Forest', at: 0, weights: { mossyTurf: 26, loam: 18, driftLog: 22, gloomleaf: 14, sapling: 5, pumpkin: 3 } },
+  { name: 'The Mines', at: 100, weights: { slate: 30, cobble: 20, gravel: 12, loam: 8, clay: 6, glowshroom: 4, driftLog: 5 } },
+  { name: 'Coal & Copper', at: 200, weights: { slate: 24, sootOre: 20, copperOre: 18, cobble: 12, gravel: 8, driftLog: 5 } },
+  { name: 'Gold & Iron', at: 350, weights: { slate: 22, rustOre: 20, goldOre: 12, sootOre: 12, copperOre: 8, cobble: 10, driftLog: 4 } },
+  { name: 'Frostbite', at: 500, weights: { frostpack: 22, rimeIce: 14, pineLog: 14, slate: 12, rustOre: 12, goldOre: 6, gunmetalOre: 6 } },
+  { name: 'Dunes', at: 700, weights: { duneSand: 24, sandstone: 14, cactus: 8, clay: 10, copperOre: 10, goldOre: 10, gunmetalOre: 8, driftLog: 6 } },
+  { name: 'Deepdark', at: 950, weights: { voidstone: 18, ashBlock: 14, gunmetalOre: 16, glimmerOre: 10, sootOre: 10, glowshroom: 8, slate: 8 } },
+  { name: 'Bonefields', at: 1250, weights: { bonebrick: 22, ashBlock: 14, gunmetalOre: 14, glimmerOre: 10, glowshroom: 10, voidstone: 10, pineLog: 8 } },
+  { name: 'Nightmare', at: 1600, weights: { nightstone: 20, voidstone: 18, bonebrick: 10, gunmetalOre: 14, glimmerOre: 12, abyssCore: 5, goldOre: 8 } },
   { name: 'THE END', at: 2000, weights: 'any' }, // 'any' = every natural block, equal chance (never crafting blocks)
 ];
+// 🌱 A planted sapling grows into a tree after this many seconds
+export const SAPLING_GROW_SECONDS = 60;
+// 🪵 Dropped items: they wait on the ground this long (seconds) before they fade away
+export const DROP_LIFETIME = 300;
+export const DROP_MAGNET = 2.2; // items fly to you from this far (blocks)
 export const CHEST_CHANCE = 0.1; // 10% chance a Loot Crate pops out each time you break the One Block
 export const GUARANTEED_CHEST_EVERY = 25; // ...and if you are unlucky, you always get one after 25 breaks
 // Mobs that can pop out of the One Block when you break it

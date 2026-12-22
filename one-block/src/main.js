@@ -10,6 +10,7 @@ import { createViewmodel, createGunner } from './guns.js';
 import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from './gunModels.js';
 import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS } from './animals.js';
+import { createDrops } from './drops.js';
 import { createInventory, HOTBAR } from './inventory.js';
 import { createUI } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
@@ -21,7 +22,7 @@ import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MAX_MONSTERS, MONSTER_SPAWN_EVERY, MONSTER_EXTRA_PER_NIGHT,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
-  CHEST_CHANCE, BLOCK_MOBS, ARMOUR,
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS,
 } from './data/balance.js';
 import { END_BLOCKS } from './data/blocks.js';
 
@@ -62,6 +63,7 @@ const vm = createViewmodel(renderer, camera, cls().color);
 const gunner = createGunner(vm, camera);
 const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
+const drops = createDrops(scene, world);
 
 // block highlight + cracks
 const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
@@ -167,6 +169,7 @@ function clearWorld() {
   world.clear();
   monsters.clear();
   animals.clear();
+  drops.clear();
   fx.clear();
   if (hub) { hub.dispose(); hub = null; }
   for (const p of platformLabels) scene.remove(p);
@@ -217,6 +220,9 @@ function startRun(diff) {
   player.yaw = run.yaw || 0; player.pitch = 0;
   player.setJacket(cls().color); vm.setJacket(cls().color);
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
+  drops.load(run.drops);
+  run.saplings ||= {};
+  run.clock ||= 0;
   for (const p of run.platforms) { addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); }
   if (run.bag) makeBagMesh();
   ui.showHub(false);
@@ -247,6 +253,7 @@ function saveRun() {
   run.pos = [player.pos.x, Math.max(player.pos.y, -5), player.pos.z];
   run.yaw = player.yaw;
   run.animals = animals.serialize();
+  run.drops = drops.serialize();
   save(RUN_KEY(run.diff), run);
 }
 function gemsFor(run) {
@@ -437,9 +444,26 @@ function breakTime(b, stack) {
   let speed = 1;
   let canDrop = true;
   if (it?.tool && (it.tool === b.tool || b.tool === 'any')) speed = TOOL_SPEED[it.tier];
-  if (b.tier && (!it?.tool || it.tool !== 'pick' || it.tierNum < b.tier)) { speed *= 0.3; canDrop = false; }
+  // ⛏️ needs the right pickaxe: otherwise very slow and no drop
+  if (needsPick(b, stack)) { speed = 0.2; canDrop = false; }
   speed *= mods().breakSpeed || 1;
   return { need: Math.max(0.05, b.hard / speed), canDrop };
+}
+const PICK_NAMES = ['', 'Wood', 'Stone', 'Iron', 'Gunmetal'];
+function needsPick(b, stack) {
+  if (!b.tier) return null;
+  const it = stack && ITEMS[stack.id];
+  if (it?.tool === 'pick' && it.tierNum >= b.tier) return null;
+  return PICK_NAMES[b.tier] + ' Pickaxe';
+}
+// where a dropped item appears: on top of the One Block (so it never falls off), or in the broken block's spot
+function dropAt(x, y, z, isOne) {
+  if (isOne) return { pos: new THREE.Vector3(0.5, topOfOneBlock() + 0.05, 0.5), vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 2.5, (Math.random() - 0.5) * 0.3) };
+  return { pos: new THREE.Vector3(x + 0.5, y + 0.3, z + 0.5), vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.5, (Math.random() - 0.5) * 0.8) };
+}
+function dropItem(id, n, x, y, z, isOne, extra) {
+  const a = dropAt(x, y, z, isOne);
+  drops.spawn(id, n, a.pos, a.vel, extra);
 }
 function onBlockBroken(x, y, z, num, canDrop) {
   const run = game.run;
@@ -464,7 +488,8 @@ function onBlockBroken(x, y, z, num, canDrop) {
       }
       run.nextChest = run.ob + 1 + GUARANTEED_CHEST_EVERY;
     } else if (cb.drop === 'loam' && cur === 'mossyTurf') dropId = 'mossyTurf';
-    if (cb.id === 'gloomleaf' && Math.random() < 0.4) game.inv.add('duskberry', 1);
+    if (cb.id === 'gloomleaf' && Math.random() < 0.4) dropItem('duskberry', 1, x, y, z, true);
+    if (cb.id === 'gloomleaf' && Math.random() < 0.2) dropItem('sapling', 1, x, y, z, true);
     const before = obPhaseIndex(run.ob);
     run.ob++;
     const after = obPhaseIndex(run.ob);
@@ -473,10 +498,10 @@ function onBlockBroken(x, y, z, num, canDrop) {
     setOneBlockLook(run.obNext);
     world.set(0, 0, 0, B('oneBlock'));
     world.markDirty(0, 0, 0);
-    if (mods().bonusBlock && dropId && Math.random() < mods().bonusBlock) game.inv.add(dropId, 1);
+    if (mods().bonusBlock && dropId && canDrop && Math.random() < mods().bonusBlock) dropItem(dropId, 1, x, y, z, true);
     // 🐾 mobs can pop out of the One Block
     const popAt = new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
-    if (after <= 2 && Math.random() < BLOCK_MOBS.animal && animals.list.length < 6) {
+    if (after <= 1 && Math.random() < (after === 0 ? BLOCK_MOBS.animal * 2 : BLOCK_MOBS.animal) && animals.list.length < 6) {
       const id = ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)];
       animals.spawn(id, popAt);
       ui.toast(`🐾 A ${ANIMALS[id].name} popped out! Press E next to it.`);
@@ -496,17 +521,15 @@ function onBlockBroken(x, y, z, num, canDrop) {
     audio.play('break', { mat: matOf(b), pos: { x, y, z } });
     dropId = b.drop;
     if (b.id === 'mossyTurf') dropId = 'mossyTurf';
-    if (b.id === 'gloomleaf') dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null;
+    if (b.id === 'gloomleaf') { dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null; if (Math.random() < 0.2) dropItem('sapling', 1, x, y, z, false); }
     const k = keyOf(x, y, z);
-    if (run.chests[k]) { for (const s of run.chests[k]) if (s) game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); delete run.chests[k]; }
-    if (run.kilns[k]) { const kk = run.kilns[k]; for (const s of [kk.in, kk.fuel, kk.out]) if (s) game.inv.add(s.id, s.n); delete run.kilns[k]; }
+    if (run.chests[k]) { for (const s of run.chests[k]) if (s) dropItem(s.id, s.n, x, y, z, false, s.loaded !== undefined ? { loaded: s.loaded } : undefined); delete run.chests[k]; }
+    if (run.kilns[k]) { const kk = run.kilns[k]; for (const s of [kk.in, kk.fuel, kk.out]) if (s) dropItem(s.id, s.n, x, y, z, false); delete run.kilns[k]; }
+    delete run.saplings[k];
     world.set(x, y, z, 0);
   }
   run.stats.blocks++;
-  if (dropId && canDrop) {
-    const left = game.inv.add(dropId, 1);
-    floaters.add(new THREE.Vector3(x + 0.5, y + 1, z + 0.5), `+1 ${ITEMS[dropId]?.name || dropId}`, left ? '#f88' : '#fff');
-  }
+  if (dropId && canDrop) dropItem(dropId, 1, x, y, z, isOne);
 }
 
 function tryUse(hit) {
@@ -583,6 +606,11 @@ function tryPlace(hit) {
   const P = player.pos;
   if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return false;
   if (Math.abs(x) > 400 || Math.abs(z) > 400 || y > 200 || y < -60) return false;
+  if (it.block === 'sapling') {
+    const below = world.get(x, y - 1, z);
+    if (below !== B('mossyTurf') && below !== B('loam')) { ui.toast('🌱 Plant saplings on Mossy Turf or Loam'); return false; }
+    game.run.saplings[keyOf(x, y, z)] = game.run.clock + SAPLING_GROW_SECONDS * (0.8 + Math.random() * 0.4);
+  }
   world.set(x, y, z, B(it.block));
   game.inv.useHeld(1);
   audio.play('place', { mat: matOf(BLOCKS[it.block]), pos: { x, y, z } });
@@ -591,6 +619,21 @@ function tryPlace(hit) {
 }
 
 // ----- kilns tick -----
+function growSaplings(run) {
+  for (const [k, t] of Object.entries(run.saplings)) {
+    if (run.clock < t) continue;
+    const [x, y, z] = k.split(',').map(Number);
+    delete run.saplings[k];
+    if (world.get(x, y, z) !== B('sapling')) continue;
+    // grow a tree (only into empty space)
+    const put = (a, b, c, id) => { if (!world.get(a, b, c) || (a === x && b === y && c === z)) world.set(a, b, c, B(id)); };
+    for (let h = 0; h < 4; h++) put(x, y + h, z, 'driftLog');
+    for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) for (let h = 3; h <= 4; h++) if (Math.abs(a) + Math.abs(c) < 4 && !(a === 0 && c === 0 && h === 3)) put(x + a, y + h, z + c, 'gloomleaf');
+    put(x, y + 5, z, 'gloomleaf');
+    fx.burst(new THREE.Vector3(x + 0.5, y + 1, z + 0.5), ['#4f8a3a', '#7bbf55'], 16, 2, 0.08, 0.8, 2);
+    audio.play('levelUp');
+  }
+}
 function tickKilns(dt) {
   for (const k of Object.values(game.run.kilns)) {
     const out = k.in && SMELT[k.in.id];
@@ -702,7 +745,7 @@ function runUpdate(dt) {
   ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
 
   const panel = !!ui.panelOpen;
-  const enabled = !panel && !game.dead && (input.locked || input.isTouch);
+  const enabled = !panel && !game.dead && (input.locked || input.isTouch || game.forceInput);
   const held = game.inv.held;
   const heldIt = held && ITEMS[held.id];
   const isGun = !!heldIt?.gun;
@@ -737,7 +780,11 @@ function runUpdate(dt) {
     hintText = A.trade ? `<kbd>E</kbd> trade with the Villager 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
   } else if (hit && hit.num === B('oneBlock')) {
     const nx = run.obNext === 'chest' ? '📦 Loot Crate!' : BLOCKS[run.obNext].name;
-    hintText = `The One Block · inside: <b>${nx}</b>`;
+    const need = run.obNext !== 'chest' && needsPick(BLOCKS[run.obNext], held);
+    hintText = `The One Block · inside: <b>${nx}</b>${need ? `<br><span class="needpick">⛏️ Needs ${need}</span>` : ''}`;
+  } else if (hit && !isGun) {
+    const need = needsPick(BLOCK_BY_NUM[hit.num], held);
+    if (need) hintText = `<span class="needpick">⛏️ Needs ${need}</span> <small>(no drop without it)</small>`;
   }
   if (heldIt && (heldIt.food || heldIt.heal || heldIt.armour || heldIt.use) && !hintText) hintText = `<kbd>F</kbd> ${heldIt.armour ? 'wear' : heldIt.food ? 'eat' : 'use'} ${heldIt.name}`;
   ui.hint(enabled ? hintText : null);
@@ -795,7 +842,7 @@ function runUpdate(dt) {
         if (breaking.snd <= 0) { breaking.snd = 0.22; audio.play('dig', { mat: matOf(target) }); player.swing = 1; vm.swing(); }
         if (breaking.t >= breaking.need) {
           onBlockBroken(hit.x, hit.y, hit.z, hit.num, breaking.canDrop);
-          if (!breaking.canDrop) ui.toast('⛏️ You need a better pickaxe to get that ore!');
+          if (!breaking.canDrop) ui.toast(`⛏️ Nothing dropped — that needs a ${needsPick(target, held)}!`, '#ff9a5a');
           breaking = null;
         }
       }
@@ -849,6 +896,10 @@ function runUpdate(dt) {
     }
   }
   tickKilns(dt);
+  // 🪵 drops on the ground + 🌱 saplings
+  drops.update(dt, player, game.inv, (id, n) => floaters.add(player.pos.clone().setY(player.pos.y + 1.9), `+${n} ${ITEMS[id].name}`, '#fff'));
+  run.clock = (run.clock || 0) + dt;
+  growSaplings(run);
 
   // torch lights (nearest 4) + head lamp at night
   const night = 1 - Math.min(1, sky.hemi.intensity / 0.95);
@@ -980,6 +1031,6 @@ game.dev = {
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

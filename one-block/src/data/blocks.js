@@ -1,5 +1,7 @@
 // 🧱 Block types. Every texture is drawn by code in textures.js (our own pixel art).
 // hard = seconds to break by hand. tool = which tool breaks it fast. drop = item id (default = same id).
+// ⛏️ tool 'pick' blocks NEED a pickaxe: tier = which pickaxe (1 wood, 2 stone, 3 iron, 4 gunmetal; default 1).
+//    Wrong tool = very slow and it drops nothing.
 // tiles: names of painters in textures.js (top / side / bottom).
 
 export const BLOCK_LIST = [
@@ -7,12 +9,12 @@ export const BLOCK_LIST = [
   { id: 'mossyTurf', name: 'Mossy Turf', hard: 0.7, tool: 'shovel', tiles: ['turfTop', 'turfSide', 'loam'], drop: 'loam' },
   { id: 'loam', name: 'Loam', hard: 0.6, tool: 'shovel', tiles: ['loam'] },
   { id: 'cobble', name: 'Cobble', hard: 2.2, tool: 'pick', tiles: ['cobble'] },
-  { id: 'slate', name: 'Slate', hard: 2.0, tool: 'pick', tiles: ['slate'], drop: 'cobble' },
+  { id: 'slate', name: 'Stone', hard: 2.0, tool: 'pick', tiles: ['slate'], drop: 'cobble' },
   { id: 'gravel', name: 'Gravel', hard: 0.7, tool: 'shovel', tiles: ['gravel'] },
-  { id: 'sootOre', name: 'Soot Ore', hard: 2.6, tool: 'pick', tiles: ['sootOre'], drop: 'sootLump' },
-  { id: 'rustOre', name: 'Rustvein Ore', hard: 3.0, tool: 'pick', tier: 1, tiles: ['rustOre'], drop: 'rawIron' },
-  { id: 'glimmerOre', name: 'Glimmer Ore', hard: 3.4, tool: 'pick', tier: 2, tiles: ['glimmerOre'], drop: 'glimmerShard' },
-  { id: 'gunmetalOre', name: 'Gunmetal Ore', hard: 4.0, tool: 'pick', tier: 2, tiles: ['gunmetalOre'], drop: 'gunmetalScrap' },
+  { id: 'sootOre', name: 'Coal Ore', hard: 2.6, tool: 'pick', tier: 1, tiles: ['sootOre'], drop: 'sootLump' },
+  { id: 'rustOre', name: 'Iron Ore', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rustOre'], drop: 'rawIron' },
+  { id: 'glimmerOre', name: 'Glimmer Ore', hard: 3.4, tool: 'pick', tier: 4, tiles: ['glimmerOre'], drop: 'glimmerShard' },
+  { id: 'gunmetalOre', name: 'Gunmetal Ore', hard: 4.0, tool: 'pick', tier: 3, tiles: ['gunmetalOre'], drop: 'gunmetalScrap' },
   { id: 'driftLog', name: 'Driftwood Log', hard: 1.6, tool: 'axe', tiles: ['driftLogTop', 'driftLogSide', 'driftLogTop'] },
   { id: 'driftPlanks', name: 'Driftwood Planks', hard: 1.4, tool: 'axe', tiles: ['driftPlanks'] },
   { id: 'pineLog', name: 'Pine Log', hard: 1.6, tool: 'axe', tiles: ['pineLogTop', 'pineLogSide', 'pineLogTop'] },
@@ -24,12 +26,12 @@ export const BLOCK_LIST = [
   { id: 'pumpkin', name: 'Grumpkin', hard: 1.0, tool: 'axe', tiles: ['pumpkinTop', 'pumpkinFace', 'pumpkinTop'], light: 0 },
   { id: 'frostpack', name: 'Frostpack', hard: 0.6, tool: 'shovel', tiles: ['frostpack'] },
   { id: 'rimeIce', name: 'Rime Ice', hard: 1.0, tool: 'pick', tiles: ['rimeIce'] },
-  { id: 'voidstone', name: 'Voidstone', hard: 5.0, tool: 'pick', tier: 2, tiles: ['voidstone'] },
+  { id: 'voidstone', name: 'Voidstone', hard: 5.0, tool: 'pick', tier: 4, tiles: ['voidstone'] },
   { id: 'bonebrick', name: 'Bonebrick', hard: 2.6, tool: 'pick', tiles: ['bonebrick'] },
   { id: 'ashBlock', name: 'Ash Block', hard: 0.8, tool: 'shovel', tiles: ['ashBlock'] },
   { id: 'glowshroom', name: 'Glowshroom Cap', hard: 0.6, tool: 'axe', tiles: ['glowshroom'], glow: true },
-  { id: 'abyssCore', name: 'Abyss Core', hard: 6.0, tool: 'pick', tier: 3, tiles: ['abyssCore'], glow: true, drop: 'abyssShard' },
-  { id: 'glass', name: 'Clear Pane', hard: 0.4, tool: 'pick', tiles: ['glass'], cutout: true, drop: null },
+  { id: 'abyssCore', name: 'Abyss Core', hard: 6.0, tool: 'pick', tier: 4, tiles: ['abyssCore'], glow: true, drop: 'abyssShard' },
+  { id: 'glass', name: 'Clear Pane', hard: 0.4, tool: 'any', tiles: ['glass'], cutout: true, drop: null },
   { id: 'workbench', name: 'Workbench', hard: 1.6, tool: 'axe', tiles: ['benchTop', 'benchSide', 'driftPlanks'], use: 'craft', crafting: true },
   { id: 'gunsmithTable', name: 'Gun Smith Table', hard: 2.4, tool: 'axe', tiles: ['gunsmithTop', 'gunsmithSide', 'driftPlanks'], use: 'gunsmith', crafting: true },
   { id: 'ammoTable', name: 'Ammo Table', hard: 2.0, tool: 'axe', tiles: ['ammoTop', 'ammoSide', 'driftPlanks'], use: 'ammo', crafting: true },
@@ -46,16 +48,21 @@ export const BLOCK_LIST = [
   { id: 'hubGem', name: 'Gem Block', hard: 999, tiles: ['hubGem'], glow: true, drop: null },
   { id: 'portalEasy', name: 'Easy Portal', hard: 999, tiles: ['portalEasy'], glow: true, drop: null, noCollide: true, cutout: true },
   { id: 'portalHard', name: 'Hard Portal', hard: 999, tiles: ['portalHard'], glow: true, drop: null, noCollide: true, cutout: true },
+  // added later (kept at the end so old saves keep their block numbers)
+  { id: 'copperOre', name: 'Copper Ore', hard: 2.8, tool: 'pick', tier: 2, tiles: ['copperOre'], drop: 'rawCopper' },
+  { id: 'goldOre', name: 'Gold Ore', hard: 3.2, tool: 'pick', tier: 3, tiles: ['goldOre'], drop: 'rawGold' },
+  { id: 'sapling', name: 'Driftwood Sapling', hard: 0.1, tool: 'any', tiles: ['sapling'], cutout: true, cross: true, passable: true },
 ];
 
 export const BLOCKS = {};
 export const BLOCK_BY_NUM = [];
 BLOCK_LIST.forEach((b, i) => {
   b.num = i;
+  if (b.tool === 'pick' && !b.tier) b.tier = 1;
   if (b.drop === undefined) b.drop = b.id;
   BLOCKS[b.id] = b;
   BLOCK_BY_NUM[i] = b;
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && b.id !== 'glass' && b.id !== 'oneBlock').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);

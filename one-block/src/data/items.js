@@ -11,9 +11,13 @@ for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, 
 
 // Materials
 add('stick', { name: 'Stick', icon: 'stick' });
-add('sootLump', { name: 'Soot Lump', icon: 'lump', color: '#2b2b30', fuel: 8 });
-add('rawIron', { name: 'Raw Rustvein', icon: 'nugget', color: '#b5714b' });
+add('sootLump', { name: 'Coal', icon: 'lump', color: '#2b2b30', fuel: 8 });
+add('rawIron', { name: 'Raw Iron', icon: 'nugget', color: '#b5714b' });
 add('ironIngot', { name: 'Iron Ingot', icon: 'ingot', color: '#d8dde3' });
+add('rawCopper', { name: 'Raw Copper', icon: 'nugget', color: '#d9824a' });
+add('copperIngot', { name: 'Copper Ingot', icon: 'ingot', color: '#e08a4f' });
+add('rawGold', { name: 'Raw Gold', icon: 'nugget', color: '#f2c94c' });
+add('goldIngot', { name: 'Gold Ingot', icon: 'ingot', color: '#ffd54a' });
 add('glimmerShard', { name: 'Glimmer Shard', icon: 'gem', color: '#ffd54a' });
 add('gunmetalScrap', { name: 'Gunmetal Scrap', icon: 'nugget', color: '#58636d' });
 add('gunmetalIngot', { name: 'Gunmetal Ingot', icon: 'ingot', color: '#5d6a78' });
@@ -89,25 +93,27 @@ for (const [tier, , mat] of TIERS) {
 // ---------- 🔫 Gun Smith Table: what each gun costs ----------
 export const GUNSMITH = {
   pistol: { ironIngot: 4, blastPowder: 2, driftPlanks: 1 },
-  revolver: { ironIngot: 5, gunmetalIngot: 1, blastPowder: 2 },
+  revolver: { ironIngot: 4, goldIngot: 1, blastPowder: 2 },
   smg: { ironIngot: 6, gunmetalIngot: 2, blastPowder: 3 },
   shotgun: { ironIngot: 5, driftPlanks: 4, blastPowder: 3 },
   rifle: { ironIngot: 6, gunmetalIngot: 4, blastPowder: 4, driftPlanks: 2 },
-  sniper: { gunmetalIngot: 6, glimmerShard: 2, abyssShard: 1, blastPowder: 4 },
+  sniper: { gunmetalIngot: 6, goldIngot: 2, glimmerShard: 2, abyssShard: 1, blastPowder: 4 },
 };
 // ---------- 🧰 Ammo Table: n = how many you get ----------
 export const AMMO_RECIPES = {
-  rounds9mm: { n: 16, cost: { ironIngot: 1, blastPowder: 1 } },
-  rounds357: { n: 8, cost: { ironIngot: 1, gunmetalScrap: 1, blastPowder: 1 } },
-  rounds556: { n: 15, cost: { ironIngot: 1, gunmetalScrap: 1, blastPowder: 2 } },
-  shells12: { n: 8, cost: { ironIngot: 1, driftPlanks: 1, blastPowder: 2 } },
-  rounds308: { n: 5, cost: { gunmetalIngot: 1, blastPowder: 2 } },
+  rounds9mm: { n: 16, cost: { copperIngot: 1, blastPowder: 1 } },
+  rounds357: { n: 8, cost: { copperIngot: 1, ironIngot: 1, blastPowder: 1 } },
+  rounds556: { n: 15, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
+  shells12: { n: 8, cost: { copperIngot: 1, driftPlanks: 1, blastPowder: 2 } },
+  rounds308: { n: 5, cost: { gunmetalIngot: 1, copperIngot: 1, blastPowder: 2 } },
   ammoBox: { n: 1, cost: { ironIngot: 2, blastPowder: 3, driftPlanks: 2 } },
 };
 
 // ---------- 🔥 Kiln ----------
 export const SMELT = {
   rawIron: 'ironIngot',
+  rawCopper: 'copperIngot',
+  rawGold: 'goldIngot',
   gunmetalScrap: 'gunmetalIngot',
   duneSand: 'glass',
   egg: 'friedEgg',
@@ -182,4 +188,6 @@ export const TRADES = [
   { give: { cobble: 24 }, get: ['emerald', 1] },
   { give: { driftLog: 12 }, get: ['emerald', 1] },
   { give: { ironIngot: 4 }, get: ['emerald', 1] },
+  { give: { goldIngot: 2 }, get: ['emerald', 3] },
+  { give: { copperIngot: 8 }, get: ['emerald', 1] },
 ];

@@ -100,6 +100,7 @@ const SFX = {
   place: (o) => { const [f, q] = MAT[o.mat] || MAT.dirt; noise(out(o), now(), 0.09, 'bandpass', f * 0.7, q, 0.45); tone(out(o), now(), 0.06, 'sine', 160, 90, 0.25); },
   step: (o) => { const [f] = MAT[o.mat] || MAT.dirt; noise(out(o), now(), 0.05, 'lowpass', f * 0.6, 1, 0.12 * (o.vol ?? 1)); },
   jump: () => noise(sfxBus, now(), 0.06, 'lowpass', 500, 1, 0.12),
+  pickup: () => { const t = now(); tone(sfxBus, t, 0.05, 'square', 880, 1320, 0.07); tone(sfxBus, t + 0.05, 0.07, 'triangle', 1320, 1760, 0.08); },
   pop: () => { tone(sfxBus, now(), 0.08, 'sine', 500, 1100, 0.2); },
   chest: () => { const t = now(); noise(sfxBus, t, 0.2, 'bandpass', 500, 3, 0.4); tone(sfxBus, t + 0.12, 0.3, 'triangle', 523, 523, 0.12); tone(sfxBus, t + 0.22, 0.4, 'triangle', 784, 784, 0.12); },
   eat: () => { const t = now(); for (let i = 0; i < 3; i++) noise(sfxBus, t + i * 0.12, 0.06, 'bandpass', 1400, 2, 0.25); },

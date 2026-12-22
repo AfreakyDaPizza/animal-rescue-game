@@ -97,7 +97,7 @@ export class World {
     const n = this.get(Math.floor(x), Math.floor(y), Math.floor(z));
     if (!n) return false;
     const b = BLOCK_BY_NUM[n];
-    return !b.noCollide && !b.torch;
+    return !b.noCollide && !b.torch && !b.passable;
   }
   opaqueAt(x, y, z) {
     const n = this.get(x, y, z);
@@ -141,6 +141,7 @@ export class World {
       const [x, y, z] = dec(k);
       const isOne = num === B('oneBlock');
       const buf = b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
+      if (b.cross) { this.pushCross(buf, x, y, z, b.tiles[0]); continue; }
       for (const f of FACES) {
         const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
         const nn = this.get(nx, ny, nz);
@@ -173,6 +174,21 @@ export class World {
   setOneBlockLook(tiles) {
     this._obt = tiles;
     if (this.oneBlockPos) { const [x, y, z] = this.oneBlockPos; this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS)); }
+  }
+
+  // two crossed flat pictures (saplings)
+  pushCross(buf, x, y, z, tileName) {
+    const [u0, v0, u1, v1] = tileUV(tileName);
+    const q = [
+      [[0.15, 0, 0.15], [0.85, 0, 0.85], [0.85, 0.9, 0.85], [0.15, 0.9, 0.15]],
+      [[0.85, 0, 0.15], [0.15, 0, 0.85], [0.15, 0.9, 0.85], [0.85, 0.9, 0.15]],
+    ];
+    const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    for (const c of q) {
+      const base = buf.pos.length / 3;
+      for (let i = 0; i < 4; i++) { buf.pos.push(x + c[i][0], y + c[i][1], z + c[i][2]); buf.nor.push(0, 1, 0); buf.uv.push(...uvs[i]); buf.col.push(0.95, 0.95, 0.95); }
+      buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
 
   newBuf() { return { pos: [], nor: [], uv: [], col: [], idx: [] }; }

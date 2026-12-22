@@ -108,6 +108,14 @@ const PAINT = {
   gravel: (p) => { noise(p, ['#8a8580', '#77726e', '#99948e', '#6b6763']); speckle(p, ['#5a5653', '#aaa59f'], 18, 2); },
   sootOre: (p) => ore(p, ['#5e646b', '#575d63', '#646a71'], ['#18181c', '#2b2b30', '#3d3d44']),
   rustOre: (p) => ore(p, ['#5e646b', '#575d63', '#646a71'], ['#e0a070', '#b5714b', '#8a4f30']),
+  copperOre: (p) => ore(p, ['#5e646b', '#575d63', '#646a71'], ['#f0a36a', '#d9824a', '#3fae8a']),
+  goldOre: (p) => ore(p, ['#5e646b', '#575d63', '#646a71'], ['#fff2a0', '#f2c94c', '#b8860b']),
+  sapling: (p) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null);
+    for (let y = 9; y < 16; y++) { p.px(7, y, '#6b4a2f'); p.px(8, y, '#5a3d26'); }
+    const g = ['#3f7a3a', '#4f8a3a', '#2f5a3c', '#62a548'];
+    for (const [x, y, r] of [[8, 6, 3], [5, 8, 2], [11, 8, 2], [8, 3, 2]]) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + 1) p.px(x + a, y + b, g[(x + y + a * 3 + b) & 3]);
+  },
   glimmerOre: (p) => ore(p, ['#5e646b', '#575d63', '#646a71'], ['#fff2a0', '#ffd54a', '#d4a020']),
   gunmetalOre: (p) => ore(p, ['#3d4248', '#363a40', '#44494f'], ['#9fb1c2', '#6f8091', '#4b5a68']),
   driftLogTop: (p) => logTop(p, ['#6f5a46', '#5e4b3a'], ['#c9ab83', '#b89870', '#8f7356']),
@@ -422,7 +430,7 @@ export function itemIcon(id) {
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const b = it.block && BLOCK_LIST.find((x) => x.id === it.block);
-  if (b && !b.torch && b.id !== 'glass') {
+  if (b && !b.torch && !b.cross && b.id !== 'glass') {
     const [topN, sideN] = [b.tiles[0], b.tiles[1] || b.tiles[0]];
     const top = tileCanvases[topN], side = tileCanvases[sideN];
     // top face
