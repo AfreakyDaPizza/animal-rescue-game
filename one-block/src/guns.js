@@ -159,7 +159,8 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       const m = vm.model;
       if (vm.kind === 'gun') {
         const len = m.length || 0.3;
-        hip = new THREE.Vector3(0.13, -0.135, -0.24 - Math.min(0.1, len * 0.05));
+        const long = len > 0.4;
+        hip = long ? new THREE.Vector3(0.15, -0.16, -0.42 - len * 0.18) : new THREE.Vector3(0.13, -0.13, -0.34);
         const eye = vm.gun === 'sniper' ? -0.16 : -0.21;
         adsPos = new THREE.Vector3(-m.aim.x, -m.aim.y, eye - m.aim.z);
       } else if (vm.kind === 'block') hip = new THREE.Vector3(0.28, -0.3, -0.5);
@@ -194,14 +195,12 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const gp = holder.localToWorld(tmpV.set(0, -0.035, 0.03));
         armR.position.copy(gp);
         armR.lookAt(gp.x + 0.25, gp.y - 0.35, gp.z + 0.6);
-        armR.rotateY(Math.PI);
         const fz = vm.gun === 'pistol' || vm.gun === 'revolver' ? 0.0 : -(m.length || 0.5) * 0.42;
         const supportOff = vm.reloadKind && vm.reloadT < vm.reloadDur * 0.6 && m.mag ? m.mag.position.clone().add(new THREE.Vector3(0, -0.06, 0)) : new THREE.Vector3(vm.gun === 'pistol' || vm.gun === 'revolver' ? -0.012 : 0, -0.03, fz);
         if (m.pump && vm.pumpOff) supportOff.z += vm.pumpOff;
         const lp = holder.localToWorld(tmpV2.copy(supportOff));
         armL.position.copy(lp);
         armL.lookAt(lp.x - 0.25, lp.y - 0.35, lp.z + 0.55);
-        armL.rotateY(Math.PI);
       } else {
         armL.visible = false;
         armR.visible = true;

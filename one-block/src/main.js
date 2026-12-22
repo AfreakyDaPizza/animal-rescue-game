@@ -259,6 +259,7 @@ function gemsFor(run) {
   return { total: Math.floor(parts.reduce((a, b) => a + b, 0) * mult) + emeralds, d, parts, mult, emeralds };
 }
 function openPause() {
+  game.pauseAt = performance.now();
   const run = game.run;
   const g = gemsFor(run);
   ui.openPanel('pause', {
@@ -870,7 +871,7 @@ input.onUnlock = () => {
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return;
   if (game.mode === 'run') {
-    if (ui.panelOpen === 'pause') { ui.closePanel(true); game.leaveRun(); }
+    if (ui.panelOpen === 'pause') { if (performance.now() - (game.pauseAt || 0) < 400) return; ui.closePanel(true); game.leaveRun(); }
     else if (ui.panelOpen && ui.panelOpen !== 'death') ui.closePanel();
     else if (!ui.panelOpen) openPause();
   } else if (ui.panelOpen) ui.closePanel();
@@ -929,7 +930,7 @@ function frame(now) {
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, camera);
-  if (game.mode === 'run' && !player.thirdPerson || (game.mode === 'run' && info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 60 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  if (game.mode === 'run' && !ui.panelOpen && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
   input.endFrame();
 }
 let handId = null, handObj = null;
@@ -971,6 +972,8 @@ game.dev = {
   give(id, n = 1) { game.inv.add(id, n); },
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
+  blockNum: (id) => B(id),
+  spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

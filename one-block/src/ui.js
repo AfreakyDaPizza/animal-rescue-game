@@ -129,7 +129,7 @@ export function createUI(game) {
     bossbar(name, frac) { const b = $('#bossbar'); if (!name) { b.hidden = true; return; } b.hidden = false; b.querySelector('b').textContent = name; b.querySelector('i').style.width = Math.max(0, frac * 100) + '%'; },
     setHelp() {
       const t = game.input.isTouch;
-      $('#helpbox').innerHTML = t ? '' : `<b>Controls</b><br><kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run · <kbd>C</kbd> sneak<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br><kbd>E</kbd> bag + crafting · <kbd>R</kbd> reload · <kbd>Q</kbd> drop · <kbd>V</kbd> camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>F</kbd> eat · <kbd>H</kbd> hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = t ? '' : `<b>Controls</b><br><kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run · <kbd>C</kbd> sneak<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br><kbd>E</kbd> bag + crafting · <kbd>R</kbd> reload · <kbd>V</kbd> camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>F</kbd> eat · <kbd>H</kbd> hide help · <kbd>Esc</kbd> pause / leave`;
     },
     toggleHelp() { $('#helpbox').classList.toggle('hide'); },
     fade(on) { $('#fade').classList.toggle('on', on); },
