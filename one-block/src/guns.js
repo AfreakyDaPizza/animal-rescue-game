@@ -167,7 +167,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const len = m.length || 0.3;
         const long = len > 0.4;
         hip = long ? new THREE.Vector3(0.17, -0.19, -0.5 - len * 0.25) : new THREE.Vector3(0.13, -0.13, -0.34);
-        const eye = vm.gun === 'sniper' ? -0.16 : -0.21;
+        const eye = vm.gun === 'sniper' ? -0.16 : vm.gun === 'pistol' || vm.gun === 'revolver' ? -0.3 : -0.27;
         adsPos = new THREE.Vector3(-m.aim.x, -m.aim.y, eye - m.aim.z);
       } else if (vm.kind === 'block') hip = new THREE.Vector3(0.28, -0.3, -0.5);
       else hip = new THREE.Vector3(0.3, -0.33, -0.48);

@@ -922,6 +922,7 @@ function frame(now) {
     camera.updateProjectionMatrix();
     const scoped = info.isGun && game.inv.held?.id === 'sniper' && vm.ads > 0.85;
     ui.scope(scoped);
+    document.getElementById('crosshair').style.visibility = info.isGun && vm.ads > 0.6 ? 'hidden' : '';
     vm.visible = !scoped;
     // held item in third person hand
     updateHandItem();
