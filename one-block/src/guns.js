@@ -8,6 +8,7 @@ import { GUNS, HEADSHOT_MULT, BURST_SHOTS } from './data/balance.js';
 import { ITEMS } from './data/items.js';
 import { audio } from './audio.js';
 
+const gunCache = {};
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 
 export function createViewmodel(renderer, mainCamera, jacketColor) {
@@ -76,16 +77,21 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       vm.reloadT = 0; vm.reloadKind = null; vm.equipT = 0.3;
       const it = id && ITEMS[id];
       if (it?.gun) {
-        const m = buildGunModel(it.gun);
-        m.group.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+        // build each gun once and keep it (they have hundreds of parts)
+        let m = gunCache[it.gun];
+        if (!m) {
+          m = gunCache[it.gun] = buildGunModel(it.gun);
+          m.group.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+          m.homeMag = m.mag ? m.mag.position.clone() : null;
+          m.homeSlide = m.slide ? m.slide.position.clone() : null;
+          m.homePump = m.pump ? m.pump.position.clone() : null;
+          m.homeBolt = m.bolt ? { p: m.bolt.position.clone(), r: m.bolt.rotation.z } : null;
+          m.homeCyl = m.cylinder ? m.cylinder.rotation.z : 0;
+          m.homeHammer = m.hammer ? m.hammer.rotation.x : 0;
+        }
+        if (m.mag && m.homeMag) { m.mag.position.copy(m.homeMag); m.mag.visible = true; }
         holder.add(m.group);
         vm.model = m; vm.gun = it.gun; vm.kind = 'gun';
-        m.homeMag = m.mag ? m.mag.position.clone() : null;
-        m.homeSlide = m.slide ? m.slide.position.clone() : null;
-        m.homePump = m.pump ? m.pump.position.clone() : null;
-        m.homeBolt = m.bolt ? { p: m.bolt.position.clone(), r: m.bolt.rotation.z } : null;
-        m.homeCyl = m.cylinder ? m.cylinder.rotation.z : 0;
-        m.homeHammer = m.hammer ? m.hammer.rotation.x : 0;
         m.muzzle.add(flash); m.muzzle.add(flash2);
       } else if (it) {
         const mesh = buildHeldItem(id);
@@ -160,7 +166,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       if (vm.kind === 'gun') {
         const len = m.length || 0.3;
         const long = len > 0.4;
-        hip = long ? new THREE.Vector3(0.15, -0.16, -0.42 - len * 0.18) : new THREE.Vector3(0.13, -0.13, -0.34);
+        hip = long ? new THREE.Vector3(0.17, -0.19, -0.5 - len * 0.25) : new THREE.Vector3(0.13, -0.13, -0.34);
         const eye = vm.gun === 'sniper' ? -0.16 : -0.21;
         adsPos = new THREE.Vector3(-m.aim.x, -m.aim.y, eye - m.aim.z);
       } else if (vm.kind === 'block') hip = new THREE.Vector3(0.28, -0.3, -0.5);

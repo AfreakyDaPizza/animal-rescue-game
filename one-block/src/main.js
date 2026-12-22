@@ -926,6 +926,9 @@ function frame(now) {
     // held item in third person hand
     updateHandItem();
   }
+  // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
+  game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
+  if (game.panelFrames > 2 && game.panelFrames % 15 !== 0) { input.endFrame(); return; }
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
@@ -934,6 +937,7 @@ function frame(now) {
   input.endFrame();
 }
 let handId = null, handObj = null;
+const handGuns = {};
 function updateHandItem() {
   const id = game.inv.held?.id || null;
   if (id === handId) return;
@@ -942,7 +946,8 @@ function updateHandItem() {
   handObj = null;
   if (!id) return;
   if (ITEMS[id].gun) {
-    const m = buildGunModel(ITEMS[id].gun);
+    const gid = ITEMS[id].gun;
+    const m = (handGuns[gid] ||= buildGunModel(gid));
     handObj = m.group;
     handObj.scale.setScalar(1.4);
     handObj.rotation.set(-Math.PI / 2, Math.PI, 0);
