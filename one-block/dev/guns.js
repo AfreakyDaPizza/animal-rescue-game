@@ -21,6 +21,7 @@ scene.add(sun);
 const gun = buildGunModel(id);
 scene.add(gun.group);
 if (q.get('open') && gun.breakAction) gun.breakAction.rotation.x = +q.get('open');
+if (q.get('open') && gun.lever) gun.lever.rotation.x = +q.get('open');
 // attachments on their mount points
 const atts = (q.get('att') || '').split(',').filter(Boolean);
 let attMeshes = 0;

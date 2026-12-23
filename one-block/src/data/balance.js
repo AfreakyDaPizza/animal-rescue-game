@@ -122,8 +122,8 @@ export const GUNS = {
   revolver: { name: 'Ironhide Revolver', ammo: 'rounds357', modes: ['semi'], cat: 'Pistols', dmg: 18, rpm: 140, mag: 6, reload: 2.4, spread: 0.9, pellets: 1, auto: false, zoom: 1.35, range: 70, recoil: 4 },
   smg: { name: 'Hornet SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 5, rpm: 820, mag: 30, reload: 1.9, spread: 3.2, pellets: 1, auto: true, zoom: 1.3, range: 45, recoil: 0.9 },
   rifle: { name: 'Ranger-7 Rifle', ammo: 'rounds556', modes: ['auto', 'burst', 'semi'], cat: 'Rifles', dmg: 9, rpm: 620, mag: 30, reload: 2.2, spread: 1.8, pellets: 1, auto: true, zoom: 1.6, range: 90, recoil: 1.3 },
-  shotgun: { name: 'Thunder Pump', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 5, rpm: 75, mag: 6, reload: 2.8, spread: 7, pellets: 9, auto: false, zoom: 1.2, range: 28, recoil: 5 },
-  sniper: { name: 'Longwatch Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 60, rpm: 45, mag: 5, reload: 3.0, spread: 0.15, pellets: 1, auto: false, zoom: 4.5, range: 160, recoil: 6, scope: true },
+  shotgun: { name: 'Thunder Pump', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', perRound: true, action: 'pump', dmg: 5, rpm: 75, mag: 6, reload: 2.8, spread: 7, pellets: 9, auto: false, zoom: 1.2, range: 28, recoil: 5 },
+  sniper: { name: 'Longwatch Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 60, rpm: 45, mag: 5, reload: 3.0, spread: 0.15, pellets: 1, auto: false, zoom: 4.5, range: 160, recoil: 6, scope: true, perRound: true, action: 'bolt' },
   // ---- 🆕 more guns (kid: "ADD MORE GUNS") ----
   machinePistol: { name: 'Wasp Machine Pistol', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'Pistols', dmg: 4, rpm: 1100, mag: 25, reload: 1.6, spread: 4, pellets: 1, zoom: 1.25, range: 35, recoil: 0.8 },
   doubleBarrel: { name: 'Twin Thunder', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 7, rpm: 320, mag: 2, reload: 2.2, spread: 8, pellets: 10, zoom: 1.15, range: 22, recoil: 6, breakAction: true },
@@ -136,6 +136,14 @@ export const GUNS = {
 Object.assign(GUNS, {
   pdw: { name: 'Stinger PDW', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 6, rpm: 900, mag: 40, reload: 2.0, spread: 2.6, pellets: 1, zoom: 1.4, range: 50, recoil: 0.8 },
   handCannon: { name: 'Thunderclap .50', ammo: 'rounds50', modes: ['semi'], cat: 'Pistols', dmg: 32, rpm: 110, mag: 7, reload: 1.9, spread: 1.1, pellets: 1, zoom: 1.35, range: 70, recoil: 5.5 },
+});
+// ---- 🆕 v9 guns (kid: "ADD MORE GUNS LIKE WILDCAT OR HANDGUN OR ANYTHING") ----
+Object.assign(GUNS, {
+  wildcat: { name: 'Wildcat Lever Carbine', ammo: 'rounds357', modes: ['semi'], cat: 'Rifles', dmg: 17, rpm: 110, mag: 8, reload: 3.2, spread: 0.7, pellets: 1, zoom: 1.6, range: 90, recoil: 3, perRound: true, action: 'lever' },
+  serviceHandgun: { name: 'Warden 9 Compact', ammo: 'rounds9mm', modes: ['semi'], cat: 'Pistols', dmg: 6, rpm: 440, mag: 15, reload: 1.3, spread: 1.5, pellets: 1, zoom: 1.25, range: 55, recoil: 1.4 },
+  heavy45: { name: 'Bulldog .45', ammo: 'rounds45', modes: ['semi'], cat: 'Pistols', dmg: 12, rpm: 260, mag: 8, reload: 1.6, spread: 1.2, pellets: 1, zoom: 1.3, range: 60, recoil: 3 },
+  tacShotgun: { name: 'Breacher Auto-12', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 5, rpm: 230, mag: 8, reload: 2.6, spread: 6.5, pellets: 8, zoom: 1.2, range: 26, recoil: 4 },
+  bullpupSniper: { name: 'Hawkeye Bullpup', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 52, rpm: 55, mag: 6, reload: 2.8, spread: 0.2, pellets: 1, zoom: 4, range: 150, recoil: 5, scope: true, action: 'bolt' },
 });
 export const FLARE_SECONDS = 30;
 

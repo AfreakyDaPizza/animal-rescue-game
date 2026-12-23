@@ -28,6 +28,9 @@ export function gunStats(gunId, att) {
   return G;
 }
 // which attachment slots a gun model can take
+// guns that load one round at a time, and guns you cycle by hand after each shot
+const perRound = (id) => !!GUNS[id]?.perRound;
+const actionKind = (id) => GUNS[id]?.action || null; // 'pump' | 'bolt' | 'lever'
 export function gunSlots(model) {
   const s = [];
   for (const k of ['optic', 'muzzle', 'side', 'under', 'stock']) if (model?.mounts?.[k]) s.push(k);
@@ -191,7 +194,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       if (m.hammer) vm.hammerT = 0.15;
       if (m.cylinder) m.cylinder.rotation.z += Math.PI / 3;
       // casing
-      if (!['revolver', 'shotgun', 'sniper', 'doubleBarrel', 'flareLauncher'].includes(gunId)) vm.ejectCasing(casingMat);
+      if (!['revolver', 'doubleBarrel', 'flareLauncher'].includes(gunId) && !actionKind(gunId)) vm.ejectCasing(casingMat);
     },
     ejectCasing(mat, big) {
       const m = vm.model;
@@ -309,9 +312,10 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         vm.actionT -= dt;
         const k = Math.sin((1 - vm.actionT / vm.actionDur) * Math.PI);
         if (m.pump && m.homePump) { m.pump.position.z = m.homePump.z + k * 0.09; vm.pumpOff = k * 0.09; }
+        if (m.lever) { m.homeLever ??= m.lever.rotation.x; m.lever.rotation.x = m.homeLever + k * 0.9; }
         if (m.bolt && m.homeBolt) { m.bolt.rotation.z = m.homeBolt.r + Math.min(1, k * 2) * 1.1; m.bolt.position.z = m.homeBolt.p.z + Math.max(0, k * 2 - 1) * 0.09; }
         holder.rotation.z += k * 0.12;
-        if (vm.actionT <= 0) { vm.pumpOff = 0; if (m.pump) m.pump.position.copy(m.homePump); if (m.bolt) { m.bolt.position.copy(m.homeBolt.p); m.bolt.rotation.z = m.homeBolt.r; } }
+        if (vm.actionT <= 0) { if (m.lever && m.homeLever !== undefined) m.lever.rotation.x = m.homeLever; vm.pumpOff = 0; if (m.pump) m.pump.position.copy(m.homePump); if (m.bolt) { m.bolt.position.copy(m.homeBolt.p); m.bolt.rotation.z = m.homeBolt.r; } }
       }
       if (!vm.reloadKind) { if (m.mag && m.homeMag) m.mag.position.copy(m.homeMag); return; }
       vm.reloadT += dt;
@@ -394,11 +398,11 @@ export function createGunner(vm, camera) {
       // reload
       if (g.reloading) {
         g.reloadLeft -= dt;
-        if (id === 'shotgun' || id === 'sniper') {
+        if (perRound(id)) {
           // one at a time
           if (g.reloadLeft <= 0) {
             if (st.loaded < G.mag && A.count(G.ammo) > 0) { A.remove(G.ammo, 1); st.loaded++; audio.play('shellIn'); }
-            if (st.loaded >= G.mag || A.count(G.ammo) <= 0 || (ctx.input.mouse.left && st.loaded > 0)) { g.reloading = false; vm.endReload(); vm.action(id === 'sniper' ? 0.5 : 0.35); }
+            if (st.loaded >= G.mag || A.count(G.ammo) <= 0 || (ctx.input.mouse.left && st.loaded > 0)) { g.reloading = false; vm.endReload(); vm.action(actionKind(id) === 'pump' ? 0.35 : 0.5); }
             else g.reloadLeft = (G.reload / G.mag) * 1.6 * reloadMul;
           }
         } else if (g.reloadLeft <= 0) {
@@ -415,7 +419,7 @@ export function createGunner(vm, camera) {
       const wantReload = ctx.input.pressed(K.reload || 'KeyR') || (st.loaded <= 0 && ctx.input.mouse.left && reserve > 0 && g.cooldown <= 0);
       if (wantReload && st.loaded < G.mag && reserve > 0) {
         g.reloading = true;
-        if (id === 'shotgun' || id === 'sniper') { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
+        if (perRound(id)) { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
         else { g.reloadLeft = G.reload * reloadMul; vm.startReload(G.breakAction ? 'break' : id === 'revolver' ? 'cylinder' : 'mag', G.reload * reloadMul); }
         return;
       }
@@ -441,7 +445,7 @@ export function createGunner(vm, camera) {
       if (mode === 'burst') { g.burstLeft--; g.cooldown = Math.min(g.cooldown, 0.07); if (g.burstLeft <= 0) g.cooldown = 0.28; }
       audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: id });
       vm.fireFx(id);
-      if (id === 'shotgun' || id === 'sniper') setTimeout(() => { if (vm.gun === id) { vm.action(id === 'sniper' ? 0.6 : 0.38); vm.ejectCasing(id === 'shotgun' ? vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })) : undefined, true); } }, 150);
+      if (actionKind(id)) setTimeout(() => { if (vm.gun === id) { vm.action(actionKind(id) === 'pump' ? 0.38 : 0.6); vm.ejectCasing(actionKind(id) === 'pump' ? vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })) : undefined, true); } }, 150);
       ctx.inv.changed();
       // recoil on camera
       const ads = vm.ads;

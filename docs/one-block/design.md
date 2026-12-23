@@ -412,6 +412,20 @@ The kid said: "After 2 days, at day 3, day one platform breaks".
 - **Collapse:** at dawn on day 3 it crumbles. There's a rumble and a screen shake, and its blocks tumble into the void. Any loot left in the Night Cache is lost, and so are your own blocks built on it.
 - **Tested headless:** a platform born on night 1 still had all 60 blocks on day 2, and had 0 on day 3 with its loot gone.
 
+### 🔫 5 more guns
+The kid said: "ADD MORE GUNS LIKE WILDCAT OR HANDGUN OR ANYTHING".
+
+| Gun | Ammo | What's special |
+|---|---|---|
+| **Wildcat Lever Carbine** | .357 | Lever action: the lever swings after every shot, and it loads one round at a time |
+| **Warden 9 Compact** | 9mm | Compact service handgun |
+| **Bulldog .45** | new **.45 ACP** rounds | Heavy steel handgun |
+| **Breacher Auto-12** | 12 Gauge | Semi-auto tactical shotgun with a box magazine |
+| **Hawkeye Bullpup** | .308 | Bullpup sniper with a built-in scope and a bolt action |
+
+- Every one has a Gun Smith recipe, a place in the stage loot tables (`GUN_WEIGHTS`), and attachment slots. The Breacher and the Hawkeye are also in Blood Moon loot.
+- Under the hood: one-round reloads and hand-cycled actions are now set by gun flags (`perRound`, `action: 'pump' | 'bolt' | 'lever'`).
+
 ### 🔫 Guards with guns
 - **Give a gun:** press E next to a guard (or use 🔫 Gun in the X menu). "Give my …" puts your held gun in its hands, and there's also a small ammo slot.
 - **How it shoots:** the guard uses the gun's real stats, including attachments, and reloads from its own ammo slot or from Ammo Boxes within 8 blocks.
@@ -421,7 +435,7 @@ The kid said: "After 2 days, at day 3, day one platform breaks".
 
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png` and `ob9-guard-gun-panel.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

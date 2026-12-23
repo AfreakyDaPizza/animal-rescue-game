@@ -1758,6 +1758,7 @@ game.dev = {
   simulate(seconds, dt = 1 / 20, each) {
     for (let t = 0; t < seconds; t += dt) {
       runUpdate(dt);
+      vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: false, lookDX: 0, lookDY: 0, onGround: player.onGround, thirdPerson: false });
       sky.update(game.run.time, false, camera.position);
       world.update(20);
       player.placeCamera(dt, false);

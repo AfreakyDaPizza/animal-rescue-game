@@ -71,6 +71,7 @@ add('shells12', { name: '12 Gauge Shells', icon: 'shell', color: '#c62f2f', ammo
 add('rounds308', { name: '.308 Rounds', icon: 'ammoLong', color: '#e0c060', ammo: true, stack: 128 });
 add('rounds762', { name: '7.62mm Belt Rounds', icon: 'ammoLong', color: '#b8b06a', ammo: true, stack: 256 });
 add('rounds50', { name: '.50 Hand Cannon Rounds', icon: 'ammo', color: '#d8b04a', ammo: true, stack: 128 });
+add('rounds45', { name: '.45 ACP Rounds', icon: 'ammo', color: '#c9a14a', ammo: true, stack: 128 });
 add('flares', { name: 'Flare Shells', icon: 'shell', color: '#ff7a1a', ammo: true, stack: 32 });
 // 🧰 the Ammo Box is now a BLOCK you place to store ammo (see blocks.js). Ammo Packs are loot you open with F.
 add('ammoPack', { name: 'Ammo Pack', icon: 'box', color: '#6b5a2a', stack: 16, use: 'ammoPack' });
@@ -128,6 +129,11 @@ export const GUNSMITH = {
   flareLauncher: { copperIngot: 4, ironIngot: 2, blastPowder: 2 },
   burstRifle: { ironIngot: 6, gunmetalIngot: 4, goldIngot: 1, glimmerShard: 1 },
   dmr: { gunmetalIngot: 5, ironIngot: 4, goldIngot: 2, glimmerShard: 1, driftPlanks: 2 },
+  wildcat: { ironIngot: 5, driftPlanks: 4, goldIngot: 1, blastPowder: 2 },
+  serviceHandgun: { ironIngot: 3, copperIngot: 1, blastPowder: 1 },
+  heavy45: { ironIngot: 5, driftPlanks: 1, blastPowder: 2 },
+  tacShotgun: { ironIngot: 6, gunmetalIngot: 2, blastPowder: 3 },
+  bullpupSniper: { gunmetalIngot: 6, glimmerShard: 3, goldIngot: 1, blastPowder: 4 },
   pdw: { ironIngot: 6, copperIngot: 3, gunmetalIngot: 1, blastPowder: 3 },
   handCannon: { gunmetalIngot: 3, ironIngot: 3, goldIngot: 1, blastPowder: 3 },
   lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
@@ -144,6 +150,7 @@ export const AMMO_RECIPES = {
   shells12: { n: 8, cost: { copperIngot: 1, driftPlanks: 1, blastPowder: 2 } },
   rounds308: { n: 5, cost: { gunmetalIngot: 1, copperIngot: 1, blastPowder: 2 } },
   rounds762: { n: 30, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
+  rounds45: { n: 12, cost: { copperIngot: 1, ironIngot: 1, blastPowder: 1 } },
   rounds50: { n: 7, cost: { gunmetalScrap: 1, copperIngot: 1, blastPowder: 2 } },
   flares: { n: 3, cost: { copperIngot: 1, sootLump: 2, blastPowder: 1 } },
   ammoBox: { n: 1, cost: { ironIngot: 2, driftPlanks: 4 } }, // storage box for ammo
@@ -205,19 +212,19 @@ export const CHEST_GUN_CHANCE = 0.22;
 // One line per One Block stage (Forest, Mines, Coal & Copper, Gold & Iron, Frostbite, Dunes, Deepdark, Bonefields, Nightmare, THE END).
 // Bigger number = more likely. Night platforms use the line one step later.
 export const GUN_WEIGHTS = [
-  { pistol: 10, doubleBarrel: 4, flareLauncher: 3 },
-  { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3 },
-  { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2 },
-  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3 },
-  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3 },
+  { pistol: 10, doubleBarrel: 4, flareLauncher: 3, serviceHandgun: 6 },
+  { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3, serviceHandgun: 5, heavy45: 2 },
+  { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2, heavy45: 3, wildcat: 3 },
+  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3 },
+  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3 },
   { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2 },
   { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1, pdw: 3, handCannon: 3 },
   { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2 },
-  { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3 },
-  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3 },
+  { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3, bullpupSniper: 2, tacShotgun: 3 },
+  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3 },
 ];
 // 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
-export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2 };
+export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2 };
 export const NIGHT_CACHE_LOOT = [
   ['mendKit', 2, 4, 1],
   ['emerald', 6, 14, 1],
