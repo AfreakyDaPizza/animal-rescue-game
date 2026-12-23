@@ -24,8 +24,13 @@ export function createPlayer(camera, world, scene, jacket) {
       // look
       if (enabled) {
         const s = p.sens / Math.max(1, fovMul * 0.8);
-        p.yaw -= input.look.x * s;
-        p.pitch -= input.look.y * s;
+        const K0 = p.keys || {};
+        // ⌨️ keyboard look (arrow keys by default)
+        const kx = (input.down(K0.lookRight || 'ArrowRight') ? 1 : 0) - (input.down(K0.lookLeft || 'ArrowLeft') ? 1 : 0);
+        const ky = (input.down(K0.lookDown || 'ArrowDown') ? 1 : 0) - (input.down(K0.lookUp || 'ArrowUp') ? 1 : 0);
+        const kspeed = 2.4 * dt / Math.max(1, fovMul * 0.8); // radians per frame
+        p.yaw -= input.look.x * s + kx * kspeed;
+        p.pitch -= (input.look.y * s + ky * kspeed * 0.8) * (p.invertY ? -1 : 1);
         p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch));
       }
       // recoil recovery
@@ -34,10 +39,10 @@ export function createPlayer(camera, world, scene, jacket) {
       let mx = 0, mz = 0;
       const K = p.keys || { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft' };
       if (enabled) {
-        if (input.down(K.forward) || input.down('ArrowUp')) mz += 1;
-        if (input.down(K.back) || input.down('ArrowDown')) mz -= 1;
-        if (input.down(K.left) || input.down('ArrowLeft')) mx -= 1;
-        if (input.down(K.right) || input.down('ArrowRight')) mx += 1;
+        if (input.down(K.forward)) mz += 1;
+        if (input.down(K.back)) mz -= 1;
+        if (input.down(K.left)) mx -= 1;
+        if (input.down(K.right)) mx += 1;
         // double-tap forward = sprint
         if (input.pressed(K.forward)) { const t = performance.now(); if (t - p.lastFwd < 300) p.sprintLatch = true; p.lastFwd = t; }
         if (!input.down(K.forward)) p.sprintLatch = false;

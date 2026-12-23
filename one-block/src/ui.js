@@ -32,8 +32,8 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help' };
-const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH' };
+const KEY_LABELS = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
 // 🌈 rarity colours for item names
@@ -190,7 +190,7 @@ export function createUI(game) {
     setHelp() {
       const K = game.settings.keys || {};
       const k = (c) => `<kbd>${keyName(c)}</kbd>`;
-      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
     },
     sprint(on, crouch) {
       const e = $('#sprintpill');
@@ -593,7 +593,9 @@ export function createUI(game) {
     return `<div class="settings">
       <label>🔊 Volume <input type="range" id="sVol" min="0" max="1" step="0.05" value="${s.volume}"></label>
       <label>🎵 Music + ambience <input type="range" id="sMus" min="0" max="1" step="0.05" value="${s.music}"></label>
-      <label>🖱️ Look speed <input type="range" id="sSens" min="0.0008" max="0.005" step="0.0002" value="${game.settings.sens}"></label>
+      <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
+      <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
+      <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
       <label class="chk"><input type="checkbox" id="sBridge" ${game.settings.easyBridge ? 'checked' : ''}> 🧱 Easy Bridge (walk off an edge holding a block = it places one under you)</label>
@@ -609,6 +611,8 @@ export function createUI(game) {
     $('#sMus').oninput = (e) => audio.setMusic(+e.target.value);
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
+    $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
+    $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);
     $('#sCrouch').onchange = (e) => game.setSetting('autoCrouch', e.target.checked);

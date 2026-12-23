@@ -1,53 +1,85 @@
-// 🎮 Keyboard + mouse (pointer lock). One Block is PC only (kid: "NO MOBILE VERSION ONLY PC") — see boot.js.
-
+// 🎮 Keyboard + mouse. One Block is PC only (kid: "NO MOBILE VERSION ONLY PC") — see boot.js.
+// Looking around works three ways, so every PC can play (kid: "im using small pc and i cant move my cam at all"):
+//   1. mouse lock (click the game)  2. if mouse lock fails / is off: click-and-drag to look  3. arrow keys
 export function createInput(canvas) {
   const keys = new Set();
   const pressed = new Set();
+  let drag = null; // { id, x, y }
   const inp = {
     keys,
     look: { x: 0, y: 0 },
     wheel: 0,
     mouse: { left: false, right: false },
     locked: false,
-    enabled: true, // false while a panel is open
+    dragMode: false, // true = no mouse lock, drag to look
     wantLock: false,
+    onDragMode: null,
     down: (c) => keys.has(c),
     pressed: (c) => pressed.has(c),
     press: (c) => pressed.add(c),
+    // can the player control the game right now? (mouse locked, or drag-to-look mode)
+    active: () => inp.locked || (inp.dragMode && inp.wantLock),
     endFrame() { pressed.clear(); inp.look.x = inp.look.y = 0; inp.wheel = 0; },
-    lock() { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+    lock() {
+      if (inp.dragMode || document.pointerLockElement === canvas) return;
+      if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
+      const fail = () => { if (!inp.locked) setDragMode(true, 'denied'); };
+      const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(fail); } catch { fail(); } };
+      try {
+        // raw mouse movement where the browser supports it, otherwise the normal kind
+        const p = canvas.requestPointerLock({ unadjustedMovement: true });
+        if (p && p.catch) p.catch(plain); // NotSupportedError -> try without the option
+      } catch { plain(); }
+    },
     unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
+    setDragMode(on) { setDragMode(on, 'setting'); },
     onUnlock: null,
   };
+  function setDragMode(on, why) {
+    if (inp.dragMode === on) return;
+    inp.dragMode = on;
+    if (on && document.pointerLockElement) document.exitPointerLock();
+    inp.onDragMode && inp.onDragMode(on, why);
+  }
+  document.addEventListener('pointerlockerror', () => setDragMode(true, 'error'));
 
   addEventListener('keydown', (e) => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if (!keys.has(e.code)) pressed.add(e.code);
     keys.add(e.code);
-    if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+    if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => { keys.clear(); inp.mouse.left = inp.mouse.right = false; });
+  addEventListener('blur', () => { keys.clear(); inp.mouse.left = inp.mouse.right = false; drag = null; });
 
-  canvas.addEventListener('mousedown', (e) => {
-    if (!inp.locked && inp.wantLock) { inp.lock(); return; }
-    if (!inp.locked) return;
+  // --- buttons + drag-to-look (pointer events = mouse, trackpad, pen and touch screens) ---
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!inp.locked && !inp.dragMode && inp.wantLock) { inp.lock(); return; } // every click tries mouse lock again
+    if (!inp.active()) return;
     if (e.button === 0) { inp.mouse.left = true; pressed.add('Mouse0'); }
     if (e.button === 2) { inp.mouse.right = true; pressed.add('Mouse2'); }
+    if (inp.dragMode) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch {} }
   });
-  addEventListener('mouseup', (e) => {
-    if (e.button === 0) inp.mouse.left = false;
+  addEventListener('pointerup', (e) => {
+    if (e.button === 0 || e.pointerType !== 'mouse') inp.mouse.left = false;
     if (e.button === 2) inp.mouse.right = false;
+    if (drag && drag.id === e.pointerId) drag = null;
   });
+  addEventListener('pointercancel', () => { drag = null; inp.mouse.left = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('mousemove', (e) => {
-    if (!inp.locked) return;
-    // ignore giant spikes some browsers send when locking
-    if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
-    inp.look.x += e.movementX;
-    inp.look.y += e.movementY;
+  addEventListener('pointermove', (e) => {
+    if (inp.locked) {
+      // ignore giant spikes some browsers send when locking
+      if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
+      inp.look.x += e.movementX;
+      inp.look.y += e.movementY;
+    } else if (drag && drag.id === e.pointerId) {
+      inp.look.x += (e.clientX - drag.x) * 1.6;
+      inp.look.y += (e.clientY - drag.y) * 1.6;
+      drag.x = e.clientX; drag.y = e.clientY;
+    }
   });
-  addEventListener('wheel', (e) => { if (inp.locked) inp.wheel += Math.sign(e.deltaY); }, { passive: true });
+  addEventListener('wheel', (e) => { if (inp.active()) inp.wheel += Math.sign(e.deltaY); }, { passive: true });
   document.addEventListener('pointerlockchange', () => {
     const was = inp.locked;
     inp.locked = document.pointerLockElement === canvas;

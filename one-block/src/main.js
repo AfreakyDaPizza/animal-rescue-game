@@ -40,8 +40,8 @@ const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
-export const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH' };
-const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, ...load(SETTINGS_KEY, {}) };
+export const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, ...load(SETTINGS_KEY, {}) };
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
 const input = createInput(canvas);
@@ -65,6 +65,13 @@ const mods = () => cls().mods;
 const player = createPlayer(camera, world, scene, cls().color);
 player.sens = settings.sens;
 player.keys = KEY;
+player.invertY = settings.invertY;
+// 🖱️ no mouse lock on this PC? drag with the mouse / trackpad to look (or use the arrow keys)
+if (settings.dragLook) input.setDragMode(true);
+input.onDragMode = (on, why) => {
+  if (on && why !== 'setting') { ui.toast('🖱️ Mouse lock is not working here — DRAG with your mouse / trackpad to look, or use the ARROW keys.', '#ffd54a'); }
+  document.body.classList.toggle('draglook', on);
+};
 // 🧱 Easy Bridge: walking off an edge while holding a block puts a block under your feet
 player.onEdge = (before) => {
   if (game.mode !== 'run' || !game.run) return settings.autoCrouch ? 'stop' : null;
@@ -183,7 +190,7 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'low') { applyPixelRatio(); resize(); } },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
   runInfo() { const o = {}; for (const d of ['easy', 'hard']) { const r = load(RUN_KEY(d), null); o[d] = r ? { night: r.night, blocks: r.stats.blocks } : null; } return o; },
   deleteRun(d) { localStorage.removeItem(RUN_KEY(d)); },
 };
@@ -1024,7 +1031,7 @@ function runUpdate(dt) {
   ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
 
   const panel = !!ui.panelOpen;
-  const enabled = !panel && !game.dead && (input.locked || game.forceInput);
+  const enabled = !panel && !game.dead && (input.active() || game.forceInput);
   const held = game.inv.held;
   const heldIt = held && ITEMS[held.id];
   const isGun = !!heldIt?.gun;
@@ -1280,7 +1287,7 @@ function frame(now) {
   clock += dt;
   let info = { ads: false, isGun: false, zoom: 1, blood: false };
   if (game.mode === 'hub') {
-    const enabled = !ui.panelOpen && input.locked;
+    const enabled = !ui.panelOpen && input.active();
     player.update(dt, input, {}, enabled);
     hubUpdate(dt, clock);
     sky.update(0.47, false, camera.position);

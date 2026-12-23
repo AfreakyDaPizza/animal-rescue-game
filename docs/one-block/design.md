@@ -295,6 +295,22 @@ The kid said: "NO MOBILE VERSION ONLY PC".
 - A touch laptop with a mouse or trackpad still plays. It reports `(any-pointer: fine)`.
 - The touch joystick and buttons, the phone crouch button and the phone low-graphics default are removed.
 
+## v8a (2026-12-23): "bruh im using small pc and i cant move my cam at all"
+
+- **Mouse lock:**
+  - Every click on the game asks for mouse lock again.
+  - It uses `unadjustedMovement` when the browser supports it, and falls back to normal mouse lock if not.
+  - It listens for `pointerlockerror` and failed lock requests.
+- **If mouse lock doesn't work:** the game switches to **drag to look**. Click-and-drag with the mouse, trackpad, pen or touch screen, and a hint pops up. You can also turn it on in Settings ("👆 Drag to look").
+- **Keyboard look:** the arrow keys turn the camera, and you can rebind them in Controls. WASD still moves.
+- **Settings:** a wider mouse-sensitivity slider and **Invert Y**.
+- **PC-only card:** it now has an "⌨️ I have a keyboard — play anyway" button, and pressing any key also lets you in. This means a touch laptop or small PC whose browser reports no fine pointer can still play.
+- **Tested headless:**
+  - When mouse lock is denied, the game switches to drag mode, and dragging turns the camera (yaw 0 → 0.63).
+  - Holding → turns about 2.4 radians a second.
+  - Holding ↑ looks up.
+  - On a phone, "play anyway" loads the game.
+
 ## Pictures
 
 Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`.
