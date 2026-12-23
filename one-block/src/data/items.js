@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton']);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit']);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -192,6 +192,8 @@ export const SMELT_SECONDS = 3;
 // [item, min, max, chance]
 // Loot Crates: mostly emeralds, armour, ammo boxes and ammo packs. Sometimes a gun!
 export const CHEST_LOOT = [
+  ['glass', 2, 6, 0.25], // 🪟 (kid: "I CANT GET ANY GLASS")
+  ['duneSand', 4, 10, 0.25],
   ['emerald', 2, 6, 0.85],
   ['emerald', 1, 4, 0.4],
   ['ammoPack', 1, 2, 0.45],

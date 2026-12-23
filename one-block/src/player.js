@@ -17,8 +17,11 @@ export function createPlayer(camera, world, scene, jacket) {
     fov: 75, crouching: false, eyeH: EYE, keys: null, onEdge: null, lastFwd: 0, sprintLatch: false, wasSupported: true,
     eye: () => new THREE.Vector3(p.pos.x, p.pos.y + p.eyeH, p.pos.z),
     dir: () => new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')),
-    teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.fallStart = null; },
+    teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.kb?.set(0, 0, 0); p.fallStart = null; },
     setJacket(c) { scene.remove(p.char.group); p.char = buildCharacter(c); scene.add(p.char.group); },
+    // 💥 pushed by a monster: a push that fades out (walking can't cancel it straight away)
+    kb: new THREE.Vector3(),
+    knock(v, up = 0) { p.kb.x += v.x; p.kb.z += v.z; if (up) p.vel.y = Math.max(p.vel.y, up); p.onGround = false; p.knockT = 0.6; },
     recoil(pitch, yaw) { p.pitch = Math.min(1.5, p.pitch + pitch); p.yaw += yaw; p.recoilP += pitch; },
     update(dt, input, mods, enabled, fovMul = 1) {
       // look
@@ -48,7 +51,7 @@ export function createPlayer(camera, world, scene, jacket) {
         if (!input.down(K.forward)) p.sprintLatch = false;
       }
       // 🧎 crouch (Shift by default, C also works, phones: crouch button)
-      p.crouching = enabled && (input.down(K.crouch) || input.down('KeyC'));
+      p.crouching = (enabled && (input.down(K.crouch) || input.down('KeyC'))) || !!p.forceCrouch; // forceCrouch = test hook
       p.eyeH += ((p.crouching ? EYE - 0.3 : EYE) - p.eyeH) * Math.min(1, dt * 12);
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
@@ -57,8 +60,14 @@ export function createPlayer(camera, world, scene, jacket) {
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
       const acc = p.onGround ? 14 : 5;
+      // walking speed and the knockback push are kept apart, so the push isn't cancelled by walking
+      p.vel.x -= p.kb.x; p.vel.z -= p.kb.z;
       p.vel.x += (wx - p.vel.x) * Math.min(1, dt * acc);
       p.vel.z += (wz - p.vel.z) * Math.min(1, dt * acc);
+      p.kb.multiplyScalar(Math.exp(-dt * (p.onGround && !(p.knockT > 0) ? 6 : 1.2)));
+      if (p.kb.lengthSq() < 0.01) p.kb.set(0, 0, 0);
+      p.vel.x += p.kb.x; p.vel.z += p.kb.z;
+      p.knockT = Math.max(0, (p.knockT || 0) - dt);
       if (enabled && (input.down(K.jump) || input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
       p.vel.y -= PLAYER.gravity * dt;
       if (p.vel.y < -40) p.vel.y = -40;
@@ -67,7 +76,8 @@ export function createPlayer(camera, world, scene, jacket) {
       // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
       const supported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
       if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled) {
-        const r = p.crouching ? 'stop' : p.onEdge ? p.onEdge(before) : null;
+        const knocked = p.kb.lengthSq() > 2; // being pushed: Easy Bridge / auto-crouch can't save you (crouching still does)
+        const r = p.crouching ? 'stop' : p.onEdge && !knocked ? p.onEdge(before) : null;
         if (r === 'placed') { p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
         else if (r === 'stop') { p.pos.x = before.x; p.pos.z = before.z; p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
       }

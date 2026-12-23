@@ -1,0 +1,55 @@
+// 🧪 Can every item actually be GOT in the game? (kid: "I CANT GET ANY GLASS")
+// Walks the recipe graph from what the One Block, Loot Crates, Night Caches, monsters, animals, crops and
+// villagers give you, through the Kiln, Workbench, Gun Smith, Ammo Table, Defence Bench and Attachment Table.
+// Run:  node one-block/tools/check-obtainable.mjs
+import { ITEMS, RECIPES, GUNSMITH, AMMO_RECIPES, SMELT, CHEST_LOOT, NIGHT_CACHE_LOOT, TRADES, GUN_WEIGHTS, BLOOD_MOON_GUNS } from '../src/data/items.js';
+import { ONE_BLOCK_PHASES, DEFENCE_RECIPES, ATTACH_RECIPES } from '../src/data/balance.js';
+import { BLOCKS, RARE_BLOCKS } from '../src/data/blocks.js';
+
+const have = new Map(); // item -> where it first came from
+const add = (id, why) => { if (id && ITEMS[id] && !have.has(id)) { have.set(id, why); return true; } return false; };
+// what a block gives when broken (its drop, or itself)
+const dropOf = (id) => { const b = BLOCKS[id]; if (!b) return id; return b.drop === undefined ? id : b.drop; };
+
+// 1) sources
+for (const ph of ONE_BLOCK_PHASES) {
+  if (ph.weights === 'any') continue;
+  for (const id of Object.keys(ph.weights)) add(dropOf(id), `One Block (${ph.name})`);
+}
+for (const id of RARE_BLOCKS) add(dropOf(id), 'One Block (rare tech block)');
+for (const [id] of CHEST_LOOT) add(id, 'Loot Crate');
+for (const [id] of NIGHT_CACHE_LOOT) add(id, 'Night Cache');
+for (const row of GUN_WEIGHTS) for (const id of Object.keys(row)) add(id, 'Loot Crate / Night Cache gun');
+for (const id of Object.keys(BLOOD_MOON_GUNS)) add(id, 'Blood Moon gun');
+for (const id of ['milk', 'egg', 'truffle']) add(id, 'animals');
+for (const id of ['wheatSeeds', 'carrot', 'potato', 'pumpkinSeeds', 'wheat', 'duskberry', 'sapling']) add(id, 'Forest seeds / crops / leaves');
+for (const id of ['rounds9mm', 'shells12', 'rounds556', 'emerald', 'sootLump', 'blastPowder', 'gunmetalScrap', 'mendKit', 'gunmetalIngot', 'goldIngot']) add(id, 'monster drops');
+add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
+
+// 2) grow it: trades, kiln, all the crafting stations, until nothing new
+const canPay = (cost) => Object.keys(cost).every((k) => have.has(k));
+let grew = true;
+while (grew) {
+  grew = false;
+  for (const t of TRADES) if (canPay(t.give)) grew = add(t.get[0], 'Villager trade') || grew;
+  for (const [a, b] of Object.entries(SMELT)) if (have.has(a)) grew = add(b, `Kiln (smelt ${a})`) || grew;
+  for (const r of RECIPES) if (Object.values(r.key).every((k) => have.has(k))) grew = add(r.out, 'Workbench / crafting') || grew;
+  for (const [id, cost] of Object.entries(GUNSMITH)) if (canPay(cost)) grew = add(id, 'Gun Smith') || grew;
+  for (const [id, r] of Object.entries(AMMO_RECIPES)) if (canPay(r.cost)) grew = add(id, 'Ammo Table') || grew;
+  for (const [id, r] of Object.entries(DEFENCE_RECIPES)) if (canPay(r.cost)) grew = add(id, 'Defence Bench') || grew;
+  for (const [id, cost] of Object.entries(ATTACH_RECIPES)) if (canPay(cost)) grew = add(id, 'Attachment Table') || grew;
+}
+
+// 3) report
+const skip = new Set(['oneBlock', 'nightCache', 'hubButton', 'hubStone', 'bedHead', 'keypadDoorOpen', 'woodDoorOpen', 'laserHotOn']);
+// blocks that drop something else (ores → raw ore) don't need to be items, unless a recipe needs them
+const needed = new Set();
+for (const r of RECIPES) Object.values(r.key).forEach((k) => needed.add(k));
+for (const c of [...Object.values(GUNSMITH), ...Object.values(AMMO_RECIPES).map((r) => r.cost), ...Object.values(DEFENCE_RECIPES).map((r) => r.cost), ...Object.values(ATTACH_RECIPES), ...TRADES.map((t) => t.give)]) Object.keys(c).forEach((k) => needed.add(k));
+Object.keys(SMELT).forEach((k) => needed.add(k));
+const dropsOther = (id) => BLOCKS[id] && BLOCKS[id].drop !== undefined && BLOCKS[id].drop !== id;
+const missing = Object.keys(ITEMS).filter((id) => !have.has(id) && !skip.has(id) && !/^crop|Open$|^hub/.test(id) && (!dropsOther(id) || needed.has(id)));
+console.log(`✅ obtainable: ${have.size} items`);
+for (const id of ['duneSand', 'glass', 'attachTable', 'reinforcedGlass', 'scope4x', 'secCamera', 'camMonitor']) console.log(`   ${id.padEnd(16)} ← ${have.get(id) || '❌ NOT OBTAINABLE'}`);
+if (missing.length) { console.log(`❌ NOT obtainable (${missing.length}):`, missing.join(', ')); process.exitCode = 1; }
+else console.log('🎉 every item can be got!');

@@ -32,11 +32,11 @@ export const BLOCK_LIST = [
   { id: 'glowshroom', name: 'Glowshroom Cap', hard: 0.6, tool: 'axe', tiles: ['glowshroom'], glow: true },
   { id: 'abyssCore', name: 'Abyss Core', hard: 6.0, tool: 'pick', tier: 4, tiles: ['abyssCore'], glow: true, drop: 'abyssShard' },
   { id: 'glass', name: 'Clear Pane', hard: 0.4, tool: 'any', tiles: ['glass'], cutout: true, drop: null },
-  { id: 'workbench', name: 'Workbench', hard: 1.6, tool: 'axe', tiles: ['benchTop', 'benchSide', 'driftPlanks'], use: 'craft', crafting: true },
-  { id: 'gunsmithTable', name: 'Gun Smith Table', hard: 2.4, tool: 'axe', tiles: ['gunsmithTop', 'gunsmithSide', 'driftPlanks'], use: 'gunsmith', crafting: true },
-  { id: 'ammoTable', name: 'Ammo Table', hard: 2.0, tool: 'axe', tiles: ['ammoTop', 'ammoSide', 'driftPlanks'], use: 'ammo', crafting: true },
-  { id: 'kiln', name: 'Kiln', hard: 2.6, tool: 'pick', tiles: ['kilnTop', 'kilnFront', 'kilnTop'], use: 'kiln', crafting: true },
-  { id: 'lootCrate', name: 'Loot Crate', hard: 1.4, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop'], use: 'chest' },
+  { id: 'workbench', name: 'Workbench', hard: 1.6, tool: 'axe', tiles: ['benchTop', 'benchSide', 'benchBottom', 'benchFront'], use: 'craft', crafting: true },
+  { id: 'gunsmithTable', name: 'Gun Smith Table', hard: 2.4, tool: 'axe', tiles: ['gunsmithTop', 'gunsmithSide', 'driftPlanks', 'gunsmithFront'], use: 'gunsmith', crafting: true },
+  { id: 'ammoTable', name: 'Ammo Table', hard: 2.0, tool: 'axe', tiles: ['ammoTop', 'ammoSide', 'driftPlanks', 'ammoFront'], use: 'ammo', crafting: true },
+  { id: 'kiln', name: 'Kiln', hard: 2.6, tool: 'pick', tiles: ['kilnTop', 'kilnSide', 'kilnTop', 'kilnFront'], use: 'kiln', crafting: true },
+  { id: 'lootCrate', name: 'Loot Crate', hard: 1.4, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop', 'crateFront'], use: 'chest' },
   { id: 'nightCache', name: 'Night Cache', hard: 99, tool: 'axe', tiles: ['cacheTop', 'cacheSide', 'cacheTop'], use: 'chest', glow: true, drop: null },
   { id: 'torch', name: 'Torch', hard: 0.05, tool: 'any', tiles: ['torchIcon'], torch: true, light: 1 },
   { id: 'brick', name: 'Red Brick', hard: 2.4, tool: 'pick', tiles: ['brick'] },
@@ -53,7 +53,7 @@ export const BLOCK_LIST = [
   { id: 'goldOre', name: 'Gold Ore', hard: 3.2, tool: 'pick', tier: 3, tiles: ['goldOre'], drop: 'rawGold' },
   { id: 'sapling', name: 'Driftwood Sapling', hard: 0.1, tool: 'any', tiles: ['sapling'], cutout: true, cross: true, passable: true },
   // 🛡️ defences (made at the Defence Bench; rare drops late in the One Block). defence = monsters can't break them
-  { id: 'defenceBench', name: 'Defence Bench', hard: 2.4, tool: 'pick', tiles: ['defBenchTop', 'defBenchSide', 'driftPlanks'], use: 'defence', crafting: true, defence: true },
+  { id: 'defenceBench', name: 'Defence Bench', hard: 2.4, tool: 'pick', tiles: ['defBenchTop', 'defBenchSide', 'driftPlanks', 'defBenchFront'], use: 'defence', crafting: true, defence: true },
   { id: 'laserEmitter', name: 'Laser Emitter', hard: 2.0, tool: 'pick', tiles: ['laserTop', 'laserSide', 'laserTop'], glow: true, defence: true, rare: true },
   { id: 'laserHot', name: 'Burning Laser Emitter', hard: 2.4, tool: 'pick', tiles: ['laserTop', 'laserHotSide', 'laserTop'], glow: true, defence: true, rare: true },
   { id: 'sentry', name: 'Sentry Turret', hard: 3.0, tool: 'pick', tiles: ['sentryTop', 'sentrySide', 'sentryTop'], use: 'sentry', defence: true, rare: true },
@@ -67,11 +67,11 @@ export const BLOCK_LIST = [
   { id: 'reinforcedPlanks', name: 'Reinforced Planks', hard: 3.4, tool: 'axe', tiles: ['rPlanks'], reinforced: true },
   { id: 'reinforcedBrick', name: 'Reinforced Brick', hard: 4.5, tool: 'pick', tier: 2, tiles: ['rBrick'], reinforced: true },
   { id: 'reinforcedGlass', name: 'Reinforced Glass', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rGlass'], cutout: true, reinforced: true },
-  { id: 'ammoBox', name: 'Ammo Box', hard: 1.4, tool: 'axe', tiles: ['ammoBoxTop', 'ammoBoxSide', 'ammoBoxTop'], use: 'ammobox' },
+  { id: 'ammoBox', name: 'Ammo Box', hard: 1.4, tool: 'axe', tiles: ['ammoBoxTop', 'ammoBoxSide', 'ammoBoxTop', 'ammoBoxFront'], use: 'ammobox' },
   { id: 'hubButton', name: 'Strange Button', hard: 999, tiles: ['hubButton'], drop: null },
   { id: 'secCamera', name: 'Security Camera', hard: 1.6, tool: 'pick', tiles: ['camTop', 'camSide', 'camTop'], defence: true, rare: true },
   { id: 'camMonitor', name: 'Camera Monitor', hard: 1.6, tool: 'pick', tiles: ['monTop', 'monFront', 'monTop'], use: 'monitor', defence: true },
-  { id: 'attachTable', name: 'Attachment Table', hard: 2.0, tool: 'axe', tiles: ['attTop', 'attSide', 'driftPlanks'], use: 'attach', crafting: true },
+  { id: 'attachTable', name: 'Attachment Table', hard: 2.0, tool: 'axe', tiles: ['attTop', 'attSide', 'driftPlanks', 'attFront'], use: 'attach', crafting: true },
   // 🌾 farming (v9): farmland + 4 crops x 4 growth stages (stage 3 = ready to harvest)
   { id: 'farmland', name: 'Farmland', hard: 0.6, tool: 'shovel', tiles: ['farmTop', 'loam', 'loam'], drop: 'loam' },
   ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((st) => ({ id: `${c}Crop${st}`, name: { wheat: 'Wheat', carrot: 'Carrots', potato: 'Potatoes', pumpkin: 'Pumpkin Vine' }[c] + (st === 3 ? ' (ready!)' : ''), hard: 0.05, tool: 'any', tiles: [`${c}${st}`], cutout: true, cross: true, passable: true, crop: c, stage: st, drop: null }))),
@@ -80,6 +80,8 @@ export const BLOCK_LIST = [
   { id: 'bedHead', name: 'Bed', hard: 0.4, tool: 'axe', tiles: ['bedTopHead', 'bedSide', 'driftPlanks'], use: 'bed', low: 0.56, drop: null },
   { id: 'woodDoor', name: 'Wooden Door', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWood', 'doorWoodTop'], use: 'door' },
   { id: 'woodDoorOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
+  // 🔥 v11: the Kiln while it is smelting (same block, glowing front)
+  { id: 'kilnLit', name: 'Kiln', hard: 2.6, tool: 'pick', tiles: ['kilnTop', 'kilnSide', 'kilnTop', 'kilnFrontLit'], use: 'kiln', crafting: true, drop: 'kiln' },
 ];
 
 export const BLOCKS = {};

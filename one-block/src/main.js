@@ -30,12 +30,14 @@ import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
-  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES,
-} from './data/balance.js';
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
 const META_KEY = 'one-block-meta';
-const RUN_KEY = (d) => 'one-block-run-' + d;
+const RUN_KEY = (d) => 'one-block-run-' + d; // (old: one island per difficulty — moved into "World 1")
+// 🌍 world slots: several saved worlds per difficulty
+const WORLDS_KEY = 'one-block-worlds';
+const WORLD_KEY = (d, id) => `one-block-world-${d}-${id}`;
 const SETTINGS_KEY = 'one-block-settings';
 const load = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('save failed', e); } };
@@ -87,6 +89,8 @@ player.onEdge = (before) => {
     const x = Math.floor(player.pos.x), y = Math.floor(before.y) - 1, z = Math.floor(player.pos.z);
     if (!world.get(x, y, z)) {
       world.set(x, y, z, B(it.block));
+  // 🧭 workstations turn their front toward you
+  if (BLOCKS[it.block].tiles[3]) { const dx = player.pos.x - (x + 0.5), dz = player.pos.z - (z + 0.5); world.setFacing(x, y, z, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2)); }
       game.inv.useHeld(1);
       refillHeld(s.id);
       audio.play('place', { mat: matOf(b), pos: { x, y, z } });
@@ -225,8 +229,8 @@ const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
   setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
-  runInfo() { const o = {}; for (const d of ['easy', 'hard']) { const r = load(RUN_KEY(d), null); o[d] = r ? { night: r.night, blocks: r.stats.blocks } : null; } return o; },
-  deleteRun(d) { localStorage.removeItem(RUN_KEY(d)); },
+  runInfo() { const idx = worldIndex(), o = {}; for (const d of ['easy', 'hard']) o[d] = idx[d].length ? { worlds: idx[d].length } : null; return o; },
+  deleteRun(d, id) { worlds.remove(d, id); },
 };
 const ui = createUI(game);
 game.renderPlayerPreview = renderPlayerPreview;
@@ -236,6 +240,7 @@ const encounters = createEncounters({
   torches: () => [...world.torches.values()].filter((t) => t.position.distanceTo(player.pos) < 24),
   spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
   pickMonster: () => { const run = game.run, stage = obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = m.weight; return weighted(pool); },
+  shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
   focus: (pos) => { game.focusAt = pos.clone(); game.focusT = 0.7; },
   setMood: (m) => { game.moodOverride = m; lastPhase = null; },
 });
@@ -353,7 +358,13 @@ function hubUpdate(dt, t) {
   hub.update(dt, t);
   // portals
   for (const [d, [px, , pz]] of Object.entries(HUB.portals)) {
-    if (Math.abs(player.pos.x - (px + 0.5)) < 1.6 && Math.abs(player.pos.z - (pz + 0.5)) < 0.8 && player.pos.y < 5) { startRun(d); return; }
+    if (Math.abs(player.pos.x - (px + 0.5)) < 1.6 && Math.abs(player.pos.z - (pz + 0.5)) < 0.8 && player.pos.y < 5 && !ui.panelOpen) {
+      // step back out of the portal so it doesn't open again, and show the world chooser
+      const back = new THREE.Vector3(HUB.spawn[0] - player.pos.x, 0, HUB.spawn[2] - player.pos.z).normalize().multiplyScalar(2.2);
+      player.teleport(player.pos.x + back.x, player.pos.y, player.pos.z + back.z);
+      openWorlds(d);
+      return;
+    }
   }
   const [sx, , sz] = HUB.stall;
   const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
@@ -373,18 +384,105 @@ function newRun(diff) {
     pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
   };
 }
-function startRun(diff) {
+// ---------- 🌍 world slots ----------
+function worldIndex() {
+  const idx = load(WORLDS_KEY, null) || {};
+  let changed = false;
+  for (const d of ['easy', 'hard']) {
+    idx[d] ||= [];
+    // move the old single save into "World 1" (only remove the old one when the copy really saved)
+    const old = localStorage.getItem(RUN_KEY(d));
+    if (old && !idx[d].some((w) => w.id === 'w1')) {
+      try {
+        const r = JSON.parse(old);
+        r.worldId = 'w1'; r.worldName = 'World 1';
+        localStorage.setItem(WORLD_KEY(d, 'w1'), JSON.stringify(r));
+        if (localStorage.getItem(WORLD_KEY(d, 'w1'))) {
+          localStorage.removeItem(RUN_KEY(d));
+          idx[d].unshift({ id: 'w1', name: 'World 1', night: r.night || 0, stage: obPhaseIndex(r.ob || 0), blocks: r.stats?.blocks || 0, last: Date.now() });
+          changed = true;
+        }
+      } catch (e) { console.warn('world migrate failed', e); }
+    }
+  }
+  if (changed) save(WORLDS_KEY, idx);
+  return idx;
+}
+const worlds = {
+  list: (d) => worldIndex()[d].slice().sort((a, b) => (b.last || 0) - (a.last || 0)),
+  create(d, name) {
+    const idx = worldIndex();
+    const id = 'w' + Date.now().toString(36);
+    idx[d].push({ id, name: (name || '').trim().slice(0, 28) || `World ${idx[d].length + 1}`, night: 0, stage: 0, blocks: 0, last: Date.now() });
+    save(WORLDS_KEY, idx);
+    return id;
+  },
+  rename(d, id, name) { const idx = worldIndex(); const w = idx[d].find((x) => x.id === id); if (w && name.trim()) { w.name = name.trim().slice(0, 28); save(WORLDS_KEY, idx); } if (game.run?.worldId === id) game.run.worldName = w?.name; },
+  remove(d, id) { const idx = worldIndex(); idx[d] = idx[d].filter((x) => x.id !== id); save(WORLDS_KEY, idx); localStorage.removeItem(WORLD_KEY(d, id)); },
+  touch(run) {
+    const idx = worldIndex();
+    let w = idx[run.diff].find((x) => x.id === run.worldId);
+    if (!w) { w = { id: run.worldId, name: run.worldName || 'World' }; idx[run.diff].push(w); }
+    Object.assign(w, { night: run.night, stage: obPhaseIndex(run.ob), blocks: run.stats.blocks, last: Date.now() });
+    save(WORLDS_KEY, idx);
+  },
+};
+game.worlds = worlds;
+// the world chooser (portals and the Play button open it)
+function openWorlds(diff) {
   audio.init();
+  const D = DIFFICULTY[diff];
+  const ago = (t) => { const s = (Date.now() - (t || 0)) / 1000; return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
+  ui.openPanel('custom', {
+    build(body) {
+      const list = worlds.list(diff);
+      body.innerHTML = `<div class="worlds"><h2>${diff === 'easy' ? '🟢' : '🔴'} ${D.name} worlds</h2>
+        <div class="wlist">${list.length ? list.map((w) => `<div class="wrow" data-id="${w.id}"><div class="wname"><b>${w.name.replace(/</g, '&lt;')}</b><small>🌙 Night ${w.night || 0} · 🧱 ${ONE_BLOCK_PHASES[w.stage || 0]?.name || 'Forest'} · ${w.blocks || 0} blocks · played ${ago(w.last)}</small></div>
+          <button class="btn" data-play>▶ Play</button><button class="btn small" data-ren>✏️ Rename</button><button class="btn small" data-del>🗑️ Delete</button></div>`).join('') : '<p class="mute">No worlds yet. Make one!</p>'}</div>
+        <div class="wnew"><input id="wName" maxlength="28" placeholder="World ${list.length + 1}"><button class="btn" id="wCreate">✨ New World</button></div></div>`;
+      const redraw = () => openWorlds(diff);
+      body.querySelector('#wCreate').onclick = () => { const id = worlds.create(diff, body.querySelector('#wName').value); ui.closePanel(true); startRun(diff, id); };
+      body.querySelector('#wName').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') body.querySelector('#wCreate').click(); };
+      body.querySelectorAll('.wrow').forEach((row) => {
+        const id = row.dataset.id;
+        row.querySelector('[data-play]').onclick = () => { ui.closePanel(true); startRun(diff, id); };
+        row.querySelector('[data-ren]').onclick = () => {
+          const nm = row.querySelector('.wname b');
+          const inp = document.createElement('input'); inp.value = nm.textContent; inp.maxLength = 28;
+          nm.replaceWith(inp); inp.focus(); inp.select();
+          const done = () => { worlds.rename(diff, id, inp.value); redraw(); };
+          inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape') redraw(); };
+          inp.onblur = done;
+        };
+        const del = row.querySelector('[data-del]');
+        del.onclick = () => {
+          const n = +(del.dataset.n || 0) + 1;
+          del.dataset.n = n;
+          if (n === 1) { del.textContent = 'Sure?'; return; }
+          if (n === 2) { del.textContent = 'Really? Click again to DELETE'; del.classList.add('danger'); return; }
+          worlds.remove(diff, id); audio.play('crumble'); redraw();
+        };
+      });
+    },
+  });
+}
+game.openWorlds = openWorlds;
+function startRun(diff, worldId) {
+  audio.init();
+  if (!worldId) { const l = worlds.list(diff); worldId = l.length ? l[0].id : worlds.create(diff, 'World 1'); }
   ui.closePanel(true);
   ui.fade(true);
   setTimeout(() => ui.fade(false), 400);
   clearWorld();
-  const saved = load(RUN_KEY(diff), null);
+  const saved = load(WORLD_KEY(diff, worldId), null);
   const run = saved && saved.v === 1 ? saved : newRun(diff);
+  run.worldId = worldId;
+  run.worldName ||= worlds.list(diff).find((w) => w.id === worldId)?.name || 'World';
   game.run = run;
   game.mode = 'run';
   world.oneBlockPos = [0, 0, 0];
   if (run.world) world.load(run.world);
+  world.loadFacing(run.facing);
   world.set(0, 0, 0, B('oneBlock'));
   setOneBlockLook(run.obNext);
   world.flush();
@@ -403,7 +501,14 @@ function startRun(diff) {
   run.crops ||= {};
   run.doors ||= {};
   run.clock ||= 0;
-  for (const p of run.platforms) { p.born ??= run.stats.nights; addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); if (run.stats.nights - p.born >= PLATFORM_LIFETIME_DAYS - 1) crackPlatform(p); }
+  // 🔧 save updates: old night platforms (from before the "crumble after 2 days" rule) get their real age from the night they appeared
+  if ((run.mig || 0) < 2) {
+    for (const p of run.platforms) if (!p.gone && p.night !== undefined) p.born = Math.min(p.born ?? Infinity, run.stats.nights - Math.max(0, run.night - p.night));
+    run.mig = 2;
+  }
+  for (const p of run.platforms) { if (p.gone) continue; p.born ??= run.stats.nights; addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); if (run.stats.nights - p.born >= PLATFORM_LIFETIME_DAYS - 1) crackPlatform(p); }
+  const oldGone = collapsePlatforms(run, true);
+  if (oldGone) setTimeout(() => ui.toast(`🌑 ${oldGone} old platform${oldGone > 1 ? 's' : ''} collapsed into the void`, '#c9a6ff'), 1500);
   if (run.bag) makeBagMesh();
   ui.showHub(false);
   ui.showHUD(true);
@@ -436,6 +541,7 @@ function saveRun() {
   const twisted = swaps.map(([x, y, z]) => [x, y, z, world.get(x, y, z)]);
   unswapBlocks();
   run.world = world.serialize();
+  run.facing = world.serializeFacing();
   for (const [x, y, z, n] of twisted) { swaps.push([x, y, z, world.get(x, y, z)]); world.set(x, y, z, n); }
   run.inv = game.inv.toJSON();
   run.pos = [player.pos.x, Math.max(player.pos.y, -5), player.pos.z];
@@ -443,7 +549,8 @@ function saveRun() {
   run.animals = animals.serialize();
   run.drops = drops.serialize();
   run.helpers = helpers.serialize();
-  save(RUN_KEY(run.diff), run);
+  save(WORLD_KEY(run.diff, run.worldId), run);
+  worlds.touch(run);
 }
 function gemsFor(run) {
   const c = run.cash, s = run.stats;
@@ -610,7 +717,7 @@ game.respawn = () => {
   input.lock();
   game.hurtFlash = 0;
 };
-function hurt(dmg, from, m) {
+function hurt(dmg, from, m, o = {}) {
   const run = game.run;
   if (game.dead || !run || game.god) return;
   const D = DIFFICULTY[run.diff];
@@ -621,8 +728,16 @@ function hurt(dmg, from, m) {
   player.shake = Math.min(1.5, player.shake + 0.4);
   audio.play('hurt');
   if (from) {
-    const k = new THREE.Vector3().subVectors(player.pos, from).setY(0).normalize().multiplyScalar(3);
-    player.vel.x += k.x; player.vel.z += k.z; player.vel.y = Math.max(player.vel.y, 3);
+    // 💥 knockback: bigger monsters push harder, a SHOVE pushes much harder, crouching takes only a little
+    const big = m ? Math.min(KNOCKBACK.bigMax, Math.max(1, monsters.height(m) / 2.4)) : 0.5;
+    let f = KNOCKBACK.base * (o.knock ?? (m?.def.knock || 1)) * big * (o.shove ? KNOCKBACK.shoveMul : 1);
+    f = Math.min(KNOCKBACK.maxPush, f);
+    if (player.crouching) f *= KNOCKBACK.crouchMul;
+    const k = new THREE.Vector3().subVectors(player.pos, from).setY(0);
+    if (k.lengthSq() < 1e-4) k.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+    k.normalize().multiplyScalar(f);
+    player.knock(k, KNOCKBACK.up * Math.min(2, f / KNOCKBACK.base) * (player.crouching ? 0.3 : 1));
+    if (o.shove) { player.shake = Math.min(1.5, player.shake + 0.6); ui.toast(player.crouching ? '💥 SHOVED! (crouching kept you steady)' : '💥 SHOVED!', '#ffb24a'); }
   }
   if (run.hp <= 0) die(m ? m.def.name : 'a long fall');
 }
@@ -781,7 +896,58 @@ function tryUse(hit) {
   else if (b.use === 'kiln') { run.kilns[k] ||= { in: null, fuel: null, out: null, prog: 0, burn: 0 }; audio.play('ui'); ui.openPanel('kiln', { kiln: run.kilns[k] }); }
   return true;
 }
+// 🫳 Q drops 1 of what you hold (Ctrl+Q the whole stack); it flies forward and can be picked up again after ~1.5 s
+const keyName = (code) => (code || '').replace(/^Key/, '').replace(/^Digit/, '');
+function throwStack(stack, all) {
+  if (!stack) return false;
+  const n = all ? stack.n : 1;
+  const extra = stack.loaded !== undefined || stack.att ? { loaded: stack.loaded, att: stack.att } : undefined;
+  const dir = player.dir();
+  const pos = player.eye().addScaledVector(dir, 0.6).add(new THREE.Vector3(0, -0.3, 0));
+  const d = drops.spawn(stack.id, n, pos, dir.multiplyScalar(6).add(new THREE.Vector3(0, 2, 0)), extra);
+  if (d) d.pickDelay = 1.5;
+  audio.play('swing');
+  return n;
+}
+function dropHeld(all) {
+  const s = game.inv.held;
+  if (!s) return;
+  const n = throwStack(s, all);
+  game.inv.useHeld(n);
+}
+game.dropStack = (stack) => throwStack(stack, true); // from the inventory (dragged outside the panel)
+// 🍖 eating takes a moment: munch, crumbs, then it fills you up
+function startEating() {
+  const s = game.inv.held, it = s && ITEMS[s.id];
+  if (!it || game.eating) return;
+  if (it.food && game.run.hunger >= PLAYER.maxHunger) { ui.toast('Not hungry'); return; }
+  game.eating = { id: s.id, sel: game.inv.sel, t: 0, dur: 0.9, munch: 0 };
+}
+function updateEating(dt) {
+  const e = game.eating;
+  if (!e) return;
+  const s = game.inv.held;
+  if (!s || s.id !== e.id || game.inv.sel !== e.sel || ui.panelOpen) { game.eating = null; return; } // switched item: stop
+  e.t += dt;
+  e.munch -= dt;
+  vm.eatT = 0.3; // the held food bobs up to your mouth
+  if (e.munch <= 0) {
+    e.munch = 0.22;
+    audio.play('eat');
+    const at = player.eye().addScaledVector(player.dir(), 0.5).add(new THREE.Vector3(0, -0.25, 0));
+    const c = ITEMS[e.id].color || '#c98a4a';
+    fx.burst(at, [c, '#e8c07a', '#8a5a2a'], 5, 1.2, 0.04, 0.4, 6, { spread: 0.15 });
+    player.swing = Math.max(player.swing, 0.5); vm.swing();
+  }
+  if (e.t >= e.dur) { game.eating = null; eatNow(); }
+}
 function eatHeld() {
+  const s = game.inv.held;
+  const it = s && ITEMS[s.id];
+  if (it && it.food && !game.eating) { startEating(); return true; }
+  return eatNow();
+}
+function eatNow() {
   const run = game.run;
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
@@ -1260,10 +1426,12 @@ function warnPlatforms(run) {
     }
   }
 }
-function collapsePlatforms(run) {
+function collapsePlatforms(run, quiet = false) {
+  let n = 0;
   for (const p of run.platforms) {
     if (p.gone || run.stats.nights - p.born < PLATFORM_LIFETIME_DAYS) continue;
     p.gone = true;
+    n++;
     const at = new THREE.Vector3(p.x + 0.5, p.y, p.z + 0.5);
     for (const m of monsters.list) if (m.platform === p && m.alive) { m.alive = false; m.dying = 0.6; }
     // blocks tumble into the void
@@ -1288,8 +1456,9 @@ function collapsePlatforms(run) {
     audio.play('pound', { pos: at });
     audio.play('crumble', { pos: at });
     if (player.pos.distanceTo(at) < 30) player.shake = Math.min(1.5, player.shake + 0.8);
-    ui.banner(`NIGHT ${p.night} PLATFORM COLLAPSED`, 'It crumbled into the void... 🌑', 'night');
+    if (!quiet) ui.banner(`NIGHT ${p.night} PLATFORM COLLAPSED`, 'It crumbled into the void... 🌑', 'night');
   }
+  return n;
   run.platforms = run.platforms.filter((p) => !p.gone);
 }
 function updateFalling(dt) {
@@ -1317,7 +1486,15 @@ function growSaplings(run) {
   }
 }
 function tickKilns(dt) {
-  for (const k of Object.values(game.run.kilns)) {
+  for (const [key, k] of Object.entries(game.run.kilns)) {
+    // 🔥 the kiln's front glows while it smelts
+    const lit = k.burn > 0;
+    if (!!k.lit !== lit) {
+      const [x, y, z] = key.split(',').map(Number);
+      const n = world.get(x, y, z);
+      if (n === B('kiln') || n === B('kilnLit')) { k.lit = lit; world.set(x, y, z, B(lit ? 'kilnLit' : 'kiln')); }
+      else delete game.run.kilns[key];
+    }
     const out = k.in && SMELT[k.in.id];
     const canOut = out && (!k.out || (k.out.id === out && k.out.n < 64));
     if (k.burn <= 0 && canOut && k.fuel) { k.burn = FUEL[k.fuel.id] * SMELT_SECONDS; k.fuel.n--; if (k.fuel.n <= 0) k.fuel = null; }
@@ -1411,6 +1588,13 @@ function spawnMonsters(dt, run, phase, blood) {
   if (Math.random() < 0.5) audio.play(def.sound === 'static' ? 'whisper' : def.sound, { pos: player.pos.clone().add(new THREE.Vector3(rand(-10, 10), 0, rand(-10, 10))), vol: 0.6 });
 }
 
+// 💚 monster loot falls on the ground (like blocks), not straight into your bag
+function dropFromMonster(m, id, n, extra) {
+  const g = world.groundBelow(m.pos.x, m.pos.y + 2, m.pos.z);
+  const onGround = g !== null && g > m.pos.y - 6 && g > player.pos.y - 12;
+  const pos = onGround ? new THREE.Vector3(m.pos.x, Math.max(g, m.pos.y) + 0.7, m.pos.z) : player.pos.clone().setY(player.pos.y + 0.9); // died over the void: it lands by you
+  drops.spawn(id, n, pos, new THREE.Vector3((Math.random() - 0.5) * 2, 4, (Math.random() - 0.5) * 2), extra);
+}
 function onMonsterKilled(m) {
   const run = game.run;
   if (!run) return;
@@ -1418,7 +1602,7 @@ function onMonsterKilled(m) {
     run.stats.bosses = (run.stats.bosses || 0) + 1;
     const gun = weighted(BLOOD_MOON_GUNS);
     const loot = [['emerald', 30], [gun, 1], [GUNS[gun].ammo, GUNS[gun].mag * 3], ['mendKit', 3], ['gunmetalIngot', 4], ['goldIngot', 4]];
-    for (const [id, n] of loot) game.inv.add(id, n, ITEMS[id].gun ? { loaded: GUNS[id].mag } : undefined);
+    for (const [id, n] of loot) dropFromMonster(m, id, n, ITEMS[id].gun ? { loaded: GUNS[id].mag } : undefined);
     ui.banner('THE CRIMSON COLOSSUS FALLS', `Loot: 💚 30, ${ITEMS[gun].name} + more. +${GEMS.perBoss} 💎 when you leave!`, 'gold');
     audio.play('levelUp');
     return;
@@ -1439,8 +1623,7 @@ function onMonsterKilled(m) {
     if (Math.random() < 0.35) {
       const drop = weighted({ rounds9mm: 4, shells12: 2, rounds556: 2, emerald: 3, sootLump: 2, blastPowder: 2, gunmetalScrap: 1 });
       const n = ITEMS[drop].ammo ? irand(4, 10) : irand(1, 2);
-      game.inv.add(drop, n);
-      floaters.add(m.pos.clone().setY(m.pos.y + 1.4), `+${n} ${ITEMS[drop].name}`, '#ffe08a');
+      dropFromMonster(m, drop, n);
     }
   }
 }
@@ -1498,6 +1681,7 @@ function runUpdate(dt) {
     if (input.pressed(KEY.camera)) player.thirdPerson = !player.thirdPerson;
     if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
     if (input.pressed(KEY.eat)) eatHeld();
+    if (input.pressed('KeyQ')) dropHeld(input.down('ControlLeft') || input.down('ControlRight'));
     if (input.pressed(KEY.orders || 'KeyX')) openOrders();
     if (input.pressed(KEY.inspect || 'KeyZ') && isGun) openAttach(false);
   }
@@ -1527,7 +1711,8 @@ function runUpdate(dt) {
     const need = needsPick(BLOCK_BY_NUM[hit.num], held);
     if (need) hintText = `<span class="needpick">⛏️ Needs ${need}</span> <small>(no drop without it)</small>`;
   }
-  if (heldIt && (heldIt.food || heldIt.heal || heldIt.armour || heldIt.use) && !hintText) hintText = `<kbd>F</kbd> ${heldIt.armour ? 'wear' : heldIt.food ? 'eat' : 'use'} ${heldIt.name}`;
+  if (heldIt && (heldIt.food || heldIt.heal || heldIt.armour || heldIt.use) && !hintText) hintText = heldIt.food ? `<kbd>E</kbd> Eat ${heldIt.name} <small>(or hold right-click)</small>` : `<kbd>${keyName(KEY.eat)}</kbd> ${heldIt.armour ? 'wear' : 'use'} ${heldIt.name}`;
+  updateEating(dt);
   ui.hint(enabled ? hintText : null);
 
   // E: use block / animal / bag
@@ -1536,9 +1721,12 @@ function runUpdate(dt) {
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
     else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
+    else if (heldIt && (heldIt.food || heldIt.heal)) eatHeld(); // 🍖 E eats when you hold food (the bag: Tab or I)
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
-  if (enabled && input.pressed('Tab')) ui.openPanel('inventory');
+  if (enabled && (input.pressed('Tab') || input.pressed('KeyI'))) ui.openPanel('inventory');
+  // hold right-click with food = keep eating
+  if (enabled && input.mouse.right && heldIt?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating();
 
   // guns / melee / break
   if (enabled) {
@@ -1658,9 +1846,10 @@ function runUpdate(dt) {
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
   const mres = monsters.update(dt, {
-    player: { pos: player.pos, eye, dir }, blood, noise: game.noise, trail: game.trail,
+    player: { pos: player.pos, eye, dir, vel: player.vel }, blood, noise: game.noise, trail: game.trail,
+    drop: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
     headlamp: headLamp.intensity > 0, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
-    hurt: (d, from, m) => hurt(d, from, m), onKill: onMonsterKilled,
+    hurt: (d, from, m, o) => hurt(d, from, m, o), onKill: onMonsterKilled,
     shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
     slow: (v) => { player.slow = v; player.slowT = 1; },
   });
@@ -1925,6 +2114,6 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m), setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

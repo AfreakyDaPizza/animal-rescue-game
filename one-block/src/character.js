@@ -202,9 +202,9 @@ export function buildHeldBlock(blockId, size = 0.3) {
   const geo = new THREE.BoxGeometry(size, size, size);
   const uv = geo.attributes.uv;
   // BoxGeometry face order: +x, -x, +y, -y, +z, -z (4 verts each)
-  const order = [1, 1, 0, 2, 1, 1];
+  const order = [1, 1, 0, 2, 3, 1]; // +z shows the front (workstations)
   for (let f = 0; f < 6; f++) {
-    const [u0, v0, u1, v1] = tileUV(b.tiles[order[f]] || b.tiles[0]);
+    const [u0, v0, u1, v1] = tileUV(b.tiles[order[f]] || b.tiles[order[f] === 3 ? 1 : 0] || b.tiles[0]);
     for (let i = 0; i < 4; i++) {
       const k = f * 4 + i;
       uv.setXY(k, uv.getX(k) ? u1 : u0, uv.getY(k) ? v1 : v0);

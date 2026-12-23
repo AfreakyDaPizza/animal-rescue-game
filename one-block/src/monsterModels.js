@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCharacter } from './character.js';
+import { NEW_BUILDERS } from './monsterModels2.js';
 
 export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon', 'listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
 export const NEW_MONSTER_IDS = ['listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
@@ -212,7 +213,7 @@ function buildCowBody(root, eyeMat) {
   const lower = part(body, 0.72, 0.36, 1.2, m.hide, 0, 0.78, 0);
   const jaw = pivot(body, 0, 0.96, -0.6); // hinge at the back-top of the lower half (mimic opens here)
   part(jaw, 0.72, 0.36, 1.2, m.hide, 0, 0.18, 0.6);
-  const head = pivot(jaw, 0, 0.14, 1.36);
+  const head = pivot(jaw, 0, 0.14, 1.36); HEAD.v = head;
   part(head, 0.48, 0.46, 0.42, m.head, 0, 0, 0);
   part(head, 0.34, 0.2, 0.1, m.snout, 0, -0.1, 0.25);
   part(head, 0.08, 0.16, 0.08, m.horn, -0.21, 0.29, -0.04, 0, 0, 0.25);
@@ -230,9 +231,10 @@ function buildCowBody(root, eyeMat) {
 }
 
 // ───────────────────────── monsters ─────────────────────────
+const HEAD = { v: null }; // the head pivot of the model being built (for head twitches / tilts in monsters.js)
 function makeApi(group, height, radius, eyes, eyeMat, update) {
   return {
-    group: finish(group), height, radius, eyes,
+    group: finish(group), height, radius, eyes, head: HEAD.v,
     setEyeColor(hex) { eyeMat.color.set(hex); },
     update,
   };
@@ -250,7 +252,7 @@ function fogwalker() {
   const torso = pivot(root, 0, 2.1, 0);
   part(torso, 0.5, 1.3, 0.28, body, 0, 0.65, 0);
   part(torso, 0.62, 0.16, 0.3, body, 0, 1.25, 0); // bony shoulders
-  const head = pivot(torso, 0, 1.4, 0.02);
+  const head = pivot(torso, 0, 1.4, 0.02); HEAD.v = head;
   part(head, 0.1, 0.25, 0.1, body, 0, 0.1, 0);
   part(head, 0.38, 0.6, 0.34, body, 0, 0.5, 0);
   const eyes = [
@@ -297,7 +299,7 @@ function hollowDweller() {
   torso.rotation.x = 0.55; // hunched forward
   part(torso, 0.38, 0.55, 0.26, skin, 0, 0.28, 0);
   part(torso, 0.08, 0.14, 0.08, skin, 0, 0.5, -0.14); // knobbly spine
-  const head = pivot(torso, 0, 0.6, 0.05);
+  const head = pivot(torso, 0, 0.6, 0.05); HEAD.v = head;
   part(head, 0.3, 0.3, 0.3, skin, 0, 0.12, 0.04);
   const eyes = [
     part(head, 0.035, 0.035, 0.02, eyeMat, -0.07, 0.15, 0.2),
@@ -355,7 +357,7 @@ function watcher() {
   part(torso, 0.68, 1.0, 0.42, coat, 0, 1.4, 0);
   part(torso, 0.84, 0.3, 0.46, coat, 0, 2.0, 0); // square shoulders
   part(torso, 0.5, 0.22, 0.5, coat, 0, 2.2, 0); // high collar
-  const head = pivot(torso, 0, 2.2, 0);
+  const head = pivot(torso, 0, 2.2, 0); HEAD.v = head;
   part(head, 0.13, 0.2, 0.13, pale, 0, 0.08, 0);
   part(head, 0.4, 0.56, 0.38, face, 0, 0.45, 0);
   const eyes = [
@@ -400,7 +402,7 @@ function knocker() {
   part(torso, 0.26, 0.26, 0.26, stone, -0.2, 0.95, -0.32, 0.4, 0.3);
   part(torso, 0.3, 0.3, 0.3, stone, 0.15, 1.0, -0.2, 0.2, -0.4);
   part(torso, 0.22, 0.22, 0.22, stone, 0.05, 0.65, -0.42, 0.7, 0.2);
-  const head = pivot(torso, 0, 0.95, 0.35);
+  const head = pivot(torso, 0, 0.95, 0.35); HEAD.v = head;
   part(head, 0.48, 0.42, 0.46, hide, 0, 0.05, 0.12);
   part(head, 0.52, 0.1, 0.12, stone, 0, 0.22, 0.32); // heavy stone brow
   const eyes = [
@@ -486,14 +488,21 @@ function mimic() {
     const legScale = 1 + 2.0 * r;
     cow.legs.forEach((l, i) => {
       l.scale.set(1 - 0.35 * r, legScale, 1 - 0.35 * r);
-      l.rotation.x = (i === 0 || i === 3 ? sw : -sw) * (0.45 - 0.2 * r);
+      const swing = (i === 0 || i === 3 ? sw : -sw) * (0.45 - 0.2 * r);
+      if (r >= 1) {
+        // 🦴 broken-joint walk: legs snap between angles and bend the wrong way
+        const jj = Math.round(swing * 5) / 5;
+        l.rotation.x = jj * 1.6 + (i < 2 ? -0.25 : 0.35);
+        l.rotation.z = (i % 2 ? 1 : -1) * (0.15 + Math.max(0, Math.sin(t * 3.1 + i * 1.7)) * 0.35);
+      } else { l.rotation.x = swing; l.rotation.z = 0; }
     });
     cow.body.position.y = 0.6 * (legScale - 1) + Math.abs(sw) * 0.03;
     const a = s.attack || 0;
     const chomp = a > 0 ? Math.abs(Math.sin(a * Math.PI * 2)) * 0.5 : 0;
     cow.jaw.rotation.x = -(r * 1.05 + Math.sin(t * 3) * 0.05 * r) - chomp * r;
     cow.head.rotation.x = r * 0.5;
-    cow.head.rotation.z = r * Math.sin(t * 4.1) * 0.15;
+    cow.head.rotation.z = r * (Math.sin(t * 4.1) * 0.15 + (Math.sin(t * 1.3) > 0.85 ? 1.2 : 0)); // sudden sideways head snap
+    cow.body.rotation.z = r >= 1 ? Math.round(sw * 3) / 3 * 0.12 : 0;
     cow.head.rotation.y = (1 - r) * Math.sin(t * 0.5) * 0.15;
     dots.forEach((d) => { d.visible = r > 0.25; });
     eyeMat.color.copy(black).lerp(glowCol, r);
@@ -529,7 +538,7 @@ function antlerfiend() {
   torso.rotation.x = 0.35;
   part(torso, 0.42, 0.95, 0.3, bark, 0, 0.47, 0);
   part(torso, 0.5, 0.2, 0.34, bark, 0, 0.9, 0);
-  const head = pivot(torso, 0, 1.0, 0.05);
+  const head = pivot(torso, 0, 1.0, 0.05); HEAD.v = head;
   head.rotation.x = -0.25;
   part(head, 0.1, 0.25, 0.1, bark, 0, 0.1, 0.05, 0.4);
   part(head, 0.28, 0.32, 0.5, skull, 0, 0.32, 0.2);
@@ -556,10 +565,12 @@ function antlerfiend() {
     arms.push({ sh, el });
   }
   const step = stepper(3.4);
+  let crawl = 0;
   return makeApi(g, 3.2, 0.5, eyes, eyeMat, (dt, s) => {
     const t = s.time || 0;
     const sp = s.speed || 0;
     const { sw, amt } = step(dt, sp);
+    crawl = lerp(crawl, s.crawl ? 1 : 0, Math.min(1, dt * (s.crawl ? 6 : 3)));
     legs[0].hip.rotation.x = sw * 0.7; legs[1].hip.rotation.x = -sw * 0.7;
     legs[0].knee.rotation.x = Math.max(0, -sw) * 0.5; legs[1].knee.rotation.x = Math.max(0, sw) * 0.5;
     root.position.y = Math.abs(sw) * 0.1;
@@ -570,6 +581,20 @@ function antlerfiend() {
     const a = s.attack || 0;
     if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].sh.rotation.x -= k * 1.6; arms[1].sh.rotation.x -= k * 1.2; head.rotation.x = -0.25 + k * 0.4; }
     else head.rotation.x = -0.25;
+    if (crawl > 0.01) {
+      // 🐾 on all fours: body flat, arms become front legs, head up looking at you, jerky gallop
+      const j = Math.round(sw * 3) / 3;
+      torso.rotation.x = lerp(torso.rotation.x, 1.35, crawl);
+      root.position.y = lerp(root.position.y, -0.55 + Math.abs(j) * 0.12, crawl);
+      arms[0].sh.rotation.x = lerp(arms[0].sh.rotation.x, -1.25 + j * 0.9, crawl);
+      arms[1].sh.rotation.x = lerp(arms[1].sh.rotation.x, -1.25 - j * 0.9, crawl);
+      arms[0].el.rotation.x = lerp(-0.3, 0.5 + Math.max(0, -j) * 0.6, crawl);
+      arms[1].el.rotation.x = lerp(-0.3, 0.5 + Math.max(0, j) * 0.6, crawl);
+      legs[0].hip.rotation.x = lerp(legs[0].hip.rotation.x, -0.9 - j * 0.6, crawl);
+      legs[1].hip.rotation.x = lerp(legs[1].hip.rotation.x, -0.9 + j * 0.6, crawl);
+      legs[0].knee.rotation.x = lerp(legs[0].knee.rotation.x, 1.2, crawl); legs[1].knee.rotation.x = lerp(legs[1].knee.rotation.x, 1.2, crawl);
+      head.rotation.x = lerp(head.rotation.x, -1.2, crawl);
+    }
   });
 }
 
@@ -583,7 +608,7 @@ function paleCrawler() {
   part(body, 0.46, 0.34, 1.3, skin, 0, 0, 0);
   part(body, 0.12, 0.08, 1.0, skin, 0, 0.2, -0.05); // ridge of spine
   part(body, 0.36, 0.26, 0.4, skin, 0, -0.02, -0.8); // hips
-  const head = pivot(body, 0, -0.02, 0.65);
+  const head = pivot(body, 0, -0.02, 0.65); HEAD.v = head;
   part(head, 0.1, 0.12, 0.25, skin, 0, 0, 0.08);
   part(head, 0.36, 0.3, 0.38, skin, 0, -0.04, 0.35);
   const eyes = [part(head, 0.26, 0.035, 0.02, eyeMat, 0, -0.02, 0.545)];
@@ -604,12 +629,13 @@ function paleCrawler() {
     const { ph, amt } = step(dt, s.speed || 0);
     legs.forEach((l, i) => {
       const off = i === 0 || i === 3 ? 0 : Math.PI;
-      const sw = Math.sin(ph + off) * amt;
+      const sw = Math.round(Math.sin(ph * 1.7 + off + i * 0.4) * 4) / 4 * amt; // skitter: snappy, uneven steps
       l.hip.rotation.x = sw * 0.6;
       l.hip.rotation.z = -l.x * (1.1 + Math.max(0, Math.cos(ph + off)) * 0.25 * amt);
     });
     body.position.y = 0.78 + Math.abs(Math.sin(ph)) * 0.08 * amt;
-    body.rotation.z = Math.sin(ph) * 0.05 * amt;
+    body.rotation.z = Math.sin(ph) * 0.05 * amt + (Math.sin(t * 23) > 0.8 ? 0.08 * amt : 0);
+    body.position.x = (Math.sin(t * 31) > 0.7 ? 0.04 : 0) * amt; // twitchy side-skips
     head.rotation.y = (1 - amt) * Math.sin(t * 1.1) * 0.4;
     head.rotation.z = Math.sin(t * 9) > 0.96 ? 0.6 : lerp(head.rotation.z, 0, dt * 6);
     const a = s.attack || 0;
@@ -633,7 +659,7 @@ function hornedHowler() {
   torso.rotation.x = 0.2;
   part(torso, 0.85, 1.25, 0.52, fur, 0, 0.62, 0);
   part(torso, 1.05, 0.38, 0.6, fur, 0, 1.2, -0.03); // shaggy hunch
-  const head = pivot(torso, 0, 1.35, 0.15);
+  const head = pivot(torso, 0, 1.35, 0.15); HEAD.v = head;
   head.rotation.x = -0.2;
   part(head, 0.56, 0.42, 0.56, fur, 0, 0.25, 0.1);
   part(head, 0.5, 0.18, 0.2, bone, 0, 0.18, 0.38); // bony snout ridge
@@ -711,7 +737,7 @@ function staticTower() {
   part(torso, 0.6, 0.1, 0.12, pole, 0, 0.96, 0); // crossbar shoulders
   const neck = pivot(torso, 0, 1.0, 0);
   part(neck, 0.09, 0.85, 0.09, pole, 0, 0.42, 0);
-  const head = pivot(neck, 0, 0.85, 0);
+  const head = pivot(neck, 0, 0.85, 0); HEAD.v = head;
   part(head, 0.72, 0.42, 0.34, radio, 0, 0.21, 0.02);
   part(head, 0.42, 0.3, 0.02, staticMat, -0.1, 0.21, 0.2); // static shimmer over grille
   const ant = pivot(head, 0.28, 0.42, -0.05);
@@ -797,7 +823,7 @@ function grinToon() {
   part(torso, 0.85, 0.75, 0.75, ink, 0, 0.32, 0);
   part(torso, 0.68, 0.4, 0.6, ink, 0, 0.85, 0);
   part(torso, 0.5, 0.35, 0.05, grey, 0, 0.35, 0.385); // grey belly patch
-  const head = pivot(torso, 0, 1.05, 0);
+  const head = pivot(torso, 0, 1.05, 0); HEAD.v = head;
   part(head, 1.0, 0.82, 0.82, ink, 0, 0.42, 0);
   part(head, 0.22, 0.32, 0.03, eyeWhite, -0.2, 0.55, 0.415);
   part(head, 0.22, 0.32, 0.03, eyeWhite, 0.2, 0.55, 0.415);
@@ -922,7 +948,7 @@ function listener() {
   torso.rotation.x = 0.35; // hunched
   part(torso, 0.8, 0.8, 0.5, skin, 0, 0.4, 0);
   part(torso, 1.25, 0.32, 0.6, skin, 0, 0.88, 0); // very wide shoulders
-  const head = pivot(torso, 0, 1.05, 0.15);
+  const head = pivot(torso, 0, 1.05, 0.15); HEAD.v = head;
   part(head, 0.46, 0.5, 0.5, skin, 0, 0.2, 0.05); // smooth, eyeless
   const eyes = [part(head, 0.04, 0.12, 0.02, eyeMat, -0.07, 0.08, 0.31), part(head, 0.04, 0.12, 0.02, eyeMat, 0.07, 0.08, 0.31)];
   const ears = [];
@@ -1022,7 +1048,7 @@ function glitch() {
     part(torso, 0.5, 0.36, 0.28, chk, 0.06, 0.6, 0.02),
     part(torso, 0.22, 0.22, 0.22, body, -0.32, 0.72, 0.05),
   ];
-  const head = pivot(torso, 0, 0.85, 0);
+  const head = pivot(torso, 0, 0.85, 0); HEAD.v = head;
   const headChunks = [part(head, 0.4, 0.22, 0.38, body, 0, 0.11, 0), part(head, 0.38, 0.2, 0.36, body, 0.05, 0.32, 0)];
   const eyes = [part(head, 0.06, 0.06, 0.02, eyeMat, 0.09, 0.18, 0.2)];
   const arms = [limb(torso, -0.36, 0.76, 0, 0.16, 0.8, 0.18, chk), limb(torso, 0.36, 0.76, 0, 0.16, 0.8, 0.18, body)];
@@ -1065,7 +1091,7 @@ function trailkeeper() {
   part(torso, 0.85, 1.1, 0.55, cloak, 0, 0.35, -0.02); // cloak bell
   part(torso, 0.6, 0.6, 0.42, cloak, 0, 1.05, 0);
   part(torso, 0.7, 0.18, 0.5, cloak, 0, 1.35, 0); // mossy hood rim
-  const head = pivot(torso, 0, 1.4, 0.12);
+  const head = pivot(torso, 0, 1.4, 0.12); HEAD.v = head;
   part(head, 0.42, 0.42, 0.4, cloak, 0, 0.2, -0.05); // hood
   part(head, 0.34, 0.44, 0.06, fronted(twig, mask), 0, 0.12, 0.17);
   const eyes = [part(head, 0.04, 0.04, 0.02, eyeMat, -0.065, 0.2, 0.15), part(head, 0.04, 0.04, 0.02, eyeMat, 0.065, 0.2, 0.15)];
@@ -1104,6 +1130,7 @@ function trailkeeper() {
 function copycat() {
   const g = new THREE.Group();
   const ch = buildCharacter('#4f7cac');
+  HEAD.v = ch.head;
   g.add(ch.group);
   const voidM = T2.void();
   const eyeMat = eyeMaterial('#ffffff');
@@ -1169,7 +1196,7 @@ function hanger() {
   const body = pivot(top, 0, -0.75, 0);
   part(body, 0.5, 0.8, 0.3, dark, 0, -0.4, 0); // ragged body (upside-down)
   part(body, 0.6, 0.2, 0.34, dark, 0, -0.78, 0); // shoulders (lower)
-  const head = pivot(body, 0, -0.9, 0.04);
+  const head = pivot(body, 0, -0.9, 0.04); HEAD.v = head;
   part(head, 0.48, 0.48, 0.44, fronted(skin, face), 0, -0.24, 0);
   const eyes = [part(head, 0.05, 0.05, 0.02, eyeMat, -0.08, -0.26, 0.19), part(head, 0.05, 0.05, 0.02, eyeMat, 0.08, -0.26, 0.19)];
   head.rotation.z = Math.PI; // face reads upside-down
@@ -1217,7 +1244,7 @@ function unlit() {
   part(coat, 0.95, 1.1, 0.7, edge, 0, 0.6, 0); // soft smoky edge
   part(coat, 0.55, 0.7, 0.42, smoke, 0, 1.6, 0);
   part(coat, 0.8, 0.9, 0.62, edge, 0, 1.55, 0);
-  const head = pivot(root, 0, 2.0, 0.02);
+  const head = pivot(root, 0, 2.0, 0.02); HEAD.v = head;
   part(head, 0.36, 0.42, 0.36, smoke, 0, 0.2, 0);
   part(head, 0.5, 0.55, 0.5, edge, 0, 0.2, 0);
   const eyes = [part(head, 0.035, 0.035, 0.02, eyeMat, -0.07, 0.24, 0.19), part(head, 0.035, 0.035, 0.02, eyeMat, 0.07, 0.24, 0.19)];
@@ -1272,7 +1299,7 @@ function bloodGiant() {
   part(torso, 2.2, 1.6, 1.3, stone, 0, 0.8, 0);
   part(torso, 2.9, 0.9, 1.5, stone, 0, 2.0, 0); // massive shoulders
   part(torso, 0.5, 1.2, 0.05, crack, 0.2, 1.0, 0.66, 0, 0, 0.3); // glowing chest crack
-  const head = pivot(torso, 0, 2.5, 0.1);
+  const head = pivot(torso, 0, 2.5, 0.1); HEAD.v = head;
   part(head, 1.0, 0.9, 0.9, stone, 0, 0.45, 0);
   const eyes = [part(head, 0.18, 0.1, 0.02, eyeMat, -0.22, 0.5, 0.46), part(head, 0.18, 0.1, 0.02, eyeMat, 0.22, 0.5, 0.46)];
   for (let i = 0; i < 5; i++) part(head, 0.12, 0.55 - Math.abs(i - 2) * 0.1, 0.12, bone, (i - 2) * 0.22, 1.1, -0.1, -0.15, 0, (i - 2) * 0.18); // crown of bone spikes
@@ -1309,7 +1336,8 @@ function bloodGiant() {
 const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon, listener, anomaly, glitch, trailkeeper, copycat, hanger, unlit, bloodGiant };
 
 export function buildMonster(id) {
-  const b = MONSTER_BUILDERS[id];
+  HEAD.v = null;
+  const b = MONSTER_BUILDERS[id] || NEW_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;
@@ -1351,7 +1379,7 @@ function animalSheep() {
   const body = pivot(g, 0, 0, 0);
   part(body, 0.8, 0.62, 1.05, wool, 0, 0.78, 0);
   part(body, 0.6, 0.18, 0.7, wool, 0, 1.13, -0.05); // fluffy back
-  const head = pivot(body, 0, 0.98, 0.55);
+  const head = pivot(body, 0, 0.98, 0.55); HEAD.v = head;
   part(head, 0.5, 0.5, 0.42, wool, 0, 0.06, 0.02);
   part(head, 0.36, 0.38, 0.12, face, 0, -0.04, 0.24);
   part(head, 0.16, 0.08, 0.1, dark, -0.29, 0.05, 0, 0, 0, 0.4);
@@ -1383,7 +1411,7 @@ function animalHen() {
   const body = pivot(g, 0, 0, 0);
   part(body, 0.36, 0.34, 0.46, feathers, 0, 0.42, 0);
   part(body, 0.3, 0.26, 0.12, feathers, 0, 0.55, -0.27, -0.4); // tail
-  const head = pivot(body, 0, 0.62, 0.18);
+  const head = pivot(body, 0, 0.62, 0.18); HEAD.v = head;
   part(head, 0.22, 0.26, 0.2, feathers, 0, 0.08, 0.02);
   part(head, 0.08, 0.06, 0.1, beak, 0, 0.06, 0.17);
   part(head, 0.06, 0.1, 0.06, comb, 0, 0.0, 0.14);
@@ -1419,7 +1447,7 @@ function animalPig() {
   const eye = flat('animalEye', '#141010');
   const body = pivot(g, 0, 0, 0);
   part(body, 0.6, 0.5, 0.9, skin, 0, 0.55, 0);
-  const head = pivot(body, 0, 0.6, 0.5);
+  const head = pivot(body, 0, 0.6, 0.5); HEAD.v = head;
   part(head, 0.46, 0.42, 0.36, skin, 0, 0.02, 0.1);
   part(head, 0.24, 0.16, 0.08, snout, 0, -0.04, 0.31);
   part(head, 0.12, 0.12, 0.04, skin, -0.16, 0.24, 0.04, -0.4);
@@ -1452,3 +1480,6 @@ export function buildAnimal(id) {
   api.group.name = `animal:${id}`;
   return api;
 }
+
+// shared helpers for monsterModels2.js (the v11 monsters)
+export { texMat, flat, glow, fronted, part, pivot, limb, eyeMaterial, stepper, makeApi, canvasTex, speckle, M, lerp, clamp01 };

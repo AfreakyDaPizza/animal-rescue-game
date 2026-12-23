@@ -74,8 +74,8 @@ export const CLASSES = [
 //    Glimmer / Voidstone / Abyss Core need Gunmetal pick (see 'tier' in blocks.js)
 // weights = how likely each block is in that stage.
 export const ONE_BLOCK_PHASES = [
-  { name: 'Forest', at: 0, weights: { mossyTurf: 26, loam: 18, driftLog: 22, gloomleaf: 14, sapling: 5, pumpkin: 3 } },
-  { name: 'The Mines', at: 100, weights: { slate: 30, cobble: 20, gravel: 12, loam: 8, clay: 6, glowshroom: 4, driftLog: 5 } },
+  { name: 'Forest', at: 0, weights: { mossyTurf: 26, loam: 18, driftLog: 22, gloomleaf: 14, sapling: 5, pumpkin: 3, duneSand: 3 } },
+  { name: 'The Mines', at: 100, weights: { slate: 30, cobble: 20, gravel: 12, loam: 8, clay: 6, glowshroom: 4, driftLog: 5, duneSand: 6 } },
   { name: 'Coal & Copper', at: 200, weights: { slate: 24, sootOre: 20, copperOre: 18, cobble: 12, gravel: 8, driftLog: 5 } },
   { name: 'Gold & Iron', at: 350, weights: { slate: 22, rustOre: 20, goldOre: 12, sootOre: 12, copperOre: 8, cobble: 10, driftLog: 4 } },
   { name: 'Frostbite', at: 500, weights: { frostpack: 22, rimeIce: 14, pineLog: 14, slate: 12, rustOre: 12, goldOre: 6, gunmetalOre: 6 } },
@@ -246,3 +246,24 @@ export const ENCOUNTERS = {
   loseSightSeconds: 8,
   cycles: 2, // a retreated monster can come back this many times
 };
+
+// ---------- 💥 v11: knockback + shoves (monsters can push you off the island — build walls!) ----------
+export const KNOCKBACK = {
+  base: 4.5, // m/s push from a normal monster hit
+  maxPush: 22, // never faster than this
+  up: 3.5, // little hop so you fly a bit
+  crouchMul: 0.25, // crouching takes only a quarter of the push
+  shoveMul: 2.4, // a SHOVE pushes this much harder (but does half damage)
+  shoveEvery: [5, 8], // seconds between shoves
+  bigMax: 2.6, // bigger monsters push harder (up to this many times)
+};
+// ---------- 🗿 v11: BIG monsters ----------
+export const BIG = {
+  hugeChance: 0.06, // chance a normal-sized monster is a HUGE one
+  hugeScale: 2.1, // how much bigger
+  hugeHp: 3, // and this many times the health
+  stompHeight: 3.5, // monsters taller than this (m) shake the ground when they walk
+  shakeRange: 26, // you feel their steps this far away
+};
+// ---------- 😵 v11: spotted twitch (Watcher, Window Watcher, Hollow Dweller, Copycat) ----------
+export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };

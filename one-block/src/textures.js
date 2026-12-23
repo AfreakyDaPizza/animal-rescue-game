@@ -87,7 +87,58 @@ function frame(p, c) {
   }
 }
 
+// ---------- 🧰 workstation helpers (v11: per-face station art) ----------
+const R = (p, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p.px(x, y, c); };
+const BOX = (p, x0, y0, w, h, c) => { for (let x = x0; x < x0 + w; x++) { p.px(x, y0, c); p.px(x, y0 + h - 1, c); } for (let y = y0; y < y0 + h; y++) { p.px(x0, y, c); p.px(x0 + w - 1, y, c); } };
+const SHADE = (p, x0, y0, w, h, hi, lo) => { for (let x = x0; x < x0 + w; x++) { p.px(x, y0, hi); p.px(x, y0 + h - 1, lo); } for (let y = y0; y < y0 + h; y++) { p.px(x0, y, hi); p.px(x0 + w - 1, y, lo); } };
+const WOOD = ['#b48a5a', '#a98052', '#bb9262'], WOOD_D = '#6e5134', WOOD_DD = '#4f3824';
+const STEEL = ['#5b616a', '#555b63', '#626872'], STEEL_D = '#363a40', STEEL_L = '#8d949e';
+const OLIVE = ['#55633f', '#4f5c3a', '#5b6a44'], OLIVE_D = '#2f3822';
+const BRASS = '#e0b04a', BRASS_D = '#a77b2a', COPPER = '#d0723a';
+function tableSide(p, top, legs) { // a wooden table side: thick top board, two legs, dark gap under the top
+  planks(p, WOOD, WOOD_D);
+  R(p, 0, 0, 16, 3, top || '#8a6640'); for (let x = 0; x < 16; x++) p.px(x, 3, WOOD_DD);
+  if (legs) { R(p, 0, 4, 2, 12, '#7a5a38'); R(p, 14, 4, 2, 12, '#7a5a38'); }
+}
+function stoneBricks(p) { bricks(p, '#4c4d50', ['#8b8c8f', '#7e7f82', '#96979a', '#85868a'], 8, 4); }
+function metalCorners(p, c = '#9aa1aa', d = '#555b63') { for (const [x, y] of [[0, 0], [13, 0], [0, 13], [13, 13]]) { R(p, x, y, 3, 3, c); p.px(x + 1, y + 1, d); } }
+
 const PAINT = {
+  // 🪵 Workbench: a crafting grid on top, saw + hammer hanging on the side, a vise on the front
+  benchTop: (p) => { planks(p, WOOD, WOOD_D); BOX(p, 0, 0, 16, 16, WOOD_DD); R(p, 2, 2, 12, 12, '#8c6a45'); for (let i = 2; i < 14; i++) { p.px(i, 6, WOOD_DD); p.px(i, 10, WOOD_DD); p.px(6, i, WOOD_DD); p.px(10, i, WOOD_DD); } BOX(p, 2, 2, 12, 12, WOOD_DD); p.px(4, 4, '#c9a06a'); p.px(12, 12, '#c9a06a'); p.px(8, 8, '#c9a06a'); },
+  benchSide: (p) => { tableSide(p, null, true); R(p, 4, 6, 6, 3, '#c7ccd3'); for (let x = 4; x < 10; x += 2) p.px(x, 9, '#9aa0a8'); R(p, 10, 6, 2, 3, '#6b4a2f'); /* saw */ R(p, 11, 5, 1, 6, '#6b4a2f'); R(p, 10, 11, 3, 2, '#9aa0a8'); /* hammer */ },
+  benchFront: (p) => { tableSide(p, null, true); R(p, 5, 5, 6, 4, STEEL[0]); SHADE(p, 5, 5, 6, 4, STEEL_L, STEEL_D); R(p, 7, 9, 2, 3, STEEL_D); R(p, 4, 11, 8, 1, '#b8bec6'); p.px(4, 11, '#e04a3a'); p.px(11, 11, '#e04a3a'); R(p, 3, 13, 10, 2, WOOD_D); p.px(8, 13, BRASS); },
+  benchBottom: (p) => planks(p, WOOD, WOOD_D),
+  // 🔥 Kiln: stone bricks, a chimney hole on top, an arched mouth on the front (it glows when smelting)
+  kilnTop: (p) => { stoneBricks(p); R(p, 5, 5, 6, 6, '#2a2a2c'); BOX(p, 4, 4, 8, 8, '#5f6064'); R(p, 6, 6, 4, 4, '#141416'); p.px(7, 8, '#5a3a2a'); p.px(8, 7, '#6a4630'); },
+  kilnSide: (p) => { stoneBricks(p); R(p, 0, 0, 16, 2, '#6c6d70'); for (let x = 0; x < 16; x++) p.px(x, 2, '#4c4d50'); },
+  kilnFront: (p) => { stoneBricks(p); R(p, 0, 0, 16, 2, '#6c6d70'); R(p, 4, 7, 8, 8, '#151517'); R(p, 5, 6, 6, 1, '#151517'); for (let x = 4; x < 12; x += 2) p.px(x, 13, '#3a3a3c'); R(p, 5, 14, 6, 1, '#5a5a5c'); p.px(6, 13, '#7a7a7a'); BOX(p, 3, 5, 10, 11, '#5f6064'); },
+  kilnFrontLit: (p) => { stoneBricks(p); R(p, 0, 0, 16, 2, '#6c6d70'); R(p, 4, 7, 8, 8, '#7a1e08'); R(p, 5, 6, 6, 1, '#7a1e08'); for (let y = 8; y < 15; y++) for (let x = 4; x < 12; x++) { const h = (y - 8) / 6 + (p.r() - 0.5) * 0.5; p.px(x, y, h > 0.75 ? '#fff1a0' : h > 0.45 ? '#ffb347' : h > 0.2 ? '#ff7a1f' : '#c8380c'); } for (let x = 4; x < 12; x += 2) p.px(x, 14, '#2a1a10'); BOX(p, 3, 5, 10, 11, '#9a6a4a'); p.px(3, 4, '#c98a5a'); p.px(12, 4, '#c98a5a'); },
+  // 🔫 Gun Smith Table: steel top with a pistol outline, steel-banded drawers, a vise holding a barrel on the front
+  gunsmithTop: (p) => { noise(p, STEEL); BOX(p, 0, 0, 16, 16, STEEL_D); for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]]) p.px(x, y, STEEL_L); R(p, 3, 5, 10, 2, '#22252a'); R(p, 12, 5, 1, 1, '#3b4046'); R(p, 4, 7, 3, 5, '#2e2a26'); R(p, 4, 7, 3, 1, '#22252a'); R(p, 7, 7, 1, 2, '#22252a'); R(p, 7, 9, 2, 1, '#22252a'); p.px(5, 9, '#6b5a48'); p.px(5, 10, '#6b5a48'); R(p, 10, 10, 3, 1, BRASS); R(p, 10, 12, 3, 1, BRASS); },
+  gunsmithSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f', '#73614d'], '#3e3328'); R(p, 0, 0, 16, 3, STEEL[0]); for (let x = 0; x < 16; x++) { p.px(x, 0, STEEL_L); p.px(x, 3, STEEL_D); } BOX(p, 2, 5, 12, 4, '#2e2620'); BOX(p, 2, 10, 12, 4, '#2e2620'); R(p, 7, 6, 2, 1, STEEL_L); R(p, 7, 11, 2, 1, STEEL_L); },
+  gunsmithFront: (p) => { planks(p, ['#6b5a48', '#5e4f3f', '#73614d'], '#3e3328'); R(p, 0, 0, 16, 3, STEEL[0]); for (let x = 0; x < 16; x++) { p.px(x, 0, STEEL_L); p.px(x, 3, STEEL_D); } R(p, 3, 4, 5, 5, STEEL[1]); SHADE(p, 3, 4, 5, 5, STEEL_L, STEEL_D); R(p, 1, 6, 14, 1, '#2a2d31'); p.px(14, 6, '#111'); R(p, 5, 9, 1, 3, STEEL_D); R(p, 3, 12, 5, 1, STEEL_L); R(p, 10, 8, 4, 1, '#9aa0a8'); R(p, 10, 8, 1, 4, '#9aa0a8'); R(p, 13, 8, 1, 2, '#9aa0a8'); /* wrench */ },
+  // 🧰 Ammo Table: olive metal, rows of brass rounds on top, a reloading press on the front
+  ammoTop: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); for (const bx of [3, 6, 9, 12]) for (const by of [3, 7, 11]) { p.px(bx, by, BRASS); p.px(bx + 1, by, BRASS_D); p.px(bx, by + 1, BRASS_D); p.px(bx + 1, by + 1, '#7a5a1e'); } },
+  ammoSide: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); R(p, 0, 0, 16, 2, '#3f4a2e'); R(p, 2, 6, 12, 5, '#e8c84a'); R(p, 3, 7, 10, 3, OLIVE_D); for (const x of [4, 7, 10]) { p.px(x, 8, BRASS); p.px(x + 1, 8, COPPER); } },
+  ammoFront: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); R(p, 0, 0, 16, 2, '#3f4a2e'); R(p, 3, 4, 2, 9, STEEL_D); R(p, 3, 4, 7, 2, STEEL_D); R(p, 9, 3, 4, 1, '#c03a2a'); R(p, 12, 2, 2, 2, '#e05040'); R(p, 7, 8, 3, 1, STEEL_L); R(p, 8, 9, 1, 3, BRASS); p.px(8, 8, COPPER); R(p, 2, 13, 12, 1, STEEL[0]); for (const x of [11, 13]) { R(p, x, 10, 1, 3, BRASS); p.px(x, 9, COPPER); } },
+  // 🔧 Attachment Table: grey work mat with a scope + laser on top, a pegboard of attachments on the front
+  attTop: (p) => { noise(p, ['#4d6070', '#475a69', '#526677']); BOX(p, 0, 0, 16, 16, '#2c3640'); for (let i = 2; i < 15; i += 4) for (let j = 1; j < 15; j++) { p.px(i, j, '#43535f'); p.px(j, i, '#43535f'); } R(p, 3, 5, 9, 2, '#1c1f24'); R(p, 2, 4, 2, 4, '#262a30'); R(p, 11, 4, 2, 4, '#262a30'); p.px(2, 5, '#7fd7ff'); p.px(12, 5, '#7fd7ff'); R(p, 6, 4, 2, 1, '#262a30'); R(p, 9, 10, 4, 3, '#30353c'); p.px(12, 11, '#ff3a3a'); p.px(4, 11, '#ff3a3a'); },
+  attSide: (p) => { tableSide(p, '#5b6873', true); BOX(p, 4, 7, 8, 4, WOOD_DD); R(p, 7, 8, 2, 1, STEEL_L); },
+  attFront: (p) => { tableSide(p, '#5b6873', false); R(p, 1, 5, 14, 10, '#c7a57a'); for (let y = 6; y < 15; y += 2) for (let x = 2; x < 15; x += 2) p.px(x, y, '#8a6a45'); R(p, 2, 7, 5, 2, '#1c1f24'); p.px(2, 7, '#7fd7ff'); R(p, 3, 6, 1, 1, '#1c1f24'); R(p, 9, 6, 5, 2, '#2a2d31'); R(p, 9, 10, 3, 3, '#30353c'); p.px(10, 11, '#ff3a3a'); R(p, 3, 11, 4, 2, '#4a4f56'); },
+  // 🛡️ Defence Bench: steel with a circuit board on top, hazard stripes on the sides, a control panel on the front
+  defBenchTop: (p) => { noise(p, STEEL); BOX(p, 0, 0, 16, 16, STEEL_D); R(p, 3, 3, 10, 10, '#1f5a34'); BOX(p, 3, 3, 10, 10, '#174a2a'); for (const [x, y, w] of [[4, 5, 6], [6, 8, 6], [4, 11, 4]]) R(p, x, y, w, 1, BRASS); R(p, 9, 5, 1, 4, BRASS); R(p, 7, 9, 3, 2, '#111'); p.px(5, 7, '#ff3030'); p.px(11, 10, '#3aa0ff'); R(p, 0, 7, 3, 1, '#ff3030'); R(p, 13, 9, 3, 1, '#3aa0ff'); },
+  defBenchSide: (p) => { noise(p, STEEL); BOX(p, 0, 0, 16, 16, STEEL_D); for (let y = 10; y < 15; y++) for (let x = 1; x < 15; x++) p.px(x, y, ((x + y) >> 1) % 2 ? '#1c1c1c' : '#f2c230'); R(p, 3, 3, 10, 4, STEEL[2]); SHADE(p, 3, 3, 10, 4, STEEL_L, STEEL_D); },
+  defBenchFront: (p) => { noise(p, STEEL); BOX(p, 0, 0, 16, 16, STEEL_D); R(p, 2, 2, 8, 6, '#0d1a12'); for (let x = 3; x < 9; x++) p.px(x, 3 + (x % 3), '#3aff7a'); BOX(p, 1, 1, 10, 8, STEEL_L); for (const [i, c] of [[0, '#ff3030'], [1, '#ffd23a'], [2, '#3aff7a']]) { p.px(12, 2 + i * 2, c); p.px(13, 2 + i * 2, c); } for (let y = 11; y < 15; y++) for (let x = 1; x < 15; x++) p.px(x, y, ((x + y) >> 1) % 2 ? '#1c1c1c' : '#f2c230'); R(p, 3, 9, 2, 1, '#c03030'); R(p, 7, 9, 2, 1, '#3060c0'); },
+  // 📦 Loot Crate: banded wooden crate with metal corners and a golden lock + emerald stamp
+  crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); BOX(p, 0, 0, 16, 16, '#3b2612'); for (let i = 1; i < 15; i++) { p.px(i, i, '#6e4524'); p.px(i, i + 1 > 14 ? i : i + 1, '#6e4524'); } metalCorners(p); },
+  crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); BOX(p, 0, 0, 16, 16, '#3b2612'); for (let i = 1; i < 15; i++) { p.px(i, 15 - i, '#6e4524'); p.px(i, 14 - i < 1 ? 1 : 14 - i, '#6e4524'); } metalCorners(p); },
+  crateFront: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); BOX(p, 0, 0, 16, 16, '#3b2612'); metalCorners(p); R(p, 0, 7, 16, 2, '#8a8f96'); R(p, 6, 5, 4, 5, '#e8b83a'); SHADE(p, 6, 5, 4, 5, '#fff0a0', '#9a6a1a'); p.px(7, 7, '#3b2612'); p.px(8, 7, '#3b2612'); p.px(7, 8, '#3b2612'); R(p, 6, 11, 4, 3, '#3cc070'); p.px(7, 12, '#9fffc0'); },
+  // 🎖️ Ammo Box: olive steel can with a carry handle, a latch and a yellow stencil band
+  ammoBoxTop: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); R(p, 1, 1, 14, 1, '#6a7a50'); R(p, 4, 6, 8, 1, '#1c1c1c'); R(p, 4, 7, 1, 2, '#1c1c1c'); R(p, 11, 7, 1, 2, '#1c1c1c'); R(p, 5, 7, 6, 1, '#2a2a2a'); R(p, 6, 11, 4, 2, '#8a939e'); },
+  ammoBoxSide: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); R(p, 0, 2, 16, 1, '#3f4a2e'); R(p, 1, 6, 14, 4, '#e8c84a'); for (const x of [3, 6, 9, 12]) { R(p, x, 7, 1, 2, BRASS_D); p.px(x, 6, COPPER); } },
+  ammoBoxFront: (p) => { noise(p, OLIVE); BOX(p, 0, 0, 16, 16, OLIVE_D); R(p, 0, 2, 16, 1, '#3f4a2e'); R(p, 6, 3, 4, 4, '#8a939e'); SHADE(p, 6, 3, 4, 4, '#c0c8d0', '#4a5058'); R(p, 1, 9, 14, 3, '#e8c84a'); for (let x = 2; x < 14; x += 3) R(p, x, 10, 2, 1, '#2f3822'); },
+
   turfTop: (p) => { noise(p, ['#4f8a3a', '#5a9a40', '#467d33', '#62a548', '#3f7230']); speckle(p, ['#7bbf55', '#2f5d26'], 10); },
   turfSide: (p) => {
     noise(p, ['#7a5536', '#6b4a2f', '#835c3b', '#5f4129']);
@@ -151,16 +202,6 @@ const PAINT = {
   glowshroom: (p) => { noise(p, ['#1f9e8f', '#22b3a1', '#1a8a7d']); speckle(p, ['#aef9ee', '#e6fffb'], 12, 2); },
   abyssCore: (p) => { noise(p, ['#12081d', '#1d0d2e', '#0d0616']); for (let i = 0; i < 6; i++) { const x = 2 + Math.floor(p.r() * 12), y = 2 + Math.floor(p.r() * 12); p.px(x, y, '#e2b8ff'); p.px(x + 1, y, '#b366ff'); p.px(x, y + 1, '#b366ff'); } },
   glass: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); frame(p, '#cfe8f0'); p.px(3, 3, '#ffffff'); p.px(4, 4, '#ffffff'); p.px(5, 5, '#ffffff'); p.px(4, 3, '#e8f6fa'); },
-  benchTop: (p) => { planks(p, ['#b38d62', '#a8835a'], '#7a5c3d'); for (let i = 1; i < 15; i++) { p.px(i, 7, '#3f3b37'); p.px(7, i, '#3f3b37'); } frame(p, '#5a4128'); p.px(3, 3, '#9aa0a6'); p.px(11, 11, '#9aa0a6'); },
-  benchSide: (p) => { planks(p, ['#b38d62', '#a8835a'], '#7a5c3d'); for (let x = 2; x < 6; x++) p.px(x, 6, '#9aa0a6'); p.px(3, 7, '#6b4a2f'); p.px(3, 8, '#6b4a2f'); p.px(3, 9, '#6b4a2f'); for (let y = 5; y < 10; y++) p.px(11, y, '#d0d4d8'); p.px(10, 5, '#d0d4d8'); p.px(12, 5, '#d0d4d8'); },
-  kilnTop: (p) => { PAINT.cobble(p); },
-  kilnFront: (p) => { PAINT.cobble(p); for (let y = 8; y < 14; y++) for (let x = 4; x < 12; x++) p.px(x, y, y > 10 ? pick(p.r, ['#ff8a1f', '#ffb347', '#ff5f1f']) : '#1d1d1f'); for (let x = 3; x < 13; x++) p.px(x, 7, '#4f5357'); },
-  gunsmithTop: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let x = 2; x < 14; x++) { p.px(x, 6, '#2a2d31'); p.px(x, 7, '#3b4046'); } for (let x = 3; x < 7; x++) p.px(x, 8, '#2a2d31'); p.px(11, 8, '#2a2d31'); p.px(11, 9, '#2a2d31'); p.px(12, 3, '#c9a227'); p.px(13, 3, '#c9a227'); p.px(12, 12, '#9aa0a6'); p.px(13, 12, '#9aa0a6'); frame(p, '#2b241c'); },
-  gunsmithSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let y = 3; y < 13; y++) for (const x of [3, 12]) p.px(x, y, '#3b4046'); for (let x = 3; x < 13; x++) p.px(x, 3, '#3b4046'); for (let x = 5; x < 11; x++) { p.px(x, 6, '#9aa0a6'); p.px(x, 9, '#9aa0a6'); } p.px(7, 7, '#c9a227'); p.px(8, 8, '#c9a227'); frame(p, '#2b241c'); },
-  ammoTop: (p) => { noise(p, ['#4d5a3a', '#55633f', '#46532f']); frame(p, '#2a3020'); for (const bx of [3, 6, 9, 12]) for (let y = 4; y < 12; y++) { p.px(bx, y, y < 6 ? '#b87333' : '#d9a441'); } },
-  ammoSide: (p) => { noise(p, ['#4d5a3a', '#55633f', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 6; y < 10; y++) p.px(x, y, '#d8cfa0'); for (let x = 4; x < 12; x += 2) p.px(x, 8, '#2a3020'); p.px(7, 3, '#9aa0a6'); p.px(8, 3, '#9aa0a6'); },
-  defBenchTop: (p) => { planks(p, ['#4a5560', '#424c56'], '#2b3138'); for (let i = 2; i < 14; i++) p.px(i, 8, '#ff3030'); p.px(4, 4, '#7fe6ff'); p.px(11, 4, '#7fe6ff'); frame(p, '#1e2328'); },
-  defBenchSide: (p) => { planks(p, ['#4a5560', '#424c56'], '#2b3138'); for (let x = 4; x < 12; x++) for (let y = 5; y < 10; y++) p.px(x, y, (x + y) % 3 ? '#2b3138' : '#ffcc33'); frame(p, '#1e2328'); },
   laserTop: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 6; a < 10; a++) for (let b = 6; b < 10; b++) p.px(a, b, '#ff3030'); },
   laserSide: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 5; a < 11; a++) for (let b = 5; b < 11; b++) p.px(a, b, (a === 5 || a === 10 || b === 5 || b === 10) ? '#8a939e' : '#ff3030'); p.px(7, 7, '#ffd0d0'); },
   laserHotSide: (p) => { noise(p, ['#3a3f46', '#33383e']); frame(p, '#22262b'); for (let a = 5; a < 11; a++) for (let b = 5; b < 11; b++) p.px(a, b, (a === 5 || a === 10 || b === 5 || b === 10) ? '#c9a227' : '#ffa020'); p.px(7, 7, '#fff2b0'); },
@@ -175,15 +216,11 @@ const PAINT = {
   motionLight: (p) => { noise(p, ['#fff2c0', '#ffe8a0', '#fff8d8']); frame(p, '#8a939e'); for (let i = 3; i < 13; i += 3) for (let j = 3; j < 13; j += 3) p.px(i, j, '#ffffff'); },
   radarTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let r = 2; r < 7; r += 2) for (let a = 0; a < 24; a++) p.px(Math.round(8 + Math.cos(a / 3.8) * r), Math.round(8 + Math.sin(a / 3.8) * r), '#6dff9e'); },
   radarSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#6dff9e'); p.px(5, 6, '#ff3030'); },
-  ammoBoxTop: (p) => { noise(p, ['#55633f', '#4d5a3a']); frame(p, '#2a3020'); for (let x = 5; x < 11; x++) { p.px(x, 7, '#8a939e'); p.px(x, 8, '#5d6670'); } },
-  ammoBoxSide: (p) => { noise(p, ['#55633f', '#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) p.px(x, y, '#d8cfa0'); for (const x of [4, 7, 10]) p.px(x, 7, '#2a3020'); p.px(2, 4, '#8a939e'); p.px(13, 4, '#8a939e'); },
   hubButton: (p) => { PAINT.hubStone(p); for (let x = 6; x < 10; x++) for (let y = 6; y < 10; y++) p.px(x, y, (x === 6 || y === 6) ? '#ff8a8a' : '#c62f2f'); },
   camTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); },
   camSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 5; x < 11; x++) for (let y = 5; y < 11; y++) p.px(x, y, '#1b1f23'); p.px(7, 7, '#5ab0ff'); p.px(12, 3, '#ff3030'); },
   monTop: (p) => { noise(p, ['#2b2f36', '#33383e']); frame(p, '#1b1f23'); },
   monFront: (p) => { noise(p, ['#2b2f36', '#33383e']); for (let x = 2; x < 14; x++) for (let y = 2; y < 11; y++) p.px(x, y, (y % 3) ? '#1e3a2a' : '#2f5a3c'); p.px(3, 3, '#ff3030'); for (let x = 5; x < 11; x++) p.px(x, 13, '#8a939e'); },
-  attTop: (p) => { planks(p, ['#5d6670', '#56606a'], '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#c9c9c9'); p.px(4, 5, '#ff4040'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
-  attSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let x = 3; x < 13; x++) { p.px(x, 6, '#2a2d31'); p.px(x, 7, '#3b4046'); } p.px(11, 4, '#3b4046'); p.px(12, 4, '#3b4046'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
   farmTop: (p) => { noise(p, ['#4a3220', '#553a25', '#3f2a1a']); for (let y = 1; y < 16; y += 4) for (let x = 0; x < 16; x++) p.px(x, y, '#2e1f12'); speckle(p, ['#6b4a2f'], 8); },
   bedTopFoot: (p) => { noise(p, ['#c62f2f', '#b52828', '#d13a3a']); for (let x = 0; x < 16; x++) { p.px(x, 0, '#8a1a1a'); p.px(x, 15, '#8a1a1a'); } for (let y = 3; y < 16; y += 5) for (let x = 0; x < 16; x++) p.px(x, y, '#a82424'); },
   bedTopHead: (p) => { noise(p, ['#c62f2f', '#b52828']); for (let x = 2; x < 14; x++) for (let y = 1; y < 7; y++) p.px(x, y, y === 1 ? '#ffffff' : '#ecebe6'); for (let x = 0; x < 16; x++) p.px(x, 15, '#8a1a1a'); },
@@ -191,8 +228,6 @@ const PAINT = {
   doorWoodTop: (p) => planks(p, ['#8a6539', '#7a5a33'], '#5a3d26'),
   doorWood: (p) => { planks(p, ['#9a7046', '#8a6539'], '#5a3d26'); frame(p, '#4a3020'); for (let y = 2; y < 14; y++) p.px(7, y, '#5a3d26'); p.px(11, 8, '#c9a227'); p.px(11, 9, '#c9a227'); },
   doorWoodOpen: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 0; y < 16; y++) { p.px(0, y, '#5a3d26'); p.px(1, y, '#8a6539'); p.px(15, y, '#5a3d26'); } },
-  crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
-  crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
   cacheSide: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let y = 0; y < 16; y++) p.px(7, y, '#e0b84a'); for (let x = 6; x < 10; x++) for (let y = 6; y < 10; y++) p.px(x, y, '#ffd54a'); p.px(7, 8, '#2a1f3d'); },
   torchIcon: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 6; y < 16; y++) { p.px(7, y, '#7a5c3d'); p.px(8, y, '#5c4329'); } p.px(7, 5, '#ffb347'); p.px(8, 5, '#ff8a1f'); p.px(7, 4, '#ffe066'); p.px(8, 4, '#ffb347'); p.px(7, 3, '#fff2b0'); },
@@ -542,11 +577,11 @@ export function itemIcon(id) {
   const b = it.block && BLOCK_LIST.find((x) => x.id === it.block);
   if (b && !b.torch && !b.cross && b.id !== 'glass') {
     const [topN, sideN] = [b.tiles[0], b.tiles[1] || b.tiles[0]];
-    const top = tileCanvases[topN], side = tileCanvases[sideN];
+    const top = tileCanvases[topN], side = tileCanvases[sideN], front = tileCanvases[b.tiles[3] || sideN];
     // top face
     ctx.save(); ctx.setTransform(1, 0.5, -1, 0.5, 16, 1); ctx.drawImage(top, 0, 0, 15, 15); ctx.restore();
     // left face
-    ctx.save(); ctx.setTransform(1, 0.5, 0, 1, 1, 8.5); ctx.drawImage(side, 0, 0, 15, 15); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 0, 15, 15); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0.5, 0, 1, 1, 8.5); ctx.drawImage(front, 0, 0, 15, 15); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 0, 15, 15); ctx.restore();
     // right face
     ctx.save(); ctx.setTransform(1, -0.5, 0, 1, 16, 16); ctx.drawImage(side, 0, 0, 15, 15); ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(0, 0, 15, 15); ctx.restore();
   } else if (b) {

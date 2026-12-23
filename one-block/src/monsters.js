@@ -5,9 +5,17 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
+import { BIG, KNOCKBACK, TWITCH } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
-const tmp = V(), tmp2 = V(), tmp3 = V();
+const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
+const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.floor(x); };
+// these never come in a HUGE size (they are already big, or the disguise would look silly)
+const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower']);
+export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
+const LOGS = new Set(['driftLog', 'pineLog']);
+// world.blocks keys are packed numbers (see world.js enc)
+const decKey = (k) => { const y = (k % 512) - 128, t = Math.floor(k / 512); return [Math.floor(t / 1024) - 512, y, (t % 1024) - 512]; };
 
 export function createMonsters(scene, world, fx) {
   const list = [];
@@ -17,19 +25,22 @@ export function createMonsters(scene, world, fx) {
   function spawn(id, pos, opts = {}) {
     const def = MONSTERS[id];
     const model = buildMonster(id);
-    const scale = opts.guardian ? opts.scale || 1.6 : 1;
+    // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
+    const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
+    const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1);
+    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1);
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
       id, def, model, scale,
       pos: pos.clone(), vel: V(),
-      hp: def.hp * (opts.hpMult || 1), maxHp: def.hp * (opts.hpMult || 1),
+      hp: def.hp * hpMul, maxHp: def.hp * hpMul, huge,
       dmg: def.dmg * (opts.dmgMult || 1),
       guardian: !!opts.guardian, home: opts.home ? opts.home.clone() : null, platform: opts.platform || null,
       state: opts.emerge ? 'emerge' : 'walk', landing: opts.landing ? opts.landing.clone() : null,
       attackCd: 1, attackT: 0, t: Math.random() * 10, onGround: false, alive: true, dying: 0,
       reveal: id === 'mimic' && !opts.guardian ? 0 : 1, lookT: 0, tpT: 3 + Math.random() * 2, circleA: Math.random() * 6, dashT: 0,
-      soundT: 2 + Math.random() * 6, knockT: 4, screamed: false, hopT: 1, yaw: 0, hurtT: 0, blood: !!opts.blood, lungeT: 0, climb: 0, frozen: false,
+      soundT: 2 + Math.random() * 6, knockT: 4, buried: !!def.burrows && !opts.surface && !opts.guardian, thudT: 1, throwReady: !!def.perches, slips: 0, seenT: 0, movedSince: 0, stompT: 0, tickT: Math.random() * 4, screamed: false, hopT: 1, yaw: 0, hurtT: 0, blood: !!opts.blood, lungeT: 0, climb: 0, frozen: false,
     };
     if (opts.blood) model.setEyeColor(0xff2020);
     if (m.guardian) {
@@ -43,6 +54,117 @@ export function createMonsters(scene, world, fx) {
     return m;
   }
 
+  // 🌲 thrown trees (Timber-Stalker)
+  const projectiles = [];
+  const logMat = new THREE.MeshLambertMaterial({ color: '#4a3523' }), leafMat = new THREE.MeshLambertMaterial({ color: '#2e4d25' });
+  function throwTree(m, from, P, ctx, big) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.7, big ? 3.2 : 2.2, 0.7), logMat);
+    g.add(trunk);
+    if (big) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 2.2), leafMat); l.position.y = 1.9; g.add(l); }
+    g.position.copy(from);
+    scene.add(g);
+    const pv = ctx.player.vel || { x: 0, z: 0 };
+    const target = tmp4.set(P.x + pv.x * 0.4, P.y + 0.9, P.z + pv.z * 0.4);
+    const d = from.distanceTo(target), T = Math.max(0.6, Math.min(1.5, d / 15)), G = 14;
+    const vel = new THREE.Vector3().subVectors(target, from).divideScalar(T); vel.y += 0.5 * G * T;
+    projectiles.push({ g, vel, G, ttl: 4, m, spin: new THREE.Vector3(Math.random() * 6 - 3, 0, 5) });
+    audio.play('whoosh', { pos: from });
+  }
+  function updateProjectiles(dt, ctx) {
+    const P = ctx.player.pos;
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.ttl -= dt;
+      pr.vel.y -= pr.G * dt;
+      pr.g.position.addScaledVector(pr.vel, dt);
+      pr.g.rotation.x += pr.spin.x * dt; pr.g.rotation.z += pr.spin.z * dt;
+      const p = pr.g.position;
+      const hitP = Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && p.y > P.y - 0.8 && p.y < P.y + 2.6;
+      const hitB = pr.ttl < 3.6 && world.solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
+      if (hitP || hitB || pr.ttl <= 0) {
+        if (hitP) ctx.hurt(pr.m.dmg * 0.9, p.clone().setY(P.y), pr.m, { knock: 2.2 });
+        fx.burst(p.clone(), ['#4a3523', '#2e4d25', '#6b5136'], 22, 4, 0.14, 0.8, 9, { spread: 1.2 });
+        audio.play('treeCrash', { pos: p });
+        ctx.shake(hitP ? 0.8 : 0.4);
+        scene.remove(pr.g);
+        projectiles.splice(i, 1);
+      }
+    }
+  }
+  // rip a whole tree out (the logs drop, leaves vanish). Returns how many blocks.
+  function ripTree(x, y, z, ctx) {
+    const seen = new Set(), queue = [[x, y, z]];
+    let n = 0, logs = 0;
+    while (queue.length && n < 90) {
+      const [a, b, c] = queue.shift();
+      const k = a + ',' + b + ',' + c;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const id = BLOCK_BY_NUM[world.get(a, b, c)]?.id;
+      if (!id || !(LOGS.has(id) || id === 'gloomleaf')) continue;
+      world.set(a, b, c, 0);
+      n++;
+      if (LOGS.has(id)) { logs++; ctx.drop?.(id, 1, a, b, c); }
+      if (n % 3 === 0) fx.blockBreak(a, b, c, LOGS.has(id) ? ['#4a3523', '#6b5136'] : ['#2e4d25', '#1e3519']);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) queue.push([a + dx, b + dy, c + dz]);
+    }
+    return { n, logs };
+  }
+  // a tree near the player: the top log of a log column (the Timber-Stalker sits on top of its leaves)
+  function findTreeTop(P, minD = 8, maxD = 28) {
+    const cand = [];
+    for (const [k, num] of world.blocks) {
+      const id = BLOCK_BY_NUM[num]?.id;
+      if (!LOGS.has(id)) continue;
+      const [x, y, z] = decKey(k);
+      const d = Math.hypot(x + 0.5 - P.x, z + 0.5 - P.z);
+      if (d < minD || d > maxD || Math.abs(y - P.y) > 10) continue;
+      if (LOGS.has(BLOCK_BY_NUM[world.get(x, y + 1, z)]?.id)) continue; // not the top log
+      let top = y + 1;
+      while (world.solid(x, top, z) && top < y + 5) top++;
+      cand.push({ x, y, z, top });
+      if (cand.length > 40) break;
+    }
+    return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+  }
+  // is the monster on your screen with nothing in the way?
+  function seenBy(m, ctx, minDot, maxD = 40) {
+    const c = tmp4.copy(m.pos).setY(m.pos.y + height(m) * 0.6);
+    if (c.distanceTo(ctx.player.eye) > maxD) return false;
+    const d = tmp3.subVectors(c, ctx.player.eye).normalize().dot(ctx.player.dir);
+    return d > minDot && world.clearLine(ctx.player.eye, c.clone());
+  }
+  // 😵 a jerky, glitchy head twitch (or the whole body if the model has no head)
+  function twitchHead(m) {
+    const k = Math.floor(m.t * 14);
+    const h = m.model.head;
+    if (h) { h.rotation.z = (hash(k) - 0.5) * 1.6; h.rotation.y = (hash(k + 0.5) - 0.5) * 0.9; h.rotation.x = (hash(k + 0.25) - 0.5) * 0.5; }
+    else m.model.group.rotation.z = (hash(k) - 0.5) * 0.3;
+  }
+  function afterTwitch(m, P, distP, ctx) {
+    if (m.id === 'windowWatcher') { m.charged = true; m.chargeT = 3; audio.voice(m.id, 'reveal', m.pos); ctx.shake(0.3); }
+    else if (m.id === 'watcher') { teleport(m, P, Math.max(2.6, distP * 0.45)); audio.play('vanish', { pos: m.pos }); m.lookT = 0; }
+    else if (m.id === 'hollowDweller') { m.lungeCd = 0; m.frozenT = 7; }
+    else if (m.id === 'copycat' && !m.revealing) { m.revealing = true; audio.voice('copycat', 'reveal', m.pos); ctx.shake(0.3); }
+  }
+  function burstOut(m, P, ctx) {
+    // 🪨 the Stone-Lurker bursts out of the ground next to you
+    let spot = null;
+    const g = world.groundBelow(m.pos.x, P.y + 3, m.pos.z);
+    if (g !== null && Math.abs(g - P.y) < 4) spot = new THREE.Vector3(m.pos.x, g, m.pos.z);
+    spot ||= landingNear(P);
+    if (!spot) { m.pos.y = P.y - 4; m.burstWait = 2; return; }
+    m.pos.copy(spot);
+    m.buried = false;
+    m.model.group.visible = true;
+    m.burstT = 1.3;
+    m.vel.set(0, 0, 0);
+    fx.burst(spot.clone().setY(spot.y + 0.5), ['#4c4b4e', '#2c2b2e', '#6a5a4a', '#ff7a2a'], 40, 7, 0.2, 1.1, 10, { spread: 2.2 });
+    audio.voice(m.id, 'reveal', spot, 1.2);
+    audio.play('pound', { pos: spot });
+    ctx.shake(1.3);
+  }
   function radius(m) { return Math.max(0.35, (m.model.radius || 0.5) * m.scale); }
   function height(m) { return (m.model.height || 2) * m.scale; }
 
@@ -57,6 +179,7 @@ export function createMonsters(scene, world, fx) {
     }
   }
   function remove(m) {
+    m.model.group.visible = true;
     scene.remove(m.model.group);
     if (m.ring) scene.remove(m.ring);
     list.splice(list.indexOf(m), 1);
@@ -85,7 +208,11 @@ export function createMonsters(scene, world, fx) {
     lights: [], // extra light spots (burning flares)
     spawn,
     count: () => list.filter((m) => m.alive && !m.guardian).length,
-    clear() { for (const m of [...list]) remove(m); },
+    clear() { for (const m of [...list]) remove(m); for (const pr of projectiles) scene.remove(pr.g); projectiles.length = 0; },
+    canBeHuge,
+    projectiles,
+    findTreeTop: (P, a, b) => findTreeTop(P, a, b),
+    twitchHead: (m) => twitchHead(m),
     // Ray vs. monster capsules. Returns nearest { monster, dist, headshot }.
     rayHit(o, d, maxD) {
       let best = null;
@@ -130,6 +257,7 @@ export function createMonsters(scene, world, fx) {
     // ctx: { player:{pos, eye, dir}, hurt(dmg, from), onKill, blood, night, shake(v) }
     update(dt, ctx) {
       const P = ctx.player.pos;
+      updateProjectiles(dt, ctx);
       let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false;
       for (const m of [...list]) {
         m.t += dt;
@@ -160,7 +288,9 @@ export function createMonsters(scene, world, fx) {
         if (m.scripted) {
           m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
           if (m.scriptWalk) { m.pos.x += Math.sin(m.yaw) * -0.4 * dt; m.pos.z += Math.cos(m.yaw) * -0.4 * dt; } // the Mimic walks backwards, wrong
-          m.model.update(dt * 0.6, { speed: m.scriptWalk ? 0.6 : 0, attack: 0, time: m.t, reveal: m.reveal, alert: true });
+          if (m.perchAt) m.pos.set(m.perchAt.x + 0.5, m.perchAt.top, m.perchAt.z + 0.5);
+          m.model.update(def.angel ? 0 : dt * 0.6, { speed: m.scriptWalk ? 0.6 : 0, attack: 0, time: m.t, reveal: m.reveal, alert: true });
+          if (m.twitchVis) { twitchHead(m); m.clickT = (m.clickT ?? 0) - dt; if (m.clickT <= 0) { m.clickT = 0.25 + Math.random() * 0.35; audio.play('twitch', { pos: m.pos, vol: 0.8 }); } }
           place(m);
           continue;
         }
@@ -193,7 +323,123 @@ export function createMonsters(scene, world, fx) {
           continue;
         }
 
+        // ----- 😵 spotted twitch: stands still, head twitching + clicking, until you move your camera — THEN it acts -----
+        if (def.spotTwitch && !m.guardian) {
+          m.twitchCd = (m.twitchCd ?? 1) - dt;
+          if (!m.twitching && m.twitchCd <= 0 && distP < 32 && seenBy(m, ctx, 0.95, 32)) {
+            m.twitching = { dir: ctx.player.dir.clone(), t: 0, clickT: 0 };
+            api.twitches = (api.twitches || 0) + 1;
+          }
+          if (m.twitching) {
+            const tw = m.twitching;
+            tw.t += dt;
+            tw.clickT -= dt;
+            if (tw.clickT <= 0) { tw.clickT = 0.22 + Math.random() * 0.35; audio.play('twitch', { pos: m.pos }); }
+            const moved = ctx.player.dir.dot(tw.dir) < Math.cos(TWITCH.cameraMoveDeg * Math.PI / 180);
+            if (moved || tw.t > TWITCH.maxSeconds) { m.twitching = null; m.twitchCd = TWITCH.cooldown; afterTwitch(m, P, distP, ctx); }
+            else {
+              m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+              m.vel.set(0, 0, 0);
+              m.model.update(dt, { speed: 0, attack: 0, time: m.t, reveal: m.reveal, alert: true });
+              twitchHead(m);
+              place(m);
+              continue;
+            }
+          }
+        }
+        // ----- 🪨 Stone-Lurker: digs under the island toward you. THUD... THUD.. THUD. THUD — then it bursts out -----
+        if (m.buried) {
+          m.model.group.visible = false;
+          m.burstWait = Math.max(0, (m.burstWait || 0) - dt);
+          tmp.set(P.x - m.pos.x, 0, P.z - m.pos.z);
+          const dd = tmp.length();
+          if (dd > 0.1) m.pos.addScaledVector(tmp.divideScalar(dd), Math.min(dd, def.speed * 0.9 * dt));
+          m.pos.y = P.y - 4;
+          m.thudT -= dt;
+          if (m.thudT <= 0) {
+            m.thudT = Math.max(0.22, Math.min(2.4, distP / 10));
+            audio.voice(m.id, 'idle', tmp4.set(m.pos.x, P.y - 1, m.pos.z), 1);
+            ctx.shake(0.35 * Math.max(0, 1 - distP / 30));
+          }
+          if (distP < 3.2 && m.burstWait <= 0) burstOut(m, P, ctx);
+          place(m);
+          continue;
+        }
+        if (m.burstT > 0) { m.burstT -= dt; m.model.update(dt, { speed: 0, attack: 0, time: m.t, reveal: 1, alert: true, burst: Math.min(1, m.burstT * 1.5) }); m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); place(m); continue; }
+        // ----- 🌲 Timber-Stalker: sits on a tree. Look at it and it rips the tree out and throws it at you -----
+        if (def.perches && m.throwReady && !m.guardian) {
+          m.perchWait = (m.perchWait ?? 0) + dt;
+          const spotted = seenBy(m, ctx, 0.9, 45);
+          if (m.perchAt) { m.pos.set(m.perchAt.x + 0.5, m.perchAt.top, m.perchAt.z + 0.5); m.vel.set(0, 0, 0); }
+          if (spotted || m.perchWait > 10 || (!m.perchAt && distP < 16)) {
+            m.throwReady = false;
+            m.attackT = 0.8;
+            audio.voice(m.id, 'reveal', m.pos, 1.1);
+            const from = m.pos.clone().setY(m.pos.y + height(m) * 0.85);
+            if (m.perchAt) { const r = ripTree(m.perchAt.x, m.perchAt.top - 1, m.perchAt.z, ctx); audio.play('treeRip', { pos: m.pos }); throwTree(m, from, P, ctx, r.n > 3); m.perchAt = null; }
+            else throwTree(m, from, P, ctx, false); // no tree around: it throws a log it carried
+            api.throws = (api.throws || 0) + 1;
+            ctx.shake(0.5);
+          } else if (m.perchAt) {
+            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+            m.model.update(dt, { speed: 0, attack: 0, time: m.t, reveal: 1, alert: distP < 30 });
+            m.rustleT = (m.rustleT ?? 1) - dt;
+            if (m.rustleT <= 0) { m.rustleT = 2 + Math.random() * 3; audio.voice(m.id, 'idle', m.pos, 0.8); }
+            place(m);
+            continue;
+          }
+        }
+
         // ----- per-type behaviour -----
+        // 🪟 Window Watcher: waits in its corner peeking at you, until you spot it (twitch) and move your camera
+        if (def.corner && !m.guardian) {
+          if (!m.charged) {
+            m.waitT = (m.waitT || 0) + dt;
+            speed = m.waitT > 25 ? 1.4 : 0; // it gets bored and creeps in
+            wantAttack = wantAttack && distP < 1.6;
+            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+          } else if (m.chargeT > 0) { m.chargeT -= dt; speed = def.speed * 1.25; }
+        }
+        // 🫁 The Breath Behind: it wants to be BEHIND you. Look at it and it slips away... and breathes behind you again
+        if (def.behind && !m.guardian) {
+          const seen = seenBy(m, ctx, 0.78, 30);
+          if (seen && m.slips < 3) {
+            m.seenT += dt; speed = 0; wantAttack = wantAttack && distP < 1.4;
+            if (m.seenT > 0.9) {
+              const back = tmp.set(-ctx.player.dir.x, 0, -ctx.player.dir.z).normalize();
+              const bx = P.x + back.x * 3, bz = P.z + back.z * 3;
+              const g = world.groundBelow(bx, P.y + 2, bz);
+              m.seenT = 0; m.slips++;
+              fx.burst(m.pos.clone().setY(m.pos.y + 1), ['#0b0a10', '#1b1726'], 10, 1, 0.12, 0.6, -1, { spread: 0.5, spreadY: 0.8 });
+              if (g !== null && Math.abs(g - P.y) < 3) m.pos.set(bx, g, bz); else teleport(m, P, 4);
+              m.attackCd = 0.6;
+              audio.voice(m.id, 'idle', m.pos.clone().setY(m.pos.y + 1.6), 1.2);
+            }
+          } else {
+            m.seenT = 0;
+            if (m.slips < 3) speed = def.speed * 1.2;
+            m.breathT = (m.breathT ?? 0) - dt;
+            if (m.breathT <= 0 && distP < 12) { m.breathT = 2.2 + Math.random(); audio.voice(m.id, 'idle', m.pos.clone().setY(m.pos.y + 1.6), 0.9); }
+          }
+        }
+        // 🦜 The Parroted: copies sounds (moo, cluck, steps, gunshots, doors, villagers)... slightly wrong
+        if (def.parrots) {
+          m.parrotT = (m.parrotT ?? 3) - dt;
+          if (m.parrotT <= 0 && distP < 45) { m.parrotT = 4 + Math.random() * 5; m.singT = 1.3; audio.voice(m.id, 'idle', m.pos, 1); }
+          if (distP > 9 && distP < 30 && !m.charging) speed *= 0.55; // lurks, letting the noise lure you in
+          else if (distP <= 9) m.charging = true;
+        }
+        m.singT = Math.max(0, (m.singT || 0) - dt);
+        // 🧹 The Sweeping Angel: can only move while you are NOT looking
+        if (def.angel) {
+          const seen = seenBy(m, ctx, 0.6, 70);
+          if (seen) {
+            speed = 0; wantAttack = false; m.frozen = true; m.vel.x = 0; m.vel.z = 0;
+            if (m.movedSince > 0.8) { audio.voice(m.id, 'idle', m.pos, 1); m.movedSince = 0; } // stone scraping when you look back
+          } else { m.frozen = false; speed = def.speed; m.movedSince += Math.hypot(m.vel.x, m.vel.z) * dt; }
+        }
+        // 🦴 Pale Crawler skitters: fast bursts and sudden stops
+        if (m.id === 'paleCrawler' && m.lungeT <= 0) speed *= hash(Math.floor(m.t * 2.5) + m.circleA) > 0.25 ? 1.35 : 0.15;
         if (m.id === 'mimic' && !m.guardian) {
           if (!m.revealing && distP < 5.5) { m.revealing = true; audio.voice('mimic', 'reveal', m.pos); ctx.shake(0.3); }
           if (m.revealing) m.reveal = Math.min(1, m.reveal + dt * 1.8);
@@ -365,7 +611,7 @@ export function createMonsters(scene, world, fx) {
         if (def.staticAura) {
           staticLevel = Math.max(staticLevel, Math.max(0, 1 - distP / 18));
           m.pulseT = (m.pulseT || 3) - dt;
-          if (m.pulseT <= 0) { m.pulseT = 3; if (distP < 7) ctx.hurt(1.5, m.pos, m); }
+          if (m.pulseT <= 0) { m.pulseT = 3; if (distP < 7) ctx.hurt(1.5, m.pos, m, { knock: 0.2 }); }
         }
         if (def.breaksBlocks) {
           m.knockT -= dt;
@@ -448,14 +694,14 @@ export function createMonsters(scene, world, fx) {
               m.climb = Math.min(1, m.climb + dt * 6);
             } else if (m.onGround) m.vel.y = 7.5;
             // 🔨 the Knocker smashes through (not reinforced / defence blocks) when it can't reach you
-            if (def.breaksBlocks && !reachable) {
+            if ((def.breaksBlocks || def.smashes) && !reachable) {
               m.smashT = (m.smashT ?? 1.5) - dt;
               if (m.smashT <= 0) {
                 m.smashT = 1.8;
                 const fx2 = Math.floor(m.pos.x + Math.sin(m.yaw) * 0.8), fz2 = Math.floor(m.pos.z + Math.cos(m.yaw) * 0.8);
                 for (const yy of [Math.floor(m.pos.y), Math.floor(m.pos.y) + 1]) {
                   const n = world.get(fx2, yy, fz2), nb = BLOCK_BY_NUM[n];
-                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play('knock', { pos: m.pos }); m.attackT = 0.8; break; }
+                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play(def.smashes ? 'smash' : 'knock', { pos: m.pos }); m.attackT = 0.8; api.smashed = (api.smashed || 0) + 1; break; }
                 }
               }
             }
@@ -477,13 +723,19 @@ export function createMonsters(scene, world, fx) {
         // ----- attack -----
         m.attackCd -= dt;
         // wind-up first (you can see it coming), then the hit lands if you are still close
-        if (wantAttack && m.attackCd <= 0 && m.reveal >= 1 && !(m.windup > 0)) { m.windup = def.boss ? 0.5 : 0.3; m.attackT = 0.8; audio.voice(m.id, 'attack', m.pos); }
+        m.shoveCd = (m.shoveCd ?? 3) - dt;
+        if (wantAttack && m.attackCd <= 0 && m.reveal >= 1 && !(m.windup > 0)) {
+          // 💥 some monsters SHOVE (little damage, huge push — it can throw you off the island!)
+          m.shoving = !!def.shove && m.shoveCd <= 0;
+          if (m.shoving) { m.shoveCd = KNOCKBACK.shoveEvery[0] + Math.random() * (KNOCKBACK.shoveEvery[1] - KNOCKBACK.shoveEvery[0]); audio.play('shoveWind', { pos: m.pos }); }
+          m.windup = (def.boss ? 0.5 : 0.3) + (m.shoving ? 0.25 : 0); m.attackT = 0.8; audio.voice(m.id, 'attack', m.pos);
+        }
         if (m.windup > 0) {
           m.windup -= dt;
           if (m.windup <= 0) {
             m.attackCd = def.boss ? 1.6 : 1.1;
             const d2 = Math.hypot(P.x - m.pos.x, P.z - m.pos.z);
-            if (d2 < radius(m) + (def.teleports ? 2.6 : 1.5) && Math.abs(P.y - m.pos.y) < height(m) + 0.8) { ctx.hurt(m.dmg, m.pos, m); audio.play('hit', { pos: m.pos }); api.hits = (api.hits || 0) + 1; }
+            if (d2 < radius(m) + (def.teleports ? 2.6 : 1.5) && Math.abs(P.y - m.pos.y) < height(m) + 0.8) { ctx.hurt(m.shoving ? m.dmg * 0.5 : m.dmg, m.pos, m, { shove: m.shoving }); audio.play(m.shoving ? 'shove' : 'hit', { pos: m.pos }); api.hits = (api.hits || 0) + 1; if (m.shoving) api.shoves = (api.shoves || 0) + 1; }
           }
         }
         if (m.attackT > 0) m.attackT -= dt;
@@ -502,10 +754,32 @@ export function createMonsters(scene, world, fx) {
         }
 
         const hs = Math.hypot(m.vel.x, m.vel.z);
-        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : distP < 12 || m.frozen });
+        // 🗿 big ones shake the ground with every step
+        const H = height(m);
+        if (H > BIG.stompHeight && hs > 0.4) {
+          m.stompT -= dt * hs / Math.max(1, m.scale * 0.9);
+          if (m.stompT <= 0) {
+            m.stompT = 1.2;
+            const k = Math.max(0, 1 - distP / BIG.shakeRange);
+            if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); }
+          }
+        }
+        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0 });
+        // 👀 creepy idle: slow head tilts and sudden twitches
+        if (!m.frozen && !def.angel && m.model.head && !m.hanging) {
+          const h = m.model.head;
+          m.tickT -= dt;
+          if (m.tickT <= 0) { m.tickT = 1.5 + Math.random() * 4; m.tick = 0.14; m.tickZ = (Math.random() - 0.5) * 1.1; m.tickY = (Math.random() - 0.5) * 0.7; }
+          if (m.tick > 0) { m.tick -= dt; h.rotation.z += m.tickZ; h.rotation.y += m.tickY; }
+          if (hs < 0.5) h.rotation.z += Math.sin(m.t * 0.6 + m.circleA) * 0.3;
+        }
         place(m);
       }
       staticLevel = Math.max(staticLevel, api.extraStatic || 0);
+      // continuous small camera shake near a big one
+      let bigNear = 0;
+      for (const m of list) if (m.alive && !m.buried && height(m) > BIG.stompHeight) bigNear = Math.max(bigNear, (1 - m.pos.distanceTo(P) / 14) * Math.min(1.5, height(m) / 5));
+      if (bigNear > 0) ctx.shake(bigNear * 0.15 * dt * 6);
       audio.setStatic(staticLevel);
       return { staticLevel, glitchLevel, warpLevel, listenerNear };
     },
@@ -517,6 +791,7 @@ export function createMonsters(scene, world, fx) {
     g.rotation.y = m.yaw;
     g.rotation.order = 'YXZ';
     g.rotation.x = m.climb * 1.25; // tilt onto the wall when climbing
+    if (!m.model.head && !m.twitching && !m.twitchVis) g.rotation.z = 0;
     if (m.hurtT > 0) { m.hurtT -= 0.016; g.position.x += (Math.random() - 0.5) * 0.08; }
     if (m.ring) { m.ring.position.set(m.pos.x, m.pos.y + 0.05, m.pos.z); m.ring.rotation.y += 0.02; }
   }

@@ -190,7 +190,7 @@ export function createUI(game) {
     setHelp() {
       const K = game.settings.keys || {};
       const k = (c) => `<kbd>${keyName(c)}</kbd>`;
-      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · ${k(K.eat)} eat / wear · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>E</kbd> eat (holding food) · ${k(K.eat)} wear · <kbd>Q</kbd> drop (Ctrl+Q all) · <kbd>Tab</kbd>/<kbd>I</kbd> bag · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
     },
     sprint(on, crouch) {
       const e = $('#sprintpill');
@@ -210,7 +210,7 @@ export function createUI(game) {
     showItemName(stack) {
       const e = $('#itemname');
       if (!stack) { e.classList.remove('on'); return; }
-      e.textContent = itemLine(stack, game.inv);
+      e.textContent = itemLine(stack, game.inv) + (ITEMS[stack.id]?.food ? '  ·  E: Eat' : '');
       e.style.color = rarityOf(stack.id);
       e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
       clearTimeout(ui._inT); ui._inT = setTimeout(() => e.classList.remove('on'), 2000);
@@ -255,7 +255,9 @@ export function createUI(game) {
     const d = drag;
     drag = null;
     if (!d || !d.moved || !cursor || e.button !== 0) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.slot');
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (!under?.closest?.('.pbody') && game.mode === 'run' && game.dropStack) { game.dropStack(cursor); cursor = null; drawCursor(); refreshAll(); audio.play('click'); return; } // 🫳 dragged outside: drop it
+    const el = under?.closest?.('.slot');
     if (el && el !== d.el && el._click) el._click(false, false);
   });
 
@@ -634,6 +636,7 @@ export function createUI(game) {
   function settingsHTML(s) {
     return `<div class="settings">
       <label>🔊 Volume <input type="range" id="sVol" min="0" max="1" step="0.05" value="${s.volume}"></label>
+      <label>👹 Monster volume <input type="range" id="sMon" min="0" max="2.5" step="0.05" value="${s.monster ?? 1.6}"></label>
       <label>🎵 Music + ambience <input type="range" id="sMus" min="0" max="1" step="0.05" value="${s.music}"></label>
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
@@ -651,6 +654,7 @@ export function createUI(game) {
   }
   function wireSettings() {
     $('#sVol').oninput = (e) => audio.setVolume(+e.target.value);
+    $('#sMon').oninput = (e) => audio.setMonster(+e.target.value);
     $('#sMus').oninput = (e) => audio.setMusic(+e.target.value);
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
@@ -832,19 +836,14 @@ export function createUI(game) {
   }
   function buildPlay() {
     const info = game.runInfo();
-    pbody.innerHTML = `<h2>▶ Choose your difficulty</h2><div class="diffs"></div><p class="mute small">Each difficulty has its own saved island. Class: <b>${CLASSES.find((c) => c.id === game.meta.cls).icon} ${CLASSES.find((c) => c.id === game.meta.cls).name}</b></p>`;
+    pbody.innerHTML = `<h2>▶ Choose your difficulty</h2><div class="diffs"></div><p class="mute small">Each difficulty can have lots of saved worlds. Class: <b>${CLASSES.find((c) => c.id === game.meta.cls).icon} ${CLASSES.find((c) => c.id === game.meta.cls).name}</b></p>`;
     const box = $('.diffs', pbody);
     for (const d of ['easy', 'hard']) {
       const D = DIFFICULTY[d];
       const r = info[d];
       const e = h('div', 'diff ' + d);
-      e.innerHTML = `<b>${d === 'easy' ? '🟢' : '🔴'} ${D.name}</b><p>${d === 'easy' ? 'Weaker monsters. Keep your items when you die.' : 'Tough monsters. Drop your items when you die. 2× gems!'}</p>${r ? `<p class="cont">Saved: Night ${r.night} · ${r.blocks} blocks</p>` : '<p class="cont">New island</p>'}<button class="btn big">${r ? 'Continue' : 'Start'}</button>${r ? '<button class="btn small new">New island</button>' : ''}`;
-      $('button', e).onclick = () => { ui.closePanel(true); game.startRun(d); };
-      const nb = $('.new', e);
-      if (nb) nb.onclick = () => {
-        if (nb.dataset.sure) { game.deleteRun(d); buildPlay(); return; }
-        nb.dataset.sure = '1'; nb.textContent = 'Sure? Tap again to delete';
-      };
+      e.innerHTML = `<b>${d === 'easy' ? '🟢' : '🔴'} ${D.name}</b><p>${d === 'easy' ? 'Weaker monsters. Keep your items when you die.' : 'Tough monsters. Drop your items when you die. 2× gems!'}</p><p class="cont">${r ? `${r.worlds} saved world${r.worlds > 1 ? 's' : ''}` : 'No worlds yet'}</p><button class="btn big">🌍 Choose world</button>`;
+      $('button', e).onclick = () => { ui.closePanel(true); game.openWorlds(d); };
       box.appendChild(e);
     }
   }

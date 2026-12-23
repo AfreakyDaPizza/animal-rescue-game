@@ -16,18 +16,19 @@ const ckey = (cx, cy, cz) => `${cx},${cy},${cz}`;
 
 // face: dir, 4 corners (unit cube), uv order
 const FACES = [
-  { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 1, s: 0.8 },
-  { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], t: 1, s: 0.8 },
+  { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 1, s: 0.8, d: 1 },
+  { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], t: 1, s: 0.8, d: 3 },
   { n: [0, 1, 0], c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], t: 0, s: 1.0 },
   { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], t: 2, s: 0.55 },
-  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.9 },
-  { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.7 },
+  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.9, d: 0 },
+  { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.7, d: 2 },
 ];
 
 export class World {
   constructor(scene, atlas) {
     this.scene = scene;
     this.blocks = new Map();
+    this.facing = new Map(); // 🧭 which way a workstation's FRONT looks (0 +z, 1 +x, 2 -z, 3 -x)
     this.chunks = new Map(); // ckey -> { keys:Set, meshes:[], dirty }
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -54,7 +55,7 @@ export class World {
     const k = enc(x, y, z);
     const old = this.blocks.get(k) || 0;
     if (old === num) return;
-    if (num) this.blocks.set(k, num); else this.blocks.delete(k);
+    if (num) this.blocks.set(k, num); else { this.blocks.delete(k); this.facing.delete(k); }
     const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cz = Math.floor(z / CS);
     const ch = this.chunk(cx, cy, cz);
     if (num) ch.keys.add(k); else ch.keys.delete(k);
@@ -107,6 +108,7 @@ export class World {
   }
 
   clear() {
+    this.facing.clear();
     for (const ch of this.chunks.values()) for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
     for (const t of this.torches.values()) this.group.remove(t);
     this.torches.clear();
@@ -150,7 +152,8 @@ export class World {
           if (!nb.cutout && !nb.torch && !nb.low) continue;
           if (b.cutout && nn === num) continue;
         }
-        const tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
+        let tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
+        if (!isOne && b.tiles[3] && f.t === 1 && f.d === (this.facing.get(k) ?? 0)) tileName = b.tiles[3]; // the front face
         this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow, b.low);
       }
     }
@@ -300,6 +303,13 @@ export class World {
     return !hit || hit.dist >= len - 0.3;
   }
 
+  setFacing(x, y, z, d) {
+    const k = enc(x | 0, y | 0, z | 0);
+    this.facing.set(k, d);
+    this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS));
+  }
+  serializeFacing() { const out = []; for (const [k, d] of this.facing) out.push(k, d); return out; }
+  loadFacing(arr) { for (let i = 0; i < (arr || []).length; i += 2) { const [x, y, z] = dec(arr[i]); this.setFacing(x, y, z, arr[i + 1]); } }
   serialize() {
     // "x,y,z,n;..." packed as numbers
     const out = [];

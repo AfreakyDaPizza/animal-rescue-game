@@ -511,9 +511,100 @@ The kid said: "the camera is quite funky when you move it".
 - **Drag-to-look:** Chrome refuses a lock request that comes right after leaving the lock (Esc, then a quick click). That used to switch the game to drag mode by mistake. Now it needs 3 failed lock attempts, and drag mode turns itself off as soon as the lock works.
 - **Test:** synthetic spikes of 600 px and 250 px were dropped, normal moves and a 90 px flick went through.
 
+## v11 (2026-12-23): the kid's 7 monsters, knockback, BIG monsters, world slots, new station art
+
+### 👹 7 new monsters (designed by the kid, our own art)
+They all use the encounter script (signs → sightings → stalking → chase → retreat). Each has its own synth voice and its own 5 Custom Sound slots. No gore: they crumble into dark dust.
+- **🪟 The Window Watcher:** a lanky thing with a very long neck and a cracked pale face.
+  - It peeks around the edge of your walls (sightings pick a spot beside one of your wall blocks).
+  - When you look at it, its head twitches with dry cracking clicks. Move your camera and it CHARGES.
+- **🫁 The Breath Behind:** you hear heavy breathing right BEHIND you (3D sound). Sightings appear behind you.
+  - When you see it, it slips away and comes back behind you (up to 3 times), then it attacks.
+- **🧵 The Echo-Skin:** a gaunt creature in a cartoony patchwork costume of stitched cow, sheep, pig and hen hides, with button eyes and a stitched smile.
+  - It breaks through your blocks to reach you. Reinforced blocks stop it.
+- **🦜 The Parroted:** a lanky feathered thing with a long beak and a throat sac that swells when it copies a sound.
+  - It copies sounds to lure you: moos, clucks, an animal crying, your footsteps, a gunshot, a door, a villager's "hmm?".
+  - Every copy is slightly WRONG: wobbly pitch, one step too many, a glitch at the end.
+- **🌲 Timber-Stalker (5.5 m):** a bark giant with a leafy crown.
+  - Sightings sit on top of one of your trees.
+  - Look at it and it rips the whole tree out (the logs drop), THROWS it at you as a big flying tree, then charges.
+- **🪨 The Stone-Lurker (4.6 m):** digs under the island toward you.
+  - THUD… THUD.. THUD. THUD: the thuds get faster the closer it gets (test: gaps 0.95 → 0.7 → 0.5 s), then it bursts out of the ground beside you with a big shake.
+- **🧹 The Sweeping Angel:** a cracked stone statue with a veiled face and one broom-like stone wing.
+  - It can ONLY move when it is not on your screen. While you watch, it is frozen solid (even its pose).
+  - Every time you look away it is much closer, and you hear stone scraping when you look back.
+
+### 💥 Knockback + shoves (build walls!)
+- Monster hits push you. Bigger monsters push harder, so they can knock you off the island into the void.
+- Some monsters **SHOVE**: half the damage, a much bigger push ("💥 SHOVED!"). These are the Horned Howler, Antlerfiend, Static Tower, Echo-Skin, Timber-Stalker, Stone-Lurker and the Colossus.
+- **Crouching** takes only a quarter of the push, and crouch still stops you falling off edges. Easy Bridge and auto-crouch can't save you while you're being pushed.
+- Numbers are in `KNOCKBACK` (balance.js). Test on a 5×5 island with a Horned Howler shoving: standing, 4 out of 4 fell off; crouching, 0 out of 4.
+
+### 🗿 BIG monsters
+- Static Tower 6.7 m, Timber-Stalker 5.5 m, Stone-Lurker 4.6 m, Colossus 7 m.
+- Any normal monster has a 6% chance to be a **HUGE** one: 2.1× bigger with 3× health. Numbers are in `BIG`.
+- Big ones shake the ground with every step, and the camera shakes when you're near them.
+
+### 😵 The spotted twitch
+The Watcher, Window Watcher, Hollow Dweller and Copycat freeze when you spot them, their heads twitching (jerky, glitchy turns plus clicking), until you move your camera. Then they act:
+- the Window Watcher charges;
+- the Watcher jumps closer;
+- the Hollow Dweller lunges;
+- the Copycat reveals itself.
+
+It works in sightings too: twitching while you watch, and when stalking, moving your camera starts the chase. Numbers are in `TWITCH`.
+
+### 🦴 Creepier movement
+- The Antlerfiend CRAWLS on all fours when it runs, then rises up when it gets close.
+- The Pale Crawler skitters: snappy, uneven steps, sudden stops and bursts.
+- The Mimic has a broken-joint walk after its reveal: legs snap between angles and bend the wrong way, and its head jerks sideways.
+- Every monster with a head has slow head tilts when standing and sudden little twitches.
+
+### 🌍 World slots
+- The portals and the Play button open a **world chooser** for that difficulty. It lists every saved world with its name, night, stage and when you last played.
+- Buttons: Play, ✨ New World (with a name), ✏️ Rename, and 🗑️ Delete (asks twice).
+- The old single save moved into **"World 1"**. The old key is only removed after the copy really saved.
+- **Old night platforms are updated:** each platform gets its real age from the night it appeared, so expired ones collapse when the world loads ("🌑 3 old platforms collapsed into the void").
+
+### 🫳 Dropping, loot on the ground, eating with E
+- **Q** drops 1 of what you hold and **Ctrl+Q** drops the whole stack. Dragging an item outside the inventory drops it too. It flies forward and can be picked up again after 1.5 s.
+- Monster loot (emeralds, ammo, the Colossus's guns) now **falls on the ground** like blocks do. If a monster dies over the void, its loot lands beside you. Broken crates already spill their items.
+- **E eats** when you hold food (unless you're looking at a block, villager or animal), with a munch, crumbs and the food coming up to your mouth. Holding right-click also eats. **Tab** or **I** always opens the bag. F still works.
+
+### 🔊 Louder, different monster voices
+- A separate **👹 Monster volume** slider, louder by default (1.6×). The limiter still stops clipping.
+- Every monster has its own kind of synth, for example:
+  - Fogwalker: deep vowel moan
+  - Pale Crawler: cloud of tiny clicks
+  - Grin Toon: cartoon squeaks
+  - Hollow Dweller: whisper
+  - Watcher: ear ringing + sub rumble
+  - Horned Howler: FM roar
+  - Static Tower: chopped radio + tuning whistle
+  - Trailkeeper: twig snaps
+  - Null Shade: ring-mod robot
+  - Listener: echolocation clicks
+  - Copycat: "hel-lo?" vowels
+  - Unlit: backwards swell
+  - Unwound: beating chord
+  - Colossus: sub roar
+  - Hanger: rope creak
+  - Mimic: wrong FM moo
+  - Knocker: wooden knocks
+  - Antlerfiend: vibrato screech
+  - The new 7: twitch clicks, breathing, stitches + garble, copied sounds, leaves + wood groan, thuds, stone scrape
+- **Test:** `game.dev.audio.voiceReport()` renders every voice with an OfflineAudioContext, measures its spectral centroid and length, and flags pairs that are too close (centroid within 12% AND length within 20%). The Parroted is skipped on purpose, because it copies other sounds. Result: **0 too-similar pairs**. Centroids go from 147 Hz (Stone-Lurker) to 5.7 kHz (Pale Crawler), lengths from 0.18 s to 2.9 s.
+
+### 🪟 Glass + new workstation art
+- **Glass:** smelt Dune Sand in the Kiln. Sand now also comes from the One Block in the Forest and The Mines (not only the Dunes), and Loot Crates can have glass and sand.
+- `node one-block/tools/check-obtainable.mjs` walks the whole recipe graph (One Block, crates, caches, monsters, animals, crops, trades, Kiln, every crafting station) and fails if any item can't be got. Result: every item can be got.
+- **Workstations:** every station is one 1×1 block. Only the bed is 2 long, on purpose.
+  - New pixel art for the Workbench, Kiln, Gun Smith Table, Ammo Table, Attachment Table, Defence Bench, Loot Crate and Ammo Box, with their own top, side and FRONT faces. The front turns to face you when you place it.
+  - The **Kiln's front glows** with fire while it smelts.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

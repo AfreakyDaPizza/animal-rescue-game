@@ -257,6 +257,8 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         holder.position.z -= k * 0.08;
       }
       if (vm.kind === 'tool' || vm.kind === 'block' || vm.kind === 'hand') holder.rotation.y += 0.15;
+      // 🍖 eating: the food comes up to your mouth and wobbles
+      if (vm.eatT > 0) { vm.eatT -= dt; holder.position.x -= 0.18; holder.position.y += 0.12 + Math.sin(performance.now() * 0.03) * 0.02; holder.position.z += 0.1; holder.rotation.x += 0.5; }
 
       // 🔍 inspect view (Z): the gun floats in the middle and turns with the mouse
       if (vm.inspect && vm.kind === 'gun') {
