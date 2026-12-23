@@ -965,7 +965,10 @@ export function createMonsters(scene, world, fx) {
             if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); }
           }
         }
-        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
+        // 👀 head tracking: where you are, relative to where it faces
+        let lookYaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z) - m.yaw; lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
+        const lookPitch = -Math.atan2(P.y + 1.6 - (m.pos.y + height(m) * 0.85), Math.max(0.5, distP));
+        m.model.update(m.frozen ? 0 : dt, { lookYaw, lookPitch, speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {

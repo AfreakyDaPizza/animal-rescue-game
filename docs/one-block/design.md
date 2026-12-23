@@ -780,6 +780,36 @@ The kid's ideas, all with our own original designs (no copyrighted characters). 
 - **🐻‍❄️ Polar animals** on snow: Frostpaw Bear (big and slow), Frostfox (quick, fluffy tail) and Waddlebird (waddles and flaps). They're friendly and nobody can hurt them.
 - New blocks: Stalastone, Stalactite, Stalagmite, Packed Ice, Glacier Ice. The texture atlas grew to 32×32 tiles to make room.
 
+## v15 (2026-12-23): 😱 monster art overhaul
+
+The kid looked at the v13b lineup and said "this is just ugly bruv". So the horror monsters were rebuilt in a new art kit (`one-block/src/horrorModels.js`, used before the old builders):
+
+- **Textures:** each face is a detailed canvas texture (32 px): grime, stitches, cracked stone with moss, burlap weave, plaid, fur strands and old-film scratches.
+- **Night readability:** a faint self-light keeps the shapes readable at night, and eyes glow with a soft halo.
+- **Silhouettes:** strong and different for each monster: very tall and thin stalkers with arms past the knees, a crouched winged gargoyle, a rubbery cartoon dog with a huge grin, a floating cloth wraith, a smoke wraith.
+- **Detail:** 30–60 parts each (fingers, claws, rows of teeth, hinged jaws, horns, tattered strips, mask edges). Parts that don't move are merged per material so they stay fast.
+- **Animation:** idle breathing and twitches, a walk cycle for each body type, attack wind-ups, and **head tracking** (they turn to look at you).
+
+| Monster | New look |
+|---|---|
+| 🐶 Toon Hound | Black-and-white old cartoon dog: pie-cut eyes, a grin that never closes with two rows of big teeth, floppy ears, rubber-hose limbs, white gloves and shoes |
+| 🎶 The Whistler | Very tall and thin, long wool coat with sway-y tails, wide floppy hat, gaunt pale face with a puckered whistling mouth, long two-joint fingers |
+| 🌾 The Harvester | Scarecrow-reaper: burlap sack head with cut-out glowing eyes and a stitched smile, straw everywhere, patched plaid shirt, rope belt, a big curved scythe, a broken-neck tilt |
+| 🌑 The Shroud | Floats above the ground: a deep hood with a faint pale face, a ragged cape, 3 rings of torn strips flaring out, bony fingers, dark wisps. It still fades in the dark and shows in the light |
+| 🗿 Lurking Gargoyle | Crouched stone beast with moss and cracks, curled horns, fangs, clawed feet, a spade tail and stone bat wings that stay folded while it is a statue |
+| 🐀 Rat Mimicer | A properly cute little rat that **unfolds** into a 2.6 m hunched rat-thing with digitigrade legs, long clawed arms, a long snout and a hinged jaw full of teeth |
+| 🎭 Mask Stalker | Skinny black figure with too-wide shoulders, arms past the knees and hooked bone claws, stringy hair, and a blocky **player-face mask** (your skin colour, with empty eye holes) plus a scarf in your class colour |
+| 🕳️ The Dark | A tall wraith of black smoke: churning soft puffs, 7 tendrils reaching out, two white eyes that blink |
+| 🌫️ The Fogwalker (old, redone) | A dark bony frame inside see-through fog layers, trailing mist |
+| 👁️ The Watcher (old, redone) | A tall still man in a long coat with a too-smooth white face, huge black eyes and a thin smile. It always looks right at you |
+| 🦴 Pale Crawler (old, redone) | Thin and pale on all fours, elbows high over its back, with a long skull and a hanging jaw of needle teeth |
+
+Review pictures:
+- New: `ob15-monster-grid-day/night-after*.png` and `ob15-monster-group-day/night-after*.png` (2×4 close-up portraits and a group shot, day and night).
+- Before: `ob15-monster-grid-*-before.png`.
+- Older monsters as they are now: `ob15-old-grid-day-a/b/c.png`. The three redone ones (next to some untouched older ones): `ob15-redo-*.png`.
+- Next in line for a redo: The Unlit (a plain black figure), Static Tower and Hollow Dweller.
+
 ## Pictures
 
 Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`; v13b adds `ob13-horror-lineup.png` and `ob13-the-dark.png`. v14a adds `ob14-ice-spikes.png`, `ob14-glacier.png`, `ob14-polar-animals.png`, `ob14-dripstone-bats.png` and `ob14-hollow-bats.png`.
