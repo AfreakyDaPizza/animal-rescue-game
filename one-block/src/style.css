@@ -294,7 +294,7 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 #panel.mc .rcp .tb { color: #8a4a00; }
 #panel.mc .book:not(.open) { display: none; }
 #panel.mc .book.open { order: -1; }
-.booktog { position: absolute; left: 10px; top: 8px; right: auto; width: calc(var(--slot) * 0.7); height: calc(var(--slot) * 0.7); padding: 0; font-size: calc(var(--slot) * 0.4); background: #5fae4a; border-color: #8fe07a #2f6a24 #2f6a24 #8fe07a; }
+.booktog { position: absolute; left: auto; top: 8px; right: 52px; z-index: 3; width: calc(var(--slot) * 0.7); height: calc(var(--slot) * 0.7); padding: 0; font-size: calc(var(--slot) * 0.4); background: #5fae4a; border-color: #8fe07a #2f6a24 #2f6a24 #8fe07a; }
 .booktog.on { background: #3f8a30; }
 /* kiln */
 #panel.mc .kiln .krow { gap: 18px; padding: 6px 0; }

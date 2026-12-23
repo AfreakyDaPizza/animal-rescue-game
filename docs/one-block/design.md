@@ -493,7 +493,7 @@ Per-monster flavour:
 
 ### 📏 Bigger inventory + Recipe Book toggle
 - The slot size now follows the screen (36–64 px, about 60 px on a 1080p screen), so all item panels fill much more of the screen.
-- The Recipe Book is now a toggle: a small green 📖 button in the corner of the inventory or Workbench.
+- The Recipe Book is now a toggle: a small green 📖 button in the top-right corner of the inventory or Workbench.
   - It is closed by default and remembers your choice (`one-block-recipebook`).
   - When open, it sits on the left without shrinking the inventory.
 
