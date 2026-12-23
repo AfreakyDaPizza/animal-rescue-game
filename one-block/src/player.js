@@ -8,6 +8,7 @@ import { BLOCK_BY_NUM } from './data/blocks.js';
 const W = 0.3, H = 1.8, EYE = 1.62;
 
 export function createPlayer(camera, world, scene, jacket) {
+  const dropBelow = (x, y, z) => dropBelowWith(world, x, y, z);
   const char = buildCharacter(jacket);
   scene.add(char.group);
   const p = {
@@ -55,7 +56,7 @@ export function createPlayer(camera, world, scene, jacket) {
       p.eyeH += ((p.crouching ? EYE - 0.3 : EYE) - p.eyeH) * Math.min(1, dt * 12);
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
-      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || input.down('ControlRight') || p.sprintLatch) && mz > 0.3;
+      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || p.sprintLatch) && mz > 0.3;
       const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
@@ -74,7 +75,7 @@ export function createPlayer(camera, world, scene, jacket) {
       p.headUnder = !!wb(p.pos.y + p.eyeH)?.water;
       if (p.inWater) {
         p.vel.x *= 1 - Math.min(1, dt * 4); p.vel.z *= 1 - Math.min(1, dt * 4);
-        if (enabled && (input.down(K.jump) || input.down('Space'))) p.vel.y = Math.min(p.vel.y + 18 * dt, 3.2);
+        if (enabled && (input.down(K.jump) || input.down('Space'))) p.vel.y = p.wallHit ? Math.max(p.vel.y, 6.2) : Math.min(p.vel.y + 18 * dt, 3.2); // swimming into a ledge: a boost up and out (kid: "you cant get out of water")
         else p.vel.y = Math.max(p.vel.y - 6 * dt, -2.2);
         p.fallStart = null;
       } else {
@@ -84,13 +85,28 @@ export function createPlayer(camera, world, scene, jacket) {
       if (p.vel.y < -40) p.vel.y = -40;
       const before = p.pos.clone();
       const res = world.moveBox(p.pos, p.vel, dt, W, H, 0.55); // step up onto slabs / stairs
+      p.wallHit = res.hitX || res.hitZ;
       // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
       const supported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
-      if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled) {
-        const knocked = p.kb.lengthSq() > 2; // being pushed: Easy Bridge / auto-crouch can't save you (crouching still does)
-        const r = p.crouching ? 'stop' : p.onEdge && !knocked ? p.onEdge(before) : null;
-        if (r === 'placed') { p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
-        else if (r === 'stop') { p.pos.x = before.x; p.pos.z = before.z; p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
+      // v13 fix (kid: "WHEN RUNNING SOMETIMES THE PLAYER GETS STUCK AT THE EDGE"): only a REAL drop (more than 1 block)
+      // counts as an edge — stepping down a block, a slab or stairs never stops you; and when it does stop you,
+      // you still slide along the edge (only the direction that goes over it is blocked)
+      if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled && !p.inWater) {
+        const drop = dropBelow(p.pos.x, before.y, p.pos.z);
+        if (drop > 1.05) {
+          const knocked = p.kb.lengthSq() > 2; // being pushed: Easy Bridge / auto-crouch can't save you (crouching still does)
+          const r = p.crouching ? 'stop' : p.onEdge && !knocked ? p.onEdge(before) : null;
+          if (r === 'placed') { p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }
+          else if (r === 'stop') {
+            const nx = p.pos.x, nz = p.pos.z;
+            p.pos.y = before.y; p.vel.y = 0; res.onGround = true;
+            const ok = (x, z) => world.boxHits(x, before.y - 0.06, z, W, 0.06);
+            if (ok(nx, before.z)) { p.pos.x = nx; p.pos.z = before.z; p.vel.z = 0; }
+            else if (ok(before.x, nz)) { p.pos.x = before.x; p.pos.z = nz; p.vel.x = 0; }
+            else { p.pos.x = before.x; p.pos.z = before.z; p.vel.x = 0; p.vel.z = 0; }
+            p.edgeStops = (p.edgeStops || 0) + 1;
+          }
+        }
       }
       p.wasSupported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
       const wasGround = p.onGround;
@@ -142,6 +158,12 @@ export function createPlayer(camera, world, scene, jacket) {
   return p;
 }
 
+// how far you'd fall at (x,z) from height y (checks the middle and the 4 corners of your feet; the highest ground wins)
+function dropBelowWith(world, x, y, z) {
+  let best = -999;
+  for (const [dx, dz] of [[0, 0], [W, W], [-W, W], [W, -W], [-W, -W]]) { const g = world.groundBelow(x + dx, y - 0.01, z + dz); if (g !== null && g > best) best = g; }
+  return best === -999 ? 99 : y - best;
+}
 export function matOf(b) {
   if (!b || !b.tool) return 'dirt';
   if (b.id === 'gloomleaf') return 'leaf';

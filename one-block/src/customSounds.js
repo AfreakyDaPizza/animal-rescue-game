@@ -1,7 +1,7 @@
 // 🎙️ Custom Monster Sounds: the player can pick sound files from THEIR OWN computer.
 // They are kept in this browser only (IndexedDB "one-block-sounds") — never uploaded, never part of the game files.
 const DB = 'one-block-sounds', STORE = 'sounds';
-export const SOUND_SLOTS = [['idle', 'Idle'], ['sighting', 'Sighting'], ['reveal', 'Reveal / scream'], ['chase', 'Chase'], ['attack', 'Attack']];
+export const SOUND_SLOTS = [['warn', 'Warning (before it comes)'], ['idle', 'Idle'], ['sighting', 'Sighting'], ['reveal', 'Reveal / scream'], ['chase', 'Chase'], ['attack', 'Attack']];
 
 let dbP = null;
 function db() {

@@ -422,3 +422,6 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 
 .wtabs { display: flex; gap: 8px; margin: 4px 0 2px; }
 .wtabs .btn.on { background: #9effc0; color: #12301c; }
+
+/* 🌡️ thermal scope view */
+body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }

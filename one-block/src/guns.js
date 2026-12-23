@@ -24,7 +24,16 @@ export function gunStats(gunId, att) {
     if (A.noise) G.noise *= A.noise;
     if (A.dmg) G.dmg *= A.dmg;
     if (A.hipSpread) G.hipSpread = A.hipSpread;
-    if (A.slot === 'muzzle') G.suppressed = true;
+    if (aid === 'suppressor') G.suppressed = true; // (other muzzle parts don't make it quiet)
+    // 🆕 v13 attachment stats
+    if (A.reload) G.reload *= A.reload;
+    if (A.range) G.range *= A.range;
+    if (A.adsSpeed) G.adsSpeed = (G.adsSpeed || 1) * A.adsSpeed;
+    if (A.moveMul) G.moveMul = (G.moveMul || 1) * A.moveMul;
+    if (A.crouchRecoil) { G.crouchRecoil = A.crouchRecoil; G.crouchSpread = A.crouchSpread || 1; }
+    if (A.thermal) G.thermal = true;
+    if (A.light) G.light = true;
+    if (A.noFlash) G.noFlash = true;
   }
   return G;
 }
@@ -150,9 +159,13 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         g.add(mesh);
         if (it.block && !it.tool) { mesh.rotation.set(0.3, 0.6, 0); }
         else { mesh.rotation.set(0, -Math.PI / 2 - 0.1, 0); mesh.position.set(0, 0.11, -0.03); mesh.scale.setScalar(0.62); }
+        // where the hand should hold it: the bottom of the item (handle end), worked out from its size
+        g.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(g);
+        vm.handAt = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * (it.block && !it.tool ? 0.3 : 0.12), (bb.min.z + bb.max.z) / 2 + 0.02);
         holder.add(g);
         vm.model = g; vm.kind = it.block ? 'block' : 'tool';
-      } else vm.kind = 'hand';
+      } else { vm.kind = 'hand'; vm.handAt = new THREE.Vector3(0, 0, 0); }
     },
     swing() { vm.swingT = 0.28; },
     // ✋ the off-hand item, held low on the LEFT (a shield comes up when you block)
@@ -171,6 +184,9 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       g.add(mesh);
       if (it.block && !it.tool) mesh.rotation.set(0.3, -0.6, 0);
       else { mesh.rotation.set(0, -Math.PI / 2 + 0.1, 0); mesh.position.set(0, 0.11, -0.03); mesh.scale.setScalar(it.shield ? 0.9 : 0.62); }
+      g.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(g);
+      vm.offHandAt = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.15, (bb.min.z + bb.max.z) / 2 + 0.02);
       offHolder.add(g);
       vm.offModel = g;
     },
@@ -185,7 +201,19 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       }
       for (const [slot, aid] of Object.entries(att)) {
         if (!aid || m._att[slot]) continue;
-        if (slot === 'mag') { m._att.mag = { id: aid, undo: extendMag(m) }; continue; }
+        if (slot === 'mag') {
+          if (aid === 'extMag' || !m.mag) { m._att.mag = { id: aid, undo: extendMag(m) }; continue; }
+          // drum / quick-draw mag: a model hung under the gun's magazine
+          const a = buildAttachment(aid);
+          a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
+          const bb = new THREE.Box3().setFromObject(m.mag);
+          const lp = m.mag.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2));
+          a.group.position.copy(lp);
+          m.mag.add(a.group);
+          const undoExt = aid === 'quickMag' ? extendMag(m, 1.08) : () => {};
+          m._att.mag = { id: aid, undo: () => { a.group.removeFromParent(); undoExt(); } };
+          continue;
+        }
         const mount = m.mounts?.[slot];
         if (!mount) continue;
         const a = buildAttachment(aid);
@@ -196,13 +224,14 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       m.aim = att.optic && m._att.optic ? opticAim(m, att.optic) : m.homeAim.clone();
       vm.laser = m._att.side?.beam || null;
     },
-    fireFx(gunId) {
+    fireFx(gunId, noFlash) {
       const m = vm.model;
       if (!m) return;
+      vm.noFlash = !!noFlash;
       const g = GUNS[gunId];
       vm.kick = Math.min(1.6, vm.kick + 0.35 + g.recoil * 0.08);
       vm.kickRot += g.recoil * 0.012;
-      flash.visible = flash2.visible = true;
+      flash.visible = flash2.visible = !vm.noFlash;
       const sz = gunId === 'shotgun' || gunId === 'sniper' ? 0.28 : gunId === 'pistol' ? 0.12 : 0.18;
       flash.scale.setScalar(sz * (0.8 + Math.random() * 0.4));
       flash2.scale.set(sz * 1.6, sz * 0.8, 1);
@@ -242,7 +271,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
     update(dt, s) {
       // s: { moving, sprint, adsWanted, lookDX, lookDY, onGround, thirdPerson }
       const target = s.adsWanted && vm.kind === 'gun' && !vm.reloadKind ? 1 : 0;
-      vm.ads += (target - vm.ads) * Math.min(1, dt * 14);
+      vm.ads += (target - vm.ads) * Math.min(1, dt * 14 * (vm.adsSpeed || 1));
       vm.kick += (0 - vm.kick) * Math.min(1, dt * 12);
       vm.kickRot += (0 - vm.kickRot) * Math.min(1, dt * 10);
       vm.swayX += (-s.lookDX * 0.0006 - vm.swayX) * Math.min(1, dt * 8);
@@ -306,6 +335,9 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       // arms follow
       root.updateMatrixWorld(true);
       if (vm.kind === 'gun') {
+        if (armR.parent !== root) root.add(armR);
+        if (armL.parent !== root) root.add(armL);
+        offHolder.visible = false; // a gun needs both hands (the off-hand item still works, e.g. a torch still lights you)
         armR.visible = armL.visible = !vm.inspect;
         const gp = holder.localToWorld(tmpV.set(0, -0.035, 0.03));
         armR.position.copy(gp);
@@ -317,11 +349,20 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         armL.position.copy(lp);
         armL.lookAt(lp.x - 0.25, lp.y - 0.35, lp.z + 0.55);
       } else {
-        armL.visible = false;
+        // v13 fix ("hand animation broken"): the arm is part of the held item now, so the hand really holds the
+        // pickaxe / block / food through swinging, eating and equipping (before, they drifted apart)
+        if (armR.parent !== holder) holder.add(armR);
         armR.visible = true;
-        armR.position.copy(holder.position).add(tmpV.set(0.02, -0.06, 0.05));
-        armR.rotation.copy(holder.rotation);
-        armR.rotation.x += 0.15;
+        const ha = vm.handAt || tmpV.set(0, 0, 0);
+        armR.position.set(ha.x + 0.005, ha.y - 0.03, ha.z + 0.04);
+        armR.rotation.set(0.35, 0, 0);
+        if (vm.offModel && offHolder.visible) {
+          if (armL.parent !== offHolder) offHolder.add(armL);
+          armL.visible = true;
+          const oh = vm.offHandAt || tmpV.set(0, 0, 0);
+          armL.position.set(oh.x - 0.005, oh.y - 0.03, oh.z + 0.04);
+          armL.rotation.set(0.35, 0, 0);
+        } else armL.visible = false;
       }
 
       // debris
@@ -424,6 +465,7 @@ export function createGunner(vm, camera) {
       if (!st || !ITEMS[st.id]?.gun) { g.reloading = false; return; }
       const id = ITEMS[st.id].gun;
       const G = gunStats(id, st.att);
+      vm.adsSpeed = G.adsSpeed || 1;
       if (st.loaded > G.mag) st.loaded = G.mag; // took the extended mag off
       const A = ctx.ammo || ctx.inv; // bag first, then nearby Ammo Boxes
       const reserve = A.count(G.ammo);
@@ -477,23 +519,24 @@ export function createGunner(vm, camera) {
       g.cooldown = 60 / G.rpm;
       if (mode === 'burst') { g.burstLeft--; g.cooldown = Math.min(g.cooldown, 0.07); if (g.burstLeft <= 0) g.cooldown = 0.28; }
       audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: id });
-      vm.fireFx(id);
+      vm.fireFx(id, G.noFlash);
       if (actionKind(id)) setTimeout(() => { if (vm.gun === id) { vm.action(actionKind(id) === 'pump' ? 0.38 : 0.6); vm.ejectCasing(actionKind(id) === 'pump' ? vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })) : undefined, true); } }, 150);
       ctx.inv.changed();
       // recoil on camera
       const ads = vm.ads;
-      ctx.recoilCam(G.recoil * 0.006 * (1 - ads * 0.4), (Math.random() - 0.5) * G.recoil * 0.004);
+      const crouchK = ctx.crouching && G.crouchRecoil ? G.crouchRecoil : 1; // 🦵 bipod: much steadier when crouching
+      ctx.recoilCam(G.recoil * crouchK * 0.006 * (1 - ads * 0.4), (Math.random() - 0.5) * G.recoil * crouchK * 0.004);
       // bullets
       const origin = camera.getWorldPosition(new THREE.Vector3());
       const fwd = camera.getWorldDirection(new THREE.Vector3());
       const muzzleW = vm.model.muzzle.getWorldPosition(new THREE.Vector3());
       // muzzle in viewmodel space -> approximate world point a bit in front of camera
       const tracerStart = origin.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.12, 0).applyQuaternion(camera.quaternion).multiplyScalar(1 - ads));
-      ctx.fx.flash(origin.clone().addScaledVector(fwd, 1), id === 'sniper' || id === 'shotgun' ? 9 : 5);
+      if (!G.noFlash) ctx.fx.flash(origin.clone().addScaledVector(fwd, 1), id === 'sniper' || id === 'shotgun' ? 9 : 5);
       void muzzleW;
       ctx.onShot?.(id, G.noise);
       if (G.flare) { ctx.onFlare(origin, fwd); return; }
-      const spreadDeg = (G.spread + g.spreadBloom) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1) * (ads < 0.5 && G.hipSpread ? G.hipSpread : 1);
+      const spreadDeg = (G.spread + g.spreadBloom) * (ctx.crouching && G.crouchSpread ? G.crouchSpread : 1) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1) * (ads < 0.5 && G.hipSpread ? G.hipSpread : 1);
       g.spreadBloom = Math.min(4, g.spreadBloom + G.recoil * 0.25);
       const dmg = G.dmg * (ctx.mods.gunDmg || 1);
       for (let p = 0; p < G.pellets; p++) {

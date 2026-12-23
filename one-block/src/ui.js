@@ -32,8 +32,8 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
-const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', admin: 'Admin panel (if unlocked)', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
 // 🌈 rarity colours for item names
@@ -247,7 +247,8 @@ export function createUI(game) {
     digitCache.set(key, url);
     return url;
   }
-  function countScale(el) { const slot = parseInt(el.closest?.('#panel') ? getComputedStyle(document.getElementById('panel')).getPropertyValue('--slot') : '') || 44; return slot >= 58 ? 3 : 2; }
+  // v13 (kid: "THE BIG PIXELATED NUMBERS ARE TOO BIG"): about 60% of before — 1× pixels in normal slots, 2× only in big ones
+  function countScale(el) { const slot = parseInt(el.closest?.('#panel') ? getComputedStyle(document.getElementById('panel')).getPropertyValue('--slot') : '') || 44; return slot >= 60 ? 2 : 1; }
   function setCount(n, el, v) { n.innerHTML = v === '' || v === undefined || v === null ? '' : `<img class="digits" src="${digitsURL(v, countScale(el))}" alt="${v}">`; }
   ui._digitsURL = digitsURL;
   function fillSlot(el, s) {
@@ -262,7 +263,9 @@ export function createUI(game) {
     el.dataset.item = s.id;
     el._stack = s;
     if (bar) {
-      if (it?.gun) { bar.style.display = 'block'; bar.firstChild.style.width = (s.loaded / GUNS[it.gun].mag) * 100 + '%'; } else bar.style.display = 'none';
+      if (it?.gun) { bar.style.display = 'block'; bar.firstChild.style.width = (s.loaded / GUNS[it.gun].mag) * 100 + '%'; }
+      else if (it?.maxDur) { bar.style.display = 'block'; const f = (s.dur ?? it.maxDur) / it.maxDur; bar.firstChild.style.width = f * 100 + '%'; bar.firstChild.style.background = f > 0.5 ? '#6fdc6f' : f > 0.2 ? '#ffd54a' : '#ff5a5a'; } // 🔩 durability
+      else bar.style.display = 'none';
     }
   }
 
@@ -276,7 +279,7 @@ export function createUI(game) {
   addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t) { cursorEl.style.left = t.clientX + 'px'; cursorEl.style.top = t.clientY + 'px'; } }, { passive: true });
   function drawCursor() {
     if (!cursor) { cursorEl.innerHTML = ''; return; }
-    cursorEl.innerHTML = `<img src="${itemIcon(cursor.id)}"><span>${cursor.n > 1 ? `<img class="digits" src="${digitsURL(cursor.n, 2)}" alt="${cursor.n}">` : ''}</span>`;
+    cursorEl.innerHTML = `<img src="${itemIcon(cursor.id)}"><span>${cursor.n > 1 ? `<img class="digits" src="${digitsURL(cursor.n, 1)}" alt="${cursor.n}">` : ''}</span>`;
   }
   // 🖱️ drag and drop: press on a slot (picks the stack up), let go over another slot (drops it there)
   let drag = null;
@@ -612,7 +615,7 @@ export function createUI(game) {
     } else if (kind === 'classes') {
       buildClasses();
     } else if (kind === 'death') {
-      pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ Respawn on the One Block</button></div>`;
+      pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ ${game.run?.wild ? 'Respawn' : 'Respawn on the One Block'}</button></div>`;
       $('.x', panel).hidden = true;
       $('#respawn').onclick = () => { ui.closePanel(); game.respawn(); };
     } else if (kind === 'gunsmith') {

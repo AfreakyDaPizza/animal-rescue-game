@@ -13,8 +13,8 @@ import { GUN_KIT } from './gunModels.js';
 
 const { Kit, prof, sect, box, cyl, cylX, cylY, lathe, torusZ, rail, screwX } = GUN_KIT;
 
-export const ATTACHMENT_MODEL_IDS = ['redDot', 'holo', 'scope4x', 'suppressor', 'laser', 'foregrip', 'extMag', 'stock'];
-const SLOT = { redDot: 'optic', holo: 'optic', scope4x: 'optic', suppressor: 'muzzle', laser: 'side', foregrip: 'under', extMag: 'mag', stock: 'stock' };
+export const ATTACHMENT_MODEL_IDS = ['redDot', 'holo', 'scope4x', 'suppressor', 'laser', 'foregrip', 'extMag', 'stock', 'acog', 'scope6x', 'thermal', 'angledSight', 'compensator', 'flashHider', 'muzzleBrake', 'heavyBarrel', 'angledGrip', 'bipod', 'drumMag', 'quickMag', 'flashlight', 'lightStock'];
+const SLOT = { redDot: 'optic', holo: 'optic', scope4x: 'optic', suppressor: 'muzzle', laser: 'side', foregrip: 'under', extMag: 'mag', stock: 'stock', acog: 'optic', scope6x: 'optic', thermal: 'optic', angledSight: 'optic', compensator: 'muzzle', flashHider: 'muzzle', muzzleBrake: 'muzzle', heavyBarrel: 'muzzle', angledGrip: 'under', bipod: 'under', drumMag: 'mag', quickMag: 'mag', flashlight: 'side', lightStock: 'stock' };
 
 let RED = null, BEAM = null;
 function redMats() {
@@ -144,6 +144,140 @@ const BUILD = {
     prof(k, 'body', m.rubber, [[-0.256, 0.026], [-0.268, 0.024], [-0.27, -0.094], [-0.256, -0.096]], { w: 0.035, bevel: 0.001 });
     box(k, 'body', m.worn, { w: 0.008, h: 0.006, l: 0.02, u: -0.1, v: -0.02 }); // adjust lever
     screwX(k, 'body', m, { u: -0.2, v: 0.0, x: 0.0172 });
+    return {};
+  },
+  // ================= 🆕 v13 attachments =================
+  // ---- 3× combat scope: short tapered prism scope with a glowing fibre on top ----
+  acog(k, m) {
+    const SC = 0.031;
+    clamp(k, m, { u: 0, v: 0, l: 0.05 });
+    box(k, 'body', m.alloy, { w: 0.024, h: SC - 0.012, l: 0.05, u: 0, v: (SC - 0.006) / 2 + 0.004 });
+    lathe(k, 'body', m.alloy, [[0, -0.05], [0.014, -0.05], [0.0155, -0.042], [0.0135, -0.01], [0.016, 0.03], [0.0185, 0.05], [0, 0.05]], { v: SC, seg: 20 });
+    box(k, 'body', m.alloy, { w: 0.026, h: 0.02, l: 0.05, u: 0, v: SC + 0.002 });
+    cyl(k, 'body', RED, { r: 0.0015, u0: -0.03, u1: 0.03, v: SC + 0.0135, seg: 8 }); // fibre
+    cylY(k, 'body', m.steelDark, { r: 0.006, len: 0.008, u: 0.008, v: SC + 0.014, seg: 12 });
+    const lens = k.single('body', m.glass, new THREE.CircleGeometry(0.017, 20).translate(0, SC, -0.0505));
+    k.single('body', m.glassDark, new THREE.CircleGeometry(0.012, 18).translate(0, SC, 0.0505));
+    return { lens };
+  },
+  // ---- 6× long scope: long tube, big objective, parallax knob ----
+  scope6x(k, m) {
+    const SC = 0.039, u0 = -0.15, u1 = 0.13;
+    for (const u of [-0.05, 0.05]) { clamp(k, m, { u, v: 0, l: 0.016 }); box(k, 'body', m.steelDark, { w: 0.022, h: SC - 0.016, l: 0.014, u, v: (SC + 0.006) / 2 + 0.002 }); cyl(k, 'body', m.steelDark, { r: 0.0158, u0: u - 0.007, u1: u + 0.007, v: SC, seg: 20 }); }
+    cyl(k, 'body', m.steel, { r: 0.0135, u0: u0 + 0.05, u1: u1 - 0.07, v: SC, seg: 22 });
+    lathe(k, 'body', m.steel, [[0, u0], [0.017, u0], [0.0185, u0 + 0.004], [0.0185, u0 + 0.03], [0.0135, u0 + 0.05]], { v: SC, seg: 22 });
+    lathe(k, 'body', m.steel, [[0.0135, u1 - 0.07], [0.02, u1 - 0.04], [0.026, u1 - 0.01], [0.026, u1], [0, u1]], { v: SC, seg: 24 });
+    cylY(k, 'body', m.steelDark, { r: 0.009, len: 0.015, u: -0.005, v: SC + 0.018, seg: 16 });
+    cylX(k, 'body', m.steelDark, { r: 0.009, len: 0.015, u: -0.005, v: SC, x: 0.018, seg: 16 });
+    cylX(k, 'body', m.worn, { r: 0.011, len: 0.008, u: -0.005, v: SC, x: -0.019, seg: 18 }); // big parallax knob
+    const lens = k.single('body', m.glass, new THREE.CircleGeometry(0.024, 24).translate(0, SC, -(u1 + 0.0005)));
+    k.single('body', m.glassDark, new THREE.CircleGeometry(0.016, 20).translate(0, SC, -(u0 - 0.0005)));
+    return { lens };
+  },
+  // ---- thermal scope: boxy body, rubber eyecup, orange screen ----
+  thermal(k, m) {
+    const SC = 0.034;
+    clamp(k, m, { u: 0, v: 0, l: 0.06 });
+    box(k, 'body', m.polymer, { w: 0.04, h: 0.044, l: 0.11, u: 0, v: SC });
+    box(k, 'body', m.polymer, { w: 0.03, h: 0.012, l: 0.06, u: 0.01, v: SC + 0.026 });
+    for (let i = 0; i < 4; i++) box(k, 'body', m.rubber, { w: 0.008, h: 0.004, l: 0.006, u: -0.02 + i * 0.012, v: SC + 0.0335, x: 0.008 });
+    cyl(k, 'body', m.rubber, { r: 0.016, u0: -0.075, u1: -0.055, v: SC, seg: 18 }); // eyecup
+    cyl(k, 'body', m.steelDark, { r: 0.019, u0: 0.055, u1: 0.075, v: SC, seg: 20 }); // germanium lens ring
+    const lens = k.single('body', m.glassDark, new THREE.CircleGeometry(0.016, 20).translate(0, SC, -0.0755));
+    const screen = new THREE.MeshBasicMaterial({ color: 0xff7a2a, toneMapped: false });
+    k.single('body', screen, new THREE.CircleGeometry(0.012, 18).translate(0, SC, 0.0755));
+    return { lens };
+  },
+  // ---- quick sight: tiny open reflex on a low mount ----
+  angledSight(k, m) {
+    const H = 0.024;
+    clamp(k, m, { u: 0, v: 0, l: 0.03 });
+    box(k, 'body', m.alloy, { w: 0.022, h: 0.01, l: 0.034, u: 0, v: 0.011 });
+    prof(k, 'body', m.alloy, [[-0.012, 0.015], [0.012, 0.015], [0.009, 0.033], [-0.009, 0.033]], { w: 0.004, x: 0.009, bevel: 0.0005 });
+    prof(k, 'body', m.alloy, [[-0.012, 0.015], [0.012, 0.015], [0.009, 0.033], [-0.009, 0.033]], { w: 0.004, x: -0.009, bevel: 0.0005 });
+    box(k, 'body', m.alloy, { w: 0.022, h: 0.003, l: 0.02, u: 0, v: 0.034 });
+    const lens = k.single('body', m.glass, new THREE.PlaneGeometry(0.015, 0.014).translate(0, H, -0.01));
+    const dot = k.single('body', RED, new THREE.CircleGeometry(0.0007, 10).translate(0, H, -0.0095));
+    return { lens, dot };
+  },
+  // ---- compensator: ported cylinder, ports on top ----
+  compensator(k, m) {
+    const L = 0.055;
+    cyl(k, 'body', m.steelDark, { r: 0.012, u0: 0, u1: L, seg: 18 });
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) box(k, 'body', m.black, { w: 0.004, h: 0.006, l: 0.008, u: 0.012 + i * 0.013, v: 0.009, x: s * 0.004 });
+    cyl(k, 'body', m.black, { r: 0.0055, u0: L - 0.004, u1: L + 0.0005, seg: 12 });
+    return {};
+  },
+  // ---- flash hider: open prongs ----
+  flashHider(k, m) {
+    cyl(k, 'body', m.steelDark, { r: 0.0105, u0: 0, u1: 0.02, seg: 16 });
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; box(k, 'body', m.steelDark, { w: 0.005, h: 0.005, l: 0.03, u: 0.035, v: Math.sin(a) * 0.0078, x: Math.cos(a) * 0.0078, rz: a }); }
+    return {};
+  },
+  // ---- muzzle brake: wide block with big side baffles ----
+  muzzleBrake(k, m) {
+    box(k, 'body', m.steelDark, { w: 0.034, h: 0.022, l: 0.06, u: 0.03, v: 0 });
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) box(k, 'body', m.black, { w: 0.012, h: 0.016, l: 0.008, u: 0.012 + i * 0.016, v: 0, x: s * 0.013 });
+    cyl(k, 'body', m.black, { r: 0.006, u0: 0.059, u1: 0.0605, seg: 12 });
+    return {};
+  },
+  // ---- heavy barrel: thick fluted barrel extension ----
+  heavyBarrel(k, m) {
+    cyl(k, 'body', m.steel, { r: 0.0135, r2: 0.0125, u0: 0, u1: 0.13, seg: 20 });
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; box(k, 'body', m.black, { w: 0.003, h: 0.0025, l: 0.1, u: 0.06, v: Math.sin(a) * 0.0128, x: Math.cos(a) * 0.0128, rz: a }); }
+    cyl(k, 'body', m.worn, { r: 0.0128, u0: 0.126, u1: 0.13, seg: 20 });
+    cyl(k, 'body', m.black, { r: 0.006, u0: 0.125, u1: 0.1305, seg: 12 });
+    return {};
+  },
+  // ---- angled grip: slanted wedge ----
+  angledGrip(k, m) {
+    clamp(k, m, { u: 0, v: -0.006, l: 0.05, h: 0.006 });
+    prof(k, 'body', m.polymer, [[-0.035, -0.006], [0.03, -0.006], [0.015, -0.035], [-0.03, -0.022]], { w: 0.022, x: 0, bevel: 0.002 });
+    for (let i = 0; i < 4; i++) box(k, 'body', m.rubber, { w: 0.023, h: 0.002, l: 0.004, u: 0.02 - i * 0.012, v: -0.02 - i * 0.002, rx: -0.4 });
+    return {};
+  },
+  // ---- bipod: two legs folded forward ----
+  bipod(k, m) {
+    clamp(k, m, { u: 0, v: -0.006, l: 0.03, h: 0.008 });
+    box(k, 'body', m.steelDark, { w: 0.03, h: 0.012, l: 0.02, u: 0, v: -0.016 });
+    for (const s of [-1, 1]) {
+      cyl(k, 'body', m.steelDark, { r: 0.0042, u0: 0.0, u1: 0.17, v: -0.024, x: s * 0.012, seg: 10 });
+      cyl(k, 'body', m.worn, { r: 0.0032, u0: 0.17, u1: 0.2, v: -0.024, x: s * 0.012, seg: 10 });
+      box(k, 'body', m.rubber, { w: 0.01, h: 0.008, l: 0.012, u: 0.205, v: -0.024, x: s * 0.012 });
+    }
+    return {};
+  },
+  // ---- drum mag (mag-local: top at v=0, hangs down) ----
+  drumMag(k, m) {
+    box(k, 'body', m.steelDark, { w: 0.022, h: 0.03, l: 0.03, u: 0, v: -0.012 });
+    const d = new THREE.CylinderGeometry(0.058, 0.058, 0.046, 26); d.rotateZ(Math.PI / 2); d.translate(0, -0.075, 0);
+    k.add('body', m.polymer, d);
+    for (const s of [-1, 1]) { const c = new THREE.CylinderGeometry(0.05, 0.05, 0.004, 24); c.rotateZ(Math.PI / 2); c.translate(s * 0.024, -0.075, 0); k.add('body', m.steelDark, c); cylX(k, 'body', m.worn, { r: 0.008, len: 0.006, u: 0, v: -0.075, x: s * 0.027, seg: 12 }); }
+    return {};
+  },
+  // ---- quick-draw mag: bright pull tab under the magazine ----
+  quickMag(k, m) {
+    box(k, 'body', m.orange, { w: 0.014, h: 0.004, l: 0.03, u: 0, v: -0.004 });
+    const loop = new THREE.TorusGeometry(0.011, 0.0025, 6, 14); loop.translate(0, -0.016, 0);
+    k.add('body', m.orange, loop);
+    return {};
+  },
+  // ---- weapon flashlight: side-mounted torch with a bright lens ----
+  flashlight(k, m) {
+    box(k, 'body', m.steelDark, { w: 0.006, h: 0.014, l: 0.024, u: 0, v: 0, x: 0.003 });
+    cyl(k, 'body', m.alloy, { r: 0.0105, u0: -0.04, u1: 0.03, x: 0.016, v: 0, seg: 18 });
+    cyl(k, 'body', m.alloy, { r: 0.0135, u0: 0.02, u1: 0.04, x: 0.016, v: 0, seg: 18 });
+    for (let i = 0; i < 6; i++) box(k, 'body', m.black, { w: 0.0015, h: 0.022, l: 0.004, u: -0.03 + i * 0.008, v: 0, x: 0.016 });
+    cyl(k, 'body', m.rubber, { r: 0.007, u0: -0.046, u1: -0.04, x: 0.016, v: 0, seg: 12 });
+    const glow2 = new THREE.MeshBasicMaterial({ color: 0xfff4c8, toneMapped: false });
+    const lens = k.single('body', glow2, new THREE.CircleGeometry(0.012, 18).translate(0.016, 0, -0.0405));
+    return { lens };
+  },
+  // ---- lightweight stock: skeleton stock on a thin tube ----
+  lightStock(k, m) {
+    cyl(k, 'body', m.alloy, { r: 0.011, u0: -0.18, u1: 0, seg: 14 });
+    prof(k, 'body', m.alloy, [[-0.12, 0.02], [-0.235, 0.024], [-0.24, -0.08], [-0.226, -0.086], [-0.13, -0.02]], { w: 0.02, bevel: 0.0012, holes: [[[-0.15, 0.012], [-0.222, 0.014], [-0.224, -0.064], [-0.16, -0.022]]] });
+    prof(k, 'body', m.rubber, [[-0.238, 0.024], [-0.248, 0.022], [-0.25, -0.082], [-0.238, -0.086]], { w: 0.024, bevel: 0.001 });
     return {};
   },
 };

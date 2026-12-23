@@ -83,7 +83,7 @@ export const audio = {
   voiceIds: () => Object.keys(VOICES).filter((k) => k !== 'default'),
   // 🧪 test: every monster voice must sound clearly different. Renders each idle voice offline and measures
   // its spectral centroid (how high/bright it is) and its length. Console: game.dev.audio.voiceReport()
-  async voiceReport() {
+  async voiceReport(kind = 'idle') {
     const fft = (re, im) => {
       const n = re.length;
       for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
@@ -98,7 +98,8 @@ export const audio = {
     };
     const rows = [];
     for (const id of audio.voiceIds()) {
-      const buf = await audio.renderVoice(id, 'idle', 4);
+      if (kind !== 'idle' && !VOICES[id][kind]) continue;
+      const buf = await audio.renderVoice(id, kind, 5);
       const x = buf.getChannelData(0), sr = buf.sampleRate, N = 2048, win = Math.floor(sr * 0.02);
       let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
       let first = -1, last = -1;
@@ -124,6 +125,7 @@ export const audio = {
     return { rows, tooSimilar };
   },
   setMood(m) { if (ctx) setMood(m); },
+  setAmbience(key, night) { try { setAmbience(key, night); } catch (e) { /* ignore */ } },
   // continuous static, 0..1
   setStatic(v) { if (!ctx) return; ensureStatic(); staticGain.gain.setTargetAtTime(v * 0.35, ctx.currentTime, 0.2); },
 };
@@ -513,6 +515,107 @@ Object.assign(VOICES, {
   },
 });
 
+
+// ---------- 😱 v13: every monster has its own WARNING sound (plays before it comes) ----------
+function bellTone(d, t, f, peak = 0.12) { for (const [m, k, dur] of [[1, 1, 2.2], [2.76, 0.5, 1.4], [5.4, 0.25, 0.8]]) tone(d, t, dur, 'sine', f * m, f * m * 0.998, peak * k, 0.004); }
+function howlYelp(d, t, f) { const a = tone(d, t, 1.8, 'triangle', f, f * 1.5, 0.12, 0.4); vib(a, t, 1.8, 5, 12); tone(d, t + 1.6, 0.6, 'triangle', f * 1.5, f * 0.9, 0.1, 0.1); tone(d, t + 2.4, 0.12, 'triangle', f * 2.2, f * 2.6, 0.1, 0.005); }
+function goatWarp(d, t, f) { for (let i = 0; i < 3; i++) { const a = tone(d, t + i * 0.7, 0.5, 'sawtooth', f * (1 - i * 0.18), f * (0.8 - i * 0.2), 0.07, 0.03); vib(a, t + i * 0.7, 0.5, 18, f * 0.08); } }
+function whisperTalk(d, t, f, n = 6) { for (let i = 0; i < n; i++) { const k = t + i * 0.32 + Math.random() * 0.08; reversed(d, k, 0.22 + Math.random() * 0.1, 'bandpass', (i % 2 ? f : f * 1.6) * (0.8 + Math.random() * 0.4), 6, 0.18); } }
+function crunch(d, t, n = 10, gap = 0.18) { for (let i = 0; i < n; i++) { const k = t + i * gap * (0.7 + Math.random() * 0.6); noise(d, k, 0.05, 'bandpass', 700 + Math.random() * 900, 2, 0.35); noise(d, k + 0.02, 0.04, 'lowpass', 300, 1, 0.25); } }
+function musicBox(d, t, notes, f0 = 1046) { notes.forEach((n, i) => { const f = f0 * Math.pow(2, n / 12) * (0.985 + Math.random() * 0.03); tone(d, t + i * 0.32, 0.6, 'sine', f, f, 0.07, 0.003); tone(d, t + i * 0.32, 0.4, 'sine', f * 3, f * 3, 0.02, 0.003); }); }
+function radioTalk(d, t) { for (let i = 0; i < 8; i++) { const k = t + i * 0.17; noise(d, k, 0.12, 'bandpass', 1400 + Math.random() * 600, 3, 0.22); tone(d, k, 0.1, 'square', 180 + Math.random() * 120, 160, 0.03); } noise(d, t + 1.5, 0.4, 'bandpass', 2400, 0.6, 0.2); }
+function runSteps(d, t) { for (let i = 0; i < 10; i++) noise(d, t + i * 0.16, 0.05, 'lowpass', 500, 1, 0.3); }
+function chimes(d, t) { for (let i = 0; i < 6; i++) { const f = [1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)]; tone(d, t + i * 0.25 + Math.random() * 0.1, 1.2, 'sine', f, f, 0.05, 0.003); } }
+function clockTicks(d, t, n = 8, gap = 0.5) { for (let i = 0; i < n; i++) noise(d, t + i * gap, 0.015, 'highpass', 2500, 2, i % 2 ? 0.25 : 0.4); }
+function glassTaps(d, t) { for (const k of [0, 0.25, 0.5, 1.4, 1.6, 1.8]) { noise(d, t + k, 0.02, 'bandpass', 3200, 8, 0.5); tone(d, t + k, 0.15, 'sine', 2600, 2500, 0.05, 0.002); } }
+function sweep(d, t) { for (let i = 0; i < 5; i++) { const n = noise(d, t + i * 0.55, 0.4, 'bandpass', 1500, 1.2, 0.22, 0.15); n.f.frequency.linearRampToValueAtTime(3500, t + i * 0.55 + 0.4); } }
+function warDrums(d, t) { [0, 0.5, 1, 1.25, 1.5, 2.25, 2.5].forEach((k) => { tone(d, t + k, 0.4, 'sine', 70, 38, 0.6); noise(d, t + k, 0.15, 'lowpass', 300, 1, 0.3); }); }
+function moanChorus(d, t) { for (const [f, k] of [[92, 0], [110, 0.4], [82, 0.9]]) formant(d, t + k, 1.4, f, f * 0.8, [[420, 6, 1.3], [880, 8, 0.5]], 0.18, 0.4); }
+function boneRattle(d, t) { for (let i = 0; i < 12; i++) noise(d, t + i * 0.05 + Math.random() * 0.03, 0.02, 'bandpass', 1900 + Math.random() * 800, 5, 0.4); const s = tone(d, t + 0.9, 0.5, 'triangle', 220, 200, 0.12, 0.002); vib(s, t + 0.9, 0.5, 30, 6); }
+function treeCrack(d, t) { for (let i = 0; i < 5; i++) noise(d, t + i * 0.09, 0.05, 'bandpass', 600 + i * 200, 3, 0.5); noise(d, t + 0.5, 0.8, 'lowpass', 400, 0.7, 0.4, 0.05); rustle(d, t + 0.4, 1.2); }
+function stutterBleeps(d, t) { for (let i = 0; i < 12; i++) tone(d, t + i * 0.06, 0.04, 'square', 2400 - i * 160, 2000 - i * 150, 0.05); }
+function reverseChime(d, t) { for (const f of [523, 659, 784, 1046]) reversed(d, t, 1.6, 'bandpass', f, 30, 0.25); }
+function candleOut(d, t) { reversed(d, t, 1.2, 'lowpass', 400, 1, 0.4); noise(d, t + 1.2, 0.25, 'bandpass', 900, 1, 0.3, 0.01); }
+function leatherCreak(d, t) { for (let i = 0; i < 3; i++) creak(d, t + i * 0.5, 0.35); formant(d, t + 1.7, 0.6, 140, 110, [[600, 5, 1.2], [1200, 7, 0.5]], 0.15, 0.05); }
+function slowHeart(d, t) { for (let i = 0; i < 4; i++) { tone(d, t + i * 0.9, 0.15, 'sine', 55, 40, 0.6); tone(d, t + i * 0.9 + 0.25, 0.15, 'sine', 50, 38, 0.45); } clicks(d, t + 3.6, 5, 0.09); }
+function lullabyHum(d, t) { [0, 2, 4, 2, 0, -3].forEach((n, i) => formant(d, t + i * 0.45, 0.42, 220 * Math.pow(2, n / 12), 220 * Math.pow(2, n / 12), [[500, 8, 1.2], [1000, 10, 0.4]], 0.12, 0.05)); }
+function farThuds(d, t) { for (let i = 0; i < 4; i++) thud(d, t + i * (0.9 - i * 0.15), 0.8); }
+function hissBush(d, t) { rustle(d, t, 0.8); noise(d, t + 0.9, 0.5, 'highpass', 3500, 0.6, 0.15, 0.1); }
+function chitter(d, t) { for (let i = 0; i < 24; i++) tone(d, t + i * 0.04, 0.025, 'sawtooth', 1100 + (i % 5) * 120, 900, 0.05); }
+function copiedCluck(d, t) { for (let i = 0; i < 4; i++) { const a = tone(d, t + i * 0.4, 0.08, 'square', 760 - i * 90, 520 - i * 80, 0.07); vib(a, t + i * 0.4, 0.08, 40, 60); } }
+function warpMoo(d, t) { const a = tone(d, t, 1.6, 'sawtooth', 120, 60, 0.12, 0.2); vib(a, t, 1.6, 4, 15); crunch(d, t + 1.4, 5, 0.3); }
+const WARN = {
+  fogwalker: (d, t) => { bellTone(d, t, 330); bellTone(d, t + 1.6, 294); bellTone(d, t + 3.2, 262); }, // 🔔 bells ringing far away
+  paleCrawler: (d, t) => crunch(d, t, 7, 0.12), // a short burst of crunching in the dark (eating something... not you, yet)
+  grinToon: (d, t) => musicBox(d, t, [0, 4, 7, 4, 0, -1, 0, 7], 880), // a warped music box
+  mimic: (d, t) => { const a = tone(d, t, 1.6, 'sawtooth', 110, 55, 0.14, 0.2); vib(a, t, 1.6, 4, 12); }, // a moo that sinks lower and lower
+  hollowDweller: (d, t) => whisperTalk(d, t, 2400, 8), // whispering high up
+  knocker: (d, t) => { for (let i = 0; i < 5; i++) knockOnce(d, t + i * 0.16, 1); }, // a sudden fast knock-knock-knock
+  antlerfiend: (d, t) => howlYelp(d, t, 300), // 🐺 a howl that ends in a yelp
+  watcher: (d, t) => { clockTicks(d, t, 6, 0.4); tone(d, t, 2.4, 'sine', 44, 44, 0.2, 1); },
+  hornedHowler: (d, t) => goatWarp(d, t, 520), // 🐐 goat bleats that warp
+  staticTower: (d, t) => radioTalk(d, t),
+  trailkeeper: (d, t) => { for (let i = 0; i < 24; i++) noise(d, t + i * 0.13, 0.05, 'bandpass', 1100, 3, 0.6); }, // running feet, all around you
+  glitch: (d, t) => stutterBleeps(d, t),
+  hanger: (d, t) => { creak(d, t, 1.2); chimes(d, t + 0.4); },
+  listener: (d, t) => slowHeart(d, t),
+  copycat: (d, t) => whisperTalk(d, t, 700, 10), // a murmured "conversation" of two voices
+  unlit: (d, t) => candleOut(d, t), // a candle going out
+  anomaly: (d, t) => reverseChime(d, t),
+  windowWatcher: (d, t) => { glassTaps(d, t); glassTaps(d, t + 2.6); }, // tapping on glass... twice
+  breathBehind: (d, t) => { for (let i = 0; i < 3; i++) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 300; l.connect(d); noise(l, t + i * 1.1, 0.6, 'lowpass', 300, 0.7, 0.8, 0.3); noise(l, t + i * 1.1 + 0.6, 0.45, 'lowpass', 240, 0.7, 0.9, 0.1); } }, // slow, heavy, LOW breathing
+  echoSkin: (d, t) => leatherCreak(d, t),
+  parroted: (d, t) => copiedCluck(d, t),
+  timberStalker: (d, t) => treeCrack(d, t),
+  stoneLurker: (d, t) => farThuds(d, t),
+  sweepingAngel: (d, t) => { for (let i = 0; i < 6; i++) { const n = noise(d, t + i * 0.8, 0.6, 'bandpass', 600, 1.5, 0.3, 0.2); n.f.frequency.linearRampToValueAtTime(1400, t + i * 0.8 + 0.6); } }, // a stone broom sweeping, slow and low
+  rotwalker: (d, t) => moanChorus(d, t),
+  bonebow: (d, t) => boneRattle(d, t),
+  treeper: (d, t) => hissBush(d, t),
+  thicketSpider: (d, t) => chitter(d, t),
+  bloodGiant: (d, t) => warDrums(d, t),
+};
+for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
+export const WARN_IDS = Object.keys(WARN);
+export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };
+
+// ---------- 🌍 v13: Wild World biome ambience (crossfaded as you walk) ----------
+const amb = { key: null, bed: null, filt: null, gain: null, nextT: 0 };
+const AMB = {
+  plains: { f: 700, q: 0.4, g: 0.05, type: 'lowpass' }, forest: { f: 1200, q: 0.5, g: 0.04, type: 'bandpass' }, pale: { f: 1400, q: 0.5, g: 0.04, type: 'bandpass' },
+  dark: { f: 220, q: 0.8, g: 0.07, type: 'lowpass' }, desert: { f: 900, q: 1.5, g: 0.06, type: 'bandpass' }, snowy: { f: 600, q: 4, g: 0.08, type: 'bandpass' },
+  swamp: { f: 400, q: 0.6, g: 0.05, type: 'lowpass' }, ocean: { f: 500, q: 0.4, g: 0.1, type: 'lowpass' }, beach: { f: 600, q: 0.4, g: 0.09, type: 'lowpass' },
+  mountains: { f: 2600, q: 2.5, g: 0.06, type: 'bandpass' }, cave: { f: 160, q: 0.6, g: 0.06, type: 'lowpass' },
+};
+function ambienceEvent(key, night) {
+  const d = out({ pos: randomAround(), vol: 0.6 }), t = now();
+  if (key === 'cave') { tone(d, t, 0.08, 'sine', 1800 + Math.random() * 600, 900, 0.12, 0.002); const e = out({ pos: randomAround(), vol: 0.3, echo: 0.6 }); tone(e, t + 0.05, 0.06, 'sine', 1500, 800, 0.08, 0.002); }
+  else if ((key === 'plains' || key === 'forest' || key === 'pale') && !night) { for (let i = 0; i < 3 + Math.floor(Math.random() * 4); i++) tone(d, t + i * 0.12, 0.08, 'sine', 2600 + Math.random() * 1400, 3200 + Math.random() * 800, 0.05, 0.005); }
+  else if ((key === 'forest' || key === 'pale' || key === 'dark') && night) { formant(d, t, 0.5, 330, 300, [[380, 8, 1.4]], 0.1, 0.05); formant(d, t + 0.7, 0.8, 330, 290, [[380, 8, 1.4]], 0.1, 0.05); } // 🦉
+  else if (key === 'swamp') { if (Math.random() < 0.6) { for (let i = 0; i < 3; i++) { const a = tone(d, t + i * 0.22, 0.15, 'square', 180, 140, 0.05, 0.01); vib(a, t + i * 0.22, 0.15, 30, 20); } } else for (let i = 0; i < 4; i++) tone(d, t + i * 0.1, 0.05, 'sine', 300 + Math.random() * 300, 900, 0.05, 0.002); } // 🐸 frogs + bubbles
+  else if (key === 'ocean' || key === 'beach') { const n = noise(d, t, 3, 'lowpass', 600, 0.5, 0.25, 1.4); n.f.frequency.linearRampToValueAtTime(1400, t + 1.5); } // 🌊 a wave
+  else if (key === 'snowy') { const n = noise(d, t, 3, 'bandpass', 500, 6, 0.2, 1.2); n.f.frequency.linearRampToValueAtTime(1300, t + 3); } // howling wind
+  else if (key === 'desert') { noise(d, t, 2.5, 'bandpass', 1100, 1.2, 0.18, 1); }
+  else if (key === 'mountains') { const n = noise(d, t, 2.5, 'bandpass', 2400, 8, 0.15, 1); n.f.frequency.linearRampToValueAtTime(3400, t + 2.5); }
+  else if (key === 'dark') { tone(d, t, 4, 'sine', 55, 52, 0.15, 1.5); tone(d, t, 4, 'sine', 58.5, 55, 0.12, 1.5); }
+}
+function setAmbience(key, night) {
+  if (!ctx) return;
+  if (!amb.bed) {
+    amb.bed = ctx.createBufferSource(); amb.bed.buffer = noiseBuf; amb.bed.loop = true;
+    amb.filt = ctx.createBiquadFilter(); amb.gain = ctx.createGain(); amb.gain.gain.value = 0;
+    amb.bed.connect(amb.filt); amb.filt.connect(amb.gain); amb.gain.connect(musicBus); amb.bed.start();
+  }
+  const A = AMB[key];
+  const t = now();
+  if (key !== amb.key) {
+    amb.key = key;
+    amb.gain.gain.setTargetAtTime(A ? A.g : 0, t, 1.2); // crossfade
+    if (A) { amb.filt.type = A.type; amb.filt.frequency.setTargetAtTime(A.f, t, 1.0); amb.filt.Q.setTargetAtTime(A.q, t, 1.0); }
+  }
+  if (A && t > amb.nextT) { amb.nextT = t + 1.5 + Math.random() * 4; ambienceEvent(key, night); }
+}
+
 const MAT = { stone: [900, 1.2], dirt: [420, 0.8], wood: [650, 2.5], sand: [2200, 0.5], glass: [3500, 6], leaf: [1800, 0.6], ice: [2800, 3] };
 
 const MONSTER_SFX = new Set(['knock', 'scream', 'growl', 'howl', 'giggle', 'whisper', 'skitter', 'breath', 'reveal', 'lunge', 'climb', 'twitch', 'stomp', 'smash', 'treeRip', 'treeCrash', 'shove', 'shoveWind', 'whoosh', 'listen', 'glitch', 'pound', 'crumble', 'vanish', 'twig']);
@@ -556,7 +659,7 @@ const SFX = {
     const P = {
       pistol: [1800, 0.5, 120, 0.12], revolver: [1100, 0.8, 80, 0.22], smg: [2200, 0.45, 140, 0.09],
       rifle: [1500, 0.6, 95, 0.14], shotgun: [800, 0.9, 60, 0.3], sniper: [1000, 1, 55, 0.45],
-      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], battleRifle: [1100, 0.9, 70, 0.28], revolverCarbine: [1050, 0.85, 75, 0.26], silentSmg: [2100, 0.45, 140, 0.09], heavyRifle: [600, 1.1, 40, 0.6], drumShotgun: [800, 0.9, 60, 0.26], handCannon: [900, 1, 60, 0.32],
+      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], battleRifle: [1100, 0.9, 70, 0.28], revolverCarbine: [1050, 0.85, 75, 0.26], silentSmg: [2100, 0.45, 140, 0.09], heavyRifle: [600, 1.1, 40, 0.6], drumShotgun: [800, 0.9, 60, 0.26], carbine: [1600, 0.6, 95, 0.13], autoPistol: [2300, 0.45, 145, 0.08], slugGun: [750, 1, 55, 0.34], heavyMG: [700, 1.1, 45, 0.3], compactSniper: [1050, 1, 60, 0.4], handCannon: [900, 1, 60, 0.32],
       lmg: [1300, 0.7, 90, 0.15], burstRifle: [1600, 0.6, 100, 0.12], dmr: [1100, 0.9, 70, 0.3], doubleBarrel: [700, 1, 55, 0.35], machinePistol: [2400, 0.45, 150, 0.08], flareLauncher: [600, 0.5, 80, 0.35],
     }[o.gun] || [1500, 0.6, 100, 0.15];
     const d = distortion();

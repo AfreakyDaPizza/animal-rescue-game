@@ -13,7 +13,8 @@ const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.f
 // these never come in a HUGE size (they are already big, or the disguise would look silly)
 const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower']);
 export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
-const LOGS = new Set(['driftLog', 'pineLog']);
+const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
+const LEAVES = new Set(['gloomleaf', 'pineLeaves', 'paleLeaves', 'duskLeaves', 'bogLeaves']);
 // world.blocks keys are packed numbers (see world.js enc)
 const decKey = (k) => { const y = (k % 512) - 128, t = Math.floor(k / 512); return [Math.floor(t / 1024) - 512, y, (t % 1024) - 512]; };
 
@@ -28,7 +29,7 @@ export function createMonsters(scene, world, fx) {
     // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
     const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1);
-    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * MONSTER_HP_MULT;
+    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
@@ -120,7 +121,7 @@ export function createMonsters(scene, world, fx) {
       if (seen.has(k)) continue;
       seen.add(k);
       const id = BLOCK_BY_NUM[world.get(a, b, c)]?.id;
-      if (!id || !(LOGS.has(id) || id === 'gloomleaf')) continue;
+      if (!id || !(LOGS.has(id) || LEAVES.has(id))) continue;
       world.set(a, b, c, 0);
       n++;
       if (LOGS.has(id)) { logs++; ctx.drop?.(id, 1, a, b, c); }
@@ -131,6 +132,24 @@ export function createMonsters(scene, world, fx) {
   }
   // a tree near the player: the top log of a log column (the Timber-Stalker sits on top of its leaves)
   function findTreeTop(P, minD = 8, maxD = 28) {
+    if (world.cols) { // 🌍 Wild World: look at the generated trees around you
+      for (let i = 0; i < 80; i++) {
+        const a = Math.random() * Math.PI * 2, d = minD + Math.random() * (maxD - minD);
+        const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
+        if (!world.hasColumn(x >> 4, z >> 4)) continue;
+        for (let y = Math.floor(P.y) + 16; y > Math.floor(P.y) - 6; y--) {
+          const id = BLOCK_BY_NUM[world.get(x, y, z)]?.id;
+          if (LOGS.has(id)) {
+            let top = y + 1;
+            while (world.solid(x, top, z) && top < y + 6) top++;
+            if (top > y + 1) return { x, y, z, top };
+            break;
+          }
+          if (id && id !== 'air' && !LEAVES.has(id)) break;
+        }
+      }
+      return null;
+    }
     const cand = [];
     for (const [k, num] of world.blocks) {
       const id = BLOCK_BY_NUM[num]?.id;
@@ -176,7 +195,7 @@ export function createMonsters(scene, world, fx) {
       const n = world.get(bx, by, bz);
       if (!n) continue;
       const nb = BLOCK_BY_NUM[n];
-      if (n === B('oneBlock') || nb.reinforced || nb.use || nb.hard >= 90 || nb.water) continue;
+      if (n === B('oneBlock') || nb.reinforced || world.isReinforced(bx, by, bz) || nb.use || nb.hard >= 90 || nb.water) continue;
       world.set(bx, by, bz, 0);
       broke++;
       if (broke % 3 === 0) fx.blockBreak(bx, by, bz, ['#5a4430', '#3f7a3a', '#777']);
@@ -661,7 +680,10 @@ export function createMonsters(scene, world, fx) {
           audio.play('lunge', { pos: m.pos });
         }
         if (m.lungeT > 0) { m.lungeT -= dt; speed = 0; }
-        if (def.hatesLight && nearTorch(m.pos, 5)) {
+        // 🔦 a weapon flashlight pointed at a light-hater makes it back off too
+        const flashed = ctx.flashlight && distP < 18 && tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.93;
+        if ((def.hatesLight || def.darkOnly) && flashed) { m.frozen = def.darkOnly; if (def.darkOnly) { speed = 0; wantAttack = false; } }
+        if (def.hatesLight && (nearTorch(m.pos, 5) || flashed)) {
           // back away from the light
           target = tmp.copy(m.pos).multiplyScalar(2).sub(P).clone();
           wantAttack = false;
@@ -711,7 +733,7 @@ export function createMonsters(scene, world, fx) {
               setTimeout(() => {
                 if (!m.alive) return;
                 const n = world.get(b[0], b[1], b[2]);
-                if (n && n !== B('oneBlock') && !BLOCK_BY_NUM[n].use && !BLOCK_BY_NUM[n].reinforced && !BLOCK_BY_NUM[n].defence) { world.set(b[0], b[1], b[2], 0); fx.blockBreak(b[0], b[1], b[2], ['#555', '#777']); }
+                if (n && n !== B('oneBlock') && !BLOCK_BY_NUM[n].use && !BLOCK_BY_NUM[n].reinforced && !world.isReinforced(b[0], b[1], b[2]) && !BLOCK_BY_NUM[n].defence) { world.set(b[0], b[1], b[2], 0); fx.blockBreak(b[0], b[1], b[2], ['#555', '#777']); }
               }, 650);
             } else if (distP < 14) audio.play('knock', { pos: m.pos, vol: 0.6 });
           }
@@ -788,7 +810,7 @@ export function createMonsters(scene, world, fx) {
                 const fx2 = Math.floor(m.pos.x + Math.sin(m.yaw) * 0.8), fz2 = Math.floor(m.pos.z + Math.cos(m.yaw) * 0.8);
                 for (const yy of [Math.floor(m.pos.y), Math.floor(m.pos.y) + 1]) {
                   const n = world.get(fx2, yy, fz2), nb = BLOCK_BY_NUM[n];
-                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play(def.smashes ? 'smash' : 'knock', { pos: m.pos }); m.attackT = 0.8; api.smashed = (api.smashed || 0) + 1; break; }
+                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !world.isReinforced(fx2, yy, fz2) && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play(def.smashes ? 'smash' : 'knock', { pos: m.pos }); m.attackT = 0.8; api.smashed = (api.smashed || 0) + 1; break; }
                 }
               }
             }
@@ -796,7 +818,7 @@ export function createMonsters(scene, world, fx) {
           // can't reach you for a long time: crumble away and come back closer
           if (m.stuckT > 20 && !m.guardian && !def.boss) {
             m.stuckT = 0;
-            const l = landingNear(P);
+            const l = landingNear(P, 18, 30) || landingNear(P, 10, 20); // v13: comes back from far away, not right next to you
             if (l) { fx.crumble(m.pos, height(m)); m.state = 'emerge'; m.landing = l; m.pos.set(l.x + (Math.random() - 0.5) * 6, l.y - 12, l.z + (Math.random() - 0.5) * 6); }
           }
           // fell into the void anyway? rise again
@@ -901,13 +923,13 @@ export function createMonsters(scene, world, fx) {
       for (let x = -r; x <= r; x++) for (let y = 0; y <= 2; y++) for (let z = -r; z <= r; z++) {
         const n = world.get(cx + x, cy + y, cz + z);
         const nb = BLOCK_BY_NUM[n];
-        if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !nb.defence && !(x === 0 && z === 0 && y === -1)) return [cx + x, cy + y, cz + z];
+        if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !world.isReinforced(cx + x, cy + y, cz + z) && !nb.defence && !(x === 0 && z === 0 && y === -1)) return [cx + x, cy + y, cz + z];
       }
     return null;
   }
-  function landingNear(P) {
+  function landingNear(P, minD = 3, maxD = 13) {
     for (let i = 0; i < 20; i++) {
-      const a = Math.random() * Math.PI * 2, d = 3 + Math.random() * 10;
+      const a = Math.random() * Math.PI * 2, d = minD + Math.random() * (maxD - minD);
       const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
       const g = world.groundBelow(x, P.y + 6, z);
       if (g !== null && Math.abs(g - P.y) < 10 && !world.solid(x, g, z) && !world.solid(x, g + 1, z)) return new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);

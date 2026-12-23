@@ -67,6 +67,7 @@ export function createWild(world, seed) {
   const ID = {
     air: 0, turf: id('mossyTurf'), loam: id('loam'), stone: id('slate'), sand: id('duneSand'), sandstone: id('sandstone'), gravel: id('gravel'), clay: id('clay'),
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
+    deepstone: id('deepstone'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
     coal: id('sootOre'), copper: id('copperOre'), iron: id('rustOre'), gold: id('goldOre'), glimmer: id('glimmerOre'), gunmetal: id('gunmetalOre'),
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
     oakLog: id('driftLog'), oakLeaf: id('gloomleaf'), pineLog: id('pineLog'), pineLeaf: id('pineLeaves'), paleLog: id('paleLog'), paleLeaf: id('paleLeaves'),
@@ -158,10 +159,18 @@ export function createWild(world, seed) {
         else if (y > h - 4) n = under;
         else if (b === 'desert' && y > h - 7) n = ID.sandstone;
         else {
-          n = ID.stone;
+          // ⛏️ the dark Deepstone layer starts around y 24 (wavy edge)
+          const deep = y < 22 || (y < 27 && hash(x, y, z, seed + 31) < (27 - y) / 5);
+          n = deep ? ID.deepstone : ID.stone;
           // ores by depth (in small clumps)
           const o = hash(x >> 1, y >> 1, z >> 1, seed + 99), o2 = hash(x, y, z, seed + 5);
-          if (o2 < 0.55) {
+          if (deep && o2 < 0.6) { // deep ores only grow in Deepstone
+            const d = hash(x >> 1, y >> 1, z >> 1, seed + 401);
+            if (y < 9 && d < 0.012) n = ID.voidOre;
+            else if (y < 16 && d < 0.03) n = ID.ember;
+            else if (d < 0.065) n = ID.arms;
+          }
+          if (n === (deep ? ID.deepstone : ID.stone) && o2 < 0.55) {
             if (y < 14 && o < 0.012) n = ID.glimmer;
             else if (y < 22 && o < 0.03) n = ID.gold;
             else if (y < 30 && o < 0.04) n = ID.gunmetal;
@@ -174,7 +183,7 @@ export function createWild(world, seed) {
         if (y > 2 && y < h - 3) {
           const a = N.n3(x / 28, y / 18, z / 28), bb = N2.n3(x / 28, y / 18, z / 28);
           const cav = N.n3(x / 60 + 50, y / 30, z / 60);
-          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || (cav > 0.62 && y < 40)) n = y < 8 ? ID.water : 0;
+          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || (cav > 0.62 && y < Math.min(40, h - 12) && y > 4)) n = y < 8 ? ID.water : 0;
         }
         data[I(lx, y, lz)] = n;
       }
@@ -210,6 +219,19 @@ export function createWild(world, seed) {
   const api = {
     seed, gen, heightAt, biomeAt,
     biomeName: (x, z) => BIOMES[biomeAt(Math.floor(x), Math.floor(z))]?.name || '',
+    // 🌳 a tree trunk near you (for monsters to hide behind) — needs the columns loaded
+    findTrunk(P, minD = 8, maxD = 26) {
+      const logs = new Set([ID.oakLog, ID.pineLog, ID.paleLog, ID.duskLog, ID.bogLog]);
+      for (let i = 0; i < 60; i++) {
+        const a = Math.random() * Math.PI * 2, d = minD + Math.random() * (maxD - minD);
+        const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
+        if (!world.hasColumn(x >> 4, z >> 4)) continue;
+        for (let y = Math.floor(P.y) + 6; y > Math.floor(P.y) - 6; y--) {
+          if (logs.has(world.get(x, y, z)) && logs.has(world.get(x, y + 1, z)) && !logs.has(world.get(x, y - 1, z)) && world.solid(x, y - 1, z)) return { x, y, z };
+        }
+      }
+      return null;
+    },
     // a dry, grassy place near the middle to start
     spawnPoint() {
       for (let r = 0; r < 300; r += 4) for (let a = 0; a < 8; a++) {

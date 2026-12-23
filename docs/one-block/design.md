@@ -662,9 +662,94 @@ Pick it in the Hub: two new portals behind the One Block ones (**🌍 WILD · EA
   - Barbed wire took 17.7 HP from a Rotwalker that walked through it.
   - The Infinite Turret shot a Rotwalker.
 
+## v13 (2026-12-23): more attachments + guns, Deepstone + gun ore, slower days, Wild World horror
+
+- **🔧 14 new attachments.** Each shows on the gun and changes its stats. They have Attachment Table recipes and are in loot. Attachment icons are now drawn from their 3D models.
+  - **Optics:**
+    - 3x Combat Scope
+    - 6x Long Scope
+    - 🌡️ Thermal Scope: while you aim, every monster glows hot orange and the world goes dull grey.
+    - Quick Sight: faster aiming.
+  - **Muzzle:**
+    - Compensator: less recoil.
+    - Flash Hider: no muzzle flash.
+    - Muzzle Brake: much less recoil, but louder.
+    - Heavy Barrel: more damage and range, slower aiming.
+  - **Under:**
+    - Angled Grip
+    - 🦵 Bipod: recoil ×0.3 and spread ×0.5 while you crouch.
+  - **Mag:**
+    - Drum Mag: 2.2× rounds, slower reload. It has its own drum model.
+    - Quick-Draw Mag: reload ×0.65, with an orange pull tab.
+  - **Side:** 🔦 Weapon Flashlight. A strong beam, day or night. Light-hating monsters back off, and the Unlit freezes in it.
+  - **Stock:** Lightweight Stock: you move faster.
+- **🔫 5 new guns:** Scout Carbine, Viper Auto Pistol (full auto), Ironside Slug Gun (marksman pump with slugs), Thunderline HMG (.50 belt-fed, makes you slower) and Kestrel Compact Sniper. In the test, every one fired and reloaded.
+- **⛏️ Deepstone and the gun ore:**
+  - A dark **Deepstone** layer: in the Wild World below about y 24 (wavy edge), and in the late One Block stages (Deepdark, Bonefields, Nightmare). It needs an iron pickaxe.
+  - **Arms Ore** only grows in Deepstone. It drops Raw Gunsteel, which smelts into a **Gunsteel Ingot**, used for the top guns and attachments.
+  - Also **Emberite Ore** (glowing, below y 16, used for the flashlight and thermal scope) and **Voidshard Ore** (below y 9, needs a gunmetal pickaxe, used for the HMG and thermal scope).
+  - `check-obtainable.mjs` still says every item can be got.
+- **🌙 Days and nights are twice as long** (`DAY_SECONDS` 420 → 840 in balance.js), in both modes. The night count and the Blood Moon every 5th night still work the same.
+- **😱 Wild World horror:**
+  - Horror encounters can now also start in the DAY: rarely (every 2.5–5.5 min), when you're in a forest, swamp, snowy forest or a cave.
+  - At night they come as before.
+  - Monsters **peek out from behind generated tree trunks**. Look at one and it ducks behind the trunk (with a twig snap); look away and it peeks out again.
+  - The "signs" sounds come from behind trees in the forest, in 3D.
+  - The **Timber-Stalker now sits on the generated trees** (5 wood types).
+
+### 🐞 v13 bug batch (kid feedback)
+- **Floating terrain in the Wild World:**
+  - Big underground caverns could reach close to the surface. Next to a valley, the ground above them was left hanging in the air.
+  - Caverns now stay at least 12 blocks under the surface.
+  - A test proves generation is exactly the same every time, using block hashes: after leaving + rejoining and after a fresh page load, the saved world matches a clean generation.
+  - Saves only keep your changes, so old worlds heal by themselves.
+- **Black grass:** tall grass and flowers have their own material. Each plane is drawn twice, once per side, with an "up" normal, so neither side goes black. They also sway in the wind.
+- **Getting out of water:** swimming into a ledge while holding jump boosts you up and out. Tested from 1-deep and 2-deep water.
+- **"Stuck at the edge when running":**
+  - Only a real drop (more than 1 block) counts as an edge. Stepping down a block, a slab or stairs never stops you.
+  - When auto-crouch does stop you, you still slide along the edge; only the direction that goes over it is blocked. Tested in both modes.
+- **First-person hand:** the arm is now part of the held item. The hand really holds the handle of a pickaxe, block or food through swinging, eating and equipping. A gun hides the off-hand item, but a torch still lights you.
+- **Respawn in the Wild World:** you respawn at your bed, otherwise at the world spawn on safe ground (never water, leaves, caves or the void). Hard mode drops a Lost Bag. Tested.
+- **Wild mobs keep normal health:** Rotwalker 20, Bonebow 16, Spider 16, Treeper 14. Only horror monsters get ×2.5.
+- **Admin panel on Right Ctrl** (rebindable in Controls; F8 still works). Left Ctrl is only sprint now.
+- **Smaller stack numbers:** about 60% of before (1× pixels; 2× only in big slots).
+- **Wild spawning:**
+  - Mobs come in groups of 3–4 (Treepers 1–2), 24–40 blocks away and out of your view when possible.
+  - Dark places keep spawning: each 8×8 spot just rests 60–120 s.
+  - After you outrun mobs, nothing new spawns for 20 s.
+  - A monster that was stuck and "comes back closer" now comes back 18–30 blocks away, not next to you.
+  - After a chase retreat, its next sighting is at least 10 blocks away.
+
+### 🆕 v13 small features
+- **📅 Day N** on the HUD, next to the time of day.
+- **🗓️ Monster ramp** (`MONSTER_START_DAY` = 3, `ENCOUNTER_RAMP` in balance.js):
+  - Nights 1–2 have no monsters at all (the night platform comes without a guardian).
+  - Night 3 has 1 encounter, then more each night.
+  - The first Blood Moon (night 5) is lighter.
+- **😱 Every monster has its own warning sound** (a new "warn" voice, plus a "Warning" Custom Sound slot). It plays before every encounter and every Blood Moon, dark-spot and Wild spawn. Examples: bells far away (Fogwalker), a howl that ends in a yelp (Antlerfiend), warping goat bleats (Horned Howler), murmured whisper "conversations" (Copycat, Hollow Dweller), crunching in the dark (Pale Crawler), a warped music box (Grin Toon), war drums (Colossus), glass tapping (Window Watcher)…
+- **🌍 Biome ambience in the Wild World,** crossfaded as you walk:
+  - Plains/forest: wind + birds. At night: owls.
+  - Dark forest: low drone.
+  - Desert: gusts.
+  - Snowy: howling wind.
+  - Swamp: frogs + bubbles.
+  - Ocean/beach: waves.
+  - Caves: drips with echoes.
+  - Mountains: high whistling wind.
+- **🔩 The Reinforcer** (not craftable): right-click ANY placed block and monsters can't break it (you still can). It gets a metal-edge overlay.
+  - Reinforcer I has 64 uses, II has 256, III has 1024, with a durability bar.
+  - Reinforcer I is in your starting kit. You also find them in crates, Night Caches and villager trades, and guardians can drop II/III.
+  - Reinforced blocks are saved per block (`run.reinf`). The old crafted reinforced blocks still work.
+- **💞 Breeding:** feed two grown-up animals of the same kind (cows/sheep: wheat, hens: seeds, pigs: carrots) → hearts → a baby that grows up in about 5 min. The parents have a 5 min cooldown. Animals still can't be hurt.
+- **🏠 New Hub:**
+  - Stone brick plaza, a gem shrine with stairs, lamp posts, a dead twisted tree, a little graveyard and a stone fence around the edge.
+  - Nicer portal arches with glowing corners, signs and coloured lights, a nicer Class Stall, and better monster cages.
+  - Deep dusk with the moon rising, drifting embers and fog.
+  - The secret admin button is still behind the first cage.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

@@ -103,7 +103,15 @@ function tableSide(p, top, legs) { // a wooden table side: thick top board, two 
 function stoneBricks(p) { bricks(p, '#4c4d50', ['#8b8c8f', '#7e7f82', '#96979a', '#85868a'], 8, 4); }
 function metalCorners(p, c = '#9aa1aa', d = '#555b63') { for (const [x, y] of [[0, 0], [13, 0], [0, 13], [13, 13]]) { R(p, x, y, 3, 3, c); p.px(x + 1, y + 1, d); } }
 
+const PAINT_DEEP = (p) => { noise(p, ['#2b2d36', '#30323c', '#262830', '#363846']); for (let y = 2; y < 16; y += 5) for (let x = 0; x < 16; x++) if (p.r() < 0.6) p.px(x, y, '#20222a'); speckle(p, ['#464a5a'], 6); };
 const PAINT = {
+  // 🔩 v13: the Reinforcer's metal frame (drawn over any reinforced block)
+  reinfFrame: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let i = 0; i < 16; i++) { for (const e of [0, 15]) { p.px(i, e, '#9aa3ad'); p.px(e, i, '#9aa3ad'); } for (const e of [1, 14]) { p.px(i, e, '#5d6670'); p.px(e, i, '#5d6670'); } } for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13], [7, 1], [1, 7], [14, 8], [8, 14]]) p.px(x, y, '#e0e6ec'); },
+  // ⛏️ v13 deep layer
+  deepstone: (p) => PAINT_DEEP(p),
+  armsOre: (p) => { PAINT_DEEP(p); for (let i = 0; i < 5; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); R(p, x, y, 2, 2, '#8fb8d8'); p.px(x, y, '#d8f0ff'); p.px(x + 1, y + 1, '#4a6a88'); } },
+  emberiteOre: (p) => { PAINT_DEEP(p); for (let i = 0; i < 5; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); R(p, x, y, 2, 2, '#ff7a1f'); p.px(x, y, '#ffe08a'); p.px(x + 1, y + 1, '#c0380c'); } },
+  voidshardOre: (p) => { PAINT_DEEP(p); for (let i = 0; i < 4; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); p.px(x, y, '#c58cff'); p.px(x + 1, y, '#8a4fd0'); p.px(x, y + 1, '#8a4fd0'); p.px(x + 1, y + 1, '#ffffff'); p.px(x - 1, y, '#5a2a90'); } },
   // ---- 🌍 v12 Wild World ----
   water: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, pick(p.r, ['#2f6fb8', '#3478c4', '#2a66ab', '#3b82cc'])); for (let i = 0; i < 6; i++) { const y = Math.floor(p.r() * 16), x = Math.floor(p.r() * 12); R(p, x, y, 4, 1, '#6fa8e0'); } },
   deepRock: (p) => { noise(p, ['#1d1d22', '#26262c', '#16161a', '#303036']); speckle(p, ['#45454d', '#0c0c0e'], 14, 2); },
@@ -536,6 +544,12 @@ export function itemPixels(id) {
     case 'shell':
       for (const bx of [3, 9]) { for (let y = 3; y < 11; y++) for (let x = bx; x < bx + 4; x++) set(x, y, x === bx ? shade(col, 1.3) : col); for (let y = 11; y < 14; y++) for (let x = bx; x < bx + 4; x++) set(x, y, '#d4a83a'); }
       break;
+    case 'reinforcer': // 🔩 a rivet gun
+      for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) set(x, y, y === 5 ? shade(col, 1.3) : col);
+      for (let y = 9; y < 14; y++) for (let x = 4; x < 7; x++) set(x, y, '#3a3f46');
+      for (let x = 13; x < 15; x++) set(x, 7, '#c0c8d0');
+      set(9, 6, '#ffffff'); set(11, 6, shade(col, 0.6));
+      break;
     case 'att':
       for (let x = 2; x < 14; x++) for (let y = 6; y < 10; y++) set(x, y, y === 6 ? '#8a939e' : '#3a3f46');
       for (let x = 4; x < 12; x += 2) set(x, 10, '#2a2d31');
@@ -602,6 +616,7 @@ export function itemIcon(id) {
   const it = ITEMS[id];
   if (!it) return '';
   if (it.gun) return gunIcons[id] || '';
+  if (it.attach && gunIcons['att:' + id]) return gunIcons['att:' + id];
   const c = document.createElement('canvas');
   c.width = c.height = 32;
   const ctx = c.getContext('2d');

@@ -125,6 +125,11 @@ export const BLOCK_LIST = [
   { id: 'barbedWire', name: 'Barbed Wire', hard: 0.8, tool: 'any', tiles: ['barbedWire'], cross: true, cutout: true, passable: true, noCollide: true, defence: true },
   { id: 'barbedFence', name: 'Barbed Fence', hard: 2.0, tool: 'pick', tiles: ['barbedFenceTop', 'barbedFence', 'barbedFenceTop'], cutout: true, defence: true },
   { id: 'infTurret', name: 'Infinite Turret', hard: 3.5, tool: 'pick', tiles: ['infTurretTop', 'infTurretSide', 'infTurretTop'], defence: true, rare: true },
+  // ⛏️ v13: the deep layer + deep ores
+  { id: 'deepstone', name: 'Deepstone', hard: 3.6, tool: 'pick', tier: 3, tiles: ['deepstone'] },
+  { id: 'armsOre', name: 'Arms Ore', hard: 4.5, tool: 'pick', tier: 3, tiles: ['armsOre'], drop: 'rawGunsteel' },
+  { id: 'emberiteOre', name: 'Emberite Ore', hard: 4.2, tool: 'pick', tier: 3, tiles: ['emberiteOre'], glow: true, drop: 'emberite' },
+  { id: 'voidshardOre', name: 'Voidshard Ore', hard: 5.0, tool: 'pick', tier: 4, tiles: ['voidshardOre'], drop: 'voidShard' },
 ];
 
 export const BLOCKS = {};

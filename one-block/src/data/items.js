@@ -21,6 +21,15 @@ add('goldIngot', { name: 'Gold Ingot', icon: 'ingot', color: '#ffd54a' });
 add('glimmerShard', { name: 'Glimmer Shard', icon: 'gem', color: '#ffd54a' });
 add('gunmetalScrap', { name: 'Gunmetal Scrap', icon: 'nugget', color: '#58636d' });
 add('gunmetalIngot', { name: 'Gunmetal Ingot', icon: 'ingot', color: '#5d6a78' });
+// 🔩 v13: the Reinforcer — right-click any placed block to make it monster-proof (not crafted: found in loot, from villagers, 1 in your starting kit)
+add('reinforcer1', { name: 'Reinforcer I', icon: 'reinforcer', color: '#8a939e', stack: 1, reinforcer: 1, maxDur: 64 });
+add('reinforcer2', { name: 'Reinforcer II', icon: 'reinforcer', color: '#e0b04a', stack: 1, reinforcer: 2, maxDur: 256 });
+add('reinforcer3', { name: 'Reinforcer III', icon: 'reinforcer', color: '#7fe6ff', stack: 1, reinforcer: 3, maxDur: 1024 });
+// ⛏️ v13 deep ores
+add('rawGunsteel', { name: 'Raw Gunsteel', icon: 'nugget', color: '#7fa6c8' });
+add('gunsteelIngot', { name: 'Gunsteel Ingot', icon: 'ingot', color: '#a8c8e8' });
+add('emberite', { name: 'Emberite', icon: 'gem', color: '#ff7a1f' });
+add('voidShard', { name: 'Voidshard', icon: 'gem', color: '#a66cff' });
 add('abyssShard', { name: 'Abyss Shard', icon: 'gem', color: '#b366ff' });
 add('blastPowder', { name: 'Blast Powder', icon: 'powder', color: '#4a4a4a' });
 
@@ -180,6 +189,11 @@ export const GUNSMITH = {
   silentSmg: { ironIngot: 6, gunmetalIngot: 2, copperIngot: 2, blastPowder: 3 },
   heavyRifle: { gunmetalIngot: 10, glimmerShard: 4, goldIngot: 3, blastPowder: 8 },
   drumShotgun: { gunmetalIngot: 6, ironIngot: 6, copperIngot: 2, blastPowder: 6 },
+  carbine: { ironIngot: 6, gunmetalIngot: 2, copperIngot: 2, blastPowder: 3 },
+  autoPistol: { ironIngot: 4, copperIngot: 2, blastPowder: 2 },
+  slugGun: { ironIngot: 6, driftPlanks: 3, gunmetalIngot: 2, blastPowder: 3 },
+  heavyMG: { gunsteelIngot: 8, gunmetalIngot: 6, voidShard: 2, blastPowder: 8 },
+  compactSniper: { gunsteelIngot: 4, glimmerShard: 2, gunmetalIngot: 2, blastPowder: 4 },
   pdw: { ironIngot: 6, copperIngot: 3, gunmetalIngot: 1, blastPowder: 3 },
   handCannon: { gunmetalIngot: 3, ironIngot: 3, goldIngot: 1, blastPowder: 3 },
   lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
@@ -205,6 +219,7 @@ export const AMMO_RECIPES = {
 // ---------- 🔥 Kiln ----------
 export const SMELT = {
   rawIron: 'ironIngot',
+  rawGunsteel: 'gunsteelIngot',
   rawCopper: 'copperIngot',
   potato: 'bakedPotato',
   rawGold: 'goldIngot',
@@ -250,6 +265,8 @@ export const CHEST_LOOT = [
   ['foregrip', 1, 1, 0.1],
   ['laser', 1, 1, 0.08],
   ['extMag', 1, 1, 0.06],
+  ['reinforcer1', 1, 1, 0.08], ['reinforcer2', 1, 1, 0.025],
+  ['acog', 1, 1, 0.06], ['compensator', 1, 1, 0.08], ['angledGrip', 1, 1, 0.08], ['quickMag', 1, 1, 0.06], ['flashlight', 1, 1, 0.08], ['bipod', 1, 1, 0.05], ['angledSight', 1, 1, 0.06],
 ];
 // Chance of a gun in a normal chest, and which guns (weights by phase index)
 export const CHEST_GUN_CHANCE = 0.4; // crates are rarer now, so a gun is more likely in each one
@@ -259,17 +276,19 @@ export const GUN_WEIGHTS = [
   { pistol: 10, doubleBarrel: 4, flareLauncher: 3, serviceHandgun: 6 },
   { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3, serviceHandgun: 5, heavy45: 2 },
   { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2, heavy45: 3, wildcat: 3 },
-  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3, revolverCarbine: 3, silentSmg: 2 },
-  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3, silentSmg: 3, revolverCarbine: 3 },
+  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3, revolverCarbine: 3, silentSmg: 2, autoPistol: 3, carbine: 2 },
+  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3, silentSmg: 3, revolverCarbine: 3, carbine: 3, slugGun: 2 },
   { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2 },
   { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1, pdw: 3, handCannon: 3 },
-  { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2, battleRifle: 3, drumShotgun: 2 },
+  { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2, battleRifle: 3, drumShotgun: 2, compactSniper: 2, slugGun: 2 },
   { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3, bullpupSniper: 2, tacShotgun: 3, battleRifle: 3, heavyRifle: 1, drumShotgun: 2 },
-  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3, heavyRifle: 2, drumShotgun: 3, battleRifle: 3 },
+  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3, heavyRifle: 2, drumShotgun: 3, battleRifle: 3, heavyMG: 2, compactSniper: 3 },
 ];
 // 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
-export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2, heavyRifle: 2, drumShotgun: 2, battleRifle: 2 };
+export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2, heavyRifle: 2, drumShotgun: 2, battleRifle: 2, heavyMG: 2 };
 export const NIGHT_CACHE_LOOT = [
+  ['reinforcer2', 1, 1, 0.12],
+  ['reinforcer3', 1, 1, 0.03],
   ['mendKit', 2, 4, 1],
   ['emerald', 6, 14, 1],
   ['ammoPack', 1, 3, 0.8],
@@ -313,6 +332,8 @@ export const TRADES = [
   { give: { emerald: 3 }, get: ['paddedBoots', 1] },
   { give: { emerald: 14 }, get: ['pistol', 1] },
   { give: { emerald: 30 }, get: ['rifle', 1] },
+  { give: { emerald: 12 }, get: ['reinforcer1', 1] },
+  { give: { emerald: 40 }, get: ['reinforcer2', 1] },
   { give: { cobble: 24 }, get: ['emerald', 1] },
   { give: { driftLog: 12 }, get: ['emerald', 1] },
   { give: { ironIngot: 4 }, get: ['emerald', 1] },

@@ -29,56 +29,80 @@ export const HUB = {
   stall: [9, 1, 4],
 };
 
+// v13 (kid: "MAKE THE HUB LOOK BETTER"): a spooky-cozy island — stone brick plaza, lanterns, a dead tree,
+// a little graveyard, stone fences, nicer portals / stall / cages, glowing lights, drifting embers and fog.
 export function buildHub(world, scene) {
   const set = (x, y, z, id) => world.set(x, y, z, B(id));
-  // island: rounded disc, turf on top, stone below tapering down
-  for (let x = -16; x <= 16; x++)
-    for (let z = -16; z <= 16; z++) {
-      const d = Math.hypot(x, z * 1.08);
-      if (d > 15) continue;
-      set(x, 0, z, d < 4 ? 'hubPlanks' : 'mossyTurf');
-      const depth = Math.floor((15 - d) * 0.6) + 1;
-      for (let y = -1; y >= -depth; y--) set(x, y, z, y > -2 ? 'loam' : 'hubStone');
+  const extras = [];
+  // ---- island: rounded disc, turf on top, stone below tapering down; a stone brick rim ----
+  for (let x = -17; x <= 17; x++)
+    for (let z = -17; z <= 17; z++) {
+      const d = Math.hypot(x, z * 1.05);
+      if (d > 16) continue;
+      set(x, 0, z, d > 15 ? 'stoneBrick' : 'mossyTurf');
+      const depth = Math.floor((16 - d) * 0.65) + 1;
+      for (let y = -1; y >= -depth; y--) set(x, y, z, y > -2 ? 'loam' : y < -depth + 2 ? 'deepstone' : 'hubStone');
+      if (d > 15 && d <= 16 && (x + z) % 3 !== 0) set(x, 1, z, 'cobbleSlab'); // low stone fence around the edge
     }
-  for (let x = -8; x <= 8; x++) for (let z = -15; z <= -12; z++) if (!world.get(x, 0, z)) { set(x, 0, z, 'hubStone'); set(x, -1, z, 'hubStone'); }
-  for (let z = -12; z <= -7; z++) set(0, 0, z, 'hubStone');
-  // plaza path
-  for (let z = -7; z <= 7; z++) for (let x = -1; x <= 1; x++) set(x, 0, z, 'hubStone');
-  for (let x = -7; x <= 7; x++) set(x, 0, -6, 'hubStone');
-  // gem shrine in the middle
-  set(0, 1, 0, 'hubStone'); set(0, 2, 0, 'hubGem');
-  for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { set(x, 1, z, 'hubStone'); set(x, 2, z, 'torch'); }
-  // portals (frames of nightstone, inside glowing portal blocks)
+  // ---- stone brick plaza (round) + paths ----
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { const d = Math.hypot(x, z); if (d <= 6.2) set(x, 0, z, d > 5.3 ? 'cobble' : (x + z) % 2 ? 'stoneBrick' : 'hubStone'); }
+  for (let z = -15; z <= 14; z++) for (let x = -1; x <= 1; x++) if (Math.abs(z) > 5) set(x, 0, z, x === 0 ? 'stoneBrick' : 'cobble');
+  for (let x = -8; x <= 8; x++) set(x, 0, -6, 'stoneBrick');
+  for (let x = -8; x <= 8; x++) set(x, 0, -13, 'stoneBrick');
+  for (let x = 2; x <= 10; x++) set(x, 0, 4, 'cobble');
+  // ---- gem shrine in the middle: stairs up to a glowing gem on a pillar ----
+  for (const [x, z, d] of [[0, -1, 0], [1, 0, 3], [0, 1, 2], [-1, 0, 1]]) { set(x, 1, z, 'stoneStairs'); world.setFacing(x, 1, z, d); }
+  set(0, 1, 0, 'stoneBrick'); set(0, 2, 0, 'stoneBrick'); set(0, 3, 0, 'hubGem');
+  for (const [x, z] of [[-4, -4], [4, -4]]) lantern(x, z);
+  function lantern(x, z, h = 3) { // a lamp post: dark pole + glowing cap
+    for (let y = 1; y < h; y++) set(x, y, z, 'duskLog');
+    set(x, h, z, 'torch'); // a small flame on top
+  }
+  // lanterns along the paths
+  for (const z of [-10, 9, 13]) { lantern(-2, z); lantern(2, z); }
+  // ---- portals: stone brick arches with glowing corners, a slab roof, a sign + a coloured light ----
   for (const [kind, [px, , pz]] of Object.entries(HUB.portals)) {
+    const wildP = kind.startsWith('wild');
     for (let x = -2; x <= 2; x++) for (let y = 1; y <= 5; y++) {
       const edge = Math.abs(x) === 2 || y === 1 || y === 5;
-      set(px + x, y, pz, edge ? (kind.startsWith('wild') ? 'duskLog' : 'nightstone') : kind === 'easy' || kind === 'wildEasy' ? 'portalEasy' : 'portalHard');
+      set(px + x, y, pz, edge ? (wildP ? (Math.abs(x) === 2 ? 'duskLog' : 'mossyTurf') : 'stoneBrick') : kind === 'easy' || kind === 'wildEasy' ? 'portalEasy' : 'portalHard');
     }
-    set(px - 3, 1, pz, 'torch'); set(px + 3, 1, pz, 'torch');
+    for (let x = -3; x <= 3; x++) set(px + x, 6, pz, wildP ? 'duskLeaves' : 'stoneSlab');
+    set(px - 2, 6, pz, 'glowshroom'); set(px + 2, 6, pz, 'glowshroom');
+    for (const s of [-3, 3]) { set(px + s, 1, pz, 'stoneBrick'); set(px + s, 2, pz, 'torch'); }
+    const col = kind === 'easy' || kind === 'wildEasy' ? 0x4dff9a : 0xff4d4d;
+    const L = new THREE.PointLight(col, 2.2, 9, 1.6); L.position.set(px + 0.5, 3, pz + 1.5); scene.add(L); extras.push(L);
   }
-  // class stall
+  // ---- class stall: stone base, wooden counter, posts, a striped slab roof and a lamp ----
   const [sx, , sz] = HUB.stall;
-  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) set(sx + x, 1, sz + z, x === 0 && z === 0 ? 'workbench' : 'driftPlanks');
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { set(sx + x, 2, sz + z, 'pineLog'); set(sx + x, 3, sz + z, 'pineLog'); }
-  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) set(sx + x, 4, sz + z, 'brick');
-  set(sx, 1, sz, 'hubGem');
+  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) set(sx + x, 1, sz + z, x === 0 && z === 0 ? 'workbench' : z === -1 ? 'palePlanks' : 'stoneBrick');
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { set(sx + x, 2, sz + z, 'duskLog'); set(sx + x, 3, sz + z, 'duskLog'); }
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) set(sx + x, 4, sz + z, (x + 2) % 2 ? 'duskSlab' : 'paleSlab');
+  set(sx, 1, sz, 'hubGem'); set(sx, 2, sz - 1, 'glowshroom');
   // 🤫 a strange little button hidden behind the first monster cage
   set(-13, 1, -6, 'hubButton');
-  // little trees + pumpkins
-  for (const [x, z] of [[7, 9], [-5, 10], [11, -4], [2, 11]]) {
+  // ---- a dead, twisted tree ----
+  const tree = [[0, 1, 0], [0, 2, 0], [1, 3, 0], [1, 4, 0], [1, 5, 1], [2, 6, 1], [0, 5, -1], [-1, 6, -1], [-2, 6, -1], [2, 4, 0], [3, 5, 0], [1, 6, 2], [-1, 4, 0], [-2, 5, 0]];
+  for (const [x, y, z] of tree) set(-7 + x, y, 10 + z, 'duskLog');
+  // ---- a little graveyard (gravestones + a stone fence + a pumpkin or two) ----
+  for (const [x, z] of [[6, 8], [8, 8], [10, 8], [6, 11], [8, 11], [10, 11]]) { set(x, 1, z, 'stoneBrick'); set(x, 2, z, 'cobbleSlab'); }
+  for (let x = 5; x <= 11; x++) for (const z of [6, 13]) set(x, 1, z, 'cobbleSlab');
+  for (const z of [7, 8, 9, 10, 11, 12]) { set(5, 1, z, 'cobbleSlab'); set(11, 1, z, 'cobbleSlab'); }
+  set(7, 1, 9, 'pumpkin'); set(9, 1, 12, 'pumpkin'); set(-4, 1, 11, 'pumpkin');
+  // a couple of trees still alive
+  for (const [x, z] of [[12, -4], [-12, 9]]) {
     for (let y = 1; y <= 4; y++) set(x, y, z, 'pineLog');
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let y = 4; y <= 5; y++) if (!(a === 0 && b === 0 && y === 4)) set(x + a, y, z + b, 'gloomleaf');
-    set(x, 6, z, 'gloomleaf');
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let y = 4; y <= 5; y++) if (!(a === 0 && b === 0 && y === 4)) set(x + a, y, z + b, 'pineLeaves');
+    set(x, 6, z, 'pineLeaves');
   }
-  for (const [x, z] of [[-2, 9], [4, 8], [12, 1]]) set(x, 1, z, 'pumpkin');
-  // bestiary cages (glass) with monster statues
-  const extras = [];
+  // ---- bestiary cages: deepstone floor, stone brick pillars, glass bars, a glowing name plate ----
   const show = ['knocker', 'hollowDweller', 'grinToon', 'paleCrawler'];
   show.forEach((id, i) => {
     const gx = -11, gz = -6 + i * 4;
-    for (let y = 1; y <= 4; y++) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) set(gx + a, y, gz + b, 'nightstone');
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) set(gx + a, 5, gz + b, 'nightstone');
-    for (let y = 1; y <= 4; y++) for (const [a, b] of [[0, -1], [0, 1], [1, 0]]) set(gx + a, y, gz + b, 'glass');
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) set(gx + a, 0, gz + b, 'deepstone');
+    for (let y = 1; y <= 4; y++) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) set(gx + a, y, gz + b, 'stoneBrick');
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) set(gx + a, 5, gz + b, a === 0 && b === 0 ? 'glowshroom' : 'stoneSlab');
+    for (let y = 1; y <= 4; y++) for (const [a, b] of [[0, -1], [0, 1], [1, 0]]) set(gx + a, y, gz + b, 'barbedFence');
     const m = buildMonster(id);
     const s = Math.min(1, 3.3 / (m.height || 2));
     m.group.scale.setScalar(s);
@@ -92,19 +116,31 @@ export function buildHub(world, scene) {
     extras.push(m.group, label);
     extras.push({ update: (dt, t) => m.update(dt, { speed: 0, attack: 0, time: t + i, reveal: 1, alert: false }) });
   });
+  // ---- signs ----
   const signs = [
-    [textSprite('EASY', '#7dffad'), HUB.portals.easy, 6.2],
-    [textSprite('HARD', '#ff8080'), HUB.portals.hard, 6.2],
-    [textSprite('🌍 WILD · EASY', '#7dffad'), HUB.portals.wildEasy, 6.4],
-    [textSprite('🌍 WILD · HARD', '#ff8080'), HUB.portals.wildHard, 6.4],
-    [textSprite('🧢 CLASSES', '#ffe08a'), HUB.stall, 5.4],
+    [textSprite('🧱 ONE BLOCK · EASY', '#7dffad'), HUB.portals.easy, 7.0],
+    [textSprite('🧱 ONE BLOCK · HARD', '#ff8080'), HUB.portals.hard, 7.0],
+    [textSprite('🌍 WILD · EASY', '#7dffad'), HUB.portals.wildEasy, 7.2],
+    [textSprite('🌍 WILD · HARD', '#ff8080'), HUB.portals.wildHard, 7.2],
+    [textSprite('🧢 CLASSES', '#ffe08a'), HUB.stall, 5.6],
   ];
   for (const [s, p, y] of signs) { s.position.set(p[0] + 0.5, y, p[2] + 0.5); scene.add(s); extras.push(s); }
   const title = textSprite('ONE BLOCK HORROR but GUNS', '#ffffff', 72, 'rgba(60,10,20,0.8)');
-  title.position.set(0.5, 9, -9);
+  title.position.set(0.5, 10.5, -9);
   title.scale.multiplyScalar(2.2);
   scene.add(title);
   extras.push(title);
+  // ---- warm + eerie lights ----
+  const shrine = new THREE.PointLight(0x5ff0ff, 2.5, 10, 1.6); shrine.position.set(0.5, 4, 0.5); scene.add(shrine); extras.push(shrine);
+  const stallL = new THREE.PointLight(0xffc070, 1.8, 8, 1.6); stallL.position.set(sx + 0.5, 3, sz + 0.5); scene.add(stallL); extras.push(stallL);
+  const grave = new THREE.PointLight(0x9a7aff, 1.4, 9, 1.6); grave.position.set(8.5, 3, 9.5); scene.add(grave); extras.push(grave);
+  // ---- drifting embers / fireflies ----
+  const N = 140, pos = new Float32Array(N * 3), seeds = [];
+  for (let i = 0; i < N; i++) { seeds.push([Math.random() * 32 - 16, Math.random() * 8 + 0.5, Math.random() * 32 - 16, Math.random() * 6]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd27a, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
+  scene.add(pts); extras.push(pts);
+  extras.push({ update: (dt, t) => { for (let i = 0; i < N; i++) { const [x, y, z, ph] = seeds[i]; pos[i * 3] = x + Math.sin(t * 0.3 + ph) * 1.2; pos[i * 3 + 1] = y + Math.sin(t * 0.5 + ph * 2) * 0.6; pos[i * 3 + 2] = z + Math.cos(t * 0.27 + ph) * 1.2; } geo.attributes.position.needsUpdate = true; } });
   return {
     extras,
     update(dt, t) { for (const e of extras) if (e.update) e.update(dt, t); },

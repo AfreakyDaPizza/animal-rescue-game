@@ -5,7 +5,7 @@
 //   3. STALKING  — closer sightings, heartbeat
 //   4. CHASE     — a reveal scream, the camera turns to it, chase music... break line of sight or survive and it retreats
 import * as THREE from 'three';
-import { ENCOUNTERS as E } from './data/balance.js';
+import { ENCOUNTERS as E, ENCOUNTER_RAMP } from './data/balance.js';
 import { MONSTERS } from './data/monsters.js';
 import { audio } from './audio.js';
 
@@ -84,7 +84,11 @@ export function createEncounters(deps) {
     let n = 0;
     const iv = setInterval(() => { f.visible = !f.visible; if (++n > 9) { clearInterval(iv); f.visible = Math.random() < 0.6; if (!f.visible) setTimeout(() => (f.visible = true), 4000); } }, 120);
   }
-  const farPoint = (d = 26) => { const a = Math.random() * Math.PI * 2; return new THREE.Vector3(player.pos.x + Math.cos(a) * d, player.pos.y, player.pos.z + Math.sin(a) * d); };
+  const farPoint = (d = 26) => {
+    // 🌍 Wild World: sounds come from behind the trees half the time
+    if (deps.findTrunk && Math.random() < 0.5) { const t = deps.findTrunk(Math.max(6, d - 8), d + 6); if (t) return new THREE.Vector3(t.x + 0.5, t.y + 1, t.z + 0.5); }
+    const a = Math.random() * Math.PI * 2; return new THREE.Vector3(player.pos.x + Math.cos(a) * d, player.pos.y, player.pos.z + Math.sin(a) * d);
+  };
   const nearBlock = () => {
     for (let i = 0; i < 20; i++) { const x = Math.floor(player.pos.x + rand(-6, 6)), z = Math.floor(player.pos.z + rand(-6, 6)), y = Math.floor(player.pos.y) - 1; if (world.solid(x, y, z)) return new THREE.Vector3(x + 0.5, y + 1, z + 0.5); }
     return farPoint(6);
@@ -92,6 +96,8 @@ export function createEncounters(deps) {
   function playSign(e) {
     const F = FLAVOUR[e.id] || {};
     const s = F.sign;
+    // 😱 every monster's own warning sound: always first, then now and then
+    if (!e.warned || Math.random() < 0.35) { e.warned = true; audio.voice(e.id, 'warn', farPoint(rand(14, 24)), 1); if (Math.random() < 0.6) return; }
     if (s === 'knock') audio.voice('knocker', 'idle', nearBlock(), 1);
     else if (s === 'scratch') { scratchBlock(); audio.voice('hollowDweller', 'idle', farPoint(10), 0.7); }
     else if (s === 'static') { e.staticV = Math.min(0.8, (e.staticV || 0) + 0.15); monsters.extraStatic = e.staticV; }
@@ -182,9 +188,22 @@ export function createEncounters(deps) {
     if (F.corner) pos = cornerSpot(Math.min(6, dist * 0.4), Math.max(10, dist));
     if (F.behind && Math.random() < 0.6) pos = behindSpot(Math.max(3, dist * 0.35));
     if (F.tree && (perch = monsters.findTreeTop(player.pos, Math.min(8, dist * 0.5), Math.max(14, dist + 6)))) pos = new THREE.Vector3(perch.x + 0.5, perch.top, perch.z + 0.5);
+    // 🌳 Wild World: it peeks out from behind a tree trunk... and ducks back when you look
+    let hide = null;
+    if (!pos && deps.findTrunk && !F.disguise && Math.random() < 0.75) {
+      const t = deps.findTrunk(Math.max(6, dist * 0.6), dist * 1.1);
+      if (t) {
+        const tc = new THREE.Vector3(t.x + 0.5, t.y, t.z + 0.5);
+        const away = tc.clone().sub(player.pos).setY(0).normalize();
+        const side = new THREE.Vector3(-away.z, 0, away.x).multiplyScalar(Math.random() < 0.5 ? 0.85 : -0.85);
+        pos = tc.clone().add(side);
+        hide = tc.clone().addScaledVector(away, 1.0);
+      }
+    }
     pos ||= sightSpot(dist);
     const m = monsters.spawn(e.id, pos, { ...deps.spawnOpts(), huge: e.huge });
     if (perch) m.perchAt = perch;
+    if (hide) { m.peekAt = pos.clone(); m.hideAt = hide; m.duckT = 0; }
     m.scripted = true;
     m.encounter = e;
     if (F.disguise) { m.reveal = 0; m.scriptWalk = e.id === 'mimic'; } // looks like a cow / a waving survivor
@@ -253,7 +272,7 @@ export function createEncounters(deps) {
     // ctx: { night (bool), night number, blood, phase id }
     update(dt, ctx) {
       for (let i = glimpses.length - 1; i >= 0; i--) { glimpses[i].ttl -= dt; if (glimpses[i].ttl <= 0) { monsters.vanish(glimpses[i].m, false); glimpses.splice(i, 1); } }
-      if (ctx.nightNo !== enc.lastNight) { enc.lastNight = ctx.nightNo; enc.doneTonight = 0; enc.targetTonight = Math.round(rand(E.perNight[0], E.perNight[1]) * (ctx.blood ? 1.5 : 1)); enc.gap = 6; }
+      if (ctx.nightNo !== enc.lastNight) { enc.lastNight = ctx.nightNo; enc.doneTonight = 0; enc.targetTonight = Math.round(ENCOUNTER_RAMP[Math.min(ENCOUNTER_RAMP.length - 1, Math.max(0, ctx.nightNo))] * (ctx.blood ? (ctx.nightNo === 5 ? 1 : 1.5) : 1)); enc.gap = 6; }
       const maxAtOnce = ctx.blood ? 2 : 1;
       if (ctx.night) {
         enc.gap -= dt;
@@ -311,6 +330,13 @@ export function createEncounters(deps) {
               }
               continue;
             }
+            // 🌳 peeking from behind a tree: look at it and it ducks behind the trunk; look away and it peeks again
+            if (m.hideAt) {
+              m.duckT -= dt;
+              if (looking && !m.ducked) { m.ducked = true; m.pos.copy(m.hideAt); m.duckT = 1.5 + Math.random(); audio.play('twig', { pos: m.pos, vol: 0.7 }); e.ducks = (e.ducks || 0) + 1; monsters.ducks = (monsters.ducks || 0) + 1; }
+              else if (!looking && m.ducked && m.duckT <= 0 && (e.ducks || 0) < 3) { m.ducked = false; m.pos.copy(m.peekAt); }
+              if (m.ducked) { e.sightT -= dt * 0.5; continue; }
+            }
             if (looking) e.lookT += dt;
             e.sightT -= dt;
             const close = toM.length() < (e.phase === 'stalk' ? 6 : 10);
@@ -328,7 +354,7 @@ export function createEncounters(deps) {
             if (e.wait <= 0) {
               if (e.phase === 'sight' && e.sightings >= (F.sightings || E.sightings)) { e.phase = 'stalk'; deps.setMood('stalk'); }
               if (e.phase === 'stalk' && e.stalk >= E.stalkSteps) startChase(e);
-              else showSighting(e, e.phase === 'stalk' ? rand(9, 14) - e.stalk * 2 : rand(18, 26));
+              else showSighting(e, e.phase === 'stalk' ? Math.max(e.cycle > 0 ? 10 : 6, rand(9, 14) - e.stalk * 2) : rand(18, 26)); // after a retreat it never pops up right beside you
             }
           }
         } else if (e.phase === 'chase') {

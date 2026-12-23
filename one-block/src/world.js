@@ -29,6 +29,7 @@ export class World {
   constructor(scene, atlas) {
     this.scene = scene;
     this.blocks = new Map();
+    this.reinf = new Set(); // 🔩 v13: blocks made monster-proof with the Reinforcer (any block type)
     this.facing = new Map(); // 🧭 which way a workstation's FRONT looks (0 +z, 1 +x, 2 -z, 3 -x)
     this.chunks = new Map(); // ckey -> { keys:Set, meshes:[], dirty }
     this.group = new THREE.Group();
@@ -36,6 +37,14 @@ export class World {
     this.matOpaque = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
     this.matCutout = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
     this.matGlow = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
+    // 🌿 v13 fix (kid: "grass super duper funky"): crossed plants get their own material. Each quad is pushed twice
+    // (one per side) with the normal pointing UP, so both sides are lit like the ground (DoubleSide made the back black)
+    this.matCross = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide });
+    this.windU = { value: 0 };
+    this.matCross.onBeforeCompile = (sh) => {
+      sh.uniforms.uWind = this.windU;
+      sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat top = step(0.5, fract(position.y + 0.001));\ntransformed.x += top * sin(uWind * 1.7 + position.x * 0.7 + position.z * 0.3) * 0.07;\ntransformed.z += top * cos(uWind * 1.3 + position.z * 0.6) * 0.05;');
+    };
     this.matWater = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
     this.cols = null; // 🌍 Wild World: Map colKey -> { data: Uint8Array(16*16*H) } (null = One Block mode)
     this.torches = new Map(); // key -> mesh
@@ -98,7 +107,7 @@ export class World {
     const k = enc(x, y, z);
     const old = this.blocks.get(k) || 0;
     if (old === num) return;
-    if (num) this.blocks.set(k, num); else { this.blocks.delete(k); this.facing.delete(k); }
+    if (num) this.blocks.set(k, num); else { this.blocks.delete(k); this.facing.delete(k); this.reinf.delete(k); }
     const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cz = Math.floor(z / CS);
     const ch = this.chunk(cx, cy, cz);
     if (num) ch.keys.add(k); else ch.keys.delete(k);
@@ -128,7 +137,7 @@ export class World {
     let d = this.diff.get(ck); if (!d) { d = {}; this.diff.set(ck, d); }
     d[i] = num;
     const k = enc(x, y, z);
-    if (!num) this.facing.delete(k);
+    if (!num) { this.facing.delete(k); this.reinf.delete(k); }
     const cx = x >> 4, cy = Math.floor(y / CS), cz = z >> 4;
     this.chunk(cx, cy, cz).dirty = true;
     const lx = x & 15, ly = y - cy * CS, lz = z & 15;
@@ -176,6 +185,7 @@ export class World {
   }
 
   clear() {
+    this.reinf.clear();
     this.facing.clear();
     for (const ch of this.chunks.values()) for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
     for (const t of this.torches.values()) this.group.remove(t);
@@ -187,6 +197,7 @@ export class World {
 
   // Rebuild dirty chunks (a few per frame)
   update(maxPerFrame = 6) {
+    this.windU.value = performance.now() * 0.001;
     let n = 0;
     for (const ch of this.chunks.values()) {
       if (!ch.dirty) continue;
@@ -212,7 +223,7 @@ export class World {
       for (let ly = 0; ly < CS; ly++) { const yy = y0 + ly; if (yy >= this.colH) break; for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) { const n = c.data[((yy << 4) + lz) * 16 + lx]; if (n) cells.push(x0 + lx, yy, z0 + lz, n); } }
       if (!cells.length) return;
     } else if (!ch.keys.size) return;
-    const bufs = [this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow, water
+    const bufs = [this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow, water, plants
     const list = cells ? cells.length / 4 : 0;
     const keyIter = cells ? null : [...ch.keys];
     const total = cells ? list : keyIter.length;
@@ -225,7 +236,8 @@ export class World {
       if (cells && !b.cutout && !b.water && !b.low && this.buried(x, y, z)) continue; // fully hidden (fast skip for solid rock)
       const isOne = num === B('oneBlock');
       const buf = b.water ? bufs[3] : b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
-      if (b.cross) { this.pushCross(buf, x, y, z, b.tiles[0]); continue; }
+      if (b.cross) { this.pushCross(bufs[4], x, y, z, b.tiles[0]); continue; }
+      if (this.reinf.size && this.reinf.has(k)) this.pushBox(bufs[1], x, y, z, [-0.004, -0.004, -0.004, 1.004, (b.low || 1) + 0.004, 1.004], 'reinfFrame'); // 🔩 metal edges
       if (b.stairs) { this.pushStairs(buf, x, y, z, b.tiles[0], this.facing.get(k) ?? 0); continue; }
       for (const f of FACES) {
         const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
@@ -241,7 +253,7 @@ export class World {
         this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow || b.water, b.low);
       }
     }
-    const mats = [this.matOpaque, this.matCutout, this.matGlow, this.matWater];
+    const mats = [this.matOpaque, this.matCutout, this.matGlow, this.matWater, this.matCross];
     bufs.forEach((buf, i) => {
       if (!buf.pos.length) return;
       const g = new THREE.BufferGeometry();
@@ -271,10 +283,10 @@ export class World {
       [[0.85, 0, 0.15], [0.15, 0, 0.85], [0.15, 0.9, 0.85], [0.85, 0.9, 0.15]],
     ];
     const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
-    for (const c of q) {
+    for (const c of q) for (const back of [false, true]) {
       const base = buf.pos.length / 3;
-      for (let i = 0; i < 4; i++) { buf.pos.push(x + c[i][0], y + c[i][1], z + c[i][2]); buf.nor.push(0, 1, 0); buf.uv.push(...uvs[i]); buf.col.push(0.95, 0.95, 0.95); }
-      buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      for (let i = 0; i < 4; i++) { buf.pos.push(x + c[i][0], y + c[i][1], z + c[i][2]); buf.nor.push(0, 1, 0); buf.uv.push(...uvs[i]); buf.col.push(0.92, 0.92, 0.92); }
+      if (back) buf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
 
@@ -432,6 +444,10 @@ export class World {
     return !hit || hit.dist >= len - 0.3;
   }
 
+  isReinforced(x, y, z) { return this.reinf.has(enc(x | 0, y | 0, z | 0)); }
+  setReinforced(x, y, z, on) { const k = enc(x | 0, y | 0, z | 0); if (on) this.reinf.add(k); else this.reinf.delete(k); this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS)); }
+  serializeReinf() { return [...this.reinf]; }
+  loadReinf(a) { for (const k of a || []) { const [x, y, z] = dec(k); this.setReinforced(x, y, z, true); } }
   setFacing(x, y, z, d) {
     const k = enc(x | 0, y | 0, z | 0);
     this.facing.set(k, d);

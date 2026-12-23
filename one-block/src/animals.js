@@ -13,6 +13,9 @@ export const ANIMALS = {
   villager: { name: 'Villager', gives: null, trade: true, cd: 0, sound: 'hmm' },
 };
 
+// 💞 breeding (v13): what each animal eats, how long until it can breed again, how long a baby takes to grow
+export const BREED_FOOD = { cow: 'wheat', sheep: 'wheat', hen: 'wheatSeeds', pig: 'carrot' };
+const BREED_COOLDOWN = 300, BABY_GROW_SECONDS = 300;
 export function createAnimals(scene, world, fx) {
   const list = [];
   const api = {
@@ -20,7 +23,8 @@ export function createAnimals(scene, world, fx) {
     spawn(id, pos, saved = {}) {
       const model = id === 'villager' ? buildVillager() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, cd: saved.cd || 0, soundT: 5 + Math.random() * 10 };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
+      if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
     },
@@ -29,6 +33,17 @@ export function createAnimals(scene, world, fx) {
       let best = null, bd = r;
       for (const a of list) { const d = a.pos.distanceTo(p); if (d < bd) { bd = d; best = a; } }
       return best;
+    },
+    // 💞 feed two grown-ups of the same kind their food → a baby (grows up in ~5 min)
+    feed(a, foodId, floaters) {
+      if (a.id === 'villager' || BREED_FOOD[a.id] !== foodId) return false;
+      if (a.baby) { a.grow = Math.max(0, (a.grow || 0) - 30); floaters.add(a.pos.clone().setY(a.pos.y + 1.2), '🍼 +', '#fff'); return true; }
+      if (a.breedCd > 0) { floaters.add(a.pos.clone().setY(a.pos.y + 1.5), `⏳ ${Math.ceil(a.breedCd)}s`, '#ddd'); return false; }
+      a.love = 30;
+      fx.burst(a.pos.clone().setY(a.pos.y + 1.2), ['#ff5a8a', '#ff9ac0'], 10, 1.5, 0.1, 1, -1);
+      floaters.add(a.pos.clone().setY(a.pos.y + 1.5), '❤️', '#ff7aa8');
+      audio.play(ANIMALS[a.id].sound, { pos: a.pos });
+      return true;
     },
     interact(a, inv, floaters) {
       const def = ANIMALS[a.id];
@@ -47,6 +62,23 @@ export function createAnimals(scene, world, fx) {
         // 🌀 near The Unwound animals act strange: spin on the spot and hop
         if (weird) { a.yaw += dt * 6; if (Math.random() < dt * 0.8 && a.vel.y <= 0) a.vel.y = 6; }
         a.cd = Math.max(0, a.cd - dt);
+        a.breedCd = Math.max(0, (a.breedCd || 0) - dt);
+        if (a.love > 0) {
+          a.love -= dt;
+          if (Math.random() < dt * 3) fx.burst(a.pos.clone().setY(a.pos.y + 1.1), ['#ff5a8a'], 2, 0.6, 0.08, 0.8, -1);
+          const mate = list.find((b) => b !== a && b.id === a.id && b.love > 0 && !b.baby && b.pos.distanceTo(a.pos) < 6);
+          if (mate) {
+            a.goal = mate.pos.clone(); a.waitT = 0;
+            if (mate.pos.distanceTo(a.pos) < 1.4) {
+              a.love = mate.love = 0; a.breedCd = mate.breedCd = BREED_COOLDOWN;
+              const baby = api.spawn(a.id, a.pos.clone().lerp(mate.pos, 0.5).setY(a.pos.y + 0.2), { baby: true, grow: BABY_GROW_SECONDS });
+              fx.burst(baby.pos.clone().setY(baby.pos.y + 0.8), ['#ff5a8a', '#ffffff', '#ff9ac0'], 18, 2, 0.12, 1, -1);
+              audio.play('pop');
+              api.births = (api.births || 0) + 1;
+            }
+          }
+        }
+        if (a.baby) { a.grow -= dt; const k = 0.5 + 0.5 * Math.max(0, 1 - a.grow / BABY_GROW_SECONDS); a.model.group.scale.setScalar(k); if (a.grow <= 0) { a.baby = false; a.model.group.scale.setScalar(1); } }
         if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.1) {
           a.goal = Math.random() < 0.4 ? null : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3));
           a.waitT = 1 + Math.random() * 3;
@@ -80,7 +112,7 @@ export function createAnimals(scene, world, fx) {
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd })); },
+    serialize() { return list.map((a) => ({ id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
   };
   return api;
 }

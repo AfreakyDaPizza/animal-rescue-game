@@ -3,7 +3,7 @@
 
 // ---------- 🌗 Day / night ----------
 // One full day in seconds (real time). Phases are fractions of the day.
-export const DAY_SECONDS = 420;
+export const DAY_SECONDS = 840; // v13: days and nights are twice as long (kid: "day night is slower")
 export const PHASES = [
   { id: 'day', name: 'Day', icon: '☀️', from: 0.0 },
   { id: 'dusk', name: 'Dusk', icon: '🌇', from: 0.46 },
@@ -80,9 +80,9 @@ export const ONE_BLOCK_PHASES = [
   { name: 'Gold & Iron', at: 350, weights: { slate: 22, rustOre: 20, goldOre: 12, sootOre: 12, copperOre: 8, cobble: 10, driftLog: 4 } },
   { name: 'Frostbite', at: 500, weights: { frostpack: 22, rimeIce: 14, pineLog: 14, slate: 12, rustOre: 12, goldOre: 6, gunmetalOre: 6 } },
   { name: 'Dunes', at: 700, weights: { duneSand: 24, sandstone: 14, cactus: 8, clay: 10, copperOre: 10, goldOre: 10, gunmetalOre: 8, driftLog: 6 } },
-  { name: 'Deepdark', at: 950, weights: { voidstone: 18, ashBlock: 14, gunmetalOre: 16, glimmerOre: 10, sootOre: 10, glowshroom: 8, slate: 8 } },
-  { name: 'Bonefields', at: 1250, weights: { bonebrick: 22, ashBlock: 14, gunmetalOre: 14, glimmerOre: 10, glowshroom: 10, voidstone: 10, pineLog: 8 } },
-  { name: 'Nightmare', at: 1600, weights: { nightstone: 20, voidstone: 18, bonebrick: 10, gunmetalOre: 14, glimmerOre: 12, abyssCore: 5, goldOre: 8 } },
+  { name: 'Deepdark', at: 950, weights: { deepstone: 10, armsOre: 4, emberiteOre: 2, voidstone: 18, ashBlock: 14, gunmetalOre: 16, glimmerOre: 10, sootOre: 10, glowshroom: 8, slate: 8 } },
+  { name: 'Bonefields', at: 1250, weights: { deepstone: 10, armsOre: 5, emberiteOre: 3, voidshardOre: 1, bonebrick: 22, ashBlock: 14, gunmetalOre: 14, glimmerOre: 10, glowshroom: 10, voidstone: 10, pineLog: 8 } },
+  { name: 'Nightmare', at: 1600, weights: { deepstone: 8, armsOre: 6, emberiteOre: 3, voidshardOre: 2, nightstone: 20, voidstone: 18, bonebrick: 10, gunmetalOre: 14, glimmerOre: 12, abyssCore: 5, goldOre: 8 } },
   { name: 'THE END', at: 2000, weights: 'any' }, // 'any' = every natural block, equal chance (never crafting blocks)
 ];
 // 🌱 A planted sapling grows into a tree after this many seconds
@@ -152,6 +152,14 @@ Object.assign(GUNS, {
   silentSmg: { name: 'Whisper SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 6, rpm: 800, mag: 30, reload: 2.0, spread: 2.4, pellets: 1, zoom: 1.35, range: 50, recoil: 0.7, quiet: true },
   heavyRifle: { name: 'Monster Breaker .50', ammo: 'rounds50', modes: ['semi'], cat: 'Snipers', dmg: 140, rpm: 35, mag: 5, reload: 3.6, spread: 0.12, pellets: 1, zoom: 5, range: 200, recoil: 9, scope: true, action: 'bolt' },
   drumShotgun: { name: 'Cyclone Drum-12', ammo: 'shells12', modes: ['auto', 'semi'], cat: 'Shotguns', dmg: 4.5, rpm: 300, mag: 20, reload: 3.4, spread: 7, pellets: 8, auto: true, zoom: 1.2, range: 24, recoil: 3.5 },
+});
+// ---- 🆕 v13 guns ----
+Object.assign(GUNS, {
+  carbine: { name: 'Scout Carbine', ammo: 'rounds556', modes: ['auto', 'burst', 'semi'], cat: 'Rifles', dmg: 8, rpm: 700, mag: 30, reload: 2.0, spread: 1.9, pellets: 1, auto: true, zoom: 1.5, range: 80, recoil: 1.1 },
+  autoPistol: { name: 'Viper Auto Pistol', ammo: 'rounds9mm', modes: ['auto', 'semi'], cat: 'Pistols', dmg: 5, rpm: 950, mag: 22, reload: 1.5, spread: 3, pellets: 1, auto: true, zoom: 1.25, range: 40, recoil: 1.0 },
+  slugGun: { name: 'Ironside Slug Gun', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', action: 'pump', perRound: true, dmg: 34, rpm: 120, mag: 6, reload: 2.8, spread: 0.6, pellets: 1, zoom: 1.6, range: 80, recoil: 5 },
+  heavyMG: { name: 'Thunderline HMG', ammo: 'rounds50', modes: ['auto'], cat: 'LMGs', dmg: 22, rpm: 480, mag: 60, reload: 5.2, spread: 2.6, pellets: 1, auto: true, zoom: 1.4, range: 120, recoil: 2.4, moveMul: 0.75 },
+  compactSniper: { name: 'Kestrel Compact Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 48, rpm: 60, mag: 5, reload: 2.4, spread: 0.25, pellets: 1, zoom: 3.5, range: 140, recoil: 4.5, scope: true, action: 'bolt' },
 });
 export const FLARE_SECONDS = 30;
 
@@ -231,6 +239,21 @@ export const ATTACHMENTS = {
   foregrip: { name: 'Foregrip', slot: 'under', recoil: 0.7 },
   extMag: { name: 'Extended Mag', slot: 'mag', mag: 1.5 },
   stock: { name: 'Tactical Stock', slot: 'stock', recoil: 0.8, spread: 0.9 },
+  // 🆕 v13 (kid: "make more attachments")
+  acog: { name: '3x Combat Scope', slot: 'optic', zoom: 3, spread: 0.75 },
+  scope6x: { name: '6x Long Scope', slot: 'optic', zoom: 6, spread: 0.55, scope: true, adsSpeed: 0.8 },
+  thermal: { name: 'Thermal Scope', slot: 'optic', zoom: 2.2, spread: 0.8, thermal: true },
+  angledSight: { name: 'Quick Sight', slot: 'optic', zoom: 1.2, spread: 0.9, adsSpeed: 1.5 },
+  compensator: { name: 'Compensator', slot: 'muzzle', recoil: 0.72 },
+  flashHider: { name: 'Flash Hider', slot: 'muzzle', recoil: 0.9, spread: 0.95, noFlash: true },
+  muzzleBrake: { name: 'Muzzle Brake', slot: 'muzzle', recoil: 0.55, noise: 1.3 },
+  heavyBarrel: { name: 'Heavy Barrel', slot: 'muzzle', dmg: 1.18, spread: 0.8, range: 1.25, adsSpeed: 0.8 },
+  angledGrip: { name: 'Angled Grip', slot: 'under', recoil: 0.85, adsSpeed: 1.25 },
+  bipod: { name: 'Bipod', slot: 'under', crouchRecoil: 0.3, crouchSpread: 0.5 },
+  drumMag: { name: 'Drum Mag', slot: 'mag', mag: 2.2, reload: 1.35 },
+  quickMag: { name: 'Quick-Draw Mag', slot: 'mag', reload: 0.65 },
+  flashlight: { name: 'Weapon Flashlight', slot: 'side', light: true },
+  lightStock: { name: 'Lightweight Stock', slot: 'stock', recoil: 0.95, moveMul: 1.12, adsSpeed: 1.2 },
 };
 export const ATTACH_RECIPES = {
   redDot: { ironIngot: 2, glimmerShard: 1, copperIngot: 1 },
@@ -241,6 +264,20 @@ export const ATTACH_RECIPES = {
   foregrip: { ironIngot: 2, driftPlanks: 2 },
   extMag: { ironIngot: 3, copperIngot: 2 },
   stock: { ironIngot: 2, driftPlanks: 3 },
+  acog: { gunsteelIngot: 2, glass: 2, copperIngot: 2 },
+  scope6x: { gunsteelIngot: 3, glass: 3, glimmerShard: 2 },
+  thermal: { gunsteelIngot: 3, emberite: 3, voidShard: 1, glass: 2 },
+  angledSight: { ironIngot: 2, glass: 1, copperIngot: 1 },
+  compensator: { ironIngot: 3, gunmetalIngot: 1 },
+  flashHider: { ironIngot: 2, gunmetalIngot: 1 },
+  muzzleBrake: { gunsteelIngot: 2, ironIngot: 2 },
+  heavyBarrel: { gunsteelIngot: 4, gunmetalIngot: 2 },
+  angledGrip: { ironIngot: 2, driftPlanks: 1 },
+  bipod: { ironIngot: 4, gunmetalIngot: 1 },
+  drumMag: { gunsteelIngot: 3, ironIngot: 3, copperIngot: 2 },
+  quickMag: { ironIngot: 2, copperIngot: 2, clay: 1 },
+  flashlight: { emberite: 1, copperIngot: 2, glass: 1 },
+  lightStock: { ironIngot: 2, palePlanks: 2 },
 };
 
 // ---------- 🌾 Farming + 🛏️ Beds ----------
@@ -250,6 +287,11 @@ export const SLEEP_MONSTER_RADIUS = 14; // no sleeping with monsters this close
 
 // ---------- 😱 Horror encounters (kid: "scary noises before actually chasing you... scary sightings") ----------
 // Every night monster is now an EVENT: signs -> sightings -> stalking -> chase (and it may retreat and come back).
+// 🗓️ v13 monster ramp (kid): the first nights are SAFE, then it slowly gets worse
+export const MONSTER_START_DAY = 3; // nights 1–2: no monsters at all
+// encounters per night, by night number (index = night; the last number repeats after that)
+export const ENCOUNTER_RAMP = [0, 0, 0, 1, 2, 2, 2, 3, 3, 3, 4];
+export const FIRST_BLOOD_MOON_MULT = 0.5; // the first Blood Moon (night 5) is lighter
 export const ENCOUNTERS = {
   perNight: [2, 4], // how many encounters a night (Blood Moon x1.5)
   gapSeconds: [20, 40], // quiet time between encounters
