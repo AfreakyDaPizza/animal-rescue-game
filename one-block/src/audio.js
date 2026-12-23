@@ -535,7 +535,7 @@ const SFX = {
     const P = {
       pistol: [1800, 0.5, 120, 0.12], revolver: [1100, 0.8, 80, 0.22], smg: [2200, 0.45, 140, 0.09],
       rifle: [1500, 0.6, 95, 0.14], shotgun: [800, 0.9, 60, 0.3], sniper: [1000, 1, 55, 0.45],
-      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], handCannon: [900, 1, 60, 0.32],
+      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], battleRifle: [1100, 0.9, 70, 0.28], revolverCarbine: [1050, 0.85, 75, 0.26], silentSmg: [2100, 0.45, 140, 0.09], heavyRifle: [600, 1.1, 40, 0.6], drumShotgun: [800, 0.9, 60, 0.26], handCannon: [900, 1, 60, 0.32],
       lmg: [1300, 0.7, 90, 0.15], burstRifle: [1600, 0.6, 100, 0.12], dmr: [1100, 0.9, 70, 0.3], doubleBarrel: [700, 1, 55, 0.35], machinePistol: [2400, 0.45, 150, 0.08], flareLauncher: [600, 0.5, 80, 0.35],
     }[o.gun] || [1500, 0.6, 100, 0.15];
     const d = distortion();

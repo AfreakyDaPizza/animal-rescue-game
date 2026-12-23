@@ -47,8 +47,9 @@ const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
-export const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+export const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, ...load(SETTINGS_KEY, {}) };
+if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settings.keys.eat = 'KeyG'; // v12: F now swaps hands (eating is E)
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
 const input = createInput(canvas);
@@ -89,8 +90,6 @@ player.onEdge = (before) => {
     const x = Math.floor(player.pos.x), y = Math.floor(before.y) - 1, z = Math.floor(player.pos.z);
     if (!world.get(x, y, z)) {
       world.set(x, y, z, B(it.block));
-  // 🧭 workstations turn their front toward you
-  if (BLOCKS[it.block].tiles[3]) { const dx = player.pos.x - (x + 0.5), dz = player.pos.z - (z + 0.5); world.setFacing(x, y, z, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2)); }
       game.inv.useHeld(1);
       refillHeld(s.id);
       audio.play('place', { mat: matOf(b), pos: { x, y, z } });
@@ -115,6 +114,7 @@ function hookInv() {
     if (hk !== lastHeldKey) { lastHeldKey = hk; if (game.mode === 'run') ui.showItemName(h); }
     ui.renderHotbar();
     vm.setHeld(game.inv.held);
+    vm.setOffhand?.(game.inv.offhand);
     player.char.setArmour?.(game.inv.armor);
     player.char.setOffhand?.(game.inv.offhand?.id || null);
   };
@@ -483,6 +483,8 @@ function startRun(diff, worldId) {
   world.oneBlockPos = [0, 0, 0];
   if (run.world) world.load(run.world);
   world.loadFacing(run.facing);
+  // 🔧 old saves: two door blocks on top of each other → one proper 2-high door
+  { const fix = []; world.forEach((x, y, z, n) => { const d = DOORS[BLOCK_BY_NUM[n]?.id], below = doorAt(x, y - 1, z); if (d && !d[1] && below && !below[1] && below[0] === d[0]) fix.push([x, y, z, d]); }); for (const [x, y, z, d] of fix) world.set(x, y, z, B(doorId(d[0], 1, d[2]))); }
   world.set(0, 0, 0, B('oneBlock'));
   setOneBlockLook(run.obNext);
   world.flush();
@@ -602,7 +604,7 @@ function fillChest(items, list) {
 }
 function makeChestLoot(run, night) {
   const pi = obPhaseIndex(run.ob);
-  const list = rollLoot(CHEST_LOOT, 6);
+  const list = rollLoot(CHEST_LOOT, 4); // fewer, better things
   if (Math.random() < CHEST_GUN_CHANCE || run.stats.chests === undefined) {
     const gun = weighted(GUN_WEIGHTS[Math.min(GUN_WEIGHTS.length - 1, pi)]);
     list.push({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 2 });
@@ -721,7 +723,13 @@ function hurt(dmg, from, m, o = {}) {
   const run = game.run;
   if (game.dead || !run || game.god) return;
   const D = DIFFICULTY[run.diff];
-  const shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand
+  let shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand (always blocks a bit)
+  // 🛡️ raised shield (hold right-click): blocks most of a hit from the front, and most of the push
+  let raised = false;
+  if (shield && isBlocking() && from) {
+    const toFrom = new THREE.Vector3().subVectors(from, player.pos).setY(0).normalize(), fwd = player.dir().setY(0).normalize();
+    if (toFrom.dot(fwd) > 0.2) { raised = true; shield = Math.max(shield, 0.75); o = { ...o, knock: (o.knock ?? (m?.def.knock || 1)) * 0.3 }; audio.play('hit', { pos: from }); vm.blockHit = 0.2; }
+  }
   const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - armourReduction(game.inv)) * (1 - shield) : dmg;
   run.hp -= real;
   game.hurtFlash = Math.min(1, (game.hurtFlash || 0) + 0.5);
@@ -772,10 +780,30 @@ function dropItem(id, n, x, y, z, isOne, extra) {
   const a = dropAt(x, y, z, isOne);
   drops.spawn(id, n, a.pos, a.vel, extra);
 }
+// 🚪 two-high doors: which family / top half / open
+const DOORS = { woodDoor: ['wood', 0, 0], woodDoorOpen: ['wood', 0, 1], woodDoorUp: ['wood', 1, 0], woodDoorUpOpen: ['wood', 1, 1], keypadDoor: ['key', 0, 0], keypadDoorOpen: ['key', 0, 1], keypadDoorUp: ['key', 1, 0], keypadDoorUpOpen: ['key', 1, 1] };
+const doorId = (fam, up, open) => (fam === 'wood' ? 'woodDoor' : 'keypadDoor') + (up ? 'Up' : '') + (open ? 'Open' : '');
+const doorAt = (x, y, z) => DOORS[BLOCK_BY_NUM[world.get(x, y, z)]?.id];
+function doorBase(x, y, z) { const d = doorAt(x, y, z); return d && d[1] ? { x, y: y - 1, z } : { x, y, z }; }
+function setDoor(x, y, z, open) {
+  const bs = doorBase(x, y, z), d = doorAt(bs.x, bs.y, bs.z);
+  if (!d) return;
+  world.set(bs.x, bs.y, bs.z, B(doorId(d[0], 0, open)));
+  const u = doorAt(bs.x, bs.y + 1, bs.z);
+  if (u && u[0] === d[0]) world.set(bs.x, bs.y + 1, bs.z, B(doorId(d[0], 1, open)));
+}
+game.setDoor = setDoor;
 function onBlockBroken(x, y, z, num, canDrop) {
   const run = game.run;
   num = swappedOriginal(x, y, z) || num;
   const b = BLOCK_BY_NUM[num];
+  // breaking either half of a door removes the other half too (you get ONE door back)
+  const dInfo = DOORS[b?.id];
+  if (dInfo) {
+    const oy = dInfo[1] ? y - 1 : y + 1, o = doorAt(x, oy, z);
+    if (o && o[0] === dInfo[0] && o[1] !== dInfo[1]) world.set(x, oy, z, 0);
+    delete run.doors[keyOf(x, Math.min(y, oy), z)];
+  }
   const isOne = num === B('oneBlock');
   let dropId = null;
   if (isOne) {
@@ -866,9 +894,9 @@ function tryUse(hit) {
   else if (b.use === 'monitor') { openMonitor(); }
   else if (b.use === 'bed') { useBed(hit); }
   else if (b.use === 'door') {
-    // 🚪 wooden door: open / close (both halves)
-    const open = b.id === 'woodDoor';
-    for (const dy of [0, 1, -1]) { const n = world.get(hit.x, hit.y + dy, hit.z); if (n === B('woodDoor') || n === B('woodDoorOpen')) world.set(hit.x, hit.y + dy, hit.z, B(open ? 'woodDoorOpen' : 'woodDoor')); }
+    // 🚪 wooden door: open / close (both halves together)
+    const open = !DOORS[b.id]?.[2];
+    setDoor(hit.x, hit.y, hit.z, open);
     audio.play(open ? 'magOut' : 'magIn');
   }
   else if (b.use === 'attach') { openAttach(true); }
@@ -876,16 +904,16 @@ function tryUse(hit) {
   else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
   else if (b.use === 'sentry') { run.chests[k] ||= Array(9).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🔫 Sentry ammo box (9mm / 5.56 / 7.62)' }); }
   else if (b.use === 'keypad') {
-    if (b.id === 'keypadDoorOpen') { world.set(hit.x, hit.y, hit.z, B('keypadDoor')); audio.play('magIn'); return true; }
-    const door = run.doors[k];
-    if (!door) ui.openPanel('keypad', { mode: 'set', done: (code) => { run.doors[k] = { code, openUntil: 0 }; ui.toast(`🔢 Code set: ${code}`); } });
+    if (DOORS[b.id]?.[2]) { setDoor(hit.x, hit.y, hit.z, false); audio.play('magIn'); return true; }
+    const base = doorBase(hit.x, hit.y, hit.z);
+    const bk = keyOf(base.x, base.y, base.z);
+    const door = run.doors[bk] || run.doors[k];
+    if (!door) ui.openPanel('keypad', { mode: 'set', done: (code) => { run.doors[bk] = { code, openUntil: 0 }; ui.toast(`🔢 Code set: ${code}`); } });
     else ui.openPanel('keypad', { mode: 'enter', done: (code) => {
       if (code === door.code) {
-        // open this door and the door blocks right above / below it
-        for (const dy of [0, 1, -1, 2, -2]) {
-          const kk = keyOf(hit.x, hit.y + dy, hit.z);
-          if (world.get(hit.x, hit.y + dy, hit.z) === B('keypadDoor') && run.doors[kk]?.code === code) { run.doors[kk].openUntil = run.clock + DEFENCE.doorOpenSeconds; world.set(hit.x, hit.y + dy, hit.z, B('keypadDoorOpen')); }
-        }
+        // open the whole door (both halves)
+        run.doors[bk] = { ...door, openUntil: run.clock + DEFENCE.doorOpenSeconds };
+        setDoor(base.x, base.y, base.z, true);
         audio.play('coin');
       }
       else { audio.play('dry'); ui.toast('❌ Wrong code'); }
@@ -915,19 +943,29 @@ function dropHeld(all) {
   const n = throwStack(s, all);
   game.inv.useHeld(n);
 }
-game.dropStack = (stack) => throwStack(stack, true); // from the inventory (dragged outside the panel)
+game.dropStack = (stack) => throwStack(stack, true);
+// 🎒 give an item; if the bag is full the rest lands on the ground next to you (never lost)
+game.give = (id, n = 1, extra) => {
+  const left = game.inv.add(id, n, extra);
+  if (left > 0 && game.mode === 'run') {
+    const d = drops.spawn(id, left, player.pos.clone().setY(player.pos.y + 0.8), new THREE.Vector3((Math.random() - 0.5) * 1.5, 2.5, (Math.random() - 0.5) * 1.5), extra);
+    if (d) d.pickDelay = 1.5;
+    ui.toast('🎒 Bag full — it is on the ground', '#ffb36b');
+  }
+  return 0;
+}; // from the inventory (dragged outside the panel)
 // 🍖 eating takes a moment: munch, crumbs, then it fills you up
-function startEating() {
-  const s = game.inv.held, it = s && ITEMS[s.id];
+function startEating(off = false) {
+  const s = off ? game.inv.offhand : game.inv.held, it = s && ITEMS[s.id];
   if (!it || game.eating) return;
   if (it.food && game.run.hunger >= PLAYER.maxHunger) { ui.toast('Not hungry'); return; }
-  game.eating = { id: s.id, sel: game.inv.sel, t: 0, dur: 0.9, munch: 0 };
+  game.eating = { id: s.id, sel: game.inv.sel, t: 0, dur: 0.9, munch: 0, off };
 }
 function updateEating(dt) {
   const e = game.eating;
   if (!e) return;
-  const s = game.inv.held;
-  if (!s || s.id !== e.id || game.inv.sel !== e.sel || ui.panelOpen) { game.eating = null; return; } // switched item: stop
+  const s = e.off ? game.inv.offhand : game.inv.held;
+  if (!s || s.id !== e.id || (!e.off && game.inv.sel !== e.sel) || ui.panelOpen) { game.eating = null; return; } // switched item: stop
   e.t += dt;
   e.munch -= dt;
   vm.eatT = 0.3; // the held food bobs up to your mouth
@@ -939,13 +977,32 @@ function updateEating(dt) {
     fx.burst(at, [c, '#e8c07a', '#8a5a2a'], 5, 1.2, 0.04, 0.4, 6, { spread: 0.15 });
     player.swing = Math.max(player.swing, 0.5); vm.swing();
   }
-  if (e.t >= e.dur) { game.eating = null; eatNow(); }
+  if (e.t >= e.dur) {
+    game.eating = null;
+    if (e.off) { const o = game.inv.offhand; game.run.hunger = Math.min(PLAYER.maxHunger, game.run.hunger + ITEMS[o.id].food); o.n--; if (o.n <= 0) game.inv.offhand = null; game.inv.changed(); audio.play('eat'); }
+    else eatNow();
+  }
 }
 function eatHeld() {
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
   if (it && it.food && !game.eating) { startEating(); return true; }
+  if (!it?.food && ITEMS[game.inv.offhand?.id]?.food && !game.eating) { startEating(true); return true; } // 🍖 food in your off-hand
   return eatNow();
+}
+// 🔄 F swaps your main hand and off-hand (like block games)
+function swapHands() {
+  const inv = game.inv, a = inv.slots[inv.sel], b = inv.offhand;
+  if (!a && !b) return;
+  inv.slots[inv.sel] = b || null;
+  inv.offhand = a || null;
+  inv.changed();
+  audio.play('click');
+}
+// 🛡️ holding right-click with a shield in your off-hand raises it (not while holding a gun or a block to place)
+function isBlocking() {
+  const off = ITEMS[game.inv.offhand?.id], held = ITEMS[game.inv.held?.id];
+  return !!off?.shield && input.mouse.right && !held?.gun && !held?.block && !held?.food && !ui.panelOpen;
 }
 function eatNow() {
   const run = game.run;
@@ -967,7 +1024,7 @@ function eatNow() {
     for (let i = 0; i < 3; i++) {
       const id = weighted({ rounds9mm: 5, rounds556: 4, shells12: 3, rounds357: 2, rounds308: 1, rounds762: 2, flares: 1 });
       const n = { rounds9mm: 24, rounds556: 20, shells12: 10, rounds357: 10, rounds308: 6, rounds762: 40, flares: 2 }[id];
-      game.inv.add(id, n);
+      game.give(id, n);
       got.push(`${n} ${ITEMS[id].name}`);
     }
     audio.play('chest');
@@ -1003,12 +1060,20 @@ function tryPlace(hit) {
   const P = player.pos;
   if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return false;
   if (Math.abs(x) > 400 || Math.abs(z) > 400 || y > 200 || y < -60) return false;
+  // 🚪 doors are 2 blocks high: the top half needs free space too
+  if (it.block === 'woodDoor' || it.block === 'keypadDoor') {
+    if (world.get(x, y + 1, z)) { ui.toast('🚪 A door needs 2 blocks of space'); return false; }
+    if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 2 > P.y && y + 1 < P.y + 1.8) return false;
+  }
   if (it.block === 'sapling') {
     const below = world.get(x, y - 1, z);
     if (below !== B('mossyTurf') && below !== B('loam')) { ui.toast('🌱 Plant saplings on Mossy Turf or Loam'); return false; }
     game.run.saplings[keyOf(x, y, z)] = game.run.clock + SAPLING_GROW_SECONDS * (0.8 + Math.random() * 0.4);
   }
   world.set(x, y, z, B(it.block));
+  if (it.block === 'woodDoor' || it.block === 'keypadDoor') world.set(x, y + 1, z, B(it.block + 'Up'));
+  // 🧭 workstations turn their front toward you
+  if (BLOCKS[it.block].tiles[3]) { const dx = player.pos.x - (x + 0.5), dz = player.pos.z - (z + 0.5); world.setFacing(x, y, z, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2)); }
   game.inv.useHeld(1);
   if (it.block === 'secCamera') { game.run.cams[keyOf(x, y, z)] = { yaw: player.yaw + Math.PI }; ui.toast('📷 Camera placed — watch it on a Camera Monitor'); }
   if (it.block === 'keypadDoor') {
@@ -1261,7 +1326,7 @@ function openAttach(table) {
       </div>`;
       body.querySelectorAll('select[data-sl]').forEach((sel) => (sel.onchange = () => {
         const sl = sel.dataset.sl, old = s2.att[sl], nw = sel.value || null;
-        if (old) game.inv.add(old, 1);
+        if (old) game.give(old, 1);
         if (nw) game.inv.remove(nw, 1);
         if (nw) s2.att[sl] = nw; else delete s2.att[sl];
         audio.play(nw ? 'magIn' : 'magOut');
@@ -1272,7 +1337,7 @@ function openAttach(table) {
         const aid = b.dataset.make, cost = ATTACH_RECIPES[aid];
         if (!Object.entries(cost).every(([id, n]) => game.inv.count(id) >= n)) { audio.play('dry'); return; }
         for (const [id, n] of Object.entries(cost)) game.inv.remove(id, n);
-        game.inv.add(aid, 1);
+        game.give(aid, 1);
         audio.play('levelUp');
         ui.closePanel(true); openAttach(table);
       }));
@@ -1682,6 +1747,7 @@ function runUpdate(dt) {
     if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
     if (input.pressed(KEY.eat)) eatHeld();
     if (input.pressed('KeyQ')) dropHeld(input.down('ControlLeft') || input.down('ControlRight'));
+    if (input.pressed(KEY.swap || 'KeyF')) swapHands();
     if (input.pressed(KEY.orders || 'KeyX')) openOrders();
     if (input.pressed(KEY.inspect || 'KeyZ') && isGun) openAttach(false);
   }
@@ -1721,12 +1787,13 @@ function runUpdate(dt) {
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
     else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
-    else if (heldIt && (heldIt.food || heldIt.heal)) eatHeld(); // 🍖 E eats when you hold food (the bag: Tab or I)
+    else if ((heldIt && (heldIt.food || heldIt.heal)) || (!heldIt?.food && ITEMS[game.inv.offhand?.id]?.food && !heldIt)) eatHeld(); // 🍖 E eats when you hold food (main or off-hand; the bag: Tab or I)
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
   if (enabled && (input.pressed('Tab') || input.pressed('KeyI'))) ui.openPanel('inventory');
   // hold right-click with food = keep eating
   if (enabled && input.mouse.right && heldIt?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating();
+  else if (enabled && input.mouse.right && !heldIt && ITEMS[game.inv.offhand?.id]?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating(true);
 
   // guns / melee / break
   if (enabled) {
@@ -1792,6 +1859,7 @@ function runUpdate(dt) {
 
   if (player.slowT > 0) player.slowT -= dt; else player.slow = 1;
   updateOffhandLight();
+  vm.blocking = isBlocking();
   // vitals
   const maxHp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 2 : 1));
@@ -2114,6 +2182,7 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m), setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

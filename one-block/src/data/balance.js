@@ -90,8 +90,8 @@ export const SAPLING_GROW_SECONDS = 60;
 // 🪵 Dropped items: they wait on the ground this long (seconds) before they fade away
 export const DROP_LIFETIME = 300;
 export const DROP_MAGNET = 2.2; // items fly to you from this far (blocks)
-export const CHEST_CHANCE = 0.1; // 10% chance a Loot Crate pops out each time you break the One Block
-export const GUARANTEED_CHEST_EVERY = 25; // ...and if you are unlucky, you always get one after 25 breaks
+export const CHEST_CHANCE = 0.03; // 3% chance (kid: "TOO MUCH LOOT BOXES") a Loot Crate pops out each time you break the One Block
+export const GUARANTEED_CHEST_EVERY = 60; // ...and if you are unlucky, you always get one after 60 breaks
 // Mobs that can pop out of the One Block when you break it
 export const BLOCK_MOBS = {
   animal: 0.03, // a friendly farm animal (only in the first 3 stages)
@@ -144,6 +144,14 @@ Object.assign(GUNS, {
   heavy45: { name: 'Bulldog .45', ammo: 'rounds45', modes: ['semi'], cat: 'Pistols', dmg: 12, rpm: 260, mag: 8, reload: 1.6, spread: 1.2, pellets: 1, zoom: 1.3, range: 60, recoil: 3 },
   tacShotgun: { name: 'Breacher Auto-12', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', dmg: 5, rpm: 230, mag: 8, reload: 2.6, spread: 6.5, pellets: 8, zoom: 1.2, range: 26, recoil: 4 },
   bullpupSniper: { name: 'Hawkeye Bullpup', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 52, rpm: 55, mag: 6, reload: 2.8, spread: 0.2, pellets: 1, zoom: 4, range: 150, recoil: 5, scope: true, action: 'bolt' },
+});
+// ---- 🆕 v12 guns (kid: "MORE GUNS") ----
+Object.assign(GUNS, {
+  battleRifle: { name: 'Bastion BR-308 Battle Rifle', ammo: 'rounds308', modes: ['semi'], cat: 'Rifles', dmg: 30, rpm: 300, mag: 20, reload: 2.6, spread: 0.6, pellets: 1, zoom: 1.7, range: 120, recoil: 3.4 },
+  revolverCarbine: { name: 'Drover Revolver Carbine', ammo: 'rounds357', modes: ['semi'], cat: 'Rifles', dmg: 22, rpm: 160, mag: 8, reload: 3.0, spread: 0.6, pellets: 1, zoom: 1.6, range: 100, recoil: 3, cylinderReload: true },
+  silentSmg: { name: 'Whisper SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 6, rpm: 800, mag: 30, reload: 2.0, spread: 2.4, pellets: 1, zoom: 1.35, range: 50, recoil: 0.7, quiet: true },
+  heavyRifle: { name: 'Monster Breaker .50', ammo: 'rounds50', modes: ['semi'], cat: 'Snipers', dmg: 140, rpm: 35, mag: 5, reload: 3.6, spread: 0.12, pellets: 1, zoom: 5, range: 200, recoil: 9, scope: true, action: 'bolt' },
+  drumShotgun: { name: 'Cyclone Drum-12', ammo: 'shells12', modes: ['auto', 'semi'], cat: 'Shotguns', dmg: 4.5, rpm: 300, mag: 20, reload: 3.4, spread: 7, pellets: 8, auto: true, zoom: 1.2, range: 24, recoil: 3.5 },
 });
 export const FLARE_SECONDS = 30;
 
@@ -258,6 +266,8 @@ export const KNOCKBACK = {
   bigMax: 2.6, // bigger monsters push harder (up to this many times)
 };
 // ---------- 🗿 v11: BIG monsters ----------
+// 💪 kid: "THE MONSTERS HP IS TOO LITTLE" — every monster (bosses, guardians and HUGE ones too) has this many times its health
+export const MONSTER_HP_MULT = 2.5;
 export const BIG = {
   hugeChance: 0.06, // chance a normal-sized monster is a HUGE one
   hugeScale: 2.1, // how much bigger

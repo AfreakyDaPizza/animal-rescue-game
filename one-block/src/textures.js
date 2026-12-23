@@ -225,6 +225,8 @@ const PAINT = {
   bedTopFoot: (p) => { noise(p, ['#c62f2f', '#b52828', '#d13a3a']); for (let x = 0; x < 16; x++) { p.px(x, 0, '#8a1a1a'); p.px(x, 15, '#8a1a1a'); } for (let y = 3; y < 16; y += 5) for (let x = 0; x < 16; x++) p.px(x, y, '#a82424'); },
   bedTopHead: (p) => { noise(p, ['#c62f2f', '#b52828']); for (let x = 2; x < 14; x++) for (let y = 1; y < 7; y++) p.px(x, y, y === 1 ? '#ffffff' : '#ecebe6'); for (let x = 0; x < 16; x++) p.px(x, 15, '#8a1a1a'); },
   bedSide: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, y < 7 ? '#c62f2f' : y < 9 ? '#ecebe6' : '#8a6539'); },
+  doorWoodUp: (p) => { planks(p, ['#9a7046', '#8a6539'], '#5a3d26'); frame(p, '#4a3020'); R(p, 3, 3, 10, 8, '#4a3020'); for (const [x, y] of [[4, 4], [9, 4], [4, 8], [9, 8]]) R(p, x, y, 3, 2, '#9fd4ea'); for (let y = 11; y < 16; y++) p.px(7, y, '#5a3d26'); },
+  doorSideUp: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); R(p, 4, 3, 8, 6, '#30363c'); R(p, 5, 4, 6, 4, '#2a4a5a'); p.px(6, 5, '#6fb0c8'); for (let y = 10; y < 16; y++) p.px(7, y, '#30363c'); for (const x of [2, 13]) for (const y of [3, 12]) p.px(x, y, '#8d949e'); },
   doorWoodTop: (p) => planks(p, ['#8a6539', '#7a5a33'], '#5a3d26'),
   doorWood: (p) => { planks(p, ['#9a7046', '#8a6539'], '#5a3d26'); frame(p, '#4a3020'); for (let y = 2; y < 14; y++) p.px(7, y, '#5a3d26'); p.px(11, 8, '#c9a227'); p.px(11, 9, '#c9a227'); },
   doorWoodOpen: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 0; y < 16; y++) { p.px(0, y, '#5a3d26'); p.px(1, y, '#8a6539'); p.px(15, y, '#5a3d26'); } },

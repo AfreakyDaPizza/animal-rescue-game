@@ -5,7 +5,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -28,7 +28,7 @@ export function createMonsters(scene, world, fx) {
     // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
     const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1);
-    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1);
+    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * MONSTER_HP_MULT;
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {

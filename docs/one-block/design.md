@@ -602,9 +602,31 @@ It works in sightings too: twitching while you watch, and when stalking, moving 
   - New pixel art for the Workbench, Kiln, Gun Smith Table, Ammo Table, Attachment Table, Defence Bench, Loot Crate and Ammo Box, with their own top, side and FRONT faces. The front turns to face you when you place it.
   - The **Kiln's front glows** with fire while it smelts.
 
+## v12 part A (2026-12-23): fixes from the kid
+
+- **✋ Off-hand works:**
+  - A torch lights you up and shows in your LEFT hand (first person and third person).
+  - A shield always blocks a little, and **holding right-click raises it**: about two thirds less damage from the front and less push (test: 1.8 → 0.6).
+  - Food in the off-hand can be eaten with E or right-click when your main hand is empty.
+  - **F swaps** your main hand and off-hand (wear/use moved to G; old saved F bindings are changed automatically).
+- **💪 Monsters have 2.5× health** (`MONSTER_HP_MULT` in balance.js). This counts for bosses, guardians and HUGE ones too (Knocker 35 → 87.5, a HUGE Knocker 262.5). Headshots still do 1.75×.
+- **📦 Fewer Loot Crates:**
+  - A crate now comes out 3% of the time (was 10%), with a guaranteed one after 60 breaks (was 25).
+  - Each crate has at most 4 better things (plate/gilded/riot armour, ingots, attachments) and a 40% gun chance.
+  - **A full bag never loses items:** whatever doesn't fit lands on the ground (`game.give`).
+- **🔫 5 new detailed guns:** Bastion BR-308 battle rifle, Drover Revolver Carbine (8-shot cylinder), Whisper SMG (built-in suppressor, quiet), Monster Breaker .50 (anti-monster bolt rifle), and Cyclone Drum-12 (full-auto drum shotgun). Each has a Gun Smith recipe and appears in loot. Test: every one fires and reloads.
+- **🔢 Stack numbers:**
+  - Drawn with our own crisp 5×7 pixel digits with a dark outline, so 2 and 3 never look like 8.
+  - They are 2× or 3× pixel scale depending on the slot size.
+- **🚪 Doors are 2 high:**
+  - One Wooden Door or Keypad Door item places a full 2-high door. Both halves open and close together.
+  - The keypad is on the bottom half and the top half has a window. Breaking either half gives back one door.
+  - In old saves, two stacked door blocks become one proper door.
+- Also fixed: v11's "station front faces you when placed" code was in the wrong place (Easy Bridge). It now really runs when you place a station.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

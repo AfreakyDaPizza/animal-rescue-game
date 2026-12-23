@@ -82,6 +82,11 @@ export const BLOCK_LIST = [
   { id: 'woodDoorOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
   // 🔥 v11: the Kiln while it is smelting (same block, glowing front)
   { id: 'kilnLit', name: 'Kiln', hard: 2.6, tool: 'pick', tiles: ['kilnTop', 'kilnSide', 'kilnTop', 'kilnFrontLit'], use: 'kiln', crafting: true, drop: 'kiln' },
+  // 🚪 v12: doors are 2 blocks high — these are the TOP halves (placed together with the bottom, break together, drop one door)
+  { id: 'keypadDoorUp', name: 'Keypad Door', hard: 3.0, tool: 'pick', tiles: ['doorTop', 'doorSideUp', 'doorTop'], use: 'keypad', defence: true, drop: 'keypadDoor' },
+  { id: 'keypadDoorUpOpen', name: 'Keypad Door (open)', hard: 3.0, tool: 'pick', tiles: ['doorTop', 'doorOpen', 'doorTop'], cutout: true, passable: true, use: 'keypad', defence: true, drop: 'keypadDoor' },
+  { id: 'woodDoorUp', name: 'Wooden Door', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodUp', 'doorWoodTop'], use: 'door', drop: 'woodDoor' },
+  { id: 'woodDoorUpOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
 ];
 
 export const BLOCKS = {};

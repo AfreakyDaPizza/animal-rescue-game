@@ -11,6 +11,7 @@ import { GUNS, HEADSHOT_MULT, BURST_SHOTS, ATTACHMENTS } from './data/balance.js
 // 🔧 a gun's stats with its attachments fitted (stack.att = { optic, muzzle, side, under, mag, stock })
 export function gunStats(gunId, att) {
   const G = { ...GUNS[gunId], noise: 1 };
+  if (G.quiet) { G.noise = 0.3; G.suppressed = true; } // built-in suppressor
   for (const aid of Object.values(att || {})) {
     const A = ATTACHMENTS[aid];
     if (!A) continue;
@@ -67,6 +68,8 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
   scene.add(root);
   const holder = new THREE.Group(); // positions held item
   root.add(holder);
+  const offHolder = new THREE.Group(); // ✋ off-hand item (left)
+  root.add(offHolder);
 
   // arms
   const sleeve = new THREE.MeshLambertMaterial({ color: new THREE.Color(jacketColor).multiplyScalar(0.7) });
@@ -152,6 +155,25 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       } else vm.kind = 'hand';
     },
     swing() { vm.swingT = 0.28; },
+    // ✋ the off-hand item, held low on the LEFT (a shield comes up when you block)
+    offId: null, offModel: null, blocking: false, blockHit: 0,
+    setOffhand(stack) {
+      const id = stack?.id || null;
+      if (id === vm.offId) return;
+      vm.offId = id;
+      if (vm.offModel) offHolder.remove(vm.offModel);
+      vm.offModel = null;
+      const it = id && ITEMS[id];
+      if (!it || it.gun) return;
+      const mesh = buildHeldItem(id);
+      if (!mesh) return;
+      const g = new THREE.Group();
+      g.add(mesh);
+      if (it.block && !it.tool) mesh.rotation.set(0.3, -0.6, 0);
+      else { mesh.rotation.set(0, -Math.PI / 2 + 0.1, 0); mesh.position.set(0, 0.11, -0.03); mesh.scale.setScalar(it.shield ? 0.9 : 0.62); }
+      offHolder.add(g);
+      vm.offModel = g;
+    },
     // 🔧 show the fitted attachments on the 3D gun
     fitAttachments(m, att) {
       m._att ||= {};
@@ -194,7 +216,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       if (m.hammer) vm.hammerT = 0.15;
       if (m.cylinder) m.cylinder.rotation.z += Math.PI / 3;
       // casing
-      if (!['revolver', 'doubleBarrel', 'flareLauncher'].includes(gunId) && !actionKind(gunId)) vm.ejectCasing(casingMat);
+      if (!['revolver', 'doubleBarrel', 'flareLauncher', 'revolverCarbine'].includes(gunId) && !actionKind(gunId)) vm.ejectCasing(casingMat);
     },
     ejectCasing(mat, big) {
       const m = vm.model;
@@ -257,6 +279,15 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         holder.position.z -= k * 0.08;
       }
       if (vm.kind === 'tool' || vm.kind === 'block' || vm.kind === 'hand') holder.rotation.y += 0.15;
+      // ✋ off-hand: low on the left; a raised shield comes to the middle; hidden while aiming a gun
+      if (vm.offModel) {
+        const up = vm.blocking ? 1 : 0;
+        vm.offUp = (vm.offUp || 0) + (up - (vm.offUp || 0)) * Math.min(1, dt * 12);
+        const shake = vm.blockHit > 0 ? (vm.blockHit -= dt, Math.sin(performance.now() * 0.08) * 0.01) : 0;
+        offHolder.visible = vm.ads < 0.5 && !vm.inspect;
+        offHolder.position.set(-0.3 + vm.offUp * 0.18 + Math.sin(vm.bobT) * 0.01 * bobA + shake, -0.3 + vm.offUp * 0.12 + Math.abs(Math.cos(vm.bobT)) * 0.01 * bobA, -0.5 + vm.offUp * 0.08);
+        offHolder.rotation.set(vm.offUp * 0.2, vm.offUp * -0.5 + 0.15, 0);
+      }
       // 🍖 eating: the food comes up to your mouth and wobbles
       if (vm.eatT > 0) { vm.eatT -= dt; holder.position.x -= 0.18; holder.position.y += 0.12 + Math.sin(performance.now() * 0.03) * 0.02; holder.position.z += 0.1; holder.rotation.x += 0.5; }
 
@@ -422,7 +453,7 @@ export function createGunner(vm, camera) {
       if (wantReload && st.loaded < G.mag && reserve > 0) {
         g.reloading = true;
         if (perRound(id)) { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
-        else { g.reloadLeft = G.reload * reloadMul; vm.startReload(G.breakAction ? 'break' : id === 'revolver' ? 'cylinder' : 'mag', G.reload * reloadMul); }
+        else { g.reloadLeft = G.reload * reloadMul; vm.startReload(G.breakAction ? 'break' : id === 'revolver' || G.cylinderReload ? 'cylinder' : 'mag', G.reload * reloadMul); }
         return;
       }
       // fire modes (B or G): semi / burst / auto

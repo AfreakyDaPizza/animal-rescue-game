@@ -230,7 +230,8 @@ export function createDefences(scene, world, monsters, fx) {
           const door = ctx.run.doors?.[key(it.x, it.y, it.z)];
           const P = ctx.player.pos;
           const inside = Math.abs(P.x - (it.x + 0.5)) < 0.8 && Math.abs(P.z - (it.z + 0.5)) < 0.8 && P.y < it.y + 1 && P.y + 1.8 > it.y;
-          if ((!door || ctx.run.clock > door.openUntil) && !inside) world.set(it.x, it.y, it.z, B('keypadDoor'));
+          const insideTop = Math.abs(P.x - (it.x + 0.5)) < 0.8 && Math.abs(P.z - (it.z + 0.5)) < 0.8 && P.y < it.y + 2 && P.y + 1.8 > it.y + 1;
+          if ((!door || ctx.run.clock > door.openUntil) && !inside && !insideTop) { world.set(it.x, it.y, it.z, B('keypadDoor')); if (world.get(it.x, it.y + 1, it.z) === B('keypadDoorUpOpen')) world.set(it.x, it.y + 1, it.z, B('keypadDoorUp')); }
         }
       }
       for (let i = litN; i < lights.length; i++) lights[i].intensity = 0;

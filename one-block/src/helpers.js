@@ -402,7 +402,7 @@ export function createHelpers(scene, world, deps) {
       if (x === 2 && z === 0 && k < 2) continue; // doorway
       plan.push({ x: ox + x, y: y + k, z: oz + z });
     }
-    plan.push({ x: ox + 2, y, z: oz, free: 'woodDoor' }, { x: ox + 2, y: y + 1, z: oz, free: 'woodDoor' });
+    plan.push({ x: ox + 2, y, z: oz, free: 'woodDoor' }, { x: ox + 2, y: y + 1, z: oz, free: 'woodDoorUp' });
     for (let x = 0; x < 5; x++) for (let z = 0; z < 5; z++) plan.push({ x: ox + x, y: y + 3, z: oz + z });
     plan.push({ x: ox + 2, y, z: oz + 2, free: 'torch' });
     return plan;

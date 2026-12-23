@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit']);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen']);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -149,6 +149,11 @@ export const GUNSMITH = {
   heavy45: { ironIngot: 5, driftPlanks: 1, blastPowder: 2 },
   tacShotgun: { ironIngot: 6, gunmetalIngot: 2, blastPowder: 3 },
   bullpupSniper: { gunmetalIngot: 6, glimmerShard: 3, goldIngot: 1, blastPowder: 4 },
+  battleRifle: { gunmetalIngot: 5, ironIngot: 5, driftPlanks: 4, blastPowder: 4 },
+  revolverCarbine: { ironIngot: 6, driftPlanks: 5, goldIngot: 1, blastPowder: 2 },
+  silentSmg: { ironIngot: 6, gunmetalIngot: 2, copperIngot: 2, blastPowder: 3 },
+  heavyRifle: { gunmetalIngot: 10, glimmerShard: 4, goldIngot: 3, blastPowder: 8 },
+  drumShotgun: { gunmetalIngot: 6, ironIngot: 6, copperIngot: 2, blastPowder: 6 },
   pdw: { ironIngot: 6, copperIngot: 3, gunmetalIngot: 1, blastPowder: 3 },
   handCannon: { gunmetalIngot: 3, ironIngot: 3, goldIngot: 1, blastPowder: 3 },
   lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
@@ -191,57 +196,50 @@ export const SMELT_SECONDS = 3;
 // ---------- 🎁 Loot ----------
 // [item, min, max, chance]
 // Loot Crates: mostly emeralds, armour, ammo boxes and ammo packs. Sometimes a gun!
+// v12 (kid: "TOO MUCH LOOT BOXES ... FILLED UP MY INVENTORY"): crates are rarer and give FEWER but BETTER things
 export const CHEST_LOOT = [
-  ['glass', 2, 6, 0.25], // 🪟 (kid: "I CANT GET ANY GLASS")
-  ['duneSand', 4, 10, 0.25],
-  ['emerald', 2, 6, 0.85],
-  ['emerald', 1, 4, 0.4],
-  ['ammoPack', 1, 2, 0.45],
-  ['rounds9mm', 16, 40, 0.5],
-  ['shells12', 6, 14, 0.3],
-  ['rounds556', 15, 40, 0.3],
-  ['rounds357', 6, 18, 0.2],
-  ['rounds308', 4, 10, 0.12],
-  ['paddedVest', 1, 1, 0.14],
-  ['paddedHelmet', 1, 1, 0.14],
-  ['paddedLegs', 1, 1, 0.12],
-  ['paddedBoots', 1, 1, 0.14],
-  ['plateVest', 1, 1, 0.06],
-  ['plateHelmet', 1, 1, 0.06],
-  ['plateLegs', 1, 1, 0.05],
-  ['plateBoots', 1, 1, 0.06],
-  ['riotVest', 1, 1, 0.02],
-  ['riotHelmet', 1, 1, 0.02],
-  ['riotLegs', 1, 1, 0.02],
-  ['riotBoots', 1, 1, 0.02],
-  ['mendKit', 1, 2, 0.3],
-  ['duskberry', 2, 5, 0.3],
-  ['torch', 2, 6, 0.3],
-  ['ironIngot', 1, 3, 0.25],
-  ['blastPowder', 2, 4, 0.2],
-  ['redDot', 1, 1, 0.06],
-  ['foregrip', 1, 1, 0.06],
-  ['laser', 1, 1, 0.04],
-  ['stock', 1, 1, 0.05],
+  ['emerald', 4, 9, 0.9],
+  ['glass', 3, 6, 0.25], // 🪟 (kid: "I CANT GET ANY GLASS")
+  ['ammoPack', 1, 2, 0.5],
+  ['rounds556', 30, 60, 0.3],
+  ['rounds308', 10, 20, 0.2],
+  ['plateVest', 1, 1, 0.14],
+  ['plateHelmet', 1, 1, 0.14],
+  ['plateLegs', 1, 1, 0.12],
+  ['plateBoots', 1, 1, 0.14],
+  ['gildedVest', 1, 1, 0.06],
+  ['gildedHelmet', 1, 1, 0.06],
+  ['riotVest', 1, 1, 0.05],
+  ['riotHelmet', 1, 1, 0.05],
+  ['mendKit', 2, 3, 0.35],
+  ['ironIngot', 3, 6, 0.3],
+  ['gunmetalIngot', 1, 3, 0.15],
+  ['glimmerShard', 1, 2, 0.12],
+  ['redDot', 1, 1, 0.1],
+  ['holo', 1, 1, 0.06],
+  ['suppressor', 1, 1, 0.06],
+  ['foregrip', 1, 1, 0.1],
+  ['laser', 1, 1, 0.08],
+  ['extMag', 1, 1, 0.06],
 ];
 // Chance of a gun in a normal chest, and which guns (weights by phase index)
-export const CHEST_GUN_CHANCE = 0.22;
+export const CHEST_GUN_CHANCE = 0.4; // crates are rarer now, so a gun is more likely in each one
 // One line per One Block stage (Forest, Mines, Coal & Copper, Gold & Iron, Frostbite, Dunes, Deepdark, Bonefields, Nightmare, THE END).
 // Bigger number = more likely. Night platforms use the line one step later.
 export const GUN_WEIGHTS = [
   { pistol: 10, doubleBarrel: 4, flareLauncher: 3, serviceHandgun: 6 },
   { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3, serviceHandgun: 5, heavy45: 2 },
   { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2, heavy45: 3, wildcat: 3 },
-  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3 },
-  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3 },
+  { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3, revolverCarbine: 3, silentSmg: 2 },
+  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3, silentSmg: 3, revolverCarbine: 3 },
   { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2 },
   { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1, pdw: 3, handCannon: 3 },
-  { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2 },
-  { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3, bullpupSniper: 2, tacShotgun: 3 },
-  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3 },
+  { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2, battleRifle: 3, drumShotgun: 2 },
+  { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3, bullpupSniper: 2, tacShotgun: 3, battleRifle: 3, heavyRifle: 1, drumShotgun: 2 },
+  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3, heavyRifle: 2, drumShotgun: 3, battleRifle: 3 },
 ];
 // 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
-export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2 };
+export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2, heavyRifle: 2, drumShotgun: 2, battleRifle: 2 };
 export const NIGHT_CACHE_LOOT = [
   ['mendKit', 2, 4, 1],
   ['emerald', 6, 14, 1],

@@ -414,3 +414,8 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 .wnew input { flex: 1; }
 .wrow .btn, .wnew .btn { margin: 0; }
 .btn.danger { background: #c0392b !important; color: #fff; }
+
+/* 🔢 crisp pixel digits for stack counts (no font: 2 and 3 never look like 8) */
+.slot .n img.digits, #panel.mc .slot .n img.digits, #cursorstack span img.digits { display: block; width: auto; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+#cursorstack span img.digits { width: auto !important; height: auto !important; }
+.slot .n, #panel.mc .slot .n { text-shadow: none; line-height: 0; }

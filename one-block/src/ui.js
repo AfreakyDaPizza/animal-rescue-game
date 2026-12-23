@@ -32,8 +32,8 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
-const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
 // 🌈 rarity colours for item names
@@ -190,7 +190,7 @@ export function createUI(game) {
     setHelp() {
       const K = game.settings.keys || {};
       const k = (c) => `<kbd>${keyName(c)}</kbd>`;
-      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>E</kbd> eat (holding food) · ${k(K.eat)} wear · <kbd>Q</kbd> drop (Ctrl+Q all) · <kbd>Tab</kbd>/<kbd>I</kbd> bag · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>E</kbd> eat (holding food) · ${k(K.eat)} wear · ${k(K.swap || 'KeyF')} swap hands · hold <kbd>Right</kbd> raise shield · <kbd>Q</kbd> drop (Ctrl+Q all) · <kbd>Tab</kbd>/<kbd>I</kbd> bag · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
     },
     sprint(on, crouch) {
       const e = $('#sprintpill');
@@ -221,14 +221,43 @@ export function createUI(game) {
   ui.setHelp();
   try { if (localStorage.getItem('one-block-helphidden') === '1') $('#helpbox').classList.add('hide'); } catch {}
 
+  // 🔢 stack counts drawn with our own crisp 5×7 pixel digits + a dark outline (kid: "IT SAYS 81 BUT IRL ITS 21")
+  const GLYPHS = {
+    0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], 1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'], 3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+    4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], 5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], 9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  };
+  const digitCache = new Map();
+  function digitsURL(str, sc) {
+    const key = str + '@' + sc;
+    if (digitCache.has(key)) return digitCache.get(key);
+    const chars = String(str).split('').filter((c) => GLYPHS[c]);
+    const W = chars.length * 6 + 1, H = 9;
+    const c = document.createElement('canvas'); c.width = W * sc; c.height = H * sc;
+    const g = c.getContext('2d');
+    const on = [];
+    chars.forEach((ch, i) => GLYPHS[ch].forEach((row, y) => [...row].forEach((b, x) => { if (b === '1') on.push([1 + i * 6 + x, 1 + y]); })));
+    g.fillStyle = '#1a1a1a';
+    for (const [x, y] of on) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) g.fillRect((x + dx) * sc, (y + dy) * sc, sc, sc);
+    g.fillStyle = '#ffffff';
+    for (const [x, y] of on) g.fillRect(x * sc, y * sc, sc, sc);
+    const url = c.toDataURL();
+    digitCache.set(key, url);
+    return url;
+  }
+  function countScale(el) { const slot = parseInt(el.closest?.('#panel') ? getComputedStyle(document.getElementById('panel')).getPropertyValue('--slot') : '') || 44; return slot >= 58 ? 3 : 2; }
+  function setCount(n, el, v) { n.innerHTML = v === '' || v === undefined || v === null ? '' : `<img class="digits" src="${digitsURL(v, countScale(el))}" alt="${v}">`; }
+  ui._digitsURL = digitsURL;
   function fillSlot(el, s) {
     const img = el.querySelector('img'), n = el.querySelector('.n'), bar = el.querySelector('.bar');
     el.classList.toggle('full', !!s);
-    if (!s) { delete el.dataset.item; el._stack = null; img.removeAttribute('src'); img.style.visibility = 'hidden'; n.textContent = ''; if (bar) bar.style.display = 'none'; el.title = el.dataset.hint || ''; return; }
+    if (!s) { delete el.dataset.item; el._stack = null; img.removeAttribute('src'); img.style.visibility = 'hidden'; n.innerHTML = ''; if (bar) bar.style.display = 'none'; el.title = el.dataset.hint || ''; return; }
     img.src = itemIcon(s.id);
     img.style.visibility = 'visible';
     const it = ITEMS[s.id];
-    n.textContent = it?.gun ? s.loaded : s.n > 1 ? s.n : '';
+    setCount(n, el, it?.gun ? s.loaded : s.n > 1 ? s.n : '');
     el.title = '';
     el.dataset.item = s.id;
     el._stack = s;
@@ -247,7 +276,7 @@ export function createUI(game) {
   addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t) { cursorEl.style.left = t.clientX + 'px'; cursorEl.style.top = t.clientY + 'px'; } }, { passive: true });
   function drawCursor() {
     if (!cursor) { cursorEl.innerHTML = ''; return; }
-    cursorEl.innerHTML = `<img src="${itemIcon(cursor.id)}"><span>${cursor.n > 1 ? cursor.n : ''}</span>`;
+    cursorEl.innerHTML = `<img src="${itemIcon(cursor.id)}"><span>${cursor.n > 1 ? `<img class="digits" src="${digitsURL(cursor.n, 2)}" alt="${cursor.n}">` : ''}</span>`;
   }
   // 🖱️ drag and drop: press on a slot (picks the stack up), let go over another slot (drops it there)
   let drag = null;
@@ -355,7 +384,7 @@ export function createUI(game) {
         let made = 0;
         while (made < 64 && matchRecipe(grid.map((s) => s?.id || null), w) === r) {
           for (let i = 0; i < grid.length; i++) if (grid[i]) { grid[i].n--; if (grid[i].n <= 0) grid[i] = null; }
-          game.inv.add(r.out, r.n);
+          game.give(r.out, r.n);
           made++;
         }
         if (made) { audio.play('pop'); game.onCraft?.(r.out); }
@@ -373,7 +402,7 @@ export function createUI(game) {
     refreshers.push(outEl.refresh);
     box.append(h('div', 'lbl', title || (w === 3 ? 'Crafting' : 'Crafting')), h('div', 'crow'));
     box.lastChild.append(g, h('div', 'arrow', ''), outEl);
-    ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { game.inv.add(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; } };
+    ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { game.give(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; } };
     return box;
   }
 
@@ -446,7 +475,7 @@ export function createUI(game) {
         e.addEventListener('click', () => {
           if (!can) { audio.play('dry'); return; }
           for (const [id, n] of Object.entries(need)) game.inv.remove(id, n);
-          game.inv.add(r.out, r.n);
+          game.give(r.out, r.n);
           audio.play('pop');
           game.onCraft?.(r.out);
           refreshAll(); draw();
@@ -609,7 +638,7 @@ export function createUI(game) {
     if (!ui.panelOpen) return;
     const k = ui.panelOpen;
     if (ui._returnGrid) { ui._returnGrid(); ui._returnGrid = null; }
-    if (cursor) { game.inv.add(cursor.id, cursor.n, cursor.loaded !== undefined ? { loaded: cursor.loaded } : undefined); cursor = null; drawCursor(); }
+    if (cursor) { game.give(cursor.id, cursor.n, cursor.loaded !== undefined ? { loaded: cursor.loaded } : undefined); cursor = null; drawCursor(); }
     ui.panelOpen = null;
     ui._kilnTick = null;
     panel.hidden = true;
@@ -700,7 +729,7 @@ export function createUI(game) {
       $('button', e).onclick = () => {
         if (!have(cost)) { audio.play('dry'); return; }
         pay(cost);
-        game.inv.add(id, 1);
+        game.give(id, 1);
         audio.play('levelUp');
         game.onCraft?.(id);
         buildGunsmith(tab);
@@ -718,7 +747,7 @@ export function createUI(game) {
       e.innerHTML = `<img src="${itemIcon(id)}"><div class="an"><b>${ITEMS[id].name} ×${r.n}</b><small>${users.length ? 'for ' + users.join(', ') : 'A box you place to STORE ammo (E). Guns reload from it when you are close.'}</small><span class="have">You have ${game.inv.count(id)}</span></div><div class="costs">${costHTML(r.cost)}</div><button class="btn">Make</button><button class="btn small">×5</button>`;
       const make = (times) => {
         let made = 0;
-        for (let i = 0; i < times && have(r.cost); i++) { pay(r.cost); game.inv.add(id, r.n); made++; }
+        for (let i = 0; i < times && have(r.cost); i++) { pay(r.cost); game.give(id, r.n); made++; }
         audio.play(made ? 'pop' : 'dry');
         buildAmmo();
       };
@@ -751,7 +780,7 @@ export function createUI(game) {
       $('button', e).onclick = () => {
         if (!have(r.cost)) { audio.play('dry'); return; }
         pay(r.cost);
-        game.inv.add(id, r.n);
+        game.give(id, r.n);
         audio.play('levelUp');
         buildDefence();
       };
@@ -804,7 +833,7 @@ export function createUI(game) {
       $('button', e).onclick = () => {
         if (!have(t.give)) { audio.play('dry'); return; }
         pay(t.give);
-        game.inv.add(gid, gn);
+        game.give(gid, gn);
         audio.play('coin');
         buildTrade();
       };
