@@ -72,7 +72,16 @@ const fx = createFx(scene, camera);
 const floaters = createFloaters(camera);
 const meta = { gems: 0, owned: ['survivor'], cls: 'survivor', ...load(META_KEY, {}) };
 const cls = () => CLASSES.find((c) => c.id === meta.cls) || CLASSES[0];
-const mods = () => cls().mods;
+// 🕳️ The Dark's effects change your mods: Weakness = less damage, Slowness = slower, Starvation = hunger drains fast
+const mods = () => {
+  const E = game.effects || {}, m = cls().mods;
+  if (!E.weakness && !E.slowness && !E.starvation) return m;
+  const o = { ...m };
+  if (E.weakness) { o.gunDmg = (o.gunDmg || 1) * 0.6; o.meleeDmg = (o.meleeDmg || 1) * 0.6; }
+  if (E.slowness) o.speed = (o.speed || 1) * 0.6;
+  if (E.starvation) o.hunger = (o.hunger || 1) * 6;
+  return o;
+};
 const player = createPlayer(camera, world, scene, cls().color);
 player.sens = settings.sens;
 player.keys = KEY;
@@ -239,12 +248,14 @@ const ui = createUI(game);
 game.renderPlayerPreview = renderPlayerPreview;
 // 😱 horror encounters: signs -> sightings -> stalking -> chase
 function spawnOpts() { return { hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }; }
+monsters.maskColors = ['#e8b48a', cls().color]; // 🎭 the Mask Stalker paints its mask in your colours
 const encounters = createEncounters({
   world, monsters, animals, player, ui, fx, scene,
   torches: () => [...world.torches.values()].filter((t) => t.position.distanceTo(player.pos) < 24),
   spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
   pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = m.weight; return weighted(pool); },
   shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
+  onDark: (m) => theDarkArrives(m),
   get findTrunk() { return wild ? (a, b) => wild.findTrunk(player.pos, a, b) : null; },
   focus: (pos) => { game.focusAt = pos.clone(); game.focusT = 0.7; },
   setMood: (m) => { game.moodOverride = m; lastPhase = null; },
@@ -485,6 +496,7 @@ function openWorlds(diff, mode) {
 }
 game.openWorlds = openWorlds;
 function startRun(diff, worldId) {
+  game.effects = {}; game.darkT = 0; // 🕳️ a new run starts with no effects
   audio.init();
   if (!worldId) { const l = worlds.list(diff, 'oneblock'); worldId = l.length ? l[0].id : worlds.create(diff, 'World 1'); }
   const entry = worldIndex()[diff].find((w) => w.id === worldId) || {};
@@ -722,6 +734,7 @@ function die(by) {
   const run = game.run;
   if (game.dead) return;
   game.dead = true;
+  game.effects = {}; game.darkT = 0; // dying clears The Dark's effects
   audio.play('death');
   const D = DIFFICULTY[run.diff];
   const fellInVoid = player.pos.y < PLAYER.voidY + 5;
@@ -1720,6 +1733,24 @@ function spawnMonsters(dt, run, phase, blood) {
   if (Math.random() < 0.5) audio.play(def.sound === 'static' ? 'whisper' : def.sound, { pos: player.pos.clone().add(new THREE.Vector3(rand(-10, 10), 0, rand(-10, 10))), vol: 0.6 });
 }
 
+// 🕳️ The Dark: the light dies around you, a jump scare (gentle if "Reduce jump scares" is on), then 20–40 s of
+// Weakness (less damage), Slowness and Starvation (hunger drains fast). No flashing or strobe.
+game.effects = {};
+function theDarkArrives(m) {
+  const now = game.run?.clock || 0;
+  for (const k of ['weakness', 'slowness', 'starvation']) game.effects[k] = now + 20 + Math.random() * 20;
+  game.darkT = 8;
+  ui.jumpScare?.(!settings.reduceScares);
+  audio.voice('theDark', 'attack', player.pos, 1.2);
+  ui.toast('🕳️ The Dark found you... you feel weak, slow and hungry', '#c9a6ff');
+}
+function updateEffects(dt) {
+  const now = game.run?.clock || 0, E = game.effects;
+  for (const k of Object.keys(E)) if (E[k] <= now) delete E[k];
+  ui.setEffects?.(Object.entries(E).map(([k, until]) => [k, Math.ceil(until - now)]));
+  game.darkT = Math.max(0, (game.darkT || 0) - dt);
+  ui.darkness?.(Math.min(1, game.darkT / 3)); // the vignette closes in, then slowly opens again
+}
 // 🌡️ thermal view: light up monster materials (and tint the screen) while aiming a thermal scope
 const thermalMats = new Map();
 let thermalOn = false;
@@ -1994,7 +2025,7 @@ function runUpdate(dt) {
       const mh = monsters.rayHit(eye, dir, 3.2);
       if (mh && (!hit || mh.dist < hit.dist)) {
         const tier = heldIt?.tool ? heldIt.tier : 'hand';
-        const dmg = MELEE[tier] * (heldIt?.tool === 'sword' ? MELEE.swordBonus : 1);
+        const dmg = MELEE[tier] * (heldIt?.tool === 'sword' ? MELEE.swordBonus : 1) * (mods().meleeDmg || 1);
         monsters.hurt(mh.monster, dmg, { onKill: onMonsterKilled });
         mh.monster.vel.addScaledVector(dir, 6);
         audio.play('hit', { pos: mh.monster.pos });
@@ -2035,6 +2066,8 @@ function runUpdate(dt) {
   if (player.slowT > 0) player.slowT -= dt; else player.slow = 1;
   updateOffhandLight();
   vm.blocking = isBlocking();
+  updateEffects(dt);
+  if (game.darkT > 0) torchLights.forEach((l) => (l.intensity *= 0.25));
   // vitals
   const maxHp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 2 : 1));
@@ -2096,6 +2129,7 @@ function runUpdate(dt) {
     headlamp: headLamp.intensity > 0, flashlight: game.flashlightOn, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
     hurt: (d, from, m, o) => hurt(d, from, m, o), onKill: onMonsterKilled,
     shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
+    onDark: (m) => theDarkArrives(m),
     slow: (v) => { player.slow = v; player.slowT = 1; },
   });
   ui.staticFx(mres.staticLevel);
@@ -2366,6 +2400,6 @@ game.dev = {
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
-  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

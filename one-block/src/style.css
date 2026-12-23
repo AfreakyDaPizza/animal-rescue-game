@@ -425,3 +425,13 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 
 /* 🌡️ thermal scope view */
 body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }
+
+/* 🕳️ The Dark: status effects, closing vignette, jump scare (a sudden face that fades — never flashing) */
+#effects { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; z-index: 6; }
+.fx-pill { background: rgba(20, 10, 30, 0.85); color: #e6d6ff; border: 1px solid #6a4a9a; border-radius: 999px; padding: 2px 10px; font: 600 13px Fredoka, sans-serif; }
+#darkvig { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 0.6s; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 8%, rgba(0,0,0,0.92) 38%, #000 70%); }
+#scare { position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0; background-size: auto 100%; background-position: center; background-repeat: no-repeat; background-color: #000; image-rendering: pixelated; }
+#scare.on { animation: scareFace 1.4s ease-out forwards; }
+#scare.soft { background-image: none !important; animation: scareSoft 1.6s ease-out forwards; }
+@keyframes scareFace { 0% { opacity: 1; transform: scale(1.15); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes scareSoft { 0% { opacity: 0.85; } 100% { opacity: 0; } }

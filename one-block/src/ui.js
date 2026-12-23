@@ -202,6 +202,35 @@ export function createUI(game) {
     },
     // 🏷️ item name above the hotbar for 2 s (block-game style), in rarity colour
     // 💬 subtitle-style hint (e.g. "You hear knocking…")
+    // 🕳️ status effects (The Dark): small icons above your hearts
+    setEffects(list) {
+      let el = document.getElementById('effects');
+      if (!el) { el = document.createElement('div'); el.id = 'effects'; document.body.appendChild(el); }
+      const ICON = { weakness: '💔 Weakness', slowness: '🐌 Slowness', starvation: '🍖 Starvation' };
+      const html = list.map(([k, s]) => `<span class="fx-pill">${ICON[k] || k} ${s}s</span>`).join('');
+      if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    },
+    darkness(v) {
+      let el = document.getElementById('darkvig');
+      if (!el) { el = document.createElement('div'); el.id = 'darkvig'; document.body.appendChild(el); }
+      el.style.opacity = v.toFixed(2);
+    },
+    jumpScare(full) {
+      let el = document.getElementById('scare');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'scare';
+        const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+        g.fillStyle = '#050407'; g.fillRect(0, 0, 32, 32);
+        g.fillStyle = '#d8d0c8'; g.fillRect(6, 6, 20, 22); // a pale blocky face
+        g.fillStyle = '#050407'; g.fillRect(9, 11, 5, 6); g.fillRect(18, 11, 5, 6); g.fillRect(11, 21, 10, 5);
+        g.fillStyle = '#ffffff'; g.fillRect(11, 13, 1, 1); g.fillRect(20, 13, 1, 1);
+        el.style.backgroundImage = `url(${c.toDataURL()})`;
+        document.body.appendChild(el);
+      }
+      el.classList.remove('on', 'soft'); void el.offsetWidth;
+      el.classList.add(full ? 'on' : 'soft');
+      audio.play(full ? 'scream' : 'heartbeat', { vol: full ? 1 : 0.6 });
+    },
     subtitle(text) {
       const e = $('#subtitle');
       e.textContent = text;
@@ -673,6 +702,7 @@ export function createUI(game) {
       <label>🌍 Wild World view distance <input type="range" id="sDist" min="2" max="8" step="1" value="${game.settings.wildDist || 4}"></label>
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
+      <label class="chk"><input type="checkbox" id="sScare" ${game.settings.reduceScares ? 'checked' : ''}> 😨 Reduce jump scares (no sudden face, just a dark fade)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
@@ -694,6 +724,7 @@ export function createUI(game) {
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
+    $('#sScare').onchange = (e) => game.setSetting('reduceScares', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };
     $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);

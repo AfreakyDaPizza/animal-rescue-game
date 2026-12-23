@@ -555,7 +555,266 @@ function thicketSpider() {
   return api;
 }
 
-export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider };
+
+// ---------------- 😱 v13b horror monsters (the kid's ideas, our own designs — no gore) ----------------
+const TH = {
+  toon: () => flat('thInk', '#151515'), toonWhite: () => flat('thWhite', '#efefe6'), toonGrin: () => flat('thGrin', '#f4f1e8'),
+  whistle: () => texMat('whSkin', ['#1d1b22', '#24222a', '#18161c'], (g, w, h, r) => { g.fillStyle = '#2e2b36'; for (let i = 0; i < 6; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 3); }),
+  pallid: () => texMat('whFace', ['#d8d4cc', '#cfcbc2', '#e0dcd4']),
+  straw: () => texMat('hvStraw', ['#c9a85a', '#bf9d50', '#d4b466'], (g, w, h, r) => { g.fillStyle = '#9a7a38'; for (let i = 0; i < 10; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 3); }),
+  sack: () => texMat('hvSack', ['#8a7a5a', '#807050', '#94845f'], (g) => { g.fillStyle = '#4a3a24'; g.fillRect(3, 6, 3, 3); g.fillRect(10, 6, 3, 3); g.fillRect(5, 11, 6, 1); }),
+  blade: () => flat('hvBlade', '#8a939e'),
+  shroud: () => new THREE.MeshLambertMaterial({ color: '#08070c', transparent: true, opacity: 0.9 }),
+  stone: () => texMat('gaStone', ['#77787a', '#6c6d70', '#828386', '#5f6063'], (g) => { g.fillStyle = '#4b4c4f'; g.fillRect(2, 0, 1, 6); g.fillRect(9, 5, 1, 8); g.fillRect(0, 11, 6, 1); }),
+  rat: () => texMat('rtFur', ['#6a625a', '#625a52', '#726a62', '#5a524a'], (g, w, h, r) => { g.fillStyle = '#4a423a'; for (let i = 0; i < 12; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 2); }),
+  ratTail: () => flat('rtTail', '#d8a0a0'),
+  maskBody: () => flat('msBody', '#0a0a0c'),
+};
+// 🐶 Toon Hound: an old rubber-hose cartoon dog — black + white, pie-cut eyes, a grin far too wide
+function toonHound() {
+  const g = new THREE.Group();
+  const ink = TH.toon(), white = TH.toonWhite(), grin = TH.toonGrin();
+  const eyeMat = eyeMaterial('#ffffff');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => { const p = pivot(root, a * 0.18, 0.62, b * 0.28); part(p, 0.09, 0.62, 0.09, ink, 0, -0.31, 0); part(p, 0.16, 0.1, 0.22, white, 0, -0.62, 0.04); return p; }); // white glove-feet
+  const body = pivot(root, 0, 0.66, 0);
+  part(body, 0.42, 0.36, 0.78, ink, 0, 0.1, 0);
+  part(body, 0.3, 0.26, 0.5, white, 0, -0.02, 0.06); // belly
+  const tail = pivot(body, 0, 0.18, -0.4); part(tail, 0.05, 0.05, 0.42, ink, 0, 0.1, -0.2, -0.6);
+  const head = pivot(body, 0, 0.34, 0.42);
+  part(head, 0.5, 0.42, 0.42, ink, 0, 0.16, 0.06);
+  part(head, 0.42, 0.18, 0.22, white, 0, 0.02, 0.26); // muzzle
+  part(head, 0.46, 0.05, 0.02, grin, 0, 0.06, 0.375); // the wide grin
+  for (let i = -4; i <= 4; i++) part(head, 0.02, 0.06, 0.02, ink, i * 0.045, 0.06, 0.38); // teeth lines
+  for (const s of [-1, 1]) { part(head, 0.14, 0.3, 0.06, ink, s * 0.3, 0.32, 0, 0, 0, s * 0.5); } // floppy ears
+  const eyes = [];
+  for (const s of [-1, 1]) { part(head, 0.13, 0.16, 0.02, white, s * 0.11, 0.24, 0.275); eyes.push(part(head, 0.05, 0.07, 0.02, eyeMat, s * 0.11, 0.24, 0.29)); }
+  const step = stepper(4);
+  const api = makeApi(g, 1.5, 0.45, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw, amt } = step(dt, s.speed || 0);
+    legs.forEach((l, i) => { l.rotation.x = (i % 3 ? sw : -sw) * 0.8; }); // rubber-hose bouncy legs
+    body.position.y = 0.66 + Math.abs(Math.sin(t * 6)) * 0.12 * amt + Math.sin(t * 2) * 0.02;
+    body.scale.y = 1 + Math.sin(t * 6) * 0.06 * amt; // squash + stretch
+    tail.rotation.y = Math.sin(t * 12) * 0.8;
+    head.rotation.z = Math.sin(t * 1.7) * 0.25;
+    eyeMat.color.setHex(s.alert ? 0xff3030 : 0xffffff);
+  });
+  api.head = head;
+  return api;
+}
+// 🎶 The Whistler: very tall, very thin, a small pale face — its whistle gets QUIETER the closer it is
+function whistler() {
+  const g = new THREE.Group();
+  const skin = TH.whistle(), face = TH.pallid();
+  const eyeMat = eyeMaterial('#1a1a1a');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [-1, 1].map((s) => { const p = pivot(root, s * 0.09, 1.5, 0); part(p, 0.08, 1.5, 0.08, skin, 0, -0.75, 0); return p; });
+  const torso = pivot(root, 0, 1.5, 0);
+  part(torso, 0.3, 1.1, 0.16, skin, 0, 0.55, 0);
+  const head = pivot(torso, 0, 1.15, 0);
+  part(head, 0.06, 0.2, 0.06, skin, 0, 0.1, 0);
+  part(head, 0.22, 0.3, 0.2, face, 0, 0.33, 0);
+  const eyes = [part(head, 0.035, 0.035, 0.02, eyeMat, -0.05, 0.36, 0.105), part(head, 0.035, 0.035, 0.02, eyeMat, 0.05, 0.36, 0.105)];
+  part(head, 0.03, 0.03, 0.03, eyeMat, 0, 0.26, 0.105); // a small round "o" mouth (whistling)
+  const arms = [-1, 1].map((s) => { const p = pivot(torso, s * 0.19, 1.05, 0); part(p, 0.06, 1.5, 0.06, skin, 0, -0.75, 0); return p; });
+  const step = stepper(1.8);
+  const api = makeApi(g, 3.6, 0.3, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].rotation.x = sw * 0.3; legs[1].rotation.x = -sw * 0.3;
+    arms[0].rotation.x = Math.sin(t * 0.7) * 0.1; arms[1].rotation.x = Math.sin(t * 0.7 + 2) * 0.1;
+    head.rotation.z = Math.sin(t * 0.4) * 0.3;
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x -= k * 1.4; arms[1].rotation.x -= k * 1.4; }
+  });
+  api.head = head;
+  return api;
+}
+// 🌾 The Harvester: a tall gaunt field-reaper in a straw coat, a sack hood, one scythe-blade arm
+function harvester() {
+  const g = new THREE.Group();
+  const straw = TH.straw(), sack = TH.sack(), blade = TH.blade(), dark = TH.whistle();
+  const eyeMat = eyeMaterial('#ffcf3a');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [-1, 1].map((s) => { const p = pivot(root, s * 0.12, 1.2, 0); part(p, 0.1, 1.2, 0.1, dark, 0, -0.6, 0); return p; });
+  const torso = pivot(root, 0, 1.2, 0);
+  torso.rotation.x = 0.2;
+  part(torso, 0.5, 1.0, 0.3, straw, 0, 0.5, 0);
+  part(torso, 0.6, 0.5, 0.34, straw, 0, 0.15, 0); // ragged coat hem
+  const head = pivot(torso, 0, 1.05, 0.05);
+  part(head, 0.4, 0.44, 0.4, fronted(sack, TH.sack()), 0, 0.2, 0);
+  part(head, 0.5, 0.06, 0.5, straw, 0, 0.44, 0); // straw hat brim
+  part(head, 0.3, 0.16, 0.3, straw, 0, 0.53, 0);
+  const eyes = [part(head, 0.06, 0.06, 0.02, eyeMat, -0.09, 0.24, 0.205), part(head, 0.06, 0.06, 0.02, eyeMat, 0.09, 0.24, 0.205)];
+  const armL = pivot(torso, -0.32, 0.95, 0); part(armL, 0.09, 1.0, 0.09, dark, 0, -0.5, 0);
+  const armR = pivot(torso, 0.32, 0.95, 0); part(armR, 0.09, 0.9, 0.09, dark, 0, -0.45, 0);
+  const scythe = pivot(armR, 0, -0.9, 0); part(scythe, 0.04, 0.5, 0.04, dark, 0, -0.2, 0); part(scythe, 0.03, 0.12, 0.9, blade, 0, -0.42, 0.42, 0.3); // the scythe arm
+  const step = stepper(2.2);
+  const api = makeApi(g, 2.9, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].rotation.x = jerk(sw, 3) * 0.6; legs[1].rotation.x = -jerk(sw, 3) * 0.6;
+    armL.rotation.x = -sw * 0.4; armR.rotation.x = -0.4 + sw * 0.2;
+    head.rotation.z = 0.15 + Math.sin(t * 0.8) * 0.1;
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); armR.rotation.x = -0.4 - k * 2.2; armR.rotation.z = -k * 0.6; }
+  });
+  api.head = head;
+  return api;
+}
+// 🌑 The Shroud: a tall shape made of darkness — almost invisible unless light falls on it
+function shroud() {
+  const g = new THREE.Group();
+  const dark = TH.shroud();
+  const eyeMat = eyeMaterial('#ffffff', { transparent: true, opacity: 0.9 });
+  const root = pivot(g, 0, 0, 0);
+  const body = pivot(root, 0, 0, 0);
+  part(body, 0.7, 1.6, 0.5, dark, 0, 0.8, 0);
+  part(body, 0.9, 0.5, 0.6, dark, 0, 0.25, 0);
+  for (let i = 0; i < 5; i++) part(body, 0.14, 0.4 + (i % 2) * 0.2, 0.14, dark, -0.3 + i * 0.15, 0.02, 0.05, 0, 0, (i - 2) * 0.1); // tattered hem
+  const head = pivot(body, 0, 1.65, 0);
+  part(head, 0.5, 0.55, 0.5, dark, 0, 0.25, 0);
+  const eyes = [part(head, 0.05, 0.02, 0.02, eyeMat, -0.1, 0.28, 0.255), part(head, 0.05, 0.02, 0.02, eyeMat, 0.1, 0.28, 0.255)];
+  const arms = [-1, 1].map((s) => { const p = pivot(body, s * 0.38, 1.5, 0); part(p, 0.12, 1.3, 0.12, dark, 0, -0.65, 0); for (const f of [-0.04, 0, 0.04]) part(p, 0.025, 0.3, 0.025, dark, f, -1.42, 0.03); return p; });
+  const api = makeApi(g, 2.3, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    body.position.y = Math.sin(t * 1.2) * 0.05 + 0.05; // floats a little
+    arms[0].rotation.x = Math.sin(t * 0.9) * 0.15; arms[1].rotation.x = Math.sin(t * 0.9 + 1) * 0.15;
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x -= k * 1.6; arms[1].rotation.x -= k * 1.6; }
+    const vis = s.lit ?? 0.15; // how much light is on it (0 = pitch black → nearly invisible)
+    dark.opacity = 0.05 + vis * 0.9;
+    eyeMat.opacity = 0.25 + vis * 0.7;
+  });
+  api.head = head;
+  return api;
+}
+// 🗿 Lurking Gargoyle: a crouched stone statue with folded wings — it wakes and swoops
+function gargoyle() {
+  const g = new THREE.Group();
+  const st = TH.stone();
+  const eyeMat = eyeMaterial('#ff6a2a');
+  const root = pivot(g, 0, 0, 0);
+  const body = pivot(root, 0, 0.6, 0);
+  part(body, 0.6, 0.7, 0.5, st, 0, 0.2, 0, 0.35);
+  const legs = [-1, 1].map((s) => { const p = pivot(body, s * 0.22, -0.1, 0.05); part(p, 0.16, 0.5, 0.2, st, 0, -0.25, 0.05); part(p, 0.2, 0.08, 0.28, st, 0, -0.52, 0.1); return p; });
+  const head = pivot(body, 0, 0.6, 0.2);
+  part(head, 0.36, 0.32, 0.36, st, 0, 0.12, 0.04);
+  for (const s of [-1, 1]) part(head, 0.06, 0.24, 0.06, st, s * 0.13, 0.36, -0.04, -0.4, 0, s * 0.3); // horns
+  part(head, 0.22, 0.12, 0.16, st, 0, 0.04, 0.24); // snout
+  const eyes = [part(head, 0.05, 0.03, 0.02, eyeMat, -0.08, 0.16, 0.225), part(head, 0.05, 0.03, 0.02, eyeMat, 0.08, 0.16, 0.225)];
+  const wings = [-1, 1].map((s) => { const p = pivot(body, s * 0.28, 0.4, -0.2); part(p, 0.06, 0.7, 0.5, st, s * 0.04, 0.1, -0.2); part(p, 0.05, 0.5, 0.6, st, s * 0.06, 0.4, -0.35, 0.4); return p; });
+  const arms = [-1, 1].map((s) => { const p = pivot(body, s * 0.3, 0.35, 0.15); part(p, 0.12, 0.5, 0.12, st, 0, -0.25, 0.05); return p; });
+  root.scale.setScalar(1.45); // a big statue
+  const api = makeApi(g, 2.3, 0.6, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const awake = s.alert ? 1 : 0;
+    const flap = awake ? Math.sin(t * 14) : 0;
+    wings[0].rotation.z = -0.15 - awake * (0.9 + flap * 0.6); wings[1].rotation.z = 0.15 + awake * (0.9 + flap * 0.6);
+    wings[0].rotation.y = awake * 0.3; wings[1].rotation.y = -awake * 0.3;
+    body.rotation.x = awake ? 0.6 : 0.35;
+    eyeMat.color.setHex(awake ? 0xff6a2a : 0x3a2a20); // sleeping statue: eyes are dark
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x = -k * 1.5; arms[1].rotation.x = -k * 1.5; }
+    legs[0].rotation.x = awake * 0.6; legs[1].rotation.x = awake * 0.6;
+  });
+  api.head = head;
+  return api;
+}
+// 🐀 Rat Mimicer: looks like a normal little rat... then stretches into a tall, thin rat-thing
+function ratMimic() {
+  const g = new THREE.Group();
+  const fur = TH.rat(), tailM = TH.ratTail();
+  const eyeMat = eyeMaterial('#101010');
+  const glowCol = new THREE.Color('#ff3a3a'), black = new THREE.Color('#101010');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => { const p = pivot(root, a * 0.08, 0.12, b * 0.12); part(p, 0.05, 0.12, 0.05, fur, 0, -0.06, 0); return p; });
+  const body = pivot(root, 0, 0.14, 0);
+  part(body, 0.2, 0.16, 0.36, fur, 0, 0.05, 0);
+  const tail = pivot(body, 0, 0.04, -0.18); part(tail, 0.03, 0.03, 0.4, tailM, 0, 0, -0.2);
+  // neck + head hang off the root (not the stretched body) so stretching never squashes the head into a pole
+  const neck = pivot(root, 0, 0.27, 0.16);
+  const neckMesh = part(neck, 0.08, 0.08, 0.08, fur, 0, 0.04, 0.02);
+  const head = pivot(root, 0, 0.35, 0.22);
+  part(head, 0.16, 0.14, 0.18, fur, 0, 0.02, 0.06);
+  part(head, 0.06, 0.06, 0.08, tailM, 0, -0.01, 0.17); // nose
+  for (const s of [-1, 1]) part(head, 0.06, 0.07, 0.02, tailM, s * 0.07, 0.11, 0.0); // ears
+  const eyes = [part(head, 0.025, 0.025, 0.02, eyeMat, -0.05, 0.05, 0.15), part(head, 0.025, 0.025, 0.02, eyeMat, 0.05, 0.05, 0.15)];
+  const step = stepper(6);
+  const api = makeApi(g, 0.4, 0.3, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const r = Math.max(0, Math.min(1, s.reveal ?? 1));
+    const { sw } = step(dt, s.speed || 0);
+    legs.forEach((l, i) => { l.scale.y = 1 + r * 8; l.position.y = 0.12 * (1 + r * 8); l.rotation.x = (i % 3 ? sw : -sw) * (0.5 - r * 0.3); });
+    body.position.y = 0.14 + r * 0.9;
+    body.scale.set(1 + r * 0.2, 1 + r * 1.5, 1 + r * 0.6);
+    const bodyTop = 0.14 + r * 0.9 + 0.13 * (1 + r * 1.5), neckLen = 0.08 * (1 + r * 6);
+    neck.position.set(0, bodyTop - 0.02, 0.16 * (1 + r * 0.6)); neck.scale.y = 1 + r * 6; neckMesh.position.y = 0.04;
+    head.position.set(0, bodyTop + neckLen - 0.04, 0.16 * (1 + r * 0.6) + 0.06);
+    head.scale.setScalar(1 + r * 1.6);
+    head.rotation.z = r * Math.sin(t * 3) * 0.3;
+    tail.rotation.x = Math.sin(t * 5) * 0.3;
+    eyeMat.color.copy(black).lerp(glowCol, r);
+    api.height = 0.4 + r * 2.4;
+  });
+  api.head = head;
+  return api;
+}
+// 🎭 Mask Stalker: a skinny black long-clawed figure wearing a blank blocky mask in YOUR colours
+function maskStalker() {
+  const g = new THREE.Group();
+  const body = TH.maskBody();
+  const maskSkin = new THREE.MeshLambertMaterial({ color: '#e8b48a' }), maskJacket = new THREE.MeshLambertMaterial({ color: '#4f7cac' });
+  const eyeMat = eyeMaterial('#000000');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [-1, 1].map((s) => { const p = pivot(root, s * 0.1, 1.1, 0); part(p, 0.08, 1.1, 0.08, body, 0, -0.55, 0); return p; });
+  const torso = pivot(root, 0, 1.1, 0);
+  torso.rotation.x = 0.15;
+  part(torso, 0.34, 0.8, 0.18, body, 0, 0.4, 0);
+  const head = pivot(torso, 0, 0.85, 0.02);
+  part(head, 0.32, 0.32, 0.3, body, 0, 0.16, -0.02);
+  const mask = pivot(head, 0, 0.16, 0.14);
+  part(mask, 0.36, 0.36, 0.04, maskSkin, 0, 0, 0); // a blank blocky "player face" mask
+  part(mask, 0.36, 0.1, 0.045, maskJacket, 0, 0.14, 0.002); // hair / hood strip in your colour
+  const eyes = [part(mask, 0.07, 0.05, 0.02, eyeMat, -0.08, 0.02, 0.03), part(mask, 0.07, 0.05, 0.02, eyeMat, 0.08, 0.02, 0.03)];
+  const arms = [-1, 1].map((s) => { const p = pivot(torso, s * 0.22, 0.75, 0); part(p, 0.06, 1.0, 0.06, body, 0, -0.5, 0); for (const f of [-0.03, 0, 0.03]) part(p, 0.018, 0.34, 0.018, body, f, -1.15, 0.03, 0.2); return p; }); // long claws
+  const step = stepper(2.6);
+  const api = makeApi(g, 2.4, 0.3, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].rotation.x = jerk(sw, 3) * 0.7; legs[1].rotation.x = -jerk(sw, 3) * 0.7;
+    arms[0].rotation.x = 0.1 + Math.sin(t * 0.8) * 0.08; arms[1].rotation.x = 0.1 + Math.sin(t * 0.8 + 2) * 0.08;
+    head.rotation.z = Math.sin(t * 0.5) * 0.35;
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x -= k * 1.8; arms[1].rotation.x -= k * 1.8; }
+  });
+  api.head = head;
+  api.setMaskColors = (skin, jacket) => { maskSkin.color.set(skin); maskJacket.color.set(jacket); };
+  return api;
+}
+// 🕳️ The Dark: a swirling hole of shadow with too many eyes. When it comes, the light around you dies.
+function theDark() {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.85 });
+  const eyeMat = eyeMaterial('#ffffff');
+  const root = pivot(g, 0, 1.2, 0);
+  const rings = [];
+  for (let i = 0; i < 6; i++) { const r = pivot(root, 0, 0, 0); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; part(r, 0.25, 0.25, 0.25, dark, Math.cos(a) * (0.4 + i * 0.12), (i - 2.5) * 0.25, Math.sin(a) * (0.4 + i * 0.12)); } rings.push(r); }
+  part(root, 0.8, 1.6, 0.8, dark, 0, 0, 0);
+  const eyes = [];
+  for (let i = 0; i < 9; i++) eyes.push(part(root, 0.05, 0.03, 0.02, eyeMat, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, 0.42));
+  const api = makeApi(g, 2.6, 0.6, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    rings.forEach((r, i) => { r.rotation.y = t * (0.6 + i * 0.25) * (i % 2 ? 1 : -1); });
+    eyes.forEach((e, i) => { e.visible = Math.sin(t * 1.3 + i * 2.1) > -0.3; });
+    root.position.y = 1.2 + Math.sin(t * 0.8) * 0.1;
+  });
+  api.head = root;
+  return api;
+}
+
+export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider, toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark };
 export const NEW_MONSTERS_V11 = Object.keys(NEW_BUILDERS);
 // keep lerp import used (future tweaks)
 void lerp;

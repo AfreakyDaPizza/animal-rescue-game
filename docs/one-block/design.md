@@ -747,9 +747,28 @@ Pick it in the Hub: two new portals behind the One Block ones (**🌍 WILD · EA
   - Deep dusk with the moon rising, drifting embers and fog.
   - The secret admin button is still behind the first cage.
 
+## v13b (2026-12-23): 😱 8 new horror monsters
+
+The kid's ideas, all with our own original designs (no copyrighted characters). Each one has its own synth voice, its own warning sound before it comes, custom sound slots and encounter hints.
+
+| Monster | What it does |
+|---|---|
+| 🐶 Toon Hound | An old rubber-hose cartoon dog with a grin far too wide. It bounces after you, giggling. |
+| 🎶 The Whistler | You hear whistling. The QUIETER it gets, the CLOSER it is. |
+| 🌾 The Harvester | A tall reaper with a scythe arm. 40% faster on grass, fields and crops. Shoves you back. |
+| 🌑 The Shroud | Nearly invisible in the dark. Torches, a flashlight or daylight show it and make it back off. If it is dark and close, it strikes fast. |
+| 🗿 Lurking Gargoyle | A stone statue that does not move until you come within 9 blocks or look right at it, then it flies down. |
+| 🐀 Rat Mimicer | Wanders like a little rat. Get within 4.5 blocks and it stretches into something tall and thin. |
+| 🎭 Mask Stalker | A skinny black long-clawed thing in a blank blocky mask, painted in YOUR skin and class colours. Lunges. |
+| 🕳️ The Dark | When it reaches you, the torches dim, a dark vignette closes in and there is a jump scare. Then for 20–40 s you get 💔 Weakness (60% damage), 🐌 Slowness (60% speed) and 🍖 Starvation (hunger drains 6×), shown as icons on the HUD. It then vanishes. |
+
+- ⚙️ Settings has a new **😨 Reduce jump scares** option: no sudden face, just a dark fade and a heartbeat. There is no flashing or strobe either way.
+- Dying or starting a new run clears the effects.
+- They start from nights 3–6 like the other horror monsters, and get ×2.5 HP like them.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`; v13b adds `ob13-horror-lineup.png` and `ob13-the-dark.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

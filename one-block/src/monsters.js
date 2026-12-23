@@ -40,10 +40,11 @@ export function createMonsters(scene, world, fx) {
       guardian: !!opts.guardian, home: opts.home ? opts.home.clone() : null, platform: opts.platform || null,
       state: opts.emerge ? 'emerge' : 'walk', landing: opts.landing ? opts.landing.clone() : null,
       attackCd: 1, attackT: 0, t: Math.random() * 10, onGround: false, alive: true, dying: 0,
-      reveal: id === 'mimic' && !opts.guardian ? 0 : 1, lookT: 0, tpT: 3 + Math.random() * 2, circleA: Math.random() * 6, dashT: 0,
+      reveal: (id === 'mimic' || id === 'ratMimic') && !opts.guardian ? 0 : 1, lookT: 0, tpT: 3 + Math.random() * 2, circleA: Math.random() * 6, dashT: 0,
       soundT: 2 + Math.random() * 6, knockT: 4, buried: !!def.burrows && !opts.surface && !opts.guardian, thudT: 1, throwReady: !!def.perches, slips: 0, seenT: 0, movedSince: 0, stompT: 0, tickT: Math.random() * 4, screamed: false, hopT: 1, yaw: 0, hurtT: 0, blood: !!opts.blood, lungeT: 0, climb: 0, frozen: false,
     };
     if (opts.blood) model.setEyeColor(0xff2020);
+    if (model.setMaskColors && api.maskColors) model.setMaskColors(...api.maskColors); // 🎭 your colours on its mask
     if (m.guardian) {
       const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xb366ff, transparent: true, opacity: 0.7, depthWrite: false }));
       ring.scale.setScalar(scale * 0.8);
@@ -544,6 +545,46 @@ export function createMonsters(scene, world, fx) {
           }
           if (!m.alive) continue;
         }
+        // 🐀 Rat Mimicer: a little rat until you get close
+        if (def.ratDisguise && !m.guardian) {
+          if (!m.revealing && distP < 4.5) { m.revealing = true; audio.voice(m.id, 'reveal', m.pos); ctx.shake(0.3); }
+          if (m.revealing) m.reveal = Math.min(1, m.reveal + dt * 1.6);
+          if (m.reveal < 1) { speed = 1.6; wantAttack = false; m.wander = m.wander && m.pos.distanceTo(m.wander) > 0.5 ? m.wander : m.pos.clone().add(tmp.set(Math.random() * 4 - 2, 0, Math.random() * 4 - 2)); target = m.wander; }
+        }
+        // 🎶 The Whistler: the closer it is, the QUIETER its whistle
+        if (def.whistles) {
+          m.whT = (m.whT ?? 1) - dt;
+          if (m.whT <= 0 && distP < 50) { m.whT = 2.5 + Math.random() * 2; audio.voice(m.id, 'idle', m.pos, Math.max(0.12, Math.min(1, (distP - 3) / 22))); }
+        }
+        // 🌾 The Harvester: fastest in grass, fields and crops
+        if (def.fields) {
+          const under = BLOCK_BY_NUM[world.get(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z))]?.id || '';
+          if (/Turf|farmland|Crop|loam/.test(under)) speed *= 1.4;
+        }
+        // 🌑 The Shroud: you can barely see it in the dark; light shows it — and makes it back off
+        if (def.shroud) {
+          const lookAt = tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.2 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.9;
+          let lit = ctx.daylight ? 0.9 : 0;
+          if (nearTorch(m.pos, 6)) lit = Math.max(lit, 0.8);
+          if ((ctx.flashlight || ctx.headlamp) && lookAt && distP < 20) lit = Math.max(lit, ctx.flashlight ? 1 : 0.6);
+          m.lit = (m.lit || 0) + (lit - (m.lit || 0)) * Math.min(1, dt * 4);
+          if (m.lit > 0.6 && distP > 2) { target = tmp3.set(m.pos.x * 2 - P.x, m.pos.y, m.pos.z * 2 - P.z).clone(); wantAttack = false; } // light hurts it: it backs off
+          else if (distP > 9 && !m.striking) speed *= 0.6; // watching from the dark...
+          if (!m.striking && distP < 9 && m.lit < 0.3) { m.striking = 2.5; audio.voice(m.id, 'reveal', m.pos); }
+          if (m.striking > 0) { m.striking -= dt; speed = def.speed * 1.6; if (m.striking <= 0) m.striking = 0; }
+        }
+        // 🗿 Lurking Gargoyle: a statue until you come near (or look up at it), then it swoops
+        if (def.gargoyle && !m.guardian) {
+          if (!m.awake) {
+            m.vel.set(0, 0, 0);
+            const seen = tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 0.8 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.95;
+            if (distP < 9 || (seen && distP < 22)) { m.awake = true; audio.voice(m.id, 'reveal', m.pos, 1.1); ctx.shake(0.25); }
+            else { m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); m.model.update(0, { speed: 0, attack: 0, time: m.t, alert: false }); place(m); continue; }
+          }
+        }
+        // 🕳️ The Dark: reach you → the light dies + you feel weak, slow and hungry for a while
+        if (def.darkness && distP < 3.5 && !m.darkDone) { m.darkDone = true; ctx.onDark?.(m); m.vanishT = 1.2; }
+        if (m.vanishT > 0) { m.vanishT -= dt; if (m.vanishT <= 0) { api.vanish(m, true); continue; } }
         // 🦴 Pale Crawler skitters: fast bursts and sudden stops
         if (m.id === 'paleCrawler' && m.lungeT <= 0) speed *= hash(Math.floor(m.t * 2.5) + m.circleA) > 0.25 ? 1.35 : 0.15;
         if (m.id === 'mimic' && !m.guardian) {
@@ -874,7 +915,7 @@ export function createMonsters(scene, world, fx) {
             if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); }
           }
         }
-        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0 });
+        m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {

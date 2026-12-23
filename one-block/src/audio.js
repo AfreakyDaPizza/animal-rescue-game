@@ -575,6 +575,26 @@ const WARN = {
   thicketSpider: (d, t) => chitter(d, t),
   bloodGiant: (d, t) => warDrums(d, t),
 };
+Object.assign(WARN, {
+  toonHound: (d, t) => { const a = tone(d, t, 0.8, 'sine', 400, 1600, 0.12, 0.02); tone(d, t + 0.9, 0.6, 'sine', 1600, 300, 0.12, 0.02); for (let i = 0; i < 4; i++) tone(d, t + 1.7 + i * 0.14, 0.1, 'square', 700 - i * 60, 600, 0.07); void a; }, // a cartoon slide whistle + a laugh
+  whistler: (d, t) => { [0, 4, 7, 12, 7, 4, 0].forEach((n, i) => { const f = 1200 * Math.pow(2, n / 12); const a = tone(d, t + i * 0.36, 0.34, 'sine', f, f * 0.99, 0.08, 0.04); vib(a, t + i * 0.36, 0.34, 6, 12); }); },
+  harvester: (d, t) => { for (let i = 0; i < 4; i++) { const n = noise(d, t + i * 0.7, 0.45, 'bandpass', 2500, 6, 0.3, 0.05); n.f.frequency.linearRampToValueAtTime(5200, t + i * 0.7 + 0.45); } }, // a scythe being sharpened
+  shroud: (d, t) => { for (const f of [98, 116, 131]) formant(d, t, 3.2, f, f * 0.97, [[350, 8, 1.4], [700, 10, 0.5]], 0.1, 1.2); }, // a low, wordless choir
+  gargoyle: (d, t) => { noise(d, t, 1.6, 'lowpass', 500, 2, 0.4, 0.2); for (let i = 0; i < 3; i++) noise(d, t + 1.8 + i * 0.18, 0.12, 'bandpass', 300, 1, 0.5, 0.01); }, // stone grinding, then wing flaps
+  ratMimic: (d, t) => { for (let i = 0; i < 14; i++) tone(d, t + i * 0.11 + Math.random() * 0.05, 0.05, 'sine', 3000 + Math.random() * 1500, 3600, 0.06, 0.003); crunch(d, t + 1.2, 6, 0.1); }, // squeaks + scratching
+  maskStalker: (d, t) => { lullabyHum(d, t); for (let i = 0; i < 3; i++) noise(d, t + 3 + i * 0.3, 0.02, 'bandpass', 1300, 6, 0.5); }, // a hummed lullaby + tapping on a plastic mask
+  theDark: (d, t) => { tone(d, t, 4, 'sine', 32, 30, 0.6, 2.5); for (let i = 0; i < 8; i++) { const k = t + 1 + i * Math.max(0.18, 0.6 - i * 0.06); tone(d, k, 0.12, 'sine', 58, 40, 0.5); } }, // a deep swell + a heartbeat speeding up
+});
+Object.assign(VOICES, {
+  toonHound: { idle: V((d, t) => { for (let i = 0; i < 5; i++) tone(d, t + i * 0.12, 0.09, 'square', 820 - i * 40 + (i % 2) * 150, 700, 0.07); }), chase: V((d, t) => { for (let i = 0; i < 8; i++) tone(d, t + i * 0.09, 0.07, 'square', 900 + (i % 2) * 300, 800, 0.07); }), attack: V((d, t) => tone(d, t, 0.2, 'square', 400, 1400, 0.12)) },
+  whistler: { idle: V((d, t) => { const a = tone(d, t, 1.2, 'sine', 1400, 1700, 0.1, 0.1); vib(a, t, 1.2, 5, 25); }), chase: V((d, t) => { const a = tone(d, t, 0.6, 'sine', 2000, 900, 0.1, 0.02); vib(a, t, 0.6, 9, 40); }), attack: V((d, t) => shriek(d, t, 1200, 2000, 0.4, 0.5)) },
+  harvester: { idle: V((d, t) => { rustle(d, t, 1.4); }), chase: V((d, t) => { noise(d, t, 0.3, 'bandpass', 3000, 5, 0.3); noise(d, t + 0.4, 0.3, 'bandpass', 3400, 5, 0.3); }), attack: V((d, t) => { const n = noise(d, t, 0.25, 'bandpass', 2000, 4, 0.6, 0.01); n.f.frequency.linearRampToValueAtTime(6000, t + 0.25); }) },
+  shroud: { idle: V((d, t) => formant(d, t, 2, 90, 85, [[320, 8, 1.4]], 0.12, 0.8)), chase: V((d, t) => reversed(d, t, 0.8, 'lowpass', 400, 1, 0.5)), attack: V((d, t) => shriek(d, t, 300, 900, 0.5, 0.8)), reveal: V((d, t) => { reversed(d, t, 0.6, 'bandpass', 900, 2, 0.6); shriek(d, t + 0.6, 400, 1100, 0.6, 0.8); }) },
+  gargoyle: { idle: V((d, t) => noise(d, t, 0.8, 'lowpass', 400, 2, 0.3, 0.2)), chase: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.15, 0.1, 'bandpass', 280, 1, 0.5, 0.01); }), attack: V((d, t) => shriek(d, t, 500, 1200, 0.4, 0.7)), reveal: V((d, t) => { noise(d, t, 0.6, 'lowpass', 600, 1, 0.6); shriek(d, t + 0.5, 600, 1400, 0.6, 0.7); }) },
+  ratMimic: { idle: V((d, t) => { for (let i = 0; i < 4; i++) tone(d, t + i * 0.15, 0.06, 'sine', 3400, 3800, 0.06, 0.003); }), chase: V((d, t) => { for (let i = 0; i < 8; i++) tone(d, t + i * 0.08, 0.05, 'sine', 2600 + i * 100, 3000, 0.07, 0.003); }), attack: V((d, t) => shriek(d, t, 1600, 2600, 0.3, 0.7)), reveal: V((d, t) => { tone(d, t, 0.6, 'sine', 3800, 300, 0.15, 0.01); shriek(d, t + 0.5, 300, 1200, 0.8, 0.8); }) },
+  maskStalker: { idle: V((d, t) => lullabyHum(d, t)), chase: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.2, 0.02, 'bandpass', 1300, 6, 0.5); }), attack: V((d, t) => { formant(d, t, 0.4, 260, 520, [[900, 4, 1.4], [2400, 6, 0.6]], 0.35, 0.01); }) },
+  theDark: { idle: V((d, t) => tone(d, t, 2, 'sine', 36, 34, 0.5, 1)), chase: V((d, t) => reversed(d, t, 1.2, 'lowpass', 200, 1, 0.7)), attack: V((d, t) => { tone(d, t, 0.6, 'sine', 60, 30, 0.7); noise(d, t, 0.5, 'lowpass', 300, 1, 0.5); }) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };

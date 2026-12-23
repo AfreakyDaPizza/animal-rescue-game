@@ -28,6 +28,15 @@ const FLAVOUR = {
   unlit: { hints: ['The torches are going out…'], sign: 'torch' },
   anomaly: { hints: ['The sky feels… wrong.'], sign: 'voice' },
   hanger: { hints: ['Something creaks above you…'], sign: 'voice' },
+  // ---- v13b ----
+  toonHound: { hints: ['Giggling... from a cartoon?', 'A slide whistle, somewhere in the dark.'], sign: 'voice', disguise: false },
+  whistler: { hints: ['Someone is whistling.', 'The whistling stopped. Where is it?'], sign: 'voice', signsMul: 1.3 },
+  harvester: { hints: ['Shhhk... shhhk... a blade being sharpened.', 'The crops are rustling.'], sign: 'voice' },
+  shroud: { hints: ['It is darker than it should be.', 'Something is watching from the black.'], sign: 'torch', sightings: 3 },
+  gargoyle: { hints: ['Stone grinds against stone, up high.', 'Was that statue there before?'], sign: 'voice' },
+  ratMimic: { hints: ['Squeaking... lots of squeaking.', 'Just a rat. Probably.'], sign: 'voice', disguise: true },
+  maskStalker: { hints: ['Someone is humming a lullaby.', 'Tap... tap... on plastic.'], sign: 'voice' },
+  theDark: { hints: ['The torches flicker... and shrink.', 'The dark is getting closer.'], sign: 'torch', signsMul: 1.4 },
   // ---- v11 (the kid's monsters) ----
   windowWatcher: { hints: ['Something cracks… like knuckles.', 'Check the corners.', 'A face… in the gap of your wall?'], sign: 'twitch', corner: true },
   breathBehind: { hints: ['You hear breathing. Close.', 'Right… behind… you.', 'Don\'t turn around.'], sign: 'breath', behind: true, signsMul: 1.3 },
@@ -247,6 +256,7 @@ export function createEncounters(deps) {
     audio.play('scream', { pos: m.pos, vol: 0.7 });
     deps.focus(m.pos);
     deps.setMood('chase');
+    if (e.id === 'theDark') deps.onDark?.(m);
     deps.ui.subtitle('RUN!');
     e.phase = 'chase';
     e.t = 0;
