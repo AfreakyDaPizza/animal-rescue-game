@@ -87,6 +87,44 @@ export const BLOCK_LIST = [
   { id: 'keypadDoorUpOpen', name: 'Keypad Door (open)', hard: 3.0, tool: 'pick', tiles: ['doorTop', 'doorOpen', 'doorTop'], cutout: true, passable: true, use: 'keypad', defence: true, drop: 'keypadDoor' },
   { id: 'woodDoorUp', name: 'Wooden Door', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodUp', 'doorWoodTop'], use: 'door', drop: 'woodDoor' },
   { id: 'woodDoorUpOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
+  // 🌍 v12 Wild World blocks (appended: never reorder, saves use these numbers)
+  { id: 'water', name: 'Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null },
+  { id: 'deepRock', name: 'Deeprock', hard: 999, tool: 'pick', tiles: ['deepRock'], drop: null },
+  { id: 'snowTurf', name: 'Snowy Turf', hard: 0.7, tool: 'shovel', tiles: ['snowTop', 'snowSide', 'loam'], drop: 'loam' },
+  { id: 'tallGrass', name: 'Tall Grass', hard: 0.05, tool: 'any', tiles: ['tallGrass'], cross: true, cutout: true, passable: true, noCollide: true, drop: null },
+  { id: 'flowerRed', name: 'Emberbloom', hard: 0.05, tool: 'any', tiles: ['flowerRed'], cross: true, cutout: true, passable: true, noCollide: true },
+  { id: 'flowerYellow', name: 'Sunbutton', hard: 0.05, tool: 'any', tiles: ['flowerYellow'], cross: true, cutout: true, passable: true, noCollide: true },
+  { id: 'flowerBlue', name: 'Frostbell', hard: 0.05, tool: 'any', tiles: ['flowerBlue'], cross: true, cutout: true, passable: true, noCollide: true },
+  { id: 'pineLeaves', name: 'Pine Needles', hard: 0.3, tool: 'axe', tiles: ['pineLeaves'], cutout: true },
+  { id: 'paleLog', name: 'Paleleaf Birch Log', hard: 1.6, tool: 'axe', tiles: ['paleLogTop', 'paleLogSide', 'paleLogTop'] },
+  { id: 'paleLeaves', name: 'Paleleaf Birch Leaves', hard: 0.3, tool: 'axe', tiles: ['paleLeaves'], cutout: true },
+  { id: 'duskLog', name: 'Duskwood Log', hard: 1.6, tool: 'axe', tiles: ['duskLogTop', 'duskLogSide', 'duskLogTop'] },
+  { id: 'duskLeaves', name: 'Duskwood Leaves', hard: 0.3, tool: 'axe', tiles: ['duskLeaves'], cutout: true },
+  { id: 'bogLog', name: 'Bogwood Log', hard: 1.6, tool: 'axe', tiles: ['bogLogTop', 'bogLogSide', 'bogLogTop'] },
+  { id: 'bogLeaves', name: 'Bogwood Leaves', hard: 0.3, tool: 'axe', tiles: ['bogLeaves'], cutout: true },
+  { id: 'pinePlanks', name: 'Pine Planks', hard: 1.4, tool: 'axe', tiles: ['pinePlanks'] },
+  { id: 'palePlanks', name: 'Paleleaf Birch Planks', hard: 1.4, tool: 'axe', tiles: ['palePlanks'] },
+  { id: 'duskPlanks', name: 'Duskwood Planks', hard: 1.4, tool: 'axe', tiles: ['duskPlanks'] },
+  { id: 'bogPlanks', name: 'Bogwood Planks', hard: 1.4, tool: 'axe', tiles: ['bogPlanks'] },
+  { id: 'driftSlab', name: 'Driftwood Slab', hard: 1.2, tool: 'axe', tiles: ['driftPlanks'], low: 0.5 },
+  { id: 'driftStairs', name: 'Driftwood Stairs', hard: 1.4, tool: 'axe', tiles: ['driftPlanks'], stairs: true, low: 0.5 },
+  { id: 'pineSlab', name: 'Pine Slab', hard: 1.2, tool: 'axe', tiles: ['pinePlanks'], low: 0.5 },
+  { id: 'pineStairs', name: 'Pine Stairs', hard: 1.4, tool: 'axe', tiles: ['pinePlanks'], stairs: true, low: 0.5 },
+  { id: 'paleSlab', name: 'Paleleaf Birch Slab', hard: 1.2, tool: 'axe', tiles: ['palePlanks'], low: 0.5 },
+  { id: 'paleStairs', name: 'Paleleaf Birch Stairs', hard: 1.4, tool: 'axe', tiles: ['palePlanks'], stairs: true, low: 0.5 },
+  { id: 'duskSlab', name: 'Duskwood Slab', hard: 1.2, tool: 'axe', tiles: ['duskPlanks'], low: 0.5 },
+  { id: 'duskStairs', name: 'Duskwood Stairs', hard: 1.4, tool: 'axe', tiles: ['duskPlanks'], stairs: true, low: 0.5 },
+  { id: 'bogSlab', name: 'Bogwood Slab', hard: 1.2, tool: 'axe', tiles: ['bogPlanks'], low: 0.5 },
+  { id: 'bogStairs', name: 'Bogwood Stairs', hard: 1.4, tool: 'axe', tiles: ['bogPlanks'], stairs: true, low: 0.5 },
+  { id: 'cobbleSlab', name: 'Cobble Slab', hard: 1.2, tool: 'pick', tiles: ['cobble'], low: 0.5 },
+  { id: 'cobbleStairs', name: 'Cobble Stairs', hard: 1.4, tool: 'pick', tiles: ['cobble'], stairs: true, low: 0.5 },
+  { id: 'stoneSlab', name: 'Stone Brick Slab', hard: 1.2, tool: 'pick', tiles: ['stoneBrick'], low: 0.5 },
+  { id: 'stoneStairs', name: 'Stone Brick Stairs', hard: 1.4, tool: 'pick', tiles: ['stoneBrick'], stairs: true, low: 0.5 },
+  { id: 'stoneBrick', name: 'Stone Bricks', hard: 2.2, tool: 'pick', tiles: ['stoneBrick'] },
+  // 🛡️ v12 defences
+  { id: 'barbedWire', name: 'Barbed Wire', hard: 0.8, tool: 'any', tiles: ['barbedWire'], cross: true, cutout: true, passable: true, noCollide: true, defence: true },
+  { id: 'barbedFence', name: 'Barbed Fence', hard: 2.0, tool: 'pick', tiles: ['barbedFenceTop', 'barbedFence', 'barbedFenceTop'], cutout: true, defence: true },
+  { id: 'infTurret', name: 'Infinite Turret', hard: 3.5, tool: 'pick', tiles: ['infTurretTop', 'infTurretSide', 'infTurretTop'], defence: true, rare: true },
 ];
 
 export const BLOCKS = {};
@@ -100,6 +138,6 @@ BLOCK_LIST.forEach((b, i) => {
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.water && !b.stairs && !b.cross && !b.low && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
 // rare tech / defence blocks the One Block can give late in the game
-export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare).map((b) => b.id);
+export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare && b.id !== 'infTurret').map((b) => b.id); // the Infinite Turret is only crafted (expensive)

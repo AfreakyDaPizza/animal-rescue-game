@@ -13,6 +13,7 @@ const dec = (k) => {
   return [x, y, z];
 };
 const ckey = (cx, cy, cz) => `${cx},${cy},${cz}`;
+const colKey = (cx, cz) => cx * 4096 + cz; // 🌍 Wild World column key (|cx|,|cz| < 2048)
 
 // face: dir, 4 corners (unit cube), uv order
 const FACES = [
@@ -35,6 +36,8 @@ export class World {
     this.matOpaque = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
     this.matCutout = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
     this.matGlow = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
+    this.matWater = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
+    this.cols = null; // 🌍 Wild World: Map colKey -> { data: Uint8Array(16*16*H) } (null = One Block mode)
     this.torches = new Map(); // key -> mesh
     this.torchGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
     this.torchGeo.translate(0, 0.3, 0);
@@ -46,12 +49,52 @@ export class World {
     this.onChange = null;
   }
 
-  get(x, y, z) { return this.blocks.get(enc(x, y, z)) || 0; }
+  get(x, y, z) {
+    if (this.cols) {
+      if (y < 0) return this.floorNum;
+      if (y >= this.colH) return 0;
+      const c = this.cols.get(colKey(x >> 4, z >> 4));
+      return c ? c.data[((y << 4) + (z & 15)) * 16 + (x & 15)] : 0;
+    }
+    return this.blocks.get(enc(x, y, z)) || 0;
+  }
+  // ---------- 🌍 Wild World column mode ----------
+  enableColumns(H, gen, floorNum) { this.clear(); this.cols = new Map(); this.colH = H; this.gen = gen; this.floorNum = floorNum; this.diff = new Map(); }
+  disableColumns() { this.clear(); this.cols = null; this.gen = null; this.diff = null; }
+  hasColumn(cx, cz) { return !!this.cols?.has(colKey(cx, cz)); }
+  loadColumn(cx, cz) {
+    const k = colKey(cx, cz);
+    if (this.cols.has(k)) return;
+    const data = this.gen(cx, cz);
+    const d = this.diff.get(k);
+    const torches = [];
+    if (d) for (const [i, n] of Object.entries(d)) { data[+i] = n; if (n && BLOCK_BY_NUM[n].torch) torches.push(+i); }
+    this.cols.set(k, { data, cx, cz });
+    for (const i of torches) { const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8; this.addTorch(x, y, z, enc(x, y, z)); }
+    for (let cy = 0; cy < this.colH / CS; cy++) {
+      this.chunk(cx, cy, cz).dirty = true;
+      this.markDirty(cx - 1, cy, cz); this.markDirty(cx + 1, cy, cz); this.markDirty(cx, cy, cz - 1); this.markDirty(cx, cy, cz + 1);
+    }
+  }
+  unloadColumn(cx, cz) {
+    const k = colKey(cx, cz);
+    if (!this.cols.has(k)) return;
+    for (let cy = 0; cy < this.colH / CS; cy++) {
+      const ck = ckey(cx, cy, cz), ch = this.chunks.get(ck);
+      if (ch) { for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); } this.chunks.delete(ck); }
+    }
+    for (const [tk, t] of this.torches) { const [x, , z] = dec(tk); if (x >> 4 === cx && z >> 4 === cz) { this.group.remove(t); this.torches.delete(tk); } }
+    this.cols.delete(k);
+  }
+  loadedColumns() { return [...this.cols.values()].map((c) => [c.cx, c.cz]); }
+  serializeDiff() { const out = {}; for (const [k, d] of this.diff) out[k] = d; return out; }
+  loadDiff(o) { this.diff = new Map(Object.entries(o || {}).map(([k, d]) => [+k, d])); }
   def(x, y, z) { return BLOCK_BY_NUM[this.get(x, y, z)]; }
   has(x, y, z) { return this.blocks.has(enc(x, y, z)); }
 
   set(x, y, z, num) {
     x |= 0; y |= 0; z |= 0;
+    if (this.cols) return this.setCol(x, y, z, num);
     const k = enc(x, y, z);
     const old = this.blocks.get(k) || 0;
     if (old === num) return;
@@ -74,6 +117,31 @@ export class World {
     this.onChange && this.onChange(x, y, z, num, old);
   }
 
+  setCol(x, y, z, num) {
+    if (y < 0 || y >= this.colH) return;
+    const ck = colKey(x >> 4, z >> 4), c = this.cols.get(ck);
+    if (!c) return;
+    const i = ((y << 4) + (z & 15)) * 16 + (x & 15);
+    const old = c.data[i];
+    if (old === num) return;
+    c.data[i] = num;
+    let d = this.diff.get(ck); if (!d) { d = {}; this.diff.set(ck, d); }
+    d[i] = num;
+    const k = enc(x, y, z);
+    if (!num) this.facing.delete(k);
+    const cx = x >> 4, cy = Math.floor(y / CS), cz = z >> 4;
+    this.chunk(cx, cy, cz).dirty = true;
+    const lx = x & 15, ly = y - cy * CS, lz = z & 15;
+    if (lx === 0) this.markDirty(cx - 1, cy, cz);
+    if (lx === CS - 1) this.markDirty(cx + 1, cy, cz);
+    if (ly === 0) this.markDirty(cx, cy - 1, cz);
+    if (ly === CS - 1) this.markDirty(cx, cy + 1, cz);
+    if (lz === 0) this.markDirty(cx, cy, cz - 1);
+    if (lz === CS - 1) this.markDirty(cx, cy, cz + 1);
+    if (BLOCK_BY_NUM[old].torch) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
+    if (num && BLOCK_BY_NUM[num].torch) this.addTorch(x, y, z, k);
+    this.onChange && this.onChange(x, y, z, num, old);
+  }
   addTorch(x, y, z, k) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(this.torchGeo, this.torchMat));
@@ -114,6 +182,7 @@ export class World {
     this.torches.clear();
     this.chunks.clear();
     this.blocks.clear();
+    if (this.cols) this.cols.clear();
   }
 
   // Rebuild dirty chunks (a few per frame)
@@ -134,30 +203,45 @@ export class World {
     ch.dirty = false;
     for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
     ch.meshes = [];
-    if (!ch.keys.size) return;
-    const bufs = [this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow
-    for (const k of ch.keys) {
-      const num = this.blocks.get(k);
+    let cells = null;
+    if (this.cols) {
+      const c = this.cols.get(colKey(ch.cx, ch.cz));
+      if (!c) return;
+      cells = [];
+      const y0 = ch.cy * CS, x0 = ch.cx * 16, z0 = ch.cz * 16;
+      for (let ly = 0; ly < CS; ly++) { const yy = y0 + ly; if (yy >= this.colH) break; for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) { const n = c.data[((yy << 4) + lz) * 16 + lx]; if (n) cells.push(x0 + lx, yy, z0 + lz, n); } }
+      if (!cells.length) return;
+    } else if (!ch.keys.size) return;
+    const bufs = [this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow, water
+    const list = cells ? cells.length / 4 : 0;
+    const keyIter = cells ? null : [...ch.keys];
+    const total = cells ? list : keyIter.length;
+    for (let ii = 0; ii < total; ii++) {
+      let x, y, z, num, k;
+      if (cells) { x = cells[ii * 4]; y = cells[ii * 4 + 1]; z = cells[ii * 4 + 2]; num = cells[ii * 4 + 3]; k = enc(x, y, z); }
+      else { k = keyIter[ii]; num = this.blocks.get(k); [x, y, z] = dec(k); }
       const b = BLOCK_BY_NUM[num];
       if (b.torch) continue;
-      const [x, y, z] = dec(k);
+      if (cells && !b.cutout && !b.water && !b.low && this.buried(x, y, z)) continue; // fully hidden (fast skip for solid rock)
       const isOne = num === B('oneBlock');
-      const buf = b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
+      const buf = b.water ? bufs[3] : b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
       if (b.cross) { this.pushCross(buf, x, y, z, b.tiles[0]); continue; }
+      if (b.stairs) { this.pushStairs(buf, x, y, z, b.tiles[0], this.facing.get(k) ?? 0); continue; }
       for (const f of FACES) {
         const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
         const nn = this.get(nx, ny, nz);
         if (nn) {
           const nb = BLOCK_BY_NUM[nn];
-          if (!nb.cutout && !nb.torch && !nb.low) continue;
+          if (!nb.cutout && !nb.torch && !nb.low && !nb.stairs) continue;
           if (b.cutout && nn === num) continue;
+          if (b.water && nb.water) continue;
         }
         let tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
         if (!isOne && b.tiles[3] && f.t === 1 && f.d === (this.facing.get(k) ?? 0)) tileName = b.tiles[3]; // the front face
-        this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow, b.low);
+        this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow || b.water, b.low);
       }
     }
-    const mats = [this.matOpaque, this.matCutout, this.matGlow];
+    const mats = [this.matOpaque, this.matCutout, this.matGlow, this.matWater];
     bufs.forEach((buf, i) => {
       if (!buf.pos.length) return;
       const g = new THREE.BufferGeometry();
@@ -195,6 +279,29 @@ export class World {
   }
 
   newBuf() { return { pos: [], nor: [], uv: [], col: [], idx: [] }; }
+  // a block with solid opaque blocks on all 6 sides can't be seen
+  buried(x, y, z) { return this.opaqueAt(x + 1, y, z) && this.opaqueAt(x - 1, y, z) && this.opaqueAt(x, y + 1, z) && this.opaqueAt(x, y - 1, z) && this.opaqueAt(x, y, z + 1) && this.opaqueAt(x, y, z - 1); }
+  // 🪜 stairs: a bottom slab + a half-high step at the back (the front faces where you placed it from)
+  pushBox(buf, x, y, z, a, tileName) {
+    const [x0, y0, z0, x1, y1, z1] = a;
+    const [u0, v0, u1, v1] = tileUV(tileName);
+    const faces = [
+      [[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 0.8], [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], 0.8],
+      [[0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 1], [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], 0.55],
+      [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0.9], [[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0.7],
+    ];
+    for (const [n, c, s] of faces) {
+      const base = buf.pos.length / 3;
+      const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+      for (let i = 0; i < 4; i++) { buf.pos.push(x + c[i][0], y + c[i][1], z + c[i][2]); buf.nor.push(...n); buf.uv.push(...uvs[i]); buf.col.push(s, s, s); }
+      buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  pushStairs(buf, x, y, z, tileName, d) {
+    this.pushBox(buf, x, y, z, [0, 0, 0, 1, 0.5, 1], tileName);
+    const back = [[0, 0.5, 0, 1, 1, 0.5], [0, 0.5, 0, 0.5, 1, 1], [0, 0.5, 0.5, 1, 1, 1], [0.5, 0.5, 0, 1, 1, 1]][d]; // front +z → step at -z, etc.
+    this.pushBox(buf, x, y, z, back, tileName);
+  }
 
   pushFace(buf, x, y, z, f, tileName, noAO, low) {
     const [u0, v0, u1, v1] = tileUV(tileName);
@@ -252,8 +359,30 @@ export class World {
   boxHits(px, py, pz, w, h) {
     for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++)
       for (let y = Math.floor(py); y <= Math.floor(py + h - 1e-6); y++)
-        for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) if (this.solid(x, y, z)) return true;
+        for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) {
+          const n = this.get(x, y, z);
+          if (!n) continue;
+          const b = BLOCK_BY_NUM[n];
+          if (b.noCollide || b.torch || b.passable) continue;
+          if (b.low && py >= y + b.low - 1e-6) continue; // standing on top of a slab / stair / bed
+          return true;
+        }
     return false;
+  }
+  // the top of whatever you'd land on (slabs are half a block)
+  landTop(px, py, pz, w) {
+    let top = Math.floor(py) + 1, found = false;
+    const y = Math.floor(py);
+    for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++)
+      for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) {
+        const n = this.get(x, y, z);
+        if (!n) continue;
+        const b = BLOCK_BY_NUM[n];
+        if (b.noCollide || b.torch || b.passable) continue;
+        const t = y + (b.low || 1);
+        if (!found || t > top) { top = t; found = true; }
+      }
+    return top;
   }
 
   // Move a box by (dx,dy,dz) with collisions. Returns { onGround, hitX, hitZ }.
@@ -265,7 +394,7 @@ export class World {
       // Y
       let ny = pos.y + vel.y * sdt;
       if (this.boxHits(pos.x, ny, pos.z, w, h)) {
-        if (vel.y < 0) { ny = Math.floor(ny) + 1; res.onGround = true; } else ny = Math.ceil(ny + h) - h - 1;
+        if (vel.y < 0) { ny = this.landTop(pos.x, ny, pos.z, w); res.onGround = true; } else ny = Math.ceil(ny + h) - h - 1;
         if (this.boxHits(pos.x, ny, pos.z, w, h)) ny = pos.y;
         vel.y = 0; res.hitY = true;
       }
@@ -322,5 +451,8 @@ export class World {
       this.set(x, y, z, arr[i + 1]);
     }
   }
-  forEach(fn) { for (const [k, n] of this.blocks) { const [x, y, z] = dec(k); fn(x, y, z, n); } }
+  forEach(fn) {
+    if (this.cols) { for (const c of this.cols.values()) for (let i = 0; i < c.data.length; i++) if (c.data[i]) fn(c.cx * 16 + (i & 15), i >> 8, c.cz * 16 + ((i >> 4) & 15), c.data[i]); return; }
+    for (const [k, n] of this.blocks) { const [x, y, z] = dec(k); fn(x, y, z, n); }
+  }
 }

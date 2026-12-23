@@ -68,11 +68,22 @@ export function createPlayer(camera, world, scene, jacket) {
       if (p.kb.lengthSq() < 0.01) p.kb.set(0, 0, 0);
       p.vel.x += p.kb.x; p.vel.z += p.kb.z;
       p.knockT = Math.max(0, (p.knockT || 0) - dt);
-      if (enabled && (input.down(K.jump) || input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
-      p.vel.y -= PLAYER.gravity * dt;
+      // 🏊 water (Wild World): float, swim up with jump, move slower
+      const wb = (y) => BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(y), Math.floor(p.pos.z))];
+      p.inWater = !!(wb(p.pos.y + 0.3)?.water || wb(p.pos.y + 1.2)?.water);
+      p.headUnder = !!wb(p.pos.y + p.eyeH)?.water;
+      if (p.inWater) {
+        p.vel.x *= 1 - Math.min(1, dt * 4); p.vel.z *= 1 - Math.min(1, dt * 4);
+        if (enabled && (input.down(K.jump) || input.down('Space'))) p.vel.y = Math.min(p.vel.y + 18 * dt, 3.2);
+        else p.vel.y = Math.max(p.vel.y - 6 * dt, -2.2);
+        p.fallStart = null;
+      } else {
+        if (enabled && (input.down(K.jump) || input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
+        p.vel.y -= PLAYER.gravity * dt;
+      }
       if (p.vel.y < -40) p.vel.y = -40;
       const before = p.pos.clone();
-      const res = world.moveBox(p.pos, p.vel, dt, W, H, 0);
+      const res = world.moveBox(p.pos, p.vel, dt, W, H, 0.55); // step up onto slabs / stairs
       // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
       const supported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
       if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled) {

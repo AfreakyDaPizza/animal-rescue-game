@@ -28,5 +28,10 @@ export const MONSTERS = {
   timberStalker: { name: 'Timber-Stalker', hp: 140, dmg: 9, speed: 3.3, from: 5, weight: 3, perches: true, shove: true, knock: 2, sound: 'rustle', info: 'Sits on top of trees. Look at it and it rips the tree out and THROWS it at you, then charges. Huge.' },
   stoneLurker: { name: 'The Stone-Lurker', hp: 160, dmg: 10, speed: 3.0, from: 6, weight: 3, burrows: true, shove: true, knock: 2, sound: 'thud', info: 'THUD... THUD.. THUD. THUD — the thuds get faster as it digs closer. Then it bursts out of the ground. Huge.' },
   sweepingAngel: { name: 'The Sweeping Angel', hp: 80, dmg: 8, speed: 7.5, from: 5, weight: 3, angel: true, knock: 1.2, sound: 'scrape', info: 'A cracked stone statue with a broom-like wing and a veiled face. It can only move when you are NOT looking. Keep it on your screen.' },
+  // ---- 🌍 v12 Wild World mobs (our own designs + names; they only appear in the Wild World) ----
+  rotwalker: { name: 'Rotwalker', hp: 20, dmg: 3, speed: 2.3, from: 1, weight: 0, wild: true, burns: true, sound: 'groan', info: 'A shambling undead thing in rotten rags. Slow, but there are lots of them at night. Burns in sunlight.' },
+  bonebow: { name: 'Bonebow', hp: 16, dmg: 3, speed: 2.8, from: 1, weight: 0, wild: true, burns: true, archer: true, sound: 'rattle', info: 'A rattling skeleton archer. Keeps its distance and shoots arrows. Burns in sunlight — it hides in shade and caves.' },
+  treeper: { name: 'Treeper', hp: 14, dmg: 12, speed: 3.0, from: 1, weight: 0, wild: true, explodes: true, sound: 'hiss', info: 'A leafy stump creature that sneaks up without a sound... then HISSES and explodes, blowing up blocks. Run!' },
+  thicketSpider: { name: 'Thicket Spider', hp: 16, dmg: 2.5, speed: 5.2, from: 1, weight: 0, wild: true, climbs: true, lunges: true, sound: 'skitter', info: 'A big hairy spider. Climbs walls and leaps at you.' },
   bloodGiant: { name: 'The Crimson Colossus', hp: 900, dmg: 14, speed: 2.4, from: 10, weight: 0, boss: true, shove: true, knock: 2.2, sound: 'growl', info: 'Blood Moon boss from night 10. Its ground pound shakes the island. Huge loot.' },
 };

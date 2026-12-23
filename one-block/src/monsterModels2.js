@@ -411,7 +411,151 @@ function sweepingAngel() {
   return api;
 }
 
-export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel };
+
+// ---------------- 🌍 v12 Wild World mobs ----------------
+const TW = {
+  rot: () => texMat('rwSkin', ['#6f7a5a', '#66704f', '#788462', '#5d6748'], (g, w, h, r) => { g.fillStyle = '#4a5238'; for (let i = 0; i < 6; i++) g.fillRect(r() * w | 0, r() * h | 0, 2, 1); }),
+  rotFace: () => M('rwFace', () => new THREE.MeshLambertMaterial({ map: canvasTex('rwFace', 16, 16, (g, w, h, r) => { speckle(g, w, h, r, ['#6f7a5a', '#66704f', '#788462']); g.fillStyle = '#1a1a14'; g.fillRect(3, 6, 3, 2); g.fillRect(10, 6, 3, 2); g.fillStyle = '#2a2a1e'; g.fillRect(5, 11, 6, 2); g.fillStyle = '#4a5238'; g.fillRect(7, 2, 1, 3); }) })),
+  rag: () => texMat('rwRag', ['#4a4036', '#40372e', '#544a3e'], (g, w, h, r) => { g.fillStyle = '#2a241e'; for (let x = 0; x < w; x += 2) g.fillRect(x, h - 1 - (r() * 4 | 0), 1, 4); }),
+  pants: () => texMat('rwPants', ['#3a3f52', '#343848', '#40465a']),
+  bone: () => texMat('bbBone', ['#ded8c6', '#d2ccb8', '#e8e2d2'], (g) => { g.fillStyle = '#a8a290'; g.fillRect(0, 5, 16, 1); g.fillRect(0, 10, 16, 1); }),
+  skull: () => M('bbSkull', () => new THREE.MeshLambertMaterial({ map: canvasTex('bbSkull', 16, 16, (g, w, h, r) => { speckle(g, w, h, r, ['#ded8c6', '#d2ccb8', '#e8e2d2']); g.fillStyle = '#1c1a16'; g.fillRect(3, 5, 4, 4); g.fillRect(9, 5, 4, 4); g.fillRect(7, 10, 2, 2); g.fillStyle = '#5a564a'; for (let x = 4; x < 12; x += 2) g.fillRect(x, 13, 1, 2); }) })),
+  bow: () => flat('bbBow', '#6b4a2f'),
+  string: () => flat('bbString', '#d8d8d0'),
+  stump: () => texMat('trBark', ['#5a4430', '#4e3a28', '#66503a'], (g, w, h) => { g.fillStyle = '#3a2a1c'; for (let x = 1; x < w; x += 3) g.fillRect(x, 0, 1, h); }),
+  bush: () => texMat('trLeaf', ['#3f7a3a', '#4f8a3a', '#356a32', '#5a9a40'], (g, w, h, r) => { g.fillStyle = '#2a4a26'; for (let i = 0; i < 10; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 1); }),
+  spider: () => texMat('spBody', ['#2a221e', '#322823', '#241d19', '#3a2f28'], (g, w, h, r) => { g.fillStyle = '#4a3c32'; for (let i = 0; i < 14; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 2); }),
+};
+// 🧟 Rotwalker: hunched, arms stretched forward, rags (no gore)
+function rotwalker() {
+  const g = new THREE.Group();
+  const skin = TW.rot(), rag = TW.rag(), pants = TW.pants();
+  const eyeMat = eyeMaterial('#c8ff5a');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [-1, 1].map((s) => { const p = pivot(root, s * 0.12, 0.78, 0); part(p, 0.2, 0.78, 0.22, pants, 0, -0.39, 0); return p; });
+  const torso = pivot(root, 0, 0.78, 0);
+  torso.rotation.x = 0.25;
+  part(torso, 0.5, 0.68, 0.28, rag, 0, 0.34, 0);
+  const head = pivot(torso, 0, 0.7, 0.04);
+  part(head, 0.42, 0.42, 0.42, fronted(skin, TW.rotFace()), 0, 0.21, 0);
+  const eyes = [part(head, 0.06, 0.03, 0.02, eyeMat, -0.1, 0.22, 0.215), part(head, 0.06, 0.03, 0.02, eyeMat, 0.1, 0.22, 0.215)];
+  const arms = [-1, 1].map((s) => { const p = pivot(torso, s * 0.33, 0.62, 0); part(p, 0.16, 0.66, 0.16, skin, 0, -0.3, 0); part(p, 0.18, 0.2, 0.18, rag, 0, -0.06, 0); return p; });
+  const step = stepper(2.2);
+  const api = makeApi(g, 1.95, 0.35, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    const j = jerk(sw, 3);
+    legs[0].rotation.x = j * 0.55; legs[1].rotation.x = -j * 0.55;
+    arms[0].rotation.x = -1.45 + Math.sin(t * 2) * 0.08; arms[1].rotation.x = -1.4 + Math.sin(t * 2 + 1) * 0.08; // arms out, reaching
+    arms[0].rotation.z = -0.1; arms[1].rotation.z = 0.12;
+    torso.rotation.z = j * 0.1;
+    head.rotation.z = 0.2 + Math.sin(t * 0.9) * 0.1;
+    const a = s.attack || 0;
+    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].rotation.x -= k * 0.6; arms[1].rotation.x -= k * 0.6; }
+  });
+  api.head = head;
+  return api;
+}
+// 🏹 Bonebow: thin rattling skeleton with a bow
+function bonebow() {
+  const g = new THREE.Group();
+  const bone = TW.bone();
+  const eyeMat = eyeMaterial('#ff5a3a');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [-1, 1].map((s) => { const p = pivot(root, s * 0.1, 0.82, 0); part(p, 0.09, 0.82, 0.09, bone, 0, -0.41, 0); return p; });
+  const torso = pivot(root, 0, 0.82, 0);
+  part(torso, 0.08, 0.66, 0.08, bone, 0, 0.33, 0); // spine
+  for (let i = 0; i < 4; i++) part(torso, 0.4 - i * 0.04, 0.04, 0.22, bone, 0, 0.62 - i * 0.12, 0); // ribs
+  part(torso, 0.34, 0.08, 0.16, bone, 0, 0.04, 0); // hips
+  const head = pivot(torso, 0, 0.72, 0);
+  part(head, 0.36, 0.36, 0.36, fronted(bone, TW.skull()), 0, 0.18, 0);
+  const eyes = [part(head, 0.05, 0.05, 0.02, eyeMat, -0.08, 0.2, 0.185), part(head, 0.05, 0.05, 0.02, eyeMat, 0.08, 0.2, 0.185)];
+  const armL = pivot(torso, -0.24, 0.66, 0); part(armL, 0.07, 0.68, 0.07, bone, 0, -0.32, 0);
+  const armR = pivot(torso, 0.24, 0.66, 0); part(armR, 0.07, 0.68, 0.07, bone, 0, -0.32, 0);
+  const bow = pivot(armL, 0, -0.62, 0.02);
+  for (let i = -3; i <= 3; i++) part(bow, 0.04, 0.12, 0.04, TW.bow(), 0, i * 0.11, -Math.abs(i) * Math.abs(i) * 0.012 + 0.06);
+  part(bow, 0.01, 0.74, 0.01, TW.string(), 0, 0, -0.05);
+  const step = stepper(3);
+  const api = makeApi(g, 1.9, 0.3, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs[0].rotation.x = sw * 0.6; legs[1].rotation.x = -sw * 0.6;
+    const aim = s.alert ? 1 : 0;
+    armL.rotation.x = -aim * 1.55 + sw * 0.3 * (1 - aim); armR.rotation.x = -aim * 1.4 - (s.attack || 0) * 0.5;
+    armR.rotation.y = aim * 0.6;
+    head.rotation.z = Math.sin(t * 1.3) * 0.06 + (Math.sin(t * 7.1) > 0.96 ? 0.3 : 0); // rattle
+  });
+  api.head = head;
+  return api;
+}
+// 🌿 Treeper: a leafy bush on a stump with root-legs (NOT a green tube). Berries flash and it swells when it's about to burst.
+function treeper() {
+  const g = new THREE.Group();
+  const bark = TW.stump(), leaf = TW.bush();
+  const berryM = new THREE.MeshBasicMaterial({ color: '#ff3a2a', toneMapped: false });
+  const eyeMat = eyeMaterial('#ffe24a');
+  const root = pivot(g, 0, 0, 0);
+  const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const p = pivot(root, a * 0.22, 0.32, b * 0.22); part(p, 0.1, 0.36, 0.1, bark, 0, -0.16, 0, b * 0.3, 0, -a * 0.3); return p; });
+  const body = pivot(root, 0, 0.32, 0);
+  part(body, 0.5, 0.42, 0.5, bark, 0, 0.21, 0); // stump
+  const bushG = pivot(body, 0, 0.62, 0);
+  part(bushG, 0.86, 0.56, 0.86, leaf, 0, 0, 0);
+  part(bushG, 0.6, 0.3, 0.6, leaf, 0, 0.36, 0);
+  part(bushG, 0.36, 0.4, 0.36, leaf, 0.36, 0.12, 0.2);
+  part(bushG, 0.34, 0.36, 0.34, leaf, -0.34, 0.08, -0.22);
+  for (const [x, y, z] of [[0.3, 0.2, 0.44], [-0.24, -0.1, 0.44], [0.44, -0.12, -0.1], [-0.44, 0.15, 0.16], [0.05, 0.42, 0.31], [-0.1, 0.05, -0.44]]) part(bushG, 0.08, 0.08, 0.08, berryM, x, y, z);
+  const head = pivot(body, 0, 0.3, 0.26); // a knot face in the stump
+  const eyes = [part(head, 0.06, 0.06, 0.02, eyeMat, -0.09, 0.0, 0.0), part(head, 0.06, 0.06, 0.02, eyeMat, 0.09, 0.0, 0.0)];
+  const step = stepper(4);
+  const api = makeApi(g, 1.4, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0;
+    const { sw } = step(dt, s.speed || 0);
+    legs.forEach((l, i) => { l.rotation.x = (i % 2 ? sw : -sw) * 0.5; });
+    const f = s.fuse || 0; // 0..1 about to burst
+    bushG.scale.setScalar(f > 0 ? 1 + f * 0.35 + Math.sin(t * (10 + f * 30)) * 0.06 * f : 1 + Math.sin(t * 1.5) * 0.02);
+    const flash = f > 0 ? Math.max(0, Math.sin(t * 25)) * 0.7 : 0;
+    berryM.color.setRGB(1, 0.23 + flash, 0.16 + flash);
+    bushG.rotation.y = Math.sin(t * 0.7) * 0.15;
+  });
+  api.head = head;
+  return api;
+}
+// 🕷️ Thicket Spider: wide hairy body, 8 bent legs, red eyes
+function thicketSpider() {
+  const g = new THREE.Group();
+  const skin = TW.spider();
+  const eyeMat = eyeMaterial('#ff2a2a');
+  const root = pivot(g, 0, 0, 0);
+  const body = pivot(root, 0, 0.42, 0);
+  part(body, 0.62, 0.42, 0.7, skin, 0, 0.05, -0.38); // abdomen
+  part(body, 0.46, 0.32, 0.42, skin, 0, 0, 0.15); // head-chest
+  const head = pivot(body, 0, 0, 0.34);
+  part(head, 0.34, 0.26, 0.2, skin, 0, 0, 0.04);
+  const eyes = [];
+  for (const [x, y] of [[-0.1, 0.05], [0.1, 0.05], [-0.05, 0.1], [0.05, 0.1], [-0.14, 0.0], [0.14, 0.0]]) eyes.push(part(head, 0.04, 0.04, 0.02, eyeMat, x, y, 0.15));
+  const legs = [];
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+    const hip = pivot(body, s * 0.22, 0.02, 0.28 - i * 0.16);
+    hip.rotation.z = -s * 0.9; hip.rotation.y = s * (0.6 - i * 0.4);
+    part(hip, 0.06, 0.5, 0.06, skin, 0, 0.25, 0);
+    const knee = pivot(hip, 0, 0.5, 0);
+    knee.rotation.z = -s * 1.9;
+    part(knee, 0.05, 0.62, 0.05, skin, 0, 0.31, 0);
+    legs.push({ hip, s, i });
+  }
+  const step = stepper(6);
+  const api = makeApi(g, 0.9, 0.7, eyes, eyeMat, (dt, s) => {
+    const { ph, amt } = step(dt, s.speed || 0);
+    legs.forEach((l) => { const o = (l.i % 2 ? Math.PI : 0) + (l.s > 0 ? Math.PI / 2 : 0); l.hip.rotation.x = Math.sin(ph + o) * 0.35 * amt; l.hip.rotation.z = -l.s * (0.9 + Math.max(0, Math.cos(ph + o)) * 0.25 * amt); });
+    body.position.y = 0.42 + Math.abs(Math.sin(ph * 2)) * 0.03 * amt;
+    const a = s.attack || 0;
+    body.rotation.x = a > 0 ? -Math.sin(a * Math.PI) * 0.3 : 0;
+  });
+  api.head = head;
+  return api;
+}
+
+export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider };
 export const NEW_MONSTERS_V11 = Object.keys(NEW_BUILDERS);
 // keep lerp import used (future tweaks)
 void lerp;

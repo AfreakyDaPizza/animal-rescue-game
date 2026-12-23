@@ -24,6 +24,8 @@ for (const id of Object.keys(BLOOD_MOON_GUNS)) add(id, 'Blood Moon gun');
 for (const id of ['milk', 'egg', 'truffle']) add(id, 'animals');
 for (const id of ['wheatSeeds', 'carrot', 'potato', 'pumpkinSeeds', 'wheat', 'duskberry', 'sapling']) add(id, 'Forest seeds / crops / leaves');
 for (const id of ['rounds9mm', 'shells12', 'rounds556', 'emerald', 'sootLump', 'blastPowder', 'gunmetalScrap', 'mendKit', 'gunmetalIngot', 'goldIngot']) add(id, 'monster drops');
+// 🌍 Wild World terrain (v12)
+for (const id of ['flowerRed', 'flowerYellow', 'flowerBlue', 'pineLeaves', 'paleLog', 'paleLeaves', 'duskLog', 'duskLeaves', 'bogLog', 'bogLeaves', 'driftLog', 'pineLog', 'gloomleaf', 'cobble', 'duneSand', 'gravel', 'clay', 'rimeIce', 'frostpack', 'cactus', 'sandstone']) add(dropOf(id), 'Wild World terrain');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 
 // 2) grow it: trades, kiln, all the crafting stations, until nothing new

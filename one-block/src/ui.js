@@ -667,6 +667,7 @@ export function createUI(game) {
       <label>🔊 Volume <input type="range" id="sVol" min="0" max="1" step="0.05" value="${s.volume}"></label>
       <label>👹 Monster volume <input type="range" id="sMon" min="0" max="2.5" step="0.05" value="${s.monster ?? 1.6}"></label>
       <label>🎵 Music + ambience <input type="range" id="sMus" min="0" max="1" step="0.05" value="${s.music}"></label>
+      <label>🌍 Wild World view distance <input type="range" id="sDist" min="2" max="8" step="1" value="${game.settings.wildDist || 4}"></label>
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
@@ -683,6 +684,7 @@ export function createUI(game) {
   }
   function wireSettings() {
     $('#sVol').oninput = (e) => audio.setVolume(+e.target.value);
+    $('#sDist').oninput = (e) => game.setSetting('wildDist', +e.target.value);
     $('#sMon').oninput = (e) => audio.setMonster(+e.target.value);
     $('#sMus').oninput = (e) => audio.setMusic(+e.target.value);
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
@@ -762,7 +764,10 @@ export function createUI(game) {
     sentry: 'Shoots monsters only. Press E on it to fill its ammo box with 9mm, 5.56 or 7.62 rounds.',
     tesla: 'Zaps the nearest monster with lightning. No ammo needed.',
     mine: 'Looks just like Mossy Turf. Pops when a monster steps on it.',
-    keypadDoor: 'You pick a 4-digit code. Monsters can\'t break it.',
+    keypadDoor: 'A 2-high door: you pick a 4-digit code. Monsters can\'t break it.',
+    barbedWire: 'Monsters walking through it are slowed down a lot and hurt. You can walk through it.',
+    barbedFence: 'A wall of barbed fence: monsters can\'t get through, and touching it hurts them.',
+    infTurret: 'A rare turret that NEVER needs ammo. Slower and weaker than the Sentry. Very expensive.',
     motionLight: 'Lights up at night when something moves near it. Light-hating monsters hate it.',
     radar: 'Shows how many monsters are near and beeps.',
     reinforcedCobble: 'Monsters can\'t break reinforced blocks. You can still mine them (stone pickaxe).',

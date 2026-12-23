@@ -624,9 +624,47 @@ It works in sightings too: twitching while you watch, and when stalking, moving 
   - In old saves, two stacked door blocks become one proper door.
 - Also fixed: v11's "station front faces you when placed" code was in the wrong place (Easy Bridge). It now really runs when you place a station.
 
+## v12 part B (2026-12-23): 🌍 Wild World + new defences
+
+Pick it in the Hub: two new portals behind the One Block ones (**🌍 WILD · EASY / HARD**). The world chooser also has **🧱 One Block / 🌍 Wild World** tabs. A world can have its own seed (optional), and there are several world slots, like One Block.
+- **Our own procedural world** (`one-block/src/wild.js`), using the same block engine and textures:
+  - 16×16 columns, 96 high, streamed in and out around you (nearest first). The view distance is in Settings (2–8, default 4).
+  - Seeded simplex noise for continents, hills and mountains.
+  - **Biomes:** plains, forest, paleleaf (birch-like) forest, dark forest, desert, snowy taiga, mountains (stone and snow peaks), swamp, beach and ocean.
+  - **Water** (see-through, swim with jump, slower moving).
+  - **3D-noise caves:** winding tunnels and big caverns, with water pools deep down.
+  - **Ores by depth:** coal < 72, copper < 56, iron < 46, gunmetal < 30, gold < 22, glimmer < 14. Unbreakable Deeprock is at the bottom.
+  - **5 wood types with their own trees:** driftwood oak, pine (cone), paleleaf birch (white bark), duskwood (2×2 trunk, big canopy), bogwood (swamp, hanging leaves). Each has logs, leaves and planks.
+  - **Slabs and stairs** for every wood, cobble and stone brick (half-height collision; you step up onto them).
+  - Tall grass, 3 kinds of flowers, cactus, pumpkins and glowshrooms. The sky and lighting are the normal day/night.
+  - Speed in the test: about 4 ms to make a column and about 2 ms to build a chunk mesh.
+  - Not done: greedy meshing and a web worker. Chunks are meshed on the main thread a few per frame, and fully buried rock is skipped.
+- **Mobs (original designs):**
+  - 🧟 **Rotwalker**: a shambling undead, arms out.
+  - 🏹 **Bonebow**: a skeleton archer that keeps about 10 m away and shoots arrows. Both of these burn in sunlight unless something is over their head.
+  - 🌿 **Treeper** (the kid's idea): a leafy bush on a stump with root legs, NOT a creeper look. It sneaks up silently, HISSES, swells, its berries flash, then it bursts and blows up blocks. Reinforced blocks and workstations survive.
+  - 🕷️ **Thicket Spider**: climbs walls and leaps at you.
+  - Friendly animals and the odd Villager spawn on grass in the daytime. All the One Block horror monsters still come at night through the encounter system.
+- Crafting, guns, villagers, defences, beds, farming and doors all work the same way.
+- **Save** = the seed + only the blocks you changed (a diff per column, `run.wdiff`). Leaving with Esc gives gems like One Block. The world ends at ±480 blocks ("the fog is too thick").
+- **🛡️ New Defence Bench blocks** (both modes):
+  - **Barbed Wire**: monsters in it are slowed a lot (×0.35) and hurt (3/s). You can walk through it.
+  - **Barbed Fence**: blocks monsters and hurts them when they touch it.
+  - **♾️ Infinite Turret**: never needs ammo, but is slower and weaker than the Sentry (3 damage every 0.9 s) and very expensive.
+- Tests:
+  - A biome census over 600×600 blocks found all 10 biomes.
+  - All 5 log types were found.
+  - A placed block survived a save and reload.
+  - At night: Rotwalkers, Bonebows and spiders spawned.
+  - The Treeper hissed, exploded and blew up a 5-block wall.
+  - The Bonebow hit with 5 arrows and stayed about 10 m away.
+  - A Rotwalker burned in the sun.
+  - Barbed wire took 17.7 HP from a Rotwalker that walked through it.
+  - The Infinite Turret shot a Rotwalker.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

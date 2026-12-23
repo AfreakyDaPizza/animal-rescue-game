@@ -157,6 +157,8 @@ export const FLARE_SECONDS = 30;
 
 // ---------- 🛡️ Defences (they only ever hit MONSTERS) ----------
 export const DEFENCE = {
+  barbedSlow: 0.35, barbedDps: 3, fenceDps: 4, // 🆕 v12: Barbed Wire slows + hurts monsters in it; Barbed Fence hurts monsters touching it
+  infTurretEvery: 0.9, infTurretDmg: 3, infTurretRange: 14, // never needs ammo, but slower + weaker than the Sentry
   laserRange: 10, // blocks between two Laser Emitters in a straight line
   laserDps: 14, // Burning Laser damage per second
   sentryRange: 14, sentryDmg: 4, sentryEvery: 0.35, // uses 1 round per shot from its ammo box
@@ -184,6 +186,10 @@ export const DEFENCE_RECIPES = {
   reinforcedGlass: { n: 4, cost: { glass: 4, ironIngot: 1 } },
   secCamera: { n: 2, cost: { ironIngot: 2, glass: 1, copperIngot: 2, glimmerShard: 1 } },
   camMonitor: { n: 1, cost: { ironIngot: 3, glass: 2, copperIngot: 2, goldIngot: 1 } },
+  // 🆕 v12
+  barbedWire: { n: 6, cost: { ironIngot: 2, stick: 2 } },
+  barbedFence: { n: 4, cost: { ironIngot: 3, cobble: 2 } },
+  infTurret: { n: 1, cost: { gunmetalIngot: 8, glimmerShard: 4, goldIngot: 4, copperIngot: 8 } },
 };
 export const FLARE_LIGHT_RADIUS = 12;
 

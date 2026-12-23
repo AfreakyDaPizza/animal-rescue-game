@@ -25,7 +25,7 @@ export function textSprite(text, color = '#fff', size = 64, bg = 'rgba(10,8,20,0
 
 export const HUB = {
   spawn: [0.5, 1, 6.5],
-  portals: { easy: [-6, 1, -6], hard: [6, 1, -6] },
+  portals: { easy: [-6, 1, -6], hard: [6, 1, -6], wildEasy: [-5, 1, -13], wildHard: [5, 1, -13] }, // 🌍 v12: Wild World portals behind the One Block ones
   stall: [9, 1, 4],
 };
 
@@ -40,6 +40,8 @@ export function buildHub(world, scene) {
       const depth = Math.floor((15 - d) * 0.6) + 1;
       for (let y = -1; y >= -depth; y--) set(x, y, z, y > -2 ? 'loam' : 'hubStone');
     }
+  for (let x = -8; x <= 8; x++) for (let z = -15; z <= -12; z++) if (!world.get(x, 0, z)) { set(x, 0, z, 'hubStone'); set(x, -1, z, 'hubStone'); }
+  for (let z = -12; z <= -7; z++) set(0, 0, z, 'hubStone');
   // plaza path
   for (let z = -7; z <= 7; z++) for (let x = -1; x <= 1; x++) set(x, 0, z, 'hubStone');
   for (let x = -7; x <= 7; x++) set(x, 0, -6, 'hubStone');
@@ -50,7 +52,7 @@ export function buildHub(world, scene) {
   for (const [kind, [px, , pz]] of Object.entries(HUB.portals)) {
     for (let x = -2; x <= 2; x++) for (let y = 1; y <= 5; y++) {
       const edge = Math.abs(x) === 2 || y === 1 || y === 5;
-      set(px + x, y, pz, edge ? 'nightstone' : kind === 'easy' ? 'portalEasy' : 'portalHard');
+      set(px + x, y, pz, edge ? (kind.startsWith('wild') ? 'duskLog' : 'nightstone') : kind === 'easy' || kind === 'wildEasy' ? 'portalEasy' : 'portalHard');
     }
     set(px - 3, 1, pz, 'torch'); set(px + 3, 1, pz, 'torch');
   }
@@ -93,6 +95,8 @@ export function buildHub(world, scene) {
   const signs = [
     [textSprite('EASY', '#7dffad'), HUB.portals.easy, 6.2],
     [textSprite('HARD', '#ff8080'), HUB.portals.hard, 6.2],
+    [textSprite('🌍 WILD · EASY', '#7dffad'), HUB.portals.wildEasy, 6.4],
+    [textSprite('🌍 WILD · HARD', '#ff8080'), HUB.portals.wildHard, 6.4],
     [textSprite('🧢 CLASSES', '#ffe08a'), HUB.stall, 5.4],
   ];
   for (const [s, p, y] of signs) { s.position.set(p[0] + 0.5, y, p[2] + 0.5); scene.add(s); extras.push(s); }

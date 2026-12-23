@@ -6,7 +6,7 @@ import { DEFENCE } from './data/balance.js';
 import { audio } from './audio.js';
 
 const key = (x, y, z) => `${x},${y},${z}`;
-const TYPES = new Set(['secCamera', 'laserEmitter', 'laserHot', 'sentry', 'tesla', 'mine', 'motionLight', 'radar', 'keypadDoor', 'keypadDoorOpen']);
+const TYPES = new Set(['secCamera', 'laserEmitter', 'laserHot', 'sentry', 'tesla', 'mine', 'motionLight', 'radar', 'keypadDoor', 'keypadDoorOpen', 'infTurret']);
 
 export function createDefences(scene, world, monsters, fx) {
   const items = new Map(); // key -> { id, x, y, z, mesh?, t }
@@ -80,6 +80,7 @@ export function createDefences(scene, world, monsters, fx) {
     const it = { id, x, y, z, t: Math.random(), cd: 0 };
     let mesh = null;
     if (id === 'sentry') mesh = sentryHead();
+    if (id === 'infTurret') { mesh = sentryHead(); mesh.userData.yaw.children.forEach((c) => { if (c.material === mats.dark) c.material = mats.copper; }); mesh.userData.yaw.children[mesh.userData.yaw.children.length - 1].visible = false; }
     if (id === 'tesla') mesh = teslaTop();
     if (id === 'radar') mesh = radarTop();
     if (id === 'secCamera') mesh = cameraTop();
@@ -189,6 +190,15 @@ export function createDefences(scene, world, monsters, fx) {
               } else if (!it.warned) { it.warned = true; ctx.alarm('🔫 A Sentry Turret is out of ammo! Put 9mm / 5.56 / 7.62 rounds in its ammo box (E).'); }
             }
           } else yaw.rotation.y += dt * 0.6; // scanning
+        } else if (it.id === 'infTurret') {
+          // ♾️ never needs ammo — but slower and weaker than the Sentry
+          const tgt = nearestMonster(c, DEFENCE.infTurretRange, true);
+          const yaw = it.mesh.userData.yaw;
+          if (tgt) {
+            const want = Math.atan2(tgt.c.x - c.x, tgt.c.z - c.z);
+            yaw.rotation.y += Math.atan2(Math.sin(want - yaw.rotation.y), Math.cos(want - yaw.rotation.y)) * Math.min(1, dt * 8);
+            if (it.cd <= 0) { it.cd = DEFENCE.infTurretEvery; ctx.hurtMonster(tgt.m, DEFENCE.infTurretDmg); fx.tracer(c, tgt.c); fx.sparks(tgt.c); audio.play('zap', { pos: c }); api.infShots = (api.infShots || 0) + 1; }
+          } else yaw.rotation.y += dt * 0.4;
         } else if (it.id === 'tesla') {
           it.mesh.children[it.mesh.children.length - 1].scale.setScalar(1 + Math.sin(it.t * 8) * 0.1);
           if (it.cd <= 0) {

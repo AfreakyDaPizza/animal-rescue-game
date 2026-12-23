@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen']);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen', 'water', 'deepRock']);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -94,6 +94,32 @@ for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap']
 // ---------- 🛠️ Crafting ----------
 // shape rows (max 3x3). Bigger than 2x2 = needs a Workbench.
 export const RECIPES = [
+  // 🌍 v12: every wood makes planks; slabs + stairs
+  { out: 'palePlanks', n: 4, shape: ['L'], key: { L: 'paleLog' } },
+  { out: 'duskPlanks', n: 4, shape: ['L'], key: { L: 'duskLog' } },
+  { out: 'bogPlanks', n: 4, shape: ['L'], key: { L: 'bogLog' } },
+  { out: 'pinePlanks', n: 4, shape: ['L', 'L'], key: { L: 'pineLog' } },
+  { out: 'driftSlab', n: 6, shape: ['MMM'], key: { M: 'driftPlanks' } },
+  { out: 'driftStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'driftPlanks' } },
+  { out: 'pineSlab', n: 6, shape: ['MMM'], key: { M: 'pinePlanks' } },
+  { out: 'pineStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'pinePlanks' } },
+  { out: 'paleSlab', n: 6, shape: ['MMM'], key: { M: 'palePlanks' } },
+  { out: 'paleStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'palePlanks' } },
+  { out: 'duskSlab', n: 6, shape: ['MMM'], key: { M: 'duskPlanks' } },
+  { out: 'duskStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'duskPlanks' } },
+  { out: 'bogSlab', n: 6, shape: ['MMM'], key: { M: 'bogPlanks' } },
+  { out: 'bogStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'bogPlanks' } },
+  { out: 'cobbleSlab', n: 6, shape: ['MMM'], key: { M: 'cobble' } },
+  { out: 'cobbleStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'cobble' } },
+  { out: 'stoneSlab', n: 6, shape: ['MMM'], key: { M: 'stoneBrick' } },
+  { out: 'stoneStairs', n: 4, shape: ['M  ', 'MM ', 'MMM'], key: { M: 'stoneBrick' } },
+  { out: 'stoneBrick', n: 4, shape: ['CC', 'CC'], key: { C: 'cobble' } },
+  { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'pinePlanks' } },
+  { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'palePlanks' } },
+  { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'duskPlanks' } },
+  { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'bogPlanks' } },
+  { out: 'workbench', n: 1, shape: ['PP', 'PP'], key: { P: 'palePlanks' } },
+  { out: 'workbench', n: 1, shape: ['PP', 'PP'], key: { P: 'duskPlanks' } },
   { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'driftLog' } },
   { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'pineLog' } },
   { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'driftPlanks' } },
@@ -188,9 +214,12 @@ export const SMELT = {
   pumpkin: 'roastGrumpkin',
   clay: 'brick',
   driftLog: 'sootLump',
+  paleLog: 'sootLump',
+  duskLog: 'sootLump',
+  bogLog: 'sootLump',
   pineLog: 'sootLump',
 };
-export const FUEL = { sootLump: 8, driftLog: 2, pineLog: 2, driftPlanks: 1.5, stick: 0.5, lootCrate: 3, workbench: 3 };
+export const FUEL = { sootLump: 8, driftLog: 2, pineLog: 2, paleLog: 2, duskLog: 2, bogLog: 2, pinePlanks: 1.5, palePlanks: 1.5, duskPlanks: 1.5, bogPlanks: 1.5, driftPlanks: 1.5, stick: 0.5, lootCrate: 3, workbench: 3 };
 export const SMELT_SECONDS = 3;
 
 // ---------- 🎁 Loot ----------

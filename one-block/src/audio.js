@@ -386,6 +386,27 @@ function grains(d, t, dur, n, fLo, fHi, gd = 0.02, type = 'sine', peak = 0.12) {
 function tremolo(g, t, dur, rate, depth) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + dur + 0.1); }
 
 Object.assign(VOICES, {
+  // 🌍 Wild World mobs
+  rotwalker: { // a low, wet-free moaning groan
+    idle: V((d, t) => { formant(d, t, 1.6, 95, 70, [[420, 6, 1.4, 380], [900, 8, 0.5]], 0.32, 0.25); }),
+    chase: V((d, t) => formant(d, t, 0.9, 120, 85, [[500, 5, 1.4], [1100, 8, 0.5]], 0.35, 0.05)),
+    attack: V((d, t) => formant(d, t, 0.4, 140, 80, [[650, 4, 1.4], [1300, 6, 0.6]], 0.4, 0.01)),
+  },
+  bonebow: { // rattling bones (wooden clacks)
+    idle: V((d, t) => { for (let i = 0; i < 9; i++) noise(d, t + i * 0.06 + Math.random() * 0.03, 0.02, 'bandpass', 1800 + Math.random() * 900, 5, 0.45); }),
+    chase: V((d, t) => { for (let i = 0; i < 14; i++) noise(d, t + i * 0.05, 0.02, 'bandpass', 2000, 5, 0.45); }),
+    attack: V((d, t) => { noise(d, t, 0.05, 'bandpass', 2400, 4, 0.6); tone(d, t, 0.15, 'triangle', 300, 900, 0.1); }),
+  },
+  treeper: { // silent... then a long HISS
+    idle: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + Math.random() * 0.8, 0.12, 'highpass', 3500, 0.8, 0.06, 0.03); }),
+    chase: V((d, t) => noise(d, t, 0.3, 'highpass', 4000, 0.8, 0.05, 0.1)),
+    attack: V((d, t) => { const n = noise(d, t, 1.5, 'highpass', 2600, 0.6, 0.5, 0.2); n.f.frequency.linearRampToValueAtTime(5200, t + 1.5); }),
+  },
+  thicketSpider: { // chittering with a purr
+    idle: V((d, t) => { for (let i = 0; i < 12; i++) tone(d, t + i * 0.05, 0.03, 'sawtooth', 900 + (i % 3) * 200, 700, 0.06); }),
+    chase: V((d, t) => { for (let i = 0; i < 20; i++) tone(d, t + i * 0.035, 0.025, 'sawtooth', 1100 + (i % 4) * 150, 800, 0.06); }),
+    attack: V((d, t) => shriek(d, t, 1400, 2200, 0.3, 0.6)),
+  },
   // 🌫️ Fogwalker: a deep, hollow "ooooOOOooo" vowel moan, very long
   fogwalker: {
     idle: V((d, t) => { formant(d, t, 3.0, 88, 76, [[320, 7, 1.4, 290], [780, 9, 0.6]], 0.35, 0.35); noise(d, t, 2.8, 'lowpass', 300, 1, 0.08, 0.5); }, { reverb: 0.6 }),
