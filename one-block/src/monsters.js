@@ -11,6 +11,8 @@ const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
 const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.floor(x); };
 // these never come in a HUGE size (they are already big, or the disguise would look silly)
+// 🦇 flyers that are solid: they bump into blocks instead of flying through them (ghosts + smoke still drift through)
+const SOLID_FLYERS = new Set(['hollowBat', 'gargoyle', 'cinderWraith', 'weeper']);
 const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower']);
 export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
 const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
@@ -837,7 +839,15 @@ export function createMonsters(scene, world, fx) {
           // float toward player height
           const ty = target.y + 0.2 + (def.hover || 0); // Weepers float high above you
           m.vel.y += ((ty - m.pos.y) * 1.5 - m.vel.y) * Math.min(1, dt * 3);
-          m.pos.addScaledVector(m.vel, dt);
+          if (SOLID_FLYERS.has(m.id)) {
+            // blocked for a moment? fly sideways along the wall (and a bit up or down) to find a way round — never through
+            if (m.detourT > 0) { m.detourT -= dt; m.vel.x = m.detour.x * Math.max(2, speed); m.vel.z = m.detour.z * Math.max(2, speed); m.vel.y += m.detour.y * dt * 6; }
+            const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.8), Math.min(1.6, height(m) * 0.6), 0);
+            if (r.hitX || r.hitZ) {
+              m.blockT = (m.blockT || 0) + dt;
+              if (m.blockT > 0.5 && !(m.detourT > 0)) { const sg = Math.random() < 0.5 ? 1 : -1, tx = P.x - m.pos.x, tz = P.z - m.pos.z, l = Math.hypot(tx, tz) || 1; m.detour = new THREE.Vector3((-tz / l) * sg, Math.random() < 0.5 ? 0.6 : -0.6, (tx / l) * sg); m.detourT = 1 + Math.random(); m.blockT = 0; }
+            } else m.blockT = Math.max(0, (m.blockT || 0) - dt * 0.5);
+          } else m.pos.addScaledVector(m.vel, dt);
         } else if (def.teleports) {
           m.vel.x *= 0.8; m.vel.z *= 0.8;
           // stands still; drop to ground under it

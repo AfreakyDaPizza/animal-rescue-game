@@ -9,10 +9,12 @@ const MAX_BATS = 7;
 export function createBats(scene, world) {
   const list = [];
   const free = (x, y, z) => !world.solid(Math.floor(x), Math.floor(y), Math.floor(z));
+  const BW = 0.3, BH = 0.32; // the bat's box (wings included) — it never goes inside blocks (kid: "bats go through walls")
+  const room = (x, y, z) => !world.boxHits(x, y - 0.16, z, BW, BH) && free(x, y + 0.6, z); // a little space around it too
   function spawn(P) {
     for (let i = 0; i < 12; i++) {
       const p = new THREE.Vector3(P.x + (Math.random() - 0.5) * 20, P.y + 1 + Math.random() * 4, P.z + (Math.random() - 0.5) * 20);
-      if (p.distanceTo(P) < 5 || !free(p.x, p.y, p.z) || !free(p.x, p.y + 0.6, p.z)) continue;
+      if (p.distanceTo(P) < 5 || !room(p.x, p.y, p.z)) continue;
       const model = buildCaveBat();
       scene.add(model.group);
       list.push({ model, pos: p, vel: new THREE.Vector3(), t: Math.random() * 9, turnT: 0, sqT: 3 + Math.random() * 8 });
@@ -38,9 +40,15 @@ export function createBats(scene, world) {
           b.goal = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.6, Math.random() - 0.5).normalize().lerp(toP.normalize(), pull).normalize().multiplyScalar(3 + Math.random() * 2.5);
         }
         b.vel.lerp(b.goal || b.vel, Math.min(1, dt * 3));
-        const n = b.pos.clone().addScaledVector(b.vel, dt);
-        if (!free(n.x, n.y, n.z) || !free(n.x, n.y + 0.3, n.z)) { b.vel.multiplyScalar(-0.6); b.turnT = 0; }
-        else b.pos.copy(n);
+        // 🧱 look ahead: about to fly into a wall? turn away before touching it
+        const ahead = b.pos.clone().addScaledVector(b.vel, 0.35);
+        if (!room(ahead.x, ahead.y, ahead.z)) { b.vel.multiplyScalar(-0.5); b.turnT = 0; }
+        // move with real collision (slides along walls, never inside a block)
+        b.pos.y -= BH / 2;
+        const res = world.moveBox(b.pos, b.vel, dt, BW, BH, 0);
+        b.pos.y += BH / 2;
+        if (res.hitX || res.hitZ || res.hitY) { b.turnT = 0; if (res.hitX) b.vel.x *= -0.6; if (res.hitZ) b.vel.z *= -0.6; }
+        if (world.boxHits(b.pos.x, b.pos.y - BH / 2, b.pos.z, BW, BH)) { remove(b); continue; } // stuck (a block was placed on it): it flies off
         b.sqT -= dt;
         if (b.sqT <= 0) { b.sqT = 4 + Math.random() * 10; if (b.pos.distanceTo(P) < 14) audio.play('batSqueak', { pos: b.pos, vol: 0.5 }); }
         b.model.group.position.copy(b.pos);
