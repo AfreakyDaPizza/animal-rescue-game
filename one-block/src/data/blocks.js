@@ -78,6 +78,8 @@ export const BLOCK_LIST = [
   // 🛏️ bed (2 blocks long, low)
   { id: 'bedFoot', name: 'Bed', hard: 0.4, tool: 'axe', tiles: ['bedTopFoot', 'bedSide', 'driftPlanks'], use: 'bed', low: 0.56, drop: 'bed' },
   { id: 'bedHead', name: 'Bed', hard: 0.4, tool: 'axe', tiles: ['bedTopHead', 'bedSide', 'driftPlanks'], use: 'bed', low: 0.56, drop: null },
+  { id: 'woodDoor', name: 'Wooden Door', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWood', 'doorWoodTop'], use: 'door' },
+  { id: 'woodDoorOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
 ];
 
 export const BLOCKS = {};

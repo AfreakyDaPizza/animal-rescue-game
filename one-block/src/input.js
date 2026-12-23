@@ -1,10 +1,29 @@
 // 🎮 Keyboard + mouse. One Block is PC only (kid: "NO MOBILE VERSION ONLY PC") — see boot.js.
 // Looking around works three ways, so every PC can play (kid: "im using small pc and i cant move my cam at all"):
 //   1. mouse lock (click the game)  2. if mouse lock fails / is off: click-and-drag to look  3. arrow keys
+// 🖱️ mouse-look spike filter (kid: "the camera is quite funky when you move it").
+// Chrome pointer lock sometimes sends one giant fake jump (e.g. 500 px) — drop single events that are huge
+// or far bigger than the recent average. No smoothing, so there is no lag.
+export function createLookFilter() {
+  let avg = 8, skip = 0;
+  return {
+    reset() { skip = 2; avg = 8; }, // the first events right after locking are often junk
+    accept(dx, dy) {
+      const m = Math.hypot(dx, dy);
+      if (skip > 0) { skip--; return false; }
+      if (m > 200 || (m > 120 && m > avg * 10)) return false;
+      avg = avg * 0.85 + m * 0.15;
+      return true;
+    },
+  };
+}
+
 export function createInput(canvas) {
   const keys = new Set();
   const pressed = new Set();
   let drag = null; // { id, x, y }
+  const filter = createLookFilter();
+  let fails = 0, userDrag = false;
   const inp = {
     keys,
     look: { x: 0, y: 0 },
@@ -23,7 +42,9 @@ export function createInput(canvas) {
     lock() {
       if (inp.dragMode || document.pointerLockElement === canvas) return;
       if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
-      const fail = () => { if (!inp.locked) setDragMode(true, 'denied'); };
+      // Chrome refuses a lock request that comes too soon after leaving the lock (e.g. Esc then click):
+      // that is NOT a broken mouse, so only fall back to drag-to-look after 3 failures in a row
+      const fail = () => { if (inp.locked) return; fails++; if (fails >= 3) setDragMode(true, 'denied'); };
       const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(fail); } catch { fail(); } };
       try {
         // raw mouse movement where the browser supports it, otherwise the normal kind
@@ -32,7 +53,8 @@ export function createInput(canvas) {
       } catch { plain(); }
     },
     unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
-    setDragMode(on) { setDragMode(on, 'setting'); },
+    setDragMode(on) { userDrag = on; setDragMode(on, 'setting'); },
+    filter,
     onUnlock: null,
   };
   function setDragMode(on, why) {
@@ -41,7 +63,7 @@ export function createInput(canvas) {
     if (on && document.pointerLockElement) document.exitPointerLock();
     inp.onDragMode && inp.onDragMode(on, why);
   }
-  document.addEventListener('pointerlockerror', () => setDragMode(true, 'error'));
+  document.addEventListener('pointerlockerror', () => { if (inp.locked) return; fails++; if (fails >= 3) setDragMode(true, 'error'); });
 
   addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
@@ -69,8 +91,7 @@ export function createInput(canvas) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('pointermove', (e) => {
     if (inp.locked) {
-      // ignore giant spikes some browsers send when locking
-      if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
+      if (!filter.accept(e.movementX, e.movementY)) return; // drop fake spikes
       inp.look.x += e.movementX;
       inp.look.y += e.movementY;
     } else if (drag && drag.id === e.pointerId) {
@@ -83,6 +104,7 @@ export function createInput(canvas) {
   document.addEventListener('pointerlockchange', () => {
     const was = inp.locked;
     inp.locked = document.pointerLockElement === canvas;
+    if (inp.locked) { fails = 0; filter.reset(); if (inp.dragMode && !userDrag) setDragMode(false, 'locked'); } // lock works -> no drag mode
     if (!inp.locked) { inp.mouse.left = inp.mouse.right = false; }
     if (was && !inp.locked && inp.onUnlock) inp.onUnlock();
   });

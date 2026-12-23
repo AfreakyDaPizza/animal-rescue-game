@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton']);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton']);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -41,6 +41,9 @@ add('bread', { name: 'Bread', icon: 'bread', color: '#c98a3a', food: 6 });
 add('bakedPotato', { name: 'Baked Potato', icon: 'lump', color: '#d9a14a', food: 6 });
 add('pumpkinPie', { name: 'Grumpkin Pie', icon: 'pie', food: 9 });
 add('bed', { name: 'Bed', icon: 'bed', color: '#c62f2f', stack: 1, placeBed: true });
+// 🛡️ shields (off-hand): block some damage
+add('woodShield', { name: 'Wooden Shield', icon: 'shieldIcon', color: '#9a7046', shield: 0.15, stack: 1 });
+add('ironShield', { name: 'Iron Shield', icon: 'shieldIcon', color: '#9aa3ad', shield: 0.25, stack: 1 });
 add('mendKit', { name: 'Mend Kit', icon: 'kit', heal: 10, stack: 8 });
 
 // Tools
@@ -79,7 +82,9 @@ add('ammoPack', { name: 'Ammo Pack', icon: 'box', color: '#6b5a2a', stack: 16, u
 add('emerald', { name: 'Emerald', icon: 'gem', color: '#2fd66d', stack: 256 });
 // 🛡️ Armour (F or right-click to wear)
 // armour = which kind (padded / plate / riot), slot = where it goes (head / chest / legs / feet)
-for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap'], ['plate', 'Plate', '#9aa3ad', 'Helmet'], ['riot', 'Riot', '#2f3a4a', 'Helmet']]) {
+// 4 clear tiers (kid: "diamond gold iron wood"): Padded = wood tier, Plate = iron tier, Gilded = gold tier, Glimmer = diamond tier.
+// Riot is a special loot-only set.
+for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap'], ['plate', 'Plate', '#9aa3ad', 'Helmet'], ['gilded', 'Gilded', '#e0b84a', 'Helmet'], ['glimmer', 'Glimmer', '#7fe6ff', 'Helmet'], ['riot', 'Riot', '#2f3a4a', 'Helmet']]) {
   add(tier + 'Helmet', { name: `${label} ${helm}`, icon: 'helmet', color, armour: tier, slot: 'head', stack: 1 });
   add(tier + 'Vest', { name: `${label} Vest`, icon: 'vest', color, armour: tier, slot: 'chest', stack: 1 });
   add(tier + 'Legs', { name: `${label} ${tier === 'padded' ? 'Trousers' : 'Leggings'}`, icon: 'legs', color, armour: tier, slot: 'legs', stack: 1 });
@@ -95,6 +100,9 @@ export const RECIPES = [
   { out: 'bread', n: 1, shape: ['WWW'], key: { W: 'wheat' } },
   { out: 'pumpkinPie', n: 1, shape: ['PE', 'W '], key: { P: 'pumpkin', E: 'egg', W: 'wheat' } },
   { out: 'pumpkinSeeds', n: 4, shape: ['P'], key: { P: 'pumpkin' } },
+  { out: 'woodShield', n: 1, shape: ['PPP', 'PPP', ' P '], key: { P: 'driftPlanks' } },
+  { out: 'ironShield', n: 1, shape: ['IPI', 'III', ' I '], key: { I: 'ironIngot', P: 'driftPlanks' } },
+  { out: 'woodDoor', n: 2, shape: ['PP', 'PP', 'PP'], key: { P: 'driftPlanks' } },
   { out: 'bed', n: 1, shape: ['WWW', 'PPP'], key: { W: 'gloomleaf', P: 'driftPlanks' } },
   { out: 'workbench', n: 1, shape: ['PP', 'PP'], key: { P: 'driftPlanks' } },
   { out: 'torch', n: 4, shape: ['C', 'S'], key: { C: 'sootLump', S: 'stick' } },
@@ -112,6 +120,13 @@ export const RECIPES = [
   { out: 'gunsmithTable', n: 1, shape: ['LLL', 'IGI', 'I I'], key: { L: 'driftLog', I: 'ironIngot', G: 'gunmetalScrap' } },
   { out: 'ammoTable', n: 1, shape: [' I ', 'BCB'], key: { I: 'ironIngot', B: 'blastPowder', C: 'lootCrate' } },
 ];
+// armour recipes for the 4 tiers
+for (const [tier, mat] of [['padded', 'driftPlanks'], ['plate', 'ironIngot'], ['gilded', 'goldIngot'], ['glimmer', 'glimmerShard']]) {
+  RECIPES.push({ out: tier + 'Helmet', n: 1, shape: ['MMM', 'M M'], key: { M: mat } });
+  RECIPES.push({ out: tier + 'Vest', n: 1, shape: ['M M', 'MMM', 'MMM'], key: { M: mat } });
+  RECIPES.push({ out: tier + 'Legs', n: 1, shape: ['MMM', 'M M', 'M M'], key: { M: mat } });
+  RECIPES.push({ out: tier + 'Boots', n: 1, shape: ['M M', 'M M'], key: { M: mat } });
+}
 for (const [tier, , mat] of TIERS) {
   RECIPES.push({ out: tier + 'Pick', n: 1, shape: ['MMM', ' S ', ' S '], key: { M: mat, S: 'stick' } });
   RECIPES.push({ out: tier + 'Axe', n: 1, shape: ['MM', 'MS', ' S'], key: { M: mat, S: 'stick' } });

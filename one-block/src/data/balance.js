@@ -187,7 +187,7 @@ export const BURST_SHOTS = 3;
 // ARMOUR = how much LESS damage you take wearing the FULL set of that kind (0.4 = 40% less).
 // ARMOUR_SHARE = how much of that each piece gives (they add up to 1).
 // Example: Plate helmet alone = 0.4 x 0.2 = 8% less damage. Total is capped at 80%.
-export const ARMOUR = { padded: 0.2, plate: 0.4, riot: 0.6 };
+export const ARMOUR = { padded: 0.2, plate: 0.4, gilded: 0.5, glimmer: 0.7, riot: 0.6 }; // wood / iron / gold / diamond tiers (+ Riot loot set)
 export const ARMOUR_SHARE = { head: 0.2, chest: 0.4, legs: 0.25, feet: 0.15 };
 export const ARMOUR_MAX = 0.8;
 
@@ -233,3 +233,16 @@ export const ATTACH_RECIPES = {
 export const CROP_STAGE_SECONDS = 35; // each of the 3 growth steps takes about this long
 export const SEED_DROP_CHANCE = 0.15; // the One Block in the Forest stage (and grass / leaves) sometimes drops seeds
 export const SLEEP_MONSTER_RADIUS = 14; // no sleeping with monsters this close
+
+// ---------- 😱 Horror encounters (kid: "scary noises before actually chasing you... scary sightings") ----------
+// Every night monster is now an EVENT: signs -> sightings -> stalking -> chase (and it may retreat and come back).
+export const ENCOUNTERS = {
+  perNight: [2, 4], // how many encounters a night (Blood Moon x1.5)
+  gapSeconds: [20, 40], // quiet time between encounters
+  signsSeconds: [12, 20], // knocks, whispers, flickering torches, scratch marks...
+  sightings: 2, // times you SEE it far away before it starts stalking
+  stalkSteps: 2, // closer sightings with a heartbeat
+  chaseMaxSeconds: 45, // survive this long (or break line of sight) and it retreats
+  loseSightSeconds: 8,
+  cycles: 2, // a retreated monster can come back this many times
+};

@@ -1,0 +1,273 @@
+// 😱 Horror encounters. A night monster doesn't just pop in and run at you any more:
+//   1. SIGNS     — far-away sounds, a subtitle hint, torches flicker, animals panic, scratch marks on your blocks
+//   2. SIGHTINGS — it stands far away at the edge of the fog and watches; look too long or come close and it's gone.
+//                  Quick glimpses at the edge of your view. (It shows on Security Cameras too — it's really there.)
+//   3. STALKING  — closer sightings, heartbeat
+//   4. CHASE     — a reveal scream, the camera turns to it, chase music... break line of sight or survive and it retreats
+import * as THREE from 'three';
+import { ENCOUNTERS as E } from './data/balance.js';
+import { MONSTERS } from './data/monsters.js';
+import { audio } from './audio.js';
+
+// per-monster flavour
+const FLAVOUR = {
+  knocker: { hints: ['You hear knocking…', 'Knock… knock… knock…', 'Something is knocking on your blocks.'], sign: 'knock', signsMul: 1.8, sightings: 1 },
+  watcher: { hints: ['You feel like you are being watched.', 'Someone is standing in the fog.'], sign: 'whisper', sightings: 5, chaseChance: 0.3 },
+  mimic: { hints: ['The animals are acting strange…', 'One of the animals is staring at you.'], sign: 'panic', disguise: true },
+  hollowDweller: { hints: ['Something scratches under the island…', 'Long fingers grip the edge of your island.'], sign: 'scratch', peek: true },
+  staticTower: { hints: ['Your ears ring with radio static…', 'The static is getting louder.'], sign: 'static' },
+  antlerfiend: { hints: ['A distant shriek echoes through the fog.', 'Clicking… somewhere out there.'], sign: 'call' },
+  paleCrawler: { hints: ['Skittering… somewhere below you.'], sign: 'steps' },
+  grinToon: { hints: ['Faint giggling…', 'Did someone just laugh?'], sign: 'voice' },
+  fogwalker: { hints: ['The fog is getting thicker…'], sign: 'voice', fog: true },
+  hornedHowler: { hints: ['A scream, very far away…'], sign: 'scream' },
+  trailkeeper: { hints: ['Twigs snap behind you…', 'Footsteps follow yours.'], sign: 'steps' },
+  glitch: { hints: ['Your screen flickers…', 'S̷o̷m̷e̷t̷h̷i̷n̷g̷ is wrong.'], sign: 'voice' },
+  listener: { hints: ['Something is listening. Stay quiet…'], sign: 'voice' },
+  copycat: { hints: ['Someone is waving at you from the fog…'], sign: 'steps', disguise: true },
+  unlit: { hints: ['The torches are going out…'], sign: 'torch' },
+  anomaly: { hints: ['The sky feels… wrong.'], sign: 'voice' },
+  hanger: { hints: ['Something creaks above you…'], sign: 'voice' },
+};
+const rand = (a, b) => a + Math.random() * (b - a);
+const pickR = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+export function createEncounters(deps) {
+  // deps: { world, monsters, animals, player, ui, fx, scene, focus(pos), setMoodOverride(m|null), pickMonster(), spawnOpts(), torches() }
+  const { world, monsters, player } = deps;
+  const scratches = [];
+  const glimpses = []; // half-second peeks at the edge of your view
+  let scratchTex = null;
+  const enc = { list: [], doneTonight: 0, targetTonight: 3, gap: 8, ambientT: 10, lastNight: -1 };
+
+  function scratchTexture() {
+    if (scratchTex) return scratchTex;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.strokeStyle = 'rgba(20,10,10,0.85)'; x.lineWidth = 3; x.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(14 + i * 11, 8 + i * 2); x.bezierCurveTo(18 + i * 11, 26, 12 + i * 11, 40, 20 + i * 11, 58 - i * 3); x.stroke(); }
+    scratchTex = new THREE.CanvasTexture(c);
+    return scratchTex;
+  }
+  // claw marks on the side of one of your blocks near you
+  function scratchBlock() {
+    const P = player.pos;
+    for (let i = 0; i < 30; i++) {
+      const x = Math.floor(P.x + rand(-6, 6)), y = Math.floor(P.y + rand(-1, 2)), z = Math.floor(P.z + rand(-6, 6));
+      if (!world.solid(x, y, z)) continue;
+      for (const [dx, dz, ry] of [[1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2], [0, 1, 0], [0, -1, Math.PI]]) {
+        if (world.solid(x + dx, y, z + dz)) continue;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: scratchTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+        m.position.set(x + 0.5 + dx * 0.51, y + 0.5, z + 0.5 + dz * 0.51);
+        m.rotation.y = ry;
+        deps.scene.add(m);
+        scratches.push(m);
+        if (scratches.length > 14) deps.scene.remove(scratches.shift());
+        audio.play('climb', { pos: m.position, vol: 0.6 });
+        return;
+      }
+    }
+  }
+  function flickerTorch() {
+    const ts = deps.torches();
+    if (!ts.length) return;
+    const t = pickR(ts);
+    const f = t.userData.flame;
+    let n = 0;
+    const iv = setInterval(() => { f.visible = !f.visible; if (++n > 9) { clearInterval(iv); f.visible = Math.random() < 0.6; if (!f.visible) setTimeout(() => (f.visible = true), 4000); } }, 120);
+  }
+  const farPoint = (d = 26) => { const a = Math.random() * Math.PI * 2; return new THREE.Vector3(player.pos.x + Math.cos(a) * d, player.pos.y, player.pos.z + Math.sin(a) * d); };
+  const nearBlock = () => {
+    for (let i = 0; i < 20; i++) { const x = Math.floor(player.pos.x + rand(-6, 6)), z = Math.floor(player.pos.z + rand(-6, 6)), y = Math.floor(player.pos.y) - 1; if (world.solid(x, y, z)) return new THREE.Vector3(x + 0.5, y + 1, z + 0.5); }
+    return farPoint(6);
+  };
+  function playSign(e) {
+    const F = FLAVOUR[e.id] || {};
+    const s = F.sign;
+    if (s === 'knock') audio.voice('knocker', 'idle', nearBlock(), 1);
+    else if (s === 'scratch') { scratchBlock(); audio.voice('hollowDweller', 'idle', farPoint(10), 0.7); }
+    else if (s === 'static') { e.staticV = Math.min(0.8, (e.staticV || 0) + 0.15); monsters.extraStatic = e.staticV; }
+    else if (s === 'panic') { deps.animals.panic(4); }
+    else if (s === 'torch') flickerTorch();
+    else if (s === 'steps') { const p = nearBlock(); for (let i = 0; i < 4; i++) setTimeout(() => audio.play('step', { pos: p, mat: 'stone', vol: 1 }), i * 380); }
+    else if (s === 'scream') audio.voice(e.id, 'chase', farPoint(38), 0.6);
+    else if (s === 'call') audio.voice('antlerfiend', 'idle', farPoint(34), 0.8);
+    else audio.voice(e.id, 'idle', farPoint(24), 0.8);
+    // extra creepiness: sometimes torches flicker / scratches anyway
+    if (Math.random() < 0.3) flickerTorch();
+    if (Math.random() < 0.2) scratchBlock();
+    if (Math.random() < 0.5 && e.hint < (F.hints || []).length) deps.ui.subtitle(F.hints[e.hint++]);
+  }
+
+  // where to put a sighting: somewhere you can see (in front of you, ±70°), far away, on the island edge or floating in the fog
+  function sightSpot(dist, front = true) {
+    const fwd = player.dir().setY(0).normalize();
+    for (let i = 0; i < 40; i++) {
+      const ang = (front ? rand(-1.2, 1.2) : rand(-Math.PI, Math.PI)) + Math.atan2(fwd.x, fwd.z);
+      const d = dist * rand(0.85, 1.15);
+      const x = player.pos.x + Math.sin(ang) * d, z = player.pos.z + Math.cos(ang) * d;
+      const g = world.groundBelow(x, player.pos.y + 8, z);
+      if (g !== null && Math.abs(g - player.pos.y) < 9) return new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);
+    }
+    // nothing to stand on that far: it floats at the edge of the fog
+    const ang = Math.atan2(fwd.x, fwd.z) + rand(-0.8, 0.8);
+    return new THREE.Vector3(player.pos.x + Math.sin(ang) * dist, player.pos.y - 1, player.pos.z + Math.cos(ang) * dist);
+  }
+  // Hollow Dweller: just its head and fingers over the edge of your island
+  function peekSpot() {
+    const P = player.pos;
+    for (let i = 0; i < 80; i++) {
+      const x = Math.floor(P.x + rand(-14, 14)), z = Math.floor(P.z + rand(-14, 14));
+      if (Math.hypot(x - P.x, z - P.z) < 6) continue;
+      const y = world.groundBelow(x + 0.5, P.y + 4, z + 0.5);
+      if (y === null || Math.abs(y - P.y) > 4) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.groundBelow(x + dx + 0.5, y + 1, z + dz + 0.5) === null) return new THREE.Vector3(x + dx + 0.5, y - 1.5, z + dz + 0.5);
+    }
+    return null;
+  }
+  function showSighting(e, dist) {
+    const F = FLAVOUR[e.id] || {};
+    if (e.m && e.m.alive) monsters.vanish(e.m, false);
+    let pos = F.peek && Math.random() < 0.75 ? peekSpot() : null;
+    pos ||= sightSpot(dist);
+    const m = monsters.spawn(e.id, pos, deps.spawnOpts());
+    m.scripted = true;
+    m.encounter = e;
+    if (F.disguise) { m.reveal = 0; m.scriptWalk = e.id === 'mimic'; } // looks like a cow / a waving survivor
+    e.m = m;
+    e.lookT = 0;
+    e.sightT = rand(6, 10);
+    if (Math.random() < 0.6) audio.voice(e.id, 'sighting', m.pos, 0.7);
+  }
+  function glimpse(e) {
+    // at the edge of your view for half a second
+    const fwd = player.dir().setY(0).normalize();
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const ang = Math.atan2(fwd.x, fwd.z) + side * rand(0.9, 1.2);
+    const d = rand(9, 14);
+    const x = player.pos.x + Math.sin(ang) * d, z = player.pos.z + Math.cos(ang) * d;
+    const g = world.groundBelow(x, player.pos.y + 6, z);
+    const m = monsters.spawn(e.id, new THREE.Vector3(x, g ?? player.pos.y - 1, z), deps.spawnOpts());
+    m.scripted = true;
+    glimpses.push({ m, ttl: 0.45 });
+  }
+  function startChase(e) {
+    const F = FLAVOUR[e.id] || {};
+    if (F.chaseChance !== undefined && Math.random() > F.chaseChance) { // the Watcher mostly just... leaves
+      if (e.m) monsters.vanish(e.m);
+      audio.play('vanish', { pos: e.m?.pos || player.pos });
+      e.phase = 'done';
+      return;
+    }
+    // it appears close (or the current sighting turns), reveals and charges
+    if (!e.m || !e.m.alive) showSighting(e, 9);
+    const m = e.m;
+    m.scripted = false;
+    m.scriptWalk = false;
+    m.revealing = true;
+    if (m.pos.y < player.pos.y - 1) m.pos.y = (world.groundBelow(m.pos.x, player.pos.y + 4, m.pos.z) ?? player.pos.y); // climbs up over the edge
+    audio.voice(e.id, 'reveal', m.pos, 1); // custom 'Reveal / scream' sound if you picked one
+    audio.play('scream', { pos: m.pos, vol: 0.7 });
+    deps.focus(m.pos);
+    deps.setMood('chase');
+    deps.ui.subtitle('RUN!');
+    e.phase = 'chase';
+    e.t = 0;
+    e.lost = 0;
+    if (MONSTERS[e.id]?.pack) for (let i = 0; i < 2; i++) monsters.spawn(e.id, m.pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))), deps.spawnOpts());
+  }
+
+  const api = {
+    get active() { return enc.list.length; },
+    clear() {
+      for (const s of scratches) deps.scene.remove(s);
+      scratches.length = 0;
+      for (const e of enc.list) if (e.m?.alive) monsters.vanish(e.m, false);
+      for (const g of glimpses) monsters.vanish(g.m, false);
+      glimpses.length = 0;
+      enc.list.length = 0;
+      monsters.extraStatic = 0;
+      deps.setMood(null);
+    },
+    clearScratches() { for (const s of scratches) deps.scene.remove(s); scratches.length = 0; },
+    // start one now (admin / tests)
+    start(id) { const e = { id: id || deps.pickMonster(), phase: 'signs', t: 0, next: 1, hint: 0, sightings: 0, stalk: 0, cycle: 0 }; e.signsT = rand(...E.signsSeconds) * ((FLAVOUR[e.id] || {}).signsMul || 1); enc.list.push(e); return e; },
+    // ctx: { night (bool), night number, blood, phase id }
+    update(dt, ctx) {
+      for (let i = glimpses.length - 1; i >= 0; i--) { glimpses[i].ttl -= dt; if (glimpses[i].ttl <= 0) { monsters.vanish(glimpses[i].m, false); glimpses.splice(i, 1); } }
+      if (ctx.nightNo !== enc.lastNight) { enc.lastNight = ctx.nightNo; enc.doneTonight = 0; enc.targetTonight = Math.round(rand(E.perNight[0], E.perNight[1]) * (ctx.blood ? 1.5 : 1)); enc.gap = 6; }
+      const maxAtOnce = ctx.blood ? 2 : 1;
+      if (ctx.night) {
+        enc.gap -= dt;
+        if (enc.gap <= 0 && enc.list.length < maxAtOnce && enc.doneTonight < enc.targetTonight) { enc.gap = rand(...E.gapSeconds); enc.doneTonight++; api.start(); }
+      }
+      // ambient creepiness between encounters
+      enc.ambientT -= dt;
+      if (ctx.night && enc.ambientT <= 0) {
+        enc.ambientT = rand(12, 25);
+        const r = Math.random();
+        if (r < 0.3) { const p = nearBlock(); for (let i = 0; i < 3; i++) setTimeout(() => audio.play('step', { pos: p, mat: 'wood', vol: 0.7 }), i * 450); }
+        else if (r < 0.55) audio.play('whisper', { pos: farPoint(14), vol: 0.6 });
+        else if (r < 0.75) audio.voice('hanger', 'idle', farPoint(10), 0.5); // creak
+        else if (r < 0.9) flickerTorch();
+        else audio.play('breath', { pos: farPoint(8), vol: 0.5 });
+      }
+      for (const e of [...enc.list]) {
+        const F = FLAVOUR[e.id] || {};
+        e.t += dt;
+        if (e.phase === 'signs') {
+          e.next -= dt;
+          if (e.next <= 0) { e.next = rand(3, 6); playSign(e); }
+          if (e.t > e.signsT) { e.phase = 'sight'; e.t = 0; showSighting(e, rand(20, 28)); }
+        } else if (e.phase === 'sight' || e.phase === 'stalk') {
+          const m = e.m;
+          if (m && m.alive) {
+            // look at it too long or walk close → it's gone
+            const toM = m.pos.clone().setY(m.pos.y + monsters.height(m) * 0.7).sub(player.eye());
+            const looking = toM.clone().normalize().dot(player.dir()) > 0.95;
+            if (looking) e.lookT += dt;
+            e.sightT -= dt;
+            const close = toM.length() < (e.phase === 'stalk' ? 6 : 10);
+            if (e.lookT > 1.6 || close || e.sightT <= 0) {
+              monsters.vanish(m, e.lookT > 1.6 || close);
+              if (e.lookT > 1.6) audio.play('vanish', { pos: m.pos, vol: 0.6 });
+              e.m = null;
+              e.wait = rand(4, 8);
+              if (e.phase === 'sight') e.sightings++; else e.stalk++;
+              if (Math.random() < 0.5) glimpse(e);
+            }
+          } else {
+            e.wait -= dt;
+            if (e.phase === 'stalk' && Math.random() < dt * 1.2) audio.play('heartbeat');
+            if (e.wait <= 0) {
+              if (e.phase === 'sight' && e.sightings >= (F.sightings || E.sightings)) { e.phase = 'stalk'; deps.setMood('stalk'); }
+              if (e.phase === 'stalk' && e.stalk >= E.stalkSteps) startChase(e);
+              else showSighting(e, e.phase === 'stalk' ? rand(9, 14) - e.stalk * 2 : rand(18, 26));
+            }
+          }
+        } else if (e.phase === 'chase') {
+          const m = e.m;
+          if (!m || !m.alive) { e.phase = 'done'; continue; } // you beat it!
+          const sees = world.clearLine(player.eye(), m.pos.clone().setY(m.pos.y + 1));
+          e.lost = sees ? 0 : e.lost + dt;
+          if (e.t > E.chaseMaxSeconds || e.lost > E.loseSightSeconds) {
+            // it retreats into the dark... for now
+            monsters.vanish(m);
+            audio.play('vanish', { pos: m.pos });
+            deps.ui.subtitle('It retreated into the dark… for now.');
+            e.m = null;
+            e.cycle++;
+            if (e.cycle >= E.cycles) e.phase = 'done';
+            else { e.phase = 'stalk'; e.stalk = 0; e.wait = rand(12, 20); deps.setMood('stalk'); }
+          }
+        }
+        if (e.phase === 'done') {
+          enc.list.splice(enc.list.indexOf(e), 1);
+          if ((FLAVOUR[e.id] || {}).sign === 'static') monsters.extraStatic = 0;
+          if (!enc.list.length) deps.setMood(null);
+        }
+      }
+    },
+  };
+  return api;
+}

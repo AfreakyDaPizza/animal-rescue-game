@@ -433,9 +433,87 @@ The kid said: "ADD MORE GUNS LIKE WILDCAT OR HANDGUN OR ANYTHING".
 - **Gunner:** a Bow guard holding a gun becomes a **🔫 Gunner**, and the gun model shows in its hands. Other guards can hold guns too.
 - **Tested headless:** with the player standing between the guard and the monster it fired 0 shots, and after the player moved it shot the monster with the rifle.
 
+## v10 (2026-12-23): horror buildup, villager gear, smoother camera
+
+### 😱 Horror buildup
+The kid said: "the monsters make some scary noises before actually chasing you… they just keep spawning without any scary sightings".
+
+On normal nights, monsters now come as **encounters** (`one-block/src/encounters.js`, numbers in `ENCOUNTERS` in `balance.js`). There are 2–4 a night, with quiet time in between; a Blood Moon has ×1.5 encounters, 2 at a time, plus some extra monsters. Each encounter has 4 phases:
+
+| Phase | What happens |
+|---|---|
+| **Signs** (12–20 s) | Distant knocks, whispers, footsteps on your blocks and far-away screams, all in 3D sound. Torches flicker or go out, animals panic, claw-scratch marks appear on your blocks, and a subtitle hints at it ("You hear knocking…"). |
+| **Sightings** | The monster stands far away at the edge of the fog (or floats in the void) and stares. Look at it for too long or walk close, and it vanishes. Sometimes there's a half-second glimpse at the edge of your view. It is really there, so Security Cameras can see it. |
+| **Stalking** | Closer sightings with a heartbeat and a low swell. |
+| **Chase** | Its own reveal scream, the camera turns toward it (no flashing), and chase music starts. If you break line of sight for 8 s or survive 45 s, it retreats ("It retreated into the dark… for now") and the cycle starts again, up to 2 times. |
+
+Per-monster flavour:
+
+| Monster | Flavour |
+|---|---|
+| Knocker | Lots of knocking first, only 1 sighting |
+| Watcher | 5 sightings, and chases only 30% of the time |
+| Mimic | Shows up as a cow that walks backwards and stares |
+| Hollow Dweller | Peeks over the edge of your island |
+| Static Tower | Radio static grows louder first |
+| Copycat | A waving survivor |
+
+- Ambient creaks, footsteps, whispers and torch flickers happen between encounters.
+- **Headless test:** each monster went signs → sightings → stalking → chase → retreat → back again. The Watcher simply left.
+
+### 🧑‍🌾 Villager inventory + gear
+- Press E on a hired villager to open **its** inventory in the classic style: 18 slots, 4 armour slots, a main hand and an off hand.
+- **Gear has to match the job.** Better tools make workers faster.
+
+  | Villager | Main hand |
+  |---|---|
+  | Guards | blades or guns (plus a shield in the off hand) |
+  | Miner | pickaxe |
+  | Lumberjack | axe |
+  | Farmer | hoe |
+  | Builder | building blocks |
+
+  Anyone can hold a torch in the off hand and wear armour.
+- Everything shows on the villager model: helmet, chest, legs, boots, the main-hand item or gun, and the shield.
+- **4 clear armour tiers** (the kid said "diamond gold iron wood"). You can craft all four at the Workbench, with the classic helmet, chest, legs and boots shapes. Riot stays a special loot-only set (60%).
+
+  | Tier | Our name | Full-set protection | Made from |
+  |---|---|---|---|
+  | Wood | Padded | 20% | planks |
+  | Iron | Plate | 40% | iron |
+  | Gold | Gilded | 50% | gold |
+  | Diamond | Glimmer | 70% | Glimmer Shards |
+
+- **Shields:** a Wooden Shield (15%) and an Iron Shield (25%) go in the off hand. They work for you too.
+- **Builder orders** (buttons in its inventory):
+  - **🏠 Build a house:** a 5×5 hut with 3-high walls, a wooden door, a roof and a torch inside. It's built block by block from the Builder's own blocks, with progress shown ("23/74"), and it stops with "Out of blocks!" when they run out.
+  - **🧱 Expand platform:** extends the island edge with its blocks.
+  - New **Wooden Door** block: E opens and closes it, and you can craft it from 6 planks.
+- **Headless test:** a Builder with 64 planks placed 39 of 74 house blocks in 60 s. The gear rules were correct: a Miner takes a pickaxe, not a gun. A Shield guard in Glimmer armour with an iron shield had 85% protection, which is the cap.
+
+### 📏 Bigger inventory + Recipe Book toggle
+- The slot size now follows the screen (36–64 px, about 60 px on a 1080p screen), so all item panels fill much more of the screen.
+- The Recipe Book is now a toggle: a small green 📖 button in the corner of the inventory or Workbench.
+  - It is closed by default and remembers your choice (`one-block-recipebook`).
+  - When open, it sits on the left without shrinking the inventory.
+
+### 🎙️ Custom Monster Sounds (your own files)
+- ⏸ → Settings → **🎙️ Custom Monster Sounds**: every monster has 5 slots (idle, sighting, reveal / scream, chase, attack).
+  - Each slot has "Choose file…", ▶ preview and ✕ remove.
+  - Files are stored in this browser only (IndexedDB `one-block-sounds`) and **never uploaded**. No sound files are in the game or the repo.
+- A custom file plays through the same 3D sound, volume slider and limiter in place of the game's synthesized voice. Encounters use it too: a sighting plays "sighting", and the chase start plays "reveal / scream".
+- **📦 Export / 📥 Import sound pack** moves your sounds between your own computers as a JSON file (base64).
+
+### 🖱️ Camera
+The kid said: "the camera is quite funky when you move it".
+
+- **Spike filter:** single mouse movements over 200 px, or more than 10× the recent average (when over 120 px), are dropped, and so are the first 2 events right after locking. This removes Chrome's fake jumps. There is no smoothing, so there is no lag.
+- **Drag-to-look:** Chrome refuses a lock request that comes right after leaving the lock (Esc, then a quick click). That used to switch the game to drag mode by mistake. Now it needs 3 failed lock attempts, and drag mode turns itself off as soon as the lock works.
+- **Test:** synthetic spikes of 600 px and 250 px were dropped, normal moves and a 90 px flick went through.
+
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

@@ -63,7 +63,8 @@ function limbMat(top, bottom, split = 0.75) {
 }
 
 // armour materials (one per kind, shared): our own little plate texture
-const ARMOUR_COLORS = { padded: ['#a08a5e', '#7d6a45', '#c4ad7e'], plate: ['#aab3bd', '#78818b', '#dfe5ea'], riot: ['#2b3650', '#1a2236', '#4f6185'] };
+const ARMOUR_COLORS = { padded: ['#a08a5e', '#7d6a45', '#c4ad7e'], plate: ['#aab3bd', '#78818b', '#dfe5ea'], gilded: ['#e0b84a', '#a8842a', '#fff0a0'], glimmer: ['#7fe6ff', '#3ab0d0', '#e0fbff'], riot: ['#2b3650', '#1a2236', '#4f6185'] };
+export { ARMOUR_COLORS };
 const armourMats = {};
 function armourMat(tier) {
   if (armourMats[tier]) return armourMats[tier];

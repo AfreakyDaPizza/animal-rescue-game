@@ -188,6 +188,9 @@ const PAINT = {
   bedTopFoot: (p) => { noise(p, ['#c62f2f', '#b52828', '#d13a3a']); for (let x = 0; x < 16; x++) { p.px(x, 0, '#8a1a1a'); p.px(x, 15, '#8a1a1a'); } for (let y = 3; y < 16; y += 5) for (let x = 0; x < 16; x++) p.px(x, y, '#a82424'); },
   bedTopHead: (p) => { noise(p, ['#c62f2f', '#b52828']); for (let x = 2; x < 14; x++) for (let y = 1; y < 7; y++) p.px(x, y, y === 1 ? '#ffffff' : '#ecebe6'); for (let x = 0; x < 16; x++) p.px(x, 15, '#8a1a1a'); },
   bedSide: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, y < 7 ? '#c62f2f' : y < 9 ? '#ecebe6' : '#8a6539'); },
+  doorWoodTop: (p) => planks(p, ['#8a6539', '#7a5a33'], '#5a3d26'),
+  doorWood: (p) => { planks(p, ['#9a7046', '#8a6539'], '#5a3d26'); frame(p, '#4a3020'); for (let y = 2; y < 14; y++) p.px(7, y, '#5a3d26'); p.px(11, 8, '#c9a227'); p.px(11, 9, '#c9a227'); },
+  doorWoodOpen: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 0; y < 16; y++) { p.px(0, y, '#5a3d26'); p.px(1, y, '#8a6539'); p.px(15, y, '#5a3d26'); } },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
@@ -477,6 +480,7 @@ export function itemPixels(id) {
     case 'wheat': for (let y = 2; y < 15; y++) { set(7, y, col); set(9, y + 1 > 14 ? 14 : y, shade(col, 0.8)); if (y < 7) { set(6, y, col); set(10, y, col); } } break;
     case 'bread': blob(8, 9, 6, 3, col, shade(col, 1.3)); for (const x of [5, 8, 11]) set(x, 7, shade(col, 0.7)); break;
     case 'bed': for (let y = 7; y < 13; y++) for (let x = 1; x < 15; x++) set(x, y, y < 9 ? '#ecebe6' : y < 11 ? col : '#8a6539'); for (let x = 1; x < 6; x++) set(x, 6, '#ffffff'); break;
+    case 'shieldIcon': for (let y = 2; y < 14; y++) { const w = y < 9 ? 5 : 5 - (y - 8); for (let x = 8 - w; x <= 7 + w; x++) set(x, y, (x === 7 || x === 8) ? shade(col, 0.7) : col); } set(7, 6, '#c62f2f'); set(8, 6, '#c62f2f'); break;
     case 'vest':
       for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++) {
         if (y < 5 && x > 5 && x < 10) continue;

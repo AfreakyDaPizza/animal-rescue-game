@@ -1,4 +1,5 @@
 // 🔊 All sounds are made with WebAudio maths (no sound files): drones, static, knocks, screams, gunshots.
+import { customSounds } from './customSounds.js';
 const SAVE = 'one-block-audio';
 let ctx = null, master, sfxBus, musicBus, noiseBuf, reverbIn, echoIn, listenerPos = { x: 0, y: 0, z: 0 };
 const settings = (() => { try { return { volume: 0.8, music: 0.6, mute: false, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { return { volume: 0.8, music: 0.6, mute: false }; } })();
@@ -33,6 +34,7 @@ export const audio = {
     echoIn.connect(dly); dly.connect(lp); lp.connect(fb); fb.connect(dly); lp.connect(sfxBus);
     applyVolumes();
     mood.cur = null;
+    customSounds.decodeAll(ctx);
   },
   setVolume(v) { settings.volume = v; applyVolumes(); saveSettings(); },
   setMusic(v) { settings.music = v; applyVolumes(); saveSettings(); },
@@ -47,7 +49,18 @@ export const audio = {
     } else { L.setPosition(listenerPos.x, listenerPos.y, listenerPos.z); L.setOrientation(fx, 0, fz, 0, 1, 0); }
   },
   // 👾 each monster's own voice: kind = 'idle' | 'chase' | 'attack' | 'reveal' | 'rage'
-  voice(id, kind, pos, vol = 1) { if (!ctx || settings.mute) return; try { const v = VOICES[id] || VOICES.default; (v[kind] || v.idle)({ pos, vol }); } catch (e) { /* ignore */ } },
+  voice(id, kind, pos, vol = 1) {
+    if (!ctx || settings.mute) return;
+    try {
+      // 🎙️ the player's own sound file for this monster + slot (same 3D sound, volume and limiter)
+      const buf = customSounds.buffer(id, kind) || (kind === 'sighting' ? null : null);
+      if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out({ pos, vol })); s.start(); return; }
+      if (kind === 'sighting') { if (customSounds.buffer(id, 'idle')) return audio.voice(id, 'idle', pos, vol * 0.7); kind = 'idle'; vol *= 0.6; }
+      const v = VOICES[id] || VOICES.default;
+      (v[kind] || (kind === 'reveal' ? v.attack : null) || v.idle)({ pos, vol });
+    } catch (e) { /* ignore */ }
+  },
+  previewCustom(id, kind) { if (!ctx) audio.init(); const buf = customSounds.buffer(id, kind); if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxBus); s.start(); } },
   play(name, opts = {}) { if (!ctx || settings.mute) return; try { SFX[name]?.(opts); } catch (e) { /* ignore */ } },
   setMood(m) { if (ctx) setMood(m); },
   // continuous static, 0..1
@@ -351,6 +364,15 @@ function setMood(m) {
     drone([36.7, 55, 51.9], 'sawtooth', 260, 0.09, 0.12);
     wind(0.08, 350);
     mood.timer = setInterval(() => { SFX.heartbeat(); if (Math.random() < 0.15) SFX.whisper({ pos: randomAround(), vol: 0.8 }); }, 1100);
+  } else if (m === 'stalk') {
+    // 💓 something is close: slow heartbeat + a low swell
+    drone([41.2, 43.6], 'sawtooth', 160, 0.08, 0.2);
+    wind(0.05, 300);
+    mood.timer = setInterval(() => { SFX.heartbeat(); }, 1300);
+  } else if (m === 'chase') {
+    // 🏃 chase music: fast pulses + a screaming high drone
+    drone([55, 58.3, 110], 'sawtooth', 600, 0.09, 1.5);
+    mood.timer = setInterval(() => { const t = now(); tone(musicBus, t, 0.12, 'square', 82, 60, 0.18); tone(musicBus, t + 0.18, 0.1, 'square', 98, 70, 0.12); if (Math.random() < 0.5) SFX.heartbeat(); }, 360);
   } else if (m === 'dawn') {
     drone([98, 146.8], 'sine', 500, 0.04);
     wind(0.03, 600);

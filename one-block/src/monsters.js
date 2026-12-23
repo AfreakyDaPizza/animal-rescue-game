@@ -122,6 +122,9 @@ export function createMonsters(scene, world, fx) {
       if (m.hp <= 0) kill(m, ctx);
     },
     killAll(ctx, filter = () => true) { for (const m of list) if (m.alive && filter(m)) kill(m, ctx, false); },
+    // quietly disappear (a sighting that vanishes) — no reward, no crumble burst
+    vanish(m, puff = true) { if (!m.alive) return; m.alive = false; m.dying = 0.35; if (puff) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.6), ['#0b0a10', '#1b1726'], 10, 1, 0.12, 0.6, -1, { spread: 0.6, spreadY: height(m) * 0.5 }); },
+    height: (m) => height(m),
     fadeAway(filter) { for (const m of list) if (m.alive && filter(m)) { m.alive = false; m.dying = 1.2; fx.crumble(m.pos, height(m)); } },
 
     // ctx: { player:{pos, eye, dir}, hurt(dmg, from), onKill, blood, night, shake(v) }
@@ -153,6 +156,14 @@ export function createMonsters(scene, world, fx) {
           if (def.teleports) speed = 2.5;
         }
 
+        // ----- 👁️ scripted sighting (encounters.js): stands still and stares at you, no attacks -----
+        if (m.scripted) {
+          m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+          if (m.scriptWalk) { m.pos.x += Math.sin(m.yaw) * -0.4 * dt; m.pos.z += Math.cos(m.yaw) * -0.4 * dt; } // the Mimic walks backwards, wrong
+          m.model.update(dt * 0.6, { speed: m.scriptWalk ? 0.6 : 0, attack: 0, time: m.t, reveal: m.reveal, alert: true });
+          place(m);
+          continue;
+        }
         // ----- 🪝 Rafter Hanger: hangs under a block, snatches you when you walk beneath -----
         if (m.hanging) {
           const A = m.hanging;
@@ -494,6 +505,7 @@ export function createMonsters(scene, world, fx) {
         m.model.update(m.frozen ? 0 : dt, { speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : distP < 12 || m.frozen });
         place(m);
       }
+      staticLevel = Math.max(staticLevel, api.extraStatic || 0);
       audio.setStatic(staticLevel);
       return { staticLevel, glitchLevel, warpLevel, listenerNear };
     },

@@ -2,9 +2,9 @@
 // Guards: Melee, Shield, Bow — they fight MONSTERS ONLY. Press X for the command menu.
 import * as THREE from 'three';
 import { buildVillager } from './villager.js';
-import { buildPixelItem } from './character.js';
+import { buildPixelItem, buildHeldItem, ARMOUR_COLORS } from './character.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
-import { HIRE, GUNS } from './data/balance.js';
+import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE } from './data/balance.js';
 import { buildGunModel } from './gunModels.js';
 import { gunStats } from './guns.js';
 import { ITEMS } from './data/items.js';
@@ -55,10 +55,17 @@ export function createHelpers(scene, world, deps) {
       role, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: 0, t: Math.random() * 5,
       order: saved.order || (H.guard ? 'follow' : 'work'), home: saved.home ? new THREE.Vector3(...saved.home) : pos.clone(),
       level: saved.level || 1, kills: saved.kills || 0, hp: saved.hp ?? H.hp, cd: 1, workT: 2, down: saved.down || 0, onGround: false, swing: 0,
-      gun: saved.gun || null, ammo: saved.ammo || null, reload: 0,
+      reload: 0,
+      inv: saved.inv || Array(18).fill(null),
+      equip: saved.equip || { head: null, chest: null, legs: null, feet: null, main: null, off: null },
+      task: null,
     };
+    // the gun is simply whatever gun is in its main hand
+    Object.defineProperty(h, 'gun', { get: () => (h.equip.main && ITEMS[h.equip.main.id]?.gun ? h.equip.main : null), set: (v) => { h.equip.main = v; } });
+    if (saved.gun && !h.equip.main) h.equip.main = saved.gun; // older saves
+    if (saved.ammo) { const i = h.inv.findIndex((s) => !s); if (i >= 0) h.inv[i] = saved.ammo; }
     list.push(h);
-    if (h.gun) api.showGun(h);
+    api.dressUp(h);
     return h;
   }
   function remove(h) { scene.remove(h.model.group); list.splice(list.indexOf(h), 1); }
@@ -112,20 +119,74 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, gun: h.gun, ammo: h.ammo })); },
-    // 🔫 give a guard a gun (its real stats); the Bow guard becomes a Gunner
-    showGun(h) {
+    serialize() { return list.map((h) => ({ role: h.role, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
+    // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
+    dressUp(h) {
       const m = h.model;
-      if (m.gunObj) { m.gunObj.removeFromParent(); m.gunObj = null; }
-      if (m.bow) m.bow.visible = !h.gun;
-      m.hand.children.forEach((c) => { if (c !== m.gunObj) c.visible = !h.gun; });
-      if (!h.gun) return;
-      const g = buildGunModel(ITEMS[h.gun.id].gun).group;
-      g.scale.setScalar(1.5);
-      g.rotation.set(-Math.PI / 2, Math.PI, 0);
-      g.position.set(0, -0.05, -0.05);
-      m.hand.add(g);
-      m.gunObj = g;
+      for (const o of m.gear || []) o.removeFromParent();
+      m.gear = [];
+      const main = h.equip.main, off = h.equip.off;
+      // default role tool shows only when the main hand is empty
+      m.hand.children.forEach((c) => { c.visible = !main; });
+      if (m.bow) m.bow.visible = !main;
+      const add = (parent, o) => { parent.add(o); m.gear.push(o); };
+      if (main) {
+        const it = ITEMS[main.id];
+        let o;
+        if (it.gun) { o = buildGunModel(it.gun).group; o.scale.setScalar(1.5); o.rotation.set(-Math.PI / 2, Math.PI, 0); o.position.set(0, -0.05, -0.05); }
+        else { o = buildHeldItem(main.id); if (!o) o = new THREE.Group(); if (it.block && !it.tool) { o.scale.setScalar(0.9); o.position.set(0, -0.05, 0.1); } else { o.rotation.set(0, -Math.PI / 2, -0.4); o.position.y = 0.15; } }
+        add(m.hand, o);
+      }
+      if (off) {
+        const it = ITEMS[off.id];
+        if (it.shield) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: it.color, metalness: off.id === 'ironShield' ? 0.6 : 0.1, roughness: 0.5 })); sh.position.set(-0.12, -0.45, 0.15); add(m.armL, sh); }
+        else { const o = buildHeldItem(off.id); if (o) { o.position.set(0, -0.62, 0.1); add(m.armL, o); } }
+      }
+      // armour pieces: tinted boxes over the head / body / arms / legs
+      const col = (s) => (s && ARMOUR_COLORS[ITEMS[s.id]?.armour]?.[0]) || null;
+      const box = (w, hh, d, c, parent, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; add(parent, o); };
+      if (col(h.equip.head)) box(0.56, 0.3, 0.56, col(h.equip.head), m.head, 0.12);
+      if (col(h.equip.chest)) { box(0.56, 0.7, 0.36, col(h.equip.chest), m.group, 0.95); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armR, -0.15); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armL, -0.15); }
+      if (col(h.equip.legs)) { box(0.26, 0.45, 0.26, col(h.equip.legs), m.legL, -0.2); box(0.26, 0.45, 0.26, col(h.equip.legs), m.legR, -0.2); }
+      if (col(h.equip.feet)) { box(0.27, 0.14, 0.3, col(h.equip.feet), m.legL, -0.55); box(0.27, 0.14, 0.3, col(h.equip.feet), m.legR, -0.55); }
+    },
+    showGun(h) { api.dressUp(h); },
+    // what can go in each slot: guards = weapons + shields, Miner = pickaxes, Lumberjack = axes, Farmer = hoes, Builder = blocks
+    accepts(h, slot, id) {
+      const it = ITEMS[id];
+      if (!it) return false;
+      if (['head', 'chest', 'legs', 'feet'].includes(slot)) return it.slot === slot;
+      if (slot === 'off') return !!it.shield && HIRE[h.role].guard || id === 'torch';
+      const need = { miner: 'pick', lumberjack: 'axe', farmer: 'hoe' }[h.role];
+      if (HIRE[h.role].guard) return !!it.gun || it.tool === 'sword';
+      if (h.role === 'builder') return !!it.block && !it.tool;
+      return it.tool === need;
+    },
+    // a better tool makes a worker faster
+    speed(h) { const s = h.equip.main; const it = s && ITEMS[s.id]; return it?.tool && it.tool !== "sword" ? TOOL_SPEED[it.tier] / 4 + 0.5 : 1; },
+    defence(h) {
+      let r = 0;
+      for (const sl of ['head', 'chest', 'legs', 'feet']) { const s = h.equip[sl]; if (s) r += (ARMOUR[ITEMS[s.id]?.armour] || 0) * ARMOUR_SHARE[sl]; }
+      if (h.equip.off && ITEMS[h.equip.off.id]?.shield) r += ITEMS[h.equip.off.id].shield + (h.role === 'shield' ? 0.25 : 0);
+      return Math.min(0.85, r);
+    },
+    // 🧱 Builder orders: build a small hut from its inventory, or extend the island edge
+    order(h, type) {
+      if (type === 'stop') { h.task = null; return 'Stopped.'; }
+      if (type === 'expand') { h.task = { type, placed: 0, max: 40 }; h.order = 'work'; return 'Expanding the platform with my blocks!'; }
+      if (type === 'house') {
+        const site = houseSite(h.pos);
+        if (!site) return 'No flat 5x5 space next to me!';
+        h.task = { type, plan: housePlan(site), i: 0 };
+        h.order = 'work';
+        return `Building a house: ${h.task.plan.length} blocks.`;
+      }
+    },
+    taskText(h) {
+      const t = h.task;
+      if (!t) return '';
+      if (t.type === 'house') return `🏠 Building a house: ${t.i}/${t.plan.length}${t.stuck ? ' — out of blocks! Put more blocks in my inventory.' : ''}`;
+      return `🧱 Expanding: ${t.placed}/${t.max}${t.stuck ? ' — out of blocks!' : ''}`;
     },
     load(arr) { for (const s of arr || []) spawn(s.role, new THREE.Vector3(...s.p), s); },
     label,
@@ -180,7 +241,8 @@ export function createHelpers(scene, world, deps) {
             if (!G && fd < H.range && h.cd <= 0) {
               h.cd = H.every;
               h.swing = 0.3;
-              const dmg = H.dmg * (1 + 0.15 * (h.level - 1));
+              const blade = h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0;
+              const dmg = Math.max(H.dmg, blade) * (1 + 0.15 * (h.level - 1));
               if (h.role === 'bow') { deps.fx.tracer(h.pos.clone().setY(h.pos.y + 1.4), foe.pos.clone().setY(foe.pos.y + 1)); audio.play('swing'); }
               else audio.play('hit', { pos: foe.pos });
               const wasAlive = foe.alive;
@@ -188,7 +250,7 @@ export function createHelpers(scene, world, deps) {
               if (wasAlive && !foe.alive) levelUp(h);
             }
             // monsters hurt guards that stand next to them (the Shield guard blocks half)
-            if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; h.hp -= foe.dmg * 0.6 * (h.role === 'shield' ? 0.5 : 1); if (h.hp <= 0) { h.down = 60; deps.fx.crumble(h.pos, 1.8, '#9effc0'); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${H.name} was beaten! Back in 60 s`, '#ff9a9a'); } } }
+            if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; h.hp -= foe.dmg * 0.6 * (1 - api.defence(h)); if (h.hp <= 0) { h.down = 60; deps.fx.crumble(h.pos, 1.8, '#9effc0'); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${H.name} was beaten! Back in 60 s`, '#ff9a9a'); } } }
           }
         } else if (h.order === 'work') {
           // ---------- workers ----------
@@ -196,7 +258,7 @@ export function createHelpers(scene, world, deps) {
           if (h.role === 'miner') {
             target = new THREE.Vector3(1.5, h.pos.y, 0.5); near = 1.2;
             if (h.workT <= 0 && h.pos.distanceTo(new THREE.Vector3(0.5, h.pos.y, 0.5)) < 2.4) {
-              h.workT = H.every; h.swing = 0.3;
+              h.workT = H.every / api.speed(h); h.swing = 0.3;
               deps.breakOneBlock((id, n, extra) => putInChest(chest, id, n, extra)); // drops go into the nearest chest (or on the block)
             }
           } else if (h.role === 'lumberjack') {
@@ -204,7 +266,7 @@ export function createHelpers(scene, world, deps) {
             if (h.tree) {
               target = new THREE.Vector3(h.tree[0] + 1.5, h.pos.y, h.tree[2] + 0.5); near = 1.0;
               if (h.workT <= 0 && Math.hypot(h.tree[0] + 0.5 - h.pos.x, h.tree[2] + 0.5 - h.pos.z) < 2.2) {
-                h.workT = H.every; h.swing = 0.3;
+                h.workT = H.every / api.speed(h); h.swing = 0.3;
                 // chop the lowest log of this trunk; replant when the trunk is gone
                 let [x, y, z] = h.tree;
                 while (isLog(world.get(x, y - 1, z))) y--;
@@ -231,7 +293,7 @@ export function createHelpers(scene, world, deps) {
             const a = deps.animals.list.filter((x) => x.id !== 'villager' && !x.cd).sort((p, q) => p.pos.distanceTo(h.pos) - q.pos.distanceTo(h.pos))[0];
             if (crop) {
               target = new THREE.Vector3(crop[0] + 0.5, h.pos.y, crop[2] + 1.5); near = 1;
-              if (h.workT <= 0 && Math.hypot(crop[0] + 0.5 - h.pos.x, crop[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2; h.swing = 0.3; deps.game.farm.harvest(crop, (id, n) => putInChest(chest, id, n)); }
+              if (h.workT <= 0 && Math.hypot(crop[0] + 0.5 - h.pos.x, crop[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2 / api.speed(h); h.swing = 0.3; deps.game.farm.harvest(crop, (id, n) => putInChest(chest, id, n)); }
             } else if (seedI >= 0) {
               target = new THREE.Vector3(empty[0] + 0.5, h.pos.y, empty[2] + 1.5); near = 1;
               if (h.workT <= 0 && Math.hypot(empty[0] + 0.5 - h.pos.x, empty[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2; h.swing = 0.3; deps.game.farm.plant(empty, ITEMS[chest[seedI].id].plant); chest[seedI].n--; if (chest[seedI].n <= 0) chest[seedI] = null; }
@@ -242,6 +304,33 @@ export function createHelpers(scene, world, deps) {
                 const got = deps.animals.collect(a);
                 if (got && !putInChest(chest, got, 1)) deps.dropItem(got, 1, Math.floor(h.pos.x), Math.floor(h.pos.y), Math.floor(h.pos.z));
               }
+            }
+          } else if (h.role === 'builder' && h.task) {
+            const t = h.task;
+            const bi = h.inv.findIndex((s) => s && BLOCKS[s.id] && !BLOCKS[s.id].use && !BLOCKS[s.id].torch && !BLOCKS[s.id].cross);
+            const hand = h.equip.main && BLOCKS[h.equip.main.id] ? 'main' : null;
+            const take = () => { if (hand) { const s = h.equip.main; s.n--; const id = s.id; if (s.n <= 0) { h.equip.main = null; api.dressUp(h); } return id; } if (bi < 0) return null; const s = h.inv[bi]; s.n--; if (s.n <= 0) h.inv[bi] = null; return s.id; };
+            if (t.type === 'house') {
+              const c = t.plan[t.i];
+              if (!c) { h.task = null; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), '🏠 House finished!', '#9effc0'); audio.play('levelUp'); }
+              else {
+                target = new THREE.Vector3(c.x + 0.5, h.pos.y, c.z + 0.5); near = 3;
+                if (h.workT <= 0 && Math.hypot(c.x + 0.5 - h.pos.x, c.z + 0.5 - h.pos.z) < 4.5) {
+                  h.workT = H.every * 0.3 / api.speed(h);
+                  if (world.get(c.x, c.y, c.z)) t.i++; // already filled
+                  else if (c.free) { world.set(c.x, c.y, c.z, B(c.free)); t.i++; h.swing = 0.3; }
+                  else { const id = take(); if (id) { world.set(c.x, c.y, c.z, B(id)); t.i++; t.stuck = false; h.swing = 0.3; audio.play('place', { mat: 'stone', pos: c }); } else if (!t.stuck) { t.stuck = true; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), 'Out of blocks!', '#ffb36b'); } }
+                  if (t.i % 10 === 0 && !t.stuck) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `🏠 ${t.i}/${t.plan.length}`, '#ffe08a');
+                }
+              }
+            } else if (t.type === 'expand') {
+              if (h.workT <= 0) {
+                h.workT = H.every / api.speed(h);
+                const spot = edgeSpot(h.home);
+                if (spot && t.placed < t.max) { const id = take(); if (id) { world.set(spot[0], spot[1], spot[2], B(id)); t.placed++; t.stuck = false; h.swing = 0.3; h.buildAt = new THREE.Vector3(spot[0] + 0.5, spot[1] + 1, spot[2] + 0.5); audio.play('place', { mat: 'stone', pos: { x: spot[0], y: spot[1], z: spot[2] } }); } else if (!t.stuck) { t.stuck = true; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), 'Out of blocks!', '#ffb36b'); } }
+                else if (t.placed >= t.max) { h.task = null; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), '🧱 Done expanding!', '#9effc0'); }
+              }
+              if (h.buildAt) { target = h.buildAt; near = 2; }
             }
           } else if (h.role === 'builder') {
             // extends the island with blocks taken from its chest
@@ -286,10 +375,37 @@ export function createHelpers(scene, world, deps) {
   }
   function takeAmmo(h, ammoId, need) {
     let got = 0;
-    if (h.ammo && h.ammo.id === ammoId) { const k = Math.min(need, h.ammo.n); h.ammo.n -= k; got += k; if (h.ammo.n <= 0) h.ammo = null; }
+    for (let i = 0; i < h.inv.length && got < need; i++) { const s = h.inv[i]; if (s && s.id === ammoId) { const k = Math.min(need - got, s.n); s.n -= k; got += k; if (s.n <= 0) h.inv[i] = null; } }
     if (got < need) got += deps.takeBoxAmmo(h.pos, ammoId, need - got);
     if (got > 0) h.warned = false;
     return got;
+  }
+  // 🏠 a 5x5 flat spot next to the builder
+  function houseSite(p) {
+    const y = Math.floor(p.y + 0.05);
+    for (let r = 2; r <= 7; r++) for (let a = 0; a < 8; a++) {
+      const ox = Math.floor(p.x + Math.cos(a * Math.PI / 4) * r) - 2, oz = Math.floor(p.z + Math.sin(a * Math.PI / 4) * r) - 2;
+      let ok = true;
+      for (let x = 0; x < 5 && ok; x++) for (let z = 0; z < 5 && ok; z++) {
+        if (!world.solid(ox + x, y - 1, oz + z)) ok = false;
+        for (let k = 0; k < 4 && ok; k++) if (world.get(ox + x, y + k, oz + z)) ok = false;
+      }
+      if (ok && !(p.x >= ox - 0.5 && p.x <= ox + 5.5 && p.z >= oz - 0.5 && p.z <= oz + 5.5)) return { ox, oz, y };
+    }
+    return null;
+  }
+  // walls 3 high with a doorway + a wooden door, then a flat roof, then a torch inside
+  function housePlan({ ox, oz, y }) {
+    const plan = [];
+    for (let k = 0; k < 3; k++) for (let x = 0; x < 5; x++) for (let z = 0; z < 5; z++) {
+      if (x > 0 && x < 4 && z > 0 && z < 4) continue;
+      if (x === 2 && z === 0 && k < 2) continue; // doorway
+      plan.push({ x: ox + x, y: y + k, z: oz + z });
+    }
+    plan.push({ x: ox + 2, y, z: oz, free: 'woodDoor' }, { x: ox + 2, y: y + 1, z: oz, free: 'woodDoor' });
+    for (let x = 0; x < 5; x++) for (let z = 0; z < 5; z++) plan.push({ x: ox + x, y: y + 3, z: oz + z });
+    plan.push({ x: ox + 2, y, z: oz + 2, free: 'torch' });
+    return plan;
   }
   const isLog = (n) => n === B('driftLog') || n === B('pineLog');
   function findNear(p, r, test) {

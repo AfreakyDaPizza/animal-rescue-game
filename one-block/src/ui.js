@@ -81,7 +81,7 @@ export function createUI(game) {
       <div id="hotbar"></div>
       <div id="ammo" hidden></div>
       <div id="bossbar" hidden><b></b><div><i></i></div></div>
-      <div id="radarhud" class="pill" hidden></div><div id="sprintpill" class="pill" hidden></div><div id="itemname"></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
+      <div id="radarhud" class="pill" hidden></div><div id="sprintpill" class="pill" hidden></div><div id="itemname"></div><div id="subtitle"></div><div id="noise" hidden><span>👂</span><div><i></i></div><small>The Listener hears you</small></div><div id="glitchfx" hidden></div><div id="dmg" hidden></div><div id="staticfx" hidden></div>
       <div id="scope" hidden><div class="lens"></div></div>
       <div id="helpbox" class="glass"></div>
     </div>
@@ -201,6 +201,12 @@ export function createUI(game) {
       e.textContent = on ? '🏃 Sprinting' : '🧎 Crouching';
     },
     // 🏷️ item name above the hotbar for 2 s (block-game style), in rarity colour
+    // 💬 subtitle-style hint (e.g. "You hear knocking…")
+    subtitle(text) {
+      const e = $('#subtitle');
+      e.textContent = text;
+      e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+    },
     showItemName(stack) {
       const e = $('#itemname');
       if (!stack) { e.classList.remove('on'); return; }
@@ -452,15 +458,27 @@ export function createUI(game) {
   }
   // a classic grey panel box
   const mcbox = (...kids) => { const b = h('div', 'mcbox'); b.append(...kids); return b; };
+  // 📖 the Recipe Book is a toggle (closed by default, remembered); when open it sits on the LEFT
+  const bookOpen = () => { try { return localStorage.getItem('one-block-recipebook') === '1'; } catch { return false; } };
   const bookToggle = (book) => {
-    const b = h('button', 'mcbtn booktog', '📖 Recipes');
-    b.onclick = () => { book.classList.toggle('open'); audio.play('click'); };
+    const b = h('button', 'mcbtn booktog', '📖');
+    b.title = 'Recipe Book';
+    book.classList.toggle('open', bookOpen());
+    b.classList.toggle('on', bookOpen());
+    b.onclick = () => { const o = !book.classList.contains('open'); book.classList.toggle('open', o); b.classList.toggle('on', o); try { localStorage.setItem('one-block-recipebook', o ? '1' : '0'); } catch {} audio.play('click'); };
     return b;
   };
 
   // panels that use the classic grey block-game look
   const MC = new Set(['inventory', 'craft', 'chest', 'kiln', 'gunsmith', 'ammo', 'defence', 'trade']);
+  // 📏 big, readable inventory: slot size follows the screen (about 48-64 px on a 1080p screen)
+  function fitPanel() {
+    const s = Math.round(Math.max(36, Math.min(64, (innerWidth * 0.62 - 60) / 9, (innerHeight * 0.92 - 150) / 9.6)));
+    panel.style.setProperty('--slot', s + 'px');
+  }
+  addEventListener('resize', fitPanel);
   ui.openPanel = (kind, data) => {
+    fitPanel();
     if (ui.panelOpen) ui.closePanel(true);
     ui.panelOpen = kind;
     refreshers = [];
@@ -476,12 +494,12 @@ export function createUI(game) {
       const book = recipeBook(2);
       const main = mcbox(top, invGrid());
       main.prepend(bookToggle(book));
-      pbody.append(main, book);
+      pbody.append(book, main);
     } else if (kind === 'craft') {
       const book = recipeBook(3);
       const main = mcbox(craftArea(3, 'Workbench'), invGrid());
       main.prepend(bookToggle(book));
-      pbody.append(main, book);
+      pbody.append(book, main);
     } else if (kind === 'chest') {
       const chest = data.items; // array (27 for crates, 9 for small boxes)
       const accept = data.accept || null;
@@ -510,6 +528,30 @@ export function createUI(game) {
       const btns = h('div', 'mcrow');
       btns.append(take, store);
       pbody.append(mcbox(h('div', 'lbl', data.title || 'Loot Crate'), g, btns, invGrid()));
+    } else if (kind === 'villager') {
+      // 🧑‍🌾 a hired villager's own inventory + armour + main/off hand (classic style)
+      const vh = data.h;
+      const SL = [['head', 'Helmet'], ['chest', 'Chest'], ['legs', 'Legs'], ['feet', 'Boots'], ['main', data.mainHint || 'Main hand'], ['off', 'Off-hand']];
+      const eq = h('div', 'vequip');
+      for (const [slot, hint] of SL) {
+        const cont = { get: () => vh.equip[slot], set: (_, s) => { vh.equip[slot] = s; data.onChange?.(); }, quick: () => { const s = vh.equip[slot]; if (s && game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded, att: s.att } : undefined) <= 0) { vh.equip[slot] = null; data.onChange?.(); } }, max: slot === 'main' && data.mainIsBlocks ? 0 : 1 };
+        const e = slotEl(cont, 0, (id) => data.accept(slot, id), null, 'arm a-' + slot);
+        e.dataset.hint = hint;
+        const lab = h('div', 'vslot');
+        lab.append(e, h('small', '', hint));
+        eq.appendChild(lab);
+        refreshers.push(e.refresh);
+      }
+      const cont = { get: (i) => vh.inv[i], set: (i, s) => { vh.inv[i] = s; data.onChange?.(); }, quick: (i) => { const s = vh.inv[i]; const left = game.inv.add(s.id, s.n, s.loaded !== undefined ? { loaded: s.loaded } : undefined); if (left <= 0) vh.inv[i] = null; else s.n = left; } };
+      const g = h('div', 'grid9');
+      for (let i = 0; i < vh.inv.length; i++) { const e = slotEl(cont, i); g.appendChild(e); refreshers.push(e.refresh); }
+      ui.quickTarget = (s) => { let left = s.n; for (const c of vh.inv) if (left > 0 && c && c.id === s.id && s.loaded === undefined && c.n < maxStack(s.id)) { const k = Math.min(maxStack(s.id) - c.n, left); c.n += k; left -= k; } for (let i = 0; i < vh.inv.length && left > 0; i++) if (!vh.inv[i]) { vh.inv[i] = { ...s, n: left }; left = 0; } return left; };
+      const acts = h('div', 'mcrow');
+      for (const a of data.actions || []) { const b = h('button', 'mcbtn', a.label); b.onclick = () => { a.fn(); audio.play('ui'); }; acts.appendChild(b); }
+      const info = h('div', 'vinfo', '');
+      refreshers.push(() => { info.innerHTML = data.info?.() || ''; });
+      pbody.append(mcbox(h('div', 'lbl', data.title), h('div', 'vtop', ''), g, acts, info, invGrid()));
+      pbody.querySelector('.vtop').append(eq);
     } else if (kind === 'kiln') {
       const k = data.kiln; // { in, fuel, out, prog, burn }
       const cont = { get: (i) => k[['in', 'fuel', 'out'][i]], set: (i, s) => { k[['in', 'fuel', 'out'][i]] = s; }, quick: (i) => { const key = ['in', 'fuel', 'out'][i]; const s = k[key]; if (s) { const left = game.inv.add(s.id, s.n); k[key] = left > 0 ? { ...s, n: left } : null; } } };
@@ -600,6 +642,7 @@ export function createUI(game) {
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
       <label class="chk"><input type="checkbox" id="sBridge" ${game.settings.easyBridge ? 'checked' : ''}> 🧱 Easy Bridge (walk off an edge holding a block = it places one under you)</label>
       <label class="chk"><input type="checkbox" id="sCrouch" ${game.settings.autoCrouch ? 'checked' : ''}> 🧎 Auto crouch at edges (stops you falling off)</label>
+      <button class="btn small" id="sCustom">🎙️ Custom Monster Sounds</button>
       <div class="ctrls"><b>⌨️ Controls</b> <small>click a key, then press the new one</small>
         ${Object.entries(KEY_LABELS).map(([a, l]) => `<label>${l} <button class="btn small keybtn" data-a="${a}">${keyName(game.settings.keys[a])}</button></label>`).join('')}
         <button class="btn small" id="sKeysReset">Reset keys</button>
@@ -614,6 +657,7 @@ export function createUI(game) {
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
+    $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };
     $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);
     $('#sCrouch').onchange = (e) => game.setSetting('autoCrouch', e.target.checked);
     pbody.querySelectorAll('.keybtn').forEach((b) => (b.onclick = () => {

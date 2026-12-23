@@ -292,8 +292,10 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 #panel.mc .rcp.can { opacity: 1; background: #a8d8a0; border: 0; }
 #panel.mc .rcp .need { color: #444; }
 #panel.mc .rcp .tb { color: #8a4a00; }
-@media (max-width: 900px) { #panel.mc .book:not(.open) { display: none; } }
-@media (min-width: 901px) { .booktog { display: none; } }
+#panel.mc .book:not(.open) { display: none; }
+#panel.mc .book.open { order: -1; }
+.booktog { position: absolute; left: 10px; top: 8px; right: auto; width: calc(var(--slot) * 0.7); height: calc(var(--slot) * 0.7); padding: 0; font-size: calc(var(--slot) * 0.4); background: #5fae4a; border-color: #8fe07a #2f6a24 #2f6a24 #8fe07a; }
+.booktog.on { background: #3f8a30; }
 /* kiln */
 #panel.mc .kiln .krow { gap: 18px; padding: 6px 0; }
 #panel.mc .kprog { width: 60px; height: 14px; border-radius: 0; background: #8b8b8b; box-shadow: inset 2px 2px 0 #373737; }
@@ -374,3 +376,28 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 .atslots label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .atslots select { font: 14px var(--font); min-width: 170px; }
 .atstats { margin-top: 8px; font-size: 13px; color: #555; }
+
+/* 💬 horror subtitles */
+#subtitle { position: absolute; left: 50%; bottom: calc(170px + var(--safe-b)); transform: translateX(-50%); font: italic 600 18px var(--font); color: #e8e0ff; text-shadow: 0 2px 4px #000, 0 0 12px #000; opacity: 0; white-space: nowrap; pointer-events: none; }
+#subtitle.on { animation: subIn 3.6s ease-out forwards; }
+@keyframes subIn { 0% { opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 🧑‍🌾 villager inventory */
+.vtop { display: flex; gap: 10px; margin-bottom: 8px; }
+.vequip { display: flex; gap: 6px; flex-wrap: wrap; }
+.vslot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.vslot small { font-size: 11px; color: #444; }
+.vinfo { font-size: 13px; color: #333; margin: 4px 0 8px; }
+
+#panel.mc .pcard { max-width: 98vw; max-height: 98vh; }
+#panel.mc .book { max-height: calc(var(--slot) * 11); }
+
+/* 🎙️ custom sounds */
+.csnd { width: min(760px, 94vw); }
+.csrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.cslist { max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.csmon { padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.csslot { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0; }
+.csslot span { width: 110px; color: var(--mute); }
+.csslot i { font-style: normal; color: #9effc0; }
+.csslot .btn, .csrow .btn { margin: 0; }

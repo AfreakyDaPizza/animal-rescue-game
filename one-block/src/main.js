@@ -13,6 +13,9 @@ import { createAnimals, ANIMALS } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
 import { createHelpers } from './helpers.js';
+import { createEncounters } from './encounters.js';
+import { customSounds, SOUND_SLOTS } from './customSounds.js';
+customSounds.loadAll();
 import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
 import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
@@ -227,6 +230,16 @@ const game = {
 };
 const ui = createUI(game);
 game.renderPlayerPreview = renderPlayerPreview;
+// 😱 horror encounters: signs -> sightings -> stalking -> chase
+const encounters = createEncounters({
+  world, monsters, animals, player, ui, fx, scene,
+  torches: () => [...world.torches.values()].filter((t) => t.position.distanceTo(player.pos) < 24),
+  spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
+  pickMonster: () => { const run = game.run, stage = obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = m.weight; return weighted(pool); },
+  focus: (pos) => { game.focusAt = pos.clone(); game.focusT = 0.7; },
+  setMood: (m) => { game.moodOverride = m; lastPhase = null; },
+});
+const isBlood = () => !!game.run && (game.forceBlood || (game.run.night > 0 && game.run.night % BLOOD_MOON_EVERY === 0)) && game.run.time > 0.45;
 // 🛠️ admin panel (secret button in the Hub; F8 after unlocking)
 const admin = createAdmin({
   game, ui,
@@ -321,6 +334,7 @@ function clearWorld() {
   monsters.clear();
   animals.clear();
   drops.clear();
+  encounters?.clear();
   for (const ms of crackMeshes.values()) for (const m of ms) scene.remove(m);
   crackMeshes.clear();
   for (const f of falling) scene.remove(f.mesh);
@@ -600,7 +614,8 @@ function hurt(dmg, from, m) {
   const run = game.run;
   if (game.dead || !run || game.god) return;
   const D = DIFFICULTY[run.diff];
-  const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - armourReduction(game.inv)) : dmg;
+  const shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand
+  const real = m ? dmg * D.monsterDmg * (mods().armor || 1) * (1 - armourReduction(game.inv)) * (1 - shield) : dmg;
   run.hp -= real;
   game.hurtFlash = Math.min(1, (game.hurtFlash || 0) + 0.5);
   player.shake = Math.min(1.5, player.shake + 0.4);
@@ -735,6 +750,12 @@ function tryUse(hit) {
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
   else if (b.use === 'monitor') { openMonitor(); }
   else if (b.use === 'bed') { useBed(hit); }
+  else if (b.use === 'door') {
+    // 🚪 wooden door: open / close (both halves)
+    const open = b.id === 'woodDoor';
+    for (const dy of [0, 1, -1]) { const n = world.get(hit.x, hit.y + dy, hit.z); if (n === B('woodDoor') || n === B('woodDoorOpen')) world.set(hit.x, hit.y + dy, hit.z, B(open ? 'woodDoorOpen' : 'woodDoor')); }
+    audio.play(open ? 'magOut' : 'magIn');
+  }
   else if (b.use === 'attach') { openAttach(true); }
   else if (b.use === 'ammobox') { run.chests[k] ||= Array(18).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🧰 Ammo Box — stores ammo only', accept: (id) => !!ITEMS[id]?.ammo, maxStack: 999 }); }
   else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
@@ -972,6 +993,58 @@ function openGuardPanel(hh) {
     },
   });
 }
+// 🧑‍🌾 E on a hired villager: ITS inventory (18 slots) + armour + main / off hand. The gear must match the job.
+function openVillagerPanel(hh) {
+  const H = HIRE[hh.role];
+  const MAIN = { miner: 'Pickaxe', lumberjack: 'Axe', farmer: 'Hoe', builder: 'Blocks' }[hh.role] || 'Weapon / gun';
+  const actions = [];
+  if (hh.role === 'builder') {
+    actions.push({ label: '🏠 Build a house', fn: () => ui.toast(helpers.order(hh, 'house'), '#ffe08a') });
+    actions.push({ label: '🧱 Expand platform', fn: () => ui.toast(helpers.order(hh, 'expand'), '#ffe08a') });
+    actions.push({ label: '✋ Stop', fn: () => ui.toast(helpers.order(hh, 'stop')) });
+  }
+  if (H.guard) { actions.push({ label: 'Follow me', fn: () => { hh.order = 'follow'; } }, { label: 'Hold here', fn: () => { hh.order = 'hold'; hh.home = player.pos.clone(); } }); }
+  else actions.push({ label: 'Work here', fn: () => { hh.order = 'work'; hh.home = player.pos.clone(); } }, { label: 'Follow me', fn: () => { hh.order = 'follow'; } });
+  ui.openPanel('villager', {
+    h: hh, title: helpers.label(hh), mainHint: MAIN, mainIsBlocks: hh.role === 'builder',
+    accept: (slot, id) => helpers.accepts(hh, slot, id),
+    onChange: () => helpers.dressUp(hh),
+    actions,
+    info: () => {
+      const g = hh.gun && gunStats(ITEMS[hh.gun.id].gun, hh.gun.att);
+      return [`🛡 ${Math.round(helpers.defence(hh) * 100)}% protection`, H.guard ? `❤️ ${Math.ceil(hh.hp)} · Lv${hh.level} · ${hh.kills} kills` : `⚡ work speed ×${helpers.speed(hh).toFixed(1)}`,
+        g ? `🔫 ${hh.gun.loaded}/${g.mag} — put ${ITEMS[g.ammo].name} in its bag (or an Ammo Box nearby)` : '', helpers.taskText(hh)].filter(Boolean).join(' · ');
+    },
+  });
+}
+// 🎙️ Settings → Custom Monster Sounds (files from your own computer, kept in this browser only)
+game.openCustomSounds = () => {
+  ui.openPanel('custom', {
+    build(body) {
+      const ids = Object.keys(MONSTERS);
+      body.innerHTML = `<div class="csnd"><h2>🎙️ Custom Monster Sounds</h2>
+        <p class="mute small">Pick sound files from your computer for each monster. <b>Your sounds stay on this computer only</b> (saved in this browser, never uploaded). Empty slots use the game's own sounds.</p>
+        <div class="csrow"><button class="btn small" id="csExport">📦 Export sound pack</button><label class="btn small">📥 Import sound pack<input type="file" id="csImport" accept=".json,application/json" hidden></label><span class="mute small">${customSounds.count()} sounds saved</span></div>
+        <div class="cslist">${ids.map((id) => `<div class="csmon"><b>${MONSTERS[id].name}</b>${SOUND_SLOTS.map(([slot, label]) => `<div class="csslot"><span>${label}</span>${customSounds.has(id, slot) ? `<i title="${customSounds.name(id, slot)}">🎵 ${customSounds.name(id, slot).slice(0, 18)}</i><button class="btn small" data-play="${id}:${slot}">▶</button><button class="btn small" data-del="${id}:${slot}">✕</button>` : `<label class="btn small">Choose file…<input type="file" accept="audio/*" data-set="${id}:${slot}" hidden></label>`}</div>`).join('')}</div>`).join('')}</div></div>`;
+      const redraw = () => { ui.closePanel(true); game.openCustomSounds(); };
+      body.querySelectorAll('[data-set]').forEach((inp) => (inp.onchange = async () => {
+        const [id, slot] = inp.dataset.set.split(':');
+        try { await customSounds.set(id, slot, inp.files[0]); ui.toast('🎵 Sound saved (on this computer only)'); } catch { ui.toast("❌ That file isn't a sound this browser can play"); }
+        redraw();
+      }));
+      body.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { const [id, slot] = b.dataset.play.split(':'); audio.previewCustom(id, slot); }));
+      body.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { const [id, slot] = b.dataset.del.split(':'); await customSounds.remove(id, slot); redraw(); }));
+      body.querySelector('#csExport').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(customSounds.exportPack());
+        a.download = 'one-block-sound-pack.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      };
+      body.querySelector('#csImport').onchange = async (e) => { try { const n = await customSounds.importPack(e.target.files[0]); ui.toast(`📥 Imported ${n} sounds`); } catch { ui.toast('❌ Not a One Block sound pack'); } redraw(); };
+    },
+  });
+};
 function openOrders() {
   ui.openPanel('custom', {
     build(body) {
@@ -986,7 +1059,7 @@ function openOrders() {
           ${H.guard ? '<button class="btn small" data-o="gun">🔫 Gun</button><button class="btn small" data-o="follow">Follow</button><button class="btn small" data-o="hold">Hold here</button>' : '<button class="btn small" data-o="work">Work here</button><button class="btn small" data-o="follow">Follow</button>'}<button class="btn small" data-o="dismiss">Dismiss</button>`;
         e.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => {
           const o = b.dataset.o;
-          if (o === 'gun') { ui.closePanel(true); openGuardPanel(hh); return; }
+          if (o === 'gun') { ui.closePanel(true); openVillagerPanel(hh); return; }
           if (o === 'dismiss') { if (b.dataset.sure) { helpers.remove(hh); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } }
           else { hh.order = o; if (o !== 'follow') hh.home = player.pos.clone(); }
           audio.play('ui');
@@ -1299,6 +1372,8 @@ function monsterCap(run, blood) {
 function spawnMonsters(dt, run, phase, blood) {
   if (game.noSpawn) return;
   if (phase.id !== 'night' && phase.id !== 'midnight') { spawnDayMonsters(dt, run); return; }
+  if (!blood) return; // normal nights: monsters come as horror ENCOUNTERS (encounters.js), not a stream
+  spawnT += dt * 0.5; // Blood Moon: encounters + some extra monsters (at half the old speed)
   spawnT -= dt;
   if (spawnT > 0) return;
   spawnT = rand(MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX) / (blood ? 1.5 : 1);
@@ -1392,11 +1467,12 @@ function runUpdate(dt) {
     ui.banner(`YOU SURVIVED NIGHT ${run.night}!`, '☀️ The monsters crumble in the sunlight.', 'gold');
     audio.play('rooster');
     monsters.fadeAway((m) => !m.guardian);
+    encounters.clear();
   }
   const blood = (game.forceBlood || (run.night > 0 && run.night % BLOOD_MOON_EVERY === 0)) && run.time > 0.45;
-  if (lastPhase !== phase.id + blood) {
-    lastPhase = phase.id + blood;
-    audio.setMood(blood && phase.id !== 'day' && phase.id !== 'dawn' ? 'blood' : phase.id === 'dusk' ? 'day' : phase.id);
+  if (lastPhase !== phase.id + blood + game.moodOverride) {
+    lastPhase = phase.id + blood + game.moodOverride;
+    audio.setMood(game.moodOverride || (blood && phase.id !== 'day' && phase.id !== 'dawn' ? 'blood' : phase.id === 'dusk' ? 'day' : phase.id));
   }
   ui.setPhase(`${blood && phase.id !== 'day' ? '🩸' : phase.icon} <b>${blood && (phase.id === 'night' || phase.id === 'midnight') ? 'Blood Moon' : phase.name}</b> · Night ${Math.max(run.night, 0)}${phase.id === 'day' || phase.id === 'dawn' ? ` <small>· next in ${Math.max(0, Math.ceil((((nightStart - run.time) + 1) % 1) * DAY_SECONDS))}s</small>` : ''}`, blood && phase.id !== 'day');
   const opi = obPhaseIndex(run.ob);
@@ -1438,8 +1514,8 @@ function runUpdate(dt) {
   if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
     hintText = `<kbd>E</kbd> open ${b.name}`;
-  } else if (nearHelper && HIRE[nearHelper.role].guard) {
-    hintText = `<kbd>E</kbd> ${helpers.label(nearHelper)} — give a gun / ammo`;
+  } else if (nearHelper) {
+    hintText = `<kbd>E</kbd> ${helpers.label(nearHelper)} — inventory + gear`;
   } else if (nearAnimal) {
     const A = ANIMALS[nearAnimal.id];
     hintText = A.trade ? `<kbd>E</kbd> trade with the Villager 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
@@ -1458,7 +1534,7 @@ function runUpdate(dt) {
   if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
-    else if (nearHelper && HIRE[nearHelper.role].guard) openGuardPanel(nearHelper);
+    else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
@@ -1540,6 +1616,9 @@ function runUpdate(dt) {
 
   // monsters / animals
   spawnMonsters(dt, run, phase, blood);
+  if (!game.noSpawn) encounters.update(dt, { night: phase.id === 'night' || phase.id === 'midnight', nightNo: run.night, blood });
+  // 🎥 a short camera focus toward a monster that starts chasing you (no flashing)
+  if (game.focusT > 0) { game.focusT -= dt; const d = game.focusAt.clone().setY(game.focusAt.y + 1.4).sub(player.eye()); const wantYaw = Math.atan2(-d.x, -d.z), wantPitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); player.yaw += Math.atan2(Math.sin(wantYaw - player.yaw), Math.cos(wantYaw - player.yaw)) * Math.min(1, dt * 5); player.pitch += (wantPitch - player.pitch) * Math.min(1, dt * 5); }
   // 👹 Blood Moon boss from night 10 (once per Blood Moon, at midnight)
   if (blood && run.night >= 10 && phase.id === 'midnight' && run.bossNight !== run.night) {
     run.bossNight = run.night;
@@ -1687,7 +1766,7 @@ function frame(now) {
     vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: info.ads, lookDX: input.look.x, lookDY: input.look.y, onGround: player.onGround, thirdPerson: player.thirdPerson && !info.ads });
     vm.setLight(sky.hemi.intensity, sky.hemi.color);
     // fov / scope
-    const fovT = 75 / (1 + (info.zoom - 1) * vm.ads) + (player.sprint && player.moving ? 8 : 0); // 🏃 sprint FOV kick
+    const fovT = (game.focusT > 0 ? -10 : 0) + 75 / (1 + (info.zoom - 1) * vm.ads) + (player.sprint && player.moving ? 8 : 0); // 🏃 sprint FOV kick
     ui.sprint?.(player.sprint && player.moving, player.crouching);
     camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
     camera.updateProjectionMatrix();
@@ -1751,8 +1830,9 @@ game.dev = {
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),
+  encounters: () => encounters,
   collapsePlatforms: () => collapsePlatforms(game.run), warnPlatforms: () => warnPlatforms(game.run), spawnPlatform: () => spawnPlatform(game.run),
-  openGuardPanel: (h) => openGuardPanel(h),
+  openGuardPanel: (h) => openGuardPanel(h), openVillagerPanel: (h) => openVillagerPanel(h),
   openAttach: (t) => openAttach(t), openMonitor: () => openMonitor(), openOrders: () => openOrders(), helpers,
   // ⏩ run the game logic without drawing (for tests)
   simulate(seconds, dt = 1 / 20, each) {

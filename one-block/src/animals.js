@@ -52,6 +52,7 @@ export function createAnimals(scene, world, fx) {
           a.waitT = 1 + Math.random() * 3;
         }
         let speed = 0;
+        if (a.panic > 0) { a.panic -= dt; if (!a.goal || Math.random() < dt * 2) a.goal = a.pos.clone().add(new THREE.Vector3(Math.random() * 8 - 4, 0, Math.random() * 8 - 4)); a.waitT = 0; if (Math.random() < dt * 0.8) audio.play(ANIMALS[a.id].sound, { pos: a.pos, vol: 0.8 }); }
         if (a.goal && (a.waitT -= dt) < 0) {
           const dx = a.goal.x - a.pos.x, dz = a.goal.z - a.pos.z;
           const d = Math.hypot(dx, dz);
@@ -59,7 +60,7 @@ export function createAnimals(scene, world, fx) {
           const ax = a.pos.x + (dx / d) * 0.7, az = a.pos.z + (dz / d) * 0.7;
           const g = world.groundBelow(ax, a.pos.y + 0.5, az);
           if (g === null || g < a.pos.y - 1.1) a.goal = null;
-          else { speed = a.id === 'villager' ? 0.9 : 1.1; a.yaw = Math.atan2(dx, dz); }
+          else { speed = a.id === 'villager' ? 0.9 : a.panic > 0 ? 3.2 : 1.1; a.yaw = Math.atan2(dx, dz); }
         }
         a.vel.x = Math.sin(a.yaw) * speed;
         a.vel.z = Math.cos(a.yaw) * speed;
@@ -77,6 +78,8 @@ export function createAnimals(scene, world, fx) {
     remove(a) { scene.remove(a.model.group); list.splice(list.indexOf(a), 1); },
     // a hired Farmer collects without the pat / sounds
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
+    // 😱 animals panic for a few seconds (a sign that something is coming)
+    panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
     serialize() { return list.map((a) => ({ id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd })); },
   };
   return api;
