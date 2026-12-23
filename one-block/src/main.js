@@ -35,6 +35,7 @@ import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
+  WILD_NIGHT_MOB_CAP, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -124,6 +125,7 @@ function refillHeld(id) {
 }
 let lastHeldKey = null;
 function hookInv() {
+  { const realUse = game.inv.useHeld.bind(game.inv); game.inv.useHeld = (n) => (game.creative ? undefined : realUse(n)); } // 🎨 creative: placing / eating uses nothing up
   game.inv.onChange = () => {
     const h = game.inv.held, hk = game.inv.sel + ':' + (h?.id || '');
     if (hk !== lastHeldKey) { lastHeldKey = hk; if (game.mode === 'run') ui.showItemName(h); }
@@ -266,6 +268,24 @@ const encounters = createEncounters({
   setMood: (m) => { game.moodOverride = m; lastPhase = null; },
 });
 const isBlood = () => !!game.run && (game.forceBlood || (game.run.night > 0 && game.run.night % BLOOD_MOON_EVERY === 0)) && game.run.time > 0.45;
+// 🎨 v16 Creative mode (admin panel): fly, no damage / hunger, instant breaking, nothing gets used up, every item.
+// 💎 Gems: anything earned while Creative is on is marked as already paid, so it gives no gems.
+game.creativeIgnore = true;
+function creativeSettle(run) {
+  if (!run || !game.creativeSnap) return;
+  for (const k of Object.keys(run.stats)) run.cash[k] = (run.cash[k] || 0) + ((run.stats[k] || 0) - (game.creativeSnap[k] || 0));
+  game.creativeSnap = { ...run.stats };
+}
+function setCreative(on) {
+  if (on && !game.run) { ui.toast('🎨 Start a run first'); return; }
+  if (!on) { creativeSettle(game.run); game.creativeSnap = null; } else game.creativeSnap = { ...game.run.stats };
+  game.creative = on; player.creative = on; if (!on) player.flying = false;
+  let el = document.getElementById('creativeBadge');
+  if (!el) { el = document.createElement('div'); el.id = 'creativeBadge'; el.textContent = '🎨 CREATIVE'; document.body.appendChild(el); }
+  el.hidden = !on;
+  ui.toast(on ? '🎨 Creative ON — double-tap Space to fly. No gems while it is on.' : '🎨 Creative OFF', '#9ad0ff');
+}
+game.setCreative = setCreative;
 // 🛠️ admin panel (secret button in the Hub; F8 after unlocking)
 const admin = createAdmin({
   game, ui,
@@ -277,8 +297,10 @@ const admin = createAdmin({
   giveItem: (id, n) => { game.inv.add(id, n); },
   setNight: (n) => { if (game.run) game.run.night = n; },
   setTime: (t) => { if (game.run) game.run.time = t; },
+  setCreative: (on) => setCreative(on), setCreativeIgnore: (on) => { game.creativeIgnore = on; },
+  putInHotbar: (id) => { const it = ITEMS[id]; if (!it || !game.inv) return; const s = { id, n: it.gun ? 1 : it.stack || 64 }; if (it.gun) s.loaded = GUNS[it.gun]?.mag || 0; if (it.maxDur) s.dur = it.maxDur; game.inv.slots[game.inv.sel] = s; game.inv.changed(); ui.toast(`🎨 ${it.name}`); },
 });
-addEventListener('keydown', (e) => { if ((e.code === 'F8' || e.code === (KEY.admin || 'ControlRight')) && adminUnlocked() && (game.mode === 'run' || game.mode === 'hub')) { e.preventDefault(); if (ui.panelOpen) ui.closePanel(true); admin.open(); } });
+addEventListener('keydown', (e) => { if ((e.code === 'F8' || e.code === 'Backquote' || e.code === (KEY.admin || 'ControlRight')) && adminUnlocked() && (game.mode === 'run' || game.mode === 'hub')) { e.preventDefault(); if (ui.panelOpen) ui.closePanel(true); admin.open(); } });
 hookInv();
 
 // gun icons for the hotbar (rendered once from the real 3D models)
@@ -503,6 +525,7 @@ function openWorlds(diff, mode) {
 }
 game.openWorlds = openWorlds;
 function startRun(diff, worldId) {
+  if (game.creative) setCreative(false);
   game.effects = {}; game.darkT = 0; // 🕳️ a new run starts with no effects
   audio.init();
   if (!worldId) { const l = worlds.list(diff, 'oneblock'); worldId = l.length ? l[0].id : worlds.create(diff, 'World 1'); }
@@ -606,6 +629,7 @@ function saveRun() {
   worlds.touch(run);
 }
 function gemsFor(run) {
+  if (game.creative) creativeSettle(run); // 🎨 nothing earned in creative counts
   const c = run.cash, s = run.stats;
   const d = { nights: s.nights - c.nights, monsters: s.monsters - c.monsters, guardians: s.guardians - c.guardians, blocks: s.blocks - c.blocks, bosses: (s.bosses || 0) - (c.bosses || 0) };
   const mg = mods().monsterGems || 1;
@@ -774,7 +798,7 @@ game.respawn = () => {
 };
 function hurt(dmg, from, m, o = {}) {
   const run = game.run;
-  if (game.dead || !run || game.god) return;
+  if (game.dead || !run || game.god || game.creative) return;
   const D = DIFFICULTY[run.diff];
   let shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand (always blocks a bit)
   // 🛡️ raised shield (hold right-click): blocks most of a hit from the front, and most of the push
@@ -807,6 +831,7 @@ function hurt(dmg, from, m, o = {}) {
 let breaking = null; // { x,y,z, t, need }
 let lastPhase = null, spawnT = 3, saveT = 10;
 function breakTime(b, stack) {
+  if (game.creative) return { need: 0.05, canDrop: true }; // 🎨 creative: instant
   const it = stack && ITEMS[stack.id];
   let speed = 1;
   let canDrop = true;
@@ -1795,15 +1820,16 @@ function updateWildMobs(dt, run, phase) {
   wildSpawnT -= dt;
   const nowS = run.clock || 0;
   if (wildSpawnT <= 0 && nowS > (game.wildGraceUntil || 0)) {
-    wildSpawnT = 3 + Math.random() * 3;
-    const cap = night ? 10 : underground ? 8 : 2;
+    const surfaceNight = night && !underground; // 🧟 v16: a proper block-game night on the surface
+    wildSpawnT = surfaceNight ? WILD_NIGHT_SPAWN_EVERY * (0.7 + Math.random() * 0.6) : 3 + Math.random() * 3;
+    const cap = surfaceNight ? Math.round(WILD_NIGHT_MOB_CAP * (safeDays ? 0.5 : 1)) : night ? 10 : underground ? 8 : 2;
     const n = monsters.list.filter((m) => m.alive && m.def.wild).length;
-    if (n < cap && !safeDays) {
+    if (n < cap && (!safeDays || surfaceNight)) { // the first nights: fewer mobs, but still some (horror monsters wait for night 3)
       let id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
       if (underground && (night || P.y < 30) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
       const eye = player.eye(), fwd = player.dir();
       for (let i = 0; i < 24; i++) {
-        const a = Math.random() * Math.PI * 2, d = 24 + Math.random() * 16;
+        const a = Math.random() * Math.PI * 2, d = surfaceNight ? WILD_NIGHT_SPAWN_RANGE[0] + Math.random() * (WILD_NIGHT_SPAWN_RANGE[1] - WILD_NIGHT_SPAWN_RANGE[0]) : 24 + Math.random() * 16;
         const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
         if (!world.hasColumn(Math.floor(x) >> 4, Math.floor(z) >> 4)) continue;
         let g = null;
@@ -1860,6 +1886,29 @@ function updateWildMobs(dt, run, phase) {
         else if (g !== null && gb === B('mossyTurf')) animals.spawn(Math.random() < 0.08 ? 'villager' : ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], new THREE.Vector3(x + 0.5, g, z + 0.5));
       }
     }
+  }
+}
+// 🧟 v16 One Block nights: Rotwalkers climb up out of the void onto the edges of your island
+let obMobT = 8;
+function updateOneBlockNightMobs(dt, run, phase) {
+  if (game.noSpawn || run.wild || !(phase.id === 'night' || phase.id === 'midnight')) return;
+  obMobT -= dt;
+  if (obMobT > 0) return;
+  obMobT = ONE_BLOCK_NIGHT_SPAWN_EVERY * (0.7 + Math.random() * 0.6);
+  if (monsters.list.filter((m) => m.alive && m.def.wild).length >= ONE_BLOCK_NIGHT_MOBS) return;
+  const P = player.pos;
+  for (let i = 0; i < 40; i++) {
+    const x = Math.floor(P.x + (Math.random() - 0.5) * 32), z = Math.floor(P.z + (Math.random() - 0.5) * 32);
+    const g = world.groundBelow(x + 0.5, P.y + 10, z + 0.5);
+    if (g === null || g < P.y - 12 || world.solid(x, g, z) || world.solid(x, g + 1, z)) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => world.groundBelow(x + a + 0.5, g + 1, z + b + 0.5) === null); // right next to the void
+    const at = new THREE.Vector3(x + 0.5, g, z + 0.5);
+    if (!edge || at.distanceTo(P) < 7 || monsters.nearTorch(at, 6)) continue;
+    audio.voice('rotwalker', 'warn', at, 0.8);
+    fx.burst(at.clone().setY(g + 0.3), ['#2a2a2a', '#4a4a3a', '#1a1a14'], 12, 2, 0.08, 0.6, -1, { spread: 0.6 });
+    const o = spawnOpts(); o.huge = false;
+    monsters.spawn('rotwalker', at, o);
+    break;
   }
 }
 // 🦇 v14 Stalastone: stalactites above you crack, shake and FALL (hurts!); drips of water fall from them
@@ -2174,6 +2223,7 @@ function runUpdate(dt) {
   } else {
     bats.update(dt, player.pos, false);
     weather.update(dt, camera.position, null);
+    updateOneBlockNightMobs(dt, run, phase);
     const opi = obPhaseIndex(run.ob);
     const nextP = ONE_BLOCK_PHASES[opi + 1];
     ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
@@ -2190,8 +2240,8 @@ function runUpdate(dt) {
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
   const r = player.update(dt, input, md, enabled, zoom * vm.ads + (1 - vm.ads));
   if (r.fallDmg) hurt(r.fallDmg, null, null);
-  if (player.pos.y < PLAYER.voidY && !game.dead && !run.wild) { if (game.god) player.teleport(0.5, topOfOneBlock(), 0.5); else die('the void'); }
-  if (game.god) run.hunger = PLAYER.maxHunger;
+  if (player.pos.y < PLAYER.voidY && !game.dead && !run.wild) { if (game.god || game.creative) player.teleport(0.5, topOfOneBlock(), 0.5); else die('the void'); }
+  if (game.god || game.creative) run.hunger = PLAYER.maxHunger;
 
   // hotbar keys
   if (enabled) {
@@ -2361,7 +2411,7 @@ function runUpdate(dt) {
   defences.update(dt, {
     run, player, night: 1 - Math.min(1, sky.hemi.intensity / 0.95),
     hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
-    alarm: (text) => { if (performance.now() - (game.alarmAt || 0) > 3000) { game.alarmAt = performance.now(); ui.toast(text, '#ff5a5a'); } },
+    alarm: (text, at) => { if (performance.now() - (game.alarmAt || 0) > 3000) { game.alarmAt = performance.now(); let arrow = ''; if (at) { const dx = at.x - player.pos.x, dz = at.z - player.pos.z, sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); const ang = Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy); arrow = ' ' + ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8] + ` ${Math.round(Math.hypot(dx, dz))}m`; } ui.toast(text + arrow, '#ff5a5a'); } },
     radar: (n) => { ui.radar(n); game.radarT = (game.radarT || 0) - dt; if (n > 0 && game.radarT <= 0) { game.radarT = 2; audio.play('beep'); } },
     takeSentryAmmo: (it) => {
       const box = run.chests[keyOf(it.x, it.y, it.z)];
@@ -2375,7 +2425,7 @@ function runUpdate(dt) {
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
   const mres = monsters.update(dt, {
-    player: { pos: player.pos, eye, dir, vel: player.vel }, blood, noise: game.noise, trail: game.trail,
+    player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore), blood, noise: game.noise, trail: game.trail,
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,
     drop: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
     headlamp: headLamp.intensity > 0, flashlight: game.flashlightOn, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,

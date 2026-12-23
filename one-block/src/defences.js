@@ -256,10 +256,11 @@ export function createDefences(scene, world, monsters, fx) {
           const h = (m.model.height || 2) * m.scale;
           if (along > b.from - r && along < b.to + r && Math.abs(across - b.c) < r && b.y > m.pos.y - 0.1 && b.y < m.pos.y + h) {
             if (b.hot) { ctx.hurtMonster(m, DEFENCE.laserDps * dt); if (Math.random() < dt * 10) fx.sparks(new THREE.Vector3(b.axis === 'x' ? m.pos.x : b.c, b.y, b.axis === 'x' ? b.c : m.pos.z)); }
-            if (b.alarmT <= 0) { b.alarmT = 4; audio.play('alarm'); ctx.alarm(`🔴 Laser tripped by ${m.def.name}!`); }
+            if (b.alarmT <= 0) { b.alarmT = 3; b.flashT = 1.2; audio.play('laserAlarm'); ctx.alarm(`🚨 Laser tripped by ${m.def.name}!`, m.pos.clone()); } // v16: LOUD, 3 s cooldown per laser
           }
         }
-        b.mesh.material.opacity = 0.55 + Math.sin(performance.now() * 0.02) * 0.2;
+        b.flashT = Math.max(0, (b.flashT || 0) - dt);
+        b.mesh.material.opacity = b.flashT > 0 ? 0.75 + b.flashT * 0.2 : 0.55 + Math.sin(performance.now() * 0.02) * 0.2; // tripped: the beam glows bright (a fade, not a strobe)
       }
       // radar
       ctx.radar(hasRadar ? radarCount : -1);

@@ -834,6 +834,30 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v16 (2026-12-23): 🧟 busy nights, 🚨 laser alarm, 🎨 Creative mode
+
+Kid: "not a lot of mobs like zombies spawn at night and add a loud beep sound when a monster passes through the laser and for the admin panel press ` key to open admin panel which gives you creative".
+
+- **🧟 Busy Wild World nights:**
+  - Rotwalkers, Bonebows, Spiders and Treepers come in groups of 3–4 every ~2 s, 24–64 blocks away, out of view, up to **20 alive** (separate from the horror monsters).
+  - Nights 1–2 have half as many. Horror monsters still wait for night 3. Day and cave spawning are unchanged.
+  - The numbers are in `balance.js`: `WILD_NIGHT_MOB_CAP`, `WILD_NIGHT_SPAWN_EVERY`, `WILD_NIGHT_SPAWN_RANGE`.
+  - Test: 10 alive on night 1, 20 on night 4.
+- **🧟 One Block nights:** Rotwalkers climb up out of the void onto the edges of your island, up to 4 every ~14 s (`ONE_BLOCK_NIGHT_MOBS`).
+- **🚨 Laser alarm:**
+  - When a monster crosses any Laser Emitter beam (normal or burning), you hear 3 LOUD sharp beeps (heard from anywhere) and the beam glows bright, fading with no strobe.
+  - A toast "🚨 Laser tripped by …! ⬇️ 4m" shows an arrow and distance.
+  - Each laser waits 3 s before alarming again.
+- **` (backtick)** opens the admin panel once it is unlocked, as well as Right Ctrl and F8.
+- **🎨 Creative mode** (admin panel toggle; a blue "🎨 CREATIVE" badge on the HUD):
+  - Fly: double-tap Space; Space goes up, Shift goes down, and landing stops flying.
+  - No damage, no hunger, no void death, and instant block breaking.
+  - Placing blocks or using items doesn't use them up.
+  - **🎒 All items…** shows every block, gun, attachment, armour piece and item (267), with a search box. Click one to put a full stack (guns come loaded) in your selected hotbar slot.
+  - "Monsters ignore you" toggle (on by default).
+  - **💎 No gems** are earned for anything done while Creative is on. Those stats are marked as already paid, and the panel says so.
+  - Starting a new run turns Creative off.
+
 ## v15 (2026-12-23): 😱 monster art overhaul
 
 The kid looked at the v13b lineup and said "this is just ugly bruv". So the horror monsters were rebuilt in a new art kit (`one-block/src/horrorModels.js`, used before the old builders):

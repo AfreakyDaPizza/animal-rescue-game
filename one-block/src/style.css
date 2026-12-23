@@ -439,3 +439,13 @@ body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }
 /* 🌀 v14b Cinderdeep portal swirl (slow rotation, no flashing) */
 #portalfx { position: fixed; inset: -25%; pointer-events: none; z-index: 5; opacity: 0; background: conic-gradient(from 0deg, rgba(255,120,40,0.55), rgba(120,20,60,0.6), rgba(255,200,90,0.45), rgba(90,10,40,0.6), rgba(255,120,40,0.55)); filter: blur(30px); animation: portalSpin 6s linear infinite; transition: opacity 0.3s; }
 @keyframes portalSpin { to { transform: rotate(360deg); } }
+
+/* 🎨 v16 Creative */
+#creativeBadge { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); background: rgba(40, 120, 220, 0.85); color: #fff; font: 700 14px Fredoka, sans-serif; padding: 3px 14px; border-radius: 999px; letter-spacing: 1px; z-index: 7; pointer-events: none; }
+.citems h3 { margin: 10px 0 4px; font-size: 14px; }
+.citems #ciFind { width: 100%; box-sizing: border-box; margin: 4px 0; }
+.cigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.ci { display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; color: #ddd; padding: 4px 2px; cursor: pointer; font-size: 9px; line-height: 1.1; }
+.ci:hover { background: rgba(120, 180, 255, 0.25); }
+.ci img { width: 32px; height: 32px; image-rendering: pixelated; }
+.ci span { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

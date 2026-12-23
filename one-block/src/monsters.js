@@ -374,6 +374,11 @@ export function createMonsters(scene, world, fx) {
         let speed = def.speed;
         let wantAttack = distP < radius(m) + (def.teleports ? 2.2 : 1.1) && Math.abs(dy) < height(m) + 0.5;
         let target = P;
+        if (ctx.ignorePlayer && !m.guardian) { // 🎨 creative: monsters wander and leave you alone
+          wantAttack = false;
+          if (!m.wander || m.pos.distanceTo(m.wander) < 0.8 || Math.random() < dt * 0.2) m.wander = m.pos.clone().add(tmp.set(Math.random() * 10 - 5, 0, Math.random() * 10 - 5));
+          target = m.wander;
+        }
 
         // ----- guardians stay near home -----
         if (m.guardian && m.home) {

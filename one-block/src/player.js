@@ -57,7 +57,7 @@ export function createPlayer(camera, world, scene, jacket) {
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
       p.sprint = enabled && !p.crouching && (input.down(K.sprint) || p.sprintLatch) && mz > 0.3;
-      const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
+      const speed = (p.flying ? PLAYER.sprintSpeed * 1.6 : p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const ub = BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z))];
       const slowF = p.onGround && ub?.slowWalk ? ub.slowWalk : 1; // 🕳️ Gloomsand drags at your feet
@@ -84,6 +84,12 @@ export function createPlayer(camera, world, scene, jacket) {
         if (enabled && (input.down(K.jump) || input.down('Space'))) p.vel.y = p.wallHit ? Math.max(p.vel.y, 6.2) : Math.min(p.vel.y + 18 * dt, 3.2); // swimming into a ledge: a boost up and out (kid: "you cant get out of water")
         else p.vel.y = Math.max(p.vel.y - 6 * dt, -2.2);
         p.fallStart = null;
+      } else if (p.creative && enabled && input.pressed(K.jump || 'Space') && (() => { const t = performance.now(), dbl = t - (p.lastJumpTap || 0) < 300; p.lastJumpTap = t; if (dbl) { p.flying = !p.flying; p.vel.y = 0; } return dbl || p.flying; })()) {
+        // 🎨 creative: double-tap Space toggles flying (handled above)
+      } else if (p.flying) {
+        // 🎨 creative flying: Space up, Shift down, no gravity, no fall damage
+        p.vel.y = ((input.down(K.jump) || input.down('Space')) ? 9 : 0) - ((input.down(K.crouch) || input.down('KeyC')) ? 9 : 0);
+        p.fallStart = null;
       } else {
         if (enabled && (input.down(K.jump) || input.down('Space')) && p.onGround) { p.vel.y = PLAYER.jump * (mods.jump || 1); p.onGround = false; audio.play('jump'); }
         p.vel.y -= PLAYER.gravity * dt;
@@ -92,6 +98,7 @@ export function createPlayer(camera, world, scene, jacket) {
       const before = p.pos.clone();
       const res = world.moveBox(p.pos, p.vel, dt, W, H, 0.55); // step up onto slabs / stairs
       p.wallHit = res.hitX || res.hitZ;
+      if (p.flying) { p.fallStart = null; if (res.onGround && !input.down(K.jump) && !input.down('Space')) p.flying = false; } // landing ends flight
       // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
       const supported = world.boxHits(p.pos.x, p.pos.y - 0.06, p.pos.z, W, 0.06);
       // v13 fix (kid: "WHEN RUNNING SOMETIMES THE PLAYER GETS STUCK AT THE EDGE"): only a REAL drop (more than 1 block)

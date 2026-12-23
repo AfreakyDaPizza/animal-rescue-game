@@ -327,3 +327,10 @@ export const BIG = {
 };
 // ---------- 😵 v11: spotted twitch (Watcher, Window Watcher, Hollow Dweller, Copycat) ----------
 export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };
+
+// 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
+export const WILD_NIGHT_MOB_CAP = 20; // normal mobs (Rotwalkers, Bonebows, Spiders, Treepers) alive at once on the surface at night (horror monsters are separate)
+export const WILD_NIGHT_SPAWN_EVERY = 2; // seconds between new groups (each group is 3–4)
+export const WILD_NIGHT_SPAWN_RANGE = [24, 64]; // how far from you they appear (blocks)
+export const ONE_BLOCK_NIGHT_MOBS = 4; // One Block mode: Rotwalkers that climb up out of the void at night
+export const ONE_BLOCK_NIGHT_SPAWN_EVERY = 14;
