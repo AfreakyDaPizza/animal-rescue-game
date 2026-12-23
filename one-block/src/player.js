@@ -60,7 +60,11 @@ export function createPlayer(camera, world, scene, jacket) {
       const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
-      const acc = p.onGround ? 14 : 5;
+      // 🧊 v14: ice is slippery — you speed up and slow down slowly (and slide a bit further)
+      const under = BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z))];
+      p.onIce = !!(p.onGround && under?.slippery);
+      p.groundBlock = under?.id || null;
+      const acc = p.onIce ? 1.7 : p.onGround ? 14 : 5;
       // walking speed and the knockback push are kept apart, so the push isn't cancelled by walking
       p.vel.x -= p.kb.x; p.vel.z -= p.kb.z;
       p.vel.x += (wx - p.vel.x) * Math.min(1, dt * acc);

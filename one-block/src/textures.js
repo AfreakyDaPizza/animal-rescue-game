@@ -4,7 +4,7 @@ import { BLOCK_LIST } from './data/blocks.js';
 import { ITEMS } from './data/items.js';
 
 export const TILE = 16;
-const COLS = 16;
+const COLS = 32; // v14: 32×32 tiles (room for the Cinderdeep + ice blocks)
 const ATLAS = TILE * COLS;
 
 function rng(seed) {
@@ -233,6 +233,35 @@ const PAINT = {
     for (const x of [4, 6, 8, 10]) p.px(x, 9, dark);
   },
   frostpack: (p) => { noise(p, ['#eef4fa', '#e3ecf5', '#f7fbff', '#d8e4ef']); speckle(p, ['#c4d4e4'], 10); },
+  // 🔥 v14b The Cinderdeep
+  obsidite: (p) => { noise(p, ['#1a1024', '#140c1c', '#22142e', '#0f0a16']); for (let i = 0; i < 7; i++) { const x = Math.floor(p.r() * 14), y = Math.floor(p.r() * 14); p.px(x, y, '#5a3a86'); p.px(x + 1, y, '#3a2458'); } },
+  cinderPortal: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const a = Math.sin((x + y * 0.6) * 0.9) + Math.cos((y - x * 0.5) * 0.8); p.px(x, y, a > 0.9 ? '#ffd27a' : a > 0.1 ? '#ff7a2a' : a > -0.7 ? '#c2361a' : '#7a1a3a'); } },
+  cinderRock: (p) => { noise(p, ['#5a2a22', '#4e231d', '#64302a', '#45201b']); speckle(p, ['#7a3a2e', '#3a1814'], 10); },
+  basaltTop: (p) => { noise(p, ['#3e3c42', '#36343a', '#46444a']); BOX(p, 1, 1, 14, 14, '#2a282e'); BOX(p, 4, 4, 8, 8, '#4e4c54'); },
+  basaltSide: (p) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) p.px(x, y, x % 4 === 0 ? '#2a282e' : pick(p.r, ['#3e3c42', '#36343a', '#46444a'])); },
+  gloomsand: (p) => { noise(p, ['#4a3a30', '#42332a', '#523f34', '#3a2d25']); for (let i = 0; i < 4; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); p.px(x, y, '#20160f'); p.px(x + 1, y, '#20160f'); p.px(x, y + 1, '#20160f'); p.px(x + 1, y + 1, '#2a1e16'); } },
+  lava: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const a = Math.sin(x * 0.7 + Math.sin(y * 0.5) * 2) + Math.cos(y * 0.6 + x * 0.2); p.px(x, y, a > 1.1 ? '#ffe27a' : a > 0.3 ? '#ffa02a' : a > -0.5 ? '#f05a12' : '#c2300c'); } },
+  emberStemTop: (p) => { noise(p, ['#6a1e1e', '#5e1a1a']); BOX(p, 2, 2, 12, 12, '#9a3a22'); BOX(p, 5, 5, 6, 6, '#c2562a'); },
+  emberStem: (p) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) p.px(x, y, (x + Math.floor(y / 3)) % 5 === 0 ? '#ff7a2a' : pick(p.r, ['#6a1e1e', '#5e1a1a', '#782424'])); },
+  emberCap: (p) => { noise(p, ['#c2261a', '#b01f16', '#d4321f']); speckle(p, ['#ffb060', '#ffe08a'], 9, 2); },
+  gloamStemTop: (p) => { noise(p, ['#1e3a4a', '#1a3242']); BOX(p, 2, 2, 12, 12, '#2a5a6a'); BOX(p, 5, 5, 6, 6, '#3aa8b0'); },
+  gloamStem: (p) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) p.px(x, y, (x + Math.floor(y / 3)) % 5 === 0 ? '#4ae0d0' : pick(p.r, ['#1e3a4a', '#1a3242', '#244452'])); },
+  gloamCap: (p) => { noise(p, ['#1a8a8a', '#167a7c', '#20a0a0']); speckle(p, ['#a0fff0', '#e0fffa'], 9, 2); },
+  gleamrock: (p) => { noise(p, ['#e8c060', '#f0d070', '#d8a848']); for (let i = 0; i < 6; i++) { const x = Math.floor(p.r() * 14), y = Math.floor(p.r() * 14); R(p, x, y, 2, 2, '#fff4c0'); } speckle(p, ['#b07a28'], 8); },
+  cindershardOre: (p) => { noise(p, ['#5a2a22', '#4e231d', '#64302a']); for (let i = 0; i < 5; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); R(p, x, y, 2, 2, '#ff5a3a'); p.px(x, y, '#ffd0a0'); p.px(x + 1, y + 1, '#a02a1a'); } },
+  duskforgeOreTop: (p) => { noise(p, ['#3a2a30', '#32242a', '#42303a']); BOX(p, 3, 3, 10, 10, '#6a4a5a'); speckle(p, ['#c08aa8'], 4); },
+  duskforgeOre: (p) => { noise(p, ['#3a2a30', '#32242a', '#42303a']); for (let y = 0; y < 16; y += 3) for (let x = 0; x < 16; x++) if (p.r() < 0.5) p.px(x, y, '#5a3e4c'); speckle(p, ['#e0a8c8', '#8a5a74'], 7, 2); },
+  cinderBrick: (p) => bricks(p, '#1a0e10', ['#3a1a1c', '#321618', '#42201f']),
+  cinderSpawner: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); BOX(p, 0, 0, 16, 16, '#2a2a30'); for (let i = 3; i < 16; i += 4) { R(p, i, 0, 1, 16, '#3a3a42'); R(p, 0, i, 16, 1, '#3a3a42'); } R(p, 6, 6, 4, 4, '#ff7a2a'); p.px(7, 7, '#ffe08a'); },
+  cinderChestTop: (p) => { planks(p, ['#3a1a1c', '#42201f', '#321618'], '#1a0e10'); BOX(p, 0, 0, 16, 16, '#120808'); metalCorners(p); },
+  cinderChestSide: (p) => { planks(p, ['#3a1a1c', '#42201f', '#321618'], '#1a0e10'); BOX(p, 0, 0, 16, 16, '#120808'); metalCorners(p); R(p, 0, 6, 16, 1, '#c2562a'); },
+  cinderChestFront: (p) => { planks(p, ['#3a1a1c', '#42201f', '#321618'], '#1a0e10'); BOX(p, 0, 0, 16, 16, '#120808'); metalCorners(p); R(p, 0, 6, 16, 1, '#c2562a'); R(p, 6, 5, 4, 5, '#ff9a3a'); SHADE(p, 6, 5, 4, 5, '#ffe08a', '#a0401a'); },
+  // 🦇 v14 dripstone + ice
+  stalastone: (p) => { noise(p, ['#8a7560', '#7f6b57', '#957f69', '#86715c']); for (let x = 0; x < 16; x += 3) { const o = Math.floor(p.r() * 4); for (let y = o; y < 16; y += 1) if (p.r() < 0.55) p.px(x, y, '#6f5c49'); } speckle(p, ['#a8917a'], 8); },
+  stalactite: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 0; y < 15; y++) { const w = Math.max(1, Math.round(4 - y * 0.26)); for (let x = 8 - w; x < 8 + w; x++) p.px(x, y, x === 8 - w ? '#6f5c49' : x === 7 + w ? '#a8917a' : pick(p.r, ['#8a7560', '#957f69'])); } p.px(8, 15, '#bfe6ff'); },
+  stalagmite: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 1; y < 16; y++) { const w = Math.max(1, Math.round(4 - (15 - y) * 0.26)); for (let x = 8 - w; x < 8 + w; x++) p.px(x, y, x === 8 - w ? '#6f5c49' : x === 7 + w ? '#a8917a' : pick(p.r, ['#8a7560', '#957f69'])); } },
+  packedIce: (p) => { noise(p, ['#8fbbe8', '#86b3e2', '#9ac4ee']); for (let i = 0; i < 6; i++) { const x = Math.floor(p.r() * 14), y = Math.floor(p.r() * 14); p.px(x, y, '#d8ecff'); p.px(x + 1, y + 1, '#6f9cd0'); } for (let x = 0; x < 16; x++) if (p.r() < 0.4) p.px(x, Math.floor(p.r() * 16), '#b8d8f8'); },
+  glacierIce: (p) => { noise(p, ['#5e9fe0', '#5596da', '#68a8e8', '#4d8ed2']); for (let i = 0; i < 3; i++) { let x = Math.floor(p.r() * 16), y = 0; while (y < 16) { p.px(x, y, '#a8d4ff'); y++; x += Math.floor(p.r() * 3) - 1; x = Math.max(0, Math.min(15, x)); } } },
   rimeIce: (p) => { noise(p, ['#9fd0ef', '#8fc4e8', '#acd9f4']); for (let i = 0; i < 4; i++) { const x = Math.floor(p.r() * 10); const y = Math.floor(p.r() * 14); for (let a = 0; a < 5; a++) p.px(x + a, y + (a % 2), '#e6f6ff'); } },
   voidstone: (p) => { noise(p, ['#1c1626', '#221a2e', '#171220', '#2a2138']); speckle(p, ['#4b2f73', '#6a42a3'], 7); },
   bonebrick: (p) => bricks(p, '#8e8676', ['#e2dccb', '#d6cfbd', '#ebe6d6']),
@@ -544,6 +573,11 @@ export function itemPixels(id) {
     case 'shell':
       for (const bx of [3, 9]) { for (let y = 3; y < 11; y++) for (let x = bx; x < bx + 4; x++) set(x, y, x === bx ? shade(col, 1.3) : col); for (let y = 11; y < 14; y++) for (let x = bx; x < bx + 4; x++) set(x, y, '#d4a83a'); }
       break;
+    case 'striker': // 🔥 a steel loop + an ember stone
+      for (let a = 0; a < 14; a++) { const t = a / 13 * Math.PI * 1.5 + 0.8; set(Math.round(6 + Math.cos(t) * 4), Math.round(8 + Math.sin(t) * 4), '#b8c0c8'); }
+      blob(11, 10, 2, 3, col, shade(col, 1.5)); set(12, 6, '#ffe08a'); set(13, 5, '#fff4c0');
+      break;
+    case 'rod': for (let i = 0; i < 11; i++) { set(3 + i, 13 - i, col); set(4 + i, 13 - i, shade(col, 0.7)); } for (let i = 0; i < 4; i++) set(3 + i * 3, 13 - i * 3, '#fff0b0'); break;
     case 'reinforcer': // 🔩 a rivet gun
       for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) set(x, y, y === 5 ? shade(col, 1.3) : col);
       for (let y = 9; y < 14; y++) for (let x = 4; x < 7; x++) set(x, y, '#3a3f46');

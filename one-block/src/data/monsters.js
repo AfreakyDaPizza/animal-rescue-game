@@ -41,6 +41,7 @@ export const MONSTERS = {
   rotwalker: { name: 'Rotwalker', hp: 20, dmg: 3, speed: 2.3, from: 1, weight: 0, wild: true, burns: true, sound: 'groan', info: 'A shambling undead thing in rotten rags. Slow, but there are lots of them at night. Burns in sunlight.' },
   bonebow: { name: 'Bonebow', hp: 16, dmg: 3, speed: 2.8, from: 1, weight: 0, wild: true, burns: true, archer: true, sound: 'rattle', info: 'A rattling skeleton archer. Keeps its distance and shoots arrows. Burns in sunlight — it hides in shade and caves.' },
   treeper: { name: 'Treeper', hp: 14, dmg: 12, speed: 3.0, from: 1, weight: 0, wild: true, explodes: true, sound: 'hiss', info: 'A leafy stump creature that sneaks up without a sound... then HISSES and explodes, blowing up blocks. Run!' },
+  hollowBat: { name: 'Hollow Bat', hp: 6, dmg: 1.5, speed: 7, from: 1, weight: 0, wild: true, flies: true, swarm: true, sound: 'screech', info: 'Deep in dark caves, sometimes a whole swarm of black bats with tiny white eyes comes screeching out. Weak alone — but never alone.' },
   thicketSpider: { name: 'Thicket Spider', hp: 16, dmg: 2.5, speed: 5.2, from: 1, weight: 0, wild: true, climbs: true, lunges: true, sound: 'skitter', info: 'A big hairy spider. Climbs walls and leaps at you.' },
   bloodGiant: { name: 'The Crimson Colossus', hp: 900, dmg: 14, speed: 2.4, from: 10, weight: 0, boss: true, shove: true, knock: 2.2, sound: 'growl', info: 'Blood Moon boss from night 10. Its ground pound shakes the island. Huge loot.' },
 };

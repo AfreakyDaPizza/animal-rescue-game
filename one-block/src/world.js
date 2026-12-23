@@ -77,7 +77,7 @@ export class World {
     const data = this.gen(cx, cz);
     const d = this.diff.get(k);
     const torches = [];
-    if (d) for (const [i, n] of Object.entries(d)) { data[+i] = n; if (n && BLOCK_BY_NUM[n].torch) torches.push(+i); }
+    if (d) for (const [i, n] of Object.entries(d)) { data[+i] = n; if (n && (BLOCK_BY_NUM[n].torch || BLOCK_BY_NUM[n].lamp)) torches.push(+i); }
     this.cols.set(k, { data, cx, cz });
     for (const i of torches) { const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8; this.addTorch(x, y, z, enc(x, y, z)); }
     for (let cy = 0; cy < this.colH / CS; cy++) {
@@ -121,8 +121,8 @@ export class World {
     if (lz === 0) this.markDirty(cx, cy, cz - 1);
     if (lz === CS - 1) this.markDirty(cx, cy, cz + 1);
     // torches
-    if (BLOCK_BY_NUM[old].torch) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
-    if (num && BLOCK_BY_NUM[num].torch) this.addTorch(x, y, z, k);
+    if (BLOCK_BY_NUM[old].torch || BLOCK_BY_NUM[old].lamp) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
+    if (num && (BLOCK_BY_NUM[num].torch || BLOCK_BY_NUM[num].lamp)) this.addTorch(x, y, z, k, BLOCK_BY_NUM[num].lamp);
     this.onChange && this.onChange(x, y, z, num, old);
   }
 
@@ -147,12 +147,13 @@ export class World {
     if (ly === CS - 1) this.markDirty(cx, cy + 1, cz);
     if (lz === 0) this.markDirty(cx, cy, cz - 1);
     if (lz === CS - 1) this.markDirty(cx, cy, cz + 1);
-    if (BLOCK_BY_NUM[old].torch) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
-    if (num && BLOCK_BY_NUM[num].torch) this.addTorch(x, y, z, k);
+    if (BLOCK_BY_NUM[old].torch || BLOCK_BY_NUM[old].lamp) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
+    if (num && (BLOCK_BY_NUM[num].torch || BLOCK_BY_NUM[num].lamp)) this.addTorch(x, y, z, k, BLOCK_BY_NUM[num].lamp);
     this.onChange && this.onChange(x, y, z, num, old);
   }
-  addTorch(x, y, z, k) {
+  addTorch(x, y, z, k, lamp = false) {
     const g = new THREE.Group();
+    if (lamp) { g.position.set(x + 0.5, y, z + 0.5); g.userData.lamp = true; this.group.add(g); this.torches.set(k, g); return; } // 💡 a glowing block (Gleamrock): a light, no torch model
     g.add(new THREE.Mesh(this.torchGeo, this.torchMat));
     const f = new THREE.Mesh(this.flameGeo, this.flameMat);
     f.position.y = 0.66;
@@ -206,7 +207,7 @@ export class World {
     }
     // torch flicker
     const t = performance.now() * 0.001;
-    for (const g of this.torches.values()) { const f = g.userData.flame; f.scale.y = 1 + Math.sin(t * 13 + g.position.x * 3) * 0.15; }
+    for (const g of this.torches.values()) { const f = g.userData.flame; if (!f) continue; f.scale.y = 1 + Math.sin(t * 13 + g.position.x * 3) * 0.15; }
   }
   flush() { for (const ch of this.chunks.values()) if (ch.dirty) this.rebuild(ch); }
 

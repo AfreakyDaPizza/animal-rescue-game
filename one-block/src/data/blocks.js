@@ -25,7 +25,7 @@ export const BLOCK_LIST = [
   { id: 'cactus', name: 'Prickle Cactus', hard: 0.5, tool: 'axe', tiles: ['cactusTop', 'cactusSide', 'cactusTop'] },
   { id: 'pumpkin', name: 'Grumpkin', hard: 1.0, tool: 'axe', tiles: ['pumpkinTop', 'pumpkinFace', 'pumpkinTop'], light: 0 },
   { id: 'frostpack', name: 'Frostpack', hard: 0.6, tool: 'shovel', tiles: ['frostpack'] },
-  { id: 'rimeIce', name: 'Rime Ice', hard: 1.0, tool: 'pick', tiles: ['rimeIce'] },
+  { id: 'rimeIce', name: 'Rime Ice', hard: 1.0, tool: 'pick', tiles: ['rimeIce'], slippery: true },
   { id: 'voidstone', name: 'Voidstone', hard: 5.0, tool: 'pick', tier: 4, tiles: ['voidstone'] },
   { id: 'bonebrick', name: 'Bonebrick', hard: 2.6, tool: 'pick', tiles: ['bonebrick'] },
   { id: 'ashBlock', name: 'Ash Block', hard: 0.8, tool: 'shovel', tiles: ['ashBlock'] },
@@ -130,6 +130,12 @@ export const BLOCK_LIST = [
   { id: 'armsOre', name: 'Arms Ore', hard: 4.5, tool: 'pick', tier: 3, tiles: ['armsOre'], drop: 'rawGunsteel' },
   { id: 'emberiteOre', name: 'Emberite Ore', hard: 4.2, tool: 'pick', tier: 3, tiles: ['emberiteOre'], glow: true, drop: 'emberite' },
   { id: 'voidshardOre', name: 'Voidshard Ore', hard: 5.0, tool: 'pick', tier: 4, tiles: ['voidshardOre'], drop: 'voidShard' },
+  // 🦇 v14: Stalastone dripstone caves + 🧊 icy biomes
+  { id: 'stalastone', name: 'Stalastone', hard: 1.8, tool: 'pick', tiles: ['stalastone'] },
+  { id: 'stalactite', name: 'Stalactite', hard: 0.4, tool: 'pick', tiles: ['stalactite'], cross: true, cutout: true, passable: true, noCollide: true },
+  { id: 'stalagmite', name: 'Stalagmite', hard: 0.4, tool: 'pick', tiles: ['stalagmite'], cross: true, cutout: true, passable: true, noCollide: true, spiky: true },
+  { id: 'packedIce', name: 'Packed Ice', hard: 1.2, tool: 'pick', tiles: ['packedIce'], slippery: true },
+  { id: 'glacierIce', name: 'Glacier Ice', hard: 1.5, tool: 'pick', tiles: ['glacierIce'], slippery: true },
 ];
 
 export const BLOCKS = {};
@@ -143,6 +149,6 @@ BLOCK_LIST.forEach((b, i) => {
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.water && !b.stairs && !b.cross && !b.low && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.water && !b.dim && !b.lava && !b.stairs && !b.cross && !b.low && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
 // rare tech / defence blocks the One Block can give late in the game
 export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare && b.id !== 'infTurret').map((b) => b.id); // the Infinite Turret is only crafted (expensive)

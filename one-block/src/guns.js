@@ -34,6 +34,7 @@ export function gunStats(gunId, att) {
     if (A.thermal) G.thermal = true;
     if (A.light) G.light = true;
     if (A.noFlash) G.noFlash = true;
+    if (A.incendiary) G.incendiary = true;
   }
   return G;
 }

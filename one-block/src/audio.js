@@ -409,6 +409,37 @@ Object.assign(VOICES, {
     chase: V((d, t) => { for (let i = 0; i < 20; i++) tone(d, t + i * 0.035, 0.025, 'sawtooth', 1100 + (i % 4) * 150, 800, 0.06); }),
     attack: V((d, t) => shriek(d, t, 1400, 2200, 0.3, 0.6)),
   },
+  // 🔥 v14b Cinderdeep mobs
+  cinderWraith: { // crackling fire + a breathy metal ring
+    idle: V((d, t) => { for (let i = 0; i < 14; i++) noise(d, t + Math.random() * 1.2, 0.04, 'bandpass', 2400, 2, 0.12); tone(d, t, 1.2, 'triangle', 620, 640, 0.04, 0.4); }),
+    chase: V((d, t) => { for (let i = 0; i < 20; i++) noise(d, t + i * 0.04, 0.03, 'bandpass', 3000, 2, 0.14); tone(d, t, 0.6, 'triangle', 700, 900, 0.05, 0.2); }),
+    attack: V((d, t) => { noise(d, t, 0.5, 'lowpass', 1200, 0.8, 0.4, 0.1); tone(d, t, 0.4, 'sawtooth', 300, 120, 0.1); }),
+  },
+  ashBrute: { // deep grinding grunts
+    idle: V((d, t) => { tone(d, t, 0.9, 'sawtooth', 60, 48, 0.16, 0.2); noise(d, t, 0.8, 'lowpass', 400, 0.8, 0.15, 0.3); }),
+    chase: V((d, t) => { tone(d, t, 0.5, 'sawtooth', 75, 55, 0.18, 0.1); tone(d, t + 0.6, 0.5, 'sawtooth', 70, 50, 0.18, 0.1); }),
+    attack: V((d, t) => { noise(d, t, 0.4, 'lowpass', 300, 0.7, 0.6); tone(d, t, 0.4, 'sine', 70, 35, 0.4); }),
+  },
+  magmaHopper: { // wet bubbling plops
+    idle: V((d, t) => { for (let i = 0; i < 4; i++) tone(d, t + i * 0.25, 0.1, 'sine', 180 + Math.random() * 60, 90, 0.18); }),
+    chase: V((d, t) => { for (let i = 0; i < 6; i++) tone(d, t + i * 0.15, 0.08, 'sine', 220, 100, 0.2); }),
+    attack: V((d, t) => { tone(d, t, 0.2, 'square', 140, 60, 0.15); noise(d, t, 0.2, 'lowpass', 800, 1, 0.2); }),
+  },
+  weeper: { // a long, sad, echoing wail
+    idle: V((d, t) => formant(d, t, 2.4, 330, 260, [[700, 6, 1.2, 500], [1200, 8, 0.5]], 0.2, 0.4), { reverb: 0.7 }),
+    chase: V((d, t) => formant(d, t, 1.4, 380, 300, [[800, 6, 1.2, 600], [1400, 8, 0.5]], 0.22, 0.2), { reverb: 0.6 }),
+    attack: V((d, t) => { formant(d, t, 0.8, 480, 200, [[900, 5, 1.2, 500]], 0.25, 0.05); noise(d, t + 0.4, 0.5, 'lowpass', 1500, 0.8, 0.4); }, { reverb: 0.5 }),
+  },
+  charhog: { // snorts and a rumbling squeal
+    idle: V((d, t) => { noise(d, t, 0.2, 'bandpass', 500, 2, 0.3); noise(d, t + 0.35, 0.2, 'bandpass', 480, 2, 0.3); }),
+    chase: V((d, t) => { tone(d, t, 0.6, 'sawtooth', 240, 420, 0.12, 0.1); noise(d, t, 0.3, 'bandpass', 600, 2, 0.3); }),
+    attack: V((d, t) => { tone(d, t, 0.3, 'sawtooth', 300, 160, 0.16); }),
+  },
+  hollowBat: { // 🦇 v14: high clicking + a thin screech, lots of wings
+    idle: V((d, t) => { for (let i = 0; i < 8; i++) tone(d, t + i * 0.07, 0.03, 'sine', 4200 - i * 120, 3000, 0.05); }),
+    chase: V((d, t) => { for (let i = 0; i < 14; i++) noise(d, t + i * 0.045, 0.03, 'bandpass', 1800, 2, 0.12); tone(d, t, 0.5, 'sawtooth', 2600, 3400, 0.05, 0.1); }),
+    attack: V((d, t) => shriek(d, t, 2800, 3600, 0.25, 0.5)),
+  },
   // 🌫️ Fogwalker: a deep, hollow "ooooOOOooo" vowel moan, very long
   fogwalker: {
     idle: V((d, t) => { formant(d, t, 3.0, 88, 76, [[320, 7, 1.4, 290], [780, 9, 0.6]], 0.35, 0.35); noise(d, t, 2.8, 'lowpass', 300, 1, 0.08, 0.5); }, { reverb: 0.6 }),
@@ -573,6 +604,12 @@ const WARN = {
   bonebow: (d, t) => boneRattle(d, t),
   treeper: (d, t) => hissBush(d, t),
   thicketSpider: (d, t) => chitter(d, t),
+  cinderWraith: (d, t) => { for (let i = 0; i < 8; i++) tone(d, t + i * 0.18, 0.15, 'triangle', 880 - i * 40, 860 - i * 40, 0.05, 0.05); noise(d, t, 1.6, 'bandpass', 2600, 1.5, 0.1, 0.4); }, // 🔥 rods ringing like chimes in a fire
+  ashBrute: (d, t) => { for (let i = 0; i < 3; i++) thud(d, t + i * 0.7, 1); noise(d, t + 2.1, 0.8, 'lowpass', 350, 0.8, 0.3, 0.3); }, // three heavy steps, then crumbling ash
+  magmaHopper: (d, t) => { for (let i = 0; i < 7; i++) tone(d, t + i * 0.22 + Math.random() * 0.05, 0.09, 'sine', 260 - i * 18, 110, 0.2); }, // bloop bloop bloop, lower and lower
+  weeper: (d, t) => formant(d, t, 3.2, 300, 220, [[650, 6, 1.2, 420], [1100, 8, 0.5]], 0.22, 0.6), // a far-away wail
+  charhog: (d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.3, 0.15, 'bandpass', 420 + i * 30, 2, 0.35); tone(d, t + 1.3, 0.5, 'sawtooth', 200, 380, 0.1, 0.1); }, // snort snort snort... SQUEAL
+  hollowBat: (d, t) => { for (let i = 0; i < 30; i++) noise(d, t + i * 0.05 + Math.random() * 0.02, 0.035, 'bandpass', 1400 + (i % 4) * 300, 3, 0.1); tone(d, t + 1.4, 0.6, 'sine', 5200, 3800, 0.05, 0.2); }, // 🦇 a cloud of wings, then one thin squeal
   bloodGiant: (d, t) => warDrums(d, t),
 };
 Object.assign(WARN, {
@@ -730,6 +767,13 @@ const SFX = {
   climb: (o) => { const t = now(); const dst = out(o); for (let i = 0; i < 4; i++) noise(dst, t + i * 0.09, 0.03, 'bandpass', 2500, 2, 0.15); },
   lunge: (o) => { const t = now(); const dst = out(o); const d = distortion(); d.connect(dst); tone(d, t, 0.35, 'sawtooth', 160, 520, 0.2, 0.02); noise(dst, t, 0.3, 'bandpass', 1800, 1, 0.3); },
   oink: (o) => { const t = now(); tone(out(o), t, 0.15, 'sawtooth', 220, 160, 0.1); },
+  // 🧊🦇 v14 sounds
+  bearHum: (o) => { const t = now(); tone(out(o), t, 0.7, 'sawtooth', 95, 80, 0.12, 0.15); tone(out(o), t + 0.05, 0.6, 'triangle', 190, 160, 0.06, 0.1); },
+  yip: (o) => { const t = now(); tone(out(o), t, 0.08, 'triangle', 900, 1300, 0.09); tone(out(o), t + 0.12, 0.08, 'triangle', 950, 1400, 0.08); },
+  honk: (o) => { const t = now(); tone(out(o), t, 0.18, 'square', 520, 470, 0.06, 0.02); tone(out(o), t + 0.22, 0.14, 'square', 560, 500, 0.05, 0.02); },
+  batSqueak: (o) => { const t = now(); for (let i = 0; i < 3; i++) tone(out(o), t + i * 0.06, 0.04, 'sine', 3200 + Math.random() * 800, 2600, 0.035); },
+  stoneCrack: (o) => { const t = now(); for (let i = 0; i < 5; i++) tone(out(o), t + i * 0.05, 0.03, 'square', 180 + Math.random() * 120, 90, 0.08); },
+  drip: (o) => { const t = now(); tone(out(o), t, 0.09, 'sine', 1400, 700, 0.06); },
   levelUp: () => { const t = now(); [523, 659, 784, 1046].forEach((f, i) => tone(sfxBus, t + i * 0.09, 0.3, 'triangle', f, f, 0.15)); },
   death: () => { const t = now(); tone(sfxBus, t, 1.5, 'sawtooth', 300, 40, 0.25, 0.02); noise(sfxBus, t, 1.2, 'lowpass', 600, 1, 0.3); },
 };

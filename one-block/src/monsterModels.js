@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCharacter } from './character.js';
 import { NEW_BUILDERS } from './monsterModels2.js';
+import { V14_MONSTER_BUILDERS } from './v14Models.js';
 
 export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon', 'listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
 export const NEW_MONSTER_IDS = ['listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
@@ -1337,7 +1338,7 @@ const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, an
 
 export function buildMonster(id) {
   HEAD.v = null;
-  const b = MONSTER_BUILDERS[id] || NEW_BUILDERS[id];
+  const b = MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;

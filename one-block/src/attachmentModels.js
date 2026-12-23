@@ -13,8 +13,8 @@ import { GUN_KIT } from './gunModels.js';
 
 const { Kit, prof, sect, box, cyl, cylX, cylY, lathe, torusZ, rail, screwX } = GUN_KIT;
 
-export const ATTACHMENT_MODEL_IDS = ['redDot', 'holo', 'scope4x', 'suppressor', 'laser', 'foregrip', 'extMag', 'stock', 'acog', 'scope6x', 'thermal', 'angledSight', 'compensator', 'flashHider', 'muzzleBrake', 'heavyBarrel', 'angledGrip', 'bipod', 'drumMag', 'quickMag', 'flashlight', 'lightStock'];
-const SLOT = { redDot: 'optic', holo: 'optic', scope4x: 'optic', suppressor: 'muzzle', laser: 'side', foregrip: 'under', extMag: 'mag', stock: 'stock', acog: 'optic', scope6x: 'optic', thermal: 'optic', angledSight: 'optic', compensator: 'muzzle', flashHider: 'muzzle', muzzleBrake: 'muzzle', heavyBarrel: 'muzzle', angledGrip: 'under', bipod: 'under', drumMag: 'mag', quickMag: 'mag', flashlight: 'side', lightStock: 'stock' };
+export const ATTACHMENT_MODEL_IDS = ['redDot', 'holo', 'scope4x', 'suppressor', 'laser', 'foregrip', 'extMag', 'stock', 'acog', 'scope6x', 'thermal', 'angledSight', 'compensator', 'flashHider', 'muzzleBrake', 'heavyBarrel', 'angledGrip', 'bipod', 'drumMag', 'quickMag', 'flashlight', 'lightStock', 'incendiaryMag'];
+const SLOT = { redDot: 'optic', holo: 'optic', scope4x: 'optic', suppressor: 'muzzle', laser: 'side', foregrip: 'under', extMag: 'mag', stock: 'stock', acog: 'optic', scope6x: 'optic', thermal: 'optic', angledSight: 'optic', compensator: 'muzzle', flashHider: 'muzzle', muzzleBrake: 'muzzle', heavyBarrel: 'muzzle', angledGrip: 'under', bipod: 'under', drumMag: 'mag', quickMag: 'mag', flashlight: 'side', lightStock: 'stock', incendiaryMag: 'mag' };
 
 let RED = null, BEAM = null;
 function redMats() {
@@ -260,6 +260,13 @@ const BUILD = {
     box(k, 'body', m.orange, { w: 0.014, h: 0.004, l: 0.03, u: 0, v: -0.004 });
     const loop = new THREE.TorusGeometry(0.011, 0.0025, 6, 14); loop.translate(0, -0.016, 0);
     k.add('body', m.orange, loop);
+    return {};
+  },
+  // ---- 🔥 incendiary mag: a red base plate with a glowing ember tip and a flame stripe ----
+  incendiaryMag(k, m) {
+    box(k, 'body', m.steelDark, { w: 0.03, h: 0.012, l: 0.034, u: 0, v: -0.007 });
+    box(k, 'body', RED, { w: 0.031, h: 0.003, l: 0.035, u: 0, v: -0.002 });
+    box(k, 'body', m.orange, { w: 0.012, h: 0.004, l: 0.012, u: 0.006, v: -0.015 });
     return {};
   },
   // ---- weapon flashlight: side-mounted torch with a bright lens ----

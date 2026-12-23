@@ -28,12 +28,12 @@ export function createMonsters(scene, world, fx) {
     const model = buildMonster(id);
     // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
-    const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1);
-    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
+    const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1) * (opts.small ? 0.55 : 1); // small = a split Magma Hopper
+    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
-      id, def, model, scale,
+      id, def, model, scale, small: !!opts.small,
       pos: pos.clone(), vel: V(),
       hp: def.hp * hpMul, maxHp: def.hp * hpMul, huge,
       dmg: def.dmg * (opts.dmgMult || 1),
@@ -73,6 +73,20 @@ export function createMonsters(scene, world, fx) {
     projectiles.push({ g, vel, G, ttl: 4, m, spin: new THREE.Vector3(Math.random() * 6 - 3, 0, 5) });
     audio.play('whoosh', { pos: from });
   }
+  // 🔥 v14b fireballs (Cinder Wraith, Weeper)
+  const fireGeo = new THREE.IcosahedronGeometry(0.22, 0), fireMat = new THREE.MeshBasicMaterial({ color: '#ff8a2a', toneMapped: false }), fireCore = new THREE.MeshBasicMaterial({ color: '#ffe08a', toneMapped: false });
+  function shootFire(m, from, P, ctx, big) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(fireGeo, fireMat)); const core = new THREE.Mesh(fireGeo, fireCore); core.scale.setScalar(0.55); g.add(core);
+    g.scale.setScalar(big ? 2.2 : 1);
+    g.position.copy(from);
+    scene.add(g);
+    const pv = ctx.player.vel || { x: 0, z: 0 };
+    const target = tmp4.set(P.x + pv.x * 0.25, P.y + 1.1, P.z + pv.z * 0.25);
+    const vel = new THREE.Vector3().subVectors(target, from).normalize().multiplyScalar(big ? 11 : 15);
+    projectiles.push({ g, vel, G: 0, ttl: 4, m, fire: true, big, spin: new THREE.Vector3(3, 4, 0) });
+    audio.play('whoosh', { pos: from, vol: 0.7 });
+  }
   // 🏹 Bonebow arrows
   const arrowGeo = new THREE.BoxGeometry(0.04, 0.04, 0.6), arrowMat = new THREE.MeshLambertMaterial({ color: '#8a6a45' });
   function shootArrow(m, from, P, ctx) {
@@ -96,6 +110,18 @@ export function createMonsters(scene, world, fx) {
       if (pr.arrow) pr.g.lookAt(tmp3.copy(pr.g.position).add(pr.vel));
       else { pr.g.rotation.x += pr.spin.x * dt; pr.g.rotation.z += pr.spin.z * dt; }
       const p = pr.g.position;
+      if (pr.fire) {
+        if (Math.random() < dt * 30) fx.burst(p.clone(), ['#ff8a2a', '#ffd27a', '#c2361a'], 1, 0.4, pr.big ? 0.14 : 0.08, 0.35, -2);
+        const r = pr.big ? 1.0 : 0.6;
+        const hitF = Math.hypot(p.x - P.x, p.z - P.z) < r && p.y > P.y - 0.2 && p.y < P.y + 2;
+        if (hitF || world.solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) || pr.ttl <= 0) {
+          if (hitF) ctx.hurt(pr.m.dmg * (pr.big ? 1.4 : 1), p.clone().setY(P.y), pr.m, { knock: pr.big ? 1.6 : 0.8 });
+          fx.burst(p.clone(), ['#ff8a2a', '#ffd27a', '#c2361a', '#3a1a10'], pr.big ? 26 : 12, pr.big ? 4 : 2.5, 0.1, 0.6, 4);
+          audio.play('crumble', { pos: p, vol: pr.big ? 0.9 : 0.5 });
+          scene.remove(pr.g); projectiles.splice(i, 1); continue;
+        }
+        continue;
+      }
       const hitP = pr.arrow ? Math.hypot(p.x - P.x, p.z - P.z) < 0.6 && p.y > P.y && p.y < P.y + 1.9 : Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && p.y > P.y - 0.8 && p.y < P.y + 2.6;
       if (pr.arrow && (hitP || world.solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) || pr.ttl <= 0)) {
         if (hitP) ctx.hurt(pr.m.dmg, p.clone().setY(P.y), pr.m, { knock: 0.5 });
@@ -309,6 +335,7 @@ export function createMonsters(scene, world, fx) {
       if (m.id === 'copycat' && !m.revealing) { m.revealing = true; audio.voice('copycat', 'reveal', m.pos); }
       if (m.id === 'mimic' && !m.raged && m.hp < m.maxHp * 0.5) { m.raged = true; m.dmg *= 1.3; audio.voice('mimic', 'rage', m.pos); } // 😡 enraged: rising shriek
       if (m.def.blind) { m.heard = null; m.huntT = 3; m.hearHurt = true; }
+      if (m.def.neutral && !m.angry) { m.angry = true; audio.voice(m.id, 'chase', m.pos); } // 🐗 you made it angry
       if (m.hp <= 0) kill(m, ctx);
     },
     killAll(ctx, filter = () => true) { for (const m of list) if (m.alive && filter(m)) kill(m, ctx, false); },
@@ -332,6 +359,13 @@ export function createMonsters(scene, world, fx) {
           continue;
         }
         const def = m.def;
+        // 🔥 burning (Incendiary Mag): damage over time + little flames
+        if (m.burnT > 0) {
+          m.burnT -= dt;
+          if (Math.random() < dt * 14) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * (0.3 + Math.random() * 0.6)), ['#ff8a2a', '#ffd27a', '#ff4a1a'], 1, 0.5, 0.09, 0.45, -3, { spread: radius(m) });
+          ctx.hurtMonster?.(m, m.burnDps * dt);
+          if (!m.alive) continue;
+        }
         const toP = tmp2.subVectors(P, m.pos);
         const distP = Math.hypot(toP.x, toP.z);
         const dy = P.y - m.pos.y;
@@ -510,6 +544,22 @@ export function createMonsters(scene, world, fx) {
             if (Math.random() < dt * 8) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.6), ['#ff9a3a', '#3a3a3a', '#ffd23a'], 3, 1, 0.08, 0.5, -2, { spread: 0.3 });
             if (m.burnT > 3) { api.hurt(m, 9999, ctx); continue; }
           } else m.burnT = 0;
+        }
+        // 🔥 v14b Cinder Wraith / Weeper: keep their distance and throw fireballs
+        if (def.fireballs) {
+          const sees = distP < 26 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1), ctx.player.eye);
+          wantAttack = false;
+          const [near, far] = def.keepAway || [6, 16];
+          if (distP < near) target = tmp3.set(m.pos.x * 2 - P.x, P.y, m.pos.z * 2 - P.z).clone();
+          else if (sees && distP < far) { speed = 0.5; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
+          m.shotCd = (m.shotCd ?? 2) - dt;
+          if (sees && distP < far + 6 && m.shotCd <= 0) { m.shotCd = (def.fireEvery || 2.4) * (0.8 + Math.random() * 0.4); m.attackT = 0.6; shootFire(m, m.pos.clone().setY(m.pos.y + height(m) * 0.55), P, ctx, !!def.bigFire); }
+        }
+        // 🐗 Charhog: leaves you alone until you hurt it
+        if (def.neutral && !m.angry) {
+          wantAttack = false; speed *= 0.35;
+          if (!m.wander || m.pos.distanceTo(m.wander) < 0.8 || Math.random() < dt * 0.2) m.wander = m.pos.clone().add(tmp.set(Math.random() * 10 - 5, 0, Math.random() * 10 - 5));
+          target = m.wander;
         }
         // 🏹 Bonebow: keeps its distance and shoots
         if (def.archer) {
@@ -785,7 +835,7 @@ export function createMonsters(scene, world, fx) {
         if (flying && def.flies) {
           if (speed > 0) walkToward(m, target, speed, dt); else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
           // float toward player height
-          const ty = target.y + 0.2;
+          const ty = target.y + 0.2 + (def.hover || 0); // Weepers float high above you
           m.vel.y += ((ty - m.pos.y) * 1.5 - m.vel.y) * Math.min(1, dt * 3);
           m.pos.addScaledVector(m.vel, dt);
         } else if (def.teleports) {

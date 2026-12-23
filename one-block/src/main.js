@@ -16,6 +16,8 @@ import { createDefences } from './defences.js';
 import { createHelpers } from './helpers.js';
 import { createEncounters } from './encounters.js';
 import { createWild, WILD_H, WILD_BORDER } from './wild.js';
+import { createBats } from './bats.js';
+import { createWeather } from './weather.js';
 import { customSounds, SOUND_SLOTS } from './customSounds.js';
 customSounds.loadAll();
 import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
@@ -188,6 +190,8 @@ const vm = createViewmodel(renderer, camera, cls().color);
 const gunner = createGunner(vm, camera);
 const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
+const bats = createBats(scene, world); // 🦇 v14 harmless cave bats
+const weather = createWeather(scene); // 🌨️ v14 snowfall / ash
 const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
 // 🧑‍🌾 hired villagers
@@ -251,7 +255,7 @@ function spawnOpts() { return { hpMult: DIFFICULTY[game.run.diff].monsterHp * (1
 monsters.maskColors = ['#e8b48a', cls().color]; // 🎭 the Mask Stalker paints its mask in your colours
 const encounters = createEncounters({
   world, monsters, animals, player, ui, fx, scene,
-  torches: () => [...world.torches.values()].filter((t) => t.position.distanceTo(player.pos) < 24),
+  torches: () => [...world.torches.values()].filter((t) => t.userData.flame && t.position.distanceTo(player.pos) < 24),
   spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
   pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = m.weight; return weighted(pool); },
   shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
@@ -360,6 +364,8 @@ function clearWorld() {
   world.clear();
   monsters.clear();
   animals.clear();
+  bats.clear();
+  stalFalls.forEach((f) => f.mesh && scene.remove(f.mesh)); stalFalls.length = 0;
   drops.clear();
   encounters?.clear();
   for (const ms of crackMeshes.values()) for (const m of ms) scene.remove(m);
@@ -1784,7 +1790,8 @@ function updateWildMobs(dt, run, phase) {
     const cap = night ? 10 : underground ? 8 : 2;
     const n = monsters.list.filter((m) => m.alive && m.def.wild).length;
     if (n < cap && !safeDays) {
-      const id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
+      let id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
+      if (underground && (night || P.y < 30) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
       const eye = player.eye(), fwd = player.dir();
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * Math.PI * 2, d = 24 + Math.random() * 16;
@@ -1806,9 +1813,9 @@ function updateWildMobs(dt, run, phase) {
         game.wildAreaCd ||= {};
         if ((game.wildAreaCd[area] || 0) > nowS) continue;
         game.wildAreaCd[area] = nowS + 60 + Math.random() * 60;
-        const group = id === 'treeper' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 2);
+        const group = id === 'treeper' ? 1 + Math.floor(Math.random() * 2) : id === 'hollowBat' ? 6 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2);
         audio.voice(id, 'warn', at, 0.9); // a warning first...
-        for (let k = 0; k < Math.min(group, cap - n); k++) {
+        for (let k = 0; k < (id === 'hollowBat' ? group : Math.min(group, cap - n)); k++) {
           const off = new THREE.Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3);
           const p2 = at.clone().add(off);
           const g2 = world.groundBelow(p2.x, g + 2, p2.z);
@@ -1839,8 +1846,64 @@ function updateWildMobs(dt, run, phase) {
       const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
       if (world.hasColumn(x >> 4, z >> 4)) {
         const g = world.groundBelow(x + 0.5, WILD_H - 1, z + 0.5);
-        if (g !== null && world.get(x, g - 1, z) === B('mossyTurf')) animals.spawn(Math.random() < 0.08 ? 'villager' : ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], new THREE.Vector3(x + 0.5, g, z + 0.5));
+        const gb = g !== null ? world.get(x, g - 1, z) : 0;
+        if (gb === B('snowTurf') || gb === B('frostpack')) animals.spawn(['frostbear', 'snowfox', 'snowfox', 'waddler', 'waddler'][irand(0, 4)], new THREE.Vector3(x + 0.5, g, z + 0.5)); // 🧊 polar animals
+        else if (g !== null && gb === B('mossyTurf')) animals.spawn(Math.random() < 0.08 ? 'villager' : ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], new THREE.Vector3(x + 0.5, g, z + 0.5));
       }
+    }
+  }
+}
+// 🦇 v14 Stalastone: stalactites above you crack, shake and FALL (hurts!); drips of water fall from them
+const stalFalls = [];
+const stalGeo = new THREE.ConeGeometry(0.22, 0.95, 6).rotateX(Math.PI), stalMat = new THREE.MeshLambertMaterial({ color: '#8a7560' });
+let dripScanT = 0;
+function updateDripstone(dt, run) {
+  const P = player.pos, SID = B('stalactite');
+  dripScanT -= dt;
+  if (dripScanT <= 0) {
+    dripScanT = 0.35;
+    // a stalactite right above you (within 12 blocks) may start to crack
+    const px = Math.floor(P.x), pz = Math.floor(P.z);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let y = Math.floor(P.y) + 2; y < Math.floor(P.y) + 13; y++) {
+      const n = world.get(px + a, y, pz + b);
+      if (n && n !== SID && BLOCK_BY_NUM[n] && !BLOCK_BY_NUM[n].noCollide) break; // a roof in between
+      if (n !== SID) continue;
+      const k = keyOf(px + a, y, pz + b);
+      if (stalFalls.some((f) => f.key === k)) break;
+      if (Math.random() < (a === 0 && b === 0 ? 0.5 : 0.15)) {
+        stalFalls.push({ key: k, x: px + a, y, z: pz + b, shake: 0.7, mesh: null, vy: 0 });
+        audio.play('stoneCrack', { pos: new THREE.Vector3(px + a + 0.5, y + 0.5, pz + b + 0.5) });
+        fx.burst(new THREE.Vector3(px + a + 0.5, y + 0.9, pz + b + 0.5), ['#a8917a', '#6f5c49'], 6, 0.6, 0.06, 0.6, 6); // dust
+      }
+      break;
+    }
+    // 💧 drips from stalactites near you
+    for (let i = 0; i < 26; i++) {
+      const x = Math.floor(P.x + (Math.random() - 0.5) * 18), z = Math.floor(P.z + (Math.random() - 0.5) * 18), y = Math.floor(P.y + (Math.random() - 0.3) * 10);
+      if (world.get(x, y, z) === SID && Math.random() < 0.5) { fx.burst(new THREE.Vector3(x + 0.5, y + 0.05, z + 0.5), ['#9fd8ff', '#cfeeff'], 1, 0.05, 0.05, 1.4, 14, { up: 0 }); if (Math.random() < 0.15) audio.play('drip', { pos: new THREE.Vector3(x + 0.5, y, z + 0.5), vol: 0.5 }); }
+    }
+  }
+  for (let i = stalFalls.length - 1; i >= 0; i--) {
+    const f = stalFalls[i];
+    if (f.shake > 0) { // shaking first: you have a moment to step away
+      f.shake -= dt;
+      if (f.shake <= 0) {
+        if (world.get(f.x, f.y, f.z) !== SID) { stalFalls.splice(i, 1); continue; }
+        world.set(f.x, f.y, f.z, 0);
+        f.mesh = new THREE.Mesh(stalGeo, stalMat); f.mesh.position.set(f.x + 0.5, f.y + 0.5, f.z + 0.5); scene.add(f.mesh);
+      }
+      continue;
+    }
+    f.vy -= 26 * dt;
+    f.mesh.position.y += f.vy * dt;
+    const m = f.mesh.position;
+    const hitPlayer = Math.hypot(m.x - P.x, m.z - P.z) < 0.7 && m.y - 0.45 < P.y + 1.8 && m.y > P.y;
+    const hitGround = world.solid(Math.floor(m.x), Math.floor(m.y - 0.5), Math.floor(m.z));
+    if (hitPlayer || hitGround || m.y < 0) {
+      if (hitPlayer && !game.dead) { hurt(5, m.clone(), null); ui.toast('💥 A stalactite fell on you!', '#ffb070'); }
+      fx.burst(m.clone(), ['#8a7560', '#6f5c49', '#a8917a'], 14, 3, 0.09, 0.8, 12);
+      audio.play('crumble', { pos: m.clone(), vol: 0.8 });
+      scene.remove(f.mesh); stalFalls.splice(i, 1);
     }
   }
 }
@@ -1922,8 +1985,14 @@ function runUpdate(dt) {
     ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
     updateWildMobs(dt, run, phase);
     const under = P.y < wild.heightAt(Math.floor(P.x), Math.floor(P.z)) - 6;
-    audio.setAmbience(under ? 'cave' : wild.biomeAt(Math.floor(P.x), Math.floor(P.z)), phase.id === 'night' || phase.id === 'midnight');
+    const biomeHere = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
+    audio.setAmbience(under ? 'cave' : biomeHere === 'icespikes' || biomeHere === 'glacier' ? 'snowy' : biomeHere, phase.id === 'night' || phase.id === 'midnight');
+    bats.update(dt, P, under);
+    weather.update(dt, camera.position, !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
+    updateDripstone(dt, run);
   } else {
+    bats.update(dt, player.pos, false);
+    weather.update(dt, camera.position, null);
     const opi = obPhaseIndex(run.ob);
     const nextP = ONE_BLOCK_PHASES[opi + 1];
     ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
@@ -2006,6 +2075,7 @@ function runUpdate(dt) {
       stack: held, inv: game.inv, input, mods: mods(), world, monsters, fx, moving: player.moving, crouching: player.crouching,
       onHit: (m, dmg, at, head) => {
         monsters.hurt(m, dmg, { onKill: onMonsterKilled });
+        if (gs?.incendiary && m.alive && !m.def.fireproof) { m.burnT = 4; m.burnDps = 2.5; } // 🔥 Incendiary Mag: 4 s of fire
         fx.burst(at, head ? ['#fff2a0', '#ffffff'] : ['#3a2f4a', '#16121c'], head ? 8 : 5, 2.5, 0.06, 0.4, 3);
         audio.play('hit', { pos: at });
         floaters.add(at, head ? `CRIT ${Math.round(dmg)}!` : `${Math.round(dmg)}`, head ? '#ff2d2d' : '#fff');
@@ -2400,6 +2470,6 @@ game.dev = {
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
-  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), bats, weather, stalFalls, animals, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

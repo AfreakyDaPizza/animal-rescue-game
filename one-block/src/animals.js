@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildAnimal } from './monsterModels.js';
 import { audio } from './audio.js';
 import { buildVillager } from './villager.js';
+import { V14_ANIMAL_BUILDERS } from './v14Models.js';
 
 export const ANIMALS = {
   cow: { name: 'Mossy Moo', gives: 'milk', cd: 60, sound: 'moo' },
@@ -11,6 +12,10 @@ export const ANIMALS = {
   hen: { name: 'Pebble Hen', gives: 'egg', cd: 40, sound: 'cluck' },
   pig: { name: 'Truffle Pig', gives: 'truffle', cd: 70, sound: 'oink' },
   villager: { name: 'Villager', gives: null, trade: true, cd: 0, sound: 'hmm' },
+  // 🧊 v14 polar animals (snowy places)
+  frostbear: { name: 'Frostpaw Bear', gives: null, cd: 5, sound: 'bearHum', speed: 0.7 },
+  snowfox: { name: 'Frostfox', gives: null, cd: 5, sound: 'yip', speed: 1.4 },
+  waddler: { name: 'Waddlebird', gives: null, cd: 5, sound: 'honk', speed: 0.6 },
 };
 
 // 💞 breeding (v13): what each animal eats, how long until it can breed again, how long a baby takes to grow
@@ -21,7 +26,7 @@ export function createAnimals(scene, world, fx) {
   const api = {
     list,
     spawn(id, pos, saved = {}) {
-      const model = id === 'villager' ? buildVillager() : buildAnimal(id);
+      const model = id === 'villager' ? buildVillager() : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
       const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
       if (a.baby) model.group.scale.setScalar(0.5);
@@ -92,7 +97,7 @@ export function createAnimals(scene, world, fx) {
           const ax = a.pos.x + (dx / d) * 0.7, az = a.pos.z + (dz / d) * 0.7;
           const g = world.groundBelow(ax, a.pos.y + 0.5, az);
           if (g === null || g < a.pos.y - 1.1) a.goal = null;
-          else { speed = a.id === 'villager' ? 0.9 : a.panic > 0 ? 3.2 : 1.1; a.yaw = Math.atan2(dx, dz); }
+          else { speed = a.id === 'villager' ? 0.9 : a.panic > 0 ? 3.2 : 1.1 * (ANIMALS[a.id].speed || 1); a.yaw = Math.atan2(dx, dz); }
         }
         a.vel.x = Math.sin(a.yaw) * speed;
         a.vel.z = Math.cos(a.yaw) * speed;

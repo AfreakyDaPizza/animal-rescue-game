@@ -9,7 +9,7 @@ export const SEA = 34;
 export const WILD_BORDER = 480; // the world ends here (block positions must stay within ±512)
 
 // ---------- seeded simplex noise (2D + 3D) ----------
-function makeNoise(seed) {
+export function makeNoise(seed) {
   const p = new Uint8Array(512);
   let s = seed >>> 0 || 1;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -58,6 +58,7 @@ export const BIOMES = {
   ocean: { name: '🌊 Ocean' }, beach: { name: '🏖️ Beach' }, plains: { name: '🌾 Plains' }, forest: { name: '🌳 Forest' },
   pale: { name: '🤍 Paleleaf Forest' }, dark: { name: '🌲 Dark Forest' }, desert: { name: '🏜️ Desert' }, snowy: { name: '❄️ Snowy Taiga' },
   mountains: { name: '⛰️ Mountains' }, swamp: { name: '🐸 Swamp' },
+  icespikes: { name: '🧊 Ice Spikes' }, glacier: { name: '🏔️ Frozen Glacier' }, // v14
 };
 
 export function createWild(world, seed) {
@@ -67,7 +68,7 @@ export function createWild(world, seed) {
   const ID = {
     air: 0, turf: id('mossyTurf'), loam: id('loam'), stone: id('slate'), sand: id('duneSand'), sandstone: id('sandstone'), gravel: id('gravel'), clay: id('clay'),
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
-    deepstone: id('deepstone'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
+    deepstone: id('deepstone'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
     coal: id('sootOre'), copper: id('copperOre'), iron: id('rustOre'), gold: id('goldOre'), glimmer: id('glimmerOre'), gunmetal: id('gunmetalOre'),
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
     oakLog: id('driftLog'), oakLeaf: id('gloomleaf'), pineLog: id('pineLog'), pineLeaf: id('pineLeaves'), paleLog: id('paleLog'), paleLeaf: id('paleLeaves'),
@@ -86,6 +87,7 @@ export function createWild(world, seed) {
     else if (h < SEA + 1.2 && mt < 0.05) biome = 'beach';
     else if (mt > 0.2) biome = 'mountains';
     else if (temp > 0.28 && hum < 0.05) biome = 'desert';
+    else if (temp < -0.39) biome = hum > 0.02 ? 'glacier' : 'icespikes'; // 🧊 v14: the coldest places
     else if (temp < -0.3) biome = 'snowy';
     else if (hum > 0.32 && h < SEA + 9) biome = 'swamp';
     else if (hum > 0.22) biome = 'dark';
@@ -93,13 +95,17 @@ export function createWild(world, seed) {
     else if (hum > -0.18) biome = 'forest';
     else biome = 'plains';
     if (biome === 'swamp') h = SEA + 0.4 + (h - SEA) * 0.15; // swamps are flat and wet
+    if (biome === 'glacier') { // 🏔️ flat frozen lakes with tall glacier ridges
+      const ridge = 1 - Math.abs(N2.fbm(x / 70 - 77, z / 70 + 31, 2)) * 3;
+      h = SEA - 3 + (h - SEA) * 0.2 + Math.max(0, ridge) * 14;
+    }
     return { h: Math.min(WILD_H - 6, Math.floor(h)), biome, temp, hum };
   }
   const heightAt = (x, z) => column(x, z).h;
   const biomeAt = (x, z) => column(x, z).biome;
 
   // ---------- trees (deterministic: any column can tell where its neighbours' trees are) ----------
-  const TREE_CHANCE = { forest: 0.035, pale: 0.03, dark: 0.06, snowy: 0.025, swamp: 0.02, plains: 0.004, mountains: 0.004, desert: 0, beach: 0, ocean: 0 };
+  const TREE_CHANCE = { forest: 0.035, pale: 0.03, dark: 0.06, snowy: 0.025, swamp: 0.02, plains: 0.004, mountains: 0.004, desert: 0, beach: 0, ocean: 0, icespikes: 0, glacier: 0 };
   function treeAt(x, z) {
     const hv = hash(x, 7, z, seed);
     if (hv > 0.06) return null; // quick: most spots have no tree
@@ -108,6 +114,20 @@ export function createWild(world, seed) {
     if (!ch || c.h <= SEA || hv > ch) return null;
     if (hash(x >> 1, 9, z >> 1, seed) < 0.5 && c.biome !== 'dark') return null; // spread them out a bit
     return c;
+  }
+  // 🧊 ice spikes: tall pointy pillars of packed ice
+  function spikeAt(x, z) {
+    const hv = hash(x, 11, z, seed);
+    if (hv > 0.022) return null;
+    const c = column(x, z);
+    return c.biome === 'icespikes' && c.h > SEA ? c : null;
+  }
+  function placeSpike(put, x, z, c) {
+    const r = hash(x, 12, z, seed), H = 6 + Math.floor(r * 14), rad = H > 14 ? 2 : 1;
+    for (let y = -1; y < H; y++) {
+      const k = Math.max(0, rad - Math.floor((y / H) * (rad + 1)));
+      for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (Math.abs(a) + Math.abs(b) <= k) put(x + a, c.h + 1 + y, z + b, ID.packed);
+    }
   }
   function placeTree(put, x, z, c) {
     const h0 = c.h + 1, r = hash(x, 3, z, seed);
@@ -151,8 +171,9 @@ export function createWild(world, seed) {
       data[I(lx, 0, lz)] = ID.deep;
       if (outside) continue;
       const b = c.biome;
-      const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 72 ? ID.frost : h > 60 ? ID.stone : ID.turf) : ID.turf;
-      const under = b === 'desert' || b === 'beach' ? ID.sand : b === 'ocean' ? ID.sand : b === 'mountains' && h > 60 ? ID.stone : ID.loam;
+      const dripZone = N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22;
+      const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEA + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 72 ? ID.frost : h > 60 ? ID.stone : ID.turf) : ID.turf;
+      const under = b === 'glacier' && h > SEA + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 60 ? ID.stone : ID.loam;
       for (let y = 1; y <= h; y++) {
         let n;
         if (y === h) n = top;
@@ -162,6 +183,7 @@ export function createWild(world, seed) {
           // ⛏️ the dark Deepstone layer starts around y 24 (wavy edge)
           const deep = y < 22 || (y < 27 && hash(x, y, z, seed + 31) < (27 - y) / 5);
           n = deep ? ID.deepstone : ID.stone;
+          if (!deep && dripZone && y < h - 6) n = ID.drip; // 🦇 Stalastone dripstone caves
           // ores by depth (in small clumps)
           const o = hash(x >> 1, y >> 1, z >> 1, seed + 99), o2 = hash(x, y, z, seed + 5);
           if (deep && o2 < 0.6) { // deep ores only grow in Deepstone
@@ -170,7 +192,7 @@ export function createWild(world, seed) {
             else if (y < 16 && d < 0.03) n = ID.ember;
             else if (d < 0.065) n = ID.arms;
           }
-          if (n === (deep ? ID.deepstone : ID.stone) && o2 < 0.55) {
+          if (n === (deep ? ID.deepstone : dripZone && y < h - 6 ? ID.drip : ID.stone) && o2 < 0.55) {
             if (y < 14 && o < 0.012) n = ID.glimmer;
             else if (y < 22 && o < 0.03) n = ID.gold;
             else if (y < 30 && o < 0.04) n = ID.gunmetal;
@@ -188,7 +210,14 @@ export function createWild(world, seed) {
         data[I(lx, y, lz)] = n;
       }
       // water: oceans, swamp puddles, rivers... up to sea level
-      if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[I(lx, y, lz)] = b === 'snowy' && y === SEA ? ID.ice : ID.water;
+      if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[I(lx, y, lz)] = (b === 'snowy' || b === 'icespikes' || b === 'glacier') && y === SEA ? ID.ice : ID.water;
+      // 🦇 stalactites hang from Stalastone cave roofs, stalagmites grow up from the floor
+      if (dripZone) for (let y = 3; y < h - 4; y++) {
+        if (data[I(lx, y, lz)] !== 0) continue;
+        const above = data[I(lx, y + 1, lz)], below = data[I(lx, y - 1, lz)], hv = hash(x, y, z, seed + 77);
+        if (above === ID.drip && hv < 0.2) data[I(lx, y, lz)] = ID.stalactite;
+        else if (below === ID.drip && hv > 0.86) data[I(lx, y, lz)] = ID.stalagmite;
+      }
       // little plants on top
       if (h >= SEA && data[I(lx, h, lz)]) {
         const r = hash(x, 2, z, seed), y = h + 1;
@@ -212,12 +241,15 @@ export function createWild(world, seed) {
       if (Math.abs(x) > WILD_BORDER - 4 || Math.abs(z) > WILD_BORDER - 4) continue;
       const c = treeAt(x, z);
       if (c) placeTree(put, x, z, c);
+      const sp = spikeAt(x, z);
+      if (sp) placeSpike(put, x, z, sp);
     }
     return data;
   }
 
   const api = {
     seed, gen, heightAt, biomeAt,
+    dripAt: (x, z) => N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22, // 🦇 a Stalastone cave area?
     biomeName: (x, z) => BIOMES[biomeAt(Math.floor(x), Math.floor(z))]?.name || '',
     // 🌳 a tree trunk near you (for monsters to hide behind) — needs the columns loaded
     findTrunk(P, minD = 8, maxD = 26) {
