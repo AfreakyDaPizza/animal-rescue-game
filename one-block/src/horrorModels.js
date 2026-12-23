@@ -1040,7 +1040,163 @@ function charhog() {
   }, head);
 }
 
-export const HORROR_BUILDERS = { toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark, fogwalker, watcher, paleCrawler };
+// ───────── 🌑 The Unlit (v15 redo 2) ─────────
+// oily absolute black, too many joints, ring eyes and a crack of a smile; edges fray into wisps. Torches freeze it (speed 0 = rigid).
+function unlit() {
+  const g = new THREE.Group();
+  const oil = mat('h15oil', 32, (g2, s2, r) => { fill(g2, s2, ['#050407', '#07060a', '#040305', '#09080d'], r, 2); for (let i = 0; i < 9; i++) { let x = Math.floor(r() * s2), y = 0; g2.fillStyle = 'rgba(80,70,110,0.28)'; while (y < s2) { g2.fillRect(x, y, 1, 2); y += 2; x += Math.floor(r() * 3) - 1; } } }, { glowAmt: 0.07 });
+  const face = mat('h15unlitFace', 32, (g2, s2, r) => {
+    fill(g2, s2, ['#040305', '#060508'], r, 2);
+    for (const cx of [10, 22]) { g2.fillStyle = '#e8e8f0'; g2.fillRect(cx - 3, 9, 6, 6); g2.fillStyle = '#040305'; g2.fillRect(cx - 2, 10, 4, 4); } // hollow white ring eyes
+    g2.fillStyle = '#c8c4d0'; let y = 23; for (let x = 6; x < 26; x++) { g2.fillRect(x, y, 1, 1); if (r() < 0.4) y += r() < 0.5 ? 1 : -1; y = Math.max(21, Math.min(25, y)); } // a thin cracked smile
+  }, { glowAmt: 0.6 });
+  const wisp = new THREE.MeshBasicMaterial({ color: '#08070c', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+  const eyeMat = eyeM('#ffffff');
+  const root = pv(g, 0, 0, 0);
+  const hips = pv(root, 0, 1.25, 0);
+  const legs = [-1, 1].map((sd) => { const a = pv(hips, sd * 0.13, 0, 0); bx(a, 0.1, 0.62, 0.1, oil, 0, -0.31, 0); const b = pv(a, 0, -0.62, 0); bx(b, 0.08, 0.64, 0.08, oil, 0, -0.32, 0); bx(b, 0.1, 0.04, 0.26, oil, 0, -0.64, 0.08); return [a, b]; });
+  const torso = pv(hips, 0, 0, 0);
+  bx(torso, 0.3, 0.55, 0.18, oil, 0, 0.28, 0); bx(torso, 0.46, 0.4, 0.22, oil, 0, 0.72, 0); bx(torso, 0.6, 0.1, 0.22, oil, 0, 0.94, 0);
+  const frays = []; for (let i = 0; i < 8; i++) { const p = pv(torso, (i % 4 - 1.5) * 0.12, 0.9 - Math.floor(i / 4) * 0.5, i % 2 ? 0.12 : -0.12); bx(p, 0.08, 0.5, 0.01, wisp, 0, -0.25, 0); frays.push(p); }
+  // arms with an extra joint: 3 segments, long spike fingers
+  const arms = [-1, 1].map((sd) => {
+    const a = pv(torso, sd * 0.32, 0.95, 0); bx(a, 0.08, 0.5, 0.08, oil, 0, -0.25, 0);
+    const b = pv(a, 0, -0.5, 0); bx(b, 0.07, 0.5, 0.07, oil, 0, -0.25, 0);
+    const c = pv(b, 0, -0.5, 0); bx(c, 0.06, 0.45, 0.06, oil, 0, -0.22, 0);
+    const fingers = []; for (let k = 0; k < 4; k++) { const f = pv(c, (k - 1.5) * 0.025, -0.46, 0); bx(f, 0.016, 0.3, 0.016, oil, 0, -0.15, 0); fingers.push(f); }
+    return [a, b, c, fingers];
+  });
+  const neck = pv(torso, 0, 1.0, 0); bx(neck, 0.06, 0.2, 0.06, oil, 0, 0.1, 0);
+  const head = pv(neck, 0, 0.18, 0);
+  bx(head, 0.32, 0.42, 0.3, fronted(oil, face), 0, 0.2, 0);
+  for (let k = 0; k < 5; k++) bx(head, 0.05, 0.3 + k * 0.05, 0.01, wisp, -0.12 + k * 0.06, 0.32, -0.16, -0.3, 0, 0); // wisps streaming off the back of the head
+  const eyes = [-1, 1].map((sd) => keep(bx(head, 0.02, 0.02, 0.01, eyeMat, sd * 0.09, 0.24, 0.156)));
+  for (const sd of [-1, 1]) halo(head, '#e0e0ff', 0.12, sd * 0.09, 0.24, 0.17);
+  let ph = Math.random() * 6;
+  return api(g, 2.7, 0.4, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0, sp = s.speed || 0, at = s.attack || 0, mv = Math.min(1, sp / 3);
+    const frozen = sp < 0.05 && !at;
+    ph += dt * (1 + sp * 1.8);
+    const w = Math.sin(ph) * mv;
+    legs.forEach(([a, b], i) => { const ww = i ? -w : w; a.rotation.x = ww * 0.8; b.rotation.x = Math.max(0, ww) * 1.0 + 0.1; });
+    torso.rotation.x = 0.15 + mv * 0.45; // runs bent forward
+    arms.forEach(([a, b, c, fingers], i) => { const k = i ? -1 : 1; a.rotation.x = -w * k * 0.7 + mv * 0.4; a.rotation.z = k * 0.12; b.rotation.x = -0.3 - mv * 0.3; c.rotation.x = -0.3; fingers.forEach((f, j) => (f.rotation.x = frozen ? 0 : -0.2 + Math.sin(t * 4 + j + i) * 0.15)); });
+    if (at > 0) arms.forEach(([a, b]) => { a.rotation.x = -2.5 * Math.sin(at * Math.PI); b.rotation.x = -0.2; });
+    frays.forEach((p, i) => (p.rotation.x = frozen ? 0 : Math.sin(t * 3 + i) * 0.3 + mv * 0.5));
+    track(head, s, dt, frozen ? 0 : 1.0, 0.4, 8);
+    if (!frozen) head.rotation.z = Math.sin(t * 13) > 0.92 ? 0.3 : 0; // twitchy
+  }, head);
+}
+
+// ───────── 📻 Static Tower (v15 redo 2) ─────────
+// a giant made of a telephone pole: an old wooden radio for a head (live static on its screen), crossbar shoulders, hanging cable arms
+function staticTower() {
+  const g = new THREE.Group();
+  const pole = mat('h15pole', 32, (g2, s2, r) => { fill(g2, s2, ['#4a3420', '#3e2c1a', '#56402a', '#33241a'], r, 2); for (let x = 0; x < s2; x += 3) { g2.fillStyle = 'rgba(20,10,5,0.4)'; g2.fillRect(x, 0, 1, s2); } for (let i = 0; i < 4; i++) { g2.fillStyle = '#7a7a70'; g2.fillRect(Math.floor(r() * s2), Math.floor(r() * s2), 3, 1); } });
+  const wood = mat('h15radioWood', 32, (g2, s2, r) => { fill(g2, s2, ['#6b4528', '#5e3c22', '#77502f'], r, 2); for (let y = 0; y < s2; y += 4) { g2.fillStyle = 'rgba(40,20,10,0.4)'; g2.fillRect(0, y, s2, 1); } g2.fillStyle = '#3a2414'; g2.fillRect(0, 0, s2, 2); g2.fillRect(0, s2 - 2, s2, 2); });
+  const metal = mat('h15metal', 16, (g2, s2, r) => { fill(g2, s2, ['#6a6e72', '#5e6266', '#767a7e'], r); dots(g2, s2, ['#8a5a3a', '#6a4028'], 8, r, 2, 1); });
+  const glass = mat('h15insul', 16, (g2, s2, r) => { fill(g2, s2, ['#3a7a6a', '#2e6a5a', '#468a7a'], r); g2.fillStyle = '#9ae0d0'; g2.fillRect(3, 0, 2, s2); }, { glowAmt: 0.3 });
+  const cable = mat('h15cable', 16, (g2, s2, r) => { fill(g2, s2, ['#141414', '#1a1a1a', '#101010'], r); g2.fillStyle = '#2a2a2a'; g2.fillRect(0, 0, 2, s2); });
+  // the radio front: a speaker grille, a dial that glows, and a little screen of live static
+  const front = document.createElement('canvas'); front.width = front.height = 32;
+  const ftex = new THREE.CanvasTexture(front); ftex.magFilter = ftex.minFilter = THREE.NearestFilter; ftex.colorSpace = THREE.SRGBColorSpace;
+  const frontMat = new THREE.MeshLambertMaterial({ map: ftex, emissiveMap: ftex, emissive: new THREE.Color(0.5, 0.5, 0.5) });
+  const fr = rng(11);
+  function paintFront() {
+    const c = front.getContext('2d');
+    c.fillStyle = '#5e3c22'; c.fillRect(0, 0, 32, 32);
+    c.fillStyle = '#1a1410'; c.fillRect(2, 3, 18, 26); // grille
+    for (let y = 4; y < 28; y += 2) { c.fillStyle = '#3a2e24'; c.fillRect(3, y, 16, 1); }
+    for (let y = 5; y < 15; y++) for (let x = 22; x < 30; x++) { const v = Math.floor(fr() * 200) + 40; c.fillStyle = `rgb(${v},${v},${v + 10})`; c.fillRect(x, y, 1, 1); } // static!
+    c.fillStyle = '#ffb040'; c.fillRect(22, 19, 8, 3); c.fillStyle = '#ff3020'; c.fillRect(22 + Math.floor(fr() * 7), 18, 1, 5); // tuning dial
+    c.fillStyle = '#c8a870'; c.fillRect(23, 25, 3, 3); c.fillRect(27, 25, 3, 3); // knobs
+    ftex.needsUpdate = true;
+  }
+  paintFront();
+  const eyeMat = eyeM('#e0f0ff');
+  const root = pv(g, 0, 0, 0);
+  const hips = pv(root, 0, 1.55, 0);
+  const legs = [-1, 1].map((sd) => { const a = pv(hips, sd * 0.16, 0, 0); bx(a, 0.14, 0.8, 0.14, pole, 0, -0.4, 0); const b = pv(a, 0, -0.8, 0); bx(b, 0.12, 0.75, 0.12, pole, 0, -0.37, 0); for (let k = 0; k < 3; k++) bx(b, 0.18, 0.03, 0.03, metal, sd * 0.05, -0.15 - k * 0.22, 0.06); bx(b, 0.18, 0.06, 0.24, metal, 0, -0.76, 0.04); return [a, b]; });
+  const torso = pv(hips, 0, 0, 0);
+  bx(torso, 0.22, 1.6, 0.22, pole, 0, 0.8, 0); // the pole body
+  bx(torso, 1.3, 0.12, 0.14, pole, 0, 1.45, 0); bx(torso, 0.9, 0.1, 0.12, pole, 0, 1.15, 0); // crossbars
+  for (const x of [-0.6, -0.3, 0.3, 0.6]) { bx(torso, 0.08, 0.12, 0.08, glass, x, 1.57, 0); }
+  for (const x of [-0.4, 0.4]) bx(torso, 0.07, 0.1, 0.07, glass, x, 1.25, 0);
+  bx(torso, 0.3, 0.3, 0.2, metal, 0, 0.9, 0.12); // a little transformer box
+  // dangling cable arms with tangled wire hands
+  const arms = [-1, 1].map((sd) => {
+    const links = []; let p = pv(torso, sd * 0.62, 1.42, 0);
+    for (let k = 0; k < 6; k++) { bx(p, 0.05, 0.3, 0.05, cable, 0, -0.15, 0); links.push(p); p = pv(p, 0, -0.3, 0); }
+    for (let k = 0; k < 4; k++) bx(p, 0.025, 0.2, 0.025, cable, (k - 1.5) * 0.04, -0.1, 0, 0, 0, (k - 1.5) * 0.4);
+    return links;
+  });
+  const head = pv(torso, 0, 1.62, 0);
+  bx(head, 0.1, 0.12, 0.1, pole, 0, 0.06, 0);
+  bx(head, 0.62, 0.46, 0.36, fronted(wood, frontMat), 0, 0.34, 0);
+  bx(head, 0.66, 0.06, 0.4, wood, 0, 0.6, 0); // top trim
+  const ant = pv(head, 0.2, 0.62, -0.05); bx(ant, 0.02, 0.6, 0.02, metal, 0, 0.3, 0, 0, 0, -0.3);
+  const lamp = keep(bx(ant, 0.06, 0.06, 0.06, eyeM('#ff2010'), -0.09, 0.6, 0)); const lampHalo = halo(ant, '#ff3020', 0.3, -0.09, 0.6, 0);
+  const eyes = [keep(bx(head, 0.1, 0.05, 0.01, eyeMat, 0.15, 0.48, 0.185))]; // the glowing screen counts as its "eye"
+  halo(head, '#c8e0ff', 0.35, 0.15, 0.48, 0.2);
+  let staticT = 0, ph = Math.random() * 6;
+  return api(g, 4.3, 0.5, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0, sp = s.speed || 0, at = s.attack || 0, mv = Math.min(1, sp / 2);
+    ph += dt * (0.7 + sp * 1.1);
+    const w = Math.sin(ph) * mv;
+    legs.forEach(([a, b], i) => { a.rotation.x = (i ? -w : w) * 0.4; b.rotation.x = Math.max(0, i ? w : -w) * 0.3; });
+    torso.rotation.z = Math.sin(ph) * 0.05 * mv; torso.rotation.x = Math.sin(t * 0.6) * 0.03;
+    arms.forEach((links, i) => links.forEach((p, k) => { p.rotation.x = Math.sin(t * 1.5 + k * 0.6 + i) * 0.12 - (at > 0 && k === 0 ? Math.sin(at * Math.PI) * 1.6 : 0); p.rotation.z = (i ? -1 : 1) * (k === 0 ? 0.15 : 0) + Math.cos(t * 1.1 + k) * 0.05; }));
+    staticT -= dt; if (staticT <= 0) { staticT = 0.08; paintFront(); }
+    lamp.visible = lampHalo.visible = Math.sin(t * 3) > 0; // slow blink (not a strobe)
+    track(head, s, dt, 0.9, 0.3, 3);
+    head.rotation.z = Math.sin(t * 0.8) * 0.15;
+  }, head);
+}
+
+// ───────── 🕳️ Hollow Dweller (v15 redo 2) ─────────
+// a tiny hunched body hanging between ENORMOUS thin arms that it walks on, huge spidery hands, two pin-prick eyes far apart
+function hollowDweller() {
+  const g = new THREE.Group();
+  const skin = mat('h15cave', 32, (g2, s2, r) => { fill(g2, s2, ['#1c2026', '#20252c', '#181c22', '#252a32'], r, 2); for (let i = 0; i < 7; i++) { g2.fillStyle = 'rgba(120,140,160,0.18)'; g2.fillRect(Math.floor(r() * s2), Math.floor(r() * s2), 1, 4); } dots(g2, s2, ['#101318'], 14, r, 2, 2); }, { glowAmt: 0.12 });
+  const face = mat('h15dwFace', 32, (g2, s2, r) => { fill(g2, s2, ['#1c2026', '#20252c', '#181c22'], r, 2); g2.fillStyle = '#05060a'; for (let x = 6; x < 26; x++) g2.fillRect(x, 22 + (x > 10 && x < 22 ? 1 : 0), 1, 1); }, { glowAmt: 0.2 });
+  const eyeMat = eyeM('#ffffff');
+  const root = pv(g, 0, 0, 0);
+  const body = pv(root, 0, 1.25, 0);
+  bx(body, 0.42, 0.5, 0.34, skin, 0, 0, 0, 0.5); // tiny hunched body
+  for (let k = 0; k < 5; k++) bx(body, 0.06, 0.07, 0.07, skin, 0, 0.22 - k * 0.1, -0.16 - k * 0.02, 0.5);
+  const legs = [-1, 1].map((sd) => { const a = pv(body, sd * 0.13, -0.24, 0); bx(a, 0.08, 0.4, 0.08, skin, 0, -0.2, 0.05, 0.4); const b = pv(a, 0, -0.38, 0.14); bx(b, 0.07, 0.45, 0.07, skin, 0, -0.22, -0.05, -0.5); return [a, b]; });
+  // the enormous arms: 3 long segments + a big 5-finger hand flat on the ground
+  const arms = [-1, 1].map((sd) => {
+    const a = pv(body, sd * 0.26, 0.18, 0.06); bx(a, 0.09, 0.9, 0.09, skin, 0, 0.45, 0);
+    const b = pv(a, 0, 0.9, 0); bx(b, 0.11, 0.11, 0.11, skin, 0, 0, 0); bx(b, 0.075, 1.75, 0.075, skin, 0, -0.87, 0);
+    const hand = pv(b, 0, -1.75, 0); bx(hand, 0.18, 0.05, 0.16, skin, 0, 0, 0.04);
+    const fingers = []; for (let k = 0; k < 5; k++) { const f = pv(hand, (k - 2) * 0.04, 0, 0.1); bx(f, 0.022, 0.022, 0.26, skin, 0, 0, 0.13); fingers.push(f); }
+    return { a, b, hand, fingers, sd };
+  });
+  const head = pv(body, 0, 0.3, 0.2);
+  bx(head, 0.34, 0.28, 0.3, fronted(skin, face), 0, 0.1, 0.04);
+  const eyes = [-1, 1].map((sd) => keep(bx(head, 0.025, 0.025, 0.01, eyeMat, sd * 0.12, 0.15, 0.195)));
+  for (const sd of [-1, 1]) halo(head, '#ffffff', 0.12, sd * 0.12, 0.15, 0.21);
+  let ph = Math.random() * 6;
+  return api(g, 2.6, 0.6, eyes, eyeMat, (dt, s) => {
+    const t = s.time || 0, sp = s.speed || 0, at = s.attack || 0, mv = Math.min(1, sp / 3);
+    ph += dt * (0.8 + sp * 1.3);
+    // it walks on its arms: elbows high like a spider, hands reach forward one at a time
+    arms.forEach(({ a, b, fingers }, i) => {
+      const w = Math.sin(ph + i * Math.PI) * mv;
+      a.rotation.set(-0.3 + w * 0.4, 0, (i ? -1 : 1) * 0.9); // up and out, elbows high
+      b.rotation.set(0.1 + Math.max(0, w) * 0.25, 0, (i ? 1 : -1) * 1.15); // forearms reach right down to the ground
+      fingers.forEach((f, k) => (f.rotation.y = (k - 2) * 0.25 + Math.sin(t * 3 + k + i) * 0.05));
+    });
+    if (at > 0) arms.forEach(({ a }) => { a.rotation.x = -1.6 * Math.sin(at * Math.PI); });
+    body.position.y = 1.25 + Math.abs(Math.cos(ph)) * 0.08 * mv + Math.sin(t * 1.4) * 0.03;
+    body.rotation.z = Math.sin(ph) * 0.12 * mv;
+    legs.forEach(([l], i) => (l.rotation.x = Math.sin(t * 1.2 + i) * 0.1)); // little legs just dangle
+    track(head, s, dt, 1.1, 0.5, 9);
+  }, head);
+}
+
+export const HORROR_BUILDERS = { toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark, fogwalker, watcher, paleCrawler, unlit, staticTower, hollowDweller };
 // 🔥 v14b: the Cinderdeep mobs (these replace the first versions in v14Models.js)
 export const CINDER_BUILDERS = { cinderWraith, ashBrute, magmaHopper, weeper, charhog };
 export { tex, mat, glowM, fronted, bx, pv, keep, halo, bake, api, track, fill, dots, crack, grain, stitch };
