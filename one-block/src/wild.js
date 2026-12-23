@@ -68,7 +68,7 @@ export function createWild(world, seed) {
   const ID = {
     air: 0, turf: id('mossyTurf'), loam: id('loam'), stone: id('slate'), sand: id('duneSand'), sandstone: id('sandstone'), gravel: id('gravel'), clay: id('clay'),
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
-    deepstone: id('deepstone'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
+    lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
     coal: id('sootOre'), copper: id('copperOre'), iron: id('rustOre'), gold: id('goldOre'), glimmer: id('glimmerOre'), gunmetal: id('gunmetalOre'),
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
     oakLog: id('driftLog'), oakLeaf: id('gloomleaf'), pineLog: id('pineLog'), pineLeaf: id('pineLeaves'), paleLog: id('paleLog'), paleLeaf: id('paleLeaves'),
@@ -188,7 +188,8 @@ export function createWild(world, seed) {
           const o = hash(x >> 1, y >> 1, z >> 1, seed + 99), o2 = hash(x, y, z, seed + 5);
           if (deep && o2 < 0.6) { // deep ores only grow in Deepstone
             const d = hash(x >> 1, y >> 1, z >> 1, seed + 401);
-            if (y < 9 && d < 0.012) n = ID.voidOre;
+            if (y < 12 && d > 0.985) n = ID.obs; // 🟪 Obsidite: for a Cinderdeep portal
+            else if (y < 9 && d < 0.012) n = ID.voidOre;
             else if (y < 16 && d < 0.03) n = ID.ember;
             else if (d < 0.065) n = ID.arms;
           }
@@ -205,7 +206,7 @@ export function createWild(world, seed) {
         if (y > 2 && y < h - 3) {
           const a = N.n3(x / 28, y / 18, z / 28), bb = N2.n3(x / 28, y / 18, z / 28);
           const cav = N.n3(x / 60 + 50, y / 30, z / 60);
-          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || (cav > 0.62 && y < Math.min(40, h - 12) && y > 4)) n = y < 8 ? ID.water : 0;
+          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || (cav > 0.62 && y < Math.min(40, h - 12) && y > 4)) n = y < 8 ? (N2.fbm(x / 60 + 400, z / 60 - 400, 2) > 0.05 ? ID.lava : ID.water) : 0; // 🌋 v14b: some deep pools are lava
         }
         data[I(lx, y, lz)] = n;
       }

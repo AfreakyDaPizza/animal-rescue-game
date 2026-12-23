@@ -780,6 +780,60 @@ The kid's ideas, all with our own original designs (no copyrighted characters). 
 - **🐻‍❄️ Polar animals** on snow: Frostpaw Bear (big and slow), Frostfox (quick, fluffy tail) and Waddlebird (waddles and flaps). They're friendly and nobody can hurt them.
 - New blocks: Stalastone, Stalactite, Stalagmite, Packed Ice, Glacier Ice. The texture atlas grew to 32×32 tiles to make room.
 
+## v14b (2026-12-23): 🔥 The Cinderdeep (the fire dimension)
+
+A whole second world under a rock ceiling, reached through a portal (Wild Worlds only).
+
+**The portal:**
+- **Obsidite** is a very hard purple-black block (it needs a Glimmer pickaxe). It grows deep in Wild World caves (below y 12), where some deep pools are now **lava**.
+- Build a frame **4 wide × 5 tall with a 2×3 hole**. Any hole from 2×3 up to 6×8 works, and the corners can be left out.
+- Right-click it with an **Ember Striker** (crafted from Iron Ingot + Emberite; 32 uses).
+- Stand inside for 2.5 s: the screen swirls slowly (no flashing) and you go through.
+- A matching portal is built for you on the other side. Walking back through takes you home to the portal you used.
+- Dying in the Cinderdeep sends you home to your Wild World spawn.
+
+**Saving:**
+- Each dimension keeps its own changed blocks, chests, kilns, doors, crops, animals, drops and helpers (`run.dims`).
+- If you save while in the Cinderdeep, you load back in there.
+
+**The world:** its own seed, a red-black glow and thick fog, drifting ash, and a rock ceiling with glowing **Gleamrock**. The places in it:
+
+| Place | What's there |
+|---|---|
+| 🌊 Lava Sea | Big lava lakes (y ≤ 30) |
+| 🌋 Ash Wastes | Ash ground |
+| 🔥 Basalt Flats | Basalt pillars up to the ceiling |
+| 🕳️ Gloomsand Valley | Gloomsand that slows you to 45% |
+| 🍄 Embercap Forest | Red glowing fungus trees |
+| 🍄 Gloamcap Forest | Teal glowing fungus trees |
+| 🏰 Cinder Fortress | Dark brick: a hall and 4 long corridors on stilts with stairs down at the ends. 4 **Cinder Spawners** keep making Cinder Wraiths and Ash Brutes while you are within 20 blocks (break them with a pickaxe), plus 3 **Fortress Chests** |
+
+- **🌋 Lava:** you wade slowly in it, and it does 3 damage every 0.5 s.
+- **🔥 Fire Tonic** (Ember Powder + Cindershard + Clear Pane): lava can't hurt you for 3 minutes. It shows as a HUD pill. Drink it with E or right-click.
+
+**Mobs:** all fireproof, all with the new art kit, own voices and warning sounds.
+
+| Mob | What it does | Drops |
+|---|---|---|
+| 🔥 Cinder Wraith | Floats, keeps 7–16 blocks away and throws fireballs | Ember Rods |
+| 🪨 Ash Brute | Big, slow, 42 HP, huge fists that shove you | Cindershards, sometimes Duskforge Scrap |
+| 🟧 Magma Hopper | Bounces at you; splits into 2 small ones when beaten | Ember Powder |
+| 🪼 Weeper | A huge sad fire jellyfish floating high up; spits big fireballs | Cindershards, Ember Rod, rarely Duskforge Scrap |
+| 🐗 Charhog | A rocky magma beast. **Neutral**: leaves you alone until you hurt it | Cindershards |
+
+- Horror monsters can still find you down there, but more rarely (one try every 5–10 minutes).
+- **💎** Every Cinderdeep mob gives +2 extra gems when you leave.
+
+**Materials:**
+- Ember Rod → 2 Ember Powder.
+- 4 Ember Powder → Gleamrock, a light block that keeps monsters away like a torch.
+- Cinderrock → Cinder Brick.
+- Fungus stems → planks.
+- **🔥 Incendiary Mag** (attachment, mag slot: 4 Ember Powder, 2 Iron, 2 Cindershard): hits set monsters on fire for 4 s at 2.5 damage/s. Fire mobs don't burn.
+- **⛓️ Duskforge:** rare Duskforge Ore (deep, y < 22, Glimmer pickaxe) plus Duskforge Scrap from mobs and chests. Smelt it into Duskforge Ingots, then craft the **Duskforge armour set**: 80% protection for a full set, the new top tier above Glimmer (70%). The max protection went from 80% to 85%.
+
+`tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
+
 ## v15 (2026-12-23): 😱 monster art overhaul
 
 The kid looked at the v13b lineup and said "this is just ugly bruv". So the horror monsters were rebuilt in a new art kit (`one-block/src/horrorModels.js`, used before the old builders):
@@ -808,11 +862,19 @@ Review pictures:
 - New: `ob15-monster-grid-day/night-after*.png` and `ob15-monster-group-day/night-after*.png` (2×4 close-up portraits and a group shot, day and night).
 - Before: `ob15-monster-grid-*-before.png`.
 - Older monsters as they are now: `ob15-old-grid-day-a/b/c.png`. The three redone ones (next to some untouched older ones): `ob15-redo-*.png`.
-- Next in line for a redo: The Unlit (a plain black figure), Static Tower and Hollow Dweller.
+- **Redo 2** (the kid said "sure"):
+  - 🌑 The Unlit: oily black, 3-joint arms with spike fingers, white ring eyes, a cracked smile, and fraying wisps. It goes rigid when light freezes it.
+  - 📻 Static Tower: a telephone-pole giant whose old radio head shows live static and a glowing dial, with a slow-blinking antenna light, glass insulators and dangling cable arms.
+  - 🕳️ Hollow Dweller: a tiny hunched body hanging between huge spider-like arms that reach the ground, with pin-prick eyes.
+  - Pictures: `ob15-redo2-*-before/after.png`.
+- **🦇 Bat fix** (kid: "bats dont attack and dont go through walls"):
+  - Cave bats move with block collision and look ahead so they turn before touching walls. They stay harmless.
+  - Hollow Bats, the Gargoyle, Cinder Wraiths and Weepers are "solid flyers": they bump into blocks, slide along walls and detour round them.
+  - Test in a closed cave: 0 of about 7,900 samples inside blocks, and 0 Hollow Bats through the wall. They found an opened door and attacked.
 
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`; v13b adds `ob13-horror-lineup.png` and `ob13-the-dark.png`. v14a adds `ob14-ice-spikes.png`, `ob14-glacier.png`, `ob14-polar-animals.png`, `ob14-dripstone-bats.png` and `ob14-hollow-bats.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png`, `ob9-guard-gun-panel.png` and `ob9-gun-<id>.png`. Version 10 adds `ob10-sighting-in-fog.png`, `ob10-villager-inventory.png`, `ob10-builder-house.png`, `ob10-inventory-big.png`, `ob10-inventory-recipes-open.png` and `ob10-custom-sounds.png`. Version 11 adds `ob11-new-monsters.png`, `ob11-big-next-to-player.png`, `ob11-stations.png` and `ob11-worlds.png`. Version 12 adds `ob12-font-fix.png`, `ob12-font-fix-small.png` and `ob12-doors.png`, `ob12-wild-landscape.png`, `ob12-wild-cave.png`, `ob12-wild-mobs.png` and `ob12-barbed-wire.png`. Version 13 adds `ob13-attachments.png`, `ob13-new-guns.png`, `ob13-deepstone.png`, `ob13-tree-peek.png` and `ob13-thermal.png`, `ob13-hub-before.png`, `ob13-hub-after.png` and `ob13-grass-fixed.png`; v13b adds `ob13-horror-lineup.png` and `ob13-the-dark.png`. v14b adds `ob14-cinder-portal.png`, `ob14-cinderdeep.png`, `ob14-cinder-fortress.png` and `ob14-cinder-mobs.png`. v14a adds `ob14-ice-spikes.png`, `ob14-glacier.png`, `ob14-polar-animals.png`, `ob14-dripstone-bats.png` and `ob14-hollow-bats.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.

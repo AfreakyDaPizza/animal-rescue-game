@@ -32,6 +32,14 @@ add('emberite', { name: 'Emberite', icon: 'gem', color: '#ff7a1f' });
 add('voidShard', { name: 'Voidshard', icon: 'gem', color: '#a66cff' });
 add('abyssShard', { name: 'Abyss Shard', icon: 'gem', color: '#b366ff' });
 add('blastPowder', { name: 'Blast Powder', icon: 'powder', color: '#4a4a4a' });
+// 🔥 v14b The Cinderdeep
+add('emberStriker', { name: 'Ember Striker', icon: 'striker', color: '#ff7a2a', stack: 1, maxDur: 32, striker: true });
+add('emberRod', { name: 'Ember Rod', icon: 'rod', color: '#ffb040' });
+add('emberPowder', { name: 'Ember Powder', icon: 'powder', color: '#ff8a2a' });
+add('fireTonic', { name: 'Fire Tonic', icon: 'bottle', color: '#ff6a1a', stack: 8, tonic: 'fireRes', tonicSeconds: 180 });
+add('cindershard', { name: 'Cindershard', icon: 'gem', color: '#ff4a2a' });
+add('duskforgeScrap', { name: 'Duskforge Scrap', icon: 'nugget', color: '#a87a9a' });
+add('duskforgeIngot', { name: 'Duskforge Ingot', icon: 'ingot', color: '#c89ab8' });
 
 // Food (heal hunger; Mend Kit heals health)
 add('duskberry', { name: 'Duskberry', icon: 'berry', color: '#7b3fd1', food: 3 });
@@ -93,7 +101,7 @@ add('emerald', { name: 'Emerald', icon: 'gem', color: '#2fd66d', stack: 256 });
 // armour = which kind (padded / plate / riot), slot = where it goes (head / chest / legs / feet)
 // 4 clear tiers (kid: "diamond gold iron wood"): Padded = wood tier, Plate = iron tier, Gilded = gold tier, Glimmer = diamond tier.
 // Riot is a special loot-only set.
-for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap'], ['plate', 'Plate', '#9aa3ad', 'Helmet'], ['gilded', 'Gilded', '#e0b84a', 'Helmet'], ['glimmer', 'Glimmer', '#7fe6ff', 'Helmet'], ['riot', 'Riot', '#2f3a4a', 'Helmet']]) {
+for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap'], ['plate', 'Plate', '#9aa3ad', 'Helmet'], ['gilded', 'Gilded', '#e0b84a', 'Helmet'], ['glimmer', 'Glimmer', '#7fe6ff', 'Helmet'], ['duskforge', 'Duskforge', '#b07aa8', 'Helm'], ['riot', 'Riot', '#2f3a4a', 'Helmet']]) {
   add(tier + 'Helmet', { name: `${label} ${helm}`, icon: 'helmet', color, armour: tier, slot: 'head', stack: 1 });
   add(tier + 'Vest', { name: `${label} Vest`, icon: 'vest', color, armour: tier, slot: 'chest', stack: 1 });
   add(tier + 'Legs', { name: `${label} ${tier === 'padded' ? 'Trousers' : 'Leggings'}`, icon: 'legs', color, armour: tier, slot: 'legs', stack: 1 });
@@ -148,6 +156,14 @@ export const RECIPES = [
   { out: 'lootCrate', n: 1, shape: ['PPP', 'P P', 'PPP'], key: { P: 'driftPlanks' } },
   { out: 'brick', n: 4, shape: ['CC', 'CC'], key: { C: 'clay' } },
   { out: 'sandstone', n: 1, shape: ['SS', 'SS'], key: { S: 'duneSand' } },
+  // 🔥 v14b The Cinderdeep
+  { out: 'emberStriker', n: 1, shape: ['I ', ' E'], key: { I: 'ironIngot', E: 'emberite' } },
+  { out: 'emberPowder', n: 2, shape: ['R'], key: { R: 'emberRod' } },
+  { out: 'fireTonic', n: 1, shape: ['P', 'C', 'G'], key: { P: 'emberPowder', C: 'cindershard', G: 'glass' } },
+  { out: 'cinderBrick', n: 4, shape: ['CC', 'CC'], key: { C: 'cinderRock' } },
+  { out: 'gleamrock', n: 1, shape: ['PP', 'PP'], key: { P: 'emberPowder' } },
+  { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'emberStem' } },
+  { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'gloamStem' } },
   // Gun Smith Table + Ammo Table (make them at a Workbench, then use them to make guns and ammo)
   { out: 'attachTable', n: 1, shape: ['GIG', 'PPP'], key: { G: 'glass', I: 'ironIngot', P: 'driftPlanks' } },
   { out: 'defenceBench', n: 1, shape: ['ICI', 'PPP'], key: { I: 'ironIngot', C: 'copperIngot', P: 'driftPlanks' } },
@@ -156,7 +172,7 @@ export const RECIPES = [
   { out: 'ammoTable', n: 1, shape: [' I ', 'BCB'], key: { I: 'ironIngot', B: 'blastPowder', C: 'lootCrate' } },
 ];
 // armour recipes for the 4 tiers
-for (const [tier, mat] of [['padded', 'driftPlanks'], ['plate', 'ironIngot'], ['gilded', 'goldIngot'], ['glimmer', 'glimmerShard']]) {
+for (const [tier, mat] of [['padded', 'driftPlanks'], ['plate', 'ironIngot'], ['gilded', 'goldIngot'], ['glimmer', 'glimmerShard'], ['duskforge', 'duskforgeIngot']]) {
   RECIPES.push({ out: tier + 'Helmet', n: 1, shape: ['MMM', 'M M'], key: { M: mat } });
   RECIPES.push({ out: tier + 'Vest', n: 1, shape: ['M M', 'MMM', 'MMM'], key: { M: mat } });
   RECIPES.push({ out: tier + 'Legs', n: 1, shape: ['MMM', 'M M', 'M M'], key: { M: mat } });
@@ -220,6 +236,7 @@ export const AMMO_RECIPES = {
 export const SMELT = {
   rawIron: 'ironIngot',
   rawGunsteel: 'gunsteelIngot',
+  duskforgeScrap: 'duskforgeIngot', // 🔥 v14b
   rawCopper: 'copperIngot',
   potato: 'bakedPotato',
   rawGold: 'goldIngot',
@@ -286,6 +303,12 @@ export const GUN_WEIGHTS = [
 ];
 // 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
 export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2, heavyRifle: 2, drumShotgun: 2, battleRifle: 2, heavyMG: 2 };
+// 🏰 v14b Cinder Fortress chests: fire stuff, the top armour metal, gems and good gear
+export const CINDER_CHEST_LOOT = [
+  ['emberRod', 1, 4, 0.7], ['emberPowder', 2, 6, 0.5], ['cindershard', 2, 6, 0.7], ['duskforgeScrap', 1, 3, 0.45],
+  ['fireTonic', 1, 2, 0.35], ['emerald', 4, 12, 0.6], ['gunsteelIngot', 1, 3, 0.3], ['incendiaryMag', 1, 1, 0.12],
+  ['goldIngot', 2, 5, 0.3], ['obsidite', 2, 6, 0.3], ['reinforcer2', 1, 1, 0.08], ['blastPowder', 2, 6, 0.3],
+];
 export const NIGHT_CACHE_LOOT = [
   ['reinforcer2', 1, 1, 0.12],
   ['reinforcer3', 1, 1, 0.03],

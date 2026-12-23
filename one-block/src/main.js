@@ -17,6 +17,7 @@ import { createHelpers } from './helpers.js';
 import { createEncounters } from './encounters.js';
 import { createWild, WILD_H, WILD_BORDER } from './wild.js';
 import { createBats } from './bats.js';
+import { createCinder, LAVA_Y } from './cinder.js';
 import { createWeather } from './weather.js';
 import { customSounds, SOUND_SLOTS } from './customSounds.js';
 customSounds.loadAll();
@@ -28,7 +29,7 @@ import { buildHub, HUB, textSprite } from './hub.js';
 import { setHeldAtlas, buildHeldBlock } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
-import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS } from './data/items.js';
+import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT } from './data/items.js';
 import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
@@ -520,7 +521,7 @@ function startRun(diff, worldId) {
   if (run.wild) {
     // 🌍 Wild World: the world is made from the seed; only your changes are saved
     world.enableColumns(WILD_H, null, B('deepRock'));
-    wild = createWild(world, run.seed || 1);
+    wild = makeGen(run); // 🌍 the overworld, or 🔥 the Cinderdeep if you saved while you were there
     world.gen = wild.gen;
     world.loadDiff(run.wdiff);
     if (!run.wildSpawn) { run.wildSpawn = wild.spawnPoint(); run.pos = [...run.wildSpawn]; }
@@ -608,7 +609,7 @@ function gemsFor(run) {
   const c = run.cash, s = run.stats;
   const d = { nights: s.nights - c.nights, monsters: s.monsters - c.monsters, guardians: s.guardians - c.guardians, blocks: s.blocks - c.blocks, bosses: (s.bosses || 0) - (c.bosses || 0) };
   const mg = mods().monsterGems || 1;
-  const parts = [d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem), d.bosses * GEMS.perBoss];
+  const parts = [((s.cinder || 0) - (c.cinder || 0)) * 2, d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem), d.bosses * GEMS.perBoss];
   const mult = DIFFICULTY[run.diff].gemMult;
   const emeralds = game.inv.count('emerald');
   return { total: Math.floor(parts.reduce((a, b) => a + b, 0) * mult) + emeralds, d, parts, mult, emeralds };
@@ -940,9 +941,10 @@ function tryUse(hit) {
       const p = run.platforms.find((pp) => pp.key === k);
       if (p && !p.cleared) { ui.toast('👑 Defeat the guardian first!', '#b366ff'); audio.play('guardian'); return true; }
     }
+    if (b.id === 'cinderChest' && !run.chests[k]) run.chests[k] = fillChest(null, rollLoot(CINDER_CHEST_LOOT, 6)); // 🏰 fortress loot
     run.chests[k] ||= Array(27).fill(null);
     audio.play('chest');
-    ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
+    ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : b.id === 'cinderChest' ? '🏰 Fortress Chest' : '📦 Loot Crate' });
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
   else if (b.use === 'monitor') { openMonitor(); }
   else if (b.use === 'bed') { useBed(hit); }
@@ -1039,6 +1041,7 @@ function updateEating(dt) {
 function eatHeld() {
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
+  if (it && it.tonic) return eatNow(); // 🔥 drink a tonic straight away
   if (it && it.food && !game.eating) { startEating(); return true; }
   if (!it?.food && ITEMS[game.inv.offhand?.id]?.food && !game.eating) { startEating(true); return true; } // 🍖 food in your off-hand
   return eatNow();
@@ -1090,6 +1093,12 @@ function eatNow() {
     run.hp = Math.min(max, run.hp + it.heal);
     game.inv.useHeld(1);
     audio.play('heal');
+    return true;
+  }
+  if (it.tonic) { // 🔥 Fire Tonic: lava and fire can't hurt you for a while
+    game.effects[it.tonic] = (run.clock || 0) + (it.tonicSeconds || 120);
+    game.inv.useHeld(1); audio.play('eat');
+    ui.toast(`🔥 ${it.name}: lava can't hurt you for ${Math.round((it.tonicSeconds || 120) / 60)} minutes`, '#ffb070');
     return true;
   }
   if (it.food) {
@@ -1514,7 +1523,7 @@ function wildSafeSpot(x0, z0) {
 function respawnPoint() {
   const run = game.run, sp = run?.spawn;
   if (sp) { const n = world.get(Math.floor(sp[0]), Math.floor(sp[1]) - 1, Math.floor(sp[2])); if (n === B('bedFoot') || n === B('bedHead')) return new THREE.Vector3(...sp); }
-  if (run?.wild) { const w = run.wildSpawn || [0.5, 60, 0.5]; return wildSafeSpot(w[0], w[2]); }
+  if (run?.wild) { if (run.dim === 'cinder') switchDim('over'); const w = run.wildSpawn || [0.5, 60, 0.5]; return wildSafeSpot(w[0], w[2]); } // dying in the Cinderdeep sends you home
   return new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
 }
 game.nearestBed = (p) => { let best = null, bd = 1e9; for (const b of bedSpots()) { const d = b.distanceTo(p); if (d < bd) { bd = d; best = b; } } return best; };
@@ -1907,6 +1916,174 @@ function updateDripstone(dt, run) {
     }
   }
 }
+// ───────── 🔥 v14b The Cinderdeep ─────────
+function makeGen(run) { return run.dim === 'cinder' ? createCinder(world, (run.seed || 1) * 31 + 7) : createWild(world, run.seed || 1); }
+// everything that belongs to ONE dimension (block positions overlap between them)
+const DIM_KEYS = ['wdiff', 'chests', 'kilns', 'doors', 'crops', 'saplings', 'cams', 'facing', 'reinf', 'animals', 'drops', 'helpers', 'pos'];
+function switchDim(to) {
+  const run = game.run;
+  if (!run?.wild) return;
+  const from = run.dim || 'over';
+  if (from === to) return;
+  run.wdiff = world.serializeDiff(); run.facing = world.serializeFacing(); run.reinf = world.serializeReinf();
+  run.animals = animals.serialize(); run.drops = drops.serialize(); run.helpers = helpers.serialize();
+  run.pos = [player.pos.x, player.pos.y, player.pos.z];
+  run.dims ||= {};
+  run.dims[from] = Object.fromEntries(DIM_KEYS.map((k) => [k, run[k]]));
+  const back = run.dims[to] || {};
+  for (const k of DIM_KEYS) run[k] = back[k] ?? null;
+  run.wdiff ||= {}; run.chests ||= {}; run.kilns ||= {}; run.doors ||= {}; run.crops ||= {}; run.saplings ||= {}; run.cams ||= {}; run.animals ||= [];
+  run.dim = to;
+  monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); encounters?.clear();
+  stalFalls.forEach((f) => f.mesh && scene.remove(f.mesh)); stalFalls.length = 0;
+  world.enableColumns(WILD_H, null, B('deepRock'));
+  wild = makeGen(run); world.gen = wild.gen;
+  world.loadDiff(run.wdiff); world.loadFacing(run.facing); world.loadReinf(run.reinf);
+  for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
+  drops.load(run.drops); helpers.load(run.helpers);
+  audio.setAmbience(null);
+}
+// 🔥 light an Obsidite frame (4 wide × 5 tall, a 2×3 hole — or any hole from 2×3 up to 6×8) with the Ember Striker
+function portalFrame(x, y, z, axis) {
+  const O = B('obsidite'), dx = axis === 'x' ? 1 : 0, dz = axis === 'z' ? 1 : 0, get = (a, b, c) => world.get(a, b, c);
+  if (get(x, y, z) !== 0) return null;
+  let by = y; while (get(x, by - 1, z) === 0 && y - by < 7) by--;
+  if (get(x, by - 1, z) !== O) return null;
+  let l = 0; while (get(x - dx * (l + 1), by, z - dz * (l + 1)) === 0 && l < 6) l++;
+  const x0 = x - dx * l, z0 = z - dz * l;
+  if (get(x0 - dx, by, z0 - dz) !== O) return null;
+  let w = 1; while (get(x0 + dx * w, by, z0 + dz * w) === 0 && w < 7) w++;
+  let h = 1; while (get(x0, by + h, z0) === 0 && h < 9) h++;
+  if (w < 2 || h < 3 || w > 6 || h > 8) return null;
+  const cells = [];
+  for (let i = 0; i < w; i++) {
+    if (get(x0 + dx * i, by - 1, z0 + dz * i) !== O || get(x0 + dx * i, by + h, z0 + dz * i) !== O) return null;
+    for (let j = 0; j < h; j++) { if (get(x0 + dx * i, by + j, z0 + dz * i) !== 0) return null; cells.push([x0 + dx * i, by + j, z0 + dz * i]); }
+  }
+  for (let j = 0; j < h; j++) if (get(x0 - dx, by + j, z0 - dz) !== O || get(x0 + dx * w, by + j, z0 + dz * w) !== O) return null;
+  return cells;
+}
+function lightPortal(hit) {
+  if (hit.num !== B('obsidite')) return false;
+  if (!game.run.wild) { ui.toast('🔥 A Cinderdeep portal only opens in a Wild World', '#ffb070'); return true; }
+  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  const cells = portalFrame(x, y, z, 'x') || portalFrame(x, y, z, 'z') || portalFrame(hit.x, hit.y + 1, hit.z, 'x') || portalFrame(hit.x, hit.y + 1, hit.z, 'z');
+  if (!cells) { ui.toast('🔥 Build an Obsidite frame first: 4 wide, 5 tall, with a 2×3 hole in the middle', '#ffb070'); return true; }
+  for (const [a, b, c] of cells) world.set(a, b, c, B('cinderPortal'));
+  const mid = cells[Math.floor(cells.length / 2)];
+  fx.burst(new THREE.Vector3(mid[0] + 0.5, mid[1] + 0.5, mid[2] + 0.5), ['#ff8a2a', '#ffd27a', '#7a1a3a'], 40, 4, 0.12, 1.2, -1, { spread: 1.5, spreadY: 2 });
+  audio.play('whoosh'); audio.play('levelUp');
+  ui.toast('🔥 The portal to THE CINDERDEEP is open! Step in and wait...', '#ffb070');
+  const s = game.inv.held; s.dur = (s.dur ?? ITEMS[s.id].maxDur) - 1; if (s.dur <= 0) { game.inv.slots[game.inv.sel] = null; ui.toast('💥 Your Ember Striker broke!', '#ff9a5a'); } game.inv.changed();
+  return true;
+}
+// stand inside a portal for 2.5 s (the screen swirls) → you go to the other dimension
+function inPortal() { const P = player.pos, PB = B('cinderPortal'); return world.get(Math.floor(P.x), Math.floor(P.y + 0.5), Math.floor(P.z)) === PB || world.get(Math.floor(P.x), Math.floor(P.y + 1.5), Math.floor(P.z)) === PB; }
+function updatePortal(dt, run) {
+  if (!inPortal()) { game.portalT = 0; game.portalLock = false; ui.portalSwirl(0); return; }
+  if (game.portalLock || game.dead) { ui.portalSwirl(0); return; }
+  game.portalT = (game.portalT || 0) + dt;
+  ui.portalSwirl(Math.min(1, game.portalT / 2.5));
+  if (Math.random() < dt * 25) fx.burst(player.pos.clone().setY(player.pos.y + 1), ['#ff8a2a', '#ffd27a', '#7a1a3a'], 2, 1.5, 0.08, 0.8, -2, { spread: 1.4 });
+  if (game.portalT >= 2.5) travel(run.dim === 'cinder' ? 'over' : 'cinder');
+}
+function standNear([x, y, z]) {
+  const PB = B('cinderPortal');
+  for (let r = 1; r <= 5; r++) for (const [a, b] of [[0, r], [0, -r], [r, 0], [-r, 0], [r, r], [-r, -r], [r, -r], [-r, r]]) for (const dy of [0, 1, -1, 2]) {
+    const X = x + a, Y = y + dy, Z = z + b;
+    if (world.get(X, Y, Z) === 0 && world.get(X, Y + 1, Z) === 0 && world.solid(X, Y - 1, Z) && world.get(X, Y - 1, Z) !== PB && world.get(X, Y - 1, Z) !== B('lava')) return [X + 0.5, Y, Z + 0.5];
+  }
+  return [x + 0.5, y + 0.2, z + 2.5];
+}
+function ensurePortal([x, y, z]) {
+  const O = B('obsidite'), PB = B('cinderPortal');
+  if (world.get(x, y, z) === PB) return;
+  for (let i = -1; i <= 2; i++) for (let j = -1; j <= 3; j++) world.set(x + i, y + j, z, i === -1 || i === 2 || j === -1 || j === 3 ? O : PB);
+  for (let i = -2; i <= 3; i++) for (let k = -2; k <= 3; k++) { if (k === 0) continue; if (!world.solid(x + i, y - 1, z + k) || world.get(x + i, y - 1, z + k) === B('lava')) world.set(x + i, y - 1, z + k, O); for (let j = 0; j <= 3; j++) if (world.get(x + i, y + j, z + k)) world.set(x + i, y + j, z + k, 0); }
+}
+function travel(to) {
+  const run = game.run, P = player.pos;
+  run.portalAt ||= {};
+  run.portalAt[run.dim || 'over'] = [Math.floor(P.x), Math.floor(P.y), Math.floor(P.z)];
+  const from = run.portalAt[run.dim || 'over'];
+  ui.fade(true); audio.play('whoosh');
+  switchDim(to);
+  let at = run.portalAt[to];
+  if (!at) at = to === 'cinder' ? wild.arrivalNear(from[0], from[2]) : [Math.floor((run.wildSpawn || [0.5])[0]), Math.floor((run.wildSpawn || [0, 60])[1]), Math.floor((run.wildSpawn || [0, 0, 0.5])[2])];
+  wild.preload(new THREE.Vector3(at[0], 0, at[2]), 2);
+  ensurePortal(at);
+  run.portalAt[to] = at;
+  const st = standNear(at);
+  player.teleport(st[0], st[1], st[2]); player.vel.set(0, 0, 0);
+  game.portalLock = true; game.portalT = 0; ui.portalSwirl(0);
+  setTimeout(() => ui.fade(false), 500);
+  if (to === 'cinder') { ui.banner('🔥 THE CINDERDEEP', 'Lava, ash and fire. A Fire Tonic keeps the lava off you.', 'blood'); audio.play('bell'); }
+  else ui.banner('🌍 BACK HOME', 'The portal hums behind you.', 'gold');
+  saveRun?.();
+}
+// 🔥 the Cinderdeep every frame: lava hurts, fire mobs spawn, fortress spawners, ash in the air, rare horror
+const CINDER_MOBS = { cinderWraith: 3, ashBrute: 2.5, magmaHopper: 3, weeper: 1.2, charhog: 2 };
+let cinderSpawnT = 3, spawnerT = 0, lavaT = 0, cinderEncT = 400;
+function updateCinder(dt, run) {
+  const P = player.pos, L = B('lava');
+  ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>🔥 The Cinderdeep · x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
+  audio.setAmbience('cave', true);
+  weather.update(dt, camera.position, 'ash');
+  bats.update(dt, P, false);
+  // 🌋 lava
+  const inLava = world.get(Math.floor(P.x), Math.floor(P.y + 0.2), Math.floor(P.z)) === L || world.get(Math.floor(P.x), Math.floor(P.y + 1), Math.floor(P.z)) === L;
+  if (inLava && !game.dead) {
+    if (Math.random() < dt * 20) fx.burst(P.clone().setY(P.y + 0.8), ['#ff8a2a', '#ffd27a', '#c2361a'], 2, 1.5, 0.1, 0.5, -3, { spread: 0.8 });
+    lavaT -= dt;
+    if (lavaT <= 0) { lavaT = 0.5; if (!game.effects.fireRes && !game.god) { hurt(3, null, null); if (run.hp <= 0) die('lava'); ui.toast('🌋 LAVA! Get out! (A Fire Tonic protects you)', '#ff7a2a'); } }
+  }
+  if (game.noSpawn) return;
+  for (const m of monsters.list) if (m.alive && m.def.cinder && m.pos.distanceTo(P) > 70) monsters.vanish(m, false);
+  cinderSpawnT -= dt;
+  if (cinderSpawnT <= 0) {
+    cinderSpawnT = 4 + Math.random() * 4;
+    const n = monsters.list.filter((m) => m.alive && m.def.cinder).length;
+    if (n < 8) {
+      const id = weighted(CINDER_MOBS);
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2, d = 22 + Math.random() * 16, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
+        if (!world.hasColumn(Math.floor(x) >> 4, Math.floor(z) >> 4)) continue;
+        const g = world.groundBelow(x, Math.min(WILD_H - 2, P.y + 12), z);
+        if (g === null || world.get(Math.floor(x), g - 1, Math.floor(z)) === L || world.get(Math.floor(x), g, Math.floor(z)) === L) continue;
+        const at = new THREE.Vector3(Math.floor(x) + 0.5, g + (MONSTERS[id].flies ? 2 : 0), Math.floor(z) + 0.5);
+        if (monsters.nearTorch(at, 6)) continue;
+        audio.voice(id, 'warn', at, 0.9);
+        const k = id === 'magmaHopper' ? 2 : id === 'weeper' ? 1 : 1 + Math.floor(Math.random() * 2);
+        for (let j = 0; j < k; j++) monsters.spawn(id, at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), { huge: false });
+        break;
+      }
+    }
+  }
+  // 🏰 fortress spawners keep making Cinder Wraiths + Ash Brutes while you're close (break them with a pickaxe!)
+  spawnerT -= dt;
+  if (spawnerT <= 0) {
+    spawnerT = 7;
+    const f = wild.fortressNear(P);
+    if (f) for (const s of f.spawners) {
+      if (world.get(s[0], s[1], s[2]) !== B('cinderSpawner')) continue;
+      const sp = new THREE.Vector3(s[0] + 0.5, s[1] + 1, s[2] + 0.5);
+      if (sp.distanceTo(P) > 20) continue;
+      if (monsters.list.filter((m) => m.alive && m.def.cinder && m.pos.distanceTo(sp) < 10).length >= 3) continue;
+      fx.burst(sp.clone(), ['#ff8a2a', '#ffd27a'], 14, 2, 0.08, 0.6, -2, { spread: 0.6 });
+      monsters.spawn(Math.random() < 0.6 ? 'cinderWraith' : 'ashBrute', sp, { huge: false });
+    }
+  }
+  // 😱 horror monsters can find you down here too (rarer)
+  cinderEncT -= dt;
+  if (cinderEncT <= 0) { cinderEncT = 300 + Math.random() * 300; if (run.night >= MONSTER_START_DAY && !encounters.active) encounters.start(); }
+}
+function cinderLoot(m, run) {
+  run.stats.cinder = (run.stats.cinder || 0) + 1; // 💎 +2 gems each when you leave
+  const D = { cinderWraith: [['emberRod', 1, 2, 0.75]], ashBrute: [['cindershard', 1, 3, 0.8], ['duskforgeScrap', 1, 1, 0.15]], magmaHopper: [['emberPowder', 1, 1, 0.5]], weeper: [['cindershard', 2, 4, 1], ['emberRod', 1, 1, 0.5], ['duskforgeScrap', 1, 1, 0.1]], charhog: [['cindershard', 1, 2, 0.7]] }[m.id] || [];
+  for (const [id, a, b, ch] of D) if (Math.random() < ch) dropFromMonster(m, id, irand(a, b));
+  // 🟧 Magma Hoppers split into two little ones
+  if (m.def.splits && !m.small) for (let i = 0; i < 2; i++) { const p = m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.3, (Math.random() - 0.5) * 1.2)); monsters.spawn('magmaHopper', p, { huge: false, small: true }); }
+}
 // 💚 monster loot falls on the ground (like blocks), not straight into your bag
 function dropFromMonster(m, id, n, extra) {
   const g = world.groundBelow(m.pos.x, m.pos.y + 2, m.pos.z);
@@ -1939,6 +2116,7 @@ function onMonsterKilled(m) {
     audio.play('levelUp');
   } else {
     run.stats.monsters++;
+    if (m.def.cinder) cinderLoot(m, run);
     floaters.add(m.pos.clone().setY(m.pos.y + 2), `👾 ${m.def.name}`, '#d0c0ff');
     if (Math.random() < 0.35) {
       const drop = weighted({ rounds9mm: 4, shells12: 2, rounds556: 2, emerald: 3, sootLump: 2, blastPowder: 2, gunmetalScrap: 1 });
@@ -1983,6 +2161,8 @@ function runUpdate(dt) {
     const P = player.pos;
     if (Math.abs(P.x) > WILD_BORDER - 2 || Math.abs(P.z) > WILD_BORDER - 2) { P.x = Math.max(-WILD_BORDER + 2, Math.min(WILD_BORDER - 2, P.x)); P.z = Math.max(-WILD_BORDER + 2, Math.min(WILD_BORDER - 2, P.z)); ui.toast('🌫️ The fog is too thick to go further'); }
     ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
+    updatePortal(dt, run);
+    if (run.dim === 'cinder') { updateCinder(dt, run); } else {
     updateWildMobs(dt, run, phase);
     const under = P.y < wild.heightAt(Math.floor(P.x), Math.floor(P.z)) - 6;
     const biomeHere = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
@@ -1990,6 +2170,7 @@ function runUpdate(dt) {
     bats.update(dt, P, under);
     weather.update(dt, camera.position, !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
     updateDripstone(dt, run);
+    }
   } else {
     bats.update(dt, player.pos, false);
     weather.update(dt, camera.position, null);
@@ -2061,7 +2242,7 @@ function runUpdate(dt) {
     else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal && heldIt && BREED_FOOD[nearAnimal.id] === held.id) { if (animals.feed(nearAnimal, held.id, floaters)) game.inv.useHeld(1); } // 💞 feeding → breeding
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
-    else if ((heldIt && (heldIt.food || heldIt.heal)) || (!heldIt?.food && ITEMS[game.inv.offhand?.id]?.food && !heldIt)) eatHeld(); // 🍖 E eats when you hold food (main or off-hand; the bag: Tab or I)
+    else if ((heldIt && (heldIt.food || heldIt.heal || heldIt.tonic)) || (!heldIt?.food && ITEMS[game.inv.offhand?.id]?.food && !heldIt)) eatHeld(); // 🍖 E eats when you hold food (main or off-hand; the bag: Tab or I)
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
   if (enabled && (input.pressed('Tab') || input.pressed('KeyI'))) ui.openPanel('inventory');
@@ -2127,6 +2308,7 @@ function runUpdate(dt) {
       if (hit && BLOCK_BY_NUM[hit.num].use && !player.crouching) tryUse(hit);
       else if (hit && tryFarm(hit)) { /* tilled or planted */ }
       else if (heldIt?.reinforcer && hit) reinforceBlock(hit);
+      else if (heldIt?.striker && hit) lightPortal(hit);
       else if (!eatHeld() && hit) tryPlace(hit);
     }
   } else breaking = null;
@@ -2299,7 +2481,8 @@ function frame(now) {
     sky.update(0.515, false, camera.position, 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
     info = runUpdate(dt);
-    sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0);
+    if (game.run?.dim === 'cinder') sky.cinder(camera.position, mods().nightVision || 0); // 🔥 no sky down there: a red-black fog under a rock ceiling
+    else sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0);
   }
   if (game.mode === 'hub' || game.mode === 'run') {
     world.update();
@@ -2470,6 +2653,6 @@ game.dev = {
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
-  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), bats, weather, stalFalls, animals, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

@@ -206,9 +206,14 @@ export function createUI(game) {
     setEffects(list) {
       let el = document.getElementById('effects');
       if (!el) { el = document.createElement('div'); el.id = 'effects'; document.body.appendChild(el); }
-      const ICON = { weakness: '💔 Weakness', slowness: '🐌 Slowness', starvation: '🍖 Starvation' };
+      const ICON = { weakness: '💔 Weakness', slowness: '🐌 Slowness', starvation: '🍖 Starvation', fireRes: '🔥 Fire Tonic' };
       const html = list.map(([k, s]) => `<span class="fx-pill">${ICON[k] || k} ${s}s</span>`).join('');
       if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    },
+    portalSwirl(v) { // 🌀 standing in a Cinderdeep portal (a slow swirl, no flashing)
+      let el = document.getElementById('portalfx');
+      if (!el) { el = document.createElement('div'); el.id = 'portalfx'; document.body.appendChild(el); }
+      el.style.opacity = (v * 0.85).toFixed(2);
     },
     darkness(v) {
       let el = document.getElementById('darkvig');

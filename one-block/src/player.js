@@ -59,7 +59,9 @@ export function createPlayer(camera, world, scene, jacket) {
       p.sprint = enabled && !p.crouching && (input.down(K.sprint) || p.sprintLatch) && mz > 0.3;
       const speed = (p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-      const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
+      const ub = BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z))];
+      const slowF = p.onGround && ub?.slowWalk ? ub.slowWalk : 1; // 🕳️ Gloomsand drags at your feet
+      const wx = (mx * cos - mz * sin) * speed * slowF, wz = (-mx * sin - mz * cos) * speed * slowF;
       // 🧊 v14: ice is slippery — you speed up and slow down slowly (and slide a bit further)
       const under = BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z))];
       p.onIce = !!(p.onGround && under?.slippery);
@@ -75,7 +77,7 @@ export function createPlayer(camera, world, scene, jacket) {
       p.knockT = Math.max(0, (p.knockT || 0) - dt);
       // 🏊 water (Wild World): float, swim up with jump, move slower
       const wb = (y) => BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(y), Math.floor(p.pos.z))];
-      p.inWater = !!(wb(p.pos.y + 0.3)?.water || wb(p.pos.y + 1.2)?.water);
+      p.inWater = !!(wb(p.pos.y + 0.3)?.water || wb(p.pos.y + 1.2)?.water || wb(p.pos.y + 0.3)?.lava || wb(p.pos.y + 1.2)?.lava); // 🌋 lava is thick: you wade/swim slowly
       p.headUnder = !!wb(p.pos.y + p.eyeH)?.water;
       if (p.inWater) {
         p.vel.x *= 1 - Math.min(1, dt * 4); p.vel.z *= 1 - Math.min(1, dt * 4);

@@ -209,9 +209,9 @@ export const BURST_SHOTS = 3;
 // ARMOUR = how much LESS damage you take wearing the FULL set of that kind (0.4 = 40% less).
 // ARMOUR_SHARE = how much of that each piece gives (they add up to 1).
 // Example: Plate helmet alone = 0.4 x 0.2 = 8% less damage. Total is capped at 80%.
-export const ARMOUR = { padded: 0.2, plate: 0.4, gilded: 0.5, glimmer: 0.7, riot: 0.6 }; // wood / iron / gold / diamond tiers (+ Riot loot set)
+export const ARMOUR = { padded: 0.2, plate: 0.4, gilded: 0.5, glimmer: 0.7, duskforge: 0.8, riot: 0.6 }; // wood / iron / gold / diamond tiers (+ Riot loot set)
 export const ARMOUR_SHARE = { head: 0.2, chest: 0.4, legs: 0.25, feet: 0.15 };
-export const ARMOUR_MAX = 0.8;
+export const ARMOUR_MAX = 0.85; // v14b: Duskforge can go a bit higher
 
 export const MELEE = { hand: 1, wood: 3, stone: 4, iron: 6, gunmetal: 8, swordBonus: 2.5 };
 export const TOOL_SPEED = { hand: 1, wood: 2, stone: 4, iron: 6, gunmetal: 9 };
@@ -254,6 +254,7 @@ export const ATTACHMENTS = {
   quickMag: { name: 'Quick-Draw Mag', slot: 'mag', reload: 0.65 },
   flashlight: { name: 'Weapon Flashlight', slot: 'side', light: true },
   lightStock: { name: 'Lightweight Stock', slot: 'stock', recoil: 0.95, moveMul: 1.12, adsSpeed: 1.2 },
+  incendiaryMag: { name: 'Incendiary Mag', slot: 'mag', incendiary: true }, // 🔥 v14b: hits set monsters on fire
 };
 export const ATTACH_RECIPES = {
   redDot: { ironIngot: 2, glimmerShard: 1, copperIngot: 1 },
@@ -278,6 +279,7 @@ export const ATTACH_RECIPES = {
   quickMag: { ironIngot: 2, copperIngot: 2, clay: 1 },
   flashlight: { emberite: 1, copperIngot: 2, glass: 1 },
   lightStock: { ironIngot: 2, palePlanks: 2 },
+  incendiaryMag: { emberPowder: 4, ironIngot: 2, cindershard: 2 },
 };
 
 // ---------- 🌾 Farming + 🛏️ Beds ----------

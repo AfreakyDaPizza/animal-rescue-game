@@ -118,6 +118,15 @@ export function createSky(scene) {
       moonLight.position.copy(cam).addScaledVector(dir, -50); moonLight.target.position.copy(cam);
       return { nightness };
     },
+    // 🔥 v14b the Cinderdeep: a red-black glow, thick fog, no sun or moon
+    cinder(cam, nightVision = 0) {
+      uniforms.top.value.set('#1a0503'); uniforms.hor.value.set('#5a1406'); uniforms.bottom.value.set('#2a0804');
+      scene.fog.color.set('#3a0d05'); scene.fog.near = nightVision ? 14 : 8; scene.fog.far = nightVision ? 70 : 46;
+      hemi.color.set(0xff9a6a); hemi.intensity = 0.5 + nightVision * 0.2; sunLight.intensity = 0; moonLight.intensity = 0; starMat.opacity = 0;
+      sun.visible = moon.visible = false;
+      sky.position.copy(cam); stars.position.copy(cam);
+      return { nightness: 0.5 };
+    },
     setVisible(v) { sky.visible = stars.visible = sun.visible = moon.visible = v; },
   };
 }

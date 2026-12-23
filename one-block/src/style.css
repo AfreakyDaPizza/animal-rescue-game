@@ -435,3 +435,7 @@ body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }
 #scare.soft { background-image: none !important; animation: scareSoft 1.6s ease-out forwards; }
 @keyframes scareFace { 0% { opacity: 1; transform: scale(1.15); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 @keyframes scareSoft { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+/* 🌀 v14b Cinderdeep portal swirl (slow rotation, no flashing) */
+#portalfx { position: fixed; inset: -25%; pointer-events: none; z-index: 5; opacity: 0; background: conic-gradient(from 0deg, rgba(255,120,40,0.55), rgba(120,20,60,0.6), rgba(255,200,90,0.45), rgba(90,10,40,0.6), rgba(255,120,40,0.55)); filter: blur(30px); animation: portalSpin 6s linear infinite; transition: opacity 0.3s; }
+@keyframes portalSpin { to { transform: rotate(360deg); } }

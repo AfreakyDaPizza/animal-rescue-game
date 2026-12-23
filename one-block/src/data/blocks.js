@@ -136,6 +136,23 @@ export const BLOCK_LIST = [
   { id: 'stalagmite', name: 'Stalagmite', hard: 0.4, tool: 'pick', tiles: ['stalagmite'], cross: true, cutout: true, passable: true, noCollide: true, spiky: true },
   { id: 'packedIce', name: 'Packed Ice', hard: 1.2, tool: 'pick', tiles: ['packedIce'], slippery: true },
   { id: 'glacierIce', name: 'Glacier Ice', hard: 1.5, tool: 'pick', tiles: ['glacierIce'], slippery: true },
+  // 🔥 v14b: The Cinderdeep (fire dimension) + its portal
+  { id: 'obsidite', name: 'Obsidite', hard: 12, tool: 'pick', tier: 4, tiles: ['obsidite'] },
+  { id: 'cinderPortal', name: 'Cinderdeep Portal', hard: 999, tiles: ['cinderPortal'], glow: true, cutout: true, passable: true, noCollide: true, drop: null, dim: true },
+  { id: 'cinderRock', name: 'Cinderrock', hard: 1.4, tool: 'pick', tiles: ['cinderRock'] },
+  { id: 'basalt', name: 'Basalt', hard: 2.2, tool: 'pick', tiles: ['basaltTop', 'basaltSide', 'basaltTop'] },
+  { id: 'gloomsand', name: 'Gloomsand', hard: 0.7, tool: 'shovel', tiles: ['gloomsand'], slowWalk: 0.45 },
+  { id: 'lava', name: 'Lava', hard: 999, tool: 'any', tiles: ['lava'], glow: true, lava: true, passable: true, noCollide: true, drop: null, dim: true },
+  { id: 'emberStem', name: 'Embercap Stem', hard: 1.4, tool: 'axe', tiles: ['emberStemTop', 'emberStem', 'emberStemTop'] },
+  { id: 'emberCap', name: 'Embercap', hard: 0.6, tool: 'axe', tiles: ['emberCap'], glow: true },
+  { id: 'gloamStem', name: 'Gloamcap Stem', hard: 1.4, tool: 'axe', tiles: ['gloamStemTop', 'gloamStem', 'gloamStemTop'] },
+  { id: 'gloamCap', name: 'Gloamcap', hard: 0.6, tool: 'axe', tiles: ['gloamCap'], glow: true },
+  { id: 'gleamrock', name: 'Gleamrock', hard: 0.9, tool: 'pick', tiles: ['gleamrock'], glow: true, lamp: true },
+  { id: 'cindershardOre', name: 'Cindershard Ore', hard: 2.4, tool: 'pick', tier: 2, tiles: ['cindershardOre'], drop: 'cindershard' },
+  { id: 'duskforgeOre', name: 'Duskforge Ore', hard: 8, tool: 'pick', tier: 4, tiles: ['duskforgeOreTop', 'duskforgeOre', 'duskforgeOreTop'], drop: 'duskforgeScrap' },
+  { id: 'cinderBrick', name: 'Cinder Brick', hard: 3, tool: 'pick', tiles: ['cinderBrick'] },
+  { id: 'cinderSpawner', name: 'Cinder Spawner', hard: 6, tool: 'pick', tier: 3, tiles: ['cinderSpawner'], cutout: true, glow: true, drop: null, dim: true },
+  { id: 'cinderChest', name: 'Fortress Chest', hard: 2.2, tool: 'axe', tiles: ['cinderChestTop', 'cinderChestSide', 'cinderChestTop', 'cinderChestFront'], use: 'chest', dim: true },
 ];
 
 export const BLOCKS = {};

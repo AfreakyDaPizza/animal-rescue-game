@@ -2,7 +2,7 @@
 // Walks the recipe graph from what the One Block, Loot Crates, Night Caches, monsters, animals, crops and
 // villagers give you, through the Kiln, Workbench, Gun Smith, Ammo Table, Defence Bench and Attachment Table.
 // Run:  node one-block/tools/check-obtainable.mjs
-import { ITEMS, RECIPES, GUNSMITH, AMMO_RECIPES, SMELT, CHEST_LOOT, NIGHT_CACHE_LOOT, TRADES, GUN_WEIGHTS, BLOOD_MOON_GUNS } from '../src/data/items.js';
+import { ITEMS, RECIPES, GUNSMITH, AMMO_RECIPES, SMELT, CHEST_LOOT, NIGHT_CACHE_LOOT, TRADES, GUN_WEIGHTS, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT } from '../src/data/items.js';
 import { ONE_BLOCK_PHASES, DEFENCE_RECIPES, ATTACH_RECIPES } from '../src/data/balance.js';
 import { BLOCKS, RARE_BLOCKS } from '../src/data/blocks.js';
 
@@ -28,6 +28,7 @@ for (const id of ['rounds9mm', 'shells12', 'rounds556', 'emerald', 'sootLump', '
 for (const id of ['flowerRed', 'flowerYellow', 'flowerBlue', 'pineLeaves', 'paleLog', 'paleLeaves', 'duskLog', 'duskLeaves', 'bogLog', 'bogLeaves', 'driftLog', 'pineLog', 'gloomleaf', 'cobble', 'duneSand', 'gravel', 'clay', 'rimeIce', 'frostpack', 'cactus', 'sandstone']) add(dropOf(id), 'Wild World terrain');
 // 🦇🧊 v14: Stalastone caves + icy biomes
 for (const id of ['stalastone', 'stalactite', 'stalagmite', 'packedIce', 'glacierIce']) add(dropOf(id), 'Wild World terrain (v14)');
+add('obsidite', 'Wild World deep caves (v14b, next to lava)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 
 // 2) grow it: trades, kiln, all the crafting stations, until nothing new
@@ -36,6 +37,12 @@ let grew = true;
 while (grew) {
   grew = false;
   for (const t of TRADES) if (canPay(t.give)) grew = add(t.get[0], 'Villager trade') || grew;
+  // 🔥 v14b: once you can build + light a portal (Obsidite + Ember Striker), the Cinderdeep gives all of this
+  if (have.has('obsidite') && have.has('emberStriker')) {
+    for (const id of ['cinderRock', 'basalt', 'gloomsand', 'emberStem', 'emberCap', 'gloamStem', 'gloamCap', 'gleamrock', 'cindershardOre', 'duskforgeOre', 'cinderBrick', 'ashBlock', 'emberiteOre', 'glowshroom', 'cinderChest']) grew = add(dropOf(id), 'The Cinderdeep (terrain)') || grew;
+    for (const id of ['emberRod', 'cindershard', 'duskforgeScrap', 'emberPowder']) grew = add(id, 'The Cinderdeep (mob drops)') || grew;
+    for (const [id] of CINDER_CHEST_LOOT) grew = add(id, 'Cinder Fortress chest') || grew;
+  }
   for (const [a, b] of Object.entries(SMELT)) if (have.has(a)) grew = add(b, `Kiln (smelt ${a})`) || grew;
   for (const r of RECIPES) if (Object.values(r.key).every((k) => have.has(k))) grew = add(r.out, 'Workbench / crafting') || grew;
   for (const [id, cost] of Object.entries(GUNSMITH)) if (canPay(cost)) grew = add(id, 'Gun Smith') || grew;
