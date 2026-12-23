@@ -1,6 +1,7 @@
-// dev-only gun preview: ?gun=rifle&view=34|side|left|ads|top|front&anim=1
+// dev-only gun preview: ?gun=rifle&view=34|side|left|ads|top|front&anim=1&att=scope4x,suppressor,laser,foregrip,extMag,stock
 import * as THREE from 'three';
-import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from '../src/gunModels.js';
+import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS, opticAim } from '../src/gunModels.js';
+import { buildAttachment, extendMag } from '../src/attachmentModels.js';
 
 const q = new URLSearchParams(location.search);
 const id = q.get('gun') || 'rifle';
@@ -20,7 +21,23 @@ scene.add(sun);
 const gun = buildGunModel(id);
 scene.add(gun.group);
 if (q.get('open') && gun.breakAction) gun.breakAction.rotation.x = +q.get('open');
-const box = new THREE.Box3().setFromObject(gun.group);
+// attachments on their mount points
+const atts = (q.get('att') || '').split(',').filter(Boolean);
+let attMeshes = 0;
+const beams = [];
+for (const a of atts) {
+  const at = buildAttachment(a);
+  attMeshes += at.meshCount;
+  if (at.slot === 'mag') { extendMag(gun); continue; }
+  const mount = gun.mounts[at.slot];
+  if (!mount) { console.warn('no mount', at.slot, 'on', id); continue; }
+  mount.add(at.group);
+  if (at.beam) beams.push(at.beam);
+  if (at.slot === 'optic') gun.aim.copy(opticAim(gun, a));
+}
+const beamParents = beams.map((bm) => { const p = bm.parent; p.remove(bm); return p; });
+const box = new THREE.Box3().setFromObject(gun.group, true);
+beams.forEach((bm, i) => { if (q.get('beam') !== '0') beamParents[i].add(bm); });
 const c = box.getCenter(new THREE.Vector3());
 const sz = box.getSize(new THREE.Vector3()).length();
 const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.005, 50);
@@ -50,5 +67,5 @@ function frame() {
 }
 frame();
 if (q.get('noinfo')) document.getElementById('info').remove();
-else document.getElementById('info').textContent = `${id}  meshes=${gun.meshCount}  len=${gun.length}  ids=${GUN_MODEL_IDS.join(',')}`;
+else document.getElementById('info').textContent = `${id}  meshes=${gun.meshCount}${atts.length ? ' +att ' + attMeshes : ''}  len=${gun.length.toFixed(3)}  ids=${GUN_MODEL_IDS.join(',')}`;
 window.__ready = true;

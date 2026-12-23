@@ -178,6 +178,12 @@ const PAINT = {
   ammoBoxTop: (p) => { noise(p, ['#55633f', '#4d5a3a']); frame(p, '#2a3020'); for (let x = 5; x < 11; x++) { p.px(x, 7, '#8a939e'); p.px(x, 8, '#5d6670'); } },
   ammoBoxSide: (p) => { noise(p, ['#55633f', '#4d5a3a', '#46532f']); frame(p, '#2a3020'); for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) p.px(x, y, '#d8cfa0'); for (const x of [4, 7, 10]) p.px(x, 7, '#2a3020'); p.px(2, 4, '#8a939e'); p.px(13, 4, '#8a939e'); },
   hubButton: (p) => { PAINT.hubStone(p); for (let x = 6; x < 10; x++) for (let y = 6; y < 10; y++) p.px(x, y, (x === 6 || y === 6) ? '#ff8a8a' : '#c62f2f'); },
+  camTop: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); },
+  camSide: (p) => { noise(p, ['#5d6670', '#56606a']); frame(p, '#30363c'); for (let x = 5; x < 11; x++) for (let y = 5; y < 11; y++) p.px(x, y, '#1b1f23'); p.px(7, 7, '#5ab0ff'); p.px(12, 3, '#ff3030'); },
+  monTop: (p) => { noise(p, ['#2b2f36', '#33383e']); frame(p, '#1b1f23'); },
+  monFront: (p) => { noise(p, ['#2b2f36', '#33383e']); for (let x = 2; x < 14; x++) for (let y = 2; y < 11; y++) p.px(x, y, (y % 3) ? '#1e3a2a' : '#2f5a3c'); p.px(3, 3, '#ff3030'); for (let x = 5; x < 11; x++) p.px(x, 13, '#8a939e'); },
+  attTop: (p) => { planks(p, ['#5d6670', '#56606a'], '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#c9c9c9'); p.px(4, 5, '#ff4040'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
+  attSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let x = 3; x < 13; x++) { p.px(x, 6, '#2a2d31'); p.px(x, 7, '#3b4046'); } p.px(11, 4, '#3b4046'); p.px(12, 4, '#3b4046'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
@@ -422,6 +428,12 @@ export function itemPixels(id) {
       break;
     case 'shell':
       for (const bx of [3, 9]) { for (let y = 3; y < 11; y++) for (let x = bx; x < bx + 4; x++) set(x, y, x === bx ? shade(col, 1.3) : col); for (let y = 11; y < 14; y++) for (let x = bx; x < bx + 4; x++) set(x, y, '#d4a83a'); }
+      break;
+    case 'att':
+      for (let x = 2; x < 14; x++) for (let y = 6; y < 10; y++) set(x, y, y === 6 ? '#8a939e' : '#3a3f46');
+      for (let x = 4; x < 12; x += 2) set(x, 10, '#2a2d31');
+      for (let x = 6; x < 10; x++) for (let y = 3; y < 6; y++) set(x, y, col);
+      set(7, 4, '#ffffff');
       break;
     case 'vest':
       for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++) {

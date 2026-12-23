@@ -1,6 +1,6 @@
 // 🎒 Items, crafting recipes, kiln recipes and loot tables.
 import { BLOCK_LIST } from './blocks.js';
-import { GUNS } from './balance.js';
+import { GUNS, ATTACHMENTS as ATT } from './balance.js';
 
 export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
@@ -50,6 +50,8 @@ for (const [tier, label, , color] of TIERS) {
 
 // Guns + ammo
 for (const [id, g] of Object.entries(GUNS)) add(id, { name: g.name, gun: id, stack: 1 });
+// 🔧 attachment items (fit them at the Attachment Table or with Z)
+for (const [aid, a] of Object.entries(ATT)) add(aid, { name: a.name, icon: 'att', attach: a.slot, color: { optic: '#ff4040', muzzle: '#3a3f46', side: '#ff3030', under: '#5d6670', mag: '#c9a227', stock: '#6b5a48' }[a.slot], stack: 4 });
 // Calibres (each gun uses one — see GUNS in balance.js)
 add('rounds9mm', { name: '9mm Rounds', icon: 'ammo', color: '#d9a441', ammo: true, stack: 128 });
 add('rounds357', { name: '.357 Magnum Rounds', icon: 'ammo', color: '#c9c2b0', ammo: true, stack: 128 });
@@ -57,6 +59,7 @@ add('rounds556', { name: '5.56mm Rounds', icon: 'ammoLong', color: '#c47a2c', am
 add('shells12', { name: '12 Gauge Shells', icon: 'shell', color: '#c62f2f', ammo: true, stack: 128 });
 add('rounds308', { name: '.308 Rounds', icon: 'ammoLong', color: '#e0c060', ammo: true, stack: 128 });
 add('rounds762', { name: '7.62mm Belt Rounds', icon: 'ammoLong', color: '#b8b06a', ammo: true, stack: 256 });
+add('rounds50', { name: '.50 Hand Cannon Rounds', icon: 'ammo', color: '#d8b04a', ammo: true, stack: 128 });
 add('flares', { name: 'Flare Shells', icon: 'shell', color: '#ff7a1a', ammo: true, stack: 32 });
 // 🧰 the Ammo Box is now a BLOCK you place to store ammo (see blocks.js). Ammo Packs are loot you open with F.
 add('ammoPack', { name: 'Ammo Pack', icon: 'box', color: '#6b5a2a', stack: 16, use: 'ammoPack' });
@@ -87,6 +90,7 @@ export const RECIPES = [
   { out: 'brick', n: 4, shape: ['CC', 'CC'], key: { C: 'clay' } },
   { out: 'sandstone', n: 1, shape: ['SS', 'SS'], key: { S: 'duneSand' } },
   // Gun Smith Table + Ammo Table (make them at a Workbench, then use them to make guns and ammo)
+  { out: 'attachTable', n: 1, shape: ['GIG', 'PPP'], key: { G: 'glass', I: 'ironIngot', P: 'driftPlanks' } },
   { out: 'defenceBench', n: 1, shape: ['ICI', 'PPP'], key: { I: 'ironIngot', C: 'copperIngot', P: 'driftPlanks' } },
   { out: 'reinforcedCobble', n: 8, shape: ['CCC', 'CGC', 'CCC'], key: { C: 'cobble', G: 'gunmetalIngot' } },
   { out: 'gunsmithTable', n: 1, shape: ['LLL', 'IGI', 'I I'], key: { L: 'driftLog', I: 'ironIngot', G: 'gunmetalScrap' } },
@@ -108,6 +112,8 @@ export const GUNSMITH = {
   flareLauncher: { copperIngot: 4, ironIngot: 2, blastPowder: 2 },
   burstRifle: { ironIngot: 6, gunmetalIngot: 4, goldIngot: 1, glimmerShard: 1 },
   dmr: { gunmetalIngot: 5, ironIngot: 4, goldIngot: 2, glimmerShard: 1, driftPlanks: 2 },
+  pdw: { ironIngot: 6, copperIngot: 3, gunmetalIngot: 1, blastPowder: 3 },
+  handCannon: { gunmetalIngot: 3, ironIngot: 3, goldIngot: 1, blastPowder: 3 },
   lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
   smg: { ironIngot: 6, gunmetalIngot: 2, blastPowder: 3 },
   shotgun: { ironIngot: 5, driftPlanks: 4, blastPowder: 3 },
@@ -122,6 +128,7 @@ export const AMMO_RECIPES = {
   shells12: { n: 8, cost: { copperIngot: 1, driftPlanks: 1, blastPowder: 2 } },
   rounds308: { n: 5, cost: { gunmetalIngot: 1, copperIngot: 1, blastPowder: 2 } },
   rounds762: { n: 30, cost: { copperIngot: 2, ironIngot: 1, blastPowder: 2 } },
+  rounds50: { n: 7, cost: { gunmetalScrap: 1, copperIngot: 1, blastPowder: 2 } },
   flares: { n: 3, cost: { copperIngot: 1, sootLump: 2, blastPowder: 1 } },
   ammoBox: { n: 1, cost: { ironIngot: 2, driftPlanks: 4 } }, // storage box for ammo
 };
@@ -171,6 +178,10 @@ export const CHEST_LOOT = [
   ['torch', 2, 6, 0.3],
   ['ironIngot', 1, 3, 0.25],
   ['blastPowder', 2, 4, 0.2],
+  ['redDot', 1, 1, 0.06],
+  ['foregrip', 1, 1, 0.06],
+  ['laser', 1, 1, 0.04],
+  ['stock', 1, 1, 0.05],
 ];
 // Chance of a gun in a normal chest, and which guns (weights by phase index)
 export const CHEST_GUN_CHANCE = 0.22;
@@ -182,8 +193,8 @@ export const GUN_WEIGHTS = [
   { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2 },
   { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3 },
   { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3 },
-  { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3 },
-  { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1 },
+  { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2 },
+  { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1, pdw: 3, handCannon: 3 },
   { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2 },
   { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3 },
   { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3 },
@@ -212,6 +223,10 @@ export const NIGHT_CACHE_LOOT = [
   ['abyssShard', 1, 2, 0.25],
   ['ironPick', 1, 1, 0.3],
   ['gunmetalBlade', 1, 1, 0.15],
+  ['holo', 1, 1, 0.2],
+  ['suppressor', 1, 1, 0.2],
+  ['extMag', 1, 1, 0.2],
+  ['scope4x', 1, 1, 0.12],
 ];
 // 🧑‍🌾 Villager trades: give → get
 export const TRADES = [

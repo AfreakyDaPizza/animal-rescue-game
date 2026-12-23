@@ -311,6 +311,67 @@ The kid said: "NO MOBILE VERSION ONLY PC".
   - Holding ↑ looks up.
   - On a phone, "play anyway" loads the game.
 
+## v8b (2026-12-23): "the rest?"
+
+### 🔧 Attachments
+
+Make the **Attachment Table** at a Workbench (glass, iron, planks). It crafts parts (`ATTACH_RECIPES`) and fits them. You can also press **Z** with a gun to open the **3D inspect view**: the gun floats in the middle, you drag to turn it, and you pick a part for each slot.
+
+| Part | Slot | What it does |
+|---|---|---|
+| Red Dot Sight | optic | ADS zoom 1.35×, spread ×0.85 |
+| Holo Sight | optic | ADS zoom 1.6×, spread ×0.85 |
+| 4x Scope | optic | Zoom 4×, uses the scope screen |
+| Suppressor | muzzle | 30% noise (The Listener barely hears you), quiet shot sound, 95% damage |
+| Laser Sight | side | Hip-fire spread ×0.55; the red beam shows when you're not aiming |
+| Foregrip | under | Recoil ×0.7 |
+| Extended Mag | mag | Magazine ×1.5 |
+| Tactical Stock | stock | Recoil ×0.8, spread ×0.9 |
+
+- Every part shows on the 3D gun (`attachmentModels.js`), and the sights move your aim point.
+- The numbers are in `ATTACHMENTS` in `balance.js`. Parts also come from Loot Crates and Night Caches.
+- **2 more guns:**
+  - **Stinger PDW** (9mm, 40 rounds)
+  - **Thunderclap .50** (new .50 calibre, 32 damage)
+
+### 📷 Security cameras
+
+Make **Security Cameras** and a **Camera Monitor** at the Defence Bench.
+
+- A camera looks the way you face when you place it and slowly pans, with a blinking red light.
+- Press E on the monitor (or hold it and press F) to see live views: 320×180 at about 6 fps, with ◀ ▶ to switch camera.
+
+### 🧑‍🌾 Hiring Villagers
+
+Press E on a Villager and choose **Hire** to pay emeralds (`HIRE` in `balance.js`). Press **X** to give orders: follow, hold here / work here, or dismiss.
+
+**Workers** use the nearest Loot Crate as their chest.
+
+| Worker | What it does |
+|---|---|
+| ⛏️ Miner | Breaks the One Block every 6 s with a stone pickaxe. Stage progress counts, and the drops go in the chest. |
+| 🪓 Lumberjack | Chops trees log by log, clears the leaves and replants a sapling. |
+| 🧺 Farmer | Collects milk, eggs and truffles from your animals. |
+| 🧱 Builder | Takes blocks from the chest and extends the island edge. |
+
+**Guards** fight **monsters only**.
+
+| Guard | Style |
+|---|---|
+| 🗡️ Blade | Up close |
+| 🛡️ Shield | Tough; takes half damage |
+| 🏹 Bow | Shoots from far away |
+
+- Guards level up every 5 kills, with more damage and health each level.
+- If beaten, a guard comes back at the One Block after 60 s.
+- Headless test (40 s plus 20 s):
+  - The Miner broke the One Block 7 times into the chest.
+  - The Lumberjack chopped a 4-log tree.
+  - The Builder placed 13 cobble.
+  - The Farmer collected milk.
+  - The guards killed a Pale Crawler.
+- Not done yet: real farm crops (there are no crops in the game yet), so the Farmer tends animals for now. There are no beds yet either, so beaten guards come back at the One Block.
+
 ## Pictures
 
 Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`.

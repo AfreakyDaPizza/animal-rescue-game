@@ -69,6 +69,9 @@ export const BLOCK_LIST = [
   { id: 'reinforcedGlass', name: 'Reinforced Glass', hard: 3.0, tool: 'pick', tier: 2, tiles: ['rGlass'], cutout: true, reinforced: true },
   { id: 'ammoBox', name: 'Ammo Box', hard: 1.4, tool: 'axe', tiles: ['ammoBoxTop', 'ammoBoxSide', 'ammoBoxTop'], use: 'ammobox' },
   { id: 'hubButton', name: 'Strange Button', hard: 999, tiles: ['hubButton'], drop: null },
+  { id: 'secCamera', name: 'Security Camera', hard: 1.6, tool: 'pick', tiles: ['camTop', 'camSide', 'camTop'], defence: true, rare: true },
+  { id: 'camMonitor', name: 'Camera Monitor', hard: 1.6, tool: 'pick', tiles: ['monTop', 'monFront', 'monTop'], use: 'monitor', defence: true },
+  { id: 'attachTable', name: 'Attachment Table', hard: 2.0, tool: 'axe', tiles: ['attTop', 'attSide', 'driftPlanks'], use: 'attach', crafting: true },
 ];
 
 export const BLOCKS = {};

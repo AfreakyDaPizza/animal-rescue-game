@@ -54,7 +54,7 @@ export function buildVillager() {
   armR.add(lan);
   let walk = 0;
   return {
-    group: g, height: 1.9, radius: 0.35,
+    group: g, height: 1.9, radius: 0.35, armR, armL, lantern: lan, head,
     update(dt, s) {
       walk += dt * s.speed * 3;
       const a = Math.sin(walk) * Math.min(1, s.speed) * 0.6;

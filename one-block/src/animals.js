@@ -74,6 +74,9 @@ export function createAnimals(scene, world, fx) {
         a.model.update(dt, { speed, time: a.t });
       }
     },
+    remove(a) { scene.remove(a.model.group); list.splice(list.indexOf(a), 1); },
+    // a hired Farmer collects without the pat / sounds
+    collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     serialize() { return list.map((a) => ({ id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd })); },
   };
   return api;

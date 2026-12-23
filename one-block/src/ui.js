@@ -1,6 +1,6 @@
 // 🖥️ All the HTML screens: HUD, hotbar, inventory + crafting, chest, kiln, pause, death, hub menu, class shop.
 import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES } from './data/items.js';
-import { GUNS, CLASSES, DIFFICULTY, DEFENCE_RECIPES } from './data/balance.js';
+import { GUNS, CLASSES, DIFFICULTY, DEFENCE_RECIPES, HIRE, ATTACHMENTS, ATTACH_RECIPES } from './data/balance.js';
 import { itemIcon } from './textures.js';
 import { BLOCKS as BLOCK_DEFS } from './data/blocks.js';
 import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS, ARMOUR_SLOTS, ARMOUR_SLOT, armourReduction } from './inventory.js';
@@ -32,8 +32,8 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
-const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Eat / wear', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
 // 🌈 rarity colours for item names
@@ -551,7 +551,7 @@ export function createUI(game) {
     } else if (kind === 'keypad') {
       buildKeypad(data);
     } else if (kind === 'trade') {
-      buildTrade();
+      buildTrade(data);
     } else if (kind === 'custom') {
       data.build(pbody, ui);
     } else if (kind === 'settings') {
@@ -727,8 +727,26 @@ export function createUI(game) {
     draw();
   }
   addEventListener('keydown', (e) => { if (ui.panelOpen === 'keypad' && ui._keypadKey) ui._keypadKey(e); });
-  function buildTrade() {
-    pbody.innerHTML = `<div class="smith"><h2>🧑‍🌾 Villager</h2><p class="mute small">"Got any emeralds, friend? The nights are long out here." You have 💚 <b>${game.inv.count('emerald')}</b></p><div class="ammolist"></div></div>`;
+  function buildTrade(data) {
+    if (data) ui._tradeData = data;
+    const vil = ui._tradeData?.villager;
+    pbody.innerHTML = `<div class="smith"><h2>🧑‍🌾 Villager</h2><p class="mute small">"Got any emeralds, friend? The nights are long out here." You have 💚 <b>${game.inv.count('emerald')}</b></p>
+      ${vil ? `<div class="lbl">🤝 Hire me <small>(press X to give orders)</small></div><div class="hirelist"></div>` : ''}<div class="lbl">💱 Trade</div><div class="ammolist"></div></div>`;
+    if (vil) {
+      const hb = $('.hirelist', pbody);
+      for (const [role, H] of Object.entries(HIRE)) {
+        const ok = game.inv.count('emerald') >= H.cost;
+        const e = h('div', 'arow' + (ok ? ' can' : ''));
+        e.innerHTML = `<span style="font-size:24px">${H.icon}</span><div class="an"><b>${H.name}</b> <small>${H.guard ? 'Guard' : 'Worker'}</small><small>${H.info}</small></div><div class="costs">${costHTML({ emerald: H.cost })}</div><button class="btn">Hire</button>`;
+        $('button', e).onclick = () => {
+          if (!ok) { audio.play('dry'); return; }
+          game.inv.remove('emerald', H.cost);
+          ui.closePanel();
+          game.hire(role, vil);
+        };
+        hb.appendChild(e);
+      }
+    }
     const box = $('.ammolist', pbody);
     for (const t of TRADES) {
       const ok = have(t.give);

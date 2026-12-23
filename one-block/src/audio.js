@@ -228,6 +228,7 @@ const SFX = {
     const P = {
       pistol: [1800, 0.5, 120, 0.12], revolver: [1100, 0.8, 80, 0.22], smg: [2200, 0.45, 140, 0.09],
       rifle: [1500, 0.6, 95, 0.14], shotgun: [800, 0.9, 60, 0.3], sniper: [1000, 1, 55, 0.45],
+      pdw: [2100, 0.5, 130, 0.09], handCannon: [900, 1, 60, 0.32],
       lmg: [1300, 0.7, 90, 0.15], burstRifle: [1600, 0.6, 100, 0.12], dmr: [1100, 0.9, 70, 0.3], doubleBarrel: [700, 1, 55, 0.35], machinePistol: [2400, 0.45, 150, 0.08], flareLauncher: [600, 0.5, 80, 0.35],
     }[o.gun] || [1500, 0.6, 100, 0.15];
     const d = distortion();
@@ -238,6 +239,7 @@ const SFX = {
     tone(d, t, P[3] * 0.8, 'sine', P[2] * 2, P[2] * 0.5, P[1]);
     if (o.gun === 'sniper' || o.gun === 'shotgun' || o.gun === 'doubleBarrel' || o.gun === 'dmr') noise(sfxBus, t + 0.05, 0.9, 'lowpass', 350, 0.5, 0.25, 0.05); // echo tail
   },
+  shootSup: () => { const t = now(); noise(sfxBus, t, 0.08, 'bandpass', 900, 1.2, 0.35); tone(sfxBus, t, 0.06, 'sine', 180, 90, 0.25); noise(sfxBus, t, 0.04, 'highpass', 4000, 1, 0.08); },
   dry: () => tone(sfxBus, now(), 0.03, 'square', 1800, 1500, 0.1),
   magOut: () => { const t = now(); noise(sfxBus, t, 0.05, 'bandpass', 2500, 5, 0.3); tone(sfxBus, t, 0.04, 'square', 700, 500, 0.08); },
   magIn: () => { const t = now(); noise(sfxBus, t, 0.04, 'bandpass', 3200, 6, 0.4); tone(sfxBus, t + 0.01, 0.05, 'square', 1200, 800, 0.1); },

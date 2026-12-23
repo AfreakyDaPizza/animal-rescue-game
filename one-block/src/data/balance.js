@@ -130,6 +130,10 @@ export const GUNS = {
   // 🔥 the flare flies in an arc, burns on the ground for FLARE_SECONDS and LIGHTS UP THE DARK (light-hating monsters stay away)
   flareLauncher: { name: 'Sunburst Flare Gun', ammo: 'flares', modes: ['semi'], cat: 'Special', dmg: 25, rpm: 60, mag: 1, reload: 1.8, spread: 0.5, pellets: 1, zoom: 1.2, range: 60, recoil: 3, breakAction: true, flare: true },
 };
+Object.assign(GUNS, {
+  pdw: { name: 'Stinger PDW', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 6, rpm: 900, mag: 40, reload: 2.0, spread: 2.6, pellets: 1, zoom: 1.4, range: 50, recoil: 0.8 },
+  handCannon: { name: 'Thunderclap .50', ammo: 'rounds50', modes: ['semi'], cat: 'Pistols', dmg: 32, rpm: 110, mag: 7, reload: 1.9, spread: 1.1, pellets: 1, zoom: 1.35, range: 70, recoil: 5.5 },
+});
 export const FLARE_SECONDS = 30;
 
 // ---------- 🛡️ Defences (they only ever hit MONSTERS) ----------
@@ -159,6 +163,8 @@ export const DEFENCE_RECIPES = {
   reinforcedPlanks: { n: 4, cost: { driftPlanks: 4, ironIngot: 1 } },
   reinforcedBrick: { n: 4, cost: { brick: 4, ironIngot: 1 } },
   reinforcedGlass: { n: 4, cost: { glass: 4, ironIngot: 1 } },
+  secCamera: { n: 2, cost: { ironIngot: 2, glass: 1, copperIngot: 2, glimmerShard: 1 } },
+  camMonitor: { n: 1, cost: { ironIngot: 3, glass: 2, copperIngot: 2, goldIngot: 1 } },
 };
 export const FLARE_LIGHT_RADIUS = 12;
 
@@ -176,3 +182,38 @@ export const ARMOUR_MAX = 0.8;
 
 export const MELEE = { hand: 1, wood: 3, stone: 4, iron: 6, gunmetal: 8, swordBonus: 2.5 };
 export const TOOL_SPEED = { hand: 1, wood: 2, stone: 4, iron: 6, gunmetal: 9 };
+
+// ---------- 🧑‍🌾 Hiring Villagers (pay emeralds at a Villager: E -> Hire) ----------
+// every = seconds between jobs / attacks. Guards fight monsters only and level up every 5 kills.
+export const HIRE = {
+  miner: { name: 'Miner', icon: '⛏️', cost: 15, hp: 30, every: 6, info: 'Breaks the One Block slowly and puts the drops in the nearest Loot Crate.' },
+  lumberjack: { name: 'Lumberjack', icon: '🪓', cost: 12, hp: 30, every: 2.5, info: 'Chops trees near where you hired him and replants saplings.' },
+  farmer: { name: 'Farmer', icon: '🧺', cost: 10, hp: 30, every: 4, info: 'Collects milk, eggs and truffles from your animals into the chest.' },
+  builder: { name: 'Builder', icon: '🧱', cost: 18, hp: 30, every: 3, info: 'Takes blocks from the nearest Loot Crate and makes your island bigger.' },
+  melee: { name: 'Blade Guard', icon: '🗡️', guard: true, cost: 10, hp: 40, dmg: 6, range: 1.9, every: 0.9, sight: 12, info: 'Fights monsters up close.' },
+  shield: { name: 'Shield Guard', icon: '🛡️', guard: true, cost: 14, hp: 70, dmg: 4, range: 1.9, every: 1.1, sight: 10, info: 'Tough — blocks half the damage.' },
+  bow: { name: 'Bow Guard', icon: '🏹', guard: true, cost: 16, hp: 30, dmg: 5, range: 14, every: 1.4, sight: 16, info: 'Shoots monsters from far away.' },
+};
+
+// ---------- 🔧 Gun attachments (Attachment Table, or press Z with a gun to inspect + fit them) ----------
+// zoom = aim zoom, spread / recoil = multipliers, mag = magazine multiplier, noise = how loud for The Listener
+export const ATTACHMENTS = {
+  redDot: { name: 'Red Dot Sight', slot: 'optic', zoom: 1.35, spread: 0.85 },
+  holo: { name: 'Holo Sight', slot: 'optic', zoom: 1.6, spread: 0.85 },
+  scope4x: { name: '4x Scope', slot: 'optic', zoom: 4, spread: 0.6, scope: true },
+  suppressor: { name: 'Suppressor', slot: 'muzzle', noise: 0.3, dmg: 0.95 },
+  laser: { name: 'Laser Sight', slot: 'side', hipSpread: 0.55 },
+  foregrip: { name: 'Foregrip', slot: 'under', recoil: 0.7 },
+  extMag: { name: 'Extended Mag', slot: 'mag', mag: 1.5 },
+  stock: { name: 'Tactical Stock', slot: 'stock', recoil: 0.8, spread: 0.9 },
+};
+export const ATTACH_RECIPES = {
+  redDot: { ironIngot: 2, glimmerShard: 1, copperIngot: 1 },
+  holo: { ironIngot: 2, glimmerShard: 2, copperIngot: 2 },
+  scope4x: { gunmetalIngot: 2, glimmerShard: 2, glass: 2 },
+  suppressor: { gunmetalIngot: 2, ironIngot: 2 },
+  laser: { copperIngot: 2, glimmerShard: 1, goldIngot: 1 },
+  foregrip: { ironIngot: 2, driftPlanks: 2 },
+  extMag: { ironIngot: 3, copperIngot: 2 },
+  stock: { ironIngot: 2, driftPlanks: 3 },
+};

@@ -1,17 +1,18 @@
 // 🧱🔫 One Block Horror but Guns — main loop. Two modes: 'hub' and 'run'.
 import * as THREE from 'three';
-import { buildAtlas, tileTexture, setGunIcons } from './textures.js';
+import { buildAtlas, tileTexture, setGunIcons, itemIcon } from './textures.js';
 import { World } from './world.js';
 import { createSky } from './daynight.js';
 import { createInput } from './input.js';
 import { createPlayer, matOf } from './player.js';
 import { createFx, createFloaters } from './fx.js';
-import { createViewmodel, createGunner } from './guns.js';
+import { createViewmodel, createGunner, gunStats, gunSlots } from './guns.js';
 import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from './gunModels.js';
 import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
+import { createHelpers } from './helpers.js';
 import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
 import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
@@ -25,7 +26,7 @@ import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
-  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE,
+  CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES,
 } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -40,7 +41,7 @@ const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
-export const DEFAULT_KEYS = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+export const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyF', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, ...load(SETTINGS_KEY, {}) };
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
@@ -169,6 +170,24 @@ const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
 const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
+// 🧑‍🌾 hired villagers
+const helpers = createHelpers(scene, world, {
+  monsters, fx, player, animals, floaters,
+  get game() { return game; },
+  hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
+  topOfOneBlock: () => topOfOneBlock(),
+  dropItem: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
+  plantSapling: (x, y, z) => { game.run.saplings[keyOf(x, y, z)] = game.run.clock + SAPLING_GROW_SECONDS; },
+  // the Miner breaks the One Block; its drops go into its chest (sink), or on top of the block
+  breakOneBlock: (sink) => {
+    const run = game.run;
+    const cur = run.obNext;
+    const target = BLOCKS[cur === 'chest' ? 'lootCrate' : cur];
+    const canDrop = !needsPick(target, { id: 'stonePick' });
+    game.dropSink = sink;
+    try { onBlockBroken(0, 0, 0, B('oneBlock'), canDrop); } finally { game.dropSink = null; }
+  },
+});
 
 // block highlight + cracks
 const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
@@ -291,6 +310,7 @@ function clearWorld() {
   animals.clear();
   drops.clear();
   defences.clear();
+  helpers.clear();
   swaps.length = 0;
   clearFlares();
   fx.clear();
@@ -347,6 +367,8 @@ function startRun(diff) {
   player.setJacket(cls().color); vm.setJacket(cls().color);
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops);
+  helpers.load(run.helpers);
+  run.cams ||= {};
   run.saplings ||= {};
   run.doors ||= {};
   run.clock ||= 0;
@@ -389,6 +411,7 @@ function saveRun() {
   run.yaw = player.yaw;
   run.animals = animals.serialize();
   run.drops = drops.serialize();
+  run.helpers = helpers.serialize();
   save(RUN_KEY(run.diff), run);
 }
 function gemsFor(run) {
@@ -423,7 +446,7 @@ game.leaveRun = () => {
   if (g.total > 0) ui.toast(`💎 +${g.total} gems!`, '#2fd6c8');
 };
 game.startRun = startRun;
-game.onPanelClosed = (k) => { if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death') input.lock(); } };
+game.onPanelClosed = (k) => { vm.inspect = false; if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death') input.lock(); } };
 game.onCraft = (id) => { if (ITEMS[id].gun) ui.toast(`🔫 You made a ${ITEMS[id].name}!`); };
 
 // ----- loot -----
@@ -597,6 +620,7 @@ function dropAt(x, y, z, isOne) {
   return { pos: new THREE.Vector3(x + 0.5, y + 0.3, z + 0.5), vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.5, (Math.random() - 0.5) * 0.8) };
 }
 function dropItem(id, n, x, y, z, isOne, extra) {
+  if (game.dropSink && game.dropSink(id, n, extra)) return; // a hired Miner puts it in its chest
   const a = dropAt(x, y, z, isOne);
   drops.spawn(id, n, a.pos, a.vel, extra);
 }
@@ -684,6 +708,8 @@ function tryUse(hit) {
     audio.play('chest');
     ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
+  else if (b.use === 'monitor') { openMonitor(); }
+  else if (b.use === 'attach') { openAttach(true); }
   else if (b.use === 'ammobox') { run.chests[k] ||= Array(18).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🧰 Ammo Box — stores ammo only', accept: (id) => !!ITEMS[id]?.ammo, maxStack: 999 }); }
   else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
   else if (b.use === 'sentry') { run.chests[k] ||= Array(9).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🔫 Sentry ammo box (9mm / 5.56 / 7.62)' }); }
@@ -713,6 +739,7 @@ function eatHeld() {
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
   if (!it) return false;
+  if (s.id === 'camMonitor') { openMonitor(); return true; }
   if (it.armour && it.slot) {
     const old = game.inv.equip(s);
     game.inv.slots[game.inv.sel] = old || null;
@@ -769,6 +796,7 @@ function tryPlace(hit) {
   }
   world.set(x, y, z, B(it.block));
   game.inv.useHeld(1);
+  if (it.block === 'secCamera') { game.run.cams[keyOf(x, y, z)] = { yaw: player.yaw + Math.PI }; ui.toast('📷 Camera placed — watch it on a Camera Monitor'); }
   if (it.block === 'keypadDoor') {
     const k = keyOf(x, y, z);
     const pair = game.run.doors[keyOf(x, y - 1, z)] || game.run.doors[keyOf(x, y + 1, z)];
@@ -857,6 +885,115 @@ function updateOffhandLight() {
   if (on) handLight.position.copy(player.pos).setY(player.pos.y + 1.4);
   monsters.handLight = on ? player.pos : null;
 }
+// ---------- 📷 Camera Monitor: live views from your Security Cameras (low resolution, 6 fps) ----------
+const monCam = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 120);
+let monRT = null;
+function openMonitor() {
+  const cams = [...defences.items.values()].filter((i) => i.id === 'secCamera');
+  let idx = 0, timer = 0;
+  ui.openPanel('custom', {
+    build(body) {
+      body.innerHTML = `<div class="monitor"><h2>📷 Camera Monitor</h2>${cams.length ? `<div class="mscreen"><canvas width="320" height="180"></canvas><span class="mlabel"></span><span class="mrec">● REC</span></div><div><button class="btn" id="mPrev">◀</button><button class="btn" id="mNext">▶</button></div>` : '<p class="mute">No cameras yet. Make Security Cameras at the Defence Bench and place them around your island.</p>'}</div>`;
+      if (!cams.length) return;
+      const cv = body.querySelector('canvas'), cx = cv.getContext('2d'), img = cx.createImageData(320, 180), buf = new Uint8Array(320 * 180 * 4);
+      monRT ||= new THREE.WebGLRenderTarget(320, 180, { colorSpace: THREE.SRGBColorSpace });
+      const draw = () => {
+        if (ui.panelOpen !== 'custom' || !cv.isConnected) { clearInterval(timer); return; }
+        const c = cams[idx];
+        if (!defences.items.has(`${c.x},${c.y},${c.z}`)) return;
+        const yaw = c.camYaw ?? 0;
+        monCam.position.set(c.x + 0.5 + Math.sin(yaw) * 0.5, c.y + 1.3, c.z + 0.5 + Math.cos(yaw) * 0.5); // just in front of the lens
+        monCam.rotation.set(-0.25, yaw + Math.PI, 0, 'YXZ');
+        const vis = player.char.group.visible; player.char.group.visible = true; // you can see yourself on camera
+        renderer.setRenderTarget(monRT); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, monCam); renderer.setRenderTarget(null);
+        player.char.group.visible = vis;
+        renderer.readRenderTargetPixels(monRT, 0, 0, 320, 180, buf);
+        for (let y = 0; y < 180; y++) img.data.set(buf.subarray((179 - y) * 1280, (180 - y) * 1280), y * 1280);
+        cx.putImageData(img, 0, 0);
+        body.querySelector('.mlabel').textContent = `CAM ${idx + 1}/${cams.length}`;
+      };
+      body.querySelector('#mPrev').onclick = () => { idx = (idx + cams.length - 1) % cams.length; audio.play('click'); draw(); };
+      body.querySelector('#mNext').onclick = () => { idx = (idx + 1) % cams.length; audio.play('click'); draw(); };
+      draw();
+      timer = setInterval(draw, 160);
+    },
+  });
+}
+// ---------- 🧑‍🌾 X = orders for your hired villagers ----------
+game.hire = (role, villager) => { const h2 = helpers.hire(role, villager); ui.toast(`🤝 Hired a ${HIRE[role].name}! Press X to give orders.`, '#7dff9e'); h2.home = player.pos.clone(); };
+function openOrders() {
+  ui.openPanel('custom', {
+    build(body) {
+      const L = helpers.list;
+      body.innerHTML = `<div class="orders"><h2>🧑‍🌾 Your helpers</h2>${L.length ? '' : '<p class="mute">No helpers yet. Find a Villager (they pop out of the One Block), press E and hire one with emeralds.</p>'}<div class="ammolist"></div></div>`;
+      const box = body.querySelector('.ammolist');
+      L.forEach((hh) => {
+        const H = HIRE[hh.role];
+        const e = document.createElement('div');
+        e.className = 'arow';
+        e.innerHTML = `<span style="font-size:24px">${H.icon}</span><div class="an"><b>${helpers.label(hh)}</b><small>${hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : H.guard ? `❤️ ${Math.ceil(hh.hp)} · ${hh.kills} kills · ${hh.order === 'follow' ? 'following you' : 'holding'}` : hh.order === 'follow' ? 'following you' : 'working'}</small></div>
+          ${H.guard ? '<button class="btn small" data-o="follow">Follow</button><button class="btn small" data-o="hold">Hold here</button>' : '<button class="btn small" data-o="work">Work here</button><button class="btn small" data-o="follow">Follow</button>'}<button class="btn small" data-o="dismiss">Dismiss</button>`;
+        e.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => {
+          const o = b.dataset.o;
+          if (o === 'dismiss') { if (b.dataset.sure) { helpers.remove(hh); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } }
+          else { hh.order = o; if (o !== 'follow') hh.home = player.pos.clone(); }
+          audio.play('ui');
+          ui.closePanel(true); openOrders();
+        }));
+        box.appendChild(e);
+      });
+    },
+  });
+}
+// ---------- 🔧 attachments: Z = inspect your gun and fit parts, or use the Attachment Table (also crafts them) ----------
+function openAttach(table) {
+  const stack = game.inv.held;
+  const it = stack && ITEMS[stack.id];
+  if (!table && !it?.gun) return;
+  vm.inspect = !!it?.gun;
+  vm.inspectYaw = 1.2; vm.inspectPitch = 0.15;
+  ui.openPanel('custom', {
+    build(body) {
+      const s2 = game.inv.held, gun = s2 && ITEMS[s2.id]?.gun;
+      const slots = gun ? gunSlots(vm.model) : [];
+      s2 && (s2.att ||= {});
+      const SLOTN = { optic: '🔭 Sight', muzzle: '🔇 Muzzle', side: '🔴 Side (laser)', under: '✊ Under (grip)', mag: '📦 Magazine', stock: '🪵 Stock' };
+      const G = gun ? gunStats(gun, s2.att) : null;
+      body.innerHTML = `<div class="attach ${table ? '' : 'inspect'}"><h2>🔧 ${gun ? ITEMS[s2.id].name : 'Attachment Table'}</h2>
+        ${gun ? `<p class="mute small">Drag on the screen to turn the gun. Pick a part for each slot.</p>
+        <div class="atslots">${slots.map((sl) => {
+          const own = Object.entries(ATTACHMENTS).filter(([aid, A]) => A.slot === sl && (game.inv.count(aid) > 0 || s2.att[sl] === aid));
+          return `<label>${SLOTN[sl]} <select data-sl="${sl}"><option value="">— none —</option>${own.map(([aid, A]) => `<option value="${aid}" ${s2.att[sl] === aid ? 'selected' : ''}>${A.name}${s2.att[sl] === aid ? '' : ' (x' + game.inv.count(aid) + ')'}</option>`).join('')}</select></label>`;
+        }).join('')}</div>
+        <div class="atstats">Zoom ${G.zoom.toFixed(1)}× · Spread ${G.spread.toFixed(2)}° · Recoil ${G.recoil.toFixed(1)} · Mag ${G.mag} · Noise ${Math.round(G.noise * 100)}%</div>` : '<p class="mute">Hold a gun to fit parts.</p>'}
+        ${table ? `<div class="lbl">🛠️ Make parts</div><div class="ammolist">${Object.entries(ATTACH_RECIPES).map(([aid, cost]) => `<div class="arow"><img src="${itemIcon(aid)}"><div class="an"><b>${ATTACHMENTS[aid].name}</b><small>${ATTACHMENTS[aid].slot}</small><span class="have">You have ${game.inv.count(aid)}</span></div><div class="costs">${Object.entries(cost).map(([id, n]) => `<span class="cost ${game.inv.count(id) >= n ? 'ok' : 'no'}"><img src="${itemIcon(id)}">${game.inv.count(id)}/${n}</span>`).join('')}</div><button class="btn small" data-make="${aid}">Make</button></div>`).join('')}</div>` : ''}
+      </div>`;
+      body.querySelectorAll('select[data-sl]').forEach((sel) => (sel.onchange = () => {
+        const sl = sel.dataset.sl, old = s2.att[sl], nw = sel.value || null;
+        if (old) game.inv.add(old, 1);
+        if (nw) game.inv.remove(nw, 1);
+        if (nw) s2.att[sl] = nw; else delete s2.att[sl];
+        audio.play(nw ? 'magIn' : 'magOut');
+        game.inv.changed();
+        ui.closePanel(true); openAttach(table);
+      }));
+      body.querySelectorAll('[data-make]').forEach((b) => (b.onclick = () => {
+        const aid = b.dataset.make, cost = ATTACH_RECIPES[aid];
+        if (!Object.entries(cost).every(([id, n]) => game.inv.count(id) >= n)) { audio.play('dry'); return; }
+        for (const [id, n] of Object.entries(cost)) game.inv.remove(id, n);
+        game.inv.add(aid, 1);
+        audio.play('levelUp');
+        ui.closePanel(true); openAttach(table);
+      }));
+    },
+  });
+  ui.onClosed = () => { vm.inspect = false; };
+}
+// drag on the screen while inspecting = turn the gun
+let inspDrag = null;
+addEventListener('pointerdown', (e) => { if (vm.inspect && e.target.id === 'panel') inspDrag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', (e) => { if (inspDrag && vm.inspect) { vm.inspectYaw += (e.clientX - inspDrag.x) * 0.01; vm.inspectPitch = Math.max(-1, Math.min(1, vm.inspectPitch + (e.clientY - inspDrag.y) * 0.01)); inspDrag = { x: e.clientX, y: e.clientY }; } });
+addEventListener('pointerup', () => { inspDrag = null; });
 function growSaplings(run) {
   for (const [k, t] of Object.entries(run.saplings)) {
     if (run.clock < t) continue;
@@ -1036,7 +1173,7 @@ function runUpdate(dt) {
   const heldIt = held && ITEMS[held.id];
   const isGun = !!heldIt?.gun;
   const ads = isGun && enabled && input.mouse.right;
-  const zoom = isGun && ads ? GUNS[heldIt.gun].zoom : 1;
+  const zoom = isGun && ads ? gunStats(heldIt.gun, held.att).zoom : 1;
   const r = player.update(dt, input, mods(), enabled, zoom * vm.ads + (1 - vm.ads));
   if (r.fallDmg) hurt(r.fallDmg, null, null);
   if (player.pos.y < PLAYER.voidY && !game.dead) { if (game.god) player.teleport(0.5, topOfOneBlock(), 0.5); else die('the void'); }
@@ -1049,6 +1186,8 @@ function runUpdate(dt) {
     if (input.pressed(KEY.camera)) player.thirdPerson = !player.thirdPerson;
     if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
     if (input.pressed(KEY.eat)) eatHeld();
+    if (input.pressed(KEY.orders || 'KeyX')) openOrders();
+    if (input.pressed(KEY.inspect || 'KeyZ') && isGun) openAttach(false);
   }
 
   // target block
@@ -1080,7 +1219,7 @@ function runUpdate(dt) {
   if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
-    else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade'); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
+    else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
   if (enabled && input.pressed('Tab')) ui.openPanel('inventory');
@@ -1099,7 +1238,7 @@ function runUpdate(dt) {
       },
       recoilCam: (p, y) => player.recoil(p, y),
       keys: KEY, ammo: ammoSource,
-      onShot: (gid) => { game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35)); },
+      onShot: (gid, loud = 1) => { game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35) * loud); }, // a suppressor is much quieter
       onFlare: (o, d) => fireFlare(o, d),
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
     });
@@ -1180,6 +1319,7 @@ function runUpdate(dt) {
     if (!lastT || lastT.p.distanceTo(player.pos) > 1) { game.trail.push({ id: game.trailId++, p: player.pos.clone() }); if (game.trail.length > 60) game.trail.shift(); }
   }
   updateFlares(dt);
+  helpers.update(dt);
   // 🛡️ defences
   defences.update(dt, {
     run, player, night: 1 - Math.min(1, sky.hemi.intensity / 0.95),
@@ -1308,7 +1448,7 @@ function frame(now) {
     ui.sprint?.(player.sprint && player.moving, player.crouching);
     camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
     camera.updateProjectionMatrix();
-    const scoped = info.isGun && GUNS[game.inv.held?.id]?.scope && vm.ads > 0.85;
+    const scoped = info.isGun && gunStats(game.inv.held.id, game.inv.held.att).scope && vm.ads > 0.85;
     ui.scope(scoped);
     document.getElementById('crosshair').style.visibility = info.isGun && vm.ads > 0.6 ? 'hidden' : '';
     vm.visible = !scoped;
@@ -1318,12 +1458,12 @@ function frame(now) {
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
   if (game.stutter > 0) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter
-  if (game.panelFrames > 2 && game.panelFrames % 15 !== 0) { input.endFrame(); return; }
+  if (game.panelFrames > 2 && game.panelFrames % 15 !== 0 && !vm.inspect) { input.endFrame(); return; }
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, camera);
-  if (game.mode === 'run' && !ui.panelOpen && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  if (game.mode === 'run' && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
   input.endFrame();
 }
 let handId = null, handObj = null;
@@ -1368,6 +1508,7 @@ game.dev = {
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),
+  openAttach: (t) => openAttach(t), openMonitor: () => openMonitor(), openOrders: () => openOrders(), helpers,
   // ⏩ run the game logic without drawing (for tests)
   simulate(seconds, dt = 1 / 20, each) {
     for (let t = 0; t < seconds; t += dt) {

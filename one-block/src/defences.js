@@ -6,7 +6,7 @@ import { DEFENCE } from './data/balance.js';
 import { audio } from './audio.js';
 
 const key = (x, y, z) => `${x},${y},${z}`;
-const TYPES = new Set(['laserEmitter', 'laserHot', 'sentry', 'tesla', 'mine', 'motionLight', 'radar', 'keypadDoor', 'keypadDoorOpen']);
+const TYPES = new Set(['secCamera', 'laserEmitter', 'laserHot', 'sentry', 'tesla', 'mine', 'motionLight', 'radar', 'keypadDoor', 'keypadDoorOpen']);
 
 export function createDefences(scene, world, monsters, fx) {
   const items = new Map(); // key -> { id, x, y, z, mesh?, t }
@@ -53,6 +53,17 @@ export function createDefences(scene, world, monsters, fx) {
     g.add(ball);
     return g;
   }
+  function cameraTop() {
+    const g = new THREE.Group();
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 6), mats.steel); arm.position.y = 0.12;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.42), mats.dark); body.position.set(0, 0.3, 0.05);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x0a1a2a, metalness: 0.9, roughness: 0.1 })); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.3, 0.28);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3030 })); led.position.set(0.07, 0.38, 0.27);
+    const yaw = new THREE.Group(); yaw.add(body, lens, led);
+    g.add(arm, yaw);
+    g.userData.yaw = yaw; g.userData.led = led;
+    return g;
+  }
   function radarTop() {
     const g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 6), mats.steel);
@@ -71,6 +82,7 @@ export function createDefences(scene, world, monsters, fx) {
     if (id === 'sentry') mesh = sentryHead();
     if (id === 'tesla') mesh = teslaTop();
     if (id === 'radar') mesh = radarTop();
+    if (id === 'secCamera') mesh = cameraTop();
     if (mesh) { mesh.position.set(x + 0.5, y + 1, z + 0.5); scene.add(mesh); it.mesh = mesh; }
     items.set(key(x, y, z), it);
   }
@@ -205,6 +217,11 @@ export function createDefences(scene, world, monsters, fx) {
           const near = ctx.night > 0.4 && (ctx.player.pos.distanceTo(c) < DEFENCE.motionRange || nearestMonster(c, DEFENCE.motionRange, false));
           it.on = near ? 3 : Math.max(0, (it.on || 0) - dt);
           if (it.on > 0) { lightSpots.push(c); if (litN < lights.length) { lights[litN].position.copy(c); lights[litN].intensity = 2.5; litN++; } }
+        } else if (it.id === 'secCamera') {
+          const cam = ctx.run.cams?.[key(it.x, it.y, it.z)];
+          it.mesh.userData.yaw.rotation.y = (cam?.yaw ?? 0) + Math.sin(it.t * 0.4) * 0.35; // slow pan
+          it.camYaw = it.mesh.userData.yaw.rotation.y;
+          it.mesh.userData.led.visible = Math.floor(it.t * 1.5) % 2 === 0;
         } else if (it.id === 'radar') {
           hasRadar = true;
           it.mesh.userData.spin.rotation.y += dt * 2.5;

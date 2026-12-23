@@ -355,3 +355,22 @@ body.glitching #hotbar { animation: gjit 2.4s steps(1) infinite; }
 #pconly .pc-sub { color: var(--gold); letter-spacing: 3px; margin-bottom: 14px; }
 #pconly p { font-size: 18px; line-height: 1.5; }
 #pconly .pc-small { font-size: 14px; color: var(--mute); }
+
+/* 📷 monitor + helpers */
+.monitor { text-align: center; }
+.mscreen { position: relative; display: inline-block; border: 6px solid #1b1f23; border-radius: 6px; background: #000; box-shadow: 0 0 0 2px #3a3f46; }
+.mscreen canvas { display: block; width: min(640px, 80vw); aspect-ratio: 16 / 9; image-rendering: pixelated; filter: saturate(0.6) contrast(1.1); }
+.mlabel { position: absolute; left: 8px; top: 6px; font: 700 14px monospace; color: #9effc0; text-shadow: 1px 1px 0 #000; }
+.mrec { position: absolute; right: 8px; top: 6px; font: 700 13px monospace; color: #ff4040; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.orders { width: min(640px, 92vw); }
+.hirelist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+
+/* 🔧 attachments / inspect */
+#panel.mc:has(.attach.inspect), #panel:has(.attach.inspect) { background: transparent; place-items: end; }
+.attach { width: min(420px, 92vw); }
+.attach.inspect { margin: 0 16px 120px 0; }
+.atslots { display: flex; flex-direction: column; gap: 6px; }
+.atslots label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.atslots select { font: 14px var(--font); min-width: 170px; }
+.atstats { margin-top: 8px; font-size: 13px; color: #555; }

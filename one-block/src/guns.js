@@ -2,10 +2,38 @@
 // reload with magazine drop, casings, shotgun shell-by-shell, sniper bolt, revolver cylinder.
 // Bullets only hit MONSTERS (animals are skipped) and stop on blocks.
 import * as THREE from 'three';
-import { buildGunModel } from './gunModels.js';
+import { buildGunModel, opticAim } from './gunModels.js';
+import { buildAttachment, extendMag } from './attachmentModels.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHeldItem } from './character.js';
-import { GUNS, HEADSHOT_MULT, BURST_SHOTS } from './data/balance.js';
+import { GUNS, HEADSHOT_MULT, BURST_SHOTS, ATTACHMENTS } from './data/balance.js';
+
+// 🔧 a gun's stats with its attachments fitted (stack.att = { optic, muzzle, side, under, mag, stock })
+export function gunStats(gunId, att) {
+  const G = { ...GUNS[gunId], noise: 1 };
+  for (const aid of Object.values(att || {})) {
+    const A = ATTACHMENTS[aid];
+    if (!A) continue;
+    if (A.zoom) G.zoom = Math.max(G.zoom, A.zoom);
+    if (A.scope) G.scope = true;
+    if (A.slot === 'optic' && !A.scope && G.scope) G.scope = false; // a red dot / holo replaces a built-in scope
+    if (A.spread) G.spread *= A.spread;
+    if (A.recoil) G.recoil *= A.recoil;
+    if (A.mag) G.mag = Math.round(G.mag * A.mag);
+    if (A.noise) G.noise *= A.noise;
+    if (A.dmg) G.dmg *= A.dmg;
+    if (A.hipSpread) G.hipSpread = A.hipSpread;
+    if (A.slot === 'muzzle') G.suppressed = true;
+  }
+  return G;
+}
+// which attachment slots a gun model can take
+export function gunSlots(model) {
+  const s = [];
+  for (const k of ['optic', 'muzzle', 'side', 'under', 'stock']) if (model?.mounts?.[k]) s.push(k);
+  if (model?.mag) s.push('mag');
+  return s;
+}
 import { ITEMS } from './data/items.js';
 import { audio } from './audio.js';
 
@@ -83,7 +111,9 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
     swayX: 0, swayY: 0, visible: true,
     setHeld(stack) {
       const id = stack?.id || null;
-      if (id === vm.id) return;
+      const ak = id + JSON.stringify(stack?.att || {});
+      if (ak === vm.attKey) return;
+      vm.attKey = ak;
       vm.id = id;
       if (vm.model) holder.remove(vm.model.group || vm.model);
       vm.model = null; vm.gun = null;
@@ -107,6 +137,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         holder.add(m.group);
         vm.model = m; vm.gun = it.gun; vm.kind = 'gun';
         m.muzzle.add(flash); m.muzzle.add(flash2);
+        vm.fitAttachments(m, stack.att || {});
       } else if (it) {
         const mesh = buildHeldItem(id);
         const g = new THREE.Group();
@@ -118,6 +149,28 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       } else vm.kind = 'hand';
     },
     swing() { vm.swingT = 0.28; },
+    // 🔧 show the fitted attachments on the 3D gun
+    fitAttachments(m, att) {
+      m._att ||= {};
+      m.homeAim ||= m.aim.clone();
+      for (const [slot, o] of Object.entries(m._att)) {
+        if (att[slot] === o.id) continue;
+        if (o.undo) o.undo(); else o.group.removeFromParent();
+        delete m._att[slot];
+      }
+      for (const [slot, aid] of Object.entries(att)) {
+        if (!aid || m._att[slot]) continue;
+        if (slot === 'mag') { m._att.mag = { id: aid, undo: extendMag(m) }; continue; }
+        const mount = m.mounts?.[slot];
+        if (!mount) continue;
+        const a = buildAttachment(aid);
+        a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
+        mount.add(a.group);
+        m._att[slot] = { id: aid, group: a.group, beam: a.beam };
+      }
+      m.aim = att.optic && m._att.optic ? opticAim(m, att.optic) : m.homeAim.clone();
+      vm.laser = m._att.side?.beam || null;
+    },
     fireFx(gunId) {
       const m = vm.model;
       if (!m) return;
@@ -202,6 +255,12 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       }
       if (vm.kind === 'tool' || vm.kind === 'block' || vm.kind === 'hand') holder.rotation.y += 0.15;
 
+      // 🔍 inspect view (Z): the gun floats in the middle and turns with the mouse
+      if (vm.inspect && vm.kind === 'gun') {
+        holder.position.set(0, 0, -0.55 - (m.length || 0.4) * 0.35);
+        holder.rotation.set(vm.inspectPitch || 0.15, (vm.inspectYaw ?? 1.2), 0);
+      }
+      if (vm.laser) vm.laser.visible = vm.ads < 0.5 && !vm.inspect;
       // reload animations
       if (m && vm.kind === 'gun') vm.animateGun(dt, m);
 
@@ -211,7 +270,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       // arms follow
       root.updateMatrixWorld(true);
       if (vm.kind === 'gun') {
-        armR.visible = armL.visible = true;
+        armR.visible = armL.visible = !vm.inspect;
         const gp = holder.localToWorld(tmpV.set(0, -0.035, 0.03));
         armR.position.copy(gp);
         armR.lookAt(gp.x + 0.25, gp.y - 0.35, gp.z + 0.6);
@@ -327,7 +386,8 @@ export function createGunner(vm, camera) {
       const st = ctx.stack;
       if (!st || !ITEMS[st.id]?.gun) { g.reloading = false; return; }
       const id = ITEMS[st.id].gun;
-      const G = GUNS[id];
+      const G = gunStats(id, st.att);
+      if (st.loaded > G.mag) st.loaded = G.mag; // took the extended mag off
       const A = ctx.ammo || ctx.inv; // bag first, then nearby Ammo Boxes
       const reserve = A.count(G.ammo);
       const reloadMul = ctx.mods.reload || 1;
@@ -379,7 +439,7 @@ export function createGunner(vm, camera) {
       st.loaded--;
       g.cooldown = 60 / G.rpm;
       if (mode === 'burst') { g.burstLeft--; g.cooldown = Math.min(g.cooldown, 0.07); if (g.burstLeft <= 0) g.cooldown = 0.28; }
-      audio.play('shoot', { gun: id });
+      audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: id });
       vm.fireFx(id);
       if (id === 'shotgun' || id === 'sniper') setTimeout(() => { if (vm.gun === id) { vm.action(id === 'sniper' ? 0.6 : 0.38); vm.ejectCasing(id === 'shotgun' ? vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })) : undefined, true); } }, 150);
       ctx.inv.changed();
@@ -394,9 +454,9 @@ export function createGunner(vm, camera) {
       const tracerStart = origin.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.12, 0).applyQuaternion(camera.quaternion).multiplyScalar(1 - ads));
       ctx.fx.flash(origin.clone().addScaledVector(fwd, 1), id === 'sniper' || id === 'shotgun' ? 9 : 5);
       void muzzleW;
-      ctx.onShot?.(id);
+      ctx.onShot?.(id, G.noise);
       if (G.flare) { ctx.onFlare(origin, fwd); return; }
-      const spreadDeg = (G.spread + g.spreadBloom) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1);
+      const spreadDeg = (G.spread + g.spreadBloom) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1) * (ads < 0.5 && G.hipSpread ? G.hipSpread : 1);
       g.spreadBloom = Math.min(4, g.spreadBloom + G.recoil * 0.25);
       const dmg = G.dmg * (ctx.mods.gunDmg || 1);
       for (let p = 0; p < G.pellets; p++) {
