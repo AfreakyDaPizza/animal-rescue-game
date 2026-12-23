@@ -18,7 +18,7 @@ import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
 import { createUI } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
-import { setHeldAtlas } from './character.js';
+import { setHeldAtlas, buildHeldBlock } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
 import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS } from './data/items.js';
@@ -26,6 +26,7 @@ import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
+  CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   CHEST_CHANCE, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES,
 } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
@@ -176,6 +177,17 @@ const helpers = createHelpers(scene, world, {
   get game() { return game; },
   hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
   topOfOneBlock: () => topOfOneBlock(),
+  respawnAt: (p) => game.nearestBed(p) || new THREE.Vector3(0.5, topOfOneBlock(), 1.5),
+  // guards take ammo from Ammo Boxes within 8 blocks of them
+  takeBoxAmmo: (pos, id, need) => {
+    let got = 0;
+    for (const [k, items] of Object.entries(game.run.chests)) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (world.get(x, y, z) !== B('ammoBox') || Math.hypot(x + 0.5 - pos.x, y - pos.y, z + 0.5 - pos.z) > 8) continue;
+      for (let i = 0; i < items.length && got < need; i++) { const s = items[i]; if (s && s.id === id) { const n = Math.min(s.n, need - got); s.n -= n; got += n; if (s.n <= 0) items[i] = null; } }
+    }
+    return got;
+  },
   dropItem: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
   plantSapling: (x, y, z) => { game.run.saplings[keyOf(x, y, z)] = game.run.clock + SAPLING_GROW_SECONDS; },
   // the Miner breaks the One Block; its drops go into its chest (sink), or on top of the block
@@ -309,6 +321,10 @@ function clearWorld() {
   monsters.clear();
   animals.clear();
   drops.clear();
+  for (const ms of crackMeshes.values()) for (const m of ms) scene.remove(m);
+  crackMeshes.clear();
+  for (const f of falling) scene.remove(f.mesh);
+  falling.length = 0;
   defences.clear();
   helpers.clear();
   swaps.length = 0;
@@ -370,9 +386,10 @@ function startRun(diff) {
   helpers.load(run.helpers);
   run.cams ||= {};
   run.saplings ||= {};
+  run.crops ||= {};
   run.doors ||= {};
   run.clock ||= 0;
-  for (const p of run.platforms) { addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); }
+  for (const p of run.platforms) { p.born ??= run.stats.nights; addPlatformLabel(p); if (!p.cleared) spawnGuardian(p); if (run.stats.nights - p.born >= PLATFORM_LIFETIME_DAYS - 1) crackPlatform(p); }
   if (run.bag) makeBagMesh();
   ui.showHub(false);
   ui.showHUD(true);
@@ -498,7 +515,7 @@ function spawnPlatform(run) {
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
   const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch'].includes(m));
-  const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: false, night: run.night };
+  const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: false, night: run.night, born: run.stats.nights };
   run.platforms.push(p);
   spawnGuardian(p);
   addPlatformLabel(p);
@@ -574,7 +591,8 @@ game.respawn = () => {
   run.hp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(run.hunger, PLAYER.maxHunger * 0.6);
   if (mods().startKits) game.inv.add('mendKit', mods().startKits);
-  player.teleport(0.5, topOfOneBlock(), 0.5);
+  const sp = respawnPoint();
+  player.teleport(sp.x, sp.y, sp.z);
   input.lock();
   game.hurtFlash = 0;
 };
@@ -659,6 +677,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
     world.set(0, 0, 0, B('oneBlock'));
     world.markDirty(0, 0, 0);
     if (mods().bonusBlock && dropId && canDrop && Math.random() < mods().bonusBlock) dropItem(dropId, 1, x, y, z, true);
+    if (before === 0 && Math.random() < SEED_DROP_CHANCE) dropItem(['wheatSeeds', 'carrot', 'potato', 'pumpkinSeeds'][irand(0, 3)], 1, x, y, z, true); // 🌱 Forest seeds
     // 🐾 mobs can pop out of the One Block
     const popAt = new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
     if (after <= 1 && Math.random() < (after === 0 ? BLOCK_MOBS.animal * 2 : BLOCK_MOBS.animal) && animals.list.length < 6) {
@@ -682,6 +701,12 @@ function onBlockBroken(x, y, z, num, canDrop) {
     dropId = b.drop;
     if (b.id === 'mossyTurf') dropId = 'mossyTurf';
     if (b.id === 'gloomleaf') { dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null; if (Math.random() < 0.2) dropItem('sapling', 1, x, y, z, false); }
+    if ((b.id === 'gloomleaf' || b.id === 'mossyTurf') && Math.random() < SEED_DROP_CHANCE) dropItem('wheatSeeds', 1, x, y, z, false);
+    // 🌾 crops: ready = produce + seeds, not ready = your seed back
+    if (b.crop) { for (const [id, n] of cropDrops(b)) dropItem(id, n, x, y, z, false); delete run.crops[keyOf(x, y, z)]; }
+    if (b.id === 'farmland' && BLOCK_BY_NUM[world.get(x, y + 1, z)]?.crop) { const cb = BLOCK_BY_NUM[world.get(x, y + 1, z)]; for (const [id, n] of cropDrops(cb)) dropItem(id, n, x, y + 1, z, false); world.set(x, y + 1, z, 0); }
+    // 🛏️ beds are 2 blocks: break the other half too
+    if (b.id === 'bedFoot' || b.id === 'bedHead') { breakBedPartner(x, y, z, b.id); if (b.id === 'bedHead') dropItem('bed', 1, x, y, z, false); }
     const k = keyOf(x, y, z);
     if (run.chests[k]) { for (const s of run.chests[k]) if (s) dropItem(s.id, s.n, x, y, z, false, s.loaded !== undefined ? { loaded: s.loaded } : undefined); delete run.chests[k]; }
     if (run.kilns[k]) { const kk = run.kilns[k]; for (const s of [kk.in, kk.fuel, kk.out]) if (s) dropItem(s.id, s.n, x, y, z, false); delete run.kilns[k]; }
@@ -709,6 +734,7 @@ function tryUse(hit) {
     ui.openPanel('chest', { items: run.chests[k], title: b.id === 'nightCache' ? '🌙 Night Cache' : '📦 Loot Crate' });
   } else if (b.use === 'craft') { audio.play('ui'); ui.openPanel('craft'); }
   else if (b.use === 'monitor') { openMonitor(); }
+  else if (b.use === 'bed') { useBed(hit); }
   else if (b.use === 'attach') { openAttach(true); }
   else if (b.use === 'ammobox') { run.chests[k] ||= Array(18).fill(null); audio.play('chest'); ui.openPanel('chest', { items: run.chests[k], title: '🧰 Ammo Box — stores ammo only', accept: (id) => !!ITEMS[id]?.ammo, maxStack: 999 }); }
   else if (b.use === 'defence') { audio.play('ui'); ui.openPanel('defence'); }
@@ -781,6 +807,7 @@ function eatHeld() {
 function tryPlace(hit) {
   const s = game.inv.held;
   const it = s && ITEMS[s.id];
+  if (it?.placeBed) return placeBed(hit);
   if (!it?.block) return false;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
   if (world.get(x, y, z)) return false;
@@ -921,6 +948,30 @@ function openMonitor() {
 }
 // ---------- 🧑‍🌾 X = orders for your hired villagers ----------
 game.hire = (role, villager) => { const h2 = helpers.hire(role, villager); ui.toast(`🤝 Hired a ${HIRE[role].name}! Press X to give orders.`, '#7dff9e'); h2.home = player.pos.clone(); };
+// 🔫 E on a guard: put a gun in its hands + give it ammo
+function openGuardPanel(hh) {
+  ui.openPanel('custom', {
+    build(body) {
+      const H = HIRE[hh.role], gid = hh.gun && ITEMS[hh.gun.id].gun, G = gid && gunStats(gid, hh.gun.att);
+      const held = game.inv.held, heldGun = held && ITEMS[held.id]?.gun;
+      body.innerHTML = `<div class="orders"><h2>${helpers.label(hh)}</h2>
+        <p class="mute small">Guards only ever shoot monsters — never you, animals or Villagers. They won't fire if you're in the way.</p>
+        <div class="arow"><span style="font-size:22px">🔫</span><div class="an"><b>${gid ? ITEMS[hh.gun.id].name : 'No gun'}</b><small>${gid ? `${hh.gun.loaded}/${G.mag} loaded · uses ${ITEMS[G.ammo].name}` : H.name + ' fights with its own weapon'}</small></div>
+          ${heldGun ? `<button class="btn small" id="gGive">Give my ${ITEMS[held.id].name}</button>` : ''}${gid ? '<button class="btn small" id="gTake">Take gun back</button>' : ''}</div>
+        <div class="arow"><span style="font-size:22px">📦</span><div class="an"><b>Ammo slot</b><small>${hh.ammo ? `${hh.ammo.n} ${ITEMS[hh.ammo.id].name}` : 'empty'} · also takes ammo from Ammo Boxes nearby</small></div>
+          ${gid ? `<button class="btn small" id="gAmmo">Give ${ITEMS[G.ammo].name} (${game.inv.count(G.ammo)})</button>` : ''}${hh.ammo ? '<button class="btn small" id="gAmmoBack">Take ammo</button>' : ''}</div>
+        <div><button class="btn small" id="gFollow">Follow me</button><button class="btn small" id="gHold">Hold here</button></div></div>`;
+      const $ = (q) => body.querySelector(q);
+      const redraw = () => { ui.closePanel(true); openGuardPanel(hh); };
+      if ($('#gGive')) $('#gGive').onclick = () => { if (hh.gun) game.inv.add(hh.gun.id, 1, { loaded: hh.gun.loaded, att: hh.gun.att }); hh.gun = { ...held }; game.inv.slots[game.inv.sel] = null; game.inv.changed(); helpers.showGun(hh); audio.play('magIn'); redraw(); };
+      if ($('#gTake')) $('#gTake').onclick = () => { game.inv.add(hh.gun.id, 1, { loaded: hh.gun.loaded, att: hh.gun.att }); hh.gun = null; helpers.showGun(hh); audio.play('magOut'); redraw(); };
+      if ($('#gAmmo')) $('#gAmmo').onclick = () => { const id = G.ammo, n = Math.min(game.inv.count(id), 240 - (hh.ammo?.id === id ? hh.ammo.n : 0)); if (n <= 0) return; if (hh.ammo && hh.ammo.id !== id) game.inv.add(hh.ammo.id, hh.ammo.n); game.inv.remove(id, n); hh.ammo = { id, n: (hh.ammo?.id === id ? hh.ammo.n : 0) + n }; audio.play('magIn'); redraw(); };
+      if ($('#gAmmoBack')) $('#gAmmoBack').onclick = () => { game.inv.add(hh.ammo.id, hh.ammo.n); hh.ammo = null; redraw(); };
+      $('#gFollow').onclick = () => { hh.order = 'follow'; redraw(); };
+      $('#gHold').onclick = () => { hh.order = 'hold'; hh.home = player.pos.clone(); redraw(); };
+    },
+  });
+}
 function openOrders() {
   ui.openPanel('custom', {
     build(body) {
@@ -932,9 +983,10 @@ function openOrders() {
         const e = document.createElement('div');
         e.className = 'arow';
         e.innerHTML = `<span style="font-size:24px">${H.icon}</span><div class="an"><b>${helpers.label(hh)}</b><small>${hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : H.guard ? `❤️ ${Math.ceil(hh.hp)} · ${hh.kills} kills · ${hh.order === 'follow' ? 'following you' : 'holding'}` : hh.order === 'follow' ? 'following you' : 'working'}</small></div>
-          ${H.guard ? '<button class="btn small" data-o="follow">Follow</button><button class="btn small" data-o="hold">Hold here</button>' : '<button class="btn small" data-o="work">Work here</button><button class="btn small" data-o="follow">Follow</button>'}<button class="btn small" data-o="dismiss">Dismiss</button>`;
+          ${H.guard ? '<button class="btn small" data-o="gun">🔫 Gun</button><button class="btn small" data-o="follow">Follow</button><button class="btn small" data-o="hold">Hold here</button>' : '<button class="btn small" data-o="work">Work here</button><button class="btn small" data-o="follow">Follow</button>'}<button class="btn small" data-o="dismiss">Dismiss</button>`;
         e.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => {
           const o = b.dataset.o;
+          if (o === 'gun') { ui.closePanel(true); openGuardPanel(hh); return; }
           if (o === 'dismiss') { if (b.dataset.sure) { helpers.remove(hh); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } }
           else { hh.order = o; if (o !== 'follow') hh.home = player.pos.clone(); }
           audio.play('ui');
@@ -994,6 +1046,188 @@ let inspDrag = null;
 addEventListener('pointerdown', (e) => { if (vm.inspect && e.target.id === 'panel') inspDrag = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointermove', (e) => { if (inspDrag && vm.inspect) { vm.inspectYaw += (e.clientX - inspDrag.x) * 0.01; vm.inspectPitch = Math.max(-1, Math.min(1, vm.inspectPitch + (e.clientY - inspDrag.y) * 0.01)); inspDrag = { x: e.clientX, y: e.clientY }; } });
 addEventListener('pointerup', () => { inspDrag = null; });
+// ---------- 🌾 farming ----------
+const SEED_OF = { wheat: 'wheatSeeds', carrot: 'carrot', potato: 'potato', pumpkin: 'pumpkinSeeds' };
+function cropDrops(b) {
+  if (b.stage < 3) return [[SEED_OF[b.crop], 1]];
+  if (b.crop === 'wheat') return [['wheat', irand(1, 2)], ['wheatSeeds', irand(1, 2)]];
+  if (b.crop === 'carrot') return [['carrot', irand(2, 3)]];
+  if (b.crop === 'potato') return [['potato', irand(2, 3)]];
+  return [['pumpkin', 1], ['pumpkinSeeds', irand(0, 1) || 1]];
+}
+function plantCrop(crop, x, y, z) {
+  world.set(x, y, z, B(`${crop}Crop0`));
+  game.run.crops[keyOf(x, y, z)] = game.run.clock + CROP_STAGE_SECONDS * rand(0.8, 1.2);
+}
+// right-click: a hoe turns Turf / Loam into Farmland; seeds (or a carrot / potato) plant on Farmland
+function tryFarm(hit) {
+  const s = game.inv.held, it = s && ITEMS[s.id];
+  if (!it) return false;
+  const n = world.get(hit.x, hit.y, hit.z);
+  const above = world.get(hit.x, hit.y + 1, hit.z);
+  if (it.tool === 'hoe' && (n === B('mossyTurf') || n === B('loam')) && !above) {
+    world.set(hit.x, hit.y, hit.z, B('farmland'));
+    audio.play('dig', { mat: 'dirt' }); player.swing = 1; vm.swing();
+    return true;
+  }
+  if (it.plant && n === B('farmland') && !above) {
+    plantCrop(it.plant, hit.x, hit.y + 1, hit.z);
+    game.inv.useHeld(1);
+    audio.play('place', { mat: 'leaf' });
+    return true;
+  }
+  return false;
+}
+function growCrops(run) {
+  for (const [k, t] of Object.entries(run.crops)) {
+    if (run.clock < t) continue;
+    const [x, y, z] = k.split(',').map(Number);
+    const b = BLOCK_BY_NUM[world.get(x, y, z)];
+    if (!b?.crop || b.stage >= 3) { delete run.crops[k]; continue; }
+    world.set(x, y, z, B(`${b.crop}Crop${b.stage + 1}`));
+    if (b.stage + 1 >= 3) delete run.crops[k];
+    else run.crops[k] = run.clock + CROP_STAGE_SECONDS * rand(0.8, 1.2);
+  }
+}
+// for the hired Farmer
+game.farm = {
+  ready(home, r = 10) { for (let x = Math.floor(home.x - r); x <= home.x + r; x++) for (let z = Math.floor(home.z - r); z <= home.z + r; z++) for (let y = Math.floor(home.y) - 3; y <= home.y + 3; y++) { const b = BLOCK_BY_NUM[world.get(x, y, z)]; if (b?.crop && b.stage === 3) return [x, y, z]; } return null; },
+  emptyFarmland(home, r = 10) { for (let x = Math.floor(home.x - r); x <= home.x + r; x++) for (let z = Math.floor(home.z - r); z <= home.z + r; z++) for (let y = Math.floor(home.y) - 3; y <= home.y + 3; y++) if (world.get(x, y, z) === B('farmland') && !world.get(x, y + 1, z)) return [x, y + 1, z]; return null; },
+  harvest([x, y, z], sink) {
+    const b = BLOCK_BY_NUM[world.get(x, y, z)];
+    if (!b?.crop) return;
+    for (const [id, n] of cropDrops(b)) if (!sink(id, n)) dropItem(id, n, x, y, z, false);
+    fx.burst(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), ['#6ba83a', '#e0c25a'], 8, 1.5, 0.06, 0.6, 4);
+    world.set(x, y, z, 0);
+    delete game.run.crops[keyOf(x, y, z)];
+    plantCrop(b.crop, x, y, z); // replant
+  },
+  plant(spot, crop) { plantCrop(crop, ...spot); },
+};
+// ---------- 🛏️ beds ----------
+function placeBed(hit) {
+  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  const fx2 = -Math.sin(player.yaw), fz2 = -Math.cos(player.yaw);
+  const dx = Math.abs(fx2) > Math.abs(fz2) ? Math.sign(fx2) : 0, dz = dx ? 0 : Math.sign(fz2);
+  if (world.get(x, y, z) || world.get(x + dx, y, z + dz) || !world.solid(x, y - 1, z) || !world.solid(x + dx, y - 1, z + dz)) { ui.toast('🛏️ A bed needs 2 free blocks on solid ground'); return false; }
+  world.set(x, y, z, B('bedFoot'));
+  world.set(x + dx, y, z + dz, B('bedHead'));
+  game.inv.useHeld(1);
+  audio.play('place', { mat: 'wood' });
+  ui.toast('🛏️ Bed placed! Press E on it to set your respawn point (and sleep at night).');
+  return true;
+}
+function breakBedPartner(x, y, z, id) {
+  const other = id === 'bedFoot' ? B('bedHead') : B('bedFoot');
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.get(x + dx, y, z + dz) === other) { world.set(x + dx, y, z + dz, 0); return; }
+}
+function bedSpots() {
+  const out = [];
+  world.forEach((x, y, z, n) => { if (n === B('bedFoot') || n === B('bedHead')) out.push(new THREE.Vector3(x + 0.5, y + 1, z + 0.5)); });
+  return out;
+}
+function respawnPoint() {
+  const run = game.run, sp = run?.spawn;
+  if (sp) { const n = world.get(Math.floor(sp[0]), Math.floor(sp[1]) - 1, Math.floor(sp[2])); if (n === B('bedFoot') || n === B('bedHead')) return new THREE.Vector3(...sp); }
+  return new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
+}
+game.nearestBed = (p) => { let best = null, bd = 1e9; for (const b of bedSpots()) { const d = b.distanceTo(p); if (d < bd) { bd = d; best = b; } } return best; };
+function useBed(hit) {
+  const run = game.run;
+  run.spawn = [hit.x + 0.5, hit.y + 1, hit.z + 0.5];
+  const phase = phaseOf(run.time).id;
+  const blood = game.forceBlood || (run.night > 0 && run.night % BLOOD_MOON_EVERY === 0);
+  if (phase === 'night' || phase === 'midnight' || phase === 'dusk') {
+    if (blood && phase !== 'dusk') { ui.toast("🩸 You can't sleep during a Blood Moon!", '#ff5a5a'); return; }
+    if (monsters.list.some((m) => m.alive && m.pos.distanceTo(player.pos) < SLEEP_MONSTER_RADIUS)) { ui.toast("👾 You can't sleep — monsters are nearby!", '#ff9a5a'); return; }
+    ui.fade(true);
+    setTimeout(() => {
+      if (run.time < 0.9) { if (run.time < nightStartT()) { run.night++; } run.time = 0.9; }
+      monsters.fadeAway((m) => !m.guardian);
+      ui.fade(false);
+      ui.banner('GOOD MORNING', '😴 You slept until dawn. Respawn point set.', 'gold');
+      audio.play('rooster');
+    }, 900);
+    return;
+  }
+  ui.toast('🛏️ Respawn point set! (sleep here at night to skip to dawn)', '#7dff9e');
+  audio.play('ui');
+}
+const nightStartT = () => PHASES.find((p) => p.id === 'night').from;
+// ---------- 🌙 night platforms crumble after PLATFORM_LIFETIME_DAYS days ----------
+const crackMeshes = new Map(); // platform key -> [meshes]
+const falling = [];
+function platformCells(p) {
+  const out = [];
+  for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+    if (Math.hypot(x, z) > 3.6) continue;
+    for (let y = -3; y <= 7; y++) if (world.get(p.x + x, p.y + y, p.z + z)) out.push([p.x + x, p.y + y, p.z + z]);
+  }
+  return out;
+}
+function crackPlatform(p) {
+  if (crackMeshes.has(p.key)) return;
+  const ms = [];
+  const mat = new THREE.MeshBasicMaterial({ map: crackTex[4], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (const [x, y, z] of platformCells(p)) {
+    if (world.get(x, y + 1, z)) continue; // only the top faces
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set(x + 0.5, y + 1.01, z + 0.5);
+    scene.add(m); ms.push(m);
+  }
+  crackMeshes.set(p.key, ms);
+}
+function warnPlatforms(run) {
+  for (const p of run.platforms) {
+    if (p.gone) continue;
+    if (run.stats.nights - p.born === PLATFORM_LIFETIME_DAYS - 1) {
+      crackPlatform(p);
+      ui.toast(`⚠️ Night ${p.night} platform will collapse at dawn!`, '#ffb36b');
+      audio.play('crumble', { pos: new THREE.Vector3(p.x, p.y, p.z) });
+    }
+  }
+}
+function collapsePlatforms(run) {
+  for (const p of run.platforms) {
+    if (p.gone || run.stats.nights - p.born < PLATFORM_LIFETIME_DAYS) continue;
+    p.gone = true;
+    const at = new THREE.Vector3(p.x + 0.5, p.y, p.z + 0.5);
+    for (const m of monsters.list) if (m.platform === p && m.alive) { m.alive = false; m.dying = 0.6; }
+    // blocks tumble into the void
+    for (const [x, y, z] of platformCells(p)) {
+      const n = world.get(x, y, z);
+      if (n === B('oneBlock')) continue;
+      const b = BLOCK_BY_NUM[n];
+      world.set(x, y, z, 0);
+      delete run.chests[keyOf(x, y, z)];
+      if (falling.length < 60 && b.tiles && !b.cross && !b.torch) {
+        const mesh = buildHeldBlock(b.id, 1);
+        mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+        scene.add(mesh);
+        falling.push({ mesh, v: new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2), spin: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(4), life: 4 + Math.random() });
+      }
+    }
+    delete run.chests[p.key];
+    for (const m of crackMeshes.get(p.key) || []) scene.remove(m);
+    crackMeshes.delete(p.key);
+    for (const s of platformLabels) if (s.userData.platform === p) scene.remove(s);
+    fx.burst(at, ['#3a3350', '#1b1726', '#7a5cc0'], 40, 4, 0.18, 1.2, 6, { spread: 4 });
+    audio.play('pound', { pos: at });
+    audio.play('crumble', { pos: at });
+    if (player.pos.distanceTo(at) < 30) player.shake = Math.min(1.5, player.shake + 0.8);
+    ui.banner(`NIGHT ${p.night} PLATFORM COLLAPSED`, 'It crumbled into the void... 🌑', 'night');
+  }
+  run.platforms = run.platforms.filter((p) => !p.gone);
+}
+function updateFalling(dt) {
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const f = falling[i];
+    f.life -= dt; f.v.y -= 14 * dt;
+    f.mesh.position.addScaledVector(f.v, dt);
+    f.mesh.rotation.x += f.spin.x * dt; f.mesh.rotation.z += f.spin.z * dt;
+    if (f.life <= 0) { scene.remove(f.mesh); falling.splice(i, 1); }
+  }
+}
 function growSaplings(run) {
   for (const [k, t] of Object.entries(run.saplings)) {
     if (run.clock < t) continue;
@@ -1149,10 +1383,12 @@ function runUpdate(dt) {
     if (blood) { ui.banner('🩸 BLOOD MOON 🩸', `Night ${run.night} — twice the monsters. Survive until dawn.`, 'blood'); audio.play('bell'); }
     else { ui.banner(`NIGHT ${run.night}`, 'A floating platform has appeared... 👑', 'night'); audio.play('bell'); }
     spawnPlatform(run);
+    warnPlatforms(run);
   }
   if (run.time >= 1) {
     run.time -= 1;
     run.stats.nights++;
+    collapsePlatforms(run);
     ui.banner(`YOU SURVIVED NIGHT ${run.night}!`, '☀️ The monsters crumble in the sunlight.', 'gold');
     audio.play('rooster');
     monsters.fadeAway((m) => !m.guardian);
@@ -1198,9 +1434,12 @@ function runUpdate(dt) {
   // interaction hint
   let hintText = null;
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
+  const nearHelper = enabled ? helpers.list.find((hh) => hh.down <= 0 && hh.pos.distanceTo(player.pos) < 2.4) : null;
   if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
     hintText = `<kbd>E</kbd> open ${b.name}`;
+  } else if (nearHelper && HIRE[nearHelper.role].guard) {
+    hintText = `<kbd>E</kbd> ${helpers.label(nearHelper)} — give a gun / ammo`;
   } else if (nearAnimal) {
     const A = ANIMALS[nearAnimal.id];
     hintText = A.trade ? `<kbd>E</kbd> trade with the Villager 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
@@ -1219,6 +1458,7 @@ function runUpdate(dt) {
   if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
+    else if (nearHelper && HIRE[nearHelper.role].guard) openGuardPanel(nearHelper);
     else if (nearAnimal) { const g = animals.interact(nearAnimal, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: nearAnimal }); else if (g && ITEMS[g]) ui.toast(`+1 ${ITEMS[g].name}`); }
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
@@ -1279,6 +1519,7 @@ function runUpdate(dt) {
     // right click: use / eat / place
     if (input.pressed('Mouse2')) {
       if (hit && BLOCK_BY_NUM[hit.num].use && !player.crouching) tryUse(hit);
+      else if (hit && tryFarm(hit)) { /* tilled or planted */ }
       else if (!eatHeld() && hit) tryPlace(hit);
     }
   } else breaking = null;
@@ -1377,6 +1618,8 @@ function runUpdate(dt) {
   drops.update(dt, player, game.inv, (id, n) => { floaters.add(player.pos.clone().setY(player.pos.y + 1.9), `+${n} ${ITEMS[id].name}`, '#fff'); ui.showItemName({ id, n }); });
   run.clock = (run.clock || 0) + dt;
   growSaplings(run);
+  growCrops(run);
+  updateFalling(dt);
 
   // torch lights (nearest 4) + head lamp at night
   const night = 1 - Math.min(1, sky.hemi.intensity / 0.95);
@@ -1508,6 +1751,8 @@ game.dev = {
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),
+  collapsePlatforms: () => collapsePlatforms(game.run), warnPlatforms: () => warnPlatforms(game.run), spawnPlatform: () => spawnPlatform(game.run),
+  openGuardPanel: (h) => openGuardPanel(h),
   openAttach: (t) => openAttach(t), openMonitor: () => openMonitor(), openOrders: () => openOrders(), helpers,
   // ⏩ run the game logic without drawing (for tests)
   simulate(seconds, dt = 1 / 20, each) {

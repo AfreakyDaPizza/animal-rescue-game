@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { buildVillager } from './villager.js';
 import { buildPixelItem } from './character.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
-import { HIRE } from './data/balance.js';
+import { HIRE, GUNS } from './data/balance.js';
+import { buildGunModel } from './gunModels.js';
+import { gunStats } from './guns.js';
+import { ITEMS } from './data/items.js';
 import { audio } from './audio.js';
 
 const COAT = { miner: 0x6b5a3a, lumberjack: 0x8a3a2a, farmer: 0x6b8a3a, builder: 0xc9a227, melee: 0x5a6b7d, shield: 0x3a4a6b, bow: 0x3a6b4a };
@@ -26,6 +29,7 @@ export function createHelpers(scene, world, deps) {
     const hand = new THREE.Group();
     hand.position.set(0, -0.62, 0.08);
     v.armR.add(hand);
+    v.hand = hand;
     if (TOOL[role]) { const t = buildPixelItem(TOOL[role], 0.5); t.rotation.set(0, -Math.PI / 2, -0.4); t.position.y = 0.15; hand.add(t); }
     if (role === 'shield') {
       const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.6, roughness: 0.4 }));
@@ -34,14 +38,14 @@ export function createHelpers(scene, world, deps) {
       const t = buildPixelItem('stoneBlade', 0.45); t.rotation.set(0, -Math.PI / 2, -0.4); t.position.y = 0.12; hand.add(t);
     }
     if (role === 'bow') {
-      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 4, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0x6b4a2f }));
+      const bow = v.bow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 4, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0x6b4a2f }));
       bow.rotation.set(0, Math.PI / 2, Math.PI / 2);
       bow.position.set(0, 0, 0.1);
       hand.add(bow);
     }
     return v;
   }
-  const label = (h) => `${HIRE[h.role].icon} ${HIRE[h.role].name}${HIRE[h.role].guard ? ' Lv' + h.level : ''}`;
+  const label = (h) => (h.gun && h.role === 'bow' ? `🔫 Gunner` : `${HIRE[h.role].icon} ${HIRE[h.role].name}`) + (HIRE[h.role].guard ? ' Lv' + h.level : '');
 
   function spawn(role, pos, saved = {}) {
     const model = makeModel(role);
@@ -51,8 +55,10 @@ export function createHelpers(scene, world, deps) {
       role, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: 0, t: Math.random() * 5,
       order: saved.order || (H.guard ? 'follow' : 'work'), home: saved.home ? new THREE.Vector3(...saved.home) : pos.clone(),
       level: saved.level || 1, kills: saved.kills || 0, hp: saved.hp ?? H.hp, cd: 1, workT: 2, down: saved.down || 0, onGround: false, swing: 0,
+      gun: saved.gun || null, ammo: saved.ammo || null, reload: 0,
     };
     list.push(h);
+    if (h.gun) api.showGun(h);
     return h;
   }
   function remove(h) { scene.remove(h.model.group); list.splice(list.indexOf(h), 1); }
@@ -106,7 +112,21 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down })); },
+    serialize() { return list.map((h) => ({ role: h.role, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, gun: h.gun, ammo: h.ammo })); },
+    // 🔫 give a guard a gun (its real stats); the Bow guard becomes a Gunner
+    showGun(h) {
+      const m = h.model;
+      if (m.gunObj) { m.gunObj.removeFromParent(); m.gunObj = null; }
+      if (m.bow) m.bow.visible = !h.gun;
+      m.hand.children.forEach((c) => { if (c !== m.gunObj) c.visible = !h.gun; });
+      if (!h.gun) return;
+      const g = buildGunModel(ITEMS[h.gun.id].gun).group;
+      g.scale.setScalar(1.5);
+      g.rotation.set(-Math.PI / 2, Math.PI, 0);
+      g.position.set(0, -0.05, -0.05);
+      m.hand.add(g);
+      m.gunObj = g;
+    },
     load(arr) { for (const s of arr || []) spawn(s.role, new THREE.Vector3(...s.p), s); },
     label,
     update(dt) {
@@ -119,7 +139,7 @@ export function createHelpers(scene, world, deps) {
         if (h.down > 0) {
           h.down -= dt;
           h.model.group.visible = false;
-          if (h.down <= 0) { h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.set(0.5, deps.topOfOneBlock(), 1.5); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
+          if (h.down <= 0) { h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.copy(deps.respawnAt(h.pos)); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
           continue;
         }
         let target = h.order === 'follow' ? P : h.home, speed = 3.2, near = h.order === 'follow' ? 2.5 : 0.6;
@@ -129,9 +149,35 @@ export function createHelpers(scene, world, deps) {
           let foe = null, fd = H.sight;
           for (const m of deps.monsters.list) { if (!m.alive) continue; const d = m.pos.distanceTo(h.pos); if (d < fd) { fd = d; foe = m; } }
           if (foe) {
-            target = foe.pos; near = H.range * 0.8; speed = 4.2;
+            const G = h.gun ? gunStats(ITEMS[h.gun.id].gun, h.gun.att) : null;
+            const range = G ? Math.min(G.range, 32) : H.range;
+            target = foe.pos; near = range * 0.7; speed = 4.2;
             h.cd -= dt;
-            if (fd < H.range && h.cd <= 0) {
+            h.reload = Math.max(0, h.reload - dt);
+            if (G && fd < range && h.cd <= 0 && h.reload <= 0) {
+              // 🔫 shooting with a real gun: monsters ONLY, never through you
+              h.yaw = Math.atan2(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
+              const from = h.pos.clone().setY(h.pos.y + 1.4), to = foe.pos.clone().setY(foe.pos.y + Math.min(1.4, (foe.model.height || 2) * foe.scale * 0.5));
+              const clear = world.clearLine(from, to) && !playerInLine(from, to);
+              if (!clear) { h.cd = 0.25; }
+              else if (h.gun.loaded > 0) {
+                h.gun.loaded--;
+                h.cd = Math.max(0.12, 60 / G.rpm) * (G.modes.includes('auto') ? 1 : 1.6);
+                h.swing = 0.12;
+                deps.fx.tracer(from, to);
+                deps.fx.sparks(to);
+                audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: ITEMS[h.gun.id].gun });
+                const wasAlive = foe.alive;
+                for (let i = 0; i < G.pellets; i++) if (Math.random() < 0.8) deps.hurtMonster(foe, G.dmg * (1 + 0.1 * (h.level - 1)));
+                if (wasAlive && !foe.alive) levelUp(h);
+              } else {
+                // reload from its own ammo slot, or a nearby Ammo Box
+                const got = takeAmmo(h, G.ammo, G.mag);
+                if (got > 0) { h.gun.loaded += got; h.reload = G.reload; audio.play('magIn'); }
+                else { h.cd = 2; if (!h.warned) { h.warned = true; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `${label(h)}: out of ${ITEMS[G.ammo].name}!`, '#ffb36b'); } }
+              }
+            }
+            if (!G && fd < H.range && h.cd <= 0) {
               h.cd = H.every;
               h.swing = 0.3;
               const dmg = H.dmg * (1 + 0.15 * (h.level - 1));
@@ -139,11 +185,7 @@ export function createHelpers(scene, world, deps) {
               else audio.play('hit', { pos: foe.pos });
               const wasAlive = foe.alive;
               deps.hurtMonster(foe, dmg);
-              if (wasAlive && !foe.alive) {
-                h.kills++;
-                const lv = 1 + Math.floor(h.kills / 5);
-                if (lv > h.level) { h.level = lv; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `⬆ ${H.name} Lv${lv}!`, '#ffd54a'); audio.play('levelUp'); }
-              }
+              if (wasAlive && !foe.alive) levelUp(h);
             }
             // monsters hurt guards that stand next to them (the Shield guard blocks half)
             if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; h.hp -= foe.dmg * 0.6 * (h.role === 'shield' ? 0.5 : 1); if (h.hp <= 0) { h.down = 60; deps.fx.crumble(h.pos, 1.8, '#9effc0'); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${H.name} was beaten! Back in 60 s`, '#ff9a9a'); } } }
@@ -182,9 +224,18 @@ export function createHelpers(scene, world, deps) {
               }
             }
           } else if (h.role === 'farmer') {
-            // tends the animals: milk, eggs and truffles go into the chest
+            // 🌾 harvests ready crops (and replants), plants seeds from the chest on empty farmland, then tends the animals
+            const crop = deps.game.farm?.ready(h.home);
+            const empty = !crop && chest && deps.game.farm?.emptyFarmland(h.home);
+            const seedI = empty ? chest.findIndex((s) => s && ITEMS[s.id]?.plant) : -1;
             const a = deps.animals.list.filter((x) => x.id !== 'villager' && !x.cd).sort((p, q) => p.pos.distanceTo(h.pos) - q.pos.distanceTo(h.pos))[0];
-            if (a) {
+            if (crop) {
+              target = new THREE.Vector3(crop[0] + 0.5, h.pos.y, crop[2] + 1.5); near = 1;
+              if (h.workT <= 0 && Math.hypot(crop[0] + 0.5 - h.pos.x, crop[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2; h.swing = 0.3; deps.game.farm.harvest(crop, (id, n) => putInChest(chest, id, n)); }
+            } else if (seedI >= 0) {
+              target = new THREE.Vector3(empty[0] + 0.5, h.pos.y, empty[2] + 1.5); near = 1;
+              if (h.workT <= 0 && Math.hypot(empty[0] + 0.5 - h.pos.x, empty[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2; h.swing = 0.3; deps.game.farm.plant(empty, ITEMS[chest[seedI].id].plant); chest[seedI].n--; if (chest[seedI].n <= 0) chest[seedI] = null; }
+            } else if (a) {
               target = a.pos; near = 1.6;
               if (h.workT <= 0 && a.pos.distanceTo(h.pos) < 2.2) {
                 h.workT = H.every; h.swing = 0.3;
@@ -221,6 +272,25 @@ export function createHelpers(scene, world, deps) {
       }
     },
   };
+  function levelUp(h) {
+    const H = HIRE[h.role];
+    h.kills++;
+    const lv = 1 + Math.floor(h.kills / 5);
+    if (lv > h.level) { h.level = lv; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `⬆ ${H.name} Lv${lv}!`, '#ffd54a'); audio.play('levelUp'); }
+  }
+  // is the player standing in the line of fire? then don't shoot
+  function playerInLine(a, b) {
+    const P = deps.player.pos.clone().setY(deps.player.pos.y + 0.9);
+    const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, P.clone().sub(a).dot(ab) / ab.lengthSq()));
+    return a.clone().addScaledVector(ab, t).distanceTo(P) < 1.1;
+  }
+  function takeAmmo(h, ammoId, need) {
+    let got = 0;
+    if (h.ammo && h.ammo.id === ammoId) { const k = Math.min(need, h.ammo.n); h.ammo.n -= k; got += k; if (h.ammo.n <= 0) h.ammo = null; }
+    if (got < need) got += deps.takeBoxAmmo(h.pos, ammoId, need - got);
+    if (got > 0) h.warned = false;
+    return got;
+  }
   const isLog = (n) => n === B('driftLog') || n === B('pineLog');
   function findNear(p, r, test) {
     let best = null, bd = r;

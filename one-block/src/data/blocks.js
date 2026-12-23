@@ -72,6 +72,12 @@ export const BLOCK_LIST = [
   { id: 'secCamera', name: 'Security Camera', hard: 1.6, tool: 'pick', tiles: ['camTop', 'camSide', 'camTop'], defence: true, rare: true },
   { id: 'camMonitor', name: 'Camera Monitor', hard: 1.6, tool: 'pick', tiles: ['monTop', 'monFront', 'monTop'], use: 'monitor', defence: true },
   { id: 'attachTable', name: 'Attachment Table', hard: 2.0, tool: 'axe', tiles: ['attTop', 'attSide', 'driftPlanks'], use: 'attach', crafting: true },
+  // 🌾 farming (v9): farmland + 4 crops x 4 growth stages (stage 3 = ready to harvest)
+  { id: 'farmland', name: 'Farmland', hard: 0.6, tool: 'shovel', tiles: ['farmTop', 'loam', 'loam'], drop: 'loam' },
+  ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((st) => ({ id: `${c}Crop${st}`, name: { wheat: 'Wheat', carrot: 'Carrots', potato: 'Potatoes', pumpkin: 'Pumpkin Vine' }[c] + (st === 3 ? ' (ready!)' : ''), hard: 0.05, tool: 'any', tiles: [`${c}${st}`], cutout: true, cross: true, passable: true, crop: c, stage: st, drop: null }))),
+  // 🛏️ bed (2 blocks long, low)
+  { id: 'bedFoot', name: 'Bed', hard: 0.4, tool: 'axe', tiles: ['bedTopFoot', 'bedSide', 'driftPlanks'], use: 'bed', low: 0.56, drop: 'bed' },
+  { id: 'bedHead', name: 'Bed', hard: 0.4, tool: 'axe', tiles: ['bedTopHead', 'bedSide', 'driftPlanks'], use: 'bed', low: 0.56, drop: null },
 ];
 
 export const BLOCKS = {};
@@ -85,6 +91,6 @@ BLOCK_LIST.forEach((b, i) => {
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
 // rare tech / defence blocks the One Block can give late in the game
 export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare).map((b) => b.id);

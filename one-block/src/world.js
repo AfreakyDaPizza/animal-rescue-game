@@ -103,7 +103,7 @@ export class World {
     const n = this.get(x, y, z);
     if (!n) return false;
     const b = BLOCK_BY_NUM[n];
-    return !b.cutout && !b.torch;
+    return !b.cutout && !b.torch && !b.low;
   }
 
   clear() {
@@ -147,11 +147,11 @@ export class World {
         const nn = this.get(nx, ny, nz);
         if (nn) {
           const nb = BLOCK_BY_NUM[nn];
-          if (!nb.cutout && !nb.torch) continue;
+          if (!nb.cutout && !nb.torch && !nb.low) continue;
           if (b.cutout && nn === num) continue;
         }
         const tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
-        this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow);
+        this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow, b.low);
       }
     }
     const mats = [this.matOpaque, this.matCutout, this.matGlow];
@@ -193,14 +193,14 @@ export class World {
 
   newBuf() { return { pos: [], nor: [], uv: [], col: [], idx: [] }; }
 
-  pushFace(buf, x, y, z, f, tileName, noAO) {
+  pushFace(buf, x, y, z, f, tileName, noAO, low) {
     const [u0, v0, u1, v1] = tileUV(tileName);
     const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     const base = buf.pos.length / 3;
     const ao = [];
     for (let i = 0; i < 4; i++) {
       const c = f.c[i];
-      buf.pos.push(x + c[0], y + c[1], z + c[2]);
+      buf.pos.push(x + c[0], y + (low ? c[1] * low : c[1]), z + c[2]); // low = a short block (beds)
       buf.nor.push(f.n[0], f.n[1], f.n[2]);
       buf.uv.push(uvs[i][0], uvs[i][1]);
       let a = 1;

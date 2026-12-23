@@ -184,6 +184,10 @@ const PAINT = {
   monFront: (p) => { noise(p, ['#2b2f36', '#33383e']); for (let x = 2; x < 14; x++) for (let y = 2; y < 11; y++) p.px(x, y, (y % 3) ? '#1e3a2a' : '#2f5a3c'); p.px(3, 3, '#ff3030'); for (let x = 5; x < 11; x++) p.px(x, 13, '#8a939e'); },
   attTop: (p) => { planks(p, ['#5d6670', '#56606a'], '#30363c'); for (let x = 3; x < 13; x++) p.px(x, 8, '#c9c9c9'); p.px(4, 5, '#ff4040'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
   attSide: (p) => { planks(p, ['#6b5a48', '#5e4f3f'], '#3e3328'); for (let x = 3; x < 13; x++) { p.px(x, 6, '#2a2d31'); p.px(x, 7, '#3b4046'); } p.px(11, 4, '#3b4046'); p.px(12, 4, '#3b4046'); p.px(11, 5, '#ff4040'); frame(p, '#2b241c'); },
+  farmTop: (p) => { noise(p, ['#4a3220', '#553a25', '#3f2a1a']); for (let y = 1; y < 16; y += 4) for (let x = 0; x < 16; x++) p.px(x, y, '#2e1f12'); speckle(p, ['#6b4a2f'], 8); },
+  bedTopFoot: (p) => { noise(p, ['#c62f2f', '#b52828', '#d13a3a']); for (let x = 0; x < 16; x++) { p.px(x, 0, '#8a1a1a'); p.px(x, 15, '#8a1a1a'); } for (let y = 3; y < 16; y += 5) for (let x = 0; x < 16; x++) p.px(x, y, '#a82424'); },
+  bedTopHead: (p) => { noise(p, ['#c62f2f', '#b52828']); for (let x = 2; x < 14; x++) for (let y = 1; y < 7; y++) p.px(x, y, y === 1 ? '#ffffff' : '#ecebe6'); for (let x = 0; x < 16; x++) p.px(x, 15, '#8a1a1a'); },
+  bedSide: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, y < 7 ? '#c62f2f' : y < 9 ? '#ecebe6' : '#8a6539'); },
   crateTop: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); },
   crateSide: (p) => { planks(p, ['#9c6b3c', '#a77445', '#915f33'], '#5c3a1c'); frame(p, '#3b2612'); for (let x = 6; x < 10; x++) for (let y = 6; y < 9; y++) p.px(x, y, '#c9a227'); p.px(7, 8, '#3b2612'); p.px(8, 8, '#3b2612'); },
   cacheTop: (p) => { noise(p, ['#2a1f3d', '#33264a']); frame(p, '#e0b84a'); for (let i = 3; i < 13; i++) { p.px(i, i, '#b366ff'); p.px(15 - i, i, '#b366ff'); } },
@@ -205,6 +209,21 @@ for (const [nm, base] of [['rCobble', 'cobble'], ['rPlanks', 'driftPlanks'], ['r
     for (let i = 1; i < 15; i++) { p.px(i, i, '#7d8691'); p.px(15 - i, i, '#7d8691'); }
     for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) p.px(x, y, '#e0e6ec');
   };
+}
+// 🌾 crop growth pictures: [crop][stage]
+for (const [c, leaf, fruit] of [['wheat', '#6ba83a', '#e0c25a'], ['carrot', '#4f9a3a', '#f08a24'], ['potato', '#4a8a3a', '#c9a66b'], ['pumpkin', '#3f7a2a', '#e07a1a']]) {
+  for (let st = 0; st < 4; st++) {
+    PAINT[c + st] = (p) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null);
+      const h = 3 + st * 4;
+      for (const sx of [3, 7, 11]) for (let y = 15; y > 15 - h; y--) { p.px(sx + ((y + sx) % 3 === 0 ? 1 : 0), y, leaf); if (st > 0 && y % 3 === 0) p.px(sx + 1, y, leaf); }
+      if (st === 3) {
+        if (c === 'wheat') for (const sx of [3, 7, 11]) for (let y = 1; y < 5; y++) { p.px(sx, y, fruit); p.px(sx + 1, y + 1, fruit); }
+        else if (c === 'pumpkin') for (let x = 5; x < 12; x++) for (let y = 10; y < 15; y++) p.px(x, y, (x + y) % 4 ? fruit : '#b85f14');
+        else for (const sx of [4, 9]) for (let y = 13; y < 16; y++) { p.px(sx, y, fruit); p.px(sx + 1, y, fruit); }
+      }
+    };
+  }
 }
 for (let k = 0; k < 5; k++) {
   PAINT['crack' + k] = (p) => {
@@ -338,6 +357,24 @@ const GRIDS = {
     '.dH.............',
     '.dd.............',
   ],
+  hoe: [
+    '................',
+    '.......lmmmm....',
+    '.......mMMMhm...',
+    '...........hH...',
+    '..........hH....',
+    '.........hH.....',
+    '........hH......',
+    '.......hH.......',
+    '......hH........',
+    '.....hH.........',
+    '....hH..........',
+    '...hH...........',
+    '..hH............',
+    '.dd.............',
+    '................',
+    '................',
+  ],
   shovel: [
     '............lmm.',
     '...........lmMMm',
@@ -435,6 +472,11 @@ export function itemPixels(id) {
       for (let x = 6; x < 10; x++) for (let y = 3; y < 6; y++) set(x, y, col);
       set(7, 4, '#ffffff');
       break;
+    case 'seeds': for (let i = 0; i < 9; i++) { const x = 3 + (i * 5) % 10, y = 4 + Math.floor(i / 3) * 3; set(x, y, col); set(x + 1, y, shade(col, 0.7)); } break;
+    case 'carrot': for (let i = 0; i < 9; i++) { set(5 + i, 13 - i, col); set(6 + i, 13 - i, shade(col, 0.8)); } set(13, 3, '#4f9a3a'); set(14, 2, '#4f9a3a'); set(12, 2, '#4f9a3a'); break;
+    case 'wheat': for (let y = 2; y < 15; y++) { set(7, y, col); set(9, y + 1 > 14 ? 14 : y, shade(col, 0.8)); if (y < 7) { set(6, y, col); set(10, y, col); } } break;
+    case 'bread': blob(8, 9, 6, 3, col, shade(col, 1.3)); for (const x of [5, 8, 11]) set(x, 7, shade(col, 0.7)); break;
+    case 'bed': for (let y = 7; y < 13; y++) for (let x = 1; x < 15; x++) set(x, y, y < 9 ? '#ecebe6' : y < 11 ? col : '#8a6539'); for (let x = 1; x < 6; x++) set(x, 6, '#ffffff'); break;
     case 'vest':
       for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++) {
         if (y < 5 && x > 5 && x < 10) continue;

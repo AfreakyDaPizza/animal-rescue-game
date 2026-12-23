@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton']);
+const NOT_ITEMS = new Set(['farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton']);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -31,6 +31,16 @@ add('friedEgg', { name: 'Fried Egg', icon: 'friedEgg', food: 6 });
 add('milk', { name: 'Moo Milk', icon: 'bottle', color: '#f4f4f4', food: 5, stack: 8 });
 add('truffle', { name: 'Truffle', icon: 'lump', color: '#6b4a2f', food: 4 });
 add('roastGrumpkin', { name: 'Roast Grumpkin', icon: 'pie', food: 9 });
+// 🌾 farming: seeds go on Farmland (hoe Turf or Loam first)
+add('wheatSeeds', { name: 'Wheat Seeds', icon: 'seeds', color: '#c9b26a', plant: 'wheat' });
+add('pumpkinSeeds', { name: 'Pumpkin Seeds', icon: 'seeds', color: '#e8dcb0', plant: 'pumpkin' });
+add('carrot', { name: 'Carrot', icon: 'carrot', color: '#f08a24', food: 3, plant: 'carrot' });
+add('potato', { name: 'Potato', icon: 'lump', color: '#c9a66b', food: 1, plant: 'potato' });
+add('wheat', { name: 'Wheat', icon: 'wheat', color: '#e0c25a' });
+add('bread', { name: 'Bread', icon: 'bread', color: '#c98a3a', food: 6 });
+add('bakedPotato', { name: 'Baked Potato', icon: 'lump', color: '#d9a14a', food: 6 });
+add('pumpkinPie', { name: 'Grumpkin Pie', icon: 'pie', food: 9 });
+add('bed', { name: 'Bed', icon: 'bed', color: '#c62f2f', stack: 1, placeBed: true });
 add('mendKit', { name: 'Mend Kit', icon: 'kit', heal: 10, stack: 8 });
 
 // Tools
@@ -44,6 +54,7 @@ const TIER_NUM = { wood: 1, stone: 2, iron: 3, gunmetal: 4 };
 for (const [tier, label, , color] of TIERS) {
   add(tier + 'Pick', { name: label + ' Pickaxe', icon: 'pick', color, tool: 'pick', tier, tierNum: TIER_NUM[tier], stack: 1 });
   add(tier + 'Axe', { name: label + ' Axe', icon: 'axe', color, tool: 'axe', tier, tierNum: TIER_NUM[tier], stack: 1 });
+  add(tier + 'Hoe', { name: label + ' Hoe', icon: 'hoe', color, tool: 'hoe', tier, tierNum: TIER_NUM[tier], stack: 1 });
   add(tier + 'Shovel', { name: label + ' Shovel', icon: 'shovel', color, tool: 'shovel', tier, tierNum: TIER_NUM[tier], stack: 1 });
   add(tier + 'Blade', { name: label + ' Blade', icon: 'sword', color, tool: 'sword', tier, tierNum: TIER_NUM[tier], stack: 1 });
 }
@@ -80,6 +91,10 @@ export const RECIPES = [
   { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'driftLog' } },
   { out: 'driftPlanks', n: 4, shape: ['L'], key: { L: 'pineLog' } },
   { out: 'stick', n: 4, shape: ['P', 'P'], key: { P: 'driftPlanks' } },
+  { out: 'bread', n: 1, shape: ['WWW'], key: { W: 'wheat' } },
+  { out: 'pumpkinPie', n: 1, shape: ['PE', 'W '], key: { P: 'pumpkin', E: 'egg', W: 'wheat' } },
+  { out: 'pumpkinSeeds', n: 4, shape: ['P'], key: { P: 'pumpkin' } },
+  { out: 'bed', n: 1, shape: ['WWW', 'PPP'], key: { W: 'gloomleaf', P: 'driftPlanks' } },
   { out: 'workbench', n: 1, shape: ['PP', 'PP'], key: { P: 'driftPlanks' } },
   { out: 'torch', n: 4, shape: ['C', 'S'], key: { C: 'sootLump', S: 'stick' } },
   { out: 'blastPowder', n: 2, shape: ['CS'], key: { C: 'sootLump', S: 'duneSand' } },
@@ -99,6 +114,7 @@ export const RECIPES = [
 for (const [tier, , mat] of TIERS) {
   RECIPES.push({ out: tier + 'Pick', n: 1, shape: ['MMM', ' S ', ' S '], key: { M: mat, S: 'stick' } });
   RECIPES.push({ out: tier + 'Axe', n: 1, shape: ['MM', 'MS', ' S'], key: { M: mat, S: 'stick' } });
+  RECIPES.push({ out: tier + 'Hoe', n: 1, shape: ['MM', ' S', ' S'], key: { M: mat, S: 'stick' } });
   RECIPES.push({ out: tier + 'Shovel', n: 1, shape: ['M', 'S', 'S'], key: { M: mat, S: 'stick' } });
   RECIPES.push({ out: tier + 'Blade', n: 1, shape: ['M', 'M', 'S'], key: { M: mat, S: 'stick' } });
 }
@@ -137,6 +153,7 @@ export const AMMO_RECIPES = {
 export const SMELT = {
   rawIron: 'ironIngot',
   rawCopper: 'copperIngot',
+  potato: 'bakedPotato',
   rawGold: 'goldIngot',
   gunmetalScrap: 'gunmetalIngot',
   duneSand: 'glass',

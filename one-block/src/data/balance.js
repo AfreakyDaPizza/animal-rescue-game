@@ -100,6 +100,9 @@ export const BLOCK_MOBS = {
 };
 
 // ---------- 🌙 Night platform ----------
+// Night platforms now BREAK (kid: "After 2 days, at day 3, day one platform breaks"):
+// a platform lasts this many full days, then crumbles into the void at dawn (loot + your blocks on it are lost)
+export const PLATFORM_LIFETIME_DAYS = 2;
 export const PLATFORM = {
   distMin: 13,
   distMax: 22,
@@ -217,3 +220,8 @@ export const ATTACH_RECIPES = {
   extMag: { ironIngot: 3, copperIngot: 2 },
   stock: { ironIngot: 2, driftPlanks: 3 },
 };
+
+// ---------- 🌾 Farming + 🛏️ Beds ----------
+export const CROP_STAGE_SECONDS = 35; // each of the 3 growth steps takes about this long
+export const SEED_DROP_CHANCE = 0.15; // the One Block in the Forest stage (and grass / leaves) sometimes drops seeds
+export const SLEEP_MONSTER_RADIUS = 14; // no sleeping with monsters this close

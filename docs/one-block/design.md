@@ -85,7 +85,7 @@ PC only since v7. Phones and tablets show a "play on a computer" screen.
 - **Saplings:** they drop from leaves. Plant one on Mossy Turf or Loam and it grows into a tree after about 60 seconds (`SAPLING_GROW_SECONDS`).
 - **New ores:** Copper (copper ingots make ammo casings) and Gold (Villagers buy it; it is used in the Revolver and Sniper). Soot Ore is renamed Coal Ore, Rustvein is renamed Iron Ore, and Slate is renamed Stone.
 - **Loot Crates:** mostly 💚 emeralds, armour, Ammo Boxes and ammo packs, with a 22% chance of a gun. Emeralds turn into 💎 gems when you leave. Villagers also trade with them.
-- **Night platforms:** every night a floating nightstone platform appears 13–22 blocks away with a 👑 guardian (a big monster with a purple ring). Build a bridge, beat the guardian, and the 🌙 Night Cache opens: a better gun, lots of ammo and emeralds. Platforms stay forever.
+- **Night platforms:** every night a floating nightstone platform appears 13–22 blocks away with a 👑 guardian (a big monster with a purple ring). Build a bridge, beat the guardian, and the 🌙 Night Cache opens: a better gun, lots of ammo and emeralds. Since v9 a platform lasts only 2 days, then crumbles (see v9).
 - **Day and night:** a whole day is 7 minutes (`DAY_SECONDS`): day → dusk → night → midnight → dawn. Every 5th night is a 🩸 Blood Moon with a red sky, red eyes, twice the monsters and a heartbeat sound. At dawn the monsters crumble.
 - **Monsters:** 10 original monsters (`one-block/src/data/monsters.js`; models in `one-block/src/monsterModels.js`):
 
@@ -370,11 +370,58 @@ Press E on a Villager and choose **Hire** to pay emeralds (`HIRE` in `balance.js
   - The Builder placed 13 cobble.
   - The Farmer collected milk.
   - The guards killed a Pale Crawler.
-- Not done yet: real farm crops (there are no crops in the game yet), so the Farmer tends animals for now. There are no beds yet either, so beaten guards come back at the One Block.
+- Not done yet: real farm crops (there are no crops in the game yet), so the Farmer tends animals for now. (Beds were added in v9.)
+
+## v9 (2026-12-23): crops, beds, guards with guns
+
+The kid answered "k" to "crops and beds next?" and said "bow guard can carry guns".
+
+### 🌾 Farming
+- Craft a **Hoe** (wood, stone, iron or gunmetal) and right-click Mossy Turf or Loam to make **Farmland**.
+- **Seeds:** Wheat Seeds drop from grass and leaves. The Forest-stage One Block also drops Wheat Seeds, Carrots, Potatoes or Pumpkin Seeds (15%, `SEED_DROP_CHANCE`).
+- **Crops:** Wheat, Carrot, Potato and Pumpkin each have 4 growth stages with their own pictures, about 35 s per step (`CROP_STAGE_SECONDS`). There is no water in the game, so watering is skipped.
+- **Harvest:**
+
+  | Crop | When ready | Not ready yet |
+  |---|---|---|
+  | Wheat | wheat + seeds | the seed back |
+  | Carrot | 2–3 carrots | the seed back |
+  | Potato | 2–3 potatoes | the seed back |
+  | Pumpkin | a Grumpkin + seeds | the seed back |
+
+- **Food:**
+  - Bread: 3 wheat.
+  - Baked Potato: Kiln.
+  - Grumpkin Pie: pumpkin + egg + wheat.
+  - Raw carrots can be eaten.
+- **Farmer worker:** harvests ready crops into its chest and replants them, plants seeds from the chest on empty farmland, and still tends the animals.
+- **Tested headless:** tilling, planting and growing to "ready" all worked, and the Farmer harvested into the chest and replanted.
+
+### 🛏️ Beds
+- **Craft:** a Bed from 3 Gloomleaf and 3 planks. It places as a 2-block-long, low bed.
+- **E on the bed:** sets your respawn point.
+- **Sleeping:** at night, E skips to dawn, but only with no monsters within 14 blocks. On a Blood Moon you get "You can't sleep during a Blood Moon!".
+- **Respawn:** when you die you come back at your bed, and beaten guards come back at the nearest bed.
+- **Tested headless:** placing, sleeping (time jumped to dawn), the Blood Moon refusal and the respawn point all worked.
+
+### 🌑 Night platforms break
+The kid said: "After 2 days, at day 3, day one platform breaks".
+
+- Each night platform lasts `PLATFORM_LIFETIME_DAYS = 2` (in `balance.js`) full days.
+- **Warning:** on the evening before it breaks, a "⚠️ Night N platform will collapse at dawn!" warning appears and cracks show on its top.
+- **Collapse:** at dawn on day 3 it crumbles. There's a rumble and a screen shake, and its blocks tumble into the void. Any loot left in the Night Cache is lost, and so are your own blocks built on it.
+- **Tested headless:** a platform born on night 1 still had all 60 blocks on day 2, and had 0 on day 3 with its loot gone.
+
+### 🔫 Guards with guns
+- **Give a gun:** press E next to a guard (or use 🔫 Gun in the X menu). "Give my …" puts your held gun in its hands, and there's also a small ammo slot.
+- **How it shoots:** the guard uses the gun's real stats, including attachments, and reloads from its own ammo slot or from Ammo Boxes within 8 blocks.
+- **Safety:** guards shoot **monsters only**. They also check line of sight and won't fire if **you** are in the line of fire. Animals and Villagers are never targets.
+- **Gunner:** a Bow guard holding a gun becomes a **🔫 Gunner**, and the gun model shows in its hands. Other guards can hold guns too.
+- **Tested headless:** with the player standing between the guard and the monster it fired 0 shots, and after the player moved it shot the monster with the rifle.
 
 ## Pictures
 
-Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`.
+Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-needs-pickaxe.png`. Version 3 adds `ob3-gun-<id>.png`, `ob3-monsters-new.png` and `ob3-monster-<id>.png`. Version 4 adds `ob4-defences.png`, `ob4-defence-bench.png` and `ob4-keypad.png`. Version 5 adds `ob5-inventory.png`, `ob5-workbench.png`, `ob5-ammobox.png`, `ob5-settings.png` and `ob5-armour-on-player.png`. Version 6 adds `ob6-gun-night-before.png`, `ob6-gun-night-after.png`, `ob6-admin.png` and `ob6-item-name.png`. Version 8 adds the `ob8-*` pictures and version 9 adds `ob9-farm-bed-gunner.png` and `ob9-guard-gun-panel.png`.
 - Game screens: `hub`, `day`, `night`, `bloodmoon`, `crafting`, `gunsmith`, `ammotable`, `villager-trade`, `ads-rifle`.
 - Each gun: `gun-pistol`, `gun-revolver`, `gun-smg`, `gun-rifle`, `gun-shotgun`, `gun-sniper`, plus `gun-rifle-closeup`, `gun-sniper-scope` and `gun-sights`.
 - Monsters and animals: `monsters`, `monsters-bloodmoon`, `mimic-reveal`, `animals`.
