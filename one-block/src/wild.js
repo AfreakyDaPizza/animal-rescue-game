@@ -78,6 +78,8 @@ export function createWild(world, seed, v = 1) {
     lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), mossy: id('mossyCobble'), spawner: id('monsterSpawner'), chest: id('ruinChest'), rail: id('rail'),
     planks: id('driftPlanks'), roof: id('duskPlanks'), door: id('woodDoor'), doorTop: id('woodDoorUp'), glass: id('glass'), torch: id('torch'), farmland: id('farmland'), wheat3: id('wheatCrop3'),
     stoneBrick: id('stoneBrick'), snowBlock: id('frostpack'), lamp: id('gleamrock'), cobble: id('cobble'), bogPlanks: id('bogPlanks'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
+    workbench: id('workbench'), carpet: id('carpetRed'), pot: id('flowerPot'), slab: id('driftSlab'), chair: id('driftStairs'), stairs: id('driftStairs'), emerald: id('emeraldOre'),
+    oakFence: id('woodFence'), path: id('dirtPath'), bookshelf: id('bookshelf'), lectern: id('lectern'), anvil: id('anvil'), bedHead: id('bedHead'), bedFoot: id('bedFoot'), carrot3: id('carrotCrop3'), potato3: id('potatoCrop3'), stoneSlab: id('stoneSlab'), brick: id('brick'),
     moss: id('caveMoss'), vine: id('glowvine'), vineBerry: id('glowvineBerry'), bush: id('bloombush'), bushFlower: id('bloombushFlower'), leaf: id('droopleaf'), stem: id('droopleafStem'),
     coal: id('sootOre'), copper: id('copperOre'), iron: id('rustOre'), gold: id('goldOre'), glimmer: id('glimmerOre'), gunmetal: id('gunmetalOre'),
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
@@ -92,6 +94,7 @@ export function createWild(world, seed, v = 1) {
     const mt = Math.max(0, N2.fbm(x / 160 + 40, z / 160 - 30, 4) - 0.18) * (cont > -0.15 ? 1 : 0.2);
     const temp = N2.fbm(x / 420 + 300, z / 420, 2), hum = N.fbm(x / 380 - 500, z / 380 + 200, 2);
     let h = 38 + DY + cont * 16 + detail + mt * 95;
+    if (deep && mt > 0.12) { h += (mt - 0.12) * 150; if (mt > 0.22) h = Math.floor(h / 5) * 5 + (h % 5) * 0.35; } // ⛰️ v20: much taller mountains with stepped cliffs
     let biome;
     if (h < SEAv - 1) biome = 'ocean';
     else if (h < SEAv + 1.2 && mt < 0.05) biome = 'beach';
@@ -109,7 +112,7 @@ export function createWild(world, seed, v = 1) {
       const ridge = 1 - Math.abs(N2.fbm(x / 70 - 77, z / 70 + 31, 2)) * 3;
       h = SEAv - 3 + (h - SEAv) * 0.2 + Math.max(0, ridge) * 14;
     }
-    return { h: Math.min((deep ? 96 + DY : WILD_H) - 6, Math.floor(h)), biome, temp, hum };
+    return { h: Math.min(deep ? DEEP_H - 8 : WILD_H - 6, Math.floor(h)), biome, temp, hum };
   }
   const heightAt = (x, z) => column(x, z).h;
   const biomeAt = (x, z) => column(x, z).biome;
@@ -138,6 +141,7 @@ export function createWild(world, seed, v = 1) {
     if (!ch || c.h <= SEAv || hv > ch) return null;
     if (groundCut(x, z, c)) return null;
     if (hash(x >> 1, 9, z >> 1, seed) < 0.5 && c.biome !== 'dark') return null; // spread them out a bit
+    if (deep && structs.inVillage(x, z)) return null; // 🏘️ v20: villages are clear of trees
     return c;
   }
   // 🧊 ice spikes: tall pointy pillars of packed ice
@@ -335,8 +339,8 @@ export function createWild(world, seed, v = 1) {
       const dripZone = N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22;
       const rav = ravineAt(x, z, c), mouth = mouthAt(x, z), lush = lushZone(x, z), aq = aquifer(x, z);
       const shafts = shaftAt(x, z);
-      const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEAv + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 72 + DY ? ID.frost : h > 60 + DY ? ID.stone : ID.turf) : ID.turf;
-      const under = b === 'glacier' && h > SEAv + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 60 + DY ? ID.stone : ID.loam;
+      const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEAv + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 168 ? ID.frost : h > 150 ? ID.snow : h > 132 ? ID.stone : ID.turf) : ID.turf; // ⛰️ v20: snow caps, stony slopes
+      const under = b === 'glacier' && h > SEAv + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 132 ? ID.stone : ID.loam;
       for (let y = 1; y <= h; y++) {
         let n;
         if (y <= 3 && hash(x, y, z, seed + 3) < (4 - y) / 4) n = ID.deep; // a rough Deeprock floor
@@ -358,7 +362,8 @@ export function createWild(world, seed, v = 1) {
           }
           if (n === base && o2 < 0.55) {
             const o = hash(x >> 1, y >> 1, z >> 1, seed + 99);
-            if (y < 28 && o < 0.006) n = ID.glimmer;
+            if (y > 40 && y < h - 6 && hash(x, y, z, seed + 777) < (b === 'mountains' ? 0.008 : 0.0012)) n = ID.emerald; // 💚 v20 Emerald Ore: mostly under mountains
+            else if (y < 28 && o < 0.006) n = ID.glimmer;
             else if (y < 46 && o < 0.016) n = ID.gold;
             else if (y < 62 && o < 0.022) n = ID.gunmetal;
             else if (y < 92 && o < 0.039) n = ID.iron;
@@ -471,7 +476,7 @@ export function createWild(world, seed, v = 1) {
     // 🌿 v19: are you in a Lush Cave? (deep worlds only)
     lushAt: (x, y, z) => deep && lushZone(Math.floor(x), Math.floor(z)) && y < heightAt(Math.floor(x), Math.floor(z)) - 10 && y > 30,
     ravineAt: (x, z) => !!ravineAt(x, z),
-    structuresNear: (P, r) => structs.near(P, r), structureAt: (x, z) => structs.at(x, z),
+    structuresNear: (P, r) => structs.near(P, r), structureAt: (x, z) => structs.at(x, z), chestKindAt: (x, y, z) => structs.chestKind(x, y, z),
     dripAt: (x, z) => N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22, // 🦇 a Stalastone cave area?
     biomeName: (x, z) => BIOMES[biomeAt(Math.floor(x), Math.floor(z))]?.name || '',
     // 🌳 a tree trunk near you (for monsters to hide behind) — needs the columns loaded

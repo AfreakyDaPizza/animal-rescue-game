@@ -388,6 +388,20 @@ export function createMonsters(scene, world, fx) {
           ctx.hurtMonster?.(m, m.burnDps * dt);
           if (!m.alive) continue;
         }
+        // 🧟 v20: hunting a villager (main.js picks the prey) — walk at it, lunge, hit
+        if (m.prey) {
+          const v = m.prey, d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
+          m.attackCd = (m.attackCd || 0) - dt;
+          if (d > 1.3) walkToward(m, v.pos, def.speed * 1.25, dt); else { m.vel.x *= 0.5; m.vel.z *= 0.5; }
+          m.vel.y -= 24 * dt;
+          { const r = world.moveBox(m.pos, m.vel, dt, radius(m), height(m), 1.05); if ((r.hitX || r.hitZ) && r.onGround) m.vel.y = 7; }
+          m.yaw = Math.atan2(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
+          if (d < 1.6 && m.attackCd <= 0) { m.attackCd = 1.2; m.attackT = 0.5; audio.play('lunge', { pos: m.pos }); api.hurtVillager?.(v, m.dmg, m); }
+          if (m.attackT > 0) m.attackT -= dt;
+          m.model.update(dt, { speed: d > 1.3 ? 1 : 0, attack: m.attackT > 0 ? 1 - m.attackT / 0.5 : 0, time: m.t, reveal: m.reveal, alert: true });
+          place(m);
+          continue;
+        }
         const toP = tmp2.subVectors(P, m.pos);
         const distP = Math.hypot(toP.x, toP.z);
         const dy = P.y - m.pos.y;

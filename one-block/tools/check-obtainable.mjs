@@ -2,7 +2,7 @@
 // Walks the recipe graph from what the One Block, Loot Crates, Night Caches, monsters, animals, crops and
 // villagers give you, through the Kiln, Workbench, Gun Smith, Ammo Table, Defence Bench and Attachment Table.
 // Run:  node one-block/tools/check-obtainable.mjs
-import { ITEMS, RECIPES, GUNSMITH, AMMO_RECIPES, SMELT, CHEST_LOOT, NIGHT_CACHE_LOOT, TRADES, GUN_WEIGHTS, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT } from '../src/data/items.js';
+import { PROFESSIONS, ITEMS, RECIPES, GUNSMITH, AMMO_RECIPES, SMELT, CHEST_LOOT, NIGHT_CACHE_LOOT, TRADES, GUN_WEIGHTS, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT } from '../src/data/items.js';
 import { ONE_BLOCK_PHASES, DEFENCE_RECIPES, ATTACH_RECIPES } from '../src/data/balance.js';
 import { BLOCKS, RARE_BLOCKS } from '../src/data/blocks.js';
 
@@ -29,6 +29,8 @@ for (const id of ['flowerRed', 'flowerYellow', 'flowerBlue', 'pineLeaves', 'pale
 // 🦇🧊 v14: Stalastone caves + icy biomes
 for (const id of ['stalastone', 'stalactite', 'stalagmite', 'packedIce', 'glacierIce']) add(dropOf(id), 'Wild World terrain (v14)');
 for (const id of ['mossyCobble', 'ruinChest', 'rail']) add(dropOf(id), 'Wild World structures (v18)');
+for (const id of ['rail']) add(dropOf(id), 'Wild World mineshafts');
+for (const id of ['woodFence', 'bookshelf', 'lectern', 'anvil', 'dirtPath', 'carpetRed', 'flowerPot', 'emeraldOre']) add(dropOf(id), 'Wild World villages (v20)');
 add('obsidite', 'Wild World deep caves (v14b, next to lava)');
 for (const id of ['caveMoss', 'glowvine', 'glowvineBerry', 'bloombush', 'bloombushFlower', 'droopleaf', 'droopleafStem']) add(dropOf(id), 'Wild World Lush Caves (v19)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
@@ -39,6 +41,7 @@ let grew = true;
 while (grew) {
   grew = false;
   for (const t of TRADES) if (canPay(t.give)) grew = add(t.get[0], 'Villager trade') || grew;
+  for (const P of Object.values(PROFESSIONS)) for (const t of P.trades) if (canPay(t.give)) grew = add(t.get[0], `${P.name} trade (v20)`) || grew;
   // 🔥 v14b: once you can build + light a portal (Obsidite + Ember Striker), the Cinderdeep gives all of this
   if (have.has('obsidite') && have.has('emberStriker')) {
     for (const id of ['cinderRock', 'basalt', 'gloomsand', 'emberStem', 'emberCap', 'gloamStem', 'gloamCap', 'gleamrock', 'cindershardOre', 'duskforgeOre', 'cinderBrick', 'ashBlock', 'emberiteOre', 'glowshroom', 'cinderChest']) grew = add(dropOf(id), 'The Cinderdeep (terrain)') || grew;

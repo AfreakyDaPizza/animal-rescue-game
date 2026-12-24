@@ -1,5 +1,5 @@
 // 🖥️ All the HTML screens: HUD, hotbar, inventory + crafting, chest, kiln, pause, death, hub menu, class shop.
-import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES } from './data/items.js';
+import { ITEMS, SMELT, FUEL, RECIPES, GUNSMITH, AMMO_RECIPES, TRADES, PROFESSIONS } from './data/items.js';
 import { GUNS, CLASSES, DIFFICULTY, DEFENCE_RECIPES, HIRE, ATTACHMENTS, ATTACH_RECIPES } from './data/balance.js';
 import { itemIcon } from './textures.js';
 import { BLOCKS as BLOCK_DEFS } from './data/blocks.js';
@@ -207,7 +207,7 @@ export function createUI(game) {
     setHelp() {
       const K = game.settings.keys || {};
       const k = (c) => `<kbd>${keyName(c)}</kbd>`;
-      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>E</kbd> eat (holding food) · ${k(K.eat)} wear · ${k(K.swap || 'KeyF')} swap hands · hold <kbd>Right</kbd> raise shield · <kbd>Q</kbd> drop (Ctrl+Q all) · <kbd>Tab</kbd>/<kbd>I</kbd> bag · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
+      $('#helpbox').innerHTML = `<b>Controls</b> <small>(change them in ⏸ → Settings)</small><br>${k(K.forward)}${k(K.left)}${k(K.back)}${k(K.right)} move · ${k(K.jump)} jump · <kbd>←↑↓→</kbd> look<br>${k(K.crouch)} / <kbd>C</kbd> crouch (no falling off edges) · ${k(K.sprint)} or double-tap ${k(K.forward)} sprint<br><kbd>Click</kbd> break / shoot / hit · <kbd>Right</kbd> place / use / aim · 🟫 shovel + <kbd>Right</kbd> on grass = path<br>${k(K.inventory)} bag + crafting · ${k(K.reload)} reload · ${k(K.fireMode)} fire mode · ${k(K.camera)} camera<br><kbd>1-9</kbd> / wheel hotbar · <kbd>E</kbd> eat (holding food) · ${k(K.eat)} wear · ${k(K.swap || 'KeyF')} swap hands · hold <kbd>Right</kbd> raise shield · <kbd>Q</kbd> drop (Ctrl+Q all) · <kbd>Tab</kbd>/<kbd>I</kbd> bag · ${k(K.help)} hide help · <kbd>Esc</kbd> pause / leave`;
     },
     sprint(on, crouch) {
       const e = $('#sprintpill');
@@ -911,7 +911,8 @@ export function createUI(game) {
   function buildTrade(data) {
     if (data) ui._tradeData = data;
     const vil = ui._tradeData?.villager;
-    pbody.innerHTML = `<div class="smith"><h2>🧑‍🌾 Villager</h2><p class="mute small">"Got any emeralds, friend? The nights are long out here." You have 💚 <b>${game.inv.count('emerald')}</b></p>
+    const job = PROFESSIONS[vil?.prof];
+    pbody.innerHTML = `<div class="smith"><h2>${job ? `${job.icon} ${job.name}` : '🧑‍🌾 Villager'}</h2><p class="mute small">${job ? `"Best ${job.name.toLowerCase()} in the village. What'll it be?"` : '"Got any emeralds, friend? The nights are long out here."'} You have 💚 <b>${game.inv.count('emerald')}</b></p>
       ${vil ? `<div class="lbl">🤝 Hire me <small>(press X to give orders)</small></div><div class="hirelist"></div>` : ''}<div class="lbl">💱 Trade</div><div class="ammolist"></div></div>`;
     if (vil) {
       const hb = $('.hirelist', pbody);
@@ -929,7 +930,7 @@ export function createUI(game) {
       }
     }
     const box = $('.ammolist', pbody);
-    for (const t of TRADES) {
+    for (const t of job ? job.trades : TRADES) {
       const ok = have(t.give);
       const [gid, gn] = t.get;
       const e = h('div', 'arow' + (ok ? ' can' : ''));

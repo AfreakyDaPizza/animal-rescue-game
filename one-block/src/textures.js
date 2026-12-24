@@ -105,6 +105,32 @@ function metalCorners(p, c = '#9aa1aa', d = '#555b63') { for (const [x, y] of [[
 
 const PAINT_DEEP = (p) => { noise(p, ['#2b2d36', '#30323c', '#262830', '#363846']); for (let y = 2; y < 16; y += 5) for (let x = 0; x < 16; x++) if (p.r() < 0.6) p.px(x, y, '#20222a'); speckle(p, ['#464a5a'], 6); };
 const PAINT = {
+  // 🏘️ v20 village blocks (our own pixel art)
+  rail: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 1; y < 16; y += 4) R(p, 1, y, 14, 2, '#7a5a3a'); for (let y = 0; y < 16; y++) { p.px(3, y, '#9aa0a8'); p.px(12, y, '#9aa0a8'); p.px(4, y, '#6a7078'); p.px(11, y, '#6a7078'); } },
+  railCurve: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let a = 0; a < 90; a += 3) { const r1 = 4, r2 = 12, c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); p.px(Math.round(15 - c * r1), Math.round(15 - s * r1), '#9aa0a8'); p.px(Math.round(15 - c * r2), Math.round(15 - s * r2), '#9aa0a8'); if (a % 18 === 0) for (let r = 2; r < 15; r++) p.px(Math.round(15 - c * r), Math.round(15 - s * r), '#7a5a3a'); } },
+  boostRail: (p) => { PAINT.rail(p); for (let y = 0; y < 16; y += 2) { p.px(7, y, '#5a3a1a'); p.px(8, y, '#5a3a1a'); } for (let y = 0; y < 16; y++) { p.px(3, y, '#d9b43a'); p.px(12, y, '#d9b43a'); } },
+  boostRailOn: (p) => { PAINT.boostRail(p); for (let y = 0; y < 16; y += 2) { p.px(7, y, '#ff4a2a'); p.px(8, y, '#ff7a3a'); } },
+  sparkdust: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let i = 0; i < 16; i++) { p.px(i, 7, '#6a1a1a'); p.px(i, 8, '#5a1010'); p.px(7, i, '#6a1a1a'); p.px(8, i, '#5a1010'); } speckle(p, ['#7a2020'], 6); },
+  sparkdustOn: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let i = 0; i < 16; i++) { p.px(i, 7, '#ff3a2a'); p.px(i, 8, '#ff7a4a'); p.px(7, i, '#ff3a2a'); p.px(8, i, '#ff7a4a'); } },
+  lever: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); R(p, 4, 12, 8, 4, '#6a6c74'); for (let i = 0; i < 9; i++) p.px(9 - Math.floor(i / 2), 11 - i, '#7a5a3a'); },
+  leverOn: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); R(p, 4, 12, 8, 4, '#6a6c74'); for (let i = 0; i < 9; i++) p.px(6 + Math.floor(i / 2), 11 - i, '#7a5a3a'); p.px(10, 3, '#ff4a2a'); },
+  sparkButton: (p) => { noise(p, ['#7a7c84', '#6e7078', '#848690']); BOX(p, 0, 0, 16, 16, '#4a4c52'); },
+  sparkButtonOn: (p) => { noise(p, ['#a05050', '#944848', '#aa5a5a']); BOX(p, 0, 0, 16, 16, '#4a4c52'); },
+  pressurePlate: (p) => { noise(p, ['#7a7c84', '#727480', '#828490']); BOX(p, 1, 1, 14, 14, '#5a5c64'); },
+  pressurePlateOn: (p) => { noise(p, ['#8a6a6a', '#806060', '#946e6e']); BOX(p, 1, 1, 14, 14, '#ff4a2a'); },
+  signalTorch: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 6; y < 16; y++) { p.px(7, y, '#7a5a3a'); p.px(8, y, '#6a4a2a'); } R(p, 6, 3, 4, 3, '#ff3a2a'); p.px(7, 4, '#ffd27a'); },
+  sparkLamp: (p) => { noise(p, ['#5a3a2a', '#4e3224', '#644232']); for (let i = 0; i < 16; i += 5) { R(p, i, 0, 1, 16, '#3a2418'); R(p, 0, i, 16, 1, '#3a2418'); } },
+  sparkLampOn: (p) => { noise(p, ['#ffd27a', '#ffc94a', '#ffe08a']); for (let i = 0; i < 16; i += 5) { R(p, i, 0, 1, 16, '#c9882a'); R(p, 0, i, 16, 1, '#c9882a'); } },
+  carpetRed: (p) => { noise(p, ['#a83232', '#9a2c2c', '#b43a3a']); BOX(p, 0, 0, 16, 16, '#e0c25a'); BOX(p, 2, 2, 12, 12, '#6a1a1a'); },
+  flowerPot: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); R(p, 4, 10, 8, 6, '#a0522d'); R(p, 4, 10, 8, 1, '#c26a3a'); for (let y = 4; y < 10; y++) p.px(7, y, '#3f7a3a'); for (const [a, b] of [[6, 3], [8, 3], [7, 2], [7, 4]]) p.px(a, b, '#e86fd0'); p.px(7, 3, '#ffd23a'); },
+  emeraldOre: (p) => { PAINT.slate(p); for (let i = 0; i < 4; i++) { const x = 2 + Math.floor(p.r() * 11), y = 2 + Math.floor(p.r() * 11); R(p, x, y, 2, 2, '#2fd66d'); p.px(x, y, '#b8ffd0'); p.px(x + 1, y + 1, '#138a3a'); } },
+  pathTop: (p) => { noise(p, ['#9a7a4a', '#8f6f42', '#a4844f', '#86683c']); speckle(p, ['#6e5432', '#b8975e'], 14); },
+  pathSide: (p) => { PAINT.loam(p); for (let x = 0; x < 16; x++) for (let y = 0; y < 3; y++) p.px(x, y, pick(p.r, ['#9a7a4a', '#8f6f42', '#a4844f'])); },
+  bookshelf: (p) => { planks(p, ['#a8835a', '#9c7a52', '#b38d62'], '#6e5236'); const C = ['#8a2f2f', '#2f5a8a', '#3a7a3a', '#8a6a2a', '#5a3a7a', '#2a6a6a']; for (const y0 of [2, 9]) { R(p, 1, y0, 14, 5, '#3a2a1a'); for (let x = 1; x < 15; x++) { const h = 3 + Math.floor(p.r() * 2), c = pick(p.r, C); for (let y = y0 + 5 - h; y < y0 + 5; y++) p.px(x, y, c); if (p.r() < 0.3) x++; } } },
+  lecternTop: (p) => { planks(p, ['#a8835a', '#9c7a52', '#b38d62'], '#6e5236'); R(p, 3, 4, 10, 8, '#efe4c8'); for (let y = 5; y < 11; y += 2) R(p, 4, y, 8, 1, '#8a7a60'); R(p, 7, 4, 2, 8, '#c9b48a'); },
+  lecternSide: (p) => { planks(p, ['#a8835a', '#9c7a52', '#b38d62'], '#6e5236'); R(p, 6, 0, 4, 16, '#7a5c3d'); },
+  anvilTop: (p) => { noise(p, ['#4a4c52', '#44464c', '#505258']); R(p, 1, 4, 14, 8, '#5c5e66'); speckle(p, ['#6a6c74'], 6); },
+  anvilSide: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); R(p, 0, 1, 16, 5, '#4a4c52'); R(p, 5, 6, 6, 5, '#3e4046'); R(p, 2, 11, 12, 4, '#4a4c52'); R(p, 0, 1, 16, 1, '#6a6c74'); },
   // 🌿 v19 Lush Caves (our own pixel art)
   caveMoss: (p) => { noise(p, ['#4f8a34', '#5c9a3c', '#447a2c', '#66a646']); speckle(p, ['#7cbf52', '#3a6a26'], 18); for (let i = 0; i < 4; i++) p.px(Math.floor(p.r() * 16), Math.floor(p.r() * 16), '#9ad466'); },
   glowvine: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (const vx of [5, 10]) for (let y = 0; y < 16; y++) { const x = vx + (Math.floor(y / 4) % 2); p.px(x, y, pick(p.r, ['#3f7a36', '#4a8a3e', '#356a2e'])); if (y % 3 === 1) p.px(x + 1, y, '#5aa048'); } },

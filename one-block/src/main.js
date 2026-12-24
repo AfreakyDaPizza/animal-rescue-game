@@ -19,7 +19,8 @@ import { createEncounters } from './encounters.js';
 import { createWild, WORLD_EDGE } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
-import { oldColKeyToNew } from './world.js';
+import { createRails } from './rails.js';
+import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
 import { createGolems } from './golem.js';
 import { createCinder, LAVA_Y } from './cinder.js';
@@ -34,7 +35,7 @@ import { buildHub, HUB, textSprite } from './hub.js';
 import { setHeldAtlas, buildHeldBlock } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
-import { ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT, STRUCT_LOOT } from './data/items.js';
+import { PROFESSIONS, ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT, STRUCT_LOOT } from './data/items.js';
 import { MONSTERS } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
@@ -204,6 +205,10 @@ const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
 // 💧🌋 v19 flowing water + lava (Wild World + Cinderdeep only)
 const fluids = createFluids(world);
+// 🛤️⚡ v20 rails, minecarts, Sparkdust signals
+const rails = createRails({ world, scene, B, BLOCK_BY_NUM });
+{ const prevChange = world.onChange; world.onChange = (x, y, z, n, old) => { prevChange && prevChange(x, y, z, n, old); rails.touched(x, y, z, n, old); }; }
+world.onColumn = (cx, cz, data) => { for (let i = 0; i < data.length; i++) if (data[i] && BLOCK_BY_NUM[data[i]]?.use === 'signal' || BLOCK_BY_NUM[data[i]]?.id?.startsWith('spark') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('boostRail') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('pressurePlate') || BLOCK_BY_NUM[data[i]]?.id === 'signalTorch') rails.touched(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15), data[i], 0); };
 world.onTouch = (x, y, z) => fluids.touch(x, y, z);
 // 🌋 lava glows: two warm lights follow the nearest lava; 🌿 a soft green light in Lush Caves
 const lavaLights = [0, 1].map(() => { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.4); scene.add(l); return l; });
@@ -399,7 +404,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
-  fluids.enabled = false; fluids.clear(); lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
+  fluids.enabled = false; fluids.clear(); rails.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -590,6 +595,7 @@ function startRun(diff, worldId) {
   player.setJacket(cls().color); vm.setJacket(cls().color);
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops);
+  rails.load(run.carts); if (!run.wild) rails.rescan();
   helpers.load(run.helpers);
   run.cams ||= {};
   run.saplings ||= {};
@@ -644,6 +650,7 @@ function saveRun() {
   run.yaw = player.yaw;
   run.animals = animals.serialize();
   run.drops = drops.serialize();
+  run.carts = rails.serialize();
   run.helpers = helpers.serialize();
   save(WORLD_KEY(run.diff, run.worldId), run);
   worlds.touch(run);
@@ -981,12 +988,13 @@ function tryUse(hit) {
   const b = BLOCK_BY_NUM[hit.num];
   if (!b.use) return false;
   const k = keyOf(hit.x, hit.y, hit.z);
+  if (b.use === 'signal') { if (rails.use(hit.x, hit.y, hit.z)) audio.play('click'); return true; } // ⚡ v20 lever / button
   if (b.use === 'chest') {
     if (b.id === 'nightCache') {
       const p = run.platforms.find((pp) => pp.key === k);
       if (p && !p.cleared) { ui.toast('👑 Defeat the guardian first!', '#b366ff'); audio.play('guardian'); return true; }
     }
-    if (b.id === 'ruinChest' && !run.chests[k]) { const st = wild?.structureAt?.(hit.x, hit.z); run.chests[k] = fillChest(null, rollLoot(STRUCT_LOOT[st?.type] || STRUCT_LOOT.watchtower, 5)); } // 🏘️ structure loot
+    if (b.id === 'ruinChest' && !run.chests[k]) { const st = wild?.structureAt?.(hit.x, hit.z); run.chests[k] = fillChest(null, rollLoot(STRUCT_LOOT[wild?.chestKindAt?.(hit.x, hit.y, hit.z) || st?.type] || STRUCT_LOOT.watchtower, 5)); } // 🏘️ structure loot
     if (b.id === 'cinderChest' && !run.chests[k]) run.chests[k] = fillChest(null, rollLoot(CINDER_CHEST_LOOT, 6)); // 🏰 fortress loot
     run.chests[k] ||= Array(27).fill(null);
     audio.play('chest');
@@ -1492,6 +1500,16 @@ function tryFarm(hit) {
   if (!it) return false;
   const n = world.get(hit.x, hit.y, hit.z);
   const above = world.get(hit.x, hit.y + 1, hit.z);
+  if (it.tool === 'shovel' && BLOCK_BY_NUM[n]?.cross && !BLOCK_BY_NUM[n]?.crop && (world.get(hit.x, hit.y - 1, hit.z) === B('mossyTurf') || world.get(hit.x, hit.y - 1, hit.z) === B('loam'))) { // aiming at grass on top: path the ground under it
+    world.set(hit.x, hit.y, hit.z, 0); world.set(hit.x, hit.y - 1, hit.z, B('dirtPath'));
+    audio.play('dig', { mat: 'dirt' }); player.swing = 1; vm.swing();
+    return true;
+  }
+  if (it.tool === 'shovel' && (n === B('mossyTurf') || n === B('loam')) && !above) { // 🟫 v20: right-click grass / loam with a shovel = a Dirt Path
+    world.set(hit.x, hit.y, hit.z, B('dirtPath'));
+    audio.play('dig', { mat: 'dirt' }); player.swing = 1; vm.swing();
+    return true;
+  }
   if (it.tool === 'hoe' && (n === B('mossyTurf') || n === B('loam')) && !above) {
     world.set(hit.x, hit.y, hit.z, B('farmland'));
     audio.play('dig', { mat: 'dirt' }); player.swing = 1; vm.swing();
@@ -1874,7 +1892,22 @@ function updateStructures(dt, run) {
     for (const st of near) {
       if (st.type === 'village' && !run.villages[st.id] && Math.hypot(st.x - P.x, st.z - P.z) < 56) { // villagers move in the first time you come
         run.villages[st.id] = 1;
-        for (const [x, y, z] of st.homes.slice(0, 4)) { const g = world.groundBelow(x + 0.5, y + 4, z + 0.5); if (g !== null) animals.spawn('villager', new THREE.Vector3(x + 0.5, g, z + 0.5)); }
+        // 🏘️ v20: one villager per job (blacksmith, librarian, farmer, rancher, gunsmith, mason) + animals in the pens
+        (st.jobs || []).forEach(([prof, x, y, z], i) => { const g = world.groundBelow(x + 0.5, y + 4, z + 0.5); if (g !== null) animals.spawn('villager', new THREE.Vector3(x + 0.5, g, z + 0.5), { prof, vid: st.id, bed: st.beds?.[i % (st.beds.length || 1)] }); });
+        for (const p of st.pens || []) for (let i = 0; i < 3; i++) animals.spawn(p.kind, new THREE.Vector3(p.x + 0.5 + (i - 1) * 1.5, p.y + 0.2, p.z + 0.5 + (i % 2)), { pen: [p.x, p.z] });
+      }
+      // 🏘️ v20: a village with nobody left fills up again after 5 minutes (2–3 newcomers)
+      if (st.type === 'village' && run.villages[st.id]) {
+        const folk = animals.list.filter((a) => a.vid === st.id).length;
+        run.villageEmpty ||= {};
+        if (folk) delete run.villageEmpty[st.id];
+        else if (!run.villageEmpty[st.id]) run.villageEmpty[st.id] = run.clock || 0;
+        else if ((run.clock || 0) - run.villageEmpty[st.id] > 300 && Math.hypot(st.x - P.x, st.z - P.z) < 64) {
+          delete run.villageEmpty[st.id];
+          const jobs = Object.keys(PROFESSIONS);
+          for (let i = 0; i < 2 + irand(0, 1); i++) { const h = st.homes[i % st.homes.length]; const g = world.groundBelow(h[0] + 0.5, h[1] + 4, h[2] + 0.5); if (g !== null) animals.spawn('villager', new THREE.Vector3(h[0] + 0.5, g, h[2] + 0.5), { prof: jobs[irand(0, jobs.length - 1)], vid: st.id, bed: st.beds?.[i % (st.beds.length || 1)] }); }
+          ui.toast('🏘️ New villagers have moved into the village!', '#2fd66d');
+        }
       }
       if (!game.noSpawn) for (const s of st.spawners || []) { // 🕳️ a monster cage keeps making mobs while you're close
         if (world.get(s[0], s[1], s[2]) !== B('monsterSpawner')) continue;
@@ -1965,7 +1998,7 @@ function updateWildMobs(dt, run, phase) {
   animalSpawnT -= dt;
   if (animalSpawnT <= 0) {
     animalSpawnT = 4 + Math.random() * 4;
-    for (const a of [...animals.list]) if (a.pos.distanceTo(P) > 80) animals.remove(a);
+    for (const a of [...animals.list]) if (a.pos.distanceTo(P) > 80 && !a.village) animals.remove(a); // v20: village folk + pen animals stay home
     if (!night && animals.list.length < 10) {
       const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 15;
       const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
@@ -2279,6 +2312,66 @@ function litNear(at, r = 7) {
   }
   return false;
 }
+// 🛏️ v20: villagers walk home and sleep in their beds at night, wake up at dawn; 🌱 grass slowly spreads
+let lifeT = 0, grassT = 0;
+function updateVillageLife(dt, phase) {
+  lifeT -= dt;
+  if (lifeT <= 0) {
+    lifeT = 0.5;
+    const night = phase.id === 'night' || phase.id === 'midnight';
+    for (const a of animals.list) {
+      if (a.id !== 'villager' || !a.bed) continue;
+      const bed = new THREE.Vector3(a.bed[0] + 0.5, a.bed[2], a.bed[1] + 0.5);
+      if (!night || a.panic > 0) { if (a.sleeping) { a.sleeping = false; a.pos.y = bed.y + 0.7; } a.bedT = 0; continue; }
+      if (a.sleeping) continue;
+      a.bedT = (a.bedT || 0) + 0.5;
+      a.goal = bed.clone(); a.waitT = 0;
+      if (a.pos.distanceTo(bed) < 1.6 || a.bedT > 25) { a.sleeping = true; a.pos.copy(bed); } // tucked in (or found the way in the end)
+    }
+  }
+  grassT -= dt;
+  if (grassT <= 0) {
+    grassT = 1;
+    const P = player.pos, T = B('mossyTurf'), L = B('loam');
+    for (let i = 0; i < 160; i++) {
+      const x = Math.floor(P.x + (Math.random() - 0.5) * 40), y = Math.floor(P.y + (Math.random() - 0.5) * 16), z = Math.floor(P.z + (Math.random() - 0.5) * 40);
+      const n = world.get(x, y, z);
+      if (n !== T && n !== L) continue;
+      const up = world.get(x, y + 1, z), covered = up && isOpaqueNum(up);
+      if (n === T && covered) world.set(x, y, z, L); // grass under a block turns back into dirt
+      else if (n === L && !covered && !BLOCK_BY_NUM[up]?.fluid) {
+        let near = false;
+        for (let dx = -1; dx <= 1 && !near; dx++) for (let dz = -1; dz <= 1 && !near; dz++) for (let dy = -1; dy <= 1 && !near; dy++) if (world.get(x + dx, y + dy, z + dz) === T) near = true;
+        if (near && Math.random() < 0.35) world.set(x, y, z, T);
+      }
+    }
+  }
+}
+// 🧟 v20: Rotwalkers go after villagers they can see; villagers run; monsters CAN hurt villagers (they crumble to dust)
+let preyT = 0;
+function updateVillagerDanger(dt) {
+  preyT -= dt;
+  if (preyT > 0) return;
+  preyT = 0.5;
+  const vils = animals.list.filter((a) => a.id === 'villager');
+  for (const m of monsters.list) {
+    if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0) continue;
+    if (m.prey && (!animals.list.includes(m.prey) || m.prey.pos.distanceTo(m.pos) > 22 || player.pos.distanceTo(m.pos) < 5)) m.prey = null;
+    if (m.prey) { const d = m.prey.pos.distanceTo(m.pos); if (d < 2.2 || d < (m.preyBest ?? 99) - 0.3) { m.preyBest = d; m.preyStuck = 0; } else if ((m.preyStuck = (m.preyStuck || 0) + 0.5) > 4) { m.prey = null; m.preyBest = null; m.preyGiveUp = 20; continue; } m.prey.panic = Math.max(m.prey.panic || 0, 2); continue; } // can't get to it for 4 s (a wall / fence): give up
+    if (m.preyGiveUp > 0) { m.preyGiveUp -= 0.5; continue; }
+    if (player.pos.distanceTo(m.pos) < 8) continue;
+    for (const v of vils) {
+      const d = v.pos.distanceTo(m.pos);
+      if (d < 14 && world.clearLine(m.pos.clone().setY(m.pos.y + 1.4), v.pos.clone().setY(v.pos.y + 1.4))) { m.prey = v; v.panic = 3; audio.play('groan', { pos: m.pos }); break; }
+    }
+  }
+}
+monsters.hurtVillager = (v, dmg, m) => {
+  v.hp = (v.hp ?? 20) - dmg; v.panic = 4;
+  fx.burst(v.pos.clone().setY(v.pos.y + 1.2), ['#ffffff', '#ffd27a'], 6, 1.5, 0.06, 0.4, 6);
+  audio.play('hmm', { pos: v.pos });
+  if (v.hp <= 0) { fx.crumble(v.pos, 1.8, '#9ad0a0'); animals.remove(v); m.prey = null; ui.toast('😢 A villager was lost to the monsters… protect the village!', '#ff9a9a'); }
+};
 // 🔥 the Cinderdeep every frame: lava hurts, fire mobs spawn, fortress spawners, ash in the air, rare horror
 const CINDER_MOBS = { cinderWraith: 3, ashBrute: 2.5, magmaHopper: 3, weeper: 1.2, charhog: 2 };
 let cinderSpawnT = 3, spawnerT = 0, lavaT = 0, cinderEncT = 400;
@@ -2419,6 +2512,8 @@ function runUpdate(dt) {
     updateWildV19(dt, run);
     if (run.dim === 'cinder') { updateCinder(dt, run); } else {
     updateWildMobs(dt, run, phase);
+    updateVillagerDanger(dt);
+    updateVillageLife(dt, phase);
     const under = P.y < wild.heightAt(Math.floor(P.x), Math.floor(P.z)) - 6;
     const biomeHere = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
     audio.setAmbience(game.inLush ? 'lush' : under ? 'cave' : biomeHere === 'icespikes' || biomeHere === 'glacier' ? 'snowy' : biomeHere, phase.id === 'night' || phase.id === 'midnight');
@@ -2450,6 +2545,12 @@ function runUpdate(dt) {
   }
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
   const r = player.update(dt, input, md, enabled, zoom * vm.ads + (1 - vm.ads));
+  // 🛤️ v20 rails: carts roll, signals update; riding = you sit in the cart
+  guard('rails', () => {
+    const standing = [player.pos]; for (const m of monsters.list) if (m.alive) standing.push(m.pos); for (const a of animals.list) standing.push(a.pos);
+    rails.update(dt, { standing, push: player.riding && enabled ? (input.down(KEY.forward) ? 1 : 0) - (input.down(KEY.back) ? 1 : 0) : 0 });
+    if (player.riding) { if (!rails.carts.includes(player.riding)) player.riding = null; else { player.pos.copy(player.riding.pos).setY(player.riding.pos.y + 0.25); player.vel.set(0, 0, 0); player.fallStart = null; } }
+  });
   if (r.fallDmg) hurt(r.fallDmg, null, null);
   if (player.pos.y < PLAYER.voidY && !game.dead && !run.wild) { if (game.god || game.creative) player.teleport(0.5, topOfOneBlock(), 0.5); else die('the void'); }
   if (game.god || game.creative) run.hunger = PLAYER.maxHunger;
@@ -2483,7 +2584,7 @@ function runUpdate(dt) {
     hintText = `<kbd>E</kbd> ${helpers.label(nearHelper)} — inventory + gear`;
   } else if (nearAnimal) {
     const A = ANIMALS[nearAnimal.id];
-    hintText = held && BREED_FOOD[nearAnimal.id] === held.id ? `<kbd>E</kbd> feed the ${A.name} ${nearAnimal.baby ? '(grows faster)' : '💞'}` : A.trade ? `<kbd>E</kbd> trade with the Villager 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
+    hintText = held && BREED_FOOD[nearAnimal.id] === held.id ? `<kbd>E</kbd> feed the ${A.name} ${nearAnimal.baby ? '(grows faster)' : '💞'}` : A.trade ? `<kbd>E</kbd> trade with the ${PROFESSIONS[nearAnimal.prof] ? PROFESSIONS[nearAnimal.prof].icon + ' ' + PROFESSIONS[nearAnimal.prof].name : 'Villager'} 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
   } else if (hit && hit.num === B('oneBlock')) {
     const nx = run.obNext === 'chest' ? '📦 Loot Crate!' : BLOCKS[run.obNext].name;
     const need = run.obNext !== 'chest' && needsPick(BLOCKS[run.obNext], held);
@@ -2499,6 +2600,8 @@ function runUpdate(dt) {
   // E: use block / animal / bag
   if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
+    else if (player.riding) { player.riding.rider = null; player.riding = null; player.teleport(player.pos.x, player.pos.y + 0.6, player.pos.z); ui.toast('🛒 Out of the minecart'); }
+    else if (rails.nearCart(player.pos) && !(hit && BLOCK_BY_NUM[hit.num].use)) { const c = rails.nearCart(player.pos); player.riding = c; c.rider = player; ui.toast('🛒 In the minecart! W = push, S = brake, E = get out', '#9fd8ff'); }
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
     else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal && heldIt && BREED_FOOD[nearAnimal.id] === held.id) { if (animals.feed(nearAnimal, held.id, floaters)) game.inv.useHeld(1); } // 💞 feeding → breeding
@@ -2568,6 +2671,7 @@ function runUpdate(dt) {
     if (input.pressed('Mouse2')) {
       if (hit && BLOCK_BY_NUM[hit.num].use && !player.crouching) tryUse(hit);
       else if (hit && tryFarm(hit)) { /* tilled or planted */ }
+      else if (heldIt?.minecart && hit && BLOCK_BY_NUM[hit.num].rail) { rails.placeCart(hit.x, hit.y, hit.z); game.inv.useHeld(1); audio.play('place', { mat: 'stone', pos: hit }); }
       else if (heldIt?.reinforcer && hit) reinforceBlock(hit);
       else if (heldIt?.striker && hit) lightPortal(hit);
       else if (!eatHeld() && hit) tryPlace(hit);

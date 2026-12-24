@@ -123,7 +123,7 @@ export const BLOCK_LIST = [
   { id: 'stoneBrick', name: 'Stone Bricks', hard: 2.2, tool: 'pick', tiles: ['stoneBrick'] },
   // 🛡️ v12 defences
   { id: 'barbedWire', name: 'Barbed Wire', hard: 0.8, tool: 'any', tiles: ['barbedWire'], cross: true, cutout: true, passable: true, noCollide: true, defence: true },
-  { id: 'barbedFence', name: 'Barbed Fence', hard: 2.0, tool: 'pick', tiles: ['barbedFenceTop', 'barbedFence', 'barbedFenceTop'], cutout: true, defence: true },
+  { id: 'barbedFence', name: 'Barbed Fence', hard: 2.0, tool: 'pick', tiles: ['barbedFenceTop', 'barbedFence', 'barbedFenceTop'], cutout: true, defence: true, fence: true, barbed: true }, // v20: a real fence (post + barbed rails, 1.5 high)
   { id: 'infTurret', name: 'Infinite Turret', hard: 3.5, tool: 'pick', tiles: ['infTurretTop', 'infTurretSide', 'infTurretTop'], defence: true, rare: true },
   // ⛏️ v13: the deep layer + deep ores
   { id: 'deepstone', name: 'Deepstone', hard: 3.6, tool: 'pick', tier: 3, tiles: ['deepstone'] },
@@ -157,7 +157,7 @@ export const BLOCK_LIST = [
   { id: 'mossyCobble', name: 'Mossy Cobble', hard: 2.2, tool: 'pick', tiles: ['mossyCobble'] },
   { id: 'monsterSpawner', name: 'Monster Cage', hard: 5, tool: 'pick', tier: 2, tiles: ['monsterSpawner'], cutout: true, drop: null, dim: true },
   { id: 'ruinChest', name: 'Old Chest', hard: 1.6, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop', 'crateFront'], use: 'chest', dim: true },
-  { id: 'rail', name: 'Old Rail', hard: 0.5, tool: 'pick', tiles: ['rail'], low: 0.0625, cutout: true },
+  { id: 'rail', name: 'Rail', hard: 0.5, tool: 'pick', tiles: ['rail', 'railCurve'], low: 0.0625, cutout: true, rail: true, passable: true },
   // 💧🌋 v19 flowing water + lava (levels: water 7…1, lava 6/4/2; 'Fall' = pouring down)
   ...[1, 2, 3, 4, 5, 6, 7].map((l) => ({ id: 'waterFlow' + l, name: 'Flowing Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', level: l, flow: true })),
   { id: 'waterFall', name: 'Waterfall', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', level: 8, fall: true, flow: true },
@@ -171,6 +171,29 @@ export const BLOCK_LIST = [
   { id: 'bloombushFlower', name: 'Blossoming Bloombush', hard: 0.4, tool: 'axe', tiles: ['bloombushFlowerTop', 'bloombushFlowerSide', 'bloombushSide'], cutout: true },
   { id: 'droopleaf', name: 'Droopleaf', hard: 0.3, tool: 'axe', tiles: ['droopleaf', 'droopleafStem'], pad: true, low: 0.94 },
   { id: 'droopleafTilt', name: 'Droopleaf', hard: 0.3, tool: 'axe', tiles: ['droopleaf', 'droopleafStem'], pad: true, tilt: true, passable: true, noCollide: true, drop: 'droopleaf', noEnd: true },
+  // 🏘️ v20 villages: fences, paths, the library and the blacksmith
+  { id: 'woodFence', name: 'Wooden Fence', hard: 1.2, tool: 'axe', tiles: ['driftPlanks'], fence: true },
+  { id: 'dirtPath', name: 'Dirt Path', hard: 0.6, tool: 'shovel', tiles: ['pathTop', 'pathSide', 'loam'], low: 0.9375, drop: 'loam' },
+  { id: 'bookshelf', name: 'Bookshelf', hard: 1.4, tool: 'axe', tiles: ['driftPlanks', 'bookshelf', 'driftPlanks'] },
+  { id: 'lectern', name: 'Lectern', hard: 1.4, tool: 'axe', tiles: ['lecternTop', 'lecternSide', 'driftPlanks'] },
+  { id: 'anvil', name: 'Anvil', hard: 4, tool: 'pick', tier: 1, tiles: ['anvilTop', 'anvilSide', 'anvilSide'] },
+  { id: 'carpetRed', name: 'Red Rug', hard: 0.2, tool: 'any', tiles: ['carpetRed'], low: 0.0625, cutout: true },
+  { id: 'flowerPot', name: 'Flower Pot', hard: 0.2, tool: 'any', tiles: ['flowerPot'], cross: true, cutout: true, passable: true, noCollide: true },
+  { id: 'emeraldOre', name: 'Emerald Ore', hard: 3.2, tool: 'pick', tier: 3, tiles: ['emeraldOre'], drop: 'emerald' },
+  // 🛤️⚡ v20 rails + Sparkdust signals (rails.js)
+  { id: 'boostRail', name: 'Boost Rail', hard: 0.6, tool: 'pick', tiles: ['boostRail', 'boostRail'], low: 0.0625, cutout: true, rail: true, passable: true },
+  { id: 'boostRailOn', name: 'Boost Rail', hard: 0.6, tool: 'pick', tiles: ['boostRailOn', 'boostRailOn'], low: 0.0625, cutout: true, rail: true, passable: true, drop: 'boostRail', noEnd: true },
+  { id: 'sparkdust', name: 'Sparkdust', hard: 0.05, tool: 'any', tiles: ['sparkdust'], low: 0.0625, cutout: true, passable: true },
+  { id: 'sparkdustOn', name: 'Sparkdust', hard: 0.05, tool: 'any', tiles: ['sparkdustOn'], low: 0.0625, cutout: true, passable: true, glow: true, drop: 'sparkdust', noEnd: true },
+  { id: 'lever', name: 'Lever', hard: 0.4, tool: 'any', tiles: ['lever'], cross: true, cutout: true, passable: true, noCollide: true, use: 'signal' },
+  { id: 'leverOn', name: 'Lever', hard: 0.4, tool: 'any', tiles: ['leverOn'], cross: true, cutout: true, passable: true, noCollide: true, use: 'signal', drop: 'lever', noEnd: true },
+  { id: 'sparkButton', name: 'Spark Button', hard: 0.4, tool: 'any', tiles: ['sparkButton'], low: 0.25, cutout: true, use: 'signal' },
+  { id: 'sparkButtonOn', name: 'Spark Button', hard: 0.4, tool: 'any', tiles: ['sparkButtonOn'], low: 0.15, cutout: true, use: 'signal', drop: 'sparkButton', noEnd: true },
+  { id: 'pressurePlate', name: 'Pressure Plate', hard: 0.5, tool: 'pick', tiles: ['pressurePlate'], low: 0.0625, passable: true },
+  { id: 'pressurePlateOn', name: 'Pressure Plate', hard: 0.5, tool: 'pick', tiles: ['pressurePlateOn'], low: 0.03, passable: true, drop: 'pressurePlate', noEnd: true },
+  { id: 'signalTorch', name: 'Signal Torch', hard: 0.1, tool: 'any', tiles: ['signalTorch'], cross: true, cutout: true, passable: true, noCollide: true, glow: true },
+  { id: 'sparkLamp', name: 'Spark Lamp', hard: 0.6, tool: 'any', tiles: ['sparkLamp'] },
+  { id: 'sparkLampOn', name: 'Spark Lamp', hard: 0.6, tool: 'any', tiles: ['sparkLampOn'], glow: true, lamp: true, drop: 'sparkLamp', noEnd: true },
   { id: 'droopleafStem', name: 'Droopleaf Stem', hard: 0.2, tool: 'any', tiles: ['droopleafStem'], cross: true, cutout: true, passable: true, noCollide: true, drop: 'droopleaf' },
 ];
 

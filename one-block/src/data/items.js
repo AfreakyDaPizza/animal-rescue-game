@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen', 'water', 'deepRock', 'waterFall', 'lavaFall', 'droopleafTilt', ...[1, 2, 3, 4, 5, 6, 7].map((l) => 'waterFlow' + l), ...[2, 4, 6].map((l) => 'lavaFlow' + l)]);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen', 'water', 'deepRock', 'boostRailOn', 'sparkdustOn', 'leverOn', 'sparkButtonOn', 'pressurePlateOn', 'sparkLampOn', 'waterFall', 'lavaFall', 'droopleafTilt', ...[1, 2, 3, 4, 5, 6, 7].map((l) => 'waterFlow' + l), ...[2, 4, 6].map((l) => 'lavaFlow' + l)]);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -43,6 +43,7 @@ add('duskforgeIngot', { name: 'Duskforge Ingot', icon: 'ingot', color: '#c89ab8'
 
 // Food (heal hunger; Mend Kit heals health)
 add('duskberry', { name: 'Duskberry', icon: 'berry', color: '#7b3fd1', food: 3 });
+add('minecart', { name: 'Minecart', icon: 'ingot', color: '#6a6e76', stack: 1, minecart: true }); // 🛒 v20: right-click a rail to put it down, E to ride
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });
 add('friedEgg', { name: 'Fried Egg', icon: 'friedEgg', food: 6 });
@@ -112,6 +113,16 @@ for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap']
 // ---------- 🛠️ Crafting ----------
 // shape rows (max 3x3). Bigger than 2x2 = needs a Workbench.
 export const RECIPES = [
+  // 🛤️⚡ v20 rails, minecart, Sparkdust
+  { out: 'rail', n: 16, shape: ['I I', 'ISI', 'I I'], key: { I: 'ironIngot', S: 'stick' } },
+  { out: 'boostRail', n: 6, shape: ['G G', 'GSG', 'GDG'], key: { G: 'goldIngot', S: 'stick', D: 'sparkdust' } },
+  { out: 'minecart', n: 1, shape: ['I I', 'III'], key: { I: 'ironIngot' } },
+  { out: 'sparkdust', n: 6, shape: ['C', 'S'], key: { C: 'copperIngot', S: 'sootLump' } },
+  { out: 'lever', n: 1, shape: ['S', 'C'], key: { S: 'stick', C: 'cobble' } },
+  { out: 'sparkButton', n: 1, shape: ['C'], key: { C: 'cobble' } },
+  { out: 'pressurePlate', n: 1, shape: ['CC'], key: { C: 'cobble' } },
+  { out: 'signalTorch', n: 1, shape: ['D', 'S'], key: { D: 'sparkdust', S: 'stick' } },
+  { out: 'sparkLamp', n: 1, shape: [' D ', 'DGD', ' D '], key: { D: 'sparkdust', G: 'glass' } },
   // 🌍 v12: every wood makes planks; slabs + stairs
   { out: 'palePlanks', n: 4, shape: ['L'], key: { L: 'paleLog' } },
   { out: 'duskPlanks', n: 4, shape: ['L'], key: { L: 'duskLog' } },
@@ -312,6 +323,8 @@ export const CINDER_CHEST_LOOT = [
 ];
 // 🏘️ v18 structure chests (each kind of place has its own loot)
 export const STRUCT_LOOT = {
+  smith: [['ironIngot', 2, 6, 0.7], ['goldIngot', 1, 3, 0.4], ['gunmetalIngot', 1, 3, 0.35], ['plateVest', 1, 1, 0.2], ['plateHelmet', 1, 1, 0.2], ['plateBoots', 1, 1, 0.2], ['pistol', 1, 1, 0.18], ['smg', 1, 1, 0.08], ['rounds9mm', 10, 24, 0.5], ['redDot', 1, 1, 0.15], ['extMag', 1, 1, 0.15], ['foregrip', 1, 1, 0.12], ['ironShield', 1, 1, 0.12]], // 🔨 v20 village blacksmith
+  library: [['mendKit', 1, 2, 0.5], ['fireTonic', 1, 1, 0.3], ['flares', 1, 3, 0.4], ['emerald', 3, 8, 0.6], ['reinforcer1', 1, 1, 0.25], ['glass', 4, 10, 0.3], ['bookshelf', 1, 3, 0.3], ['holo', 1, 1, 0.08]], // 📚 v20 village library
   village: [['bread', 1, 4, 0.7], ['carrot', 2, 5, 0.5], ['potato', 2, 5, 0.5], ['wheatSeeds', 2, 6, 0.5], ['emerald', 2, 6, 0.6], ['ironIngot', 1, 3, 0.35], ['mendKit', 1, 1, 0.25], ['torch', 4, 10, 0.4]],
   dungeon: [['rounds9mm', 8, 20, 0.6], ['shells12', 4, 10, 0.4], ['gunmetalIngot', 1, 3, 0.4], ['goldIngot', 1, 3, 0.35], ['emerald', 3, 9, 0.6], ['extMag', 1, 1, 0.15], ['redDot', 1, 1, 0.15], ['mendKit', 1, 2, 0.35], ['revolver', 1, 1, 0.12], ['smg', 1, 1, 0.08], ['reinforcer2', 1, 1, 0.06]],
   mineshaft: [['rawIron', 2, 6, 0.6], ['rawGold', 1, 3, 0.35], ['sootLump', 3, 10, 0.6], ['rawCopper', 2, 6, 0.5], ['rawGunsteel', 1, 3, 0.25], ['torch', 4, 12, 0.6], ['rail', 4, 12, 0.5], ['bread', 1, 3, 0.4], ['blastPowder', 2, 6, 0.3]],
@@ -350,6 +363,30 @@ export const NIGHT_CACHE_LOOT = [
   ['extMag', 1, 1, 0.2],
   ['scope4x', 1, 1, 0.12],
 ];
+// 🧑‍🌾 v20 village jobs: each has its own outfit and trades (give → get). Generic villagers use TRADES below.
+export const PROFESSIONS = {
+  blacksmith: { name: 'Blacksmith', icon: '🔨', coat: '#3a3a40', trim: '#c4502f', hat: '#2a2a2e', trades: [
+    { give: { emerald: 4 }, get: ['ironIngot', 4] }, { give: { emerald: 6 }, get: ['goldIngot', 2] }, { give: { emerald: 10 }, get: ['gunmetalIngot', 2] },
+    { give: { emerald: 9 }, get: ['plateVest', 1] }, { give: { emerald: 7 }, get: ['plateHelmet', 1] }, { give: { emerald: 8 }, get: ['plateLegs', 1] }, { give: { emerald: 6 }, get: ['plateBoots', 1] },
+    { give: { emerald: 8 }, get: ['ironShield', 1] }, { give: { ironIngot: 4 }, get: ['emerald', 1] }, { give: { sootLump: 16 }, get: ['emerald', 1] }] },
+  farmer: { name: 'Farmer', icon: '🌾', coat: '#6b8a3a', trim: '#e0c25a', hat: '#d9b45a', trades: [
+    { give: { emerald: 1 }, get: ['bread', 3] }, { give: { emerald: 1 }, get: ['bakedPotato', 3] }, { give: { emerald: 2 }, get: ['pumpkinPie', 2] }, { give: { emerald: 2 }, get: ['roastGrumpkin', 2] },
+    { give: { emerald: 1 }, get: ['wheatSeeds', 8] }, { give: { emerald: 1 }, get: ['carrot', 6] }, { give: { emerald: 1 }, get: ['potato', 6] }, { give: { emerald: 2 }, get: ['pumpkinSeeds', 4] },
+    { give: { wheat: 16 }, get: ['emerald', 1] }, { give: { carrot: 16 }, get: ['emerald', 1] }] },
+  librarian: { name: 'Librarian', icon: '📚', coat: '#5a3a7a', trim: '#efe4c8', hat: '#3a2a4a', trades: [
+    { give: { emerald: 3 }, get: ['mendKit', 1] }, { give: { emerald: 5 }, get: ['fireTonic', 1] }, { give: { emerald: 3 }, get: ['flares', 2] }, { give: { emerald: 12 }, get: ['reinforcer1', 1] },
+    { give: { emerald: 40 }, get: ['reinforcer2', 1] }, { give: { emerald: 2 }, get: ['bookshelf', 1] }, { give: { emerald: 2 }, get: ['lectern', 1] }, { give: { emerald: 1 }, get: ['glass', 6] }, { give: { emerald: 2 }, get: ['torch', 16] }] },
+  rancher: { name: 'Rancher', icon: '🐄', coat: '#8a5a3a', trim: '#f4f4f4', hat: '#6b4a2f', trades: [ // animal products only — animals are never hurt
+    { give: { emerald: 1 }, get: ['milk', 2] }, { give: { emerald: 1 }, get: ['egg', 6] }, { give: { emerald: 2 }, get: ['friedEgg', 4] }, { give: { emerald: 1 }, get: ['wheat', 10] },
+    { give: { emerald: 3 }, get: ['woodFence', 16] }, { give: { egg: 12 }, get: ['emerald', 1] }, { give: { milk: 4 }, get: ['emerald', 1] }] },
+  gunsmith: { name: 'Gunsmith', icon: '🔫', coat: '#2f4a5a', trim: '#ffd54a', hat: '#1e2e38', trades: [
+    { give: { emerald: 14 }, get: ['pistol', 1] }, { give: { emerald: 24 }, get: ['smg', 1] }, { give: { emerald: 26 }, get: ['shotgun', 1] }, { give: { emerald: 30 }, get: ['rifle', 1] },
+    { give: { emerald: 2 }, get: ['rounds9mm', 20] }, { give: { emerald: 3 }, get: ['shells12', 10] }, { give: { emerald: 3 }, get: ['rounds556', 20] }, { give: { emerald: 4 }, get: ['rounds308', 12] },
+    { give: { emerald: 6 }, get: ['redDot', 1] }, { give: { emerald: 8 }, get: ['holo', 1] }, { give: { emerald: 8 }, get: ['suppressor', 1] }, { give: { emerald: 5 }, get: ['foregrip', 1] }, { give: { emerald: 6 }, get: ['extMag', 1] }, { give: { emerald: 14 }, get: ['scope4x', 1] }] },
+  mason: { name: 'Mason', icon: '🧱', coat: '#7a7a80', trim: '#4f5054', hat: '#5a5a60', trades: [
+    { give: { emerald: 1 }, get: ['stoneBrick', 16] }, { give: { emerald: 1 }, get: ['brick', 16] }, { give: { emerald: 1 }, get: ['mossyCobble', 16] }, { give: { emerald: 1 }, get: ['sandstone', 16] },
+    { give: { emerald: 1 }, get: ['stoneSlab', 16] }, { give: { emerald: 1 }, get: ['cobbleSlab', 16] }, { give: { emerald: 2 }, get: ['gleamrock', 4] }, { give: { cobble: 24 }, get: ['emerald', 1] }] },
+};
 // 🧑‍🌾 Villager trades: give → get
 export const TRADES = [
   { give: { emerald: 2 }, get: ['rounds9mm', 20] },

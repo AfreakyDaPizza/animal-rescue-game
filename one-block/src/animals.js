@@ -56,9 +56,9 @@ export function createAnimals(scene, world, fx) {
   const api = {
     list,
     spawn(id, pos, saved = {}) {
-      const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager() : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
+      const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager(saved.prof) : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? 20, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
       if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
@@ -93,6 +93,7 @@ export function createAnimals(scene, world, fx) {
     },
     update(dt, playerPos, weird = false) {
       for (const a of list) {
+        if (world.cols && !world.hasColumn(Math.floor(a.pos.x) >> 4, Math.floor(a.pos.z) >> 4)) continue; // v20: wait while its ground isn't loaded
         a.t += dt;
         // 🌀 near The Unwound animals act strange: spin on the spot and hop
         if (weird) { a.yaw += dt * 6; if (Math.random() < dt * 0.8 && a.vel.y <= 0) a.vel.y = 6; }
@@ -114,9 +115,14 @@ export function createAnimals(scene, world, fx) {
           }
         }
         if (ANIMALS[a.id].swim) { swimUpdate(a, dt, playerPos); continue; }
+        if (a.sleeping) { // 🛏️ v20: lying in bed (head on the pillow), a little breathing
+          a.model.group.position.set(a.pos.x, a.pos.y + 0.55, a.pos.z); a.model.group.rotation.set(-Math.PI / 2, 0, 0, 'YXZ'); a.model.group.rotation.y = a.yaw;
+          a.model.group.scale.setScalar(1 + Math.sin(a.t * 1.5) * 0.01); a.model.update(0, { speed: 0, time: a.t }); a.t += dt; continue;
+        }
+        if (a.model.group.rotation.x) { a.model.group.rotation.x = 0; a.model.group.scale.setScalar(a.baby ? 0.5 : 1); }
         if (a.baby) { a.grow -= dt; const k = 0.5 + 0.5 * Math.max(0, 1 - a.grow / BABY_GROW_SECONDS); a.model.group.scale.setScalar(k); if (a.grow <= 0) { a.baby = false; a.model.group.scale.setScalar(1); } }
         if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.1) {
-          a.goal = Math.random() < 0.4 ? null : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3));
+          a.goal = Math.random() < 0.4 ? null : a.pen ? new THREE.Vector3(a.pen[0] + 0.5 + Math.random() * 6 - 3, a.pos.y, a.pen[1] + 0.5 + Math.random() * 6 - 3) : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3)); // v20: pen animals stay in their pen
           a.waitT = 1 + Math.random() * 3;
         }
         let speed = 0;
@@ -148,7 +154,7 @@ export function createAnimals(scene, world, fx) {
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ color: a.color, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
+    serialize() { return list.map((a) => ({ color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
   };
   return api;
 }

@@ -40,8 +40,8 @@ function tables() {
   for (let n = 1; n < BLOCK_BY_NUM.length; n++) {
     const b = BLOCK_BY_NUM[n];
     if (!b) continue;
-    OPQ[n] = !b.cutout && !b.torch && !b.low && !b.fluid && !b.pad ? 1 : 0;
-    SEE[n] = b.cutout || b.torch || b.low || b.stairs || b.fluid || b.pad ? 1 : 0;
+    OPQ[n] = !b.cutout && !b.torch && !b.low && !b.fluid && !b.pad && !b.fence ? 1 : 0;
+    SEE[n] = b.cutout || b.torch || b.low || b.stairs || b.fluid || b.pad || b.fence ? 1 : 0;
     LAMPT[n] = b.torch || b.lamp ? 1 : 0;
   }
 }
@@ -118,6 +118,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
     const S = Math.ceil(this.colH / CS), nonAir = new Uint16Array(S), opq = new Uint16Array(S);
     for (let i = 0; i < data.length; i++) { const n = data[i]; if (!n) continue; const s = i >> 12; nonAir[s]++; if (OPQ[n]) opq[s]++; else if (LAMPT[n] && !d?.[i]) torches.push(i); }
     this.cols.set(k, { data, cx, cz, sec: { nonAir, opq } });
+    this.onColumn && this.onColumn(cx, cz, data); // v20: rails.js learns the signal blocks in it
     for (const i of torches) { const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8; const kk = enc(x, y, z); if (!this.torches.has(kk)) this.addTorch(x, y, z, kk, BLOCK_BY_NUM[data[i]].lamp); }
     for (let cy = 0; cy < S; cy++) {
       this.chunk(cx, cy, cz).dirty = true;
@@ -304,6 +305,8 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
       const buf = b.water ? bufs[3] : b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
       if (b.cross) { this.pushCross(b.glow ? bufs[2] : bufs[4], x, y, z, b.tiles[0]); continue; }
       if (b.pad) { this.pushPad(bufs[1], x, y, z, b); continue; } // 🌿 v19 Droopleaf
+      if (b.rail) { this.pushRail(bufs[1], x, y, z, b, G); continue; } // 🛤️ v20 rails join up (straight / curve / slope)
+      if (b.fence) { this.pushFence(b.cutout ? bufs[1] : bufs[0], x, y, z, b, G); continue; } // 🏘️ v20 fence: a post + rails to its neighbours
       if (b.fluid) { this.pushFluid(b.fluid === 'lava' ? bufs[5] : bufs[3], x, y, z, num, b, G); continue; } // 💧🌋 v19 sloped water / lava
       if (this.reinf.size && this.reinf.has(k)) this.pushBox(bufs[1], x, y, z, [-0.004, -0.004, -0.004, 1.004, (b.low || 1) + 0.004, 1.004], 'reinfFrame'); // 🔩 metal edges
       if (b.stairs) { this.pushStairs(buf, x, y, z, b.tiles[0], this.facing.get(k) ?? 0); continue; }
@@ -391,6 +394,42 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
       const base = buf.pos.length / 3;
       for (let i = 0; i < 4; i++) { buf.pos.push(ox + P[i][0], oy + P[i][1], oz + P[i][2]); buf.nor.push(0, 1, 0); buf.uv.push(uv[i][0], uv[i][1]); buf.col.push(0.85, 0.85, 0.85); }
       if (back) buf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  pushRail(buf, x, y, z, b, G) {
+    const isR = (n) => !!BLOCK_BY_NUM[n]?.rail, D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    let up = -1; const has = [false, false, false, false];
+    D.forEach(([dx, dz], d) => { if (isR(G(x + dx, y, z + dz)) || isR(G(x + dx, y - 1, z + dz))) has[d] = true; else if (isR(G(x + dx, y + 1, z + dz))) { has[d] = true; if (up < 0) up = d; } });
+    let tile = b.tiles[0], r = 0;
+    if (up >= 0) r = up % 2;
+    else if ((has[1] || has[3]) && !(has[0] || has[2])) r = 1;
+    else if (has[2] && has[1] && !has[0] && !has[3]) { tile = b.tiles[1]; r = 0; }
+    else if (has[2] && has[3] && !has[0] && !has[1]) { tile = b.tiles[1]; r = 1; }
+    else if (has[0] && has[3] && !has[2] && !has[1]) { tile = b.tiles[1]; r = 2; }
+    else if (has[0] && has[1] && !has[2] && !has[3]) { tile = b.tiles[1]; r = 3; }
+    const [u0, v0, u1, v1] = tileUV(tile);
+    const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    const C = [[0, 1], [1, 1], [1, 0], [0, 0]]; // SW SE NE NW
+    const side = [[2, 3], [1, 2], [0, 1], [0, 3]]; // corners on the N / E / S / W edge
+    const hi = up >= 0 ? side[up] : [];
+    const ox = x - this._ox, oy = y - this._oy, oz = z - this._oz;
+    for (const back of [false, true]) {
+      const base = buf.pos.length / 3;
+      for (let i = 0; i < 4; i++) { buf.pos.push(ox + C[i][0], oy + 0.03 + (hi.includes(i) ? 1 : 0), oz + C[i][1]); buf.nor.push(0, 1, 0); const uv = uvs[(i + r) % 4]; buf.uv.push(uv[0], uv[1]); buf.col.push(1, 1, 1); }
+      if (back) buf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  pushFence(buf, x, y, z, b, G) {
+    const t = b.tiles[0];
+    this.pushBox(buf, x, y, z, b.barbed ? [0.4, 0, 0.4, 0.6, 1, 0.6] : [0.375, 0, 0.375, 0.625, 1, 0.625], b.barbed ? b.tiles[1] : t);
+    const joins = (n) => n && (BLOCK_BY_NUM[n]?.fence || OPQ[n]);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!joins(G(x + dx, y, z + dz))) continue;
+      for (const [y0, y1] of b.barbed ? [[0.25, 0.32], [0.55, 0.62], [0.85, 0.92]] : [[0.38, 0.5], [0.75, 0.87]]) {
+        const a = dx ? [dx > 0 ? 0.625 : 0, y0, 0.4375, dx > 0 ? 1 : 0.375, y1, 0.5625] : [0.4375, y0, dz > 0 ? 0.625 : 0, 0.5625, y1, dz > 0 ? 1 : 0.375];
+        this.pushBox(buf, x, y, z, a, b.barbed ? 'anvilTop' : t); // barbed: thin metal wire strands
+        if (b.barbed) for (let q = 0.15; q < 0.95; q += 0.25) { const c = dx ? [dx > 0 ? 0.6 + q * 0.4 - 0.02 : q * 0.4 - 0.02, y0 - 0.04, 0.42, dx > 0 ? 0.6 + q * 0.4 + 0.02 : q * 0.4 + 0.02, y1 + 0.04, 0.58] : [0.42, y0 - 0.04, dz > 0 ? 0.6 + q * 0.4 - 0.02 : q * 0.4 - 0.02, 0.58, y1 + 0.04, dz > 0 ? 0.6 + q * 0.4 + 0.02 : q * 0.4 + 0.02]; this.pushBox(buf, x, y, z, c, 'anvilTop'); } // the barbs
+      }
     }
   }
   // two crossed flat pictures (saplings)
@@ -490,6 +529,11 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
 
   // Does an AABB (feet-centre pos, half width w, height h) overlap any solid block?
   boxHits(px, py, pz, w, h) {
+    // 🏘️ v20: fences count as 1.5 high, so you (and animals in a pen) can't just hop over them
+    for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++) for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) {
+      const yb = Math.floor(py) - 1, n = this.get(x, yb, z);
+      if (n && BLOCK_BY_NUM[n].fence && py < yb + 1.5 - 1e-6) return true;
+    }
     for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++)
       for (let y = Math.floor(py); y <= Math.floor(py + h - 1e-6); y++)
         for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) {
@@ -512,9 +556,10 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
         if (!n) continue;
         const b = BLOCK_BY_NUM[n];
         if (b.noCollide || b.torch || b.passable) continue;
-        const t = y + (b.low || 1);
+        const t = y + (b.fence ? 1.5 : b.low || 1);
         if (!found || t > top) { top = t; found = true; }
       }
+    for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++) for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) { const n = this.get(x, y - 1, z); if (n && BLOCK_BY_NUM[n].fence && (!found || y + 0.5 > top)) { top = y + 0.5; found = true; } } // standing on a fence post
     return top;
   }
 

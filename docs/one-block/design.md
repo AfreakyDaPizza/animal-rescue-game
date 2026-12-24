@@ -834,6 +834,75 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v20 (2026-12-24): 🏘️ real villages, 🛤️ rails + ⚡ Sparkdust, ⛰️ tall mountains, kid's bug list
+
+### 🐞 v20 A bug fixes (commit 15e21f7)
+- **Floating drum mag:** the magazine's box was measured with stale matrices, so the drum floated in the sky. It now uses fresh matrices; on all 15 guns that take a mag, the drum sits within 0.1 of the gun's own magazine. The arms are a softer colour.
+- **Aiming ("its very hard to aim"):**
+  - Hip fire is 30% tighter.
+  - The crosshair is now 4 ticks plus a dot, and it opens up with your real spread (moving, recoil bloom, hip vs aiming).
+  - New ⚙️ Settings → "🎯 Aiming sensitivity" (default 0.8).
+  - Less view-model sway while aiming.
+- **Night mobs:** the cap is 6 (was 9) and new groups come every 7 s (was 4). Treepers are about 10% of spawns and only come out at night. Nothing spawns within 7 blocks of a light (torches, lamps, flares, lava, glowing blocks), via `litNear()`.
+- **Gunsteel Golem:** it looked for the ground starting at y 90, which is inside the hill in deep worlds. It now looks down from above the village.
+- **Tall grass and flowers:** you can now hit them (break by hand, sometimes seeds), and placing a block on one replaces it. Bullets still fly through plants.
+- **Treepers** don't start their fuse through a wall (line-of-sight check).
+- **Barbed Wire** can be mined (it's targetable now). The **Barbed Fence** is a real fence: a thin post, barbed wire strands on 3 rails that join neighbours, and a 1.5-high collision.
+
+### 🏘️ Villages (`structures.js`)
+- **Flattened ground:** every building sits on a flattened pad. Its floor is kept within 3 blocks of the well's level, with foundations dug in below, the air cleared above and a grass step all round. No more buried or floating houses.
+  - Villages only appear on fairly flat land: the 13 building sites can't differ by more than 14 blocks.
+  - Watchtowers, desert ruins and snow huts get a level footing too.
+- **Layout:** a well in the middle (stone-brick rim, water, 4 log posts, a slab roof with a glowing stone) plus 13 sites:
+  - **5 houses** (9×9, half of them 2 storeys). Furniture: a bed, chest, workbench, a table with 2 chairs, bookshelves, flower pots, a rug, a lamp and a torch. Upstairs: a second bed, stairs, a bookshelf and a light.
+  - **Blacksmith:** stone-brick walls with an open front, a lava forge in a closed cobble basin with a brick chimney, an anvil, and a chest with `STRUCT_LOOT.smith` loot (ingots, armour, guns, ammo, attachments).
+  - **Library:** bookshelves all round, 2 lecterns, windows, and a chest with `STRUCT_LOOT.library` loot.
+  - **3 farms:** a water channel with wheat, carrots or potatoes on each side.
+  - **3 pens:** fenced, with a gate door, holding 3 cows, 3 pigs or 3 sheep. Pen animals stay inside their pen.
+  - **Dirt Path** blocks lead from the well to every door.
+  - **Lamp posts** at two corners of every site and around the well, so nothing spawns inside the village.
+- **Villager jobs** (`PROFESSIONS` in `data/items.js`). Each has its own coat, trim and hat colours and its own emerald trades:
+  - 🔨 Blacksmith
+  - 🌾 Farmer
+  - 📚 Librarian
+  - 🐄 Rancher (animal products only)
+  - 🔫 Gunsmith
+  - 🧱 Mason
+- **Danger:** Rotwalkers that see a villager chase it and hit it. The villager runs, and the golem and guards fight back. A villager killed by a monster crumbles to dust. Player bullets and defences still never hurt villagers.
+- **Sleeping:** villagers walk to their own bed at night, lie down, and wake at dawn. If one can't find the way within 25 s, it ends up in bed anyway.
+- **Newcomers:** if a village has nobody left, 2–3 newcomers move in after 5 minutes.
+- **Dirt Path:** right-click grass or loam with a **shovel** to make one (it's in the help box).
+
+### ⛰️ Mountains, 💚 Emerald Ore, 🌱 grass
+- In deep worlds, mountains are much taller (up to y 184), with stepped cliffs. Slopes turn stony above y 132, snow-capped above 150, and icy at the very top above 168.
+- **Emerald Ore** (needs an Iron pickaxe, drops an emerald) is in stone above y 40. It's about 7× more common under mountains.
+- **Grass:** it slowly spreads onto dirt next to it that has air above, and grass under a solid block turns back into dirt.
+
+### 🧪 v20 tests (headless, seed 424242, village at −82, 285)
+- **Village:**
+  - All 5 house doors have ground under them and air above them.
+  - 6 job villagers spawned, plus 3 cows, 3 pigs and 3 sheep in the pens. After 20 s every pen animal was still inside its pen (at most 2.2 blocks from the middle).
+  - The Blacksmith trade panel shows 10 trades.
+- **Dirt Path:** a shovel on grass makes a Dirt Path.
+- **Rotwalker vs villager:** a Rotwalker that could see a villager chased it and hit it (hp 20 → 5 in 6 s). This was checked before a last fix for Rotwalkers giving up while standing next to their target, and it was not re-run after that fix.
+- **Night:** in 60 s, no normal mob spawned within 28 blocks of the lit village's middle (they spawned 28–65 blocks away).
+- **Sleeping:** all 6 villagers were in bed at night.
+- **Signals:** a lever lit a Spark Lamp through Sparkdust, a Signal Torch powered a Boost Rail, and the minecart followed a straight, a curve and a slope (`check-rails.mjs`).
+- **Pictures:** `ob20-village`, `-blacksmith`, `-library`, `-well`, `-pens`, `-paths`, `-night`, `-sleep`, `-rails`, `-drum-fixed`.
+
+### 🛤️⚡ Rails, minecart and Sparkdust (`rails.js`, our own names)
+- **Rails** join up by themselves: straight, curved, or sloped up to a rail one block higher.
+- **Minecart:**
+  - Right-click a rail to put one down.
+  - E: get in or out. W: push. S: brake.
+  - It follows the rails, rolls downhill and slows down when nothing pushes it.
+- **Signals:**
+  - **Sources:** Lever (E to flip), Spark Button (E: on for 1.5 s), Pressure Plate (on while something stands on it), Signal Torch (always on).
+  - **Sparkdust** wire carries a signal up to 15 blocks.
+  - **Powered things:** a Spark Lamp lights up; a Boost Rail speeds carts up to 9 m/s, and brakes them when it isn't powered.
+- **Recipes:** rails, Boost Rail, Minecart, Sparkdust (copper + coal), Lever, Button, Plate, Signal Torch, Spark Lamp.
+- Test: `node one-block/tools/check-rails.mjs`.
+
 ## v19 (2026-12-24): 🌍 100,000 × 100,000 world, ⛏️ very deep caves, 💧🌋 flowing water + lava, 🌿 Lush Caves + 🦎 axolotls
 
 Kid: "i want it 100k x 100k blocks maps" and "caves very very deep with flowing lava and water with new cave biome lush caves with axolotls".

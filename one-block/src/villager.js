@@ -1,5 +1,6 @@
 // 🧑‍🌾 Our own friendly Villager ("Settler"): wide-brim hat, scarf, patched coat and a little lantern.
 import * as THREE from 'three';
+import { PROFESSIONS } from './data/items.js';
 
 function tex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -12,28 +13,31 @@ function tex(w, h, draw) {
   return t;
 }
 const R = (x, a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
-let mats = null;
-function getMats() {
-  if (mats) return mats;
+const matsBy = {};
+// v20: each village job has its own coat / trim / hat colours (PROFESSIONS in data/items.js)
+function getMats(prof) {
+  if (matsBy[prof || '']) return matsBy[prof || ''];
+  const P = PROFESSIONS[prof] || { coat: '#4f6b4a', trim: '#c4502f', hat: '#8a6a3a' };
   const L = (map) => new THREE.MeshLambertMaterial({ map });
   const skin = '#c98f66';
   const face = tex(8, 8, (x) => { R(x, 0, 0, 8, 8, skin); R(x, 1, 3, 2, 1, '#fff'); R(x, 5, 3, 2, 1, '#fff'); R(x, 2, 3, 1, 1, '#2a5a3a'); R(x, 5, 3, 1, 1, '#2a5a3a'); R(x, 1, 5, 6, 3, '#e8e2d6'); R(x, 3, 5, 2, 1, '#a35a4a'); R(x, 0, 0, 8, 2, '#6b4a2f'); });
   const sideH = tex(8, 8, (x) => { R(x, 0, 0, 8, 8, skin); R(x, 0, 0, 8, 2, '#6b4a2f'); R(x, 0, 5, 3, 3, '#e8e2d6'); R(x, 3, 3, 1, 1, '#b07a55'); });
   const backH = tex(8, 8, (x) => { R(x, 0, 0, 8, 8, '#6b4a2f'); R(x, 0, 6, 8, 2, '#5a3d26'); });
-  const coat = tex(8, 12, (x) => { R(x, 0, 0, 8, 12, '#4f6b4a'); R(x, 0, 0, 8, 3, '#c4502f'); R(x, 2, 3, 1, 9, '#3d5439'); R(x, 5, 6, 2, 2, '#7d6a4a'); R(x, 0, 8, 8, 1, '#3a2a1a'); R(x, 3, 8, 1, 1, '#d4a83a'); R(x, 0, 10, 8, 2, '#5a4a3a'); });
-  const coatB = tex(8, 12, (x) => { R(x, 0, 0, 8, 12, '#4f6b4a'); R(x, 0, 0, 8, 3, '#c4502f'); R(x, 2, 5, 3, 3, '#7d6a4a'); R(x, 0, 8, 8, 1, '#3a2a1a'); R(x, 0, 10, 8, 2, '#5a4a3a'); });
+  const coat = tex(8, 12, (x) => { R(x, 0, 0, 8, 12, P.coat); R(x, 0, 0, 8, 3, P.trim); R(x, 2, 3, 1, 9, '#3d5439'); R(x, 5, 6, 2, 2, '#7d6a4a'); R(x, 0, 8, 8, 1, '#3a2a1a'); R(x, 3, 8, 1, 1, '#d4a83a'); R(x, 0, 10, 8, 2, '#5a4a3a'); });
+  const coatB = tex(8, 12, (x) => { R(x, 0, 0, 8, 12, P.coat); R(x, 0, 0, 8, 3, P.trim); R(x, 2, 5, 3, 3, '#7d6a4a'); R(x, 0, 8, 8, 1, '#3a2a1a'); R(x, 0, 10, 8, 2, '#5a4a3a'); });
   const plain = (c) => new THREE.MeshLambertMaterial({ color: c });
-  mats = {
+  const mats = {
     head: [L(sideH), L(sideH), plain('#6b4a2f'), plain(skin), L(face), L(backH)],
-    body: [plain('#4f6b4a'), plain('#4f6b4a'), plain('#c4502f'), plain('#5a4a3a'), L(coat), L(coatB)],
-    arm: plain('#4f6b4a'), hand: plain(skin), leg: plain('#5a4a3a'), boot: plain('#3a2a1a'),
-    hat: plain('#8a6a3a'), band: plain('#3a2a1a'), lantern: plain('#2b2b2b'), glow: new THREE.MeshBasicMaterial({ color: 0xffd27a }),
+    body: [plain(P.coat), plain(P.coat), plain(P.trim), plain('#5a4a3a'), L(coat), L(coatB)],
+    arm: plain(P.coat), hand: plain(skin), leg: plain('#5a4a3a'), boot: plain('#3a2a1a'),
+    hat: plain(P.hat), band: plain('#3a2a1a'), lantern: plain('#2b2b2b'), glow: new THREE.MeshBasicMaterial({ color: 0xffd27a }),
   };
+  matsBy[prof || ''] = mats;
   return mats;
 }
 
-export function buildVillager() {
-  const m = getMats();
+export function buildVillager(prof) {
+  const m = getMats(prof);
   const g = new THREE.Group();
   const box = (w, h, d, mat, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); parent.add(o); return o; };
   const head = box(0.48, 0.48, 0.48, m.head, 0, 1.52, 0);
