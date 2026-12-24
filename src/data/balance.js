@@ -204,11 +204,12 @@ export const TITAN_ROAR_SECONDS = 60;
 // Lv21 🌠 Starfall Heights (Issue #37, kid 2026-12-08): costs $1T, gives 15M–25M per second
 export const STARFALL_GAIN = [15000000, 25000000];
 export const STARFALL_TRAINING_COST = 1000000000000;
-// ❄️ Lv22 🌨️ Snowstorm (Issue #41, kid 2026-12-24): costs 300Qa (300 quadrillion), gives 25M–40M per second
-export const SNOWSTORM_GAIN = [25000000, 40000000];
+// ❄️ Lv22 🌨️ Snowstorm (Issue #41, kid 2026-12-24): costs 300Qa (300 quadrillion), gives 3B–5B per second
+// (kid "yeah balance it": was 25M–40M, far too little for a 300,000× price jump from Starfall)
+export const SNOWSTORM_GAIN = [3000000000, 5000000000];
 export const SNOWSTORM_TRAINING_COST = 300e15;
-// ❄️ Lv23 🐺 Winter Claws (Issue #41, kid 2026-12-24): costs 500Qa, gives 40M–65M per second
-export const CLAWS_GAIN = [40000000, 65000000];
+// ❄️ Lv23 🐺 Winter Claws (Issue #41, kid 2026-12-24): costs 500Qa, gives 4.5B–7.5B per second (balanced, was 40M–65M)
+export const CLAWS_GAIN = [4500000000, 7500000000];
 export const CLAWS_TRAINING_COST = 500e15;
 export const SHADOW_PHANTOM_EVERY = 40; // 👻 a Phantom comes every this many seconds while you train on a Shadow Realm machine
 export const SHADOW_PHANTOM_SECONDS = 60; // 👻 how long the Phantom's random boost lasts (seconds)
