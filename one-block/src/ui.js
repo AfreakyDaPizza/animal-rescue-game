@@ -764,6 +764,7 @@ export function createUI(game) {
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
       <label class="chk"><input type="checkbox" id="sScare" ${game.settings.reduceScares ? 'checked' : ''}> 😨 Reduce jump scares (no sudden face, just a dark fade)</label>
+      <label class="chk"><input type="checkbox" id="sMobile" ${game.settings.mobile ? 'checked' : ''}> 📱 Mobile controls (joystick + buttons on the screen — for phones / tablets)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
@@ -785,6 +786,7 @@ export function createUI(game) {
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
+    $('#sMobile').onchange = (e) => game.setSetting('mobile', e.target.checked);
     $('#sScare').onchange = (e) => game.setSetting('reduceScares', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };

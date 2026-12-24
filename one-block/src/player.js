@@ -50,13 +50,14 @@ export function createPlayer(camera, world, scene, jacket) {
         // double-tap forward = sprint
         if (input.pressed(K.forward)) { const t = performance.now(); if (t - p.lastFwd < 300) p.sprintLatch = true; p.lastFwd = t; }
         if (!input.down(K.forward)) p.sprintLatch = false;
+        if (input.move && (input.move.x || input.move.y)) { mx += input.move.x; mz += input.move.y; } // 📱 v19 joystick
       }
       // 🧎 crouch (Shift by default, C also works, phones: crouch button)
       p.crouching = (enabled && (input.down(K.crouch) || input.down('KeyC'))) || !!p.forceCrouch; // forceCrouch = test hook
       p.eyeH += ((p.crouching ? EYE - 0.3 : EYE) - p.eyeH) * Math.min(1, dt * 12);
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
-      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || p.sprintLatch) && mz > 0.3;
+      p.sprint = enabled && !p.crouching && (input.down(K.sprint) || p.sprintLatch || input.joySprint) && mz > 0.3;
       const speed = (p.flying ? PLAYER.sprintSpeed * 1.6 : p.crouching ? PLAYER.walkSpeed * 0.35 : p.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (mods.speed || 1) * (p.slow || 1);
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const ub = BLOCK_BY_NUM[world.get(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z))];

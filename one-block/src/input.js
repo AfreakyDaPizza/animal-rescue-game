@@ -1,4 +1,4 @@
-// 🎮 Keyboard + mouse. One Block is PC only (kid: "NO MOBILE VERSION ONLY PC") — see boot.js.
+// 🎮 Keyboard + mouse. Made for PC; v19: optional 📱 mobile controls (touch.js, off by default) — see boot.js.
 // Looking around works three ways, so every PC can play (kid: "im using small pc and i cant move my cam at all"):
 //   1. mouse lock (click the game)  2. if mouse lock fails / is off: click-and-drag to look  3. arrow keys
 // 🖱️ mouse-look spike filter (kid: "the camera is quite funky when you move it").
@@ -30,6 +30,7 @@ export function createInput(canvas) {
     wheel: 0,
     mouse: { left: false, right: false },
     locked: false,
+    touch: false, move: { x: 0, y: 0 }, joySprint: false, aimToggle: false, // 📱 v19 mobile controls (touch.js)
     dragMode: false, // true = no mouse lock, drag to look
     wantLock: false,
     onDragMode: null,
@@ -37,10 +38,10 @@ export function createInput(canvas) {
     pressed: (c) => pressed.has(c),
     press: (c) => pressed.add(c),
     // can the player control the game right now? (mouse locked, or drag-to-look mode)
-    active: () => inp.locked || (inp.dragMode && inp.wantLock),
+    active: () => inp.locked || ((inp.dragMode || inp.touch) && inp.wantLock),
     endFrame() { pressed.clear(); inp.look.x = inp.look.y = 0; inp.wheel = 0; },
     lock() {
-      if (inp.dragMode || document.pointerLockElement === canvas) return;
+      if (inp.touch || inp.dragMode || document.pointerLockElement === canvas) return;
       if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
       // Chrome refuses a lock request that comes too soon after leaving the lock (e.g. Esc then click):
       // that is NOT a broken mouse, so only fall back to drag-to-look after 3 failures in a row
@@ -76,6 +77,7 @@ export function createInput(canvas) {
 
   // --- buttons + drag-to-look (pointer events = mouse, trackpad, pen and touch screens) ---
   canvas.addEventListener('pointerdown', (e) => {
+    if (inp.touch && e.pointerType !== 'mouse') return; // 📱 touches are handled by touch.js
     if (!inp.locked && !inp.dragMode && inp.wantLock) { inp.lock(); return; } // every click tries mouse lock again
     if (!inp.active()) return;
     if (e.button === 0) { inp.mouse.left = true; pressed.add('Mouse0'); }
@@ -83,11 +85,12 @@ export function createInput(canvas) {
     if (inp.dragMode) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch {} }
   });
   addEventListener('pointerup', (e) => {
+    if (inp.touch && e.pointerType !== 'mouse') return;
     if (e.button === 0 || e.pointerType !== 'mouse') inp.mouse.left = false;
     if (e.button === 2) inp.mouse.right = false;
     if (drag && drag.id === e.pointerId) drag = null;
   });
-  addEventListener('pointercancel', () => { drag = null; inp.mouse.left = false; });
+  addEventListener('pointercancel', (e) => { if (inp.touch && e.pointerType !== 'mouse') return; drag = null; inp.mouse.left = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('pointermove', (e) => {
     if (inp.locked) {

@@ -4,6 +4,7 @@ import { buildAtlas, tileTexture, setGunIcons, itemIcon } from './textures.js';
 import { World } from './world.js';
 import { createSky } from './daynight.js';
 import { createInput } from './input.js';
+import { createTouch } from './touch.js';
 import { createPlayer, matOf } from './player.js';
 import { createFx, createFloaters } from './fx.js';
 import { createViewmodel, createGunner, gunStats, gunSlots } from './guns.js';
@@ -64,6 +65,8 @@ if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settin
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
 const input = createInput(canvas);
+const touch = createTouch(input, KEY); // 📱 v19 mobile controls (off by default — Settings)
+touch.setOn(!!settings.mobile);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.autoClear = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -258,7 +261,7 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
   runInfo() { const idx = worldIndex(), o = {}; for (const d of ['easy', 'hard']) o[d] = idx[d].length ? { worlds: idx[d].length } : null; return o; },
   deleteRun(d, id) { worlds.remove(d, id); },
 };
@@ -2387,7 +2390,7 @@ function runUpdate(dt) {
     const P = player.pos;
     worldBorder(P, dt);
     updateOrigin(P);
-    ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
+    ui.setOB(`<b>${game.inLush ? "🌿 Lush Caves" : wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
     updatePortal(dt, run);
     updateWildV19(dt, run);
     if (run.dim === 'cinder') { updateCinder(dt, run); } else {
@@ -2413,7 +2416,7 @@ function runUpdate(dt) {
   const held = game.inv.held;
   const heldIt = held && ITEMS[held.id];
   const isGun = !!heldIt?.gun;
-  const ads = isGun && enabled && input.mouse.right;
+  const ads = isGun && enabled && (input.mouse.right || input.aimToggle); // 📱 the Aim button toggles
   const zoom = isGun && ads ? gunStats(heldIt.gun, held.att).zoom : 1;
   const gs = isGun ? gunStats(heldIt.gun, held.att) : null;
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
@@ -2889,7 +2892,7 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;
