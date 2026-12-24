@@ -160,9 +160,24 @@ export function createDefences(scene, world, monsters, fx) {
     return best;
   }
 
+  const TYPE_NUM = new Set([...TYPES].map((id) => B(id)));
   const api = {
     items,
     lightSpots: [],
+    get beams() { return beams; },
+    // 🛡️ v20 fix (kid: "the lasers always shut down when i rejoin"): Wild World chunks load straight from the save
+    // without world.set, so their defence blocks were never registered → no beams, no turrets. Now every loaded column is scanned.
+    scanColumn(cx, cz, data) {
+      for (let i = 0; i < data.length; i++) {
+        if (!TYPE_NUM.has(data[i])) continue;
+        const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8;
+        if (!items.has(key(x, y, z))) add(x, y, z, BLOCK_BY_NUM[data[i]].id);
+        beamsDirty = true;
+      }
+    },
+    dropColumn(cx, cz) { for (const [k, it] of [...items]) if (it.x >> 4 === cx && it.z >> 4 === cz) remove(k); beamsDirty = true; },
+    // One Block islands: make sure everything placed is known (after loading a save)
+    rescan() { world.forEach((x, y, z, n) => { if (TYPE_NUM.has(n) && !items.has(key(x, y, z))) add(x, y, z, BLOCK_BY_NUM[n].id); }); beamsDirty = true; },
     // ctx: { night, run, hurtMonster(m, dmg), alarm(text), player }
     update(dt, ctx) {
       if (beamsDirty) rebuildBeams();

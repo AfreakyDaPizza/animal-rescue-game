@@ -128,6 +128,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
   unloadColumn(cx, cz) {
     const k = colKey(cx, cz);
     if (!this.cols.has(k)) return;
+    this.onColumnUnload && this.onColumnUnload(cx, cz); // v20: defences forget what was in it
     for (let cy = 0; cy < this.colH / CS; cy++) {
       const ck = ckey(cx, cy, cz), ch = this.chunks.get(ck);
       if (ch) { for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); } this.chunks.delete(ck); }

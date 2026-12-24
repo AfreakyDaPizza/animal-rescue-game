@@ -208,7 +208,8 @@ const fluids = createFluids(world);
 // 🛤️⚡ v20 rails, minecarts, Sparkdust signals
 const rails = createRails({ world, scene, B, BLOCK_BY_NUM });
 { const prevChange = world.onChange; world.onChange = (x, y, z, n, old) => { prevChange && prevChange(x, y, z, n, old); rails.touched(x, y, z, n, old); }; }
-world.onColumn = (cx, cz, data) => { for (let i = 0; i < data.length; i++) if (data[i] && BLOCK_BY_NUM[data[i]]?.use === 'signal' || BLOCK_BY_NUM[data[i]]?.id?.startsWith('spark') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('boostRail') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('pressurePlate') || BLOCK_BY_NUM[data[i]]?.id === 'signalTorch') rails.touched(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15), data[i], 0); };
+world.onColumnUnload = (cx, cz) => defences.dropColumn(cx, cz);
+world.onColumn = (cx, cz, data) => { defences.scanColumn(cx, cz, data); for (let i = 0; i < data.length; i++) if (data[i] && BLOCK_BY_NUM[data[i]]?.use === 'signal' || BLOCK_BY_NUM[data[i]]?.id?.startsWith('spark') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('boostRail') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('pressurePlate') || BLOCK_BY_NUM[data[i]]?.id === 'signalTorch') rails.touched(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15), data[i], 0); };
 world.onTouch = (x, y, z) => fluids.touch(x, y, z);
 // 🌋 lava glows: two warm lights follow the nearest lava; 🌿 a soft green light in Lush Caves
 const lavaLights = [0, 1].map(() => { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.4); scene.add(l); return l; });
@@ -595,7 +596,7 @@ function startRun(diff, worldId) {
   player.setJacket(cls().color); vm.setJacket(cls().color);
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops);
-  rails.load(run.carts); if (!run.wild) rails.rescan();
+  rails.load(run.carts); if (!run.wild) { rails.rescan(); defences.rescan(); }
   helpers.load(run.helpers);
   run.cams ||= {};
   run.saplings ||= {};
@@ -2138,14 +2139,14 @@ function worldBorder(P, dt = 0.016) {
   }
 }
 // everything that belongs to ONE dimension (block positions overlap between them)
-const DIM_KEYS = ['wdiff', 'chests', 'kilns', 'doors', 'crops', 'saplings', 'cams', 'facing', 'reinf', 'animals', 'drops', 'helpers', 'pos'];
+const DIM_KEYS = ['wdiff', 'chests', 'kilns', 'doors', 'crops', 'saplings', 'cams', 'facing', 'reinf', 'animals', 'drops', 'helpers', 'pos', 'carts']; // v20: minecarts belong to one dimension too
 function switchDim(to) {
   const run = game.run;
   if (!run?.wild) return;
   const from = run.dim || 'over';
   if (from === to) return;
   run.wdiff = world.serializeDiff(); run.facing = world.serializeFacing(); run.reinf = world.serializeReinf();
-  run.animals = animals.serialize(); run.drops = drops.serialize(); run.helpers = helpers.serialize();
+  run.animals = animals.serialize(); run.drops = drops.serialize(); run.helpers = helpers.serialize(); run.carts = rails.serialize();
   run.pos = [player.pos.x, player.pos.y, player.pos.z];
   run.dims ||= {};
   run.dims[from] = Object.fromEntries(DIM_KEYS.map((k) => [k, run[k]]));
@@ -2153,7 +2154,7 @@ function switchDim(to) {
   for (const k of DIM_KEYS) run[k] = back[k] ?? null;
   run.wdiff ||= {}; run.chests ||= {}; run.kilns ||= {}; run.doors ||= {}; run.crops ||= {}; run.saplings ||= {}; run.cams ||= {}; run.animals ||= [];
   run.dim = to;
-  monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); encounters?.clear();
+  monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); encounters?.clear(); defences.clear(); rails.clear(); player.riding = null;
   stalFalls.forEach((f) => f.mesh && scene.remove(f.mesh)); stalFalls.length = 0;
   wild = makeGen(run);
   world.enableColumns(wild.H, null, B('deepRock'));
@@ -2161,7 +2162,7 @@ function switchDim(to) {
   world.loadDiff(run.wdiff); world.loadFacing(run.facing); world.loadReinf(run.reinf);
   fluids.clear(); fluids.enabled = true;
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
-  drops.load(run.drops); helpers.load(run.helpers);
+  drops.load(run.drops); helpers.load(run.helpers); rails.load(run.carts);
   audio.setAmbience(null);
 }
 // 🔥 light an Obsidite frame (4 wide × 5 tall, a 2×3 hole — or any hole from 2×3 up to 6×8) with the Ember Striker
@@ -3038,7 +3039,7 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

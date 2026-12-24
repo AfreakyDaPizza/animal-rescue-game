@@ -878,6 +878,14 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 - **Emerald Ore** (needs an Iron pickaxe, drops an emerald) is in stone above y 40. It's about 7× more common under mountains.
 - **Grass:** it slowly spreads onto dirt next to it that has air above, and grass under a solid block turns back into dirt.
 
+### 💾 v20 C fix (kid: "the lasers always shut down when i rejoin")
+- **Cause:** Wild World and Cinderdeep chunks are loaded straight from the save, without `world.set`. So the defences never heard about their blocks: no laser beams and no turrets after rejoining, and the same after walking away and coming back.
+- **Fix:** every column that loads is now scanned for defence blocks (`defences.scanColumn`), and the defences in it are dropped when it unloads (`world.onColumnUnload`). One Block islands rescan after loading.
+- **Signals:** Sparkdust blocks are re-learnt the same way (`world.onColumn`).
+- **Minecarts:** they now belong to one dimension (`carts` in `DIM_KEYS`). Defences and carts are cleared when you switch dimension.
+- **Test:** `one-block/tools/test_persistence.py` places 2 laser pairs (one burning), a sentry, a tesla, a motion light, a radar, a camera, a keypad door with a code, a lever + Sparkdust + Spark Lamp, rails and a minecart. It saves, rejoins, and compares.
+  - In One Block, Wild World and the Cinderdeep, everything matched after rejoining: 10 defences, 3 beams (the burning one too), lever on, wire powered, lamp on, 1 cart, keypad code 4242, the camera.
+
 ### 🧪 v20 tests (headless, seed 424242, village at −82, 285)
 - **Village:**
   - All 5 house doors have ground under them and air above them.
