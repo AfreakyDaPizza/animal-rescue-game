@@ -198,7 +198,7 @@ export function createUI(game) {
       };
       R.scope4x = R.scope; R.scope6x = R.scope;
       el.innerHTML = kind ? (R[kind] || R.redDot) : '';
-      el.className = kind === 'scope' || kind === 'scope4x' || kind === 'scope6x' ? 'big' : '';
+      el.className = kind === 'scope' || kind === 'scope4x' || kind === 'scope6x' ? 'big' : kind === 'acog' || kind === 'thermal' ? 'ring ' + kind : ''; // v19: enclosed scopes get a round eyepiece view
       el.hidden = !kind;
     },
     scope(v) { if (ui._sc === v) return; ui._sc = v; $('#scope').hidden = !v; $('#crosshair').style.opacity = v ? 0 : 1; },

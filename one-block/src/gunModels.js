@@ -1940,6 +1940,8 @@ const MOUNTS = {
 // how high above the optic mount the eye looks, and how far back the eye point is (metres)
 const OPTIC_EYE = { redDot: { h: 0.0295, back: -0.012 }, holo: { h: 0.028, back: -0.026 }, scope4x: { h: 0.0345, back: -0.095 }, acog: { h: 0.031, back: -0.05 }, scope6x: { h: 0.039, back: -0.13 }, thermal: { h: 0.034, back: -0.06 }, angledSight: { h: 0.024, back: -0.01 } };
 // Where the eye should look through an optic (gun-local, like gunModel.aim). Falls back to the iron sights.
+// v19: can this gun take an attachment in that slot? (null in MOUNTS = no; magazines always fit)
+export const gunHasSlot = (id, slot) => slot === 'mag' || !MOUNTS[id] || !!MOUNTS[id][slot];
 export function opticAim(gunModel, opticId) {
   const mt = gunModel?.mounts?.optic;
   const e = OPTIC_EYE[opticId];

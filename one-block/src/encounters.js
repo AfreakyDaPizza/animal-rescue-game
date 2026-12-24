@@ -266,6 +266,7 @@ export function createEncounters(deps) {
 
   const api = {
     get active() { return enc.list.length; },
+    get unseen() { return enc.list.filter((e) => !e.m?.alive).length; }, // v19: started but its monster hasn't appeared yet (counts toward the threat budget)
     clear() {
       for (const s of scratches) deps.scene.remove(s);
       scratches.length = 0;

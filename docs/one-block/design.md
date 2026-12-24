@@ -942,6 +942,15 @@ Kid: "i want it 100k x 100k blocks maps" and "caves very very deep with flowing 
 - Testing note: the headless software GPU draws a run at about 0.1 fps for every version (v18 was the same), so the tests pause the game loop and drive it with `game.dev.simulate()`.
 - Pictures: `ob19-far.png`, `ob19-edge.png`, `ob19-border.png`, `ob19-lush.png`, `ob19-axolotls.png`, `ob19-fall.png` (a waterfall in a Lush Cave), `ob19-lavafall.png`, `ob19-lava.png`. The v18 checks are in `ob19-admin-grid.png` , `ob19-optics.png` (4 guns × 6 optics, sharp SVG reticles while aiming) and `ob19-night.png` (a Wild World night).
 
+### 🔧 v19 E fixes (from the v18 leftover checks)
+- **Threat budget:** `threatNear()` now also counts spawn groups that are still in their 3–8 s warning (`pendingSpawns`, the whole group via `.n`) and horror encounters that started but whose monster hasn't appeared yet (`encounters.unseen`).
+  - Before: up to 11–13 against a budget of 10.
+  - Now: a night 4 run for 80 s peaked at exactly 10.
+- **3× Combat Scope and Thermal Scope:** the whole 3D scope hides while you aim, and the overlay shows a round eyepiece view instead (`#reticle.ring`; Thermal gets a warm tint). The orange disk and the dark tube no longer block your view.
+- **Sentinel DMR:** it has its own 3× scope and **no optic rail, by design** (`optic: null` in `MOUNTS`). `gunStats` now ignores any part fitted to a slot the gun doesn't have (`gunHasSlot` in `gunModels.js`). So a red dot forced onto a DMR does nothing: you get the DMR's own scope at 3×. The reticle choice uses `gunStats().optic`.
+  - **Zoom:** if a scoped gun ever gets an optic rail, the fitted optic now replaces both the built-in scope and its zoom.
+- Picture: `ob19-ads-fix.png`.
+
 ## v18 B (2026-12-24): recipe book, item grid, ravines, structures
 
 - **📖 Recipe Book redo:**

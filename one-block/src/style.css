@@ -492,3 +492,9 @@ body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }
 #touch .thot { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; display: flex; gap: min(400px, 52vw); }
 #touch .thot button { width: 40px; height: 40px; border-radius: 10px; font-size: 16px; }
 body.touch #helpbox, body.touch .lockhint { display: none !important; }
+
+/* v19: 3× Combat Scope + Thermal Scope eyepiece (the 3D scope hides while aiming) */
+#reticle.ring { width: 150vmax; height: 150vmax; }
+#reticle.ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 21vmin, rgba(0,0,0,.55) 21.5vmin, #050506 23vmin); }
+#reticle.ring.thermal::before { background: radial-gradient(circle, rgba(255,120,40,.10) 0 21vmin, rgba(0,0,0,.6) 21.5vmin, #070403 23vmin); }
+#reticle.ring svg { position: absolute; left: 50%; top: 50%; width: 22vmin; height: 22vmin; transform: translate(-50%, -50%); }

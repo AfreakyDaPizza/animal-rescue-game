@@ -1745,7 +1745,14 @@ function spawnDayMonsters(dt, run) {
 }
 // 🎯 v18: how much is already around you, and how much a night allows (Wild World)
 function horrorNear() { return monsters.list.filter((m) => m.alive && !m.def.wild && !m.guardian && m.pos.distanceTo(player.pos) < 80).length; }
-function threatNear() { let t = 0; for (const m of monsters.list) if (m.alive && !m.guardian && m.pos.distanceTo(player.pos) < 48) t += m.def.wild ? (m.id === 'hollowBat' ? 0.34 : 1) : WILD_THREAT_HORROR; return t; }
+function threatNear() {
+  let t = 0;
+  for (const m of monsters.list) if (m.alive && !m.guardian && m.pos.distanceTo(player.pos) < 48) t += m.def.wild ? (m.id === 'hollowBat' ? 0.34 : 1) : WILD_THREAT_HORROR;
+  // v19 fix: also count monsters that are on their way — spawns still in their 3–8 s warning, and horror encounters that started but haven't shown up yet
+  for (const p of pendingSpawns) t += (p.n || 1) * (MONSTERS[p.id]?.wild ? (p.id === 'hollowBat' ? 0.34 : 1) : WILD_THREAT_HORROR);
+  t += (encounters?.unseen || 0) * WILD_THREAT_HORROR;
+  return t;
+}
 function threatBudget(run) { const blood = run.night % BLOOD_MOON_EVERY === 0 && run.night > 0; return run.night < MONSTER_START_DAY ? WILD_THREAT_BUDGET_EARLY : blood ? WILD_THREAT_BUDGET_BLOOD : WILD_THREAT_BUDGET; }
 function horrorMayStart(run) { if (!run.wild) return true; const blood = run.night % BLOOD_MOON_EVERY === 0 && run.night > 0; return horrorNear() < (blood ? WILD_HORROR_MAX_BLOOD : WILD_HORROR_MAX) && threatNear() + WILD_THREAT_HORROR <= threatBudget(run); }
 function monsterCap(run, blood) {
@@ -1840,6 +1847,7 @@ function warnThenSpawn(id, at, spawnFn, delay = 3 + Math.random() * 5) {
   ui.subtitle?.(`${WARN_TEXT[id] || '🔔 You hear something far away…'} ${dirArrow(at)}`);
   pendingSpawns.push({ t: delay, id, at: at.clone(), fn: spawnFn });
   game.warnLog ||= []; game.warnLog.push({ id, warnAt: performance.now(), delay });
+  return pendingSpawns[pendingSpawns.length - 1];
 }
 function updatePendingSpawns(dt) {
   for (let i = pendingSpawns.length - 1; i >= 0; i--) {
@@ -1933,7 +1941,7 @@ function updateWildMobs(dt, run, phase) {
           const g2 = world.groundBelow(p2.x, g + 2, p2.z);
           const opts = spawnOpts(); opts.huge = false; opts.rise = id !== 'hollowBat';
           monsters.spawn(id, g2 !== null && Math.abs(g2 - g) <= 2 && !world.solid(p2.x, g2, p2.z) ? p2.setY(g2) : at.clone(), opts);
-        } });
+        } }).n = cnt; // the whole group counts toward the threat budget while it's on its way
         wildSpawnT += 4; // and a breather before the next group
         game.wildGroups = (game.wildGroups || 0) + 1;
         break;
@@ -2734,7 +2742,7 @@ function frame(now) {
     camera.updateProjectionMatrix();
     const scoped = info.isGun && gunStats(game.inv.held.id, game.inv.held.att).scope && vm.ads > 0.85;
     ui.scope(scoped);
-    ui.reticle?.(info.isGun && vm.ads > 0.85 ? (game.inv.held.att?.optic || (scoped ? 'scope' : null)) : null); // v18: crisp sights
+    ui.reticle?.(info.isGun && vm.ads > 0.85 ? (gunStats(game.inv.held.id, game.inv.held.att).optic || (scoped ? 'scope' : null)) : null); // v18: crisp sights
     document.getElementById('crosshair').style.visibility = info.isGun && vm.ads > 0.6 ? 'hidden' : '';
     vm.visible = !scoped;
     // held item in third person hand

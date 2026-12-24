@@ -2,7 +2,7 @@
 // reload with magazine drop, casings, shotgun shell-by-shell, sniper bolt, revolver cylinder.
 // Bullets only hit MONSTERS (animals are skipped) and stop on blocks.
 import * as THREE from 'three';
-import { buildGunModel, opticAim } from './gunModels.js';
+import { buildGunModel, opticAim, gunHasSlot } from './gunModels.js';
 import { buildAttachment, extendMag } from './attachmentModels.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHeldItem } from './character.js';
@@ -15,9 +15,12 @@ export function gunStats(gunId, att) {
   for (const aid of Object.values(att || {})) {
     const A = ATTACHMENTS[aid];
     if (!A) continue;
-    if (A.zoom) G.zoom = Math.max(G.zoom, A.zoom);
-    if (A.scope) G.scope = true;
-    if (A.slot === 'optic' && !A.scope && G.scope) G.scope = false; // a red dot / holo replaces a built-in scope
+    if (!gunHasSlot(gunId, A.slot)) continue; // v19: a part this gun has no mount for does nothing (e.g. the Sentinel DMR has its own scope and no optic rail)
+    if (A.slot === 'optic') { // v19: the zoom follows the optic you fitted (a red dot on a scoped gun doesn't keep the 3× zoom)
+      G.optic = aid;
+      if (G.scope && !A.scope) { G.scope = false; G.zoom = A.zoom || 1; } else if (A.zoom) G.zoom = Math.max(G.zoom || 1, A.zoom);
+      if (A.scope) G.scope = true;
+    } else if (A.zoom) G.zoom = Math.max(G.zoom, A.zoom);
     if (A.spread) G.spread *= A.spread;
     if (A.recoil) G.recoil *= A.recoil;
     if (A.mag) G.mag = Math.round(G.mag * A.mag);
@@ -224,7 +227,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const a = buildAttachment(aid);
         a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
         mount.add(a.group);
-        m._att[slot] = { id: aid, group: a.group, beam: a.beam, lens: a.lens, dot: a.dot };
+        m._att[slot] = { id: aid, group: a.group, beam: a.beam, lens: a.lens, dot: a.dot, hideAll: aid === 'acog' || aid === 'thermal' }; // v19: enclosed scopes vanish while aiming (the overlay ring takes over)
       }
       m.aim = att.optic && m._att.optic ? opticAim(m, att.optic) : m.homeAim.clone();
       vm.laser = m._att.side?.beam || null;
@@ -277,7 +280,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       // s: { moving, sprint, adsWanted, lookDX, lookDY, onGround, thirdPerson }
       const target = s.adsWanted && vm.kind === 'gun' && !vm.reloadKind ? 1 : 0;
       vm.ads += (target - vm.ads) * Math.min(1, dt * 14 * (vm.adsSpeed || 1));
-      const op = vm.model?._att?.optic; if (op) { const show = vm.ads < 0.85; if (op.lens) op.lens.visible = show; if (op.dot) op.dot.visible = show; } // v18: the clean overlay reticle takes over
+      const op = vm.model?._att?.optic; if (op) { const show = vm.ads < 0.85; if (op.lens) op.lens.visible = show; if (op.dot) op.dot.visible = show; if (op.hideAll && op.group) op.group.visible = show; } // v18: the clean overlay reticle takes over
       vm.kick += (0 - vm.kick) * Math.min(1, dt * 12);
       vm.kickRot += (0 - vm.kickRot) * Math.min(1, dt * 10);
       vm.swayX += (-s.lookDX * 0.0006 - vm.swayX) * Math.min(1, dt * 8);
