@@ -35,7 +35,7 @@ import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
-  WILD_NIGHT_MOB_CAP, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
+  WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -1236,7 +1236,7 @@ function swapBlocks() {
     const n = world.get(x, y, z);
     if (!n || n === B('oneBlock')) continue;
     const b = BLOCK_BY_NUM[n];
-    if (b.use || b.torch || b.cross || b.hard >= 90) continue;
+    if (b.use || b.torch || b.cross || b.cutout || b.hard >= 90) continue; // v18: never leaves (they'd be left floating)
     const to = END_BLOCKS[Math.floor(Math.random() * END_BLOCKS.length)];
     if (to === b.id || BLOCKS[to].cross) continue;
     swaps.push([x, y, z, n]);
@@ -1245,7 +1245,7 @@ function swapBlocks() {
   audio.play('glitch');
 }
 function unswapBlocks() {
-  for (const [x, y, z, n] of swaps) if (world.get(x, y, z)) world.set(x, y, z, n);
+  for (const [x, y, z, n] of swaps) { if (world.cols && !world.hasColumn(x >> 4, z >> 4)) world.patchDiff(x, y, z, n); else if (world.get(x, y, z)) world.set(x, y, z, n); } // v18: even if that column streamed out
   swaps.length = 0;
 }
 function swappedOriginal(x, y, z) {
@@ -1724,13 +1724,18 @@ function spawnDayMonsters(dt, run) {
     }
   }
 }
+// 🎯 v18: how much is already around you, and how much a night allows (Wild World)
+function horrorNear() { return monsters.list.filter((m) => m.alive && !m.def.wild && !m.guardian && m.pos.distanceTo(player.pos) < 80).length; }
+function threatNear() { let t = 0; for (const m of monsters.list) if (m.alive && !m.guardian && m.pos.distanceTo(player.pos) < 48) t += m.def.wild ? (m.id === 'hollowBat' ? 0.34 : 1) : WILD_THREAT_HORROR; return t; }
+function threatBudget(run) { const blood = run.night % BLOOD_MOON_EVERY === 0 && run.night > 0; return run.night < MONSTER_START_DAY ? WILD_THREAT_BUDGET_EARLY : blood ? WILD_THREAT_BUDGET_BLOOD : WILD_THREAT_BUDGET; }
+function horrorMayStart(run) { if (!run.wild) return true; const blood = run.night % BLOOD_MOON_EVERY === 0 && run.night > 0; return horrorNear() < (blood ? WILD_HORROR_MAX_BLOOD : WILD_HORROR_MAX) && threatNear() + WILD_THREAT_HORROR <= threatBudget(run); }
 function monsterCap(run, blood) {
   let cap = 2;
   for (const [n, c] of MONSTER_CAP) if (run.night >= n) cap = c;
   return Math.max(1, Math.round(cap * DIFFICULTY[run.diff].monsterCount * (blood ? BLOOD_MOON_MONSTER_MULT * (run.night === 5 ? FIRST_BLOOD_MOON_MULT : 1) : 1)));
 }
 function spawnMonsters(dt, run, phase, blood) {
-  if (game.noSpawn) return;
+  if (game.noSpawn || run.wild) return; // Wild World: horror only through encounters (v18)
   if (run.night < MONSTER_START_DAY) return; // 🗓️ nights 1–2: no monsters
   if (phase.id !== 'night' && phase.id !== 'midnight') { spawnDayMonsters(dt, run); return; }
   if (!blood) return; // normal nights: monsters come as horror ENCOUNTERS (encounters.js), not a stream
@@ -1822,9 +1827,10 @@ function updateWildMobs(dt, run, phase) {
   if (wildSpawnT <= 0 && nowS > (game.wildGraceUntil || 0)) {
     const surfaceNight = night && !underground; // 🧟 v16: a proper block-game night on the surface
     wildSpawnT = surfaceNight ? WILD_NIGHT_SPAWN_EVERY * (0.7 + Math.random() * 0.6) : 3 + Math.random() * 3;
-    const cap = surfaceNight ? Math.round(WILD_NIGHT_MOB_CAP * (safeDays ? 0.5 : 1)) : night ? 10 : underground ? 8 : 2;
+    const cap = surfaceNight ? (safeDays ? WILD_NIGHT_MOB_CAP_EARLY : WILD_NIGHT_MOB_CAP) : night ? 6 : underground ? 8 : 2;
+    const room = threatBudget(run) - threatNear(); // 🎯 never pile up
     const n = monsters.list.filter((m) => m.alive && m.def.wild).length;
-    if (n < cap && (!safeDays || surfaceNight)) { // the first nights: fewer mobs, but still some (horror monsters wait for night 3)
+    if (n < cap && room >= 2 && (!safeDays || surfaceNight)) { // the first nights: fewer mobs, but still some (horror monsters wait for night 3)
       let id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
       if (underground && (night || P.y < 30) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
       const eye = player.eye(), fwd = player.dir();
@@ -1838,6 +1844,7 @@ function updateWildMobs(dt, run, phase) {
         if (g === null || world.get(Math.floor(x), g, Math.floor(z)) === B('water') || world.get(Math.floor(x), g - 1, Math.floor(z)) === B('water')) continue;
         const at = new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);
         if (monsters.nearTorch(at, 7)) continue;
+        if (monsters.list.some((m) => m.alive && m.pos.distanceTo(at) < WILD_GROUP_SPREAD)) continue; // spread out, never stacked in one spot
         // dark enough? underground: a roof over it; surface: only at night (Treepers any time)
         let roof = false; for (let yy = g + 2; yy < g + 14 && !roof; yy++) roof = world.solid(at.x, yy, at.z);
         if (!night && id !== 'treeper' && !roof) continue;
@@ -1848,9 +1855,9 @@ function updateWildMobs(dt, run, phase) {
         game.wildAreaCd ||= {};
         if ((game.wildAreaCd[area] || 0) > nowS) continue;
         game.wildAreaCd[area] = nowS + 60 + Math.random() * 60;
-        const group = id === 'treeper' ? 1 + Math.floor(Math.random() * 2) : id === 'hollowBat' ? 6 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2);
+        const group = Math.min(room, id === 'treeper' ? 1 + Math.floor(Math.random() * 2) : id === 'hollowBat' ? 6 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 3));
         audio.voice(id, 'warn', at, 0.9); // a warning first...
-        for (let k = 0; k < (id === 'hollowBat' ? group : Math.min(group, cap - n)); k++) {
+        for (let k = 0; k < (id === 'hollowBat' ? group : Math.min(group, cap - n)); k++) { // (hollow bats are cheap: still limited by the budget)
           const off = new THREE.Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3);
           const p2 = at.clone().add(off);
           const g2 = world.groundBelow(p2.x, g + 2, p2.z);
@@ -1868,7 +1875,7 @@ function updateWildMobs(dt, run, phase) {
     if (dayEncT <= 0) {
       dayEncT = 150 + Math.random() * 180;
       const b = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
-      if (!safeDays && (underground || ['forest', 'dark', 'pale', 'swamp', 'snowy'].includes(b)) && !encounters.active) encounters.start();
+      if (!safeDays && (underground || ['forest', 'dark', 'pale', 'swamp', 'snowy'].includes(b)) && !encounters.active && horrorMayStart(run)) encounters.start();
     }
   }
   // friendly animals + the odd Villager on grass in the daytime
@@ -2124,7 +2131,7 @@ function updateCinder(dt, run) {
   }
   // 😱 horror monsters can find you down here too (rarer)
   cinderEncT -= dt;
-  if (cinderEncT <= 0) { cinderEncT = 300 + Math.random() * 300; if (run.night >= MONSTER_START_DAY && !encounters.active) encounters.start(); }
+  if (cinderEncT <= 0) { cinderEncT = 300 + Math.random() * 300; if (run.night >= MONSTER_START_DAY && !encounters.active && horrorMayStart(run)) encounters.start(); }
 }
 function cinderLoot(m, run) {
   run.stats.cinder = (run.stats.cinder || 0) + 1; // 💎 +2 gems each when you leave
@@ -2382,7 +2389,7 @@ function runUpdate(dt) {
 
   // monsters / animals
   spawnMonsters(dt, run, phase, blood);
-  if (!game.noSpawn) encounters.update(dt, { night: phase.id === 'night' || phase.id === 'midnight', nightNo: run.night, blood });
+  if (!game.noSpawn) encounters.update(dt, { night: phase.id === 'night' || phase.id === 'midnight', nightNo: run.night, blood, canStart: horrorMayStart(run), pack: !run.wild });
   // 🎥 a short camera focus toward a monster that starts chasing you (no flashing)
   if (game.focusT > 0) { game.focusT -= dt; const d = game.focusAt.clone().setY(game.focusAt.y + 1.4).sub(player.eye()); const wantYaw = Math.atan2(-d.x, -d.z), wantPitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); player.yaw += Math.atan2(Math.sin(wantYaw - player.yaw), Math.cos(wantYaw - player.yaw)) * Math.min(1, dt * 5); player.pitch += (wantPitch - player.pitch) * Math.min(1, dt * 5); }
   // 👹 Blood Moon boss from night 10 (once per Blood Moon, at midnight)

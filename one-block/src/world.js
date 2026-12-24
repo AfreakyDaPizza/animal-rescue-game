@@ -96,6 +96,8 @@ export class World {
     this.cols.delete(k);
   }
   loadedColumns() { return [...this.cols.values()].map((c) => [c.cx, c.cz]); }
+  // v18: change a saved block in a column that isn't loaded right now
+  patchDiff(x, y, z, num) { const ck = colKey(x >> 4, z >> 4); let d = this.diff.get(ck); if (!d) { d = {}; this.diff.set(ck, d); } d[((y << 4) + (z & 15)) * 16 + (x & 15)] = num; }
   serializeDiff() { const out = {}; for (const [k, d] of this.diff) out[k] = d; return out; }
   loadDiff(o) { this.diff = new Map(Object.entries(o || {}).map(([k, d]) => [+k, d])); }
   def(x, y, z) { return BLOCK_BY_NUM[this.get(x, y, z)]; }

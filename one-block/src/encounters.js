@@ -261,7 +261,7 @@ export function createEncounters(deps) {
     e.phase = 'chase';
     e.t = 0;
     e.lost = 0;
-    if (MONSTERS[e.id]?.pack) for (let i = 0; i < 2; i++) monsters.spawn(e.id, m.pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))), deps.spawnOpts());
+    if (MONSTERS[e.id]?.pack && enc.packOk !== false) for (let i = 0; i < 2; i++) monsters.spawn(e.id, m.pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))), deps.spawnOpts());
   }
 
   const api = {
@@ -284,9 +284,10 @@ export function createEncounters(deps) {
       for (let i = glimpses.length - 1; i >= 0; i--) { glimpses[i].ttl -= dt; if (glimpses[i].ttl <= 0) { monsters.vanish(glimpses[i].m, false); glimpses.splice(i, 1); } }
       if (ctx.nightNo !== enc.lastNight) { enc.lastNight = ctx.nightNo; enc.doneTonight = 0; enc.targetTonight = Math.round(ENCOUNTER_RAMP[Math.min(ENCOUNTER_RAMP.length - 1, Math.max(0, ctx.nightNo))] * (ctx.blood ? (ctx.nightNo === 5 ? 1 : 1.5) : 1)); enc.gap = 6; }
       const maxAtOnce = ctx.blood ? 2 : 1;
+      enc.packOk = ctx.pack;
       if (ctx.night) {
         enc.gap -= dt;
-        if (enc.gap <= 0 && enc.list.length < maxAtOnce && enc.doneTonight < enc.targetTonight) { enc.gap = rand(...E.gapSeconds); enc.doneTonight++; api.start(); }
+        if (enc.gap <= 0 && ctx.canStart !== false && enc.list.length < maxAtOnce && enc.doneTonight < enc.targetTonight) { enc.gap = rand(...E.gapSeconds); enc.doneTonight++; api.start(); }
       }
       // ambient creepiness between encounters
       enc.ambientT -= dt;

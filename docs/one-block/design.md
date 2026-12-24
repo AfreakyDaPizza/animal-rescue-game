@@ -834,6 +834,25 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v18 A (2026-12-24): calmer nights, no floating blocks, smooth staring
+
+- **🌙 Night rebalance** (kid: "you call this uhh normal? in one night seriously?"):
+  - Normal mobs are capped at **9** (5 on nights 1–2). They come in groups of 2–4 every ~4 s, and never within 16 blocks of another mob.
+  - **Horror monsters** come only through encounters in the Wild World: **at most 1 alive** (2 on a Blood Moon). The Blood Moon / day horror spawners no longer run in the Wild World, and pack monsters come alone there.
+  - **🎯 Threat budget** within 48 blocks: a mob costs 1, a horror monster 4. The budget is 10 (5 early, 14 Blood Moon). Nothing new spawns, mob or horror, if it would go over.
+  - Monsters keep a little personal space, so they never stack into one pile.
+  - All the numbers are in `balance.js` (`WILD_NIGHT_*`, `WILD_THREAT_*`, `WILD_HORROR_MAX*`).
+  - Test over 3 minutes per night: night 1 had 5 mobs and 0 horror; night 4 had 9 and 1; Blood Moon had 9 and 2.
+- **🧱 Floating stone blocks:**
+  - The cause was the Unwound's block swaps. When a swapped block's column streamed out before the warp ended, it was never put back. Swapped leaves were also left floating when their tree went.
+  - Now swaps skip leaves, and a swap in an unloaded column is put back straight into the save (`world.patchDiff`).
+- **👀 Smoother standing and staring** (kid: "the movement standing will be weird"):
+  - Walk animation speed eases in and out, so there is no snapping or sliding.
+  - Frozen monsters (stare-freeze) ease back into a planted standing pose instead of freezing mid-stride, and their heads keep turning smoothly.
+  - Heads are reset every frame, so idle tilts no longer pile up.
+  - The idle twitch is a rare (every 5–12 s), short, eased jerk.
+  - The "spotted" twitch eases between ~3 poses a second instead of 14 random snaps.
+
 ## v17 (2026-12-24): 🫳 Q-drop from the inventory
 
 Kid: "in the inventory hover to any item and press q to drop whole".

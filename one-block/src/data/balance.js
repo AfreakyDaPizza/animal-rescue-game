@@ -329,8 +329,14 @@ export const BIG = {
 export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };
 
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
-export const WILD_NIGHT_MOB_CAP = 20; // normal mobs (Rotwalkers, Bonebows, Spiders, Treepers) alive at once on the surface at night (horror monsters are separate)
-export const WILD_NIGHT_SPAWN_EVERY = 2; // seconds between new groups (each group is 3–4)
+// v18 rebalance (kid: "you call this uhh normal? in one night seriously?") — fewer, spread out, and a threat budget
+export const WILD_NIGHT_MOB_CAP = 9; // normal mobs (Rotwalkers, Bonebows, Spiders, Treepers) alive at once on the surface at night
+export const WILD_NIGHT_MOB_CAP_EARLY = 5; // nights 1–2
+export const WILD_NIGHT_SPAWN_EVERY = 4; // seconds between new groups (each group is 2–4)
+export const WILD_GROUP_SPREAD = 16; // a new group never appears within this many blocks of another normal mob
+// 🎯 threat budget near you (48 blocks): a normal mob costs 1, a horror monster costs WILD_THREAT_HORROR
+export const WILD_THREAT_BUDGET = 10, WILD_THREAT_BUDGET_BLOOD = 14, WILD_THREAT_BUDGET_EARLY = 5, WILD_THREAT_HORROR = 4;
+export const WILD_HORROR_MAX = 1, WILD_HORROR_MAX_BLOOD = 2; // horror monsters alive at once in the Wild World (they only come through encounters)
 export const WILD_NIGHT_SPAWN_RANGE = [24, 64]; // how far from you they appear (blocks)
 export const ONE_BLOCK_NIGHT_MOBS = 4; // One Block mode: Rotwalkers that climb up out of the void at night
 export const ONE_BLOCK_NIGHT_SPAWN_EVERY = 14;

@@ -205,7 +205,7 @@ export function createMonsters(scene, world, fx) {
   function twitchHead(m) {
     const k = Math.floor(m.t * 14);
     const h = m.model.head;
-    if (h) { h.rotation.z = (hash(k) - 0.5) * 1.6; h.rotation.y = (hash(k + 0.5) - 0.5) * 0.9; h.rotation.x = (hash(k + 0.25) - 0.5) * 0.5; }
+    if (h) { const k2 = Math.floor(m.t * 3); const tz = (hash(k2) - 0.5) * 0.9, ty = (hash(k2 + 0.5) - 0.5) * 0.5, tx = (hash(k2 + 0.25) - 0.5) * 0.3; m.tw = m.tw || { x: 0, y: 0, z: 0 }; const e = 0.35; m.tw.x += (tx - m.tw.x) * e; m.tw.y += (ty - m.tw.y) * e; m.tw.z += (tz - m.tw.z) * e; h.rotation.set(m.tw.x, m.tw.y, m.tw.z); void k; } // v18: eased, ~3 new poses a second (was 14 random snaps)
     else m.model.group.rotation.z = (hash(k) - 0.5) * 0.3;
   }
   function afterTwitch(m, P, distP, ctx) {
@@ -351,6 +351,16 @@ export function createMonsters(scene, world, fx) {
       const P = ctx.player.pos;
       updateProjectiles(dt, ctx);
       let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false;
+      // v18: monsters keep a little personal space (no stacking into one pile)
+      const alive = list.filter((m) => m.alive && !m.buried && !m.hanging && !m.frozen);
+      for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i], b = alive[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, R = radius(a) + radius(b) + 0.6;
+        if (d2 > R * R || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2), push = (R - d) / R * 3 * dt, nx = dx / d, nz = dz / d;
+        const okAt = (m, x, z) => !world.solid(Math.floor(x), Math.floor(m.pos.y + 0.5), Math.floor(z));
+        if (okAt(a, a.pos.x - nx * push, a.pos.z - nz * push)) { a.pos.x -= nx * push; a.pos.z -= nz * push; }
+        if (okAt(b, b.pos.x + nx * push, b.pos.z + nz * push)) { b.pos.x += nx * push; b.pos.z += nz * push; }
+      }
       for (const m of [...list]) {
         m.t += dt;
         if (!m.alive) {
@@ -983,15 +993,20 @@ export function createMonsters(scene, world, fx) {
         // 👀 head tracking: where you are, relative to where it faces
         let lookYaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z) - m.yaw; lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
         const lookPitch = -Math.atan2(P.y + 1.6 - (m.pos.y + height(m) * 0.85), Math.max(0.5, distP));
-        m.model.update(m.frozen ? 0 : dt, { lookYaw, lookPitch, speed: m.frozen ? 0 : hs + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
+        // v18 (kid: "the movement standing will be weird when you look at them"): the walk eases in and out, feet stay planted,
+        // frozen monsters ease back to a standing pose (no mid-stride freeze, no sliding), heads turn smoothly
+        if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
+        m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
+        if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {
           const h = m.model.head;
           m.tickT -= dt;
-          if (m.tickT <= 0) { m.tickT = 1.5 + Math.random() * 4; m.tick = 0.14; m.tickZ = (Math.random() - 0.5) * 1.1; m.tickY = (Math.random() - 0.5) * 0.7; }
-          if (m.tick > 0) { m.tick -= dt; h.rotation.z += m.tickZ; h.rotation.y += m.tickY; }
-          if (hs < 0.5) h.rotation.z += Math.sin(m.t * 0.6 + m.circleA) * 0.3;
+          if (m.tickT <= 0) { m.tickT = 5 + Math.random() * 7; m.tick = 0.22; m.tickZ = (Math.random() - 0.5) * 0.7; m.tickY = (Math.random() - 0.5) * 0.4; } // a rare, short jerk
+          if (m.tick > 0) { m.tick -= dt; const k = Math.sin(Math.max(0, m.tick) / 0.22 * Math.PI); h.rotation.z += m.tickZ * k; h.rotation.y += m.tickY * k; }
+          if (hs < 0.5) h.rotation.z += Math.sin(m.t * 0.6 + m.circleA) * 0.1; // a slow, small head tilt
         }
         place(m);
       }
