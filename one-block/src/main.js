@@ -59,7 +59,7 @@ canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
 export const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
-const settings = { sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
+const settings = { adsSens: 0.8, sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
 let wild = null; // 🌍 the Wild World generator while you play one
 if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settings.keys.eat = 'KeyG'; // v12: F now swaps hands (eating is E)
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
@@ -96,6 +96,7 @@ const mods = () => {
 };
 const player = createPlayer(camera, world, scene, cls().color);
 player.sens = settings.sens;
+player.adsSens = settings.adsSens;
 player.keys = KEY;
 player.invertY = settings.invertY;
 // 🖱️ no mouse lock on this PC? drag with the mouse / trackpad to look (or use the arrow keys)
@@ -262,7 +263,7 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'adsSens') player.adsSens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
   runInfo() { const idx = worldIndex(), o = {}; for (const d of ['easy', 'hard']) o[d] = idx[d].length ? { worlds: idx[d].length } : null; return o; },
   deleteRun(d, id) { worlds.remove(d, id); },
 };
@@ -957,7 +958,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
     dropId = b.drop;
     if (b.id === 'mossyTurf') dropId = 'mossyTurf';
     if (b.id === 'gloomleaf') { dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null; if (Math.random() < 0.2) dropItem('sapling', 1, x, y, z, false); }
-    if ((b.id === 'gloomleaf' || b.id === 'mossyTurf') && Math.random() < SEED_DROP_CHANCE) dropItem('wheatSeeds', 1, x, y, z, false);
+    if ((b.id === 'gloomleaf' || b.id === 'mossyTurf' || b.id === 'tallGrass') && Math.random() < SEED_DROP_CHANCE) dropItem('wheatSeeds', 1, x, y, z, false); // v20: tall grass gives seeds too
     // 🌾 crops: ready = produce + seeds, not ready = your seed back
     if (b.crop) { for (const [id, n] of cropDrops(b)) dropItem(id, n, x, y, z, false); delete run.crops[keyOf(x, y, z)]; }
     if (b.id === 'farmland' && BLOCK_BY_NUM[world.get(x, y + 1, z)]?.crop) { const cb = BLOCK_BY_NUM[world.get(x, y + 1, z)]; for (const [id, n] of cropDrops(cb)) dropItem(id, n, x, y + 1, z, false); world.set(x, y + 1, z, 0); }
@@ -1173,7 +1174,8 @@ function tryPlace(hit) {
   const it = s && ITEMS[s.id];
   if (it?.placeBed) return placeBed(hit);
   if (!it?.block) return false;
-  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  const rep = BLOCK_BY_NUM[hit.num]?.cross && !BLOCK_BY_NUM[hit.num]?.crop; // v20: placing on grass / a flower replaces it
+  const x = rep ? hit.x : hit.x + hit.nx, y = rep ? hit.y : hit.y + hit.ny, z = rep ? hit.z : hit.z + hit.nz;
   { const cur = world.get(x, y, z); if (cur && !BLOCK_BY_NUM[cur].fluid && !BLOCK_BY_NUM[cur].cross) return false; } // v19: you can place into water / lava / grass
   if (it.block === 'torch' && hit.ny !== 1) return false;
   // not inside the player or a monster
@@ -1836,7 +1838,7 @@ function setThermal(on) {
   thermalOn = on;
 }
 // ---------- 🌍 Wild World mobs + animals ----------
-const WILD_NIGHT = { rotwalker: 5, bonebow: 3, thicketSpider: 2, treeper: 2 };
+const WILD_NIGHT = { rotwalker: 5, bonebow: 3, thicketSpider: 2, treeper: 1.1 }; // v20: Treepers ~10 % (kid: "treepers spawn at night not that much")
 let wildSpawnT = 3, animalSpawnT = 5, dayEncT = 120;
 // 🔔 v18 (kid: "the monsters just appear out of nowhere without any scary sounds"): every group is announced 3–8 s BEFORE it
 // appears — its own warning sound (now heard from far away), a subtitle with an arrow toward it — then it rises out of the ground
@@ -1911,7 +1913,7 @@ function updateWildMobs(dt, run, phase) {
     const room = threatBudget(run) - threatNear(); // 🎯 never pile up
     const n = monsters.list.filter((m) => m.alive && m.def.wild).length;
     if (n < cap && room >= 2 && (!safeDays || surfaceNight)) { // the first nights: fewer mobs, but still some (horror monsters wait for night 3)
-      let id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
+      let id = night || underground ? weighted(WILD_NIGHT) : null; // v20: no daytime surface spawns (Treepers only come out at night)
       if (underground && (night || P.y < (wild.deep ? 70 : 30)) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
       const eye = player.eye(), fwd = player.dir();
       for (let i = 0; i < 24; i++) {
@@ -1923,7 +1925,7 @@ function updateWildMobs(dt, run, phase) {
         else g = world.groundBelow(x, Math.min((wild?.H || 96) - 1, P.y + 25), z);
         if (g === null || world.get(Math.floor(x), g, Math.floor(z)) === B('water') || world.get(Math.floor(x), g - 1, Math.floor(z)) === B('water')) continue;
         const at = new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);
-        if (monsters.nearTorch(at, 7)) continue;
+        if (!id || litNear(at, 7)) continue; // 💡 v20: torches, lamps, lava and glowing blocks keep normal mobs away
         if (monsters.list.some((m) => m.alive && m.pos.distanceTo(at) < WILD_GROUP_SPREAD)) continue; // spread out, never stacked in one spot
         // dark enough? underground: a roof over it; surface: only at night (Treepers any time)
         let roof = false; for (let yy = g + 2; yy < g + 14 && !roof; yy++) roof = world.solid(at.x, yy, at.z);
@@ -2266,6 +2268,17 @@ function updateWildV19(dt, run) {
     }
   }
 }
+// 💡 v20: is there light near here? torches / lamps / flares, or lava and glowing blocks (sampled every 2 blocks)
+function litNear(at, r = 7) {
+  if (monsters.nearTorch(at, r)) return true;
+  const x0 = Math.floor(at.x), y0 = Math.floor(at.y), z0 = Math.floor(at.z);
+  for (let dx = -r + 1; dx < r; dx += 2) for (let dz = -r + 1; dz < r; dz += 2) for (let dy = -3; dy <= 3; dy += 2) {
+    if (dx * dx + dz * dz > r * r) continue;
+    const b = BLOCK_BY_NUM[world.get(x0 + dx, y0 + dy, z0 + dz)];
+    if (b && (b.glow || b.lava)) return true;
+  }
+  return false;
+}
 // 🔥 the Cinderdeep every frame: lava hurts, fire mobs spawn, fortress spawners, ash in the air, rare horror
 const CINDER_MOBS = { cinderWraith: 3, ashBrute: 2.5, magmaHopper: 3, weeper: 1.2, charhog: 2 };
 let cinderSpawnT = 3, spawnerT = 0, lavaT = 0, cinderEncT = 400;
@@ -2431,6 +2444,10 @@ function runUpdate(dt) {
   const ads = isGun && enabled && (input.mouse.right || input.aimToggle); // 📱 the Aim button toggles
   const zoom = isGun && ads ? gunStats(heldIt.gun, held.att).zoom : 1;
   const gs = isGun ? gunStats(heldIt.gun, held.att) : null;
+  { // 🎯 v20: the crosshair opens up with your real spread (moving, bloom from shooting, hip vs aiming)
+    const deg = gs ? (gs.spread + gunner.spreadBloom) * (1 - vm.ads * 0.75) * (vm.ads < 0.5 ? 0.7 : 1) * (player.moving ? 1.3 : 1) * (vm.ads < 0.5 && gs.hipSpread ? gs.hipSpread : 1) : 0;
+    ui.crosshairSpread(Math.round(Math.max(3, Math.min(60, deg / camera.fov * innerHeight))));
+  }
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
   const r = player.update(dt, input, md, enabled, zoom * vm.ads + (1 - vm.ads));
   if (r.fallDmg) hurt(r.fallDmg, null, null);

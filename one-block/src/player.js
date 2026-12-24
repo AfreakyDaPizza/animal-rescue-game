@@ -27,7 +27,7 @@ export function createPlayer(camera, world, scene, jacket) {
     update(dt, input, mods, enabled, fovMul = 1) {
       // look
       if (enabled) {
-        const s = p.sens / Math.max(1, fovMul * 0.8);
+        const s = p.sens / Math.max(1, fovMul * 0.8) * (fovMul > 1.05 ? (p.adsSens ?? 0.8) : 1); // v20: aiming down sights turns slower (⚙️ ADS sensitivity)
         const K0 = p.keys || {};
         // ⌨️ keyboard look (arrow keys by default)
         const kx = (input.down(K0.lookRight || 'ArrowRight') ? 1 : 0) - (input.down(K0.lookLeft || 'ArrowLeft') ? 1 : 0);

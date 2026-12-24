@@ -72,7 +72,7 @@ export function createUI(game) {
   root.id = 'ui';
   root.innerHTML = `
     <div id="hud" hidden>
-      <div id="crosshair"><i></i><i></i></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
       <div id="topbar"><div id="phase" class="pill"></div><div id="obphase" class="pill"></div></div>
       <div id="banner" hidden></div>
       <div id="hint" hidden></div>
@@ -762,6 +762,7 @@ export function createUI(game) {
       <label>🎵 Music + ambience <input type="range" id="sMus" min="0" max="1" step="0.05" value="${s.music}"></label>
       <label>🌍 Wild World view distance <input type="range" id="sDist" min="2" max="8" step="1" value="${game.settings.wildDist || 4}"></label>
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
+      <label>🎯 Aiming sensitivity <small>(while aiming down sights)</small> <input type="range" id="sAdsSens" min="0.3" max="1.2" step="0.05" value="${game.settings.adsSens ?? 0.8}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
       <label class="chk"><input type="checkbox" id="sScare" ${game.settings.reduceScares ? 'checked' : ''}> 😨 Reduce jump scares (no sudden face, just a dark fade)</label>
       <label class="chk"><input type="checkbox" id="sMobile" ${game.settings.mobile ? 'checked' : ''}> 📱 Mobile controls (joystick + buttons on the screen — for phones / tablets)</label>
@@ -784,6 +785,7 @@ export function createUI(game) {
     $('#sMus').oninput = (e) => audio.setMusic(+e.target.value);
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
+    $('#sAdsSens').oninput = (e) => game.setSetting('adsSens', +e.target.value);
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
     $('#sMobile').onchange = (e) => game.setSetting('mobile', e.target.checked);

@@ -480,7 +480,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
     let nx = 0, ny = 0, nz = 0, t = 0;
     for (let i = 0; i < 256 && t <= maxDist; i++) {
       const n = this.get(x, y, z);
-      if (n && !(skipTorch && BLOCK_BY_NUM[n].torch) && !BLOCK_BY_NUM[n].noCollide) return { x, y, z, nx, ny, nz, num: n, dist: t };
+      if (n && !(skipTorch && BLOCK_BY_NUM[n].torch) && (!BLOCK_BY_NUM[n].noCollide || (BLOCK_BY_NUM[n].cross && !skipTorch))) return { x, y, z, nx, ny, nz, num: n, dist: t }; // v20: grass / flowers can be hit (not by bullets / line of sight)
       if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; nx = -sx; ny = 0; nz = 0; }
       else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; nx = 0; ny = -sy; nz = 0; }
       else { z += sz; t = tmz; tmz += tdz; nx = 0; ny = 0; nz = -sz; }

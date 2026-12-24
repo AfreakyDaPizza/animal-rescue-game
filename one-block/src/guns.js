@@ -85,7 +85,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
   root.add(offHolder);
 
   // arms
-  const sleeve = new THREE.MeshLambertMaterial({ color: new THREE.Color(jacketColor).multiplyScalar(0.7) });
+  const sleeve = new THREE.MeshLambertMaterial({ color: new THREE.Color(jacketColor).multiplyScalar(0.45) }); // v20: softer (was a flat bright green)
   const skin = new THREE.MeshLambertMaterial({ color: 0xe8b48a });
   const glove = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
   const mkArm = () => {
@@ -210,6 +210,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
           // drum / quick-draw mag: a model hung under the gun's magazine
           const a = buildAttachment(aid);
           a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
+          m.mag.updateWorldMatrix(true, true); // v20 fix (kid's screenshot: a giant drum floating in the sky): fresh matrices first
           const bb = new THREE.Box3().setFromObject(m.mag);
           const replaces = aid === 'drumMag'; // v18 (kid: "magazines stack under each other"): a drum REPLACES the gun's own magazine
           const lp = m.mag.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, replaces ? bb.max.y : bb.min.y, (bb.min.z + bb.max.z) / 2));
@@ -283,8 +284,8 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       const op = vm.model?._att?.optic; if (op) { const show = vm.ads < 0.85; if (op.lens) op.lens.visible = show; if (op.dot) op.dot.visible = show; if (op.hideAll && op.group) op.group.visible = show; } // v18: the clean overlay reticle takes over
       vm.kick += (0 - vm.kick) * Math.min(1, dt * 12);
       vm.kickRot += (0 - vm.kickRot) * Math.min(1, dt * 10);
-      vm.swayX += (-s.lookDX * 0.0006 - vm.swayX) * Math.min(1, dt * 8);
-      vm.swayY += (s.lookDY * 0.0006 - vm.swayY) * Math.min(1, dt * 8);
+      vm.swayX += (-s.lookDX * 0.0006 * (1 - vm.ads * 0.8) - vm.swayX) * Math.min(1, dt * 8);
+      vm.swayY += (s.lookDY * 0.0006 * (1 - vm.ads * 0.8) - vm.swayY) * Math.min(1, dt * 8);
       if (s.moving && s.onGround) vm.bobT += dt * (s.sprint ? 13 : 9);
       const bobA = (s.moving && s.onGround ? 1 : 0) * (1 - vm.ads * 0.9);
       vm.equipT = Math.max(0, vm.equipT - dt);
@@ -545,7 +546,7 @@ export function createGunner(vm, camera) {
       void muzzleW;
       ctx.onShot?.(id, G.noise);
       if (G.flare) { ctx.onFlare(origin, fwd); return; }
-      const spreadDeg = (G.spread + g.spreadBloom) * (ctx.crouching && G.crouchSpread ? G.crouchSpread : 1) * (1 - ads * 0.75) * (ctx.moving ? 1.4 : 1) * (ads < 0.5 && G.hipSpread ? G.hipSpread : 1);
+      const spreadDeg = (G.spread + g.spreadBloom) * (ctx.crouching && G.crouchSpread ? G.crouchSpread : 1) * (1 - ads * 0.75) * (ads < 0.5 ? 0.7 : 1) * (ctx.moving ? 1.3 : 1) * (ads < 0.5 && G.hipSpread ? G.hipSpread : 1);
       g.spreadBloom = Math.min(4, g.spreadBloom + G.recoil * 0.25);
       const dmg = G.dmg * (ctx.mods.gunDmg || 1);
       for (let p = 0; p < G.pellets; p++) {

@@ -600,7 +600,7 @@ export function createMonsters(scene, world, fx) {
         }
         // 🌿 Treeper: sneaks up silently, hisses, then bursts (blowing up blocks)
         if (def.explodes) {
-          if (!m.fuse && distP < 2.6 && Math.abs(dy) < 2) { m.fuse = 0.001; audio.voice(m.id, 'attack', m.pos, 1.2); }
+          if (!m.fuse && distP < 2.6 && Math.abs(dy) < 2 && world.clearLine(m.pos.clone().setY(m.pos.y + 1), P.clone().setY(P.y + 1))) { m.fuse = 0.001; /* v20: not through a wall */ audio.voice(m.id, 'attack', m.pos, 1.2); }
           if (m.fuse) {
             speed = 0; wantAttack = false;
             m.fuse += dt;

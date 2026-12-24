@@ -45,8 +45,14 @@ button { font-family: var(--font); }
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #crosshair { --gap: 4px; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
 #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
-#crosshair i:first-child { left: 10px; top: 0; width: 2px; height: 22px; }
-#crosshair i:last-child { top: 10px; left: 0; height: 2px; width: 22px; }
+/* v20: 4 ticks that spread apart with your aim + a centre dot */
+#crosshair { width: 0; height: 0; }
+#crosshair i { width: 2px; height: 8px; left: -1px; top: -4px; transition: transform .06s linear; }
+#crosshair i:nth-child(1) { transform: translateY(calc(-1 * var(--gap) - 4px)); }
+#crosshair i:nth-child(2) { transform: translateY(calc(var(--gap) + 4px)); }
+#crosshair i:nth-child(3) { transform: translateX(calc(-1 * var(--gap) - 4px)) rotate(90deg); }
+#crosshair i:nth-child(4) { transform: translateX(calc(var(--gap) + 4px)) rotate(90deg); }
+#crosshair b { position: absolute; left: -1px; top: -1px; width: 2px; height: 2px; background: #fff; box-shadow: 0 0 2px #000; }
 #topbar { position: absolute; top: calc(10px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(96vw, 720px); }
 #phase.blood { background: rgba(90, 6, 10, 0.85); border-color: #ff5a5a; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 18px #ff2a2a; } }
