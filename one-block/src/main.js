@@ -66,7 +66,8 @@ settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
 const KEY = settings.keys;
 const input = createInput(canvas);
 const touch = createTouch(input, KEY); // 📱 v19 mobile controls (off by default — Settings)
-touch.setOn(!!settings.mobile);
+touch.setOn(settings.mobile === true);
+touch.onHint = () => setTimeout(() => ui.toast('📱 Mobile controls are ON. Using a keyboard + mouse? Turn them off in ⏸ → ⚙️ Settings.', '#9fd8ff'), 0); // 🛡️ ONLY when the player turned it on (never by guessing from the device)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.autoClear = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1173,12 +1174,13 @@ function tryPlace(hit) {
   if (it?.placeBed) return placeBed(hit);
   if (!it?.block) return false;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
-  if (world.get(x, y, z)) return false;
+  { const cur = world.get(x, y, z); if (cur && !BLOCK_BY_NUM[cur].fluid && !BLOCK_BY_NUM[cur].cross) return false; } // v19: you can place into water / lava / grass
   if (it.block === 'torch' && hit.ny !== 1) return false;
   // not inside the player or a monster
   const P = player.pos;
   if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return false;
-  if (Math.abs(x) > 400 || Math.abs(z) > 400 || y > 200 || y < -60) return false;
+  // v19 FIX (kid: "i cant place blocks"): the old ±400 limit blocked placing anywhere past 400 in the 100k Wild World
+  if (world.cols ? (Math.abs(x) > WORLD_EDGE || Math.abs(z) > WORLD_EDGE || y < 1 || y >= world.colH) : (Math.abs(x) > 400 || Math.abs(z) > 400 || y > 200 || y < -60)) return false;
   // 🚪 doors are 2 blocks high: the top half needs free space too
   if (it.block === 'woodDoor' || it.block === 'keypadDoor') {
     if (world.get(x, y + 1, z)) { ui.toast('🚪 A door needs 2 blocks of space'); return false; }
@@ -2393,6 +2395,7 @@ function runUpdate(dt) {
   }
   ui.setPhase(`<b>📅 Day ${run.stats.nights + 1}</b> · ${blood && phase.id !== 'day' ? '🩸' : phase.icon} <b>${blood && (phase.id === 'night' || phase.id === 'midnight') ? 'Blood Moon' : phase.name}</b> · Night ${Math.max(run.night, 0)}${phase.id === 'day' || phase.id === 'dawn' ? ` <small>· next in ${Math.max(0, Math.ceil((((nightStart - run.time) + 1) % 1) * DAY_SECONDS))}s</small>` : ''}`, blood && phase.id !== 'day');
   if (run.wild) {
+    guard('wild', () => {
     // 🌍 stream the world around you + the biome you're in
     wild.update(player.pos, settings.wildDist || 4, 1);
     const P = player.pos;
@@ -2410,14 +2413,15 @@ function runUpdate(dt) {
     weather.update(dt, camera.position, !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
     updateDripstone(dt, run);
     }
-  } else {
+    });
+  } else guard('oneblock', () => {
     bats.update(dt, player.pos, false);
     weather.update(dt, camera.position, null);
     updateOneBlockNightMobs(dt, run, phase);
     const opi = obPhaseIndex(run.ob);
     const nextP = ONE_BLOCK_PHASES[opi + 1];
     ui.setOB(`🧱 <b>${ONE_BLOCK_PHASES[opi].name}</b> · ${run.ob} broken${nextP ? ` <small>(next phase at ${nextP.at})</small>` : ''}`);
-  }
+  });
 
   const panel = !!ui.panelOpen;
   const enabled = !panel && !game.dead && (input.active() || game.forceInput);
@@ -2711,6 +2715,18 @@ addEventListener('resize', resize);
 resize();
 
 let last = performance.now(), clock = 0;
+// 🛡️ v19 hotfix: one broken part must never freeze the whole game (moving, looking and placing keep working).
+// Errors are logged (at most once a second per part) and shown once as a small toast.
+const errSeen = {};
+function guard(tag, fn) {
+  try { return fn(); } catch (e) {
+    const t = performance.now();
+    if (!errSeen[tag] || t - errSeen[tag] > 1000) { errSeen[tag] = t; console.error(`[${tag}]`, e); }
+    if (!game.errToast) { game.errToast = true; try { ui.toast('⚠️ Something glitched — the game kept going. (Tell us if it keeps happening!)', '#ffb04a'); } catch { /* ignore */ } }
+    (game.errors ||= []).push(tag + ': ' + (e && e.message));
+    return undefined;
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
@@ -2723,11 +2739,10 @@ function frame(now) {
     hubUpdate(dt, clock);
     sky.update(0.515, false, camera.position, 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
-    info = runUpdate(dt);
-    if (game.run?.dim === 'cinder') sky.cinder(camera.position, mods().nightVision || 0); // 🔥 no sky down there: a red-black fog under a rock ceiling
-    else sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0);
+    info = guard('run', () => runUpdate(dt)) || info;
+    guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camera.position, mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0); });
   }
-  if (game.mode === 'hub' || game.mode === 'run') {
+  if (game.mode === 'hub' || game.mode === 'run') guard('view', () => {
     world.update();
     fx.update(dt);
     floaters.update(dt);
@@ -2747,16 +2762,18 @@ function frame(now) {
     vm.visible = !scoped;
     // held item in third person hand
     updateHandItem();
-  }
+  });
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
   if (game.stutter > 0) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter
   if (game.panelFrames > 2 && game.panelFrames % 15 !== 0 && !vm.inspect) { input.endFrame(); return; }
+  guard('render', () => {
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, camera);
   if (game.mode === 'run' && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  });
   input.endFrame();
 }
 let handId = null, handObj = null;

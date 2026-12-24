@@ -1,6 +1,7 @@
 // 👾 Monster brains. Each type has its own behaviour (see data/monsters.js).
 // They rise out of the void at night, walk/jump/float over your island, and crumble to dust when beaten.
 import * as THREE from 'three';
+import { dec } from './world.js';
 import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
@@ -18,7 +19,7 @@ export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MON
 const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
 const LEAVES = new Set(['gloomleaf', 'pineLeaves', 'paleLeaves', 'duskLeaves', 'bogLeaves']);
 // world.blocks keys are packed numbers (see world.js enc)
-const decKey = (k) => { const y = (k % 512) - 128, t = Math.floor(k / 512); return [Math.floor(t / 1024) - 512, y, (t % 1024) - 512]; };
+const decKey = (k) => dec(k); // v19: the big-world key format lives in world.js
 
 export function createMonsters(scene, world, fx) {
   const list = [];

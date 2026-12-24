@@ -100,7 +100,12 @@ export function createTouch(input, KEY) {
     root.querySelectorAll('.ttop button').forEach((b) => b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); tapKey(TOP[+b.dataset.t][2].tap()); }, { passive: false }));
     root.querySelectorAll('.thot button').forEach((b) => b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); input.wheel += +b.dataset.w; }, { passive: false }));
   }
+  // 🛡️ a keyboard / mouse is used while mobile controls are on: say how to turn them off (once)
+  let hinted = false;
+  const hint = (e) => { if (!on || hinted || (e.type === 'keydown' && !e.isTrusted) || (e.pointerType && e.pointerType !== 'mouse')) return; hinted = true; api.onHint?.(); };
+  addEventListener('keydown', hint); addEventListener('pointerdown', hint);
   const api = {
+    onHint: null,
     get on() { return on; },
     setOn(v) {
       on = !!v;

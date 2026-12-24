@@ -41,7 +41,7 @@ export function createInput(canvas) {
     active: () => inp.locked || ((inp.dragMode || inp.touch) && inp.wantLock),
     endFrame() { pressed.clear(); inp.look.x = inp.look.y = 0; inp.wheel = 0; },
     lock() {
-      if (inp.touch || inp.dragMode || document.pointerLockElement === canvas) return;
+      if (inp.dragMode || document.pointerLockElement === canvas) return;
       if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
       // Chrome refuses a lock request that comes too soon after leaving the lock (e.g. Esc then click):
       // that is NOT a broken mouse, so only fall back to drag-to-look after 3 failures in a row

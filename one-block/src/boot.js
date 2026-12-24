@@ -14,8 +14,8 @@ if (touchOnly) {
     <div class="pc-sub">but Guns</div>
     <p><b>One Block Horror is PC only.</b><br>Play on a computer with a keyboard and mouse.</p>
     <p class="pc-small">See you on the big screen... if you dare. 👀</p>
+    <button class="btn big" id="pcAnyway">⌨️ I have a keyboard / mouse — play</button>
     <button class="btn big" id="pcMobile">📱 Play with mobile controls</button>
-    <button class="btn big" id="pcAnyway">⌨️ I have a keyboard — play anyway</button>
   </div>`;
   document.body.appendChild(g);
   // a touch laptop / small PC with a keyboard: let it through

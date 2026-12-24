@@ -951,6 +951,18 @@ Kid: "i want it 100k x 100k blocks maps" and "caves very very deep with flowing 
   - **Zoom:** if a scoped gun ever gets an optic rail, the fitted optic now replaces both the built-in scope and its zoom.
 - Picture: `ob19-ads-fix.png`.
 
+### 🚑 v19 F hotfix (kid: "bruh i cant place blocks, i cant move, the camera is broken")
+- **Cause:** a touch laptop (and other touch-capable PCs) reports no "fine" pointer, so it gets the phone card.
+  - In v19 that card's first button was "📱 Play with mobile controls". With mobile controls on, `input.lock()` returned early, so a mouse click never locked the mouse and the click was swallowed. Mouse-look, breaking and placing all stopped working on a PC with a keyboard + mouse.
+  - Reproduced in Playwright (touch-capable desktop): the old build gave locked false, nothing placed, look 0. The fixed build gave locked true, a block placed, and the view turned.
+- **Fixes:**
+  - A real mouse always works, even with mobile controls on: it locks and clicks as usual, while touches still go to the on-screen controls.
+  - The card's first button is now "⌨️ I have a keyboard / mouse — play".
+  - Mobile controls turn on only when `settings.mobile === true`.
+  - Using a keyboard or mouse while they're on shows a one-time hint saying how to turn them off.
+- **Safety:** the per-frame parts of the game loop (world/wild update, One Block update, sky, view, render) run inside `guard()`. One error is logged (at most once a second per part) and shown as a toast, and moving, looking and placing keep working.
+- **Placing far out:** in the 100k Wild World the old ±400 placing limit is replaced by the world edge and world height. You can also place into water, lava and grass now.
+
 ## v18 B (2026-12-24): recipe book, item grid, ravines, structures
 
 - **📖 Recipe Book redo:**
