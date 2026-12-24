@@ -11,10 +11,11 @@ function flakeTex() {
   return new THREE.CanvasTexture(c);
 }
 export function createWeather(scene) {
-  const pos = new Float32Array(N * 3), seed = new Float32Array(N);
+  const pos = new Float64Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * BOX; pos[i * 3 + 1] = Math.random() * HGT; pos[i * 3 + 2] = (Math.random() - 0.5) * BOX; seed[i] = Math.random() * 6.28; }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const rel = new Float32Array(N * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(rel, 3));
   const mat = new THREE.PointsMaterial({ size: 0.16, map: flakeTex(), transparent: true, depthWrite: false, opacity: 0, color: '#ffffff' });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false; pts.visible = false;
@@ -41,6 +42,9 @@ export function createWeather(scene) {
         let ry = y - cam.y; if (ry < -HGT / 2) ry += HGT; if (ry > HGT / 2) ry -= HGT;
         pos[i * 3] = cam.x + rx; pos[i * 3 + 1] = cam.y + ry; pos[i * 3 + 2] = cam.z + rz;
       }
+      // v19: the points are stored relative to the camera (small numbers for the GPU)
+      pts.position.set(cam.x, cam.y, cam.z);
+      for (let i = 0; i < N * 3; i += 3) { rel[i] = pos[i] - cam.x; rel[i + 1] = pos[i + 1] - cam.y; rel[i + 2] = pos[i + 2] - cam.z; }
       geo.attributes.position.needsUpdate = true;
     },
   };

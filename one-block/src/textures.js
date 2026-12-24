@@ -105,6 +105,16 @@ function metalCorners(p, c = '#9aa1aa', d = '#555b63') { for (const [x, y] of [[
 
 const PAINT_DEEP = (p) => { noise(p, ['#2b2d36', '#30323c', '#262830', '#363846']); for (let y = 2; y < 16; y += 5) for (let x = 0; x < 16; x++) if (p.r() < 0.6) p.px(x, y, '#20222a'); speckle(p, ['#464a5a'], 6); };
 const PAINT = {
+  // 🌿 v19 Lush Caves (our own pixel art)
+  caveMoss: (p) => { noise(p, ['#4f8a34', '#5c9a3c', '#447a2c', '#66a646']); speckle(p, ['#7cbf52', '#3a6a26'], 18); for (let i = 0; i < 4; i++) p.px(Math.floor(p.r() * 16), Math.floor(p.r() * 16), '#9ad466'); },
+  glowvine: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (const vx of [5, 10]) for (let y = 0; y < 16; y++) { const x = vx + (Math.floor(y / 4) % 2); p.px(x, y, pick(p.r, ['#3f7a36', '#4a8a3e', '#356a2e'])); if (y % 3 === 1) p.px(x + 1, y, '#5aa048'); } },
+  glowvineBerry: (p) => { PAINT.glowvine(p); for (const [x, y] of [[4, 9], [11, 6], [6, 13], [10, 12], [5, 4]]) { p.px(x, y, '#ffd23a'); p.px(x + 1, y, '#ffb81f'); p.px(x, y + 1, '#ffb81f'); p.px(x + 1, y + 1, '#fff08a'); } },
+  bloombushTop: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, p.r() < 0.08 ? null : pick(p.r, ['#4e8f3a', '#5aa046', '#43802f', '#66ac4e'])); },
+  bloombushSide: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, (y > 11 && p.r() < 0.35) || p.r() < 0.07 ? null : pick(p.r, ['#4a8836', '#559842', '#3f7a2e'])); for (let x = 6; x < 10; x++) for (let y = 12; y < 16; y++) p.px(x, y, '#6b4a2a'); },
+  bloombushFlowerTop: (p) => { PAINT.bloombushTop(p); for (let i = 0; i < 7; i++) { const x = 1 + Math.floor(p.r() * 13), y = 1 + Math.floor(p.r() * 13); p.px(x, y, '#e86fd0'); p.px(x + 1, y, '#f59ae0'); p.px(x, y + 1, '#c94fb4'); p.px(x + 1, y + 1, '#ffd2f4'); } },
+  bloombushFlowerSide: (p) => { PAINT.bloombushSide(p); for (let i = 0; i < 5; i++) { const x = 1 + Math.floor(p.r() * 13), y = 1 + Math.floor(p.r() * 9); p.px(x, y, '#e86fd0'); p.px(x + 1, y, '#ffd2f4'); } },
+  droopleaf: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); p.px(x, y, d > 7.8 ? null : d > 6.8 ? '#3e7a2a' : pick(p.r, ['#5fae3e', '#6bba48', '#58a238'])); } for (let i = 1; i < 15; i++) p.px(i, 7, '#4b8f30'); for (let i = 3; i < 13; i += 3) { p.px(i, 6, '#4b8f30'); p.px(i, 8, '#4b8f30'); } },
+  droopleafStem: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 0; y < 16; y++) { p.px(7, y, '#4f8f36'); p.px(8, y, '#3f7a2c'); } for (const y of [4, 10]) { p.px(6, y, '#5fae3e'); p.px(9, y + 2, '#5fae3e'); } },
   // 🔩 v13: the Reinforcer's metal frame (drawn over any reinforced block)
   reinfFrame: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let i = 0; i < 16; i++) { for (const e of [0, 15]) { p.px(i, e, '#9aa3ad'); p.px(e, i, '#9aa3ad'); } for (const e of [1, 14]) { p.px(i, e, '#5d6670'); p.px(e, i, '#5d6670'); } } for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13], [7, 1], [1, 7], [14, 8], [8, 14]]) p.px(x, y, '#e0e6ec'); },
   // ⛏️ v13 deep layer

@@ -88,7 +88,7 @@ export const BLOCK_LIST = [
   { id: 'woodDoorUp', name: 'Wooden Door', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodUp', 'doorWoodTop'], use: 'door', drop: 'woodDoor' },
   { id: 'woodDoorUpOpen', name: 'Wooden Door (open)', hard: 1.2, tool: 'axe', tiles: ['doorWoodTop', 'doorWoodOpen', 'doorWoodTop'], use: 'door', cutout: true, passable: true, drop: 'woodDoor' },
   // 🌍 v12 Wild World blocks (appended: never reorder, saves use these numbers)
-  { id: 'water', name: 'Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null },
+  { id: 'water', name: 'Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', source: true, level: 8 },
   { id: 'deepRock', name: 'Deeprock', hard: 999, tool: 'pick', tiles: ['deepRock'], drop: null },
   { id: 'snowTurf', name: 'Snowy Turf', hard: 0.7, tool: 'shovel', tiles: ['snowTop', 'snowSide', 'loam'], drop: 'loam' },
   { id: 'tallGrass', name: 'Tall Grass', hard: 0.05, tool: 'any', tiles: ['tallGrass'], cross: true, cutout: true, passable: true, noCollide: true, drop: null },
@@ -142,7 +142,7 @@ export const BLOCK_LIST = [
   { id: 'cinderRock', name: 'Cinderrock', hard: 1.4, tool: 'pick', tiles: ['cinderRock'] },
   { id: 'basalt', name: 'Basalt', hard: 2.2, tool: 'pick', tiles: ['basaltTop', 'basaltSide', 'basaltTop'] },
   { id: 'gloomsand', name: 'Gloomsand', hard: 0.7, tool: 'shovel', tiles: ['gloomsand'], slowWalk: 0.45 },
-  { id: 'lava', name: 'Lava', hard: 999, tool: 'any', tiles: ['lava'], glow: true, lava: true, passable: true, noCollide: true, drop: null, dim: true },
+  { id: 'lava', name: 'Lava', hard: 999, tool: 'any', tiles: ['lava'], glow: true, lava: true, passable: true, noCollide: true, drop: null, dim: true, fluid: 'lava', source: true, level: 8 },
   { id: 'emberStem', name: 'Embercap Stem', hard: 1.4, tool: 'axe', tiles: ['emberStemTop', 'emberStem', 'emberStemTop'] },
   { id: 'emberCap', name: 'Embercap', hard: 0.6, tool: 'axe', tiles: ['emberCap'], glow: true },
   { id: 'gloamStem', name: 'Gloamcap Stem', hard: 1.4, tool: 'axe', tiles: ['gloamStemTop', 'gloamStem', 'gloamStemTop'] },
@@ -158,6 +158,20 @@ export const BLOCK_LIST = [
   { id: 'monsterSpawner', name: 'Monster Cage', hard: 5, tool: 'pick', tier: 2, tiles: ['monsterSpawner'], cutout: true, drop: null, dim: true },
   { id: 'ruinChest', name: 'Old Chest', hard: 1.6, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop', 'crateFront'], use: 'chest', dim: true },
   { id: 'rail', name: 'Old Rail', hard: 0.5, tool: 'pick', tiles: ['rail'], low: 0.0625, cutout: true },
+  // 💧🌋 v19 flowing water + lava (levels: water 7…1, lava 6/4/2; 'Fall' = pouring down)
+  ...[1, 2, 3, 4, 5, 6, 7].map((l) => ({ id: 'waterFlow' + l, name: 'Flowing Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', level: l, flow: true })),
+  { id: 'waterFall', name: 'Waterfall', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', level: 8, fall: true, flow: true },
+  ...[2, 4, 6].map((l) => ({ id: 'lavaFlow' + l, name: 'Flowing Lava', hard: 999, tool: 'any', tiles: ['lava'], glow: true, lava: true, passable: true, noCollide: true, drop: null, dim: true, fluid: 'lava', level: l, flow: true })),
+  { id: 'lavaFall', name: 'Lavafall', hard: 999, tool: 'any', tiles: ['lava'], glow: true, lava: true, passable: true, noCollide: true, drop: null, dim: true, fluid: 'lava', level: 8, fall: true, flow: true },
+  // 🌿 v19 Lush Caves
+  { id: 'caveMoss', name: 'Cave Moss', hard: 0.5, tool: 'shovel', tiles: ['caveMoss'] },
+  { id: 'glowvine', name: 'Glowvine', hard: 0.1, tool: 'any', tiles: ['glowvine'], cross: true, cutout: true, passable: true, noCollide: true, hang: true },
+  { id: 'glowvineBerry', name: 'Glowvine with Lumiberries', hard: 0.1, tool: 'any', tiles: ['glowvineBerry'], cross: true, cutout: true, passable: true, noCollide: true, hang: true, glow: true, lamp: true, drop: 'lumiberry' },
+  { id: 'bloombush', name: 'Bloombush', hard: 0.4, tool: 'axe', tiles: ['bloombushTop', 'bloombushSide', 'bloombushSide'], cutout: true },
+  { id: 'bloombushFlower', name: 'Blossoming Bloombush', hard: 0.4, tool: 'axe', tiles: ['bloombushFlowerTop', 'bloombushFlowerSide', 'bloombushSide'], cutout: true },
+  { id: 'droopleaf', name: 'Droopleaf', hard: 0.3, tool: 'axe', tiles: ['droopleaf', 'droopleafStem'], pad: true, low: 0.94 },
+  { id: 'droopleafTilt', name: 'Droopleaf', hard: 0.3, tool: 'axe', tiles: ['droopleaf', 'droopleafStem'], pad: true, tilt: true, passable: true, noCollide: true, drop: 'droopleaf', noEnd: true },
+  { id: 'droopleafStem', name: 'Droopleaf Stem', hard: 0.2, tool: 'any', tiles: ['droopleafStem'], cross: true, cutout: true, passable: true, noCollide: true, drop: 'droopleaf' },
 ];
 
 export const BLOCKS = {};
@@ -171,6 +185,6 @@ BLOCK_LIST.forEach((b, i) => {
 });
 export const B = (id) => BLOCKS[id].num;
 // THE END stage: every natural block can appear (no crafting blocks, no special blocks)
-export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.water && !b.dim && !b.lava && !b.stairs && !b.cross && !b.low && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
+export const END_BLOCKS = BLOCK_LIST.filter((b) => b.hard && b.hard < 90 && !b.water && !b.dim && !b.lava && !b.fluid && !b.noEnd && !b.hang && !b.stairs && !b.cross && !b.low && !b.crafting && !b.use && !b.torch && !b.rare && !b.reinforced && !b.defence && !b.crop && b.id !== 'farmland' && b.id !== 'glass' && b.id !== 'oneBlock' && b.id !== 'sapling').map((b) => b.id);
 // rare tech / defence blocks the One Block can give late in the game
 export const RARE_BLOCKS = BLOCK_LIST.filter((b) => b.rare && b.id !== 'infTurret').map((b) => b.id); // the Infinite Turret is only crafted (expensive)

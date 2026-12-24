@@ -15,7 +15,10 @@ import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
 import { createHelpers } from './helpers.js';
 import { createEncounters } from './encounters.js';
-import { createWild, WILD_H, WILD_BORDER } from './wild.js';
+import { createWild, WORLD_EDGE } from './wild.js';
+import { RO, updateOrigin } from './origin.js';
+import { createFluids } from './fluids.js';
+import { oldColKeyToNew } from './world.js';
 import { createBats } from './bats.js';
 import { createGolems } from './golem.js';
 import { createCinder, LAVA_Y } from './cinder.js';
@@ -194,6 +197,12 @@ const vm = createViewmodel(renderer, camera, cls().color);
 const gunner = createGunner(vm, camera);
 const monsters = createMonsters(scene, world, fx);
 const animals = createAnimals(scene, world, fx);
+// 💧🌋 v19 flowing water + lava (Wild World + Cinderdeep only)
+const fluids = createFluids(world);
+world.onTouch = (x, y, z) => fluids.touch(x, y, z);
+// 🌋 lava glows: two warm lights follow the nearest lava; 🌿 a soft green light in Lush Caves
+const lavaLights = [0, 1].map(() => { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.4); scene.add(l); return l; });
+const lushLight = new THREE.AmbientLight(0x7dffb0, 0); scene.add(lushLight);
 const bats = createBats(scene, world); // 🦇 v14 harmless cave bats
 const golems = createGolems(scene, world, monsters, fx, audio); // 🤖 v18 village guardians
 const weather = createWeather(scene); // 🌨️ v14 snowfall / ash
@@ -299,6 +308,7 @@ const admin = createAdmin({
   giveItem: (id, n) => { game.inv.add(id, n); },
   setNight: (n) => { if (game.run) game.run.night = n; },
   setTime: (t) => { if (game.run) game.run.time = t; },
+  teleport: (x, z) => wildTeleport(x, z),
   setCreative: (on) => setCreative(on), setCreativeIgnore: (on) => { game.creativeIgnore = on; },
   putInHotbar: (id) => { const it = ITEMS[id]; if (!it || !game.inv) return; const s = { id, n: it.gun ? 1 : it.stack || 64 }; if (it.gun) s.loaded = GUNS[it.gun]?.mag || 0; if (it.maxDur) s.dur = it.maxDur; game.inv.slots[game.inv.sel] = s; game.inv.changed(); ui.toast(`🎨 ${it.name}`); },
 });
@@ -384,6 +394,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
+  fluids.enabled = false; fluids.clear(); lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -431,7 +442,7 @@ function hubUpdate(dt, t) {
 // ---------- 🧱 RUN ----------
 function newRun(diff, mode = 'oneblock', seed = 0) {
   return {
-    v: 1, diff, mode, seed, wild: mode === 'wild', night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
+    v: 1, diff, mode, seed, wild: mode === 'wild', wildV: mode === 'wild' ? 2 : undefined, wkeyV: 2, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
     stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 },
     hp: PLAYER.maxHp * (mods().maxHp || 1), hunger: PLAYER.maxHunger, chests: {}, kilns: {}, platforms: [], bag: null,
     pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
@@ -545,10 +556,12 @@ function startRun(diff, worldId) {
   world.oneBlockPos = run.wild ? null : [0, 0, 0];
   if (run.wild) {
     // 🌍 Wild World: the world is made from the seed; only your changes are saved
-    world.enableColumns(WILD_H, null, B('deepRock'));
+    migrateWildSave(run);
     wild = makeGen(run); // 🌍 the overworld, or 🔥 the Cinderdeep if you saved while you were there
+    world.enableColumns(wild.H, null, B('deepRock'));
     world.gen = wild.gen;
     world.loadDiff(run.wdiff);
+    fluids.enabled = true;
     if (!run.wildSpawn) { run.wildSpawn = wild.spawnPoint(); run.pos = [...run.wildSpawn]; }
     wild.preload(new THREE.Vector3(...run.pos), 2);
     for (let i = 0; i < 40 && world.solid(run.pos[0], run.pos[1] + 0.1, run.pos[2]); i++) run.pos[1] += 1; // never start inside a block
@@ -1538,7 +1551,7 @@ function wildSafeSpot(x0, z0) {
   for (let r = 0; r < 40; r += 2) for (let a = 0; a < (r ? 12 : 1); a++) {
     const x = Math.floor(x0 + Math.cos(a * Math.PI / 6) * r), z = Math.floor(z0 + Math.sin(a * Math.PI / 6) * r);
     wild?.preload(new THREE.Vector3(x, 0, z), 1);
-    for (let y = WILD_H - 2; y > 1; y--) {
+    for (let y = (wild?.H || 96) - 2; y > 1; y--) {
       const b = BLOCK_BY_NUM[world.get(x, y, z)];
       if (!b || b.id === 'air' || b.cross) continue;
       if (b.water || /Leaves|leaf/i.test(b.id) || b.noCollide) break; // water / tree top: try somewhere else
@@ -1886,7 +1899,7 @@ function updateWildMobs(dt, run, phase) {
     const n = monsters.list.filter((m) => m.alive && m.def.wild).length;
     if (n < cap && room >= 2 && (!safeDays || surfaceNight)) { // the first nights: fewer mobs, but still some (horror monsters wait for night 3)
       let id = night || underground ? weighted(WILD_NIGHT) : 'treeper'; // daytime surface: only Treepers sneak around
-      if (underground && (night || P.y < 30) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
+      if (underground && (night || P.y < (wild.deep ? 70 : 30)) && Math.random() < 0.1) id = 'hollowBat'; // 🦇 v14: rarely, a whole swarm
       const eye = player.eye(), fwd = player.dir();
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * Math.PI * 2, d = surfaceNight ? WILD_NIGHT_SPAWN_RANGE[0] + Math.random() * (WILD_NIGHT_SPAWN_RANGE[1] - WILD_NIGHT_SPAWN_RANGE[0]) : 24 + Math.random() * 16;
@@ -1894,7 +1907,7 @@ function updateWildMobs(dt, run, phase) {
         if (!world.hasColumn(Math.floor(x) >> 4, Math.floor(z) >> 4)) continue;
         let g = null;
         if (underground) { for (let y = Math.floor(P.y) + 8; y > Math.floor(P.y) - 10 && y > 1; y--) if (world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z)) { g = y; break; } }
-        else g = world.groundBelow(x, Math.min(WILD_H - 1, P.y + 25), z);
+        else g = world.groundBelow(x, Math.min((wild?.H || 96) - 1, P.y + 25), z);
         if (g === null || world.get(Math.floor(x), g, Math.floor(z)) === B('water') || world.get(Math.floor(x), g - 1, Math.floor(z)) === B('water')) continue;
         const at = new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);
         if (monsters.nearTorch(at, 7)) continue;
@@ -1942,7 +1955,7 @@ function updateWildMobs(dt, run, phase) {
       const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 15;
       const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
       if (world.hasColumn(x >> 4, z >> 4)) {
-        const g = world.groundBelow(x + 0.5, WILD_H - 1, z + 0.5);
+        const g = world.groundBelow(x + 0.5, (wild?.H || 96) - 1, z + 0.5);
         const gb = g !== null ? world.get(x, g - 1, z) : 0;
         if (gb === B('snowTurf') || gb === B('frostpack')) animals.spawn(['frostbear', 'snowfox', 'snowfox', 'waddler', 'waddler'][irand(0, 4)], new THREE.Vector3(x + 0.5, g, z + 0.5)); // 🧊 polar animals
         else if (g !== null && gb === B('mossyTurf')) animals.spawn(Math.random() < 0.08 ? 'villager' : ['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], new THREE.Vector3(x + 0.5, g, z + 0.5));
@@ -2025,7 +2038,57 @@ function updateDripstone(dt, run) {
   }
 }
 // ───────── 🔥 v14b The Cinderdeep ─────────
-function makeGen(run) { return run.dim === 'cinder' ? createCinder(world, (run.seed || 1) * 31 + 7) : createWild(world, run.seed || 1); }
+function makeGen(run) { return run.dim === 'cinder' ? createCinder(world, (run.seed || 1) * 31 + 7) : createWild(world, run.seed || 1, run.wildV || 1); } // wildV 2 = ⛏️ v19 deep world (old worlds stay 1)
+// 🔧 v19 save update: the column keys changed (cx * 4096 + cz → cx * 8192 + cz) so the world can be 100,000 wide
+function migrateWildSave(run) {
+  if ((run.wkeyV || 1) >= 2) return;
+  const conv = (d) => (d ? Object.fromEntries(Object.entries(d).map(([k, v]) => [oldColKeyToNew(+k), v])) : d);
+  run.wdiff = conv(run.wdiff);
+  for (const dd of Object.values(run.dims || {})) if (dd?.wdiff) dd.wdiff = conv(dd.wdiff);
+  run.wkeyV = 2;
+}
+// 🧭 v19 admin teleport (Wild World): jump to any X, Z and land on safe ground
+function wildTeleport(x, z) {
+  const run = game.run;
+  if (!run?.wild || !wild) { ui.toast('🧭 Teleport works in a Wild World'); return; }
+  x = Math.max(-WORLD_EDGE + 3, Math.min(WORLD_EDGE - 3, x)); z = Math.max(-WORLD_EDGE + 3, Math.min(WORLD_EDGE - 3, z));
+  for (const m of monsters.list) if (m.alive && m.def.wild) monsters.vanish(m, false);
+  fluids.clear();
+  wild.preload(new THREE.Vector3(x, 0, z), 2);
+  const p = run.dim === 'cinder' ? new THREE.Vector3(...wild.arrivalNear(Math.floor(x), Math.floor(z))).add(new THREE.Vector3(0.5, 0.02, 0.5)) : wildSafeSpot(x, z);
+  wild.preload(p, 2);
+  player.teleport(p.x, p.y, p.z); player.vel.set(0, 0, 0);
+  updateOrigin(player.pos);
+  ui.toast(`🧭 Teleported to x ${Math.floor(p.x)} z ${Math.floor(p.z)}`, '#9fd8ff');
+}
+// 🧱 v19 the edge of the world (±50,000): a tall glowing wall you can't pass
+const borderMat = new THREE.ShaderMaterial({
+  uniforms: { uT: { value: 0 }, uA: { value: 0 } },
+  vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform float uT; uniform float uA; varying vec2 vP; void main(){ float s = step(0.5, fract((vP.x + vP.y) * 0.25 - uT * 0.6)); float g = 0.35 + 0.25 * s + 0.15 * sin(vP.y * 0.3 + uT * 2.0); gl_FragColor = vec4(mix(vec3(0.25, 0.6, 1.0), vec3(0.7, 0.9, 1.0), s), g * uA); }',
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+});
+const borderWalls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 400), borderMat); m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
+let borderToastT = 0;
+function worldBorder(P, dt = 0.016) {
+  const E = WORLD_EDGE, near = 120;
+  borderMat.uniforms.uT.value += dt;
+  let closest = Infinity;
+  [[1, 'x'], [-1, 'x'], [1, 'z'], [-1, 'z']].forEach(([sgn, ax], i) => {
+    const w = borderWalls[i], d = E - sgn * P[ax];
+    closest = Math.min(closest, d);
+    w.visible = d < near;
+    if (!w.visible) return;
+    if (ax === 'x') { w.position.set(sgn * E, P.y, P.z); w.rotation.set(0, Math.PI / 2, 0); } else { w.position.set(P.x, P.y, sgn * E); w.rotation.set(0, 0, 0); }
+  });
+  borderMat.uniforms.uA.value = Math.max(0, Math.min(1, 1.2 - closest / near));
+  borderToastT -= dt;
+  const lim = E - 0.4;
+  if (Math.abs(P.x) > lim || Math.abs(P.z) > lim) {
+    P.x = Math.max(-lim, Math.min(lim, P.x)); P.z = Math.max(-lim, Math.min(lim, P.z));
+    if (borderToastT <= 0) { borderToastT = 3; ui.toast('🧱 The edge of the world! (50,000 blocks from the middle) You can\'t go further.', '#9fd8ff'); audio.play('dry'); }
+  }
+}
 // everything that belongs to ONE dimension (block positions overlap between them)
 const DIM_KEYS = ['wdiff', 'chests', 'kilns', 'doors', 'crops', 'saplings', 'cams', 'facing', 'reinf', 'animals', 'drops', 'helpers', 'pos'];
 function switchDim(to) {
@@ -2044,9 +2107,11 @@ function switchDim(to) {
   run.dim = to;
   monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); encounters?.clear();
   stalFalls.forEach((f) => f.mesh && scene.remove(f.mesh)); stalFalls.length = 0;
-  world.enableColumns(WILD_H, null, B('deepRock'));
-  wild = makeGen(run); world.gen = wild.gen;
+  wild = makeGen(run);
+  world.enableColumns(wild.H, null, B('deepRock'));
+  world.gen = wild.gen;
   world.loadDiff(run.wdiff); world.loadFacing(run.facing); world.loadReinf(run.reinf);
+  fluids.clear(); fluids.enabled = true;
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops); helpers.load(run.helpers);
   audio.setAmbience(null);
@@ -2129,6 +2194,65 @@ function travel(to) {
   else ui.banner('🌍 BACK HOME', 'The portal hums behind you.', 'gold');
   saveRun?.();
 }
+// 🌋 lava (and v19 flowing lava) burns — in the Cinderdeep AND in Wild World caves
+function lavaHurt(dt, run) {
+  const P = player.pos, isL = (y) => !!BLOCK_BY_NUM[world.get(Math.floor(P.x), Math.floor(y), Math.floor(P.z))]?.lava;
+  if (!(isL(P.y + 0.2) || isL(P.y + 1)) || game.dead) return;
+  if (Math.random() < dt * 20) fx.burst(P.clone().setY(P.y + 0.8), ['#ff8a2a', '#ffd27a', '#c2361a'], 2, 1.5, 0.1, 0.5, -3, { spread: 0.8 });
+  lavaT -= dt;
+  if (lavaT <= 0) { lavaT = 0.5; if (!game.effects.fireRes && !game.god && !game.creative) { hurt(3, null, null); if (run.hp <= 0) die('lava'); ui.toast('🌋 LAVA! Get out! (A Fire Tonic protects you)', '#ff7a2a'); } }
+}
+// 💧🌋🌿 v19 every frame in a Wild World: fluids flow, lava glows, Droopleaves tip over, Lush Caves feel green
+let lavaScanT = 0, droopT = 0, axoT = 3;
+const droops = []; // tipped Droopleaves waiting to spring back
+function updateWildV19(dt, run) {
+  const P = player.pos;
+  fluids.update(dt);
+  lavaHurt(dt, run);
+  // 🌋 find the nearest lava (a quick look around every 0.4 s)
+  lavaScanT -= dt;
+  if (lavaScanT <= 0) {
+    lavaScanT = 0.4;
+    const found = [];
+    const px = Math.floor(P.x), py = Math.floor(P.y), pz = Math.floor(P.z);
+    for (let i = 0; i < 700 && found.length < 6; i++) {
+      const x = px + Math.floor((Math.random() - 0.5) * 24), y = py + Math.floor((Math.random() - 0.5) * 14), z = pz + Math.floor((Math.random() - 0.5) * 24);
+      if (BLOCK_BY_NUM[world.get(x, y, z)]?.lava) found.push(new THREE.Vector3(x + 0.5, y + 1.2, z + 0.5));
+    }
+    found.sort((a, b) => a.distanceToSquared(P) - b.distanceToSquared(P));
+    lavaLights.forEach((l, i) => { const f = i === 0 ? found[0] : found.find((v) => found[0] && v.distanceTo(found[0]) > 5); l.userData.want = f ? 2.6 : 0; if (f) l.position.copy(f); });
+  }
+  lavaLights.forEach((l) => { l.intensity += ((l.userData.want || 0) * (0.85 + Math.sin(performance.now() * 0.006 + l.id) * 0.15) - l.intensity) * Math.min(1, dt * 3); });
+  // 🌿 Droopleaf: stand on it for a second and it tips over (springs back after 3 s)
+  const under = world.get(Math.floor(P.x), Math.floor(P.y - 0.08), Math.floor(P.z));
+  if (player.onGround && under === B('droopleaf')) {
+    droopT += dt;
+    if (droopT > 1) {
+      const x = Math.floor(P.x), y = Math.floor(P.y - 0.08), z = Math.floor(P.z);
+      world.set(x, y, z, B('droopleafTilt')); droops.push({ x, y, z, t: 3 }); droopT = 0;
+      audio.play('dig', { mat: 'leaf', pos: P });
+    }
+  } else droopT = 0;
+  for (let i = droops.length - 1; i >= 0; i--) { const d = droops[i]; d.t -= dt; if (d.t <= 0) { if (world.get(d.x, d.y, d.z) === B('droopleafTilt')) world.set(d.x, d.y, d.z, B('droopleaf')); droops.splice(i, 1); } }
+  // 🌿 Lush Caves: green light + soft sounds; 🦎 axolotls in the pools
+  const lush = run.dim !== 'cinder' && !!wild.lushAt?.(P.x, P.y, P.z);
+  lushLight.intensity += ((lush ? 0.55 : 0) - lushLight.intensity) * Math.min(1, dt * 1.5);
+  game.inLush = lush;
+  animals.lure = ['lumiberry', 'rawFish', 'fish'].includes(game.inv.held?.id);
+  axoT -= dt;
+  if (lush && axoT <= 0) {
+    axoT = 5;
+    if (animals.list.filter((a) => a.id === 'axolotl').length < 6) {
+      for (let i = 0; i < 40; i++) {
+        const x = Math.floor(P.x + (Math.random() - 0.5) * 32), y = Math.floor(P.y + (Math.random() - 0.5) * 12), z = Math.floor(P.z + (Math.random() - 0.5) * 32);
+        if (BLOCK_BY_NUM[world.get(x, y, z)]?.water && wild.lushAt(x, y, z) && P.distanceTo(new THREE.Vector3(x, y, z)) > 6) {
+          animals.spawn('axolotl', new THREE.Vector3(x + 0.5, y + 0.1, z + 0.5));
+          break;
+        }
+      }
+    }
+  }
+}
 // 🔥 the Cinderdeep every frame: lava hurts, fire mobs spawn, fortress spawners, ash in the air, rare horror
 const CINDER_MOBS = { cinderWraith: 3, ashBrute: 2.5, magmaHopper: 3, weeper: 1.2, charhog: 2 };
 let cinderSpawnT = 3, spawnerT = 0, lavaT = 0, cinderEncT = 400;
@@ -2139,12 +2263,7 @@ function updateCinder(dt, run) {
   weather.update(dt, camera.position, 'ash');
   bats.update(dt, P, false);
   // 🌋 lava
-  const inLava = world.get(Math.floor(P.x), Math.floor(P.y + 0.2), Math.floor(P.z)) === L || world.get(Math.floor(P.x), Math.floor(P.y + 1), Math.floor(P.z)) === L;
-  if (inLava && !game.dead) {
-    if (Math.random() < dt * 20) fx.burst(P.clone().setY(P.y + 0.8), ['#ff8a2a', '#ffd27a', '#c2361a'], 2, 1.5, 0.1, 0.5, -3, { spread: 0.8 });
-    lavaT -= dt;
-    if (lavaT <= 0) { lavaT = 0.5; if (!game.effects.fireRes && !game.god) { hurt(3, null, null); if (run.hp <= 0) die('lava'); ui.toast('🌋 LAVA! Get out! (A Fire Tonic protects you)', '#ff7a2a'); } }
-  }
+  void L; // 🌋 lava burns: see lavaHurt() (called every frame from updateWildV19)
   if (game.noSpawn) return;
   for (const m of monsters.list) if (m.alive && m.def.cinder && m.pos.distanceTo(P) > 70) monsters.vanish(m, false);
   cinderSpawnT -= dt;
@@ -2156,7 +2275,7 @@ function updateCinder(dt, run) {
       for (let i = 0; i < 16; i++) {
         const a = Math.random() * Math.PI * 2, d = 22 + Math.random() * 16, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
         if (!world.hasColumn(Math.floor(x) >> 4, Math.floor(z) >> 4)) continue;
-        const g = world.groundBelow(x, Math.min(WILD_H - 2, P.y + 12), z);
+        const g = world.groundBelow(x, Math.min((wild?.H || 96) - 2, P.y + 12), z);
         if (g === null || world.get(Math.floor(x), g - 1, Math.floor(z)) === L || world.get(Math.floor(x), g, Math.floor(z)) === L) continue;
         const at = new THREE.Vector3(Math.floor(x) + 0.5, g + (MONSTERS[id].flies ? 2 : 0), Math.floor(z) + 0.5);
         if (monsters.nearTorch(at, 6)) continue;
@@ -2266,14 +2385,16 @@ function runUpdate(dt) {
     // 🌍 stream the world around you + the biome you're in
     wild.update(player.pos, settings.wildDist || 4, 1);
     const P = player.pos;
-    if (Math.abs(P.x) > WILD_BORDER - 2 || Math.abs(P.z) > WILD_BORDER - 2) { P.x = Math.max(-WILD_BORDER + 2, Math.min(WILD_BORDER - 2, P.x)); P.z = Math.max(-WILD_BORDER + 2, Math.min(WILD_BORDER - 2, P.z)); ui.toast('🌫️ The fog is too thick to go further'); }
+    worldBorder(P, dt);
+    updateOrigin(P);
     ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
     updatePortal(dt, run);
+    updateWildV19(dt, run);
     if (run.dim === 'cinder') { updateCinder(dt, run); } else {
     updateWildMobs(dt, run, phase);
     const under = P.y < wild.heightAt(Math.floor(P.x), Math.floor(P.z)) - 6;
     const biomeHere = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
-    audio.setAmbience(under ? 'cave' : biomeHere === 'icespikes' || biomeHere === 'glacier' ? 'snowy' : biomeHere, phase.id === 'night' || phase.id === 'midnight');
+    audio.setAmbience(game.inLush ? 'lush' : under ? 'cave' : biomeHere === 'icespikes' || biomeHere === 'glacier' ? 'snowy' : biomeHere, phase.id === 'night' || phase.id === 'midnight');
     bats.update(dt, P, under);
     weather.update(dt, camera.position, !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
     updateDripstone(dt, run);
@@ -2531,7 +2652,9 @@ function runUpdate(dt) {
 
   // torch lights (nearest 4) + head lamp at night
   const night = 1 - Math.min(1, sky.hemi.intensity / 0.95);
-  const ts = [...world.torches.values()].map((t) => [t, t.position.distanceToSquared(player.pos)]).sort((a, b) => a[1] - b[1]);
+  const ts = [];
+  for (const t of world.torches.values()) { const d2 = t.position.distanceToSquared(player.pos); if (d2 < 900) ts.push([t, d2]); }
+  ts.sort((a, b) => a[1] - b[1]);
   torchLights.forEach((l, i) => { const t = ts[i]; if (t && t[1] < 900) { l.position.copy(t[0].position).setY(t[0].position.y + 0.8); l.intensity = 2.2 * Math.max(0.3, night); } else l.intensity = 0; });
   headLamp.intensity = night > 0.5 ? 1.2 * night : 0;
   // 🔦 weapon flashlight: a strong beam (day or night) — light-hating monsters back off from it
@@ -2661,6 +2784,10 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)
+  newWild(seed = 12345, diff = 'easy') { const id = worlds.create(diff, 'Test Wild', 'wild', seed); startRun(diff, id); return id; },
+  tp: (x, z) => wildTeleport(x, z),
+  origin: () => ({ ...RO }),
   time(t) { if (game.run) game.run.time = t; },
   night(n) { if (game.run) { game.run.night = n - 1; game.run.time = 0.519; } },
   give(id, n = 1) { game.inv.add(id, n); },

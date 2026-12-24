@@ -1,10 +1,12 @@
 // 🐄 Friendly animals. They wander in the day. Bullets go through them and monsters ignore them.
 // Press E next to one: Mossy Moo gives Moo Milk, Pebble Hen gives an egg, Truffle Pig digs up a truffle, Fluffback loves pats.
 import * as THREE from 'three';
+import { BLOCK_BY_NUM } from './data/blocks.js';
 import { buildAnimal } from './monsterModels.js';
 import { audio } from './audio.js';
 import { buildVillager } from './villager.js';
 import { V14_ANIMAL_BUILDERS } from './v14Models.js';
+import { buildAxolotl } from './axolotl.js';
 
 export const ANIMALS = {
   cow: { name: 'Mossy Moo', gives: 'milk', cd: 60, sound: 'moo' },
@@ -16,6 +18,8 @@ export const ANIMALS = {
   frostbear: { name: 'Frostpaw Bear', gives: null, cd: 5, sound: 'bearHum', speed: 0.7 },
   snowfox: { name: 'Frostfox', gives: null, cd: 5, sound: 'yip', speed: 1.4 },
   waddler: { name: 'Waddlebird', gives: null, cd: 5, sound: 'honk', speed: 0.6 },
+  // 🌿 v19 Lush Caves: swims in pools, follows you if you hold Lumiberries (can't be hurt, like every animal)
+  axolotl: { name: 'Axolotl', gives: null, cd: 3, sound: 'squeak', swim: true },
 };
 
 // 💞 breeding (v13): what each animal eats, how long until it can breed again, how long a baby takes to grow
@@ -23,12 +27,38 @@ export const BREED_FOOD = { cow: 'wheat', sheep: 'wheat', hen: 'wheatSeeds', pig
 const BREED_COOLDOWN = 300, BABY_GROW_SECONDS = 300;
 export function createAnimals(scene, world, fx) {
   const list = [];
+  const isWater = (x, y, z) => !!BLOCK_BY_NUM[world.get(Math.floor(x), Math.floor(y), Math.floor(z))]?.water;
+  // 🦎 axolotls: drift around inside their pool; on land they waddle back to water; a held Lumiberry makes them follow you
+  function swimUpdate(a, dt, playerPos) {
+    const wet = isWater(a.pos.x, a.pos.y + 0.15, a.pos.z);
+    const lure = api.lure && a.pos.distanceTo(playerPos) < 12;
+    if (lure) a.goal = playerPos.clone().setY(playerPos.y + 0.3);
+    else if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.15) {
+      a.goal = null;
+      for (let i = 0; i < 8; i++) { const g = a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 2 - 1, Math.random() * 6 - 3)); if (isWater(g.x, g.y, g.z)) { a.goal = g; break; } }
+    }
+    let speed = 0;
+    if (a.goal && !(lure && a.pos.distanceTo(playerPos) < 1.6)) {
+      const d = a.goal.clone().sub(a.pos), len = d.length();
+      if (len > 0.05) { speed = wet ? (lure ? 2.2 : 1.1) : 0.9; a.yaw = Math.atan2(d.x, d.z); if (wet) a.vel.y += (Math.max(-1, Math.min(1, d.y)) * 2 - a.vel.y) * Math.min(1, dt * 3); }
+    }
+    a.vel.x = Math.sin(a.yaw) * speed; a.vel.z = Math.cos(a.yaw) * speed;
+    if (wet) { a.vel.y *= 1 - Math.min(1, dt * 2); a.hopT = Math.max(0, (a.hopT || 0) - dt); if (!a.hopT && !isWater(a.pos.x, a.pos.y + 0.6, a.pos.z)) a.vel.y = Math.min(a.vel.y, 0.2); } else a.vel.y -= 24 * dt;
+    const r = world.moveBox(a.pos, a.vel, dt, 0.22, 0.3, 0.55);
+    if ((r.hitX || r.hitZ) && !lure) a.goal = null;
+    else if ((r.hitX || r.hitZ) && (wet || r.onGround)) { a.vel.y = 6.5; a.hopT = 0.4; } // following you: hop out of the pool / up a step
+    a.soundT -= dt;
+    if (a.soundT <= 0) { a.soundT = 10 + Math.random() * 16; if (a.pos.distanceTo(playerPos) < 10) audio.play('squeak', { pos: a.pos, vol: 0.35 }); }
+    a.model.group.position.copy(a.pos);
+    a.model.group.rotation.y = a.yaw;
+    a.model.update(dt, { speed, time: a.t, swim: wet });
+  }
   const api = {
     list,
     spawn(id, pos, saved = {}) {
-      const model = id === 'villager' ? buildVillager() : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
+      const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager() : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
       if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
@@ -83,6 +113,7 @@ export function createAnimals(scene, world, fx) {
             }
           }
         }
+        if (ANIMALS[a.id].swim) { swimUpdate(a, dt, playerPos); continue; }
         if (a.baby) { a.grow -= dt; const k = 0.5 + 0.5 * Math.max(0, 1 - a.grow / BABY_GROW_SECONDS); a.model.group.scale.setScalar(k); if (a.grow <= 0) { a.baby = false; a.model.group.scale.setScalar(1); } }
         if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.1) {
           a.goal = Math.random() < 0.4 ? null : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3));
@@ -104,7 +135,7 @@ export function createAnimals(scene, world, fx) {
         a.vel.y -= 24 * dt;
         const r = world.moveBox(a.pos, a.vel, dt, 0.3, 0.9, 1.05);
         if (r.onGround && (r.hitX || r.hitZ)) a.goal = null;
-        if (a.pos.y < playerPos.y - 30) a.pos.set(0.5, 2, 0.5); // fell? pop back
+        if (!world.cols && a.pos.y < playerPos.y - 30) a.pos.set(0.5, 2, 0.5); // fell off the island? pop back (v19: not in the Wild World — caves are deep)
         a.soundT -= dt;
         if (a.soundT <= 0) { a.soundT = 8 + Math.random() * 14; if (a.pos.distanceTo(playerPos) < 18) audio.play(ANIMALS[a.id].sound, { pos: a.pos, vol: 0.5 }); }
         a.model.group.position.copy(a.pos);
@@ -117,7 +148,7 @@ export function createAnimals(scene, world, fx) {
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
+    serialize() { return list.map((a) => ({ color: a.color, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
   };
   return api;
 }

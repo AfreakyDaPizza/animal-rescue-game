@@ -6,7 +6,7 @@ export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
 
 // Block items (place them!)
-const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen', 'water', 'deepRock']);
+const NOT_ITEMS = new Set(['woodDoorOpen', 'farmland', 'bedFoot', 'bedHead', ...['wheat', 'carrot', 'potato', 'pumpkin'].flatMap((c) => [0, 1, 2, 3].map((s) => `${c}Crop${s}`)), 'air', 'oneBlock', 'nightCache', 'hubPlanks', 'hubStone', 'hubGem', 'portalEasy', 'portalHard', 'hubButton', 'kilnLit', 'keypadDoorUp', 'keypadDoorUpOpen', 'woodDoorUp', 'woodDoorUpOpen', 'water', 'deepRock', 'waterFall', 'lavaFall', 'droopleafTilt', ...[1, 2, 3, 4, 5, 6, 7].map((l) => 'waterFlow' + l), ...[2, 4, 6].map((l) => 'lavaFlow' + l)]);
 for (const b of BLOCK_LIST) if (!NOT_ITEMS.has(b.id)) add(b.id, { name: b.name, block: b.id });
 
 // Materials
@@ -43,6 +43,7 @@ add('duskforgeIngot', { name: 'Duskforge Ingot', icon: 'ingot', color: '#c89ab8'
 
 // Food (heal hunger; Mend Kit heals health)
 add('duskberry', { name: 'Duskberry', icon: 'berry', color: '#7b3fd1', food: 3 });
+add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });
 add('friedEgg', { name: 'Fried Egg', icon: 'friedEgg', food: 6 });
 add('milk', { name: 'Moo Milk', icon: 'bottle', color: '#f4f4f4', food: 5, stack: 8 });

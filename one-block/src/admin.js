@@ -62,6 +62,7 @@ export function createAdmin(deps) {
             <label class="chk"><input type="checkbox" id="aIgnore" ${game.creativeIgnore !== false ? 'checked' : ''}> 👻 Monsters ignore you</label>
             <button class="btn small" data-a="citems">🎒 All items…</button>
             <div class="small mute">Fly: double-tap Space (Space up, Shift down). No damage, no hunger, instant breaking, nothing gets used up. <b>💎 No gems are earned while Creative is on.</b></div></section>
+          <section ${run?.wild ? '' : 'class="off"'}><b>🧭 Teleport X,Z</b> ${run?.wild ? '' : '(Wild World only)'} <input id="aTp" placeholder="45000, 45000" style="width:9em"> <button class="btn small" data-a="tp">Go</button> <small class="mute">(the world is −50,000 … 50,000)</small></section>
           <section><label class="chk"><input type="checkbox" id="aGod" ${game.god ? 'checked' : ''}> 😇 God mode (no damage, never hungry)</label></section>
         </div>`;
         const $ = (s) => body.querySelector(s);
@@ -73,6 +74,7 @@ export function createAdmin(deps) {
           if (a === 'queue') deps.queueBlock($('#aBlock').value);
           if (a === 'clearq') deps.clearQueue();
           if (a === 'mon') deps.spawnMonster($('#aMon').value);
+          if (a === 'tp') { const m = $('#aTp').value.split(/[ ,;]+/).filter(Boolean).map(Number); if (m.length >= 2 && m.every(Number.isFinite)) { ui.closePanel(true); deps.teleport(m[0], m[m.length - 1]); return; } }
           if (a === 'night') deps.setNight(Math.max(0, +$('#aNight').value || 0));
           if (a === 'citems') { ui.closePanel(true); allItems('hotbar'); return; }
           if (a === 'gitems') { ui.closePanel(true); allItems('give'); return; }

@@ -2,18 +2,24 @@
 import * as THREE from 'three';
 import { BLOCK_BY_NUM, B } from './data/blocks.js';
 import { tileUV } from './textures.js';
+import { fluidTables } from './fluids.js';
 
 const CS = 16;
-const enc = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 512 + (y + 128);
-const dec = (k) => {
+// block keys: the old small form for |x|,|z| < 512 (so old saves still read), a big form past that (v19: ±65536)
+const BIG = 536870912; // 2^29: every old-style key is below this
+export const enc = (x, y, z) => (x >= -512 && x < 512 && z >= -512 && z < 512 ? ((x + 512) * 1024 + (z + 512)) * 512 + (y + 128) : BIG + ((x + 65536) * 131072 + (z + 65536)) * 512 + (y + 128));
+export const dec = (k) => {
+  const big = k >= BIG;
+  if (big) k -= BIG;
   const y = (k % 512) - 128;
   const r = Math.floor(k / 512);
-  const z = (r % 1024) - 512;
-  const x = Math.floor(r / 1024) - 512;
-  return [x, y, z];
+  if (big) return [Math.floor(r / 131072) - 65536, y, (r % 131072) - 65536];
+  return [Math.floor(r / 1024) - 512, y, (r % 1024) - 512];
 };
 const ckey = (cx, cy, cz) => `${cx},${cy},${cz}`;
-const colKey = (cx, cz) => cx * 4096 + cz; // 🌍 Wild World column key (|cx|,|cz| < 2048)
+export const colKey = (cx, cz) => cx * 8192 + cz; // 🌍 Wild World column key (v19: |cx|,|cz| < 4096 = ±65536 blocks)
+// v19: old saves used cx * 4096 + cz — turn one of those keys into the new one
+export const oldColKeyToNew = (k) => { const cx = Math.round(k / 4096), cz = k - cx * 4096; return colKey(cx, cz); };
 
 // face: dir, 4 corners (unit cube), uv order
 const FACES = [
@@ -24,6 +30,22 @@ const FACES = [
   { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.9, d: 0 },
   { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.7, d: 2 },
 ];
+
+// v19: quick lookup tables by block number (built on first use)
+let OPQ = null, SEE = null, LAMPT = null;
+function tables() {
+  if (OPQ) return;
+  OPQ = new Uint8Array(256); SEE = new Uint8Array(256); LAMPT = new Uint8Array(256);
+  SEE[0] = 1;
+  for (let n = 1; n < BLOCK_BY_NUM.length; n++) {
+    const b = BLOCK_BY_NUM[n];
+    if (!b) continue;
+    OPQ[n] = !b.cutout && !b.torch && !b.low && !b.fluid && !b.pad ? 1 : 0;
+    SEE[n] = b.cutout || b.torch || b.low || b.stairs || b.fluid || b.pad ? 1 : 0;
+    LAMPT[n] = b.torch || b.lamp ? 1 : 0;
+  }
+}
+export function isOpaqueNum(n) { tables(); return !!OPQ[n]; }
 
 export class World {
   constructor(scene, atlas) {
@@ -46,6 +68,18 @@ export class World {
       sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat top = step(0.5, fract(position.y + 0.001));\ntransformed.x += top * sin(uWind * 1.7 + position.x * 0.7 + position.z * 0.3) * 0.07;\ntransformed.z += top * cos(uWind * 1.3 + position.z * 0.6) * 0.05;');
     };
     this.matWater = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
+    // 💧🌋 v19: fluid surfaces gently ripple (only the top corners that sit below a full block move)
+    const ripple = (amp) => (sh) => {
+      sh.uniforms.uWind = this.windU;
+      sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+float fy = fract(position.y + 0.0001);
+float rip = step(0.02, fy) * step(fy, 0.97);
+vec2 wq = vec2(mod(modelMatrix[3].x, 256.0), mod(modelMatrix[3].z, 256.0)) + position.xz;
+transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind * 1.6 + wq.y * 1.1)) * ${amp};`);
+    };
+    this.matWater.onBeforeCompile = ripple('0.022');
+    this.matLava = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true });
+    this.matLava.onBeforeCompile = ripple('0.03');
     this.cols = null; // 🌍 Wild World: Map colKey -> { data: Uint8Array(16*16*H) } (null = One Block mode)
     this.torches = new Map(); // key -> mesh
     this.torchGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
@@ -56,6 +90,7 @@ export class World {
     this.oneBlockPos = null;
     this.oneBlockTile = 'loam';
     this.onChange = null;
+    this._ox = 0; this._oy = 0; this._oz = 0; this._og = (x, y, z) => this.opaqueAt(x, y, z);
   }
 
   get(x, y, z) {
@@ -78,9 +113,13 @@ export class World {
     const d = this.diff.get(k);
     const torches = [];
     if (d) for (const [i, n] of Object.entries(d)) { data[+i] = n; if (n && (BLOCK_BY_NUM[n].torch || BLOCK_BY_NUM[n].lamp)) torches.push(+i); }
-    this.cols.set(k, { data, cx, cz });
-    for (const i of torches) { const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8; this.addTorch(x, y, z, enc(x, y, z)); }
-    for (let cy = 0; cy < this.colH / CS; cy++) {
+    // v19: how full each 16-high section is (empty sections and buried solid ones are skipped when meshing)
+    tables();
+    const S = Math.ceil(this.colH / CS), nonAir = new Uint16Array(S), opq = new Uint16Array(S);
+    for (let i = 0; i < data.length; i++) { const n = data[i]; if (!n) continue; const s = i >> 12; nonAir[s]++; if (OPQ[n]) opq[s]++; else if (LAMPT[n] && !d?.[i]) torches.push(i); }
+    this.cols.set(k, { data, cx, cz, sec: { nonAir, opq } });
+    for (const i of torches) { const x = cx * 16 + (i & 15), z = cz * 16 + ((i >> 4) & 15), y = i >> 8; const kk = enc(x, y, z); if (!this.torches.has(kk)) this.addTorch(x, y, z, kk, BLOCK_BY_NUM[data[i]].lamp); }
+    for (let cy = 0; cy < S; cy++) {
       this.chunk(cx, cy, cz).dirty = true;
       this.markDirty(cx - 1, cy, cz); this.markDirty(cx + 1, cy, cz); this.markDirty(cx, cy, cz - 1); this.markDirty(cx, cy, cz + 1);
     }
@@ -136,6 +175,7 @@ export class World {
     const old = c.data[i];
     if (old === num) return;
     c.data[i] = num;
+    if (c.sec) { const sc = i >> 12; c.sec.nonAir[sc] += (num ? 1 : 0) - (old ? 1 : 0); c.sec.opq[sc] += OPQ[num] - OPQ[old]; }
     let d = this.diff.get(ck); if (!d) { d = {}; this.diff.set(ck, d); }
     d[i] = num;
     const k = enc(x, y, z);
@@ -152,6 +192,7 @@ export class World {
     if (BLOCK_BY_NUM[old].torch || BLOCK_BY_NUM[old].lamp) { const m = this.torches.get(k); if (m) { this.group.remove(m); this.torches.delete(k); } }
     if (num && (BLOCK_BY_NUM[num].torch || BLOCK_BY_NUM[num].lamp)) this.addTorch(x, y, z, k, BLOCK_BY_NUM[num].lamp);
     this.onChange && this.onChange(x, y, z, num, old);
+    this.onTouch && this.onTouch(x, y, z); // 💧 v19: flowing water / lava next to this block may move
   }
   addTorch(x, y, z, k, lamp = false) {
     const g = new THREE.Group();
@@ -180,12 +221,7 @@ export class World {
     const b = BLOCK_BY_NUM[n];
     return !b.noCollide && !b.torch && !b.passable;
   }
-  opaqueAt(x, y, z) {
-    const n = this.get(x, y, z);
-    if (!n) return false;
-    const b = BLOCK_BY_NUM[n];
-    return !b.cutout && !b.torch && !b.low;
-  }
+  opaqueAt(x, y, z) { tables(); return OPQ[this.get(x, y, z)] === 1; }
 
   clear() {
     this.reinf.clear();
@@ -213,50 +249,76 @@ export class World {
   }
   flush() { for (const ch of this.chunks.values()) if (ch.dirty) this.rebuild(ch); }
 
+  // is a whole 16³ section solid opaque? (below the world = yes, an unloaded column = yes)
+  _secFull(cx, cy, cz) {
+    if (cy < 0) return true;
+    if (cy >= Math.ceil(this.colH / CS)) return false;
+    const c = this.cols.get(colKey(cx, cz));
+    return !c || !c.sec || c.sec.opq[cy] === CS * CS * CS;
+  }
   rebuild(ch) {
+    tables();
     ch.dirty = false;
     for (const m of ch.meshes) { this.group.remove(m); m.geometry.dispose(); }
     ch.meshes = [];
-    let cells = null;
+    // v19: vertices are stored RELATIVE to the chunk corner and the mesh sits at the corner. three.js works out
+    // camera × mesh in 64-bit JS numbers, so even 50,000 blocks out the GPU only sees small numbers (no wobble).
+    const ox = ch.cx * CS, oy = ch.cy * CS, oz = ch.cz * CS;
+    this._ox = ox; this._oy = oy; this._oz = oz;
+    let cells = null, G, OG;
     if (this.cols) {
       const c = this.cols.get(colKey(ch.cx, ch.cz));
       if (!c) return;
+      if (c.sec) {
+        if (!c.sec.nonAir[ch.cy]) return; // empty air
+        if (c.sec.opq[ch.cy] === CS * CS * CS && this._secFull(ch.cx, ch.cy - 1, ch.cz) && this._secFull(ch.cx, ch.cy + 1, ch.cz) && this._secFull(ch.cx - 1, ch.cy, ch.cz) && this._secFull(ch.cx + 1, ch.cy, ch.cz) && this._secFull(ch.cx, ch.cy, ch.cz - 1) && this._secFull(ch.cx, ch.cy, ch.cz + 1)) return; // buried rock
+      }
+      const nb = [];
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) nb.push(this.cols.get(colKey(ch.cx + dx, ch.cz + dz))?.data || null);
+      const H = this.colH, fl = this.floorNum, ccx = ch.cx - 1, ccz = ch.cz - 1;
+      G = (x, y, z) => { if (y < 0) return fl; if (y >= H) return 0; const d = nb[((z >> 4) - ccz) * 3 + (x >> 4) - ccx]; return d ? d[((y << 4) + (z & 15)) * 16 + (x & 15)] : fl; }; // unloaded = solid (no walls at the edge)
+      OG = (x, y, z) => OPQ[G(x, y, z)] === 1;
       cells = [];
-      const y0 = ch.cy * CS, x0 = ch.cx * 16, z0 = ch.cz * 16;
-      for (let ly = 0; ly < CS; ly++) { const yy = y0 + ly; if (yy >= this.colH) break; for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) { const n = c.data[((yy << 4) + lz) * 16 + lx]; if (n) cells.push(x0 + lx, yy, z0 + lz, n); } }
+      const data = c.data, y0 = oy;
+      for (let ly = 0; ly < CS; ly++) { const yy = y0 + ly; if (yy >= H) break; const base = yy << 8; for (let j = 0; j < 256; j++) { const n = data[base + j]; if (n) cells.push(ox + (j & 15), yy, oz + (j >> 4), n); } }
       if (!cells.length) return;
-    } else if (!ch.keys.size) return;
-    const bufs = [this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow, water, plants
-    const list = cells ? cells.length / 4 : 0;
+    } else {
+      if (!ch.keys.size) return;
+      G = (x, y, z) => this.get(x, y, z);
+      OG = (x, y, z) => OPQ[this.get(x, y, z)] === 1;
+    }
+    this._og = OG;
+    const bufs = [this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf(), this.newBuf()]; // opaque, cutout, glow, water, plants, lava
     const keyIter = cells ? null : [...ch.keys];
-    const total = cells ? list : keyIter.length;
+    const total = cells ? cells.length / 4 : keyIter.length;
+    const ONE = B('oneBlock');
     for (let ii = 0; ii < total; ii++) {
       let x, y, z, num, k;
-      if (cells) { x = cells[ii * 4]; y = cells[ii * 4 + 1]; z = cells[ii * 4 + 2]; num = cells[ii * 4 + 3]; k = enc(x, y, z); }
+      if (cells) { x = cells[ii * 4]; y = cells[ii * 4 + 1]; z = cells[ii * 4 + 2]; num = cells[ii * 4 + 3]; k = -1; }
       else { k = keyIter[ii]; num = this.blocks.get(k); [x, y, z] = dec(k); }
       const b = BLOCK_BY_NUM[num];
       if (b.torch) continue;
-      if (cells && !b.cutout && !b.water && !b.low && this.buried(x, y, z)) continue; // fully hidden (fast skip for solid rock)
-      const isOne = num === B('oneBlock');
+      if (OPQ[num] && OG(x + 1, y, z) && OG(x - 1, y, z) && OG(x, y + 1, z) && OG(x, y - 1, z) && OG(x, y, z + 1) && OG(x, y, z - 1)) continue; // fully hidden (fast skip for solid rock)
+      if (k < 0 && (this.reinf.size || this.facing.size)) k = enc(x, y, z);
+      const isOne = num === ONE;
       const buf = b.water ? bufs[3] : b.glow ? bufs[2] : b.cutout ? bufs[1] : bufs[0];
-      if (b.cross) { this.pushCross(bufs[4], x, y, z, b.tiles[0]); continue; }
+      if (b.cross) { this.pushCross(b.glow ? bufs[2] : bufs[4], x, y, z, b.tiles[0]); continue; }
+      if (b.pad) { this.pushPad(bufs[1], x, y, z, b); continue; } // 🌿 v19 Droopleaf
+      if (b.fluid) { this.pushFluid(b.fluid === 'lava' ? bufs[5] : bufs[3], x, y, z, num, b, G); continue; } // 💧🌋 v19 sloped water / lava
       if (this.reinf.size && this.reinf.has(k)) this.pushBox(bufs[1], x, y, z, [-0.004, -0.004, -0.004, 1.004, (b.low || 1) + 0.004, 1.004], 'reinfFrame'); // 🔩 metal edges
       if (b.stairs) { this.pushStairs(buf, x, y, z, b.tiles[0], this.facing.get(k) ?? 0); continue; }
       for (const f of FACES) {
-        const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
-        const nn = this.get(nx, ny, nz);
+        const nn = G(x + f.n[0], y + f.n[1], z + f.n[2]);
         if (nn) {
-          const nb = BLOCK_BY_NUM[nn];
-          if (!nb.cutout && !nb.torch && !nb.low && !nb.stairs) continue;
+          if (!SEE[nn]) continue;
           if (b.cutout && nn === num) continue;
-          if (b.water && nb.water) continue;
         }
         let tileName = isOne ? this.oneBlockTiles[f.t] || this.oneBlockTiles[0] : b.tiles[f.t] || b.tiles[0];
         if (!isOne && b.tiles[3] && f.t === 1 && f.d === (this.facing.get(k) ?? 0)) tileName = b.tiles[3]; // the front face
         this.pushFace(buf, x, y, z, f, tileName, b.cutout || b.glow || b.water, b.low);
       }
     }
-    const mats = [this.matOpaque, this.matCutout, this.matGlow, this.matWater, this.matCross];
+    const mats = [this.matOpaque, this.matCutout, this.matGlow, this.matWater, this.matCross, this.matLava];
     bufs.forEach((buf, i) => {
       if (!buf.pos.length) return;
       const g = new THREE.BufferGeometry();
@@ -267,7 +329,9 @@ export class World {
       g.setIndex(buf.idx);
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mats[i]);
+      m.position.set(ox, oy, oz);
       m.matrixAutoUpdate = false;
+      m.updateMatrix();
       this.group.add(m);
       ch.meshes.push(m);
     });
@@ -278,8 +342,60 @@ export class World {
     if (this.oneBlockPos) { const [x, y, z] = this.oneBlockPos; this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS)); }
   }
 
+  // 💧🌋 v19 a fluid block: the top is sloped (each corner = the average height of the 4 blocks around it)
+  pushFluid(buf, x, y, z, num, b, G) {
+    const t = fluidTables(), k = t.kind[num];
+    const hOf = (dx, dz) => {
+      const n = G(x + dx, y, z + dz);
+      if (t.kind[n] !== k) return -1;
+      if (t.kind[G(x + dx, y + 1, z + dz)] === k) return 1;
+      return t.src[n] || t.fall[n] ? 0.88 : 0.1 + (t.level[n] / 8) * 0.72;
+    };
+    const hs = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) hs.push(hOf(dx, dz));
+    const at = (dx, dz) => hs[(dz + 1) * 3 + dx + 1];
+    const corner = (cx, cz) => { // cx, cz ∈ {0, 1}
+      let sum = 0, cnt = 0;
+      for (const dx of [cx - 1, cx]) for (const dz of [cz - 1, cz]) { const v = at(dx, dz); if (v >= 1) return 1; if (v >= 0) { sum += v; cnt++; } }
+      return cnt ? sum / cnt : 0.88;
+    };
+    const C = [[corner(0, 0), corner(0, 1)], [corner(1, 0), corner(1, 1)]];
+    const [u0, v0, u1, v1] = tileUV(b.tiles[0]);
+    const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    const ox = x - this._ox, oy = y - this._oy, oz = z - this._oz;
+    const face = (f, ys) => {
+      const base = buf.pos.length / 3;
+      for (let i = 0; i < 4; i++) { const c = f.c[i]; buf.pos.push(ox + c[0], oy + ys(c), oz + c[2]); buf.nor.push(f.n[0], f.n[1], f.n[2]); buf.uv.push(uvs[i][0], uvs[i][1]); buf.col.push(f.s, f.s, f.s); }
+      buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const topY = (c) => (c[1] ? C[c[0]][c[2]] : 0);
+    if (t.kind[G(x, y + 1, z)] !== k) face(FACES[2], topY);
+    const below = G(x, y - 1, z);
+    if (t.kind[below] !== k && (!below || SEE[below])) face(FACES[3], () => 0);
+    for (const f of FACES) {
+      if (f.n[1]) continue;
+      const n = G(x + f.n[0], y, z + f.n[2]);
+      if (t.kind[n] === k) continue;
+      if (n && !SEE[n]) continue;
+      face(f, topY);
+    }
+  }
+  // 🌿 v19 Droopleaf: a thin round leaf on a stem; tilted = drooping down at the front
+  pushPad(buf, x, y, z, b) {
+    if (!b.tilt) { this.pushBox(buf, x, y, z, [0.03, 0.84, 0.03, 0.97, 0.94, 0.97], b.tiles[0]); this.pushCross(buf, x, y, z, b.tiles[1]); return; }
+    this.pushCross(buf, x, y, z, b.tiles[1]);
+    const [u0, v0, u1, v1] = tileUV(b.tiles[0]);
+    const ox = x - this._ox, oy = y - this._oy, oz = z - this._oz;
+    const P = [[0.03, 0.9, 0.03], [0.97, 0.9, 0.03], [0.97, 0.38, 0.97], [0.03, 0.38, 0.97]], uv = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+    for (const back of [false, true]) {
+      const base = buf.pos.length / 3;
+      for (let i = 0; i < 4; i++) { buf.pos.push(ox + P[i][0], oy + P[i][1], oz + P[i][2]); buf.nor.push(0, 1, 0); buf.uv.push(uv[i][0], uv[i][1]); buf.col.push(0.85, 0.85, 0.85); }
+      if (back) buf.idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
   // two crossed flat pictures (saplings)
   pushCross(buf, x, y, z, tileName) {
+    x -= this._ox || 0; y -= this._oy || 0; z -= this._oz || 0;
     const [u0, v0, u1, v1] = tileUV(tileName);
     const q = [
       [[0.15, 0, 0.15], [0.85, 0, 0.85], [0.85, 0.9, 0.85], [0.15, 0.9, 0.15]],
@@ -298,6 +414,7 @@ export class World {
   buried(x, y, z) { return this.opaqueAt(x + 1, y, z) && this.opaqueAt(x - 1, y, z) && this.opaqueAt(x, y + 1, z) && this.opaqueAt(x, y - 1, z) && this.opaqueAt(x, y, z + 1) && this.opaqueAt(x, y, z - 1); }
   // 🪜 stairs: a bottom slab + a half-high step at the back (the front faces where you placed it from)
   pushBox(buf, x, y, z, a, tileName) {
+    x -= this._ox || 0; y -= this._oy || 0; z -= this._oz || 0;
     const [x0, y0, z0, x1, y1, z1] = a;
     const [u0, v0, u1, v1] = tileUV(tileName);
     const faces = [
@@ -325,7 +442,7 @@ export class World {
     const ao = [];
     for (let i = 0; i < 4; i++) {
       const c = f.c[i];
-      buf.pos.push(x + c[0], y + (low ? c[1] * low : c[1]), z + c[2]); // low = a short block (beds)
+      buf.pos.push(x - this._ox + c[0], y - this._oy + (low ? c[1] * low : c[1]), z - this._oz + c[2]); // low = a short block (beds)
       buf.nor.push(f.n[0], f.n[1], f.n[2]);
       buf.uv.push(uvs[i][0], uvs[i][1]);
       let a = 1;
@@ -339,7 +456,8 @@ export class World {
         p2[axes[1]] += d[axes[1]] > 0 ? 1 : -1;
         p3[axes[0]] += d[axes[0]] > 0 ? 1 : -1;
         p3[axes[1]] += d[axes[1]] > 0 ? 1 : -1;
-        const s1 = this.opaqueAt(...p1) ? 1 : 0, s2 = this.opaqueAt(...p2) ? 1 : 0, s3 = this.opaqueAt(...p3) ? 1 : 0;
+        const og = this._og;
+        const s1 = og(p1[0], p1[1], p1[2]) ? 1 : 0, s2 = og(p2[0], p2[1], p2[2]) ? 1 : 0, s3 = og(p3[0], p3[1], p3[2]) ? 1 : 0;
         const occ = s1 && s2 ? 3 : s1 + s2 + s3;
         a = 1 - occ * 0.17;
       }

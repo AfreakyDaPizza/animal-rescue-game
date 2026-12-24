@@ -30,6 +30,7 @@ for (const id of ['flowerRed', 'flowerYellow', 'flowerBlue', 'pineLeaves', 'pale
 for (const id of ['stalastone', 'stalactite', 'stalagmite', 'packedIce', 'glacierIce']) add(dropOf(id), 'Wild World terrain (v14)');
 for (const id of ['mossyCobble', 'ruinChest', 'rail']) add(dropOf(id), 'Wild World structures (v18)');
 add('obsidite', 'Wild World deep caves (v14b, next to lava)');
+for (const id of ['caveMoss', 'glowvine', 'glowvineBerry', 'bloombush', 'bloombushFlower', 'droopleaf', 'droopleafStem']) add(dropOf(id), 'Wild World Lush Caves (v19)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 
 // 2) grow it: trades, kiln, all the crafting stations, until nothing new

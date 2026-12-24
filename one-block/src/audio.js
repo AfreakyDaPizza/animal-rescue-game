@@ -645,9 +645,11 @@ const AMB = {
   dark: { f: 220, q: 0.8, g: 0.07, type: 'lowpass' }, desert: { f: 900, q: 1.5, g: 0.06, type: 'bandpass' }, snowy: { f: 600, q: 4, g: 0.08, type: 'bandpass' },
   swamp: { f: 400, q: 0.6, g: 0.05, type: 'lowpass' }, ocean: { f: 500, q: 0.4, g: 0.1, type: 'lowpass' }, beach: { f: 600, q: 0.4, g: 0.09, type: 'lowpass' },
   mountains: { f: 2600, q: 2.5, g: 0.06, type: 'bandpass' }, cave: { f: 160, q: 0.6, g: 0.06, type: 'lowpass' },
+  lush: { f: 1000, q: 0.8, g: 0.035, type: 'bandpass' }, // 🌿 v19 Lush Caves: soft, airy
 };
 function ambienceEvent(key, night) {
   const d = out({ pos: randomAround(), vol: 0.6 }), t = now();
+  if (key === 'lush') { const notes = [784, 880, 1047, 1175, 1319, 1568]; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) { const e = out({ pos: randomAround(), vol: 0.22, echo: 0.5 }); const f = notes[Math.floor(Math.random() * notes.length)]; tone(e, t + i * 0.35, 0.9, 'sine', f, f, 0.07, 0.01); } if (Math.random() < 0.5) tone(d, t + 0.2, 0.06, 'sine', 1400, 700, 0.1, 0.002); return; } // 🎐 soft chimes + a drip
   if (key === 'cave') { tone(d, t, 0.08, 'sine', 1800 + Math.random() * 600, 900, 0.12, 0.002); const e = out({ pos: randomAround(), vol: 0.3, echo: 0.6 }); tone(e, t + 0.05, 0.06, 'sine', 1500, 800, 0.08, 0.002); }
   else if ((key === 'plains' || key === 'forest' || key === 'pale') && !night) { for (let i = 0; i < 3 + Math.floor(Math.random() * 4); i++) tone(d, t + i * 0.12, 0.08, 'sine', 2600 + Math.random() * 1400, 3200 + Math.random() * 800, 0.05, 0.005); }
   else if ((key === 'forest' || key === 'pale' || key === 'dark') && night) { formant(d, t, 0.5, 330, 300, [[380, 8, 1.4]], 0.1, 0.05); formant(d, t + 0.7, 0.8, 330, 290, [[380, 8, 1.4]], 0.1, 0.05); } // 🦉
@@ -772,6 +774,7 @@ const SFX = {
   oink: (o) => { const t = now(); tone(out(o), t, 0.15, 'sawtooth', 220, 160, 0.1); },
   // 🧊🦇 v14 sounds
   bearHum: (o) => { const t = now(); tone(out(o), t, 0.7, 'sawtooth', 95, 80, 0.12, 0.15); tone(out(o), t + 0.05, 0.6, 'triangle', 190, 160, 0.06, 0.1); },
+  squeak: (o) => { const t = now(); tone(out(o), t, 0.12, 'sine', 1400, 2000, 0.07); tone(out(o), t + 0.16, 0.1, 'sine', 1650, 2300, 0.05); }, // 🦎 axolotl
   yip: (o) => { const t = now(); tone(out(o), t, 0.08, 'triangle', 900, 1300, 0.09); tone(out(o), t + 0.12, 0.08, 'triangle', 950, 1400, 0.08); },
   honk: (o) => { const t = now(); tone(out(o), t, 0.18, 'square', 520, 470, 0.06, 0.02); tone(out(o), t + 0.22, 0.14, 'square', 560, 500, 0.05, 0.02); },
   batSqueak: (o) => { const t = now(); for (let i = 0; i < 3; i++) tone(out(o), t + i * 0.06, 0.04, 'sine', 3200 + Math.random() * 800, 2600, 0.035); },

@@ -8,7 +8,7 @@ import { B } from './data/blocks.js';
 
 export const CINDER_H = 96;
 export const LAVA_Y = 30; // lava lakes fill up to here
-export const CINDER_BORDER = 480;
+export const CINDER_BORDER = 50000; // v19: as big as the overworld
 const hash = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 144665) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
 export const CINDER_BIOMES = {
@@ -43,7 +43,7 @@ export function createCinder(world, seed) {
   // 🏰 fortresses: one per 112×112 cell (60% of cells), a hall + 4 long corridors on stilts
   const fortCache = new Map();
   function fortressOf(cx, cz) {
-    const k = cx * 4096 + cz;
+    const k = cx * 8192 + cz;
     if (fortCache.has(k)) return fortCache.get(k);
     let f = null;
     if (hash(cx, 5, cz, seed) < 0.6) {
@@ -177,7 +177,7 @@ export function createCinder(world, seed) {
   }
 
   const api = {
-    seed, gen, CEIL: 74,
+    seed, gen, CEIL: 74, H: CINDER_H,
     heightAt: (x, z) => column(x, z).floor,
     ceilAt: (x, z) => column(x, z).ceil,
     biomeAt: (x, z) => column(x, z).biome,

@@ -1100,7 +1100,7 @@ export function createMonsters(scene, world, fx) {
     const s = floorCell(fromP);
     if (!s) return null;
     const g = floorCell(toP) || { x: Math.floor(toP.x), y: Math.floor(toP.y), z: Math.floor(toP.z) };
-    const k = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 512 + (y + 128);
+    const k = (x, y, z) => ((x - s.x + 512) * 1024 + (z - s.z + 512)) * 512 + (y + 128); // v19: relative to the start (the world is ±50,000 now)
     const prevMap = new Map([[k(s.x, s.y, s.z), null]]);
     const queue = [s];
     let best = s, bestD = Math.hypot(s.x - g.x, (s.y - g.y) * 1.5, s.z - g.z);

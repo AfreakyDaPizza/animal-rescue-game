@@ -6,11 +6,11 @@
 const CELL = 128;
 export const STRUCT_NAMES = { village: '🏘️ Village', dungeon: '🕳️ Dungeon', mineshaft: '⛏️ Old Mineshaft', watchtower: '🗼 Ruined Watchtower', desertRuin: '🏛️ Desert Ruin', iglooHut: '🧊 Snow Hut', bogShack: '🐸 Bog Shack', sunkenShip: '⚓ Sunken Ship' };
 
-export function createStructures(seed, column, hash, ID, SEA) {
+export function createStructures(seed, column, hash, ID, SEA, yBase = 0) { // yBase: v19 deep worlds put dungeons + mineshafts lower
   const cache = new Map(), blocks = new Map();
   const rnd = (a, b, k) => hash(a, 900 + k, b, seed);
   function of(cx, cz) {
-    const key = cx * 4096 + cz;
+    const key = cx * 8192 + cz;
     if (cache.has(key)) return cache.get(key);
     let st = null;
     const r = rnd(cx, cz, 0);
@@ -25,7 +25,7 @@ export function createStructures(seed, column, hash, ID, SEA) {
       else if ((b === 'plains' || b === 'forest' || b === 'pale') && r < 0.22) type = 'village';
       else if (b !== 'beach' && b !== 'glacier' && r < 0.32) type = 'watchtower';
       if (!type) type = r > 0.45 ? (rnd(cx, cz, 3) < 0.5 ? 'dungeon' : 'mineshaft') : null; // underground ones go anywhere
-      if (type && Math.abs(x) < 470 && Math.abs(z) < 470) st = { type, x, z, h: c.h, id: `${type}@${x},${z}` };
+      if (type && Math.abs(x) < 49900 && Math.abs(z) < 49900) st = { type, x, z, h: c.h, id: `${type}@${x},${z}` };
     }
     cache.set(key, st);
     return st;
@@ -69,7 +69,7 @@ export function createStructures(seed, column, hash, ID, SEA) {
         st.homes.push([hx + dx * (w + 2), hh + 1, hz]);
       }
     } else if (st.type === 'dungeon') {
-      const y = 14 + Math.floor(k(0) * 10);
+      const y = yBase + 14 + Math.floor(k(0) * 10);
       box(X - 4, y - 1, Z - 4, X + 4, y + 4, Z + 4, ID.mossy); box(X - 3, y, Z - 3, X + 3, y + 3, Z + 3, 0);
       for (let i = 0; i < 18; i++) s(X - 4 + Math.floor(k(40 + i) * 9), y - 1 + Math.floor(k(60 + i) * 6), Z + (i % 2 ? 4 : -4), ID.cobble);
       s(X, y, Z, ID.spawner); st.spawners.push([X, y, Z]);
@@ -78,7 +78,7 @@ export function createStructures(seed, column, hash, ID, SEA) {
       s(X + 3, y + 2, Z + 3, ID.torch);
       st.yMid = y;
     } else if (st.type === 'mineshaft') {
-      const y = 18 + Math.floor(k(0) * 12);
+      const y = yBase + 18 + Math.floor(k(0) * 12);
       const arm = (dx, dz, len) => {
         for (let t = -2; t <= len; t++) {
           const cx = X + dx * t, cz = Z + dz * t, ox = dz, oz = dx; // ox/oz = across the tunnel

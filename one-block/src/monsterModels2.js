@@ -816,5 +816,3 @@ function theDark() {
 
 export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider, toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark };
 export const NEW_MONSTERS_V11 = Object.keys(NEW_BUILDERS);
-// keep lerp import used (future tweaks)
-void lerp;

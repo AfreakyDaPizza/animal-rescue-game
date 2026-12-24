@@ -1,5 +1,6 @@
 // ✨ Particles (one InstancedMesh), tracers, floating texts. Cheap on phones.
 import * as THREE from 'three';
+import { RO } from './origin.js';
 
 const MAX = 700;
 export function createFx(scene, camera) {
@@ -11,7 +12,7 @@ export function createFx(scene, camera) {
   mesh.frustumCulled = false;
   scene.add(mesh);
   const parts = [];
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color();
+  const rel = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color();
 
   const tracers = [];
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.8, depthWrite: false });
@@ -75,12 +76,13 @@ export function createFx(scene, camera) {
         const k = Math.min(1, p.life / p.max * 1.5);
         s.setScalar(p.size * k);
         q.setFromAxisAngle(AX, p.rot);
-        m4.compose(p.p, q, s);
+        m4.compose(rel.set(p.p.x - RO.x, p.p.y, p.p.z - RO.z), q, s); // v19: relative to the render origin
         mesh.setMatrixAt(n, m4);
         mesh.setColorAt(n, p.c);
         n++;
       }
       mesh.count = n;
+      mesh.position.set(RO.x, 0, RO.z);
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
