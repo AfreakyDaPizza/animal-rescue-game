@@ -940,7 +940,7 @@ Kid: "i want it 100k x 100k blocks maps" and "caves very very deep with flowing 
   - **Axolotls:** all 4 colours came from 5 blocks away to 1.6 blocks while I held Lumiberries.
   - **Lava light:** the lava lights turned on near a lava lake.
 - Testing note: the headless software GPU draws a run at about 0.1 fps for every version (v18 was the same), so the tests pause the game loop and drive it with `game.dev.simulate()`.
-- Pictures: `ob19-far.png`, `ob19-edge.png`, `ob19-border.png`, `ob19-lush.png`, `ob19-axolotls.png`, `ob19-fall.png` (a waterfall in a Lush Cave), `ob19-lavafall.png`, `ob19-lava.png`. The v18 checks are in `ob19-admin-grid.png` (plus `ob19-optics.png` and `ob19-night.png` if those were made).
+- Pictures: `ob19-far.png`, `ob19-edge.png`, `ob19-border.png`, `ob19-lush.png`, `ob19-axolotls.png`, `ob19-fall.png` (a waterfall in a Lush Cave), `ob19-lavafall.png`, `ob19-lava.png`. The v18 checks are in `ob19-admin-grid.png` , `ob19-optics.png` (4 guns × 6 optics, sharp SVG reticles while aiming) and `ob19-night.png` (a Wild World night).
 
 ## v18 B (2026-12-24): recipe book, item grid, ravines, structures
 
