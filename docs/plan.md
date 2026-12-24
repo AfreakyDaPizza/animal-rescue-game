@@ -1466,3 +1466,19 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **測試**（無畫面 Chromium，電腦 + 手機）：未開 = 同以前一樣（只係另一個 agent 嘅 Star Forge 臨時位喺 (-28, 12)）；開咗：貼牆跳由 (36.4, 24) 上到 (40.2, 24) 7.8 米、缺口嗰度跳唔會上；塊地上 Santa RNG、Star Forge、Santa、Season Pass、Fly for Eggs 嘅 E 提示都出；地面月曆 E 提示出；生態區 1 照行、前院照鎖；冇 console error。
 - **Draw call**（未開 → 開咗，冇寵物／野生動物）：電腦中畫質：出世點北 1,365 → 1,462、南 1,466 → 1,504、Safety Zoo 854 → 916、Mini Gym 1,154 → 1,124、聖誕區 531 → 377、東南 827 → 817；手機最低：292 → 291、385 → 308、409 → 442、183 → 183、243 → 132、136 → 149。電腦多咗嘅主要係聖誕樹 + 車站而家喺 Hub 入面（出世點望到），塊地本身冇加 draw call。
 - 相：`docs/pics/hubx3-*.png`（aerial、deck-east、deck-southwest、gap-biome-path、gap-park-gate、ground-tree-train、krampus、fly-for-eggs、phone）。
+
+## Issue #41：❄️ 4 個冬天升級（2026-12-24）
+- 小朋友：「first of all animal rescue the platform has to be good and 2 new treadmill + student table + plot + happy machine upgrades」。名同價錢係小朋友；加成同外觀係我揀（跟返之前每級嘅升法）。
+- 🌨️ **跑步機／學生桌 Lv22 Snowstorm**：300Qa（`SNOWSTORM_TRAINING_COST`）、每秒 +25M–40M（`SNOWSTORM_GAIN`）。冰藍霜花六角平台 + 雪堆 + 冰晶、會轉嘅雪花法陣、冰柱門框（雪磚底、橫樑垂冰柱、柱頂細雪花）、後面雪龍捲風（一層層風帶 + 斜紋雪風錐 + 入面發光大雪花 + 冰碎片打圈）、頂上暴風雪雲（間中閃藍光、落雪）、四周風帶、打旋雪粒子、兩盞霜燈；每 6 秒一陣大風（風帶加速 + 地上雪浪圈）。
+- 🐺 **跑步機／學生桌 Lv23 Winter Claws**：500Qa（`CLAWS_TRAINING_COST`）、每秒 +40M–65M（`CLAWS_GAIN`）。黑冰八角平台（藍紅發光裂紋）+ 地上三組紅爪痕、兩隻巨型冰爪由地底伸出嚟夾住螢幕（每隻 4 支彎爪，會呼吸）、螢幕上面冰狼頭骨（白冰獠牙、彎角、紅眼）、後面一排黑冰尖刺 + 血紅月、兩個爪托紅／藍光球；每 7 秒「抓」一下（空中紅藍爪痕劃過、紅眼爆光、冰爪收實、地上震波）。名牌升高咗（頭骨喺原本位）。
+- 👑 **繁殖機 Lv9 Snow Lord**：1Qa、快 83%（`timeFactor` 0.17）、一次 3 隻、28% GIANT、50% ⚔️ GODFALL + **30% 🧊 FROZEN**（`frozenChance`）。外觀：冰台 + 霜花法陣 + 皇家地氈、後面三級樓梯冰王座（藍絨、五支冰尖塔、發光雪花紋章、冰柱）、王座上面浮住會轉嘅冰皇冠、兩支銀旗桿 + 會飄嘅皇家藍旗、前面兩堆水晶柱（頂上浮冰晶）、三個冰座（放咗幾隻就亮幾個）、落雪。
+- 🌌 **繁殖機 Lv10 Winter Godlike**：10Qa、快 86%（0.14）、一次 3 隻、30% GIANT、50% GODFALL + **40% 🧊 FROZEN + 25% 🏔️ TUNDRA**（`tundraChance`）。外觀：冰台 + 兩層符文法陣（反方向轉）、四支發光符文冰碑、後面北極光簾（shader，會流動、波浪）、名牌後面浮住冰光環（冰尖 + 光圈 + 符文帶）+ 一對冰翼（會拍）、天降光柱、斜斜轉嘅浮空符文環、三個冰座、光點沿光柱升。
+- 機會率／倍數係我揀（FROZEN ×6、TUNDRA ×4 用返原本變異），變異疊落去；收寵物有「❄️❄️ WINTER MUTATION!」公告（`newlyWinter`）。
+- 👑 **地塊 Lv14 Snow Lord**：1Qa（`PLOT_SNOWLORD_COST`）、+2 隻位、錢再 ×3（總共 ×27）。冰磚矮牆 + 雪頂 + 水晶柱（掛細皇家旗）、閘口兩座冰塔 + 浮住冰皇冠、中間霜花法陣 + 兩圈冰環 + 落雪、內邊冰晶群 / 三角旗。
+- 🌌 **地塊 Lv15 Winter Godlike**：10Qa（`PLOT_WINTERGOD_COST`）、+2 隻位、錢再 ×3（總共 ×81）。半透明冰欄杆 + 光欄、符文碑（頂上細冰光環會轉）、閘口大冰光環 + 光柱、中間一圈北極光簾 + 符文法陣 + 天上平放嘅大冰光環 + 光點升。
+- 註：Snow Lord（1Qa）比 Lv13 Godfall（75B）貴好多，冇平過之前；不過比 Lv22 跑步機（300Qa）平，因為係另一條升級線。
+- 檔案：`src/winterKit.js`（共用：雪花／彎爪形狀、風帶、北極光 shader、紋理）、`src/winterTiers.js`（Lv22／23）、`src/winterLords.js`（繁殖機 + 地塊）；數值喺 `balance.js`（`MACHINE_LEVELS`、`SNOWSTORM_*`、`CLAWS_*`、`PLOT_SNOWLORD_*`、`PLOT_WINTERGOD_*`）。
+- 效能：4 款新外觀**第一次升到先起**（`userData.lazy`／`ensureWinterMachine`／`skins.lazy`），冇升到嘅玩家開遊戲唔使起；之後照用 motionMerge 焊（起完要留返 `userData.__mm`，唔係成部機會當佢係唔郁嘢焊埋）。旗（頂點動畫）同北極光 shader `mmSkip`。舊存檔照用（等級只係加多兩級）。
+- Index：Treadmills／Student Tables 23 款、Machines 10 款（FROZEN／TUNDRA 機會率有顯示）。
+- 相：`docs/pics/winter-tiers-*.png`（`-index-0..3` = Index 圖鑑縮圖：Snowstorm、Winter Claws、Snow Lord、Winter Godlike）。
+- 測試（無畫面 Chromium，低畫質）：升級價錢／加成／位數／倍數啱；Index 23 款跑步機、10 部機；Lv10 機收 300 隻：FROZEN 38–44%、TUNDRA 18–30%（三次平均 22%，隨機）；等 motionMerge 焊完（2 分鐘）全部外觀仲喺度、冇 console error。

@@ -132,6 +132,13 @@ export const MACHINE_LEVELS = [
   // ⚡ Godfall (Issue #37, kid 2026-12-08): $75B, put in 3 animals at a time (triple). godfallChance = chance (0 to 1)
   // each pet comes out with the ⚡ GODFALL mutation (x GODFALL_MONEY money). No more METEORIC or ALIEN from this machine.
   { name: 'Godfall', timeFactor: 0.2, cost: 75000000000, double: true, triple: true, giantChance: 0.25, quiz: true, godfallChance: 0.5, noRaise: true },
+  // ❄️ Issue #41 (kid 2026-12-24): two winter machines. 1Qa = 1,000,000,000,000,000 (one quadrillion).
+  // frozenChance = chance (0 to 1) each pet comes out with the 🧊 FROZEN mutation (x FROZEN_MONEY money);
+  // tundraChance = same for 🏔️ TUNDRA (x TUNDRA_MUTATION_MONEY). They still give GODFALL too.
+  // 👑 Snow Lord: an ice throne, ice crown, banners and crystal pillars. 1Qa, 3 animals at a time
+  { name: 'Snow Lord', timeFactor: 0.17, cost: 1e15, double: true, triple: true, giantChance: 0.28, quiz: true, godfallChance: 0.5, frozenChance: 0.3, noRaise: true },
+  // 🌌 Winter Godlike: aurora ribbons, a floating ice halo, glowing runes and a light beam. 10Qa
+  { name: 'Winter Godlike', timeFactor: 0.14, cost: 1e16, double: true, triple: true, giantChance: 0.3, quiz: true, godfallChance: 0.5, frozenChance: 0.4, tundraChance: 0.25, noRaise: true },
 ].map((lv) => ({ ...lv, cost: lv.noRaise ? lv.cost : Math.round(lv.cost * MACHINE_COST_UP) }));
 export const MACHINE_QUIZ_CUT = 0.3; // Right answer: cut this much of the time that is left (0.3 = 30%)...
 export const MACHINE_QUIZ_MIN_CUT = 20; // ...but always at least this many seconds
@@ -176,7 +183,7 @@ export const INDEX_BIOME_COMPLETE_REWARD = [200, 1500, 10000, 75000, 500000, 400
 // 例：Lv1→2 $50、Lv5→6 $1,659、Lv10→11 $132,000、Lv13→14 $1,826,000
 // 跑步機再慢 10%（小朋友要求）：stat = 'speed' 就 × 0.9
 // 15 級，每級一個款：Basic → … → Mountain Magic（14）→ Astral（15，MAX）
-export const MAX_TRAINING_LEVEL = 21; // Issue #37: Lv20 🏔️ Titan Peaks, Lv21 🌠 Starfall Heights; // Lv17 Inferno Sanctuary（小朋友 2026-10-18）、Lv18 🛸 Alien Mothership（Issue #21）
+export const MAX_TRAINING_LEVEL = 23; // ❄️ Issue #41: Lv22 🌨️ Snowstorm, Lv23 🐺 Winter Claws; // Issue #37: Lv20 🏔️ Titan Peaks, Lv21 🌠 Starfall Heights; // Lv17 Inferno Sanctuary（小朋友 2026-10-18）、Lv18 🛸 Alien Mothership（Issue #21）
 // 小朋友 2026-10-11 加強：Lv14 Mountain Magic ×1.5、Lv15 Astral ×2
 const TOP_LEVEL_BUFF = { 14: 1.5, 15: 2, 16: 6 }; // Lv16 Prehistoric Age（本來叫 Astral King's Kingdom，Issue #14 改名）: x6（小朋友 2026-10-17：再勁啲，本來 x3）
 // Lv17 Inferno Sanctuary (kid 2026-10-18): gives a random amount between these 2 numbers every second
@@ -197,9 +204,15 @@ export const TITAN_ROAR_SECONDS = 60;
 // Lv21 🌠 Starfall Heights (Issue #37, kid 2026-12-08): costs $1T, gives 15M–25M per second
 export const STARFALL_GAIN = [15000000, 25000000];
 export const STARFALL_TRAINING_COST = 1000000000000;
+// ❄️ Lv22 🌨️ Snowstorm (Issue #41, kid 2026-12-24): costs 300Qa (300 quadrillion), gives 25M–40M per second
+export const SNOWSTORM_GAIN = [25000000, 40000000];
+export const SNOWSTORM_TRAINING_COST = 300e15;
+// ❄️ Lv23 🐺 Winter Claws (Issue #41, kid 2026-12-24): costs 500Qa, gives 40M–65M per second
+export const CLAWS_GAIN = [40000000, 65000000];
+export const CLAWS_TRAINING_COST = 500e15;
 export const SHADOW_PHANTOM_EVERY = 40; // 👻 a Phantom comes every this many seconds while you train on a Shadow Realm machine
 export const SHADOW_PHANTOM_SECONDS = 60; // 👻 how long the Phantom's random boost lasts (seconds)
-export const trainingRange = (level) => (level >= 21 ? STARFALL_GAIN : level >= 20 ? TITAN_GAIN : level >= 19 ? SHADOW_GAIN : level >= 18 ? ALIEN_GAIN : level >= 17 ? INFERNO_GAIN : null);
+export const trainingRange = (level) => (level >= 23 ? CLAWS_GAIN : level >= 22 ? SNOWSTORM_GAIN : level >= 21 ? STARFALL_GAIN : level >= 20 ? TITAN_GAIN : level >= 19 ? SHADOW_GAIN : level >= 18 ? ALIEN_GAIN : level >= 17 ? INFERNO_GAIN : null);
 export const trainingGain = (level, stat = 'iq', roll = Math.random()) =>
   trainingRange(level)
     ? Math.round(trainingRange(level)[0] + (trainingRange(level)[1] - trainingRange(level)[0]) * roll)
@@ -218,7 +231,9 @@ const costRamp = (toLevel) => (toLevel <= COST_RAMP_FROM ? 1 : Math.min(COST_RAM
 // 顯示用：Lv17 係一個範圍（例如 "1M–1.5M"）
 export const trainingGainLabel = (level, stat, fmt) => (trainingRange(level) ? trainingRange(level).map(fmt).join('–') : fmt(trainingGain(level, stat)));
 export const upgradeCost = (level) =>
-  level + 1 >= 21 ? STARFALL_TRAINING_COST
+  level + 1 >= 23 ? CLAWS_TRAINING_COST
+    : level + 1 >= 22 ? SNOWSTORM_TRAINING_COST
+    : level + 1 >= 21 ? STARFALL_TRAINING_COST
     : level + 1 >= 20 ? TITAN_TRAINING_COST
     : level + 1 >= 19 ? SHADOW_TRAINING_COST
     : level + 1 >= 18 ? ALIEN_TRAINING_COST
@@ -305,10 +320,20 @@ export const PLOT_FUTURE_COST_MULTI = 6; // costs this many times a normal upgra
 export const PLOT_GODFALL_LEVEL = 13;
 export const PLOT_GODFALL_MONEY = 3; // on top of Futuristic's x3
 export const PLOT_GODFALL_COST = 75000000000;
-export const PLOT_MAX_UPGRADES = PLOT_GODFALL_LEVEL;
-export const plotSlots = (plotLevel) => PLOT_START_SLOTS + Math.min(plotLevel, PLOT_ROYAL_LEVEL - 1) + (plotLevel >= PLOT_ROYAL_LEVEL ? PLOT_ROYAL_SLOTS : 0) + (plotLevel >= PLOT_FUTURE_LEVEL ? PLOT_FUTURE_SLOTS : 0);
-export const plotMoneyMulti = (plotLevel) => (plotLevel >= PLOT_GODFALL_LEVEL ? PLOT_FUTURE_MONEY * PLOT_GODFALL_MONEY : plotLevel >= PLOT_FUTURE_LEVEL ? PLOT_FUTURE_MONEY : plotLevel >= PLOT_ROYAL_LEVEL ? PLOT_ROYAL_MONEY : 1);
-export const plotUpgradeCost = (plotLevel) => plotLevel + 1 === PLOT_GODFALL_LEVEL ? PLOT_GODFALL_COST : Math.round(PLOT_COST_UP * 200 * 2.2 ** plotLevel * 1.1 * (plotLevel + 1 === PLOT_ROYAL_LEVEL ? PLOT_ROYAL_COST_MULTI : plotLevel + 1 === PLOT_FUTURE_LEVEL ? PLOT_FUTURE_COST_MULTI : 1)); // 貴 10%
+// ❄️ Issue #41 (kid 2026-12-24): 👑 Snow Lord (Lv14, 1Qa) and 🌌 Winter Godlike (Lv15, 10Qa).
+// Each gives +2 pet slots and x3 MORE money on top of the levels before (Godfall x9 → Snow Lord x27 → Winter Godlike x81)
+export const PLOT_SNOWLORD_LEVEL = 14;
+export const PLOT_SNOWLORD_SLOTS = 2;
+export const PLOT_SNOWLORD_MONEY = 3;
+export const PLOT_SNOWLORD_COST = 1e15;
+export const PLOT_WINTERGOD_LEVEL = 15;
+export const PLOT_WINTERGOD_SLOTS = 2;
+export const PLOT_WINTERGOD_MONEY = 3;
+export const PLOT_WINTERGOD_COST = 1e16;
+export const PLOT_MAX_UPGRADES = PLOT_WINTERGOD_LEVEL;
+export const plotSlots = (plotLevel) => PLOT_START_SLOTS + Math.min(plotLevel, PLOT_ROYAL_LEVEL - 1) + (plotLevel >= PLOT_ROYAL_LEVEL ? PLOT_ROYAL_SLOTS : 0) + (plotLevel >= PLOT_FUTURE_LEVEL ? PLOT_FUTURE_SLOTS : 0) + (plotLevel >= PLOT_SNOWLORD_LEVEL ? PLOT_SNOWLORD_SLOTS : 0) + (plotLevel >= PLOT_WINTERGOD_LEVEL ? PLOT_WINTERGOD_SLOTS : 0);
+export const plotMoneyMulti = (plotLevel) => (plotLevel >= PLOT_GODFALL_LEVEL ? PLOT_FUTURE_MONEY * PLOT_GODFALL_MONEY * (plotLevel >= PLOT_SNOWLORD_LEVEL ? PLOT_SNOWLORD_MONEY : 1) * (plotLevel >= PLOT_WINTERGOD_LEVEL ? PLOT_WINTERGOD_MONEY : 1) : plotLevel >= PLOT_FUTURE_LEVEL ? PLOT_FUTURE_MONEY : plotLevel >= PLOT_ROYAL_LEVEL ? PLOT_ROYAL_MONEY : 1);
+export const plotUpgradeCost = (plotLevel) => plotLevel + 1 === PLOT_WINTERGOD_LEVEL ? PLOT_WINTERGOD_COST : plotLevel + 1 === PLOT_SNOWLORD_LEVEL ? PLOT_SNOWLORD_COST : plotLevel + 1 === PLOT_GODFALL_LEVEL ? PLOT_GODFALL_COST : Math.round(PLOT_COST_UP * 200 * 2.2 ** plotLevel * 1.1 * (plotLevel + 1 === PLOT_ROYAL_LEVEL ? PLOT_ROYAL_COST_MULTI : plotLevel + 1 === PLOT_FUTURE_LEVEL ? PLOT_FUTURE_COST_MULTI : 1)); // 貴 10%
 
 // ---- 賣寵物：賣得幾錢 = 佢 1 分鐘賺到嘅錢 ----
 export const SELL_SECONDS = 60;

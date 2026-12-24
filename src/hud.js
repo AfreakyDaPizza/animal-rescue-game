@@ -504,7 +504,7 @@ function petsHtml() {
   };
   // 賺得最多排最前
   const pets = state.pets.map((p, i) => ({ p, i })).sort((a, b) => itemMoney(b.p) - itemMoney(a.p));
-  return `<p class="index-summary">Safety Zoo: <b>${used}/${slots}</b> pets · earning <b>$${fmt(total)}/sec</b>${plotMoneyMulti(state.plotLevel) > 1 ? ` · ${state.plotLevel >= 12 ? '🛸 Futuristic' : '👑 Royal Kingdom'} x${plotMoneyMulti(state.plotLevel)}` : ''}</p>
+  return `<p class="index-summary">Safety Zoo: <b>${used}/${slots}</b> pets · earning <b>$${fmt(total)}/sec</b>${plotMoneyMulti(state.plotLevel) > 1 ? ` · ${state.plotLevel >= 15 ? '🌌 Winter Godlike' : state.plotLevel >= 14 ? '👑 Snow Lord' : state.plotLevel >= 13 ? '⚔️ Godfall' : state.plotLevel >= 12 ? '🛸 Futuristic' : '👑 Royal Kingdom'} x${plotMoneyMulti(state.plotLevel)}` : ''}</p>
     <div class="pet-actions">
       <button data-action="best">⭐ Equip Best</button>
       <button data-action="unequip-all" class="grey">Unequip All</button>

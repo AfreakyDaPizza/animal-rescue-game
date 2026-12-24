@@ -69,7 +69,7 @@ import { verifyMotionMerges, motionMergeStats, motionMergeAB, tickMotionMerge, s
 import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
-  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall,
+  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall, newlyWinter,
 } from './hub.js';
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
@@ -2407,11 +2407,13 @@ function afterCollect(pets) {
   const meteoric = pets.find((p) => newlyMeteoric.has(p));
   const alien = pets.find((p) => newlyAlien.has(p)); // 👽 Issue #21
   const godfall = pets.find((p) => newlyGodfall.has(p)); // ⚡ Issue #37
+  const winter = pets.find((p) => newlyWinter.has(p)); // ❄️ Issue #41 Snow Lord／Winter Godlike
   if (godfall) announce(`⚔️⚔️ GODFALL MUTATION! Your ${godfall.name} shines with the power of a fallen god: x${mutationInfo('godfall').money} money! ⚔️`);
+  else if (winter) announce(`❄️❄️ WINTER MUTATION! Your ${winter.name} is now ${['frozen', 'tundra'].filter((x) => hasMutation(winter, x)).map((x) => `${mutationInfo(x).emoji} ${mutationInfo(x).name} (x${mutationInfo(x).money})`).join(' + ')}! ❄️`);
   else if (alien) announce(`👽👽 ALIEN MUTATION! A tiny UFO follows your ${alien.name}: x${mutationInfo('alien').money} money! 🛸`);
   else if (meteoric) announce(`☄️☄️ METEORIC MUTATION! Your ${meteoric.name} glows blue: x${mutationInfo('meteoric').money} money! 🐉`);
   else announce(giant ? `🔥 GIANT x${giant.sizeMul} ${giant.name}!` : `🎉 You got ${pets.map((p) => `a ${p.name}`).join(' and ')}!`); // 3 隻都用 and
-  play(giant || meteoric || alien || godfall ? 'tierUp' : 'ding');
+  play(giant || meteoric || alien || godfall || winter ? 'tierUp' : 'ding');
   popup('Put it in your Safety Zoo to earn money!');
   save();
 }

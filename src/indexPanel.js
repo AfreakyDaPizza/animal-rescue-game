@@ -13,7 +13,7 @@ import { BOUNTY_PETS } from './data/gunnerShop.js'; // 💥 Krampus' Dimension G
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Index 冇顯示嘅聖誕寵物
 import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
-import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY, GODFALL_MONEY } from './data/balance.js';
+import { RARITIES, rarityInfo, trainingGainLabel, INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, MAX_TRAINING_LEVEL, MACHINE_LEVELS, METEORIC_MONEY, ALIEN_MONEY, GODFALL_MONEY, FROZEN_MONEY, TUNDRA_MUTATION_MONEY } from './data/balance.js';
 import { BIOMES, petBiomeOf } from './data/biomeList.js';
 import { TIERS, tierOf, getTierThumbnails, getMachineThumbnails } from './hub.js';
 import { petPic } from './animalPics.js';
@@ -230,7 +230,7 @@ function machinesTab() {
       const got = level >= i + 1;
       const faster = lv.timeFactor < 1 ? `⏱️ ${Math.round((1 - lv.timeFactor) * 100)}% faster` : '⏱️ Normal speed';
       const lines = got
-        ? `<span>${faster}</span>${lv.double ? `<span>${lv.triple ? '👯 3' : '👯 2'} pets at once · 🦣 ${Math.round(lv.giantChance * 100)}% GIANT</span>` : ''}${lv.quiz ? '<span>❓ Answer questions to speed up</span>' : ''}${lv.meteoricChance ? `<span>☄️ ${Math.round(lv.meteoricChance * 100)}% METEORIC (x${METEORIC_MONEY})</span>` : ''}${lv.alienChance ? `<span>👽 ${Math.round(lv.alienChance * 100)}% ALIEN (x${ALIEN_MONEY})</span>` : ''}${lv.godfallChance ? `<span>⚔️ ${Math.round(lv.godfallChance * 100)}% GODFALL (x${GODFALL_MONEY})</span>` : ''}`
+        ? `<span>${faster}</span>${lv.double ? `<span>${lv.triple ? '👯 3' : '👯 2'} pets at once · 🦣 ${Math.round(lv.giantChance * 100)}% GIANT</span>` : ''}${lv.quiz ? '<span>❓ Answer questions to speed up</span>' : ''}${lv.meteoricChance ? `<span>☄️ ${Math.round(lv.meteoricChance * 100)}% METEORIC (x${METEORIC_MONEY})</span>` : ''}${lv.alienChance ? `<span>👽 ${Math.round(lv.alienChance * 100)}% ALIEN (x${ALIEN_MONEY})</span>` : ''}${lv.godfallChance ? `<span>⚔️ ${Math.round(lv.godfallChance * 100)}% GODFALL (x${GODFALL_MONEY})</span>` : ''}${lv.frozenChance ? `<span>🧊 ${Math.round(lv.frozenChance * 100)}% FROZEN (x${FROZEN_MONEY})</span>` : ''}${lv.tundraChance ? `<span>🏔️ ${Math.round(lv.tundraChance * 100)}% TUNDRA (x${TUNDRA_MUTATION_MONEY})</span>` : ''}`
         : `<span>🔒 $${fmt(lv.cost)} to unlock</span>`;
       return tierCard(pics[i], lv.name, got, level === i + 1, `Lv ${i + 1}`, lines);
     }).join('')}</div>`;
