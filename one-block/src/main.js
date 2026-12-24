@@ -20,6 +20,7 @@ import { createWild, WORLD_EDGE } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
 import { createRails } from './rails.js';
+import { createDrones, DRONES } from './drones.js';
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
 import { createGolems } from './golem.js';
@@ -59,7 +60,7 @@ const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
-export const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+export const DEFAULT_KEYS = { cameras: 'KeyM', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const settings = { adsSens: 0.8, sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
 let wild = null; // 🌍 the Wild World generator while you play one
 if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settings.keys.eat = 'KeyG'; // v12: F now swaps hands (eating is E)
@@ -207,6 +208,7 @@ const animals = createAnimals(scene, world, fx);
 const fluids = createFluids(world);
 // 🛤️⚡ v20 rails, minecarts, Sparkdust signals
 const rails = createRails({ world, scene, B, BLOCK_BY_NUM });
+const drones = createDrones({ scene, world, monsters, fx, audio }); // 🛸 v21
 { const prevChange = world.onChange; world.onChange = (x, y, z, n, old) => { prevChange && prevChange(x, y, z, n, old); rails.touched(x, y, z, n, old); }; }
 world.onColumnUnload = (cx, cz) => defences.dropColumn(cx, cz);
 world.onColumn = (cx, cz, data) => { defences.scanColumn(cx, cz, data); for (let i = 0; i < data.length; i++) if (data[i] && BLOCK_BY_NUM[data[i]]?.use === 'signal' || BLOCK_BY_NUM[data[i]]?.id?.startsWith('spark') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('boostRail') || BLOCK_BY_NUM[data[i]]?.id?.startsWith('pressurePlate') || BLOCK_BY_NUM[data[i]]?.id === 'signalTorch') rails.touched(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15), data[i], 0); };
@@ -405,7 +407,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
-  fluids.enabled = false; fluids.clear(); rails.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
+  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -596,6 +598,7 @@ function startRun(diff, worldId) {
   player.setJacket(cls().color); vm.setJacket(cls().color);
   for (const a of run.animals || []) animals.spawn(a.id, new THREE.Vector3(...a.p), a);
   drops.load(run.drops);
+  drones.load(run.drones, new THREE.Vector3(...run.pos));
   rails.load(run.carts); if (!run.wild) { rails.rescan(); defences.rescan(); }
   helpers.load(run.helpers);
   run.cams ||= {};
@@ -652,6 +655,7 @@ function saveRun() {
   run.animals = animals.serialize();
   run.drops = drops.serialize();
   run.carts = rails.serialize();
+  run.drones = drones.serialize();
   run.helpers = helpers.serialize();
   save(WORLD_KEY(run.diff, run.worldId), run);
   worlds.touch(run);
@@ -1299,7 +1303,76 @@ function updateOffhandLight() {
 // ---------- 📷 Camera Monitor: live views from your Security Cameras (low resolution, 6 fps) ----------
 const monCam = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 120);
 let monRT = null;
-function openMonitor() {
+// 📷 v21 Camera viewer (M, the Camera Tablet, or a Camera Monitor block): a grid of every camera + one big feed you can steer.
+//   WASD / arrows = pan + tilt, mouse drag on the big picture = look, wheel or + / − = zoom, N = night vision, 1–9 = pick a camera
+function camState(c) { const run = game.run, k = keyOf(c.x, c.y, c.z); run.cams[k] ||= { yaw: 0 }; return run.cams[k]; }
+function renderCam(c, w, h, nv, cx, img, buf) {
+  let nvGain = 1.8; if (nv) { renderer.setRenderTarget(null); } // night vision: brighten dark scenes more than bright ones (below)
+  const st = camState(c), yaw = c.camYaw ?? st.yaw ?? 0, pitch = st.pitch || 0;
+  monCam.position.set(c.x + 0.5 + Math.sin(yaw) * 0.55, c.y + 1.3, c.z + 0.5 + Math.cos(yaw) * 0.55); // just in front of the lens
+  monCam.rotation.set(-0.2 + pitch, yaw + Math.PI, 0, 'YXZ');
+  monCam.fov = 75 / (st.zoom || 1); monCam.aspect = w / h; monCam.updateProjectionMatrix();
+  const rt = (renderCam.rts ||= {})[w + 'x' + h] ||= new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace });
+  const vis = player.char.group.visible; player.char.group.visible = true; // you can see yourself on camera
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, monCam); renderer.setRenderTarget(null);
+  player.char.group.visible = vis;
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+  const d = img.data;
+  for (let y = 0; y < h; y++) d.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  if (nv) { let sum = 0; for (let i = 0; i < d.length; i += 64) sum += d[i + 1]; const avg = sum / (d.length / 64); nvGain = Math.max(1.1, Math.min(6, 110 / Math.max(8, avg))); }
+  if (nv) for (let i = 0; i < d.length; i += 4) { const l = Math.min(255, (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) * (nvGain || 1.8) + 18 + Math.random() * 14); d[i] = l * 0.35; d[i + 1] = l; d[i + 2] = l * 0.4; } // 🌙 green night vision
+  cx.putImageData(img, 0, 0);
+}
+function openCameraViewer() {
+  const cams = [...defences.items.values()].filter((i) => i.id === 'secCamera');
+  if (!cams.length) { ui.toast('📷 No cameras yet — place a Security Camera first'); return; }
+  let sel = 0, nv = false, timer = 0, thumbI = 0, drag = null;
+  ui.openPanel('custom', {
+    build(body) {
+      body.innerHTML = `<div class="camview"><h2>📷 Cameras <small class="mute">WASD / arrows = turn · drag = look · wheel or +/− = zoom · N = night vision · 1–9 = camera</small></h2>
+        <div class="cvmain"><canvas width="480" height="270" class="cvbig"></canvas><span class="mlabel"></span><span class="mrec">● REC</span><span class="cvnv" hidden>NIGHT VISION</span></div>
+        <div class="cvbtns"><button class="btn small" data-c="nv">🌙 Night vision</button><button class="btn small" data-c="zin">🔍 +</button><button class="btn small" data-c="zout">🔍 −</button><button class="btn small" data-c="auto">🔄 Auto pan</button></div>
+        <div class="cvgrid">${cams.slice(0, 12).map((c, i) => `<div class="cvthumb" data-i="${i}"><canvas width="160" height="90"></canvas><span>CAM ${i + 1}</span></div>`).join('')}</div></div>`;
+      const big = body.querySelector('.cvbig'), bx = big.getContext('2d'), bimg = bx.createImageData(480, 270), bbuf = new Uint8Array(480 * 270 * 4);
+      const th = [...body.querySelectorAll('.cvthumb canvas')].map((cv) => ({ cv, cx: cv.getContext('2d') }));
+      const tbuf = new Uint8Array(160 * 90 * 4);
+      const steer = (dyaw, dpitch, dz = 0) => { const st = camState(cams[sel]); st.manual = true; st.yaw = (cams[sel].camYaw ?? st.yaw ?? 0) + dyaw; cams[sel].camYaw = st.yaw; st.pitch = Math.max(-0.9, Math.min(0.7, (st.pitch || 0) + dpitch)); st.zoom = Math.max(1, Math.min(4, (st.zoom || 1) * (1 + dz))); };
+      const draw = () => {
+        if (ui.panelOpen !== 'custom' || !big.isConnected) { clearInterval(timer); removeEventListener('keydown', key, true); return; }
+        const c = cams[sel];
+        if (!defences.items.has(keyOf(c.x, c.y, c.z))) return;
+        renderCam(c, 480, 270, nv, bx, bimg, bbuf);
+        body.querySelector('.mlabel').textContent = `CAM ${sel + 1}/${cams.length} · ×${(camState(c).zoom || 1).toFixed(1)}`;
+        body.querySelector('.cvnv').hidden = !nv;
+        if (th.length) { const i = thumbI++ % th.length; const t = th[i]; t.img ||= t.cx.createImageData(160, 90); renderCam(cams[i], 160, 90, nv, t.cx, t.img, tbuf); }
+        body.querySelectorAll('.cvthumb').forEach((e, i) => e.classList.toggle('on', i === sel));
+      };
+      const key = (e) => {
+        if (ui.panelOpen !== 'custom' || !big.isConnected) return;
+        const k = e.code, step = 0.12;
+        if (k === 'KeyA' || k === 'ArrowLeft') steer(step, 0); else if (k === 'KeyD' || k === 'ArrowRight') steer(-step, 0);
+        else if (k === 'KeyW' || k === 'ArrowUp') steer(0, step * 0.6); else if (k === 'KeyS' || k === 'ArrowDown') steer(0, -step * 0.6);
+        else if (k === 'Equal' || k === 'NumpadAdd') steer(0, 0, 0.25); else if (k === 'Minus' || k === 'NumpadSubtract') steer(0, 0, -0.2);
+        else if (k === 'KeyN') nv = !nv;
+        else if (/^Digit[1-9]$/.test(k) && +k.slice(5) <= cams.length) sel = +k.slice(5) - 1;
+        else return;
+        e.preventDefault(); e.stopPropagation(); draw();
+      };
+      addEventListener('keydown', key, true);
+      body.querySelectorAll('.cvthumb').forEach((e) => (e.onclick = () => { sel = +e.dataset.i; audio.play('click'); draw(); }));
+      body.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { const c = b.dataset.c; if (c === 'nv') nv = !nv; if (c === 'zin') steer(0, 0, 0.25); if (c === 'zout') steer(0, 0, -0.2); if (c === 'auto') { const st = camState(cams[sel]); st.manual = false; st.pitch = 0; st.zoom = 1; } audio.play('click'); draw(); }));
+      big.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; big.setPointerCapture?.(e.pointerId); };
+      big.onpointermove = (e) => { if (!drag) return; steer(-(e.clientX - drag.x) * 0.006, -(e.clientY - drag.y) * 0.004); drag = { x: e.clientX, y: e.clientY }; };
+      big.onpointerup = () => { drag = null; };
+      big.onwheel = (e) => { e.preventDefault(); steer(0, 0, e.deltaY < 0 ? 0.15 : -0.13); draw(); };
+      game.camViewer = { steer, select: (i) => { sel = i; draw(); }, nv: (v) => { nv = v; draw(); }, draw };
+      draw();
+      timer = setInterval(draw, 160);
+    },
+  });
+}
+function openMonitor() { return openCameraViewer(); } // the old Camera Monitor block opens the new viewer
+function openMonitorOld() {
   const cams = [...defences.items.values()].filter((i) => i.id === 'secCamera');
   let idx = 0, timer = 0;
   ui.openPanel('custom', {
@@ -2546,6 +2619,7 @@ function runUpdate(dt) {
   }
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
   const r = player.update(dt, input, md, enabled, zoom * vm.ads + (1 - vm.ads));
+  guard('drones', () => drones.update(dt, { player, hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }), hp: () => game.run.hp, maxHp: () => PLAYER.maxHp * (mods().maxHp || 1), heal: (n) => { game.run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), game.run.hp + n); } }));
   // 🛤️ v20 rails: carts roll, signals update; riding = you sit in the cart
   guard('rails', () => {
     const standing = [player.pos]; for (const m of monsters.list) if (m.alive) standing.push(m.pos); for (const a of animals.list) standing.push(a.pos);
@@ -2601,6 +2675,7 @@ function runUpdate(dt) {
   // E: use block / animal / bag
   if (!game.dead && input.pressed(KEY.inventory)) {
     if (panel) ui.closePanel();
+    else if (drones.nearest(player.eye(), 2.5)) { const d = drones.nearest(player.eye(), 2.5); drones.recall(d); game.inv.add(d.kind, 1); ui.toast(`🛸 ${DRONES[d.kind].name} picked up`); audio.play('pickup'); }
     else if (player.riding) { player.riding.rider = null; player.riding = null; player.teleport(player.pos.x, player.pos.y + 0.6, player.pos.z); ui.toast('🛒 Out of the minecart'); }
     else if (rails.nearCart(player.pos) && !(hit && BLOCK_BY_NUM[hit.num].use)) { const c = rails.nearCart(player.pos); player.riding = c; c.rider = player; ui.toast('🛒 In the minecart! W = push, S = brake, E = get out', '#9fd8ff'); }
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
@@ -2611,6 +2686,7 @@ function runUpdate(dt) {
     else { audio.play('ui'); ui.openPanel('inventory'); }
   }
   if (enabled && (input.pressed('Tab') || input.pressed('KeyI'))) ui.openPanel('inventory');
+  if (enabled && input.pressed(KEY.cameras || 'KeyM')) openCameraViewer(); // 📷 v21
   // hold right-click with food = keep eating
   if (enabled && input.mouse.right && heldIt?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating();
   else if (enabled && input.mouse.right && !heldIt && ITEMS[game.inv.offhand?.id]?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating(true);
@@ -2672,6 +2748,19 @@ function runUpdate(dt) {
     if (input.pressed('Mouse2')) {
       if (hit && BLOCK_BY_NUM[hit.num].use && !player.crouching) tryUse(hit);
       else if (hit && tryFarm(hit)) { /* tilled or planted */ }
+      else if (heldIt?.drone) { // 🛸 v21: send a drone out
+        if (drones.deploy(heldIt.drone, player.pos.clone().setY(player.pos.y + 2))) { game.inv.useHeld(1); audio.play('pop'); ui.toast(`🛸 ${DRONES[heldIt.drone].name} is out! E next to it = pick it up.`, '#9fd8ff'); } else ui.toast('🛸 3 drones is the most you can have out');
+      }
+      else if (heldIt?.tablet) openCameraViewer();
+      else if (heldIt?.spawnEgg && hit) { // 🥚 v21: hatch whatever the egg is for, on the block you clicked
+        const at = new THREE.Vector3(hit.x + hit.nx + 0.5, hit.y + hit.ny, hit.z + hit.nz + 0.5), id = heldIt.spawnEgg;
+        fx.burst(at.clone().setY(at.y + 0.5), [heldIt.color, heldIt.color2 || '#fff', '#ffffff'], 14, 2, 0.1, 0.6, 4);
+        audio.play('pop');
+        if (heldIt.animal) animals.spawn(id, at);
+        else if (id === 'hanger') { const c = monsters.findCeiling(at); if (c) monsters.spawnHanger(c, spawnOpts()); else monsters.spawn(id, at, spawnOpts()); }
+        else { const o = spawnOpts(); o.huge = false; monsters.spawn(id, at, o); }
+        game.inv.useHeld(1);
+      }
       else if (heldIt?.minecart && hit && BLOCK_BY_NUM[hit.num].rail) { rails.placeCart(hit.x, hit.y, hit.z); game.inv.useHeld(1); audio.play('place', { mat: 'stone', pos: hit }); }
       else if (heldIt?.reinforcer && hit) reinforceBlock(hit);
       else if (heldIt?.striker && hit) lightPortal(hit);
@@ -3039,7 +3128,7 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 window.game = game;

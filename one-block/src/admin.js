@@ -92,9 +92,10 @@ export function createAdmin(deps) {
   }
   // 🎒 every block, item, gun, attachment and armour piece, in category tabs with a search box.
   // mode 'hotbar' (creative): a click puts a full stack in your selected hotbar slot; mode 'give': a click adds a full stack to your bag
-  const TABS = [['all', '🔎', 'All'], ['wood', '🪵', 'Wood & Stone'], ['ores', '⛏️', 'Ores & Materials'], ['fight', '⚔️', 'Fighting & Armour'], ['tools', '🔧', 'Tools'], ['def', '🛡️', 'Defence'], ['deco', '🎨', 'Decoration'], ['food', '🍞', 'Food']];
+  const TABS = [['all', '🔎', 'All'], ['wood', '🪵', 'Wood & Stone'], ['ores', '⛏️', 'Ores & Materials'], ['fight', '⚔️', 'Fighting & Armour'], ['tools', '🔧', 'Tools'], ['def', '🛡️', 'Defence'], ['deco', '🎨', 'Decoration'], ['food', '🍞', 'Food'], ['eggs', '🥚', 'Spawn Eggs']];
   const catOf = (it) => {
     const b = it.block && BLOCK_LIST.find((x) => x.id === it.block);
+    if (it.spawnEgg) return 'eggs'; // 🥚 v21
     if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
     if (it.tool || it.striker || it.reinforcer || it.maxDur) return 'tools';
     if (it.food || it.heal || it.tonic) return 'food';

@@ -1,6 +1,7 @@
 // 🎒 Items, crafting recipes, kiln recipes and loot tables.
 import { BLOCK_LIST } from './blocks.js';
 import { GUNS, ATTACHMENTS as ATT } from './balance.js';
+import { MONSTERS } from './monsters.js';
 
 export const ITEMS = {};
 const add = (id, o) => (ITEMS[id] = { id, stack: 64, ...o });
@@ -44,6 +45,18 @@ add('duskforgeIngot', { name: 'Duskforge Ingot', icon: 'ingot', color: '#c89ab8'
 // Food (heal hunger; Mend Kit heals health)
 add('duskberry', { name: 'Duskberry', icon: 'berry', color: '#7b3fd1', food: 3 });
 add('minecart', { name: 'Minecart', icon: 'ingot', color: '#6a6e76', stack: 1, minecart: true }); // 🛒 v20: right-click a rail to put it down, E to ride
+// 🥚 v21 spawn eggs: one for every animal and every monster (bosses and horror monsters too). Right-click a block to hatch it there.
+export const EGG_ANIMALS = { cow: 'Mossy Moo', sheep: 'Fluffback', hen: 'Pebble Hen', pig: 'Truffle Pig', villager: 'Villager', frostbear: 'Frostpaw Bear', snowfox: 'Frostfox', waddler: 'Waddlebird', axolotl: 'Axolotl' };
+{
+  const hue = (s, k) => { let h = 7 + k; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+  const hsl = (h, s, l) => `hsl(${h}, ${s}%, ${l}%)`;
+  for (const [id, name] of Object.entries(EGG_ANIMALS)) add('egg_' + id, { name: name + ' Spawn Egg', icon: 'spawnEgg', color: hsl(hue(id, 1), 55, 62), color2: hsl(hue(id, 2), 60, 35), spawnEgg: id, animal: true, stack: 16 });
+  for (const [id, m] of Object.entries(MONSTERS)) add('egg_' + id, { name: m.name + ' Spawn Egg', icon: 'spawnEgg', color: hsl(hue(id, 1), 35, 22), color2: hsl(hue(id, 2), 80, 50), spawnEgg: id, stack: 16 });
+}
+add('gunDrone', { name: 'Gun Drone', icon: 'kit', color: '#ff5040', stack: 1, drone: 'gunDrone' }); // 🛸 v21: right-click to send it out, E next to it to pick it up
+add('medicDrone', { name: 'Medic Drone', icon: 'kit', color: '#40ff80', stack: 1, drone: 'medicDrone' });
+add('scoutDrone', { name: 'Scout Drone', icon: 'kit', color: '#40b8ff', stack: 1, drone: 'scoutDrone' });
+add('camTablet', { name: 'Camera Tablet', icon: 'kit', color: '#2a3a4a', stack: 1, tablet: true }); // 📷 v21: right-click (or M) = all your cameras
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });
 add('friedEgg', { name: 'Fried Egg', icon: 'friedEgg', food: 6 });
@@ -113,6 +126,11 @@ for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap']
 // ---------- 🛠️ Crafting ----------
 // shape rows (max 3x3). Bigger than 2x2 = needs a Workbench.
 export const RECIPES = [
+  // 🛸 v21 drones + camera tablet
+  { out: 'gunDrone', n: 1, shape: ['I I', 'GDG', 'I I'], key: { I: 'ironIngot', G: 'gunmetalIngot', D: 'sparkdust' } },
+  { out: 'medicDrone', n: 1, shape: ['I I', 'IMI', 'I I'], key: { I: 'ironIngot', M: 'mendKit' } },
+  { out: 'scoutDrone', n: 1, shape: ['I I', 'GDG', 'I I'], key: { I: 'ironIngot', G: 'glass', D: 'sparkdust' } },
+  { out: 'camTablet', n: 1, shape: ['III', 'IGI', 'IDI'], key: { I: 'ironIngot', G: 'glass', D: 'sparkdust' } },
   // 🛤️⚡ v20 rails, minecart, Sparkdust
   { out: 'rail', n: 16, shape: ['I I', 'ISI', 'I I'], key: { I: 'ironIngot', S: 'stick' } },
   { out: 'boostRail', n: 6, shape: ['G G', 'GSG', 'GDG'], key: { G: 'goldIngot', S: 'stick', D: 'sparkdust' } },
@@ -271,6 +289,7 @@ export const SMELT_SECONDS = 3;
 // Loot Crates: mostly emeralds, armour, ammo boxes and ammo packs. Sometimes a gun!
 // v12 (kid: "TOO MUCH LOOT BOXES ... FILLED UP MY INVENTORY"): crates are rarer and give FEWER but BETTER things
 export const CHEST_LOOT = [
+  ['egg_cow', 1, 1, 0.025], ['egg_pig', 1, 1, 0.025], ['egg_sheep', 1, 1, 0.025], ['egg_hen', 1, 1, 0.025], ['egg_axolotl', 1, 1, 0.01], // 🥚 v21: rare animal eggs
   ['emerald', 4, 9, 0.9],
   ['glass', 3, 6, 0.25], // 🪟 (kid: "I CANT GET ANY GLASS")
   ['ammoPack', 1, 2, 0.5],

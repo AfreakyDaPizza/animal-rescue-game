@@ -504,3 +504,14 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 #reticle.ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 21vmin, rgba(0,0,0,.55) 21.5vmin, #050506 23vmin); }
 #reticle.ring.thermal::before { background: radial-gradient(circle, rgba(255,120,40,.10) 0 21vmin, rgba(0,0,0,.6) 21.5vmin, #070403 23vmin); }
 #reticle.ring svg { position: absolute; left: 50%; top: 50%; width: 22vmin; height: 22vmin; transform: translate(-50%, -50%); }
+
+/* 📷 v21 camera viewer */
+.camview .cvmain { position: relative; width: min(480px, 100%); margin: 6px auto; }
+.camview .cvbig { width: 100%; image-rendering: auto; border: 2px solid #334; border-radius: 6px; background: #000; cursor: grab; }
+.camview .cvnv { position: absolute; left: 8px; bottom: 8px; color: #7dff9e; font: bold 12px monospace; }
+.camview .cvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 6px; }
+.camview .cvthumb { position: relative; cursor: pointer; border: 2px solid #334; border-radius: 4px; overflow: hidden; }
+.camview .cvthumb.on { border-color: #ffd54a; }
+.camview .cvthumb canvas { width: 100%; display: block; background: #000; }
+.camview .cvthumb span { position: absolute; left: 4px; top: 2px; font: bold 10px monospace; color: #fff; text-shadow: 0 0 3px #000; }
+.camview .cvbtns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }

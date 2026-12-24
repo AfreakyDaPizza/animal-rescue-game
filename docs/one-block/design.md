@@ -834,6 +834,59 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v21 (2026-12-24): 🥚 spawn eggs, 😱 creepier sounds, 🛸 drones, 📷 camera tablet
+
+### 🧪 v21 tests (headless)
+- **Spawn eggs:** cow, axolotl, Rotwalker, Toon Hound and Crimson Colossus eggs all hatched where they were clicked.
+- **Drones:**
+  - A Gun Drone killed a Rotwalker (hp 20 → 0) and used 5 of its 40 battery shots.
+  - A Medic Drone healed you from 6 → 8.5 in 4 s.
+  - A Scout Drone put a marker over a monster.
+  - E picked a drone back up into the bag.
+- **Cameras:**
+  - Cameras placed while looking −z, −x and +z all look the same way you did.
+  - The viewer opens with M and shows 3 small views; steering, zoom and night vision work.
+- **Voice-difference test** (`game.dev.audio.voiceReport(kind)`; pairs whose brightness and length are both nearly the same):
+
+  | | idle | chase | warn | attack |
+  |---|---|---|---|---|
+  | Normal | 8 | 16 | 15 | 18 |
+  | Extra creepy | 8 | 32 | 49 | 61 |
+
+  The test only looks at brightness and length, and the extra layers are partly alike (drone, whisper, sting), so they push more pairs together. Each monster's layer still has its own pitch and length.
+- **Pictures:** `ob21-drones`, `ob21-camviewer`, `ob21-camviewer-nv`, `ob21-camera`.
+
+### 🥚 Spawn eggs
+- There's one for every animal (including Villagers and axolotls) and every monster (including horror monsters and bosses). Each has its own two colours.
+- Right-click a block to hatch it there. Monsters from eggs act normally.
+- They're in the admin item grid and Creative, under the new "🥚 Spawn Eggs" tab. Cow, pig, sheep, hen and axolotl eggs are rare Loot Crate drops.
+
+### 😱 Extra creepy sounds (`creepy()` in `audio.js`)
+- An extra layer plays on top of every monster's own voice. Each monster gets its own pitch and timing from its name, so they all still sound different.
+  - **warn:** a sub-bass drone, a reversed whisper, and for many monsters whispers that circle your head (3D sound).
+  - **idle:** sometimes a gurgly growl, and sometimes breathing right next to your ear.
+  - **chase:** layered distorted screams with pitch bends, bone-crack clicks and a growl.
+  - **attack:** sudden silence (music and sound effects duck for ~0.4 s), then a dissonant sting and a scream.
+  - **reveal:** a drone, then silence, then the sting and a long scream with cracks.
+  - **Toon Hound:** a children's music box that winds down and goes off-key.
+  - **Static Tower:** broken-radio voices.
+- Everything still goes through the monster volume and the limiter, and nothing flashes.
+- ⚙️ Settings → "😱 Scary sound level": Extra creepy (default) or Normal.
+
+### 🛸 Drones (`drones.js`)
+- Craft them, right-click to send one out (up to 3), and press E next to one to pick it back up.
+- They circle above your shoulder and only ever help against monsters:
+  - 🔫 **Gun Drone:** shoots the nearest monster it can see. It has a 40-shot battery that recharges when nothing is around.
+  - ➕ **Medic Drone:** heals 0.5 ❤ every 2 s while you're hurt.
+  - 🔭 **Scout Drone:** red markers over every monster within 32 blocks, which you can see through walls.
+- Drones are saved with the world.
+
+### 📷 Cameras
+- **Camera viewer:** opens with M (Settings key `cameras`), the new **Camera Tablet** (crafted, right-click), or the old Camera Monitor block. It shows a big feed plus a grid of up to 12 cameras (the small views refresh one by one).
+- **Controls:** WASD or arrows (or drag) to turn and tilt, the wheel or +/− to zoom (up to ×4), N for green night vision, 1–9 to pick a camera, and "🔄 Auto pan" to give control back.
+- **Direction:** a placed camera looks the way you were facing. A camera you've steered stops its slow automatic pan.
+- **New CCTV model:** a wall plate and arm, a long white housing with a sun shield, a dark lens behind glass, a red LED and a cable.
+
 ## v20 (2026-12-24): 🏘️ real villages, 🛤️ rails + ⚡ Sparkdust, ⛰️ tall mountains, kid's bug list
 
 ### 🐞 v20 A bug fixes (commit 15e21f7)

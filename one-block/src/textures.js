@@ -599,6 +599,7 @@ export function itemPixels(id) {
       break;
     case 'powder': blob(8, 11, 6, 3, col, shade(col, 1.6)); for (let i = 0; i < 8; i++) set(3 + Math.floor(r() * 11), 8 + Math.floor(r() * 6), '#8a8a8a'); break;
     case 'berry': blob(6, 10, 3, 3, col, shade(col, 1.5)); blob(10, 9, 3, 3, shade(col, 0.85), shade(col, 1.4)); set(8, 5, '#3f7230'); set(9, 4, '#3f7230'); set(7, 6, '#3f7230'); break;
+    case 'spawnEgg': blob(8, 9, 4, 5, col, shade(col, 1.3)); for (const [a, b] of [[6, 7], [9, 6], [7, 11], [10, 10], [8, 9]]) { set(a, b, it.color2 || '#000'); set(a + 1, b, it.color2 || '#000'); } break; // 🥚 v21
     case 'egg': blob(8, 9, 4, 5, col, '#fffaf0'); set(6, 7, '#d8ccb0'); set(10, 11, '#d8ccb0'); break;
     case 'friedEgg': blob(8, 9, 6, 4, '#fbf6ea', '#ffffff'); blob(8, 9, 2, 2, '#ffc21f', '#ffe066'); break;
     case 'bottle': for (let y = 6; y < 15; y++) for (let x = 4; x < 12; x++) set(x, y, y < 8 ? '#cfe8f0' : col); for (let y = 2; y < 6; y++) for (let x = 6; x < 10; x++) set(x, y, '#cfe8f0'); set(6, 1, '#8a6539'); set(7, 1, '#8a6539'); set(8, 1, '#8a6539'); set(9, 1, '#8a6539'); break;

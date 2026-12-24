@@ -759,6 +759,7 @@ export function createUI(game) {
     return `<div class="settings">
       <label>🔊 Volume <input type="range" id="sVol" min="0" max="1" step="0.05" value="${s.volume}"></label>
       <label>👹 Monster volume <input type="range" id="sMon" min="0" max="2.5" step="0.05" value="${s.monster ?? 1.6}"></label>
+      <label>😱 Scary sound level <select id="sScary"><option value="extra" ${s.scary !== 'normal' ? 'selected' : ''}>Extra creepy</option><option value="normal" ${s.scary === 'normal' ? 'selected' : ''}>Normal</option></select></label>
       <label>🎵 Music + ambience <input type="range" id="sMus" min="0" max="1" step="0.05" value="${s.music}"></label>
       <label>🌍 Wild World view distance <input type="range" id="sDist" min="2" max="8" step="1" value="${game.settings.wildDist || 4}"></label>
       <label>🖱️ Mouse sensitivity <input type="range" id="sSens" min="0.0005" max="0.008" step="0.0001" value="${game.settings.sens}"></label>
@@ -782,6 +783,7 @@ export function createUI(game) {
     $('#sVol').oninput = (e) => audio.setVolume(+e.target.value);
     $('#sDist').oninput = (e) => game.setSetting('wildDist', +e.target.value);
     $('#sMon').oninput = (e) => audio.setMonster(+e.target.value);
+    $('#sScary').onchange = (e) => audio.setScary(e.target.value);
     $('#sMus').oninput = (e) => audio.setMusic(+e.target.value);
     $('#sMute').onchange = (e) => audio.setMute(e.target.checked);
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);

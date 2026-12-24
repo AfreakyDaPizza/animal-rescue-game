@@ -33,6 +33,7 @@ for (const id of ['rail']) add(dropOf(id), 'Wild World mineshafts');
 for (const id of ['woodFence', 'bookshelf', 'lectern', 'anvil', 'dirtPath', 'carpetRed', 'flowerPot', 'emeraldOre']) add(dropOf(id), 'Wild World villages (v20)');
 add('obsidite', 'Wild World deep caves (v14b, next to lava)');
 for (const id of ['caveMoss', 'glowvine', 'glowvineBerry', 'bloombush', 'bloombushFlower', 'droopleaf', 'droopleafStem']) add(dropOf(id), 'Wild World Lush Caves (v19)');
+for (const id of Object.keys(ITEMS)) if (ITEMS[id].spawnEgg) add(id, 'Admin item grid / Creative (v21 spawn eggs; a few animal eggs are rare loot)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 
 // 2) grow it: trades, kiln, all the crafting stations, until nothing new

@@ -53,14 +53,22 @@ export function createDefences(scene, world, monsters, fx) {
     g.add(ball);
     return g;
   }
-  function cameraTop() {
+  function cameraTop() { // 📷 v21 CCTV: a wall plate + arm, a long housing with a sun shield, a glass lens, a red LED and a cable
     const g = new THREE.Group();
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 6), mats.steel); arm.position.y = 0.12;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.42), mats.dark); body.position.set(0, 0.3, 0.05);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x0a1a2a, metalness: 0.9, roughness: 0.1 })); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.3, 0.28);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3030 })); led.position.set(0.07, 0.38, 0.27);
-    const yaw = new THREE.Group(); yaw.add(body, lens, led);
-    g.add(arm, yaw);
+    const white = new THREE.MeshStandardMaterial({ color: 0xd8dce2, metalness: 0.3, roughness: 0.45 });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.22), mats.steel); plate.position.y = 0.03;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.3, 8), mats.steel); arm.position.y = 0.18;
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mats.dark); joint.position.y = 0.33;
+    const yaw = new THREE.Group(); yaw.position.y = 0.33;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.46), white); body.position.set(0, 0.06, 0.08);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.56), white); shield.position.set(0, 0.165, 0.12); // sun shield
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), mats.dark); bezel.rotation.x = Math.PI / 2; bezel.position.set(0, 0.06, 0.32);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0x0a1a2a, metalness: 0.9, roughness: 0.05 })); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.06, 0.34);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.055, 16), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, metalness: 0.2, roughness: 0, transparent: true, opacity: 0.35 })); glass.position.set(0, 0.06, 0.352);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2020 })); led.position.set(0.07, 0.12, 0.315);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.02, -0.15), new THREE.Vector3(0, -0.08, -0.2), new THREE.Vector3(0.04, -0.2, -0.12), new THREE.Vector3(0.05, -0.3, -0.02)]), 12, 0.012, 6), mats.dark);
+    yaw.add(body, shield, bezel, lens, glass, led, cable);
+    g.add(plate, arm, joint, yaw);
     g.userData.yaw = yaw; g.userData.led = led;
     return g;
   }
@@ -244,7 +252,8 @@ export function createDefences(scene, world, monsters, fx) {
           if (it.on > 0) { lightSpots.push(c); if (litN < lights.length) { lights[litN].position.copy(c); lights[litN].intensity = 2.5; litN++; } }
         } else if (it.id === 'secCamera') {
           const cam = ctx.run.cams?.[key(it.x, it.y, it.z)];
-          it.mesh.userData.yaw.rotation.y = (cam?.yaw ?? 0) + Math.sin(it.t * 0.4) * 0.35; // slow pan
+          it.mesh.userData.yaw.rotation.y = (cam?.yaw ?? 0) + (cam?.manual ? 0 : Math.sin(it.t * 0.4) * 0.35); // slow pan (unless you're steering it)
+          it.mesh.userData.yaw.rotation.x = -(cam?.pitch || 0) * 0.8;
           it.camYaw = it.mesh.userData.yaw.rotation.y;
           it.mesh.userData.led.visible = Math.floor(it.t * 1.5) % 2 === 0;
         } else if (it.id === 'radar') {

@@ -41,6 +41,7 @@ export const audio = {
   setMusic(v) { settings.music = v; applyVolumes(); saveSettings(); },
   setMonster(v) { settings.monster = v; applyVolumes(); saveSettings(); },
   setMute(m) { settings.mute = m; applyVolumes(); saveSettings(); },
+  setScary(v) { settings.scary = v; saveSettings(); }, // v21: 'extra' (default) or 'normal'
   setListener(p, yaw) {
     listenerPos = { x: p.x, y: p.y + 1.6, z: p.z, yaw };
     if (!ctx) return;
@@ -62,6 +63,7 @@ export const audio = {
       const v = VOICES[id] || VOICES.default;
       audio.lastVoice = { id, kind, t: ctx.currentTime }; (audio.voiceLog ||= []).push([id, kind, performance.now()]); if (audio.voiceLog.length > 200) audio.voiceLog.shift();
       (v[kind] || (kind === 'reveal' ? v.attack : null) || v.idle)({ pos, vol, far });
+      if (settings.scary !== 'normal') creepy(id, kind, { pos, vol, far }); // 😱 v21 the extra-creepy layer
     } catch (e) { /* ignore */ }
   },
   previewCustom(id, kind) { if (!ctx) audio.init(); const buf = customSounds.buffer(id, kind); if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxBus); s.start(); } },
@@ -79,6 +81,7 @@ export const audio = {
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const v = VOICES[id] || VOICES.default;
       (v[kind] || v.idle)({ vol: 1 });
+      if (settings.scary !== 'normal') creepy(id, kind, { vol: 1 });
     } finally { ({ ctx, sfxBus, monsterBus, musicBus, noiseBuf, reverbIn, echoIn } = saved); }
     return off.startRendering();
   },
@@ -161,6 +164,79 @@ function env(g, t, a, peak, d, end = 0.0001) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + a);
   g.gain.exponentialRampToValueAtTime(end, t + a + d);
+}
+// ═══════ 😱 v21 EXTRA CREEPY layer (kid: "the monsters needs to be more creepier … make some worser ones") ═══════
+// Played on top of every monster's own voice. Each monster gets its own pitch / speed from its name, so they stay different.
+// No flashing anything — sound only, and everything goes through the monster bus + limiter as before.
+const hashId = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+function distort(dest, k = 40) { // a waveshaper that makes screams rough
+  const w = ctx.createWaveShaper(), n = 1024, curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / n) * 2 - 1; curve[i] = ((3 + k) * x * 20 * Math.PI / 180) / (Math.PI + k * Math.abs(x)); }
+  w.curve = curve; w.oversample = '2x'; const g = ctx.createGain(); g.gain.value = 0.22; w.connect(g); g.connect(dest); return w; // tamed: rough, but not louder than the monster's own voice
+}
+function scream(d, t, f, dur, vol) { // layered, distorted, bending pitch
+  const ds = distort(d, 60);
+  for (const [m, type, v] of [[1, 'sawtooth', 0.22], [1.5, 'square', 0.1], [2.02, 'sawtooth', 0.12], [0.5, 'triangle', 0.18]]) {
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f * m * 0.7, t); o.frequency.exponentialRampToValueAtTime(f * m * 1.6, t + dur * 0.35); o.frequency.exponentialRampToValueAtTime(f * m * 0.45, t + dur);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 7 + Math.random() * 5; lg.gain.value = f * m * 0.06; lfo.connect(lg); lg.connect(o.frequency);
+    const g = ctx.createGain(); env(g, t, 0.03, v * vol, dur);
+    o.connect(g); g.connect(ds); o.start(t); o.stop(t + dur + 0.1); lfo.start(t); lfo.stop(t + dur + 0.1);
+  }
+  noise(d, t, dur * 0.8, 'bandpass', f * 3, 2, 0.12 * vol, 0.02); // the air in it
+}
+function growl(d, t, f, dur, vol) { // a deep gurgly growl (amplitude wobble ~20 Hz)
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.8, t + dur);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f * 5; lp.Q.value = 6;
+  const am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 18 + Math.random() * 10; lg.gain.value = 0.5; am.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+  const g = ctx.createGain(); env(g, t, 0.1, 0.5 * vol, dur);
+  o.connect(lp); lp.connect(am); am.connect(g); g.connect(distort(d, 20)); o.start(t); o.stop(t + dur + 0.2); lfo.start(t); lfo.stop(t + dur + 0.2);
+}
+function reversedWhisper(d, t, dur, vol, f = 2600) { // swells up out of nothing and stops dead (like a whisper played backwards)
+  const n = noise(d, t, dur, 'bandpass', f, 3, 0.0001, 0.001);
+  n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(0.0001, t); n.g.gain.exponentialRampToValueAtTime(0.35 * vol, t + dur); n.g.gain.setValueAtTime(0, t + dur + 0.01);
+  n.f.frequency.setValueAtTime(f * 0.6, t); n.f.frequency.linearRampToValueAtTime(f * 1.4, t + dur);
+}
+function subDrone(d, t, dur, vol, f = 38) { tone(d, t, dur, 'sine', f, f * 0.9, 0.55 * vol, dur * 0.4); tone(d, t, dur, 'sine', f * 1.08, f * 0.97, 0.45 * vol, dur * 0.4); } // two close notes beat against each other
+function circling(t, dur, vol) { // whispers that go round and round your head
+  if (!ctx.createPanner) return;
+  const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1;
+  const g = ctx.createGain(); g.gain.value = vol; g.connect(p); p.connect(monsterBus);
+  const L = listenerPos, steps = 24;
+  for (let i = 0; i <= steps; i++) { const a = (i / steps) * Math.PI * 4, tt = t + (i / steps) * dur; if (p.positionX) { p.positionX.setValueAtTime(L.x + Math.cos(a) * 1.5, tt); p.positionY.setValueAtTime(L.y, tt); p.positionZ.setValueAtTime(L.z + Math.sin(a) * 1.5, tt); } }
+  for (let i = 0; i < 6; i++) noise(g, t + i * (dur / 6), dur / 7, 'bandpass', 2200 + Math.random() * 1800, 4, 0.3, 0.03);
+}
+function earBreath(t, vol) { // breathing right next to your ear
+  if (!ctx.createPanner) return;
+  const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.refDistance = 0.3;
+  const L = listenerPos; if (p.positionX) { p.positionX.value = L.x + Math.cos(L.yaw || 0) * 0.35; p.positionY.value = L.y; p.positionZ.value = L.z - Math.sin(L.yaw || 0) * 0.35; }
+  const g = ctx.createGain(); g.gain.value = vol; g.connect(p); p.connect(monsterBus);
+  noise(g, t, 0.7, 'bandpass', 500, 1.4, 0.35, 0.3); noise(g, t + 0.8, 0.6, 'bandpass', 380, 1, 0.42, 0.06);
+}
+function silenceThenSting(d, t, f, vol, L = 1, gap = 0.45) { // everything goes quiet for a moment… then a sharp sting
+  if (musicBus !== monsterBus) for (const bus of [musicBus, sfxBus]) { const gv = bus.gain.value; bus.gain.setValueAtTime(gv, t); bus.gain.linearRampToValueAtTime(gv * 0.05, t + 0.05); bus.gain.setValueAtTime(gv * 0.05, t + gap); bus.gain.linearRampToValueAtTime(gv, t + gap + 0.15); }
+  const ds = distort(d, 80);
+  for (const m of [1, 1.414, 1.89, 2.83]) tone(ds, t + gap, 0.1 + L * 1.1, 'sawtooth', f * m, f * m * 0.94, 0.12 * vol, 0.003);
+  noise(d, t + gap, 0.1 + L * 0.25, 'highpass', f * 12, 1, 0.45 * vol, 0.002);
+}
+function musicBoxWrong(d, t, vol) { // 🤡 a tinkly children's tune that winds down and goes off-key
+  const notes = [1046, 1318, 1568, 1318, 1046, 988, 880, 830, 784];
+  notes.forEach((f, i) => { const tt = t + i * (0.22 + i * 0.03), detune = 1 - i * 0.012; tone(d, tt, 0.5, 'triangle', f * detune, f * detune * 0.985, 0.12 * vol, 0.002); tone(d, tt, 0.4, 'sine', f * 2.01 * detune, f * 2 * detune, 0.04 * vol, 0.002); });
+}
+function radioVoices(d, t, dur, vol) { // 📻 a broken radio: chopped voices and hiss
+  noise(d, t, dur, 'bandpass', 1800, 0.6, 0.12 * vol, 0.05);
+  for (let i = 0; i < 9; i++) { const tt = t + Math.random() * dur, f = 180 + Math.random() * 120; const n = noise(d, tt, 0.12 + Math.random() * 0.2, 'bandpass', f * (4 + Math.random() * 4), 8, 0.3 * vol, 0.01); tone(d, tt, 0.15, 'square', f, f * 0.9, 0.05 * vol); void n; }
+}
+function creepy(id, kind, o) {
+  // every monster gets its own pitch, length and mix of layers from its name — so they never blur into one sound
+  const d = out({ ...o, monster: true }), t = now(), h = hashId(id), h2 = hashId(id + '#'), f = 140 + h * 620, L = 0.55 + h2 * 1.6, vol = (o.vol ?? 1) * 0.55;
+  if (id === 'toonHound' && (kind === 'warn' || kind === 'idle' || kind === 'reveal')) musicBoxWrong(d, t, vol * 1.4);
+  if (id === 'staticTower') radioVoices(d, t, kind === 'chase' ? 2.5 : 1.5, vol * 1.4);
+  if (kind === 'warn') { subDrone(d, t, 0.3 + L * 1.8, vol * 0.7, f / 5); reversedWhisper(d, t + 0.3, 0.4 + L * 0.5, vol * 0.6, f * 6); if (h2 > 0.4) circling(t + 0.2, 1 + L, 0.5 * vol); }
+  else if (kind === 'idle' || kind === 'sighting') { if (h2 > 0.55) growl(d, t + 0.1, 45 + h * 90, 0.4 + L * 0.5, vol * 0.6); else if (h2 < 0.2) earBreath(t, 0.5 * vol); }
+  else if (kind === 'chase') { if (h2 > 0.45) scream(d, t, f, 0.4 + L * 0.6, vol * 0.45); else growl(d, t, 40 + h * 110, 0.5 + L * 0.7, vol * 0.7); if (h > 0.5) crackClicks(d, t + 0.2, 3 + Math.floor(h2 * 6)); if (h2 > 0.5) growl(d, t, 50 + h * 80, 0.5 + L * 0.6, vol * 0.5); }
+  else if (kind === 'attack' || kind === 'rage') { silenceThenSting(d, t, f, vol * 0.6, L, 0.15 + h2 * 0.7); if (h2 > 0.5) scream(d, t + 0.45 + h * 0.3, f * (1 + h2 * 0.6), 0.3 + L * 0.4, vol * 0.4); }
+  else if (kind === 'reveal') { subDrone(d, t, 0.6 + L * 0.5, vol); silenceThenSting(d, t + 0.6, f, vol, L); scream(d, t + 1.05, f, 0.6 + L * 0.8, vol); crackClicks(d, t + 1, 3 + Math.floor(h * 6)); }
 }
 function noise(dest, t, dur, type, freq, q, peak, a = 0.002) {
   const s = ctx.createBufferSource();
