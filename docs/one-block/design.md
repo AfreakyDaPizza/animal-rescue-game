@@ -834,6 +834,114 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v19 (2026-12-24): 🌍 100,000 × 100,000 world, ⛏️ very deep caves, 💧🌋 flowing water + lava, 🌿 Lush Caves + 🦎 axolotls
+
+Kid: "i want it 100k x 100k blocks maps" and "caves very very deep with flowing lava and water with new cave biome lush caves with axolotls".
+
+### 🌍 A 100,000 × 100,000 Wild World
+- The old "🌫️ fog too thick" edge at ±480 is gone. The world goes from −50,000 to 50,000 (`WORLD_EDGE` in `one-block/src/wild.js`).
+- At ±50,000 there is a tall glowing blue wall (it fades in when you're within 120 blocks) and a message: "🧱 The edge of the world!". You can't walk through it (`worldBorder()` in `main.js`).
+- **No wobble far away.** Game logic uses normal JS numbers (64-bit), which are exact to a millionth of a block even at 50,000. Only the GPU uses 32-bit numbers, so:
+  - every chunk mesh now stores its vertices relative to its own chunk corner, and the mesh sits at the corner. three.js multiplies camera × mesh in 64-bit, so the GPU only ever sees small numbers (`World.rebuild`).
+  - particles (`fx.js`) use a floating render origin (`origin.js`: `RO`, which jumps in 1024-block steps when you're more than 1000 blocks away from it). Snow and ash (`weather.js`) are stored relative to the camera.
+  - Tested at (45000, 45000) and (−49990, 0): the worst 32-bit rounding in any camera × chunk matrix was tiny (see the test numbers below).
+- **Keys:** block keys (`enc`/`dec` in `world.js`) keep the old small form inside ±512, so old saves still read, and use a bigger form beyond that. Column keys changed from `cx*4096+cz` to `cx*8192+cz`; old saves are converted once on load (`migrateWildSave`, `run.wkeyV = 2`).
+- **Saves stay small:** only the columns you changed are saved, the same as before.
+- Structures can appear anywhere (not just inside ±470). The Cinderdeep is ±50,000 too.
+- **Admin → 🧭 Teleport X,Z** (Wild World only): type `45000, 45000` and press Go. You land on safe ground. Console: `game.dev.tp(x, z)`; a new test world: `game.dev.newWild(seed)`.
+
+### ⛏️ Deep worlds (new Wild Worlds only)
+- **New Wild Worlds** are 192 blocks high with the surface around y 122 (`DEEP_H`, `DEEP_DY` in `wild.js`, `run.wildV = 2`).
+- **Old Wild Worlds** keep their old 96-high world exactly as it was. Moving them up would put your old builds and tunnels in the wrong caves, so they get the flag `wildV` 1 and stay as they are. They do get the 100k size.
+- **Layers in deep worlds:**
+
+  | Layer | Where |
+  |---|---|
+  | Rough Deeprock floor | y 0–3 |
+  | Deepstone (arms, emberite, voidshard ore, Obsidite) | below about y 40 |
+  | Glimmer | below y 28 |
+  | Gold | below y 46 |
+  | Gunmetal | below y 62 |
+  | Iron | below y 92 |
+  | Copper | below y 112 |
+  | Coal | below y 150 |
+
+  Dungeons and mineshafts sit 40 blocks lower than before (`createStructures(…, yBase)`).
+- **Faster meshing:** each column keeps a count per 16-high section of how many blocks are not air and how many are solid. Empty sections are skipped. A fully solid section with solid neighbours on all six sides is skipped too. The mesher reads the 3×3 nearby columns directly instead of looking up the map for every block. Cave noise is sampled every 4 blocks and blended in between, which needs about 8 times fewer noise calls.
+
+### 🕳️ More cave variety (deep worlds)
+- Spaghetti tunnels (a little wider below y 70), caverns (more common deep down), pocket caves, and **huge open caves near the bottom**.
+- **🌋 Lava lakes:** every cave space at y 12 or below is filled with lava.
+- **💧 Aquifers:** underground lakes. Each area has its own water level, somewhere between y 26 and 106.
+- **Tall vertical shafts:** about 40% of 48×48 areas have one. They wiggle as they go down, and some open at the surface.
+- The v18 ravines are much deeper now (30–58 blocks). Cave mouths and pocket caves are kept.
+- **Springs:** now and then water (or lava, deep down) pours out of a cave wall as a waterfall or lavafall. It is worked out when the column is made, so it doesn't fill your save.
+
+### 💧🌋 Flowing water + lava (`one-block/src/fluids.js`)
+- Source blocks have level 8. Flowing blocks have water levels 7…1 (`waterFlow1-7`) and lava levels 6/4/2 (`lavaFlow2/4/6`). There are also falling blocks (`waterFall`, `lavaFall`) for waterfalls and lavafalls.
+- **Rules:**
+  - Fluid falls first, then spreads sideways.
+  - Water spreads 7 blocks and moves every 0.25 s. Lava spreads 3 blocks and moves every 1 s.
+  - Flowing fluid washes plants away.
+  - A flowing block dries up when nothing feeds it.
+- **Water + lava:** a lava source turns into Obsidite, and flowing lava turns into Cobble.
+- **When it moves:** breaking or placing a block calls `world.onTouch`, which puts the block and its 6 neighbours in a queue. The queue is worked through in batches (at most 300 water and 160 lava blocks per tick).
+- **How it looks:** surfaces are sloped (each corner is the average height of the 4 blocks around it) and they ripple gently (a vertex shader). Lava has its own material.
+- **Light and damage:** lava lights up the area (2 warm lights follow the nearest lava). It burns you anywhere in a Wild World, not just in the Cinderdeep, and flowing lava burns too.
+- Buckets: not done.
+
+### 🌿 Lush Caves (deep worlds, `lushAt` in `wild.js`)
+- Big areas underground (y 32 up to 14 below the surface) get:
+  - **Cave Moss** floors and roofs
+  - hanging **Glowvines**, some with glowing **Lumiberries** (they give light, and you eat them: food 2)
+  - **Bloombush** and **Blossoming Bloombush**
+  - patches of Riverclay, and little pools lined with clay
+  - **Droopleaf** platforms: stand on one for about 1 second and it tips down, dropping you, then springs back after 3 s
+- A soft green light and an airy chime and drip ambience (`audio.setAmbience('lush')`).
+- **🦎 Axolotls** (`one-block/src/axolotl.js`): our own blocky model in pink, gold, cyan and brown.
+  - They swim in lush pools and waddle on land.
+  - They follow you while you hold Lumiberries.
+  - They can't be hurt, like every animal. Press E to pat one.
+  - Up to 6 near you.
+
+### 📱 Mobile controls (kid: "In settings add a mobile version but when you join is pc")
+- The game still starts with PC controls (keyboard + mouse).
+- **⚙️ Settings → "📱 Mobile controls"** is off by default and is saved in `one-block-settings.mobile`. When you turn it on, the game:
+  - shows an on-screen joystick on the left (push it all the way forward to sprint)
+  - lets you look around by dragging on the right side of the screen
+  - adds buttons: ⛏️ Break / fire, 🧱 Place / use, ⤒ Jump, 🎯 Aim (on/off), 🧎 Crouch (on/off), 🏃 Sprint (on/off), 🔄 Reload and ✋ Use/E
+  - adds a top row: ⏸ Pause, 🎒 Bag, 🍗 Eat, 🔁 Swap hands, 🔫 Fire mode and 👁️ View, plus ◀ ▶ to change the hotbar slot
+  - turns low graphics on
+- The buttons send the same keys and mouse buttons as a PC, so every action works the same way (`one-block/src/touch.js`).
+- On a phone or tablet, the "PC only" card now has a **📱 Play with mobile controls** button. It turns the setting on, picks low graphics and a 3-chunk view, then loads the game.
+- Tested in Playwright with Pixel 7 emulation (landscape):
+  - the joystick moved the player 6.9 blocks in 1 s
+  - dragging to look turned the view
+  - Jump went up 0.87 blocks
+  - the Crouch toggle worked
+  - holding Break works like holding the mouse button
+  - 🎒 opened the bag
+  - pictures: `ob19-mobile-card.png`, `ob19-mobile.png`
+
+### 🧪 v19 tests
+- `node one-block/tools/check-wildgen.mjs`:
+  - Making a column takes 6.8 ms in a deep world and 6.2 ms in an old one.
+  - The counts of lush blocks, springs and aquifers look right.
+  - **Fluid rules:** water spreads 7, lava spreads 3, everything dries up when the source goes, and water poured on lava makes Cobble/Obsidite.
+- `node one-block/tools/check-obtainable.mjs`: every item can still be got.
+- **Headless Chromium:**
+  - **Teleport:** to (45000, 45000) and (−49990, 0), terrain and structures were made (a village, igloo huts, a mineshaft and others).
+  - **No wobble:** the worst 32-bit rounding in a camera × chunk matrix was 0.000005 blocks. Absolute positions would have given about 0.004.
+  - **Physics:** you stand still with no drift, and a Rotwalker spawns and stands on the ground.
+  - **Border:** pushing past −50,000 puts you back at −49,999.6.
+  - **Save size:** the save stays tiny (5 KB after building a test platform with flowing water and lava).
+  - **Meshing:** 79 of 300 sections were skipped, at about 1 ms per section.
+  - **Droopleaf:** it tipped after 1 s, the player dropped about 2 blocks, and it came back after 3 s.
+  - **Axolotls:** all 4 colours came from 5 blocks away to 1.6 blocks while I held Lumiberries.
+  - **Lava light:** the lava lights turned on near a lava lake.
+- Testing note: the headless software GPU draws a run at about 0.1 fps for every version (v18 was the same), so the tests pause the game loop and drive it with `game.dev.simulate()`.
+- Pictures: `ob19-far.png`, `ob19-edge.png`, `ob19-border.png`, `ob19-lush.png`, `ob19-axolotls.png`, `ob19-fall.png` (a waterfall in a Lush Cave), `ob19-lavafall.png`, `ob19-lava.png`. The v18 checks are in `ob19-admin-grid.png` (plus `ob19-optics.png` and `ob19-night.png` if those were made).
+
 ## v18 B (2026-12-24): recipe book, item grid, ravines, structures
 
 - **📖 Recipe Book redo:**
