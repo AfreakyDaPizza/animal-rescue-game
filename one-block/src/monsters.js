@@ -35,7 +35,7 @@ export function createMonsters(scene, world, fx) {
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
-      id, def, model, scale, small: !!opts.small,
+      id, def, model, scale, small: !!opts.small, riseT: opts.rise ? 1.3 : 0,
       pos: pos.clone(), vel: V(),
       hp: def.hp * hpMul, maxHp: def.hp * hpMul, huge,
       dmg: def.dmg * (opts.dmgMult || 1),
@@ -371,6 +371,15 @@ export function createMonsters(scene, world, fx) {
           continue;
         }
         const def = m.def;
+        // v18: rising up out of the ground (no popping in)
+        if (m.riseT > 0) {
+          m.riseT -= dt;
+          m.model.update(dt, { speed: 0, attack: 0, time: m.t, reveal: m.reveal, alert: true });
+          place(m);
+          m.model.group.position.y -= Math.max(0, m.riseT) / 1.3 * height(m) * 1.05;
+          if (Math.random() < dt * 14) fx.burst(m.pos.clone().setY(m.pos.y + 0.1), ['#3a2e24', '#22201c', '#5a4a3a'], 2, 1.4, 0.08, 0.6, 6, { spread: radius(m) * 1.5 });
+          continue;
+        }
         // 🔥 burning (Incendiary Mag): damage over time + little flames
         if (m.burnT > 0) {
           m.burnT -= dt;

@@ -3,6 +3,7 @@
 // the seed + the blocks you changed (world.diff).
 //   createWild(world, seed) → { gen(cx, cz) → Uint8Array, heightAt, biomeAt, spawnPoint(), update(pos, dist), preload(pos, r), biomeName(x, z) }
 import { B } from './data/blocks.js';
+import { createStructures } from './structures.js';
 
 export const WILD_H = 96;
 export const SEA = 34;
@@ -68,7 +69,9 @@ export function createWild(world, seed) {
   const ID = {
     air: 0, turf: id('mossyTurf'), loam: id('loam'), stone: id('slate'), sand: id('duneSand'), sandstone: id('sandstone'), gravel: id('gravel'), clay: id('clay'),
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
-    lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
+    lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), mossy: id('mossyCobble'), spawner: id('monsterSpawner'), chest: id('ruinChest'), rail: id('rail'),
+    planks: id('driftPlanks'), roof: id('duskPlanks'), door: id('woodDoor'), doorTop: id('woodDoorUp'), glass: id('glass'), torch: id('torch'), farmland: id('farmland'), wheat3: id('wheatCrop3'),
+    stoneBrick: id('stoneBrick'), snowBlock: id('frostpack'), lamp: id('gleamrock'), cobble: id('cobble'), bogPlanks: id('bogPlanks'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
     coal: id('sootOre'), copper: id('copperOre'), iron: id('rustOre'), gold: id('goldOre'), glimmer: id('glimmerOre'), gunmetal: id('gunmetalOre'),
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
     oakLog: id('driftLog'), oakLeaf: id('gloomleaf'), pineLog: id('pineLog'), pineLeaf: id('pineLeaves'), paleLog: id('paleLog'), paleLeaf: id('paleLeaves'),
@@ -106,12 +109,26 @@ export function createWild(world, seed) {
 
   // ---------- trees (deterministic: any column can tell where its neighbours' trees are) ----------
   const TREE_CHANCE = { forest: 0.035, pale: 0.03, dark: 0.06, snowy: 0.025, swamp: 0.02, plains: 0.004, mountains: 0.004, desert: 0, beach: 0, ocean: 0, icespikes: 0, glacier: 0 };
+  // 🏔️ v18 ravines: long thin cracks (a noise line), 14–26 deep, wide at the top, narrow at the bottom
+  function ravineAt(x, z, c = column(x, z)) {
+    if (c.biome === 'ocean' || c.biome === 'beach' || c.h <= SEA + 1) return null;
+    const v = N.n3(x / 95, 33.3, z / 95);
+    const w = 0.03;
+    if (Math.abs(v) > w) return null;
+    if (N2.fbm(x / 140 - 222, z / 140 + 111, 2) < 0.05) return null; // only some of the lines are real ravines
+    return { v, w, bottom: Math.max(6, c.h - 14 - Math.floor(N2.fbm(x / 40, z / 40, 2) * 8 + 6)) };
+  }
+  // 🕳️ cave mouths: in these zones tunnels may break out of the hillsides
+  const mouthAt = (x, z) => N2.fbm(x / 70 + 123, z / 70 - 77, 2) > 0.28;
+  const tunnelAt = (x, y, z) => Math.abs(N.n3(x / 28, y / 18, z / 28)) < 0.075 && Math.abs(N2.n3(x / 28, y / 18, z / 28)) < 0.075;
+  const groundCut = (x, z, c) => ravineAt(x, z, c) || (mouthAt(x, z) && (tunnelAt(x, c.h, z) || tunnelAt(x, c.h - 1, z))); // no trees on carved ground
   function treeAt(x, z) {
     const hv = hash(x, 7, z, seed);
     if (hv > 0.06) return null; // quick: most spots have no tree
     const c = column(x, z);
     const ch = TREE_CHANCE[c.biome];
     if (!ch || c.h <= SEA || hv > ch) return null;
+    if (groundCut(x, z, c)) return null;
     if (hash(x >> 1, 9, z >> 1, seed) < 0.5 && c.biome !== 'dark') return null; // spread them out a bit
     return c;
   }
@@ -120,7 +137,7 @@ export function createWild(world, seed) {
     const hv = hash(x, 11, z, seed);
     if (hv > 0.022) return null;
     const c = column(x, z);
-    return c.biome === 'icespikes' && c.h > SEA ? c : null;
+    return c.biome === 'icespikes' && c.h > SEA && !groundCut(x, z, c) ? c : null;
   }
   function placeSpike(put, x, z, c) {
     const r = hash(x, 12, z, seed), H = 6 + Math.floor(r * 14), rad = H > 14 ? 2 : 1;
@@ -172,6 +189,7 @@ export function createWild(world, seed) {
       if (outside) continue;
       const b = c.biome;
       const dripZone = N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22;
+      const rav = ravineAt(x, z, c), mouth = mouthAt(x, z);
       const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEA + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 72 ? ID.frost : h > 60 ? ID.stone : ID.turf) : ID.turf;
       const under = b === 'glacier' && h > SEA + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 60 ? ID.stone : ID.loam;
       for (let y = 1; y <= h; y++) {
@@ -189,24 +207,26 @@ export function createWild(world, seed) {
           if (deep && o2 < 0.6) { // deep ores only grow in Deepstone
             const d = hash(x >> 1, y >> 1, z >> 1, seed + 401);
             if (y < 12 && d > 0.985) n = ID.obs; // 🟪 Obsidite: for a Cinderdeep portal
-            else if (y < 9 && d < 0.012) n = ID.voidOre;
-            else if (y < 16 && d < 0.03) n = ID.ember;
-            else if (d < 0.065) n = ID.arms;
+            else if (y < 9 && d < 0.006) n = ID.voidOre; // v18: about half as much ore
+            else if (y < 16 && d < 0.016) n = ID.ember;
+            else if (d < 0.034) n = ID.arms;
           }
           if (n === (deep ? ID.deepstone : dripZone && y < h - 6 ? ID.drip : ID.stone) && o2 < 0.55) {
-            if (y < 14 && o < 0.012) n = ID.glimmer;
-            else if (y < 22 && o < 0.03) n = ID.gold;
-            else if (y < 30 && o < 0.04) n = ID.gunmetal;
-            else if (y < 46 && o < 0.07) n = ID.iron;
-            else if (y < 56 && o < 0.1) n = ID.copper;
-            else if (y < 72 && o < 0.13) n = ID.coal;
+            if (y < 14 && o < 0.006) n = ID.glimmer; // v18: ~45% less ore
+            else if (y < 22 && o < 0.016) n = ID.gold;
+            else if (y < 30 && o < 0.022) n = ID.gunmetal;
+            else if (y < 46 && o < 0.039) n = ID.iron;
+            else if (y < 56 && o < 0.055) n = ID.copper;
+            else if (y < 72 && o < 0.072) n = ID.coal;
           }
         }
         // 🕳️ caves: winding tunnels (two noises near zero) + big open caverns deep down
-        if (y > 2 && y < h - 3) {
+        if (y > 2 && (rav !== null && y > rav.bottom && Math.abs(rav.v) < rav.w * (0.35 + 0.65 * (y - rav.bottom) / Math.max(1, h - rav.bottom)))) n = y < 8 ? ID.lava : 0; // 🏔️ v18 ravine
+        else if (y > 2 && (y < h - 3 || (mouth && y <= h))) {
           const a = N.n3(x / 28, y / 18, z / 28), bb = N2.n3(x / 28, y / 18, z / 28);
           const cav = N.n3(x / 60 + 50, y / 30, z / 60);
-          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || (cav > 0.62 && y < Math.min(40, h - 12) && y > 4)) n = y < 8 ? (N2.fbm(x / 60 + 400, z / 60 - 400, 2) > 0.05 ? ID.lava : ID.water) : 0; // 🌋 v14b: some deep pools are lava
+          const small = y < h - 5 && y > 10 && N2.n3(x / 11 + 700, y / 7, z / 11) > 0.72; // little pocket caves
+          if ((Math.abs(a) < 0.075 && Math.abs(bb) < 0.075) || small || (cav > 0.62 && y < Math.min(40, h - 12) && y > 4)) n = y < 8 ? (N2.fbm(x / 60 + 400, z / 60 - 400, 2) > 0.05 ? ID.lava : ID.water) : 0; // 🌋 v14b: some deep pools are lava
         }
         data[I(lx, y, lz)] = n;
       }
@@ -245,11 +265,15 @@ export function createWild(world, seed) {
       const sp = spikeAt(x, z);
       if (sp) placeSpike(put, x, z, sp);
     }
+    structs.paint((x, y, z, n) => { const lx = x - x0, lz = z - z0; if (y >= 1 && y < H) data[I(lx, y, lz)] = n; }, x0, z0); // 🏘️ v18 structures
     return data;
   }
 
+  const structs = createStructures(seed, column, hash, ID, SEA);
   const api = {
     seed, gen, heightAt, biomeAt,
+    ravineAt: (x, z) => !!ravineAt(x, z),
+    structuresNear: (P, r) => structs.near(P, r), structureAt: (x, z) => structs.at(x, z),
     dripAt: (x, z) => N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22, // 🦇 a Stalastone cave area?
     biomeName: (x, z) => BIOMES[biomeAt(Math.floor(x), Math.floor(z))]?.name || '',
     // 🌳 a tree trunk near you (for monsters to hide behind) — needs the columns loaded

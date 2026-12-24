@@ -449,3 +449,22 @@ body.thermal #game { filter: saturate(0.25) brightness(0.7) contrast(1.35); }
 .ci:hover { background: rgba(120, 180, 255, 0.25); }
 .ci img { width: 32px; height: 32px; image-rendering: pixelated; }
 .ci span { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 📖 v18 Recipe Book */
+.rb .rbtabs { display: flex; gap: 3px; margin: 2px 0 6px; flex-wrap: wrap; }
+.rb .rbtab { flex: 1; min-width: 34px; padding: 4px 0; font-size: 17px; background: #8b8b8b; border: 2px solid #373737; border-color: #fff #555 #555 #fff; cursor: pointer; }
+.rb .rbtab.on { background: #c6c6c6; border-color: #555 #fff #fff #555; }
+.rb .rbgrid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 3px; padding-right: 4px; }
+.rb .rbi { position: relative; height: 42px; background: #8b8b8b; border: 2px solid #373737; border-color: #555 #fff #fff #555; cursor: pointer; padding: 0; }
+.rb .rbi img { width: 30px; height: 30px; image-rendering: pixelated; filter: grayscale(1) brightness(0.55); opacity: 0.6; }
+.rb .rbi.can img { filter: none; opacity: 1; }
+.rb .rbi.can { background: #a9c79a; }
+.rb .rbi .rbn { position: absolute; right: 2px; bottom: 0; font: 700 11px monospace; color: #fff; text-shadow: 1px 1px 0 #000; }
+
+.citabs { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0; }
+.citabs .btn.on { outline: 2px solid #9ad0ff; }
+
+/* 🎯 v18 crisp sights */
+#reticle { position: fixed; left: 50%; top: 50%; width: 22vmin; height: 22vmin; transform: translate(-50%, -50%); pointer-events: none; z-index: 4; }
+#reticle.big { width: 66vmin; height: 66vmin; }
+#reticle svg { width: 100%; height: 100%; shape-rendering: geometricPrecision; }

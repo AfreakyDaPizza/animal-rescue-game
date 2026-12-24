@@ -28,6 +28,7 @@ for (const id of ['rounds9mm', 'shells12', 'rounds556', 'emerald', 'sootLump', '
 for (const id of ['flowerRed', 'flowerYellow', 'flowerBlue', 'pineLeaves', 'paleLog', 'paleLeaves', 'duskLog', 'duskLeaves', 'bogLog', 'bogLeaves', 'driftLog', 'pineLog', 'gloomleaf', 'cobble', 'duneSand', 'gravel', 'clay', 'rimeIce', 'frostpack', 'cactus', 'sandstone']) add(dropOf(id), 'Wild World terrain');
 // 🦇🧊 v14: Stalastone caves + icy biomes
 for (const id of ['stalastone', 'stalactite', 'stalagmite', 'packedIce', 'glacierIce']) add(dropOf(id), 'Wild World terrain (v14)');
+for (const id of ['mossyCobble', 'ruinChest', 'rail']) add(dropOf(id), 'Wild World structures (v18)');
 add('obsidite', 'Wild World deep caves (v14b, next to lava)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 

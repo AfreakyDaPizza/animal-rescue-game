@@ -233,6 +233,10 @@ const PAINT = {
     for (const x of [4, 6, 8, 10]) p.px(x, 9, dark);
   },
   frostpack: (p) => { noise(p, ['#eef4fa', '#e3ecf5', '#f7fbff', '#d8e4ef']); speckle(p, ['#c4d4e4'], 10); },
+  // 🏘️ v18 structures
+  mossyCobble: (p) => { PAINT.cobble(p); for (let i = 0; i < 26; i++) { const x = Math.floor(p.r() * 16), y = Math.floor(p.r() * 16); p.px(x, y, pick(p.r, ['#4f7a3a', '#5e8a44', '#3e6a30'])); if (p.r() < 0.5) p.px(x + 1, y, '#4f7a3a'); } },
+  monsterSpawner: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); BOX(p, 0, 0, 16, 16, '#24242a'); for (let i = 3; i < 16; i += 4) { R(p, i, 0, 1, 16, '#34343c'); R(p, 0, i, 16, 1, '#34343c'); } R(p, 6, 6, 4, 4, '#7a2a3a'); p.px(7, 7, '#ff5a6a'); },
+  rail: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.px(x, y, null); for (let y = 1; y < 16; y += 4) R(p, 1, y, 14, 2, '#6b4a2f'); R(p, 3, 0, 2, 16, '#9aa0a8'); R(p, 11, 0, 2, 16, '#9aa0a8'); },
   // 🔥 v14b The Cinderdeep
   obsidite: (p) => { noise(p, ['#1a1024', '#140c1c', '#22142e', '#0f0a16']); for (let i = 0; i < 7; i++) { const x = Math.floor(p.r() * 14), y = Math.floor(p.r() * 14); p.px(x, y, '#5a3a86'); p.px(x + 1, y, '#3a2458'); } },
   cinderPortal: (p) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const a = Math.sin((x + y * 0.6) * 0.9) + Math.cos((y - x * 0.5) * 0.8); p.px(x, y, a > 0.9 ? '#ffd27a' : a > 0.1 ? '#ff7a2a' : a > -0.7 ? '#c2361a' : '#7a1a3a'); } },

@@ -834,6 +834,43 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v18 B (2026-12-24): recipe book, item grid, ravines, structures
+
+- **📖 Recipe Book redo:**
+  - Tabs: 🪵 Wood & Stone · ⛏️ Ores & Materials · ⚔️ Fighting & Armour · 🔧 Tools · 🛡️ Defence · 🎨 Decoration · 🍞 Food.
+  - Every recipe is an icon. Ones you can make are bright and green; the rest are greyed, and hovering shows what it needs and what's missing (or "needs a Workbench").
+  - **Click** lays the ingredients out in your crafting grid in the right pattern, then you take the result. **Shift+click** crafts as many as you can straight into your bag.
+- **🎒 Admin "Give item":** a grid of every block and item, with the same tabs plus "All" and a search box. Click to get a full stack. The Creative items grid uses the same tabs.
+- **🏔️ Caves:**
+  - **Ravines:** long cracks 14–26 deep, wide at the top and narrow at the bottom, with lava at the very bottom.
+  - **Cave mouths:** in some zones tunnels break out of the hillsides.
+  - **Small pocket caves**, plus the old tunnels and caverns.
+  - **About 45% less ore**; deep ores are about half as common.
+  - No trees or ice spikes ever stand over carved ground, so nothing floats.
+- **🏘️ Structures** (`structures.js`): at most one per 128×128 area, all made from the world seed so they are the same on every rejoin. Each has its own chest loot (`STRUCT_LOOT`).
+
+| Structure | What's in it |
+|---|---|
+| Village | 4–8 houses or farms around a well, gravel paths, doors, windows and a chest in each house. 4 villagers move in the first time you come (you can trade with them). A **🤖 Gunsteel Golem** walks the village and smashes any monster within 32 blocks of it. It never hurts you, and nothing can hurt it |
+| Dungeon | An underground mossy-cobble room with a **Monster Cage** (makes Rotwalkers, Bonebows and Spiders while you're within 16 blocks, inside the threat budget; break it with a stone pickaxe) and 1–2 chests |
+| Old Mineshaft | Plank corridors with log supports, rails, torches and chests along the way |
+| Ruined Watchtower | Stone brick with spiral steps, a broken top and a chest on the roof |
+| Desert Ruin | Broken sandstone walls and pillars, with a hidden chest room under the middle |
+| Snow Hut | A dome of snow with a packed-ice floor, a lamp and a chest |
+| Bog Shack | On stilts in the swamp, with a leaf roof, a ramp and a chest |
+| Sunken Ship | A wrecked hull on the ocean floor with a broken mast and 2 chests |
+
+- New blocks: Mossy Cobble, Monster Cage, Old Chest, Old Rail. check-obtainable still passes.
+- **🔔 Warnings before spawns** (kid: "the monsters just appear out of nowhere without any scary sounds"):
+  - The cause: warning sounds used the normal 3D falloff, so at 30–60 blocks they played at about 7% volume. They now carry far (`out({ far })`).
+  - Every Wild World group, One Block void climber, Cinderdeep group and One Block Blood Moon monster is announced **3–8 s before** it appears. You get its warning sound, a subtitle with an arrow toward it (e.g. "🧟 Groaning… somewhere out there ↗️"), and softer sounds as it gets closer.
+  - Then it **rises out of the ground** with dust instead of popping in. Horror encounters already start with their signs and warn sound, which now carries too.
+  - Test: every spawned group was warned 3–8 s ahead (4.6, 3.1 and 3.6 s), and 0 popped in without rising.
+- **🎯 Sights + magazines** (kid: "the scopes are all blurry … magazines stack under each other"):
+  - While aiming through an attached optic, its foggy 3D lens and tiny dot are hidden. A razor-sharp SVG reticle overlay is used for each optic: red dot, holo ring, ACOG chevron, quick-sight dot, thermal cross, and a scope crosshair with mil-dots for 4×/6× and built-in scopes.
+  - A **Drum Mag now replaces the gun's own magazine** (the built-in one is hidden and the drum sits where it was), instead of hanging under it. Reloads still move it with the magazine.
+- Pictures: `ob18-recipe-book.png`, `ob18-village-golem.png`, `ob18-dungeon.png`. The night-density and ravine renders timed out in the headless renderer.
+
 ## v18 A (2026-12-24): calmer nights, no floating blocks, smooth staring
 
 - **🌙 Night rebalance** (kid: "you call this uhh normal? in one night seriously?"):

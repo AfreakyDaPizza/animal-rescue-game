@@ -208,11 +208,15 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
           const a = buildAttachment(aid);
           a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
           const bb = new THREE.Box3().setFromObject(m.mag);
-          const lp = m.mag.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2));
+          const replaces = aid === 'drumMag'; // v18 (kid: "magazines stack under each other"): a drum REPLACES the gun's own magazine
+          const lp = m.mag.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, replaces ? bb.max.y : bb.min.y, (bb.min.z + bb.max.z) / 2));
+          const hidden = [];
+          if (replaces) m.mag.children.forEach((c) => { if (c.visible) { c.visible = false; hidden.push(c); } });
           a.group.position.copy(lp);
           m.mag.add(a.group);
+          a.group.userData.undoHide = () => hidden.forEach((c) => (c.visible = true));
           const undoExt = aid === 'quickMag' ? extendMag(m, 1.08) : () => {};
-          m._att.mag = { id: aid, undo: () => { a.group.removeFromParent(); undoExt(); } };
+          m._att.mag = { id: aid, undo: () => { a.group.removeFromParent(); a.group.userData.undoHide?.(); undoExt(); } };
           continue;
         }
         const mount = m.mounts?.[slot];
@@ -220,7 +224,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         const a = buildAttachment(aid);
         a.group.traverse((o2) => { if (o2.isMesh) o2.frustumCulled = false; });
         mount.add(a.group);
-        m._att[slot] = { id: aid, group: a.group, beam: a.beam };
+        m._att[slot] = { id: aid, group: a.group, beam: a.beam, lens: a.lens, dot: a.dot };
       }
       m.aim = att.optic && m._att.optic ? opticAim(m, att.optic) : m.homeAim.clone();
       vm.laser = m._att.side?.beam || null;
@@ -273,6 +277,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       // s: { moving, sprint, adsWanted, lookDX, lookDY, onGround, thirdPerson }
       const target = s.adsWanted && vm.kind === 'gun' && !vm.reloadKind ? 1 : 0;
       vm.ads += (target - vm.ads) * Math.min(1, dt * 14 * (vm.adsSpeed || 1));
+      const op = vm.model?._att?.optic; if (op) { const show = vm.ads < 0.85; if (op.lens) op.lens.visible = show; if (op.dot) op.dot.visible = show; } // v18: the clean overlay reticle takes over
       vm.kick += (0 - vm.kick) * Math.min(1, dt * 12);
       vm.kickRot += (0 - vm.kickRot) * Math.min(1, dt * 10);
       vm.swayX += (-s.lookDX * 0.0006 - vm.swayX) * Math.min(1, dt * 8);

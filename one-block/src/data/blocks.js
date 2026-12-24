@@ -153,6 +153,11 @@ export const BLOCK_LIST = [
   { id: 'cinderBrick', name: 'Cinder Brick', hard: 3, tool: 'pick', tiles: ['cinderBrick'] },
   { id: 'cinderSpawner', name: 'Cinder Spawner', hard: 6, tool: 'pick', tier: 3, tiles: ['cinderSpawner'], cutout: true, glow: true, drop: null, dim: true },
   { id: 'cinderChest', name: 'Fortress Chest', hard: 2.2, tool: 'axe', tiles: ['cinderChestTop', 'cinderChestSide', 'cinderChestTop', 'cinderChestFront'], use: 'chest', dim: true },
+  // 🏘️ v18 Wild World structures
+  { id: 'mossyCobble', name: 'Mossy Cobble', hard: 2.2, tool: 'pick', tiles: ['mossyCobble'] },
+  { id: 'monsterSpawner', name: 'Monster Cage', hard: 5, tool: 'pick', tier: 2, tiles: ['monsterSpawner'], cutout: true, drop: null, dim: true },
+  { id: 'ruinChest', name: 'Old Chest', hard: 1.6, tool: 'axe', tiles: ['crateTop', 'crateSide', 'crateTop', 'crateFront'], use: 'chest', dim: true },
+  { id: 'rail', name: 'Old Rail', hard: 0.5, tool: 'pick', tiles: ['rail'], low: 0.0625, cutout: true },
 ];
 
 export const BLOCKS = {};

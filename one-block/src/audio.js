@@ -56,10 +56,12 @@ export const audio = {
     try {
       // 🎙️ the player's own sound file for this monster + slot (same 3D sound, volume and limiter)
       const buf = customSounds.buffer(id, kind) || (kind === 'sighting' ? null : null);
-      if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out({ pos, vol, monster: true })); s.start(); return; }
+      const far = kind === 'warn'; // v18: warnings must be heard from far away (they come 3–8 s before the monster)
+      if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out({ pos, vol, monster: true, far })); s.start(); return; }
       if (kind === 'sighting') { if (customSounds.buffer(id, 'idle')) return audio.voice(id, 'idle', pos, vol * 0.7); kind = 'idle'; vol *= 0.6; }
       const v = VOICES[id] || VOICES.default;
-      (v[kind] || (kind === 'reveal' ? v.attack : null) || v.idle)({ pos, vol });
+      audio.lastVoice = { id, kind, t: ctx.currentTime }; (audio.voiceLog ||= []).push([id, kind, performance.now()]); if (audio.voiceLog.length > 200) audio.voiceLog.shift();
+      (v[kind] || (kind === 'reveal' ? v.attack : null) || v.idle)({ pos, vol, far });
     } catch (e) { /* ignore */ }
   },
   previewCustom(id, kind) { if (!ctx) audio.init(); const buf = customSounds.buffer(id, kind); if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxBus); s.start(); } },
@@ -148,7 +150,7 @@ function out(opts) {
   const g = ctx.createGain();
   g.gain.value = opts.vol ?? 1;
   const p = ctx.createPanner();
-  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 3; p.maxDistance = 80; p.rolloffFactor = 1.1;
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = opts.far ? 22 : 3; p.maxDistance = 80; p.rolloffFactor = opts.far ? 0.45 : 1.1;
   if (p.positionX) { p.positionX.value = opts.pos.x; p.positionY.value = (opts.pos.y || 0) + 1; p.positionZ.value = opts.pos.z; } else p.setPosition(opts.pos.x, (opts.pos.y || 0) + 1, opts.pos.z);
   g.connect(p); p.connect(bus);
   if (opts.reverb) { const r = ctx.createGain(); r.gain.value = opts.reverb; p.connect(r); r.connect(reverbIn); }

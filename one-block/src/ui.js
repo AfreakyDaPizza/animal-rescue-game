@@ -184,6 +184,23 @@ export function createUI(game) {
     },
     damage(v) { const d = $('#dmg'); const o = Math.round(Math.min(0.8, v) * 20) / 20; if (ui._dmgO === o) return; ui._dmgO = o; d.hidden = o <= 0; d.style.opacity = o; },
     staticFx(v) { const d = $('#staticfx'); const o = Math.round(v * 0.35 * 20) / 20; if (ui._stO === o) return; ui._stO = o; d.hidden = o <= 0; d.style.opacity = o; },
+    reticle(kind) {
+      if (ui._rt === kind) return; ui._rt = kind;
+      let el = document.getElementById('reticle');
+      if (!el) { el = document.createElement('div'); el.id = 'reticle'; document.body.appendChild(el); }
+      const R = {
+        redDot: '<svg viewBox="-50 -50 100 100"><circle r="2.2" fill="#ff2a2a"/><circle r="5" fill="none" stroke="rgba(255,40,40,.35)" stroke-width="2"/></svg>',
+        holo: '<svg viewBox="-50 -50 100 100"><circle r="16" fill="none" stroke="#ff3a3a" stroke-width="1.4"/><circle r="1.8" fill="#ff3a3a"/><path d="M0-16v-5M0 16v5M-16 0h-5M16 0h5" stroke="#ff3a3a" stroke-width="1.4"/></svg>',
+        acog: '<svg viewBox="-50 -50 100 100"><path d="M-7 6L0-2 7 6" fill="none" stroke="#ffb020" stroke-width="2"/><path d="M0 10v26M-5 16h10M-4 22h8M-3 28h6" stroke="#111" stroke-width="1"/></svg>',
+        angledSight: '<svg viewBox="-50 -50 100 100"><circle r="2" fill="#3aff6a"/></svg>',
+        thermal: '<svg viewBox="-50 -50 100 100"><path d="M-30 0h24M6 0h24M0-30v24M0 6v24" stroke="#fff" stroke-width="1"/><rect x="-1.5" y="-1.5" width="3" height="3" fill="#fff"/></svg>',
+        scope: '<svg viewBox="-50 -50 100 100"><path d="M-50 0h46M4 0h46M0-50v46M0 4v46" stroke="#000" stroke-width="0.6"/><path d="M-50 0h20M30 0h20M0 30v20" stroke="#000" stroke-width="1.6"/>' + [-20, -15, -10, -5, 5, 10, 15, 20].map((v) => `<circle cx="${v}" r="0.7"/><circle cy="${v}" r="0.7"/>`).join('') + '</svg>',
+      };
+      R.scope4x = R.scope; R.scope6x = R.scope;
+      el.innerHTML = kind ? (R[kind] || R.redDot) : '';
+      el.className = kind === 'scope' || kind === 'scope4x' || kind === 'scope6x' ? 'big' : '';
+      el.hidden = !kind;
+    },
     scope(v) { if (ui._sc === v) return; ui._sc = v; $('#scope').hidden = !v; $('#crosshair').style.opacity = v ? 0 : 1; },
     crosshairSpread(px) { $('#crosshair').style.setProperty('--gap', px + 'px'); },
     bossbar(name, frac) { const b = $('#bossbar'); if (!name) { b.hidden = true; return; } b.hidden = false; b.querySelector('b').textContent = name; b.querySelector('i').style.width = Math.max(0, frac * 100) + '%'; },
@@ -451,6 +468,7 @@ export function createUI(game) {
     refreshers.push(outEl.refresh);
     box.append(h('div', 'lbl', title || (w === 3 ? 'Crafting' : 'Crafting')), h('div', 'crow'));
     box.lastChild.append(g, h('div', 'arrow', ''), outEl);
+    ui._craftGrid = grid; ui._craftW = w; // the Recipe Book lays recipes out in here
     ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { game.give(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; } };
     return box;
   }
@@ -504,29 +522,55 @@ export function createUI(game) {
     return wrap;
   }
 
-  // recipe book: tap to craft straight from your bag (great on phones)
+  // 📖 v18 Recipe Book: category tabs + an icon grid. Click = lay the ingredients out in the crafting grid (then take the result);
+  // Shift+click = craft as many as you can straight into your bag. Greyed = missing something (hover to see what).
+  const RB_TABS = [['wood', '🪵', 'Wood & Stone'], ['ores', '⛏️', 'Ores & Materials'], ['fight', '⚔️', 'Fighting & Armour'], ['tools', '🔧', 'Tools'], ['def', '🛡️', 'Defence'], ['deco', '🎨', 'Decoration'], ['food', '🍞', 'Food']];
+  function rbCat(id) {
+    const it = ITEMS[id] || {}, b = it.block && BLOCK_DEFS[it.block];
+    if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
+    if (it.tool || it.striker || it.reinforcer || it.maxDur) return 'tools';
+    if (it.food || it.heal || it.tonic) return 'food';
+    if (b && (b.defence || b.reinforced)) return 'def';
+    if (b && (b.stairs || b.low || b.cutout || b.torch || b.lamp || b.use === 'door' || b.use === 'bed' || /door|glass|brick|lamp|torch|bed|slab|stair/i.test(b.id))) return 'deco';
+    if (b) return 'wood';
+    return 'ores';
+  }
+  let rbTab = (() => { try { return localStorage.getItem('one-block-rbtab') || 'wood'; } catch { return 'wood'; } })();
   function recipeBook(w) {
-    const box = h('div', 'book mcbox');
-    box.appendChild(h('div', 'lbl', 'Recipe Book <small>(tap to craft)</small>'));
-    const list = h('div', 'rlist');
-    box.appendChild(list);
+    const box = h('div', 'book mcbox rb');
+    box.appendChild(h('div', 'lbl', 'Recipe Book <small>click = put in the grid · shift = craft all</small>'));
+    const tabs = h('div', 'rbtabs');
+    const list = h('div', 'rbgrid');
+    box.append(tabs, list);
+    const have = (id) => game.inv.count(id) + (ui._craftGrid || []).filter((s) => s && s.id === id).reduce((a, s) => a + s.n, 0);
     const draw = () => {
+      tabs.innerHTML = RB_TABS.map(([k, ic, nm]) => `<button class="rbtab ${k === rbTab ? 'on' : ''}" data-k="${k}" title="${nm}">${ic}</button>`).join('');
+      tabs.querySelectorAll('.rbtab').forEach((b) => (b.onclick = () => { rbTab = b.dataset.k; try { localStorage.setItem('one-block-rbtab', rbTab); } catch {} audio.play('ui'); draw(); }));
       list.innerHTML = '';
-      const rows = RECIPES.map((r) => {
-        const need = recipeNeeds(r);
-        const fits = recipeFits(r, w);
-        const can = fits && Object.entries(need).every(([id, n]) => game.inv.count(id) >= n);
-        return { r, need, fits, can };
+      const rows = RECIPES.filter((r) => rbCat(r.out) === rbTab).map((r) => {
+        const need = recipeNeeds(r), fits = recipeFits(r, w);
+        const missing = Object.entries(need).filter(([id, n]) => have(id) < n).map(([id, n]) => `${ITEMS[id]?.name || id} ×${n - have(id)}`);
+        return { r, need, fits, can: fits && !missing.length, missing };
       }).sort((a, b) => (b.can - a.can) || (b.fits - a.fits));
-      for (const { r, need, fits, can } of rows) {
-        const e = h('div', 'rcp' + (can ? ' can' : '') + (fits ? '' : ' big'));
-        e.innerHTML = `<img src="${itemIcon(r.out)}"><span class="nm">${ITEMS[r.out].name}${r.n > 1 ? ' ×' + r.n : ''}</span><span class="need">${Object.entries(need).map(([id, n]) => `<img src="${itemIcon(id)}" title="${ITEMS[id].name}">${n}`).join(' ')}</span>${fits ? '' : '<span class="tb">needs Workbench</span>'}`;
-        e.addEventListener('click', () => {
+      if (!rows.length) list.innerHTML = '<div class="small mute">Nothing to craft here yet.</div>';
+      for (const { r, need, fits, can, missing } of rows) {
+        const e = h('button', 'rbi' + (can ? ' can' : ''));
+        e.title = `${ITEMS[r.out].name}${r.n > 1 ? ' ×' + r.n : ''}\nNeeds: ${Object.entries(need).map(([id, n]) => `${ITEMS[id]?.name || id} ×${n}`).join(', ')}${!fits ? '\n⚠️ Needs a Workbench (3×3)' : missing.length ? '\n❌ Missing: ' + missing.join(', ') : ''}`;
+        e.innerHTML = `<img src="${itemIcon(r.out)}">${r.n > 1 ? `<span class="rbn">${r.n}</span>` : ''}`;
+        e.addEventListener('click', (ev) => {
           if (!can) { audio.play('dry'); return; }
-          for (const [id, n] of Object.entries(need)) game.inv.remove(id, n);
-          game.give(r.out, r.n);
-          audio.play('pop');
-          game.onCraft?.(r.out);
+          if (ev.shiftKey) { // craft as many as possible straight into the bag
+            ui._returnGrid?.();
+            let made = 0;
+            while (made < 64 && Object.entries(need).every(([id, n]) => game.inv.count(id) >= n)) { for (const [id, n] of Object.entries(need)) game.inv.remove(id, n); game.give(r.out, r.n); made++; }
+            if (made) { audio.play('pop'); game.onCraft?.(r.out); }
+          } else { // lay the pattern out in the crafting grid
+            ui._returnGrid?.();
+            const g = ui._craftGrid;
+            if (!g) return;
+            r.shape.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === ' ') return; const id = r.key[ch]; if (game.inv.count(id) < 1) return; game.inv.remove(id, 1); g[y * w + x] = { id, n: 1 }; }));
+            audio.play('click');
+          }
           refreshAll(); draw();
         });
         list.appendChild(e);

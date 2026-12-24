@@ -309,6 +309,17 @@ export const CINDER_CHEST_LOOT = [
   ['fireTonic', 1, 2, 0.35], ['emerald', 4, 12, 0.6], ['gunsteelIngot', 1, 3, 0.3], ['incendiaryMag', 1, 1, 0.12],
   ['goldIngot', 2, 5, 0.3], ['obsidite', 2, 6, 0.3], ['reinforcer2', 1, 1, 0.08], ['blastPowder', 2, 6, 0.3],
 ];
+// 🏘️ v18 structure chests (each kind of place has its own loot)
+export const STRUCT_LOOT = {
+  village: [['bread', 1, 4, 0.7], ['carrot', 2, 5, 0.5], ['potato', 2, 5, 0.5], ['wheatSeeds', 2, 6, 0.5], ['emerald', 2, 6, 0.6], ['ironIngot', 1, 3, 0.35], ['mendKit', 1, 1, 0.25], ['torch', 4, 10, 0.4]],
+  dungeon: [['rounds9mm', 8, 20, 0.6], ['shells12', 4, 10, 0.4], ['gunmetalIngot', 1, 3, 0.4], ['goldIngot', 1, 3, 0.35], ['emerald', 3, 9, 0.6], ['extMag', 1, 1, 0.15], ['redDot', 1, 1, 0.15], ['mendKit', 1, 2, 0.35], ['revolver', 1, 1, 0.12], ['smg', 1, 1, 0.08], ['reinforcer2', 1, 1, 0.06]],
+  mineshaft: [['rawIron', 2, 6, 0.6], ['rawGold', 1, 3, 0.35], ['sootLump', 3, 10, 0.6], ['rawCopper', 2, 6, 0.5], ['rawGunsteel', 1, 3, 0.25], ['torch', 4, 12, 0.6], ['rail', 4, 12, 0.5], ['bread', 1, 3, 0.4], ['blastPowder', 2, 6, 0.3]],
+  watchtower: [['rounds556', 10, 24, 0.5], ['rifle', 1, 1, 0.1], ['scope4x', 1, 1, 0.12], ['ironIngot', 2, 5, 0.5], ['emerald', 2, 6, 0.5], ['flares', 1, 3, 0.3], ['bakedPotato', 1, 3, 0.4]],
+  desertRuin: [['goldIngot', 2, 5, 0.6], ['emerald', 4, 10, 0.6], ['blastPowder', 3, 8, 0.5], ['glimmerShard', 1, 2, 0.25], ['rounds45', 8, 16, 0.4], ['heavy45', 1, 1, 0.1], ['holo', 1, 1, 0.12]],
+  iglooHut: [['friedEgg', 1, 3, 0.5], ['emerald', 2, 6, 0.5], ['mendKit', 1, 2, 0.35], ['glimmerShard', 1, 2, 0.2], ['milk', 1, 2, 0.4], ['woodShield', 1, 1, 0.2]],
+  bogShack: [['duskberry', 2, 6, 0.6], ['mendKit', 1, 2, 0.4], ['emerald', 2, 6, 0.5], ['blastPowder', 2, 5, 0.4], ['voidShard', 1, 1, 0.08], ['glowshroom', 2, 5, 0.4], ['fireTonic', 1, 1, 0.1]],
+  sunkenShip: [['emerald', 5, 14, 0.7], ['goldIngot', 2, 5, 0.5], ['gunmetalIngot', 1, 3, 0.4], ['shells12', 6, 14, 0.5], ['tacShotgun', 1, 1, 0.1], ['compensator', 1, 1, 0.12], ['abyssShard', 1, 1, 0.06]],
+};
 export const NIGHT_CACHE_LOOT = [
   ['reinforcer2', 1, 1, 0.12],
   ['reinforcer3', 1, 1, 0.03],

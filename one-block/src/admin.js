@@ -53,7 +53,7 @@ export function createAdmin(deps) {
             <button class="btn small" data-a="next">Make it next</button><button class="btn small" data-a="queue">Add to queue</button><button class="btn small" data-a="clearq">Clear queue</button>
             <div class="small mute">Queue: ${q.length ? q.join(' → ') : '(empty)'}</div></section>
           <section ${run ? '' : 'class="off"'}><b>👾 Spawn monster</b> <select id="aMon">${Object.entries(MONSTERS).map(([id, m]) => opt(id, m.name)).join('')}</select> <button class="btn small" data-a="mon">Spawn near me</button></section>
-          <section ${run ? '' : 'class="off"'}><b>🎒 Give item</b> <select id="aItem">${Object.values(ITEMS).map((it) => opt(it.id, it.name)).join('')}</select> <input type="number" id="aN" value="1"> <button class="btn small" data-a="give">Give</button></section>
+          <section ${run ? '' : 'class="off"'}><b>🎒 Give item</b> <button class="btn small" data-a="gitems">Open the item grid…</button> <small class="mute">(every block + item, tabs + search, click = a full stack)</small></section>
           <section ${run ? '' : 'class="off"'}><b>🌙 Night</b> <input type="number" id="aNight" value="${run?.night ?? 0}"> <button class="btn small" data-a="night">Set</button>
             <label class="chk"><input type="checkbox" id="aBlood" ${game.forceBlood ? 'checked' : ''}> 🩸 Blood Moon</label>
             <label>⏰ Time <input type="range" id="aTime" min="0" max="0.999" step="0.01" value="${run?.time ?? 0.2}"> <small>(0 day · 0.5 night · 0.75 midnight · 0.92 dawn)</small></label></section>
@@ -73,9 +73,9 @@ export function createAdmin(deps) {
           if (a === 'queue') deps.queueBlock($('#aBlock').value);
           if (a === 'clearq') deps.clearQueue();
           if (a === 'mon') deps.spawnMonster($('#aMon').value);
-          if (a === 'give') deps.giveItem($('#aItem').value, Math.max(1, +$('#aN').value || 1));
           if (a === 'night') deps.setNight(Math.max(0, +$('#aNight').value || 0));
-          if (a === 'citems') { ui.closePanel(true); allItems(); return; }
+          if (a === 'citems') { ui.closePanel(true); allItems('hotbar'); return; }
+          if (a === 'gitems') { ui.closePanel(true); allItems('give'); return; }
           ui.closePanel(true); open(); // redraw
         }));
         $('#aBlood').onchange = (e) => { game.forceBlood = e.target.checked; };
@@ -88,17 +88,31 @@ export function createAdmin(deps) {
       },
     });
   }
-  // 🎒 every block, item, gun, attachment and armour piece: click one to put a full stack in your selected hotbar slot
-  function allItems() {
-    const groups = [['🧱 Blocks', (it) => it.block], ['🔫 Guns', (it) => it.gun], ['🔭 Attachments', (it) => it.attach], ['🛡️ Armour', (it) => it.armour], ['🎒 Items', () => true]];
-    const seen = new Set();
+  // 🎒 every block, item, gun, attachment and armour piece, in category tabs with a search box.
+  // mode 'hotbar' (creative): a click puts a full stack in your selected hotbar slot; mode 'give': a click adds a full stack to your bag
+  const TABS = [['all', '🔎', 'All'], ['wood', '🪵', 'Wood & Stone'], ['ores', '⛏️', 'Ores & Materials'], ['fight', '⚔️', 'Fighting & Armour'], ['tools', '🔧', 'Tools'], ['def', '🛡️', 'Defence'], ['deco', '🎨', 'Decoration'], ['food', '🍞', 'Food']];
+  const catOf = (it) => {
+    const b = it.block && BLOCK_LIST.find((x) => x.id === it.block);
+    if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
+    if (it.tool || it.striker || it.reinforcer || it.maxDur) return 'tools';
+    if (it.food || it.heal || it.tonic) return 'food';
+    if (b && (b.defence || b.reinforced)) return 'def';
+    if (b && (b.stairs || b.low || b.cutout || b.torch || b.lamp || b.use === 'door' || b.use === 'bed' || /door|glass|brick|lamp|torch|bed|slab|stair/i.test(b.id))) return 'deco';
+    return b ? 'wood' : 'ores';
+  };
+  let tab = 'all';
+  function allItems(mode = 'hotbar') {
     ui.openPanel('custom', {
       build(body) {
-        body.innerHTML = `<div class="admin citems"><h2>🎨 Creative items</h2><input id="ciFind" placeholder="Search…"><p class="small mute">Click an item → it goes into your selected hotbar slot (pick the slot with 1–9 first).</p>${groups.map(([name, f]) => { const ids = Object.values(ITEMS).filter((it) => !seen.has(it.id) && f(it)).map((it) => (seen.add(it.id), it)); return `<h3>${name} <small>(${ids.length})</small></h3><div class="cigrid">${ids.map((it) => `<button class="ci" data-id="${it.id}" title="${it.name}"><img src="${itemIcon(it.id)}" alt=""><span>${it.name}</span></button>`).join('')}</div>`; }).join('')}</div>`;
-        body.querySelectorAll('.ci').forEach((b) => (b.onclick = () => { audio.play('ui'); deps.putInHotbar(b.dataset.id); }));
+        const all = Object.values(ITEMS);
+        body.innerHTML = `<div class="admin citems"><h2>${mode === 'give' ? '🎒 Give item' : '🎨 Creative items'}</h2><div class="citabs">${TABS.map(([k, ic, nm]) => `<button class="btn small ${k === tab ? 'on' : ''}" data-t="${k}">${ic} ${nm}</button>`).join('')}</div><input id="ciFind" placeholder="Search…"><p class="small mute">${mode === 'give' ? 'Click an item → a full stack goes into your bag.' : 'Click an item → it goes into your selected hotbar slot (pick the slot with 1–9 first).'}</p><div class="cigrid">${all.map((it) => `<button class="ci" data-id="${it.id}" data-c="${catOf(it)}" title="${it.name}"><img src="${itemIcon(it.id)}" alt=""><span>${it.name}</span></button>`).join('')}</div></div>`;
         const f = body.querySelector('#ciFind');
+        const filter = () => { const q = f.value.trim().toLowerCase(); body.querySelectorAll('.ci').forEach((b) => (b.hidden = (tab !== 'all' && b.dataset.c !== tab) || (!!q && !b.title.toLowerCase().includes(q) && !b.dataset.id.toLowerCase().includes(q)))); };
+        body.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { tab = b.dataset.t; body.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); filter(); }));
+        body.querySelectorAll('.ci').forEach((b) => (b.onclick = () => { audio.play('ui'); const it = ITEMS[b.dataset.id]; if (mode === 'give') deps.giveItem(it.id, it.gun ? 1 : it.stack || 64); else deps.putInHotbar(it.id); }));
         f.addEventListener('keydown', (e) => e.stopPropagation());
-        f.oninput = () => { const q = f.value.trim().toLowerCase(); body.querySelectorAll('.ci').forEach((b) => (b.hidden = !!q && !b.title.toLowerCase().includes(q) && !b.dataset.id.toLowerCase().includes(q))); };
+        f.oninput = filter;
+        filter();
       },
     });
   }
