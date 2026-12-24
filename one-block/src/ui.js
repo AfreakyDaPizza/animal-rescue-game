@@ -328,9 +328,21 @@ export function createUI(game) {
   });
 
   // Generic slot. container: { get(i), set(i, stack), quick?(i), max?: number (stack size inside), accept?(id) }
+  let hoverSlot = null;
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyQ' || !ui.panelOpen || !hoverSlot || game.mode !== 'run' || e.target?.tagName === 'INPUT') return;
+    const { container, i } = hoverSlot, cur = container.get(i);
+    if (!cur || !hoverSlot.el.isConnected || !hoverSlot.el.matches(':hover')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (game.dropStack?.(cur) === false) return;
+    container.set(i, null);
+    refreshAll();
+  }, true);
   function slotEl(container, i, accept = () => true, onTake, cls = '') {
     const el = h('div', 'slot' + (cls ? ' ' + cls : ''));
     el.innerHTML = '<img alt=""><span class="n"></span><span class="bar"><i></i></span>';
+    // 🫳 v17: hover a slot + press Q (or Ctrl+Q) → the whole stack drops on the ground (output slots excluded)
+    if (!onTake) { el.addEventListener('mouseenter', () => { hoverSlot = { container, i, el }; }); el.addEventListener('mouseleave', () => { if (hoverSlot?.container === container && hoverSlot.i === i) hoverSlot = null; }); }
     const can = (id) => accept(id) && (!container.accept || container.accept(id));
     const max = (id) => (container.max ? Math.max(container.max, maxStack(id)) : maxStack(id));
     const click = (right, shift) => {

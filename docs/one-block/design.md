@@ -834,6 +834,12 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v17 (2026-12-24): 🫳 Q-drop from the inventory
+
+Kid: "in the inventory hover to any item and press q to drop whole".
+- With the bag (or any chest, station or container panel) open, hover a slot and press **Q** (or **Ctrl+Q**) to throw the **whole stack** on the ground in front of you.
+- It uses the same drop as before, with a 1.5 s pickup delay. Output slots (crafting results) can't be dropped this way.
+
 ## v16 (2026-12-23): 🧟 busy nights, 🚨 laser alarm, 🎨 Creative mode
 
 Kid: "not a lot of mobs like zombies spawn at night and add a loud beep sound when a monster passes through the laser and for the admin panel press ` key to open admin panel which gives you creative".
