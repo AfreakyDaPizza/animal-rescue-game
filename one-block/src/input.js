@@ -38,7 +38,7 @@ export function createInput(canvas) {
     pressed: (c) => pressed.has(c),
     press: (c) => pressed.add(c),
     // can the player control the game right now? (mouse locked, or drag-to-look mode)
-    active: () => inp.locked || ((inp.dragMode || inp.touch) && inp.wantLock),
+    active: () => inp.vr || inp.locked || ((inp.dragMode || inp.touch) && inp.wantLock), // 🥽 v23: in VR the controllers are always "locked"
     endFrame() { pressed.clear(); inp.look.x = inp.look.y = 0; inp.wheel = 0; },
     lock() {
       if (inp.dragMode || document.pointerLockElement === canvas) return;

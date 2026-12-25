@@ -834,6 +834,27 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v23 (2026-12-25): 🥽 VR mode for Meta Quest 2 (parent OK 2026-12-25)
+- WebXR `immersive-vr` in the same page (`one-block/src/vr.js`). Start it with the **🥽 Enter VR** button (bottom-left, only shown when the browser can do VR) or ⚙️ Settings → Enter VR. PC play is unchanged.
+- It uses the same patterns as `vr-test/` (tested on the parent's Quest 2): a rig group holds the camera and controllers, the sticks are `axes[2]/[3]`, snap turn pivots around the head, and the controllers come from `XRControllerModelFactory`. Real steps in your room move you too, with collisions.
+- **Controls:**
+  - Left stick: walk. Left stick click: sprint on/off.
+  - Right stick left/right: turn 30° (Settings has Smooth turn). Right stick up/down: change hotbar slot.
+  - A: jump. B (hold) or right stick click (toggle): crouch.
+  - Right trigger: mine / hit / shoot. The ray and block outline follow the right controller.
+  - Right grip: place / use / eat.
+  - Left trigger: E (talk, open, use).
+  - Left grip near the gun: two-hand aim (steadier).
+  - Y: bag/panel, X: pause menu (both come with phase 2).
+- **Guns** are held in your right hand, and bullets leave from the controller (`gunner.aim = vr.aimObj`). Guns still only hurt monsters.
+- **Haptics:** the right hand buzzes when you shoot, and both hands buzz when you take damage.
+- **Comfort:**
+  - "Reduce jump scares" is forced on and monster sounds are ×0.7.
+  - The view is never turned for you.
+  - An optional dark vignette shows while you move (Settings → Vignette).
+- **Quest 2 speed:** view distance is at most 3 rings, foveation is 1, and the framebuffer scale is 0.85.
+- **Phase 1:** flat panels close in VR. **Phase 2** (`vrPanels.js`) adds in-world panels.
+
 ## v22 (2026-12-25): 🍗 farm animals can be hunted with melee (parent OK 2026-12-25)
 - **The kid's request:** "you can also kill chickens lambs".
 - **Who can be hurt:** only the 4 farm animals, Pebble Hen, Fluffback (sheep), Mossy Moo (cow) and Truffle Pig, and only by the player's melee (fist, tools, swords). Their hp is in `FARM` in `animals.js`.

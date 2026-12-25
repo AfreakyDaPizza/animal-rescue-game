@@ -537,11 +537,13 @@ export function createGunner(vm, camera) {
       const crouchK = ctx.crouching && G.crouchRecoil ? G.crouchRecoil : 1; // 🦵 bipod: much steadier when crouching
       ctx.recoilCam(G.recoil * crouchK * 0.006 * (1 - ads * 0.4), (Math.random() - 0.5) * G.recoil * crouchK * 0.004);
       // bullets
-      const origin = camera.getWorldPosition(new THREE.Vector3());
-      const fwd = camera.getWorldDirection(new THREE.Vector3());
+      const AIM = g.aim || camera; // 🥽 v23: in VR bullets come from the right controller
+      const Aq = AIM.getWorldQuaternion(new THREE.Quaternion());
+      const origin = AIM.getWorldPosition(new THREE.Vector3());
+      const fwd = AIM.getWorldDirection(new THREE.Vector3()); if (g.aim) fwd.negate(); // an Object3D looks down +z, a camera down -z
       const muzzleW = vm.model.muzzle.getWorldPosition(new THREE.Vector3());
       // muzzle in viewmodel space -> approximate world point a bit in front of camera
-      const tracerStart = origin.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.12, 0).applyQuaternion(camera.quaternion).multiplyScalar(1 - ads));
+      const tracerStart = origin.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.12, 0).applyQuaternion(Aq).multiplyScalar(1 - ads));
       if (!G.noFlash) ctx.fx.flash(origin.clone().addScaledVector(fwd, 1), id === 'sniper' || id === 'shotgun' ? 9 : 5);
       void muzzleW;
       ctx.onShot?.(id, G.noise);
@@ -553,8 +555,8 @@ export function createGunner(vm, camera) {
         const dir = fwd.clone();
         const sr = THREE.MathUtils.degToRad(spreadDeg) * Math.sqrt(Math.random());
         const sa = Math.random() * Math.PI * 2;
-        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(Aq);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(Aq);
         dir.addScaledVector(right, Math.cos(sa) * Math.tan(sr)).addScaledVector(up, Math.sin(sa) * Math.tan(sr)).normalize();
         const blockHit = ctx.world.raycast(origin, dir, G.range, true);
         const maxD = blockHit ? blockHit.dist : G.range;

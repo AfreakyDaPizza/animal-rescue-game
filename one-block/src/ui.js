@@ -766,6 +766,7 @@ export function createUI(game) {
       <label>🎯 Aiming sensitivity <small>(while aiming down sights)</small> <input type="range" id="sAdsSens" min="0.3" max="1.2" step="0.05" value="${game.settings.adsSens ?? 0.8}"></label>
       <label class="chk"><input type="checkbox" id="sInvY" ${game.settings.invertY ? 'checked' : ''}> ↕️ Invert Y (mouse up = look down)</label>
       <label class="chk"><input type="checkbox" id="sScare" ${game.settings.reduceScares ? 'checked' : ''}> 😨 Reduce jump scares (no sudden face, just a dark fade)</label>
+      <div class="vrset"><b>🥽 VR (Meta Quest)</b> <button class="btn small" id="sVR">Enter VR</button> <label class="chk"><input type="checkbox" id="sVRSmooth" ${game.settings.vrSmoothTurn ? 'checked' : ''}> Smooth turn (instead of 30° snaps)</label> <label class="chk"><input type="checkbox" id="sVRVig" ${game.settings.vrVignette !== false ? 'checked' : ''}> Comfort vignette while moving</label></div>
       <label class="chk"><input type="checkbox" id="sMobile" ${game.settings.mobile ? 'checked' : ''}> 📱 Mobile controls (joystick + buttons on the screen — for phones / tablets)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
@@ -791,6 +792,9 @@ export function createUI(game) {
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
     $('#sMobile').onchange = (e) => game.setSetting('mobile', e.target.checked);
+    $('#sVR').onclick = () => game.enterVR?.();
+    $('#sVRSmooth').onchange = (e) => game.setSetting('vrSmoothTurn', e.target.checked);
+    $('#sVRVig').onchange = (e) => game.setSetting('vrVignette', e.target.checked);
     $('#sScare').onchange = (e) => game.setSetting('reduceScares', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };

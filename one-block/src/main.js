@@ -20,6 +20,7 @@ import { createWild, WORLD_EDGE } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
 import { createRails } from './rails.js';
+import { createVR } from './vr.js';
 import { createDrones, DRONES } from './drones.js';
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
@@ -33,7 +34,7 @@ import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
 import { createUI } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
-import { setHeldAtlas, buildHeldBlock } from './character.js';
+import { setHeldAtlas, buildHeldBlock, buildHeldItem } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
 import { PROFESSIONS, ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT, STRUCT_LOOT } from './data/items.js';
@@ -97,6 +98,45 @@ const mods = () => {
   return o;
 };
 const player = createPlayer(camera, world, scene, cls().color);
+// 🥽 v23 VR (Quest 2): WebXR in this same page — nothing changes on PC
+renderer.xr.enabled = true;
+const vrSaved = {};
+const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settings,
+  onStart: () => {
+    input.vr = true;
+    Object.assign(vrSaved, { reduceScares: settings.reduceScares, wildDist: settings.wildDist, low: settings.low });
+    settings.reduceScares = true; settings.wildDist = Math.min(settings.wildDist || 4, 3); // comfort + Quest 2 speed
+    vrSaved.monster = audio.settings.monster ?? 1.6; audio.setMonster(vrSaved.monster * 0.7); // gentler screams
+    if (ui.panelOpen) ui.closePanel(true);
+    renderer.setAnimationLoop((t) => frame(t));
+    vrHeldRefresh();
+  },
+  onEnd: () => {
+    input.vr = false;
+    Object.assign(settings, { reduceScares: vrSaved.reduceScares, wildDist: vrSaved.wildDist, low: vrSaved.low });
+    audio.setMonster(vrSaved.monster ?? 1.6);
+    renderer.setAnimationLoop(null); requestAnimationFrame(frame);
+  },
+});
+const enterVR = () => vr.enter().catch((e) => ui.toast('🥽 Could not start VR: ' + (e?.message || e), '#ff9a9a'));
+// the item in your right hand in VR (the flat view-model can't be seen in a headset)
+function vrHeldRefresh() {
+  if (!vr.active || !game.inv) return;
+  const h = game.inv.held, it = h && ITEMS[h.id];
+  let mesh = null;
+  if (it?.gun) { const m = buildGunModel(it.gun); mesh = m.group; mesh.scale.multiplyScalar(0.9); mesh.rotation.set(-0.35, 0, 0); mesh.position.set(0, -0.03, 0.05); }
+  else if (it) { mesh = buildHeldItem(h.id); if (mesh) { mesh.scale.multiplyScalar(0.45); mesh.rotation.set(-0.6, Math.PI / 2, 0); mesh.position.set(0, -0.02, -0.05); } }
+  vr.setHeld(mesh); vr.holdingGun = !!it?.gun;
+}
+// 🥽 Enter VR button (only shown when the browser can do VR)
+{
+  const b = document.createElement('button');
+  b.id = 'vrEnter'; b.className = 'btn'; b.textContent = '🥽 Enter VR'; b.hidden = true;
+  b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:60';
+  b.onclick = () => enterVR();
+  document.body.appendChild(b);
+  vr.onSupported = (ok) => { b.hidden = !ok; };
+}
 player.sens = settings.sens;
 player.adsSens = settings.adsSens;
 player.keys = KEY;
@@ -142,6 +182,7 @@ function hookInv() {
     if (hk !== lastHeldKey) { lastHeldKey = hk; if (game.mode === 'run') ui.showItemName(h); }
     ui.renderHotbar();
     vm.setHeld(game.inv.held);
+    vrHeldRefresh();
     vm.setOffhand?.(game.inv.offhand);
     player.char.setArmour?.(game.inv.armor);
     player.char.setOffhand?.(game.inv.offhand?.id || null);
@@ -829,6 +870,7 @@ game.respawn = () => {
   game.hurtFlash = 0;
 };
 function hurt(dmg, from, m, o = {}) {
+  if (vr.active && !game.god && !game.creative) { vr.buzz('left', 0.8, 120); vr.buzz('right', 0.8, 120); }
   const run = game.run;
   if (game.dead || !run || game.god || game.creative) return;
   const D = DIFFICULTY[run.diff];
@@ -2453,7 +2495,7 @@ function updateCinder(dt, run) {
   const P = player.pos, L = B('lava');
   ui.setOB(`<b>${wild.biomeName(P.x, P.z)}</b> · <small>🔥 The Cinderdeep · x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
   audio.setAmbience('cave', true);
-  weather.update(dt, camera.position, 'ash');
+  weather.update(dt, camWorld(), 'ash');
   bats.update(dt, P, false);
   // 🌋 lava
   void L; // 🌋 lava burns: see lavaHurt() (called every frame from updateWildV19)
@@ -2592,13 +2634,13 @@ function runUpdate(dt) {
     const biomeHere = wild.biomeAt(Math.floor(P.x), Math.floor(P.z));
     audio.setAmbience(game.inLush ? 'lush' : under ? 'cave' : biomeHere === 'icespikes' || biomeHere === 'glacier' ? 'snowy' : biomeHere, phase.id === 'night' || phase.id === 'midnight');
     bats.update(dt, P, under);
-    weather.update(dt, camera.position, !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
+    weather.update(dt, camWorld(), !under && ['snowy', 'icespikes', 'glacier'].includes(biomeHere) ? 'snow' : null);
     updateDripstone(dt, run);
     }
     });
   } else guard('oneblock', () => {
     bats.update(dt, player.pos, false);
-    weather.update(dt, camera.position, null);
+    weather.update(dt, camWorld(), null);
     updateOneBlockNightMobs(dt, run, phase);
     const opi = obPhaseIndex(run.ob);
     const nextP = ONE_BLOCK_PHASES[opi + 1];
@@ -2618,7 +2660,10 @@ function runUpdate(dt) {
     ui.crosshairSpread(Math.round(Math.max(3, Math.min(60, deg / camera.fov * innerHeight))));
   }
   const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
-  const r = player.update(dt, input, md, enabled, zoom * vm.ads + (1 - vm.ads));
+  vr.preUpdate(dt);
+  const r = player.update(dt, input, md, enabled, vr.active ? 1 : zoom * vm.ads + (1 - vm.ads));
+  vr.postUpdate(dt);
+  if (vr.active && ui.panelOpen && ui.panelOpen !== 'death') ui.closePanel(true); // phase 1: flat panels can't be seen in the headset
   guard('drones', () => drones.update(dt, { player, hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }), hp: () => game.run.hp, maxHp: () => PLAYER.maxHp * (mods().maxHp || 1), heal: (n) => { game.run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), game.run.hp + n); } }));
   // 🛤️ v20 rails: carts roll, signals update; riding = you sit in the cart
   guard('rails', () => {
@@ -2644,8 +2689,8 @@ function runUpdate(dt) {
   }
 
   // target block
-  const eye = player.eye(), dir = player.dir();
-  const hit = enabled ? world.raycast(eye, dir, PLAYER.reach) : null;
+  const { o: eye, d: dir } = vr.active ? vr.aimRay() : { o: player.eye(), d: player.dir() }; // 🥽 VR: the right controller's ray
+  const hit = enabled ? world.raycast(eye, dir, PLAYER.reach + (vr.active ? 1 : 0)) : null;
   hl.visible = !!hit && !isGun;
   if (hit) hl.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
   // interaction hint
@@ -2693,6 +2738,7 @@ function runUpdate(dt) {
 
   // guns / melee / break
   if (enabled) {
+    gunner.aim = vr.active ? vr.aimObj : null; // 🥽 VR: shoot where the right controller points
     gunner.update(dt, {
       stack: held, inv: game.inv, input, mods: mods(), world, monsters, fx, moving: player.moving, crouching: player.crouching,
       onHit: (m, dmg, at, head) => {
@@ -2706,7 +2752,7 @@ function runUpdate(dt) {
       },
       recoilCam: (p, y) => player.recoil(p, y),
       keys: KEY, ammo: ammoSource,
-      onShot: (gid, loud = 1) => { game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35) * loud); }, // a suppressor is much quieter
+      onShot: (gid, loud = 1) => { if (vr.active) vr.buzz('right', 0.7, 50); game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35) * loud); }, // a suppressor is much quieter
       onFlare: (o, d) => fireFlare(o, d),
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
     });
@@ -2946,8 +2992,11 @@ function guard(tag, fn) {
     return undefined;
   }
 }
+// 🥽 in VR the camera sits inside the rig, so its .position is local; sky / weather need the real spot
+const _camW = new THREE.Vector3();
+function camWorld() { return vr.active ? camera.getWorldPosition(_camW) : camera.position; }
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (!vr.active) requestAnimationFrame(frame); // 🥽 in VR the headset drives the loop (renderer.setAnimationLoop)
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   clock += dt;
@@ -2956,16 +3005,16 @@ function frame(now) {
     const enabled = !ui.panelOpen && input.active();
     player.update(dt, input, {}, enabled);
     hubUpdate(dt, clock);
-    sky.update(0.515, false, camera.position, 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
+    sky.update(0.515, false, camWorld(), 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
     info = guard('run', () => runUpdate(dt)) || info;
-    guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camera.position, mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camera.position, mods().nightVision || 0, 1, game.warp || 0); });
+    guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camWorld(), mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camWorld(), mods().nightVision || 0, 1, game.warp || 0); });
   }
   if (game.mode === 'hub' || game.mode === 'run') guard('view', () => {
     world.update();
     fx.update(dt);
     floaters.update(dt);
-    player.placeCamera(dt, info.ads && vm.ads > 0.5);
+    if (!vr.active) player.placeCamera(dt, info.ads && vm.ads > 0.5); else { player.char.group.visible = false; }
     audio.setListener(player.pos, player.yaw);
     vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: info.ads, lookDX: input.look.x, lookDY: input.look.y, onGround: player.onGround, thirdPerson: player.thirdPerson && !info.ads });
     vm.setLight(sky.hemi.intensity, sky.hemi.color);
@@ -2991,7 +3040,7 @@ function frame(now) {
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, camera);
-  if (game.mode === 'run' && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  if (!vr.active && game.mode === 'run' && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
   });
   input.endFrame();
 }
@@ -3050,9 +3099,9 @@ game.dev = {
     for (let t = 0; t < seconds; t += dt) {
       runUpdate(dt);
       vm.update(dt, { moving: player.moving, sprint: player.sprint, adsWanted: false, lookDX: 0, lookDY: 0, onGround: player.onGround, thirdPerson: false });
-      sky.update(game.run.time, false, camera.position);
+      sky.update(game.run.time, false, camWorld());
       world.update(20);
-      player.placeCamera(dt, false);
+      if (!vr.active) player.placeCamera(dt, false);
       each && each(t);
       input.endFrame();
     }
@@ -3136,7 +3185,8 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, vr, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
+game.enterVR = enterVR;
 window.game = game;
