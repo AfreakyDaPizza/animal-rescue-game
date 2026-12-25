@@ -22,6 +22,7 @@ for (const [id] of NIGHT_CACHE_LOOT) add(id, 'Night Cache');
 for (const row of GUN_WEIGHTS) for (const id of Object.keys(row)) add(id, 'Loot Crate / Night Cache gun');
 for (const id of Object.keys(BLOOD_MOON_GUNS)) add(id, 'Blood Moon gun');
 for (const id of ['milk', 'egg', 'truffle']) add(id, 'animals');
+for (const id of ['rawChicken', 'rawMutton', 'rawBeef', 'rawPork', 'feather']) add(id, 'farm animals beaten with melee (v22)');
 for (const id of ['wheatSeeds', 'carrot', 'potato', 'pumpkinSeeds', 'wheat', 'duskberry', 'sapling']) add(id, 'Forest seeds / crops / leaves');
 for (const id of ['rounds9mm', 'shells12', 'rounds556', 'emerald', 'sootLump', 'blastPowder', 'gunmetalScrap', 'mendKit', 'gunmetalIngot', 'goldIngot']) add(id, 'monster drops');
 // 🌍 Wild World terrain (v12)

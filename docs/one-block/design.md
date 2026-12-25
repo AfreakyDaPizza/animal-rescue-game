@@ -834,6 +834,30 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v22 (2026-12-25): 🍗 farm animals can be hunted with melee (parent OK 2026-12-25)
+- **The kid's request:** "you can also kill chickens lambs".
+- **Who can be hurt:** only the 4 farm animals, Pebble Hen, Fluffback (sheep), Mossy Moo (cow) and Truffle Pig, and only by the player's melee (fist, tools, swords). Their hp is in `FARM` in `animals.js`.
+  - **Never by:** guns (bullets still pass through every animal), defences (lasers, turrets, mines, Tesla, barbed wire), helpers or guards. All of these only ever target the monster list.
+  - **Never hurtable:** Villagers, axolotls, Arctic animals and bats.
+- **When hit:** no blood. The animal wobbles, hops away, makes its own sound and runs for 5 s. At 0 hp it puffs into soft white dust with a "pop".
+- **Drops:**
+
+  | Animal | Drops | Cooks in the Kiln into |
+  |---|---|---|
+  | Pebble Hen | Raw Chicken + 0–2 Feathers | Roast Chicken (food 6) |
+  | Fluffback | Raw Mutton | Cooked Mutton (food 7) |
+  | Mossy Moo | Raw Beef | Steak (food 8) |
+  | Truffle Pig | Raw Pork | Cooked Pork (food 8) |
+
+  - Raw meat is only food 1–2.
+  - Babies drop half.
+- Breeding is unchanged, so you can farm them.
+- **Headless test:**
+  - The hen died in 4 fist hits, the sheep in 8 and the cow in 10 sword hits, and the pig in 3 axe hits; all of them dropped meat.
+  - A Villager, an axolotl and a Frostpaw Bear were untouched by 8 sword swings each.
+  - 10 rifle shots at a hen left it at full hp.
+  - `check-obtainable.mjs` passes.
+
 ## v21 (2026-12-24): 🥚 spawn eggs, 😱 creepier sounds, 🛸 drones, 📷 camera tablet
 
 ### 🧪 v21 tests (headless)

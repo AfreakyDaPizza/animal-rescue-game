@@ -2715,7 +2715,15 @@ function runUpdate(dt) {
     // melee a monster in front?
     if (input.pressed('Mouse0')) {
       const mh = monsters.rayHit(eye, dir, 3.2);
-      if (mh && (!hit || mh.dist < hit.dist)) {
+      const ah = animals.rayHit(eye, dir, 3.2); // 🍗 v22: farm animals (melee only — guns never hit animals)
+      if (ah && (!hit || ah.dist < hit.dist) && (!mh || ah.dist < mh.dist)) {
+        const tier = heldIt?.tool ? heldIt.tier : 'hand';
+        const dmg = MELEE[tier] * (heldIt?.tool === 'sword' ? MELEE.swordBonus : 1) * (mods().meleeDmg || 1);
+        const a = ah.animal, at = a.pos.clone();
+        const drops = animals.meleeHurt(a, dmg, dir);
+        if (drops) for (const [id, n] of drops) dropItem(id, n, Math.floor(at.x), Math.floor(at.y), Math.floor(at.z), false);
+        player.swing = 1; vm.swing(); breaking = null; game.meleeCd = 0.35;
+      } else if (mh && (!hit || mh.dist < hit.dist)) {
         const tier = heldIt?.tool ? heldIt.tier : 'hand';
         const dmg = MELEE[tier] * (heldIt?.tool === 'sword' ? MELEE.swordBonus : 1) * (mods().meleeDmg || 1);
         monsters.hurt(mh.monster, dmg, { onKill: onMonsterKilled });

@@ -23,6 +23,10 @@ export const ANIMALS = {
 };
 
 // 💞 breeding (v13): what each animal eats, how long until it can breed again, how long a baby takes to grow
+// 🍗 v22 (parent OK 2026-12-25, kid: "you can also kill chickens lambs"): ONLY these farm animals can be hurt, and ONLY by the
+// player's melee (fist / tools / swords). Guns, defences, helpers and guards never touch them. No blood: a flash, a hop, they run,
+// and on 0 hp they puff into soft dust. Villagers, axolotls, Arctic animals and bats can never be hurt.
+export const FARM = { hen: { hp: 4, drops: [['rawChicken', 1, 2], ['feather', 0, 2]] }, sheep: { hp: 8, drops: [['rawMutton', 1, 2]] }, cow: { hp: 10, drops: [['rawBeef', 1, 3]] }, pig: { hp: 10, drops: [['rawPork', 1, 3]] } };
 export const BREED_FOOD = { cow: 'wheat', sheep: 'wheat', hen: 'wheatSeeds', pig: 'carrot' };
 const BREED_COOLDOWN = 300, BABY_GROW_SECONDS = 300;
 export function createAnimals(scene, world, fx) {
@@ -58,7 +62,7 @@ export function createAnimals(scene, world, fx) {
     spawn(id, pos, saved = {}) {
       const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager(saved.prof) : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? 20, cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? (FARM[id]?.hp ?? 20), cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
       if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
@@ -120,6 +124,7 @@ export function createAnimals(scene, world, fx) {
           a.model.group.scale.setScalar(1 + Math.sin(a.t * 1.5) * 0.01); a.model.update(0, { speed: 0, time: a.t }); a.t += dt; continue;
         }
         if (a.model.group.rotation.x) { a.model.group.rotation.x = 0; a.model.group.scale.setScalar(a.baby ? 0.5 : 1); }
+        if (a.flashT > 0) { a.flashT -= dt; a.model.group.scale.setScalar((a.baby ? 0.5 : 1) * (1 + Math.sin(a.flashT * 60) * 0.06)); if (a.flashT <= 0) a.model.group.scale.setScalar(a.baby ? 0.5 : 1); } // hit flash: a quick wobble
         if (a.baby) { a.grow -= dt; const k = 0.5 + 0.5 * Math.max(0, 1 - a.grow / BABY_GROW_SECONDS); a.model.group.scale.setScalar(k); if (a.grow <= 0) { a.baby = false; a.model.group.scale.setScalar(1); } }
         if (!a.goal || a.pos.distanceTo(a.goal) < 0.4 || Math.random() < dt * 0.1) {
           a.goal = Math.random() < 0.4 ? null : a.pen ? new THREE.Vector3(a.pen[0] + 0.5 + Math.random() * 6 - 3, a.pos.y, a.pen[1] + 0.5 + Math.random() * 6 - 3) : a.pos.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3)); // v20: pen animals stay in their pen
@@ -150,11 +155,40 @@ export function createAnimals(scene, world, fx) {
       }
     },
     remove(a) { scene.remove(a.model.group); list.splice(list.indexOf(a), 1); },
+    // 🍗 v22: the farm animal the player's melee swing would hit (ray from the eye)
+    rayHit(eye, dir, reach) {
+      let best = null;
+      for (const a of list) {
+        if (!FARM[a.id]) continue;
+        const c = a.pos.clone().setY(a.pos.y + (a.baby || a.id === 'hen' ? 0.35 : 0.6)), r = a.baby ? 0.4 : a.id === 'hen' ? 0.45 : 0.7;
+        const t = c.clone().sub(eye).dot(dir);
+        if (t < 0 || t > reach) continue;
+        if (eye.clone().addScaledVector(dir, t).distanceTo(c) < r && (!best || t < best.dist)) best = { animal: a, dist: t };
+      }
+      return best;
+    },
+    // returns the drops when it's beaten, else null
+    meleeHurt(a, dmg, dir) {
+      const F = FARM[a.id];
+      if (!F) return null; // anything else can't be hurt
+      a.hp = (a.hp ?? F.hp) - dmg;
+      a.panic = 5; a.goal = null; a.flashT = 0.25;
+      a.vel.x += dir.x * 4; a.vel.z += dir.z * 4; a.vel.y = 4.5; // a little hop away
+      fx.burst(a.pos.clone().setY(a.pos.y + 0.7), ['#ffffff', '#f4ead8'], 6, 1.6, 0.07, 0.4, 4);
+      audio.play(ANIMALS[a.id].sound, { pos: a.pos, vol: 0.9 });
+      if (a.hp > 0) return null;
+      fx.burst(a.pos.clone().setY(a.pos.y + 0.5), ['#ffffff', '#efe6d6', '#d8cfc0'], 22, 1.4, 0.14, 1.2, -0.8, { spread: 0.7, spreadY: 0.6, up: 1 }); // a soft puff, no gore
+      audio.play('pop', { pos: a.pos });
+      api.remove(a);
+      const out = [];
+      for (const [id, lo, hi] of F.drops) { const n = lo + Math.floor(Math.random() * (hi - lo + 1)); if (n > 0) out.push([id, a.baby ? Math.max(1, Math.floor(n / 2)) : n]); }
+      return out;
+    },
     // a hired Farmer collects without the pat / sounds
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
+    serialize() { return list.map((a) => ({ hp: FARM[a.id] && a.hp < FARM[a.id].hp ? a.hp : undefined, color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
   };
   return api;
 }

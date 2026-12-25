@@ -70,6 +70,16 @@ add('carrot', { name: 'Carrot', icon: 'carrot', color: '#f08a24', food: 3, plant
 add('potato', { name: 'Potato', icon: 'lump', color: '#c9a66b', food: 1, plant: 'potato' });
 add('wheat', { name: 'Wheat', icon: 'wheat', color: '#e0c25a' });
 add('bread', { name: 'Bread', icon: 'bread', color: '#c98a3a', food: 6 });
+// 🍗 v22 (parent OK 2026-12-25): farm animals drop meat when beaten with melee; cook it in the Kiln for much better food
+add('rawChicken', { name: 'Raw Chicken', icon: 'lump', color: '#f2c9b0', food: 1 });
+add('rawMutton', { name: 'Raw Mutton', icon: 'lump', color: '#d97a7a', food: 2 });
+add('rawBeef', { name: 'Raw Beef', icon: 'lump', color: '#c0484a', food: 2 });
+add('rawPork', { name: 'Raw Pork', icon: 'lump', color: '#f0a0a8', food: 2 });
+add('roastChicken', { name: 'Roast Chicken', icon: 'lump', color: '#c98a3a', food: 6 });
+add('cookedMutton', { name: 'Cooked Mutton', icon: 'lump', color: '#9a5a32', food: 7 });
+add('steak', { name: 'Steak', icon: 'lump', color: '#7a4226', food: 8 });
+add('cookedPork', { name: 'Cooked Pork', icon: 'lump', color: '#c9824a', food: 8 });
+add('feather', { name: 'Feather', icon: 'stick', color: '#f4f4f4' });
 add('bakedPotato', { name: 'Baked Potato', icon: 'lump', color: '#d9a14a', food: 6 });
 add('pumpkinPie', { name: 'Grumpkin Pie', icon: 'pie', food: 9 });
 add('bed', { name: 'Bed', icon: 'bed', color: '#c62f2f', stack: 1, placeBed: true });
@@ -269,6 +279,7 @@ export const SMELT = {
   duskforgeScrap: 'duskforgeIngot', // 🔥 v14b
   rawCopper: 'copperIngot',
   potato: 'bakedPotato',
+  rawChicken: 'roastChicken', rawMutton: 'cookedMutton', rawBeef: 'steak', rawPork: 'cookedPork', // 🍗 v22
   rawGold: 'goldIngot',
   gunmetalScrap: 'gunmetalIngot',
   duneSand: 'glass',
