@@ -2,7 +2,9 @@
 // Touch-only phones / tablets get a friendly screen; a touch laptop with a mouse or trackpad still plays.
 // 📱 v19 (kid: "In settings add a mobile version but when you join is pc"): the phone screen can turn on mobile controls.
 const hasFinePointer = matchMedia('(any-pointer: fine)').matches || matchMedia('(pointer: fine)').matches;
-const touchOnly = !hasFinePointer && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+// 🥽 v23: a VR headset browser (Meta Quest) goes straight in — VR mode is played with the controllers
+const vrHeadset = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+const touchOnly = !vrHeadset && !hasFinePointer && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
 
 if (touchOnly) {
   document.getElementById('boot')?.remove();
