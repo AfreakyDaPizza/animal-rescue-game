@@ -834,10 +834,53 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v24 (2026-12-25): 🥽 VR fixes (kid's Quest test)
+The kid played VR on a real Meta Quest 2 and found 8 things to fix. PC play is unchanged.
+- **New controls** (kid: using two buttons for crouch and jump is "crazy"):
+  - Left stick: walk. Left stick click: sprint on/off.
+  - Right stick ← →: turn (30° snaps, or smooth in Settings). **↑ flick: jump. ↓ held: crouch.**
+  - Right trigger: mine / hit / shoot. On a panel: click.
+  - Right grip: place / use / eat. On a panel slot: half a stack.
+  - Left trigger: E (talk, open, use).
+  - Left grip: off-hand use (block with a shield, or two hands on the gun to hold it steadier). On a panel: left grip + trigger = shift-click.
+  - **A: next hotbar slot. B: previous hotbar slot.**
+  - Y: bag. X: menu / pause.
+  - **Holding a gun: rest your thumb on top of the right stick to scope** (no press needed). Lift your thumb to un-scope. Turning still works while scoped. A red dot shows where the gun points and the ray turns red. Settings → "Scope by touching the right stick" (on by default).
+  - The VR pause card (X) lists all the controls. The wrist says "A/B slot · Y bag · X menu".
+- **🖐️ Hands:** the controllers are now blocky hands with forearms, in skin colour with sleeves in your class colour (`buildHand` in `vr.js`). The held item or gun sits in the right hand and the off-hand torch or shield in the left. Hands and items ride on the controller's pointing ray, so a gun's barrel lines up with where it shoots.
+- **"Mysterious circle" when you move:** that was the comfort vignette ring. It's now **off by default**. If you turn it on in Settings, it's a soft fade at the edges, not a ring.
+- **Bug: moving the right stick up/down mined blocks.**
+  - **Cause:** the trigger used the browser's `pressed` flag. A finger resting lightly on the trigger already counts as pressed, and pushing the stick makes you squeeze the controller a bit. The emulator showed it: trigger at 0.2 + stick flicks broke 8 blocks with the old code.
+  - **Fix:** triggers and grips now read their analogue value. A press needs ≥ 0.6 and a release is < 0.3. The stick no longer does hotbar (that moved to A / B).
+  - **Test:** stick moves alone, or with a resting finger, never change a block. A firm pull still mines.
+- **Bug: headset below the ground broke the game.**
+  - **Causes:**
+    - Nothing stopped the eyes from going down to the floor (headset put on the floor → eyes 7 cm above your feet, or below the ground if the floor tracking is a bit off).
+    - The height was measured from any value over 0.2 m.
+    - The height was never measured again when the headset came back.
+  - **Fixes:**
+    - Your eyes always stay between feet + 0.3 m and feet + 2.6 m.
+    - A measurement under 0.5 m is never used. The height is measured again on the Meta-button recentre, after a system screen (session not `visible`) and when the head height jumps more than 0.4 m. For 1.5 s after measuring, the highest head height wins (you're lifting the headset onto your head). A head that stays 0.3 m higher than measured for 1 s means you stood up.
+    - Real steps in your room only move the body sideways (never up or down). They're capped at a real walking speed (3 m/s), ignored for jumps over 0.5 m, paused while the headset is low (off your head) or a system screen is up, and they never walk you into a block or off a drop of more than 1 block (no more falling off the One Block by leaning).
+    - If your head is inside a block, the view fades to black instead of showing the inside. You take no damage and the body isn't moved.
+- **Bug: notifications made the character uncontrollable and it kept doing what you just did.**
+  - **Cause:** when the Quest shows a system notification or the Guardian boundary, the WebXR session becomes `visible-blurred`. The controllers stop updating and keep their last values, so the game kept walking or mining. The emulator reproduces the stale values coming back after the notification. Also, nothing let go of inputs when a panel opened or closed.
+  - **Fix:** `vr.release(hard)` lets go of every VR input (walk, sprint, jump, crouch, triggers, grips, scope, shield). "Hard" also waits until each held control is let go before it counts again. It runs when:
+    - the session visibility changes
+    - a controller connects or disconnects
+    - the reference space resets
+    - a panel opens or closes
+    - the ray goes on or off a panel / the wrist (`vr.uiBusy`)
+    - VR ends
+  - Toasts, banners, subtitles, item names and hint changes do a soft release: every control is read fresh on the next frame. Toasts never take focus and are never pointer targets.
+- **Panels** are bigger and further away: 1.6 m wide at 1.5 m, about 25 % bigger in view than before.
+- **Small fix (also on PC):** switching from a gun to an empty slot in the same frame could throw an error in the scope check. It's now guarded.
+- **Tests:** an IWER emulator script (scratchpad `v24/t24.py`) checks 26 things: no block changes from the stick, release on blur / panel / toast, headset on the floor, off and on, leaning off the island, head in a block, scope by touch + turning, A/B, jump / crouch, shield, hands. Pictures: `docs/pics/ob24-vr-*.png`.
+
 ## v23 (2026-12-25): 🥽 VR mode for Meta Quest 2 (parent OK 2026-12-25)
 - WebXR `immersive-vr` in the same page (`one-block/src/vr.js`). Start it with the **🥽 Enter VR** button (bottom-left, only shown when the browser can do VR) or ⚙️ Settings → Enter VR. PC play is unchanged.
 - It uses the same patterns as `vr-test/` (tested on the parent's Quest 2): a rig group holds the camera and controllers, the sticks are `axes[2]/[3]`, snap turn pivots around the head, and the controllers come from `XRControllerModelFactory`. Real steps in your room move you too, with collisions.
-- **Controls:**
+- **Controls** (old — v24 changed them, see above):
   - Left stick: walk. Left stick click: sprint on/off.
   - Right stick left/right: turn 30° (Settings has Smooth turn). Right stick up/down: change hotbar slot.
   - A: jump. B (hold) or right stick click (toggle): crouch.
@@ -868,7 +911,7 @@ In a headset the HTML HUD and panels can't be seen, so `one-block/src/vrPanels.j
 - **Toasts, item-name pop-ups, subtitles and the interaction hint** ("Left trigger: Open Chest") are small bars low in your view. They gently follow your head and fade out. `ui.toast` / `subtitle` / `banner` / `showItemName` / `hint` are mirrored only while in VR.
 - **The trigger never mines or shoots** while a panel is open, or when a press started on a panel or the wrist hotbar (`vr.uiBusy`). The press belongs to the panel until you let go. The pointer line shortens to the panel.
 - The Hub now runs the VR rig too, so the Play / Classes panels work in VR. Closing a panel in VR doesn't ask for pointer lock. Panel frames aren't skipped in VR, because the headset needs every frame.
-- **Full VR controls:**
+- **Full VR controls** (old — v24 changed them, see above):
   - Left stick: walk. Left stick click: sprint on/off.
   - Right stick ← →: turn (30° snaps, or smooth in Settings). Right stick ↑ ↓: hotbar.
   - A: jump. B (hold) or right stick click (toggle): crouch.

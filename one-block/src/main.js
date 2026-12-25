@@ -136,9 +136,19 @@ function vrHeldRefresh() {
   if (!vr.active || !game.inv) return;
   const h = game.inv.held, it = h && ITEMS[h.id];
   let mesh = null;
-  if (it?.gun) { const m = buildGunModel(it.gun); mesh = m.group; mesh.scale.multiplyScalar(0.9); mesh.rotation.set(-0.35, 0, 0); mesh.position.set(0, -0.03, 0.05); }
-  else if (it) { mesh = buildHeldItem(h.id); if (mesh) { mesh.scale.multiplyScalar(0.45); mesh.rotation.set(-0.6, Math.PI / 2, 0); mesh.position.set(0, -0.02, -0.05); } }
+  // v24: the hands + items ride on the controller's pointing ray (-Z = where you point; the hand is just behind the ray start)
+  if (it?.gun) { const m = buildGunModel(it.gun); mesh = m.group; mesh.scale.multiplyScalar(0.9); mesh.rotation.set(0, 0, 0); mesh.position.set(0, -0.01, 0.03); }
+  else if (it) { mesh = buildHeldItem(h.id); if (mesh) { mesh.scale.multiplyScalar(0.45); mesh.rotation.set(-0.25, Math.PI / 2, 0); mesh.position.set(0, 0.03, 0); } }
   vr.setHeld(mesh); vr.holdingGun = !!it?.gun;
+  // v24: the off-hand item (torch / shield / …) sits in your LEFT hand
+  const o = game.inv.offhand, oit = o && ITEMS[o.id];
+  let om = oit ? buildHeldItem(o.id) : null;
+  if (om) {
+    if (oit.shield) { om.scale.multiplyScalar(0.62); om.rotation.set(0, 0.25, 0); om.position.set(-0.03, 0.01, 0.0); }
+    else { om.scale.multiplyScalar(0.45); om.rotation.set(-0.25, Math.PI / 2, 0); om.position.set(0, 0.03, 0); }
+  }
+  vr.setOffhand(om); vr.offhandShield = !!oit?.shield;
+  vr.setJacket(cls().color);
 }
 // 🥽 Enter VR button (only shown when the browser can do VR)
 {
@@ -1178,7 +1188,7 @@ function swapHands() {
 // 🛡️ holding right-click with a shield in your off-hand raises it (not while holding a gun or a block to place)
 function isBlocking() {
   const off = ITEMS[game.inv.offhand?.id], held = ITEMS[game.inv.held?.id];
-  return !!off?.shield && input.mouse.right && !held?.gun && !held?.block && !held?.food && !ui.panelOpen;
+  return !!off?.shield && (input.mouse.right || input.vrBlock) && !held?.gun && !held?.block && !held?.food && !ui.panelOpen;
 }
 function eatNow() {
   const run = game.run;
@@ -3044,9 +3054,9 @@ function frame(now) {
     ui.sprint?.(player.sprint && player.moving, player.crouching);
     camera.fov += (fovT - camera.fov) * Math.min(1, dt * 15);
     camera.updateProjectionMatrix();
-    const scoped = info.isGun && gunStats(game.inv.held.id, game.inv.held.att).scope && vm.ads > 0.85;
+    const scoped = info.isGun && !!game.inv.held && gunStats(game.inv.held.id, game.inv.held.att).scope && vm.ads > 0.85;
     ui.scope(scoped);
-    ui.reticle?.(info.isGun && vm.ads > 0.85 ? (gunStats(game.inv.held.id, game.inv.held.att).optic || (scoped ? 'scope' : null)) : null); // v18: crisp sights
+    ui.reticle?.(info.isGun && game.inv.held && vm.ads > 0.85 ? (gunStats(game.inv.held.id, game.inv.held.att).optic || (scoped ? 'scope' : null)) : null); // v18: crisp sights
     document.getElementById('crosshair').style.visibility = info.isGun && vm.ads > 0.6 ? 'hidden' : '';
     vm.visible = !scoped;
     // held item in third person hand
@@ -3220,12 +3230,14 @@ vrp = createVRPanels({
 const vrPanelsDev = makeVRPanelsDevHook({ vrp, game, camera, scene, ui });
 game.dev.vrPanels = vrPanelsDev;
 const vrMirror = () => vr.active || vrPanelsDev.isOn();
+let vrLastHint = null;
 for (const [name, fn] of [['toast', (t, c) => vrp.toast(t, c)], ['subtitle', (t) => vrp.subtitle(t)], ['banner', (t, sub) => vrp.toast(sub ? `${t} — ${sub}` : t, '#ffd54a')], ['hint', (t) => vrp.hint(t)],
   ['showItemName', (st) => { if (st) vrp.itemName(itemLine(st, game.inv), rarityOf(st.id)); }]]) {
   const orig = ui[name].bind(ui);
-  ui[name] = (...a) => { const r = orig(...a); if (vrMirror()) fn(...a); return r; };
+  ui[name] = (...a) => { const r = orig(...a); if (vrMirror()) fn(...a); if (vr.active && (name !== 'hint' || a[0] !== vrLastHint)) { if (name === 'hint') vrLastHint = a[0]; vr.softRelease(); } return r; }; // v24: a pop-up never keeps a control held
 }
 vr.uiBusy = () => vrp.isOpen || vrp.busy; // a trigger press on a panel never mines / shoots
+vr.panelOpen = () => !!ui.panelOpen; // v24: a panel opening / closing lets go of every VR input
 vr.onMenu = () => { // Y: the bag (or close what's open)
   if (ui.panelOpen) { if (ui.panelOpen !== 'death') ui.closePanel(); }
   else if (game.mode === 'run' && !game.dead) { audio.play('ui'); ui.openPanel('inventory'); }
@@ -3238,6 +3250,7 @@ vr.onPause = () => { // X: pause (or close what's open)
 const _vrRay = new THREE.Raycaster();
 function vrPanelsFrame(dt) {
   if (vr.grips.left && vrp.wrist.parent !== vr.grips.left) vr.grips.left.add(vrp.wrist); // the watch on your left wrist
+  vr.setJacket(cls().color); // v24: the sleeves on your VR hands are your class colour
   const c = vr.ctrl.right;
   if (c) {
     const { o, d } = vr.aimRay();

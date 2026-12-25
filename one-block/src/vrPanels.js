@@ -34,8 +34,18 @@ import { HOTBAR } from './inventory.js';
 
 const FONT = '"Fredoka", "Trebuchet MS", system-ui, sans-serif';
 const CW = 800; // panel canvas width (px)
-const PANEL_W = 0.9; // metres
-const PANEL_DIST = 1.2;
+const PANEL_W = 1.6; // metres (v24: bigger + further away, easier to read)
+const PANEL_DIST = 1.5;
+// 🎮 v24 VR controls (shown on the VR pause card)
+export const VR_CONTROLS = [
+  'Left stick: walk · click: sprint on / off',
+  'Right stick ← →: turn · ↑ flick: jump · ↓ hold: crouch',
+  'Right trigger: mine / hit / shoot · Right grip: place / use / eat',
+  'Left trigger: E (talk, open, use) · Left grip: shield / steady gun',
+  'A: next hotbar slot · B: previous slot',
+  'Y: bag · X: menu / pause',
+  'Gun: rest your thumb on the right stick to scope',
+];
 const SKIP_SETTINGS = new Set(['sSens', 'sAdsSens', 'sInvY', 'sMobile', 'sDrag']); // mouse / phone only
 const HEART = ['.XXX.XXX.', 'XrrrXrrrX', 'XrWrrrrrX', 'XrrrrrrrX', '.XrrrrrX.', '..XrrrX..', '...XrX...', '....X....'];
 const FOOD = ['....g....', '..XXgXX..', '.XooooOX.', 'XoWoooooX', 'XooooooOX', 'XoooooOOX', '.XOOOOOX.', '..XXXXX..'];
@@ -266,7 +276,12 @@ export function createVRPanels(opts) {
       vbutton(L, () => { ui.closePanel(true); exitVR(); }, 46 + bw, y, bw, 78, '🥽 Exit VR');
       y += 94;
       if (lv) button(L, lv, 30, y, CW - 60, 78);
-      L.h = y + 110;
+      y += 100;
+      // 🎮 v24: the VR controls, so you can always look them up
+      L.labels.push({ t: '🎮 VR controls', x: CW / 2, y: y + 10, size: 30, color: '#ffd54a', align: 'center' });
+      y += 44;
+      for (const t of VR_CONTROLS) { L.labels.push({ t, x: 40, y: y + 10, size: 24, color: '#e8e4ff', maxW: CW - 80 }); y += 34; }
+      L.h = y + 30;
       return L;
     }
     y = settingsRows(L, root, y);
@@ -440,7 +455,7 @@ export function createVRPanels(opts) {
     if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1);
     _f.normalize();
     _o.copy(_p).addScaledVector(_f, PANEL_DIST);
-    _o.y -= 0.08 + Math.max(0, (view?.h || 800) * (PANEL_W / CW) - 0.9) * 0.3; // tall panels sit a bit lower
+    _o.y -= 0.1 + Math.max(0, (view?.h || 800) * (PANEL_W / CW) - 1.3) * 0.3; // tall panels sit a bit lower
     _q.setFromEuler(_e.set(-0.08, Math.atan2(-_f.x, -_f.z), 0, 'YXZ'));
     setWorldPose(P.mesh, _o, _q);
   }
@@ -536,7 +551,7 @@ export function createVRPanels(opts) {
       text(g, lbl, x + 10, 191, 22, '#fff', 'left');
       x += w + 6;
     }
-    text(g, game.creative ? '🎨 CREATIVE' : 'Y bag · X pause', WW - 16, 232, 20, game.creative ? '#9ad0ff' : '#8a80b0', 'right');
+    text(g, game.creative ? '🎨 CREATIVE' : 'A/B slot · Y bag · X menu', WW - 16, 232, 20, game.creative ? '#9ad0ff' : '#8a80b0', 'right');
     Wc.commit();
   }
   function updateWrist(dt) {
