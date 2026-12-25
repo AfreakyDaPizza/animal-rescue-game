@@ -132,10 +132,17 @@ function vrHeldRefresh() {
 {
   const b = document.createElement('button');
   b.id = 'vrEnter'; b.className = 'btn'; b.textContent = '🥽 Enter VR'; b.hidden = true;
-  b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:60';
-  b.onclick = () => enterVR();
+  // v23 fix: on the Quest it was hidden behind other screens — now big, top-centre, above everything,
+  // and shown on any headset browser even before the support check answers
+  b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483000;font-size:22px;padding:12px 26px';
+  b.onclick = (e) => { e.stopPropagation(); enterVR(); };
   document.body.appendChild(b);
-  vr.onSupported = (ok) => { b.hidden = !ok; };
+  const headset = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
+  if (headset || navigator.xr) b.hidden = false;
+  vr.onSupported = (ok) => { b.hidden = !(ok || headset); };
+  // hide it while you're in VR, show again when you come out
+  renderer.xr.addEventListener?.('sessionstart', () => { b.hidden = true; });
+  renderer.xr.addEventListener?.('sessionend', () => { b.hidden = false; });
 }
 player.sens = settings.sens;
 player.adsSens = settings.adsSens;
