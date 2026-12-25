@@ -834,6 +834,94 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v25 (2026-12-26): 🥽 VR round 2 (kid's 2nd Quest test)
+The kid's words: "THE CRAFTING RECIPE IS GONE THE MONSTERS ARENT HERE AND THE PLAYERS TOO TALL TO AND IT CAN XRAY, LOOKING DOWN FEELS LIKE GOING TO THE TOILET EVERYTHING LOOKS GLITCHY AND INCREASE FOV … THE HOTBAR IS SOO FOGGY … VERY HARD TO CRAFT … HARD TOO POINT … HARD TO MOVE, YOU SWING YOUR CONTROLLER TO FIGHT …", plus "go up a block when you walk straight, go down a block without pressing jump". PC play is unchanged.
+
+**📖 Recipe Book in VR**
+- A second panel sits beside the bag and the workbench, angled towards you (`layoutBook` / `drawBook` in `vrPanels.js`).
+- It has the 7 category tabs and the recipe icons, greyed when you can't make them. Pointing at a recipe shows its name and what it needs.
+- Trigger lays the recipe out in the crafting grid. Left grip + trigger crafts all.
+- It presses the real PC book's buttons, so the rules are the same as on PC.
+
+**👹 Monsters**
+- In the emulator, VR gets the same monsters as PC:
+  - One Block, night 4: Knocker, Pale Crawler, Parroted, Fogwalker.
+  - Wild World: Bonebows, Thicket Spiders. These also show up on screen in VR (`docs/pics/ob25-vr-monsters-night.png`).
+  - The same happens when you start from the VR Hub through the world-select panel.
+- No spawn check uses the camera, where you look, or the mouse lock. "Reduce jump scares" only changes the jump-scare picture.
+- What was different in VR was the forced view distance of 3 rings and the normal fog:
+  - Wild World mobs spawn 24–64 blocks away, and only on loaded ground. With 3 rings there were fewer spots, and the mobs that did come stood out in the fog.
+  - Nights 1–2 have no monsters on purpose, on PC too.
+- Now VR has its own **View distance (VR)** slider: 3–8 rings, 5 by default. The fog is pushed out with it (×1.4 at 5 rings, ×1.9 at 8).
+
+**📏 Too tall / looking down "like going to the toilet"**
+- **Cause:**
+  - v24 placed the eyes from the headset itself. When you look down, a real headset swings about 10–15 cm down and about 10 cm forward around your neck.
+  - Room-scale moved the body forward with it, and the real height change was added to the eye height. So looking down felt like squatting forward.
+  - Looking straight down could also spin the yaw (an Euler angle flip).
+- **Fix: a neck model** (`EYE_OFF`, `neckNow` in `vr.js`):
+  - The neck pivot, 10 cm below and 9 cm behind the eyes, is what goes to game height (eye height 1.62 − 0.1) and what room-scale follows.
+  - Pitching your head turns the eyes around the neck like a real head. The body never moves and you never squat.
+  - The eyes are exactly at game height, 1.62 (1.32 when crouching). Standing tall, ducking or sitting never changes it. "Use my real height" still uses your real neck height.
+  - The yaw comes from your forward direction plus the top of your head, so looking down never spins it.
+
+**🚫 No x-ray**
+- Every frame the game measures the distance from your eyes to the nearest solid block (3×3×3 around you).
+- Under 0.16 m the view starts fading to black. At 0.04 m it's fully black. Leaning into walls or ceilings never shows the inside.
+- The camera near plane is 0.05.
+
+**✨ "Everything looks glitchy"**
+- Framebuffer scale 1.0 (was 0.85).
+- In VR only, the block atlas gets mipmaps made tile by tile (no colour bleeding between tiles) + anisotropy, using `NearestMipmapLinear` so the pixel look stays. Far blocks don't shimmer. PC keeps the plain atlas.
+- A thick, fog-free white VR block outline replaces the thin black line, which flickers in a headset.
+- Hands and items ride the controller pose, which three.js updates before each XR frame.
+
+**🌫️ Hotbar "so foggy" / wrist**
+- The wrist is 26 cm wide (was 17), on an opaque background, and drawn on top. The hand and the fog can't hide it any more. It sits on the back of your left forearm.
+- Panels, toasts, the ray and the cursor all ignore fog, lights and tone mapping.
+
+**🛠️ Easier crafting**
+- Slots are 76 px (were 66).
+- The ray snaps to the nearest slot / recipe / tab within half a slot.
+- A tiny haptic tick each time the ray moves to a new slot.
+- The held stack still floats at the ray, and the right grip on a slot is "put one / half".
+
+**🎯 Pointing**
+- A thick ray that ends where it hits, plus a bright white dot on the block or monster.
+- The outline is always visible.
+- No extra downward tilt: the WebXR target ray is already the Quest's own pointing pose, the same one the Quest's system pointer uses.
+
+**🏃 Moving**
+- Speed is the same as PC.
+- The left stick has a soft curve after the 0.15 dead zone.
+- A jump buffer: a quick flick still jumps if you land within 0.25 s.
+- Settings → "Walk where the left controller points" (off = walk where you look).
+- **Auto step (VR)** (`player.autoStep`, Settings "Auto step up (VR)", on by default):
+  - Walking into a 1-block step climbs it, if there are 2 blocks of headroom.
+  - Walking off a 1-block drop steps down with no fall.
+  - Your eyes ease over about 0.15 s (`lift` in `vr.js`).
+  - It never climbs 2 blocks, and never works while crouching (so crouch still stops you at edges). Bigger drops work as before.
+  - PC keeps its 0.55 step.
+
+**👊 Swing to fight** (`vrSwingMelee` in `main.js`)
+- A hand moving faster than 2.2 m/s through a monster hits it: zombies (Rotwalkers), skeletons (Bonebows), Treepers, spiders and every other monster.
+- Right hand: anything but a gun. Left hand: a fist, or a tool / sword in the off-hand.
+- Damage = the held tool's melee damage (sword bonus too) × swing speed, from 0.8× to 1.5×. Cooldown 0.4 s per hand.
+- Normal knockback, a buzz in that hand, and the usual dust when it dies.
+- Farm animals follow the melee rule (hen, sheep, cow, pig). Villagers, axolotls and every other animal are never hurt. Guns never melee by swinging. The trigger attack still works.
+
+**Settings (VR box):** smooth turn, vignette, real height, scope by touch, Auto step up (VR), Walk where the left controller points, View distance (VR). VR-only values are put back when VR ends, including a settings save, so PC settings never get VR values.
+
+**Tests:** IWER emulator scripts in the scratchpad: `v24/t25.py`, 22 checks, all pass, and `v24/t24.py`, 26 checks, all pass. They cover:
+- eye height and looking down, x-ray
+- step up / crouch / 2-high wall / 1-drop / 3-drop
+- cursor + outline, atlas mipmaps, view distance
+- recipe book click + craft all, snapping
+- swing hits, slow moves, gun, Villager
+- night monsters
+
+Pictures: `docs/pics/ob25-vr-*.png`.
+
 ## v24 (2026-12-25): 🥽 VR fixes (kid's Quest test)
 The kid played VR on a real Meta Quest 2 and found 8 things to fix. PC play is unchanged.
 - **New controls** (kid: using two buttons for crouch and jump is "crazy"):

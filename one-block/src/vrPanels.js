@@ -23,6 +23,10 @@
 //                               small fading bars low in your view that lazily follow your head (HTML tags stripped)
 //   vrp.update(dt, camera)      every frame while active · vrp.hideAll() when VR ends
 //
+// v25 (kid's 2nd Quest test): bigger slots (76 px), the ray snaps to the nearest slot, a haptic tick when the ray moves
+// to another slot (opts.buzz), a 📖 Recipe Book panel beside the bag / workbench (category tabs, click = lay the
+// recipe out, left grip + trigger = craft all — the real PC book's buttons are pressed), and a bigger wrist that is
+// always drawn on top (never hidden by the hand or fog).
 // Test without a headset: game.dev.vrPanels('bag' | 'craft' | 'chest' | 'kiln' | 'settings' | 'pause' | 'toast' | 'close' | 'off')
 //   shows the panels in front of the normal camera (wrist bottom-left) and the mouse acts as the controller ray.
 import * as THREE from 'three';
@@ -45,6 +49,7 @@ export const VR_CONTROLS = [
   'A: next hotbar slot · B: previous slot',
   'Y: bag · X: menu / pause',
   'Gun: rest your thumb on the right stick to scope',
+  'Swing a hand fast through a monster to hit it (fist or tool)',
 ];
 const SKIP_SETTINGS = new Set(['sSens', 'sAdsSens', 'sInvY', 'sMobile', 'sDrag']); // mouse / phone only
 const HEART = ['.XXX.XXX.', 'XrrrXrrrX', 'XrWrrrrrX', 'XrrrrrrrX', '.XrrrrrX.', '..XrrrX..', '...XrX...', '....X....'];
@@ -114,6 +119,7 @@ export function createVRPanels(opts) {
   const { scene, ui, game } = opts;
   const parent = opts.parent || scene;
   const isVR = opts.isVR || (() => false);
+  const buzz = opts.buzz || (() => {});
   const exitVR = opts.exitVR || (() => {});
   const openPause = opts.openPause || (() => {});
   const vitals = opts.vitals || (() => (game.run ? { hp: game.run.hp, maxHp: PLAYER.maxHp, food: game.run.hunger, maxFood: PLAYER.maxHunger } : null));
@@ -167,6 +173,12 @@ export function createVRPanels(opts) {
   C.mesh.visible = false;
   parent.add(C.mesh);
 
+  // 📖 v25: the Recipe Book panel, beside the bag / workbench panel
+  const BW = 560;
+  const B = canvasMesh(BW, 800, PANEL_W / CW, 1000);
+  B.mesh.visible = false; B.mesh.name = 'vrBook';
+  parent.add(B.mesh);
+  let bview = null, bhover = -1, bLastSig = '';
   const pbody = () => ui.root.querySelector('#panel .pbody');
   let shownKind = null, view = null, hover = -1, lastSig = '', needLayout = false, wantPlace = false;
   let held = false, drag = null, sigT = 0, busy = false;
@@ -176,7 +188,7 @@ export function createVRPanels(opts) {
   const mo = new MutationObserver(() => { domDirty = true; });
 
   // ---- layouts: each returns regions linked to the REAL DOM elements ----
-  const S = 66, GAP = 6, STEP = S + GAP;
+  const S = 76, GAP = 7, STEP = S + GAP; // v25: bigger, easier to hit
   const q = (root, s) => [...root.querySelectorAll(s)];
   const newL = (style) => ({ regions: [], labels: [], boxes: [], style });
   function grid(L, els, x, y, cols, size = S, extra = {}) {
@@ -321,10 +333,30 @@ export function createVRPanels(opts) {
     L.h = Math.min(1600, invSection(L, root, y) + 70);
     return L;
   }
+  function layoutBook(root) {
+    const rb = root.querySelector('.rb');
+    if (!rb) return null;
+    const L = newL('mc');
+    L.labels.push({ t: '📖 Recipes', x: 24, y: 42, size: 34, color: '#2a2a2a' });
+    L.labels.push({ t: 'Trigger: put in the grid · Left grip + trigger: craft all', x: 24, y: 84, size: 20, color: '#4a4a4a', maxW: BW - 40 });
+    let y = 110;
+    const tabs = q(rb, '.rbtab'), tw = Math.floor((BW - 40 - (tabs.length - 1) * 6) / Math.max(1, tabs.length));
+    tabs.forEach((el, i) => L.regions.push({ type: 'tab', el, x: 20 + i * (tw + 6), y, w: tw, h: 64, label: el.textContent }));
+    y += 80;
+    const cells = q(rb, '.rbi'), cols = 6, x0 = (BW - cols * STEP + GAP) / 2;
+    cells.forEach((el, i) => L.regions.push({ type: 'recipe', el, x: x0 + (i % cols) * STEP, y: y + Math.floor(i / cols) * STEP, w: S, h: S }));
+    y += Math.ceil(cells.length / cols) * STEP;
+    if (!cells.length) { L.labels.push({ t: 'Nothing to craft here yet.', x: BW / 2, y: y + 30, size: 24, color: '#555', align: 'center' }); y += 60; }
+    L.h = Math.max(320, y + 70);
+    return L;
+  }
   function layout() {
     const root = pbody();
     needLayout = false;
-    if (!root) { view = null; return; }
+    if (!root) { view = null; bview = null; B.mesh.visible = false; return; }
+    bview = (ui.panelOpen === 'inventory' || ui.panelOpen === 'craft') ? layoutBook(root) : null;
+    if (bview) { B.resize(BW, bview.h); bLastSig = ''; if (bhover >= bview.regions.length) bhover = -1; }
+    B.mesh.visible = !!bview && P.mesh.visible;
     const k = ui.panelOpen;
     view = k === 'inventory' ? layoutBag(root) : k === 'craft' ? layoutCraft(root) : k === 'chest' ? layoutChest(root)
       : k === 'settings' ? layoutSettings(root, false) : k === 'pause' ? layoutSettings(root, true) : layoutGeneric(root);
@@ -350,6 +382,7 @@ export function createVRPanels(opts) {
       else s += r.el.textContent + (r.el.disabled ? 'd' : '') + ',';
     }
     if (ui.panelOpen === 'inventory') s += ui.root.querySelector('.prot')?.textContent;
+    if (bview) for (const r of bview.regions) { if (!r.el.isConnected) { needLayout = true; return 'relayout'; } }
     return s;
   }
 
@@ -420,6 +453,38 @@ export function createVRPanels(opts) {
     if (line) text(g, fitText(g, line, CW - 60, 26), CW / 2, H - 36, 26, col, 'center', 700, col === '#3f3f3f' ? 0 : 6);
     P.commit();
   }
+  function bookSig() { let k = `${bhover}|`; for (const r of bview.regions) k += r.el.className + (r.el.querySelector?.('img')?.complete ? 1 : 0) + ','; return k; }
+  function drawBook() {
+    const g = B.ctx, H = bview.h;
+    g.clearRect(0, 0, BW, H);
+    rrect(g, 2, 2, BW - 4, H - 4, 22); g.fillStyle = '#c6c6c6'; g.fill();
+    g.lineWidth = 4; g.strokeStyle = '#1b1b1b'; g.stroke();
+    for (const l of bview.labels) text(g, l.maxW ? fitText(g, l.t, l.maxW, l.size) : l.t, l.x, l.y, l.size, l.color, l.align || 'left');
+    bview.regions.forEach((r, i) => {
+      const hv = i === bhover;
+      if (r.type === 'tab') {
+        const on = r.el.classList.contains('on');
+        rrect(g, r.x, r.y, r.w, r.h, 12); g.fillStyle = on ? '#ffd54a' : hv ? '#a9b8ff' : '#e2e2e2'; g.fill();
+        g.lineWidth = 3; g.strokeStyle = '#3f3f3f'; g.stroke();
+        text(g, r.label, r.x + r.w / 2, r.y + r.h / 2 + 2, 34, '#202020', 'center');
+      } else {
+        drawSlot(g, r.x, r.y, r.w, null, false, '', false);
+        const img = r.el.querySelector('img');
+        if (img?.complete && img.naturalWidth) { g.imageSmoothingEnabled = false; const pad = 9; g.drawImage(img, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2); g.imageSmoothingEnabled = true; }
+        const n = r.el.querySelector('.rbn')?.textContent;
+        if (n) text(g, n, r.x + r.w - 5, r.y + r.h - 15, 26, '#fff', 'right', 700, 5);
+        if (!r.el.classList.contains('can')) { g.fillStyle = 'rgba(70,70,70,0.55)'; g.fillRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6); }
+        if (hv) { g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4); }
+      }
+    });
+    const hr = bview.regions[bhover];
+    if (hr?.type === 'recipe') {
+      const lines = (hr.el.title || '').split('\n');
+      text(g, fitText(g, lines[0] || '', BW - 40, 26), BW / 2, H - 52, 26, hr.el.classList.contains('can') ? '#1a5a1a' : '#3f3f3f', 'center');
+      text(g, fitText(g, lines.slice(1).join('  '), BW - 30, 19, 600), BW / 2, H - 22, 19, '#333', 'center', 600);
+    }
+    B.commit();
+  }
 
   let cursorSig = '';
   function drawCursor() {
@@ -456,7 +521,23 @@ export function createVRPanels(opts) {
     _f.normalize();
     _o.copy(_p).addScaledVector(_f, PANEL_DIST);
     _o.y -= 0.1 + Math.max(0, (view?.h || 800) * (PANEL_W / CW) - 1.3) * 0.3; // tall panels sit a bit lower
-    _q.setFromEuler(_e.set(-0.08, Math.atan2(-_f.x, -_f.z), 0, 'YXZ'));
+    const yaw0 = Math.atan2(-_f.x, -_f.z);
+    if (bview) {
+      // the pair is centred in front of you: the book on the left, angled towards you
+      const wMain = PANEL_W, wBook = BW * (PANEL_W / CW), gap = 0.06;
+      const aMain = (wBook + gap) / 2 / PANEL_DIST, aBook = (wMain + gap) / 2 / PANEL_DIST;
+      const put = (mesh, a, h) => {
+        const yaw = yaw0 + a;
+        _o.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(PANEL_DIST).add(_p);
+        _o.y = _p.y - 0.1 - Math.max(0, h * (PANEL_W / CW) - 1.3) * 0.3;
+        _q.setFromEuler(_e.set(-0.08, yaw, 0, 'YXZ'));
+        setWorldPose(mesh, _o, _q);
+      };
+      put(P.mesh, -aMain, view?.h || 800);
+      put(B.mesh, aBook, bview.h);
+      return;
+    }
+    _q.setFromEuler(_e.set(-0.08, yaw0, 0, 'YXZ'));
     setWorldPose(P.mesh, _o, _q);
   }
 
@@ -466,14 +547,14 @@ export function createVRPanels(opts) {
     const root = pbody();
     mo.disconnect();
     if (root) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    P.mesh.visible = true;
     layout();
     wantPlace = true;
-    P.mesh.visible = true;
   }
   function hide() {
     shownKind = null; view = null; hover = -1; drag = null;
     mo.disconnect();
-    P.mesh.visible = false; C.mesh.visible = false;
+    P.mesh.visible = false; C.mesh.visible = false; B.mesh.visible = false; bview = null; bhover = -1;
   }
 
   // ---- actions (always through the real DOM element) ----
@@ -502,9 +583,9 @@ export function createVRPanels(opts) {
   const WW = 512, WH = 256;
   const wrist = new THREE.Group();
   wrist.name = 'vrWrist';
-  const Wc = canvasMesh(WW, WH, 0.17 / WW, 1001);
-  Wc.mesh.material.depthTest = true; // on your arm: the world can hide it, like a real watch
-  Wc.mesh.position.set(0, 0.03, 0.07);
+  const Wc = canvasMesh(WW, WH, 0.26 / WW, 999); // (under the floating panels, over everything else) // v25: bigger (26 cm) + always on top, crisp, never fogged
+  Wc.mesh.material.depthTest = false;
+  Wc.mesh.position.set(0, 0.02, 0);
   Wc.mesh.rotation.set(-Math.PI * 0.42, 0, 0); // lies on the back of the wrist, tilted towards your eyes
   wrist.add(Wc.mesh);
   const HB = { x: 12, y: 104, s: 50, gap: 4 };
@@ -523,7 +604,7 @@ export function createVRPanels(opts) {
   function drawWrist(d) {
     const g = Wc.ctx;
     g.clearRect(0, 0, WW, WH);
-    rrect(g, 2, 2, WW - 4, WH - 4, 22); g.fillStyle = 'rgba(14,10,26,0.9)'; g.fill();
+    rrect(g, 2, 2, WW - 4, WH - 4, 22); g.fillStyle = 'rgb(14,10,26)'; g.fill();
     g.lineWidth = 3; g.strokeStyle = 'rgba(190,170,255,0.6)'; g.stroke();
     if (d.v) {
       const hs = d.v.maxHp > 20 ? 1.2 : 2.2;
@@ -600,12 +681,26 @@ export function createVRPanels(opts) {
     setWorldPose(t.mesh, _o, follow.quat);
   }
 
+  // the region under the ray; if none, the nearest slot / recipe within ~half a slot (v25: easier to hit)
+  function findRegion(v, px, py) {
+    const i = v.regions.findIndex((r) => r.type !== 'bar' && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+    if (i >= 0) return i;
+    let best = -1, bd = S * 0.55;
+    v.regions.forEach((r, j) => {
+      if (r.type !== 'slot' && r.type !== 'recipe' && r.type !== 'tab') return;
+      const dx = Math.max(r.x - px, 0, px - (r.x + r.w)), dy = Math.max(r.y - py, 0, py - (r.y + r.h)), d = Math.hypot(dx, dy);
+      if (d < bd) { bd = d; best = j; }
+    });
+    return best;
+  }
   // ================= public =================
   const api = {
     wrist, wristMesh: Wc.mesh, panelMesh: P.mesh,
     get isOpen() { return !!shownKind && P.mesh.visible; },
     get busy() { return busy; },
     _view: () => view, // (tests)
+    _bview: () => bview, // (tests)
+    _bookPoint(i) { const r = bview?.regions[i]; if (!r) return null; return B.mesh.localToWorld(new THREE.Vector3((r.x + r.w / 2) / BW - 0.5, 0.5 - (r.y + r.h / 2) / bview.h, 0)); },
     _regionPoint(i) { const r = view?.regions[i]; if (!r) return null; return P.mesh.localToWorld(new THREE.Vector3((r.x + r.w / 2) / CW - 0.5, 0.5 - (r.y + r.h / 2) / view.h, 0)); },
     open(kind, data) {
       const MAP = { bag: 'inventory', craft: 'craft', chest: 'chest', settings: 'settings' };
@@ -620,12 +715,13 @@ export function createVRPanels(opts) {
       if (!pressed) drag = null;
       const targets = [];
       if (P.mesh.visible && view) targets.push(P.mesh);
+      if (B.mesh.visible && bview) targets.push(B.mesh);
       if (Wc.mesh.visible && wrist.parent) targets.push(Wc.mesh);
       const hit = targets.length ? ray.intersectObjects(targets, false)[0] : null;
       let h = -1, wh = -1;
       if (hit && hit.object === P.mesh && hit.uv) {
         const px = hit.uv.x * CW, py = (1 - hit.uv.y) * view.h;
-        h = view.regions.findIndex((r) => r.type !== 'bar' && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+        h = findRegion(view, px, py);
         if (drag && pressed) setRange(drag, px);
         else if (edge && h >= 0) activate(view.regions[h], px, shift, false);
         else if (altEdge && h >= 0 && view.regions[h].type === 'slot') activate(view.regions[h], px, false, true); // right grip = right-click
@@ -636,15 +732,28 @@ export function createVRPanels(opts) {
         C.mesh.visible = !!cursorSig;
         if (C.mesh.visible) setWorldPose(C.mesh, _p, _q);
       } else C.mesh.visible = false;
+      let bh = -1;
+      if (hit && hit.object === B.mesh && hit.uv && bview) {
+        const px = hit.uv.x * BW, py = (1 - hit.uv.y) * bview.h;
+        bh = findRegion(bview, px, py);
+        if (edge && bh >= 0) {
+          const r = bview.regions[bh];
+          if (r.type === 'tab') r.el.click();
+          else r.el.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: !!shift }));
+          bLastSig = ''; lastSig = '';
+        }
+      }
+      if (bh !== bhover) { bhover = bh; if (bh >= 0) buzz(0.12, 12); }
       if (hit && hit.object === Wc.mesh && hit.uv) {
         const px = hit.uv.x * WW, py = (1 - hit.uv.y) * WH;
         if (py >= HB.y && py <= HB.y + HB.s) { const i = Math.floor((px - HB.x) / (HB.s + HB.gap)); if (i >= 0 && i < HOTBAR) wh = i; }
         if (edge && wh >= 0 && game.inv) { game.inv.sel = wh; game.inv.changed(); }
       }
+      if (h !== hover && h >= 0) buzz(0.12, 12); // a little tick on each new slot
       hover = h;
-      if (wh !== wristHover) { wristHover = wh; wristT = 0; }
-      busy = (!!hit && hit.object === P.mesh) || wh >= 0;
-      return { hit: !!hit && (hit.object === P.mesh || wh >= 0), distance: hit ? hit.distance : Infinity, point: hit ? hit.point : null };
+      if (wh !== wristHover) { wristHover = wh; wristT = 0; if (wh >= 0) buzz(0.1, 10); }
+      busy = (!!hit && (hit.object === P.mesh || hit.object === B.mesh)) || wh >= 0;
+      return { hit: !!hit && (hit.object === P.mesh || hit.object === B.mesh || wh >= 0), distance: hit ? hit.distance : Infinity, point: hit ? hit.point : null };
     },
     toast(t, color) {
       if (!strip(t)) return;
@@ -679,6 +788,7 @@ export function createVRPanels(opts) {
           else if (sig !== lastSig) { lastSig = sig; drawPanel(); }
         }
         drawCursor();
+        if (bview && B.mesh.visible) { const k = bookSig(); if (k !== bLastSig) { bLastSig = k; drawBook(); } }
       }
       updateWrist(dt);
       // toasts + lines float low in your view and lazily follow your head

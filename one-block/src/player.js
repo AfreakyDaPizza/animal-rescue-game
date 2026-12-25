@@ -97,7 +97,10 @@ export function createPlayer(camera, world, scene, jacket) {
       }
       if (p.vel.y < -40) p.vel.y = -40;
       const before = p.pos.clone();
-      const res = world.moveBox(p.pos, p.vel, dt, W, H, 0.55); // step up onto slabs / stairs
+      // 🥽 v25 VR auto step: walk straight up a 1-block step (2 blocks of headroom) — never while crouching. PC: 0.55 as always
+      const stepH = p.autoStep && !p.crouching && !p.flying && !p.inWater ? p.autoStep : 0.55;
+      const res = world.moveBox(p.pos, p.vel, dt, W, H, stepH); // step up onto slabs / stairs
+      if (stepH > 0.6 && p.pos.y - before.y > 0.3) p.stepDelta = (p.stepDelta || 0) + (p.pos.y - before.y); // (vr.js eases the eyes)
       p.wallHit = res.hitX || res.hitZ;
       if (p.flying) { p.fallStart = null; if (res.onGround && !input.down(K.jump) && !input.down('Space')) p.flying = false; } // landing ends flight
       // 🧱 walked off an edge (not jumping)? crouch stops you; Easy Bridge places a block; Auto-crouch stops you
@@ -107,7 +110,11 @@ export function createPlayer(camera, world, scene, jacket) {
       // you still slide along the edge (only the direction that goes over it is blocked)
       if (p.wasSupported && !supported && p.vel.y <= 0.01 && enabled && !p.inWater) {
         const drop = dropBelow(p.pos.x, before.y, p.pos.z);
-        if (drop > 1.05) {
+        if (drop <= 1.05 && drop > 0.3 && p.autoStep && !p.crouching && !p.flying && p.kb.lengthSq() < 2) {
+          // 🥽 v25 VR: step DOWN 1 block smoothly (no falling, no jolt)
+          p.pos.y = before.y - drop; p.vel.y = 0; res.onGround = true; p.fallStart = null;
+          p.stepDelta = (p.stepDelta || 0) - drop;
+        } else if (drop > 1.05) {
           const knocked = p.kb.lengthSq() > 2; // being pushed: Easy Bridge / auto-crouch can't save you (crouching still does)
           const r = p.crouching ? 'stop' : p.onEdge && !knocked ? p.onEdge(before) : null;
           if (r === 'placed') { p.pos.y = before.y; p.vel.y = 0; res.onGround = true; }

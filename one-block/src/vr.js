@@ -14,12 +14,18 @@
 // use their analogue value with a firm press (a finger resting on the trigger while you push the stick never mines),
 // every VR input is let go when a panel opens / closes, the ray goes on / off a panel, the headset shows a system
 // notification (session not "visible") or VR ends, and the real head can never put the body underground.
+// v25 (kid's 2nd Quest test): eyes exactly at game height (a neck model: pitching your head never drops or slides
+// the body; real ducking only lowers, never raises), the view fades to black as soon as your head gets within ~0.15 m
+// of a block (no x-ray), a thick fog-free ray + a bright dot where it hits, VR auto step up / down 1 block (smooth),
+// a jump buffer for the flick, a soft stick curve, optional "walk where the left controller points", swing tracking
+// for melee (main.js does the hits), framebuffer 1.0.
 //   createVR(deps) → { active, enter(), preUpdate(dt), postUpdate(dt), aimRay(), aimObj, buzz(hand, s, ms), setHeld(mesh),
 //                      setOffhand(mesh), setJacket(color), button(hand, i), release(), onMenu, onPause, uiBusy, panelOpen,
 //                      scoped (set by main.js) }
 import * as THREE from 'three';
 
 const SKIN = '#e8b48a', SKIN_D = '#c98f66';
+const EYE_OFF = new THREE.Vector3(0, 0.1, -0.09); // eyes relative to the neck pivot
 const PRESS = 0.6, LET_GO = 0.3; // analogue trigger / grip: firm press to start, let go below this
 const STICK_ON = 0.7, STICK_OFF = 0.35;
 
@@ -68,10 +74,10 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   scene.add(rig);
   const ctrl = { left: null, right: null }, grips = { left: null, right: null }, pads = { left: null, right: null };
   const hands = { left: buildHand('left'), right: buildHand('right') };
-  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+  const rayGeo = new THREE.BoxGeometry(0.006, 0.006, 1).translate(0, 0, -0.5); // v25: a thick ray you can see (no fog)
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i);
-    const ray = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); ray.scale.z = 6; ray.visible = false; c.add(ray);
+    const ray = new THREE.Mesh(rayGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, fog: false, toneMapped: false, depthWrite: false })); ray.scale.z = 6; ray.visible = false; ray.renderOrder = 900; c.add(ray);
     c.addEventListener('connected', (e) => {
       const h = e.data.handedness === 'left' ? 'left' : 'right';
       ctrl[h] = c; grips[h] = g; pads[h] = e.data.gamepad; c.userData.ray = ray; ray.visible = h === 'right';
@@ -88,12 +94,16 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   const vig = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: softVignetteTex(), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   vig.position.z = -0.2; vig.renderOrder = 1000; vig.visible = false;
   // head inside a block: fade to black instead of showing the inside
-  const blackout = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+  const blackout = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
   blackout.renderOrder = 2000; blackout.visible = false; blackout.frustumCulled = false;
   // scoped: a small red dot where the gun points
   const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,60,60,1)'); gr.addColorStop(0.25, 'rgba(255,40,40,0.9)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   dot.renderOrder = 1500; dot.visible = false; scene.add(dot);
+  // v25: a bright cursor where the right ray hits a block / monster (main.js tells us where)
+  const curTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 22, 0, 7); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const cursor = new THREE.Sprite(new THREE.SpriteMaterial({ map: curTex, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+  cursor.renderOrder = 1490; cursor.visible = false; scene.add(cursor);
   const vr = {
     active: false, rig, aimObj, ctrl, grips, pads, hands, yaw: 0, held: null, offhand: null, scoped: false, // (pads / grips exposed for tests)
     supported: false,
@@ -101,7 +111,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
       if (!navigator.xr) return false;
       const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       renderer.xr.setReferenceSpaceType('local-floor');
-      try { renderer.xr.setFramebufferScaleFactor(0.85); } catch { /* only before a session */ }
+      try { renderer.xr.setFramebufferScaleFactor(1.0); } catch { /* only before a session */ }
       await renderer.xr.setSession(s);
       return true;
     },
@@ -140,7 +150,9 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   // your real height. It measures when VR starts, on the Meta-button recentre, when the headset comes back after a
   // system screen, and when the head height jumps a lot. A measurement under 0.5 m (headset on the floor / a desk)
   // is never used. Settings → "Use my real height" turns it off.
-  let baseHead = null, prevCamY = null, settleT = 0, tallT = 0;
+  let baseHead = null, prevCamY = null, settleT = 0, tallT = 0, lift = 0, jumpT = 0;
+  const neck = new THREE.Vector3(); // the neck pivot in rig space (camera minus the eye offset)
+  const neckNow = () => neck.copy(EYE_OFF).applyQuaternion(camera.quaternion).negate().add(camera.position);
   const MIN_HEAD = 0.5;
   vr.recalibrate = () => { baseHead = null; firstFrame = true; settleT = 1.5; };
   vr.baseHead = () => baseHead; // (tests)
@@ -149,7 +161,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   // your head); after that, a head that stays 0.3 m higher than measured for 1 s means you stood up → use it.
   // Lower than measured is left alone (that's you really crouching / ducking).
   const measure = (dt) => {
-    const camY = camera.position.y;
+    const camY = neck.y;
     if (baseHead !== null && baseHead < MIN_HEAD) baseHead = null;
     if (camY < MIN_HEAD) return;
     if (baseHead === null) { baseHead = camY; return; }
@@ -157,11 +169,14 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     tallT = camY > baseHead + 0.3 ? tallT + dt : 0;
     if (tallT > 1) { baseHead = camY; tallT = 0; }
   };
+  // v25: eyes exactly at game height. The NECK goes to (game eye height − 0.1); pitching / turning your head moves the
+  // eyes around the neck like a real head, so looking down never drops or squats you, and your real height (standing
+  // tall, ducking, sitting) never changes it — crouch with the right stick. "Use my real height" = your real neck height.
   const rigY = () => {
-    const camY = camera.position.y;
-    let eye = settings.vrRealHeight ? player.pos.y + camY : player.pos.y + player.eyeH + (baseHead === null ? 0 : camY - baseHead);
-    eye = Math.max(player.pos.y + 0.3, Math.min(player.pos.y + 2.6, eye));
-    return eye - camY;
+    const ny = neck.y;
+    let neckW = settings.vrRealHeight ? player.pos.y + ny : player.pos.y + player.eyeH - EYE_OFF.y; // exactly game height (crouch with the stick)
+    neckW = Math.max(player.pos.y + 0.25, Math.min(player.pos.y + (settings.vrRealHeight ? 2.2 : player.eyeH), neckW));
+    return neckW - ny + lift;
   };
   // ----- analogue buttons with a firm press + "let go first" latches -----
   const an = { left: [false, false], right: [false, false] }; // trigger, grip (after the press / let-go thresholds)
@@ -225,12 +240,13 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   });
   renderer.xr.addEventListener('sessionend', () => {
     vr.release(true);
-    vr.active = false; scene.add(camera); vig.removeFromParent(); blackout.removeFromParent(); dot.visible = false;
+    vr.active = false; scene.add(camera); vig.removeFromParent(); blackout.removeFromParent(); dot.visible = false; cursor.visible = false;
+    player.autoStep = 0; lift = 0;
     vr.setHeld(null); vr.setOffhand(null);
     for (const h of ['left', 'right']) { an[h] = [false, false]; latch[h] = {}; prevBtn[h] = []; }
     onEnd?.();
   });
-  const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _cw = new THREE.Vector3();
+  const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _cw = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3();
   const W = 0.3, H = 1.75;
   // real steps: move the body sideways only (never up / down), never into a block and never off a ledge
   function roomStep(dx, dz) {
@@ -244,6 +260,9 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   vr.preUpdate = (dt) => {
     if (!vr.active) return;
     readAnalog();
+    player.autoStep = settings.vrAutoStep !== false ? 1 : 0; // v25: walk up / down 1 block in VR (player.js)
+    if (player.stepDelta) { lift = Math.max(-1.2, Math.min(1.2, lift - player.stepDelta)); player.stepDelta = 0; }
+    lift *= Math.exp(-Math.max(0, dt) / 0.05); if (Math.abs(lift) < 0.002) lift = 0;
     if (softPending) { softPending = false; vr.release(false); }
     const vis = sessionVisible();
     if (vis !== lastVis) { lastVis = vis; vr.release(true); vr.recalibrate(); }
@@ -251,18 +270,22 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     const uiNow = vr.uiBusy?.() || false, panelNow = vr.panelOpen?.() || false;
     if (uiNow !== lastUi || panelNow !== lastPanel) { lastUi = uiNow; lastPanel = panelNow; vr.release(true); }
     // 📏 the head height jumped (headset taken off / put on, tracking lost / found): measure again
-    const camY = camera.position.y;
+    neckNow();
+    const camY = neck.y;
     if (prevCamY !== null && Math.abs(camY - prevCamY) > 0.4) vr.recalibrate();
     prevCamY = camY;
     measure(dt);
     rig.position.set(player.pos.x - prevHead.x, rigY(), player.pos.z - prevHead.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     // head direction → the player's look (monsters that care where you look, walking direction, etc.)
-    _q.setFromRotationMatrix(camera.matrixWorld); _e.setFromQuaternion(_q, 'YXZ');
-    player.yaw = _e.y; player.pitch = _e.x;
+    // (v25: the yaw comes from forward + the top of your head, so looking straight down never spins it)
+    _q.setFromRotationMatrix(camera.matrixWorld);
+    _f.set(0, 0, -1).applyQuaternion(_q); _u.set(0, 1, 0).applyQuaternion(_q);
+    const hx = _f.x - _u.x * _f.y, hz = _f.z - _u.z * _f.y;
+    player.yaw = Math.atan2(-hx, -hz); player.pitch = Math.asin(Math.max(-1, Math.min(1, _f.y)));
     // real steps in your room move the player (with collisions) — not while a system screen is up, not when the
     // headset is low (off your head / on the floor), and never more than a real walk per frame
-    head.set(camera.position.x, 0, camera.position.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, vr.yaw);
+    head.set(neck.x, 0, neck.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, vr.yaw);
     const headOk = vis && camY >= MIN_HEAD && (baseHead === null || camY > baseHead * 0.45);
     if (!firstFrame && headOk) {
       let dx = head.x - prevHead.x, dz = head.z - prevHead.z;
@@ -273,7 +296,14 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     if (!vis) { vr.release(true); return; } // a Quest system screen / notification: the controllers are frozen, so do nothing
     const [lx, ly] = axes('left'), [rx, ry] = axes('right');
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : v);
-    input.move.x = dz(lx); input.move.y = -dz(ly);
+    // v25: soft curve after the dead zone (small pushes = slow, full push = PC walking speed)
+    const curve = (x, y) => { const m = Math.hypot(x, y); if (m < 0.15) return [0, 0]; const k = Math.min(1, ((m - 0.15) / 0.85) ** 1.25) / m; return [x * k, y * k]; };
+    let [mx, my] = curve(lx, -ly);
+    if (settings.vrMoveController && ctrl.left) { // walk where the left controller points
+      _q.setFromRotationMatrix(ctrl.left.matrixWorld); _f.set(0, 0, -1).applyQuaternion(_q);
+      if (Math.hypot(_f.x, _f.z) > 0.2) { const a = Math.atan2(-_f.x, -_f.z) - player.yaw, c = Math.cos(a), s2 = Math.sin(a); [mx, my] = [mx * c - my * s2, mx * s2 + my * c]; }
+    }
+    input.move.x = mx; input.move.y = my;
     if (edge('left', 3)) sprintOn = !sprintOn; // left stick click
     input.joySprint = sprintOn && input.move.y > 0.3;
     // right stick: ← → turn, ↑ flick = jump, ↓ held = crouch (whichever direction is bigger wins)
@@ -284,12 +314,15 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     if (turn) {
       const before = head.clone();
       vr.yaw += turn;
-      const after = new THREE.Vector3(camera.position.x, 0, camera.position.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, vr.yaw);
+      const after = new THREE.Vector3(neck.x, 0, neck.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, vr.yaw);
       player.pos.x += before.x - after.x; player.pos.z += before.z - after.z; prevHead.copy(after);
     }
+    const wasJump = jumpOn;
     jumpOn = jumpOn ? ry < -STICK_OFF && !horiz : ry < -STICK_ON && !horiz;
     crouchOn = crouchOn ? ry > STICK_OFF * 0.9 && !horiz : ry > 0.6 && !horiz;
-    setKey(KEY.jump, jumpOn);
+    if (jumpOn && !wasJump) jumpT = 0.25; // v25: a quick flick still jumps when you land a moment later
+    jumpT = Math.max(0, jumpT - dt);
+    setKey(KEY.jump, jumpOn || (jumpT > 0 && !player.onGround) || (jumpT > 0.2));
     setKey(KEY.crouch, crouchOn);
     // hotbar: A next, B previous
     if (edge('right', 4)) input.wheel += 1;
@@ -326,19 +359,48 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     vig.visible = vig.material.opacity > 0.01;
   };
   // after player.update: keep the rig on the player, put the aim object on the right controller
+  const swing = { left: { pos: new THREE.Vector3(), prev: new THREE.Vector3(), speed: 0, cd: 0, ok: false }, right: { pos: new THREE.Vector3(), prev: new THREE.Vector3(), speed: 0, cd: 0, ok: false } };
+  vr.swing = swing;
+  // v25: main.js says where the right ray hits (a point, or null) — a bright dot there + the ray ends there
+  vr.setCursor = (pt, dist) => {
+    cursor.visible = !!pt && !vr.scoped;
+    if (pt) { cursor.position.copy(pt); cursor.scale.setScalar(0.035 + 0.022 * dist); }
+    const ray = ctrl.right?.userData.ray;
+    if (ray) ray.scale.z = pt ? Math.max(0.05, dist) : 6;
+  };
   vr.postUpdate = (dt = 0.016) => {
     if (!vr.active) return;
+    neckNow();
     rig.position.set(player.pos.x - head.x, rigY(), player.pos.z - head.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
     const r = vr.aimRay(); aimObj.position.copy(r.o); aimObj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), r.d); aimObj.updateMatrixWorld(true);
     // head inside a block → fade to black
     camera.updateMatrixWorld(true);
     camera.getWorldPosition(_cw);
-    const inside = world.boxHits(_cw.x, _cw.y - 0.08, _cw.z, 0.08, 0.16);
+    // v25 no x-ray: the distance from your eyes to the nearest solid block. Closer than 0.16 m starts the fade,
+    // 0.04 m (or inside) is fully black — you never see into or through a block
+    let dmin = 9;
+    const bx = Math.floor(_cw.x), by = Math.floor(_cw.y), bz = Math.floor(_cw.z);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      if (!world.solid(bx + a, by + b, bz + c)) continue;
+      const qx = Math.max(bx + a, Math.min(bx + a + 1, _cw.x)) - _cw.x, qy = Math.max(by + b, Math.min(by + b + 1, _cw.y)) - _cw.y, qz = Math.max(bz + c, Math.min(bz + c + 1, _cw.z)) - _cw.z;
+      dmin = Math.min(dmin, Math.hypot(qx, qy, qz));
+    }
+    const inside = dmin < 0.04;
+    const target = Math.max(0, Math.min(1, (0.16 - dmin) / 0.12));
     const m = blackout.material;
-    m.opacity += ((inside ? 1 : 0) - m.opacity) * Math.min(1, dt * 10);
-    if (inside && m.opacity > 0.98) m.opacity = 1;
+    m.opacity += (target - m.opacity) * Math.min(1, dt * 20);
+    if (target >= 1 && m.opacity > 0.97) m.opacity = 1;
     blackout.visible = m.opacity > 0.01;
-    vr.headInBlock = inside;
+    vr.headInBlock = inside; vr.headDist = dmin;
+    // v25 swing tracking (main.js turns a fast swing through a monster into a hit)
+    for (const h of ['left', 'right']) {
+      const c = ctrl[h], S = swing[h];
+      if (!c) { S.ok = false; continue; }
+      _v.setFromMatrixPosition(c.matrixWorld).addScaledVector(_f.set(0, 0, -0.12).applyQuaternion(_q.setFromRotationMatrix(c.matrixWorld)), 1); // the fist / blade tip a little ahead of the hand
+      if (S.ok && dt > 0) { S.prev.copy(S.pos); const sp = _v.distanceTo(S.pos) / dt; S.speed = sp > 25 ? 0 : sp; } // a tracking jump is not a swing
+      S.pos.copy(_v); S.ok = true;
+      S.cd = Math.max(0, S.cd - dt);
+    }
     // the red dot while scoped
     dot.visible = vr.scoped;
     if (dot.visible) {

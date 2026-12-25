@@ -111,12 +111,40 @@ let xrRT = null;
 }
 const vrGrabTarget = () => { xrRT = renderer.xr.isPresenting ? renderer.getRenderTarget() : null; };
 const vrSaved = {};
+// 🥽 v25: VR view distance (rings of 16 blocks) + how far the fog is pushed out
+const vrViewRings = () => Math.max(3, Math.min(8, Math.round(settings.vrView || 5)));
+const vrFogMul = () => (vr.active ? 0.6 + vrViewRings() * 0.16 : 1); // 5 rings → fog ×1.4, 8 → ×1.9
+// 🥽 v25 "everything looks glitchy": in VR the block atlas gets per-tile mipmaps (no colour bleeding between tiles) +
+// anisotropy, so far blocks don't shimmer; the outline gets a thick fog-free VR version. All undone when VR ends.
+let atlasMips = null;
+function buildAtlasMips() {
+  const src = atlas.image, out = [src], T = 16, cols = src.width / T;
+  for (let size = src.width / 2, t = T / 2; size >= 1; size /= 2, t /= 2) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (t >= 1) { for (let i = 0; i < cols * cols; i++) { const x = i % cols, y = Math.floor(i / cols); g.drawImage(src, x * T, y * T, T, T, x * t, y * t, t, t); } }
+    else g.drawImage(out[out.length - 1], 0, 0, size, size);
+    out.push(c);
+  }
+  return out;
+}
+function vrLook(on) {
+  try {
+    if (on) { atlasMips ||= buildAtlasMips(); atlas.mipmaps = atlasMips; atlas.minFilter = THREE.NearestMipmapLinearFilter; atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
+    else { atlas.mipmaps = []; atlas.minFilter = THREE.NearestFilter; atlas.anisotropy = 1; }
+    atlas.needsUpdate = true;
+  } catch (e) { console.warn('vr atlas', e); }
+  hl.visible = false; hlVR.visible = false;
+}
 let vrp = null; // 🥽 v23 phase 2: the VR panels (vrPanels.js), made once the UI exists
 const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settings,
   onStart: () => {
     input.vr = true;
     Object.assign(vrSaved, { reduceScares: settings.reduceScares, wildDist: settings.wildDist, low: settings.low });
-    settings.reduceScares = true; settings.wildDist = Math.min(settings.wildDist || 4, 3); // comfort + Quest 2 speed
+    // comfort: gentler jump scares (monsters all still come). v25: no more view-distance cut — the VR "View distance"
+    // slider (default 5 rings + fog pushed out) decides, so you see more and monsters out there are really there
+    settings.reduceScares = true; settings.wildDist = vrViewRings();
+    vrLook(true);
     vrSaved.monster = audio.settings.monster ?? 1.6; audio.setMonster(vrSaved.monster * 0.7); // gentler screams
     if (ui.panelOpen) ui.closePanel(true);
     renderer.setAnimationLoop((t) => frame(t));
@@ -125,6 +153,8 @@ const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settin
   onEnd: () => {
     input.vr = false;
     Object.assign(settings, { reduceScares: vrSaved.reduceScares, wildDist: vrSaved.wildDist, low: vrSaved.low });
+    save(SETTINGS_KEY, settings); // (a setting changed in VR saved the VR-only values; put the PC ones back)
+    vrLook(false);
     audio.setMonster(vrSaved.monster ?? 1.6);
     renderer.setAnimationLoop(null); requestAnimationFrame(frame);
     vrp?.hideAll();
@@ -325,6 +355,18 @@ const helpers = createHelpers(scene, world, {
 const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
 hl.visible = false;
 scene.add(hl);
+// 🥽 v25: a thick white outline for VR (thin lines vanish in a headset), never fogged, drawn on top of the block faces
+const hlVR = (() => {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false, toneMapped: false, depthWrite: false });
+  const t = 0.022, L = 1.03, hh = L / 2;
+  for (const ax of [0, 1, 2]) for (const a of [-hh, hh]) for (const b of [-hh, hh]) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(ax === 0 ? L + t : t, ax === 1 ? L + t : t, ax === 2 ? L + t : t), m);
+    if (ax === 0) box.position.set(0, a, b); else if (ax === 1) box.position.set(a, 0, b); else box.position.set(a, b, 0);
+    box.renderOrder = 5; g.add(box);
+  }
+  g.visible = false; scene.add(g);
+  return g;
+})();
 const crackTex = [0, 1, 2, 3, 4].map((i) => tileTexture('crack' + i));
 const crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), new THREE.MeshBasicMaterial({ map: crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
 crack.visible = false;
@@ -341,7 +383,7 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'adsSens') player.adsSens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'adsSens') player.adsSens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } if (k === 'vrView' && vr.active) settings.wildDist = vrViewRings(); },
   runInfo() { const idx = worldIndex(), o = {}; for (const d of ['easy', 'hard']) o[d] = idx[d].length ? { worlds: idx[d].length } : null; return o; },
   deleteRun(d, id) { worlds.remove(d, id); },
 };
@@ -2719,8 +2761,9 @@ function runUpdate(dt) {
   // target block
   const { o: eye, d: dir } = vr.active ? vr.aimRay() : { o: player.eye(), d: player.dir() }; // 🥽 VR: the right controller's ray
   const hit = enabled ? world.raycast(eye, dir, PLAYER.reach + (vr.active ? 1 : 0)) : null;
-  hl.visible = !!hit && !isGun;
-  if (hit) hl.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+  hl.visible = !!hit && !isGun && !vr.active;
+  hlVR.visible = !!hit && !isGun && vr.active;
+  if (hit) { hl.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5); hlVR.position.copy(hl.position); }
   // interaction hint
   let hintText = null;
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
@@ -3039,7 +3082,7 @@ function frame(now) {
     sky.update(0.515, false, camWorld(), 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
     info = guard('run', () => runUpdate(dt)) || info;
-    guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camWorld(), mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camWorld(), mods().nightVision || 0, 1, game.warp || 0); });
+    guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camWorld(), mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camWorld(), mods().nightVision || 0, vrFogMul(), game.warp || 0); });
   }
   if (game.mode === 'hub' || game.mode === 'run') guard('view', () => {
     world.update();
@@ -3223,7 +3266,7 @@ game.dev = {
 game.enterVR = enterVR;
 // ---------- 🥽 v23 phase 2: VR panels (wrist HUD, floating bag / benches / pause, toasts) ----------
 vrp = createVRPanels({
-  scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active,
+  scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active, buzz: (s, ms) => vr.buzz('right', s, ms),
   exitVR: () => { try { renderer.xr.getSession()?.end(); } catch { /* already ended */ } },
   vitals: () => (game.run ? { hp: Math.max(0, game.run.hp), maxHp: PLAYER.maxHp * (mods().maxHp || 1), food: game.run.hunger, maxFood: PLAYER.maxHunger } : null),
 });
@@ -3248,16 +3291,61 @@ vr.onPause = () => { // X: pause (or close what's open)
   else if (game.mode === 'hub') ui.openPanel('settings');
 };
 const _vrRay = new THREE.Raycaster();
+// 🥽 v25 "you swing your controller to fight": a fast swing of a hand (right: unless it holds a gun; left: a fist or a
+// melee tool in the off-hand) that passes through a monster hits it. Damage = the held tool's melee damage × swing
+// speed (2.2 m/s minimum), 0.4 s cooldown per hand, normal knockback + dust. Farm animals follow the melee rule
+// (animals.meleeHurt only hurts hen / sheep / cow / pig); Villagers, axolotls and other animals never.
+const SWING_MIN = 2.2, SWING_CD = 0.4;
+const _sw = new THREE.Vector3();
+function vrSwingMelee() {
+  for (const h of ['right', 'left']) {
+    const S = vr.swing?.[h];
+    if (!S?.ok || S.cd > 0 || S.speed < SWING_MIN) continue;
+    const st = h === 'right' ? game.inv.held : game.inv.offhand, it = st && ITEMS[st.id];
+    if (it?.gun) continue; // guns don't melee by swinging
+    if (h === 'left' && it && !it.tool) continue; // the left hand swings with a fist or a tool / sword
+    _sw.subVectors(S.pos, S.prev);
+    const len = _sw.length();
+    if (len < 1e-4) continue;
+    _sw.divideScalar(len);
+    const o = S.prev.clone().addScaledVector(_sw, -0.15), reach = len + 0.35;
+    const mh = monsters.rayHit(o, _sw, reach), ah = animals.rayHit(o, _sw, reach);
+    if (!mh && !ah) continue;
+    const tier = it?.tool ? it.tier : 'hand';
+    const sp = Math.min(1.5, 0.8 + (S.speed - SWING_MIN) * 0.18);
+    const dmg = MELEE[tier] * (it?.tool === 'sword' ? MELEE.swordBonus : 1) * (mods().meleeDmg || 1) * sp;
+    const flat = _sw.clone().setY(0).normalize();
+    if (mh && (!ah || mh.dist <= ah.dist)) {
+      monsters.hurt(mh.monster, dmg, { onKill: onMonsterKilled });
+      mh.monster.vel.addScaledVector(flat, 6);
+      audio.play('hit', { pos: mh.monster.pos });
+      floaters.add(mh.monster.pos.clone().setY(mh.monster.pos.y + 1.6), `${Math.round(dmg)}`, '#fff');
+    } else {
+      const a = ah.animal, at = a.pos.clone();
+      const drops = animals.meleeHurt(a, dmg, flat);
+      if (drops) for (const [id, n] of drops) dropItem(id, n, Math.floor(at.x), Math.floor(at.y), Math.floor(at.z), false);
+    }
+    vr.buzz(h, 0.9, 70); S.cd = SWING_CD; game.vrSwingHits = (game.vrSwingHits || 0) + 1;
+  }
+}
 function vrPanelsFrame(dt) {
-  if (vr.grips.left && vrp.wrist.parent !== vr.grips.left) vr.grips.left.add(vrp.wrist); // the watch on your left wrist
+  // the watch on the back of your left forearm (v25: on the controller's pointing space, like the hands)
+  if (vr.ctrl.left && vrp.wrist.parent !== vr.ctrl.left) { vr.ctrl.left.add(vrp.wrist); vrp.wrist.position.set(0, 0.01, 0.17); }
   vr.setJacket(cls().color); // v24: the sleeves on your VR hands are your class colour
   const c = vr.ctrl.right;
   if (c) {
     const { o, d } = vr.aimRay();
     _vrRay.set(o, d); _vrRay.far = 8;
     const res = vrp.pointer(_vrRay, vr.button('right', 0), vr.button('left', 1), vr.button('right', 1));
-    if (c.userData.ray) c.userData.ray.scale.z = res.hit ? Math.max(0.05, res.distance) : 6;
+    if (res.hit) vr.setCursor(null, res.distance), c.userData.ray && (c.userData.ray.scale.z = Math.max(0.05, res.distance));
+    else if (game.mode === 'run' || game.mode === 'hub') { // v25: a bright dot where the ray hits a block or a monster
+      const far = vr.holdingGun ? 40 : PLAYER.reach + 1;
+      const wh = world.raycast(o, d, far), mh = game.mode === 'run' ? monsters.rayHit(o, d, far) : null;
+      const dist = Math.min(wh ? wh.dist : Infinity, mh ? mh.dist : Infinity);
+      if (dist < Infinity) vr.setCursor(o.clone().addScaledVector(d, dist - 0.02), dist); else vr.setCursor(null, 0);
+    }
   }
+  if (game.mode === 'run' && !ui.panelOpen && !game.dead) vrSwingMelee();
   vrp.update(dt, camera);
 }
 window.game = game;
