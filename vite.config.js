@@ -16,6 +16,8 @@ export default {
         flyForEggs: resolve(root, 'fly-for-eggs/index.html'),
         // 🧱🔫 Issue #41：One Block Horror but Guns（網址 /one-block/）
         oneBlock: resolve(root, 'one-block/index.html'),
+        // 🥽 VR test page for Meta Quest 2 (網址 /vr-test/)
+        vrTest: resolve(root, 'vr-test/index.html'),
       },
     },
   },

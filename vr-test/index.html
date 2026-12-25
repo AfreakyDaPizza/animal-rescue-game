@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VR Test</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1020;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+  #info{position:absolute;top:16px;left:16px;right:16px;max-width:560px;background:rgba(0,0,0,.55);padding:14px 16px;border-radius:12px;line-height:1.5}
+  #info b{color:#7cf}
+  #status{margin-top:6px;color:#fd6}
+</style>
+</head>
+<body>
+<div id="info">
+  <b>VR Test</b> — Put on your Quest 2, open this page in the Quest Browser, then press <b>ENTER VR</b> at the bottom.<br>
+  Left stick = walk · Right stick = turn · Trigger = break a block · Grip = place a block
+  <div id="status"></div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
