@@ -100,6 +100,15 @@ const mods = () => {
 const player = createPlayer(camera, world, scene, cls().color);
 // 🥽 v23 VR (Quest 2): WebXR in this same page — nothing changes on PC
 renderer.xr.enabled = true;
+// 🥽 v23 fix (Quest showed black): three.js binds the headset's framebuffer before each XR frame, but the game
+// calls setRenderTarget(null) after drawing monitors / icons and before the main render — that drew to the hidden
+// page canvas instead of the headset. While presenting, "null" now means "the headset's target".
+let xrRT = null;
+{
+  const setRT = renderer.setRenderTarget.bind(renderer);
+  renderer.setRenderTarget = (rt, ...a) => setRT(rt === null && renderer.xr.isPresenting && xrRT ? xrRT : rt, ...a);
+}
+const vrGrabTarget = () => { xrRT = renderer.xr.isPresenting ? renderer.getRenderTarget() : null; };
 const vrSaved = {};
 const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settings,
   onStart: () => {
@@ -3004,6 +3013,7 @@ const _camW = new THREE.Vector3();
 function camWorld() { return vr.active ? camera.getWorldPosition(_camW) : camera.position; }
 function frame(now) {
   if (!vr.active) requestAnimationFrame(frame); // 🥽 in VR the headset drives the loop (renderer.setAnimationLoop)
+  if (vr.active) vrGrabTarget(); // remember the headset framebuffer three.js just bound
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   clock += dt;
@@ -3040,8 +3050,8 @@ function frame(now) {
   });
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
-  if (game.stutter > 0) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter
-  if (game.panelFrames > 2 && game.panelFrames % 15 !== 0 && !vm.inspect) { input.endFrame(); return; }
+  if (game.stutter > 0 && !vr.active) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter (never in VR: a skipped frame flashes black)
+  if (!vr.active && game.panelFrames > 2 && game.panelFrames % 15 !== 0 && !vm.inspect) { input.endFrame(); return; }
   guard('render', () => {
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
