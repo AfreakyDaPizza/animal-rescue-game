@@ -855,6 +855,32 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 - **Quest 2 speed:** view distance is at most 3 rings, foveation is 1, and the framebuffer scale is 0.85.
 - **Phase 1:** flat panels close in VR. **Phase 2** (`vrPanels.js`) adds in-world panels.
 
+## v23 phase 2 (2026-12-25): 🥽 VR panels
+In a headset the HTML HUD and panels can't be seen, so `one-block/src/vrPanels.js` draws them as 3D canvas panels. PC play is unchanged.
+- **How it works:** it copies no game rules. `ui.openPanel` still builds the real HTML panel (hidden in the headset), and every 3D slot is linked to the real `.slot` element. A trigger press calls that slot's own `_click(right, shift)`, so stacking, splitting, crafting, armour, chests and "Take all" run exactly the same code as the mouse. Buttons call the real button's `click()`. Settings rows set the real `<input>` and fire its `input` / `change` event. `ui.getCursor()` (new) gives the stack "in your hand", which floats at the ray.
+- **One mesh per panel:** each panel is one plane with its own canvas texture. It only redraws when something changes (a signature of the slots, values and hover, checked 20× a second). The wrist redraws at most 10× a second, and only on a change.
+- **⌚ Wrist HUD** on the left controller: hearts, food, 📅 Day N (or 🏠 Hub), 🔫 ammo loaded / total + fire mode, the hotbar with the selected slot (point at it and pull the trigger to pick a slot), the held item's name in its rarity colour, and status effects with seconds left.
+- **Floating panel** 1.2 m in front of your head. It stays put, and snap turns carry it (it lives in the VR rig).
+  - Bag: armour, off-hand, "YOU" protection %, 2×2 crafting and the inventory.
+  - Workbench 3×3, chests / crates (Take all, Put in all), the Kiln (progress bar + 🔥), and every other bench or panel (Gun Smith, Ammo, Defence, Keypad, Villager, trade, classes, death screen…) get a general layout of slots + buttons.
+  - Every panel has a ✕ button. The bottom line shows the item under the ray, in its rarity colour.
+  - ⏸ Pause card: ▶ Resume · ⚙️ Settings · 🥽 Exit VR · 🏠 Leave to Hub. Settings shows sliders, ◀ ▶ choices and tick boxes (the 🥽 VR ones too: smooth turn, vignette, use my real height), plus 🥽 Exit VR / ✔ Done. Mouse-only and phone-only settings and key bindings are left out.
+- **Toasts, item-name pop-ups, subtitles and the interaction hint** ("Left trigger: Open Chest") are small bars low in your view. They gently follow your head and fade out. `ui.toast` / `subtitle` / `banner` / `showItemName` / `hint` are mirrored only while in VR.
+- **The trigger never mines or shoots** while a panel is open, or when a press started on a panel or the wrist hotbar (`vr.uiBusy`). The press belongs to the panel until you let go. The pointer line shortens to the panel.
+- The Hub now runs the VR rig too, so the Play / Classes panels work in VR. Closing a panel in VR doesn't ask for pointer lock. Panel frames aren't skipped in VR, because the headset needs every frame.
+- **Full VR controls:**
+  - Left stick: walk. Left stick click: sprint on/off.
+  - Right stick ← →: turn (30° snaps, or smooth in Settings). Right stick ↑ ↓: hotbar.
+  - A: jump. B (hold) or right stick click (toggle): crouch.
+  - Right trigger: mine / hit / shoot. **On a panel: click** (pick up / put a stack, take the craft result, press a button, tick a box, drag a slider).
+  - Right grip: place / use / eat. **On a panel slot: right-click** (half a stack / put one).
+  - Left grip + right trigger on a panel: **shift-click** (quick move). Left grip near the gun: two-hand aim.
+  - Left trigger: E (talk, open, use). It also closes the open panel.
+  - **Y:** open the bag, or close the open panel.
+  - **X:** pause card (or close the open panel). In the Hub it opens Settings.
+  - Point at the wrist hotbar + trigger: choose a slot.
+- **Test on PC:** `game.dev.vrPanels('bag' | 'craft' | 'chest' | 'kiln' | 'settings' | 'pause' | 'toast' | 'close' | 'off')` shows the panels in front of the normal camera (wrist bottom-left). The mouse is the controller ray: left = trigger, shift+left = shift-click, right = grip. Pictures: `docs/pics/ob23-vrpanels-*.png`.
+
 ## v22 (2026-12-25): 🍗 farm animals can be hunted with melee (parent OK 2026-12-25)
 - **The kid's request:** "you can also kill chickens lambs".
 - **Who can be hurt:** only the 4 farm animals, Pebble Hen, Fluffback (sheep), Mossy Moo (cow) and Truffle Pig, and only by the player's melee (fist, tools, swords). Their hp is in `FARM` in `animals.js`.

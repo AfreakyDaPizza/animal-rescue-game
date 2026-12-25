@@ -5,8 +5,10 @@
 //   left stick walk · A jump · B or right-stick click crouch · left-stick click sprint on/off
 //   right stick ← → turn (30° snap, or smooth in Settings) · right stick ↑ ↓ hotbar
 //   right trigger mine / hit / shoot · right grip place / use / eat · left trigger = E (talk, open, use)
-//   left grip near the gun = two-hand aim (steadier) · Y = bag / panel (phase 2) · X = pause
-//   createVR(deps) → { active, button, enter(), preUpdate(dt), postUpdate(dt), aimRay(), aimObj, buzz(hand, s, ms), setHeld(itemId) }
+//   left grip near the gun = two-hand aim (steadier) · Y = bag (or close a panel) · X = pause (vrPanels.js draws the panels)
+//   while a VR panel is open / the ray is on one: right trigger = click, left grip + trigger = shift-click, right grip = half a stack
+//   createVR(deps) → { active, enter(), preUpdate(dt), postUpdate(dt), aimRay(), aimObj, buzz(hand, s, ms), setHeld(mesh), button(hand, i),
+//                      onMenu, onPause, uiBusy (set by main.js) }
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/examples/jsm/webxr/XRControllerModelFactory.js';
 
@@ -68,6 +70,8 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     return player.pos.y + (baseHead === null ? player.eyeH : player.eyeH - baseHead);
   };
   vr.recalibrate = () => { baseHead = null; };
+  const eat = { trig: false, grip: false };
+  vr.button = (h, i) => !!pads[h]?.buttons?.[i]?.pressed; // (VR panels read trigger / grips with this)
   renderer.xr.addEventListener('sessionstart', () => {
     vr.active = true; firstFrame = true; baseHead = null;
     try { renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { baseHead = null; }); } catch { /* fine */ }
@@ -121,10 +125,14 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
     if (edge('right', 3)) crouchLatch = !crouchLatch; // right stick click = crouch on/off
     setKey(KEY.crouch, btn('right', 5) || crouchLatch); // B (hold)
     const trig = btn('right', 0), grip = btn('right', 1);
-    if (trig && !prevBtn.right[0]) input.press('Mouse0');
-    input.mouse.left = trig;
-    if (grip && !prevBtn.right[1]) input.press('Mouse2');
-    input.mouse.right = grip && !vr.holdingGun;
+    // phase 2: a press that starts on a VR panel / the wrist hotbar belongs to the panel until you let go (no mining / shooting)
+    const ui = vr.uiBusy?.() || false;
+    if (trig && !prevBtn.right[0] && ui) eat.trig = true; else if (!trig) eat.trig = false;
+    if (grip && !prevBtn.right[1] && ui) eat.grip = true; else if (!grip) eat.grip = false;
+    if (trig && !prevBtn.right[0] && !eat.trig) input.press('Mouse0');
+    input.mouse.left = trig && !eat.trig;
+    if (grip && !prevBtn.right[1] && !eat.grip) input.press('Mouse2');
+    input.mouse.right = grip && !eat.grip && !vr.holdingGun;
     if (edge('left', 0)) input.press(KEY.inventory); // left trigger = E
     if (edge('left', 5)) vr.onMenu?.(); // Y
     if (edge('left', 4)) vr.onPause?.(); // X

@@ -21,6 +21,7 @@ import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
 import { createRails } from './rails.js';
 import { createVR } from './vr.js';
+import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
@@ -32,7 +33,7 @@ customSounds.loadAll();
 import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
 import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
-import { createUI } from './ui.js';
+import { createUI, itemLine, rarityOf } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
 import { setHeldAtlas, buildHeldBlock, buildHeldItem } from './character.js';
 import { audio } from './audio.js';
@@ -110,6 +111,7 @@ let xrRT = null;
 }
 const vrGrabTarget = () => { xrRT = renderer.xr.isPresenting ? renderer.getRenderTarget() : null; };
 const vrSaved = {};
+let vrp = null; // 🥽 v23 phase 2: the VR panels (vrPanels.js), made once the UI exists
 const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settings,
   onStart: () => {
     input.vr = true;
@@ -125,6 +127,7 @@ const vr = createVR({ renderer, scene, camera, player, input, KEY, world, settin
     Object.assign(settings, { reduceScares: vrSaved.reduceScares, wildDist: vrSaved.wildDist, low: vrSaved.low });
     audio.setMonster(vrSaved.monster ?? 1.6);
     renderer.setAnimationLoop(null); requestAnimationFrame(frame);
+    vrp?.hideAll();
   },
 });
 const enterVR = () => vr.enter().catch((e) => ui.toast('🥽 Could not start VR: ' + (e?.message || e), '#ff9a9a'));
@@ -750,7 +753,7 @@ game.leaveRun = () => {
   if (g.total > 0) ui.toast(`💎 +${g.total} gems!`, '#2fd6c8');
 };
 game.startRun = startRun;
-game.onPanelClosed = (k) => { vm.inspect = false; if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death') input.lock(); } };
+game.onPanelClosed = (k) => { vm.inspect = false; if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death' && !vr.active) input.lock(); } };
 game.onCraft = (id) => { if (ITEMS[id].gun) ui.toast(`🔫 You made a ${ITEMS[id].name}!`); };
 
 // ----- loot -----
@@ -2679,7 +2682,6 @@ function runUpdate(dt) {
   vr.preUpdate(dt);
   const r = player.update(dt, input, md, enabled, vr.active ? 1 : zoom * vm.ads + (1 - vm.ads));
   vr.postUpdate(dt);
-  if (vr.active && ui.panelOpen && ui.panelOpen !== 'death') ui.closePanel(true); // phase 1: flat panels can't be seen in the headset
   guard('drones', () => drones.update(dt, { player, hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }), hp: () => game.run.hp, maxHp: () => PLAYER.maxHp * (mods().maxHp || 1), heal: (n) => { game.run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), game.run.hp + n); } }));
   // 🛤️ v20 rails: carts roll, signals update; riding = you sit in the cart
   guard('rails', () => {
@@ -3020,7 +3022,9 @@ function frame(now) {
   let info = { ads: false, isGun: false, zoom: 1, blood: false };
   if (game.mode === 'hub') {
     const enabled = !ui.panelOpen && input.active();
+    vr.preUpdate(dt);
     player.update(dt, input, {}, enabled);
+    vr.postUpdate(dt);
     hubUpdate(dt, clock);
     sky.update(0.515, false, camWorld(), 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
@@ -3048,6 +3052,7 @@ function frame(now) {
     // held item in third person hand
     updateHandItem();
   });
+  if (vr.active && vrp) guard('vrPanels', () => vrPanelsFrame(dt));
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
   if (game.stutter > 0 && !vr.active) { game.stutter -= dt; input.endFrame(); return; } // tiny glitch stutter (never in VR: a skipped frame flashes black)
@@ -3206,4 +3211,40 @@ game.dev = {
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 game.enterVR = enterVR;
+// ---------- 🥽 v23 phase 2: VR panels (wrist HUD, floating bag / benches / pause, toasts) ----------
+vrp = createVRPanels({
+  scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active,
+  exitVR: () => { try { renderer.xr.getSession()?.end(); } catch { /* already ended */ } },
+  vitals: () => (game.run ? { hp: Math.max(0, game.run.hp), maxHp: PLAYER.maxHp * (mods().maxHp || 1), food: game.run.hunger, maxFood: PLAYER.maxHunger } : null),
+});
+const vrPanelsDev = makeVRPanelsDevHook({ vrp, game, camera, scene, ui });
+game.dev.vrPanels = vrPanelsDev;
+const vrMirror = () => vr.active || vrPanelsDev.isOn();
+for (const [name, fn] of [['toast', (t, c) => vrp.toast(t, c)], ['subtitle', (t) => vrp.subtitle(t)], ['banner', (t, sub) => vrp.toast(sub ? `${t} — ${sub}` : t, '#ffd54a')], ['hint', (t) => vrp.hint(t)],
+  ['showItemName', (st) => { if (st) vrp.itemName(itemLine(st, game.inv), rarityOf(st.id)); }]]) {
+  const orig = ui[name].bind(ui);
+  ui[name] = (...a) => { const r = orig(...a); if (vrMirror()) fn(...a); return r; };
+}
+vr.uiBusy = () => vrp.isOpen || vrp.busy; // a trigger press on a panel never mines / shoots
+vr.onMenu = () => { // Y: the bag (or close what's open)
+  if (ui.panelOpen) { if (ui.panelOpen !== 'death') ui.closePanel(); }
+  else if (game.mode === 'run' && !game.dead) { audio.play('ui'); ui.openPanel('inventory'); }
+};
+vr.onPause = () => { // X: pause (or close what's open)
+  if (ui.panelOpen) { if (ui.panelOpen !== 'death') ui.closePanel(); }
+  else if (game.mode === 'run' && !game.dead) openPause();
+  else if (game.mode === 'hub') ui.openPanel('settings');
+};
+const _vrRay = new THREE.Raycaster();
+function vrPanelsFrame(dt) {
+  if (vr.grips.left && vrp.wrist.parent !== vr.grips.left) vr.grips.left.add(vrp.wrist); // the watch on your left wrist
+  const c = vr.ctrl.right;
+  if (c) {
+    const { o, d } = vr.aimRay();
+    _vrRay.set(o, d); _vrRay.far = 8;
+    const res = vrp.pointer(_vrRay, vr.button('right', 0), vr.button('left', 1), vr.button('right', 1));
+    if (c.userData.ray) c.userData.ray.scale.z = res.hit ? Math.max(0.05, res.distance) : 6;
+  }
+  vrp.update(dt, camera);
+}
 window.game = game;

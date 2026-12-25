@@ -325,6 +325,7 @@ export function createUI(game) {
   $('.x', panel).addEventListener('click', () => ui.closePanel());
   panel.addEventListener('mousedown', (e) => { if (e.target === panel) ui.closePanel(); });
   let cursor = null; // stack held by the mouse
+  ui.getCursor = () => cursor; // 🥽 v23: the VR panels draw it at the controller ray
   const cursorEl = $('#cursorstack');
   addEventListener('mousemove', (e) => { cursorEl.style.left = e.clientX + 'px'; cursorEl.style.top = e.clientY + 'px'; if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; });
   addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t) { cursorEl.style.left = t.clientX + 'px'; cursorEl.style.top = t.clientY + 'px'; } }, { passive: true });
