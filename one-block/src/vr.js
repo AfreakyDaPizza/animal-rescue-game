@@ -57,8 +57,20 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { vr.supported = ok; vr.onSupported?.(ok); }).catch(() => {});
   const head = new THREE.Vector3(), prevHead = new THREE.Vector3(), prevBtn = { left: [], right: [] };
   let turnReady = true, crouchLatch = false, sprintOn = false, firstFrame = true;
+  // 📏 v23 fix ("feels like I'm sitting on the ground"): seated or short players had their real head height
+  // in the game. Now your eyes are put at the game's eye height (1.62 blocks, lower when crouching) whatever
+  // your real height. It measures once when VR starts, and again when you hold the Meta button to recentre.
+  // Settings → "Use my real height" turns it off.
+  let baseHead = null;
+  const rigY = () => {
+    if (settings.vrRealHeight) return player.pos.y;
+    if (baseHead === null && camera.position.y > 0.2) baseHead = camera.position.y;
+    return player.pos.y + (baseHead === null ? player.eyeH : player.eyeH - baseHead);
+  };
+  vr.recalibrate = () => { baseHead = null; };
   renderer.xr.addEventListener('sessionstart', () => {
-    vr.active = true; firstFrame = true;
+    vr.active = true; firstFrame = true; baseHead = null;
+    try { renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { baseHead = null; }); } catch { /* fine */ }
     rig.add(camera); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     camera.add(vig); vig.visible = true;
     vr.yaw = player.yaw;
@@ -77,7 +89,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   // before player.update: turn the controllers into the game's normal inputs
   vr.preUpdate = (dt) => {
     if (!vr.active) return;
-    rig.position.set(player.pos.x - prevHead.x, player.pos.y, player.pos.z - prevHead.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
+    rig.position.set(player.pos.x - prevHead.x, rigY(), player.pos.z - prevHead.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     // head direction → the player's look (monsters that care where you look, walking direction, etc.)
     const hq = new THREE.Quaternion().setFromRotationMatrix(camera.matrixWorld), e = new THREE.Euler().setFromQuaternion(hq, 'YXZ');
@@ -127,7 +139,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   // after player.update: keep the rig on the player, put the aim object on the right controller
   vr.postUpdate = () => {
     if (!vr.active) return;
-    rig.position.set(player.pos.x - head.x, player.pos.y, player.pos.z - head.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
+    rig.position.set(player.pos.x - head.x, rigY(), player.pos.z - head.z); rig.rotation.set(0, vr.yaw, 0); rig.updateMatrixWorld(true);
     const r = vr.aimRay(); aimObj.position.copy(r.o); aimObj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), r.d); aimObj.updateMatrixWorld(true);
   };
   return vr;
