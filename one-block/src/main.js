@@ -3399,7 +3399,7 @@ game.enterVR = enterVR;
 let aiTests = null; game.dev.testIQ = (which) => (aiTests ||= createAITests({ world, monsters, player, game })).testIQ(which); // 🧪 v28 monster IQ numbers
 // ---------- 🥽 v23 phase 2: VR panels (wrist HUD, floating bag / benches / pause, toasts) ----------
 vrp = createVRPanels({
-  scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active, buzz: (s, ms) => vr.buzz('right', s, ms),
+  scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active, hotbarMode: () => settings.vrHotbar || 'front', // 🥽 v30 buzz: (s, ms) => vr.buzz('right', s, ms),
   exitVR: () => { try { renderer.xr.getSession()?.end(); } catch { /* already ended */ } },
   vitals: () => (game.run ? { hp: Math.max(0, game.run.hp), maxHp: PLAYER.maxHp * (mods().maxHp || 1), food: game.run.hunger, maxFood: PLAYER.maxHunger } : null),
 });

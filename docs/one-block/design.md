@@ -834,7 +834,7 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
-## v30 (2026-12-26): 🖱️ camera / cursor fix, 🥽 big VR hotbar
+## v30 (2026-12-26): 🖱️ camera / cursor fix (A), 🥽 big VR hotbar (B)
 
 ### 🖱️ "the camera shows the cursor like you can move it" (kid, Issue #41)
 - **Cause (`input.js`):** when Chrome turns down a mouse-lock request (you click Resume or the game less than about 1 s after Esc, or a world took more than 5 s to load so the click no longer counts as "the user did it"), the game counted that ONE refusal three times: the `unadjustedMovement` try, the plain retry and the `pointerlockerror` event. Three fails = the v8a drag-to-look fallback, so one quick Resume switched the game to drag-to-look for the rest of the session: the mouse cursor stays on screen and the camera only turns while you drag. Drag mode also stopped every later click from trying the lock again, so it never fixed itself.
@@ -848,6 +848,16 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
   - New build: the same refusal → no drag mode; the next click 1.8 s after Esc locks; bag / journal close re-lock; 3 lock calls without a user action → no drag mode, next click locks.
   - Touch laptop + Mobile controls: join + close bag after mouse use → locked; touch → unlocked, close bag after a touch → stays unlocked. Phone (touch only): join + bag + respawn = 0 lock requests.
   - A PC where lock never works: 3 refused clicks → drag mode, dragging turns the camera (yaw −0.35).
+
+### 🥽 "in the vr the hotbar inventory is still very small and laggy" (kid, Issue #41)
+- **New default: a big curved hotbar low in front of you** (`vrPanels.js`, `vrp.hotbar`): 0.7 m away, 35° below your eyes (chest / waist height), tilted to face you, 80 cm wide, each slot about 8 cm (the old wrist slots were about 2.5 cm). Hearts, food, Day and ammo on top; the held item name + effects underneath; slot numbers 1–9. It moves with your head, but only turns after you look more than 18° away, then glides round smoothly (comfortable, no swimming). Point the right ray at a slot + trigger = pick it.
+- **⚙️ Settings → 🥽 VR → "Hotbar (VR)":** "Big, low in front of you" (default) or "On your left wrist" (`settings.vrHotbar`). The wrist is bigger now too (34 cm, was 26).
+- **Lag causes + fixes:**
+  - The wrist only checked for changes 10× a second, so A / B showed up to 0.1 s late (up to 10 frames in the sim). Now changes are checked every frame (a cheap text compare) → the new slot shows the **same frame** (0 frames in the sim, both hotbar modes).
+  - Any change redrew and re-uploaded the whole 512×256 wrist picture (131,072 px, plus mipmaps). Now each front slot is its own 128×128 canvas: a slot change redraws + uploads just the 2 slots that changed (32,768 px, no mipmaps). Hearts / food / ammo and the item name are separate strips, redrawn only when they change.
+  - Icons are scaled once per size and then just copied (no resampling every redraw).
+  - Measured in the IWER Quest 2 sim (8 A presses + hearts changing): uploads 1.31 → 0.26 megapixels, each redraw 0.3–0.8 ms → 0.1–0.6 ms (desktop CPU; the Quest is slower, so the saving is bigger there).
+- Picture: `docs/pics/ob30-vr-hotbar.png` (before / after, IWER sim).
 
 ## v29 (2026-12-26): 📱 mobile camera fix, 🔥 Kiln recipes, ⚒️ Craft all
 

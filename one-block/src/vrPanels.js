@@ -12,6 +12,8 @@
 //     isVR    = () => true while in the headset
 //   vrp.wrist / vrp.wristMesh   the wrist HUD (main.js puts it on the LEFT controller grip): hearts, food, Day N, ammo,
 //                               hotbar (selected slot) and status effects; redraws only when a value changes.
+//   vrp.hotbar / vrp.hotbarSlots v30: the big curved hotbar low in front of you (default; opts.hotbarMode() = 'front' |
+//                               'wrist', Settings → Hotbar (VR)); in 'front' mode the wrist is hidden.
 //   vrp.open(kind, data)        'bag' | 'craft' | 'chest' | 'settings' | 'pause' (or any ui.openPanel kind)
 //   vrp.close()                 = ui.closePanel()
 //   vrp.isOpen                  a panel is showing (any panel the game opens via ui.openPanel is mirrored automatically)
@@ -651,7 +653,7 @@ export function createVRPanels(opts) {
   const WW = 512, WH = 256;
   const wrist = new THREE.Group();
   wrist.name = 'vrWrist';
-  const Wc = canvasMesh(WW, WH, 0.26 / WW, 999); // (under the floating panels, over everything else) // v25: bigger (26 cm) + always on top, crisp, never fogged
+  const Wc = canvasMesh(WW, WH, 0.34 / WW, 999); // v30: 34 cm (was 26) // (under the floating panels, over everything else) // v25: bigger (26 cm) + always on top, crisp, never fogged
   Wc.mesh.material.depthTest = false;
   Wc.mesh.position.set(0, 0.02, 0);
   Wc.mesh.rotation.set(-Math.PI * 0.42, 0, 0); // lies on the back of the wrist, tilted towards your eyes
@@ -704,9 +706,7 @@ export function createVRPanels(opts) {
     Wc.commit();
   }
   function updateWrist(dt) {
-    wristT -= dt;
-    if (wristT > 0) return;
-    wristT = 0.1; // 10× a second is plenty
+    // v30: checked every frame (cheap string), so A / B shows on the very next frame (was up to 0.1 s late)
     const d = wristData(), inv = game.inv;
     let sig = `${iconsLoaded}|${wristHover}|${inv?.sel}|${d.day}|${game.creative ? 1 : 0}|`;
     if (d.v) sig += `${Math.ceil(d.v.hp)}/${d.v.maxHp}/${Math.ceil(d.v.food)}|`;
@@ -716,6 +716,163 @@ export function createVRPanels(opts) {
     if (sig === wristSig) return;
     wristSig = sig;
     drawWrist(d);
+  }
+
+  // ================= 🥽 v30: the BIG front hotbar (kid: "in the vr the hotbar inventory is still very small and laggy") ===
+  // A curved strip low in front of you (chest / waist height, 0.7 m away, tilted to face your eyes) that lazily turns
+  // with your head (only when you look more than 18° away). 9 slots of ~8 cm each + hearts / food / Day / ammo on top,
+  // the held item + effects underneath. Settings (VR) → "Hotbar": big in front (default) or on the wrist.
+  // Lag fixes: every slot is its OWN small canvas + texture (128×128), so changing the slot (A / B) redraws and uploads
+  // just the 2 slots that changed, the same frame (no 0.1 s wait); icons are pre-scaled once per size and blitted; no
+  // mipmaps (the strip is always seen at the same distance), so uploads are tiny.
+  const FR = 0.7, FW = 0.8, FPX = 1024, FMPP = FW / FPX; // radius (m), arc width (m), virtual px across, metres per px
+  const FS = { y0: 0, vitH: 52, slotY: 58, s: 106, gap: 8, x0: 3, botY: 172, botH: 60 };
+  const front = new THREE.Group(); front.name = 'vrHotbar';
+  const fMat = (tex) => new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
+  // a piece of the cylinder around your head: x px [x0, x1], y px [y0, y1] of the 1024-wide strip
+  function arcGeo(x0, x1, y0, y1) {
+    const segs = Math.max(1, Math.ceil((x1 - x0) / 48)), pos = [], uv = [], idx = [];
+    const H = 240 * FMPP;
+    for (let i = 0; i <= segs; i++) {
+      const px = x0 + (x1 - x0) * (i / segs), a = (px - FPX / 2) * FMPP / FR;
+      for (const [py, v] of [[y0, 1], [y1, 0]]) { pos.push(FR * Math.sin(a), H / 2 - py * FMPP, -FR * Math.cos(a)); uv.push(i / segs, v); }
+    }
+    for (let i = 0; i < segs; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    return g;
+  }
+  function frontPiece(w, h, x0, x1, y0, y1, order) {
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    const mesh = new THREE.Mesh(arcGeo(x0, x1, y0, y1), fMat(tex));
+    mesh.renderOrder = order; mesh.frustumCulled = false;
+    front.add(mesh);
+    return { canvas, ctx: canvas.getContext('2d'), tex, mesh, sig: '' };
+  }
+  // the dark backing behind everything (drawn once)
+  const fBack = frontPiece(256, 64, 0, FPX, -6, 240, 996);
+  { const g = fBack.ctx; rrect(g, 2, 2, 252, 60, 14); g.fillStyle = 'rgba(14,10,26,0.72)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(190,170,255,0.45)'; g.stroke(); fBack.tex.needsUpdate = true; }
+  const fVit = frontPiece(1024, 64, 0, FPX, FS.y0, FS.y0 + FS.vitH, 997);
+  const fBot = frontPiece(1024, 64, 0, FPX, FS.botY, FS.botY + FS.botH, 997);
+  const fSlots = [];
+  for (let i = 0; i < HOTBAR; i++) {
+    const x = FS.x0 + i * (FS.s + FS.gap);
+    const p = frontPiece(128, 128, x, x + FS.s, FS.slotY, FS.slotY + FS.s, 998);
+    p.mesh.userData.hotbarSlot = i;
+    fSlots.push(p);
+  }
+  // icons pre-scaled once per (id, size): a plain 1:1 blit every redraw
+  const scaled = new Map();
+  function scaledIcon(id, size) {
+    const img = icon(id);
+    if (!img) return null;
+    const key = id + '|' + size + '|' + img.src.length;
+    let c = scaled.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = c.height = size;
+      const g = c.getContext('2d'), it = ITEMS[id];
+      g.imageSmoothingEnabled = !!it?.gun;
+      const k = Math.min(size / img.width, size / img.height);
+      g.drawImage(img, (size - img.width * k) / 2, (size - img.height * k) / 2, img.width * k, img.height * k);
+      scaled.set(key, c);
+    }
+    return c;
+  }
+  function drawFrontSlot(p, i, stack, sel, hov) {
+    const g = p.ctx, s = 128;
+    g.clearRect(0, 0, s, s);
+    g.fillStyle = sel ? '#ffd54a' : '#262033'; rrect(g, 0, 0, s, s, 14); g.fill();
+    g.fillStyle = sel ? '#c9b48a' : '#7d7d86'; rrect(g, sel ? 7 : 4, sel ? 7 : 4, s - (sel ? 14 : 8), s - (sel ? 14 : 8), 10); g.fill();
+    if (stack) {
+      const it = ITEMS[stack.id], ic = scaledIcon(stack.id, 92);
+      if (ic) g.drawImage(ic, 18, 14);
+      else text(g, (it?.name || stack.id).slice(0, 3), s / 2, s / 2, 34, '#fff', 'center', 700, 4);
+      const n = it?.gun ? stack.loaded : stack.n > 1 ? stack.n : '';
+      if (n !== '' && n !== undefined && n !== null) text(g, String(n), s - 10, s - 24, 40, '#fff', 'right', 700, 7);
+      let f = null, col = '#6fdc6f';
+      if (it?.gun && GUNS[it.gun]) f = (stack.loaded ?? 0) / GUNS[it.gun].mag;
+      else if (it?.maxDur) { f = (stack.dur ?? it.maxDur) / it.maxDur; col = f > 0.5 ? '#6fdc6f' : f > 0.2 ? '#ffd54a' : '#ff5a5a'; }
+      if (f !== null) { g.fillStyle = '#111'; g.fillRect(14, s - 14, s - 28, 6); g.fillStyle = col; g.fillRect(14, s - 14, (s - 28) * Math.max(0, Math.min(1, f)), 6); }
+    }
+    text(g, String(i + 1), 12, 18, 20, sel ? '#3a2a00' : '#d8d4e8', 'left', 700);
+    if (hov) { g.fillStyle = 'rgba(255,255,255,0.35)'; rrect(g, 4, 4, s - 8, s - 8, 10); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); }
+    p.tex.needsUpdate = true; frontStats.uploads++; frontStats.px += s * s;
+  }
+  function drawFrontVitals(d) {
+    const g = fVit.ctx;
+    g.clearRect(0, 0, 1024, 64);
+    if (d.v) {
+      const hs = d.v.maxHp > 20 ? 2 : 3.4;
+      pixelIcons(g, 10, 6, Math.ceil(d.v.hp), Math.min(40, d.v.maxHp), HEART, hs);
+      const fw = Math.ceil(d.v.maxFood / 2) * (9 * 3.4 + 2);
+      pixelIcons(g, 1024 - 10 - fw, 6, Math.ceil(d.v.food), d.v.maxFood, FOOD, 3.4);
+    }
+    text(g, d.day ? `Day ${d.day}` : 'Hub', 512, 32, 36, '#ffe9a8', 'center', 700, 6);
+    if (d.ammo) text(g, `${d.ammo.loaded}/${d.ammo.total} ${d.ammo.mode.toUpperCase()}`, 680, 32, 30, d.ammo.loaded ? '#fff' : '#ff7070', 'center', 700, 6);
+    fVit.tex.needsUpdate = true; frontStats.uploads++; frontStats.px += 1024 * 64;
+  }
+  function drawFrontBottom(d) {
+    const g = fBot.ctx;
+    g.clearRect(0, 0, 1024, 64);
+    let x = 14;
+    if (d.heldS) {
+      const s = fitText(g, itemLine(d.heldS, game.inv), d.fx.length ? 520 : 760, 34);
+      text(g, s, x, 32, 34, rarityOf(d.heldS.id), 'left', 700, 6);
+      g.font = `700 34px ${FONT}`; x += g.measureText(s).width + 24;
+    }
+    for (const [k, s] of d.fx) {
+      if (x > 800) break;
+      const lbl = `${FX_ICON[k] || '❓'} ${s}s`;
+      g.font = `700 28px ${FONT}`;
+      const w = g.measureText(lbl).width + 24;
+      rrect(g, x, 8, w, 48, 24); g.fillStyle = 'rgba(160,110,255,0.45)'; g.fill();
+      text(g, lbl, x + 12, 33, 28, '#fff', 'left');
+      x += w + 8;
+    }
+    text(g, game.creative ? 'CREATIVE' : 'A ▶  B ◀', 1010, 32, 26, game.creative ? '#9ad0ff' : '#a89fd0', 'right', 700, 5);
+    fBot.tex.needsUpdate = true; frontStats.uploads++; frontStats.px += 1024 * 64;
+  }
+  const frontStats = { uploads: 0, px: 0, ms: 0 };
+  let frontHover = -1, frontYaw = null, frontTurning = false;
+  const frontOn = () => (opts.hotbarMode ? opts.hotbarMode() : 'front') !== 'wrist';
+  function updateFront(dt, camera) {
+    const t0 = performance.now();
+    const inv = game.inv, d = wristData();
+    for (let i = 0; i < HOTBAR; i++) {
+      const st = inv?.slots[i], sel = i === inv?.sel, hov = i === frontHover;
+      const sig = `${stackSig(st)}|${sel ? 1 : 0}|${hov ? 1 : 0}|${st && icon(st.id) ? 1 : 0}`;
+      if (sig !== fSlots[i].sig) { fSlots[i].sig = sig; drawFrontSlot(fSlots[i], i, st, sel, hov); }
+    }
+    let vs = `${d.day}|`;
+    if (d.v) vs += `${Math.ceil(d.v.hp)}/${d.v.maxHp}/${Math.ceil(d.v.food)}/${d.v.maxFood}|`;
+    if (d.ammo) vs += `${d.ammo.loaded}/${d.ammo.total}/${d.ammo.mode}`;
+    if (vs !== fVit.sig) { fVit.sig = vs; drawFrontVitals(d); }
+    const bs = `${stackSig(d.heldS)}|${d.fx.map((f) => f.join(':')).join(',')}|${game.creative ? 1 : 0}`;
+    if (bs !== fBot.sig) { fBot.sig = bs; drawFrontBottom(d); }
+    // follow the head: position every frame (no swimming), yaw only when you look away (comfort)
+    if (camera) {
+      if (front.parent !== parent) parent.add(front);
+      camera.updateWorldMatrix(true, false);
+      camera.getWorldPosition(_p); camera.getWorldQuaternion(_q);
+      parent.updateWorldMatrix(true, false);
+      parent.getWorldQuaternion(_pq);
+      _q.premultiply(_pq.invert());
+      _f.set(0, 0, -1).applyQuaternion(_q);
+      const yaw = Math.atan2(-_f.x, -_f.z);
+      if (frontYaw === null) frontYaw = yaw;
+      let diff = Math.atan2(Math.sin(yaw - frontYaw), Math.cos(yaw - frontYaw));
+      if (Math.abs(diff) > 0.32) frontTurning = true;
+      if (frontTurning) { frontYaw += diff * (1 - Math.exp(-dt * 5)); if (Math.abs(diff) < 0.03) frontTurning = false; }
+      _m.copy(parent.matrixWorld).invert();
+      front.position.copy(_p).applyMatrix4(_m);
+      front.rotation.set(-0.62, frontYaw, 0, 'YXZ'); // 35° down: chest / waist height, facing your eyes
+      front.visible = true;
+    }
+    frontStats.ms += performance.now() - t0;
   }
 
   // ================= toasts, item name, subtitle, hint =================
@@ -764,6 +921,7 @@ export function createVRPanels(opts) {
   // ================= public =================
   const api = {
     wrist, wristMesh: Wc.mesh, panelMesh: P.mesh,
+    hotbar: front, hotbarMesh: fSlots[0].mesh, hotbarSlots: fSlots.map((f) => f.mesh), _frontStats: frontStats,
     get isOpen() { return !!shownKind && P.mesh.visible; },
     get busy() { return busy; },
     _view: () => view, // (tests)
@@ -785,6 +943,7 @@ export function createVRPanels(opts) {
       if (P.mesh.visible && view) targets.push(P.mesh);
       if (B.mesh.visible && bview) targets.push(B.mesh);
       if (Wc.mesh.visible && wrist.parent) targets.push(Wc.mesh);
+      if (front.parent && front.visible) for (const f of fSlots) targets.push(f.mesh);
       const hit = targets.length ? ray.intersectObjects(targets, false)[0] : null;
       let h = -1, wh = -1;
       if (hit && hit.object === P.mesh && hit.uv) {
@@ -817,9 +976,16 @@ export function createVRPanels(opts) {
         if (py >= HB.y && py <= HB.y + HB.s) { const i = Math.floor((px - HB.x) / (HB.s + HB.gap)); if (i >= 0 && i < HOTBAR) wh = i; }
         if (edge && wh >= 0 && game.inv) { game.inv.sel = wh; game.inv.changed(); }
       }
+      let fh = -1;
+      if (hit && hit.object.userData.hotbarSlot !== undefined) {
+        fh = hit.object.userData.hotbarSlot;
+        if (edge && game.inv) { game.inv.sel = fh; game.inv.changed(); }
+      }
+      if (fh !== frontHover) { frontHover = fh; if (fh >= 0) buzz(0.1, 10); }
+      if (fh >= 0) wh = fh; // counts as "on the hotbar" (busy, no mining)
       if (h !== hover && h >= 0) buzz(0.12, 12); // a little tick on each new slot
       hover = h;
-      if (wh !== wristHover) { wristHover = wh; wristT = 0; if (wh >= 0) buzz(0.1, 10); }
+      if (fh < 0 && wh !== wristHover) { wristHover = wh; if (wh >= 0) buzz(0.1, 10); }
       busy = (!!hit && (hit.object === P.mesh || hit.object === B.mesh)) || wh >= 0;
       return { hit: !!hit && (hit.object === P.mesh || hit.object === B.mesh || wh >= 0), distance: hit ? hit.distance : Infinity, point: hit ? hit.point : null };
     },
@@ -858,7 +1024,8 @@ export function createVRPanels(opts) {
         drawCursor();
         if (bview && B.mesh.visible) { const k = bookSig(); if (k !== bLastSig) { bLastSig = k; drawBook(); } }
       }
-      updateWrist(dt);
+      if (frontOn()) { Wc.mesh.visible = false; updateFront(dt, camera); }
+      else { if (front.parent) front.removeFromParent(); frontYaw = null; Wc.mesh.visible = true; updateWrist(dt); }
       // toasts + lines float low in your view and lazily follow your head
       const all = [...toasts, lines.item, lines.sub, lines.hint];
       const any = all.some((t) => t.mesh.visible);
@@ -887,10 +1054,12 @@ export function createVRPanels(opts) {
       for (const t of [...toastPool, ...Object.values(lines)]) { t.mesh.visible = false; t.life = 0; }
       toasts.length = 0; hintText = null; busy = false; wristHover = -1;
       wrist.removeFromParent();
+      front.removeFromParent(); frontYaw = null; frontHover = -1;
     },
     dispose() {
       api.hideAll();
       for (const t of [P, C, Wc, ...toastPool, ...Object.values(lines)]) t.dispose();
+      for (const f of [fBack, fVit, fBot, ...fSlots]) { f.tex.dispose(); f.mesh.material.dispose(); f.mesh.geometry.dispose(); }
     },
   };
   return api;
