@@ -43,6 +43,7 @@ export function createTouch(input, KEY) {
       input.joySprint = l > R * 0.97 && -dy > R * 0.7; // pushed all the way forward = sprint
     };
     joy.addEventListener('touchstart', (e) => {
+      input.quietUnlock();
       const t = e.changedTouches[0]; joyId = t.identifier;
       const r = joy.getBoundingClientRect(); jx = r.left + r.width / 2; jy = r.top + r.height / 2;
       moveJoy(t); e.preventDefault();
@@ -65,6 +66,7 @@ export function createTouch(input, KEY) {
     // 👀 look: drag anywhere on the game picture (the right half is free of buttons)
     document.getElementById('game').addEventListener('touchstart', (e) => {
       if (!on) return;
+      input.quietUnlock(); // 📱 v29: a mouse lock left over (e.g. from a mouse click) would swallow the touch drags
       const t = e.changedTouches[0];
       if (lookId === null && t.clientX > innerWidth * 0.35) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
       e.preventDefault();

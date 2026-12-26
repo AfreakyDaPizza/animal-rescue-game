@@ -468,8 +468,40 @@ export function createUI(game) {
     outCont.quick = () => takeOut(true);
     const outEl = slotEl(outCont, 0, () => false, () => takeOut(false), 'out');
     refreshers.push(outEl.refresh);
+    // ⚒️ v29 (kid: "YOU CAN SEE A CRAFT ALL UNDER THE CRAFTING TABLE"): a button under the result = craft as many as you can.
+    // When a slot in the grid runs out it is topped up from your bag with the same item, so after picking a recipe in the
+    // 📖 book (which lays out 1 of each) this still makes the most you can.
+    const allNeed = () => { const need = {}; for (const s of grid) if (s) need[s.id] = (need[s.id] || 0) + 1; return need; };
+    const craftAllCount = () => {
+      if (!matchRecipe(grid.map((s) => s?.id || null), w)) return 0;
+      let n = 64;
+      for (const [id, k] of Object.entries(allNeed())) n = Math.min(n, Math.floor((game.inv.count(id) + grid.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0)) / k));
+      return n;
+    };
+    const craftAll = () => {
+      const r = matchRecipe(grid.map((s) => s?.id || null), w);
+      if (!r) { audio.play('dry'); return; }
+      const pat = grid.map((s) => s?.id || null);
+      let made = 0;
+      while (made < 64) {
+        let ok = true;
+        for (let i = 0; i < grid.length; i++) if (pat[i] && !grid[i]) { if (game.inv.count(pat[i]) < 1) { ok = false; break; } game.inv.remove(pat[i], 1); grid[i] = { id: pat[i], n: 1 }; }
+        if (!ok || matchRecipe(grid.map((s) => s?.id || null), w) !== r) break;
+        for (let i = 0; i < grid.length; i++) if (grid[i]) { grid[i].n--; if (grid[i].n <= 0) grid[i] = null; }
+        game.give(r.out, r.n);
+        made++;
+      }
+      if (made) { audio.play('pop'); game.onCraft?.(r.out); ui.toast?.(`⚒️ Crafted ${ITEMS[r.out].name} ×${made * r.n}`, '#9fe07a'); }
+      refreshAll();
+    };
+    const allBtn = h('button', 'mcbtn craftall', '⚒️ Craft all');
+    allBtn.title = 'Craft as many as you can (same as Shift + click on the result)';
+    allBtn.onclick = craftAll;
+    refreshers.push(() => { const n = craftAllCount(); allBtn.disabled = !n; allBtn.innerHTML = n ? `⚒️ Craft all <small>×${n * (matchRecipe(grid.map((s) => s?.id || null), w)?.n || 1)}</small>` : '⚒️ Craft all'; });
+    const outCol = h('div', 'outcol');
+    outCol.append(outEl, allBtn);
     box.append(h('div', 'lbl', title || (w === 3 ? 'Crafting' : 'Crafting')), h('div', 'crow'));
-    box.lastChild.append(g, h('div', 'arrow', ''), outEl);
+    box.lastChild.append(g, h('div', 'arrow', ''), outCol);
     ui._craftGrid = grid; ui._craftW = w; // the Recipe Book lays recipes out in here
     ui._returnGrid = () => { for (let i = 0; i < grid.length; i++) if (grid[i]) { game.give(grid[i].id, grid[i].n, grid[i].loaded !== undefined ? { loaded: grid[i].loaded } : undefined); grid[i] = null; } };
     return box;
@@ -575,6 +607,54 @@ export function createUI(game) {
           }
           refreshAll(); draw();
         });
+        list.appendChild(e);
+      }
+    };
+    draw();
+    refreshers.push(() => { clearTimeout(box._t); box._t = setTimeout(draw, 50); });
+    return box;
+  }
+  // 🔥 v29 Kiln recipes (kid: "MAKE A CRAFTING RECIPE UI IN THE KILN THING"): every smeltable item → what it becomes,
+  // plus the fuels and how many items each one cooks. Click a recipe = its item goes from your bag into the Kiln's top
+  // slot (and fuel into the bottom slot if that is empty). Greyed = you have none. Uses the same 📖 book look (and the
+  // VR book panel picks it up: .rb + .rbi cells).
+  function kilnBook(k) {
+    const box = h('div', 'book mcbox rb kbook open');
+    box.appendChild(h('div', 'lbl', '🔥 Kiln Recipes <small>click = put it in the Kiln</small>'));
+    const fuels = h('div', 'kfuels');
+    const list = h('div', 'rbgrid klist');
+    box.append(fuels, h('div', 'klbl', 'Smelts into'), list);
+    // fuel to add for n items: the best fuel you have that isn't the item being smelted
+    const pickFuel = (not) => Object.keys(FUEL).filter((id) => id !== not && game.inv.count(id) > 0).sort((a, b) => FUEL[b] - FUEL[a])[0] || (game.inv.count(not) > 0 && FUEL[not] ? not : null);
+    const load = (id) => {
+      const have = game.inv.count(id);
+      if (!have) { audio.play('dry'); ui.toast(`❌ You have no ${ITEMS[id]?.name || id}`, '#ff8a8a'); return; }
+      if (k.in && k.in.id !== id) { const left = game.inv.add(k.in.id, k.in.n); if (left > 0) { audio.play('dry'); ui.toast('🎒 Your bag is full', '#ff8a8a'); k.in.n = left; return; } k.in = null; }
+      const room = maxStack(id) - (k.in?.n || 0);
+      // leave enough behind to use as fuel when this item is also the only fuel you have (logs)
+      const fuelSelf = !k.fuel && FUEL[id] && !Object.keys(FUEL).some((f) => f !== id && game.inv.count(f) > 0);
+      const n = Math.min(room, fuelSelf ? Math.max(1, have - Math.ceil(have / (FUEL[id] + 1))) : have);
+      if (n <= 0) { audio.play('dry'); return; }
+      game.inv.remove(id, n);
+      k.in = { id, n: (k.in?.n || 0) + n };
+      if (!k.fuel) {
+        const f = pickFuel(id);
+        if (f) { const fn = Math.min(game.inv.count(f), maxStack(f), Math.max(1, Math.ceil(k.in.n / FUEL[f]))); game.inv.remove(f, fn); k.fuel = { id: f, n: fn }; }
+        else ui.toast('🔥 Add some fuel (Soot Lump, logs, planks or sticks)', '#ffc36a');
+      }
+      audio.play('click');
+      refreshAll();
+    };
+    const draw = () => {
+      fuels.innerHTML = '<span class="klbl">Fuel <small>(number = items it cooks)</small></span>' + Object.entries(FUEL).sort((a, b) => b[1] - a[1]).map(([id, v]) =>
+        `<span class="kfuel${game.inv.count(id) ? ' can' : ''}" title="${ITEMS[id]?.name || id}: cooks ${v} item${v === 1 ? '' : 's'}"><img src="${itemIcon(id)}"><b>${v}</b></span>`).join('');
+      list.innerHTML = '';
+      const rows = Object.entries(SMELT).map(([a, b]) => ({ a, b, n: game.inv.count(a) })).sort((x, y) => (!!y.n - !!x.n));
+      for (const { a, b, n } of rows) {
+        const e = h('button', 'rbi kr' + (n ? ' can' : ''));
+        e.title = `${ITEMS[a]?.name || a} → ${ITEMS[b]?.name || b}\n${n ? `You have ${n}. Click to put them in the Kiln.` : `❌ You have no ${ITEMS[a]?.name || a}`}`;
+        e.innerHTML = `<img src="${itemIcon(a)}"><i>➜</i><img class="rbo" src="${itemIcon(b)}"><span class="kname">${ITEMS[b]?.name || b}</span>${n ? `<span class="rbn">${n}</span>` : ''}`;
+        e.addEventListener('click', () => load(a));
         list.appendChild(e);
       }
     };
@@ -735,7 +815,7 @@ export function createUI(game) {
       const row = h('div', 'krow');
       const colA = h('div', 'kcol'); colA.append(ein, fire, efu);
       row.append(colA, prog, eout);
-      box.append(row, h('div', 'khelp', 'Top: Raw Iron, Raw Copper, Raw Gold, Gunmetal Scrap, Dune Sand, eggs, Grumpkin, Riverclay, logs.<br>Bottom: fuel (Coal, logs, planks, sticks).'));
+      box.append(row, h('div', 'khelp', 'Top: what to smelt. Bottom: fuel. 🔥 Pick a recipe on the left to fill them for you.'));
       ui.quickTarget = (s) => {
         const slot = SMELT[s.id] ? 'in' : FUEL[s.id] ? 'fuel' : null;
         if (!slot) return s.n;
@@ -743,7 +823,8 @@ export function createUI(game) {
         if (k[slot].id === s.id) { const room = maxStack(s.id) - k[slot].n; const m = Math.min(room, s.n); k[slot].n += m; return s.n - m; }
         return s.n;
       };
-      pbody.append(mcbox(box, invGrid()));
+      const book = kilnBook(k);
+      pbody.append(book, mcbox(box, invGrid()));
       ui._kilnTick = () => { prog.firstChild.style.width = (k.prog || 0) * 100 + '%'; fire.firstChild.style.height = (k.burn > 0 ? 100 : 0) + '%'; eout.refresh(); ein.refresh(); efu.refresh(); };
     } else if (kind === 'pause') {
       buildPause(data);

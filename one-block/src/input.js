@@ -23,7 +23,7 @@ export function createInput(canvas) {
   const pressed = new Set();
   let drag = null; // { id, x, y }
   const filter = createLookFilter();
-  let fails = 0, userDrag = false;
+  let fails = 0, userDrag = false, quiet = false;
   const inp = {
     keys,
     look: { x: 0, y: 0 },
@@ -40,7 +40,12 @@ export function createInput(canvas) {
     // can the player control the game right now? (mouse locked, or drag-to-look mode)
     active: () => inp.vr || inp.locked || ((inp.dragMode || inp.touch) && inp.wantLock), // 🥽 v23: in VR the controllers are always "locked"
     endFrame() { pressed.clear(); inp.look.x = inp.look.y = 0; inp.wheel = 0; },
-    lock() {
+    // 📱 v29 fix (kid: "WHEN YOU JOIN IN A WILD WORLD IN MOBILE YOU CANT MOVE YOUR CAMERA"): with mobile controls on, the
+    // game (joining a world, respawning, closing a panel) must NOT ask for mouse lock by itself. A phone / tablet browser
+    // that grants it treats the screen as a locked mouse and the touch drags never reach the game. Only a real mouse
+    // click (fromMouse) still locks, so a touch laptop with a mouse keeps working (v19 F).
+    lock(fromMouse = false) {
+      if (inp.touch && !fromMouse && !inp.vr) return;
       if (inp.dragMode || document.pointerLockElement === canvas) return;
       if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
       // Chrome refuses a lock request that comes too soon after leaving the lock (e.g. Esc then click):
@@ -54,6 +59,8 @@ export function createInput(canvas) {
       } catch { plain(); }
     },
     unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
+    // let go of the mouse lock WITHOUT opening the pause menu (a touch while the mouse is locked)
+    quietUnlock() { if (document.pointerLockElement) { quiet = true; document.exitPointerLock(); } },
     setDragMode(on) { userDrag = on; setDragMode(on, 'setting'); },
     filter,
     onUnlock: null,
@@ -78,7 +85,7 @@ export function createInput(canvas) {
   // --- buttons + drag-to-look (pointer events = mouse, trackpad, pen and touch screens) ---
   canvas.addEventListener('pointerdown', (e) => {
     if (inp.touch && e.pointerType !== 'mouse') return; // 📱 touches are handled by touch.js
-    if (!inp.locked && !inp.dragMode && inp.wantLock) { inp.lock(); return; } // every click tries mouse lock again
+    if (!inp.locked && !inp.dragMode && inp.wantLock) { inp.lock(e.pointerType === 'mouse'); return; } // every click tries mouse lock again
     if (!inp.active()) return;
     if (e.button === 0) { inp.mouse.left = true; pressed.add('Mouse0'); }
     if (e.button === 2) { inp.mouse.right = true; pressed.add('Mouse2'); }
@@ -109,7 +116,8 @@ export function createInput(canvas) {
     inp.locked = document.pointerLockElement === canvas;
     if (inp.locked) { fails = 0; filter.reset(); if (inp.dragMode && !userDrag) setDragMode(false, 'locked'); } // lock works -> no drag mode
     if (!inp.locked) { inp.mouse.left = inp.mouse.right = false; }
-    if (was && !inp.locked && inp.onUnlock) inp.onUnlock();
+    if (was && !inp.locked && inp.onUnlock && !quiet) inp.onUnlock();
+    if (!inp.locked) quiet = false;
   });
 
   return inp;

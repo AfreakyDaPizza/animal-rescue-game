@@ -227,6 +227,8 @@ export function createVRPanels(opts) {
     grid(L, q(root, '.cgrid .slot'), cx, y + 34, 2);
     L.labels.push({ t: '➜', x: cx + STEP * 2 + 34, y: y + 34 + STEP - 3, size: 46, color: '#5a5a5a', align: 'center' });
     grid(L, q(root, '.craft .slot.out'), cx + STEP * 2 + 74, y + 34 + STEP - 46, 1, 92, { big: true });
+    const ca = root.querySelector('.craft .craftall'); // ⚒️ v29 Craft all, under the result
+    if (ca) button(L, ca, cx + STEP * 2 + 34, y + 34 + STEP + 54, 172, 54);
     y += STEP * 4 + 14;
     L.h = invSection(L, root, y) + 70;
     return L;
@@ -240,6 +242,8 @@ export function createVRPanels(opts) {
     grid(L, q(root, '.cgrid .slot'), cx, y, 3);
     L.labels.push({ t: '➜', x: cx + STEP * 3 + 40, y: y + STEP * 1.5 - 3, size: 50, color: '#5a5a5a', align: 'center' });
     grid(L, q(root, '.craft .slot.out'), cx + STEP * 3 + 84, y + STEP * 1.5 - 50, 1, 100, { big: true });
+    const ca = root.querySelector('.craft .craftall'); // ⚒️ v29 Craft all, under the result
+    if (ca) button(L, ca, cx + STEP * 3 + 48, y + STEP * 1.5 + 60, 172, 54);
     y += STEP * 3 + 18;
     L.h = invSection(L, root, y) + 70;
     return L;
@@ -307,7 +311,7 @@ export function createVRPanels(opts) {
   function layoutGeneric(root) {
     const L = newL('mc');
     let y = 20;
-    title(L, strip(root.querySelector('h2, .lbl')?.textContent || ui.panelOpen), y);
+    title(L, strip(q(root, 'h2, .lbl').find((e) => !e.closest('.rb'))?.textContent || ui.panelOpen), y); // (not the 🔥 Kiln Recipes book title)
     y += 70;
     // short info lines (keypad screen, "You have 💚 3", death text …)
     for (const el of q(root, '.kpscreen, .death p, .smith > p, :scope > p').slice(0, 3)) {
@@ -385,8 +389,9 @@ export function createVRPanels(opts) {
     const rb = root.querySelector('.rb');
     if (!rb) return null;
     const L = newL('mc');
-    L.labels.push({ t: '📖 Recipes', x: 24, y: 42, size: 34, color: '#2a2a2a' });
-    L.labels.push({ t: 'Trigger: put in the grid · Left grip + trigger: craft all', x: 24, y: 84, size: 20, color: '#4a4a4a', maxW: BW - 40 });
+    const kiln = rb.classList.contains('kbook'); // 🔥 v29 Kiln recipes use the same book panel
+    L.labels.push({ t: kiln ? '🔥 Kiln Recipes' : '📖 Recipes', x: 24, y: 42, size: 34, color: '#2a2a2a' });
+    L.labels.push({ t: kiln ? 'Trigger: put it in the Kiln (+ fuel)' : 'Trigger: put in the grid · Left grip + trigger: craft all', x: 24, y: 84, size: 20, color: '#4a4a4a', maxW: BW - 40 });
     let y = 110;
     const tabs = q(rb, '.rbtab'), tw = Math.floor((BW - 40 - (tabs.length - 1) * 6) / Math.max(1, tabs.length));
     tabs.forEach((el, i) => L.regions.push({ type: 'tab', el, x: 20 + i * (tw + 6), y, w: tw, h: 64, label: el.textContent }));
@@ -402,7 +407,7 @@ export function createVRPanels(opts) {
     const root = pbody();
     needLayout = false;
     if (!root) { view = null; bview = null; B.mesh.visible = false; return; }
-    bview = (ui.panelOpen === 'inventory' || ui.panelOpen === 'craft') ? layoutBook(root) : null;
+    bview = (ui.panelOpen === 'inventory' || ui.panelOpen === 'craft' || ui.panelOpen === 'kiln') ? layoutBook(root) : null;
     if (bview) { B.resize(BW, bview.h); bLastSig = ''; if (bhover >= bview.regions.length) bhover = -1; }
     B.mesh.visible = !!bview && P.mesh.visible;
     const k = ui.panelOpen;
@@ -513,7 +518,7 @@ export function createVRPanels(opts) {
     if (line) text(g, fitText(g, line, CW - 60, 26), CW / 2, H - 36, 26, col, 'center', 700, col === '#3f3f3f' ? 0 : 6);
     P.commit();
   }
-  function bookSig() { let k = `${bhover}|`; for (const r of bview.regions) k += r.el.className + (r.el.querySelector?.('img')?.complete ? 1 : 0) + ','; return k; }
+  function bookSig() { let k = `${bhover}|`; for (const r of bview.regions) k += r.el.className + (r.el.querySelector?.('img')?.complete ? 1 : 0) + (r.el.querySelector?.('.rbn')?.textContent || '') + ','; return k; }
   function drawBook() {
     const g = B.ctx, H = bview.h;
     g.clearRect(0, 0, BW, H);
@@ -531,6 +536,8 @@ export function createVRPanels(opts) {
         drawSlot(g, r.x, r.y, r.w, null, false, '', false);
         const img = r.el.querySelector('img');
         if (img?.complete && img.naturalWidth) { g.imageSmoothingEnabled = false; const pad = 9; g.drawImage(img, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2); g.imageSmoothingEnabled = true; }
+        const out = r.el.querySelector('img.rbo'); // 🔥 v29 Kiln: what it smelts into, small in the corner
+        if (out?.complete && out.naturalWidth) { g.imageSmoothingEnabled = false; g.fillStyle = 'rgba(40,40,40,0.55)'; g.fillRect(r.x + r.w - 38, r.y + 3, 35, 35); g.drawImage(out, r.x + r.w - 36, r.y + 5, 31, 31); g.imageSmoothingEnabled = true; }
         const n = r.el.querySelector('.rbn')?.textContent;
         if (n) text(g, n, r.x + r.w - 5, r.y + r.h - 15, 26, '#fff', 'right', 700, 5);
         if (!r.el.classList.contains('can')) { g.fillStyle = 'rgba(70,70,70,0.55)'; g.fillRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6); }

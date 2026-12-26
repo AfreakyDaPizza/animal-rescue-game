@@ -521,3 +521,27 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 .vtbtns .btn { flex: 1 1 auto; }
 .vtname { display: flex; gap: 8px; margin: 8px 0; }
 .vtname input { flex: 1; min-width: 0; font: 600 18px var(--font); padding: 8px 10px; border-radius: 10px; border: 2px solid #3fae6a; background: rgba(0, 0, 0, 0.4); color: #fff; -webkit-user-select: text; user-select: text; }
+
+/* ⚒️ v29 Craft all under the crafting result */
+.craft .outcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.craft .craftall { margin: 4px 0 0; padding: 4px 8px; font-size: 13px; white-space: nowrap; background: #5fae4a; border-color: #8fe07a #2f6a24 #2f6a24 #8fe07a; }
+.craft .craftall small { font-size: 11px; opacity: 0.9; }
+.craft .craftall:disabled { background: #8b8b8b; color: #ddd; opacity: 0.6; cursor: default; }
+/* 🔥 v29 Kiln recipes */
+.kbook .klbl { font: 700 12px var(--mcfont, monospace); color: #3f3f3f; margin: 4px 0 2px; }
+.kbook .kfuels { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 2px 0 4px; }
+.kbook .kfuels .klbl { width: 100%; margin: 0; }
+.kbook .kfuel { position: relative; width: 34px; height: 34px; background: #8b8b8b; border: 2px solid; border-color: #555 #fff #fff #555; display: grid; place-items: center; }
+.kbook .kfuel img { width: 24px; height: 24px; image-rendering: pixelated; filter: grayscale(1) brightness(0.6); opacity: 0.6; }
+.kbook .kfuel.can { background: #e0b070; }
+.kbook .kfuel.can img { filter: none; opacity: 1; }
+.kbook .kfuel b { position: absolute; right: 1px; bottom: -2px; font: 700 10px monospace; color: #fff; text-shadow: 1px 1px 0 #000; }
+.rb .klist { grid-template-columns: 1fr; }
+.rb .rbi.kr { display: flex; align-items: center; gap: 5px; height: 38px; padding: 0 6px; text-align: left; }
+.rb .rbi.kr img { width: 26px; height: 26px; }
+.rb .rbi.kr i { font-style: normal; color: #3f3f3f; }
+.rb .rbi.kr .kname { flex: 1; font: 12px var(--mcfont, monospace); color: #2a2a2a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb .rbi.kr .rbn { position: static; font-size: 12px; }
+.rb .rbi.kr.can { background: #e8c48a; }
+/* 📱 v29: the "PC only" card scrolls on a short (landscape) phone screen, so its buttons can always be tapped */
+#pconly { overflow-y: auto; place-items: safe center; }

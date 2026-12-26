@@ -834,6 +834,30 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v29 (2026-12-26): 📱 mobile camera fix, 🔥 Kiln recipes, ⚒️ Craft all
+
+- **Bug (kid: "WHEN YOU JOIN IN A WILD WORLD IN MOBILE YOU CANT MOVE YOUR CAMERA"):**
+  - **Cause:** with 📱 Mobile controls on, the game still asked for mouse lock by itself: when you joined a world (`startRun`), respawned, or closed a panel. A phone or tablet browser that grants the lock treats the screen as a locked mouse, so the touch drags never reached `touch.js`. In Playwright mobile emulation the touches were stuck while the lock was on. After unlocking, the same drag turned the camera.
+  - **Fix (`input.js`):**
+    - `lock(fromMouse)` does nothing in mobile mode unless a real mouse clicked the game. A touch laptop with a mouse still locks (the v19 F rule).
+    - A touch on the game or the joystick lets go of any lock left over (`quietUnlock`), without opening the pause menu.
+    - PC (mobile controls off), drag-to-look and VR work the same as before.
+  - **Also fixed:** the "PC only" card can now scroll. On a landscape phone, "📱 Play with mobile controls" used to sit below the bottom of the screen.
+  - **Tested:** Wild World on a mobile-emulated touch screen with real CDP touches: yaw 0 → 0.34, no lock asked for.
+    - Lock requests in mobile mode: 0 on join, 0 for a touch, 1 for a mouse click.
+    - Lock requests on PC: 1 on join and 1 for each click, as before.
+- **🔥 Kiln Recipes (kid: "MAKE A CRAFTING RECIPE UI IN THE KILN THING"):**
+  - The Kiln panel has a recipe book on the left. It lists every smeltable item → what it becomes (`SMELT`). Items you have come first, with your count; items you have none of are greyed out.
+  - Above the list is a **Fuel** row (`FUEL`): each fuel shows how many items it cooks, and it is lit up if you have some.
+  - **Click a recipe:** that item moves from your bag into the top slot, up to a full stack. Something different already in the top slot goes back to your bag first.
+  - **Fuel:** if the fuel slot is empty, the best fuel you have is added, enough for the whole stack. It never uses the item you are smelting, unless logs are your only fuel; then some logs are kept back to burn.
+  - **VR:** the same book panel opens beside the Kiln. Each cell shows the item and, small in the corner, what it becomes; Trigger loads it.
+- **⚒️ Craft all (kid: "YOU CAN SEE A CRAFT ALL UNDER THE CRAFTING TABLE"):**
+  - A green **⚒️ Craft all ×N** button sits under the result, in the bag's 2×2 grid and at the Workbench (3×3). It is greyed out when nothing matches.
+  - It crafts as many as you can. When a grid slot runs out, it is refilled from your bag with the same item. So after you pick a recipe in the 📖 book (which lays out 1 of each), Craft all still makes the most you can. The limit is 64 crafts.
+  - **VR:** a button under the result on the Bag and Workbench panels.
+- Pictures: `docs/pics/ob29-kiln.png`, `docs/pics/ob29-craftall.png`
+
 ## v27 B (2026-12-26): 🔫 5 new guns, 🧢 6 new classes, 📓 Monster Journal (kid, Issue #41)
 
 ### 🔫 "THE GUNS ASWELL" (from the kid's Roblox screenshots — our own names + models)
