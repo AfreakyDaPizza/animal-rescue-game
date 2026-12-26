@@ -235,7 +235,7 @@ export function createMonsters(scene, world, fx) {
     audio.play('pound', { pos: c });
     audio.play('treeCrash', { pos: c });
     const d = c.distanceTo(tmp4.set(P.x, P.y + 0.9, P.z));
-    if (d < 5.5) ctx.hurt(m.dmg * (1 - d / 6), c, m, { knock: 2.6 });
+    if (d < 5.5) ctx.hurt(m.dmg * (1 - d / 6), c, m, { knock: 2.6, blast: true });
     ctx.shake(Math.max(0.3, 1.4 - d * 0.15));
     api.explosions = (api.explosions || 0) + 1;
     m.alive = false; m.dying = 0.01; // gone in the blast (no loot)
@@ -331,6 +331,7 @@ export function createMonsters(scene, world, fx) {
     },
     hurt(m, dmg, ctx) {
       if (!m.alive) return;
+      if (api.dmgMul) dmg *= api.dmgMul(m); // 🦇 v27 Bloodhound: wounded monsters take more
       m.hp -= dmg;
       m.hurtT = 0.12;
       if (m.id === 'mimic' && m.reveal < 1 && !m.revealing) { m.revealing = true; audio.voice('mimic', 'reveal', m.pos); }
@@ -623,6 +624,7 @@ export function createMonsters(scene, world, fx) {
           }
           wantAttack = false;
         }
+        if (m.stunT > 0) { m.stunT -= dt; speed *= m.stunMul ?? 0.3; } // 🔦 v27 Watchman beam: dazzled for a moment
         // 🛡️ Barbed Wire (in it: slowed + hurt) / Barbed Fence (touching it: hurt)
         {
           const fx0 = Math.floor(m.pos.x), fy0 = Math.floor(m.pos.y), fz0 = Math.floor(m.pos.z);

@@ -32,8 +32,8 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', admin: 'Admin panel (if unlocked)', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
-const DEFAULT_KEYS = { orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+const KEY_LABELS = { ability: 'Class ability (👻 Phantom dash · 🔦 Watchman beam)', orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', admin: 'Admin panel (if unlocked)', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const DEFAULT_KEYS = { ability: 'KeyT', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 
 // 🌈 rarity colours for item names
@@ -92,6 +92,7 @@ export function createUI(game) {
       <div class="hubbtns">
         <button id="btnPlay" class="big">▶ Play</button>
         <button id="btnClasses">🧢 Classes</button>
+        <button id="btnJournal">📓 Journal</button>
         <button id="btnSettings">⚙️</button>
       </div>
       <div id="hubhint" class="pill">Walk into a portal: <span style="color:#6dff9e">green = Easy</span>, <span style="color:#ff7070">red = Hard</span></div>
@@ -748,6 +749,8 @@ export function createUI(game) {
       buildPause(data);
     } else if (kind === 'classes') {
       buildClasses();
+    } else if (kind === 'journal') {
+      game.buildJournal?.(pbody, data); // 📓 v27 B Monster Journal (journal.js)
     } else if (kind === 'death') {
       pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ ${game.run?.wild ? 'Respawn' : 'Respawn on the One Block'}</button></div>`;
       $('.x', panel).hidden = true;
@@ -1040,6 +1043,7 @@ export function createUI(game) {
 
   $('#btnPlay').onclick = () => { audio.init(); audio.play('ui'); ui.openPanel('play'); };
   $('#btnClasses').onclick = () => { audio.init(); audio.play('ui'); ui.openPanel('classes'); };
+  $('#btnJournal').onclick = () => { audio.init(); audio.play('ui'); ui.openPanel('journal'); };
   $('#btnSettings').onclick = () => { audio.init(); ui.openPanel('settings'); };
   // 🔎 hover tooltip for items in any panel
   const tip = h('div', '', '');

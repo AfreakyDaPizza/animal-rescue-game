@@ -7,6 +7,7 @@
 //   right trigger mine / hit / shoot (and click on panels) · right grip place / use / eat
 //   left trigger = E (talk, open, use) · left grip = off-hand use (shield block / two hands on the gun = steadier)
 //   A next hotbar slot · B previous hotbar slot · Y bag · X menu / pause
+//   right stick click = class ability (v27: 👻 Phantom dash / 🔦 Watchman beam)
 //   holding a gun: rest your thumb on the right stick = scope / aim (Settings "Scope by touching the right stick"), lift = un-scope
 //   while a VR panel is open / the ray is on one: right trigger = click, left grip + trigger = shift-click, right grip = half a stack
 // v24 also: blocky hands in your skin + class colour instead of controller models (held item in the right hand, off-hand
@@ -338,6 +339,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
       input.mouse.right = grip && !vr.holdingGun;
     }
     if (edge('left', 0)) input.press(KEY.inventory); // left trigger = E
+    if (edge('right', 3)) input.press(KEY.ability || 'KeyT'); // 🧢 v27: right stick CLICK = class ability (Phantom dash / Watchman beam)
     if (edge('left', 5)) vr.onMenu?.(); // Y
     if (edge('left', 4)) vr.onPause?.(); // X
     // left grip: off-hand use — shield block, or two hands on the gun = steadier aim

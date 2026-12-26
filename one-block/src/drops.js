@@ -54,7 +54,7 @@ export function createDrops(scene, world) {
         d.spin += dt * 2.2;
         const toP = center.clone().sub(d.pos);
         const dist = toP.length();
-        if (d.pickDelay <= 0 && dist < DROP_MAGNET && !d.full) {
+        if (d.pickDelay <= 0 && dist < DROP_MAGNET * (api.magnetMul || 1) && !d.full) { // 🧲 v27 Scavenger pulls from further
           // magnet: fly to the player
           d.vel.copy(toP.normalize().multiplyScalar(Math.max(4, 11 - dist * 3)));
           d.pos.addScaledVector(d.vel, dt);

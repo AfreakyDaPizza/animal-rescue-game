@@ -254,7 +254,8 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       if (m.hammer) vm.hammerT = 0.15;
       if (m.cylinder) m.cylinder.rotation.z += Math.PI / 3;
       // casing
-      if (!['revolver', 'doubleBarrel', 'flareLauncher', 'revolverCarbine'].includes(gunId) && !actionKind(gunId)) vm.ejectCasing(casingMat);
+      const spun = GUNS[gunId].spinUp && ((vm.shotN = (vm.shotN || 0) + 1) % 3 !== 0); // 🌀 v27 minigun: one casing every 3rd shot (it fires 25 a second)
+      if (!['revolver', 'doubleBarrel', 'flareLauncher', 'revolverCarbine'].includes(gunId) && !actionKind(gunId) && !spun) vm.ejectCasing(casingMat);
     },
     ejectCasing(mat, big) {
       const m = vm.model;
@@ -353,7 +354,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
         armR.position.copy(gp);
         armR.lookAt(gp.x + 0.25, gp.y - 0.35, gp.z + 0.6);
         const fz = vm.gun === 'pistol' || vm.gun === 'revolver' ? 0.0 : -(m.length || 0.5) * 0.42;
-        const supportOff = vm.reloadKind && vm.reloadT < vm.reloadDur * 0.6 && m.mag ? m.mag.position.clone().add(new THREE.Vector3(0, -0.06, 0)) : new THREE.Vector3(vm.gun === 'pistol' || vm.gun === 'revolver' ? -0.012 : 0, -0.03, fz);
+        const supportOff = vm.reloadKind && vm.reloadT < vm.reloadDur * 0.6 && m.mag ? m.mag.position.clone().add(new THREE.Vector3(0, -0.06, 0)) : m.support ? m.support.clone() : new THREE.Vector3(vm.gun === 'pistol' || vm.gun === 'revolver' ? -0.012 : 0, -0.03, fz);
         if (m.pump && vm.pumpOff) supportOff.z += vm.pumpOff;
         const lp = holder.localToWorld(tmpV2.copy(supportOff));
         armL.position.copy(lp);
@@ -389,6 +390,7 @@ export function createViewmodel(renderer, mainCamera, jacketColor) {
       // slide / bolt kick on fire
       if (vm.slideT > 0) vm.slideT -= dt;
       const sk = Math.max(0, vm.slideT / 0.09);
+      if (m.barrels) { vm.barrelA = (vm.barrelA || 0) + (vm.spin || 0) * dt * 42; m.barrels.rotation.z = vm.barrelA; } // 🌀 v27 spinning barrels
       if (m.slide && m.homeSlide) m.slide.position.z = m.homeSlide.z + sk * (vm.gun === 'pistol' ? 0.035 : 0.05);
       if (m.hammer) { if (vm.hammerT > 0) vm.hammerT -= dt; m.hammer.rotation.x = m.homeHammer + (vm.hammerT > 0 ? 0 : 0); }
       // action (pump / bolt) after a shot
@@ -472,7 +474,7 @@ export function createGunner(vm, camera) {
       g.cooldown -= dt;
       g.spreadBloom = Math.max(0, g.spreadBloom - dt * 4);
       const st = ctx.stack;
-      if (!st || !ITEMS[st.id]?.gun) { g.reloading = false; return; }
+      if (!st || !ITEMS[st.id]?.gun) { g.reloading = false; g.spin = vm.spin = 0; return; }
       const id = ITEMS[st.id].gun;
       const G = gunStats(id, st.att);
       vm.adsSpeed = G.adsSpeed || 1;
@@ -504,6 +506,7 @@ export function createGunner(vm, camera) {
       const wantReload = ctx.input.pressed(K.reload || 'KeyR') || (st.loaded <= 0 && ctx.input.mouse.left && reserve > 0 && g.cooldown <= 0);
       if (wantReload && st.loaded < G.mag && reserve > 0) {
         g.reloading = true;
+        if (g.spin > 0) { g.spin = vm.spin = 0; audio.play('spinDown'); }
         if (perRound(id)) { g.reloadLeft = 0.35 * reloadMul; vm.startReload('shell', (G.reload / G.mag) * 1.6 * reloadMul); }
         else { g.reloadLeft = G.reload * reloadMul; vm.startReload(G.breakAction ? 'break' : id === 'revolver' || G.cylinderReload ? 'cylinder' : 'mag', G.reload * reloadMul); }
         return;
@@ -523,12 +526,22 @@ export function createGunner(vm, camera) {
       if (mode === 'auto') trigger = ctx.input.mouse.left;
       else if (mode === 'burst') { if (tap && !(g.burstLeft > 0)) g.burstLeft = BURST_SHOTS; trigger = g.burstLeft > 0; }
       else trigger = tap;
+      // 🌀 v27 rotary guns: hold fire to spin the barrels up; they only fire once fully spun
+      if (G.spinUp) {
+        const want = ctx.input.mouse.left && st.loaded > 0 && vm.equipT <= 0.1;
+        const was = g.spin || 0;
+        g.spin = Math.max(0, Math.min(1, was + (want ? dt / G.spinUp : -dt / (G.spinUp * 0.7))));
+        if (want && !g.spinSnd) { g.spinSnd = true; audio.play('spinUp', { dur: G.spinUp * (1 - was) }); }
+        if (!want && g.spinSnd) { g.spinSnd = false; if (was > 0.3) audio.play('spinDown'); }
+        vm.spin = g.spin;
+        if (g.spin < 1) { if (st.loaded <= 0 && ctx.input.pressed('Mouse0')) audio.play('dry'); return; }
+      } else g.spin = vm.spin = 0;
       if (!trigger || g.cooldown > 0 || vm.actionT > 0 || vm.equipT > 0.1) return;
       if (st.loaded <= 0) { if (ctx.input.pressed('Mouse0')) audio.play('dry'); g.cooldown = 0.25; g.burstLeft = 0; return; }
       st.loaded--;
       g.cooldown = 60 / G.rpm;
       if (mode === 'burst') { g.burstLeft--; g.cooldown = Math.min(g.cooldown, 0.07); if (g.burstLeft <= 0) g.cooldown = 0.28; }
-      audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: id });
+      if (!G.spinUp || (g.shotN = (g.shotN || 0) + 1) % 2) audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: id });
       vm.fireFx(id, G.noFlash);
       if (actionKind(id)) setTimeout(() => { if (vm.gun === id) { vm.action(actionKind(id) === 'pump' ? 0.38 : 0.6); vm.ejectCasing(actionKind(id) === 'pump' ? vm.shellMat || (vm.shellMat = new THREE.MeshStandardMaterial({ color: 0xb3262a })) : undefined, true); } }, 150);
       ctx.inv.changed();
@@ -574,7 +587,7 @@ export function createGunner(vm, camera) {
         if (p < 3) ctx.fx.tracer(tracerStart, end);
       }
     },
-    cancel() { if (g.reloading) { g.reloading = false; vm.endReload(); } },
+    cancel() { if (g.reloading) { g.reloading = false; vm.endReload(); } g.spin = vm.spin = 0; g.spinSnd = false; },
   };
   return g;
 }

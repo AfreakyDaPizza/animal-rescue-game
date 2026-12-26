@@ -1,0 +1,232 @@
+// 📓 v27 B Monster Journal (kid, Issue #41): a book on a lectern in the Hub (walk up + E, or the 📓 button in the Hub menu).
+// Lists every monster: a picture rendered from its real 3D model (cached), name, what it does, a tip, where / when it
+// appears, and how many times you have SEEN and DEFEATED it. Monsters you have never seen are "???" with a dark
+// silhouette. Counts are for ALL worlds together (localStorage 'one-block-journal').
+// API: createJournal({ renderer, world, scene }) →
+//   { seenTick(dt, ctx), kill(id), markSeen(id), buildPanel(root, data), buildLectern(world, scene) → { pos, dispose },
+//     tick() (renders a couple of pictures per frame — call every frame), stats(), thumb(id, dark) }
+import * as THREE from 'three';
+import { MONSTERS } from './data/monsters.js';
+import { JOURNAL_TIPS, JOURNAL_TABS, journalTab, journalWhere } from './data/journal.js';
+import { buildMonster } from './monsterModels.js';
+import { textSprite } from './hub.js';
+import { audio } from './audio.js';
+
+const KEY = 'one-block-journal';
+export const JOURNAL_SPOT = [-5, 1, 2]; // the lectern in the Hub (on the stone plaza, near the monster cages)
+const TS = 160; // picture size (px)
+
+export function createJournal({ renderer }) {
+  let data = { seen: {}, kills: {} };
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.seen) data = { seen: v.seen || {}, kills: v.kills || {} }; } catch { /* fresh */ }
+  let saveT = 0;
+  const save = () => { saveT = 1.5; };
+  const flush = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage full / private */ } };
+  addEventListener('beforeunload', () => { if (saveT > 0) flush(); });
+
+  const J = {};
+  J.data = data;
+  J.markSeen = (id) => { if (!MONSTERS[id]) return; data.seen[id] = (data.seen[id] || 0) + 1; save(); J.onChange?.(); };
+  J.kill = (m) => {
+    const id = typeof m === 'string' ? m : m?.id;
+    if (!MONSTERS[id]) return;
+    if (typeof m === 'object' && !m.jSeen) { m.jSeen = true; data.seen[id] = (data.seen[id] || 0) + 1; }
+    data.kills[id] = (data.kills[id] || 0) + 1;
+    save();
+  };
+  J.stats = () => ({ seen: Object.keys(MONSTERS).filter((k) => data.seen[k] > 0).length, total: Object.keys(MONSTERS).length, kills: Object.values(data.kills).reduce((a, b) => a + b, 0) });
+  // 👁 a monster counts as SEEN the first time it is on your screen with nothing in the way (once per monster)
+  let seenT = 0;
+  const tmp = new THREE.Vector3();
+  J.seenTick = (dt, { list, eye, dir, world, height }) => {
+    if (saveT > 0) { saveT -= dt; if (saveT <= 0) flush(); }
+    seenT -= dt;
+    if (seenT > 0) return;
+    seenT = 0.25;
+    for (const m of list) {
+      if (!m.alive || m.jSeen || !m.model?.group?.visible || m.buried) continue;
+      const c = tmp.copy(m.pos); c.y += (height ? height(m) : 2) * 0.6;
+      const d = c.distanceTo(eye);
+      if (d > 48) continue;
+      if (c.clone().sub(eye).normalize().dot(dir) < 0.55 && d > 3) continue;
+      if (!world.clearLine(eye.clone(), c.clone())) continue;
+      m.jSeen = true;
+      const first = !(data.seen[m.id] > 0);
+      data.seen[m.id] = (data.seen[m.id] || 0) + 1;
+      save();
+      if (first) J.onNew?.(m.id);
+    }
+  };
+
+  // ---------- 🖼️ pictures from the real 3D models (one at a time, cached) ----------
+  const cache = {}; // key → dataURL
+  const queue = [];
+  const waiting = {}; // key → [img elements]
+  let rt = null, scn = null, cam = null, dark = null;
+  function setup() {
+    rt = new THREE.WebGLRenderTarget(TS, TS, { colorSpace: THREE.SRGBColorSpace });
+    scn = new THREE.Scene();
+    scn.add(new THREE.HemisphereLight(0xdcd6ff, 0x2a2238, 1.5));
+    const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 3, 4); scn.add(d);
+    const r = new THREE.DirectionalLight(0x9f7aff, 1.2); r.position.set(-3, 1.5, -2); scn.add(r);
+    cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
+    dark = new THREE.MeshBasicMaterial({ color: 0x050409 });
+  }
+  function render(id, silhouette) {
+    if (!rt) setup();
+    const m = buildMonster(id);
+    try { m.update?.(0.016, { speed: 0, attack: 0, time: 1.3, reveal: 1, alert: true, lit: 1 }); } catch { /* some poses need more state */ }
+    const g = m.group;
+    g.rotation.y = 0.55;
+    g.position.set(0, 0, 0);
+    g.updateMatrixWorld(true);
+    scn.add(g);
+    const box = new THREE.Box3().setFromObject(g);
+    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(size.y * 0.55, size.x * 0.55, size.z * 0.45, 0.4);
+    const dist = r / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.08;
+    cam.position.set(c.x + dist * 0.18, c.y + size.y * 0.08, c.z + dist);
+    cam.lookAt(c.x, c.y, c.z);
+    cam.updateProjectionMatrix();
+    scn.overrideMaterial = silhouette ? dark : null;
+    const xr = renderer.xr.enabled, prevT = renderer.getRenderTarget(), prevClear = renderer.getClearAlpha(), prevCol = renderer.getClearColor(new THREE.Color());
+    renderer.xr.enabled = false; // 🥽 the picture is a normal camera even inside VR
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scn, cam);
+    const buf = new Uint8Array(TS * TS * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, TS, TS, buf);
+    renderer.setRenderTarget(prevT);
+    renderer.setClearColor(prevCol, prevClear);
+    renderer.xr.enabled = xr;
+    scn.remove(g);
+    scn.overrideMaterial = null;
+    // draw onto a canvas with a soft background (purple glow for seen, a misty grey for unknown)
+    const cv = document.createElement('canvas'); cv.width = cv.height = TS;
+    const x = cv.getContext('2d');
+    const bg = x.createRadialGradient(TS / 2, TS * 0.55, 8, TS / 2, TS / 2, TS * 0.7);
+    if (silhouette) { bg.addColorStop(0, '#6c6a78'); bg.addColorStop(1, '#25232e'); } else { bg.addColorStop(0, '#4a3a78'); bg.addColorStop(1, '#120d20'); }
+    x.fillStyle = bg; x.fillRect(0, 0, TS, TS);
+    const tmpC = document.createElement('canvas'); tmpC.width = tmpC.height = TS;
+    const t2 = tmpC.getContext('2d'), img = t2.createImageData(TS, TS);
+    for (let y = 0; y < TS; y++) img.data.set(buf.subarray((TS - 1 - y) * TS * 4, (TS - y) * TS * 4), y * TS * 4);
+    t2.putImageData(img, 0, 0);
+    x.drawImage(tmpC, 0, 0);
+    if (silhouette) { x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = '700 34px Fredoka, Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.fillText('?', TS - 22, 36); }
+    return cv.toDataURL('image/png');
+  }
+  // returns a cached picture, or null + queues it (img gets its src when ready)
+  J.thumb = (id, silhouette, img) => {
+    const k = id + (silhouette ? ':dark' : '');
+    if (cache[k]) { if (img) img.src = cache[k]; return cache[k]; }
+    if (img) (waiting[k] ||= []).push(img);
+    if (!queue.includes(k)) queue.push(k);
+    return null;
+  };
+  // call every frame: renders up to 2 pictures (so opening the journal never freezes the game)
+  J.tick = () => {
+    for (let n = 0; n < 2 && queue.length; n++) {
+      const k = queue.shift();
+      const [id, d] = k.split(':');
+      try { cache[k] = render(id, d === 'dark'); } catch (e) { console.warn('journal picture failed', id, e); cache[k] = ''; }
+      for (const img of waiting[k] || []) if (img.isConnected && cache[k]) { img.src = cache[k]; J.onPicture?.(); }
+      delete waiting[k];
+    }
+  };
+  J.busy = () => queue.length > 0;
+
+  // ---------- 📓 the panel ----------
+  const css = document.createElement('style');
+  css.textContent = `
+.journal{width:min(1000px,94vw);display:flex;flex-direction:column;gap:8px}
+.journal h2{margin:2px 0}
+.jtabs{display:flex;gap:6px;flex-wrap:wrap}
+.jwrap{display:grid;grid-template-columns:1fr 300px;gap:12px;align-items:start}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:min(66vh,640px);overflow:auto;padding:2px 4px 2px 2px}
+.jcard{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.08);text-align:center;font:600 12px Fredoka,Trebuchet MS,sans-serif;color:#eee}
+.jcard img{width:84px;height:84px;border-radius:10px;background:#1a1426;image-rendering:auto}
+.jcard small{color:#b9b0d6;font-weight:400}
+.jcard.unseen{color:#8a8698}.jcard.sel{border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.35)}
+.jcard:hover{background:rgba(255,255,255,.1)}
+.jdetail{background:rgba(255,255,255,.05);border-radius:14px;padding:12px;border:2px solid rgba(255,255,255,.08);position:sticky;top:0}
+.jdetail img{width:100%;max-width:276px;aspect-ratio:1;border-radius:12px;display:block;margin:0 auto 6px;background:#1a1426}
+.jdetail h3{margin:4px 0}.jdetail p{margin:5px 0;font-size:13px;line-height:1.35}
+.jdetail .jtip{color:#ffe08a}.jdetail .jwhere{color:#9fd8ff}.jdetail .jcount{color:#d0c0ff;font-weight:700}
+.jtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#ffffff1a;margin-left:4px;vertical-align:middle}
+@media (max-width:720px){.jwrap{grid-template-columns:1fr}.jdetail{position:static}}`;
+  document.head.appendChild(css);
+  const TAB_NAME = { horror: 'Horror', mobs: 'Mob', bosses: 'Boss', cinder: 'Cinderdeep' };
+  let curTab = 'all', curId = null;
+  J.buildPanel = (root, opts = {}) => {
+    if (opts.tab) curTab = opts.tab;
+    const ids = Object.keys(MONSTERS).filter((id) => curTab === 'all' || journalTab(id) === curTab);
+    if (!curId || !ids.includes(curId)) curId = ids.find((id) => data.seen[id] > 0) || ids[0];
+    const st = J.stats();
+    root.innerHTML = `<div class="journal"><h2>📓 Monster Journal</h2><p class="mute">Seen <b>${st.seen} / ${st.total}</b> monsters · Defeated <b>${st.kills}</b> in all your worlds. Monsters you have not seen yet are <b>???</b></p>
+      <div class="jtabs">${JOURNAL_TABS.map(([k, l]) => `<button class="tab ${k === curTab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+      <div class="jwrap"><div class="jgrid"></div><div class="jdetail"></div></div></div>`;
+    root.querySelectorAll('.jtabs .tab').forEach((b) => (b.onclick = () => { audio.play('ui'); curTab = b.dataset.t; curId = null; J.buildPanel(root); }));
+    const grid = root.querySelector('.jgrid'), det = root.querySelector('.jdetail');
+    const showDetail = () => {
+      const id = curId, M = MONSTERS[id], known = data.seen[id] > 0;
+      det.innerHTML = `<img alt=""><h3>${known ? M.name : '???'}<span class="jtag">${TAB_NAME[journalTab(id)]}</span></h3>
+        <p class="jwhere">📍 ${known ? journalWhere(id) : 'Somewhere out there, in the dark…'}</p>
+        <p class="jinfo">${known ? M.info : 'You have not seen this one yet. Survive more nights to find it.'}</p>
+        ${known ? `<p class="jtip">💡 ${JOURNAL_TIPS[id] || 'Keep your distance and keep shooting.'}</p>` : ''}
+        <p class="jcount">👁 Seen ${data.seen[id] || 0} · 💀 Defeated ${data.kills[id] || 0}</p>`;
+      J.thumb(id, !known, det.querySelector('img'));
+    };
+    for (const id of ids) {
+      const known = data.seen[id] > 0;
+      const b = document.createElement('button');
+      b.className = 'jcard' + (known ? '' : ' unseen') + (id === curId ? ' sel' : '');
+      b.dataset.id = id;
+      b.innerHTML = `<img alt=""><span>${known ? MONSTERS[id].name : '???'}</span><small>👁 ${data.seen[id] || 0} · 💀 ${data.kills[id] || 0}</small>`;
+      J.thumb(id, !known, b.querySelector('img'));
+      b.onclick = () => { audio.play('click'); curId = id; grid.querySelectorAll('.jcard').forEach((c) => c.classList.toggle('sel', c.dataset.id === id)); showDetail(); };
+      grid.appendChild(b);
+    }
+    showDetail();
+  };
+
+  // ---------- 📖 the lectern in the Hub ----------
+  J.buildLectern = (scene) => {
+    const [x, y, z] = JOURNAL_SPOT;
+    const g = new THREE.Group();
+    const wood = new THREE.MeshLambertMaterial({ color: 0x4a3323 }), woodD = new THREE.MeshLambertMaterial({ color: 0x2f2016 });
+    const stone = new THREE.MeshLambertMaterial({ color: 0x5d5a66 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.8), stone); base.position.y = 0.07;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.86, 0.22), wood); post.position.y = 0.55;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.56), woodD); top.position.set(0, 1.02, 0); top.rotation.x = -0.38;
+    const cover = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.46), new THREE.MeshLambertMaterial({ color: 0x5b1d2a })); cover.position.set(0, 1.07, 0.0); cover.rotation.x = -0.38;
+    // open pages with a faint glow + a monster sketch
+    const pc = document.createElement('canvas'); pc.width = 128; pc.height = 96;
+    const p = pc.getContext('2d');
+    p.fillStyle = '#e8dcc0'; p.fillRect(0, 0, 128, 96);
+    p.fillStyle = '#cdbf9e'; p.fillRect(63, 0, 2, 96);
+    p.strokeStyle = '#5a4a38'; p.lineWidth = 2; for (let i = 0; i < 6; i++) { p.beginPath(); p.moveTo(72, 14 + i * 12); p.lineTo(120, 14 + i * 12); p.stroke(); }
+    p.fillStyle = '#2a1a22'; p.beginPath(); p.ellipse(32, 52, 14, 26, 0, 0, Math.PI * 2); p.fill(); // a dark figure
+    p.fillStyle = '#ff4040'; p.fillRect(26, 38, 4, 3); p.fillRect(35, 38, 4, 3);
+    const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace;
+    const pages = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.42), new THREE.MeshBasicMaterial({ map: ptex }));
+    pages.position.set(0, 1.1, 0.0); pages.rotation.set(-Math.PI / 2 - 0.38, 0, Math.PI);
+    g.add(base, post, top, cover, pages);
+    const L = new THREE.PointLight(0xffc98a, 1.4, 5, 1.6); L.position.set(0, 1.7, 0.3); g.add(L);
+    g.position.set(x + 0.5, y, z + 0.5);
+    g.rotation.y = -2.36; // the sloped book faces the plaza / spawn
+    g.scale.setScalar(1.25);
+    scene.add(g);
+    const sign = textSprite('📓 MONSTER JOURNAL', '#ffd9a0', 56);
+    sign.position.set(x + 0.5, y + 2.25, z + 0.5);
+    sign.scale.multiplyScalar(0.75);
+    scene.add(sign);
+    let t = 0;
+    return {
+      pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
+      update(dt) { t += dt; L.intensity = 1.2 + Math.sin(t * 2.3) * 0.2; sign.position.y = y + 2.25 + Math.sin(t * 1.4) * 0.05; },
+      dispose() { scene.remove(g); scene.remove(sign); },
+    };
+  };
+  return J;
+}

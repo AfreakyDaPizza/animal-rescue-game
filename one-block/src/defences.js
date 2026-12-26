@@ -203,7 +203,7 @@ export function createDefences(scene, world, monsters, fx) {
             const want = Math.atan2(tgt.c.x - c.x, tgt.c.z - c.z);
             yaw.rotation.y += Math.atan2(Math.sin(want - yaw.rotation.y), Math.cos(want - yaw.rotation.y)) * Math.min(1, dt * 10);
             if (it.cd <= 0) {
-              it.cd = DEFENCE.sentryEvery;
+              it.cd = DEFENCE.sentryEvery / (api.rateMul || 1); // 🔧 v27 Artificer: faster turrets
               const ammo = ctx.takeSentryAmmo(it);
               if (ammo) {
                 ctx.hurtMonster(tgt.m, DEFENCE.sentryDmg);
@@ -220,14 +220,14 @@ export function createDefences(scene, world, monsters, fx) {
           if (tgt) {
             const want = Math.atan2(tgt.c.x - c.x, tgt.c.z - c.z);
             yaw.rotation.y += Math.atan2(Math.sin(want - yaw.rotation.y), Math.cos(want - yaw.rotation.y)) * Math.min(1, dt * 8);
-            if (it.cd <= 0) { it.cd = DEFENCE.infTurretEvery; ctx.hurtMonster(tgt.m, DEFENCE.infTurretDmg); fx.tracer(c, tgt.c); fx.sparks(tgt.c); audio.play('zap', { pos: c }); api.infShots = (api.infShots || 0) + 1; }
+            if (it.cd <= 0) { it.cd = DEFENCE.infTurretEvery / (api.rateMul || 1); ctx.hurtMonster(tgt.m, DEFENCE.infTurretDmg); fx.tracer(c, tgt.c); fx.sparks(tgt.c); audio.play('zap', { pos: c }); api.infShots = (api.infShots || 0) + 1; }
           } else yaw.rotation.y += dt * 0.4;
         } else if (it.id === 'tesla') {
           it.mesh.children[it.mesh.children.length - 1].scale.setScalar(1 + Math.sin(it.t * 8) * 0.1);
           if (it.cd <= 0) {
             const tgt = nearestMonster(c.clone().setY(it.y + 2), DEFENCE.teslaRange, false);
             if (tgt) {
-              it.cd = DEFENCE.teslaEvery;
+              it.cd = DEFENCE.teslaEvery / (api.rateMul || 1);
               zap(new THREE.Vector3(it.x + 0.5, it.y + 2, it.z + 0.5), tgt.c);
               ctx.hurtMonster(tgt.m, DEFENCE.teslaDmg);
               audio.play('zap', { pos: c });
@@ -238,7 +238,7 @@ export function createDefences(scene, world, monsters, fx) {
             if (!m.alive || m.hanging || m.def.flies) continue;
             if (Math.floor(m.pos.x) === it.x && Math.floor(m.pos.z) === it.z && Math.abs(m.pos.y - (it.y + 1)) < 0.3) {
               const p = new THREE.Vector3(it.x + 0.5, it.y + 1, it.z + 0.5);
-              for (const o of monsters.list) if (o.alive && o.pos.distanceTo(p) < DEFENCE.mineRadius) ctx.hurtMonster(o, DEFENCE.mineDmg);
+              for (const o of monsters.list) if (o.alive && o.pos.distanceTo(p) < DEFENCE.mineRadius) ctx.hurtMonster(o, DEFENCE.mineDmg * (api.blastMul || 1)); // 🧨 v27 Demolitions
               fx.burst(p, ['#ffb347', '#ff5f1f', '#333333', '#777777'], 30, 6, 0.14, 0.7, 8, { spread: 1 });
               fx.flash(p, 8);
               audio.play('pound', { pos: p });

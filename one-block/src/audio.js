@@ -819,12 +819,15 @@ const SFX = {
   hit: (o) => { noise(out(o), now(), 0.08, 'bandpass', 1500, 1.5, 0.4); tone(out(o), now(), 0.05, 'square', 300, 180, 0.15); },
   swing: () => noise(sfxBus, now(), 0.1, 'bandpass', 1200, 0.8, 0.15, 0.03),
   // ---- guns ----
+  spinUp: (o) => { const t = now(), d = (o && o.dur) || 1.1; const a = tone(sfxBus, t, d + 0.1, 'sawtooth', 70, 420, 0.07, 0.05); vib(a, t, d, 30, 8); noise(sfxBus, t, d, 'bandpass', 900, 2, 0.12, 0.1); }, // 🌀 v27 rotary barrels winding up
+  spinDown: () => { const t = now(); tone(sfxBus, t, 0.9, 'sawtooth', 420, 60, 0.06, 0.05); noise(sfxBus, t, 0.8, 'bandpass', 700, 2, 0.08, 0.05); },
+  dash: () => { const t = now(); noise(sfxBus, t, 0.35, 'bandpass', 1800, 0.8, 0.35, 0.02); tone(sfxBus, t, 0.3, 'sine', 900, 200, 0.12, 0.02); }, // 👻 v27 Phantom dash
   shoot: (o) => {
     const t = now();
     const P = {
       pistol: [1800, 0.5, 120, 0.12], revolver: [1100, 0.8, 80, 0.22], smg: [2200, 0.45, 140, 0.09],
       rifle: [1500, 0.6, 95, 0.14], shotgun: [800, 0.9, 60, 0.3], sniper: [1000, 1, 55, 0.45],
-      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], battleRifle: [1100, 0.9, 70, 0.28], revolverCarbine: [1050, 0.85, 75, 0.26], silentSmg: [2100, 0.45, 140, 0.09], heavyRifle: [600, 1.1, 40, 0.6], drumShotgun: [800, 0.9, 60, 0.26], carbine: [1600, 0.6, 95, 0.13], autoPistol: [2300, 0.45, 145, 0.08], slugGun: [750, 1, 55, 0.34], heavyMG: [700, 1.1, 45, 0.3], compactSniper: [1050, 1, 60, 0.4], handCannon: [900, 1, 60, 0.32],
+      pdw: [2100, 0.5, 130, 0.09], wildcat: [1100, 0.8, 70, 0.25], serviceHandgun: [1900, 0.5, 125, 0.11], heavy45: [1200, 0.75, 75, 0.2], tacShotgun: [850, 0.9, 60, 0.28], bullpupSniper: [1000, 1, 55, 0.42], battleRifle: [1100, 0.9, 70, 0.28], revolverCarbine: [1050, 0.85, 75, 0.26], silentSmg: [2100, 0.45, 140, 0.09], heavyRifle: [600, 1.1, 40, 0.6], drumShotgun: [800, 0.9, 60, 0.26], carbine: [1600, 0.6, 95, 0.13], autoPistol: [2300, 0.45, 145, 0.08], slugGun: [750, 1, 55, 0.34], heavyMG: [700, 1.1, 45, 0.3], compactSniper: [1050, 1, 60, 0.4], holoRifle: [1500, 0.6, 95, 0.13], compactSmg: [2250, 0.45, 140, 0.085], modernBullpup: [1550, 0.6, 98, 0.13], tacticalRifle: [1000, 1, 58, 0.4], minigun: [1700, 0.42, 110, 0.06], handCannon: [900, 1, 60, 0.32],
       lmg: [1300, 0.7, 90, 0.15], burstRifle: [1600, 0.6, 100, 0.12], dmr: [1100, 0.9, 70, 0.3], doubleBarrel: [700, 1, 55, 0.35], machinePistol: [2400, 0.45, 150, 0.08], flareLauncher: [600, 0.5, 80, 0.35],
     }[o.gun] || [1500, 0.6, 100, 0.15];
     const d = distortion();

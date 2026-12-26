@@ -253,6 +253,11 @@ export const GUNSMITH = {
   slugGun: { ironIngot: 6, driftPlanks: 3, gunmetalIngot: 2, blastPowder: 3 },
   heavyMG: { gunsteelIngot: 8, gunmetalIngot: 6, voidShard: 2, blastPowder: 8 },
   compactSniper: { gunsteelIngot: 4, glimmerShard: 2, gunmetalIngot: 2, blastPowder: 4 },
+  holoRifle: { ironIngot: 7, gunmetalIngot: 4, glimmerShard: 1, blastPowder: 4 },
+  compactSmg: { ironIngot: 6, gunmetalIngot: 2, copperIngot: 2, blastPowder: 3 },
+  modernBullpup: { gunmetalIngot: 6, ironIngot: 4, gunsteelIngot: 2, blastPowder: 4 },
+  tacticalRifle: { gunsteelIngot: 5, gunmetalIngot: 4, glimmerShard: 2, driftPlanks: 2, blastPowder: 5 },
+  minigun: { gunsteelIngot: 14, gunmetalIngot: 10, voidShard: 4, emberite: 3, blastPowder: 12 }, // 🌀 v27: very expensive on purpose
   pdw: { ironIngot: 6, copperIngot: 3, gunmetalIngot: 1, blastPowder: 3 },
   handCannon: { gunmetalIngot: 3, ironIngot: 3, goldIngot: 1, blastPowder: 3 },
   lmg: { ironIngot: 10, gunmetalIngot: 6, copperIngot: 4, blastPowder: 6 },
@@ -339,12 +344,12 @@ export const GUN_WEIGHTS = [
   { pistol: 8, doubleBarrel: 5, flareLauncher: 3, shotgun: 3, serviceHandgun: 5, heavy45: 2 },
   { pistol: 6, machinePistol: 4, shotgun: 5, revolver: 3, flareLauncher: 2, heavy45: 3, wildcat: 3 },
   { machinePistol: 4, shotgun: 4, revolver: 4, smg: 4, doubleBarrel: 3, wildcat: 4, heavy45: 3, revolverCarbine: 3, silentSmg: 2, autoPistol: 3, carbine: 2 },
-  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3, silentSmg: 3, revolverCarbine: 3, carbine: 3, slugGun: 2 },
-  { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2 },
+  { smg: 5, rifle: 3, burstRifle: 2, shotgun: 3, revolver: 3, tacShotgun: 2, wildcat: 3, silentSmg: 3, revolverCarbine: 3, carbine: 3, slugGun: 2, compactSmg: 3 },
+  { smg: 4, rifle: 4, burstRifle: 3, dmr: 1, doubleBarrel: 3, pdw: 3, handCannon: 2, compactSmg: 3, holoRifle: 2 },
   { rifle: 5, burstRifle: 4, dmr: 3, lmg: 1, sniper: 1, pdw: 3, handCannon: 3 },
   { rifle: 4, burstRifle: 4, dmr: 4, lmg: 2, sniper: 2, battleRifle: 3, drumShotgun: 2, compactSniper: 2, slugGun: 2 },
   { dmr: 4, lmg: 3, sniper: 3, burstRifle: 3, bullpupSniper: 2, tacShotgun: 3, battleRifle: 3, heavyRifle: 1, drumShotgun: 2 },
-  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3, heavyRifle: 2, drumShotgun: 3, battleRifle: 3, heavyMG: 2, compactSniper: 3 },
+  { lmg: 4, sniper: 4, dmr: 4, burstRifle: 3, rifle: 3, bullpupSniper: 3, tacShotgun: 3, heavyRifle: 2, drumShotgun: 3, battleRifle: 3, heavyMG: 2, compactSniper: 3, holoRifle: 3, modernBullpup: 2, tacticalRifle: 2 },
 ];
 // 🩸 Blood Moon night caches pick from this list instead (+ the Crimson Colossus drops one)
 export const BLOOD_MOON_GUNS = { lmg: 4, dmr: 3, sniper: 3, burstRifle: 2, flareLauncher: 2, bullpupSniper: 2, tacShotgun: 2, heavyRifle: 2, drumShotgun: 2, battleRifle: 2, heavyMG: 2 };

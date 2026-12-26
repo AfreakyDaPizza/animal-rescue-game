@@ -49,6 +49,7 @@ export const VR_CONTROLS = [
   'A: next hotbar slot · B: previous slot',
   'Y: bag · X: menu / pause',
   'Gun: rest your thumb on the right stick to scope',
+  'Right stick click: class ability (Phantom dash / Watchman beam)',
   'Swing a hand fast through a monster to hit it (fist or tool)',
 ];
 const SKIP_SETTINGS = new Set(['sSens', 'sAdsSens', 'sInvY', 'sMobile', 'sDrag']); // mouse / phone only
@@ -333,6 +334,53 @@ export function createVRPanels(opts) {
     L.h = Math.min(1600, invSection(L, root, y) + 70);
     return L;
   }
+  // 📓 v27 B Monster Journal: tabs, 10 monster cards per page (picture + name + counts) and the chosen monster's page
+  let jpage = 0, jtab = '';
+  const wrapText = (t, n) => { const out = []; let line = ''; for (const w of String(t).split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
+  function layoutJournal(root) {
+    const L = newL('dark');
+    let y = 20;
+    title(L, '📓 Monster Journal', y, '#ffe9c0');
+    y += 64;
+    const stat = root.querySelector('.journal > p');
+    if (stat) { L.labels.push({ t: strip(stat.textContent), x: CW / 2, y: y, size: 21, color: '#cfc6ff', align: 'center', maxW: CW - 50 }); y += 30; }
+    const tabs = q(root, '.jtabs .tab'), tw = Math.floor((CW - 60 - (tabs.length - 1) * 8) / Math.max(1, tabs.length));
+    const onTab = tabs.find((t) => t.classList.contains('on'))?.dataset.t || '';
+    if (onTab !== jtab) { jtab = onTab; jpage = 0; }
+    tabs.forEach((el, i) => button(L, el, 30 + i * (tw + 8), y, tw, 54, (el.classList.contains('on') ? '▶ ' : '') + strip(el.textContent)));
+    y += 70;
+    const cards = q(root, '.jcard'), per = 10, pages = Math.max(1, Math.ceil(cards.length / per));
+    const sel = cards.findIndex((c) => c.classList.contains('sel'));
+    jpage = Math.min(jpage, pages - 1);
+    const cw = 142, ch = 168, x0 = (CW - 5 * cw - 4 * 8) / 2;
+    cards.slice(jpage * per, jpage * per + per).forEach((el, i) => L.regions.push({ type: 'jcard', el, img: el.querySelector('img'), x: x0 + (i % 5) * (cw + 8), y: y + Math.floor(i / 5) * (ch + 8), w: cw, h: ch,
+      label: strip(el.querySelector('span')?.textContent), sub: strip(el.querySelector('small')?.textContent), sel: el.classList.contains('sel'), unseen: el.classList.contains('unseen') }));
+    y += 2 * (ch + 8) + 4;
+    if (pages > 1) {
+      vbutton(L, () => { jpage = (jpage + pages - 1) % pages; needLayout = true; }, 30, y, 180, 54, '◀ Back');
+      vbutton(L, () => { jpage = (jpage + 1) % pages; needLayout = true; }, CW - 210, y, 180, 54, 'Next ▶');
+      L.labels.push({ t: `Page ${jpage + 1} / ${pages}`, x: CW / 2, y: y + 27, size: 24, color: '#d9d4ff', align: 'center' });
+      y += 70;
+    }
+    void sel;
+    // the chosen monster
+    const det = root.querySelector('.jdetail');
+    if (det) {
+      const big = det.querySelector('img');
+      L.regions.push({ type: 'jimg', el: big, img: big, x: 30, y, w: 220, h: 220 });
+      let ty = y + 10;
+      const tx = 270, n = 44;
+      L.labels.push({ t: strip(det.querySelector('h3')?.firstChild?.textContent), x: tx, y: ty + 14, size: 32, color: '#ffffff', maxW: CW - tx - 30 }); ty += 44;
+      for (const [cls, col] of [['.jwhere', '#9fd8ff'], ['.jinfo', '#eeeaff'], ['.jtip', '#ffe08a'], ['.jcount', '#d0c0ff']]) {
+        const el = det.querySelector(cls); if (!el) continue;
+        for (const ln of wrapText(strip(el.textContent), n)) { L.labels.push({ t: ln, x: tx, y: ty + 12, size: 22, color: col }); ty += 28; }
+        ty += 6;
+      }
+      y = Math.max(y + 236, ty + 10);
+    }
+    L.h = Math.min(1600, y + 20);
+    return L;
+  }
   function layoutBook(root) {
     const rb = root.querySelector('.rb');
     if (!rb) return null;
@@ -359,7 +407,7 @@ export function createVRPanels(opts) {
     B.mesh.visible = !!bview && P.mesh.visible;
     const k = ui.panelOpen;
     view = k === 'inventory' ? layoutBag(root) : k === 'craft' ? layoutCraft(root) : k === 'chest' ? layoutChest(root)
-      : k === 'settings' ? layoutSettings(root, false) : k === 'pause' ? layoutSettings(root, true) : layoutGeneric(root);
+      : k === 'settings' ? layoutSettings(root, false) : k === 'pause' ? layoutSettings(root, true) : k === 'journal' ? layoutJournal(root) : layoutGeneric(root);
     view.h = Math.max(200, Math.round(view.h));
     view.key = shapeKey(); domDirty = false;
     P.resize(CW, view.h);
@@ -378,6 +426,7 @@ export function createVRPanels(opts) {
       else if (r.type === 'check') s += r.el.checked ? '1' : '0';
       else if (r.type === 'range' || r.type === 'select') s += r.el.value + ',';
       else if (r.type === 'bar') s += Math.round(r.read() * 40) + (r.fire() ? 'f' : '') + ',';
+      else if (r.type === 'jcard' || r.type === 'jimg') s += r.el.className + (r.img?.naturalWidth ? r.img.src.length : 0) + ',';
       else if (r.fn) s += r.label + ',';
       else s += r.el.textContent + (r.el.disabled ? 'd' : '') + ',';
     }
@@ -412,6 +461,17 @@ export function createVRPanels(opts) {
         if (f > 0.01) { rrect(g, r.x, r.y, r.w * f, r.h, 8); g.fillStyle = '#ffd54a'; g.fill(); }
         text(g, r.fire() ? '🔥 burning' : 'needs fuel', r.x + r.w + 16, r.y + r.h / 2, 22, '#333', 'left');
       } else if (r.type === 'slot') drawSlot(g, r.x, r.y, r.w, r.el._stack, hv, r.hint ? r.el.dataset.hint : '', r.big);
+      else if (r.type === 'jcard' || r.type === 'jimg') { // 📓 v27 B journal card / big picture
+        rrect(g, r.x, r.y, r.w, r.h, 14);
+        g.fillStyle = r.type === 'jimg' ? '#1a1426' : hv ? 'rgba(125,92,255,0.45)' : 'rgba(255,255,255,0.07)'; g.fill();
+        if (r.sel) { g.lineWidth = 4; g.strokeStyle = '#ffd54a'; g.stroke(); }
+        const ps = r.type === 'jimg' ? r.w : r.w - 24;
+        if (r.img?.complete && r.img.naturalWidth) g.drawImage(r.img, r.x + (r.w - ps) / 2, r.y + (r.type === 'jimg' ? 0 : 8), ps, ps);
+        if (r.type === 'jcard') {
+          text(g, fitText(g, r.label, r.w - 10, 20), r.x + r.w / 2, r.y + r.h - 34, 20, r.unseen ? '#9a96aa' : '#ffffff', 'center');
+          text(g, fitText(g, r.sub, r.w - 10, 17), r.x + r.w / 2, r.y + r.h - 12, 17, '#b9b0d6', 'center');
+        }
+      }
       else if (r.type === 'button') {
         const off = r.el?.disabled;
         rrect(g, r.x, r.y, r.w, r.h, 12);
@@ -569,6 +629,7 @@ export function createVRPanels(opts) {
   }
   function activate(r, px, shift, alt) {
     if (r.type === 'slot') r.el._click?.(!!alt, !!shift);
+    else if (r.type === 'jcard') r.el.click();
     else if (r.type === 'button') { if (r.fn) r.fn(); else if (!r.el.disabled) r.el.click(); }
     else if (r.type === 'check') { r.el.checked = !r.el.checked; r.el.dispatchEvent(new Event('change', { bubbles: true })); }
     else if (r.type === 'select') {
@@ -683,7 +744,7 @@ export function createVRPanels(opts) {
 
   // the region under the ray; if none, the nearest slot / recipe within ~half a slot (v25: easier to hit)
   function findRegion(v, px, py) {
-    const i = v.regions.findIndex((r) => r.type !== 'bar' && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+    const i = v.regions.findIndex((r) => r.type !== 'bar' && r.type !== 'jimg' && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
     if (i >= 0) return i;
     let best = -1, bd = S * 0.55;
     v.regions.forEach((r, j) => {

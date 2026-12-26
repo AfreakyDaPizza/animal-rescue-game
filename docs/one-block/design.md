@@ -834,6 +834,48 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v27 B (2026-12-26): 🔫 5 new guns, 🧢 6 new classes, 📓 Monster Journal (kid, Issue #41)
+
+### 🔫 "THE GUNS ASWELL" (from the kid's Roblox screenshots — our own names + models)
+All in `GUNS` (`data/balance.js`), crafted at the 🔫 Gun Smith Table (`GUNSMITH` in `data/items.js`), models in
+`gunModels.js` (same kit as the other guns: ADS, recoil, mag drop, fire modes), icons drawn from the 3D models,
+admin item grid automatic. Bullets still only hit MONSTERS (animals / villagers never), monsters crumble to dust.
+
+| Gun | Like in the screenshot | Ammo | Notes |
+|---|---|---|---|
+| Vanguard AR-9 Holo (`holoRifle`) | assault rifle + holo sight + flip-up irons | 5.56 | built-in holo (red ring + dot) co-witnessed with raised iron sights; auto / burst / semi |
+| Kitefox K5 SMG (`compactSmg`) | compact SMG (slim receiver, forward-curved mag) | 9mm | cocking tube over the barrel, ring front sight, aperture drum rear sight, sliding stock; takes optics |
+| Halcyon B-30 Bullpup (`modernBullpup`) | modern bullpup | 5.56 | mag behind the grip, full-length rail + folding irons, side M-LOK |
+| Longreach TR-12 Marksman (`tacticalRifle`) | long tactical rifle | .308 | 40 dmg semi, fluted heavy barrel, bipod, cheek riser; rail for any scope; a bit slower to walk with |
+| Hailstorm Rotary Cannon (`minigun`) | MINIGUN | 7.62 belt | 6 barrels really spin (`barrels` part). **Hold fire 1.1 s to spin up** (whine sound), only fires when spun; 1500 rpm × 5 dmg, 300-round box, 6.5 s reload; you walk at ×0.72 holding it and ×0.6 while it spins. Costs 14 Gunsteel + 10 Gunmetal + 4 Voidshard + 3 Emberite + 12 Blast Powder (late game) and eats 25 rounds a second, so it doesn't make the game easy. Not in loot. |
+
+The Holo / SMG / Bullpup / Marksman can also turn up in Loot Crates in later stages (`GUN_WEIGHTS`).
+`guns.js`: `G.spinUp` (gunner.spin 0..1, `spinUp` / `spinDown` sounds, a casing every 3rd shot), `G.spinMoveMul`;
+`gunModels.js`: optional `support: [u, v]` (where the left hand holds a gun). VR: same gun system, the VR held
+minigun spins too (`game.vrBarrels`). `node one-block/tools/check-obtainable.mjs` = every item can be got.
+
+### 🧢 6 new classes (kid's designs + prices) — `CLASSES` in `data/balance.js`, powers in `classPowers.js`
+| Class | 💎 | Jacket | What it does |
+|---|---|---|---|
+| 🧨 Demolitions | 90 | brick red | every bullet hit splashes 35% to monsters within 2.6 m; Hidden Mines +50%; mining a block has a 35% chance to also break 1–2 touching blocks of the same kind; blasts (Treeper explosions) can't hurt you |
+| 🔦 Watchman | 70 | navy | **[T]** toggles a narrow, long beam (48 m spot light instead of the normal head lamp). Monsters caught in it are slowed to 30% for 1.6 s, then ignore it for 5 s (bosses aren't slowed). Light-haters (Hollow Dweller, The Unlit, The Shroud…) react exactly like to a weapon flashlight (`game.flashlightOn`) |
+| 🧲 Scavenger | 90 | olive | drops fly to you from 2.2× further (`drops.magnetMul`); 30% of kills drop ammo for the gun you hold (or a salvaged block / iron) |
+| 👻 Phantom | 120 | pale blue | **[T]** dash forward + 2.2 s phase (monsters forget you: `ignorePlayer`), 14 s cooldown; 80% max health (Tank has 150%) |
+| 🔧 Artificer | 110 | teal | every life starts with a Sentry Turret + 32 9mm + 6 Barbed Fence; reload ×0.8; your Sentry / Tesla / Infinite Turret fire 25% faster (`defences.rateMul`) |
+| 🦇 Bloodhound | 100 | dark crimson | orange markers over monsters within 28 m, seen through walls + darkness (red "!" when under half health); +30% damage to wounded monsters (`monsters.dmgMul`) |
+
+Controls: **T = Class ability** (remap in ⚙️ Settings → Controls, `KEY.ability`), a small pill above the hotbar shows
+ready / cooldown. **VR: click the right stick** (it was free; A/B hotbar, X/Y menu/bag, triggers + grips, left stick
+click sprint stay the same). Watchman stun: `m.stunT` / `m.stunMul` in `monsters.js`.
+
+### 📓 Monster Journal (`journal.js`, tips in `data/journal.js`)
+A lectern with a glowing book on the Hub plaza (`JOURNAL_SPOT` −5, 1, 2 — walk up + E) or the 📓 Journal button in
+the Hub menu. Every monster has a picture rendered from its real 3D model (2 per frame, cached; unseen = dark
+silhouette + "???"), name, what it does (`MONSTERS[id].info`), a 💡 tip, 📍 where / when, 👁 times seen and 💀 times
+defeated. Tabs: All / Horror / Mobs / Bosses / Cinderdeep. Counts are for all worlds together in localStorage
+`one-block-journal`. "Seen" = the first time each monster is on your screen with nothing in the way (a toast tells you
+when a new one is added). VR: its own layout in `vrPanels.js` (`layoutJournal`: tabs, 10 cards a page with ◀ ▶,
+the chosen monster's page). Tests: `game.dev.journal`, `game.dev.powers`, `game.dev.gunner.spin`.
 ## v27 A (2026-12-26): 🪄 Villager Tool, name tags, smarter helpers, panels keep their scroll
 Kid (Issue #41): "HARD TO TELL WHICH VILLAGER IS WHICH … ADD AN ITEM … INVENTORY AND FOLLOW AND HOLD AND YOU CAN NAME THEM", "DONT MAKE IT AUTO GO UP", "WHEN THE VILLAGERS GOT HURT AND RECOVER THE VILLAGERS ARENT THERE", "SET ALL VILLAGERS TO TELEPORT YOU", "VILLAGERS IN SPAWN EGGS THEY SHOULD SPAWN WHERE THEY LEFT", "MAKE THE VILLAGERS IQ BIGGER AND BETTER".
 
@@ -849,6 +891,7 @@ Kid (Issue #41): "HARD TO TELL WHICH VILLAGER IS WHICH … ADD AN ITEM … INVEN
 - **🧠 Smarter helpers** (helpers.js `findPath` / `move`): block-grid path (step up 1, drop down 2, no gap jumps, never into lava / water / the void), unstick (jump + new path; a stuck follower pops next to you), followers run faster when behind and teleport to you when more than 24 blocks back, guards pick the nearest monster but a monster right next to YOU first, don't chase far from their post, and gunners step back when a monster gets within 4 m. Miners no longer walk off to 0,0 in the Wild World; farmers only tend animals within 14 blocks of home.
 - **📜 Panels keep their scroll** (ui.js `keepScroll`): every scrollable box in a panel is remembered by its place in the panel; after any redraw (close + open again, or a list rebuilt) it scrolls back (also after icons load). Scrolling yourself is never undone; a really new panel starts at the top. Works for every panel (bag, recipe book, chests, villager bag, admin, world list, settings …).
 - Tests (headless): Villager Tool menu / Hold snap / Name / rejoin, knocked-out helper with + without a bed in both world types + rejoin, follower path over a wall stair, a lava strip and a hole, Call all, respawn, egg villager + cow kept after walking 300 m and rejoin, scroll positions, `test_persistence.py`. Pictures: `docs/pics/ob27-villager-tags.png`, `ob27-villager-menu.png`, `ob27-villager-name.png`, `ob27-villager-vr-menu.png`, `ob27-villager-vr-name.png`.
+
 
 ## v26 (2026-12-26): 😱 7 more horror monsters
 The kid showed screenshots of famous creepypasta monsters. We did **not** copy them: these are our own names, shapes, textures and sounds (no speaker or siren heads, no cartoon cat or dog faces, no horse). They use the v15 art kit (32 px canvas textures, glowing eyes with a halo, faint night glow, static parts baked per material, heads that track you). Models: `one-block/src/horrorModels2.js`. Stats: `data/monsters.js`. Behaviour: `monsters.js` ("v26 monsters"). Numbers: `RAM` and `GRAB_TIME` in `data/balance.js`.

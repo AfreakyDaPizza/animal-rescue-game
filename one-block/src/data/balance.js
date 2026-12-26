@@ -64,6 +64,13 @@ export const CLASSES = [
   { id: 'scout', name: 'Scout', icon: '👟', cost: 45, color: '#3f9b5b', perk: '+25% speed, higher jump, hunger lasts longer.', mods: { speed: 1.25, jump: 1.15, hunger: 0.6 } },
   { id: 'medic', name: 'Medic', icon: '💉', cost: 60, color: '#c94b4b', perk: 'Heal twice as fast. Start every life with 2 Mend Kits.', mods: { regen: 2, startKits: 2 } },
   { id: 'nightOwl', name: 'Night Owl', icon: '🦉', cost: 80, color: '#5a3f9b', perk: 'See further at night. Monsters drop double gems.', mods: { nightVision: 1, monsterGems: 2 } },
+  // ---- 🆕 v27: 6 classes designed by the kid (powers in classPowers.js; [T] = Class ability key, VR: click the right stick) ----
+  { id: 'demolitions', name: 'Demolitions', icon: '🧨', cost: 90, color: '#b8452c', perk: 'Bullet hits splash nearby monsters. Mines hit 50% harder. Mining sometimes breaks a little cluster. Blasts can\'t hurt you.', mods: { splash: 0.35, blastDmg: 1.5, cluster: 0.35, blastProof: true } },
+  { id: 'watchman', name: 'Watchman', icon: '🔦', cost: 70, color: '#2f5f8a', perk: '[T] A tight, long flashlight beam. Monsters caught in it are slowed for a moment.', mods: { beam: true }, ability: 'beam' },
+  { id: 'scavenger', name: 'Scavenger', icon: '🧲', cost: 90, color: '#6b7a34', perk: 'Pulls drops from 2× further. Kills can refund ammo or salvage a block (30%).', mods: { magnet: 2.2, salvage: 0.3 } },
+  { id: 'phantom', name: 'Phantom', icon: '👻', cost: 120, color: '#7f93b0', perk: '[T] Dash + phase: monsters lose track of you for 2 s (14 s cooldown). 20% less max health.', mods: { dash: true, maxHp: 0.8 }, ability: 'dash' },
+  { id: 'artificer', name: 'Artificer', icon: '🔧', cost: 110, color: '#2f8a84', perk: 'Every life starts with a Sentry Turret + ammo + Barbed Fence. Reload 20% faster, turrets fire 25% faster.', mods: { kit: true, reload: 0.8, defenceRate: 1.25 } },
+  { id: 'bloodhound', name: 'Bloodhound', icon: '🦇', cost: 100, color: '#6e1f33', perk: 'See monsters near you through walls and darkness. +30% damage to wounded monsters (under half health).', mods: { track: 28, woundedDmg: 1.3 } },
 ];
 
 // ---------- 🧱 The One Block ----------
@@ -160,6 +167,15 @@ Object.assign(GUNS, {
   slugGun: { name: 'Ironside Slug Gun', ammo: 'shells12', modes: ['semi'], cat: 'Shotguns', action: 'pump', perRound: true, dmg: 34, rpm: 120, mag: 6, reload: 2.8, spread: 0.6, pellets: 1, zoom: 1.6, range: 80, recoil: 5 },
   heavyMG: { name: 'Thunderline HMG', ammo: 'rounds50', modes: ['auto'], cat: 'LMGs', dmg: 22, rpm: 480, mag: 60, reload: 5.2, spread: 2.6, pellets: 1, auto: true, zoom: 1.4, range: 120, recoil: 2.4, moveMul: 0.75 },
   compactSniper: { name: 'Kestrel Compact Sniper', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 48, rpm: 60, mag: 5, reload: 2.4, spread: 0.25, pellets: 1, zoom: 3.5, range: 140, recoil: 4.5, scope: true, action: 'bolt' },
+});
+// ---- 🆕 v27 guns (kid's Roblox screenshots: "THE GUNS ASWELL") — our own names + models ----
+// spinUp = seconds the barrels need to spin before the first shot (hold fire to spin; spinMoveMul slows you while spinning)
+Object.assign(GUNS, {
+  holoRifle: { name: 'Vanguard AR-9 Holo', ammo: 'rounds556', modes: ['auto', 'burst', 'semi'], cat: 'Rifles', dmg: 10, rpm: 680, mag: 30, reload: 2.1, spread: 1.6, pellets: 1, auto: true, zoom: 1.55, range: 95, recoil: 1.2 },
+  compactSmg: { name: 'Kitefox K5 SMG', ammo: 'rounds9mm', modes: ['auto', 'burst', 'semi'], cat: 'SMGs', dmg: 6, rpm: 860, mag: 30, reload: 1.8, spread: 2.5, pellets: 1, auto: true, zoom: 1.35, range: 50, recoil: 0.75 },
+  modernBullpup: { name: 'Halcyon B-30 Bullpup', ammo: 'rounds556', modes: ['auto', 'semi'], cat: 'Rifles', dmg: 10, rpm: 760, mag: 30, reload: 2.4, spread: 1.4, pellets: 1, auto: true, zoom: 1.6, range: 100, recoil: 1.0 },
+  tacticalRifle: { name: 'Longreach TR-12 Marksman', ammo: 'rounds308', modes: ['semi'], cat: 'Snipers', dmg: 40, rpm: 150, mag: 10, reload: 2.9, spread: 0.3, pellets: 1, zoom: 1.8, range: 170, recoil: 4, moveMul: 0.92 },
+  minigun: { name: 'Hailstorm Rotary Cannon', ammo: 'rounds762', modes: ['auto'], cat: 'Heavy', dmg: 5, rpm: 1500, mag: 300, reload: 6.5, spread: 3.4, pellets: 1, auto: true, zoom: 1.12, range: 80, recoil: 0.55, moveMul: 0.72, spinUp: 1.1, spinMoveMul: 0.6 },
 });
 export const FLARE_SECONDS = 30;
 

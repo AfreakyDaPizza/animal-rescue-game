@@ -23,6 +23,8 @@ import { createRails } from './rails.js';
 import { createVR } from './vr.js';
 import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
+import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
+import { createJournal } from './journal.js'; // 📓 v27 B Monster Journal
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
 import { createGolems } from './golem.js';
@@ -62,7 +64,7 @@ const canvas = document.createElement('canvas');
 canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
-export const DEFAULT_KEYS = { cameras: 'KeyM', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
+export const DEFAULT_KEYS = { ability: 'KeyT', cameras: 'KeyM', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const settings = { adsSens: 0.8, sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
 let wild = null; // 🌍 the Wild World generator while you play one
 if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settings.keys.eat = 'KeyG'; // v12: F now swaps hands (eating is E)
@@ -167,7 +169,8 @@ function vrHeldRefresh() {
   const h = game.inv.held, it = h && ITEMS[h.id];
   let mesh = null;
   // v24: the hands + items ride on the controller's pointing ray (-Z = where you point; the hand is just behind the ray start)
-  if (it?.gun) { const m = buildGunModel(it.gun); mesh = m.group; mesh.scale.multiplyScalar(0.9); mesh.rotation.set(0, 0, 0); mesh.position.set(0, -0.01, 0.03); }
+  game.vrBarrels = null;
+  if (it?.gun) { const m = buildGunModel(it.gun); mesh = m.group; game.vrBarrels = m.barrels || null; mesh.scale.multiplyScalar(0.9); mesh.rotation.set(0, 0, 0); mesh.position.set(0, -0.01, 0.03); }
   else if (it) { mesh = buildHeldItem(h.id); if (mesh) { mesh.scale.multiplyScalar(0.45); mesh.rotation.set(-0.25, Math.PI / 2, 0); mesh.position.set(0, 0.03, 0); } }
   vr.setHeld(mesh); vr.holdingGun = !!it?.gun;
   // v24: the off-hand item (torch / shield / …) sits in your LEFT hand
@@ -321,6 +324,9 @@ const golems = createGolems(scene, world, monsters, fx, audio); // 🤖 v18 vill
 const weather = createWeather(scene); // 🌨️ v14 snowfall / ash
 const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
+const journal = createJournal({ renderer }); // 📓 v27 B
+journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
+let lectern = null;
 // 🧑‍🌾 hired villagers
 const helpers = createHelpers(scene, world, {
   monsters, fx, player, animals, floaters,
@@ -388,6 +394,8 @@ const game = {
   deleteRun(d, id) { worlds.remove(d, id); },
 };
 const ui = createUI(game);
+const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY }); // 🧢 v27 B
+game.buildJournal = (root, data) => journal.buildPanel(root, data);
 game.renderPlayerPreview = renderPlayerPreview;
 // 😱 horror encounters: signs -> sightings -> stalking -> chase
 function spawnOpts() { return { hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }; }
@@ -504,6 +512,7 @@ function enterHub() {
   ui.closePanel(true);
   clearWorld();
   hub = buildHub(world, scene);
+  lectern = journal.buildLectern(scene); // 📓 v27 B
   world.flush();
   player.teleport(...HUB.spawn);
   player.yaw = 0; player.pitch = -0.08;
@@ -539,6 +548,8 @@ function clearWorld() {
   clearFlares();
   fx.clear();
   if (hub) { hub.dispose(); hub = null; }
+  if (lectern) { lectern.dispose(); lectern = null; }
+  powers.reset();
   for (const p of platformLabels) scene.remove(p);
   platformLabels.length = 0;
   if (bagMesh) { scene.remove(bagMesh); bagMesh = null; }
@@ -558,7 +569,10 @@ function hubUpdate(dt, t) {
   const [sx, , sz] = HUB.stall;
   const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
   const nearSecret = Math.hypot(player.pos.x + 12.5, player.pos.z + 5.5) < 1.9;
-  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : nearSecret ? '<kbd>E</kbd> ?' : null);
+  const nearBook = lectern && Math.hypot(player.pos.x - lectern.pos.x, player.pos.z - lectern.pos.z) < 2.4; // 📓 v27 B
+  lectern?.update(dt);
+  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : nearBook ? '<kbd>E</kbd> 📓 Monster Journal' : nearSecret ? '<kbd>E</kbd> ?' : null);
+  if (nearBook && input.pressed(KEY.inventory) && !ui.panelOpen) { audio.play('ui'); ui.openPanel('journal'); return; }
   if (nearSecret && input.pressed(KEY.inventory) && !ui.panelOpen) { audio.play('click'); admin.open(); return; }
   if (nearStall && input.pressed(KEY.inventory)) { audio.play('ui'); ui.openPanel('classes'); }
   if (player.pos.y < -20) player.teleport(...HUB.spawn);
@@ -704,6 +718,7 @@ function startRun(diff, worldId) {
   hookInv();
   if (run.armour) { if (!game.inv.armor.chest) game.inv.armor.chest = { id: run.armour, n: 1 }; delete run.armour; }
   if (!run.inv && mods().startKits) game.inv.add('mendKit', mods().startKits);
+  if (!run.inv) powers.startLife(game.inv); // 🔧 v27 Artificer kit
   if (!run.inv) game.inv.add('reinforcer1', 1, { dur: 64 }); // 🔩 starting kit
   player.teleport(...run.pos);
   player.yaw = run.yaw || 0; player.pitch = 0;
@@ -935,6 +950,7 @@ game.respawn = () => {
   run.hp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(run.hunger, PLAYER.maxHunger * 0.6);
   if (mods().startKits) game.inv.add('mendKit', mods().startKits);
+  powers.startLife(game.inv); // 🔧 v27 Artificer kit
   const sp = respawnPoint();
   player.teleport(sp.x, sp.y, sp.z);
   helpers.callAll(player.pos, (hh) => hh.order === 'follow'); // 👣 v27: helpers that follow you come along when you respawn
@@ -945,6 +961,7 @@ function hurt(dmg, from, m, o = {}) {
   if (vr.active && !game.god && !game.creative) { vr.buzz('left', 0.8, 120); vr.buzz('right', 0.8, 120); }
   const run = game.run;
   if (game.dead || !run || game.god || game.creative) return;
+  if (!powers.hurtFilter(o)) return; // 🧨 v27 Demolitions: blasts can't hurt you
   const D = DIFFICULTY[run.diff];
   let shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand (always blocks a bit)
   // 🛡️ raised shield (hold right-click): blocks most of a hit from the front, and most of the push
@@ -2716,6 +2733,9 @@ function dropFromMonster(m, id, n, extra) {
 function onMonsterKilled(m) {
   const run = game.run;
   if (!run) return;
+  journal.kill(m); // 📓 v27 B
+  const sv = !m.def.boss && powers.onKill(m, game.inv.held); // 🧲 v27 Scavenger
+  if (sv) { dropFromMonster(m, sv[0], sv[1]); floaters.add(m.pos.clone().setY(m.pos.y + 2.6), sv[2], '#c8f08a'); }
   if (m.def.boss) {
     run.stats.bosses = (run.stats.bosses || 0) + 1;
     const gun = weighted(BLOOD_MOON_GUNS);
@@ -2820,7 +2840,8 @@ function runUpdate(dt) {
     const deg = gs ? (gs.spread + gunner.spreadBloom) * (1 - vm.ads * 0.75) * (vm.ads < 0.5 ? 0.7 : 1) * (player.moving ? 1.3 : 1) * (vm.ads < 0.5 && gs.hipSpread ? gs.hipSpread : 1) : 0;
     ui.crosshairSpread(Math.round(Math.max(3, Math.min(60, deg / camera.fov * innerHeight))));
   }
-  const md = gs?.moveMul ? { ...mods(), speed: (mods().speed || 1) * gs.moveMul } : mods();
+  const mvMul = (gs?.moveMul || 1) * (gs?.spinMoveMul && gunner.spin > 0 ? gs.spinMoveMul : 1); // 🌀 v27 minigun: slower while the barrels spin
+  const md = mvMul !== 1 ? { ...mods(), speed: (mods().speed || 1) * mvMul } : mods();
   vr.preUpdate(dt);
   const r = player.update(dt, input, md, enabled, vr.active ? 1 : zoom * vm.ads + (1 - vm.ads));
   vr.postUpdate(dt);
@@ -2899,6 +2920,9 @@ function runUpdate(dt) {
   if (enabled && input.mouse.right && heldIt?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating();
   else if (enabled && input.mouse.right && !heldIt && ITEMS[game.inv.offhand?.id]?.food && !game.eating && !(hit && BLOCK_BY_NUM[hit.num].use)) startEating(true);
 
+  const headEye = player.eye(), headDir = player.dir(); // (the head, not the VR controller ray)
+  guard('powers', () => powers.update(dt, { enabled, eye: headEye, dir: headDir })); // 🧢 v27 B class powers
+  journal.seenTick(dt, { list: monsters.list, eye: headEye, dir: headDir, world, height: (m) => monsters.height(m) }); // 📓 v27 B
   // guns / melee / break
   if (enabled) {
     gunner.aim = vr.active ? vr.aimObj : null; // 🥽 VR: shoot where the right controller points
@@ -2906,6 +2930,7 @@ function runUpdate(dt) {
       stack: held, inv: game.inv, input, mods: mods(), world, monsters, fx, moving: player.moving, crouching: player.crouching,
       onHit: (m, dmg, at, head) => {
         monsters.hurt(m, dmg, { onKill: onMonsterKilled });
+        powers.onBulletHit(m, dmg, at, onMonsterKilled); // 🧨 v27 Demolitions splash
         if (gs?.incendiary && m.alive && !m.def.fireproof) { m.burnT = 4; m.burnDps = 2.5; } // 🔥 Incendiary Mag: 4 s of fire
         fx.burst(at, head ? ['#fff2a0', '#ffffff'] : ['#3a2f4a', '#16121c'], head ? 8 : 5, 2.5, 0.06, 0.4, 3);
         audio.play('hit', { pos: at });
@@ -2958,6 +2983,7 @@ function runUpdate(dt) {
         if (breaking.snd <= 0) { breaking.snd = 0.22; audio.play('dig', { mat: matOf(target) }); player.swing = 1; vm.swing(); }
         if (breaking.t >= breaking.need) {
           onBlockBroken(hit.x, hit.y, hit.z, hit.num, breaking.canDrop);
+          { const cd0 = breaking.canDrop; powers.afterBreak(hit, hit.num, (x, y, z, n) => onBlockBroken(x, y, z, n, cd0)); } // 🧨 v27 Demolitions cluster
           if (!breaking.canDrop) ui.toast(`⛏️ Nothing dropped — that needs a ${needsPick(target, held)}!`, '#ff9a5a');
           breaking = null;
         }
@@ -3050,7 +3076,7 @@ function runUpdate(dt) {
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
   const mres = monsters.update(dt, {
-    player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore), blood, noise: game.noise, trail: game.trail,
+    player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), // 👻 v27 Phantom phase blood, noise: game.noise, trail: game.trail,
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,
     drop: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
     headlamp: headLamp.intensity > 0, flashlight: game.flashlightOn, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
@@ -3106,6 +3132,8 @@ function runUpdate(dt) {
   const gsNow = heldIt?.gun ? gunStats(heldIt.gun, held.att) : null;
   game.flashlightOn = !!gsNow?.light;
   if (game.flashlightOn) { headLamp.intensity = 4; headLamp.distance = 38; headLamp.angle = 0.42; } else { headLamp.distance = 22; headLamp.angle = 0.55; }
+  headLamp.penumbra = 0.6;
+  if (powers.lamp(headLamp)) game.flashlightOn = true; // 🔦 v27 Watchman beam (light-hating monsters react like to a weapon flashlight)
   // 🌡️ thermal scope: while aiming, every monster glows hot orange
   setThermal((!!gsNow?.thermal && vm.ads > 0.6) || !!game.forceThermal);
 
@@ -3199,6 +3227,8 @@ function frame(now) {
     // held item in third person hand
     updateHandItem();
   });
+  journal.tick(); // 📓 v27 B: draws a couple of journal pictures per frame while any are waiting
+  if (game.vrBarrels) game.vrBarrels.rotation.z += (gunner.spin || 0) * dt * 42; // 🌀 v27 minigun barrels in VR
   if (vr.active && vrp) guard('vrPanels', () => vrPanelsFrame(dt));
   // a big panel is open: the 3D view behind barely changes, so draw it less often (saves battery on phones)
   game.panelFrames = ui.panelOpen ? (game.panelFrames || 0) + 1 : 0;
@@ -3354,7 +3384,7 @@ game.dev = {
     return out;
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
-  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, vr, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
+  player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, vr, powers, journal, gunner, THREE, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 game.enterVR = enterVR;
