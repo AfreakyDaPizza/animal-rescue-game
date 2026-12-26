@@ -834,6 +834,43 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v26 (2026-12-26): 😱 7 more horror monsters
+The kid showed screenshots of famous creepypasta monsters. We did **not** copy them: these are our own names, shapes, textures and sounds (no speaker or siren heads, no cartoon cat or dog faces, no horse). They use the v15 art kit (32 px canvas textures, glowing eyes with a halo, faint night glow, static parts baked per material, heads that track you). Models: `one-block/src/horrorModels2.js`. Stats: `data/monsters.js`. Behaviour: `monsters.js` ("v26 monsters"). Numbers: `RAM` and `GRAB_TIME` in `data/balance.js`.
+
+| Monster | Looks | What it does | From |
+|---|---|---|---|
+| 🔔 The Bellmast | A hunched rusty-iron giant (7.6 m): stilt legs, an open lattice ribcage, long pole arms with hook claws, a ragged mantle, and a crown of old bronze bells. Its two eyes glow deep inside the big front bell. | Its bells CLANG from far away (its warning sound, about every 6–10 s while it is more than 22 m away). It sees you from up to 70 m with a clear line, then strides straight at you; until then it wanders your way at half speed. Big shove. | night 6, Deepdark |
+| 🖤 Smudgegrin | A melting black ink puppet: a lopsided dripping head, ink pouring over its eyes, a huge stitched white grin, canvas work gloves, wooden puppet pegs at the joints, cut strings, a puddle, falling ink drops. | At 2.8–8 m with a clear line, its arms STRETCH out (0.85 s wind-up, you can see it coming) and grab you. A grab does a little damage and pulls you about 2 m toward it (`hurt(..., { pull: true })`). Crouch or a raised shield helps. | night 4, Gold & Iron |
+| 🕷️ Stiltskull | A 1.5 m carved pale-wood head with red eyes in the holes and a hinged wooden jaw, on 6 long dark blue-grey wooden legs with iron brackets. Walks with a tripod gait. | 1.55× faster out in the open (nothing above it), 0.7× under trees and roofs. Its front legs stab and the jaw opens when it attacks. | night 4, Frostbite |
+| 🟢 The Grinning Reed | Skinny, olive and stringy like a dry reed (3.1 m), reeds growing out of its head and shoulders, small sunken eyes, two rows of huge square teeth wider than its face. | While it is on your screen, it stands still. When you look away, it creeps closer. Once it is within 8 m unseen, it SPRINTS for 3.5 s, and looking at it then does not stop it. (Different from the Sweeping Angel, which only moves unseen at full speed.) | night 3, Gold & Iron |
+| 🦂 Manyhand | A low black chitin crawler with spines, 8 legs that each end in a pale bony hand, a round mouth ringed with teeth, and 6 little eyes. | Climbs walls (the same climbing as other climbers) and lunges. Its fingers drum the ground as it walks. | night 3, Coal & Copper |
+| 😈 Red Stilt | A skinny brick-red horned figure with arms down past its knees and yellow eyes. | It walks upright, but when it chases you (within 24 m) it drops onto all fours and runs 1.75× faster. | night 5, Dunes |
+| 🐐 The Stilt Ram | A dirty pale ram on legs far too long, with big curled ridged horns and glowing amber eyes. | It keeps 12–26 m away and stares at you. If you stare back for 2.2 s, come within 6 m, or ignore it for 14 s, it stamps (1 s wind-up, head down) and CHARGES in a straight line at 12 m/s. A hit is a big SHOVE (knock 2.6). Crouching keeps you on your feet. It never charges off the island edge. It does not do normal melee. | night 5, Dunes |
+
+- Each one has its own **synthesized voice** (idle, chase, attack) and **warning sound** (bell tolls, dripping and a rubbery stretch, wooden legs clacking faster and faster, grass rustling and teeth grinding, fingers tapping, knuckles cracking and a rasp, hoof stamps and a warped bleat). There is no third-party audio. They also have **encounter** hints and signs: the Bellmast has its own far-away `bell` sign, and the Red Stilt uses footsteps.
+- **Custom sound slots, spawn eggs** (admin "🥚 Spawn Eggs") and the admin monster list pick them up automatically from `MONSTERS`.
+- **Spawning:**
+  - One Block: through encounters, Blood Moon and the normal pools, from the nights and stages in the table.
+  - Wild World: only through encounters, so the existing caps and threat budget apply.
+  - Bellmast, Stilt Ram and Grinning Reed are never night-platform guardians. Bellmast and Stilt Ram never come HUGE.
+- **No gore:** they crumble to dust like all the others. Guns only hit monsters. There is no strobe; the bells and eyes glow steadily.
+- **VR:** nothing is PC-only. Swings and shots use the same monster list and `rayHit`. The grab and the charge use the normal knockback.
+
+🧪 Tests (headless, `npx vite preview` + playwright):
+- `testAI`: none fall off; all 6 melee monsters reach you; the Ram keeps its distance by design.
+- Grab: pulled 1.8 m.
+- Ram: staring makes it charge and shoves you about 8 m; turning away keeps it 20 m off.
+- Grinning Reed: does not move while watched, and sprints when close and unseen.
+- Bellmast: spots you at 40 m.
+- Red Stilt: on all fours at 6.3 m/s.
+- Stiltskull: 6.8 m/s in the open.
+- All 7: crumble on kill, spawn eggs exist, `check-obtainable` OK.
+
+Pictures:
+- `docs/pics/ob26-monster-grid-day.png` and `ob26-monster-grid-night.png`: close-ups.
+- `docs/pics/ob26-monster-group-day.png` and `ob26-monster-group-night.png`: group shots.
+- `docs/pics/ob26-monster-actions.png`: grab, charge wind-up, all fours, sprint and attacks.
+
 ## v25 (2026-12-26): 🥽 VR round 2 (kid's 2nd Quest test)
 The kid's words: "THE CRAFTING RECIPE IS GONE THE MONSTERS ARENT HERE AND THE PLAYERS TOO TALL TO AND IT CAN XRAY, LOOKING DOWN FEELS LIKE GOING TO THE TOILET EVERYTHING LOOKS GLITCHY AND INCREASE FOV … THE HOTBAR IS SOO FOGGY … VERY HARD TO CRAFT … HARD TOO POINT … HARD TO MOVE, YOU SWING YOUR CONTROLLER TO FIGHT …", plus "go up a block when you walk straight, go down a block without pressing jump". PC play is unchanged.
 

@@ -327,6 +327,11 @@ export const BIG = {
 };
 // ---------- 😵 v11: spotted twitch (Watcher, Window Watcher, Hollow Dweller, Copycat) ----------
 export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };
+// ---------- 😱 v26 ----------
+// 🐐 The Stilt Ram: stare at it this long and it charges (windup = the stamping before the charge, rest = after)
+export const RAM = { stareSeconds: 2.2, windup: 1.0, speed: 12, knock: 2.6, rest: 2.5 };
+// 🖤 Smudgegrin: how long its stretchy grab takes (wind-up + snap)
+export const GRAB_TIME = 0.85;
 
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
 // v18 rebalance (kid: "you call this uhh normal? in one night seriously?") — fewer, spread out, and a threat budget

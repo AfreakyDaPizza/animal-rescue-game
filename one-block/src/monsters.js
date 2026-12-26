@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -14,7 +14,7 @@ const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.f
 // these never come in a HUGE size (they are already big, or the disguise would look silly)
 // 🦇 flyers that are solid: they bump into blocks instead of flying through them (ghosts + smoke still drift through)
 const SOLID_FLYERS = new Set(['hollowBat', 'gargoyle', 'cinderWraith', 'weeper']);
-const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower']);
+const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower', 'bellmast', 'stiltRam']);
 export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
 const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
 const LEAVES = new Set(['gloomleaf', 'pineLeaves', 'paleLeaves', 'duskLeaves', 'bogLeaves']);
@@ -652,6 +652,90 @@ export function createMonsters(scene, world, fx) {
           const under = BLOCK_BY_NUM[world.get(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z))]?.id || '';
           if (/Turf|farmland|Crop|loam/.test(under)) speed *= 1.4;
         }
+        // ----- 😱 v26 monsters -----
+        // 🔔 The Bellmast: CLANGS from far away, and sees you from very far (then strides straight at you)
+        if (def.bellmast) {
+          m.clangT = (m.clangT ?? 2 + Math.random() * 3) - dt;
+          if (m.clangT <= 0 && distP < 90) { m.clangT = 6 + Math.random() * 4; const far = distP > 22; audio.voice(m.id, far ? 'warn' : 'idle', tmp4.copy(m.pos).setY(m.pos.y + height(m) * 0.85), far ? 1 : 0.9); }
+          m.seeT = (m.seeT ?? 0) - dt;
+          if (m.seeT <= 0) {
+            m.seeT = 0.5;
+            const sees = distP < 70 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + Math.min(height(m) * 0.85, 7)), ctx.player.eye);
+            if (sees && !(m.spotted > 0)) { audio.voice(m.id, 'chase', m.pos, 1.1); ctx.shake(0.2); api.bellSpots = (api.bellSpots || 0) + 1; }
+            m.spotted = sees ? 6 : Math.max(0, (m.spotted || 0) - 0.5);
+          }
+          if (!(m.spotted > 0) && !m.guardian) speed *= 0.55; // hasn't seen you: a slow wander your way
+        }
+        // 🖤 Smudgegrin: its arms STRETCH out and grab you from a distance, pulling you in
+        if (def.grabs && !m.guardian) {
+          m.grabCd = (m.grabCd ?? 2) - dt;
+          if (m.grabT > 0) {
+            m.grabT -= dt; speed = 0; wantAttack = false;
+            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+            if (!m.grabbed && m.grabT < GRAB_TIME * 0.2) { // the arms snap out
+              m.grabbed = true;
+              if (distP < 8.5 && Math.abs(dy) < 3 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.6), ctx.player.eye)) {
+                ctx.hurt(m.dmg * 0.4, m.pos.clone(), m, { pull: true, knock: 1.4 });
+                audio.voice(m.id, 'attack', m.pos, 1);
+                api.grabs = (api.grabs || 0) + 1;
+              }
+            }
+          } else if (m.grabCd <= 0 && distP > 2.8 && distP < 8 && Math.abs(dy) < 2.5 && m.reveal >= 1 && !ctx.ignorePlayer && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.6), ctx.player.eye)) {
+            m.grabT = GRAB_TIME; m.grabbed = false; m.grabCd = 4 + Math.random() * 2;
+            audio.play('shoveWind', { pos: m.pos });
+          }
+        }
+        // 🕷️ Stiltskull: very fast out in the open, slower under trees and roofs
+        if (def.openGround) {
+          m.openT = (m.openT ?? 0) - dt;
+          if (m.openT <= 0) { m.openT = 0.5; let roof = false; const x = Math.floor(m.pos.x), z = Math.floor(m.pos.z); for (let y = Math.floor(m.pos.y) + 1; y < Math.floor(m.pos.y) + 12 && !roof; y++) if (world.solid(x, y, z)) roof = true; m.open = !roof; }
+          speed *= m.open ? 1.55 : 0.7;
+        }
+        // 🟢 The Grinning Reed: stands still while you watch it, creeps closer when you look away... then SPRINTS when close
+        if (def.reed && !m.guardian) {
+          if (m.sprintT > 0) { m.sprintT -= dt; speed = def.speed; m.frozen = false; } // once it runs, looking at it won't stop it
+          else if (seenBy(m, ctx, 0.72, 60)) { speed = 0; wantAttack = false; m.frozen = true; m.vel.x = 0; m.vel.z = 0; }
+          else {
+            m.frozen = false; speed = 1.9;
+            if (distP < 8 && m.reveal >= 1 && !ctx.ignorePlayer) { m.sprintT = 3.5; audio.voice(m.id, 'reveal', m.pos, 1); ctx.shake(0.25); api.reedSprints = (api.reedSprints || 0) + 1; }
+          }
+        }
+        // 😈 Red Stilt: drops onto all fours when it chases you
+        if (def.allFours) {
+          const want = !m.frozen && distP < 24 && distP > 1.8 && !(m.attackT > 0) && m.reveal >= 1 && !ctx.ignorePlayer;
+          m.onFours = want || (m.onFours && distP < 26 && distP > 1.4 && !(m.attackT > 0));
+          if (m.onFours) speed *= 1.75;
+        }
+        // 🐐 The Stilt Ram: keeps its distance and STARES. Stare back too long (or come close) → stamp, head down, CHARGE
+        if (def.ramStare && !m.guardian) {
+          wantAttack = false;
+          if (m.ramCharge > 0) {
+            m.ramCharge -= dt; speed = 0;
+            m.vel.x = m.ramDir.x * RAM.speed; m.vel.z = m.ramDir.z * RAM.speed; m.yaw = Math.atan2(m.ramDir.x, m.ramDir.z);
+            if (!m.ramHit && distP < radius(m) + 1.4 && Math.abs(dy) < 2.5) {
+              m.ramHit = true; m.ramCharge = Math.min(m.ramCharge, 0.25);
+              ctx.hurt(m.dmg, m.pos.clone(), m, { shove: true, knock: RAM.knock });
+              audio.play('shove', { pos: m.pos }); audio.voice(m.id, 'attack', m.pos, 1); ctx.shake(0.9);
+              api.rams = (api.rams || 0) + 1;
+            }
+            if (m.ramCharge <= 0) m.ramRest = RAM.rest;
+          } else if (m.ramWind > 0) {
+            m.ramWind -= dt; speed = 0; m.vel.x = 0; m.vel.z = 0;
+            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+            if (m.ramWind <= 0) { m.ramDir = new THREE.Vector3(P.x - m.pos.x, 0, P.z - m.pos.z).normalize(); m.ramCharge = Math.min(2.6, distP / RAM.speed + 0.7); m.ramHit = false; audio.voice(m.id, 'chase', m.pos, 1.1); }
+          } else if (m.ramRest > 0) { m.ramRest -= dt; speed = 0; }
+          else {
+            const stared = seenBy(m, ctx, 0.93, 70);
+            m.stareT = stared ? (m.stareT || 0) + dt : Math.max(0, (m.stareT || 0) - dt * 0.5);
+            m.ignoredT = stared ? 0 : (m.ignoredT || 0) + dt;
+            if (distP < 12) target = tmp3.set(m.pos.x * 2 - P.x, m.pos.y, m.pos.z * 2 - P.z).clone(); // backs away to stare from further off
+            else if (distP < 26) { speed = 0; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
+            if (!ctx.ignorePlayer && m.reveal >= 1 && (m.stareT > RAM.stareSeconds || distP < 6 || m.ignoredT > 14)) {
+              m.ramWind = RAM.windup; m.stareT = 0; m.ignoredT = 0;
+              audio.voice(m.id, 'reveal', m.pos, 1); ctx.shake(0.3);
+            }
+          }
+        }
         // 🌑 The Shroud: you can barely see it in the dark; light shows it — and makes it back off
         if (def.shroud) {
           const lookAt = tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.2 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.9;
@@ -1022,7 +1106,7 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0), sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : 0, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {

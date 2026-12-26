@@ -45,6 +45,14 @@ const FLAVOUR = {
   timberStalker: { hints: ['The leaves are rustling. There is no wind.', 'A tree just moved.'], sign: 'rustle', tree: true },
   stoneLurker: { hints: ['THUD…', 'THUD… THUD…', 'The thuds are getting faster.'], sign: 'thud', signsMul: 1.4, sightings: 1 },
   sweepingAngel: { hints: ['Stone scrapes against stone.', 'Don\'t blink.', 'Keep it where you can see it.'], sign: 'scrape', angel: true },
+  // ---- v26 ----
+  bellmast: { hints: ['A bell tolls, far away.', 'Clang… clang… it is getting closer.', 'Something very tall is out in the fog.'], sign: 'bell', signsMul: 1.4, sightings: 3 },
+  smudgegrin: { hints: ['Drip… drip… drip.', 'Black ink is running down your blocks.', 'Someone is giggling through their teeth.'], sign: 'voice' },
+  stiltskull: { hints: ['Wood creaks somewhere out there.', 'Clack-clack-clack-clack… lots of legs.', 'Two red lights, very high up.'], sign: 'voice' },
+  grinningReed: { hints: ['The tall grass moved. There is no wind.', 'Something is smiling at you.', 'Keep looking at it…'], sign: 'voice', sightings: 3 },
+  manyhand: { hints: ['Tap-tap-tap… fingers on stone.', 'Lots of hands are walking under the island.'], sign: 'voice' },
+  redStilt: { hints: ['Knuckles crack in the dark.', 'Something is running on all fours.'], sign: 'steps' },
+  stiltRam: { hints: ['A bleat… from very far away.', 'A tall pale shape is staring at you.', 'Don\'t stare back for too long.'], sign: 'voice', sightings: 4 },
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pickR = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -125,6 +133,7 @@ export function createEncounters(deps) {
       for (let i = 0; i < n; i++) setTimeout(() => { audio.voice('stoneLurker', 'idle', p, 0.9); deps.shake?.(0.15); }, i * gap * 1000);
     }
     else if (s === 'scrape') audio.voice('sweepingAngel', 'idle', farPoint(16), 0.9);
+    else if (s === 'bell') audio.voice('bellmast', 'warn', farPoint(rand(34, 46)), 1); // 🔔 v26 a bell, very far away
     else audio.voice(e.id, 'idle', farPoint(24), 0.8);
     // extra creepiness: sometimes torches flicker / scratches anyway
     if (Math.random() < 0.3) flickerTorch();

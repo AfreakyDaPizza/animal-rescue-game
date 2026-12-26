@@ -856,7 +856,7 @@ function spawnPlatform(run) {
   list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
-  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch'].includes(m));
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed'].includes(m));
   const safe = run.night < MONSTER_START_DAY; // 🗓️ the first nights: the platform comes with no guardian
   const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: safe, night: run.night, born: run.stats.nights };
   run.platforms.push(p);
@@ -966,6 +966,7 @@ function hurt(dmg, from, m, o = {}) {
     const k = new THREE.Vector3().subVectors(player.pos, from).setY(0);
     if (k.lengthSq() < 1e-4) k.set(Math.random() - 0.5, 0, Math.random() - 0.5);
     k.normalize().multiplyScalar(f);
+    if (o.pull) k.negate(); // 🖤 v26 Smudgegrin: a stretchy grab pulls you TOWARD it
     player.knock(k, KNOCKBACK.up * Math.min(2, f / KNOCKBACK.base) * (player.crouching ? 0.3 : 1));
     if (o.shove) { player.shake = Math.min(1.5, player.shake + 0.6); ui.toast(player.crouching ? '💥 SHOVED! (crouching kept you steady)' : '💥 SHOVED!', '#ffb24a'); }
   }

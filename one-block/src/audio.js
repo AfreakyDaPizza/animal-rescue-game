@@ -710,6 +710,33 @@ Object.assign(VOICES, {
   maskStalker: { idle: V((d, t) => lullabyHum(d, t)), chase: V((d, t) => { for (let i = 0; i < 4; i++) noise(d, t + i * 0.2, 0.02, 'bandpass', 1300, 6, 0.5); }), attack: V((d, t) => { formant(d, t, 0.4, 260, 520, [[900, 4, 1.4], [2400, 6, 0.6]], 0.35, 0.01); }) },
   theDark: { idle: V((d, t) => tone(d, t, 2, 'sine', 36, 34, 0.5, 1)), chase: V((d, t) => reversed(d, t, 1.2, 'lowpass', 200, 1, 0.7)), attack: V((d, t) => { tone(d, t, 0.6, 'sine', 60, 30, 0.7); noise(d, t, 0.5, 'lowpass', 300, 1, 0.5); }) },
 });
+// ---------- 😱 v26: 7 more monsters (all synthesized, our own sounds) ----------
+function ironBell(d, t, f, peak = 0.14, dur = 3) { for (const [m, k, l] of [[1, 1, 1], [2.32, 0.55, 0.7], [3.9, 0.35, 0.5], [5.2, 0.2, 0.35]]) tone(d, t, dur * l, 'sine', f * m, f * m * 0.996, peak * k, 0.003); noise(d, t, 0.04, 'bandpass', f * 6, 4, peak * 1.6); } // an old cracked iron bell: harsh, inharmonic
+function inkDrip(d, t, n = 6) { for (let i = 0; i < n; i++) { const k = t + i * (0.32 + Math.random() * 0.4), f = 700 + Math.random() * 500; tone(d, k, 0.07, 'sine', f, f * 0.35, 0.16, 0.002); } }
+function woodClack(d, t, n, gap, accel = 1) { let k = t, g = gap; for (let i = 0; i < n; i++) { noise(d, k, 0.03, 'bandpass', 950 + (i % 3) * 180, 6, 0.42); tone(d, k, 0.04, 'triangle', 320 + (i % 2) * 60, 220, 0.06); k += g; g *= accel; } }
+function teethGrind(d, t, dur) { for (let i = 0; i < dur / 0.09; i++) noise(d, t + i * 0.09, 0.06, 'bandpass', 1700 + (i % 4) * 260, 7, 0.22); }
+function fingerTaps(d, t, n, gap = 0.07) { for (let i = 0; i < n; i++) { const k = t + i * gap * (0.6 + Math.random() * 0.8); noise(d, k, 0.012, 'bandpass', 2200 + Math.random() * 900, 5, 0.32); noise(d, k + 0.004, 0.01, 'lowpass', 600, 1, 0.15); } }
+function rasp(d, t, dur, f = 75) { formant(d, t, dur, f, f * 0.85, [[480, 4, 1.3], [1300, 6, 0.5]], 0.16, dur * 0.4); noise(d, t, dur, 'bandpass', 1100, 1.2, 0.12, dur * 0.3); }
+function bleat(d, t, f, dur = 1.1) { const a = formant(d, t, dur, f, f * 0.82, [[620, 6, 1.3, 520], [1500, 8, 0.5]], 0.2, 0.06); void a; const b = tone(d, t, dur, 'sawtooth', f * 1.01, f * 0.8, 0.03, 0.06); vib(b, t, dur, 7, f * 0.06); }
+function hooves(d, t, n, gap) { for (let i = 0; i < n; i++) { const k = t + i * gap; tone(d, k, 0.18, 'sine', 95, 45, 0.55); noise(d, k, 0.06, 'bandpass', 500, 2, 0.4); } }
+Object.assign(WARN, {
+  bellmast: (d, t) => { [[98, 0], [87, 1.4], [116, 2.6]].forEach(([f, k]) => ironBell(d, t + k, f, 0.2, 3.2)); creak(d, t + 3.4, 0.8); }, // 🔔 three slow far-off bell tolls, then iron creaking
+  smudgegrin: (d, t) => { inkDrip(d, t, 7); const a = tone(d, t + 2.4, 0.9, 'sawtooth', 180, 620, 0.05, 0.1); vib(a, t + 2.4, 0.9, 9, 30); }, // 💧 dripping... then a rubbery STRETCH
+  stiltskull: (d, t) => { woodClack(d, t, 22, 0.2, 0.93); creak(d, t + 2.6, 0.6); }, // 🕷️ clack-clack of many wooden legs, getting faster
+  grinningReed: (d, t) => { rustle(d, t, 1.6); formant(d, t + 1.4, 1.6, 120, 118, [[300, 10, 1.4], [800, 12, 0.3]], 0.12, 0.6); teethGrind(d, t + 3.1, 0.6); }, // 🟢 grass rustling, a low smiling "mmmm", teeth grinding
+  manyhand: (d, t) => { fingerTaps(d, t, 40, 0.07); fingerTaps(d, t + 1.2, 30, 0.04); }, // 🦂 lots of fingers tapping on stone, faster and faster
+  redStilt: (d, t) => { crackClicks(d, t, 5); rasp(d, t + 0.7, 2.2, 70); }, // 😈 knuckles cracking, then a long low rasp
+  stiltRam: (d, t) => { hooves(d, t, 3, 0.55); bleat(d, t + 1.9, 260, 1.8); }, // 🐐 three heavy hoof stamps and a long warped bleat
+});
+Object.assign(VOICES, {
+  bellmast: { idle: V((d, t) => { ironBell(d, t, 196, 0.12, 5); ironBell(d, t + 0.6, 233, 0.08, 4.4); creak(d, t + 0.9, 0.5); }), chase: V((d, t) => { for (let i = 0; i < 6; i++) ironBell(d, t + i * 0.26, [196, 233, 175, 262][i % 4], 0.1, 1.2); }), attack: V((d, t) => { ironBell(d, t, 131, 0.22, 2.2); scrape(d, t + 0.1, 0.6); }) },
+  smudgegrin: { idle: V((d, t) => { for (let i = 0; i < 3; i++) { const k = t + i * 0.36, f = 1300 + (i % 3) * 260; tone(d, k, 0.08, 'sine', f, f * 0.4, 0.16, 0.002); } formant(d, t + 0.3, 0.8, 230, 200, [[700, 6, 1.2], [1500, 8, 0.6]], 0.07, 0.3); }), chase: V((d, t) => { for (let i = 0; i < 5; i++) formant(d, t + i * 0.17, 0.13, 260 - i * 12, 240, [[560, 5, 1.2], [1200, 7, 0.4]], 0.13, 0.01); inkDrip(d, t + 0.9, 3); }), attack: V((d, t) => { noise(d, t, 0.28, 'lowpass', 500, 1, 0.6, 0.01); tone(d, t, 0.22, 'sine', 300, 90, 0.2); }) },
+  stiltskull: { idle: V((d, t) => { creak(d, t, 0.35); for (let i = 0; i < 3; i++) { noise(d, t + 0.15 + i * 0.1, 0.04, 'bandpass', 520, 5, 0.4); tone(d, t + 0.15 + i * 0.1, 0.06, 'triangle', 180, 120, 0.08); } }), chase: V((d, t) => woodClack(d, t, 14, 0.09)), attack: V((d, t) => { noise(d, t, 0.06, 'bandpass', 700, 3, 0.7); woodClack(d, t + 0.08, 2, 0.08); tone(d, t, 0.3, 'triangle', 160, 70, 0.15); }) },
+  grinningReed: { idle: V((d, t) => { rustle(d, t, 0.9); teethGrind(d, t + 0.8, 0.5); }), chase: V((d, t) => { rustle(d, t, 0.6); for (let i = 0; i < 10; i++) noise(d, t + i * 0.06, 0.02, 'bandpass', 2400, 8, 0.3); }), attack: V((d, t) => { noise(d, t, 0.04, 'bandpass', 1900, 5, 0.8); noise(d, t + 0.05, 0.04, 'bandpass', 1500, 5, 0.6); }) },
+  manyhand: { idle: V((d, t) => { for (let i = 0; i < 26; i++) { const k = t + i * 0.06 * (0.6 + Math.random() * 0.8); noise(d, k, 0.012, 'bandpass', 3000 + Math.random() * 1200, 5, 0.32); } }), chase: V((d, t) => { fingerTaps(d, t, 30, 0.03); chitter(d, t + 0.3); }), attack: V((d, t) => { noise(d, t, 0.25, 'highpass', 2800, 0.7, 0.3, 0.02); noise(d, t + 0.2, 0.05, 'bandpass', 900, 3, 0.6); }) },
+  redStilt: { idle: V((d, t) => formant(d, t, 3.0, 62, 50, [[300, 4, 1.3], [640, 6, 0.4]], 0.2, 0.6)), chase: V((d, t) => { for (let i = 0; i < 8; i++) { const k = t + i * 0.14 + (i % 2) * 0.04; tone(d, k, 0.1, 'sine', 80, 50, 0.35); noise(d, k, 0.04, 'lowpass', 400, 1, 0.25); } rasp(d, t + 0.4, 0.6, 110); }), attack: V((d, t) => shriek(d, t, 700, 1500, 0.35, 0.8)) },
+  stiltRam: { idle: V((d, t) => { bleat(d, t, 300, 1.0); bleat(d, t + 1.2, 262, 1.0); bleat(d, t + 2.3, 240, 0.7); }), chase: V((d, t) => { hooves(d, t, 8, 0.16); bleat(d, t + 0.2, 380, 0.6); }), attack: V((d, t) => { tone(d, t, 0.35, 'sine', 70, 35, 0.8); crunch(d, t, 5, 0.04); }) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };
