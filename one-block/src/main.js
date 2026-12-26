@@ -834,7 +834,21 @@ game.leaveRun = () => {
   if (g.total > 0) ui.toast(`💎 +${g.total} gems!`, '#2fd6c8');
 };
 game.startRun = startRun;
-game.onPanelClosed = (k) => { vm.inspect = false; if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death' && !vr.active) input.lock(); } };
+game.onPanelClosed = (k) => {
+  vm.inspect = false;
+  // 💀 v32 fix (kid: "i randomly pressed something when i died and i cant respawn"): another panel (admin, camera tablet …)
+  // opened on top of the death screen; closing it left you dead with no Respawn button. Bring the death screen back.
+  if (game.mode === 'run' && game.dead) { if (k !== 'death') setTimeout(() => { if (game.dead && !ui.panelOpen) ui.openPanel('death', { by: deathBy, hard: !DIFFICULTY[game.run.diff].keepItems && game.run.bag }); }, 0); return; }
+  if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death' && !vr.active) input.lock(); }
+};
+// 💀 v32 (kid: "press h to respawn when died"): H respawns while you're dead, whatever panel is open
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyH' || !game.dead || game.mode !== 'run' || !game.run) return;
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  e.preventDefault(); e.stopPropagation();
+  if (ui.panelOpen) ui.closePanel(true);
+  game.respawn();
+}, true);
 game.onCraft = (id) => { if (ITEMS[id].gun) ui.toast(`🔫 You made a ${ITEMS[id].name}!`); };
 
 // ----- loot -----

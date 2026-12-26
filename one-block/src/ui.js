@@ -833,7 +833,7 @@ export function createUI(game) {
     } else if (kind === 'journal') {
       game.buildJournal?.(pbody, data); // 📓 v27 B Monster Journal (journal.js)
     } else if (kind === 'death') {
-      pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ ${game.run?.wild ? 'Respawn' : 'Respawn on the One Block'}</button></div>`;
+      pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ ${game.run?.wild ? 'Respawn' : 'Respawn on the One Block'}</button><p class="mute">or press <b>H</b></p></div>`;
       $('.x', panel).hidden = true;
       $('#respawn').onclick = () => { ui.closePanel(); game.respawn(); };
     } else if (kind === 'gunsmith') {
