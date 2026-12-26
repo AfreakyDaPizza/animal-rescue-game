@@ -7,6 +7,7 @@
 import { B } from './data/blocks.js';
 import { createStructures } from './structures.js';
 import { settleInColumn } from './fluids.js';
+import { GRAND_SPAWN_CHANCE, GRAND_VALLEY } from './data/balance.js';
 
 export const WILD_H = 96;
 export const SEA = 34;
@@ -58,6 +59,9 @@ export function makeNoise(seed) {
 }
 // cheap deterministic hash → 0..1
 const hash = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 144665) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+// 🏔️ v36: is this a Grand Valley seed? (decided by the seed alone; only NEW deep worlds use it — see run.grand)
+export const isGrandSeed = (seed) => hash(seed | 0, 4242, 77, 1) < GRAND_SPAWN_CHANCE;
+const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 export const BIOMES = {
   ocean: { name: '🌊 Ocean' }, beach: { name: '🏖️ Beach' }, plains: { name: '🌾 Plains' }, forest: { name: '🌳 Forest' },
@@ -66,7 +70,7 @@ export const BIOMES = {
   icespikes: { name: '🧊 Ice Spikes' }, glacier: { name: '🏔️ Frozen Glacier' }, // v14
 };
 
-export function createWild(world, seed, v = 1) {
+export function createWild(world, seed, v = 1, opts = {}) {
   const deep = v >= 2;
   const H = deep ? DEEP_H : WILD_H, DY = deep ? DEEP_DY : 0, SEAv = SEA + DY;
   const N = makeNoise(seed);
@@ -77,7 +81,7 @@ export function createWild(world, seed, v = 1) {
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
     lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), mossy: id('mossyCobble'), spawner: id('monsterSpawner'), chest: id('ruinChest'), rail: id('rail'),
     planks: id('driftPlanks'), roof: id('duskPlanks'), door: id('woodDoor'), doorTop: id('woodDoorUp'), glass: id('glass'), torch: id('torch'), farmland: id('farmland'), wheat3: id('wheatCrop3'),
-    stoneBrick: id('stoneBrick'), snowBlock: id('frostpack'), lamp: id('gleamrock'), cobble: id('cobble'), bogPlanks: id('bogPlanks'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
+    stoneBrick: id('stoneBrick'), snowBlock: id('frostpack'), lamp: id('gleamrock'), cobble: id('cobble'), bogPlanks: id('bogPlanks'), palePlanks: id('palePlanks'), pinePlanks: id('pinePlanks'), drip: id('stalastone'), stalactite: id('stalactite'), stalagmite: id('stalagmite'), packed: id('packedIce'), glacier: id('glacierIce'), arms: id('armsOre'), ember: id('emberiteOre'), voidOre: id('voidshardOre'),
     workbench: id('workbench'), carpet: id('carpetRed'), pot: id('flowerPot'), slab: id('driftSlab'), chair: id('driftStairs'), stairs: id('driftStairs'), emerald: id('emeraldOre'),
     oakFence: id('woodFence'), path: id('dirtPath'), bookshelf: id('bookshelf'), lectern: id('lectern'), anvil: id('anvil'), bedHead: id('bedHead'), bedFoot: id('bedFoot'), carrot3: id('carrotCrop3'), potato3: id('potatoCrop3'), stoneSlab: id('stoneSlab'), brick: id('brick'),
     moss: id('caveMoss'), vine: id('glowvine'), vineBerry: id('glowvineBerry'), bush: id('bloombush'), bushFlower: id('bloombushFlower'), leaf: id('droopleaf'), stem: id('droopleafStem'),
@@ -88,7 +92,7 @@ export function createWild(world, seed, v = 1) {
   };
 
   // ---------- terrain shape + biome (pure functions of x,z) ----------
-  function column(x, z) {
+  function baseColumn(x, z) {
     const cont = N.fbm(x / 260, z / 260, 3);
     const detail = N.fbm(x / 45, z / 45, 3) * 4.5;
     const mt = Math.max(0, N2.fbm(x / 160 + 40, z / 160 - 30, 4) - 0.18) * (cont > -0.15 ? 1 : 0.2);
@@ -114,6 +118,60 @@ export function createWild(world, seed, v = 1) {
     }
     return { h: Math.min(deep ? DEEP_H - 8 : WILD_H - 6, Math.floor(h)), biome, temp, hum };
   }
+  // ═════════ 🏔️ v36 GRAND VALLEY ═════════
+  // A round plains valley (flat in the middle for the giant village) ringed by tall snowy mountains with
+  // a couple of low passes. Everything is a pure function of (seed, x, z): the centre + sizes come from the
+  // seed, the ring blends back into the normal terrain (baseColumn) at its outer edge, so there are no seams.
+  const G = deep && opts.grand ? (() => {
+    const gr = (k) => hash(seed | 0, 4300 + k, 11, 3);
+    // the centre: the first spot near the middle of the map with land under it and land around it
+    let cx = 0, cz = 0;
+    search: for (let r = 0; r <= 640; r += 160) for (let a = 0; a < (r ? 8 : 1); a++) {
+      const x = Math.round(Math.cos(a * Math.PI / 4 + gr(1)) * r), z = Math.round(Math.sin(a * Math.PI / 4 + gr(1)) * r);
+      let land = 0;
+      for (let i = 0; i < 8; i++) { const c = baseColumn(x + Math.round(Math.cos(i * 0.785) * 170), z + Math.round(Math.sin(i * 0.785) * 170)); if (c.h > SEAv + 1 && c.biome !== 'ocean') land++; }
+      if (land >= 6) { cx = x; cz = z; break search; }
+    }
+    const R = GRAND_VALLEY.radius[0] + Math.floor(gr(2) * (GRAND_VALLEY.radius[1] - GRAND_VALLEY.radius[0]));
+    const pa = []; const a0 = gr(3) * Math.PI * 2;
+    for (let i = 0; i < GRAND_VALLEY.passes; i++) pa.push(a0 + (i * Math.PI * 2) / GRAND_VALLEY.passes + (gr(4 + i) - 0.5) * 0.9);
+    return { x: cx, z: cz, R, W: GRAND_VALLEY.ring, flat: 74, Hf: SEAv + GRAND_VALLEY.floor, outer: R + 14 + GRAND_VALLEY.ring + 2,
+      peak: GRAND_VALLEY.peak[0] + gr(9) * (GRAND_VALLEY.peak[1] - GRAND_VALLEY.peak[0]), pa };
+  })() : null;
+  function grandColumn(x, z) {
+    const c = baseColumn(x, z);
+    const dx = x - G.x, dz = z - G.z, d = Math.hypot(dx, dz);
+    if (d >= G.outer) return c;
+    const ang = Math.atan2(dz, dx), ca = Math.cos(ang), sa = Math.sin(ang);
+    const Rv = G.R + N2.n2(ca * 1.3 + 91, sa * 1.3 - 47) * 10 + N.n2(ca * 3.1 - 12, sa * 3.1 + 5) * 4; // a wobbly (not perfectly round) valley
+    // the valley floor: dead flat where the village is, gentle meadow hills further out
+    const hill = smooth((d - G.flat) / Math.max(1, Rv - G.flat));
+    const floorH = G.Hf + (N.fbm(x / 38 + 17, z / 38 - 9, 2) * 3.2 + 1.2) * hill + hill * hill * 2.5;
+    let h, biome, peak = false;
+    if (d < Rv) {
+      h = floorH;
+      biome = hill > 0.3 && N2.fbm(x / 46 + 70, z / 46, 2) > 0.18 ? 'forest' : 'plains'; // a few little woods at the foot of the mountains
+    } else {
+      const u = (d - Rv) / G.W;
+      let bump = u < 0.36 ? smooth(u / 0.36) : 1 - smooth((u - 0.36) / 0.64);
+      // ⛰️ low passes through the ring
+      let pass = 0;
+      for (const p of G.pa) { let da = Math.abs(ang - p) % (Math.PI * 2); if (da > Math.PI) da = Math.PI * 2 - da; pass = Math.max(pass, smooth(1 - da / 0.17)); }
+      bump *= 1 - pass * 0.93;
+      const ridge = 1 - Math.abs(N.n2(x / 30 + 300, z / 30 - 200)); // sharp ridges + pointy peaks
+      const P = G.peak * (0.5 + 0.5 * ridge * ridge) + N2.fbm(x / 16, z / 16, 2) * 5;
+      const s = smooth((u - 0.22) / 0.78);
+      h = floorH * (1 - s) + c.h * s + P * bump;
+      if (h > G.Hf + 14) h = Math.floor(h / 4) * 4 + (h % 4) * 0.35; // stepped cliffs like the other v20 mountains
+      if (bump > 0.3 && h > G.Hf + 12) { biome = 'mountains'; peak = true; }
+      else if (h < SEAv - 1) biome = 'ocean';
+      else if (h < SEAv + 1.2) biome = 'beach';
+      else if (u < 0.36 || s < 0.55 || ['ocean', 'beach', 'swamp', 'glacier', 'desert'].includes(c.biome)) biome = s > 0.9 && c.biome !== 'ocean' && c.biome !== 'beach' ? c.biome : 'snowy'; // 🌲 snowy pine foothills
+      else biome = c.biome;
+    }
+    return { h: Math.min(DEEP_H - 8, Math.floor(h)), biome, temp: c.temp, hum: c.hum, grand: true, peak, gd: d };
+  }
+  function column(x, z) { return G ? grandColumn(x, z) : baseColumn(x, z); }
   const heightAt = (x, z) => column(x, z).h;
   const biomeAt = (x, z) => column(x, z).biome;
 
@@ -121,7 +179,7 @@ export function createWild(world, seed, v = 1) {
   const TREE_CHANCE = { forest: 0.035, pale: 0.03, dark: 0.06, snowy: 0.025, swamp: 0.02, plains: 0.004, mountains: 0.004, desert: 0, beach: 0, ocean: 0, icespikes: 0, glacier: 0 };
   // 🏔️ v18 ravines: long thin cracks (a noise line), 14–26 deep, wide at the top, narrow at the bottom
   function ravineAt(x, z, c = column(x, z)) {
-    if (c.biome === 'ocean' || c.biome === 'beach' || c.h <= SEAv + 1) return null;
+    if (c.biome === 'ocean' || c.biome === 'beach' || c.h <= SEAv + 1 || c.grand) return null; // v36: never through the Grand Valley
     const v = N.n3(x / 95, 33.3, z / 95);
     const w = 0.03;
     if (Math.abs(v) > w) return null;
@@ -132,7 +190,7 @@ export function createWild(world, seed, v = 1) {
   // 🕳️ cave mouths: in these zones tunnels may break out of the hillsides
   const mouthAt = (x, z) => N2.fbm(x / 70 + 123, z / 70 - 77, 2) > 0.28;
   const tunnelAt = (x, y, z) => (deep ? tunnelSmooth(x, y, z) : Math.abs(N.n3(x / 28, y / 18, z / 28)) < 0.075 && Math.abs(N2.n3(x / 28, y / 18, z / 28)) < 0.075);
-  const groundCut = (x, z, c) => ravineAt(x, z, c) || (mouthAt(x, z) && (tunnelAt(x, c.h, z) || tunnelAt(x, c.h - 1, z))); // no trees on carved ground
+  const groundCut = (x, z, c) => ravineAt(x, z, c) || (!c.grand && mouthAt(x, z) && (tunnelAt(x, c.h, z) || tunnelAt(x, c.h - 1, z))); // no trees on carved ground
   function treeAt(x, z) {
     const hv = hash(x, 7, z, seed);
     if (hv > 0.06) return null; // quick: most spots have no tree
@@ -305,7 +363,7 @@ export function createWild(world, seed, v = 1) {
     if (hash(cx, 21, cz, seed) > 0.4) return null;
     const x = cx * 48 + 8 + Math.floor(hash(cx, 22, cz, seed) * 32), z = cz * 48 + 8 + Math.floor(hash(cx, 23, cz, seed) * 32);
     const c = column(x, z);
-    const open = hash(cx, 24, cz, seed) < 0.45 && c.biome !== 'ocean' && c.h > SEAv + 1;
+    const open = hash(cx, 24, cz, seed) < 0.45 && c.biome !== 'ocean' && c.h > SEAv + 1 && !c.grand;
     return { x, z, r: 1.6 + hash(cx, 25, cz, seed) * 1.8, y0: 6 + Math.floor(hash(cx, 26, cz, seed) * 30), y1: open ? c.h + 2 : c.h - 10 - Math.floor(hash(cx, 27, cz, seed) * 20) };
   }
   function shaftAt(x, z) {
@@ -337,10 +395,10 @@ export function createWild(world, seed, v = 1) {
       const fv = (f, y) => { const j = y >> 2, t = (y & 3) / LS; return prof[j * NF + f] * (1 - t) + prof[(j + 1) * NF + f] * t; };
       data[I(lx, 0, lz)] = ID.deep;
       const dripZone = N2.fbm(x / 110 + 900, z / 110 - 900, 2) > 0.22;
-      const rav = ravineAt(x, z, c), mouth = mouthAt(x, z), lush = lushZone(x, z), aq = aquifer(x, z);
+      const rav = ravineAt(x, z, c), mouth = !c.grand && mouthAt(x, z), lush = lushZone(x, z), aq = aquifer(x, z);
       const shafts = shaftAt(x, z);
-      const top = b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEAv + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 168 ? ID.frost : h > 150 ? ID.snow : h > 132 ? ID.stone : ID.turf) : ID.turf; // ⛰️ v20: snow caps, stony slopes
-      const under = b === 'glacier' && h > SEAv + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 132 ? ID.stone : ID.loam;
+      const top = c.peak ? (h > G.Hf + 34 ? ID.frost : h > G.Hf + 10 ? ID.snow : ID.stone) : b === 'desert' || b === 'beach' ? ID.sand : b === 'snowy' ? ID.snow : b === 'icespikes' ? ID.frost : b === 'glacier' ? (h > SEAv + 3 ? ID.glacier : ID.frost) : b === 'ocean' ? (hash(x, 1, z, seed) < 0.5 ? ID.sand : ID.gravel) : b === 'mountains' ? (h > 168 ? ID.frost : h > 150 ? ID.snow : h > 132 ? ID.stone : ID.turf) : ID.turf; // ⛰️ v20: snow caps, stony slopes
+      const under = c.peak ? ID.stone : b === 'glacier' && h > SEAv + 3 ? ID.glacier : b === 'icespikes' ? ID.packed : b === 'ocean' ? ID.sand : b === 'mountains' && h > 132 ? ID.stone : ID.loam;
       for (let y = 1; y <= h; y++) {
         let n;
         if (y <= 3 && hash(x, y, z, seed + 3) < (4 - y) / 4) n = ID.deep; // a rough Deeprock floor
@@ -470,9 +528,11 @@ export function createWild(world, seed, v = 1) {
   }
   const gen = deep ? genDeep : genOld;
 
-  const structs = createStructures(seed, column, hash, ID, SEAv, deep ? 40 : 0);
+  const structs = createStructures(seed, column, hash, ID, SEAv, deep ? 40 : 0, G);
   const api = {
     seed, gen, heightAt, biomeAt, H, SEA: SEAv, deep, v,
+    grand: G ? { x: G.x, z: G.z, R: G.R, Hf: G.Hf, outer: G.outer } : null, // 🏔️ v36
+    inVillage: (x, z) => structs.inVillage(Math.floor(x), Math.floor(z)),
     // 🌿 v19: are you in a Lush Cave? (deep worlds only)
     lushAt: (x, y, z) => deep && lushZone(Math.floor(x), Math.floor(z)) && y < heightAt(Math.floor(x), Math.floor(z)) - 10 && y > 30,
     ravineAt: (x, z) => !!ravineAt(x, z),
@@ -494,6 +554,7 @@ export function createWild(world, seed, v = 1) {
     },
     // a dry, grassy place near the middle to start
     spawnPoint() {
+      if (G) return [G.x + 0.5, G.Hf + 1, G.z + 9.5]; // 🏔️ v36: the plaza of the giant village (south of the fountain)
       for (let r = 0; r < 300; r += 4) for (let a = 0; a < 8; a++) {
         const x = Math.round(Math.cos(a * Math.PI / 4) * r), z = Math.round(Math.sin(a * Math.PI / 4) * r);
         const c = column(x, z);

@@ -375,3 +375,14 @@ export const WILD_HORROR_MAX = 1, WILD_HORROR_MAX_BLOOD = 2; // horror monsters 
 export const WILD_NIGHT_SPAWN_RANGE = [24, 64]; // how far from you they appear (blocks)
 export const ONE_BLOCK_NIGHT_MOBS = 4; // One Block mode: Rotwalkers that climb up out of the void at night
 export const ONE_BLOCK_NIGHT_SPAWN_EVERY = 14;
+// 🏔️ v36 Grand Valley (kid, Issue #41): some NEW Wild World seeds start you in a plains valley ringed by snowy mountains, in a GIANT village
+export const GRAND_SPAWN_CHANCE = 0.2; // share of seeds that get it (decided by the seed alone)
+export const GRAND_VALLEY = {
+  radius: [96, 116], // valley floor radius (blocks), picked by the seed
+  ring: 84,          // how wide the mountain ring is (inner foot → where it meets normal land)
+  peak: [50, 62],    // how high the peaks rise above the valley floor
+  floor: 9,          // valley floor height above sea level
+  passes: 2,         // low gaps in the ring so you can walk out
+  villagers: 16,     // villagers who live there (all 6 jobs)
+  pens: 5,           // animal pens (3 animals each)
+};

@@ -17,7 +17,7 @@ import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
 import { createHelpers, HELPER_NAMES, NAME_MAX, TEAM_NAMES } from './helpers.js';
 import { createEncounters } from './encounters.js';
-import { createWild, WORLD_EDGE } from './wild.js';
+import { createWild, WORLD_EDGE, isGrandSeed } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
 import { createRails } from './rails.js';
@@ -594,9 +594,9 @@ function hubUpdate(dt, t) {
 }
 
 // ---------- 🧱 RUN ----------
-function newRun(diff, mode = 'oneblock', seed = 0) {
+function newRun(diff, mode = 'oneblock', seed = 0, grand = false) {
   return {
-    v: 1, diff, mode, seed, wild: mode === 'wild', wildV: mode === 'wild' ? 2 : undefined, wkeyV: 2, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
+    v: 1, diff, mode, seed, wild: mode === 'wild', wildV: mode === 'wild' ? 2 : undefined, grand: mode === 'wild' && grand ? true : undefined, // 🏔️ v36 Grand Valley (only new worlds; old saves have no flag → same terrain as before) wkeyV: 2, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
     stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 },
     hp: PLAYER.maxHp * (mods().maxHp || 1), hunger: PLAYER.maxHunger, chests: {}, kilns: {}, platforms: [], bag: null,
     pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
@@ -628,11 +628,12 @@ function worldIndex() {
 }
 const worlds = {
   list: (d, mode) => worldIndex()[d].filter((w) => !mode || (w.mode || 'oneblock') === mode).sort((a, b) => (b.last || 0) - (a.last || 0)),
-  create(d, name, mode = 'oneblock', seed) {
+  create(d, name, mode = 'oneblock', seed, grand) {
     const idx = worldIndex();
     const id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
     seed = seed || (Math.floor(Math.random() * 2147483646) + 1);
-    idx[d].push({ id, mode, seed, name: (name || '').trim().slice(0, 28) || `${mode === 'wild' ? 'Wild World' : 'World'} ${idx[d].filter((w) => (w.mode || 'oneblock') === mode).length + 1}`, night: 0, stage: 0, blocks: 0, last: Date.now() });
+    if (mode === 'wild') grand = grand ?? isGrandSeed(seed); else grand = undefined; // 🏔️ v36: the seed decides (admin/tests can force it)
+    idx[d].push({ id, mode, seed, grand: grand || undefined, name: (name || '').trim().slice(0, 28) || `${mode === 'wild' ? 'Wild World' : 'World'} ${idx[d].filter((w) => (w.mode || 'oneblock') === mode).length + 1}`, night: 0, stage: 0, blocks: 0, last: Date.now() });
     save(WORLDS_KEY, idx);
     return id;
   },
@@ -659,12 +660,13 @@ function openWorlds(diff, mode) {
       const list = worlds.list(diff, mode);
       body.innerHTML = `<div class="worlds"><h2>${diff === 'easy' ? '🟢' : '🔴'} ${D.name} worlds</h2>
         <div class="wtabs"><button class="btn small ${mode === 'oneblock' ? 'on' : ''}" data-mode="oneblock">🧱 One Block</button><button class="btn small ${mode === 'wild' ? 'on' : ''}" data-mode="wild">🌍 Wild World</button></div>
-        <div class="wlist">${list.length ? list.map((w) => `<div class="wrow" data-id="${w.id}"><div class="wname"><b>${w.name.replace(/</g, '&lt;')}</b><small>🌙 Night ${w.night || 0} · ${mode === 'wild' ? `${w.biome || '🌍 Wild World'} · seed ${w.seed}` : `🧱 ${ONE_BLOCK_PHASES[w.stage || 0]?.name || 'Forest'} · ${w.blocks || 0} blocks`} · played ${ago(w.last)}</small></div>
+        <div class="wlist">${list.length ? list.map((w) => `<div class="wrow" data-id="${w.id}"><div class="wname"><b>${w.name.replace(/</g, '&lt;')}</b><small>🌙 Night ${w.night || 0} · ${mode === 'wild' ? `${w.grand ? '🏔️ Grand Valley · ' : ''}${w.biome || '🌍 Wild World'} · seed ${w.seed}` : `🧱 ${ONE_BLOCK_PHASES[w.stage || 0]?.name || 'Forest'} · ${w.blocks || 0} blocks`} · played ${ago(w.last)}</small></div>
           <button class="btn" data-play>▶ Play</button><button class="btn small" data-ren>✏️ Rename</button><button class="btn small" data-del>🗑️ Delete</button></div>`).join('') : '<p class="mute">No worlds yet. Make one!</p>'}</div>
-        <div class="wnew"><input id="wName" maxlength="28" placeholder="${mode === 'wild' ? 'Wild World' : 'World'} ${list.length + 1}">${mode === 'wild' ? '<input id="wSeed" maxlength="10" placeholder="seed (optional)" style="max-width:130px">' : ''}<button class="btn" id="wCreate">✨ New ${mode === 'wild' ? 'Wild ' : ''}World</button></div></div>`;
+        <div class="wnew"><input id="wName" maxlength="28" placeholder="${mode === 'wild' ? 'Wild World' : 'World'} ${list.length + 1}">${mode === 'wild' ? '<input id="wSeed" maxlength="10" placeholder="seed (optional)" style="max-width:130px"><small id="wGrand" class="mute"></small>' : ''}<button class="btn" id="wCreate">✨ New ${mode === 'wild' ? 'Wild ' : ''}World</button></div></div>`;
       const redraw = () => openWorlds(diff, mode);
       body.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => openWorlds(diff, b.dataset.mode)));
       body.querySelector('#wSeed')?.addEventListener('keydown', (e) => e.stopPropagation());
+      body.querySelector('#wSeed')?.addEventListener('input', (e) => { const sv = e.target.value.trim(); const seed = sv ? (/^\d+$/.test(sv) ? +sv : [...sv].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)) || 1 : 0; body.querySelector('#wGrand').textContent = seed && isGrandSeed(seed) ? '🏔️ Grand Valley seed!' : ''; }); // 🏔️ v36
       body.querySelector('#wCreate').onclick = () => { const sv = body.querySelector('#wSeed')?.value.trim(); const seed = sv ? (/^\d+$/.test(sv) ? +sv : [...sv].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)) || 1 : undefined; const id = worlds.create(diff, body.querySelector('#wName').value, mode, seed); ui.closePanel(true); startRun(diff, id); };
       body.querySelector('#wName').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') body.querySelector('#wCreate').click(); };
       body.querySelectorAll('.wrow').forEach((row) => {
@@ -703,7 +705,7 @@ function startRun(diff, worldId) {
   setTimeout(() => ui.fade(false), 400);
   clearWorld();
   const saved = load(WORLD_KEY(diff, worldId), null);
-  const run = saved && saved.v === 1 ? saved : newRun(diff, entry.mode || 'oneblock', entry.seed);
+  const run = saved && saved.v === 1 ? saved : newRun(diff, entry.mode || 'oneblock', entry.seed, entry.grand);
   run.worldId = worldId;
   run.worldName ||= worlds.list(diff).find((w) => w.id === worldId)?.name || 'World';
   game.run = run;
@@ -717,7 +719,7 @@ function startRun(diff, worldId) {
     world.gen = wild.gen;
     world.loadDiff(run.wdiff);
     fluids.enabled = true;
-    if (!run.wildSpawn) { run.wildSpawn = wild.spawnPoint(); run.pos = [...run.wildSpawn]; }
+    if (!run.wildSpawn) { run.wildSpawn = wild.spawnPoint(); run.pos = [...run.wildSpawn]; if (wild.grand) game.grandHello = true; }
     wild.preload(new THREE.Vector3(...run.pos), 2);
     for (let i = 0; i < 40 && world.solid(run.pos[0], run.pos[1] + 0.1, run.pos[2]); i++) run.pos[1] += 1; // never start inside a block
   } else if (run.world) world.load(run.world);
@@ -765,7 +767,11 @@ function startRun(diff, worldId) {
   game.inv.changed();
   lastPhase = null;
   game.trail = []; game.trailId = 0; game.noise = 0; game.warp = 0; clearFlares();
-  ui.banner(run.stats.blocks ? `Welcome back!` : 'THE ONE BLOCK', run.stats.blocks ? `${DIFFICULTY[diff].name} · Night ${run.night}` : 'Break it. It gives you a new block every time.', '');
+  if (game.grandHello) { // 🏔️ v36: first time in a Grand Valley world
+    game.grandHello = false;
+    player.yaw = 0;
+    setTimeout(() => { ui.banner('🏔️ GRAND VALLEY!', 'You spawned in a giant village.', 'gold'); ui.toast('🏔️ Grand Valley! You spawned in a giant village.', '#bfe8ff'); }, 900);
+  } else ui.banner(run.stats.blocks ? `Welcome back!` : 'THE ONE BLOCK', run.stats.blocks ? `${DIFFICULTY[diff].name} · Night ${run.night}` : 'Break it. It gives you a new block every time.', '');
   obGlow.visible = true;
 }
 function setOneBlockLook(id) {
@@ -2470,6 +2476,7 @@ function updateWildMobs(dt, run, phase) {
         else g = world.groundBelow(x, Math.min((wild?.H || 96) - 1, P.y + 25), z);
         if (g === null || world.get(Math.floor(x), g, Math.floor(z)) === B('water') || world.get(Math.floor(x), g - 1, Math.floor(z)) === B('water')) continue;
         const at = new THREE.Vector3(Math.floor(x) + 0.5, g, Math.floor(z) + 0.5);
+        if (wild.grand && Math.hypot(at.x - wild.grand.x, at.z - wild.grand.z) < 74) continue; // 🏔️ v36: the giant village is always safe
         if (!id || litNear(at, 7)) continue; // 💡 v20: torches, lamps, lava and glowing blocks keep normal mobs away
         if (monsters.list.some((m) => m.alive && m.pos.distanceTo(at) < WILD_GROUP_SPREAD)) continue; // spread out, never stacked in one spot
         // dark enough? underground: a roof over it; surface: only at night (Treepers any time)
@@ -2598,7 +2605,7 @@ function updateDripstone(dt, run) {
   }
 }
 // ───────── 🔥 v14b The Cinderdeep ─────────
-function makeGen(run) { return run.dim === 'cinder' ? createCinder(world, (run.seed || 1) * 31 + 7) : createWild(world, run.seed || 1, run.wildV || 1); } // wildV 2 = ⛏️ v19 deep world (old worlds stay 1)
+function makeGen(run) { return run.dim === 'cinder' ? createCinder(world, (run.seed || 1) * 31 + 7) : createWild(world, run.seed || 1, run.wildV || 1, { grand: !!run.grand }); } // wildV 2 = ⛏️ v19 deep world (old worlds stay 1)
 // 🔧 v19 save update: the column keys changed (cx * 4096 + cz → cx * 8192 + cz) so the world can be 100,000 wide
 function migrateWildSave(run) {
   if ((run.wkeyV || 1) >= 2) return;
@@ -3520,7 +3527,7 @@ requestAnimationFrame(frame);
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)
-  newWild(seed = 12345, diff = 'easy') { const id = worlds.create(diff, 'Test Wild', 'wild', seed); startRun(diff, id); return id; },
+  newWild(seed = 12345, diff = 'easy', opts = {}) { if (typeof diff === 'object') { opts = diff; diff = 'easy'; } const id = worlds.create(diff, opts.grand ? 'Grand Valley' : 'Test Wild', 'wild', seed, opts.grand); startRun(diff, id); return id; }, // 🏔️ v36: game.dev.newWild(seed, { grand: true }) forces a Grand Valley
   tp: (x, z) => wildTeleport(x, z),
   origin: () => ({ ...RO }),
   time(t) { if (game.run) game.run.time = t; },

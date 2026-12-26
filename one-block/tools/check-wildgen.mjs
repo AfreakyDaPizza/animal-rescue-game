@@ -1,6 +1,6 @@
 // ⛏️ v19: quick check of the deep Wild World generator + flowing fluids (no browser needed).
 // Run:  node one-block/tools/check-wildgen.mjs [seed]
-import { createWild } from '../src/wild.js';
+import { createWild, isGrandSeed } from '../src/wild.js';
 import { BLOCK_BY_NUM, B } from '../src/data/blocks.js';
 import { flowStep } from '../src/fluids.js';
 
@@ -47,3 +47,32 @@ map.clear(); for (let x = 0; x <= 3; x++) map.set(K(x, 10, 0), B('cobble'));
 set(0, 11, 0, B('water')); settle();
 let fall = 0; for (const [k, n] of map) if (BLOCK_BY_NUM[n].fall) fall++;
 console.log('waterfall blocks off a ledge:', fall, '(want > 5)');
+
+// 🏔️ v36 Grand Valley: chance, determinism, column-order independence, seamless edge, safe spawn
+{
+  let n = 0; const ex = [];
+  for (let s = 1; s <= 5000; s++) if (isGrandSeed(s)) { n++; if (ex.length < 8) ex.push(s); }
+  console.log(`grand seeds: ${(n / 50).toFixed(1)}% of 5000 (want ~20%), e.g. ${ex.join(', ')}`);
+  const gs = ex[0];
+  const a = createWild(world, gs, 2, { grand: true }), b = createWild(world, gs, 2, { grand: true }), plain = createWild(world, gs, 2);
+  const G = a.grand, cx = G.x >> 4, cz = G.z >> 4;
+  // the same columns built in a different order by a second generator must match byte for byte
+  const order = []; for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) order.push([cx + i * 2, cz + k * 2]);
+  const A = new Map(order.map(([x, z]) => [`${x},${z}`, a.gen(x, z)]));
+  let diff = 0; for (const [x, z] of [...order].reverse()) { const d = b.gen(x, z), e = A.get(`${x},${z}`); for (let i = 0; i < d.length; i++) if (d[i] !== e[i]) { diff++; break; } }
+  console.log(`grand determinism: ${diff} different columns out of ${order.length} (want 0)`);
+  // outside the ring the land is exactly the normal world; across the edge there are no cliffs
+  let off = 0, jump = 0;
+  for (let t = 0; t < 360; t += 3) {
+    const ca = Math.cos(t * Math.PI / 180), sa = Math.sin(t * Math.PI / 180);
+    for (let d = G.outer; d < G.outer + 30; d += 5) { const x = Math.round(G.x + ca * d), z = Math.round(G.z + sa * d); if (Math.hypot(x - G.x, z - G.z) >= G.outer && a.heightAt(x, z) !== plain.heightAt(x, z)) off++; }
+    for (let d = G.R + 20; d < G.outer + 10; d++) { const x = Math.round(G.x + ca * d), z = Math.round(G.z + sa * d), x2 = Math.round(G.x + ca * (d + 1)), z2 = Math.round(G.z + sa * (d + 1)); if (d > G.outer - 30) jump = Math.max(jump, Math.abs(a.heightAt(x, z) - a.heightAt(x2, z2)) - Math.abs(plain.heightAt(x, z) - plain.heightAt(x2, z2))); }
+  }
+  console.log(`grand edge: ${off} spots outside the ring differ from the normal world (want 0), worst extra step near the edge ${jump} (want <= 3)`);
+  let flat = 0; for (let x = -60; x <= 60; x += 4) for (let z = -60; z <= 60; z += 4) if (Math.hypot(x, z) < 70 && a.heightAt(G.x + x, G.z + z) !== G.Hf) flat++;
+  const st = a.structuresNear({ x: G.x, z: G.z }, 10).find((s) => s.grand);
+  const [sx, sy, sz] = a.spawnPoint().map(Math.floor), col = a.gen(sx >> 4, sz >> 4), I = (y) => ((y << 4) + (sz - (sz >> 4) * 16)) * 16 + (sx - (sx >> 4) * 16);
+  console.log(`grand village: floor bumps ${flat} (want 0), villagers ${st.jobs.length}, beds ${st.beds.length}, pens ${st.pens.length}, golems ${st.golemSpots.length}, spawn ${[sx, sy, sz]} on ${BLOCK_BY_NUM[col[I(sy - 1)]].id} with ${col[I(sy)] === 0 && col[I(sy + 1)] === 0 ? 'air' : 'SOMETHING'} above`);
+  let peak = 0; for (let t = 0; t < 360; t += 2) { const d = G.R + 30; peak = Math.max(peak, a.heightAt(Math.round(G.x + Math.cos(t * Math.PI / 180) * d), Math.round(G.z + Math.sin(t * Math.PI / 180) * d))); }
+  console.log(`grand mountains: valley floor y ${G.Hf}, highest ring point y ${peak}, normal worlds unaffected: ${createWild(world, gs, 2).grand === null}`);
+}

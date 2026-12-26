@@ -41,7 +41,16 @@ export function createGolems(scene, world, monsters, fx, audio) {
     clear() { for (const g of list) scene.remove(g.model.group); list.length = 0; },
     // villages: structures of type 'village' near the player (each gets one golem while you're close)
     update(dt, villages, P, onKill) {
-      for (const v of villages) if (!list.some((g) => g.village === v.id)) {
+      for (const v of villages) if (v.golemSpots) { // 🏔️ v36: the giant village has a few golems, each on its own street
+        v.golemSpots.forEach(([gx, gz], i) => {
+          const vid = `${v.id}#${i}`;
+          if (list.some((g) => g.village === vid)) return;
+          const model = buildGolem(); scene.add(model.group);
+          const y = world.groundBelow(gx, (v.h || 60) + 24, gz) ?? v.h + 1;
+          list.push({ village: vid, home: new THREE.Vector3(gx, y, gz), pos: new THREE.Vector3(gx, y, gz), vel: new THREE.Vector3(), yaw: 0, model, t: 0, hitCd: 0, attackT: 0, goal: null });
+        });
+      }
+      for (const v of villages) if (!v.golemSpots && !list.some((g) => g.village === v.id)) {
         const model = buildGolem(); scene.add(model.group);
         const y = world.groundBelow(v.x + 6.5, (v.h || 60) + 24, v.z + 0.5) ?? v.h + 1; // v20 fix: look down from above the village (it used to start at y 90 → spawned inside the hill)
         list.push({ village: v.id, home: new THREE.Vector3(v.x + 3.5, y, v.z + 0.5), pos: new THREE.Vector3(v.x + 3.5, y, v.z + 0.5), vel: new THREE.Vector3(), yaw: 0, model, t: 0, hitCd: 0, attackT: 0, goal: null });

@@ -834,6 +834,25 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v36 (2026-12-26): 🏔️ Grand Valley spawn (kid, Issue #41: "SOME SEEDS HAS A CHANCE TO SPAWN YOU IN A PLAINS BIOME WITH SNOWY MOUNTAINS AROUND YOU AND YOU SPAWN IN A GIANT VILLAGE")
+- **Which worlds:** about **20% of seeds** (`GRAND_SPAWN_CHANCE` in `data/balance.js`, sizes in `GRAND_VALLEY`). Decided by the seed alone (`isGrandSeed` in `wild.js`). Only **new** Wild Worlds get it: `worlds.create` writes `grand: true` on the world entry, `newRun` copies it to `run.grand`, `makeGen` passes `{ grand }` to `createWild`. Old saves have no flag, so their terrain is exactly the same as before (`wildV` stays 2, checked with a byte-for-byte snapshot of v1 + v2 worlds before/after).
+- **Terrain (`grandColumn` in `wild.js`, pure function of seed, x, z):** the centre is the first spot near (0, 0) with land around it. A wobbly round valley, radius 96–116, dead flat (y = sea + 9) within 74 blocks of the plaza, then gentle meadow hills and a few little woods. Around it is an 84-wide ring of mountains: a sharp ridge up to 50–62 blocks above the floor, with stepped cliffs, stone faces, snow above floor+10 and packed frost above floor+34, and snowy pine foothills. There are **2 low passes** so you can walk out. The ring blends into the normal terrain (`baseColumn`) at its outer edge, so there are no seams. No ravines, cave mouths or open shafts inside it. No other surface structures appear in it (dungeons and mineshafts deep underground still can).
+- **🏘️ Giant village (`st.grand` branch in `structures.js`; the v20 building code was moved into a shared `site()` helper, and normal villages come out byte-identical):**
+  - a stone plaza with a ⛲ fountain, 4 tall lamps, benches and 2 planter trees
+  - a 🏛️ **Town Hall** with a 🕰️ **clock tower**: clock faces on 4 sides, an open belfry with a gold bell, a spire, and long tables, lecterns and bookshelves inside
+  - an 8-stall 🛒 **market street** with striped awnings and goods
+  - 17 houses (1–2 storeys, each with its own roof colour) + 3 three-storey 🏰 **manors**
+  - 3 blacksmiths, 2 libraries, 9 🌳 gardens, ~13 farms and 5 animal pens
+  - a grid of dirt-path streets: a wide main cross plus 2-wide side streets
+  - lamp posts everywhere
+  - 38 beds, 16 villagers (all 6 jobs, each at its workplace), 3 🤖 Gunsteel Golems (`golemSpots`, `golem.js`)
+
+  The ~400k blocks are sorted by 16×16 column once (`byCol`), so streaming a column only reads its own blocks. Normal mobs never spawn within 74 blocks of the plaza.
+- **Spawn:** the plaza, just south of the fountain, facing the Town Hall. The first join shows a banner + toast: "🏔️ Grand Valley! You spawned in a giant village."
+- **World chooser:** the row says "🏔️ Grand Valley". Typing a seed shows "🏔️ Grand Valley seed!" when it is one.
+- **Testing:** `game.dev.newWild(seed, { grand: true })` forces it on any seed. Example seeds: 6, 13, 23, 24, 27, 34, 38, 48. `node one-block/tools/check-wildgen.mjs` now also checks: the chance, determinism (two generators, different column order → identical bytes), outside the ring = the normal world, no extra cliff at the edge, a flat village floor, villagers/beds, and a safe spawn. Pictures: `docs/pics/ob36-grand-valley-{aerial,village,plaza,street,ring}.jpg`.
+- **Performance (headless, view distance 4):** at the plaza 397 draw calls / 144k triangles / 34 animals+villagers+golems, against 338 / 96k / 16 at a normal village. Generating a valley column takes ~4.5 ms. The village blocks are built once (~80 ms).
+
 ## v35 (2026-12-26): 👥 jobs act together, 🪄 ✕ goes back to the Villager Tool, 👀 helpers move when you look around (kid, Issue #41)
 - **👥 "all archers have to unite … not some stay some go"**: 👣 Follow me and ⚒️ Work here (Villager Tool menu + roster) now go to **every villager with that job** (same team, or all the team-less ones; gunners and plain Bow guards count as different jobs). Villagers you gave their own ✋ Hold block are left where they are. The back row (gunners / Bow guards) shoots the **same monster** together: the closest one to you that they can hit without you in the way (`groupFoe`). Following Blade guards go in together: only the shared leash from you / the leader counts, not each guard's own distance.
 - **🪄 "press the x in the villager inventory … go back to the main villager tool ui"**: a panel opened FROM the Villager Tool goes back where it came from when you close it (✕, Esc or E). Inventory or ✏️ Name from a villager's menu → back to that menu. 🎒 Bag from the roster → back to the roster (same tab / page). The roster opened from a villager's menu → back to that menu. ✏️ team name → back to the Teams tab. E on a helper without the tool still just closes. (`game.panelReturn` in main.js: it only goes back if the panel being closed is the same one that was opened; ✋ Hold, which closes on purpose to let you click a block, doesn't go back.)
