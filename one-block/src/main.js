@@ -521,6 +521,7 @@ function blockColors(b) {
 let hub = null;
 function enterHub() {
   game.mode = 'hub';
+  game.dead = false; // 💀 v33: never carry "dead" into the Hub or the next world
   ui.closePanel(true);
   clearWorld();
   hub = buildHub(world, scene);
@@ -691,6 +692,7 @@ function openWorlds(diff, mode) {
 }
 game.openWorlds = openWorlds;
 function startRun(diff, worldId) {
+  game.dead = false; // 💀 v33
   if (game.creative) setCreative(false);
   game.effects = {}; game.darkT = 0; // 🕳️ a new run starts with no effects
   audio.init();
@@ -838,17 +840,63 @@ game.onPanelClosed = (k) => {
   vm.inspect = false;
   // 💀 v32 fix (kid: "i randomly pressed something when i died and i cant respawn"): another panel (admin, camera tablet …)
   // opened on top of the death screen; closing it left you dead with no Respawn button. Bring the death screen back.
-  if (game.mode === 'run' && game.dead) { if (k !== 'death') setTimeout(() => { if (game.dead && !ui.panelOpen) ui.openPanel('death', { by: deathBy, hard: !DIFFICULTY[game.run.diff].keepItems && game.run.bag }); }, 0); return; }
+  if (game.mode === 'run' && game.dead) { setTimeout(() => { if (game.dead && !ui.panelOpen) ui.openPanel('death', { by: deathBy, hard: !DIFFICULTY[game.run.diff].keepItems && game.run.bag }); }, 0); return; }
   if (game.mode === 'run' || game.mode === 'hub') { if (k !== 'death' && !vr.active) input.lock(); }
 };
 // 💀 v32 (kid: "press h to respawn when died"): H respawns while you're dead, whatever panel is open
+// 🆘 v33: H is also the "I'm stuck" key: alive, no panel, but the game isn't taking your controls (mouse not grabbed)
+// → grab the mouse again; standing inside blocks → move to a safe spot nearby.
 addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyH' || !game.dead || game.mode !== 'run' || !game.run) return;
+  if (e.code !== 'KeyH' || game.mode !== 'run' || !game.run || vr.active) return;
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
-  e.preventDefault(); e.stopPropagation();
-  if (ui.panelOpen) ui.closePanel(true);
-  game.respawn();
+  if (game.dead) { e.preventDefault(); e.stopPropagation(); game.respawn(); return; }
+  if (ui.panelOpen) return;
+  if (!input.active() && !game.forceInput) { e.preventDefault(); e.stopPropagation(); unstick(true); }
+  else if (insideBlocks()) { e.preventDefault(); e.stopPropagation(); unstick(false); }
 }, true);
+function insideBlocks() { const P = player.pos; return world.solid(P.x, P.y + 0.3, P.z) || world.solid(P.x, P.y + 1.4, P.z); }
+function unstick(grab) {
+  if (insideBlocks()) { const sp = safeSpotNear(player.pos); player.teleport(sp.x, sp.y, sp.z); ui.toast('🆘 Unstuck!', '#9effc0'); }
+  if (grab) { input.wantLock = true; input.lock(true); hideStuck(); }
+}
+// a spot near p with ground under you and 2 blocks of air (looks up first, then around); the world there gets loaded
+function safeSpotNear(p) {
+  if (game.run?.wild) wild?.preload(p, 1);
+  const bx = Math.floor(p.x), by = Math.floor(p.y + 0.05), bz = Math.floor(p.z), top = (wild?.H || 96) - 3;
+  for (let r = 0; r <= 4; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    for (let dy = 0; dy <= 24; dy++) for (const sy of dy ? [1, -1] : [1]) {
+      const y = by + dy * sy;
+      if (y < 1 || y > top) continue;
+      if (standable(bx + dx, y, bz + dz) && !BLOCK_BY_NUM[world.get(bx + dx, y - 1, bz + dz)]?.water) return new THREE.Vector3(bx + dx + 0.5, y + 0.02, bz + dz + 0.5);
+    }
+  }
+  return game.run?.wild ? wildSafeSpot(p.x, p.z) : new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
+}
+// 🖱️ v33 safety net (in a world): alive, no panel open, the page has focus, but the controls have been off for 2 s (the
+// mouse lock didn't come back after a respawn / a panel / alt-tab) → a "Click to play" sign. Clicking it (or anywhere on
+// the game, like before) grabs the mouse; the sign lets clicks through to the buttons around it.
+let stuckEl = null, offT = 0;
+function hideStuck() { if (stuckEl) stuckEl.hidden = true; offT = 0; }
+function showStuck() {
+  if (!stuckEl) {
+    stuckEl = document.createElement('div');
+    stuckEl.id = 'clickToPlay';
+    stuckEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3);pointer-events:none;font:600 22px/1.4 Fredoka,system-ui,sans-serif;color:#fff;text-align:center';
+    stuckEl.innerHTML = '<div style="pointer-events:auto;cursor:pointer;background:rgba(20,14,34,.92);border:2px solid #b48cff;border-radius:16px;padding:18px 28px;box-shadow:0 8px 30px #000a">🖱️ <b>Click to play</b><br><small style="font-size:14px;opacity:.8">(or press <b>H</b> if you are stuck)</small></div>';
+    stuckEl.firstChild.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); unstick(true); });
+    document.body.appendChild(stuckEl);
+  }
+  stuckEl.hidden = false;
+}
+function updateStuck(dt) {
+  const play = game.mode === 'run' && !game.dead && !ui.panelOpen && !vr.active && !input.touch && !game.forceInput && document.hasFocus() && !document.hidden;
+  void dt;
+  if (!play || input.active()) { if (stuckEl && !stuckEl.hidden) hideStuck(); offT = 0; return; }
+  const now = performance.now(); // real time (a slow PC's frames are capped, so dt would undercount)
+  if (!offT) offT = now;
+  if (now - offT > 2000 && (!stuckEl || stuckEl.hidden)) showStuck();
+}
 game.onCraft = (id) => { if (ITEMS[id].gun) ui.toast(`🔫 You made a ${ITEMS[id].name}!`); };
 
 // ----- loot -----
@@ -974,16 +1022,26 @@ function die(by) {
 }
 game.respawn = () => {
   const run = game.run;
+  if (!run || game.mode !== 'run') return;
   game.dead = false;
+  if (ui.panelOpen) ui.closePanel(true); // the death screen (or anything opened on top of it)
   run.hp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(run.hunger, PLAYER.maxHunger * 0.6);
   if (mods().startKits) game.inv.add('mendKit', mods().startKits);
   powers.startLife(game.inv); // 🔧 v27 Artificer kit
-  const sp = respawnPoint();
+  // 💀 v33: a fresh life starts clean: no effects, no minecart, no half-eaten food, no "place the helper" mode
+  game.effects = {}; game.darkT = 0; game.eating = null; game.placingHelper = null; breaking = null;
+  if (player.riding) { player.riding.rider = null; player.riding = null; }
+  player.slow = 1; player.slowT = 0; player.knockT = 0; player.shake = 0;
+  let sp = respawnPoint();
+  if (run.wild) wild?.preload(sp, 1);
+  if (!standable(Math.floor(sp.x), Math.floor(sp.y + 0.05), Math.floor(sp.z))) sp = safeSpotNear(sp); // never inside blocks / over nothing
   player.teleport(sp.x, sp.y, sp.z);
   helpers.callAll(player.pos, (hh) => hh.order === 'follow'); // 👣 v27: helpers that follow you come along when you respawn
-  input.lock();
+  input.wantLock = true;
+  if (!vr.active) input.lock(true); // the Respawn click / H press is a real user action, so the browser lets us grab the mouse
   game.hurtFlash = 0;
+  offT = 0;
 };
 function hurt(dmg, from, m, o = {}) {
   if (vr.active && !game.god && !game.creative) { vr.buzz('left', 0.8, 120); vr.buzz('right', 0.8, 120); }
@@ -2022,8 +2080,14 @@ function helperRespawnSpot(p) {
 }
 function respawnPoint() {
   const run = game.run, sp = run?.spawn;
-  if (sp) { const n = world.get(Math.floor(sp[0]), Math.floor(sp[1]) - 1, Math.floor(sp[2])); if (n === B('bedFoot') || n === B('bedHead')) return new THREE.Vector3(...sp); }
-  if (run?.wild) { if (run.dim === 'cinder') switchDim('over'); const w = run.wildSpawn || [0.5, 60, 0.5]; return wildSafeSpot(w[0], w[2]); } // dying in the Cinderdeep sends you home
+  if (run?.wild && run.dim === 'cinder') switchDim('over'); // dying in the Cinderdeep sends you home
+  if (sp) {
+    const v = new THREE.Vector3(...sp);
+    if (run.wild) wild?.preload(v, 1); // 🛏️ v33: load the bed's spot first (it can be far from where you died)
+    const n = world.get(Math.floor(sp[0]), Math.floor(sp[1]) - 1, Math.floor(sp[2]));
+    if (n === B('bedFoot') || n === B('bedHead')) return world.solid(v.x, v.y + 0.3, v.z) || world.solid(v.x, v.y + 1.4, v.z) ? safeSpotNear(v) : v; // a block on the bed → stand next to it
+  }
+  if (run?.wild) { const w = run.wildSpawn || [0.5, 60, 0.5]; return wildSafeSpot(w[0], w[2]); }
   return new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
 }
 game.nearestBed = (p) => { let best = null, bd = 1e9; for (const b of bedSpots()) { const d = b.distanceTo(p); if (d < bd) { bd = d; best = b; } } return best; };
@@ -3179,8 +3243,8 @@ function runUpdate(dt) {
   const maxHp = PLAYER.maxHp * (mods().maxHp || 1);
   run.hunger = Math.max(0, run.hunger - (dt / 60) * PLAYER.hungerDrainPerMin * (mods().hunger || 1) * (player.sprint ? 2 : 1));
   game.regenT = (game.regenT || 0) + dt;
-  if (run.hunger >= PLAYER.maxHunger * 0.6 && run.hp < maxHp && game.regenT > PLAYER.regenEvery / (mods().regen || 1)) { run.hp = Math.min(maxHp, run.hp + 1); game.regenT = 0; }
-  if (run.hunger <= 0 && game.regenT > PLAYER.starveEvery) { game.regenT = 0; hurt(1, null, null); if (run.hp <= 0) die('hunger'); }
+  if (!game.dead && run.hunger >= PLAYER.maxHunger * 0.6 && run.hp < maxHp && game.regenT > PLAYER.regenEvery / (mods().regen || 1)) { run.hp = Math.min(maxHp, run.hp + 1); game.regenT = 0; }
+  if (!game.dead && run.hunger <= 0 && game.regenT > PLAYER.starveEvery) { game.regenT = 0; hurt(1, null, null); if (run.hp <= 0) die('hunger'); }
   if (!panel || ui.panelOpen === 'pause') ui.setVitals(Math.max(0, run.hp), maxHp, run.hunger, PLAYER.maxHunger);
   game.hurtFlash = Math.max(0, (game.hurtFlash || 0) - dt * 1.5);
   ui.damage(game.hurtFlash + (run.hp < maxHp * 0.3 ? 0.25 + Math.sin(performance.now() * 0.006) * 0.1 : 0));
@@ -3363,6 +3427,9 @@ function frame(now) {
     info = guard('run', () => runUpdate(dt)) || info;
     guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camWorld(), mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camWorld(), mods().nightVision || 0, vrFogMul(), game.warp || 0); });
   }
+  // 💀 v33 safety net: dead but no death screen (however it went away) → bring it back, so Respawn is always there
+  if (game.mode === 'run' && game.dead && !ui.panelOpen && game.run) { game.deadNoPanelT = (game.deadNoPanelT || 0) + dt; if (game.deadNoPanelT > 0.3) { game.deadNoPanelT = 0; ui.openPanel('death', { by: deathBy, hard: !DIFFICULTY[game.run.diff].keepItems && game.run.bag }); } } else game.deadNoPanelT = 0;
+  guard('stuck', () => updateStuck(dt));
   if (game.mode === 'hub' || game.mode === 'run') guard('view', () => {
     world.update();
     fx.update(dt);
@@ -3445,6 +3512,8 @@ game.dev = {
   time(t) { if (game.run) game.run.time = t; },
   night(n) { if (game.run) { game.run.night = n - 1; game.run.time = 0.519; } },
   give(id, n = 1) { game.inv.add(id, n); },
+  die: (by = 'a test') => die(by), // 💀 v33 tests
+  stuck: () => ({ dead: game.dead, panel: ui.panelOpen, active: input.active(), locked: input.locked, drag: input.dragMode, wantLock: input.wantLock, overlay: !!stuckEl && !stuckEl.hidden }),
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),

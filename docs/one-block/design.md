@@ -834,6 +834,16 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v33 (2026-12-26): 💀 never stuck dead + 🖱️ "Click to play" safety net (kid, Issue #41)
+Kid: "i still cant move or do anything when i die" (screenshot: Wild World, no death screen, crosshair, hearts going back up).
+
+- **Cause** (reproduced headless): clicking the dark space around the death card — what you naturally do to grab the mouse again — hit the panel backdrop `mousedown` → `ui.closePanel()` closed the death screen. `game.dead` stayed true, so `enabled` was false every frame (no moving, no clicks, no Respawn button). Health regen kept running while dead, so the hearts climbed back up (the 5.5 hearts in the screenshot). The v32 fix only covered *another* panel opened over the death screen.
+- **Fixes**: `ui.closePanel()` refuses (non-silent) to close the death screen while you're dead (backdrop, ✕, VR close); Respawn calls `game.respawn()`, which sets `dead = false` first and closes the panel itself. Safety net in `frame()`: dead with no panel for 0.3 s → the death screen comes back. No regen / starving while dead. `game.dead` reset in `startRun` / `enterHub`.
+- **Respawn clean-up**: clears effects / The Dark, minecart, eating, "place the helper" mode, slow; loads the spot first; bed with a block on it or a spot that isn't standable → `safeSpotNear()` (searches up/down 24 and out 4, ground under, 2 air, not water); in the Cinderdeep it switches home before checking your bed. Then `input.wantLock = true; input.lock(true)` (the click / H press is a user action).
+- **🖱️ Click to play**: in a world, alive, no panel, page focused, but controls off for 2 s (real time) → a "Click to play" card (clicks pass through to the game and buttons around it). Not in the Hub, VR or mobile controls.
+- **H**: dead → respawn; alive but controls off → grab the mouse; standing inside blocks → move to a safe spot ("🆘 Unstuck!"). H still toggles help when playing normally.
+- Tests: `game.dev.die(by)`, `game.dev.stuck()`. Checked PC (Wild + One Block), touch laptop (hasTouch + mouse) and the VR emulator.
+
 ## v32 (2026-12-26): 📋 villager roster + 🏳️ teams with leaders, 🗡️ Blade guards split up, 🛡️ Shield guards are bodyguards (kid, Issue #41)
 Kid: "the new villager tool can show every single villager by category and you can make teams and leaders", "shielders … just stand there same as the sword job … split up and attack different ones and shielders actually use their shields and go around me", "bow villagers … just let them be" (Bow guards: not changed).
 

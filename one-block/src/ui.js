@@ -835,7 +835,7 @@ export function createUI(game) {
     } else if (kind === 'death') {
       pbody.innerHTML = `<div class="death"><h2>You were caught!</h2><p>${data.by ? `by <b>${data.by}</b>` : ''}</p><p class="mute">${data.hard ? 'Hard mode: your items were dropped where you fell (a 💀 Lost Bag). Go get them back!' : 'Easy mode: you keep all your items.'}</p><button class="btn big" id="respawn">↻ ${game.run?.wild ? 'Respawn' : 'Respawn on the One Block'}</button><p class="mute">or press <b>H</b></p></div>`;
       $('.x', panel).hidden = true;
-      $('#respawn').onclick = () => { ui.closePanel(); game.respawn(); };
+      $('#respawn').onclick = () => game.respawn(); // respawn closes this panel
     } else if (kind === 'gunsmith') {
       buildGunsmith(data?.tab || 'Pistols');
     } else if (kind === 'ammo') {
@@ -859,6 +859,10 @@ export function createUI(game) {
   ui.closePanel = (silent) => {
     if (!ui.panelOpen) return;
     const k = ui.panelOpen;
+    // 💀 v33 fix (kid: "i still cant move or do anything when i die"): a click on the dark space around the death card
+    // (what you do to grab the mouse again) closed the death screen and left you dead with no Respawn button, unable to
+    // move. While you're dead the death screen only goes away by respawning (game.respawn sets game.dead = false first).
+    if (k === 'death' && game.dead && !silent) return;
     if (ui._returnGrid) { ui._returnGrid(); ui._returnGrid = null; }
     if (cursor) { game.give(cursor.id, cursor.n, cursor.loaded !== undefined ? { loaded: cursor.loaded } : undefined); cursor = null; drawCursor(); }
     ui.panelOpen = null;
