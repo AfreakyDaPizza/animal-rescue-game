@@ -3008,7 +3008,12 @@ function runUpdate(dt) {
     if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
     if (input.pressed(KEY.eat)) eatHeld();
     if (input.pressed('KeyQ')) dropHeld(input.down(KEY.sprint || 'ControlLeft'));
-    if (input.pressed(KEY.swap || 'KeyF')) swapHands();
+    if (input.pressed(KEY.swap || 'KeyF')) {
+      // 💚 v33 (kid: "press f to trade with villager"): F next to a trading Villager opens trade; otherwise F swaps hands
+      const tv = animals.nearest(player.pos, 2.6);
+      if (tv && ANIMALS[tv.id]?.trade && !ui.panelOpen) { const g = animals.interact(tv, game.inv, floaters); if (g === 'trade') ui.openPanel('trade', { villager: tv }); }
+      else swapHands();
+    }
     if (input.pressed(KEY.orders || 'KeyX')) openOrders();
     if (input.pressed(KEY.inspect || 'KeyZ') && isGun) openAttach(false);
   }
@@ -3024,7 +3029,7 @@ function runUpdate(dt) {
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
   const nearHelper = enabled ? helpers.list.find((hh) => hh.down <= 0 && hh.pos.distanceTo(player.pos) < 2.4) : null;
   if (enabled && game.placingHelper) hintText = `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
-  else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 Point at one of your helpers and click'; }
+  else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>E</kbd> / <kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 <kbd>E</kbd> all your villagers · point at a helper + <kbd>E</kbd> / click'; }
   else if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
     hintText = `<kbd>E</kbd> open ${b.name}`;
@@ -3032,7 +3037,7 @@ function runUpdate(dt) {
     hintText = `<kbd>E</kbd> ${helpers.label(nearHelper)} — inventory + gear`;
   } else if (nearAnimal) {
     const A = ANIMALS[nearAnimal.id];
-    hintText = held && BREED_FOOD[nearAnimal.id] === held.id ? `<kbd>E</kbd> feed the ${A.name} ${nearAnimal.baby ? '(grows faster)' : '💞'}` : A.trade ? `<kbd>E</kbd> trade with the ${PROFESSIONS[nearAnimal.prof] ? PROFESSIONS[nearAnimal.prof].icon + ' ' + PROFESSIONS[nearAnimal.prof].name : 'Villager'} 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
+    hintText = held && BREED_FOOD[nearAnimal.id] === held.id ? `<kbd>E</kbd> feed the ${A.name} ${nearAnimal.baby ? '(grows faster)' : '💞'}` : A.trade ? `<kbd>F</kbd> / <kbd>E</kbd> trade with the ${PROFESSIONS[nearAnimal.prof] ? PROFESSIONS[nearAnimal.prof].icon + ' ' + PROFESSIONS[nearAnimal.prof].name : 'Villager'} 💚` : `<kbd>E</kbd> ${A.gives ? `get ${ITEMS[A.gives].name} from` : 'pat'} ${A.name}`;
   } else if (hit && hit.num === B('oneBlock')) {
     const nx = run.obNext === 'chest' ? '📦 Loot Crate!' : BLOCKS[run.obNext].name;
     const need = run.obNext !== 'chest' && needsPick(BLOCKS[run.obNext], held);
@@ -3051,6 +3056,11 @@ function runUpdate(dt) {
     else if (drones.nearest(player.eye(), 2.5)) { const d = drones.nearest(player.eye(), 2.5); drones.recall(d); game.inv.add(d.kind, 1); ui.toast(`🛸 ${DRONES[d.kind].name} picked up`); audio.play('pickup'); }
     else if (player.riding) { player.riding.rider = null; player.riding = null; player.teleport(player.pos.x, player.pos.y + 0.6, player.pos.z); ui.toast('🛒 Out of the minecart'); }
     else if (rails.nearCart(player.pos) && !(hit && BLOCK_BY_NUM[hit.num].use)) { const c = rails.nearCart(player.pos); player.riding = c; c.rider = player; ui.toast('🛒 In the minecart! W = push, S = brake, E = get out', '#9fd8ff'); }
+    else if (heldIt?.villagerTool && !game.placingHelper) { // 🪄 v33 (kid: "press e to open its ui and click to see villager"): E = the tool's menu
+      const hr = helpers.rayHit(eye, dir, 8);
+      audio.play('ui');
+      if (hr && (!hit || hr.dist < hit.dist + 0.5)) openHelperMenu(hr.h); else openRoster();
+    }
     else if (hit && BLOCK_BY_NUM[hit.num].use) tryUse(hit);
     else if (nearHelper) openVillagerPanel(nearHelper);
     else if (nearAnimal && heldIt && BREED_FOOD[nearAnimal.id] === held.id) { if (animals.feed(nearAnimal, held.id, floaters)) game.inv.useHeld(1); } // 💞 feeding → breeding
@@ -3422,6 +3432,8 @@ setTimeout(() => document.getElementById('boot')?.remove(), 700);
 enterHub();
 addEventListener('pointerdown', () => audio.init(), { once: true });
 addEventListener('keydown', () => audio.init(), { once: true });
+// 🖱️ v33 (kid: "disable the right click ui … back / next page / print"): the browser's right-click menu never shows in the game
+addEventListener('contextmenu', (e) => { if (!(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.preventDefault(); }, true);
 requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
