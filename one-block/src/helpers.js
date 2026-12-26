@@ -21,7 +21,7 @@ export const TEAM_COLOURS = ['#ff5a5a', '#4aa8ff', '#5fd35f', '#ffd54a', '#c77df
 export const TEAM_NAMES = ['Red Squad', 'Night Watch', 'Shield Wall', 'Diggers', 'Team Alpha', 'Team Bravo', 'Farm Crew', 'Builders', 'Iron Guard', 'Scouts'];
 // 🗡️🛡️ v32 guard AI numbers
 const BLADE = { wind: 0.3, leash: 14, giveUp: 20, reassign: 0.35 };
-const FORM = { front: 2.6, bladeGap: 1.8, back: 3, gunGap: 2.2, gunMinSide: 1.3, peek: 1.6, shieldAhead: 1.1 }; // 🪖 v34 formation (metres)
+const FORM = { workerBehind: 1.8, front: 2.6, bladeGap: 1.8, back: 3, gunGap: 2.2, gunMinSide: 1.3, peek: 1.6, shieldAhead: 1.1 }; // 🪖 v34 formation (metres)
 const SHIELD = { ring: 2.5, watch: 9, up: 6, bash: 1.9, bashCd: 1.6, bashPush: 8, tauntEvery: 2.5, tauntRange: 8, tauntMax: 2, tauntFor: 5, block: 0.15 };
 const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
 // a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
@@ -358,6 +358,11 @@ export function createHelpers(scene, world, deps) {
     // 👣 / ✋ v27 orders from the Villager Tool
     follow(h) { h.order = 'follow'; h.hold = null; h.task = null; },
     holdAt(h, x, y, z) { h.order = 'hold'; h.hold = [x, y, z]; h.home.set(x + 0.5, y, z + 0.5); h.task = null; },
+    // 👥 v35 (kid: "not some stay some go"): an order to one villager goes to every villager with the same job (same team, or all
+    // team-less ones) — except ones you gave their own ✋ Hold block. Returns how many.
+    sameJob(h) { const t = h.team || null; const gun = !!h.gun; return list.filter((x) => x.role === h.role && !!x.gun === gun && (x.team || null) === t); },
+    followJob(h) { let n = 0; for (const x of api.sameJob(h)) if (x === h || !(x.order === 'hold' && x.hold)) { api.follow(x); n++; } return n; },
+    workJob(h) { let n = 0; for (const x of api.sameJob(h)) if (x === h || !(x.order === 'hold' && x.hold)) { if (x === h) api.workHere(x); else { x.order = 'work'; x.hold = null; x.home.copy(h.pos); } n++; } return n; },
     workHere(h) { h.order = 'work'; h.hold = null; h.home.copy(h.pos); },
     // 📍 v27: come here / call everyone (also used when you respawn: followers come with you)
     comeHere(h, P) {
@@ -530,6 +535,7 @@ export function createHelpers(scene, world, deps) {
             if (h.fslot && playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) score += 10; // 🪖 v34: back row picks monsters it can shoot past you
             if (score < best) { best = score; fd = d; foe = m; }
           }
+          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range; if (gd < rg) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together
           h.foe = foe;
           h.peekT = Math.max(0, (h.peekT || 0) - dt);
           if (foe) {
@@ -676,6 +682,7 @@ export function createHelpers(scene, world, deps) {
             if (h.buildAt) { target = h.buildAt; near = 2; }
           }
         }
+        if (!H.guard && h.order === 'follow' && h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } // 🪖 v35 workers keep their row too
         const d = move(h, target, near, speed, dt);
         if (h.shieldUp && h.role === 'shield') { const th = deps.monsters.list.filter((m) => m.alive).sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; if (th) h.yaw = Math.atan2(th.pos.x - h.pos.x, th.pos.z - h.pos.z); }
         else if (h.windT > 0 && h.foe) h.yaw = Math.atan2(h.foe.pos.x - h.pos.x, h.foe.pos.z - h.pos.z);
@@ -729,7 +736,7 @@ export function createHelpers(scene, world, deps) {
           const post = h.order === 'follow' ? (leaderOf(h)?.pos || P) : h.home;
           for (const m of alive) {
             const dh = m.pos.distanceTo(h.pos);
-            if (dh > HIRE.melee.sight + 4 || m.pos.distanceTo(post) > BLADE.leash) continue;
+            if (m.pos.distanceTo(post) > BLADE.leash || (h.order !== 'follow' && dh > HIRE.melee.sight + 4)) continue; // v35: following blades go in together
             const c = dh + 7 * (count.get(m) || 0) - (m === h.foe ? 2 : 0) - (m.pos.distanceTo(P) < 5 ? 4 : 0) - (m.prey && m.prey.role ? 2 : 0);
             if (c < bc) { bc = c; best = [h, m]; }
           }
@@ -745,7 +752,7 @@ export function createHelpers(scene, world, deps) {
     const groups = new Map();
     for (const h of list) {
       h.protect = null; h.fslot = null;
-      if (!HIRE[h.role].guard || h.down > 0 || h.order !== 'follow') continue;
+      if (h.down > 0 || h.order !== 'follow') continue;
       const a = leaderOf(h) || null;
       if (!groups.has(a)) groups.set(a, []);
       groups.get(a).push(h);
@@ -758,14 +765,18 @@ export function createHelpers(scene, world, deps) {
       let fy = formYaw.get(key);
       if (fy === undefined) fy = want;
       const dYaw = Math.atan2(Math.sin(want - fy), Math.cos(want - fy));
-      if (Math.abs(dYaw) > 0.35 || formMoving.get(key)) { fy += dYaw * Math.min(1, dt * 3); formMoving.set(key, Math.abs(dYaw) > 0.05); }
+      if (Math.abs(dYaw) > 0.2 || formMoving.get(key)) { fy += dYaw * Math.min(1, dt * 4); formMoving.set(key, Math.abs(dYaw) > 0.05); }
       formYaw.set(key, fy);
       const fx = Math.sin(fy), fz = Math.cos(fy), rx = fz, rz = -fx; // forward + right (model yaw convention)
       const byId = (a, b) => (a.id < b.id ? -1 : 1);
+      const workers = hs.filter((h) => !HIRE[h.role].guard).sort((a, b) => (a.role < b.role ? -1 : a.role > b.role ? 1 : byId(a, b)));
       const gunners = hs.filter((h) => h.gun || h.role === 'bow').sort(byId);
       const blades = hs.filter((h) => !h.gun && h.role === 'melee').sort(byId);
       const shields = hs.filter((h) => !h.gun && h.role === 'shield').sort(byId);
       const on = api.formation !== false;
+      // 🏹 v35 (kid: "all archers have to unite"): the back row shoots the SAME monster — the closest one to you it can hit
+      const tgt = deps.monsters.list.filter((m) => m.alive && m.pos.distanceTo(A) < 24).sort((a, b) => a.pos.distanceTo(A) - b.pos.distanceTo(A));
+      for (const h of gunners) h.groupFoe = tgt.find((m) => !playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) || tgt[0] || null;
       const put = (h, fwd, side) => { h.fslot = safeSlot(A.x + fx * fwd + rx * side, A.z + fz * fwd + rz * side, A); };
       if (on) {
         blades.forEach((h, i) => put(h, FORM.front, (i - (blades.length - 1) / 2) * FORM.bladeGap)); // 🗡️ front line, side by side
@@ -775,6 +786,7 @@ export function createHelpers(scene, world, deps) {
           if (h.peekT > 0) side += h.peek; // stepped aside to get a clear shot
           put(h, -FORM.back, side);
         });
+        workers.forEach((h, i) => put(h, -FORM.back - (gunners.length ? FORM.workerBehind : 0) - 1.2 * Math.floor(i / 4), ((i % 4) - (Math.min(4, workers.length) - 1) / 2) * 1.6)); // ⛏️ following workers: a row behind (by job)
       }
       // 🛡️ one Shield guard per Blade guard (while there are enough), but always keep one with you when there are 2+
       const nProtect = on ? Math.min(blades.length, shields.length - (shields.length >= 2 ? 1 : 0)) : 0;

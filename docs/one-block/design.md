@@ -834,6 +834,19 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v35 (2026-12-26): 👥 jobs act together, 🪄 ✕ goes back to the Villager Tool, 👀 helpers move when you look around (kid, Issue #41)
+- **👥 "all archers have to unite … not some stay some go"**: 👣 Follow me and ⚒️ Work here (Villager Tool menu + roster) now go to **every villager with that job** (same team, or all the team-less ones; gunners and plain Bow guards count as different jobs). Villagers you gave their own ✋ Hold block are left where they are. The back row (gunners / Bow guards) shoots the **same monster** together: the closest one to you that they can hit without you in the way (`groupFoe`). Following Blade guards go in together: only the shared leash from you / the leader counts, not each guard's own distance.
+- **🪄 "press the x in the villager inventory … go back to the main villager tool ui"**: a panel opened FROM the Villager Tool goes back where it came from when you close it (✕, Esc or E). Inventory or ✏️ Name from a villager's menu → back to that menu. 🎒 Bag from the roster → back to the roster (same tab / page). The roster opened from a villager's menu → back to that menu. ✏️ team name → back to the Teams tab. E on a helper without the tool still just closes. (`game.panelReturn` in main.js: it only goes back if the panel being closed is the same one that was opened; ✋ Hold, which closes on purpose to let you click a block, doesn't go back.)
+- **👀 "hired villagers dont move when you look around"** — cause: helpers were **not** frozen or culled. I checked: `helpers.update` runs every frame, there is no frustum or view check, and the Wild World unloads ground by distance only. Following villagers only walked when you were more than 2.5 m away, so turning on the spot moved nobody. v34 made guards turn with you. Now following **workers** keep a place too (a row behind the gunners, grouped by job). The formation also reacts sooner: it starts turning after 0.2 rad instead of 0.35, at 4× per second.
+- **Test** (3 Blade, 3 SMG gunners, 2 Miners following; v34 build `1b152f6` vs now):
+
+| | v34 | v35 |
+|---|---|---|
+| you turn 180° on the spot: how far the miners walked | 0 m, 0 m (stood still, now in front of you) | 9.7 m, 9.8 m (now 4.6 m behind you) |
+| the 3 gunners on the same monster | 56% of the time | 78% |
+| 👣 Follow on 1 of 3 Blade guards (the 3rd has its own Hold block) | 1 follows | 2 follow, the held one stays |
+| ✕ on a villager's inventory opened from the tool | back to the game | back to the 🪄 menu |
+
 ## v34 (2026-12-26): 🪖 guard formation (kid, Issue #41)
 Kid: "some shield guard protect the blade guard", "the blade guard dont all stay in one spot a few of them will be in a line", "the gunners go at the back in a straight row".
 

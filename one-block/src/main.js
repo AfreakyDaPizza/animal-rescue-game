@@ -838,6 +838,11 @@ game.leaveRun = () => {
 game.startRun = startRun;
 game.onPanelClosed = (k) => {
   vm.inspect = false;
+  // 🪄 v35 (kid: "once you press the x in the villager inventory in the villager tool you will go back to the main villager tool ui"):
+  // a panel opened FROM the Villager Tool menu / roster goes back there when you close it (✕, Esc or E)
+  const back = game.panelReturn;
+  game.panelReturn = null;
+  if (back && back.el === document.querySelector('#panel .pbody')?.firstElementChild && game.mode === 'run' && !game.dead) { back.fn(); return; }
   // 💀 v32 fix (kid: "i randomly pressed something when i died and i cant respawn"): another panel (admin, camera tablet …)
   // opened on top of the death screen; closing it left you dead with no Respawn button. Bring the death screen back.
   if (game.mode === 'run' && game.dead) { setTimeout(() => { if (game.dead && !ui.panelOpen) ui.openPanel('death', { by: deathBy, hard: !DIFFICULTY[game.run.diff].keepItems && game.run.bag }); }, 0); return; }
@@ -1638,13 +1643,13 @@ function openHelperMenu(hh) {
         <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button><button class="btn" id="vtTeam">🏳️ Team: ${helpers.teamOf(hh)?.name || 'none'}</button><button class="btn" id="vtRoster">📋 All villagers</button></div>
         <p class="mute small">✋ Hold: then click the block it should stand on. It walks there and stays exactly on it.</p></div>`;
       const $ = (q) => body.querySelector(q);
-      $('#vtInv').onclick = () => { ui.closePanel(true); openVillagerPanel(hh); };
-      $('#vtRoster').onclick = () => { ui.closePanel(true); openRoster(); };
+      $('#vtInv').onclick = () => { ui.closePanel(true); openFromTool(() => openVillagerPanel(hh), () => openHelperMenu(hh)); };
+      $('#vtRoster').onclick = () => { ui.closePanel(true); rosterBack = () => openHelperMenu(hh); openRoster(); };
       $('#vtTeam').onclick = () => { if (!helpers.teams.length) helpers.newTeam(); helpers.cycleTeam(hh); audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
-      $('#vtFollow').onclick = () => { helpers.follow(hh); audio.play('ui'); ui.toast(`👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
+      $('#vtFollow').onclick = () => { const n = helpers.followJob(hh); audio.play('ui'); ui.toast(n > 1 ? `👣 All ${n} ${helpers.job(hh).replace(/ Lv\d+$/, '')}s follow you together` : `👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
       $('#vtHold').onclick = () => { game.placingHelper = hh; audio.play('ui'); ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); };
-      if ($('#vtWork')) $('#vtWork').onclick = () => { helpers.workHere(hh); audio.play('ui'); ui.toast(`⚒️ ${hh.name} works here`, '#9effc0'); ui.closePanel(); };
-      $('#vtName').onclick = () => { ui.closePanel(true); openHelperName(hh); };
+      if ($('#vtWork')) $('#vtWork').onclick = () => { const n = helpers.workJob(hh); audio.play('ui'); ui.toast(n > 1 ? `⚒️ All ${n} ${HIRE[hh.role].name}s work here together` : `⚒️ ${hh.name} works here`, '#9effc0'); ui.closePanel(); };
+      $('#vtName').onclick = () => { ui.closePanel(true); openFromTool(() => openHelperName(hh), () => openHelperMenu(hh)); };
       $('#vtCome').onclick = () => { if (hh.down > 0) { ui.toast(`😵 ${hh.name} is knocked out — back in ${Math.ceil(hh.down)} s`); return; } audio.play('pop'); ui.toast(helpers.comeHere(hh, player.pos) ? `📍 ${hh.name} is here!` : '❌ No room to stand next to you', '#9effc0'); ui.closePanel(); };
       $('#vtAll').onclick = () => { const n = helpers.callAll(player.pos); audio.play('pop'); ui.toast(n ? `📍 ${n} helper${n > 1 ? 's' : ''} came to you!` : '❌ No room to stand next to you', '#9effc0'); ui.closePanel(); };
     },
@@ -1670,6 +1675,11 @@ function openHelperName(hh, picks) {
     },
   });
 }
+// open a sub-panel from the Villager Tool; closing it comes back to `back` (the menu / roster it came from)
+function openFromTool(open, back) {
+  open();
+  game.panelReturn = ui.panelOpen ? { el: document.querySelector('#panel .pbody')?.firstElementChild, fn: back } : null;
+}
 // the click itself (called every frame while you hold the tool, or while picking a Hold block)
 function villagerToolFrame(eye, dir, hit) {
   const hh = game.placingHelper;
@@ -1694,13 +1704,13 @@ function villagerToolFrame(eye, dir, hit) {
   if (hr && (!hit || hr.dist < hit.dist + 0.5)) { audio.play('ui'); openHelperMenu(hr.h); return; }
   const ah = animals.rayHit(eye, dir, 8);
   if (ah && ah.animal.id === 'villager') ui.toast('🧑‍🌾 Hire this Villager first (E, with emeralds) — then the Villager Tool works on it', '#ffe08a');
-  else { audio.play('ui'); openRoster(); } // 📋 v32: clicking at nothing = the list of all your villagers
+  else { audio.play('ui'); rosterBack = null; openRoster(); } // 📋 v32: clicking at nothing = the list of all your villagers
 }
 game.openHelperMenu = openHelperMenu;
 // ---------- 📋 v32 roster: every hired villager by job, + teams with a leader ----------
 const ROSTER_CATS = [['teams', '🏳️ Teams'], ['workers', '⛏️ Workers'], ['guards', '🛡️ Guards']];
 const WORKER_ROLES = ['miner', 'lumberjack', 'farmer', 'builder'], GUARD_ROLES = ['melee', 'shield', 'bow'];
-let rosterTab = 'guards', rosterPage = 0, rosterSure = null;
+let rosterTab = 'guards', rosterPage = 0, rosterSure = null, rosterBack = null; // rosterBack: opened from a villager's menu → ✕ goes back there
 function helperOrderText(hh) {
   if (hh.down > 0) return `😵 back in ${Math.ceil(hh.down)} s`;
   const lead = helpers.leaderOf(hh);
@@ -1759,10 +1769,10 @@ function openRoster(tab = rosterTab, page = rosterPage) {
         const hh = helpers.list.find((x) => x.id === b.dataset.h); if (!hh) return;
         const a = b.dataset.a;
         audio.play('ui');
-        if (a === 'follow') { helpers.follow(hh); ui.toast(`👣 ${hh.name} is following ${helpers.leaderOf(hh)?.name || 'you'}`, '#9effc0'); }
-        if (a === 'hold') { game.placingHelper = hh; ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); return; }
+        if (a === 'follow') { const n = helpers.followJob(hh); ui.toast(n > 1 ? `👣 All ${n} ${helpers.job(hh).replace(/ Lv\d+$/, '')}s follow ${helpers.leaderOf(hh)?.name || 'you'} together` : `👣 ${hh.name} is following ${helpers.leaderOf(hh)?.name || 'you'}`, '#9effc0'); }
+        if (a === 'hold') { game.placingHelper = hh; game.panelReturn = null; ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); return; }
         if (a === 'come') { if (hh.down > 0) ui.toast(`😵 ${hh.name} is knocked out`); else helpers.comeHere(hh, player.pos); }
-        if (a === 'bag') { ui.closePanel(true); openVillagerPanel(hh); return; }
+        if (a === 'bag') { ui.closePanel(true); openFromTool(() => openVillagerPanel(hh), () => openRoster()); return; }
         if (a === 'team') { if (!helpers.teams.length) helpers.newTeam(); const t = helpers.cycleTeam(hh); ui.toast(t ? `🏳️ ${hh.name} → ${t.name}` : `🏳️ ${hh.name} has no team`, t?.color || '#ffffff'); }
         redraw();
       }));
@@ -1771,7 +1781,7 @@ function openRoster(tab = rosterTab, page = rosterPage) {
         const a = b.dataset.a;
         audio.play('ui');
         if (a !== 'del') rosterSure = null;
-        if (a === 'name') { ui.closePanel(true); openTeamName(t); return; }
+        if (a === 'name') { ui.closePanel(true); openFromTool(() => openTeamName(t), () => openRoster('teams')); return; }
         if (a === 'colour') helpers.cycleColour(t);
         if (a === 'leader') { const l = helpers.cycleLeader(t); ui.toast(l ? `👑 ${l.name} leads ${t.name}` : '👑 Put villagers in the team first', t.color); }
         if (a === 'follow') { helpers.teamOrder(t, 'follow', player.pos); ui.toast(`👣 ${t.name} follows ${helpers.list.find((x) => x.id === t.leader)?.name ? 'its leader, who follows you' : 'you'}`, t.color); }
@@ -1789,7 +1799,9 @@ function openRoster(tab = rosterTab, page = rosterPage) {
       }));
     },
   });
+  setRosterReturn();
 }
+function setRosterReturn() { if (rosterBack && ui.panelOpen) game.panelReturn = { el: document.querySelector('#panel .pbody')?.firstElementChild, fn: rosterBack }; }
 function openTeamName(t) {
   const picks = [...TEAM_NAMES].sort(() => Math.random() - 0.5).slice(0, 6);
   ui.openPanel('custom', {
