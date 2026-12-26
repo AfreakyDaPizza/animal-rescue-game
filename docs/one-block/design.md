@@ -834,6 +834,24 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v32 (2026-12-26): 📋 villager roster + 🏳️ teams with leaders, 🗡️ Blade guards split up, 🛡️ Shield guards are bodyguards (kid, Issue #41)
+Kid: "the new villager tool can show every single villager by category and you can make teams and leaders", "shielders … just stand there same as the sword job … split up and attack different ones and shielders actually use their shields and go around me", "bow villagers … just let them be" (Bow guards: not changed).
+
+- **📋 Roster**: Villager Tool clicked at nothing (or 📋 All villagers in a villager's menu) → every hired villager in 3 tabs: 🏳️ Teams · ⛏️ Workers (Miner / Lumberjack / Farmer / Builder) · 🛡️ Guards (Blade / Shield / Bow / Gunner), grouped by job. Each row: name (👑 = leader), job + level, ❤️ health, what it's doing (following you / following its leader / holding / working / knocked out), distance, team; buttons 👣 Follow · ✋ Hold (then click a block) · 📍 Come · 🎒 Bag · 🏳️ Team (cycles none → Team 1 → Team 2 …). The villager menu has 🏳️ Team too.
+- **🏳️ Teams** (`helpers.teams`, saved as `run.helperTeams`; each helper has `id` + `team`): ➕ New team, ✏️ Name (type, or 6 ready names for VR), 🎨 Colour (8 colours), 👑 Leader (cycles the members; the first member put in leads), 🗑️ Delete (press twice). Team orders: 👣 Follow me (the leader follows you, everyone else follows the leader), ✋ Hold here (the leader holds the block you stand on and the team gathers round it; no leader = everyone holds a spot round you), 📍 Come here, ⚔️ Attack (the monster under your crosshair, else the nearest one: every guard in the team goes for it). Name tags get the team colour and 👑 on the leader. VR: the roster pages (4 villagers / 2 teams per page) because VR panels show 28 buttons.
+- **🗡️ Blade guards** (no gun): every 0.35 s the Blade guards share the monsters out (cheapest guard → monster, +7 cost per guard already on it, monsters next to you or hitting a teammate first), so they don't all pile on one; a new target when theirs dies. Chase only within 14 blocks of their post (you / their leader / their spot), give up past 20. Fight: close in, a 0.3 s wind-up (arm back), hit, then side-step round the monster while the sword comes back (same hits per second as before).
+- **🛡️ Shield guards** (no gun): bodyguards. Following ones stand in a ring round you (2.5 m, or between you and the closest monsters when they come: one shield per monster direction, spread out), shield raised in front when a monster is within 6 m (a big shield shown in front of them), blocks 85% of a hit from the front, shield-bashes monsters within 1.9 m back (push + damage, every 1.6 s) and taunts up to 2 walkers each that are after you ("😤 Over here!", 5 s; `monsters.canTaunt`: not bosses, flyers, scripted or special-sense monsters). A taunted monster hits the shield guard (`monsters.hurtVillager` → `helpers.hurtHelper`).
+- **Test** (6 Rotwalkers ×5 HP round you, 2 Blade + 2 Shield guards following, 3 seeds, player kept on the spot):
+
+| | before | after |
+|---|---|---|
+| damage YOU took | 140 / 155 / 234 | 58 / 41 / 69 |
+| guards knocked out | 2 / 2 / 2 | 0 / 0 / 0 |
+| seconds standing idle with a monster near (blade, blade, shield, shield) | ~15–20, ~15–20, ~19–26, ~19–26 | ~2, ~2, 0–0.3, 0 |
+| all monsters gone at | 31 s / 32 s / not in 40 s | 37 s / 38 s / 41 s |
+
+Monsters die a little slower now (the blades spread out and the shields defend instead of attacking), but you take about 1/3 of the damage and no guard gets knocked out. Pictures: `docs/pics/ob32-villager-roster.png`, `ob32-villager-teams.png`, `ob32-villager-tags.png`, `ob32-guards.png`.
+
 ## v31 (2026-12-26): 🏠 new Hub — 👾 Monster Gallery, 🎯 Shooting Range, 🌀 portal row, 🧢 Class Stall (kid, Issue #41)
 
 The kid asked: "the monster cages in hub is soo cramped", "make a shooting range where you press q to switch weapons and shoot with infinite ammo", "put the portals in a better place like all sideways", "make the class thing better".

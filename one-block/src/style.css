@@ -579,3 +579,11 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 /* 🎯 v31 Shooting Range: the gun line above the Hub buttons */
 #rangehud { position: fixed; left: 50%; bottom: calc(86px + var(--safe-b, 0px)); transform: translateX(-50%); z-index: 13; font-size: 15px; white-space: nowrap; pointer-events: none; }
 #rangehud .mute { font-size: 12px; }
+/* 📋 v32 roster + teams */
+.roster { width: min(860px, 94vw); }
+.roster .rlist2 { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; padding-right: 4px; }
+.roster .arow { flex-wrap: wrap; }
+.roster .rbtns { display: flex; flex-wrap: wrap; gap: 4px; }
+.roster .rjob { font-weight: 700; opacity: 0.8; margin: 6px 0 0; }
+.roster .rtabs .on { outline: 2px solid #ffe08a; }
+.tdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }

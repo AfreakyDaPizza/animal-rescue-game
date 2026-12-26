@@ -1618,6 +1618,8 @@ export function createMonsters(scene, world, fx) {
     nodes.reverse();
     return { nodes, reached: bestD < 1.6 };
   }
+  // 🛡️ v32: can a Shield guard taunt this monster? (plain walkers only: not bosses, flyers, scripted or special-sense ones)
+  api.canTaunt = (m) => m.alive && !m.guardian && !m.scripted && !m.hanging && !(m.riseT > 0) && !m.def.flies && !OWN_SENSES(m.def) && !m.revealing && m.state !== 'emerge';
   api.findPath = findPath;
   api.standable = standable;
   api.landingNear = landingNear;

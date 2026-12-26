@@ -16,6 +16,12 @@ const key = (x, y, z) => `${x},${y},${z}`;
 // ✏️ v27: every hired villager gets a friendly name (you can change it with the 🪄 Villager Tool)
 export const HELPER_NAMES = ['Pip', 'Moss', 'Juniper', 'Bramble', 'Tock', 'Fennel', 'Olly', 'Wren', 'Basil', 'Clove', 'Dusty', 'Pebble', 'Rowan', 'Hazel', 'Nutmeg', 'Biscuit', 'Tilly', 'Barnaby', 'Quill', 'Marlo', 'Sprout', 'Cosmo', 'Ziggy', 'Mabel', 'Toffee', 'Rusty', 'Willow', 'Bean', 'Cricket', 'Bob', 'Dot', 'Fig', 'Gus', 'Ivy', 'Jasper', 'Kit', 'Lark', 'Nell', 'Otto', 'Plum'];
 export const NAME_MAX = 20;
+// 🏳️ v32 teams: colours + ready-made team names (VR has no keyboard)
+export const TEAM_COLOURS = ['#ff5a5a', '#4aa8ff', '#5fd35f', '#ffd54a', '#c77dff', '#ff9a3a', '#3fe0d0', '#ff6ad5'];
+export const TEAM_NAMES = ['Red Squad', 'Night Watch', 'Shield Wall', 'Diggers', 'Team Alpha', 'Team Bravo', 'Farm Crew', 'Builders', 'Iron Guard', 'Scouts'];
+// 🗡️🛡️ v32 guard AI numbers
+const BLADE = { wind: 0.3, leash: 14, giveUp: 20, reassign: 0.35 };
+const SHIELD = { ring: 2.5, watch: 9, up: 6, bash: 1.9, bashCd: 1.6, bashPush: 8, tauntEvery: 2.5, tauntRange: 8, tauntMax: 2, tauntFor: 5, block: 0.15 };
 const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
 // a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
 function makeTag() {
@@ -31,7 +37,7 @@ function makeTag() {
   return sp;
 }
 function drawTag(sp, name, job, colour) {
-  const text = name + '|' + job;
+  const text = name + '|' + job + '|' + colour;
   if (sp.userData.text === text) return;
   sp.userData.text = text;
   const { c, tex } = sp.userData, x = c.getContext('2d');
@@ -56,6 +62,7 @@ function drawTag(sp, name, job, colour) {
 export function createHelpers(scene, world, deps) {
   // deps: { monsters, fx, player, game, breakOneBlock(sinkFn), animals, floaters, hurtMonster(m, dmg) }
   const list = [];
+  const teams = []; // 🏳️ v32 { id, name, color, leader: helper id }
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
   function makeModel(role) {
@@ -73,6 +80,17 @@ export function createHelpers(scene, world, deps) {
     if (role === 'shield') {
       const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.6, roughness: 0.4 }));
       sh.position.set(-0.12, -0.45, 0.15);
+      sh.userData.shield = true;
+      // 🛡️ v32: the shield held up in front (shown while blocking)
+      const up = v.raised = new THREE.Group();
+      const face = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.8, 0.07), new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.6, roughness: 0.4 }));
+      const boss = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.7, roughness: 0.3 }));
+      boss.position.z = 0.05;
+      up.add(face, boss);
+      up.position.set(0.05, 1.05, 0.42);
+      up.visible = false;
+      v.raisedFace = face;
+      v.group.add(up);
       v.armL.add(sh);
       const t = buildPixelItem('stoneBlade', 0.45); t.rotation.set(0, -Math.PI / 2, -0.4); t.position.y = 0.12; hand.add(t);
     }
@@ -108,6 +126,7 @@ export function createHelpers(scene, world, deps) {
       equip: saved.equip || { head: null, chest: null, legs: null, feet: null, main: null, off: null },
       task: null,
       name: cleanName(saved.name) || randomName(),
+      id: saved.id || 'h' + Math.random().toString(36).slice(2, 9), team: saved.team || null, // 🏳️ v32
       hold: saved.hold || null, // ✋ v27: [x, y, z] of the exact block it stands on, or null
     };
     if (h.hold) h.home.set(h.hold[0] + 0.5, h.hold[1], h.hold[2] + 0.5);
@@ -263,7 +282,7 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, name: h.name, hold: h.order === 'hold' ? h.hold : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
+    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
     // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
     dressUp(h) {
       const m = h.model;
@@ -283,7 +302,7 @@ export function createHelpers(scene, world, deps) {
       }
       if (off) {
         const it = ITEMS[off.id];
-        if (it.shield) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: it.color, metalness: off.id === 'ironShield' ? 0.6 : 0.1, roughness: 0.5 })); sh.position.set(-0.12, -0.45, 0.15); add(m.armL, sh); }
+        if (it.shield) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: it.color, metalness: off.id === 'ironShield' ? 0.6 : 0.1, roughness: 0.5 })); sh.position.set(-0.12, -0.45, 0.15); sh.userData.shield = true; add(m.armL, sh); if (m.raisedFace) m.raisedFace.material.color.set(it.color); }
         else { const o = buildHeldItem(off.id); if (o) { o.position.set(0, -0.62, 0.1); add(m.armL, o); } }
       }
       // armour pieces: tinted boxes over the head / body / arms / legs
@@ -354,6 +373,45 @@ export function createHelpers(scene, world, deps) {
       return spots.length ? who.length : 0;
     },
     findPath, standable,
+    // 💥 a monster hits a hired guard (proximity or a taunted monster's attack). A raised shield blocks most of a hit from the front.
+    hurtHelper(h, dmg, m) {
+      if (h.down > 0) return;
+      let k = 0.6 * (1 - api.defence(h));
+      if (h.role === 'shield' && h.shieldUp && m) {
+        const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, l = Math.hypot(dx, dz) || 1;
+        if ((fx * dx + fz * dz) / l > 0.2) { k *= SHIELD.block; api.blocked = (api.blocked || 0) + 1; deps.fx.sparks?.(h.pos.clone().setY(h.pos.y + 1.1).addScaledVector(new THREE.Vector3(fx, 0, fz), 0.5)); audio.play('hit', { pos: h.pos }); }
+      }
+      h.hp -= dmg * k;
+      api.guardDamage = (api.guardDamage || 0) + dmg * k;
+      if (h.hp <= 0) knockOut(h);
+    },
+    // 🏳️ v32 teams
+    teams, teamOf, leaderOf,
+    newTeam() { const n = teams.length; const t = { id: 't' + Math.random().toString(36).slice(2, 8), name: `Team ${n + 1}`, color: TEAM_COLOURS[n % TEAM_COLOURS.length], leader: null }; teams.push(t); return t; },
+    deleteTeam(t) { for (const h of list) if (h.team === t.id) h.team = null; teams.splice(teams.indexOf(t), 1); },
+    renameTeam(t, n) { const c = cleanName(n); if (c) t.name = c; return t.name; },
+    cycleColour(t) { t.color = TEAM_COLOURS[(TEAM_COLOURS.indexOf(t.color) + 1) % TEAM_COLOURS.length]; },
+    members: (t) => list.filter((h) => h.team === t.id),
+    setTeam(h, t) { const old = teamOf(h); if (old && old.leader === h.id) old.leader = null; h.team = t ? t.id : null; if (t && !t.leader) t.leader = h.id; },
+    // cycle: no team → team 1 → team 2 … → no team
+    cycleTeam(h) { const cur = teamOf(h); const i = cur ? teams.indexOf(cur) : -1; api.setTeam(h, teams[i + 1] || null); return teamOf(h); },
+    cycleLeader(t) { const ms = api.members(t); if (!ms.length) { t.leader = null; return null; } const i = ms.findIndex((h) => h.id === t.leader); t.leader = ms[(i + 1) % ms.length].id; return ms[(i + 1) % ms.length]; },
+    // team orders: 'follow' (leader follows you, the rest follow the leader), 'hold' (leader holds the block you stand on), 'come', 'attack' (monster)
+    teamOrder(t, type, P, focus) {
+      const ms = api.members(t).filter((h) => h.down <= 0);
+      const lead = ms.find((h) => h.id === t.leader);
+      if (type === 'come') return api.callAll(P, (h) => h.team === t.id);
+      if (type === 'attack') { let n = 0; for (const h of ms) if (HIRE[h.role].guard) { h.focus = focus; h.foe = focus; n++; } return n; }
+      if (type === 'follow') { for (const h of ms) api.follow(h); return ms.length; }
+      if (type === 'hold') {
+        const x = Math.floor(P.x), y = Math.floor(P.y + 0.05), z = Math.floor(P.z);
+        if (lead) { api.holdAt(lead, x, y, z); for (const h of ms) if (h !== lead) api.follow(h); }
+        else { const sp = spotsNear(P, ms.length); ms.forEach((h, i) => { const v = sp[i] || P; api.holdAt(h, Math.floor(v.x), Math.floor(v.y + 0.05), Math.floor(v.z)); }); }
+        return ms.length;
+      }
+    },
+    serializeTeams: () => teams.map((t) => ({ ...t })),
+    loadTeams(arr) { teams.length = 0; for (const t of arr || []) teams.push({ ...t }); },
     // which hired villager is the ray pointing at? (body = a 0.5 m wide, 1.9 m tall column)
     rayHit(o, d, max = 8) {
       let best = null, bd = max;
@@ -369,6 +427,8 @@ export function createHelpers(scene, world, deps) {
     },
     update(dt) {
       const P = deps.player.pos;
+      api.clock = (api.clock || 0) + dt;
+      planGuards(dt, P);
       const run = deps.game.run;
       for (const h of list) {
         const H = HIRE[h.role];
@@ -383,11 +443,80 @@ export function createHelpers(scene, world, deps) {
         // 🌍 Wild World: the ground under it isn't loaded yet (far away / just rejoined) → wait, don't fall through it
         if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) { h.model.group.position.copy(h.pos); h.tag.visible = false; continue; }
         // 👣 followers keep up: faster when behind, pop next to you when more than 24 blocks back
-        if (h.order === 'follow' && h.pos.distanceTo(P) > 24 && deps.player.onGround) api.comeHere(h, P);
-        let target = h.order === 'follow' ? P : h.home, speed = h.order === 'follow' && h.pos.distanceTo(P) > 6 ? 5.4 : 3.2, near = h.order === 'follow' ? 2.5 : h.hold && h.order === 'hold' ? 0.08 : 0.6;
+        // 🏳️ v32: a team member follows its team's leader (the leader follows you or holds its spot)
+        const lead = leaderOf(h), anchor = lead ? lead.pos : P;
+        if (h.order === 'follow' && h.pos.distanceTo(anchor) > 24 && (lead ? lead.onGround : deps.player.onGround)) api.comeHere(h, anchor);
+        let target = h.order === 'follow' ? anchor : h.home, speed = h.order === 'follow' && h.pos.distanceTo(anchor) > 6 ? 5.4 : 3.2, near = h.order === 'follow' ? (lead ? 2 : 2.5) : h.hold && h.order === 'hold' ? 0.08 : 0.6;
         h.workT -= dt;
         // ---------- guards ----------
-        if (H.guard) {
+        if (H.guard && !h.gun && h.role === 'melee') {
+          // 🗡️ v32 Blade guard: its OWN monster (guards split up), chase inside a leash, wind up, hit, side-step while it recovers
+          const post = h.order === 'follow' ? anchor : h.home;
+          let foe = h.focus?.alive && h.focus.pos.distanceTo(h.pos) < 30 ? h.focus : h.foe;
+          if (foe && (!foe.alive || h.pos.distanceTo(post) > BLADE.giveUp)) { foe = null; h.foe = null; }
+          h.cd -= dt;
+          if (foe) {
+            const fd = Math.hypot(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
+            target = foe.pos; near = 1.3; speed = 4.6;
+            if (fd < 2.4) {
+              if (h.windT > 0) {
+                h.windT -= dt;
+                if (h.windT <= 0) {
+                  h.windT = 0; h.cd = Math.max(0.15, H.every - BLADE.wind); h.swing = 0.3; // wind-up + recovery = the same speed as before
+                  if (fd < H.range + 0.5) {
+                    const blade = h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0;
+                    const wasAlive = foe.alive;
+                    deps.hurtMonster(foe, Math.max(H.dmg, blade) * (1 + 0.15 * (h.level - 1)));
+                    audio.play('hit', { pos: foe.pos });
+                    api.bladeHits = (api.bladeHits || 0) + 1;
+                    if (wasAlive && !foe.alive) { levelUp(h); h.foe = null; h.focus = null; }
+                  }
+                }
+                target = h.pos; near = 9;
+              } else if (h.cd <= 0 && fd < H.range + 0.3) { h.windT = BLADE.wind; h.yaw = Math.atan2(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z); }
+              else if (h.cd > 0.25) { // side-step around it while the sword comes back
+                h.strafe ||= Math.random() < 0.5 ? 1 : -1;
+                const ax = (h.pos.x - foe.pos.x) / (fd || 1), az = (h.pos.z - foe.pos.z) / (fd || 1);
+                target = tmp2.set(foe.pos.x + (ax * 0.8 - az * h.strafe * 0.6) * 1.7, h.pos.y, foe.pos.z + (az * 0.8 + ax * h.strafe * 0.6) * 1.7); near = 0.25; speed = 2.6;
+                if (Math.random() < dt * 0.4) h.strafe = -h.strafe;
+              }
+            } else h.windT = 0;
+            if (fd < 1.8 && !(foe.prey && foe.prey !== h)) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; api.hurtHelper(h, foe.dmg, foe); } }
+          } else h.windT = 0;
+        } else if (H.guard && !h.gun && h.role === 'shield') {
+          // 🛡️ v32 Shield guard: a bodyguard — stands in a ring around you (between you and the monsters), shield up, bashes them back, taunts them away from you
+          const post = h.order === 'follow' ? anchor : h.home;
+          let threat = null, td = SHIELD.watch;
+          for (const m of deps.monsters.list) { if (!m.alive) continue; const dd = m.pos.distanceTo(post); if (dd < td) { td = dd; threat = m; } }
+          const slot = h.order === 'follow' ? h.slot : null;
+          if (slot) { target = slot; near = 0.35; speed = h.pos.distanceTo(slot) > 3 ? 5 : 3.6; }
+          const near1 = threat && threat.pos.distanceTo(h.pos) < SHIELD.up ? threat : null;
+          h.shieldUp = !!near1;
+          h.bashCd = Math.max(0, (h.bashCd || 0) - dt); h.bashT = Math.max(0, (h.bashT || 0) - dt);
+          if (near1) {
+            const bd = Math.hypot(near1.pos.x - h.pos.x, near1.pos.z - h.pos.z);
+            if (h.order !== 'follow' && bd > SHIELD.bash) { target = near1.pos; near = 1.4; speed = 3.4; }
+            if (bd < SHIELD.bash && h.bashCd <= 0) {
+              h.bashCd = SHIELD.bashCd; h.bashT = 0.25;
+              const dx = (near1.pos.x - h.pos.x) / (bd || 1), dz = (near1.pos.z - h.pos.z) / (bd || 1);
+              near1.vel.x += dx * SHIELD.bashPush; near1.vel.z += dz * SHIELD.bashPush; near1.vel.y = Math.max(near1.vel.y, 4);
+              const wasAlive = near1.alive;
+              deps.hurtMonster(near1, H.dmg * (1 + 0.15 * (h.level - 1)));
+              audio.play('shove', { pos: near1.pos });
+              api.bashes = (api.bashes || 0) + 1;
+              if (wasAlive && !near1.alive) levelUp(h);
+            }
+          }
+          // 😤 taunt: monsters close by that are after YOU come after the shield instead
+          h.tauntT = (h.tauntT || 0) - dt;
+          if (h.tauntT <= 0 && threat) {
+            h.tauntT = SHIELD.tauntEvery;
+            let n = deps.monsters.list.filter((m) => m.tauntBy === h && m.alive).length;
+            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m)).sort((a, b) => a.pos.distanceTo(P) - b.pos.distanceTo(P));
+            for (const m of cands) { if (n >= SHIELD.tauntMax) break; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
+            if (n && Math.random() < 0.3) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '😤 Over here!', '#ffe08a');
+          }
+        } else if (H.guard) {
           // 🧠 v27: the nearest threat, but a monster right next to YOU comes first; never runs off too far from its post
           let foe = null, fd = H.sight, best = 1e9;
           const post = h.order === 'follow' ? P : h.home;
@@ -441,7 +570,7 @@ export function createHelpers(scene, world, deps) {
               if (wasAlive && !foe.alive) levelUp(h);
             }
             // monsters hurt guards that stand next to them (the Shield guard blocks half)
-            if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; h.hp -= foe.dmg * 0.6 * (1 - api.defence(h)); if (h.hp <= 0) { h.down = 60; deps.fx.crumble(h.pos, 1.8, '#9effc0'); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${H.name} was beaten! Back in 60 s`, '#ff9a9a'); } } }
+            if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; api.hurtHelper(h, foe.dmg, foe); } }
           }
         } else if (h.order === 'work') {
           // ---------- workers ----------
@@ -542,10 +671,12 @@ export function createHelpers(scene, world, deps) {
           }
         }
         const d = move(h, target, near, speed, dt);
+        if (h.shieldUp && h.role === 'shield') { const th = deps.monsters.list.filter((m) => m.alive).sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; if (th) h.yaw = Math.atan2(th.pos.x - h.pos.x, th.pos.z - h.pos.z); }
+        else if (h.windT > 0 && h.foe) h.yaw = Math.atan2(h.foe.pos.x - h.pos.x, h.foe.pos.z - h.pos.z);
         if (h.pos.y < (world.cols ? -60 : -30)) { h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); } // fell: back at its bed / next to you (v27 fix)
         // ✋ holding a block: snap to the exact centre once it gets there
         if (h.hold && h.order === 'hold' && h.onGround && Math.hypot(h.home.x - h.pos.x, h.home.z - h.pos.z) < 0.25) { h.pos.x = h.home.x; h.pos.z = h.home.z; h.vel.x = h.vel.z = 0; }
-        drawTag(h.tag, h.name, job(h), tagColour(h));
+        { const tm = teamOf(h); drawTag(h.tag, (tm && tm.leader === h.id ? '👑 ' : '') + h.name, job(h), tm ? tm.color : tagColour(h)); }
         h.tag.visible = h.pos.distanceTo(P) < 16;
         h.swing = Math.max(0, h.swing - dt);
         const g = h.model.group;
@@ -553,10 +684,81 @@ export function createHelpers(scene, world, deps) {
         g.rotation.y = h.yaw;
         h.model.update(dt, { speed: Math.hypot(h.vel.x, h.vel.z), time: h.t });
         h.model.armR.rotation.x -= Math.sin((h.swing / 0.3) * Math.PI) * 1.3;
+        if (h.windT > 0) h.model.armR.rotation.x -= 2.4 * (1 - h.windT / BLADE.wind); // 🗡️ v32 wind-up: arm goes back before the hit
+        if (h.model.raised) { // 🛡️ v32 shield up in front while blocking (the arm shield hides)
+          const up = !!h.shieldUp;
+          h.model.raised.visible = up;
+          h.model.armL.children.forEach((c) => { if (c.userData.shield) c.visible = !up; });
+          if (up) { h.model.armL.rotation.x = -1.25; h.model.raised.position.z = 0.42 + (h.bashT > 0 ? 0.25 * Math.sin((h.bashT / 0.25) * Math.PI) : 0); }
+        }
         void d;
       }
     },
   };
+  // 🏳️ v32 teams
+  function teamOf(h) { return (h.team && teams.find((t) => t.id === h.team)) || null; }
+  function leaderOf(h) {
+    const t = teamOf(h);
+    if (!t || !t.leader || t.leader === h.id) return null;
+    const l = list.find((x) => x.id === t.leader);
+    return l && l.down <= 0 ? l : null;
+  }
+  // 🧠 v32 plan the guards once per frame: Blade guards split the monsters between them, Shield guards get a spot in a ring
+  let planT = 0;
+  function planGuards(dt, P) {
+    // taunts end (time up, the shield guard is down / gone / far away)
+    for (const m of deps.monsters.list) if (m.tauntBy && (!m.alive || m.tauntBy.down > 0 || !list.includes(m.tauntBy) || api.clock > m.tauntUntil || m.pos.distanceTo(m.tauntBy.pos) > 14)) { if (m.prey === m.tauntBy) m.prey = null; m.tauntBy = null; }
+    planT -= dt;
+    if (planT <= 0) {
+      planT = BLADE.reassign;
+      const blades = list.filter((h) => h.role === 'melee' && !h.gun && h.down <= 0 && h.order !== 'work');
+      const alive = deps.monsters.list.filter((m) => m.alive);
+      const count = new Map();
+      for (const h of blades) if (h.focus?.alive) count.set(h.focus, (count.get(h.focus) || 0) + 1);
+      let todo = blades.filter((h) => !h.focus?.alive);
+      while (todo.length) {
+        let best = null, bc = 1e9;
+        for (const h of todo) {
+          const post = h.order === 'follow' ? (leaderOf(h)?.pos || P) : h.home;
+          for (const m of alive) {
+            const dh = m.pos.distanceTo(h.pos);
+            if (dh > HIRE.melee.sight + 4 || m.pos.distanceTo(post) > BLADE.leash) continue;
+            const c = dh + 7 * (count.get(m) || 0) - (m === h.foe ? 2 : 0) - (m.pos.distanceTo(P) < 5 ? 4 : 0) - (m.prey && m.prey.role ? 2 : 0);
+            if (c < bc) { bc = c; best = [h, m]; }
+          }
+        }
+        if (!best) { for (const h of todo) h.foe = null; break; }
+        best[0].foe = best[1];
+        count.set(best[1], (count.get(best[1]) || 0) + 1);
+        todo = todo.filter((h) => h !== best[0]);
+      }
+    }
+    // shield ring: group the following shield guards by who they follow, spread them around (towards the monsters first)
+    const groups = new Map();
+    for (const h of list) if (h.role === 'shield' && !h.gun && h.down <= 0 && h.order === 'follow') { const a = leaderOf(h) || null; if (!groups.has(a)) groups.set(a, []); groups.get(a).push(h); }
+    for (const [lead, hs] of groups) {
+      const A = lead ? lead.pos : P;
+      const threats = deps.monsters.list.filter((m) => m.alive && m.pos.distanceTo(A) < SHIELD.watch + 2).sort((a, b) => a.pos.distanceTo(A) - b.pos.distanceTo(A));
+      const fwd = lead ? lead.yaw : Math.atan2(-Math.sin(deps.player.yaw), -Math.cos(deps.player.yaw));
+      hs.sort((a, b) => a.id < b.id ? -1 : 1).forEach((h, i) => {
+        let ang;
+        if (threats.length) {
+          const t = threats[i % threats.length], k = Math.floor(i / threats.length);
+          ang = Math.atan2(t.pos.x - A.x, t.pos.z - A.z) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
+        } else ang = fwd + (i + 0.5) * (Math.PI * 2 / hs.length);
+        const r = threats.length ? Math.min(SHIELD.ring, Math.max(2, threats[i % threats.length].pos.distanceTo(A) - 1)) : SHIELD.ring;
+        const x = A.x + Math.sin(ang) * r, z = A.z + Math.cos(ang) * r;
+        let y = A.y;
+        for (const dy of [0, 1, -1]) if (standable(Math.floor(x), Math.floor(A.y + 0.05) + dy, Math.floor(z))) { y = Math.floor(A.y + 0.05) + dy; break; }
+        h.slot = (h.slot || new THREE.Vector3()).set(x, y, z);
+      });
+    }
+  }
+  function knockOut(h) {
+    h.down = 60; h.shieldUp = false; h.windT = 0;
+    deps.fx.crumble(h.pos, 1.8, '#9effc0');
+    deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} was beaten! Back in 60 s`, '#ff9a9a');
+  }
   function levelUp(h) {
     const H = HIRE[h.role];
     h.kills++;

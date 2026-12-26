@@ -15,7 +15,7 @@ import { createAITests } from './aiTests.js'; // 🧪 v28 monster IQ tests
 import { createAnimals, ANIMALS, BREED_FOOD } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
-import { createHelpers, HELPER_NAMES, NAME_MAX } from './helpers.js';
+import { createHelpers, HELPER_NAMES, NAME_MAX, TEAM_NAMES } from './helpers.js';
 import { createEncounters } from './encounters.js';
 import { createWild, WORLD_EDGE } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
@@ -741,7 +741,7 @@ function startRun(diff, worldId) {
   drops.load(run.drops);
   drones.load(run.drones, new THREE.Vector3(...run.pos));
   rails.load(run.carts); if (!run.wild) { rails.rescan(); defences.rescan(); }
-  helpers.load(run.helpers);
+  helpers.load(run.helpers); helpers.loadTeams(run.helperTeams); // 🏳️ v32 teams
   run.cams ||= {};
   run.saplings ||= {};
   run.crops ||= {};
@@ -797,7 +797,7 @@ function saveRun() {
   run.drops = drops.serialize();
   run.carts = rails.serialize();
   run.drones = drones.serialize();
-  run.helpers = helpers.serialize();
+  run.helpers = helpers.serialize(); run.helperTeams = helpers.serializeTeams();
   save(WORLD_KEY(run.diff, run.worldId), run);
   worlds.touch(run);
 }
@@ -1563,10 +1563,12 @@ function openHelperMenu(hh) {
       const H = HIRE[hh.role];
       const doing = hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : hh.order === 'follow' ? '👣 following you' : hh.order === 'hold' ? (hh.hold ? '✋ holding its block' : '✋ holding') : hh.task ? helpers.taskText(hh) : '⚒️ working';
       body.innerHTML = `<div class="orders vtmenu"><h2>🪄 ${helpers.label(hh)}</h2><p class="mute small">${doing}</p>
-        <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button></div>
+        <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button><button class="btn" id="vtTeam">🏳️ Team: ${helpers.teamOf(hh)?.name || 'none'}</button><button class="btn" id="vtRoster">📋 All villagers</button></div>
         <p class="mute small">✋ Hold: then click the block it should stand on. It walks there and stays exactly on it.</p></div>`;
       const $ = (q) => body.querySelector(q);
       $('#vtInv').onclick = () => { ui.closePanel(true); openVillagerPanel(hh); };
+      $('#vtRoster').onclick = () => { ui.closePanel(true); openRoster(); };
+      $('#vtTeam').onclick = () => { if (!helpers.teams.length) helpers.newTeam(); helpers.cycleTeam(hh); audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
       $('#vtFollow').onclick = () => { helpers.follow(hh); audio.play('ui'); ui.toast(`👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
       $('#vtHold').onclick = () => { game.placingHelper = hh; audio.play('ui'); ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); };
       if ($('#vtWork')) $('#vtWork').onclick = () => { helpers.workHere(hh); audio.play('ui'); ui.toast(`⚒️ ${hh.name} works here`, '#9effc0'); ui.closePanel(); };
@@ -1620,9 +1622,119 @@ function villagerToolFrame(eye, dir, hit) {
   if (hr && (!hit || hr.dist < hit.dist + 0.5)) { audio.play('ui'); openHelperMenu(hr.h); return; }
   const ah = animals.rayHit(eye, dir, 8);
   if (ah && ah.animal.id === 'villager') ui.toast('🧑‍🌾 Hire this Villager first (E, with emeralds) — then the Villager Tool works on it', '#ffe08a');
-  else ui.toast('🪄 Point at one of your hired villagers and click', '#9fd8ff');
+  else { audio.play('ui'); openRoster(); } // 📋 v32: clicking at nothing = the list of all your villagers
 }
 game.openHelperMenu = openHelperMenu;
+// ---------- 📋 v32 roster: every hired villager by job, + teams with a leader ----------
+const ROSTER_CATS = [['teams', '🏳️ Teams'], ['workers', '⛏️ Workers'], ['guards', '🛡️ Guards']];
+const WORKER_ROLES = ['miner', 'lumberjack', 'farmer', 'builder'], GUARD_ROLES = ['melee', 'shield', 'bow'];
+let rosterTab = 'guards', rosterPage = 0, rosterSure = null;
+function helperOrderText(hh) {
+  if (hh.down > 0) return `😵 back in ${Math.ceil(hh.down)} s`;
+  const lead = helpers.leaderOf(hh);
+  if (hh.order === 'follow') return lead ? `👣 follows ${lead.name}` : '👣 follows you';
+  if (hh.order === 'hold') return '✋ holding';
+  return hh.task ? '🧱 building' : '⚒️ working';
+}
+function openRoster(tab = rosterTab, page = rosterPage) {
+  rosterTab = tab; rosterPage = page;
+  ui.openPanel('custom', {
+    build(body) {
+      const L = helpers.list, P = player.pos;
+      // 🥽 VR shows the first 28 buttons only → pages there (PC shows everything and scrolls)
+      const per = vr.active ? (tab === 'teams' ? 2 : 4) : 999;
+      let rows = '', count = 0;
+      const teamTag = (hh) => { const t = helpers.teamOf(hh); return t ? `<span class="tdot" style="background:${t.color}"></span>${t.name}${t.leader === hh.id ? ' 👑' : ''}` : 'no team'; };
+      const hp = (hh) => { const H = HIRE[hh.role]; const max = H.hp * (H.guard ? 1 + 0.2 * (hh.level - 1) : 1); return `❤️ ${Math.max(0, Math.ceil(hh.hp))}/${Math.round(max)}`; };
+      let items = [];
+      if (tab === 'teams') items = helpers.teams.map((t) => ({ t }));
+      else {
+        const roles = tab === 'workers' ? WORKER_ROLES : GUARD_ROLES;
+        for (const r of roles) for (const hh of L.filter((x) => x.role === r).sort((a, b) => (a.gun ? 1 : 0) - (b.gun ? 1 : 0))) items.push({ hh });
+      }
+      const pages = Math.max(1, Math.ceil(items.length / per));
+      page = rosterPage = Math.min(page, pages - 1);
+      let lastJob = null;
+      for (const it of items.slice(page * per, page * per + per)) {
+        if (it.t) {
+          const t = it.t, ms = helpers.members(t), lead = ms.find((x) => x.id === t.leader);
+          rows += `<div class="arow rteam" style="border-left:6px solid ${t.color}"><span style="font-size:22px">🏳️</span><div class="an"><b>${t.name}</b><small>${ms.length} villager${ms.length === 1 ? '' : 's'} · 👑 ${lead ? lead.name : 'no leader'}${ms.length ? ' · ' + ms.map((x) => x.name).join(', ') : ' · add villagers in the Workers / Guards lists'}</small></div>
+            <div class="rbtns"><button class="btn small" data-t="${t.id}" data-a="name">✏️ Name</button><button class="btn small" data-t="${t.id}" data-a="colour">🎨 Colour</button><button class="btn small" data-t="${t.id}" data-a="leader">👑 Leader</button><button class="btn small" data-t="${t.id}" data-a="follow">👣 Follow me</button><button class="btn small" data-t="${t.id}" data-a="hold">✋ Hold here</button><button class="btn small" data-t="${t.id}" data-a="come">📍 Come here</button><button class="btn small" data-t="${t.id}" data-a="attack">⚔️ Attack</button><button class="btn small" data-t="${t.id}" data-a="del">${rosterSure === t.id ? '❗ Sure?' : '🗑️ Delete'}</button></div></div>`;
+        } else {
+          const hh = it.hh, jb = helpers.job(hh).replace(/ Lv\d+$/, '');
+          if (jb !== lastJob) { rows += `<div class="rjob">${jb}</div>`; lastJob = jb; }
+          rows += `<div class="arow"><span style="font-size:22px">${HIRE[hh.role].icon}</span><div class="an"><b>${helpers.teamOf(hh)?.leader === hh.id ? '👑 ' : ''}${hh.name}</b><small>${helpers.job(hh)} · ${hp(hh)} · ${helperOrderText(hh)} · ${Math.round(hh.pos.distanceTo(P))} m · ${teamTag(hh)}</small></div>
+            <div class="rbtns"><button class="btn small" data-h="${hh.id}" data-a="follow">👣 Follow</button><button class="btn small" data-h="${hh.id}" data-a="hold">✋ Hold</button><button class="btn small" data-h="${hh.id}" data-a="come">📍 Come</button><button class="btn small" data-h="${hh.id}" data-a="bag">🎒 Bag</button><button class="btn small" data-h="${hh.id}" data-a="team">🏳️ Team</button></div></div>`;
+        }
+        count++;
+      }
+      if (!count) rows = `<p class="mute">${tab === 'teams' ? 'No teams yet. ➕ New team, then press 🏳️ Team on a villager to put it in.' : L.length ? 'Nobody here.' : 'No helpers yet. Hire a Villager with emeralds (E on it).'}</p>`;
+      const nWork = L.filter((x) => WORKER_ROLES.includes(x.role)).length, nGuard = L.length - nWork;
+      body.innerHTML = `<div class="orders roster"><h2>📋 Your villagers (${L.length})</h2>
+        <div class="vtbtns rtabs">${ROSTER_CATS.map(([k, n]) => `<button class="btn small ${k === tab ? 'on' : ''}" data-tab="${k}">${n} (${k === 'teams' ? helpers.teams.length : k === 'workers' ? nWork : nGuard})</button>`).join('')}</div>
+        ${tab === 'teams' ? '<div class="vtbtns"><button class="btn small" id="rNew">➕ New team</button><button class="btn small" id="rAll">📍 Call everyone to me</button></div>' : ''}
+        <div class="rlist2">${rows}</div>
+        ${pages > 1 ? `<div class="vtbtns"><button class="btn small" id="rPrev">◀ Page</button><span class="mute small">${page + 1} / ${pages}</span><button class="btn small" id="rNext">Page ▶</button></div>` : ''}</div>`;
+      const redraw = () => { ui.closePanel(true); openRoster(); };
+      const $ = (q) => body.querySelector(q);
+      body.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { audio.play('ui'); rosterSure = null; ui.closePanel(true); openRoster(b.dataset.tab, 0); }));
+      if ($('#rPrev')) { $('#rPrev').onclick = () => { ui.closePanel(true); openRoster(tab, Math.max(0, page - 1)); }; $('#rNext').onclick = () => { ui.closePanel(true); openRoster(tab, page + 1); }; }
+      if ($('#rNew')) $('#rNew').onclick = () => { helpers.newTeam(); audio.play('pop'); redraw(); };
+      if ($('#rAll')) $('#rAll').onclick = () => { const n = helpers.callAll(player.pos); ui.toast(`📍 ${n} helper${n === 1 ? '' : 's'} came to you!`, '#9effc0'); redraw(); };
+      body.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => {
+        const hh = helpers.list.find((x) => x.id === b.dataset.h); if (!hh) return;
+        const a = b.dataset.a;
+        audio.play('ui');
+        if (a === 'follow') { helpers.follow(hh); ui.toast(`👣 ${hh.name} is following ${helpers.leaderOf(hh)?.name || 'you'}`, '#9effc0'); }
+        if (a === 'hold') { game.placingHelper = hh; ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); return; }
+        if (a === 'come') { if (hh.down > 0) ui.toast(`😵 ${hh.name} is knocked out`); else helpers.comeHere(hh, player.pos); }
+        if (a === 'bag') { ui.closePanel(true); openVillagerPanel(hh); return; }
+        if (a === 'team') { if (!helpers.teams.length) helpers.newTeam(); const t = helpers.cycleTeam(hh); ui.toast(t ? `🏳️ ${hh.name} → ${t.name}` : `🏳️ ${hh.name} has no team`, t?.color || '#ffffff'); }
+        redraw();
+      }));
+      body.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
+        const t = helpers.teams.find((x) => x.id === b.dataset.t); if (!t) return;
+        const a = b.dataset.a;
+        audio.play('ui');
+        if (a !== 'del') rosterSure = null;
+        if (a === 'name') { ui.closePanel(true); openTeamName(t); return; }
+        if (a === 'colour') helpers.cycleColour(t);
+        if (a === 'leader') { const l = helpers.cycleLeader(t); ui.toast(l ? `👑 ${l.name} leads ${t.name}` : '👑 Put villagers in the team first', t.color); }
+        if (a === 'follow') { helpers.teamOrder(t, 'follow', player.pos); ui.toast(`👣 ${t.name} follows ${helpers.list.find((x) => x.id === t.leader)?.name ? 'its leader, who follows you' : 'you'}`, t.color); }
+        if (a === 'hold') { helpers.teamOrder(t, 'hold', player.pos); ui.toast(`✋ ${t.name} holds here`, t.color); }
+        if (a === 'come') helpers.teamOrder(t, 'come', player.pos);
+        if (a === 'attack') {
+          const { o, d } = vr.active ? vr.aimRay() : { o: player.eye(), d: player.dir() };
+          const m = monsters.rayHit(o, d, 40)?.monster || monsters.list.filter((x) => x.alive && x.pos.distanceTo(player.pos) < 24).sort((p, q) => p.pos.distanceTo(player.pos) - q.pos.distanceTo(player.pos))[0];
+          if (!m) { ui.toast('⚔️ No monster near you to attack'); return; }
+          const n = helpers.teamOrder(t, 'attack', player.pos, m);
+          ui.toast(n ? `⚔️ ${t.name}: ${n} guard${n === 1 ? '' : 's'} attack the ${m.def.name}!` : `⚔️ ${t.name} has no guards`, t.color);
+        }
+        if (a === 'del') { if (rosterSure === t.id) { helpers.deleteTeam(t); rosterSure = null; } else rosterSure = t.id; }
+        redraw();
+      }));
+    },
+  });
+}
+function openTeamName(t) {
+  const picks = [...TEAM_NAMES].sort(() => Math.random() - 0.5).slice(0, 6);
+  ui.openPanel('custom', {
+    build(body) {
+      body.innerHTML = `<div class="orders vtmenu"><h2>✏️ Name ${t.name}</h2>
+        <div class="vtname"><input id="vtNameIn" maxlength="${NAME_MAX}" value="${t.name.replace(/"/g, '&quot;')}"><button class="btn" id="vtSave">✔ Save</button></div>
+        <p class="mute small">Or pick one:</p><div class="vtbtns">${picks.map((n) => `<button class="btn small" data-n="${n}">${n}</button>`).join('')}</div>
+        <div class="vtbtns"><button class="btn small" id="vtBack">⬅ Back</button></div></div>`;
+      const inp = body.querySelector('#vtNameIn');
+      const save = (n) => { helpers.renameTeam(t, n); audio.play('ui'); ui.closePanel(true); openRoster('teams'); };
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') save(inp.value); if (e.key === 'Escape') { ui.closePanel(true); openRoster('teams'); } };
+      body.querySelector('#vtSave').onclick = () => save(inp.value);
+      body.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => save(b.dataset.n)));
+      body.querySelector('#vtBack').onclick = () => { ui.closePanel(true); openRoster('teams'); };
+      if (!vr.active) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    },
+  });
+}
+game.openRoster = openRoster;
 // 🔫 E on a guard: put a gun in its hands + give it ammo
 function openGuardPanel(hh) {
   ui.openPanel('custom', {
@@ -2663,7 +2775,7 @@ function updateVillagerDanger(dt) {
   preyT = 0.5;
   const vils = animals.list.filter((a) => a.id === 'villager');
   for (const m of monsters.list) {
-    if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0) continue;
+    if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0 || m.prey?.role) continue; // (taunted by a Shield guard: helpers.js handles it)
     if (m.prey && (!animals.list.includes(m.prey) || m.prey.pos.distanceTo(m.pos) > 22 || player.pos.distanceTo(m.pos) < 5)) m.prey = null;
     if (m.prey) { const d = m.prey.pos.distanceTo(m.pos); if (d < 2.2 || d < (m.preyBest ?? 99) - 0.3) { m.preyBest = d; m.preyStuck = 0; } else if ((m.preyStuck = (m.preyStuck || 0) + 0.5) > 4) { m.prey = null; m.preyBest = null; m.preyGiveUp = 20; continue; } m.prey.panic = Math.max(m.prey.panic || 0, 2); continue; } // can't get to it for 4 s (a wall / fence): give up
     if (m.preyGiveUp > 0) { m.preyGiveUp -= 0.5; continue; }
@@ -2675,6 +2787,7 @@ function updateVillagerDanger(dt) {
   }
 }
 monsters.hurtVillager = (v, dmg, m) => {
+  if (v.role) { helpers.hurtHelper(v, dmg, m); return; } // 🛡️ v32: a monster a Shield guard taunted hits the guard
   v.hp = (v.hp ?? 20) - dmg; v.panic = 4;
   fx.burst(v.pos.clone().setY(v.pos.y + 1.2), ['#ffffff', '#ffd27a'], 6, 1.5, 0.06, 0.4, 6);
   audio.play('hmm', { pos: v.pos });
