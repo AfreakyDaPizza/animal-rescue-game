@@ -13,11 +13,50 @@ import { audio } from './audio.js';
 const COAT = { miner: 0x6b5a3a, lumberjack: 0x8a3a2a, farmer: 0x6b8a3a, builder: 0xc9a227, melee: 0x5a6b7d, shield: 0x3a4a6b, bow: 0x3a6b4a };
 const TOOL = { miner: 'stonePick', lumberjack: 'stoneAxe', farmer: 'woodShovel', builder: 'driftPlanks', melee: 'ironBlade' };
 const key = (x, y, z) => `${x},${y},${z}`;
+// ✏️ v27: every hired villager gets a friendly name (you can change it with the 🪄 Villager Tool)
+export const HELPER_NAMES = ['Pip', 'Moss', 'Juniper', 'Bramble', 'Tock', 'Fennel', 'Olly', 'Wren', 'Basil', 'Clove', 'Dusty', 'Pebble', 'Rowan', 'Hazel', 'Nutmeg', 'Biscuit', 'Tilly', 'Barnaby', 'Quill', 'Marlo', 'Sprout', 'Cosmo', 'Ziggy', 'Mabel', 'Toffee', 'Rusty', 'Willow', 'Bean', 'Cricket', 'Bob', 'Dot', 'Fig', 'Gus', 'Ivy', 'Jasper', 'Kit', 'Lark', 'Nell', 'Otto', 'Plum'];
+export const NAME_MAX = 20;
+const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
+// a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
+function makeTag() {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 96;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(2.6, 2.6 * 96 / 640, 1);
+  sp.position.y = 2.35;
+  sp.renderOrder = 5;
+  sp.userData = { c, tex, text: '' };
+  return sp;
+}
+function drawTag(sp, name, job, colour) {
+  const text = name + '|' + job;
+  if (sp.userData.text === text) return;
+  sp.userData.text = text;
+  const { c, tex } = sp.userData, x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height);
+  let fa = 40, fb = 30;
+  x.font = `700 ${fa}px system-ui, sans-serif`;
+  let a = x.measureText(name).width;
+  x.font = `600 ${fb}px system-ui, sans-serif`;
+  let b = x.measureText(' · ' + job).width;
+  const k = Math.min(1, (c.width - 48) / (a + b)); // long name: shrink to fit
+  fa *= k; fb *= k; a *= k; b *= k;
+  const w = a + b + 36, x0 = (c.width - w) / 2;
+  x.fillStyle = 'rgba(12, 10, 20, 0.62)';
+  x.beginPath(); x.roundRect(x0, 14, w, 68, 20); x.fill();
+  x.strokeStyle = colour; x.lineWidth = 4; x.stroke();
+  x.textBaseline = 'middle';
+  x.font = `700 ${fa}px system-ui, sans-serif`; x.fillStyle = '#ffffff'; x.fillText(name, x0 + 18, 49);
+  x.font = `600 ${fb}px system-ui, sans-serif`; x.fillStyle = '#d8f5c0'; x.fillText(' · ' + job, x0 + 18 + a, 50);
+  tex.needsUpdate = true;
+}
 
 export function createHelpers(scene, world, deps) {
   // deps: { monsters, fx, player, game, breakOneBlock(sinkFn), animals, floaters, hurtMonster(m, dmg) }
   const list = [];
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
   function makeModel(role) {
     const v = buildVillager();
@@ -45,7 +84,16 @@ export function createHelpers(scene, world, deps) {
     }
     return v;
   }
-  const label = (h) => (h.gun && h.role === 'bow' ? `🔫 Gunner` : `${HIRE[h.role].icon} ${HIRE[h.role].name}`) + (HIRE[h.role].guard ? ' Lv' + h.level : '');
+  const job = (h) => (h.gun && h.role === 'bow' ? `🔫 Gunner` : `${HIRE[h.role].icon} ${HIRE[h.role].name}`) + (HIRE[h.role].guard ? ' Lv' + h.level : '');
+  const label = (h) => `${h.name} · ${job(h)}`;
+  const tagColour = (h) => '#' + new THREE.Color(COAT[h.role] || 0x6b8a3a).offsetHSL(0, 0.1, 0.25).getHexString();
+  function randomName() {
+    const used = new Set(list.map((h) => h.name));
+    const free = HELPER_NAMES.filter((n) => !used.has(n));
+    const pool = free.length ? free : HELPER_NAMES;
+    return pool[Math.floor(Math.random() * pool.length)] + (free.length ? '' : ' ' + (list.length + 1));
+  }
+  const cleanName = (n) => String(n || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
   function spawn(role, pos, saved = {}) {
     const model = makeModel(role);
@@ -59,7 +107,12 @@ export function createHelpers(scene, world, deps) {
       inv: saved.inv || Array(18).fill(null),
       equip: saved.equip || { head: null, chest: null, legs: null, feet: null, main: null, off: null },
       task: null,
+      name: cleanName(saved.name) || randomName(),
+      hold: saved.hold || null, // ✋ v27: [x, y, z] of the exact block it stands on, or null
     };
+    if (h.hold) h.home.set(h.hold[0] + 0.5, h.hold[1], h.hold[2] + 0.5);
+    h.tag = makeTag();
+    model.group.add(h.tag);
     // the gun is simply whatever gun is in its main hand
     Object.defineProperty(h, 'gun', { get: () => (h.equip.main && ITEMS[h.equip.main.id]?.gun ? h.equip.main : null), set: (v) => { h.equip.main = v; } });
     if (saved.gun && !h.equip.main) h.equip.main = saved.gun; // older saves
@@ -91,22 +144,113 @@ export function createHelpers(scene, world, deps) {
     return true;
   }
 
-  // walk toward a point; never step off into the void
-  function walk(h, target, speed, dt) {
+  // 🧠 v27 smarter villagers: lava / water are no-go, a block path (step up 1, drop down 2, never off an edge),
+  // unstick themselves, followers keep up (and pop next to you when far behind)
+  const hazard = (x, y, z) => { const b = BLOCK_BY_NUM[world.get(x, y, z)]; return !!(b && (b.lava || b.water || b.fluid)); };
+  const standable = (x, y, z) => world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z) && !hazard(x, y, z) && !hazard(x, y - 1, z);
+  function floorCell(p) {
+    const x = Math.floor(p.x), z = Math.floor(p.z);
+    let y = Math.floor(p.y + 0.05);
+    for (let k = 0; k < 4 && !standable(x, y, z); k++) y--;
+    return standable(x, y, z) ? { x, y, z } : null;
+  }
+  // BFS over the block grid (no jumping over gaps: villagers are careful)
+  function findPath(fromP, toP) {
+    const st = floorCell(fromP);
+    if (!st) return null;
+    const g = floorCell(toP) || { x: Math.floor(toP.x), y: Math.floor(toP.y + 0.05), z: Math.floor(toP.z) };
+    const k = (x, y, z) => ((x - st.x + 64) * 128 + (z - st.z + 64)) * 1024 + (y - st.y + 512);
+    const prev = new Map([[k(st.x, st.y, st.z), null]]);
+    const queue = [st];
+    let best = st, bestD = Math.hypot(st.x - g.x, (st.y - g.y) * 1.5, st.z - g.z), qi = 0;
+    while (qi < queue.length && qi < 1400) {
+      const c = queue[qi++];
+      if (c.x === g.x && c.z === g.z && Math.abs(c.y - g.y) <= 1) { best = c; bestD = 0; break; }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = c.x + dx, nz = c.z + dz;
+        if (Math.abs(nx - st.x) > 28 || Math.abs(nz - st.z) > 28) continue;
+        let n = null;
+        if (standable(nx, c.y, nz)) n = { x: nx, y: c.y, z: nz };
+        else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) n = { x: nx, y: c.y + 1, z: nz };
+        else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) for (const dd of [1, 2]) if (standable(nx, c.y - dd, nz)) { n = { x: nx, y: c.y - dd, z: nz }; break; }
+        if (!n) continue;
+        const nk = k(n.x, n.y, n.z);
+        if (prev.has(nk)) continue;
+        prev.set(nk, c);
+        queue.push(n);
+        const d = Math.hypot(n.x - g.x, (n.y - g.y) * 1.5, n.z - g.z);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+    }
+    const nodes = [];
+    for (let c = best; c; c = prev.get(k(c.x, c.y, c.z))) nodes.push(c);
+    nodes.reverse();
+    return { nodes, reached: bestD < 1.6 };
+  }
+  // one step toward a point; never into the void, lava or water
+  function walk(h, target, speed, dt, jumpUp = false) {
     tmp.set(target.x - h.pos.x, 0, target.z - h.pos.z);
     const d = tmp.length();
-    if (d > 0.15) {
+    if (d > 0.15 && speed > 0) {
       tmp.divideScalar(d);
       h.yaw = Math.atan2(tmp.x, tmp.z);
       const ax = h.pos.x + tmp.x * 0.55, az = h.pos.z + tmp.z * 0.55;
       const g = world.groundBelow(ax, h.pos.y + 1.2, az);
-      if (g === null || g < h.pos.y - 3) { h.vel.x = h.vel.z = 0; } else { h.vel.x = tmp.x * speed; h.vel.z = tmp.z * speed; }
+      let bad = g === null || g < h.pos.y - 2.6;
+      if (!bad) for (let y = Math.floor(h.pos.y + 1); y >= g - 1; y--) if (hazard(Math.floor(ax), y, Math.floor(az))) { bad = true; break; }
+      if (bad) { h.vel.x = h.vel.z = 0; } else { const sp = Math.min(speed, d / Math.max(dt, 1e-3)); h.vel.x = tmp.x * sp; h.vel.z = tmp.z * sp; }
     } else { h.vel.x *= 0.5; h.vel.z *= 0.5; }
     h.vel.y -= 24 * dt;
     const r = world.moveBox(h.pos, h.vel, dt, 0.3, 1.8, 1.05);
-    if (r.onGround && (r.hitX || r.hitZ)) h.vel.y = 7;
+    if (r.onGround && ((r.hitX || r.hitZ) || (jumpUp && d < 1.4))) h.vel.y = 7.6;
     h.onGround = r.onGround;
     return d;
+  }
+  // walk along a block path to the target (or as close as it can get)
+  function move(h, target, near, speed, dt) {
+    const flat = Math.hypot(target.x - h.pos.x, target.z - h.pos.z);
+    if (flat <= near && Math.abs(target.y - h.pos.y) < 2.5) { h.path = null; h.stuckN = 0; return walk(h, h.pos, 0, dt); }
+    h.pathT = (h.pathT ?? 0) - dt;
+    if (h.pathT <= 0 || !h.path) { h.pathT = 0.5 + Math.random() * 0.2; h.path = findPath(h.pos, target); h.pathI = 1; }
+    let steer = target, jumpUp = false;
+    const p = h.path;
+    if (p && p.nodes.length > 1) {
+      while (h.pathI < p.nodes.length - 1) { const n = p.nodes[h.pathI]; if (Math.hypot(n.x + 0.5 - h.pos.x, n.z + 0.5 - h.pos.z) < 0.35 && Math.abs(n.y - h.pos.y) < 0.6) h.pathI++; else break; }
+      const n = p.nodes[Math.min(h.pathI, p.nodes.length - 1)];
+      // last node: aim for the real target (precise Hold), else the node centre
+      steer = h.pathI >= p.nodes.length - 1 && p.reached ? target : tmp2.set(n.x + 0.5, n.y, n.z + 0.5);
+      jumpUp = n.y > Math.floor(h.pos.y + 0.01) + 0.5;
+    } else if (p && !p.reached) steer = h.pos; // nowhere to go: wait (don't walk off)
+    const d = walk(h, steer, speed, dt, jumpUp);
+    // 🪤 stuck? jump + look for a new path; a follower stuck for a while pops next to you
+    h.stuckClock = (h.stuckClock || 0) + dt;
+    if (h.stuckClock > 1) {
+      const moved = h.lastP ? h.lastP.distanceTo(h.pos) : 1;
+      h.lastP = (h.lastP || new THREE.Vector3()).copy(h.pos);
+      h.stuckClock = 0;
+      if (moved < 0.3 && speed > 0 && steer !== h.pos) { h.stuckN = (h.stuckN || 0) + 1; h.pathT = 0; if (h.onGround) h.vel.y = 7.6; } else h.stuckN = 0;
+      if (h.stuckN >= 5 && h.order === 'follow') { api.comeHere(h, deps.player.pos); h.stuckN = 0; }
+    }
+    return d;
+  }
+  // 📍 free blocks to stand on near a spot (not inside walls, not in lava / water), nearest first
+  function spotsNear(P, n) {
+    const out = [], px = Math.floor(P.x), pz = Math.floor(P.z), py = Math.floor(P.y + 0.05);
+    const taken = new Set(list.filter((h) => h.down <= 0).map((h) => `${Math.floor(h.pos.x)},${Math.floor(h.pos.z)}`));
+    for (let r = 1; r <= 4 && out.length < n; r++) for (let dx = -r; dx <= r && out.length < n; dx++) for (let dz = -r; dz <= r && out.length < n; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const x = px + dx, z = pz + dz;
+      if (taken.has(`${x},${z}`)) continue;
+      for (const dy of [0, 1, -1, 2, -2]) if (standable(x, py + dy, z)) { out.push(new THREE.Vector3(x + 0.5, py + dy, z + 0.5)); taken.add(`${x},${z}`); break; }
+    }
+    return out;
+  }
+  function teleportTo(h, v) {
+    deps.fx.burst?.(h.pos.clone().setY(h.pos.y + 1), ['#9effc0', '#ffffff'], 10, 1.5, 0.08, 0.5, 2);
+    h.pos.copy(v); h.vel.set(0, 0, 0); h.path = null; h.stuckN = 0;
+    if (h.down > 0) return;
+    h.model.group.position.copy(h.pos);
+    deps.fx.burst?.(h.pos.clone().setY(h.pos.y + 1), ['#9effc0', '#ffffff'], 14, 1.5, 0.08, 0.5, 2);
   }
 
   const api = {
@@ -119,7 +263,7 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
+    serialize() { return list.map((h) => ({ role: h.role, name: h.name, hold: h.order === 'hold' ? h.hold : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
     // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
     dressUp(h) {
       const m = h.model;
@@ -189,7 +333,40 @@ export function createHelpers(scene, world, deps) {
       return `🧱 Expanding: ${t.placed}/${t.max}${t.stuck ? ' — out of blocks!' : ''}`;
     },
     load(arr) { for (const s of arr || []) spawn(s.role, new THREE.Vector3(...s.p), s); },
-    label,
+    label, job, randomName, cleanName,
+    rename(h, n) { const c = cleanName(n); if (c) h.name = c; return h.name; },
+    // 👣 / ✋ v27 orders from the Villager Tool
+    follow(h) { h.order = 'follow'; h.hold = null; h.task = null; },
+    holdAt(h, x, y, z) { h.order = 'hold'; h.hold = [x, y, z]; h.home.set(x + 0.5, y, z + 0.5); h.task = null; },
+    workHere(h) { h.order = 'work'; h.hold = null; h.home.copy(h.pos); },
+    // 📍 v27: come here / call everyone (also used when you respawn: followers come with you)
+    comeHere(h, P) {
+      const v = spotsNear(P, 1)[0];
+      if (!v) return false;
+      teleportTo(h, v);
+      if (h.order === 'hold' || (h.order === 'work' && !HIRE[h.role].guard)) { h.home.copy(v); if (h.order === 'hold') h.hold = [Math.floor(v.x), v.y, Math.floor(v.z)]; }
+      return true;
+    },
+    callAll(P, only) {
+      const who = list.filter((h) => h.down <= 0 && (!only || only(h)));
+      const spots = spotsNear(P, who.length);
+      who.forEach((h, i) => { const v = spots[i] || spots[0]; if (!v) return; teleportTo(h, v); if (h.order !== 'follow') { h.home.copy(v); if (h.order === 'hold') h.hold = [Math.floor(v.x), v.y, Math.floor(v.z)]; } });
+      return spots.length ? who.length : 0;
+    },
+    findPath, standable,
+    // which hired villager is the ray pointing at? (body = a 0.5 m wide, 1.9 m tall column)
+    rayHit(o, d, max = 8) {
+      let best = null, bd = max;
+      for (const h of list) {
+        if (h.down > 0) continue;
+        const c = tmp.copy(h.pos).setY(h.pos.y + 0.95);
+        const t = c.clone().sub(o).dot(d);
+        if (t < 0 || t > bd) continue;
+        const p = o.clone().addScaledVector(d, t);
+        if (Math.hypot(p.x - c.x, p.z - c.z) < 0.55 && Math.abs(p.y - c.y) < 1.05) { bd = t; best = { h, dist: t }; }
+      }
+      return best;
+    },
     update(dt) {
       const P = deps.player.pos;
       const run = deps.game.run;
@@ -200,19 +377,33 @@ export function createHelpers(scene, world, deps) {
         if (h.down > 0) {
           h.down -= dt;
           h.model.group.visible = false;
-          if (h.down <= 0) { h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.copy(deps.respawnAt(h.pos)); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
+          if (h.down <= 0) { h.down = 0; h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
           continue;
         }
-        let target = h.order === 'follow' ? P : h.home, speed = 3.2, near = h.order === 'follow' ? 2.5 : 0.6;
+        // 🌍 Wild World: the ground under it isn't loaded yet (far away / just rejoined) → wait, don't fall through it
+        if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) { h.model.group.position.copy(h.pos); h.tag.visible = false; continue; }
+        // 👣 followers keep up: faster when behind, pop next to you when more than 24 blocks back
+        if (h.order === 'follow' && h.pos.distanceTo(P) > 24 && deps.player.onGround) api.comeHere(h, P);
+        let target = h.order === 'follow' ? P : h.home, speed = h.order === 'follow' && h.pos.distanceTo(P) > 6 ? 5.4 : 3.2, near = h.order === 'follow' ? 2.5 : h.hold && h.order === 'hold' ? 0.08 : 0.6;
         h.workT -= dt;
         // ---------- guards ----------
         if (H.guard) {
-          let foe = null, fd = H.sight;
-          for (const m of deps.monsters.list) { if (!m.alive) continue; const d = m.pos.distanceTo(h.pos); if (d < fd) { fd = d; foe = m; } }
+          // 🧠 v27: the nearest threat, but a monster right next to YOU comes first; never runs off too far from its post
+          let foe = null, fd = H.sight, best = 1e9;
+          const post = h.order === 'follow' ? P : h.home;
+          for (const m of deps.monsters.list) {
+            if (!m.alive) continue;
+            const d = m.pos.distanceTo(h.pos);
+            if (d > H.sight || m.pos.distanceTo(post) > H.sight + 8) continue;
+            const score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
+            if (score < best) { best = score; fd = d; foe = m; }
+          }
           if (foe) {
             const G = h.gun ? gunStats(ITEMS[h.gun.id].gun, h.gun.att) : null;
             const range = G ? Math.min(G.range, 32) : H.range;
             target = foe.pos; near = range * 0.7; speed = 4.2;
+            // shooters keep a safe distance: step back when a monster gets close (only where it's safe to stand)
+            if ((G || h.role === 'bow') && fd < 4) { const away = h.pos.clone().sub(foe.pos).setY(0).normalize().multiplyScalar(3).add(h.pos); target = away; near = 0.3; speed = 4; }
             h.cd -= dt;
             h.reload = Math.max(0, h.reload - dt);
             if (G && fd < range && h.cd <= 0 && h.reload <= 0) {
@@ -255,7 +446,8 @@ export function createHelpers(scene, world, deps) {
         } else if (h.order === 'work') {
           // ---------- workers ----------
           const chest = chestNear(h.home);
-          if (h.role === 'miner') {
+          if (h.role === 'miner' && world.cols) { /* 🌍 no One Block here: stays at its spot (v27: used to walk off to 0,0) */ }
+          else if (h.role === 'miner') {
             target = new THREE.Vector3(1.5, h.pos.y, 0.5); near = 1.2;
             if (h.workT <= 0 && h.pos.distanceTo(new THREE.Vector3(0.5, h.pos.y, 0.5)) < 2.4) {
               h.workT = H.every / api.speed(h); h.swing = 0.3;
@@ -290,7 +482,7 @@ export function createHelpers(scene, world, deps) {
             const crop = deps.game.farm?.ready(h.home);
             const empty = !crop && chest && deps.game.farm?.emptyFarmland(h.home);
             const seedI = empty ? chest.findIndex((s) => s && ITEMS[s.id]?.plant) : -1;
-            const a = deps.animals.list.filter((x) => x.id !== 'villager' && !x.cd).sort((p, q) => p.pos.distanceTo(h.pos) - q.pos.distanceTo(h.pos))[0];
+            const a = deps.animals.list.filter((x) => x.id !== 'villager' && !x.cd && x.pos.distanceTo(h.home) < 14).sort((p, q) => p.pos.distanceTo(h.pos) - q.pos.distanceTo(h.pos))[0];
             if (crop) {
               target = new THREE.Vector3(crop[0] + 0.5, h.pos.y, crop[2] + 1.5); near = 1;
               if (h.workT <= 0 && Math.hypot(crop[0] + 0.5 - h.pos.x, crop[2] + 0.5 - h.pos.z) < 2.3) { h.workT = 1.2 / api.speed(h); h.swing = 0.3; deps.game.farm.harvest(crop, (id, n) => putInChest(chest, id, n)); }
@@ -349,8 +541,12 @@ export function createHelpers(scene, world, deps) {
             if (h.buildAt) { target = h.buildAt; near = 2; }
           }
         }
-        const d = walk(h, target, Math.hypot(target.x - h.pos.x, target.z - h.pos.z) > near ? speed : 0, dt);
-        if (h.pos.y < -30) h.pos.set(0.5, deps.topOfOneBlock(), 1.5);
+        const d = move(h, target, near, speed, dt);
+        if (h.pos.y < (world.cols ? -60 : -30)) { h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); } // fell: back at its bed / next to you (v27 fix)
+        // ✋ holding a block: snap to the exact centre once it gets there
+        if (h.hold && h.order === 'hold' && h.onGround && Math.hypot(h.home.x - h.pos.x, h.home.z - h.pos.z) < 0.25) { h.pos.x = h.home.x; h.pos.z = h.home.z; h.vel.x = h.vel.z = 0; }
+        drawTag(h.tag, h.name, job(h), tagColour(h));
+        h.tag.visible = h.pos.distanceTo(P) < 16;
         h.swing = Math.max(0, h.swing - dt);
         const g = h.model.group;
         g.position.copy(h.pos);

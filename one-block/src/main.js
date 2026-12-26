@@ -14,7 +14,7 @@ import { createMonsters } from './monsters.js';
 import { createAnimals, ANIMALS, BREED_FOOD } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
-import { createHelpers } from './helpers.js';
+import { createHelpers, HELPER_NAMES, NAME_MAX } from './helpers.js';
 import { createEncounters } from './encounters.js';
 import { createWild, WORLD_EDGE } from './wild.js';
 import { RO, updateOrigin } from './origin.js';
@@ -327,7 +327,7 @@ const helpers = createHelpers(scene, world, {
   get game() { return game; },
   hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
   topOfOneBlock: () => topOfOneBlock(),
-  respawnAt: (p) => game.nearestBed(p) || new THREE.Vector3(0.5, topOfOneBlock(), 1.5),
+  respawnAt: (p) => helperRespawnSpot(p), // v27 fix: was (0.5, top, 1.5) = next to the One Block, over the void → they fell forever
   // guards take ammo from Ammo Boxes within 8 blocks of them
   takeBoxAmmo: (pos, id, need) => {
     let got = 0;
@@ -937,6 +937,7 @@ game.respawn = () => {
   if (mods().startKits) game.inv.add('mendKit', mods().startKits);
   const sp = respawnPoint();
   player.teleport(sp.x, sp.y, sp.z);
+  helpers.callAll(player.pos, (hh) => hh.order === 'follow'); // 👣 v27: helpers that follow you come along when you respawn
   input.lock();
   game.hurtFlash = 0;
 };
@@ -1518,7 +1519,79 @@ function openMonitorOld() {
   });
 }
 // ---------- 🧑‍🌾 X = orders for your hired villagers ----------
-game.hire = (role, villager) => { const h2 = helpers.hire(role, villager); ui.toast(`🤝 Hired a ${HIRE[role].name}! Press X to give orders.`, '#7dff9e'); h2.home = player.pos.clone(); };
+game.hire = (role, villager) => {
+  const h2 = helpers.hire(role, villager);
+  ui.toast(`🤝 Hired ${h2.name} the ${HIRE[role].name}! Press X to give orders.`, '#7dff9e'); h2.home = player.pos.clone();
+  // 🪄 v27: your first helper comes with a Villager Tool
+  if (!game.creative && !game.inv.count('villagerTool') && !game.run.gotVTool) { game.run.gotVTool = true; game.give('villagerTool', 1); setTimeout(() => ui.toast('🪄 You got a Villager Tool! Hold it, point at a helper and click.', '#9fd8ff'), 1200); }
+};
+// ---------- 🪄 v27 Villager Tool: point at a hired villager + click → 🎒 bag, 👣 follow, ✋ hold on a block, ✏️ name ----------
+function openHelperMenu(hh) {
+  ui.openPanel('custom', {
+    build(body) {
+      const H = HIRE[hh.role];
+      const doing = hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : hh.order === 'follow' ? '👣 following you' : hh.order === 'hold' ? (hh.hold ? '✋ holding its block' : '✋ holding') : hh.task ? helpers.taskText(hh) : '⚒️ working';
+      body.innerHTML = `<div class="orders vtmenu"><h2>🪄 ${helpers.label(hh)}</h2><p class="mute small">${doing}</p>
+        <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button></div>
+        <p class="mute small">✋ Hold: then click the block it should stand on. It walks there and stays exactly on it.</p></div>`;
+      const $ = (q) => body.querySelector(q);
+      $('#vtInv').onclick = () => { ui.closePanel(true); openVillagerPanel(hh); };
+      $('#vtFollow').onclick = () => { helpers.follow(hh); audio.play('ui'); ui.toast(`👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
+      $('#vtHold').onclick = () => { game.placingHelper = hh; audio.play('ui'); ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); };
+      if ($('#vtWork')) $('#vtWork').onclick = () => { helpers.workHere(hh); audio.play('ui'); ui.toast(`⚒️ ${hh.name} works here`, '#9effc0'); ui.closePanel(); };
+      $('#vtName').onclick = () => { ui.closePanel(true); openHelperName(hh); };
+      $('#vtCome').onclick = () => { if (hh.down > 0) { ui.toast(`😵 ${hh.name} is knocked out — back in ${Math.ceil(hh.down)} s`); return; } audio.play('pop'); ui.toast(helpers.comeHere(hh, player.pos) ? `📍 ${hh.name} is here!` : '❌ No room to stand next to you', '#9effc0'); ui.closePanel(); };
+      $('#vtAll').onclick = () => { const n = helpers.callAll(player.pos); audio.play('pop'); ui.toast(n ? `📍 ${n} helper${n > 1 ? 's' : ''} came to you!` : '❌ No room to stand next to you', '#9effc0'); ui.closePanel(); };
+    },
+  });
+}
+// ✏️ type a name (PC) or tap a ready-made one / 🎲 (VR has no keyboard)
+function openHelperName(hh, picks) {
+  picks = picks || [...HELPER_NAMES].sort(() => Math.random() - 0.5).slice(0, 6);
+  ui.openPanel('custom', {
+    build(body) {
+      body.innerHTML = `<div class="orders vtmenu"><h2>✏️ Name your ${HIRE[hh.role].name}</h2>
+        <div class="vtname"><input id="vtNameIn" maxlength="${NAME_MAX}" value="${hh.name.replace(/"/g, '&quot;')}" placeholder="Name"><button class="btn" id="vtSave">✔ Save</button></div>
+        <p class="mute small">Or pick one:</p><div class="vtbtns">${picks.map((n) => `<button class="btn small" data-n="${n}">${n}</button>`).join('')}<button class="btn small" id="vtRand">🎲 Random name</button></div>
+        <div class="vtbtns"><button class="btn small" id="vtBack">⬅ Back</button></div></div>`;
+      const inp = body.querySelector('#vtNameIn');
+      const save = (n) => { const old = hh.name; helpers.rename(hh, n); audio.play('ui'); if (hh.name !== old) ui.toast(`✏️ Now called ${hh.name}`, '#9effc0'); ui.closePanel(true); openHelperMenu(hh); };
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') save(inp.value); if (e.key === 'Escape') { ui.closePanel(true); openHelperMenu(hh); } };
+      body.querySelector('#vtSave').onclick = () => save(inp.value);
+      body.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => save(b.dataset.n)));
+      body.querySelector('#vtRand').onclick = () => save(helpers.randomName());
+      body.querySelector('#vtBack').onclick = () => { ui.closePanel(true); openHelperMenu(hh); };
+      if (!vr.active) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    },
+  });
+}
+// the click itself (called every frame while you hold the tool, or while picking a Hold block)
+function villagerToolFrame(eye, dir, hit) {
+  const hh = game.placingHelper;
+  if (hh) {
+    if (!helpers.list.includes(hh)) { game.placingHelper = null; return; }
+    if (input.pressed('Mouse2')) { game.placingHelper = null; ui.toast('✋ Cancelled'); return; }
+    if (input.pressed('Mouse0') && hit) {
+      // stand ON the clicked block (or on the block you clicked the side of, if that's where there's room)
+      let x = hit.x, y = hit.y + 1, z = hit.z;
+      if (!standable(x, y, z) && standable(hit.x + hit.nx, hit.y + hit.ny, hit.z + hit.nz)) { x = hit.x + hit.nx; y = hit.y + hit.ny; z = hit.z + hit.nz; }
+      if (!standable(x, y, z)) { audio.play('dry'); ui.toast(`❌ No room for ${hh.name} to stand there`, '#ff9a5a'); return; }
+      helpers.holdAt(hh, x, y, z);
+      game.placingHelper = null;
+      fx.burst(new THREE.Vector3(x + 0.5, y + 0.1, z + 0.5), ['#ffe08a', '#ffffff'], 10, 1.5, 0.08, 0.5, 2);
+      audio.play('ui');
+      ui.toast(`✋ ${hh.name} will stand on that block`, '#9effc0');
+    }
+    return;
+  }
+  if (!input.pressed('Mouse0') && !input.pressed('Mouse2')) return;
+  const hr = helpers.rayHit(eye, dir, 8);
+  if (hr && (!hit || hr.dist < hit.dist + 0.5)) { audio.play('ui'); openHelperMenu(hr.h); return; }
+  const ah = animals.rayHit(eye, dir, 8);
+  if (ah && ah.animal.id === 'villager') ui.toast('🧑‍🌾 Hire this Villager first (E, with emeralds) — then the Villager Tool works on it', '#ffe08a');
+  else ui.toast('🪄 Point at one of your hired villagers and click', '#9fd8ff');
+}
+game.openHelperMenu = openHelperMenu;
 // 🔫 E on a guard: put a gun in its hands + give it ammo
 function openGuardPanel(hh) {
   ui.openPanel('custom', {
@@ -1539,7 +1612,7 @@ function openGuardPanel(hh) {
       if ($('#gAmmo')) $('#gAmmo').onclick = () => { const id = G.ammo, n = Math.min(game.inv.count(id), 240 - (hh.ammo?.id === id ? hh.ammo.n : 0)); if (n <= 0) return; if (hh.ammo && hh.ammo.id !== id) game.inv.add(hh.ammo.id, hh.ammo.n); game.inv.remove(id, n); hh.ammo = { id, n: (hh.ammo?.id === id ? hh.ammo.n : 0) + n }; audio.play('magIn'); redraw(); };
       if ($('#gAmmoBack')) $('#gAmmoBack').onclick = () => { game.inv.add(hh.ammo.id, hh.ammo.n); hh.ammo = null; redraw(); };
       $('#gFollow').onclick = () => { hh.order = 'follow'; redraw(); };
-      $('#gHold').onclick = () => { hh.order = 'hold'; hh.home = player.pos.clone(); redraw(); };
+      $('#gHold').onclick = () => { hh.order = 'hold'; hh.hold = null; hh.home = player.pos.clone(); redraw(); };
     },
   });
 }
@@ -1553,8 +1626,8 @@ function openVillagerPanel(hh) {
     actions.push({ label: '🧱 Expand platform', fn: () => ui.toast(helpers.order(hh, 'expand'), '#ffe08a') });
     actions.push({ label: '✋ Stop', fn: () => ui.toast(helpers.order(hh, 'stop')) });
   }
-  if (H.guard) { actions.push({ label: 'Follow me', fn: () => { hh.order = 'follow'; } }, { label: 'Hold here', fn: () => { hh.order = 'hold'; hh.home = player.pos.clone(); } }); }
-  else actions.push({ label: 'Work here', fn: () => { hh.order = 'work'; hh.home = player.pos.clone(); } }, { label: 'Follow me', fn: () => { hh.order = 'follow'; } });
+  if (H.guard) { actions.push({ label: 'Follow me', fn: () => { hh.order = 'follow'; } }, { label: 'Hold here', fn: () => { hh.order = 'hold'; hh.hold = null; hh.home = player.pos.clone(); } }); }
+  else actions.push({ label: 'Work here', fn: () => { hh.order = 'work'; hh.hold = null; hh.home = player.pos.clone(); } }, { label: 'Follow me', fn: () => { hh.order = 'follow'; } });
   ui.openPanel('villager', {
     h: hh, title: helpers.label(hh), mainHint: MAIN, mainIsBlocks: hh.role === 'builder',
     accept: (slot, id) => helpers.accepts(hh, slot, id),
@@ -1611,7 +1684,7 @@ function openOrders() {
           const o = b.dataset.o;
           if (o === 'gun') { ui.closePanel(true); openVillagerPanel(hh); return; }
           if (o === 'dismiss') { if (b.dataset.sure) { helpers.remove(hh); } else { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } }
-          else { hh.order = o; if (o !== 'follow') hh.home = player.pos.clone(); }
+          else { hh.order = o; hh.hold = null; if (o !== 'follow') hh.home = player.pos.clone(); }
           audio.play('ui');
           ui.closePanel(true); openOrders();
         }));
@@ -1773,6 +1846,22 @@ function wildSafeSpot(x0, z0) {
     }
   }
   return new THREE.Vector3(x0, (wild?.heightAt(Math.floor(x0), Math.floor(z0)) ?? 60) + 2, z0);
+}
+// 🧑‍🌾 v27 fix (kid: "WHEN THE VILLAGERS GOT HURT AND RECOVER THE VILLAGERS ARENT THERE"): where a knocked-out (or fallen)
+// helper comes back. Before, it was (0.5, top, 1.5): beside the One Block, over the void on a new island (fell forever),
+// and in the Wild World a cave under 0,0. Now: your bed / the nearest bed → right next to you → on top of the One Block.
+const standable = (x, y, z) => world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z);
+function helperRespawnSpot(p) {
+  const run = game.run, sp = run?.spawn;
+  if (sp) { const n = world.get(Math.floor(sp[0]), Math.floor(sp[1]) - 1, Math.floor(sp[2])); if (n === B('bedFoot') || n === B('bedHead')) return new THREE.Vector3(sp[0], sp[1], sp[2]); }
+  if (!run?.wild) { const b = game.nearestBed(p); if (b) return b; }
+  const P = player.pos, py = Math.floor(P.y + 0.05);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [0, 0]]) for (const dy of [0, 1, -1]) {
+    const x = Math.floor(P.x) + dx, z = Math.floor(P.z) + dz, y = py + dy;
+    if (standable(x, y, z)) return new THREE.Vector3(x + 0.5, y, z + 0.5);
+  }
+  if (run?.wild) return wildSafeSpot(P.x + 1, P.z);
+  return new THREE.Vector3(0.5, topOfOneBlock(), 0.5);
 }
 function respawnPoint() {
   const run = game.run, sp = run?.spawn;
@@ -2186,8 +2275,8 @@ function updateWildMobs(dt, run, phase) {
   animalSpawnT -= dt;
   if (animalSpawnT <= 0) {
     animalSpawnT = 4 + Math.random() * 4;
-    for (const a of [...animals.list]) if (a.pos.distanceTo(P) > 80 && !a.village) animals.remove(a); // v20: village folk + pen animals stay home
-    if (!night && animals.list.length < 10) {
+    for (const a of [...animals.list]) if (a.pos.distanceTo(P) > 80 && !a.village && !a.kept) animals.remove(a); // v20: village folk + pen animals stay home; v27: so do egg / bred ones
+    if (!night && animals.list.filter((a) => !a.kept).length < 10) {
       const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 15;
       const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
       if (world.hasColumn(x >> 4, z >> 4)) {
@@ -2769,7 +2858,9 @@ function runUpdate(dt) {
   let hintText = null;
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
   const nearHelper = enabled ? helpers.list.find((hh) => hh.down <= 0 && hh.pos.distanceTo(player.pos) < 2.4) : null;
-  if (hit && BLOCK_BY_NUM[hit.num].use) {
+  if (enabled && game.placingHelper) hintText = `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
+  else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 Point at one of your helpers and click'; }
+  else if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
     hintText = `<kbd>E</kbd> open ${b.name}`;
   } else if (nearHelper) {
@@ -2829,7 +2920,9 @@ function runUpdate(dt) {
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
     });
   } else gunner.cancel?.();
-  if (enabled && !isGun) {
+  const vtool = enabled && (heldIt?.villagerTool || game.placingHelper);
+  if (vtool) { villagerToolFrame(eye, dir, hit); breaking = null; }
+  if (enabled && !isGun && !vtool) {
     // melee a monster in front?
     if (input.pressed('Mouse0')) {
       const mh = monsters.rayHit(eye, dir, 3.2);
@@ -2882,7 +2975,7 @@ function runUpdate(dt) {
         const at = new THREE.Vector3(hit.x + hit.nx + 0.5, hit.y + hit.ny, hit.z + hit.nz + 0.5), id = heldIt.spawnEgg;
         fx.burst(at.clone().setY(at.y + 0.5), [heldIt.color, heldIt.color2 || '#fff', '#ffffff'], 14, 2, 0.1, 0.6, 4);
         audio.play('pop');
-        if (heldIt.animal) animals.spawn(id, at);
+        if (heldIt.animal) animals.spawn(id, at, { kept: true }); // v27: egg animals / villagers are saved + stay where you left them
         else if (id === 'hanger') { const c = monsters.findCeiling(at); if (c) monsters.spawnHanger(c, spawnOpts()); else monsters.spawn(id, at, spawnOpts()); }
         else { const o = spawnOpts(); o.huge = false; monsters.spawn(id, at, o); }
         game.inv.useHeld(1);

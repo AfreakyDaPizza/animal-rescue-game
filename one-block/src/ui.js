@@ -529,7 +529,7 @@ export function createUI(game) {
   function rbCat(id) {
     const it = ITEMS[id] || {}, b = it.block && BLOCK_DEFS[it.block];
     if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
-    if (it.tool || it.striker || it.reinforcer || it.maxDur) return 'tools';
+    if (it.tool || it.striker || it.reinforcer || it.maxDur || it.villagerTool) return 'tools';
     if (it.food || it.heal || it.tonic) return 'food';
     if (b && (b.defence || b.reinforced)) return 'def';
     if (b && (b.stairs || b.low || b.cutout || b.torch || b.lamp || b.use === 'door' || b.use === 'bed' || /door|glass|brick|lamp|torch|bed|slab|stair/i.test(b.id))) return 'deco';
@@ -602,7 +602,49 @@ export function createUI(game) {
     panel.style.setProperty('--slot', s + 'px');
   }
   addEventListener('resize', fitPanel);
+  // 📜 v27 (kid: "DONT MAKE IT AUTO GO UP"): every scrollable box in a panel keeps its scroll position when the
+  // panel re-renders (a redraw = close + open again, or a list rebuilt with innerHTML). Generic: a box is found again
+  // by its place in the panel (tag + first class + index at each level), so it works for every panel.
+  const keepScroll = { map: new Map(), sig: '', userT: 0 };
+  const panelSig = () => (ui.panelOpen || '') + '|' + (pbody.querySelector('h2, .lbl')?.textContent || '').replace(/[\d\s.,:/×]+/g, '').slice(0, 40);
+  const stepOf = (el) => el.tagName + '.' + (el.classList[0] || '');
+  function scrollKey(el) {
+    const path = [];
+    for (let e = el; e && e !== panel; e = e.parentElement) { const s = stepOf(e); let n = 0; for (let c = e.previousElementSibling; c; c = c.previousElementSibling) if (stepOf(c) === s) n++; path.unshift(s + '#' + n); }
+    return path.join('>');
+  }
+  function findByKey(key) {
+    let e = panel;
+    if (!key) return e;
+    for (const part of key.split('>')) {
+      const [s, n] = [part.slice(0, part.lastIndexOf('#')), +part.slice(part.lastIndexOf('#') + 1)];
+      let k = 0, next = null;
+      for (const c of e.children) if (stepOf(c) === s && k++ === n) { next = c; break; }
+      if (!next) return null;
+      e = next;
+    }
+    return e;
+  }
+  panel.addEventListener('scroll', (e) => { const el = e.target; if (!(el instanceof Element) || !ui.panelOpen) return; keepScroll.map.set(el === panel ? '' : scrollKey(el), el.scrollTop); keepScroll.sig = panelSig(); }, true);
+  // the player scrolling on purpose (wheel, keys, dragging a scrollbar) is never undone
+  const userScroll = (e) => { if (e.type !== 'pointerdown' || e.target.scrollHeight > e.target.clientHeight + 1) keepScroll.userT = performance.now(); };
+  for (const t of ['wheel', 'keydown', 'pointerdown', 'touchmove']) panel.addEventListener(t, userScroll, { capture: true, passive: true });
+  function restoreScroll() {
+    if (!ui.panelOpen || !keepScroll.map.size || performance.now() - keepScroll.userT < 250) return;
+    if (panelSig() !== keepScroll.sig) return;
+    for (const [key, top] of keepScroll.map) {
+      const el = findByKey(key);
+      if (el && top > 0 && Math.abs(el.scrollTop - top) > 1 && el.scrollHeight > el.clientHeight) el.scrollTop = top;
+    }
+  }
+  // after a rebuild: now, and once more when new pictures have loaded (a list can be short until its icons arrive)
+  new MutationObserver(() => { restoreScroll(); clearTimeout(keepScroll.t); keepScroll.t = setTimeout(restoreScroll, 80); }).observe(panel, { childList: true, subtree: true });
+  panel.addEventListener('load', restoreScroll, true);
+  ui.restoreScroll = restoreScroll;
   ui.openPanel = (kind, data) => {
+    const freshPanel = kind !== keepScroll.kind || !keepScroll.map.size;
+    if (freshPanel) keepScroll.map.clear();
+    keepScroll.kind = kind;
     fitPanel();
     if (ui.panelOpen) ui.closePanel(true);
     ui.panelOpen = kind;
@@ -611,6 +653,7 @@ export function createUI(game) {
     previewImg = null;
     pbody.innerHTML = '';
     panel.hidden = false;
+    if (freshPanel) panel.querySelectorAll('.pcard').forEach((e) => (e.scrollTop = 0)); // a new panel starts at the top
     panel.className = 'p-' + kind + (MC.has(kind) ? ' mc' : '');
     game.input.unlock();
     if (kind === 'inventory') {
@@ -727,6 +770,7 @@ export function createUI(game) {
       buildPlay();
     }
     refreshAll();
+    restoreScroll();
   };
   ui.closePanel = (silent) => {
     if (!ui.panelOpen) return;
@@ -738,7 +782,7 @@ export function createUI(game) {
     panel.hidden = true;
     $('.x', panel).hidden = false;
     game.inv.changed();
-    if (!silent) game.onPanelClosed?.(k);
+    if (!silent) { game.onPanelClosed?.(k); keepScroll.map.clear(); keepScroll.kind = null; } // closed for real: the next panel starts at the top
   };
 
   function buildPause(d) {

@@ -619,6 +619,13 @@ export function itemPixels(id) {
       blob(11, 10, 2, 3, col, shade(col, 1.5)); set(12, 6, '#ffe08a'); set(13, 5, '#fff4c0');
       break;
     case 'rod': for (let i = 0; i < 11; i++) { set(3 + i, 13 - i, col); set(4 + i, 13 - i, shade(col, 0.7)); } for (let i = 0; i < 4; i++) set(3 + i * 3, 13 - i * 3, '#fff0b0'); break;
+    case 'vtool': // 🪄 v27 Villager Tool: a little clipboard with a green whistle clipped on
+      for (let y = 3; y < 15; y++) for (let x = 3; x < 11; x++) set(x, y, x === 3 || y === 14 ? '#7a5530' : '#a8743f');
+      for (let y = 5; y < 13; y++) for (let x = 4; x < 10; x++) set(x, y, '#f1ead6');
+      for (const y of [7, 9, 11]) for (let x = 5; x < 9; x++) set(x, y, '#8a8f99');
+      for (let x = 5; x < 9; x++) set(x, 3, '#c0c8d0'); set(6, 2, '#c0c8d0'); set(7, 2, '#c0c8d0');
+      blob(12, 8, 2, 2, col, shade(col, 1.4)); for (let x = 9; x < 12; x++) set(x, 7, shade(col, 0.7)); set(13, 6, '#ffffff'); set(12, 11, '#2a2d31'); set(12, 12, '#2a2d31');
+      break;
     case 'reinforcer': // 🔩 a rivet gun
       for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) set(x, y, y === 5 ? shade(col, 1.3) : col);
       for (let y = 9; y < 14; y++) for (let x = 4; x < 7; x++) set(x, y, '#3a3f46');

@@ -515,3 +515,9 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 .camview .cvthumb canvas { width: 100%; display: block; background: #000; }
 .camview .cvthumb span { position: absolute; left: 4px; top: 2px; font: bold 10px monospace; color: #fff; text-shadow: 0 0 3px #000; }
 .camview .cvbtns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+/* 🪄 v27 Villager Tool menu */
+.vtmenu { min-width: min(420px, 86vw); }
+.vtbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.vtbtns .btn { flex: 1 1 auto; }
+.vtname { display: flex; gap: 8px; margin: 8px 0; }
+.vtname input { flex: 1; min-width: 0; font: 600 18px var(--font); padding: 8px 10px; border-radius: 10px; border: 2px solid #3fae6a; background: rgba(0, 0, 0, 0.4); color: #fff; -webkit-user-select: text; user-select: text; }

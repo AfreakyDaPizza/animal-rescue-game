@@ -56,6 +56,7 @@ export const EGG_ANIMALS = { cow: 'Mossy Moo', sheep: 'Fluffback', hen: 'Pebble 
 add('gunDrone', { name: 'Gun Drone', icon: 'kit', color: '#ff5040', stack: 1, drone: 'gunDrone' }); // 🛸 v21: right-click to send it out, E next to it to pick it up
 add('medicDrone', { name: 'Medic Drone', icon: 'kit', color: '#40ff80', stack: 1, drone: 'medicDrone' });
 add('scoutDrone', { name: 'Scout Drone', icon: 'kit', color: '#40b8ff', stack: 1, drone: 'scoutDrone' });
+add('villagerTool', { name: 'Villager Tool', icon: 'vtool', color: '#3fae6a', stack: 1, villagerTool: true }); // 🪄 v27: point at a hired villager + click = menu (bag, follow, hold on a block, name)
 add('camTablet', { name: 'Camera Tablet', icon: 'kit', color: '#2a3a4a', stack: 1, tablet: true }); // 📷 v21: right-click (or M) = all your cameras
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });
@@ -136,6 +137,8 @@ for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap']
 // ---------- 🛠️ Crafting ----------
 // shape rows (max 3x3). Bigger than 2x2 = needs a Workbench.
 export const RECIPES = [
+  // 🪄 v27 Villager Tool (a whistle on a little clipboard)
+  { out: 'villagerTool', n: 1, shape: ['PE', 'S '], key: { P: 'driftPlanks', E: 'emerald', S: 'stick' } },
   // 🛸 v21 drones + camera tablet
   { out: 'gunDrone', n: 1, shape: ['I I', 'GDG', 'I I'], key: { I: 'ironIngot', G: 'gunmetalIngot', D: 'sparkdust' } },
   { out: 'medicDrone', n: 1, shape: ['I I', 'IMI', 'I I'], key: { I: 'ironIngot', M: 'mendKit' } },

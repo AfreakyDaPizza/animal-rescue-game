@@ -62,7 +62,7 @@ export function createAnimals(scene, world, fx) {
     spawn(id, pos, saved = {}) {
       const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager(saved.prof) : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? (FARM[id]?.hp ?? 20), cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0 };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? (FARM[id]?.hp ?? 20), cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0, kept: !!saved.kept };
       if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
@@ -111,7 +111,7 @@ export function createAnimals(scene, world, fx) {
             a.goal = mate.pos.clone(); a.waitT = 0;
             if (mate.pos.distanceTo(a.pos) < 1.4) {
               a.love = mate.love = 0; a.breedCd = mate.breedCd = BREED_COOLDOWN;
-              const baby = api.spawn(a.id, a.pos.clone().lerp(mate.pos, 0.5).setY(a.pos.y + 0.2), { baby: true, grow: BABY_GROW_SECONDS });
+              const baby = api.spawn(a.id, a.pos.clone().lerp(mate.pos, 0.5).setY(a.pos.y + 0.2), { baby: true, grow: BABY_GROW_SECONDS, kept: true });
               fx.burst(baby.pos.clone().setY(baby.pos.y + 0.8), ['#ff5a8a', '#ffffff', '#ff9ac0'], 18, 2, 0.12, 1, -1);
               audio.play('pop');
               api.births = (api.births || 0) + 1;
@@ -188,7 +188,7 @@ export function createAnimals(scene, world, fx) {
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ hp: FARM[a.id] && a.hp < FARM[a.id].hp ? a.hp : undefined, color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined })); },
+    serialize() { return list.map((a) => ({ hp: FARM[a.id] && a.hp < FARM[a.id].hp ? a.hp : undefined, color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined, kept: a.kept || undefined })); },
   };
   return api;
 }
