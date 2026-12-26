@@ -834,6 +834,26 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v34 (2026-12-26): 🪖 guard formation (kid, Issue #41)
+Kid: "some shield guard protect the blade guard", "the blade guard dont all stay in one spot a few of them will be in a line", "the gunners go at the back in a straight row".
+
+Following guards now stand in a **formation** around you (or around their team leader). It turns with the way you face, smoothly: small turns don't move it, bigger ones turn it at about 3× per second.
+- 🗡️ **Blade guards: a front line**, side by side 1.8 m apart, 2.6 m in front. They still split the monsters between them (v32) and go back to their place in the line after a fight.
+- 🛡️ **Shield guards split the job**: one Shield guard for each Blade guard while there are enough, but always one stays with you when you have 2 or more. A protector stands 1.1 m in front of its Blade guard. When that Blade guard fights, the protector moves to its side towards the monster, raises its shield and bashes. It taunts monsters going for its Blade guard, or monsters right at you. The rest are your bodyguards: at your sides, or in the v32 ring towards the monsters when they come.
+- 🔫 **Gunners** (any guard holding a gun, and Bow guards with bows; their shooting is unchanged) stand in a **straight row 3 m behind you**, 2.2 m apart and never right behind you. They face forward and shoot from there. They prefer monsters they can shoot past you, and step 1.6 m aside for 2 s when you block their shot.
+- Every place is moved to the nearest safe block: never in a wall, over the void or in lava / water. Pathing is the v27 block path. Checked on a 3×3 One Block island (nobody fell) and in the Wild World.
+- 🪖 **Formation: ON / OFF** button in the roster (Teams + Guards tabs); saved as `run.helperFormation`, ON by default. Numbers: `FORM` in helpers.js.
+- **Test** (3 Blade, 3 Shield, 2 SMG gunners following you, 8 s each facing):
+
+| | before (= formation OFF) | after |
+|---|---|---|
+| closest two Blade guards | 0.01 m (all on one spot) | 1.82 m, a straight line (0.1 m deep) 2.5 m in front |
+| gunners | on the same spot as the blades | a row 3.2 m behind you (0 m deep), at ±1.2 m |
+| Shield guards next to a Blade guard | 1 | 2 (+1 at your side) |
+| after you turn 90° | stay where they were | the whole shape turns with you |
+
+Fight (10 Rotwalkers ×12 HP from all sides, 4 seeds, OFF vs ON): damage to you 126/135/99/135 vs 115/101/123/136 (about the same); gunner shots 254–324 vs 358–363, shots blocked by you 42–83 vs 5–16; monsters left after 40 s 6/7/5/7 vs 2/3/6/8; damage to Blade guards 16–34 vs 28–36 (a bit more: protectors also taunt monsters at you); nobody knocked out either way. Picture: `docs/pics/ob34-formation.png` (seen from above: you in blue, the blade line + 2 shields in front, 1 shield at your side, 2 gunners behind).
+
 ## v33 (2026-12-26): 💀 never stuck dead + 🖱️ "Click to play" safety net (kid, Issue #41)
 Kid: "i still cant move or do anything when i die" (screenshot: Wild World, no death screen, crosshair, hearts going back up).
 

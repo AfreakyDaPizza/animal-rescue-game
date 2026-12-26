@@ -743,7 +743,7 @@ function startRun(diff, worldId) {
   drops.load(run.drops);
   drones.load(run.drones, new THREE.Vector3(...run.pos));
   rails.load(run.carts); if (!run.wild) { rails.rescan(); defences.rescan(); }
-  helpers.load(run.helpers); helpers.loadTeams(run.helperTeams); // 🏳️ v32 teams
+  helpers.load(run.helpers); helpers.loadTeams(run.helperTeams); helpers.formation = run.helperFormation !== false; // 🏳️ v32 teams, 🪖 v34 formation
   run.cams ||= {};
   run.saplings ||= {};
   run.crops ||= {};
@@ -799,7 +799,7 @@ function saveRun() {
   run.drops = drops.serialize();
   run.carts = rails.serialize();
   run.drones = drones.serialize();
-  run.helpers = helpers.serialize(); run.helperTeams = helpers.serializeTeams();
+  run.helpers = helpers.serialize(); run.helperTeams = helpers.serializeTeams(); run.helperFormation = helpers.formation;
   save(WORLD_KEY(run.diff, run.worldId), run);
   worlds.touch(run);
 }
@@ -1745,12 +1745,14 @@ function openRoster(tab = rosterTab, page = rosterPage) {
       body.innerHTML = `<div class="orders roster"><h2>📋 Your villagers (${L.length})</h2>
         <div class="vtbtns rtabs">${ROSTER_CATS.map(([k, n]) => `<button class="btn small ${k === tab ? 'on' : ''}" data-tab="${k}">${n} (${k === 'teams' ? helpers.teams.length : k === 'workers' ? nWork : nGuard})</button>`).join('')}</div>
         ${tab === 'teams' ? '<div class="vtbtns"><button class="btn small" id="rNew">➕ New team</button><button class="btn small" id="rAll">📍 Call everyone to me</button></div>' : ''}
+        ${tab !== 'workers' ? `<div class="vtbtns"><button class="btn small" id="rForm">🪖 Formation: ${helpers.formation ? 'ON' : 'OFF'}</button><span class="mute small">${helpers.formation ? '🗡️ Blade guards in a line in front · 🛡️ a Shield guard for each Blade guard, the rest with you · 🔫 gunners in a row at the back' : 'Following guards just stay close to you'}</span></div>` : ''}
         <div class="rlist2">${rows}</div>
         ${pages > 1 ? `<div class="vtbtns"><button class="btn small" id="rPrev">◀ Page</button><span class="mute small">${page + 1} / ${pages}</span><button class="btn small" id="rNext">Page ▶</button></div>` : ''}</div>`;
       const redraw = () => { ui.closePanel(true); openRoster(); };
       const $ = (q) => body.querySelector(q);
       body.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { audio.play('ui'); rosterSure = null; ui.closePanel(true); openRoster(b.dataset.tab, 0); }));
       if ($('#rPrev')) { $('#rPrev').onclick = () => { ui.closePanel(true); openRoster(tab, Math.max(0, page - 1)); }; $('#rNext').onclick = () => { ui.closePanel(true); openRoster(tab, page + 1); }; }
+      if ($('#rForm')) $('#rForm').onclick = () => { helpers.formation = !helpers.formation; audio.play('ui'); ui.toast(`🪖 Formation ${helpers.formation ? 'ON' : 'OFF'}`, '#ffe08a'); redraw(); };
       if ($('#rNew')) $('#rNew').onclick = () => { helpers.newTeam(); audio.play('pop'); redraw(); };
       if ($('#rAll')) $('#rAll').onclick = () => { const n = helpers.callAll(player.pos); ui.toast(`📍 ${n} helper${n === 1 ? '' : 's'} came to you!`, '#9effc0'); redraw(); };
       body.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => {

@@ -21,6 +21,7 @@ export const TEAM_COLOURS = ['#ff5a5a', '#4aa8ff', '#5fd35f', '#ffd54a', '#c77df
 export const TEAM_NAMES = ['Red Squad', 'Night Watch', 'Shield Wall', 'Diggers', 'Team Alpha', 'Team Bravo', 'Farm Crew', 'Builders', 'Iron Guard', 'Scouts'];
 // 🗡️🛡️ v32 guard AI numbers
 const BLADE = { wind: 0.3, leash: 14, giveUp: 20, reassign: 0.35 };
+const FORM = { front: 2.6, bladeGap: 1.8, back: 3, gunGap: 2.2, gunMinSide: 1.3, peek: 1.6, shieldAhead: 1.1 }; // 🪖 v34 formation (metres)
 const SHIELD = { ring: 2.5, watch: 9, up: 6, bash: 1.9, bashCd: 1.6, bashPush: 8, tauntEvery: 2.5, tauntRange: 8, tauntMax: 2, tauntFor: 5, block: 0.15 };
 const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
 // a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
@@ -410,6 +411,7 @@ export function createHelpers(scene, world, deps) {
         return ms.length;
       }
     },
+    formation: true, // 🪖 v34 (saved as run.helperFormation)
     serializeTeams: () => teams.map((t) => ({ ...t })),
     loadTeams(arr) { teams.length = 0; for (const t of arr || []) teams.push({ ...t }); },
     // which hired villager is the ray pointing at? (body = a 0.5 m wide, 1.9 m tall column)
@@ -482,14 +484,14 @@ export function createHelpers(scene, world, deps) {
               }
             } else h.windT = 0;
             if (fd < 1.8 && !(foe.prey && foe.prey !== h)) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; api.hurtHelper(h, foe.dmg, foe); } }
-          } else h.windT = 0;
+          } else { h.windT = 0; if (h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } } // 🪖 back to its place in the line
         } else if (H.guard && !h.gun && h.role === 'shield') {
           // 🛡️ v32 Shield guard: a bodyguard — stands in a ring around you (between you and the monsters), shield up, bashes them back, taunts them away from you
-          const post = h.order === 'follow' ? anchor : h.home;
+          const post = h.protect ? h.protect.pos : h.order === 'follow' ? anchor : h.home; // 🪖 v34: a protector guards its Blade guard
           let threat = null, td = SHIELD.watch;
           for (const m of deps.monsters.list) { if (!m.alive) continue; const dd = m.pos.distanceTo(post); if (dd < td) { td = dd; threat = m; } }
           const slot = h.order === 'follow' ? h.slot : null;
-          if (slot) { target = slot; near = 0.35; speed = h.pos.distanceTo(slot) > 3 ? 5 : 3.6; }
+          if (slot) { target = slot; near = 0.35; speed = h.pos.distanceTo(slot) > 3 ? 5.2 : 3.8; }
           const near1 = threat && threat.pos.distanceTo(h.pos) < SHIELD.up ? threat : null;
           h.shieldUp = !!near1;
           h.bashCd = Math.max(0, (h.bashCd || 0) - dt); h.bashT = Math.max(0, (h.bashT || 0) - dt);
@@ -512,7 +514,7 @@ export function createHelpers(scene, world, deps) {
           if (h.tauntT <= 0 && threat) {
             h.tauntT = SHIELD.tauntEvery;
             let n = deps.monsters.list.filter((m) => m.tauntBy === h && m.alive).length;
-            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m)).sort((a, b) => a.pos.distanceTo(P) - b.pos.distanceTo(P));
+            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
             for (const m of cands) { if (n >= SHIELD.tauntMax) break; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
             if (n && Math.random() < 0.3) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '😤 Over here!', '#ffe08a');
           }
@@ -524,15 +526,19 @@ export function createHelpers(scene, world, deps) {
             if (!m.alive) continue;
             const d = m.pos.distanceTo(h.pos);
             if (d > H.sight || m.pos.distanceTo(post) > H.sight + 8) continue;
-            const score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
+            let score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
+            if (h.fslot && playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) score += 10; // 🪖 v34: back row picks monsters it can shoot past you
             if (score < best) { best = score; fd = d; foe = m; }
           }
+          h.foe = foe;
+          h.peekT = Math.max(0, (h.peekT || 0) - dt);
           if (foe) {
             const G = h.gun ? gunStats(ITEMS[h.gun.id].gun, h.gun.att) : null;
             const range = G ? Math.min(G.range, 32) : H.range;
             target = foe.pos; near = range * 0.7; speed = 4.2;
             // shooters keep a safe distance: step back when a monster gets close (only where it's safe to stand)
             if ((G || h.role === 'bow') && fd < 4) { const away = h.pos.clone().sub(foe.pos).setY(0).normalize().multiplyScalar(3).add(h.pos); target = away; near = 0.3; speed = 4; }
+            if (h.fslot) { target = h.fslot; near = 0.4; speed = 4.6; } // 🪖 v34: shoot from the back row
             h.cd -= dt;
             h.reload = Math.max(0, h.reload - dt);
             if (G && fd < range && h.cd <= 0 && h.reload <= 0) {
@@ -540,9 +546,9 @@ export function createHelpers(scene, world, deps) {
               h.yaw = Math.atan2(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
               const from = h.pos.clone().setY(h.pos.y + 1.4), to = foe.pos.clone().setY(foe.pos.y + Math.min(1.4, (foe.model.height || 2) * foe.scale * 0.5));
               const clear = world.clearLine(from, to) && !playerInLine(from, to);
-              if (!clear) { h.cd = 0.25; }
+              if (!clear) { h.cd = 0.25; api.gunBlocked = (api.gunBlocked || 0) + 1; if (h.fslot && playerInLine(from, to) && !(h.peekT > 0)) { h.peek = (Math.random() < 0.5 ? -1 : 1) * FORM.peek; h.peekT = 2; } }
               else if (h.gun.loaded > 0) {
-                h.gun.loaded--;
+                h.gun.loaded--; api.gunShots = (api.gunShots || 0) + 1;
                 h.cd = Math.max(0.12, 60 / G.rpm) * (G.modes.includes('auto') ? 1 : 1.6);
                 h.swing = 0.12;
                 deps.fx.tracer(from, to);
@@ -571,7 +577,7 @@ export function createHelpers(scene, world, deps) {
             }
             // monsters hurt guards that stand next to them (the Shield guard blocks half)
             if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; api.hurtHelper(h, foe.dmg, foe); } }
-          }
+          } else if (h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } // 🪖 v34: its place in the back row
         } else if (h.order === 'work') {
           // ---------- workers ----------
           const chest = chestNear(h.home);
@@ -673,6 +679,7 @@ export function createHelpers(scene, world, deps) {
         const d = move(h, target, near, speed, dt);
         if (h.shieldUp && h.role === 'shield') { const th = deps.monsters.list.filter((m) => m.alive).sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; if (th) h.yaw = Math.atan2(th.pos.x - h.pos.x, th.pos.z - h.pos.z); }
         else if (h.windT > 0 && h.foe) h.yaw = Math.atan2(h.foe.pos.x - h.pos.x, h.foe.pos.z - h.pos.z);
+        else if (h.fslot && h.order === 'follow' && !h.foe && Math.hypot(h.vel.x, h.vel.z) < 0.3 && h.pos.distanceTo(h.fslot) < 0.8) { const fy = formYaw.get(leaderOf(h)?.id || 'you'); if (fy !== undefined) h.yaw += Math.atan2(Math.sin(fy - h.yaw), Math.cos(fy - h.yaw)) * Math.min(1, dt * 6); } // 🪖 face the way the group faces
         if (h.pos.y < (world.cols ? -60 : -30)) { h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); } // fell: back at its bed / next to you (v27 fix)
         // ✋ holding a block: snap to the exact centre once it gets there
         if (h.hold && h.order === 'hold' && h.onGround && Math.hypot(h.home.x - h.pos.x, h.home.z - h.pos.z) < 0.25) { h.pos.x = h.home.x; h.pos.z = h.home.z; h.vel.x = h.vel.z = 0; }
@@ -733,26 +740,83 @@ export function createHelpers(scene, world, deps) {
         todo = todo.filter((h) => h !== best[0]);
       }
     }
-    // shield ring: group the following shield guards by who they follow, spread them around (towards the monsters first)
+    // 🪖 v34 FORMATION (kid: "some shield guard protect the blade guard", "the blade guard … a few of them will be in a line",
+    // "the gunners go at the back in a straight row"): following guards are grouped by who they follow (you, or the team leader)
     const groups = new Map();
-    for (const h of list) if (h.role === 'shield' && !h.gun && h.down <= 0 && h.order === 'follow') { const a = leaderOf(h) || null; if (!groups.has(a)) groups.set(a, []); groups.get(a).push(h); }
+    for (const h of list) {
+      h.protect = null; h.fslot = null;
+      if (!HIRE[h.role].guard || h.down > 0 || h.order !== 'follow') continue;
+      const a = leaderOf(h) || null;
+      if (!groups.has(a)) groups.set(a, []);
+      groups.get(a).push(h);
+    }
     for (const [lead, hs] of groups) {
       const A = lead ? lead.pos : P;
+      const key = lead ? lead.id : 'you';
+      // the way the group faces, turned smoothly (no jitter)
+      const want = lead ? lead.yaw : Math.atan2(-Math.sin(deps.player.yaw), -Math.cos(deps.player.yaw));
+      let fy = formYaw.get(key);
+      if (fy === undefined) fy = want;
+      const dYaw = Math.atan2(Math.sin(want - fy), Math.cos(want - fy));
+      if (Math.abs(dYaw) > 0.35 || formMoving.get(key)) { fy += dYaw * Math.min(1, dt * 3); formMoving.set(key, Math.abs(dYaw) > 0.05); }
+      formYaw.set(key, fy);
+      const fx = Math.sin(fy), fz = Math.cos(fy), rx = fz, rz = -fx; // forward + right (model yaw convention)
+      const byId = (a, b) => (a.id < b.id ? -1 : 1);
+      const gunners = hs.filter((h) => h.gun || h.role === 'bow').sort(byId);
+      const blades = hs.filter((h) => !h.gun && h.role === 'melee').sort(byId);
+      const shields = hs.filter((h) => !h.gun && h.role === 'shield').sort(byId);
+      const on = api.formation !== false;
+      const put = (h, fwd, side) => { h.fslot = safeSlot(A.x + fx * fwd + rx * side, A.z + fz * fwd + rz * side, A); };
+      if (on) {
+        blades.forEach((h, i) => put(h, FORM.front, (i - (blades.length - 1) / 2) * FORM.bladeGap)); // 🗡️ front line, side by side
+        gunners.forEach((h, i) => { // 🔫 straight row at the back — never right behind you (you'd be in the way of their shots)
+          let side = (i - (gunners.length - 1) / 2) * FORM.gunGap;
+          if (Math.abs(side) < FORM.gunMinSide) side = (i % 2 ? 1 : -1) * FORM.gunMinSide;
+          if (h.peekT > 0) side += h.peek; // stepped aside to get a clear shot
+          put(h, -FORM.back, side);
+        });
+      }
+      // 🛡️ one Shield guard per Blade guard (while there are enough), but always keep one with you when there are 2+
+      const nProtect = on ? Math.min(blades.length, shields.length - (shields.length >= 2 ? 1 : 0)) : 0;
+      shields.forEach((h, i) => {
+        if (i >= nProtect) return;
+        const b = blades[i];
+        h.protect = b;
+        const foe = b.foe?.alive ? b.foe : null;
+        if (foe && foe.pos.distanceTo(b.pos) < 6) { // fighting: stand at the blade's side, towards its monster
+          const dx = foe.pos.x - b.pos.x, dz = foe.pos.z - b.pos.z, l = Math.hypot(dx, dz) || 1;
+          const sd = (i % 2 ? 1 : -1);
+          h.slot = safeSlot(b.pos.x + (dx / l) * 0.6 - (dz / l) * sd * 1.1, b.pos.z + (dz / l) * 0.6 + (dx / l) * sd * 1.1, b.pos);
+        } else { const bs = b.fslot || b.pos; h.slot = safeSlot(bs.x + fx * FORM.shieldAhead, bs.z + fz * FORM.shieldAhead, bs); } // in front of its blade guard
+      });
+      // the rest: bodyguards in a ring round you (towards the monsters first) — v32
+      const bodyguards = shields.slice(nProtect);
       const threats = deps.monsters.list.filter((m) => m.alive && m.pos.distanceTo(A) < SHIELD.watch + 2).sort((a, b) => a.pos.distanceTo(A) - b.pos.distanceTo(A));
-      const fwd = lead ? lead.yaw : Math.atan2(-Math.sin(deps.player.yaw), -Math.cos(deps.player.yaw));
-      hs.sort((a, b) => a.id < b.id ? -1 : 1).forEach((h, i) => {
+      bodyguards.forEach((h, i) => {
         let ang;
         if (threats.length) {
           const t = threats[i % threats.length], k = Math.floor(i / threats.length);
           ang = Math.atan2(t.pos.x - A.x, t.pos.z - A.z) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
-        } else ang = fwd + (i + 0.5) * (Math.PI * 2 / hs.length);
+        } else ang = fy + (on ? Math.PI / 2 + (i % 2 ? Math.PI : 0) + Math.floor(i / 2) * 0.6 : (i + 0.5) * (Math.PI * 2 / bodyguards.length)); // formation: at your sides
         const r = threats.length ? Math.min(SHIELD.ring, Math.max(2, threats[i % threats.length].pos.distanceTo(A) - 1)) : SHIELD.ring;
-        const x = A.x + Math.sin(ang) * r, z = A.z + Math.cos(ang) * r;
-        let y = A.y;
-        for (const dy of [0, 1, -1]) if (standable(Math.floor(x), Math.floor(A.y + 0.05) + dy, Math.floor(z))) { y = Math.floor(A.y + 0.05) + dy; break; }
-        h.slot = (h.slot || new THREE.Vector3()).set(x, y, z);
+        h.slot = safeSlot(A.x + Math.sin(ang) * r, A.z + Math.cos(ang) * r, A);
       });
     }
+  }
+  // a spot to stand on near (x, z): the nearest safe block (never in a wall, over the void, in lava / water); else the anchor itself
+  const formYaw = new Map(), formMoving = new Map();
+  function safeSlot(x, z, ref, out) {
+    const y0 = Math.floor(ref.y + 0.05);
+    for (let r = 0; r <= 3; r++) {
+      let best = null, bd = 1e9;
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const bx = Math.floor(x) + dx, bz = Math.floor(z) + dz;
+        for (const dy of [0, 1, -1, 2, -2]) if (standable(bx, y0 + dy, bz)) { const d = Math.hypot(bx + 0.5 - x, bz + 0.5 - z) + Math.abs(dy) * 0.5; if (d < bd) { bd = d; best = [r ? bx + 0.5 : x, y0 + dy, r ? bz + 0.5 : z]; } break; }
+      }
+      if (best) return (out || new THREE.Vector3()).set(...best);
+    }
+    return (out || new THREE.Vector3()).set(ref.x, ref.y, ref.z);
   }
   function knockOut(h) {
     h.down = 60; h.shieldUp = false; h.windT = 0;
