@@ -46,6 +46,11 @@ export const MONSTERS = {
   manyhand: { name: 'Manyhand', hp: 40, dmg: 5, speed: 5.6, from: 3, stageFrom: 2, weight: 4, climbs: true, lunges: true, sound: 'tap', info: 'A low black crawler on eight legs that end in pale hands. It climbs walls and lunges with its round mouth of teeth.' },
   redStilt: { name: 'Red Stilt', hp: 55, dmg: 7, speed: 3.6, from: 5, stageFrom: 5, weight: 3, allFours: true, sound: 'rasp', info: 'A skinny red horned figure with arms down to its knees. When it chases you it drops onto all fours and runs MUCH faster.' },
   stiltRam: { name: 'The Stilt Ram', hp: 95, dmg: 8, speed: 2.8, from: 5, stageFrom: 5, weight: 3, ramStare: true, shove: true, knock: 2.2, sound: 'bleat', info: 'A pale ram on far-too-long legs. It stands far away and stares. Stare back too long and it CHARGES and sends you flying. Crouch to keep your feet!' },
+  // ---- 😱 v28: 4 more (the kid's names, our own designs). decemberWeight = spawn weight in December, bloodWeight = on a Blood Moon ----
+  christmasHound: { name: 'Christmas Hound', hp: 50, dmg: 6, speed: 5.2, from: 4, stageFrom: 3, weight: 3, decemberWeight: 6, scentTracker: true, lunges: true, sound: 'bell', info: 'A starved, too-thin hound in a torn Christmas sweater, tangled in old fairy lights that glow softly. It sniffs along your FOOTPRINTS — and once it sees you, it runs. Listen for its jingle bell.' },
+  santaKrampus: { name: 'Santa Krampus', hp: 420, dmg: 12, speed: 2.5, from: 8, stageFrom: 6, weight: 1, decemberWeight: 2, bloodWeight: 3, krampus: true, shove: true, knock: 2, sound: 'growl', info: 'A huge horned winter demon in a ragged red Santa coat, dragging rusty chains and a big sack. It STOMPS the ground, throws lumps of naughty coal, and swings its sack to drag you in. Rare: night 8+, Blood Moons and December nights.' },
+  deathGlobe: { name: 'Death Globe', hp: 60, dmg: 4, speed: 1.8, from: 5, stageFrom: 4, weight: 3, flies: true, hover: 0.6, chillAura: true, shatters: true, sound: 'whisper', info: 'A cracked snow globe floating through the dark, with a storm and one big eye inside. Near it, its blizzard slows you down and dims your view. It floats over gaps and shatters into glittering dust.' },
+  bloodExpander: { name: 'The Blood Expander', hp: 26, dmg: 14, speed: 3.2, from: 4, stageFrom: 3, weight: 3, inflates: true, sound: 'drip', info: 'A deep-red balloon creature with glowing veins. When it gets close it INFLATES... and bursts into a cloud of red dust that knocks you flying and breaks blocks.' },
   // ---- 🌍 v12 Wild World mobs (our own designs + names; they only appear in the Wild World) ----
   rotwalker: { name: 'Rotwalker', hp: 20, dmg: 3, speed: 2.3, from: 1, weight: 0, wild: true, burns: true, sound: 'groan', info: 'A shambling undead thing in rotten rags. Slow, but there are lots of them at night. Burns in sunlight.' },
   bonebow: { name: 'Bonebow', hp: 16, dmg: 3, speed: 2.8, from: 1, weight: 0, wild: true, burns: true, archer: true, sound: 'rattle', info: 'A rattling skeleton archer. Keeps its distance and shoots arrows. Burns in sunlight — it hides in shade and caves.' },
@@ -60,3 +65,11 @@ export const MONSTERS = {
   thicketSpider: { name: 'Thicket Spider', hp: 16, dmg: 2.5, speed: 5.2, from: 1, weight: 0, wild: true, climbs: true, lunges: true, sound: 'skitter', info: 'A big hairy spider. Climbs walls and leaps at you.' },
   bloodGiant: { name: 'The Crimson Colossus', hp: 900, dmg: 14, speed: 2.4, from: 10, weight: 0, boss: true, shove: true, knock: 2.2, sound: 'growl', info: 'Blood Moon boss from night 10. Its ground pound shakes the island. Huge loot.' },
 };
+
+// 🎄 v28: how likely a monster is to be picked (December and Blood Moon specials)
+export function spawnWeight(def, blood = false, month = new Date().getMonth()) {
+  let w = def.weight;
+  if (def.decemberWeight && month === 11) w = Math.max(w, def.decemberWeight);
+  if (blood && def.bloodWeight) w = Math.max(w, def.bloodWeight);
+  return w;
+}

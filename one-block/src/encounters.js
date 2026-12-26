@@ -53,6 +53,11 @@ const FLAVOUR = {
   manyhand: { hints: ['Tap-tap-tap… fingers on stone.', 'Lots of hands are walking under the island.'], sign: 'voice' },
   redStilt: { hints: ['Knuckles crack in the dark.', 'Something is running on all fours.'], sign: 'steps' },
   stiltRam: { hints: ['A bleat… from very far away.', 'A tall pale shape is staring at you.', 'Don\'t stare back for too long.'], sign: 'voice', sightings: 4 },
+  // ---- v28 ----
+  christmasHound: { hints: ['Jingle… jingle… somewhere in the dark.', 'Something is sniffing along your footprints.', 'Little coloured lights are moving out there.'], sign: 'voice' },
+  santaKrampus: { hints: ['Chains drag across the ground, far away.', 'Sleigh bells… slow and heavy and wrong.', 'Something big is checking a list.'], sign: 'voice', signsMul: 1.5, sightings: 3 },
+  deathGlobe: { hints: ['It is snowing… only around you.', 'A music box is playing somewhere.', 'The air turns ice cold.'], sign: 'voice' },
+  bloodExpander: { hints: ['Something is squelching in the dark.', 'A soft hiss, like a balloon leaking.'], sign: 'voice' },
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pickR = (arr) => arr[Math.floor(Math.random() * arr.length)];

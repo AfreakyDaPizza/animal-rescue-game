@@ -858,6 +858,62 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
   - **VR:** a button under the result on the Bag and Workbench panels.
 - Pictures: `docs/pics/ob29-kiln.png`, `docs/pics/ob29-craftall.png`
 
+## v28 (2026-12-26): 🧠 smarter monsters + 😱 4 new monsters (kid, Issue #41)
+Kid: "MAKE THE MONSTERS ... IQ BIGGER AND BETTER" + 4 new monsters with the kid's names (our own designs and sounds).
+
+### 🧠 Smarter monsters (`monsters.js`, "v28 brain")
+- **A\* path search** (was a plain BFS): finds the long way round (49-block walls, zig-zag mazes) within the same work, up to 2,400 nodes in a ±40 block box. Costs: walking 1, stepping up 1.5, dropping a bit more, gap jumps 2.8+.
+- **Shared path budget**: at most `PATH_BUDGET` = 3 searches per frame for ALL monsters together. A monster re-paths when you moved, when its path ends or fails, when it gets stuck, or every ~0.3 s when close. No more lag spikes when a crowd re-paths at once.
+- **Corner cutting**: it walks straight to the furthest path node it can reach in a line (checking both shoulders), so it doesn't zig-zag or snag on corners.
+- **Stuck recovery**: no progress for 0.75 s → hop + re-path; twice → step sideways; three times → that spot is blocked for 5 s and it plans round it.
+- **Flanking**: chasers get their own side of you (slots spread up to ±90°) and swing round to it, instead of walking up in a line.
+- **Memory + noise**: it remembers where it last SAW or HEARD you (running, mining and shooting are loud). Lose it behind a wall while being quiet and it goes to that spot, searches round it for a few seconds, then sniffs out roughly where you went. It always knows within 6 m. Flyers always see you.
+- **Sneaky ones** (stalkers, light-haters, the Shroud, the Unlit) circle round to come at you from BEHIND, and their paths avoid torchlight.
+- **Pillars**: if you are up on a pillar or ledge it can't reach, it pounds the block you stand on (3 s, then every ~0.6 s) until you drop. You get the block back. Reinforced blocks, the One Block, workstations and defences are safe. Climbers just climb.
+- **Ranged**: the Bonebow strafes round you at about 10–16 m, switching direction every 2–4 s, and walks to where it can see you when you hide. Cinder Wraiths and Weepers drift sideways round you while they shoot.
+- **Lava + void**: paths never go through lava (unless fireproof) and the edge guard also stops at lava. Lava now burns monsters that step in it.
+- **Solid flyers** (Hollow Bat, Gargoyle, Cinder Wraith, Weeper, Death Globe) rise up and over hills they bump into. If one is boxed in for 8 s it puffs away and comes back from somewhere open.
+- **Fixes**: Incendiary Mag fire now really hurts monsters (`burnT` damage had no `hurtMonster` in the monster update). In `main.js` a v27 comment had swallowed `blood, noise, trail` from the monster update (so the Listener, Trailkeeper and noise did nothing); fixed.
+
+🧪 Numbers: `game.dev.testIQ()` (`one-block/src/aiTests.js`, courses built far away at y = 40). Before → after, 6 melee monsters:
+| Course | Before | After |
+|---|---|---|
+| wall (walk round a 15-block wall) | reached in 4.1–8.0 s | 3.1–6.8 s |
+| longwall (49 blocks) | 9.1–19.4 s | 8.6–17.8 s |
+| maze (4 zig-zag walls) | 20.2–40.6 s | 17.9–36.5 s |
+| doorway (one 1-wide door) | 4.9–10.1 s | 3.8–8.3 s |
+| pocket (U-trap) | 3.9–8.2 s | 2.9–6.8 s |
+| stairs (4-high platform) | 5.4–9.6 s | 4.5–8.7 s |
+| pillar (you on a 3-high pillar) | stood under you ~20 s, then re-spawned | knocks out the pillar (3 → 0–1 blocks left) |
+| lava trench | walked through lava 0.4–1.2 s | 0 s (uses the bridge) |
+| flank (3 Red Stilts) | 16° spread when all close | 96–130° |
+| memory (you hide, quiet) | went straight to you (knew where you were) | goes to where it last saw you, finds you at ~12.5 s |
+| archer (Bonebow) | kept 12–24 m, strafed 9 m in 20 s | keeps ~9–13 m, strafes ~42 m, same 8–9 shots |
+| perf (12 monsters, 10 s) | 1.45–1.9 ms per update, worst 24–40 ms, 23 path searches/s | 0.8–1.0 ms, worst 7–26 ms, 12–13 searches/s |
+`testAI` (old test): none of 17 monsters fall off, all melee ones reach you. The Wild World works too (8 mixed monsters: 0.6 ms per update).
+
+### 😱 4 new monsters (`horrorModels3.js`, v15 art kit)
+| Monster | Looks | What it does | From |
+|---|---|---|---|
+| 🐕 Christmas Hound | A starved, too-thin grey hound (ribs, spine, whip tail, torn ear) in a torn red knitted Christmas sweater with green zig-zags and snowflakes, tangled in old fairy lights. Each bulb glows and dims slowly on its own (no flashing). Jingle-bell collar, icy eyes. | Sniffs along your FOOTPRINTS (your trail), picking up the scent where it is closest, 1.2× speed. Once it sees you it runs (1.25×) and lunges. Jingle-bell warning. | night 4, Gold & Iron · more often in December |
+| 🎅 Santa Krampus | A 4.3 m hunched winter demon: ragged red Santa coat with dirty fur trim, goat legs and hooves, black fur, a long white beard, a tattered hat with big curled horns, a long toothy grin (no tongue), rusty chains with little bells, a burlap sack over its shoulder. | STOMPS when you're close (lifts a hoof 0.7 s, then a shock ring, 5.5 m); throws lumps of naughty coal (lobbed, leads you); swings its sack to snag you and pull you in (wind-up 0.8 s, up to 9.5 m, needs line of sight). Big shove. Never HUGE, never a platform guardian. | rare: night 8, Deepdark · weight ×2 in December, ×3 on Blood Moons |
+| 🔮 Death Globe | A floating, cracked snow globe on a dark-wood and brass base: a dead mini pine and cabin inside, a dark storm spinning round one big eye with a slit pupil, snow drifting round it. | Floats (over gaps), slowly. Its blizzard (9 m) slows you (up to 45%) and softly dims your view (same vignette as The Dark, no flashing). Snowflakes fall round you. Shatters into glittering glass dust when killed. | night 5, Frostbite |
+| 🩸 The Blood Expander | A cartoonish deep-red balloon creature (not gore): a shiny lumpy bulb with glowing veins of light, a balloon knot on top, little yellow eyes and a wobbly frown, on 4 stubby tendrils. | Within 4.5 m (line of sight) it INFLATES for 2.2 s (veins brighten, it shivers) and bursts into a cloud of red DUST: knockback, damage by distance, breaks blocks in 2.2 m (same rules as the Treeper). Get 8 m away and it shrinks back. Shoot it first and it just pops (harmless). | night 4, Gold & Iron |
+
+- Numbers: `V28` in `data/balance.js`. Spawning: `decemberWeight` / `bloodWeight` in `data/monsters.js` + `spawnWeight()` (used by encounters and Blood Moon spawns). Wild World: only through encounters, so the caps and threat budget apply.
+- Each has its own synthesized **voice** (idle, chase, attack) and **warning** (slow sad jingle + sniffing + growl; chains dragging + heavy sleigh bells + a deep "hoooo" + hooves; a music box running down + icy wind + cracking glass; squelching + a rubbery stretch + a leaking hiss), **encounter** hints, a **spawn egg**, **custom sound slots**, the admin list and a **Monster Journal** tip (`data/journal.js`).
+- **No gore** (dust only), guns hit monsters only, nothing strobes. **VR**: everything uses the same monster list, `rayHit` and knockback; the Death Globe's dimming is a screen overlay (not shown in VR) but its slowing and snow work there.
+
+### 📈 Monster levels (kid: "the more times you kill it the monster will level up and do more damage")
+- Each monster TYPE has a level from how many of that type you have beaten in all your worlds (the 📓 Monster Journal count, localStorage `one-block-journal`): Lv 2 at 10, Lv 3 at 25, Lv 4 at 50, Lv 5 at 100, Lv 6 at 200 (`MONSTER_LEVEL_KILLS`).
+- Every level above 1: +12% damage and +8% health (`MONSTER_LEVEL_DMG`, `MONSTER_LEVEL_HP`). Easy worlds stop at Lv 3, Hard at Lv 6 (`MONSTER_LEVEL_CAP`). So a Lv 6 monster on Hard hits +60% and has +40% health.
+- New ones spawn at the current level (`monsters.levelOf` in `main.js`; `spawn(..., { level })` overrides). A small "Lv 3" tag floats over its head (white → yellow → orange → red; hidden while it is a scripted sighting, buried or disguised). Guardians show it on the boss bar. A toast tells you when a type levels up. The Journal card shows "Lv N" and the detail page shows the bonus and the kills needed for the next level.
+
+🧪 Tests (headless): Hound follows a curving trail behind a wall (84 sniffing frames) and reaches you; Krampus 3–4 stomps, coal thrown and hit, 1 sack pull in 25 s; Globe slows you to 0.55 and dims; Expander bursts once (9 blocks broken), shot early → harmless pop. `check-obtainable` OK.
+
+Pictures: `docs/pics/ob28-monster-grid-day.png`, `ob28-monster-grid-night.png` (close-ups), `ob28-monster-group-day.png`, `ob28-monster-group-night.png`, `ob28-monster-actions.png` (sniffing, sack swing, blizzard, fully inflated), `ob28-monster-levels.png` (Lv tags).
+Levels test: 60 Red Stilt kills → Lv 3 on Easy, Lv 4 on Hard (+24% health); the 10th Knocker kill shows the level-up toast.
+
 ## v27 B (2026-12-26): 🔫 5 new guns, 🧢 6 new classes, 📓 Monster Journal (kid, Issue #41)
 
 ### 🔫 "THE GUNS ASWELL" (from the kid's Roblox screenshots — our own names + models)

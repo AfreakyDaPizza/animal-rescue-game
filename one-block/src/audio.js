@@ -737,6 +737,26 @@ Object.assign(VOICES, {
   redStilt: { idle: V((d, t) => formant(d, t, 3.0, 62, 50, [[300, 4, 1.3], [640, 6, 0.4]], 0.2, 0.6)), chase: V((d, t) => { for (let i = 0; i < 8; i++) { const k = t + i * 0.14 + (i % 2) * 0.04; tone(d, k, 0.1, 'sine', 80, 50, 0.35); noise(d, k, 0.04, 'lowpass', 400, 1, 0.25); } rasp(d, t + 0.4, 0.6, 110); }), attack: V((d, t) => shriek(d, t, 700, 1500, 0.35, 0.8)) },
   stiltRam: { idle: V((d, t) => { bleat(d, t, 300, 1.0); bleat(d, t + 1.2, 262, 1.0); bleat(d, t + 2.3, 240, 0.7); }), chase: V((d, t) => { hooves(d, t, 8, 0.16); bleat(d, t + 0.2, 380, 0.6); }), attack: V((d, t) => { tone(d, t, 0.35, 'sine', 70, 35, 0.8); crunch(d, t, 5, 0.04); }) },
 });
+// ---------- 😱 v28: 4 more monsters (all synthesized, our own sounds) ----------
+function jingle(d, t, n = 6, gap = 0.11, f = 2900, peak = 0.05, wob = 0) { for (let i = 0; i < n; i++) { const k = t + i * gap * (0.8 + Math.random() * 0.4), ff = f * (1 + (Math.random() - 0.5) * 0.06) * (1 - wob * i / n); for (const [m2, a] of [[1, 1], [1.51, 0.6], [2.33, 0.35]]) tone(d, k, 0.14, 'sine', ff * m2, ff * m2 * 0.995, peak * a, 0.002); noise(d, k, 0.03, 'highpass', 6500, 1, peak * 1.4); } } // little sleigh bells
+function sniff(d, t, n = 3) { for (let i = 0; i < n; i++) noise(d, t + i * 0.16, 0.08, 'bandpass', 2400 + i * 200, 2.5, 0.22, 0.01); }
+function chainDrag(d, t, dur = 1.6) { noise(d, t, dur, 'bandpass', 900, 1.2, 0.18, 0.2); for (let i = 0; i < dur / 0.09; i++) { const k = t + i * 0.09 + Math.random() * 0.04; tone(d, k, 0.06, 'square', 1900 + Math.random() * 900, 1500, 0.025, 0.002); noise(d, k, 0.02, 'bandpass', 3200, 6, 0.12); } }
+function iceWind(d, t, dur = 2.4, f = 900) { const n = noise(d, t, dur, 'bandpass', f, 3, 0.2, dur * 0.4); n.f.frequency.setValueAtTime(f, t); n.f.frequency.linearRampToValueAtTime(f * 1.7, t + dur * 0.6); n.f.frequency.linearRampToValueAtTime(f * 0.8, t + dur); }
+function glassCrack(d, t) { for (let i = 0; i < 6; i++) noise(d, t + i * 0.025 + Math.random() * 0.02, 0.02, 'highpass', 4500, 2, 0.4); tone(d, t, 0.6, 'sine', 3100, 2900, 0.05, 0.002); }
+function squelch(d, t, n = 3) { for (let i = 0; i < n; i++) { const k = t + i * (0.18 + Math.random() * 0.1); const a = tone(d, k, 0.14, 'sine', 180 + Math.random() * 60, 90, 0.25, 0.01); void a; noise(d, k, 0.1, 'lowpass', 700, 2, 0.2); } }
+function rubberStretch(d, t, dur = 1.2, f0 = 160, f1 = 520) { const a = tone(d, t, dur, 'sawtooth', f0, f1, 0.05, dur * 0.3); vib(a, t, dur, 11, 18); noise(d, t, dur, 'highpass', 4000, 0.7, 0.08, dur * 0.6); } // a balloon squeaking as it swells
+Object.assign(WARN, {
+  christmasHound: (d, t) => { jingle(d, t, 5, 0.32, 2700, 0.06, 0.25); sniff(d, t + 1.9, 4); growl(d, t + 2.8, 70, 1.1, 0.5); jingle(d, t + 3.4, 3, 0.4, 2400, 0.04, 0.3); }, // 🔔 a slow, sad jingle... sniffing... a low growl
+  santaKrampus: (d, t) => { chainDrag(d, t, 1.8); jingle(d, t + 1.2, 6, 0.42, 1200, 0.07, 0.35); formant(d, t + 2.6, 2.2, 58, 46, [[350, 5, 1.3], [700, 7, 0.5]], 0.22, 0.5); hooves(d, t + 4.4, 3, 0.6); }, // ⛓️ chains dragging, heavy sleigh bells running down, a deep slow "hoooo", hooves
+  deathGlobe: (d, t) => { musicBox(d, t, [0, 4, 7, 12, 7, 4, 0, -1, -5], 1318); iceWind(d, t + 0.5, 3, 700); glassCrack(d, t + 3.4); }, // 🔮 a music box running down, icy wind, glass cracking
+  bloodExpander: (d, t) => { squelch(d, t, 4); rubberStretch(d, t + 1.2, 1.4); noise(d, t + 2.8, 1.2, 'highpass', 5000, 0.6, 0.1, 0.3); }, // 🩸 squelching, a rubbery stretch, a slow leaking hiss
+});
+Object.assign(VOICES, {
+  christmasHound: { idle: V((d, t) => { sniff(d, t, 3); jingle(d, t + 0.6, 3, 0.18, 2900, 0.045); }), chase: V((d, t) => { for (let i = 0; i < 3; i++) { const a = tone(d, t + i * 0.28, 0.16, 'sawtooth', 420 - i * 30, 260, 0.12, 0.01); vib(a, t + i * 0.28, 0.16, 30, 40); noise(d, t + i * 0.28, 0.1, 'bandpass', 1200, 2, 0.2); } jingle(d, t, 10, 0.07, 3000, 0.05); }), attack: V((d, t) => { noise(d, t, 0.05, 'bandpass', 1800, 3, 0.7); tone(d, t, 0.1, 'triangle', 300, 120, 0.2); jingle(d, t + 0.02, 3, 0.04, 3100, 0.05); }) },
+  santaKrampus: { idle: V((d, t) => { chainDrag(d, t, 1.0); formant(d, t + 0.3, 1.4, 52, 48, [[320, 5, 1.3], [640, 7, 0.4]], 0.16, 0.5); }), chase: V((d, t) => { hooves(d, t, 6, 0.32); jingle(d, t, 8, 0.2, 1300, 0.06); growl(d, t + 0.5, 60, 1.2, 0.6); }), attack: V((d, t) => { growl(d, t, 48, 0.9, 0.9); chainDrag(d, t + 0.1, 0.4); }) },
+  deathGlobe: { idle: V((d, t) => { iceWind(d, t, 2, 800); for (const k of [0.4, 1.1]) tone(d, t + k, 1.4, 'sine', 2093 + k * 100, 2080, 0.04, 0.002); }), chase: V((d, t) => { iceWind(d, t, 1.4, 1300); glassCrack(d, t + 0.9); }), attack: V((d, t) => { glassCrack(d, t); noise(d, t, 0.4, 'lowpass', 500, 1, 0.5, 0.01); }) },
+  bloodExpander: { idle: V((d, t) => squelch(d, t, 3)), chase: V((d, t) => rubberStretch(d, t, 0.55, 300, 700)), attack: V((d, t) => rubberStretch(d, t, 1.6, 140, 900)) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };

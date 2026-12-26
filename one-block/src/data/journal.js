@@ -42,6 +42,10 @@ export const JOURNAL_TIPS = {
   manyhand: 'It climbs walls and lunges. Don\'t let it get above you.',
   redStilt: 'On all fours it is very fast. Don\'t run in a straight line.',
   stiltRam: 'Don\'t stare back too long. Crouch when it charges so you aren\'t thrown.',
+  christmasHound: 'It follows your FOOTPRINTS. Walk in a loop, cross water or build over your trail, and fight it with your back to a wall — it lunges.',
+  santaKrampus: 'Strafe sideways so its coal misses, and stay more than 9 m away (or behind a wall) when it swings its sack. Reinforced walls stop it.',
+  deathGlobe: 'Shoot it from far away, before its blizzard reaches you. It is slow — just walk out of the snow.',
+  bloodExpander: 'Shoot it before it swells up and it just pops! If it starts to inflate, RUN — it shrinks back down if you get away.',
   rotwalker: 'Slow — keep moving and shoot. Daylight burns them.',
   bonebow: 'Close the distance or use cover. Daylight burns it too.',
   treeper: 'Silent until it hisses — then RUN. Its blast breaks blocks.',
@@ -62,6 +66,8 @@ export const JOURNAL_WHERE = {
   hollowBat: '🌍 Wild World, deep dark caves',
   thicketSpider: '🌍 Wild World at night',
   bloodGiant: '🩸 Blood Moon nights, from night 10',
+  christmasHound: '🌙 Nights from night 4 (Gold & Iron+) · more often in 🎄 December · 🧱 One Block + 🌍 Wild World',
+  santaKrampus: '🌙 Rare: night 8+ (Deepdark+) · more likely on 🩸 Blood Moons and in 🎄 December · 🧱 One Block + 🌍 Wild World',
 };
 
 const STAGES = ['Forest', 'The Mines', 'Coal & Copper', 'Gold & Iron', 'Frostbite', 'Dunes', 'Deepdark', 'Bonefields', 'Nightmare', 'THE END'];

@@ -6,20 +6,29 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, MONSTER_LEVEL_DMG, MONSTER_LEVEL_HP } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
 const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.floor(x); };
 // these never come in a HUGE size (they are already big, or the disguise would look silly)
 // 🦇 flyers that are solid: they bump into blocks instead of flying through them (ghosts + smoke still drift through)
-const SOLID_FLYERS = new Set(['hollowBat', 'gargoyle', 'cinderWraith', 'weeper']);
-const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower', 'bellmast', 'stiltRam']);
+const SOLID_FLYERS = new Set(['hollowBat', 'gargoyle', 'cinderWraith', 'weeper', 'deathGlobe']);
+const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower', 'bellmast', 'stiltRam', 'santaKrampus']);
 export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
 const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
 const LEAVES = new Set(['gloomleaf', 'pineLeaves', 'paleLeaves', 'duskLeaves', 'bogLeaves']);
 // world.blocks keys are packed numbers (see world.js enc)
 const decKey = (k) => dec(k); // v19: the big-world key format lives in world.js
+// 🧠 v28 smarter monsters (kid: "MAKE THE MONSTERS ... IQ BIGGER AND BETTER")
+const PATH_BUDGET = 3; // path searches per frame for ALL monsters together (no lag spikes when lots of them re-path at once)
+const PATH_MAX_NODES = 2400; // A* nodes per search (BFS used to stop at 1800)
+const LAVA_NUMS = new Set(BLOCK_BY_NUM.map((b, i) => (b && b.lava ? i : -1)).filter((i) => i >= 0));
+// these have their own senses / rules, so they skip the shared memory (last-seen spot + search)
+const OWN_SENSES = (d) => d.scentTracker || d.inflates || d.teleports || d.blind || d.trails || d.angel || d.reed || d.ramStare || d.corner || d.behind || d.hangs || d.bellmast || d.darkness || d.neutral || d.archer || d.fireballs;
+// sneaky ones circle round to come at you from BEHIND, and keep to the dark on the way
+const SNEAKY = (d) => d.stalks || d.hatesLight || d.shroud || d.darkOnly;
+const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createMonsters(scene, world, fx) {
   const list = [];
@@ -33,13 +42,16 @@ export function createMonsters(scene, world, fx) {
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
     const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1) * (opts.small ? 0.55 : 1); // small = a split Magma Hopper
     const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
+    // 📈 v28 levels: the more of this type you have beaten, the stronger new ones are (main.js sets api.levelOf)
+    const level = opts.level ?? (api.levelOf ? api.levelOf(id) : 1);
+    const lvHp = 1 + MONSTER_LEVEL_HP * (level - 1), lvDmg = 1 + MONSTER_LEVEL_DMG * (level - 1);
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
       id, def, model, scale, small: !!opts.small, riseT: opts.rise ? 1.3 : 0,
       pos: pos.clone(), vel: V(),
-      hp: def.hp * hpMul, maxHp: def.hp * hpMul, huge,
-      dmg: def.dmg * (opts.dmgMult || 1),
+      hp: def.hp * hpMul * lvHp, maxHp: def.hp * hpMul * lvHp, huge, level,
+      dmg: def.dmg * (opts.dmgMult || 1) * lvDmg,
       guardian: !!opts.guardian, home: opts.home ? opts.home.clone() : null, platform: opts.platform || null,
       state: opts.emerge ? 'emerge' : 'walk', landing: opts.landing ? opts.landing.clone() : null,
       attackCd: 1, attackT: 0, t: Math.random() * 10, onGround: false, alive: true, dying: 0,
@@ -55,8 +67,22 @@ export function createMonsters(scene, world, fx) {
       scene.add(ring);
     }
     model.group.position.copy(m.pos);
+    if (level > 1) { m.lvTag = new THREE.Sprite(levelMat(level)); m.lvTag.scale.set(0.9, 0.34, 1); m.lvTag.visible = false; scene.add(m.lvTag); }
     list.push(m);
     return m;
+  }
+  // a small "Lv 3" tag over its head (white → yellow → orange → red as it levels up)
+  const LV_MATS = {};
+  function levelMat(lv) {
+    if (LV_MATS[lv]) return LV_MATS[lv];
+    const c = document.createElement('canvas'); c.width = 128; c.height = 48;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(10,8,14,0.6)'; g.beginPath(); g.roundRect(4, 4, 120, 40, 12); g.fill();
+    g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = ['#ffffff', '#ffffff', '#fff27a', '#ffd04a', '#ffa03a', '#ff6a4a', '#ff3a3a'][lv] || '#ff3a3a';
+    g.fillText('Lv ' + lv, 64, 26);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (LV_MATS[lv] = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
   }
 
   // 🌲 thrown trees (Timber-Stalker)
@@ -90,6 +116,20 @@ export function createMonsters(scene, world, fx) {
     projectiles.push({ g, vel, G: 0, ttl: 4, m, fire: true, big, spin: new THREE.Vector3(3, 4, 0) });
     audio.play('whoosh', { pos: from, vol: 0.7 });
   }
+  // 🎅 v28 Santa Krampus: a lobbed lump of "naughty" coal (black, with orange embers)
+  const coalGeo = new THREE.BoxGeometry(0.34, 0.3, 0.32), coalMat = new THREE.MeshLambertMaterial({ color: '#18181a', emissive: new THREE.Color('#3a1404') });
+  function throwCoal(m, from, P, ctx) {
+    const g = new THREE.Mesh(coalGeo, coalMat);
+    g.position.copy(from);
+    scene.add(g);
+    const pv = ctx.player.vel || { x: 0, z: 0 };
+    const target = tmp4.set(P.x + pv.x * 0.5, P.y + 0.8, P.z + pv.z * 0.5);
+    const d = from.distanceTo(target), T = Math.max(0.6, Math.min(1.4, d / 14)), G = 14;
+    const vel = new THREE.Vector3().subVectors(target, from).divideScalar(T); vel.y += 0.5 * G * T;
+    projectiles.push({ g, vel, G, ttl: 4, m, coal: true, spin: new THREE.Vector3(6, 0, 4) });
+    audio.play('whoosh', { pos: from, vol: 0.8 });
+    api.coalThrown = (api.coalThrown || 0) + 1;
+  }
   // 🏹 Bonebow arrows
   const arrowGeo = new THREE.BoxGeometry(0.04, 0.04, 0.6), arrowMat = new THREE.MeshLambertMaterial({ color: '#8a6a45' });
   function shootArrow(m, from, P, ctx) {
@@ -101,6 +141,7 @@ export function createMonsters(scene, world, fx) {
     const vel = new THREE.Vector3().subVectors(target, from).divideScalar(T); vel.y += 0.5 * G * T;
     vel.x += (Math.random() - 0.5) * 1.2; vel.z += (Math.random() - 0.5) * 1.2; // not perfect aim
     projectiles.push({ g, vel, G, ttl: 3, m, arrow: true, spin: new THREE.Vector3() });
+    api.arrowsShot = (api.arrowsShot || 0) + 1;
     audio.play('twig', { pos: from, vol: 0.8 });
   }
   function updateProjectiles(dt, ctx) {
@@ -122,6 +163,17 @@ export function createMonsters(scene, world, fx) {
           fx.burst(p.clone(), ['#ff8a2a', '#ffd27a', '#c2361a', '#3a1a10'], pr.big ? 26 : 12, pr.big ? 4 : 2.5, 0.1, 0.6, 4);
           audio.play('crumble', { pos: p, vol: pr.big ? 0.9 : 0.5 });
           scene.remove(pr.g); projectiles.splice(i, 1); continue;
+        }
+        continue;
+      }
+      if (pr.coal) {
+        if (Math.random() < dt * 20) fx.burst(p.clone(), ['#ff7a2a', '#3a3a3a'], 1, 0.3, 0.06, 0.4, -1);
+        const hitC = Math.hypot(p.x - P.x, p.z - P.z) < 0.8 && p.y > P.y - 0.3 && p.y < P.y + 2.1;
+        if (hitC || (pr.ttl < 3.8 && world.solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) || pr.ttl <= 0) {
+          if (hitC) { ctx.hurt(pr.m.dmg * V28.coalDmg, p.clone().setY(P.y), pr.m, { knock: 1.1 }); api.coalHits = (api.coalHits || 0) + 1; }
+          fx.burst(p.clone(), ['#18181a', '#2a2a2e', '#ff7a2a', '#ffb04a'], 16, 3, 0.1, 0.6, 6); // a puff of soot and embers
+          audio.play('crumble', { pos: p, vol: 0.6 });
+          scene.remove(pr.g); projectiles.splice(i, 1);
         }
         continue;
       }
@@ -257,6 +309,39 @@ export function createMonsters(scene, world, fx) {
     audio.play('pound', { pos: spot });
     ctx.shake(1.3);
   }
+  // 🩸 v28 The Blood Expander bursts into harmless red DUST (never blood): knocks you back and breaks a few blocks
+  const RED_DUST = ['#b01830', '#ff5a6a', '#7a0a1a', '#ff9aa8'];
+  function burstRed(m, ctx) {
+    m.burst = true;
+    const c = m.pos.clone().setY(m.pos.y + 1), P = ctx.player.pos, R = V28.burstRadius;
+    let broke = 0;
+    for (let x = -3; x <= 3; x++) for (let y = -2; y <= 3; y++) for (let z = -3; z <= 3; z++) {
+      const bx = Math.floor(c.x) + x, by = Math.floor(c.y) + y, bz = Math.floor(c.z) + z;
+      if (Math.hypot(bx + 0.5 - c.x, by + 0.5 - c.y, bz + 0.5 - c.z) > R || !breakable(bx, by, bz)) continue;
+      const nb = BLOCK_BY_NUM[world.get(bx, by, bz)];
+      world.set(bx, by, bz, 0);
+      broke++;
+      if (broke % 3 === 0) fx.blockBreak(bx, by, bz, ['#5a4430', '#777']);
+      if (Math.random() < 0.3) ctx.drop?.(nb.drop === undefined ? nb.id : nb.drop, 1, bx, by, bz);
+    }
+    fx.burst(c, RED_DUST, 60, 6, 0.24, 1.4, 1.5, { spread: 1.6, spreadY: 1.2 }); // a big soft cloud of red mist
+    fx.burst(c, ['#ffd0d8', '#ff7a8a'], 20, 3, 0.12, 2.2, -0.6, { spread: 2.2 });
+    audio.play('pop', { pos: c, vol: 1.4 }); audio.play('pound', { pos: c });
+    const d = c.distanceTo(tmp4.set(P.x, P.y + 0.9, P.z));
+    if (d < 5.5) ctx.hurt(m.dmg * Math.max(0.2, 1 - d / 6), c, m, { knock: V28.burstKnock, blast: true });
+    ctx.shake(Math.max(0.3, 1.2 - d * 0.15));
+    api.expanderBursts = (api.expanderBursts || 0) + 1;
+    m.alive = false; m.dying = 0.01; // gone in the burst (no loot)
+  }
+  function popEarly(m, ctx) {
+    m.burst = true;
+    const c = m.pos.clone().setY(m.pos.y + height(m) * 0.5);
+    fx.burst(c, RED_DUST, 26, 3, 0.16, 1.0, 2, { spread: 0.8 });
+    audio.play('pop', { pos: c });
+    const P = ctx?.player?.pos;
+    if (P && c.distanceTo(tmp4.set(P.x, P.y + 0.9, P.z)) < 2.5) ctx.hurt?.(0.5, c, m, { knock: 0.8 });
+    api.expanderPops = (api.expanderPops || 0) + 1;
+  }
   function radius(m) { return Math.max(0.35, (m.model.radius || 0.5) * m.scale); }
   function height(m) { return (m.model.height || 2) * m.scale; }
 
@@ -265,6 +350,8 @@ export function createMonsters(scene, world, fx) {
     m.alive = false;
     m.dying = 0.6;
     if (!silent) {
+      if (m.def.shatters) { fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.6), ['#dfe8ff', '#a8c8ff', '#ffffff', '#2a1e4a'], 34, 4, 0.07, 0.9, 9, { spread: 0.6 }); audio.play('pop', { pos: m.pos }); } // 🔮 the glass shatters into glittering dust
+      if (m.def.inflates && !m.burst) popEarly(m, ctx); // 🩸 shot before it could swell up: a little harmless pop
       fx.crumble(m.pos, height(m), m.blood ? '#ff4040' : '#c8b8ff');
       audio.play('crumble', { pos: m.pos });
       ctx && ctx.onKill && ctx.onKill(m);
@@ -274,6 +361,7 @@ export function createMonsters(scene, world, fx) {
     m.model.group.visible = true;
     scene.remove(m.model.group);
     if (m.ring) scene.remove(m.ring);
+    if (m.lvTag) scene.remove(m.lvTag);
     list.splice(list.indexOf(m), 1);
   }
 
@@ -293,6 +381,93 @@ export function createMonsters(scene, world, fx) {
       m.yaw = Math.atan2(tmp.x, tmp.z);
     }
     return d;
+  }
+
+  // ---------- 🧠 v28 brain helpers ----------
+  let pathBudget = PATH_BUDGET;
+  const isLava = (x, y, z) => LAVA_NUMS.has(world.get(x, y, z));
+  // a block a monster may break (same rules as the Knocker: never the One Block, Reinforced, workstations, defences or very hard rock)
+  function breakable(x, y, z) {
+    const n = world.get(x, y, z), nb = BLOCK_BY_NUM[n];
+    return !!n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !world.isReinforced(x, y, z) && !nb.defence && !nb.fluid && nb.hard < 90;
+  }
+  // can it walk in a straight line from a to b on level y? (checks its middle and both shoulders)
+  function straightOk(ax, az, bx, bz, y, fireproof) {
+    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+    if (l < 0.05) return true;
+    const px = -dz / l * 0.5, pz = dx / l * 0.5, steps = Math.ceil(l / 0.3);
+    for (let i = 1; i <= steps; i++) {
+      const x = ax + dx * i / steps, z = az + dz * i / steps;
+      for (const k of [0, 1, -1]) { const cx = Math.floor(x + px * k), cz = Math.floor(z + pz * k); if (!standable(cx, y, cz) || (!fireproof && isLava(cx, y, cz))) return false; }
+    }
+    return true;
+  }
+  // a point at range `want` from you, stepped sideways round you (strafing). null = nowhere safe to go
+  function orbit(m, P, distP, want, step, dt, flying) {
+    m.strafeT = (m.strafeT ?? 0) - dt;
+    if (m.strafeT <= 0) { m.strafeT = 1.8 + Math.random() * 2.2; m.strafeDir = -(m.strafeDir || (Math.random() < 0.5 ? 1 : -1)); }
+    for (let tries = 0; tries < 2; tries++) {
+      const a = Math.atan2(m.pos.z - P.z, m.pos.x - P.x) + m.strafeDir * step;
+      const x = P.x + Math.cos(a) * want, z = P.z + Math.sin(a) * want;
+      if (flying) return (m.orbitPt ||= V()).set(x, P.y, z);
+      const g = world.groundBelow(x, m.pos.y + 2, z);
+      if (g !== null && Math.abs(g - m.pos.y) < 2.5 && !isLava(Math.floor(x), g, Math.floor(z)) && !isLava(Math.floor(x), g - 1, Math.floor(z))) return (m.orbitPt ||= V()).set(x, g, z);
+      m.strafeDir = -m.strafeDir; m.strafeT = 1.5; // edge or lava that way: go the other way round
+    }
+    return null;
+  }
+  // where to go: you (if it knows where you are), a flanking spot beside / behind you, your last-seen spot, or searching round it
+  function think(m, P, distP, ctx, dt) {
+    const def = m.def;
+    if (OWN_SENSES(def)) return flank(m, P, distP, ctx);
+    if (!m.lastSeen) { m.lastSeen = P.clone(); m.knows = true; m.lostT = 0; }
+    m.senseT = (m.senseT ?? 0) - dt;
+    if (m.senseT <= 0) {
+      m.senseT = 0.3 + Math.random() * 0.1;
+      const heard = ctx.noise > 0.3 && distP < 8 + ctx.noise * 30; // 👂 running, mining and shooting give you away
+      const sees = !heard && distP < 48 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + Math.min(height(m) * 0.85, 3)), ctx.player.eye);
+      const was = m.knows;
+      m.knows = sees || heard || distP < 6 || !!def.flies; // flyers float above it all and always see you
+      if (m.knows) {
+        if (!was && m.lostT > 2.5 && distP < 30) { audio.voice(m.id, 'chase', m.pos, 0.9); api.refound = (api.refound || 0) + 1; } // found you again!
+        m.lastSeen.copy(P); m.lostT = 0; m.searchT = 0; m.searchAt = null;
+      }
+    }
+    if (m.knows) return flank(m, P, distP, ctx);
+    m.lostT += dt;
+    m.searching = true;
+    const dl = Math.hypot(m.lastSeen.x - m.pos.x, m.lastSeen.z - m.pos.z);
+    if (dl > 1.6 && !m.searchT) { m.searching = false; return m.lastSeen; } // first: hurry to where it last saw (or heard) you
+    m.searchT = (m.searchT || 0) + dt; // then: look around there
+    m.searchPick = (m.searchPick ?? 0) - dt;
+    if (!m.searchAt || m.searchPick <= 0 || Math.hypot(m.searchAt.x - m.pos.x, m.searchAt.z - m.pos.z) < 1.2) {
+      m.searchPick = 2.2;
+      const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 4;
+      const x = m.lastSeen.x + Math.cos(a) * r, z = m.lastSeen.z + Math.sin(a) * r, g = world.groundBelow(x, m.lastSeen.y + 2, z);
+      (m.searchAt ||= V()).set(x, g !== null && Math.abs(g - m.lastSeen.y) < 3 ? g : m.lastSeen.y, z);
+      if (g === null) m.searchAt.copy(m.lastSeen);
+    }
+    if (m.searchT > 3) { m.lastSeen.set(P.x + rand(-2, 2), P.y, P.z + rand(-2, 2)); m.searchT = 0; api.sniffs = (api.sniffs || 0) + 1; } // 👃 it sniffs out roughly where you went
+    return m.searchAt;
+  }
+  // fan out: approach along a direction toward its own slot angle (so a group comes from several sides);
+  // sneaky ones circle round to your BACK
+  function flank(m, P, distP, ctx) {
+    if (distP < 4.2) return P;
+    let a;
+    if (SNEAKY(m.def) && distP > 5) {
+      const d = ctx.player.dir; a = Math.atan2(-d.z, -d.x);
+      const cur = Math.atan2(m.pos.z - P.z, m.pos.x - P.x); let da = Math.atan2(Math.sin(a - cur), Math.cos(a - cur));
+      a = cur + Math.max(-0.9, Math.min(0.9, da)); // work round toward your back, a bit at a time
+    } else if (m.slotA != null) {
+      const cur = Math.atan2(m.pos.z - P.z, m.pos.x - P.x); let da = Math.atan2(Math.sin(m.slotA - cur), Math.cos(m.slotA - cur));
+      a = cur + Math.max(-1.2, Math.min(1.2, da)); // swing round toward its own side
+    } else return P;
+    const R = Math.min(SNEAKY(m.def) ? 7 : 6, distP * 0.7);
+    const x = P.x + Math.cos(a) * R, z = P.z + Math.sin(a) * R;
+    const g = world.groundBelow(x, P.y + 2, z);
+    if (g === null || Math.abs(g - P.y) > 2 || (!m.def.fireproof && (isLava(Math.floor(x), g - 1, Math.floor(z)) || isLava(Math.floor(x), g, Math.floor(z))))) return P;
+    return (m.flankPt ||= V()).set(x, g, z);
   }
 
   const api = {
@@ -351,8 +526,9 @@ export function createMonsters(scene, world, fx) {
     // ctx: { player:{pos, eye, dir}, hurt(dmg, from), onKill, blood, night, shake(v) }
     update(dt, ctx) {
       const P = ctx.player.pos;
+      pathBudget = PATH_BUDGET;
       updateProjectiles(dt, ctx);
-      let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false;
+      let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false, chillLevel = 0;
       // v18: monsters keep a little personal space (no stacking into one pile)
       const alive = list.filter((m) => m.alive && !m.buried && !m.hanging && !m.frozen);
       for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {
@@ -362,6 +538,18 @@ export function createMonsters(scene, world, fx) {
         const okAt = (m, x, z) => !world.solid(Math.floor(x), Math.floor(m.pos.y + 0.5), Math.floor(z));
         if (okAt(a, a.pos.x - nx * push, a.pos.z - nz * push)) { a.pos.x -= nx * push; a.pos.z -= nz * push; }
         if (okAt(b, b.pos.x + nx * push, b.pos.z + nz * push)) { b.pos.x += nx * push; b.pos.z += nz * push; }
+      }
+      // 🧠 v28 flanking: chasers fan out around you (spread angles), instead of walking up in a single line
+      api.flankT = (api.flankT ?? 0) - dt;
+      if (api.flankT <= 0) {
+        api.flankT = 0.4;
+        const ch = alive.filter((m) => !m.scripted && !m.guardian && !m.prey && !m.def.teleports && !OWN_SENSES(m.def) && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < 30);
+        const n = ch.length, spread = n > 1 ? Math.min(1.6, (Math.PI * 2) / n) : 0;
+        let sx = 0, sz = 0; for (const m of ch) { const l = Math.hypot(m.pos.x - P.x, m.pos.z - P.z) || 1; sx += (m.pos.x - P.x) / l; sz += (m.pos.z - P.z) / l; }
+        const mid = Math.atan2(sz, sx), rel = (m) => { const a = Math.atan2(m.pos.z - P.z, m.pos.x - P.x) - mid; return Math.atan2(Math.sin(a), Math.cos(a)); };
+        ch.sort((a, b) => rel(a) - rel(b)); // left to right as seen from you, so nobody has to cross over
+        for (const m of alive) m.slotA = null;
+        if (n > 1) ch.forEach((m, i) => (m.slotA = mid + (i - (n - 1) / 2) * spread)); // each one gets its own side of you
       }
       for (const m of [...list]) {
         m.t += dt;
@@ -386,7 +574,7 @@ export function createMonsters(scene, world, fx) {
         if (m.burnT > 0) {
           m.burnT -= dt;
           if (Math.random() < dt * 14) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * (0.3 + Math.random() * 0.6)), ['#ff8a2a', '#ffd27a', '#ff4a1a'], 1, 0.5, 0.09, 0.45, -3, { spread: radius(m) });
-          ctx.hurtMonster?.(m, m.burnDps * dt);
+          if (ctx.hurtMonster) ctx.hurtMonster(m, m.burnDps * dt); else api.hurt(m, m.burnDps * dt, ctx); // v28 fix: the Incendiary Mag fire now really hurts
           if (!m.alive) continue;
         }
         // 🧟 v20: hunting a villager (main.js picks the prey) — walk at it, lunge, hit
@@ -593,7 +781,7 @@ export function createMonsters(scene, world, fx) {
           wantAttack = false;
           const [near, far] = def.keepAway || [6, 16];
           if (distP < near) target = tmp3.set(m.pos.x * 2 - P.x, P.y, m.pos.z * 2 - P.z).clone();
-          else if (sees && distP < far) { speed = 0.5; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
+          else if (sees && distP < far) { const o = orbit(m, P, distP, (near + far) / 2, 0.45, dt, true); if (o) { target = o; speed = def.speed * 0.6; } else speed = 0.5; m.faceP = true; } // v28: drifts sideways round you while it shoots
           m.shotCd = (m.shotCd ?? 2) - dt;
           if (sees && distP < far + 6 && m.shotCd <= 0) { m.shotCd = (def.fireEvery || 2.4) * (0.8 + Math.random() * 0.4); m.attackT = 0.6; shootFire(m, m.pos.clone().setY(m.pos.y + height(m) * 0.55), P, ctx, !!def.bigFire); }
         }
@@ -604,11 +792,18 @@ export function createMonsters(scene, world, fx) {
           target = m.wander;
         }
         // 🏹 Bonebow: keeps its distance and shoots
+        // v28: it STRAFES — side-steps around you at its favourite range, switching direction now and then, and
+        // walks to a spot where it can see you when you hide (it remembers where you were)
         if (def.archer) {
-          const sees = distP < 20 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.5), ctx.player.eye);
+          m.arSeeT = (m.arSeeT ?? 0) - dt;
+          if (m.arSeeT <= 0) { m.arSeeT = 0.25; m.arSees = distP < 22 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.5), ctx.player.eye); if (m.arSees) (m.lastSeen ||= V()).copy(P); }
+          const sees = m.arSees;
           wantAttack = false;
-          if (sees && distP < 7) target = tmp3.set(m.pos.x * 2 - P.x, m.pos.y, m.pos.z * 2 - P.z).clone(); // back off
-          else if (sees && distP < 18) { speed = 0; m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); }
+          if (sees && distP < 20) {
+            const o = orbit(m, P, distP, distP < 10 ? distP + 4 : distP > 16 ? distP - 3 : distP + 0.8, 0.55, dt); // likes about 10–16 m
+            if (o) { target = o; speed = def.speed * 0.85; } else speed = 0;
+            m.faceP = true;
+          } else if (m.lastSeen && !ctx.ignorePlayer) target = m.lastSeen; // go look for a clear shot
           m.shotCd = (m.shotCd ?? 1.5) - dt;
           if (sees && distP < 18 && m.shotCd <= 0) { m.shotCd = 1.8 + Math.random() * 0.8; m.attackT = 0.6; shootArrow(m, m.pos.clone().setY(m.pos.y + 1.45), P, ctx); }
           m.aiming = sees && distP < 18;
@@ -736,6 +931,75 @@ export function createMonsters(scene, world, fx) {
               m.ramWind = RAM.windup; m.stareT = 0; m.ignoredT = 0;
               audio.voice(m.id, 'reveal', m.pos, 1); ctx.shake(0.3);
             }
+          }
+        }
+        // ----- 😱 v28 monsters -----
+        // 🐕 Christmas Hound: sniffs along your footprints (faster than the Trailkeeper) — once it sees you, it RUNS
+        m.sniffing = false;
+        if (def.scentTracker && !m.guardian && ctx.trail && !ctx.ignorePlayer) {
+          m.scSeeT = (m.scSeeT ?? 0) - dt;
+          if (m.scSeeT <= 0) { m.scSeeT = 0.3; m.scSees = distP < 32 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.2), ctx.player.eye); }
+          if (!m.scSees && distP > 6 && ctx.trail.length) {
+            if (m.trailId == null) { let best = null, bd = 1e9; for (const tp of ctx.trail) { const d = Math.hypot(tp.p.x - m.pos.x, tp.p.z - m.pos.z); if (d < bd) { bd = d; best = tp; } } m.trailId = best.id - 1; } // picks up your scent where it is closest
+            const next = ctx.trail.find((tp) => tp.id > m.trailId);
+            if (next) { target = next.p; m.sniffing = true; speed *= V28.houndSniffSpeed; if (Math.hypot(next.p.x - m.pos.x, next.p.z - m.pos.z) < 1.4) m.trailId = next.id; }
+          } else if (m.scSees) { speed *= V28.houndRunSpeed; m.trailId = null; }
+        }
+        // 🎅 Santa Krampus: STOMPS when you're close, throws "naughty" coal when you're far, and swings its sack to pull you in
+        if (def.krampus && !m.guardian && !ctx.ignorePlayer) {
+          m.krStompCd = (m.krStompCd ?? 2) - dt; m.krThrowCd = (m.krThrowCd ?? 3) - dt; m.krGrabCd = (m.krGrabCd ?? 5) - dt;
+          const busy = m.krStomp > 0 || m.krThrow > 0 || m.krGrab > 0;
+          if (!busy) {
+            const sees = () => world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 3.2), ctx.player.eye);
+            if (m.krStompCd <= 0 && distP < 6.5 && Math.abs(dy) < 3) { m.krStomp = 0.001; m.krHit = false; audio.play('shoveWind', { pos: m.pos }); }
+            else if (m.krGrabCd <= 0 && distP > 3 && distP < 9 && Math.abs(dy) < 3 && sees()) { m.krGrab = 0.001; m.krHit = false; audio.voice(m.id, 'reveal', m.pos, 1); }
+            else if (m.krThrowCd <= 0 && distP > 7 && distP < 26 && sees()) { m.krThrow = 0.001; m.krHit = false; }
+          }
+          if (m.krStomp > 0) { // lift a hoof (0.7 s)... SLAM: a ring of force
+            m.krStomp += dt; speed = 0; wantAttack = false;
+            if (!m.krHit && m.krStomp > 0.7) {
+              m.krHit = true; api.krStomps = (api.krStomps || 0) + 1;
+              fx.burst(m.pos.clone().setY(m.pos.y + 0.2), ['#e6eeff', '#c8d4e8', '#5a4a3a'], 40, 6, 0.18, 0.9, 8, { spread: 2.5 });
+              audio.play('pound', { pos: m.pos }); audio.play('stomp', { pos: m.pos, vol: 1.4 }); ctx.shake(Math.max(0.4, 1.3 - distP * 0.12));
+              if (distP < V28.stompRadius && Math.abs(P.y - m.pos.y) < 2.5) ctx.hurt(m.dmg * 0.7, m.pos.clone(), m, { knock: 1.6 });
+            }
+            if (m.krStomp > 1.0) { m.krStomp = 0; m.krStompCd = V28.stompEvery * (0.8 + Math.random() * 0.4); }
+          }
+          if (m.krThrow > 0) { // wind back (0.55 s)... throw
+            m.krThrow += dt; speed = 0; wantAttack = false; m.faceP = true;
+            if (!m.krHit && m.krThrow > 0.55) { m.krHit = true; const hand = m.pos.clone().add(tmp.set(Math.sin(m.yaw) * 0.8 + Math.cos(m.yaw) * 0.9, height(m) * 0.75, Math.cos(m.yaw) * 0.8 - Math.sin(m.yaw) * 0.9)); throwCoal(m, hand, P, ctx); }
+            if (m.krThrow > 0.9) { m.krThrow = 0; m.krThrowCd = V28.coalEvery * (0.8 + Math.random() * 0.5); }
+          }
+          if (m.krGrab > 0) { // the sack swings round (0.8 s)... and SNAGS you, pulling you in
+            m.krGrab += dt; speed = 0; wantAttack = false; m.faceP = true;
+            if (!m.krHit && m.krGrab > 0.8) {
+              m.krHit = true;
+              if (distP < 9.5 && Math.abs(dy) < 3 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 2.5), ctx.player.eye)) { ctx.hurt(m.dmg * 0.35, m.pos.clone(), m, { pull: true, knock: V28.sackPull }); audio.play('shove', { pos: m.pos }); ctx.shake(0.6); api.sackGrabs = (api.sackGrabs || 0) + 1; }
+            }
+            if (m.krGrab > 1.3) { m.krGrab = 0; m.krGrabCd = V28.sackEvery * (0.8 + Math.random() * 0.4); }
+          }
+          m.chainT = (m.chainT ?? 2) - dt;
+          if (m.chainT <= 0 && distP < 40) { m.chainT = 4 + Math.random() * 3; audio.voice(m.id, 'idle', m.pos, 0.8); } // chains rattling as it walks
+        }
+        // 🔮 Death Globe: its blizzard slows you and dims your view when you're near (softly, no flashing)
+        if (def.chillAura) {
+          const k = Math.max(0, 1 - distP / V28.globeRange);
+          m.storm = k;
+          if (k > 0 && !ctx.ignorePlayer) { ctx.slow?.(1 - V28.globeSlow * k); chillLevel = Math.max(chillLevel, k); }
+          if (k > 0.2 && Math.random() < dt * 10) fx.burst(tmp4.set(P.x + rand(-2.5, 2.5), P.y + rand(1.5, 3), P.z + rand(-2.5, 2.5)).clone(), ['#e6eeff', '#c8d8ff'], 1, 0.4, 0.05, 1.6, 1.2); // snowflakes round you
+          wantAttack = wantAttack && distP < radius(m) + 1.2;
+        }
+        // 🩸 The Blood Expander: near you it INFLATES (2 s)... and bursts. Shoot it first and it just pops!
+        if (def.inflates && !m.guardian) {
+          wantAttack = false;
+          if (!m.inflating && distP < V28.inflateRange && Math.abs(dy) < 2.5 && !ctx.ignorePlayer && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1), ctx.player.eye)) { m.inflating = 0.001; audio.voice(m.id, 'reveal', m.pos, 1); }
+          if (m.inflating) {
+            speed *= 0.35;
+            if (distP > V28.inflateRange + 3.5) { m.inflating = Math.max(0, m.inflating - dt * 1.5); if (!m.inflating) m.inflating = 0; } // you got away: it shrinks back down
+            else m.inflating += dt;
+            m.hissT = (m.hissT ?? 0) - dt;
+            if (m.hissT <= 0) { m.hissT = 0.6; audio.voice(m.id, 'chase', m.pos, 0.8 + m.inflating * 0.2); }
+            if (m.inflating >= V28.inflateTime) { burstRed(m, ctx); continue; }
           }
         }
         // 🌑 The Shroud: you can barely see it in the dark; light shows it — and makes it back off
@@ -957,12 +1221,18 @@ export function createMonsters(scene, world, fx) {
           }
         }
 
+        // ----- 🧠 v28 brain: remembers where it last saw / heard you (and searches there), fans out to flank you -----
+        m.searching = false;
+        if (target === P && !ctx.ignorePlayer && !m.guardian && !m.scripted) target = think(m, P, distP, ctx, dt);
+        if (m.searching) speed *= 0.75;
+
         // ----- movement -----
         const flying = def.flies || def.teleports;
         if (flying && def.flies) {
           if (speed > 0) walkToward(m, target, speed, dt); else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
           // float toward player height
-          const ty = target.y + 0.2 + (def.hover || 0); // Weepers float high above you
+          m.liftT = Math.max(0, (m.liftT || 0) - dt);
+          const ty = target.y + 0.2 + (def.hover || 0) + (m.liftT > 0 ? 3.5 : 0); // Weepers float high above you (v28: + rise over hills it bumped into)
           m.vel.y += ((ty - m.pos.y) * 1.5 - m.vel.y) * Math.min(1, dt * 3);
           if (SOLID_FLYERS.has(m.id)) {
             // blocked for a moment? fly sideways along the wall (and a bit up or down) to find a way round — never through
@@ -970,8 +1240,17 @@ export function createMonsters(scene, world, fx) {
             const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.8), Math.min(1.6, height(m) * 0.6), 0);
             if (r.hitX || r.hitZ) {
               m.blockT = (m.blockT || 0) + dt;
-              if (m.blockT > 0.5 && !(m.detourT > 0)) { const sg = Math.random() < 0.5 ? 1 : -1, tx = P.x - m.pos.x, tz = P.z - m.pos.z, l = Math.hypot(tx, tz) || 1; m.detour = new THREE.Vector3((-tz / l) * sg, Math.random() < 0.5 ? 0.6 : -0.6, (tx / l) * sg); m.detourT = 1 + Math.random(); m.blockT = 0; }
+              if (m.blockT > 0.5 && !(m.detourT > 0)) { const sg = Math.random() < 0.5 ? 1 : -1, tx = P.x - m.pos.x, tz = P.z - m.pos.z, l = Math.hypot(tx, tz) || 1; const up = Math.random() < 0.7; m.detour = new THREE.Vector3((-tz / l) * sg * (up ? 0.4 : 1), up ? 1.2 : -0.6, (tx / l) * sg * (up ? 0.4 : 1)); m.detourT = 1 + Math.random(); m.blockT = 0; if (up) m.liftT = 2; api.flyDetours = (api.flyDetours || 0) + 1; } // v28: usually floats UP and over
             } else m.blockT = Math.max(0, (m.blockT || 0) - dt * 0.5);
+            // v28: boxed in for ages (a cave, under leaves)? drift away in a puff and come back from somewhere open
+            m.flyProgT = (m.flyProgT ?? 2) - dt;
+            if (m.flyProgT <= 0) {
+              m.flyProgT = 2;
+              const dNow = m.pos.distanceTo(P);
+              m.flyStuck = speed > 0 && m.flyD !== undefined && dNow > m.flyD - 0.5 && dNow > 4 ? (m.flyStuck || 0) + 1 : 0;
+              m.flyD = dNow;
+              if (m.flyStuck >= 4 && !m.guardian) { const l = landingNear(P, 12, 22); if (l) { fx.crumble(m.pos, height(m)); m.pos.set(l.x, l.y + 1.5, l.z); m.vel.set(0, 0, 0); m.flyStuck = 0; api.flyRespawns = (api.flyRespawns || 0) + 1; } }
+            }
           } else m.pos.addScaledVector(m.vel, dt);
         } else if (def.teleports) {
           m.vel.x *= 0.8; m.vel.z *= 0.8;
@@ -979,44 +1258,91 @@ export function createMonsters(scene, world, fx) {
           const g = world.groundBelow(m.pos.x, m.pos.y + 1, m.pos.z);
           if (g !== null && g > m.pos.y - 6) m.pos.y = g;
         } else {
-          // 🧭 find a path over the blocks to the target (BFS on the block grid, every ~0.5 s)
+          // 🧭 find a path over the blocks to the target (v28: A*, shared budget of PATH_BUDGET searches a frame,
+          // re-path sooner when close, when you moved, or when it got stuck)
           m.pathT = (m.pathT ?? 0) - dt;
-          if (m.pathT <= 0 && speed > 0) {
-            m.pathT = 0.4 + Math.random() * 0.2;
-            m.path = findPath(m.pos, target);
-            m.pathI = 1;
+          const gx = Math.floor(target.x), gy = Math.floor(target.y), gz = Math.floor(target.z);
+          const goalMoved = !m.pathGoal || Math.abs(gx - m.pathGoal.x) + Math.abs(gz - m.pathGoal.z) + Math.abs(gy - m.pathGoal.y) > 1;
+          if (speed > 0 && pathBudget > 0 && (m.repathNow || (m.pathT <= 0 && (goalMoved || !m.path || !m.path.reached || m.pathT < -1.6 || m.pathI >= m.path.nodes.length - 1)))) {
+            pathBudget--;
+            m.repathNow = false;
+            m.pathT = distP < 8 ? 0.3 : 0.55 + Math.random() * 0.3;
+            m.path = findPath(m.pos, target, { fireproof: !!def.fireproof, avoidLight: SNEAKY(def), blocked: m.blocked, now: m.t });
+            m.pathI = 1; m.steerJ = 0; m.smoothT = 0;
+            m.pathGoal = { x: gx, y: gy, z: gz };
           }
           let steer = target, jumpUp = false, gap = false;
           const path = m.path;
           if (path && path.nodes.length > 1) {
-            while (m.pathI < path.nodes.length - 1) {
-              const n = path.nodes[m.pathI];
-              if (Math.hypot(n.x + 0.5 - m.pos.x, n.z + 0.5 - m.pos.z) < 0.35 && Math.abs(n.y - m.pos.y) < 0.6) m.pathI++;
-              else break;
+            const nodes = path.nodes;
+            // v28: the furthest node ahead it is already standing on counts as reached (corner cutting skips nodes)
+            for (let j = Math.min(nodes.length - 2, m.pathI + 8); j >= m.pathI; j--) {
+              const n = nodes[j];
+              if (Math.hypot(n.x + 0.5 - m.pos.x, n.z + 0.5 - m.pos.z) < 0.5 && Math.abs(n.y - m.pos.y) < 0.6) { m.pathI = j + 1; m.smoothT = 0; break; }
             }
-            const n = path.nodes[Math.min(m.pathI, path.nodes.length - 1)];
+            // ✂️ cut corners: aim at the furthest node ahead it can walk to in a straight line (same level, no jumps)
+            m.smoothT -= dt;
+            if (m.smoothT <= 0 || (m.steerJ || 0) < m.pathI) {
+              m.smoothT = 0.2;
+              m.steerJ = m.pathI;
+              const fy = Math.floor(m.pos.y + 0.05);
+              for (let j = m.pathI; j < Math.min(nodes.length, m.pathI + 6); j++) {
+                const n = nodes[j];
+                if (n.y !== fy || n.gap) break;
+                if (!straightOk(m.pos.x, m.pos.z, n.x + 0.5, n.z + 0.5, fy, !!def.fireproof)) break;
+                m.steerJ = j;
+              }
+            }
+            const nI = nodes[Math.min(m.pathI, nodes.length - 1)];
+            const n = nodes[Math.min(Math.max(m.pathI, m.steerJ || 0), nodes.length - 1)];
             steer = tmp3.set(n.x + 0.5, n.y, n.z + 0.5);
-            jumpUp = n.y > Math.floor(m.pos.y + 0.01) + 0.5;
-            gap = !!n.gap;
+            jumpUp = nI.y > Math.floor(m.pos.y + 0.01) + 0.5;
+            gap = !!nI.gap;
+            if (jumpUp || gap) steer.set(nI.x + 0.5, nI.y, nI.z + 0.5);
             // can't reach you: count, then do our own thing
             if (!path.reached) m.stuckT = (m.stuckT || 0) + dt; else m.stuckT = 0;
           } else if (!path || !path.reached) m.stuckT = (m.stuckT || 0) + dt;
           const reachable = path && path.reached;
           // climbers go straight at you and climb; others walk the path
           if (!reachable && def.climbs) steer = target;
-          if (speed > 0) walkToward(m, steer, speed * (gap ? 1.15 : 1), dt);
+          // 🪜 v28 stuck? hop, re-path, then step sideways, then mark that spot as blocked for a few seconds
+          m.progT = (m.progT ?? 0.75) - dt;
+          if (m.progT <= 0) {
+            m.progT = 0.75;
+            const mv = m.progAt ? Math.hypot(m.pos.x - m.progAt.x, m.pos.z - m.progAt.z) : 1;
+            (m.progAt ||= V()).copy(m.pos);
+            const trying = speed > 0.6 && !m.frozen && distP > 2.4 && !(m.lungeT > 0) && !wantAttack && !(m.attackT > 0) && !(m.windup > 0) && Math.hypot(steer.x - m.pos.x, steer.z - m.pos.z) > 0.6;
+            if (trying && mv < 0.3) {
+              m.stuckN = (m.stuckN || 0) + 1;
+              api.unsticks = (api.unsticks || 0) + 1;
+              m.repathNow = true;
+              if (m.onGround) m.vel.y = 7.6;
+              if (m.stuckN >= 2) {
+                const dx = steer.x - m.pos.x, dz = steer.z - m.pos.z, l = Math.hypot(dx, dz) || 1;
+                let sx = -dz / l, sz = dx / l;
+                if (world.solid(Math.floor(m.pos.x + sx), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z + sz))) { sx = -sx; sz = -sz; }
+                m.side = { x: sx, z: sz }; m.sideT = 0.7;
+              }
+              if (m.stuckN >= 3 && path && path.nodes[m.pathI]) { const n = path.nodes[m.pathI]; (m.blocked ||= new Map()).set(n.x + ',' + n.y + ',' + n.z, m.t + 5); }
+            } else if (mv > 0.6) m.stuckN = 0;
+          }
+          if (m.sideT > 0) { m.sideT -= dt; steer = tmp3.set(m.pos.x + m.side.x * 2, m.pos.y, m.pos.z + m.side.z * 2); }
+          if (gap && m.inflating) speed = 0; // a swelling Blood Expander doesn't try to jump gaps
+          if (m.gapT > 0) { /* mid-jump over a gap: keep the jump's speed (no air braking) */ }
+          else if (speed > 0) walkToward(m, steer, speed * (gap ? 1.15 : 1), dt);
           else { m.vel.x *= 0.8; m.vel.z *= 0.8; }
           if (m.onGround && (jumpUp || gap) && speed > 0 && Math.hypot(steer.x - m.pos.x, steer.z - m.pos.z) < (gap ? 3.3 : 1.3)) {
             m.vel.y = gap ? 8.2 : 7.6;
             if (gap) { m.gapT = 0.7; const d = tmp.set(steer.x - m.pos.x, 0, steer.z - m.pos.z).normalize(); m.vel.x = d.x * 5.2; m.vel.z = d.z * 5.2; }
           }
           m.gapT = Math.max(0, (m.gapT || 0) - dt);
-          // 🛑 edge guard: never step off into the void (unless jumping a gap on purpose)
+          // 🛑 edge guard: never step off into the void (unless jumping a gap on purpose) — v28: and never walk into lava
           if (m.onGround && m.gapT <= 0 && (m.vel.x || m.vel.z)) {
             const hv = Math.hypot(m.vel.x, m.vel.z) || 1;
             const ax = m.pos.x + (m.vel.x / hv) * 0.55, az = m.pos.z + (m.vel.z / hv) * 0.55;
             const g = world.groundBelow(ax, m.pos.y + 1.2, az);
-            if (g === null || g < m.pos.y - 3) { m.vel.x = 0; m.vel.z = 0; m.edgeStop = true; } else m.edgeStop = false;
+            const hot = !def.fireproof && g !== null && (isLava(Math.floor(ax), g, Math.floor(az)) || isLava(Math.floor(ax), g - 1, Math.floor(az)) || isLava(Math.floor(ax), Math.floor(m.pos.y), Math.floor(az)));
+            if (g === null || g < m.pos.y - 3 || hot) { m.vel.x = 0; m.vel.z = 0; m.edgeStop = true; if (hot) m.repathNow = true; } else m.edgeStop = false;
           }
           m.vel.y -= 24 * dt;
           const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.7), Math.min(1.9, height(m)), 1.05);
@@ -1035,12 +1361,30 @@ export function createMonsters(scene, world, fx) {
                 m.smashT = 1.8;
                 const fx2 = Math.floor(m.pos.x + Math.sin(m.yaw) * 0.8), fz2 = Math.floor(m.pos.z + Math.cos(m.yaw) * 0.8);
                 for (const yy of [Math.floor(m.pos.y), Math.floor(m.pos.y) + 1]) {
-                  const n = world.get(fx2, yy, fz2), nb = BLOCK_BY_NUM[n];
-                  if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !world.isReinforced(fx2, yy, fz2) && !nb.defence && nb.hard < 90) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play(def.smashes ? 'smash' : 'knock', { pos: m.pos }); m.attackT = 0.8; api.smashed = (api.smashed || 0) + 1; break; }
+                  if (breakable(fx2, yy, fz2)) { world.set(fx2, yy, fz2, 0); fx.blockBreak(fx2, yy, fz2, ['#555', '#777']); audio.play(def.smashes ? 'smash' : 'knock', { pos: m.pos }); m.attackT = 0.8; api.smashed = (api.smashed || 0) + 1; break; }
                 }
               }
             }
           } else m.climb = Math.max(0, m.climb - dt * 4);
+          // 🪓 v28 you're up on a pillar / ledge it can't get to: it pounds the block you stand on until you drop
+          // (Reinforced blocks, the One Block, workstations and defences are safe — build with the Reinforcer!)
+          if (!reachable && path && !def.climbs && !def.wild && !def.boss && !m.guardian && !ctx.ignorePlayer && P.y - m.pos.y > 1.4 && P.y - m.pos.y < height(m) + 1.6 && distP < 3.4) {
+            m.baseT = (m.baseT || 0) + dt;
+            if (m.baseT > 3) {
+              m.baseT = 0.6;
+              const bxp = Math.floor(P.x), byp = Math.floor(P.y + 0.05) - 1, bzp = Math.floor(P.z);
+              if (breakable(bxp, byp, bzp)) { m.attackT = 0.8; audio.play('knock', { pos: m.pos }); audio.voice(m.id, 'attack', m.pos, 0.8); m.pound = { x: bxp, y: byp, z: bzp, t: 0.45 }; }
+            }
+          } else m.baseT = Math.max(0, (m.baseT || 0) - dt);
+          if (m.pound && (m.pound.t -= dt) <= 0) {
+            const { x, y, z } = m.pound; m.pound = null;
+            if (breakable(x, y, z)) {
+              const nb = BLOCK_BY_NUM[world.get(x, y, z)], d = nb.drop === undefined ? nb.id : nb.drop;
+              world.set(x, y, z, 0); fx.blockBreak(x, y, z, ['#555', '#777']);
+              if (d) ctx.drop?.(d, 1, x, y, z); // you get the block back
+              api.baseBreaks = (api.baseBreaks || 0) + 1;
+            }
+          }
           // can't reach you for a long time: crumble away and come back closer
           if (m.stuckT > 20 && !m.guardian && !def.boss) {
             m.stuckT = 0;
@@ -1089,6 +1433,9 @@ export function createMonsters(scene, world, fx) {
           }
         }
 
+        if (m.faceP) { m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); m.faceP = false; } // strafing: walks sideways but keeps its eyes (and bow) on you
+        // 🌋 v28: lava burns monsters that aren't fireproof (they try hard not to step in it)
+        if (!def.fireproof && !flying && (isLava(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.05), Math.floor(m.pos.z)) || isLava(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z)))) { m.burnT = Math.max(m.burnT || 0, 2); m.burnDps = Math.max(m.burnDps || 0, 6); m.repathNow = true; }
         const hs = Math.hypot(m.vel.x, m.vel.z);
         // 🗿 big ones shake the ground with every step
         const H = height(m);
@@ -1108,7 +1455,7 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : 0, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : 0, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0 });
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {
@@ -1126,7 +1473,7 @@ export function createMonsters(scene, world, fx) {
       for (const m of list) if (m.alive && !m.buried && height(m) > BIG.stompHeight) bigNear = Math.max(bigNear, (1 - m.pos.distanceTo(P) / 14) * Math.min(1.5, height(m) / 5));
       if (bigNear > 0) ctx.shake(bigNear * 0.15 * dt * 6);
       audio.setStatic(staticLevel);
-      return { staticLevel, glitchLevel, warpLevel, listenerNear };
+      return { staticLevel, glitchLevel, warpLevel, listenerNear, chillLevel };
     },
   };
 
@@ -1139,6 +1486,7 @@ export function createMonsters(scene, world, fx) {
     if (!m.model.head && !m.twitching && !m.twitchVis) g.rotation.z = 0;
     if (m.hurtT > 0) { m.hurtT -= 0.016; g.position.x += (Math.random() - 0.5) * 0.08; }
     if (m.ring) { m.ring.position.set(m.pos.x, m.pos.y + 0.05, m.pos.z); m.ring.rotation.y += 0.02; }
+    if (m.lvTag) { m.lvTag.position.set(m.pos.x, m.pos.y + height(m) + 0.45, m.pos.z); m.lvTag.visible = m.alive && !m.scripted && !m.buried && !m.hanging && m.reveal >= 1 && g.visible; }
   }
   function teleport(m, P, dist) {
     for (let i = 0; i < 12; i++) {
@@ -1197,27 +1545,48 @@ export function createMonsters(scene, world, fx) {
     for (let k = 0; k < 6 && !standable(x, y, z); k++) y--;
     return standable(x, y, z) ? { x, y, z } : null;
   }
-  function findPath(fromP, toP) {
+  // v28: A* (was a plain BFS) — finds longer ways round within the same work, with costs: a step up / drop / gap
+  // jump costs more than walking, lava is a no-go (unless fireproof), sneaky monsters pay extra to walk in torchlight,
+  // and spots it got stuck on are avoided for a few seconds.
+  function findPath(fromP, toP, o = {}) {
+    api.pathCalls = (api.pathCalls || 0) + 1;
     const s = floorCell(fromP);
     if (!s) return null;
     const g = floorCell(toP) || { x: Math.floor(toP.x), y: Math.floor(toP.y), z: Math.floor(toP.z) };
     const k = (x, y, z) => ((x - s.x + 512) * 1024 + (z - s.z + 512)) * 512 + (y + 128); // v19: relative to the start (the world is ±50,000 now)
-    const prevMap = new Map([[k(s.x, s.y, s.z), null]]);
-    const queue = [s];
+    const hot = o.fireproof ? null : (x, y, z) => isLava(x, y, z) || isLava(x, y - 1, z) || isLava(x, y + 1, z);
+    const lights = [];
+    if (o.avoidLight) {
+      for (const t of world.torches.values()) if (Math.abs(t.position.x - s.x) < 40 && Math.abs(t.position.z - s.z) < 40) lights.push(t.position);
+      for (const l of api.lights) lights.push(l);
+    }
+    const blocked = o.blocked && o.blocked.size ? o.blocked : null;
+    if (blocked) for (const [bk, until] of blocked) if (until < (o.now || 0)) blocked.delete(bk);
+    const h = (x, y, z) => Math.abs(x - g.x) + Math.abs(z - g.z) + Math.abs(y - g.y) * 1.2;
+    const gScore = new Map([[k(s.x, s.y, s.z), 0]]), prevMap = new Map([[k(s.x, s.y, s.z), null]]);
+    // binary heap of [f, node]
+    const heap = [[h(s.x, s.y, s.z), s]];
+    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; const n = heap.length; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < n && heap[l][0] < heap[m][0]) m = l; if (r < n && heap[r][0] < heap[m][0]) m = r; if (m === i) break; const t = heap[i]; heap[i] = heap[m]; heap[m] = t; i = m; } } return top; };
     let best = s, bestD = Math.hypot(s.x - g.x, (s.y - g.y) * 1.5, s.z - g.z);
-    let qi = 0;
+    let expanded = 0;
+    const closed = new Set();
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    while (qi < queue.length && qi < 1800) {
-      const c = queue[qi++];
+    while (heap.length && expanded < PATH_MAX_NODES) {
+      const [, c] = pop();
+      const ck = k(c.x, c.y, c.z), cg = gScore.get(ck);
+      if (closed.has(ck)) continue;
+      closed.add(ck);
+      expanded++;
       if (c.x === g.x && c.z === g.z && Math.abs(c.y - g.y) <= 1) { best = c; bestD = 0; break; }
       for (const [dx, dz] of DIRS) {
         const nx = c.x + dx, nz = c.z + dz;
-        if (Math.abs(nx - s.x) > 32 || Math.abs(nz - s.z) > 32) continue;
-        let n = null;
+        if (Math.abs(nx - s.x) > 40 || Math.abs(nz - s.z) > 40) continue;
+        let n = null, cost = 1;
         if (standable(nx, c.y, nz)) n = { x: nx, y: c.y, z: nz };
-        else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) n = { x: nx, y: c.y + 1, z: nz };
+        else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) { n = { x: nx, y: c.y + 1, z: nz }; cost = 1.5; }
         else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) {
-          for (let d = 1; d <= 3; d++) { if (world.solid(nx, c.y - d, nz)) { if (standable(nx, c.y - d + 1, nz) && d > 1) n = { x: nx, y: c.y - d + 1, z: nz }; break; } }
+          for (let d = 1; d <= 3; d++) { if (world.solid(nx, c.y - d, nz)) { if (standable(nx, c.y - d + 1, nz) && d > 1) { n = { x: nx, y: c.y - d + 1, z: nz }; cost = 1 + d * 0.3; } break; } }
           if (!n) {
             // a gap: try to jump 1 or 2 blocks across (same level or one lower)
             for (const far of [2, 3]) {
@@ -1225,16 +1594,21 @@ export function createMonsters(scene, world, fx) {
               let clear = !world.solid(c.x, c.y + 2, c.z);
               for (let t = 1; t < far && clear; t++) clear = !world.solid(c.x + dx * t, c.y, c.z + dz * t) && !world.solid(c.x + dx * t, c.y + 1, c.z + dz * t) && !world.solid(c.x + dx * t, c.y + 2, c.z + dz * t);
               if (!clear) break;
-              if (standable(fx2, c.y, fz2)) { n = { x: fx2, y: c.y, z: fz2, gap: true }; break; }
-              if (standable(fx2, c.y - 1, fz2)) { n = { x: fx2, y: c.y - 1, z: fz2, gap: true }; break; }
+              if (standable(fx2, c.y, fz2)) { n = { x: fx2, y: c.y, z: fz2, gap: true }; cost = far * 1.4; break; }
+              if (standable(fx2, c.y - 1, fz2)) { n = { x: fx2, y: c.y - 1, z: fz2, gap: true }; cost = far * 1.4; break; }
             }
           }
         }
         if (!n) continue;
-        const nk = k(n.x, n.y, n.z);
-        if (prevMap.has(nk)) continue;
+        if (hot && hot(n.x, n.y, n.z)) continue; // 🌋 never into lava
+        if (blocked && blocked.has(n.x + ',' + n.y + ',' + n.z)) continue;
+        if (lights.length) for (const L of lights) { const ddx = L.x - n.x - 0.5, ddz = L.z - n.z - 0.5; if (ddx * ddx + ddz * ddz < 25 && Math.abs(L.y - n.y) < 5) { cost += 3; break; } } // 🕯️ sneaky ones keep to the dark
+        const nk = k(n.x, n.y, n.z), ng = cg + cost;
+        const old = gScore.get(nk);
+        if (old !== undefined && old <= ng) continue;
+        gScore.set(nk, ng);
         prevMap.set(nk, c);
-        queue.push(n);
+        push([ng + h(n.x, n.y, n.z), n]);
         const d = Math.hypot(n.x - g.x, (n.y - g.y) * 1.5, n.z - g.z);
         if (d < bestD) { bestD = d; best = n; }
       }

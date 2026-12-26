@@ -348,6 +348,20 @@ export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };
 export const RAM = { stareSeconds: 2.2, windup: 1.0, speed: 12, knock: 2.6, rest: 2.5 };
 // 🖤 Smudgegrin: how long its stretchy grab takes (wind-up + snap)
 export const GRAB_TIME = 0.85;
+// ---------- 📈 v28 monster levels (kid: "the more times you kill it the monster will level up and do more damage") ----------
+// kills of that monster TYPE (all your worlds together, the Monster Journal count) to reach Lv 2, 3, 4, 5, 6
+export const MONSTER_LEVEL_KILLS = [10, 25, 50, 100, 200];
+export const MONSTER_LEVEL_DMG = 0.12; // +12% damage per level above Lv 1
+export const MONSTER_LEVEL_HP = 0.08; // +8% health per level above Lv 1
+export const MONSTER_LEVEL_CAP = { easy: 3, hard: 6 }; // highest level per difficulty
+export function monsterLevel(kills = 0, diff = 'hard') { let lv = 1; for (const k of MONSTER_LEVEL_KILLS) if (kills >= k) lv++; return Math.min(lv, MONSTER_LEVEL_CAP[diff] ?? 6); }
+// ---------- 😱 v28 (4 new monsters) ----------
+export const V28 = {
+  houndSniffSpeed: 1.2, houndRunSpeed: 1.25, // 🐕 Christmas Hound: speed while following your footprints / when it sees you
+  stompEvery: 5, stompRadius: 5.5, coalEvery: 4, coalDmg: 0.5, sackEvery: 10, sackPull: 2.0, // 🎅 Santa Krampus
+  globeRange: 9, globeSlow: 0.45, // 🔮 Death Globe: blizzard radius (m) + how much it slows you at the middle (0..1)
+  inflateRange: 4.5, inflateTime: 2.2, burstRadius: 2.2, burstKnock: 2.4, // 🩸 The Blood Expander
+};
 
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
 // v18 rebalance (kid: "you call this uhh normal? in one night seriously?") — fewer, spread out, and a threat budget

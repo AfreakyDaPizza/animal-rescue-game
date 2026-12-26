@@ -11,6 +11,7 @@ import { createViewmodel, createGunner, gunStats, gunSlots } from './guns.js';
 import { buildGunModel, applyGunEnvironment, GUN_MODEL_IDS } from './gunModels.js';
 import { buildAttachment, ATTACHMENT_MODEL_IDS } from './attachmentModels.js';
 import { createMonsters } from './monsters.js';
+import { createAITests } from './aiTests.js'; // 🧪 v28 monster IQ tests
 import { createAnimals, ANIMALS, BREED_FOOD } from './animals.js';
 import { createDrops } from './drops.js';
 import { createDefences } from './defences.js';
@@ -41,13 +42,15 @@ import { setHeldAtlas, buildHeldBlock, buildHeldItem } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
 import { PROFESSIONS, ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_CHANCE, GUN_WEIGHTS, NIGHT_CACHE_LOOT, BLOOD_MOON_GUNS, CINDER_CHEST_LOOT, STRUCT_LOOT } from './data/items.js';
-import { MONSTERS } from './data/monsters.js';
+import { MONSTERS, spawnWeight } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
   TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
-  CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK } from './data/balance.js';
+  CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
+  MONSTER_LEVEL_DMG, monsterLevel,
+} from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
 const META_KEY = 'one-block-meta';
@@ -326,6 +329,7 @@ const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
 const journal = createJournal({ renderer }); // 📓 v27 B
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
+monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff) : 1); // 📈 v28 monster levels
 let lectern = null;
 // 🧑‍🌾 hired villagers
 const helpers = createHelpers(scene, world, {
@@ -404,7 +408,7 @@ const encounters = createEncounters({
   world, monsters, animals, player, ui, fx, scene,
   torches: () => [...world.torches.values()].filter((t) => t.userData.flame && t.position.distanceTo(player.pos) < 24),
   spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
-  pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = m.weight; return weighted(pool); },
+  pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = spawnWeight(m, isBlood()); return weighted(pool); }, // v28: December / Blood Moon specials
   shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
   onDark: (m) => theDarkArrives(m),
   get findTrunk() { return wild ? (a, b) => wild.findTrunk(player.pos, a, b) : null; },
@@ -871,7 +875,7 @@ function spawnPlatform(run) {
   list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
-  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed'].includes(m));
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed', 'santaKrampus'].includes(m));
   const safe = run.night < MONSTER_START_DAY; // 🗓️ the first nights: the platform comes with no guardian
   const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: safe, night: run.night, born: run.stats.nights };
   run.platforms.push(p);
@@ -2090,7 +2094,7 @@ function spawnMonsters(dt, run, phase, blood) {
   if (monsters.count() >= max) return;
   const pool = {};
   const stage = obPhaseIndex(run.ob);
-  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage) pool[id] = m.weight;
+  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage) pool[id] = spawnWeight(m, blood);
   const id = weighted(pool);
   const def = MONSTERS[id];
   const n = Math.min(def.pack ? irand(2, def.pack) : 1, max - monsters.count());
@@ -2733,7 +2737,10 @@ function dropFromMonster(m, id, n, extra) {
 function onMonsterKilled(m) {
   const run = game.run;
   if (!run) return;
+  const lv0 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
   journal.kill(m); // 📓 v27 B
+  const lv1 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
+  if (lv1 > lv0) ui.toast(`📈 ${m.def.name} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round(MONSTER_LEVEL_DMG * (lv1 - 1) * 100)}% damage)`, '#ffb24a'); // v28
   const sv = !m.def.boss && powers.onKill(m, game.inv.held); // 🧲 v27 Scavenger
   if (sv) { dropFromMonster(m, sv[0], sv[1]); floaters.add(m.pos.clone().setY(m.pos.y + 2.6), sv[2], '#c8f08a'); }
   if (m.def.boss) {
@@ -3076,7 +3083,7 @@ function runUpdate(dt) {
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
   const mres = monsters.update(dt, {
-    player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), // 👻 v27 Phantom phase blood, noise: game.noise, trail: game.trail,
+    player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), blood, noise: game.noise, trail: game.trail, // 👻 v27 Phantom phase (v28 fix: the comment had swallowed blood / noise / trail)
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,
     drop: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
     headlamp: headLamp.intensity > 0, flashlight: game.flashlightOn, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
@@ -3086,6 +3093,7 @@ function runUpdate(dt) {
     slow: (v) => { player.slow = v; player.slowT = 1; },
   });
   ui.staticFx(mres.staticLevel);
+  if (mres.chillLevel) game.darkT = Math.max(game.darkT || 0, mres.chillLevel * 1.5); // 🔮 v28 Death Globe: its blizzard softly dims your view
   if (phase.id === 'day' && animals.list.length < 4 && world.blocks.size > 25 && Math.random() < dt * 0.01) {
     const l = monsters.landingNear(player.pos);
     if (l && world.get(Math.floor(l.x), Math.floor(l.y) - 1, Math.floor(l.z)) === B('mossyTurf')) animals.spawn(['cow', 'sheep', 'hen', 'pig'][irand(0, 3)], l);
@@ -3102,7 +3110,7 @@ function runUpdate(dt) {
   animals.update(dt, player.pos, game.warp > 0.4);
   // boss bar for nearby guardian
   const g = monsters.list.find((m) => m.guardian && m.alive && m.pos.distanceTo(player.pos) < 16);
-  ui.bossbar(g ? `👑 ${g.def.name} (Guardian)` : null, g ? g.hp / g.maxHp : 0);
+  ui.bossbar(g ? `👑 ${g.def.name}${g.level > 1 ? ` · Lv ${g.level}` : ''} (Guardian)` : null, g ? g.hp / g.maxHp : 0);
 
   // lost bag pickup
   if (run.bag && bagMesh) {
@@ -3388,6 +3396,7 @@ game.dev = {
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 game.enterVR = enterVR;
+let aiTests = null; game.dev.testIQ = (which) => (aiTests ||= createAITests({ world, monsters, player, game })).testIQ(which); // 🧪 v28 monster IQ numbers
 // ---------- 🥽 v23 phase 2: VR panels (wrist HUD, floating bag / benches / pause, toasts) ----------
 vrp = createVRPanels({
   scene, ui, game, parent: vr.rig, openPause, isVR: () => vr.active, buzz: (s, ms) => vr.buzz('right', s, ms),
