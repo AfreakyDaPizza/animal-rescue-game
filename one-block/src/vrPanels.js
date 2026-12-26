@@ -387,6 +387,36 @@ export function createVRPanels(opts) {
     L.h = Math.min(1600, y + 20);
     return L;
   }
+  // 🧢 v31 Class Stall: 13 class cards (picture in the jacket + price / Owned / Equipped) and the chosen class's page
+  function layoutClasses(root) {
+    const L = newL('dark');
+    let y = 20;
+    title(L, '🧢 Class Stall', y, '#ffe9c0');
+    y += 64;
+    const info = root.querySelector('.clsp > p');
+    if (info) { L.labels.push({ t: strip(info.textContent), x: CW / 2, y, size: 21, color: '#cfc6ff', align: 'center', maxW: CW - 50 }); y += 30; }
+    const cards = q(root, '.ccard'), cw = 142, ch = 168, x0 = (CW - 5 * cw - 4 * 8) / 2;
+    cards.forEach((el, i) => L.regions.push({ type: 'jcard', el, img: el.querySelector('img'), x: x0 + (i % 5) * (cw + 8), y: y + Math.floor(i / 5) * (ch + 8), w: cw, h: ch,
+      label: strip(el.querySelector('b')?.textContent), sub: strip(el.querySelector('small')?.textContent), sel: el.classList.contains('sel'), unseen: el.classList.contains('lock') }));
+    y += Math.ceil(cards.length / 5) * (ch + 8) + 6;
+    const det = root.querySelector('.cdetail');
+    if (det) {
+      const big = det.querySelector('.cbig img');
+      L.regions.push({ type: 'jimg', el: big, img: big, x: 30, y, w: 200, h: 200 });
+      let ty = y + 8;
+      const tx = 250, n = 46;
+      L.labels.push({ t: strip(det.querySelector('h3')?.textContent), x: tx, y: ty + 14, size: 32, color: '#ffffff', maxW: CW - tx - 30 }); ty += 46;
+      for (const ln of wrapText(strip(det.querySelector('.cpow')?.textContent), n)) { L.labels.push({ t: ln, x: tx, y: ty + 12, size: 23, color: '#eeeaff' }); ty += 30; }
+      const ab = det.querySelector('.mute');
+      if (ab) { L.labels.push({ t: strip(ab.textContent), x: tx, y: ty + 14, size: 20, color: '#ffe08a', maxW: CW - tx - 30 }); ty += 32; }
+      const b = det.querySelector('.cbuy');
+      ty = Math.max(ty + 8, y + 140);
+      if (b) button(L, b, tx, ty, CW - tx - 30, 60);
+      y = Math.max(y + 214, ty + 76);
+    }
+    L.h = Math.min(1600, y + 16);
+    return L;
+  }
   function layoutBook(root) {
     const rb = root.querySelector('.rb');
     if (!rb) return null;
@@ -414,7 +444,7 @@ export function createVRPanels(opts) {
     B.mesh.visible = !!bview && P.mesh.visible;
     const k = ui.panelOpen;
     view = k === 'inventory' ? layoutBag(root) : k === 'craft' ? layoutCraft(root) : k === 'chest' ? layoutChest(root)
-      : k === 'settings' ? layoutSettings(root, false) : k === 'pause' ? layoutSettings(root, true) : k === 'journal' ? layoutJournal(root) : layoutGeneric(root);
+      : k === 'settings' ? layoutSettings(root, false) : k === 'pause' ? layoutSettings(root, true) : k === 'journal' ? layoutJournal(root) : k === 'classes' ? layoutClasses(root) : layoutGeneric(root);
     view.h = Math.max(200, Math.round(view.h));
     view.key = shapeKey(); domDirty = false;
     P.resize(CW, view.h);

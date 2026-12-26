@@ -38,7 +38,7 @@ PC only since v7. Phones and tablets show a "play on a computer" screen.
 
 ## Decisions (our own versions)
 
-- **Hub:** a floating island. Walk into the green portal for Easy or the red one for Hard, or press ▶ Play. The Class Stall (press E) sells 7 classes for gems. Cages show statues of the monsters.
+- **Hub:** a floating island. Walk into the green portal for Easy or the red one for Hard, or press ▶ Play. The Class Stall (press E) sells 7 classes for gems. Cages show statues of the monsters. (v31: the portals stand in one row, there is a 👾 Monster Gallery wing and a 🎯 Shooting Range, and the Class Stall has a new panel. See v31.)
 - **Classes:** Survivor (free), Gunslinger, Miner, Tank, Scout, Medic, Night Owl. The numbers are in `CLASSES` in `one-block/src/data/balance.js`.
 - **The One Block:** 9 stages plus THE END (`ONE_BLOCK_PHASES`):
   - Stage order (changed 2026-12-22 because the kid asked):
@@ -270,7 +270,7 @@ The kid said: "CONTROLS DOESNT WORK YOU CANT CROUCH", "EZ BRIDGE … AUTO CROUCH
   - It has key, fill and rim lights plus a small RoomEnvironment reflection map, and it is drawn in its own pass with no fog.
   - Only a slight tint of the world light reaches it (for example red on a Blood Moon).
   - Compare `ob6-gun-night-before.png` with `ob6-gun-night-after.png`.
-- **Secret admin:** a red "Strange Button" is hidden behind the first monster cage in the Hub. Press E and type the password.
+- **Secret admin:** a red "Strange Button" is hidden behind the first monster cage in the Hub (v31: on the narrow path behind the gallery's north row). Press E and type the password.
   - The code stores only a cyrb53 hash, in `one-block/src/admin.js`.
   - Once unlocked (remembered in `localStorage`), **F8** opens it in the Hub or during a run.
   - What it can do:
@@ -834,6 +834,25 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v31 (2026-12-26): 🏠 new Hub — 👾 Monster Gallery, 🎯 Shooting Range, 🌀 portal row, 🧢 Class Stall (kid, Issue #41)
+
+The kid asked: "the monster cages in hub is soo cramped", "make a shooting range where you press q to switch weapons and shoot with infinite ammo", "put the portals in a better place like all sideways", "make the class thing better".
+
+The island is bigger now: a round middle (the gem shrine plaza), a portal terrace in the north, the 👾 gallery wing in the west and the 🎯 range wing in the east. Everything built from blocks is baked into the chunk meshes like before. The only extra meshes are the caged statues, 4 mannequins, the range targets and a few boards. The 8 side statues only show once you're at the gallery door, and the big end statue only shows from the west half.
+
+- **🌀 Portals in one row** (`HUB.portals` in `hub.js`, `PORTAL_Z` −15): One Block Easy · One Block Hard · Wild Easy · Wild Hard, side by side and facing the spawn. Each one has a flat sign saying ONE BLOCK / WILD WORLD and EASY / HARD (in green or red), plus a green or red "welcome mat" path leading in. The trigger and the world chooser work as before. `main.js` still loops over `HUB.portals`.
+- **👾 Monster Gallery** (west wing): a red-carpet aisle with 4 roomy cages on each side. Each cage is 5 × 6 blocks and 6 high, with an open front (a low ledge and a lintel) and no glass in the way. Each one has a name board on the lintel and a plaque with the Journal "info" line. At the end of the aisle is a big cage with the Crimson Colossus. Line-up: The Knocker, Hollow Dweller, Grin Toon, Pale Crawler · Antlerfiend, Lurking Gargoyle, Toon Hound, Stiltskull (`GALLERY_N` / `GALLERY_S` / `GALLERY_END`). Each statue gets its own copy of its materials with a soft glow (`brighten`), so the dusk doesn't hide it. The real monsters in a run aren't changed. Statues only animate while you're near the wing.
+- **🤫 Secret admin button**: still "behind the first monster cage". It now sits on the narrow path behind the north row, at `HUB.secret` (−20.5, −10.5). E opens the password panel, same as always (`admin.js` is unchanged).
+- **📓 Monster Journal lectern** moved to the gallery entrance (`JOURNAL_SPOT` −13, 1, 3).
+- **🎯 Shooting Range** (`one-block/src/range.js`, east wing `HUB.range` x 16…62): a booth with a half-block counter, 4 lanes, short dividers, an earth wall at the back, distance signs and a gantry holding the score board.
+  - Walk in and you hold a gun. **Q** = next gun (Shift+Q = back) or the mouse wheel. **VR: A / B**, which already send the wheel. You can cycle through **every gun in the game** (`RANGE_GUNS` = all of `GUNS`, the v27 B guns too) with stock parts and **♾️ infinite ammo**. R still reloads, B / G fire mode, right-click aims.
+  - Targets: 8 pop-up boards at 8–36 m and 2 that slide across the lanes. Half of them are round bullseyes, the other half are cartoon "monster dummy" boards. These are painted plywood cut-outs with a silly face, not real monsters, and hits make wood chips (no gore). A hit knocks the board back on its hinge, and it pops up again 2.5 s later. The hit test uses the board's cut-out shape (alpha). The gold middle or the dummy's head ring = 🎯 BULLSEYE.
+  - Score: 10 points for a hit or 25 for a bullseye, × (1 + distance / 20). The board shows score, hits / shots, accuracy and bullseyes, plus the gun and how to switch.
+  - **⏱ Challenge**: press E at the console (a lectern in the booth; VR: left trigger). After 3‑2‑1, 10 boards pop up one at a time, and the clock stops when the 10th is hit. The best time (+ accuracy and gun) is saved in `localStorage` `one-block-range`.
+  - Leaving the wing takes the gun away. The Hub never had a run inventory, and starting a run makes a fresh one, so range guns can't leak into worlds or saves. The air is clearer in the range (Hub fog ×1.5 → 0.75 outside), so the far boards can be seen. A small line above the Hub buttons shows the gun, ammo and keys.
+  - Tests: `game.range.equip('dmr')`, `game.range.targets()`, `game.range.stats`, `game.range.best`.
+- **🧢 Class Stall**: a striped red-and-white shop (south-east) with a long counter, bookshelves and 4 mannequins on a stand. Every 3 s they change into the next class jackets. **The new class panel** (`one-block/src/classStall.js`) has 13 cards. Each card has a picture of your character wearing that class's jacket (rendered from the real 3D model, cached), the class icon, and the price, Owned or ✔ Equipped. Click a card → the right side shows a big picture, the power text, the ability key and Buy / Equip. When you change class in the Hub, your character's jacket changes right away. **VR**: `layoutClasses` in `vrPanels.js` has the same cards (5 per row, picture + price chip) and the chosen class's page with its button.
+- Pictures: `docs/pics/ob31-hub-overview.png`, `ob31-hub-portals.png`, `ob31-hub-gallery.png`, `ob31-hub-cages.png`, `ob31-hub-range.png`, `ob31-hub-range-aim.png`, `ob31-hub-stall.png`, `ob31-hub-classes.png`, `ob31-hub-classes-vr.png`.
 ## v30 (2026-12-26): 🖱️ camera / cursor fix (A), 🥽 big VR hotbar (B)
 
 ### 🖱️ "the camera shows the cursor like you can move it" (kid, Issue #41)

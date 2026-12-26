@@ -545,3 +545,37 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 .rb .rbi.kr.can { background: #e8c48a; }
 /* 📱 v29: the "PC only" card scrolls on a short (landscape) phone screen, so its buttons can always be tapped */
 #pconly { overflow-y: auto; place-items: safe center; }
+/* 🧢 v31 Class Stall panel */
+.clsp { width: min(980px, 94vw); }
+.clsp h2 { margin-bottom: 2px; }
+.clsp .gemv { color: #6ff5e8; }
+.clswrap { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; margin-top: 8px; }
+.clsgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: min(66vh, 560px); overflow-y: auto; padding: 2px 4px 2px 2px; }
+.ccard { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.1); text-align: center; transition: transform 0.08s, background 0.1s; }
+.ccard:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-2px); }
+.ccard .cpic { position: relative; width: 82px; height: 82px; border-radius: 12px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cc) 75%, #fff 10%), color-mix(in srgb, var(--cc) 45%, #0b0714) 75%); box-shadow: inset -5px -5px 0 rgba(0, 0, 0, 0.22); }
+.ccard .cpic img { width: 100%; height: 100%; display: block; image-rendering: auto; }
+.cico { position: absolute; left: -6px; top: -6px; font-style: normal; font-size: 22px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: #1c1030; border: 2px solid var(--cc); }
+.ccard b { font-size: 15px; margin-top: 4px; }
+.ccard small { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); color: #ffe08a; }
+.ccard.own small { color: #b8f5c8; }
+.ccard.eq small { background: #ffd54a; color: #2a1846; font-weight: 700; }
+.ccard.lock .cpic img { filter: saturate(0.55) brightness(0.8); }
+.ccard.eq { border-color: rgba(255, 213, 74, 0.6); }
+.ccard.sel { border-color: #ffd54a; background: rgba(255, 213, 74, 0.12); box-shadow: 0 0 14px rgba(255, 213, 74, 0.35); }
+.cdetail { position: sticky; top: 0; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--cc) 30%, rgba(20, 12, 36, 0.9)), rgba(14, 9, 26, 0.9)); border: 2px solid color-mix(in srgb, var(--cc) 70%, #fff 10%); text-align: center; }
+.cdetail .cbig { position: relative; width: 180px; height: 180px; margin: 0 auto 6px; border-radius: 16px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cc) 80%, #fff 15%), color-mix(in srgb, var(--cc) 40%, #0b0714) 78%); }
+.cdetail .cbig img { width: 100%; height: 100%; display: block; }
+.cdetail .cbig .cico { font-size: 30px; width: 44px; height: 44px; left: -8px; top: -8px; }
+.cdetail h3 { margin: 4px 0 2px; font-size: 22px; }
+.cjacket { margin: 0; font-size: 13px; color: var(--mute); }
+.cjacket .sw { display: inline-block; width: 12px; height: 12px; border-radius: 4px; background: var(--cc); vertical-align: -1px; border: 1px solid rgba(255, 255, 255, 0.5); }
+.cpow { font-size: 15px; line-height: 1.35; margin: 10px 0; min-height: 4em; }
+.cpow kbd { font-size: 12px; }
+.cbuy { width: 100%; }
+.cbuy.eq { background: linear-gradient(180deg, #8ff0a8, #4fc96f); box-shadow: 0 4px 0 #2b7f43; }
+.cbuy.poor { filter: grayscale(0.6); opacity: 0.8; }
+@media (max-width: 720px) { .clswrap { grid-template-columns: 1fr; } .cdetail { position: static; order: -1; } .clsgrid { max-height: none; } }
+/* 🎯 v31 Shooting Range: the gun line above the Hub buttons */
+#rangehud { position: fixed; left: 50%; bottom: calc(86px + var(--safe-b, 0px)); transform: translateX(-50%); z-index: 13; font-size: 15px; white-space: nowrap; pointer-events: none; }
+#rangehud .mute { font-size: 12px; }

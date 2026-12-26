@@ -38,6 +38,8 @@ import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
 import { createUI, itemLine, rarityOf } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
+import { createRange } from './range.js'; // 🎯 v31
+import { createClassPics, buildClassPanel } from './classStall.js'; // 🧢 v31
 import { setHeldAtlas, buildHeldBlock, buildHeldItem } from './character.js';
 import { audio } from './audio.js';
 import { B, BLOCKS, BLOCK_BY_NUM } from './data/blocks.js';
@@ -331,6 +333,7 @@ const journal = createJournal({ renderer }); // 📓 v27 B
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
 monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff) : 1); // 📈 v28 monster levels
 let lectern = null;
+let hubInfo = { ads: false, isGun: false, zoom: 1, blood: false };
 // 🧑‍🌾 hired villagers
 const helpers = createHelpers(scene, world, {
   monsters, fx, player, animals, floaters,
@@ -398,6 +401,11 @@ const game = {
   deleteRun(d, id) { worlds.remove(d, id); },
 };
 const ui = createUI(game);
+const range = createRange({ scene, ui, audio, fx, floaters, gunner, vm, player, input, keys: KEY, vr, game, world, camera, onFlare: (o, d) => fireFlare(o, d) }); // 🎯 v31 Hub Shooting Range
+game.range = range;
+const classPic = createClassPics(renderer); // 🧢 v31 Class Stall: a picture of you in each class jacket
+game.buildClasses = (pbody) => buildClassPanel(pbody, { game, ui, audio, pic: classPic });
+game.onClassChanged = (c) => { player.setJacket(c.color); handId = null; vm.setJacket(c.color); vr.setJacket?.(c.color); };
 const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY }); // 🧢 v27 B
 game.buildJournal = (root, data) => journal.buildPanel(root, data);
 game.renderPlayerPreview = renderPlayerPreview;
@@ -517,6 +525,7 @@ function enterHub() {
   clearWorld();
   hub = buildHub(world, scene);
   lectern = journal.buildLectern(scene); // 📓 v27 B
+  range.build(); // 🎯 v31 Shooting Range targets + board
   world.flush();
   player.teleport(...HUB.spawn);
   player.yaw = 0; player.pitch = -0.08;
@@ -552,6 +561,7 @@ function clearWorld() {
   clearFlares();
   fx.clear();
   if (hub) { hub.dispose(); hub = null; }
+  range.dispose(); // 🎯 v31 (also takes the range gun away)
   if (lectern) { lectern.dispose(); lectern = null; }
   powers.reset();
   for (const p of platformLabels) scene.remove(p);
@@ -559,7 +569,7 @@ function clearWorld() {
   if (bagMesh) { scene.remove(bagMesh); bagMesh = null; }
 }
 function hubUpdate(dt, t) {
-  hub.update(dt, t);
+  hub.update(dt, t, player.pos);
   // portals
   for (const [d, [px, , pz]] of Object.entries(HUB.portals)) {
     if (Math.abs(player.pos.x - (px + 0.5)) < 1.6 && Math.abs(player.pos.z - (pz + 0.5)) < 0.8 && player.pos.y < 5 && !ui.panelOpen) {
@@ -572,10 +582,10 @@ function hubUpdate(dt, t) {
   }
   const [sx, , sz] = HUB.stall;
   const nearStall = Math.hypot(player.pos.x - sx - 0.5, player.pos.z - sz - 0.5) < 3;
-  const nearSecret = Math.hypot(player.pos.x + 12.5, player.pos.z + 5.5) < 1.9;
+  const nearSecret = Math.hypot(player.pos.x - HUB.secret[0], player.pos.z - HUB.secret[1]) < 1.9;
   const nearBook = lectern && Math.hypot(player.pos.x - lectern.pos.x, player.pos.z - lectern.pos.z) < 2.4; // 📓 v27 B
   lectern?.update(dt);
-  ui.hint(nearStall ? '<kbd>E</kbd> Class Stall' : nearBook ? '<kbd>E</kbd> 📓 Monster Journal' : nearSecret ? '<kbd>E</kbd> ?' : null);
+  ui.hint(range.hint() || (nearStall ? '<kbd>E</kbd> 🧢 Class Stall' : nearBook ? '<kbd>E</kbd> 📓 Monster Journal' : nearSecret ? '<kbd>E</kbd> ?' : null));
   if (nearBook && input.pressed(KEY.inventory) && !ui.panelOpen) { audio.play('ui'); ui.openPanel('journal'); return; }
   if (nearSecret && input.pressed(KEY.inventory) && !ui.panelOpen) { audio.play('click'); admin.open(); return; }
   if (nearStall && input.pressed(KEY.inventory)) { audio.play('ui'); ui.openPanel('classes'); }
@@ -3204,12 +3214,14 @@ function frame(now) {
   clock += dt;
   let info = { ads: false, isGun: false, zoom: 1, blood: false };
   if (game.mode === 'hub') {
-    const enabled = !ui.panelOpen && input.active();
+    const enabled = !ui.panelOpen && (input.active() || game.forceInput);
     vr.preUpdate(dt);
-    player.update(dt, input, {}, enabled);
+    player.update(dt, input, {}, enabled, vr.active ? 1 : hubInfo.zoom * vm.ads + (1 - vm.ads));
     vr.postUpdate(dt);
     hubUpdate(dt, clock);
-    sky.update(0.515, false, camWorld(), 0, 0.75); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
+    if (game.mode === 'hub') { info = hubInfo = guard('range', () => range.frame(dt, enabled, clock)) || info; if (range.active) updateFlares(dt); } // 🎯 v31
+    game.hubFog = (game.hubFog || 0.75) + ((game.hubFogWant || (range.active ? 1.5 : 0.75)) - (game.hubFog || 0.75)) * Math.min(1, dt * 2); // 🎯 v31: clearer air in the range (far targets)
+    sky.update(0.515, false, camWorld(), 0, game.hubFog); // 🌘 the Hub: deep dusk, the moon rising, thicker fog
   } else if (game.mode === 'run') {
     info = guard('run', () => runUpdate(dt)) || info;
     guard('sky', () => { if (game.run?.dim === 'cinder') sky.cinder(camWorld(), mods().nightVision || 0); else sky.update(game.run ? game.run.time : 0.2, info.blood, camWorld(), mods().nightVision || 0, vrFogMul(), game.warp || 0); });
@@ -3247,7 +3259,7 @@ function frame(now) {
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, camera);
-  if (!vr.active && game.mode === 'run' && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
+  if (!vr.active && (game.mode === 'run' || range.active) && (!ui.panelOpen || vm.inspect) && (!player.thirdPerson || info.ads)) vm.render(game.inv.held && ITEMS[game.inv.held.id]?.gun ? 70 / (1 + (info.zoom - 1) * vm.ads * 0.35) : 70);
   });
   input.endFrame();
 }

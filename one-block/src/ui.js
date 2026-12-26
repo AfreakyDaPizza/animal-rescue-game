@@ -1087,6 +1087,7 @@ export function createUI(game) {
     }
   }
   function buildClasses() {
+    if (game.buildClasses) { game.buildClasses(pbody); return; } // 🧢 v31 the new Class Stall panel (classStall.js)
     const meta = game.meta;
     pbody.innerHTML = `<h2>🧢 Classes</h2><p class="mute">Spend 💎 gems to unlock a class. Pick one before you play. You have <b>💎 ${meta.gems}</b>.</p><div class="classes"></div>`;
     const box = $('.classes', pbody);

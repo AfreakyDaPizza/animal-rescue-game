@@ -20,7 +20,7 @@ function levelLine(kills) {
   const up = lv > 1 ? ` (+${Math.round(MONSTER_LEVEL_DMG * (lv - 1) * 100)}% damage, +${Math.round(MONSTER_LEVEL_HP * (lv - 1) * 100)}% health)` : '';
   return `<p class="jcount">📈 Lv ${lv}${up}${next ? ` · next level at ${next} defeated` : ' · max level'}${lv > MONSTER_LEVEL_CAP.easy ? ` · Easy worlds stop at Lv ${MONSTER_LEVEL_CAP.easy}` : ''}</p>`;
 }
-export const JOURNAL_SPOT = [-5, 1, 2]; // the lectern in the Hub (on the stone plaza, near the monster cages)
+export const JOURNAL_SPOT = [-13, 1, 3]; // the lectern in the Hub (v31: at the Monster Gallery entrance)
 const TS = 160; // picture size (px)
 
 export function createJournal({ renderer }) {
