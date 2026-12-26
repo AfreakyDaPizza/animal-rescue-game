@@ -834,6 +834,21 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v30 (2026-12-26): 🖱️ camera / cursor fix, 🥽 big VR hotbar
+
+### 🖱️ "the camera shows the cursor like you can move it" (kid, Issue #41)
+- **Cause (`input.js`):** when Chrome turns down a mouse-lock request (you click Resume or the game less than about 1 s after Esc, or a world took more than 5 s to load so the click no longer counts as "the user did it"), the game counted that ONE refusal three times: the `unadjustedMovement` try, the plain retry and the `pointerlockerror` event. Three fails = the v8a drag-to-look fallback, so one quick Resume switched the game to drag-to-look for the rest of the session: the mouse cursor stays on screen and the camera only turns while you drag. Drag mode also stopped every later click from trying the lock again, so it never fixed itself.
+- **Fix:**
+  - One refused request = 1 fail, and only a refused real mouse click counts (lock calls the game makes by itself never count).
+  - Auto drag-to-look only switches on when mouse lock has **never** worked on this page (a PC that really can't lock). If it worked once, a refusal just means "click again".
+  - Even in auto drag mode every mouse click quietly tries the lock again; when it works, drag mode turns off. The "👆 Drag to look" setting still forces drag mode.
+  - 📱 Touch laptop with Mobile controls on: the game re-locks by itself (closing a panel, respawn) when the last thing you used was the **mouse**; after a touch it doesn't (v29 rule). A phone never sends mouse events, so it never locks.
+- **Tested (headless, a Chrome-like lock that refuses for 1.2 s after Esc / without a user action):**
+  - Old build: Esc → Resume 0.3 s later → `dragMode` true, never locked again (cursor showing).
+  - New build: the same refusal → no drag mode; the next click 1.8 s after Esc locks; bag / journal close re-lock; 3 lock calls without a user action → no drag mode, next click locks.
+  - Touch laptop + Mobile controls: join + close bag after mouse use → locked; touch → unlocked, close bag after a touch → stays unlocked. Phone (touch only): join + bag + respawn = 0 lock requests.
+  - A PC where lock never works: 3 refused clicks → drag mode, dragging turns the camera (yaw −0.35).
+
 ## v29 (2026-12-26): 📱 mobile camera fix, 🔥 Kiln recipes, ⚒️ Craft all
 
 - **Bug (kid: "WHEN YOU JOIN IN A WILD WORLD IN MOBILE YOU CANT MOVE YOUR CAMERA"):**

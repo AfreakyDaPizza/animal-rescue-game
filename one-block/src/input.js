@@ -24,6 +24,8 @@ export function createInput(canvas) {
   let drag = null; // { id, x, y }
   const filter = createLookFilter();
   let fails = 0, userDrag = false, quiet = false;
+  let attempt = 0, pending = null, promiseApi = true, everLocked = false;
+  let lastMouseAt = 0, lastTouchAt = 0; // 📱 which was used last on a touch laptop: the mouse or the screen?
   const inp = {
     keys,
     look: { x: 0, y: 0 },
@@ -44,18 +46,34 @@ export function createInput(canvas) {
     // game (joining a world, respawning, closing a panel) must NOT ask for mouse lock by itself. A phone / tablet browser
     // that grants it treats the screen as a locked mouse and the touch drags never reach the game. Only a real mouse
     // click (fromMouse) still locks, so a touch laptop with a mouse keeps working (v19 F).
+    // 🖱️ v30 fix (kid: "the camera shows the cursor like you can move it"): a lock request Chrome turns down (too soon
+    // after Esc, or a world that took > 5 s to load so the click no longer counts as a user action) used to be counted
+    // THREE times (the unadjustedMovement try + the plain retry + the pointerlockerror event), so one refusal flipped the
+    // game into drag-to-look for good: cursor on screen, camera moving while you drag. Now: one refusal = 1 fail, only a
+    // real click counts, drag mode only switches on when mouse lock has never worked on this page, and even then every
+    // click quietly tries the lock again.
     lock(fromMouse = false) {
-      if (inp.touch && !fromMouse && !inp.vr) return;
-      if (inp.dragMode || document.pointerLockElement === canvas) return;
+      if (inp.vr) return;
+      // 📱 mobile controls: the game never asks for the lock by itself, unless the last thing used was a real mouse
+      // (a touch laptop played with a mouse). A phone never sends mouse pointer events, so it never locks.
+      if (inp.touch && !fromMouse && !(lastMouseAt > lastTouchAt)) return;
+      if ((inp.dragMode && (userDrag || !fromMouse)) || document.pointerLockElement === canvas) return;
       if (!canvas.requestPointerLock) { setDragMode(true, 'no-api'); return; }
-      // Chrome refuses a lock request that comes too soon after leaving the lock (e.g. Esc then click):
-      // that is NOT a broken mouse, so only fall back to drag-to-look after 3 failures in a row
-      const fail = () => { if (inp.locked) return; fails++; if (fails >= 3) setDragMode(true, 'denied'); };
-      const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(fail); } catch { fail(); } };
+      const id = ++attempt;
+      let done = false;
+      const fail = () => {
+        if (done || inp.locked) return; done = true;
+        if (!fromMouse || id !== attempt) return; // only a real click that was refused counts
+        fails++;
+        if (fails >= 3 && !everLocked) setDragMode(true, 'denied');
+      };
+      pending = fail;
+      const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(fail); else promiseApi = false; } catch { fail(); } };
       try {
         // raw mouse movement where the browser supports it, otherwise the normal kind
         const p = canvas.requestPointerLock({ unadjustedMovement: true });
-        if (p && p.catch) p.catch(plain); // NotSupportedError -> try without the option
+        if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotSupportedError') plain(); else fail(); });
+        else promiseApi = false;
       } catch { plain(); }
     },
     unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
@@ -71,7 +89,11 @@ export function createInput(canvas) {
     if (on && document.pointerLockElement) document.exitPointerLock();
     inp.onDragMode && inp.onDragMode(on, why);
   }
-  document.addEventListener('pointerlockerror', () => { if (inp.locked) return; fails++; if (fails >= 3) setDragMode(true, 'error'); });
+  // old browsers without the promise: the error event is the only sign (one per request, same rules as above)
+  document.addEventListener('pointerlockerror', () => { if (!promiseApi && pending) pending(); });
+  const seen = (e) => { if (e.pointerType === 'mouse') lastMouseAt = performance.now(); else lastTouchAt = performance.now(); };
+  addEventListener('pointerdown', seen, true);
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) seen(e); }, true);
 
   addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
@@ -86,6 +108,7 @@ export function createInput(canvas) {
   canvas.addEventListener('pointerdown', (e) => {
     if (inp.touch && e.pointerType !== 'mouse') return; // 📱 touches are handled by touch.js
     if (!inp.locked && !inp.dragMode && inp.wantLock) { inp.lock(e.pointerType === 'mouse'); return; } // every click tries mouse lock again
+    if (inp.dragMode && !userDrag && inp.wantLock && e.pointerType === 'mouse') inp.lock(true); // 🖱️ v30: auto drag mode keeps trying the lock (and still drags)
     if (!inp.active()) return;
     if (e.button === 0) { inp.mouse.left = true; pressed.add('Mouse0'); }
     if (e.button === 2) { inp.mouse.right = true; pressed.add('Mouse2'); }
@@ -114,7 +137,7 @@ export function createInput(canvas) {
   document.addEventListener('pointerlockchange', () => {
     const was = inp.locked;
     inp.locked = document.pointerLockElement === canvas;
-    if (inp.locked) { fails = 0; filter.reset(); if (inp.dragMode && !userDrag) setDragMode(false, 'locked'); } // lock works -> no drag mode
+    if (inp.locked) { fails = 0; everLocked = true; pending = null; filter.reset(); if (inp.dragMode && !userDrag) setDragMode(false, 'locked'); } // lock works -> no drag mode
     if (!inp.locked) { inp.mouse.left = inp.mouse.right = false; }
     if (was && !inp.locked && inp.onUnlock && !quiet) inp.onUnlock();
     if (!inp.locked) quiet = false;
