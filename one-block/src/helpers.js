@@ -448,7 +448,12 @@ export function createHelpers(scene, world, deps) {
           continue;
         }
         // 🌍 Wild World: the ground under it isn't loaded yet (far away / just rejoined) → wait, don't fall through it
-        if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) { h.model.group.position.copy(h.pos); h.tag.visible = false; continue; }
+        if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) {
+          /* 🏹 v38 (kid: "the bow villager stays there they wont move or teleport"): a follower left behind in ground that unloaded used to wait there forever → pop next to you (or its team leader) */
+          const fl = leaderOf(h), fa = fl && fl !== h ? fl.pos : P;
+          if (h.order === 'follow' && world.hasColumn(Math.floor(fa.x) >> 4, Math.floor(fa.z) >> 4) && (fl && fl !== h ? fl.onGround : deps.player.onGround) && api.comeHere(h, fa)) { /* moved: carry on below */ }
+          else { h.model.group.position.copy(h.pos); h.tag.visible = false; continue; }
+        }
         // 👣 followers keep up: faster when behind, pop next to you when more than 24 blocks back
         // 🏳️ v32: a team member follows its team's leader (the leader follows you or holds its spot)
         const lead = leaderOf(h), anchor = lead ? lead.pos : P;
