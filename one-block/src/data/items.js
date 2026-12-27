@@ -57,6 +57,9 @@ add('gunDrone', { name: 'Gun Drone', icon: 'kit', color: '#ff5040', stack: 1, dr
 add('medicDrone', { name: 'Medic Drone', icon: 'kit', color: '#40ff80', stack: 1, drone: 'medicDrone' });
 add('scoutDrone', { name: 'Scout Drone', icon: 'kit', color: '#40b8ff', stack: 1, drone: 'scoutDrone' });
 add('villagerTool', { name: 'Villager Tool', icon: 'vtool', color: '#3fae6a', stack: 1, villagerTool: true }); // 🪄 v27: point at a hired villager + click = menu (bag, follow, hold on a block, name)
+// ⛏️ v37 Voidbore Auto Miner: hold it, click 2 corner blocks, click again = it deletes everything in between (very expensive)
+add('voidboreCore', { name: 'Voidbore Core', icon: 'voidcore', color: '#a66cff' });
+add('autoMiner', { name: 'Voidbore Auto Miner', icon: 'voidbore', color: '#a66cff', stack: 1, autoMiner: true });
 add('camTablet', { name: 'Camera Tablet', icon: 'kit', color: '#2a3a4a', stack: 1, tablet: true }); // 📷 v21: right-click (or M) = all your cameras
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });
@@ -139,6 +142,9 @@ for (const [tier, label, color, helm] of [['padded', 'Padded', '#8a7a5a', 'Cap']
 export const RECIPES = [
   // 🪄 v27 Villager Tool (a whistle on a little clipboard)
   { out: 'villagerTool', n: 1, shape: ['PE', 'S '], key: { P: 'driftPlanks', E: 'emerald', S: 'stick' } },
+  // ⛏️ v37 Voidbore Auto Miner (end-game: Voidshard + Emberite + Duskforge + Gunsteel + Cindershard + a Gunmetal Pickaxe)
+  { out: 'voidboreCore', n: 1, shape: ['VEV', 'EDE', 'VEV'], key: { V: 'voidShard', E: 'emberite', D: 'duskforgeIngot' } },
+  { out: 'autoMiner', n: 1, shape: ['DCD', 'GXG', 'GPG'], key: { D: 'duskforgeIngot', C: 'cindershard', G: 'gunsteelIngot', X: 'voidboreCore', P: 'gunmetalPick' } },
   // 🛸 v21 drones + camera tablet
   { out: 'gunDrone', n: 1, shape: ['I I', 'GDG', 'I I'], key: { I: 'ironIngot', G: 'gunmetalIngot', D: 'sparkdust' } },
   { out: 'medicDrone', n: 1, shape: ['I I', 'IMI', 'I I'], key: { I: 'ironIngot', M: 'mendKit' } },

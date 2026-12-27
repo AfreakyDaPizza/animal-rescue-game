@@ -386,3 +386,12 @@ export const GRAND_VALLEY = {
   villagers: 16,     // villagers who live there (all 6 jobs)
   pens: 5,           // animal pens (3 animals each)
 };
+// ⛏️ v37 Voidbore Auto Miner (kid, Issue #41: "a new auto miner tool needing the rarest materials and you can like delete a certain area")
+export const AUTO_MINER = {
+  maxSide: 32,          // the area can be at most this many blocks along each side…
+  maxBlocks: 32768,     // …and at most this many cells in total (32 × 32 × 32)
+  reach: 48,            // how far away you can click a corner (blocks)
+  blocksPerSec: 420,    // how fast it deletes blocks (air cells are skipped for free)
+  tick: 0.1,            // it works in small batches this often (seconds) — one mesh rebuild per batch
+  crateSlots: 27,       // overflow goes into Loot Crates that appear at the bottom corner of the area
+};

@@ -626,6 +626,18 @@ export function itemPixels(id) {
       for (let x = 5; x < 9; x++) set(x, 3, '#c0c8d0'); set(6, 2, '#c0c8d0'); set(7, 2, '#c0c8d0');
       blob(12, 8, 2, 2, col, shade(col, 1.4)); for (let x = 9; x < 12; x++) set(x, 7, shade(col, 0.7)); set(13, 6, '#ffffff'); set(12, 11, '#2a2d31'); set(12, 12, '#2a2d31');
       break;
+    case 'voidcore': // ⛏️ v37 a glowing purple core in a dark cage
+      blob(8, 8, 4, 4, col, shade(col, 1.5)); set(7, 6, '#ffffff'); set(8, 7, '#f0e0ff');
+      for (let i = 2; i < 14; i++) { set(i, 3, '#3a3446'); set(i, 13, '#3a3446'); set(3, i, '#3a3446'); set(13, i, '#3a3446'); }
+      for (const [a, b] of [[3, 3], [13, 3], [3, 13], [13, 13]]) set(a, b, '#ff7a1f');
+      break;
+    case 'voidbore': // ⛏️ v37 Auto Miner: a dark handheld drill body, purple core window, spiral drill bit
+      for (let x = 2; x < 9; x++) for (let y = 5; y < 10; y++) set(x, y, y === 5 ? '#5a5466' : '#2e2a38');
+      for (let y = 10; y < 15; y++) for (let x = 3; x < 6; x++) set(x, y, '#3a3446');
+      blob(5, 7, 1, 1, col, '#ffffff');
+      for (let i = 0; i < 6; i++) { const w = Math.max(0, 2 - Math.floor(i / 2)); for (let y = 7 - w; y <= 7 + w; y++) set(9 + i, y, (i + y) % 2 ? '#c8d0dc' : '#7a8494'); }
+      set(15, 7, col); set(14, 6, shade(col, 1.4));
+      break;
     case 'reinforcer': // 🔩 a rivet gun
       for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) set(x, y, y === 5 ? shade(col, 1.3) : col);
       for (let y = 9; y < 14; y++) for (let x = 4; x < 7; x++) set(x, y, '#3a3f46');

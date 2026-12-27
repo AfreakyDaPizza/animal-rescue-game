@@ -562,7 +562,7 @@ export function createUI(game) {
   function rbCat(id) {
     const it = ITEMS[id] || {}, b = it.block && BLOCK_DEFS[it.block];
     if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
-    if (it.tool || it.striker || it.reinforcer || it.maxDur || it.villagerTool) return 'tools';
+    if (it.tool || it.striker || it.reinforcer || it.maxDur || it.villagerTool || it.autoMiner) return 'tools';
     if (it.food || it.heal || it.tonic) return 'food';
     if (b && (b.defence || b.reinforced)) return 'def';
     if (b && (b.stairs || b.low || b.cutout || b.torch || b.lamp || b.use === 'door' || b.use === 'bed' || /door|glass|brick|lamp|torch|bed|slab|stair/i.test(b.id))) return 'deco';

@@ -24,6 +24,7 @@ import { createRails } from './rails.js';
 import { createVR } from './vr.js';
 import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
+import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
 import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
 import { createJournal } from './journal.js'; // 📓 v27 B Monster Journal
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
@@ -512,10 +513,12 @@ function weighted(obj) {
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 function phaseOf(t) { let p = PHASES[0]; for (const ph of PHASES) if (t >= ph.from) p = ph; return p; }
 const obPhaseIndex = (n) => { let i = 0; ONE_BLOCK_PHASES.forEach((p, k) => { if (n >= p.at) i = k; }); return i; };
+let autoMiner = null; // ⛏️ v37
 function blockColors(b) {
   const map = { mossyTurf: ['#4f8a3a', '#6b4a2f'], loam: ['#6b4a2f', '#835c3b'], driftLog: ['#8a735c', '#c9ab83'], driftPlanks: ['#b38d62'], gloomleaf: ['#2f5a3c', '#40744d'], duneSand: ['#dcc58f'], frostpack: ['#eef4fa'], rimeIce: ['#9fd0ef'], voidstone: ['#221a2e', '#4b2f73'], glowshroom: ['#22b3a1'], pumpkin: ['#d9771f'] };
   return map[b.id] || ['#777', '#999', '#555'];
 }
+autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf });
 
 // ---------- 🏠 HUB ----------
 let hub = null;
@@ -542,7 +545,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
-  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
+  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); autoMiner?.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -596,7 +599,7 @@ function hubUpdate(dt, t) {
 // ---------- 🧱 RUN ----------
 function newRun(diff, mode = 'oneblock', seed = 0, grand = false) {
   return {
-    v: 1, diff, mode, seed, wild: mode === 'wild', wildV: mode === 'wild' ? 2 : undefined, grand: mode === 'wild' && grand ? true : undefined, // 🏔️ v36 Grand Valley (only new worlds; old saves have no flag → same terrain as before) wkeyV: 2, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
+    v: 1, diff, mode, seed, wild: mode === 'wild', wildV: mode === 'wild' ? 2 : undefined, grand: mode === 'wild' && grand ? true : undefined, /* 🏔️ v36 Grand Valley (only new worlds; old saves have no flag → same terrain as before) */ wkeyV: 2, night: 0, time: 0.06, ob: 0, obNext: 'mossyTurf', nextChest: GUARANTEED_CHEST_EVERY,
     stats: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 }, cash: { blocks: 0, monsters: 0, guardians: 0, nights: 0, bosses: 0 },
     hp: PLAYER.maxHp * (mods().maxHp || 1), hunger: PLAYER.maxHunger, chests: {}, kilns: {}, platforms: [], bag: null,
     pos: [0.5, 1, 0.5], yaw: 0, world: null, inv: null, animals: [],
@@ -3114,6 +3117,7 @@ function runUpdate(dt) {
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
   const nearHelper = enabled ? helpers.list.find((hh) => hh.down <= 0 && hh.pos.distanceTo(player.pos) < 2.4) : null;
   if (enabled && game.placingHelper) hintText = `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
+  else if (enabled && heldIt?.autoMiner) hintText = autoMiner.hint();
   else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>E</kbd> / <kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 <kbd>E</kbd> all your villagers · point at a helper + <kbd>E</kbd> / click'; }
   else if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
@@ -3141,6 +3145,7 @@ function runUpdate(dt) {
     else if (drones.nearest(player.eye(), 2.5)) { const d = drones.nearest(player.eye(), 2.5); drones.recall(d); game.inv.add(d.kind, 1); ui.toast(`🛸 ${DRONES[d.kind].name} picked up`); audio.play('pickup'); }
     else if (player.riding) { player.riding.rider = null; player.riding = null; player.teleport(player.pos.x, player.pos.y + 0.6, player.pos.z); ui.toast('🛒 Out of the minecart'); }
     else if (rails.nearCart(player.pos) && !(hit && BLOCK_BY_NUM[hit.num].use)) { const c = rails.nearCart(player.pos); player.riding = c; c.rider = player; ui.toast('🛒 In the minecart! W = push, S = brake, E = get out', '#9fd8ff'); }
+    else if (heldIt?.autoMiner) { audio.play('ui'); autoMiner.openMenu(); } // ⛏️ v37
     else if (heldIt?.villagerTool && !game.placingHelper) { // 🪄 v33 (kid: "press e to open its ui and click to see villager"): E = the tool's menu
       const hr = helpers.rayHit(eye, dir, 8);
       audio.play('ui');
@@ -3186,7 +3191,10 @@ function runUpdate(dt) {
   } else gunner.cancel?.();
   const vtool = enabled && (heldIt?.villagerTool || game.placingHelper);
   if (vtool) { villagerToolFrame(eye, dir, hit); breaking = null; }
-  if (enabled && !isGun && !vtool) {
+  const amTool = enabled && !vtool && heldIt?.autoMiner; // ⛏️ v37 Voidbore Auto Miner: click corners instead of breaking
+  if (amTool) { autoMiner.frame(eye, dir); breaking = null; }
+  guard('autoMiner', () => autoMiner.update(dt));
+  if (enabled && !isGun && !vtool && !amTool) {
     // melee a monster in front?
     if (input.pressed('Mouse0')) {
       const mh = monsters.rayHit(eye, dir, 3.2);
@@ -3526,6 +3534,7 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)
   newWild(seed = 12345, diff = 'easy', opts = {}) { if (typeof diff === 'object') { opts = diff; diff = 'easy'; } const id = worlds.create(diff, opts.grand ? 'Grand Valley' : 'Test Wild', 'wild', seed, opts.grand); startRun(diff, id); return id; }, // 🏔️ v36: game.dev.newWild(seed, { grand: true }) forces a Grand Valley
   tp: (x, z) => wildTeleport(x, z),

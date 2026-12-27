@@ -68,6 +68,6 @@ Object.keys(SMELT).forEach((k) => needed.add(k));
 const dropsOther = (id) => BLOCKS[id] && BLOCKS[id].drop !== undefined && BLOCKS[id].drop !== id;
 const missing = Object.keys(ITEMS).filter((id) => !have.has(id) && !skip.has(id) && !/^crop|Open$|^hub/.test(id) && (!dropsOther(id) || needed.has(id)));
 console.log(`✅ obtainable: ${have.size} items`);
-for (const id of ['duneSand', 'glass', 'attachTable', 'reinforcedGlass', 'scope4x', 'secCamera', 'camMonitor']) console.log(`   ${id.padEnd(16)} ← ${have.get(id) || '❌ NOT OBTAINABLE'}`);
+for (const id of ['duneSand', 'glass', 'attachTable', 'reinforcedGlass', 'scope4x', 'secCamera', 'camMonitor', 'voidboreCore', 'autoMiner']) console.log(`   ${id.padEnd(16)} ← ${have.get(id) || '❌ NOT OBTAINABLE'}`);
 if (missing.length) { console.log(`❌ NOT obtainable (${missing.length}):`, missing.join(', ')); process.exitCode = 1; }
 else console.log('🎉 every item can be got!');
