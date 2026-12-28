@@ -167,7 +167,8 @@ export function createHelpers(scene, world, deps) {
   // 🧠 v27 smarter villagers: lava / water are no-go, a block path (step up 1, drop down 2, never off an edge),
   // unstick themselves, followers keep up (and pop next to you when far behind)
   const hazard = (x, y, z) => { const b = BLOCK_BY_NUM[world.get(x, y, z)]; return !!(b && (b.lava || b.water || b.fluid)); };
-  const standable = (x, y, z) => world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z) && !hazard(x, y, z) && !hazard(x, y - 1, z);
+  const isFence = (x, y, z) => { const n = world.get(x, y, z); return !!(n && BLOCK_BY_NUM[n].fence); }; /* 🧱 v38: a fence top is not a floor */
+  const standable = (x, y, z) => world.solid(x, y - 1, z) && !isFence(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z) && !hazard(x, y, z) && !hazard(x, y - 1, z);
   function floorCell(p) {
     const x = Math.floor(p.x), z = Math.floor(p.z);
     let y = Math.floor(p.y + 0.05);
@@ -183,7 +184,7 @@ export function createHelpers(scene, world, deps) {
     const prev = new Map([[k(st.x, st.y, st.z), null]]);
     const queue = [st];
     let best = st, bestD = Math.hypot(st.x - g.x, (st.y - g.y) * 1.5, st.z - g.z), qi = 0;
-    while (qi < queue.length && qi < 1400) {
+    while (qi < queue.length && qi < 2600) { /* v38: looks further for a way round (was 1400) */
       const c = queue[qi++];
       if (c.x === g.x && c.z === g.z && Math.abs(c.y - g.y) <= 1) { best = c; bestD = 0; break; }
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -192,7 +193,16 @@ export function createHelpers(scene, world, deps) {
         let n = null;
         if (standable(nx, c.y, nz)) n = { x: nx, y: c.y, z: nz };
         else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) n = { x: nx, y: c.y + 1, z: nz };
-        else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) for (const dd of [1, 2]) if (standable(nx, c.y - dd, nz)) { n = { x: nx, y: c.y - dd, z: nz }; break; }
+        else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) {
+          for (const dd of [1, 2, 3, 4]) { if (standable(nx, c.y - dd, nz)) { n = { x: nx, y: c.y - dd, z: nz }; break; } if (world.solid(nx, c.y - dd, nz)) break; } /* v38: jump down up to 4 blocks (was 2) */
+          if (!n && !world.solid(c.x, c.y + 2, c.z) && !world.solid(nx, c.y + 2, nz)) { /* 🦘 v38: jump across a 1-block gap (same level or one lower) */
+            const fx2 = c.x + dx * 2, fz2 = c.z + dz * 2;
+            if (Math.abs(fx2 - st.x) <= 28 && Math.abs(fz2 - st.z) <= 28 && !hazard(nx, c.y - 1, nz)) {
+              if (standable(fx2, c.y, fz2)) n = { x: fx2, y: c.y, z: fz2, gap: true };
+              else if (standable(fx2, c.y - 1, fz2)) n = { x: fx2, y: c.y - 1, z: fz2, gap: true };
+            }
+          }
+        }
         if (!n) continue;
         const nk = k(n.x, n.y, n.z);
         if (prev.has(nk)) continue;
@@ -208,7 +218,7 @@ export function createHelpers(scene, world, deps) {
     return { nodes, reached: bestD < 1.6 };
   }
   // one step toward a point; never into the void, lava or water
-  function walk(h, target, speed, dt, jumpUp = false) {
+  function walk(h, target, speed, dt, jumpUp = false, leap = false) {
     tmp.set(target.x - h.pos.x, 0, target.z - h.pos.z);
     const d = tmp.length();
     if (d > 0.15 && speed > 0) {
@@ -216,13 +226,13 @@ export function createHelpers(scene, world, deps) {
       h.yaw = Math.atan2(tmp.x, tmp.z);
       const ax = h.pos.x + tmp.x * 0.55, az = h.pos.z + tmp.z * 0.55;
       const g = world.groundBelow(ax, h.pos.y + 1.2, az);
-      let bad = g === null || g < h.pos.y - 2.6;
-      if (!bad) for (let y = Math.floor(h.pos.y + 1); y >= g - 1; y--) if (hazard(Math.floor(ax), y, Math.floor(az))) { bad = true; break; }
+      let bad = !leap && (g === null || g < h.pos.y - 4.6); /* v38: 4-block drops OK; a planned gap jump may cross the hole */
+      if (!bad && g !== null) for (let y = Math.floor(h.pos.y + 1); y >= g - 1; y--) if (hazard(Math.floor(ax), y, Math.floor(az))) { bad = true; break; }
       if (bad) { h.vel.x = h.vel.z = 0; } else { const sp = Math.min(speed, d / Math.max(dt, 1e-3)); h.vel.x = tmp.x * sp; h.vel.z = tmp.z * sp; }
     } else { h.vel.x *= 0.5; h.vel.z *= 0.5; }
     h.vel.y -= 24 * dt;
     const r = world.moveBox(h.pos, h.vel, dt, 0.3, 1.8, 1.05);
-    if (r.onGround && ((r.hitX || r.hitZ) || (jumpUp && d < 1.4))) h.vel.y = 7.6;
+    if (r.onGround && ((r.hitX || r.hitZ) || (jumpUp && d < 1.4) || (leap && d < 2.4))) h.vel.y = 7.6;
     h.onGround = r.onGround;
     return d;
   }
@@ -232,7 +242,7 @@ export function createHelpers(scene, world, deps) {
     if (flat <= near && Math.abs(target.y - h.pos.y) < 2.5) { h.path = null; h.stuckN = 0; return walk(h, h.pos, 0, dt); }
     h.pathT = (h.pathT ?? 0) - dt;
     if (h.pathT <= 0 || !h.path) { h.pathT = 0.5 + Math.random() * 0.2; h.path = findPath(h.pos, target); h.pathI = 1; }
-    let steer = target, jumpUp = false;
+    let steer = target, jumpUp = false, leap = false;
     const p = h.path;
     if (p && p.nodes.length > 1) {
       while (h.pathI < p.nodes.length - 1) { const n = p.nodes[h.pathI]; if (Math.hypot(n.x + 0.5 - h.pos.x, n.z + 0.5 - h.pos.z) < 0.35 && Math.abs(n.y - h.pos.y) < 0.6) h.pathI++; else break; }
@@ -240,8 +250,9 @@ export function createHelpers(scene, world, deps) {
       // last node: aim for the real target (precise Hold), else the node centre
       steer = h.pathI >= p.nodes.length - 1 && p.reached ? target : tmp2.set(n.x + 0.5, n.y, n.z + 0.5);
       jumpUp = n.y > Math.floor(h.pos.y + 0.01) + 0.5;
+      leap = !!n.gap && Math.hypot(n.x + 0.5 - h.pos.x, n.z + 0.5 - h.pos.z) < 2.6;
     } else if (p && !p.reached) steer = h.pos; // nowhere to go: wait (don't walk off)
-    const d = walk(h, steer, speed, dt, jumpUp);
+    const d = walk(h, steer, speed, dt, jumpUp, leap);
     // 🪤 stuck? jump + look for a new path; a follower stuck for a while pops next to you
     h.stuckClock = (h.stuckClock || 0) + dt;
     if (h.stuckClock > 1) {

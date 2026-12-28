@@ -1459,7 +1459,7 @@ export function createMonsters(scene, world, fx) {
             const ax = m.pos.x + (m.vel.x / hv) * 0.55, az = m.pos.z + (m.vel.z / hv) * 0.55;
             const g = world.groundBelow(ax, m.pos.y + 1.2, az);
             const hot = !def.fireproof && g !== null && (isLava(Math.floor(ax), g, Math.floor(az)) || isLava(Math.floor(ax), g - 1, Math.floor(az)) || isLava(Math.floor(ax), Math.floor(m.pos.y), Math.floor(az)));
-            if (g === null || g < m.pos.y - 3 || hot) { m.vel.x = 0; m.vel.z = 0; m.edgeStop = true; if (hot) m.repathNow = true; } else m.edgeStop = false;
+            if (g === null || g < m.pos.y - 5 || hot) { /* v38: a 4-block drop is OK (was 2) */ m.vel.x = 0; m.vel.z = 0; m.edgeStop = true; if (hot) m.repathNow = true; } else m.edgeStop = false;
           }
           m.vel.y -= 24 * dt;
           const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.7), Math.min(1.9, height(m)), 1.05);
@@ -1656,7 +1656,9 @@ export function createMonsters(scene, world, fx) {
   };
   // 🧭 BFS over the block grid. Cells are "standable" when there is a block under them and 2 free blocks of air.
   // Moves: walk, step up 1, drop down up to 3, jump a 1-2 block gap. Returns { nodes, reached }.
-  const standable = (x, y, z) => world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z);
+  /* 🧱 v38 (kid: "the villagers ai think the fence is a open spot … all mobs are the same"): a fence top is NOT a floor (fences are 1.5 high = can't be stepped onto) */
+  const isFence = (x, y, z) => { const n = world.get(x, y, z); return !!(n && BLOCK_BY_NUM[n].fence); };
+  const standable = (x, y, z) => world.solid(x, y - 1, z) && !isFence(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z);
   function floorCell(p) {
     const x = Math.floor(p.x), z = Math.floor(p.z);
     let y = Math.floor(p.y + 0.05);
@@ -1704,7 +1706,7 @@ export function createMonsters(scene, world, fx) {
         if (standable(nx, c.y, nz)) n = { x: nx, y: c.y, z: nz };
         else if (standable(nx, c.y + 1, nz) && !world.solid(c.x, c.y + 2, c.z)) { n = { x: nx, y: c.y + 1, z: nz }; cost = 1.5; }
         else if (!world.solid(nx, c.y, nz) && !world.solid(nx, c.y + 1, nz)) {
-          for (let d = 1; d <= 3; d++) { if (world.solid(nx, c.y - d, nz)) { if (standable(nx, c.y - d + 1, nz) && d > 1) { n = { x: nx, y: c.y - d + 1, z: nz }; cost = 1 + d * 0.3; } break; } }
+          for (let d = 1; d <= 5; d++) { if (world.solid(nx, c.y - d, nz)) { /* v38: drop down up to 4 blocks (was 2) */ if (standable(nx, c.y - d + 1, nz) && d > 1) { n = { x: nx, y: c.y - d + 1, z: nz }; cost = 1 + d * 0.3; } break; } }
           if (!n) {
             // a gap: try to jump 1 or 2 blocks across (same level or one lower)
             for (const far of [2, 3]) {
