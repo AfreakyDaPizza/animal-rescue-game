@@ -507,6 +507,8 @@ export function createMonsters(scene, world, fx) {
     hurt(m, dmg, ctx) {
       if (!m.alive) return;
       if (api.dmgMul) dmg *= api.dmgMul(m); // 🦇 v27 Bloodhound: wounded monsters take more
+      if (!Number.isFinite(m.hp)) m.hp = Number.isFinite(m.maxHp) ? m.maxHp : (m.def.hp || 20); // 🛡️ v38: never stuck at NaN health (= could never die)
+      if (!Number.isFinite(dmg)) return;
       m.hp -= dmg;
       m.hurtT = 0.12;
       if (m.id === 'mimic' && m.reveal < 1 && !m.revealing) { m.revealing = true; audio.voice('mimic', 'reveal', m.pos); }
@@ -574,7 +576,7 @@ export function createMonsters(scene, world, fx) {
         if (m.burnT > 0) {
           m.burnT -= dt;
           if (Math.random() < dt * 14) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * (0.3 + Math.random() * 0.6)), ['#ff8a2a', '#ffd27a', '#ff4a1a'], 1, 0.5, 0.09, 0.45, -3, { spread: radius(m) });
-          if (ctx.hurtMonster) ctx.hurtMonster(m, m.burnDps * dt); else api.hurt(m, m.burnDps * dt, ctx); // v28 fix: the Incendiary Mag fire now really hurts
+          if (ctx.hurtMonster) ctx.hurtMonster(m, (m.burnDps || 2.5) * dt); else api.hurt(m, (m.burnDps || 2.5) * dt, ctx); // v28 fix: the Incendiary Mag fire now really hurts
           if (!m.alive) continue;
         }
         // 🧟 v20: hunting a villager (main.js picks the prey) — walk at it, lunge, hit
@@ -770,10 +772,10 @@ export function createMonsters(scene, world, fx) {
           let covered = false;
           for (let y = Math.floor(m.pos.y) + 2; y < Math.floor(m.pos.y) + 24 && !covered; y++) if (world.solid(Math.floor(m.pos.x), y, Math.floor(m.pos.z))) covered = true;
           if (!covered) {
-            m.burnT = (m.burnT || 0) + dt;
+            m.sunT = (m.sunT || 0) + dt; /* v38 fix: its own timer — sharing burnT (Incendiary fire) with no burnDps made the damage NaN = an unkillable zombie */
             if (Math.random() < dt * 8) fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.6), ['#ff9a3a', '#3a3a3a', '#ffd23a'], 3, 1, 0.08, 0.5, -2, { spread: 0.3 });
-            if (m.burnT > 3) { api.hurt(m, 9999, ctx); continue; }
-          } else m.burnT = 0;
+            if (m.sunT > 3) { api.hurt(m, 9999, ctx); continue; }
+          } else m.sunT = 0;
         }
         // 🔥 v14b Cinder Wraith / Weeper: keep their distance and throw fireballs
         if (def.fireballs) {
