@@ -540,7 +540,7 @@ export function createHelpers(scene, world, deps) {
             if (h.fslot && playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) score += 10; // 🪖 v34: back row picks monsters it can shoot past you
             if (score < best) { best = score; fd = d; foe = m; }
           }
-          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range; if (gd < rg) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together
+          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range; if (gd < rg || !foe) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together (v38: also walk up to it when it's out of range)
           h.foe = foe;
           h.peekT = Math.max(0, (h.peekT || 0) - dt);
           if (foe) {
@@ -549,7 +549,8 @@ export function createHelpers(scene, world, deps) {
             target = foe.pos; near = range * 0.7; speed = 4.2;
             // shooters keep a safe distance: step back when a monster gets close (only where it's safe to stand)
             if ((G || h.role === 'bow') && fd < 4) { const away = h.pos.clone().sub(foe.pos).setY(0).normalize().multiplyScalar(3).add(h.pos); target = away; near = 0.3; speed = 4; }
-            if (h.fslot) { target = h.fslot; near = 0.4; speed = 4.6; } // 🪖 v34: shoot from the back row
+            if (h.fslot && fd < range * 0.95) { target = h.fslot; near = 0.4; speed = 4.6; } // 🪖 v34: shoot from the back row
+            /* 🏹 v38 (kid: "a whole army of fighting villager vs a lvl 3 zombie"): out of range → leave the row and walk up until it can shoot (used to wait in the row forever) */
             h.cd -= dt;
             h.reload = Math.max(0, h.reload - dt);
             if (G && fd < range && h.cd <= 0 && h.reload <= 0) {
