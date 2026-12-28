@@ -71,7 +71,7 @@ canvas.id = 'game';
 document.body.prepend(canvas);
 // ⌨️ default keys (change them in ⚙️ Settings → Controls)
 export const DEFAULT_KEYS = { ability: 'KeyT', cameras: 'KeyM', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
-const settings = { adsSens: 0.8, sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
+const settings = { adsSens: 0.8, sens: 0.0022, low: false, easyBridge: true, autoCrouch: true, autoStep: true, invertY: false, dragLook: false, wildDist: 4, ...load(SETTINGS_KEY, {}) };
 let wild = null; // 🌍 the Wild World generator while you play one
 if (settings.keys && settings.keys.eat === 'KeyF' && !settings.keys.swap) settings.keys.eat = 'KeyG'; // v12: F now swaps hands (eating is E)
 settings.keys = { ...DEFAULT_KEYS, ...(settings.keys || {}) };
@@ -107,6 +107,7 @@ const mods = () => {
   return o;
 };
 const player = createPlayer(camera, world, scene, cls().color);
+player.autoStep = settings.autoStep !== false ? 1 : 0; /* 🪜 v38 PC auto step (Settings) */
 // 🥽 v23 VR (Quest 2): WebXR in this same page — nothing changes on PC
 renderer.xr.enabled = true;
 // 🥽 v23 fix (Quest showed black): three.js binds the headset's framebuffer before each XR frame, but the game
@@ -397,7 +398,7 @@ camera.add(headLamp); camera.add(headLamp.target); headLamp.position.set(0, 0, 0
 const game = {
   mode: 'boot', input, meta, settings, inv: createInventory(), run: null,
   saveMeta: () => save(META_KEY, meta),
-  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'adsSens') player.adsSens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } if (k === 'vrView' && vr.active) settings.wildDist = vrViewRings(); },
+  setSetting(k, v) { if (k === 'keys') Object.assign(KEY, v); else settings[k] = v; if (k === 'autoStep' && !vr.active) player.autoStep = v ? 1 : 0; if (k === 'mobile') { touch.setOn(v); if (v) { input.unlock(); if (!settings.low) { settings.low = true; applyPixelRatio(); ui.toast('📱 Mobile controls on. Low graphics is on too, so it runs smoothly (you can change it in Settings).', '#9fd8ff'); } } } save(SETTINGS_KEY, settings); ui.setHelp?.(); if (k === 'sens') player.sens = v; if (k === 'adsSens') player.adsSens = v; if (k === 'invertY') player.invertY = v; if (k === 'dragLook') input.setDragMode(v); if (k === 'low') { applyPixelRatio(); resize(); } if (k === 'vrView' && vr.active) settings.wildDist = vrViewRings(); },
   runInfo() { const idx = worldIndex(), o = {}; for (const d of ['easy', 'hard']) o[d] = idx[d].length ? { worlds: idx[d].length } : null; return o; },
   deleteRun(d, id) { worlds.remove(d, id); },
 };

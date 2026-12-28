@@ -242,7 +242,7 @@ export function createVR({ renderer, scene, camera, player, input, KEY, world, s
   renderer.xr.addEventListener('sessionend', () => {
     vr.release(true);
     vr.active = false; scene.add(camera); vig.removeFromParent(); blackout.removeFromParent(); dot.visible = false; cursor.visible = false;
-    player.autoStep = 0; lift = 0;
+    player.autoStep = settings.autoStep !== false ? 1 : 0; lift = 0; /* v38: back to the PC auto step setting */
     vr.setHeld(null); vr.setOffhand(null);
     for (const h of ['left', 'right']) { an[h] = [false, false]; latch[h] = {}; prevBtn[h] = []; }
     onEnd?.();

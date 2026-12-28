@@ -97,7 +97,7 @@ export function createPlayer(camera, world, scene, jacket) {
       }
       if (p.vel.y < -40) p.vel.y = -40;
       const before = p.pos.clone();
-      // 🥽 v25 VR auto step: walk straight up a 1-block step (2 blocks of headroom) — never while crouching. PC: 0.55 as always
+      // 🥽 v25 VR + 🪜 v38 PC auto step (Settings): walk straight up a 1-block step (2 blocks of headroom) — never while crouching. Off: 0.55 (slabs / stairs)
       const stepH = p.autoStep && !p.crouching && !p.flying && !p.inWater ? p.autoStep : 0.55;
       const res = world.moveBox(p.pos, p.vel, dt, W, H, stepH); // step up onto slabs / stairs
       if (stepH > 0.6 && p.pos.y - before.y > 0.3) p.stepDelta = (p.stepDelta || 0) + (p.pos.y - before.y); // (vr.js eases the eyes)
@@ -156,6 +156,9 @@ export function createPlayer(camera, world, scene, jacket) {
       p.shake = Math.max(0, p.shake - dt * 1.5);
       const sx = (Math.random() - 0.5) * p.shake * 0.06, sy = (Math.random() - 0.5) * p.shake * 0.06;
       const eye = p.eye();
+      /* 🪜 v38: PC auto step — the eyes glide up / down the step instead of jumping */
+      if (p.stepDelta) { p.eyeLift = Math.max(-1.2, Math.min(1.2, (p.eyeLift || 0) - p.stepDelta)); p.stepDelta = 0; }
+      if (p.eyeLift) { p.eyeLift *= Math.exp(-Math.max(0, dt) / 0.07); if (Math.abs(p.eyeLift) < 0.002) p.eyeLift = 0; eye.y += p.eyeLift; }
       camera.rotation.set(p.pitch + sy, p.yaw + sx, 0, 'YXZ');
       const third = p.thirdPerson && !aiming;
       if (third) {

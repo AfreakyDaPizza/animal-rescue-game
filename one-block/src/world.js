@@ -542,10 +542,17 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
           if (!n) continue;
           const b = BLOCK_BY_NUM[n];
           if (b.noCollide || b.torch || b.passable) continue;
+          if (b.stairs) { if (py >= y + 1 - 1e-6) continue; if (py >= y + 0.5 - 1e-6 && !this._stairBackHit(x, y, z, px, pz, w)) continue; return true; } /* 🪜 v38: stairs = slab + full-height back half (was only a half slab → the next stair up was a full 1-block step = stuck) */
           if (b.low && py >= y + b.low - 1e-6) continue; // standing on top of a slab / stair / bed
           return true;
         }
     return false;
+  }
+  // 🪜 v38: does a box (px, pz, half-width w) overlap the tall back half of the stairs at (x, y, z)? (same quadrants as pushStairs)
+  _stairBackHit(x, y, z, px, pz, w) {
+    const d = this.facing.get(enc(x | 0, y | 0, z | 0)) ?? 0;
+    const r = [[0, 0, 1, 0.5], [0, 0, 0.5, 1], [0, 0.5, 1, 1], [0.5, 0, 1, 1]][d]; /* x0, z0, x1, z1 inside the block */
+    return px + w > x + r[0] + 1e-6 && px - w < x + r[2] - 1e-6 && pz + w > z + r[1] + 1e-6 && pz - w < z + r[3] - 1e-6;
   }
   // the top of whatever you'd land on (slabs are half a block)
   landTop(px, py, pz, w) {
@@ -557,7 +564,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
         if (!n) continue;
         const b = BLOCK_BY_NUM[n];
         if (b.noCollide || b.torch || b.passable) continue;
-        const t = y + (b.fence ? 1.5 : b.low || 1);
+        const t = y + (b.fence ? 1.5 : b.stairs ? (this._stairBackHit(x, y, z, px, pz, w) ? 1 : 0.5) : b.low || 1);
         if (!found || t > top) { top = t; found = true; }
       }
     for (let x = Math.floor(px - w); x <= Math.floor(px + w - 1e-6); x++) for (let z = Math.floor(pz - w); z <= Math.floor(pz + w - 1e-6); z++) { const n = this.get(x, y - 1, z); if (n && BLOCK_BY_NUM[n].fence && (!found || y + 0.5 > top)) { top = y + 0.5; found = true; } } // standing on a fence post

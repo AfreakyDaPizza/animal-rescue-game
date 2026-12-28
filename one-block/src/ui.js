@@ -906,6 +906,7 @@ export function createUI(game) {
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
       <label class="chk"><input type="checkbox" id="sBridge" ${game.settings.easyBridge ? 'checked' : ''}> 🧱 Easy Bridge (walk off an edge holding a block = it places one under you)</label>
       <label class="chk"><input type="checkbox" id="sCrouch" ${game.settings.autoCrouch ? 'checked' : ''}> 🧎 Auto crouch at edges (stops you falling off)</label>
+      <label class="chk"><input type="checkbox" id="sStep" ${game.settings.autoStep !== false ? 'checked' : ''}> 🪜 Auto step (walk up 1 block without jumping)</label>
       <button class="btn small" id="sCustom">🎙️ Custom Monster Sounds</button>
       <div class="ctrls"><b>⌨️ Controls</b> <small>click a key, then press the new one</small>
         ${Object.entries(KEY_LABELS).map(([a, l]) => `<label>${l} <button class="btn small keybtn" data-a="${a}">${keyName(game.settings.keys[a])}</button></label>`).join('')}
@@ -938,6 +939,7 @@ export function createUI(game) {
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };
     $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);
+    $('#sStep').onchange = (e) => game.setSetting('autoStep', e.target.checked);
     $('#sCrouch').onchange = (e) => game.setSetting('autoCrouch', e.target.checked);
     pbody.querySelectorAll('.keybtn').forEach((b) => (b.onclick = () => {
       b.textContent = 'press a key…';
