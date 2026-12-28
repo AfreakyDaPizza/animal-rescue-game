@@ -58,6 +58,12 @@ const FLAVOUR = {
   santaKrampus: { hints: ['Chains drag across the ground, far away.', 'Sleigh bells… slow and heavy and wrong.', 'Something big is checking a list.'], sign: 'voice', signsMul: 1.5, sightings: 3 },
   deathGlobe: { hints: ['It is snowing… only around you.', 'A music box is playing somewhere.', 'The air turns ice cold.'], sign: 'voice' },
   bloodExpander: { hints: ['Something is squelching in the dark.', 'A soft hiss, like a balloon leaking.'], sign: 'voice' },
+  // ---- v39 GIGANTIC ----
+  mawSpinner: { hints: ['The ground shakes. Something HUGE is walking.', 'Chains rattle somewhere very high up.', 'A red light, far above the trees.'], sign: 'voice', signsMul: 1.4, sightings: 3 },
+  mittMangler: { hints: ['A giggle… from very high up.', 'Something huge and white is waving at you from the fog.', 'Squeak… squeak… big rubber gloves.'], sign: 'voice', signsMul: 1.3, sightings: 3 },
+  gravemaw: { hints: ['Rocks are crumbling somewhere.', 'Bones grind, far away. Something big is crawling.', 'The ground thuds… thud… thud.'], sign: 'voice', signsMul: 1.4, sightings: 3 },
+  crimsonHush: { hints: ['It went very quiet.', 'Even the wind stopped.', 'A red face, very high up, in the dark.'], sign: 'voice', signsMul: 1.5, sightings: 4 },
+  tallGrin: { hints: ['Two white squares, far too high up.', 'Someone is smiling at you from above the trees.', 'Black smoke drifts past… from where?'], sign: 'voice', signsMul: 1.4, sightings: 4 },
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pickR = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -280,6 +286,7 @@ export function createEncounters(deps) {
 
   const api = {
     get active() { return enc.list.length; },
+    pendingIds: () => enc.list.filter((e) => !e.m?.alive).map((e) => e.id), /* v39: encounters whose monster hasn't come out yet */
     get unseen() { return enc.list.filter((e) => !e.m?.alive).length; }, // v19: started but its monster hasn't appeared yet (counts toward the threat budget)
     clear() {
       for (const s of scratches) deps.scene.remove(s);

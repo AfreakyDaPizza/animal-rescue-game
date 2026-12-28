@@ -380,6 +380,7 @@ export function createHelpers(scene, world, deps) {
     },
     findPath, standable,
     // 💥 a monster hits a hired guard (proximity or a taunted monster's attack). A raised shield blocks most of a hit from the front.
+    knockOut: (h, secs, by) => knockOut(h, secs, by), /* 😱 v39: gigantic monsters slam helpers down for a LONG rest */
     hurtHelper(h, dmg, m) {
       if (h.down > 0) return;
       let k = 0.6 * (1 - api.defence(h));
@@ -446,6 +447,11 @@ export function createHelpers(scene, world, deps) {
           h.model.group.visible = false;
           if (h.down <= 0) { h.down = 0; h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
           continue;
+        }
+        // 😱 v39: held up high in a gigantic monster's hand (monsters.js moves it) — dangle and kick
+        if (h.grabbedBy) {
+          if (!h.grabbedBy.alive) { h.grabbedBy = null; h.held = 0; h.vel.set(0, 0, 0); h.model.group.rotation.set(0, h.yaw, 0); }
+          else { h.model.group.position.copy(h.pos); h.model.group.rotation.set(Math.sin(h.t * 22) * 0.25, h.yaw + Math.sin(h.t * 3) * 0.6, Math.cos(h.t * 19) * 0.2); h.model.update?.(dt, { speed: 4, time: h.t }); continue; }
         }
         // 🌍 Wild World: the ground under it isn't loaded yet (far away / just rejoined) → wait, don't fall through it
         if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) {
@@ -701,7 +707,7 @@ export function createHelpers(scene, world, deps) {
         h.swing = Math.max(0, h.swing - dt);
         const g = h.model.group;
         g.position.copy(h.pos);
-        g.rotation.y = h.yaw;
+        g.rotation.set(0, h.yaw, 0); /* v39: also clears the dangling tilt after a giant drops it */
         h.model.update(dt, { speed: Math.hypot(h.vel.x, h.vel.z), time: h.t });
         h.model.armR.rotation.x -= Math.sin((h.swing / 0.3) * Math.PI) * 1.3;
         if (h.windT > 0) h.model.armR.rotation.x -= 2.4 * (1 - h.windT / BLADE.wind); // 🗡️ v32 wind-up: arm goes back before the hit
@@ -836,10 +842,11 @@ export function createHelpers(scene, world, deps) {
     }
     return (out || new THREE.Vector3()).set(ref.x, ref.y, ref.z);
   }
-  function knockOut(h) {
-    h.down = 60; h.shieldUp = false; h.windT = 0;
+  function knockOut(h, secs = 60, by = null) {
+    h.down = secs; h.shieldUp = false; h.windT = 0; h.grabbedBy = null; h.held = 0;
     deps.fx.crumble(h.pos, 1.8, '#9effc0');
-    deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} was beaten! Back in 60 s`, '#ff9a9a');
+    deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), by ? `💫 ${label(h)} was knocked out by the ${by}! Needs a long rest: back in ${secs} s` : `${label(h)} was beaten! Back in ${secs} s`, '#ff9a9a');
+    if (by) deps.ui?.toast?.(`💫 The ${by} knocked out ${label(h)}! Back in ${secs} s`, '#ff9a9a');
   }
   function levelUp(h) {
     const H = HIRE[h.role];

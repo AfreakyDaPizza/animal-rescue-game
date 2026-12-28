@@ -133,6 +133,7 @@ export function createJournal({ renderer }) {
   };
   // call every frame: renders up to 2 pictures (so opening the journal never freezes the game)
   J.tick = () => {
+    try { v3Frame(); } catch (e) { console.warn('journal 3D view failed', e); v3Drop(); }
     for (let n = 0; n < 2 && queue.length; n++) {
       const k = queue.shift();
       const [id, d] = k.split(':');
@@ -142,6 +143,65 @@ export function createJournal({ renderer }) {
     }
   };
   J.busy = () => queue.length > 0;
+
+  // ---------- 🧊 v39 live 3D view (kid: "i can see them 3d in the journal") ----------
+  // The picked monster stands on a turntable and turns slowly; drag it to spin it round. It plays its moves now and
+  // then (the gigantic ones reach down and grab). Rendered with the game's renderer into a small target, copied to a canvas.
+  const V3 = { S: 288, id: null, canvas: null, ctx: null, holder: null, model: null, scn: null, cam: null, rt: null, buf: null, img: null, yaw: 0.55, drag: null, t: 0, last: 0 };
+  function v3Setup() {
+    V3.rt = new THREE.WebGLRenderTarget(V3.S, V3.S, { colorSpace: THREE.SRGBColorSpace });
+    V3.scn = new THREE.Scene();
+    V3.scn.add(new THREE.HemisphereLight(0xdcd6ff, 0x2a2238, 1.5));
+    const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 3, 4); V3.scn.add(d);
+    const r = new THREE.DirectionalLight(0x9f7aff, 1.2); r.position.set(-3, 1.5, -2); V3.scn.add(r);
+    V3.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
+    V3.buf = new Uint8Array(V3.S * V3.S * 4);
+    V3.img = new ImageData(V3.S, V3.S);
+  }
+  function v3Drop() { if (V3.holder) V3.scn.remove(V3.holder); if (V3.disc) { V3.disc.geometry.dispose(); V3.disc.material.dispose(); V3.disc = null; } V3.holder = V3.model = null; V3.id = null; V3.canvas = null; }
+  function v3Show(id, canvas) {
+    if (!V3.rt) v3Setup();
+    v3Drop();
+    const m = buildMonster(id);
+    try { m.update?.(0.016, { speed: 0, attack: 0, time: 1.3, reveal: 1, alert: true, lit: 1 }); } catch { /* some poses need more state */ }
+    const holder = new THREE.Group(), g = m.group;
+    holder.add(g); g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    g.position.set(-c.x, 0, -c.z); // turn round its middle
+    const r = Math.max(size.y * 0.58, size.x * 0.62, size.z * 0.62, 0.4);
+    const dist = r / Math.tan(THREE.MathUtils.degToRad(V3.cam.fov / 2)) * 1.12;
+    V3.cam.position.set(0, c.y + size.y * 0.1, dist); V3.cam.lookAt(0, c.y, 0); V3.cam.updateProjectionMatrix();
+    // a dark stone turntable under its feet
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(size.x, size.z) * 0.62, Math.max(size.x, size.z) * 0.66, size.y * 0.025, 28), new THREE.MeshLambertMaterial({ color: 0x2a2438, emissive: 0x120c20 }));
+    disc.position.y = -size.y * 0.0125; holder.add(disc);
+    V3.scn.add(holder);
+    Object.assign(V3, { id, canvas, ctx: canvas.getContext('2d'), holder, disc, model: m, t: 0, last: performance.now() });
+    canvas.onpointerdown = (e) => { V3.drag = e.clientX; canvas.setPointerCapture?.(e.pointerId); e.preventDefault(); };
+    canvas.onpointermove = (e) => { if (V3.drag == null) return; V3.yaw += (e.clientX - V3.drag) * 0.012; V3.drag = e.clientX; };
+    canvas.onpointerup = canvas.onpointercancel = () => { V3.drag = null; };
+  }
+  function v3Frame() {
+    if (!V3.canvas) return;
+    if (!V3.canvas.isConnected) { v3Drop(); return; }
+    const now = performance.now(), dt = Math.min(0.05, (now - V3.last) / 1000); V3.last = now;
+    V3.t += dt;
+    if (V3.drag == null) V3.yaw += dt * 0.45;
+    V3.holder.rotation.y = V3.yaw;
+    // a little show: the gigantic ones reach down and grab, the rest attack, every 7 s
+    const M = MONSTERS[V3.id], k = V3.t % 7, st = { speed: 0, attack: 0, time: V3.t, reveal: 1, alert: true, lit: 1, lookYaw: 0, lookPitch: 0, gReach: 0, gHold: 0 };
+    if (M.gigantic) { if (k > 4 && k < 5) st.gReach = k - 4; else if (k >= 5 && k < 6.2) st.gHold = (k - 5) / 1.2; }
+    else if (k > 5 && k < 5.8) st.attack = (k - 5) / 0.8;
+    if (V3.model.head) V3.model.head.rotation.set(0, 0, 0);
+    try { V3.model.update?.(dt, st); } catch { /* ignore */ }
+    const S = V3.S, xr = renderer.xr.enabled, prevT = renderer.getRenderTarget(), prevClear = renderer.getClearAlpha(), prevCol = renderer.getClearColor(new THREE.Color());
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(V3.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(V3.scn, V3.cam);
+    renderer.readRenderTargetPixels(V3.rt, 0, 0, S, S, V3.buf);
+    renderer.setRenderTarget(prevT); renderer.setClearColor(prevCol, prevClear); renderer.xr.enabled = xr;
+    for (let y = 0; y < S; y++) V3.img.data.set(V3.buf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+    V3.ctx.putImageData(V3.img, 0, 0);
+  }
+  J.view3d = () => ({ id: V3.id, on: !!V3.canvas }); // (tests)
 
   // ---------- 📓 the panel ----------
   const css = document.createElement('style');
@@ -158,12 +218,14 @@ export function createJournal({ renderer }) {
 .jcard:hover{background:rgba(255,255,255,.1)}
 .jdetail{background:rgba(255,255,255,.05);border-radius:14px;padding:12px;border:2px solid rgba(255,255,255,.08);position:sticky;top:0}
 .jdetail img{width:100%;max-width:276px;aspect-ratio:1;border-radius:12px;display:block;margin:0 auto 6px;background:#1a1426}
+.jdetail canvas.j3d{width:100%;max-width:276px;aspect-ratio:1;border-radius:12px;display:block;margin:0 auto 2px;background:radial-gradient(circle at 50% 58%,#4a3a78,#120d20 72%);cursor:grab;touch-action:none}
+.jdetail .j3dhint{text-align:center;font-size:11px;color:#b9b0d6;margin:0 0 4px}
 .jdetail h3{margin:4px 0}.jdetail p{margin:5px 0;font-size:13px;line-height:1.35}
 .jdetail .jtip{color:#ffe08a}.jdetail .jwhere{color:#9fd8ff}.jdetail .jcount{color:#d0c0ff;font-weight:700}
 .jtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#ffffff1a;margin-left:4px;vertical-align:middle}
 @media (max-width:720px){.jwrap{grid-template-columns:1fr}.jdetail{position:static}}`;
   document.head.appendChild(css);
-  const TAB_NAME = { horror: 'Horror', mobs: 'Mob', bosses: 'Boss', cinder: 'Cinderdeep' };
+  const TAB_NAME = { horror: 'Horror', mobs: 'Mob', bosses: 'Boss', cinder: 'Cinderdeep', giants: 'Gigantic' };
   let curTab = 'all', curId = null;
   J.buildPanel = (root, opts = {}) => {
     if (opts.tab) curTab = opts.tab;
@@ -177,13 +239,15 @@ export function createJournal({ renderer }) {
     const grid = root.querySelector('.jgrid'), det = root.querySelector('.jdetail');
     const showDetail = () => {
       const id = curId, M = MONSTERS[id], known = data.seen[id] > 0;
-      det.innerHTML = `<img alt=""><h3>${known ? M.name : '???'}<span class="jtag">${TAB_NAME[journalTab(id)]}</span></h3>
+      det.innerHTML = `<img alt="">${known ? `<canvas class="j3d" width="${V3.S}" height="${V3.S}"></canvas><p class="j3dhint">🧊 3D · drag to turn it</p>` : ''}<h3>${known ? M.name : '???'}<span class="jtag">${TAB_NAME[journalTab(id)]}</span></h3>
         <p class="jwhere">📍 ${known ? journalWhere(id) : 'Somewhere out there, in the dark…'}</p>
         <p class="jinfo">${known ? M.info : 'You have not seen this one yet. Survive more nights to find it.'}</p>
         ${known ? `<p class="jtip">💡 ${JOURNAL_TIPS[id] || 'Keep your distance and keep shooting.'}</p>` : ''}
         <p class="jcount">👁 Seen ${data.seen[id] || 0} · 💀 Defeated ${data.kills[id] || 0}</p>
         ${known ? levelLine(data.kills[id] || 0) : ''}`;
       J.thumb(id, !known, det.querySelector('img'));
+      const cv = det.querySelector('canvas.j3d');
+      if (cv) { det.querySelector('img').style.display = 'none'; try { v3Show(id, cv); } catch (e) { console.warn('journal 3D view failed', e); cv.remove(); det.querySelector('img').style.display = ''; } } else v3Drop();
     };
     for (const id of ids) {
       const known = data.seen[id] > 0;

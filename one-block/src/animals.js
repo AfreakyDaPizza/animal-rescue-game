@@ -62,7 +62,8 @@ export function createAnimals(scene, world, fx) {
     spawn(id, pos, saved = {}) {
       const model = id === 'axolotl' ? buildAxolotl(saved.color) : id === 'villager' ? buildVillager(saved.prof) : V14_ANIMAL_BUILDERS[id] ? V14_ANIMAL_BUILDERS[id]() : buildAnimal(id);
       scene.add(model.group);
-      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? (FARM[id]?.hp ?? 20), cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0, kept: !!saved.kept };
+      const a = { id, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: Math.random() * 6, t: Math.random() * 9, goal: null, color: model.color, vid: saved.vid, bed: saved.bed, prof: saved.prof, pen: saved.pen, village: !!(saved.prof || saved.pen || saved.village), hp: saved.hp ?? (FARM[id]?.hp ?? 20), cd: saved.cd || 0, soundT: 5 + Math.random() * 10, baby: !!saved.baby, grow: saved.grow || 0, breedCd: saved.breedCd || 0, kept: !!saved.kept, ko: saved.ko || 0 };
+      if (a.ko > 0) model.group.visible = false; /* v39: still knocked out by a gigantic monster */
       if (a.baby) model.group.scale.setScalar(0.5);
       list.push(a);
       return a;
@@ -70,7 +71,7 @@ export function createAnimals(scene, world, fx) {
     clear() { for (const a of list) scene.remove(a.model.group); list.length = 0; },
     nearest(p, r) {
       let best = null, bd = r;
-      for (const a of list) { const d = a.pos.distanceTo(p); if (d < bd) { bd = d; best = a; } }
+      for (const a of list) { if (a.ko > 0 || a.grabbedBy) continue; const d = a.pos.distanceTo(p); if (d < bd) { bd = d; best = a; } }
       return best;
     },
     // 💞 feed two grown-ups of the same kind their food → a baby (grows up in ~5 min)
@@ -99,6 +100,13 @@ export function createAnimals(scene, world, fx) {
       for (const a of list) {
         if (world.cols && !world.hasColumn(Math.floor(a.pos.x) >> 4, Math.floor(a.pos.z) >> 4)) continue; // v20: wait while its ground isn't loaded
         a.t += dt;
+        // 😱 v39: knocked out by a gigantic monster: gone for a long rest, then back where it was
+        if (a.ko > 0) { a.ko -= dt; a.model.group.visible = a.ko <= 0; if (a.ko <= 0) { a.ko = 0; fx.burst(a.pos.clone().setY(a.pos.y + 1), ['#9effc0', '#ffffff'], 10, 1.5, 0.08, 0.7, -1); api.onBack?.(a); } continue; }
+        // 😱 v39: held up high in a gigantic monster's hand — dangle and kick (monsters.js moves it)
+        if (a.grabbedBy) {
+          if (a.grabbedBy.alive) { a.model.group.position.copy(a.pos); a.model.group.rotation.set(Math.sin(a.t * 22) * 0.25, a.yaw + Math.sin(a.t * 3) * 0.6, Math.cos(a.t * 19) * 0.2); a.model.update(dt, { speed: 4, time: a.t }); continue; }
+          a.grabbedBy = null; a.vel.set(0, 0, 0); a.model.group.rotation.set(0, a.yaw, 0); /* the giant was beaten: it drops */
+        }
         // 🌀 near The Unwound animals act strange: spin on the spot and hop
         if (weird) { a.yaw += dt * 6; if (Math.random() < dt * 0.8 && a.vel.y <= 0) a.vel.y = 6; }
         a.cd = Math.max(0, a.cd - dt);
@@ -188,7 +196,7 @@ export function createAnimals(scene, world, fx) {
     collect(a) { const def = ANIMALS[a.id]; if (!def.gives || a.cd > 0) return null; a.cd = def.cd; return def.gives; },
     // 😱 animals panic for a few seconds (a sign that something is coming)
     panic(sec) { for (const a of list) if (a.id !== 'villager') { a.panic = sec; a.goal = null; } },
-    serialize() { return list.map((a) => ({ hp: FARM[a.id] && a.hp < FARM[a.id].hp ? a.hp : undefined, color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined, kept: a.kept || undefined })); },
+    serialize() { return list.map((a) => ({ hp: FARM[a.id] && a.hp < FARM[a.id].hp ? a.hp : undefined, color: a.color, vid: a.vid, bed: a.bed, prof: a.prof, pen: a.pen, village: a.village || undefined, hp: a.hp < 20 ? a.hp : undefined, id: a.id, p: [a.pos.x, a.pos.y, a.pos.z], cd: a.cd, baby: a.baby || undefined, grow: a.baby ? a.grow : undefined, breedCd: a.breedCd || undefined, kept: a.kept || undefined, ko: a.ko > 0 ? a.ko : undefined })); },
   };
   return api;
 }

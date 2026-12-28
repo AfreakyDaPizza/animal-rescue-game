@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, MONSTER_LEVEL_DMG, MONSTER_LEVEL_HP } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, MONSTER_LEVEL_DMG, MONSTER_LEVEL_HP, GIGANTIC } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -15,7 +15,7 @@ const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.f
 // 🦇 flyers that are solid: they bump into blocks instead of flying through them (ghosts + smoke still drift through)
 const SOLID_FLYERS = new Set(['hollowBat', 'gargoyle', 'cinderWraith', 'weeper', 'deathGlobe']);
 const NO_HUGE = new Set(['hanger', 'mimic', 'copycat', 'watcher', 'windowWatcher', 'timberStalker', 'stoneLurker', 'bloodGiant', 'staticTower', 'bellmast', 'stiltRam', 'santaKrampus']);
-export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss;
+export const canBeHuge = (id) => !NO_HUGE.has(id) && !MONSTERS[id]?.pack && !MONSTERS[id]?.boss && !MONSTERS[id]?.gigantic; /* v39: gigantic ones are already huge */
 const LOGS = new Set(['driftLog', 'pineLog', 'paleLog', 'duskLog', 'bogLog']);
 const LEAVES = new Set(['gloomleaf', 'pineLeaves', 'paleLeaves', 'duskLeaves', 'bogLeaves']);
 // world.blocks keys are packed numbers (see world.js enc)
@@ -383,6 +383,114 @@ export function createMonsters(scene, world, fx) {
     return d;
   }
 
+  // ---------- 😱 v39 GIGANTIC monsters: grab a villager / helper, lift + shake it, slam it down (knocked out, no gore) ----------
+  const reachOf = (m) => radius(m) + GIGANTIC.reach;
+  function giantHand(m, out) {
+    const h = m.model.hand;
+    if (h) { m.model.group.updateMatrixWorld(true); return h.getWorldPosition(out); }
+    return out.set(m.pos.x + Math.sin(m.yaw) * reachOf(m), m.pos.y + height(m) * 0.6, m.pos.z + Math.cos(m.yaw) * reachOf(m));
+  }
+  function giantFeet(m, dt, ctx, hs) {
+    const H = height(m), distP = m.pos.distanceTo(ctx.player.pos);
+    if (hs > 0.4) {
+      m.stompT -= dt * hs / Math.max(1, m.scale * 0.9);
+      if (m.stompT <= 0) { m.stompT = 1.2; const k = Math.max(0, 1 - distP / BIG.shakeRange); if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); if (!m.def.silentSteps) audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); } }
+    }
+  }
+  function giantPose(m, dt, at, sp) {
+    let lookYaw = Math.atan2(at.x - m.pos.x, at.z - m.pos.z) - m.yaw; lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
+    const lookPitch = -Math.atan2(at.y + 1 - (m.pos.y + height(m) * 0.85), Math.max(0.5, Math.hypot(at.x - m.pos.x, at.z - m.pos.z)));
+    if (m.model.head) m.model.head.rotation.set(0, 0, 0);
+    m.model.update(dt, { lookYaw, lookPitch, speed: sp, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: 1, alert: true, gReach: m.gReach > 0 ? Math.min(1, m.gReach / GIGANTIC.reachTime) : 0, gHold: m.gHold ? Math.min(1, m.gHoldT / GIGANTIC.holdTime) : 0 });
+    giantSlamFx(m);
+  }
+  // 💀 Gravemaw: rocks crumble where its hands slam down
+  function giantSlamFx(m) {
+    if (!m.def.slams || !m.model.slam) return;
+    const sd = m.model.slam === 'R' ? -1 : 1, fw = radius(m) * 1.2, side = radius(m) * 0.6;
+    const p = new THREE.Vector3(m.pos.x + Math.sin(m.yaw) * fw + Math.cos(m.yaw) * side * sd, m.pos.y + 0.2, m.pos.z + Math.cos(m.yaw) * fw - Math.sin(m.yaw) * side * sd);
+    fx.burst(p, ['#6a6258', '#4a443c', '#8a7f70', '#3e5a24'], GIGANTIC.slamRocks, 3.2, 0.16, 0.9, 12, { spread: 1.2 });
+    audio.play('knock', { pos: p, vol: 0.6 });
+    api.giantSlams = (api.giantSlams || 0) + 1;
+  }
+  function giantGround(m, dt) {
+    if (m.onGround && (m.vel.x || m.vel.z)) { // 🛑 never walk off into the void
+      const hv = Math.hypot(m.vel.x, m.vel.z) || 1, ax = m.pos.x + (m.vel.x / hv) * 0.55, az = m.pos.z + (m.vel.z / hv) * 0.55;
+      const g = world.groundBelow(ax, m.pos.y + 1.2, az);
+      if (g === null || g < m.pos.y - 3) { m.vel.x = 0; m.vel.z = 0; }
+    }
+    m.vel.y -= 24 * dt;
+    const r = world.moveBox(m.pos, m.vel, dt, Math.min(0.45, radius(m) * 0.7), Math.min(1.9, height(m)), 1.05);
+    m.onGround = r.onGround;
+    if ((r.hitX || r.hitZ) && r.onGround) m.vel.y = 7.5;
+    return r;
+  }
+  // returns true when it handled this monster's whole frame (holding / reaching / hunting a villager)
+  function giantStep(m, dt, ctx) {
+    m.gCd = (m.gCd ?? 2) - dt;
+    const P = ctx.player.pos;
+    if (m.gHold) { // 🖐️ holding a villager up high, shaking it...
+      const v = m.gHold;
+      m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
+      giantGround(m, dt);
+      giantPose(m, dt, v.pos, 0);
+      place(m);
+      giantHand(m, tmp3);
+      v.pos.set(tmp3.x, tmp3.y - 1.5, tmp3.z); /* the villager dangles under the hand */
+      v.held = Math.min(1, m.gHoldT / GIGANTIC.holdTime);
+      if (m.gHoldT >= GIGANTIC.holdTime) { // ...and SLAMS it down: knocked out for a long rest (no gore: it just poofs)
+        const g = world.groundBelow(v.pos.x, v.pos.y, v.pos.z);
+        v.pos.y = g ?? m.pos.y;
+        v.grabbedBy = null; v.held = 0;
+        m.gHold = null; m.prey = null; m.gCd = GIGANTIC.grabCooldown;
+        fx.burst(v.pos.clone().setY(v.pos.y + 0.3), ['#8a7f70', '#5a5248', '#c8c0b0'], 26, 4, 0.14, 0.8, 10, { spread: 1.4 });
+        audio.play('pound', { pos: v.pos }); audio.play('stomp', { pos: v.pos, vol: 1.2 });
+        ctx.shake(Math.max(0.15, 1 - v.pos.distanceTo(P) / 30));
+        api.giantSlamsDown = (api.giantSlamsDown || 0) + 1;
+        api.onGiantSlam?.(v, m);
+      }
+      return true;
+    }
+    if (m.gReach > 0) { // the hand comes down (you can see it coming)...
+      const tgt = m.gTarget === 'player' ? null : m.gTarget, at = tgt ? tgt.pos : P;
+      m.gReach += dt; m.vel.x *= 0.5; m.vel.z *= 0.5;
+      m.yaw = Math.atan2(at.x - m.pos.x, at.z - m.pos.z);
+      giantGround(m, dt);
+      if (m.gReach >= GIGANTIC.reachTime) { // ...and closes
+        m.gReach = 0; m.gCd = GIGANTIC.grabCooldown * 0.6;
+        const d = Math.hypot(at.x - m.pos.x, at.z - m.pos.z);
+        if (!tgt) {
+          if (!ctx.ignorePlayer && d < reachOf(m) + 0.8 && Math.abs(P.y - m.pos.y) < height(m) * 0.6) { ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9); api.giantThrows = (api.giantThrows || 0) + 1; }
+          else audio.play('whoosh', { pos: m.pos });
+        } else if (d < reachOf(m) + 1 && !tgt.grabbedBy && !(tgt.down > 0) && !(tgt.ko > 0) && api.preyOk?.(tgt) !== false) {
+          m.gHold = tgt; m.gHoldT = 0; tgt.grabbedBy = m; m.gCd = GIGANTIC.grabCooldown;
+          audio.voice(m.id, 'attack', m.pos, 1.2); audio.play('shove', { pos: tgt.pos });
+          api.giantGrabs = (api.giantGrabs || 0) + 1;
+        } else audio.play('whoosh', { pos: m.pos });
+      }
+      giantPose(m, dt, at, 0);
+      place(m);
+      return true;
+    }
+    const v = m.prey;
+    if (v && !m.scripted) { // 🏃 hunting a villager / helper that main.js picked
+      if (v.grabbedBy || v.down > 0 || v.ko > 0) { m.prey = null; return false; }
+      const d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
+      if (d > reachOf(m) - 0.6) walkToward(m, v.pos, m.def.speed * 1.1, dt); else { m.vel.x *= 0.5; m.vel.z *= 0.5; m.yaw = Math.atan2(v.pos.x - m.pos.x, v.pos.z - m.pos.z); }
+      giantGround(m, dt);
+      if (d < reachOf(m) && m.gCd <= 0 && Math.abs(v.pos.y - m.pos.y) < height(m) * 0.6) { m.gReach = 0.001; m.gTarget = v; audio.play('shoveWind', { pos: m.pos }); audio.voice(m.id, 'reveal', m.pos, 1); }
+      const hs = Math.hypot(m.vel.x, m.vel.z);
+      giantFeet(m, dt, ctx, hs);
+      m.animSpeed = (m.animSpeed || 0) + (hs - (m.animSpeed || 0)) * Math.min(1, dt * 6);
+      giantPose(m, dt, v.pos, m.animSpeed < 0.15 ? 0 : m.animSpeed);
+      place(m);
+      m.soundT -= dt;
+      if (m.soundT <= 0) { m.soundT = 4 + Math.random() * 4; if (m.pos.distanceTo(P) < 50) audio.voice(m.id, 'chase', m.pos, 0.9); }
+      return true;
+    }
+    return false;
+  }
+
   // ---------- 🧠 v28 brain helpers ----------
   let pathBudget = PATH_BUDGET;
   const isLava = (x, y, z) => LAVA_NUMS.has(world.get(x, y, z));
@@ -579,6 +687,8 @@ export function createMonsters(scene, world, fx) {
           if (ctx.hurtMonster) ctx.hurtMonster(m, (m.burnDps || 2.5) * dt); else api.hurt(m, (m.burnDps || 2.5) * dt, ctx); // v28 fix: the Incendiary Mag fire now really hurts
           if (!m.alive) continue;
         }
+        // 😱 v39 GIGANTIC: grabbing / hunting villagers is its own little state machine
+        if (def.gigantic && !m.guardian && giantStep(m, dt, ctx)) continue;
         // 🧟 v20: hunting a villager (main.js picks the prey) — walk at it, lunge, hit
         if (m.prey) {
           const v = m.prey, d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
@@ -982,6 +1092,11 @@ export function createMonsters(scene, world, fx) {
           }
           m.chainT = (m.chainT ?? 2) - dt;
           if (m.chainT <= 0 && distP < 40) { m.chainT = 4 + Math.random() * 3; audio.voice(m.id, 'idle', m.pos, 0.8); } // chains rattling as it walks
+        }
+        // 😱 v39 GIGANTIC: no normal hits — its hand comes down to GRAB you and throw you
+        if (def.gigantic) {
+          wantAttack = false;
+          if (!m.guardian && !ctx.ignorePlayer && !(m.gCd > 0) && distP < reachOf(m) && Math.abs(dy) < height(m) * 0.6 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + Math.min(height(m) * 0.5, 4)), ctx.player.eye)) { m.gReach = 0.001; m.gTarget = 'player'; audio.play('shoveWind', { pos: m.pos }); audio.voice(m.id, 'reveal', m.pos, 1); }
         }
         // 🔮 Death Globe: its blizzard slows you and dims your view when you're near (softly, no flashing)
         if (def.chillAura) {
@@ -1446,7 +1561,7 @@ export function createMonsters(scene, world, fx) {
           if (m.stompT <= 0) {
             m.stompT = 1.2;
             const k = Math.max(0, 1 - distP / BIG.shakeRange);
-            if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); }
+            if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); if (!def.silentSteps) audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); } /* v39: the Crimson Hush walks in silence */
           }
         }
         // 👀 head tracking: where you are, relative to where it faces
@@ -1457,7 +1572,8 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : 0, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0 });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : 0, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0 });
+        if (def.gigantic) giantSlamFx(m);
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
         if (!m.frozen && !def.angel && m.model.head && !m.hanging) {

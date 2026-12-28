@@ -52,7 +52,7 @@ import {
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
-  MONSTER_LEVEL_DMG, monsterLevel,
+  MONSTER_LEVEL_DMG, monsterLevel, GIGANTIC,
 } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -337,7 +337,7 @@ let lectern = null;
 let hubInfo = { ads: false, isGun: false, zoom: 1, blood: false };
 // 🧑‍🌾 hired villagers
 const helpers = createHelpers(scene, world, {
-  monsters, fx, player, animals, floaters,
+  monsters, fx, player, animals, floaters, get ui() { return ui; },
   get game() { return game; },
   hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
   topOfOneBlock: () => topOfOneBlock(),
@@ -417,7 +417,7 @@ const encounters = createEncounters({
   world, monsters, animals, player, ui, fx, scene,
   torches: () => [...world.torches.values()].filter((t) => t.userData.flame && t.position.distanceTo(player.pos) < 24),
   spawnOpts: () => ({ hpMult: DIFFICULTY[game.run.diff].monsterHp * (1 + game.run.night * 0.05), blood: isBlood() }),
-  pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger') pool[id] = spawnWeight(m, isBlood()); return weighted(pool); }, // v28: December / Blood Moon specials
+  pickMonster: () => { const run = game.run, stage = run.wild ? Math.min(9, run.night) : obPhaseIndex(run.ob), pool = {}; for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && !m.wild && (m.stageFrom ?? 0) <= stage && id !== 'hanger' && !(m.gigantic && giantBusy())) pool[id] = spawnWeight(m, isBlood()); return weighted(pool); }, /* v39: max GIGANTIC.maxAlive gigantic ones at a time */ // v28: December / Blood Moon specials
   shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
   onDark: (m) => theDarkArrives(m),
   get findTrunk() { return wild ? (a, b) => wild.findTrunk(player.pos, a, b) : null; },
@@ -961,7 +961,7 @@ function spawnPlatform(run) {
   list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
-  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed', 'santaKrampus'].includes(m));
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !MONSTERS[m].gigantic && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed', 'santaKrampus'].includes(m));
   const safe = run.night < MONSTER_START_DAY; // 🗓️ the first nights: the platform comes with no guardian
   const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: safe, night: run.night, born: run.stats.nights };
   run.platforms.push(p);
@@ -1087,6 +1087,7 @@ function hurt(dmg, from, m, o = {}) {
     if (o.pull) k.negate(); // 🖤 v26 Smudgegrin: a stretchy grab pulls you TOWARD it
     player.knock(k, KNOCKBACK.up * Math.min(2, f / KNOCKBACK.base) * (player.crouching ? 0.3 : 1));
     if (o.shove) { player.shake = Math.min(1.5, player.shake + 0.6); ui.toast(player.crouching ? '💥 SHOVED! (crouching kept you steady)' : '💥 SHOVED!', '#ffb24a'); }
+    if (o.thrown) { player.shake = Math.min(1.5, player.shake + 0.8); ui.toast(`🖐️ The ${m?.def.name || 'giant'} GRABBED you and THREW you!`, '#ff9a5a'); } /* v39 gigantic monsters */
   }
   if (run.hp <= 0) die(m ? m.def.name : 'a long fall');
 }
@@ -2317,7 +2318,7 @@ function spawnMonsters(dt, run, phase, blood) {
   if (monsters.count() >= max) return;
   const pool = {};
   const stage = obPhaseIndex(run.ob);
-  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage) pool[id] = spawnWeight(m, blood);
+  for (const [id, m] of Object.entries(MONSTERS)) if (m.from <= Math.max(1, run.night) && !m.boss && (m.stageFrom ?? 0) <= stage && !(m.gigantic && giantBusy())) pool[id] = spawnWeight(m, blood);
   const id = weighted(pool);
   const def = MONSTERS[id];
   const n = Math.min(def.pack ? irand(2, def.pack) : 1, max - monsters.count());
@@ -2875,7 +2876,7 @@ function updateVillagerDanger(dt) {
   preyT -= dt;
   if (preyT > 0) return;
   preyT = 0.5;
-  const vils = animals.list.filter((a) => a.id === 'villager');
+  const vils = animals.list.filter((a) => a.id === 'villager' && !(a.ko > 0) && !a.grabbedBy);
   for (const m of monsters.list) {
     if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0 || m.prey?.role) continue; // (taunted by a Shield guard: helpers.js handles it)
     if (m.prey && (!animals.list.includes(m.prey) || m.prey.pos.distanceTo(m.pos) > 22 || player.pos.distanceTo(m.pos) < 5)) m.prey = null;
@@ -2888,6 +2889,41 @@ function updateVillagerDanger(dt) {
     }
   }
 }
+// 😱 v39 GIGANTIC monsters: how many are out (alive or still coming in an encounter)
+function giantBusy() {
+  let n = 0;
+  for (const m of monsters.list) if (m.alive && m.def.gigantic) n++;
+  for (const id of encounters?.pendingIds?.() || []) if (MONSTERS[id]?.gigantic) n++;
+  return n >= GIGANTIC.maxAlive;
+}
+// they go after villagers + hired helpers they can see (unless you are close), grab them and slam them down
+function pickGiantPrey(m) {
+  if (m.prey) {
+    const v = m.prey, gone = v.role ? !helpers.list.includes(v) || v.down > 0 : !animals.list.includes(v) || v.ko > 0;
+    if (gone || v.pos.distanceTo(m.pos) > GIGANTIC.preyRange + 8 || player.pos.distanceTo(m.pos) < GIGANTIC.playerFirst) m.prey = null;
+    else { const d = v.pos.distanceTo(m.pos); if (d < (m.preyBest ?? 99) - 0.3) { m.preyBest = d; m.preyStuck = 0; } else if ((m.preyStuck = (m.preyStuck || 0) + 0.5) > 6) { m.prey = null; m.preyBest = null; m.preyGiveUp = 12; } if (m.prey && !v.role) v.panic = Math.max(v.panic || 0, 2); }
+    return;
+  }
+  if (m.preyGiveUp > 0) { m.preyGiveUp -= 0.5; return; }
+  if (m.gHold || m.gReach > 0 || m.scripted || m.riseT > 0 || m.state === 'emerge' || player.pos.distanceTo(m.pos) < GIGANTIC.playerFirst) return;
+  const eye = m.pos.clone().setY(m.pos.y + 4);
+  let best = null, bd = GIGANTIC.preyRange;
+  const cands = [...animals.list.filter((a) => a.id === 'villager' && !(a.ko > 0) && !a.sleeping && !a.grabbedBy), ...helpers.list.filter((h) => !(h.down > 0) && !h.grabbedBy)];
+  for (const v of cands) { const d = v.pos.distanceTo(m.pos); if (d < bd && world.clearLine(eye, v.pos.clone().setY(v.pos.y + 1.4))) { bd = d; best = v; } }
+  if (best) { m.prey = best; m.preyBest = null; m.preyStuck = 0; if (!best.role) best.panic = 3; audio.voice(m.id, 'chase', m.pos, 1); }
+}
+let giantPreyT = 0;
+function updateGiantPrey(dt) { giantPreyT -= dt; if (giantPreyT > 0) return; giantPreyT = 0.5; for (const m of monsters.list) if (m.alive && m.def.gigantic && !m.guardian) pickGiantPrey(m); }
+animals.onBack = (a) => floaters.add(a.pos.clone().setY(a.pos.y + 2), '💚 The villager is back!', '#9effc0');
+monsters.preyOk = (v) => (v.role ? helpers.list.includes(v) && !(v.down > 0) : animals.list.includes(v) && !(v.ko > 0));
+// 💫 slammed down: knocked out for a LONG rest (no gore — they just poof and come back later)
+monsters.onGiantSlam = (v, m) => {
+  if (v.role) { helpers.knockOut(v, GIGANTIC.helperRest, m.def.name); return; }
+  v.ko = GIGANTIC.villagerRest; v.panic = 0;
+  fx.crumble(v.pos, 1.8, '#9ad0a0');
+  floaters.add(v.pos.clone().setY(v.pos.y + 2), `💫 Knocked out! Resting ${GIGANTIC.villagerRest} s`, '#ff9a9a');
+  ui.toast(`💫 The ${m.def.name} knocked out a villager! They need a long rest (${GIGANTIC.villagerRest} s).`, '#ff9a9a');
+};
 monsters.hurtVillager = (v, dmg, m) => {
   if (v.role) { helpers.hurtHelper(v, dmg, m); return; } // 🛡️ v32: a monster a Shield guard taunted hits the guard
   v.hp = (v.hp ?? 20) - dmg; v.panic = 4;
@@ -3322,6 +3358,7 @@ function runUpdate(dt) {
     },
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
+  updateGiantPrey(dt); /* 😱 v39 gigantic monsters pick villagers / helpers to grab (One Block + Wild World) */
   const mres = monsters.update(dt, {
     player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), blood, noise: game.noise, trail: game.trail, // 👻 v27 Phantom phase (v28 fix: the comment had swallowed blood / noise / trail)
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,

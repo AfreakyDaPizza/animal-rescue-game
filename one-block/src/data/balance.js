@@ -363,6 +363,24 @@ export const V28 = {
   inflateRange: 4.5, inflateTime: 2.2, burstRadius: 2.2, burstKnock: 2.4, // 🩸 The Blood Expander
 };
 
+// ---------- 😱 v39: GIGANTIC monsters (kid, Issue #41: "GIGANTIC monsters ... grab villagers ... needing to rest for longer than usual") ----------
+// No gore: a grabbed villager is lifted, shaken and slammed down → KNOCKED OUT (💫) for a long rest, then comes back.
+export const GIGANTIC = {
+  fromNight: 6, // first night they can come (also `from` in data/monsters.js)
+  maxAlive: 1, // never more than this many gigantic monsters at once (pending encounters count too)
+  helperRest: 150, // a hired helper it slams is knocked out this long (seconds; a normal knock-out is 60)
+  villagerRest: 150, // a village Villager it slams lies low this long, then comes back
+  preyRange: 30, // it goes after villagers / helpers it can see within this many blocks...
+  playerFirst: 7, // ...unless you are closer than this — then it comes for you
+  reach: 3.2, // how far its hand reaches past its body (m)
+  reachTime: 0.9, // the hand comes down this long before it closes (you can see it coming)
+  holdTime: 1.2, // it lifts + shakes the villager this long before it slams them down
+  grabCooldown: 6, // seconds between grabs
+  throwKnock: 2.4, // you: a grab-and-throw pushes you this hard (×KNOCKBACK.base, capped at KNOCKBACK.maxPush)
+  throwDmg: 1, // you: damage of a grab-and-throw (× the monster's dmg)
+  slamRocks: 10, // Gravemaw: rock bits that crumble where a hand slams down
+};
+
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
 // v18 rebalance (kid: "you call this uhh normal? in one night seriously?") — fewer, spread out, and a threat budget
 export const WILD_NIGHT_MOB_CAP = 6; // v20 (kid: "a LOT of mobs actually spawn"): was 9 — normal mobs (Rotwalkers, Bonebows, Spiders, Treepers) alive at once on the surface at night

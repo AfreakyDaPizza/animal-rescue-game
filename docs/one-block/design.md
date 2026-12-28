@@ -834,6 +834,26 @@ A whole second world under a rock ceiling, reached through a portal (Wild Worlds
 
 `tools/check-obtainable.mjs` now knows the Cinderdeep (only once you can make Obsidite + an Ember Striker) and still says every item can be got.
 
+## v39 (2026-12-28): 🗻 5 GIGANTIC monsters (kid, Issue #41: "GIGANTIC monsters … look weak in the inside crazy in the outside … grab villagers … needing to rest for longer than usual", "i can see them 3d in the journal")
+
+All original (names, looks, sounds). Models in `src/horrorModels4.js` (`HORROR4_BUILDERS`, `GIANT_IDS`), checked first by `buildMonster`. Each model gives a grab-hand pivot (`api.hand`) and reads `gReach` / `gHold` (0..1) for the reach and the shake.
+
+| Monster | Looks | Height | Base HP | Note |
+|---|---|---|---|---|
+| ⛓️ Maw Spinner | dark-steel wolf skull, chest doors open on a red glowing maw, 4 walking spider legs + 2 mantis grab arms, chains | 13.3 m | 80 | growl / metal groan |
+| 🧤 Mitt Mangler | cracked porcelain-doll ball head (not a cat: no ears / whiskers / nose), stick body, huge white 4-finger gloves | 12.9 m | 60 | giggles, glove squeaks |
+| 💀 Gravemaw Colossus | mossy skeleton crawling on its arms; rocks crumble where its hands slam (`slams`) | 11.3 m | 85 | stone sounds |
+| 🟥 Crimson Hush | shaggy ink-black hair body, cracked red mask | 12.8 m | 70 | silent steps (`silentSteps`), whispers |
+| 😁 The Tall Grin | black shadow, square white eyes, glowing grin, claws, smoke flecks | 13.3 m | 65 | low choir |
+
+- **Weak inside:** HP is low for their size (×2.5 `MONSTER_HP_MULT` like other monsters → 150–213 on Easy). The hit capsule follows the model size (radius 1.3–3.8 m), headshot = top 22 %. Never HUGE (`canBeHuge` skips them). Stomp shake from `BIG`.
+- **Grab (`GIGANTIC` in `data/balance.js`):** they hunt hired helpers and village Villagers within `preyRange` 30 (`pickGiantPrey` / `updateGiantPrey` in main.js, unless you are within `playerFirst` 7). Reach `reachTime` 0.9 s → lift up high and shake `holdTime` 1.2 s → slam down with a dust burst → 💫 knocked out for **`helperRest` / `villagerRest` 150 s** (normal knock-out is 60 s). They poof/hide like before and come back. No gore, nothing breaks apart.
+- **Player:** grab-and-throw: `throwDmg` × their damage (about 4–5 of 20 HP on Easy) and a big knock (`throwKnock` 2.4). It never kills from full health. Cooldown `grabCooldown` 6 s.
+- **Spawning:** from night `fromNight` 6 (One Block from stage 5), weight 1, Blood Moon weight 2.5, **at most `maxAlive` 1** (counted with pending encounters, `giantBusy()`), never as platform guardians. One Block and Wild World.
+- Encounters (`FLAVOUR`), warning sounds + voices + custom sound slots (`audio.js`), spawn eggs (auto), Journal tab 🗻 Gigantic.
+- **📓 Journal 3D:** the detail page now has a live 3D turntable (`journal.js` `V3`: one off-screen render target on the main renderer, drag to spin; giants show their grab every 7 s). The old picture stays hidden for the VR journal.
+- Pictures: `docs/pics/ob39-giant-*.png` (grid day/night, group day/night, faces, actions = walk / reach / hold).
+
 ## v37 (2026-12-27): ⛏️ Voidbore Auto Miner (kid, Issue #41: "add a new auto miner tool needing the rarest materials and you can like delete a certain area")
 
 - **Recipe** (Workbench, end-game): 🟣 **Voidbore Core** = `VEV / EDE / VEV` (4 Voidshard, 4 Emberite, 1 Duskforge Ingot) → ⛏️ **Voidbore Auto Miner** = `DCD / GXG / GPG` (2 Duskforge Ingot, 1 Cindershard, 4 Gunsteel Ingot, the Core, a Gunmetal Pickaxe). Total: 4 Voidshard, 4 Emberite, 3 Duskforge Ingot, 4 Gunsteel, 1 Cindershard + a Gunmetal Pickaxe, so you need deep Wild World ores *and* the Cinderdeep. Stack 1. In the admin / Creative item grid (Tools tab). `check-obtainable` lists both.

@@ -57,6 +57,12 @@ export const JOURNAL_TIPS = {
   hollowBat: 'Swarms in dark caves. Light up caves with torches and use a spread gun.',
   thicketSpider: 'Climbs walls and leaps. Fight it on open ground.',
   bloodGiant: 'Blood Moon boss. Spread out traps, keep moving, and bring your best gun.',
+  // 😱 v39 GIGANTIC (all of them: big and scary, but WEAK — and they grab villagers)
+  mawSpinner: 'Aim for the wolf skull up top (headshots!). Its hand comes down slowly — step out from under it. Keep your villagers behind walls.',
+  mittMangler: 'Stick-thin and weak: a few good shots drop it. When a giant white glove comes down, RUN sideways.',
+  gravemaw: 'It crawls low, so its huge skull is easy to hit. Old brittle bones — it breaks fast.',
+  crimsonHush: 'It is silent — watch for the ground shaking and the red mask in the dark. Look up!',
+  tallGrin: 'The glowing grin is its head: shoot it. All shadow, not much health.',
 };
 
 export const JOURNAL_WHERE = {
@@ -67,6 +73,11 @@ export const JOURNAL_WHERE = {
   thicketSpider: '🌍 Wild World at night',
   bloodGiant: '🩸 Blood Moon nights, from night 10',
   christmasHound: '🌙 Nights from night 4 (Gold & Iron+) · more often in 🎄 December · 🧱 One Block + 🌍 Wild World',
+  mawSpinner: '🌙 Rare: night 6+ (One Block Dunes+), only ONE giant at a time · more likely on 🩸 Blood Moons · 🧱 One Block + 🌍 Wild World',
+  mittMangler: '🌙 Rare: night 6+ (One Block Dunes+), only ONE giant at a time · more likely on 🩸 Blood Moons · 🧱 One Block + 🌍 Wild World',
+  gravemaw: '🌙 Rare: night 6+ (One Block Dunes+), only ONE giant at a time · more likely on 🩸 Blood Moons · 🧱 One Block + 🌍 Wild World',
+  crimsonHush: '🌙 Rare: night 6+ (One Block Dunes+), only ONE giant at a time · more likely on 🩸 Blood Moons · 🧱 One Block + 🌍 Wild World',
+  tallGrin: '🌙 Rare: night 6+ (One Block Dunes+), only ONE giant at a time · more likely on 🩸 Blood Moons · 🧱 One Block + 🌍 Wild World',
   santaKrampus: '🌙 Rare: night 8+ (Deepdark+) · more likely on 🩸 Blood Moons and in 🎄 December · 🧱 One Block + 🌍 Wild World',
 };
 
@@ -74,6 +85,7 @@ const STAGES = ['Forest', 'The Mines', 'Coal & Copper', 'Gold & Iron', 'Frostbit
 export function journalTab(id) {
   const m = MONSTERS[id];
   if (m.boss) return 'bosses';
+  if (m.gigantic) return 'giants'; /* v39 */
   if (m.cinder) return 'cinder';
   if (m.wild) return 'mobs';
   return 'horror';
@@ -86,4 +98,4 @@ export function journalWhere(id) {
   if (m.stageFrom) s += ` (One Block stage ${STAGES[m.stageFrom] || m.stageFrom}+)`;
   return s + ' · 🧱 One Block + 🌍 Wild World';
 }
-export const JOURNAL_TABS = [['all', '📓 All'], ['horror', '😱 Horror'], ['mobs', '🧟 Mobs'], ['bosses', '👑 Bosses'], ['cinder', '🔥 Cinderdeep']];
+export const JOURNAL_TABS = [['all', '📓 All'], ['horror', '😱 Horror'], ['giants', '🗻 Gigantic'], ['mobs', '🧟 Mobs'], ['bosses', '👑 Bosses'], ['cinder', '🔥 Cinderdeep']];

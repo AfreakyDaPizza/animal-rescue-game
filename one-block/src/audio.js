@@ -757,6 +757,29 @@ Object.assign(VOICES, {
   deathGlobe: { idle: V((d, t) => { iceWind(d, t, 2, 800); for (const k of [0.4, 1.1]) tone(d, t + k, 1.4, 'sine', 2093 + k * 100, 2080, 0.04, 0.002); }), chase: V((d, t) => { iceWind(d, t, 1.4, 1300); glassCrack(d, t + 0.9); }), attack: V((d, t) => { glassCrack(d, t); noise(d, t, 0.4, 'lowpass', 500, 1, 0.5, 0.01); }) },
   bloodExpander: { idle: V((d, t) => squelch(d, t, 3)), chase: V((d, t) => rubberStretch(d, t, 0.55, 300, 700)), attack: V((d, t) => rubberStretch(d, t, 1.6, 140, 900)) },
 });
+// ---------- 😱 v39: 5 GIGANTIC monsters (all synthesized, our own sounds) ----------
+function metalGroan(d, t, dur = 2, f = 52) { const g = distortion(); g.connect(d); fm(g, t, dur, f, f * 0.72, 0.5, 6, 0.26, dur * 0.3); noise(d, t, dur, 'bandpass', 320, 3, 0.12, dur * 0.4); }
+function giantStep(d, t, n = 3, gap = 0.9, f = 46) { for (let i = 0; i < n; i++) { const k = t + i * gap; tone(d, k, 0.5, 'sine', f, f * 0.5, 0.7); noise(d, k, 0.3, 'lowpass', 220, 1, 0.45); } } // far-off giant footsteps: deep thuds
+function gloveSqueak(d, t, n = 3) { for (let i = 0; i < n; i++) { const k = t + i * (0.22 + Math.random() * 0.12), a = tone(d, k, 0.14, 'sine', 1700 + Math.random() * 500, 2400, 0.06, 0.01); vib(a, k, 0.14, 40, 120); } }
+function giggle(d, t, n = 7, f = 520) { for (let i = 0; i < n; i++) { const k = t + i * 0.13, ff = f * (1 + (i % 2) * 0.2 - i * 0.025); formant(d, k, 0.1, ff, ff * 0.92, [[900, 6, 1.2], [2200, 8, 0.4]], 0.12, 0.01); } }
+function porcelainCrack(d, t) { for (let i = 0; i < 5; i++) noise(d, t + i * 0.03 + Math.random() * 0.02, 0.025, 'highpass', 3800, 2, 0.35); tone(d, t, 0.5, 'sine', 2300, 2250, 0.04, 0.002); }
+function rockCrumble(d, t, dur = 1.2) { for (let i = 0; i < dur / 0.05; i++) { const k = t + i * 0.05 + Math.random() * 0.04; noise(d, k, 0.06, 'lowpass', 500 + Math.random() * 700, 1, 0.22 * (1 - i * 0.05 / dur)); } }
+function brushSwish(d, t, dur = 0.6, peak = 0.16) { const n = noise(d, t, dur, 'bandpass', 900, 1.4, peak, dur * 0.5); n.f.frequency.setValueAtTime(700, t); n.f.frequency.linearRampToValueAtTime(2600, t + dur); }
+function lowChoir(d, t, dur = 3, f = 98, peak = 0.12) { for (const [m, k] of [[1, 1], [1.5, 0.6], [2.01, 0.4]]) formant(d, t, dur, f * m, f * m * 0.98, [[420, 6, 1.2], [800, 8, 0.4]], peak * k, dur * 0.4); }
+Object.assign(WARN, {
+  mawSpinner: (d, t) => { giantStep(d, t, 3, 1.0); chainDrag(d, t + 0.4, 2.4); metalGroan(d, t + 2.8, 2.2, 48); ironBell(d, t + 4.6, 82, 0.12, 2.2); }, // ⚙️ huge footsteps, chains, a deep iron groan, a hollow clang from its chest
+  mittMangler: (d, t) => { giantStep(d, t, 2, 0.8, 58); gloveSqueak(d, t + 1.4, 4); giggle(d, t + 2.6, 8, 470); porcelainCrack(d, t + 4.0); }, // 🧤 thuds, rubbery glove squeaks, a giggle from far up, porcelain cracking
+  gravemaw: (d, t) => { rockCrumble(d, t, 1.6); crunch(d, t + 1.2, 8, 0.2); formant(d, t + 2.6, 2.4, 44, 36, [[300, 4, 1.3], [620, 6, 0.4]], 0.24, 0.8); giantStep(d, t + 4.4, 2, 0.7, 40); }, // 💀 rocks crumbling, bones grinding, a long hollow groan, slams
+  crimsonHush: (d, t) => { const n = noise(d, t, 2.4, 'bandpass', 600, 1.5, 0.18, 0.4); n.f.frequency.linearRampToValueAtTime(180, t + 2.4); tone(d, t + 2.6, 2.6, 'sine', 38, 36, 0.35, 1.2); brushSwish(d, t + 4.6, 0.7, 0.12); }, // 🟥 the wind drops away... deep silence (a sub hum)... one soft brush stroke
+  tallGrin: (d, t) => { lowChoir(d, t, 3.2, 82, 0.1); reversed(d, t + 2.6, 1.4, 'lowpass', 500, 1, 0.5); whisperTalk(d, t + 3.4, 520, 4); }, // 👤 a low wordless choir, a backwards swell, a whisper
+});
+Object.assign(VOICES, {
+  mawSpinner: { idle: V((d, t) => { metalGroan(d, t, 1.6, 56); chainDrag(d, t + 0.4, 0.8); }), chase: V((d, t) => { giantStep(d, t, 3, 0.45, 50); chainDrag(d, t, 1.2); metalGroan(d, t + 0.5, 1.0, 70); }), attack: V((d, t) => { ironBell(d, t, 92, 0.2, 1.6); growl(d, t, 52, 1.0, 0.8); }), reveal: V((d, t) => { const g = distortion(); g.connect(d); fm(g, t, 1.6, 90, 45, 0.5, 9, 0.35, 0.05); ironBell(d, t + 0.1, 110, 0.14, 1.4); }) },
+  mittMangler: { idle: V((d, t) => { giggle(d, t, 5, 500); gloveSqueak(d, t + 0.9, 2); }), chase: V((d, t) => { giggle(d, t, 9, 620); gloveSqueak(d, t + 0.2, 3); }), attack: V((d, t) => { noise(d, t, 0.25, 'lowpass', 600, 1, 0.6, 0.01); gloveSqueak(d, t + 0.05, 2); giggle(d, t + 0.3, 6, 700); }), reveal: V((d, t) => { giggle(d, t, 12, 560); porcelainCrack(d, t + 1.4); }) },
+  gravemaw: { idle: V((d, t) => { crunch(d, t, 5, 0.22); formant(d, t + 0.6, 1.6, 46, 40, [[300, 4, 1.3], [620, 6, 0.4]], 0.18, 0.5); }), chase: V((d, t) => { giantStep(d, t, 4, 0.38, 42); rockCrumble(d, t + 0.2, 0.8); }), attack: V((d, t) => { crunch(d, t, 6, 0.05); fm(d, t, 1.2, 70, 40, 0.5, 7, 0.3, 0.05); }), reveal: V((d, t) => { rockCrumble(d, t, 0.9); formant(d, t + 0.3, 1.6, 60, 42, [[330, 4, 1.3], [700, 6, 0.5]], 0.32, 0.1); }) },
+  crimsonHush: { idle: V((d, t) => brushSwish(d, t, 0.8, 0.07), { vol: 0.6 }), chase: V((d, t) => { brushSwish(d, t, 0.4, 0.1); brushSwish(d, t + 0.5, 0.4, 0.1); }, { vol: 0.7 }), attack: V((d, t) => { brushSwish(d, t, 0.25, 0.3); tone(d, t + 0.2, 0.5, 'sine', 50, 30, 0.5); }), reveal: V((d, t) => { tone(d, t, 1.6, 'sine', 40, 34, 0.4, 0.6); reversed(d, t + 0.8, 0.9, 'bandpass', 1200, 2, 0.4); }) },
+  tallGrin: { idle: V((d, t) => lowChoir(d, t, 2, 87, 0.08)), chase: V((d, t) => { reversed(d, t, 0.8, 'lowpass', 400, 1, 0.5); lowChoir(d, t + 0.7, 1.2, 110, 0.1); }), attack: V((d, t) => shriek(d, t, 260, 700, 0.5, 0.7)), reveal: V((d, t) => { lowChoir(d, t, 1.6, 73, 0.16); shriek(d, t + 1.2, 300, 900, 0.5, 0.6); }) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };
