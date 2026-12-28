@@ -429,6 +429,21 @@ export function createMonsters(scene, world, fx) {
   function giantStep(m, dt, ctx) {
     m.gCd = (m.gCd ?? 2) - dt;
     const P = ctx.player.pos;
+    if (m.gHold && m.gHold.isPlayer) { /* 🖐️ v38f: holding YOU up high — main.js glues the player (and the camera) to the hand */
+      m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
+      giantGround(m, dt);
+      giantPose(m, dt, P, 0);
+      place(m);
+      giantHand(m, tmp3);
+      api.holdPlayer?.(m, tmp3, m.gHoldT / GIGANTIC.playerHoldTime, dt);
+      if (m.gHoldT >= GIGANTIC.playerHoldTime) { /* ...then THROWS you */
+        m.gHold = null; m.gCd = GIGANTIC.grabCooldown;
+        api.releasePlayer?.(m);
+        ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9);
+        api.giantThrows = (api.giantThrows || 0) + 1;
+      }
+      return true;
+    }
     if (m.gHold) { // 🖐️ holding a villager up high, shaking it...
       const v = m.gHold;
       m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
@@ -460,7 +475,7 @@ export function createMonsters(scene, world, fx) {
         m.gReach = 0; m.gCd = GIGANTIC.grabCooldown * 0.6;
         const d = Math.hypot(at.x - m.pos.x, at.z - m.pos.z);
         if (!tgt) {
-          if (!ctx.ignorePlayer && d < reachOf(m) + 0.8 && Math.abs(P.y - m.pos.y) < height(m) * 0.6) { ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9); api.giantThrows = (api.giantThrows || 0) + 1; }
+          if (!ctx.ignorePlayer && d < reachOf(m) + 0.8 && Math.abs(P.y - m.pos.y) < height(m) * 0.6) { if (api.holdPlayer) { m.gHold = { isPlayer: true }; m.gHoldT = 0; audio.voice(m.id, 'attack', m.pos, 1.2); audio.play('shove', { pos: P }); api.giantGrabs = (api.giantGrabs || 0) + 1; } else { ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9); api.giantThrows = (api.giantThrows || 0) + 1; } }
           else audio.play('whoosh', { pos: m.pos });
         } else if (d < reachOf(m) + 1 && !tgt.grabbedBy && !(tgt.down > 0) && !(tgt.ko > 0) && api.preyOk?.(tgt) !== false) {
           m.gHold = tgt; m.gHoldT = 0; tgt.grabbedBy = m; m.gCd = GIGANTIC.grabCooldown;

@@ -378,6 +378,7 @@ export const GIGANTIC = {
   grabCooldown: 6, // seconds between grabs
   throwKnock: 2.4, // you: a grab-and-throw pushes you this hard (×KNOCKBACK.base, capped at KNOCKBACK.maxPush)
   throwDmg: 1, // you: damage of a grab-and-throw (× the monster's dmg)
+  playerHoldTime: 2.2, // 🖐️ v38f (kid: "your camera moves with the hand … high view"): it lifts YOU up in its hand this long, then throws you
   slamRocks: 10, // Gravemaw: rock bits that crumble where a hand slams down
 };
 

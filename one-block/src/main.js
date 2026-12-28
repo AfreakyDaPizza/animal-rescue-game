@@ -2918,6 +2918,24 @@ function updateGiantPrey(dt) { giantPreyT -= dt; if (giantPreyT > 0) return; gia
 animals.onBack = (a) => floaters.add(a.pos.clone().setY(a.pos.y + 2), '💚 The villager is back!', '#9effc0');
 monsters.preyOk = (v) => (v.role ? helpers.list.includes(v) && !(v.down > 0) : animals.list.includes(v) && !(v.ko > 0));
 // 💫 slammed down: knocked out for a LONG rest (no gore — they just poof and come back later)
+/* 🖐️ v38f (kid: "when the monster grabs you your camera moves with the hand … high view"): you dangle in its hand, your view rides up with it and is pulled to its face */
+monsters.holdPlayer = (m, hand, k, dt) => {
+  if (game.dead) return;
+  player.heldBy = m;
+  const shake = Math.sin(m.gHoldT * 22) * 0.18 * Math.min(1, k * 3);
+  player.pos.set(hand.x + shake, hand.y - 1.25, hand.z);
+  player.vel.set(0, 0, 0);
+  player.shake = Math.max(player.shake, 0.55);
+  if (!vr.active) { /* look at its face (VR: never turn the head for you) */
+    const H = monsters.height(m), eye = player.eye();
+    const dx = m.pos.x - eye.x, dz = m.pos.z - eye.z, dy = m.pos.y + H * 0.85 - eye.y;
+    const wantYaw = Math.atan2(-dx, -dz), wantPitch = Math.max(-1.2, Math.min(1.2, Math.atan2(dy, Math.hypot(dx, dz) || 1)));
+    const a = Math.min(1, dt * 6), dYaw = Math.atan2(Math.sin(wantYaw - player.yaw), Math.cos(wantYaw - player.yaw));
+    player.yaw += dYaw * a; player.pitch += (wantPitch - player.pitch) * a;
+  }
+  if (!m.heldToast) { m.heldToast = true; ui.toast(`🖐️ The ${m.def.name} GRABBED you!`, '#ff6a5a'); }
+};
+monsters.releasePlayer = (m) => { player.heldBy = null; player.thrownSafe = true; m.heldToast = false; };
 monsters.onGiantSlam = (v, m) => {
   if (v.role) { helpers.knockOut(v, GIGANTIC.helperRest, m.def.name); return; }
   v.ko = GIGANTIC.villagerRest; v.panic = 0;
@@ -3360,6 +3378,7 @@ function runUpdate(dt) {
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
   updateGiantPrey(dt); /* 😱 v39 gigantic monsters pick villagers / helpers to grab (One Block + Wild World) */
+  if (player.heldBy && (!player.heldBy.alive || !player.heldBy.gHold?.isPlayer || game.dead)) { if (player.heldBy.gHold?.isPlayer) player.heldBy.gHold = null; player.heldBy = null; player.thrownSafe = true; } /* v38f: never stuck in a hand (it died / you died) */
   const mres = monsters.update(dt, {
     player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), blood, noise: game.noise, trail: game.trail, // 👻 v27 Phantom phase (v28 fix: the comment had swallowed blood / noise / trail)
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,

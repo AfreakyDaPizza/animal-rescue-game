@@ -18,7 +18,7 @@ export function createPlayer(camera, world, scene, jacket) {
     fov: 75, crouching: false, eyeH: EYE, keys: null, onEdge: null, lastFwd: 0, sprintLatch: false, wasSupported: true,
     eye: () => new THREE.Vector3(p.pos.x, p.pos.y + p.eyeH, p.pos.z),
     dir: () => new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')),
-    teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.kb?.set(0, 0, 0); p.fallStart = null; },
+    teleport(x, y, z) { p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.kb?.set(0, 0, 0); p.fallStart = null; p.heldBy = null; },
     setJacket(c) { scene.remove(p.char.group); p.char = buildCharacter(c); scene.add(p.char.group); },
     // 💥 pushed by a monster: a push that fades out (walking can't cancel it straight away)
     kb: new THREE.Vector3(),
@@ -39,6 +39,7 @@ export function createPlayer(camera, world, scene, jacket) {
       }
       // recoil recovery
       if (p.recoilP > 0) { const r = Math.min(p.recoilP, dt * 0.25); p.pitch -= r * 0.7; p.recoilP -= r; }
+      if (p.heldBy) { p.vel.set(0, 0, 0); p.kb?.set(0, 0, 0); p.onGround = false; p.moving = false; p.sprint = false; p.fallStart = null; return { fallDmg: 0 }; } /* 🖐️ v38f: in a giant's hand */
       // move
       let mx = 0, mz = 0;
       const K = p.keys || { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft' };
@@ -137,6 +138,7 @@ export function createPlayer(camera, world, scene, jacket) {
       if (!p.onGround && p.fallStart === null) p.fallStart = p.pos.y;
       if (p.onGround) {
         if (p.fallStart !== null && !wasGround) { const h = p.fallStart - p.pos.y; if (h > 5) fallDmg = Math.floor((h - 4) * 0.8); }
+        if (p.thrownSafe) { fallDmg = 0; p.thrownSafe = false; } /* v38f: the throw already hurt — no extra fall damage from that height */
         p.fallStart = null;
       }
       if (p.vel.y > 0) p.fallStart = p.pos.y;
