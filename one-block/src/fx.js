@@ -100,13 +100,13 @@ export function createFloaters(camera) {
   const list = [];
   const v = new THREE.Vector3();
   return {
-    add(pos, text, color = '#fff') {
+    add(pos, text, color = '#fff', o = {}) {
       const el = document.createElement('div');
-      el.className = 'floater';
+      el.className = o.big ? 'floater big' : 'floater'; /* v44: { big, life } for milestone messages */
       el.textContent = text;
       el.style.color = color;
       layer.appendChild(el);
-      list.push({ el, p: pos.clone(), life: 1.2 });
+      list.push({ el, p: pos.clone(), life: o.life || 1.2 });
     },
     update(dt) {
       for (let i = list.length - 1; i >= 0; i--) {

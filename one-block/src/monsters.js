@@ -200,6 +200,11 @@ export function createMonsters(scene, world, fx) {
       if (pr.arrow) pr.g.lookAt(tmp3.copy(pr.g.position).add(pr.vel));
       else { pr.g.rotation.x += pr.spin.x * dt; pr.g.rotation.z += pr.spin.z * dt; }
       const p = pr.g.position;
+      if (api.blockAt && api.blockAt(p) && !(pr.m && pr.m.pos && api.blockAt(pr.m.pos))) { /* 🔵 v44 a Shield guard's barrier stops it */
+        fx.burst(p.clone(), ['#8ad8ff', '#ffffff'], 8, 2, 0.06, 0.4, 2);
+        api.barrierPops = (api.barrierPops || 0) + 1;
+        scene.remove(pr.g); projectiles.splice(i, 1); continue;
+      }
       if (pr.fire) {
         if (Math.random() < dt * 30) fx.burst(p.clone(), ['#ff8a2a', '#ffd27a', '#c2361a'], 1, 0.4, pr.big ? 0.14 : 0.08, 0.35, -2);
         const r = pr.big ? 1.0 : 0.6;

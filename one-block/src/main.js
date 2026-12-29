@@ -50,7 +50,7 @@ import { PROFESSIONS, ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_C
 import { MONSTERS, spawnWeight } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
-  TORCH_SAFE_RADIUS, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
+  TORCH_SAFE_RADIUS, GUARD_PERK_ARMOUR, GUARD_SKILL_COST, GUARD_PERKS, GUARD_MILESTONES, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
@@ -344,6 +344,7 @@ const helpers = createHelpers(scene, world, {
   monsters, fx, player, animals, floaters, get ui() { return ui; },
   get game() { return game; },
   hurtMonster: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }),
+  healPlayer: (n) => { const run = game.run; if (!run || game.dead || !Number.isFinite(n)) return; run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), run.hp + n); }, /* 💚 v44 Healing Barrier */
   topOfOneBlock: () => topOfOneBlock(),
   respawnAt: (p) => helperRespawnSpot(p), // v27 fix: was (0.5, top, 1.5) = next to the One Block, over the void → they fell forever
   // guards take ammo from Ammo Boxes within 8 blocks of them
@@ -753,7 +754,7 @@ function startRun(diff, worldId) {
   drops.load(run.drops);
   drones.load(run.drones, new THREE.Vector3(...run.pos));
   rails.load(run.carts); if (!run.wild) { rails.rescan(); defences.rescan(); }
-  helpers.load(run.helpers); helpers.loadTeams(run.helperTeams); helpers.formation = run.helperFormation !== false; // 🏳️ v32 teams, 🪖 v34 formation
+  helpers.load(run.helpers); helpers.loadTeams(run.helperTeams); helpers.formation = run.helperFormation !== false; helpers.loadProg(run.guardProg); /* 🏅 v44 */ // 🏳️ v32 teams, 🪖 v34 formation
   run.cams ||= {};
   run.saplings ||= {};
   run.crops ||= {};
@@ -813,7 +814,7 @@ function saveRun() {
   run.drops = drops.serialize();
   run.carts = rails.serialize();
   run.drones = drones.serialize();
-  run.helpers = helpers.serialize(); run.helperTeams = helpers.serializeTeams(); run.helperFormation = helpers.formation;
+  run.helpers = helpers.serialize(); run.helperTeams = helpers.serializeTeams(); run.helperFormation = helpers.formation; run.guardProg = helpers.serializeProg(); /* 🏅 v44 */
   save(WORLD_KEY(run.diff, run.worldId), run);
   worlds.touch(run);
 }
@@ -1067,6 +1068,7 @@ function hurt(dmg, from, m, o = {}) {
   const run = game.run;
   if (game.dead || !run || game.god || game.creative) return;
   if (!powers.hurtFilter(o)) return; // 🧨 v27 Demolitions: blasts can't hurt you
+  if (m && helpers.barrierAt(player.pos)) { helpers.barrierSaved = (helpers.barrierSaved || 0) + 1; return; } /* 🔵 v44 inside a Shield guard's barrier: monsters can't hurt you */
   const D = DIFFICULTY[run.diff];
   let shield = ITEMS[game.inv.offhand?.id]?.shield || 0; // 🛡️ a shield in your off-hand (always blocks a bit)
   // 🛡️ raised shield (hold right-click): blocks most of a hit from the front, and most of the push
@@ -1656,12 +1658,13 @@ function openHelperMenu(hh) {
     build(body) {
       const H = HIRE[hh.role];
       const doing = hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : hh.order === 'follow' ? '👣 following you' : hh.order === 'hold' ? (hh.hold ? '✋ holding its block' : '✋ holding') : hh.order === 'patrol' ? '🚶 patrolling' : hh.task ? helpers.taskText(hh) : '⚒️ working';
-      body.innerHTML = `<div class="orders vtmenu"><h2>🪄 ${helpers.label(hh)}</h2><p class="mute small">${doing}</p>
-        <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button><button class="btn" id="vtPatrol">🚶 Patrol</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button><button class="btn" id="vtTeam">🏳️ Team: ${helpers.teamOf(hh)?.name || 'none'}</button><button class="btn" id="vtRoster">📋 All villagers</button></div>
+      body.innerHTML = `<div class="orders vtmenu"><h2>🪄 ${helpers.label(hh)}</h2><p class="mute small">${doing}${H.guard ? ` · ${guardLvText(hh)}` : ''}</p>
+        <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button><button class="btn" id="vtPatrol">🚶 Patrol</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button><button class="btn" id="vtTeam">🏳️ Team: ${helpers.teamOf(hh)?.name || 'none'}</button><button class="btn" id="vtRoster">📋 All villagers</button>${H.guard ? `<button class="btn" id="vtSkills">🌳 Guard Skills${helpers.tokens().free > 0 ? ` (${helpers.tokens().free})` : ''}</button>` : ''}</div>
         <p class="mute small">✋ Hold: then click the block it should stand on. It walks there and stays exactly on it.</p></div>`;
       const $ = (q) => body.querySelector(q);
       $('#vtInv').onclick = () => { ui.closePanel(true); openFromTool(() => openVillagerPanel(hh), () => openHelperMenu(hh)); };
       $('#vtRoster').onclick = () => { ui.closePanel(true); rosterBack = () => openHelperMenu(hh); openRoster(); };
+      if ($('#vtSkills')) $('#vtSkills').onclick = () => { audio.play('ui'); ui.closePanel(true); openFromTool(() => openGuardSkills(hh.role, () => openHelperMenu(hh)), () => openHelperMenu(hh)); };
       $('#vtTeam').onclick = () => { if (!helpers.teams.length) helpers.newTeam(); helpers.cycleTeam(hh); audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
       $('#vtFollow').onclick = () => { const n = helpers.followJob(hh); audio.play('ui'); ui.toast(n > 1 ? `👣 All ${n} ${helpers.job(hh).replace(/ Lv\d+$/, '')}s follow you together` : `👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
       $('#vtPatrol').onclick = () => { game.placingHelper = hh; game.placingPatrol = true; audio.play('ui'); ui.closePanel(); ui.toast(`🚶 Click the middle of the area ${hh.name} should patrol (right-click = cancel)`, '#ffe08a'); };
@@ -1731,6 +1734,48 @@ function villagerToolFrame(eye, dir, hit) {
   else { audio.play('ui'); rosterBack = null; openRoster(); } // 📋 v32: clicking at nothing = the list of all your villagers
 }
 game.openHelperMenu = openHelperMenu;
+/* 🏅🌳 v44 guard perks + skill tree */
+function guardLvText(hh) { const t = helpers.tokens(); return `Lv ${hh.level} · 🏅 total guard level ${helpers.totalLevel()} · 🌳 ${t.free} token${t.free === 1 ? '' : 's'}`; }
+const GS_TABS = { melee: '🗡️ Blade', shield: '🛡️ Shield', bow: '🏹 Bow / 🔫 Gunner' };
+function openGuardSkills(role, back) {
+  if (!GS_TABS[role]) role = 'melee';
+  ui.openPanel('custom', {
+    build(body) {
+      const tree = helpers.skillTree(role) || [], t = helpers.tokens(), best = helpers.prog.best, total = helpers.totalLevel();
+      const sk = helpers.prog.skills[role] || {};
+      const next = GUARD_MILESTONES.find((x) => x > best);
+      const perkSets = role === 'bow' ? [['bow', '🏹 Bow guards'], ['gunner', '🔫 Gunners (Bow guard + gun)']] : [[role, GS_TABS[role] + ' guards']];
+      const perkRows = perkSets.map(([pr, title]) => `<div class="gsperks"><small class="mute">${title}</small>${(GUARD_PERKS[pr] || []).map((p) => `<div class="gsperk ${best >= p.lv ? 'on' : ''}"><b>🏅 ${p.lv}</b> ${p.icon} ${p.name}<small>${p.info}${GUARD_PERK_ARMOUR[p.lv] ? ` + ${GUARD_PERK_ARMOUR[p.lv]} armour for every guard` : ''}</small></div>`).join('')}</div>`).join('');
+      const cols = tree.map((br) => {
+        const n = sk[br.id] || 0;
+        const nodes = br.nodes.map((nd, i) => {
+          const owned = i < n, nx = i === n, cost = GUARD_SKILL_COST[i], can = nx && t.free >= cost;
+          return `<button class="btn small gsnode ${owned ? 'on' : ''}" ${owned || !nx ? 'disabled' : ''} data-br="${br.id}"><b>${owned ? '✅' : can ? '🟢' : '🔒'} ${nd.name}</b><small>${nd.info}</small><small class="gscost">${owned ? 'learned' : `${cost} token${cost > 1 ? 's' : ''}`}</small></button>`;
+        }).join('');
+        return `<div class="gscol"><h3>${br.icon} ${br.name}</h3>${nodes}</div>`;
+      }).join('');
+      const n = helpers.list.filter((x) => x.role === role).length;
+      body.innerHTML = `<div class="orders vtmenu gskills"><h2>🌳 Guard Skills</h2>
+        <p class="mute small">🏅 Total guard level ${total}${best > total ? ` (best ${best})` : ''}${next ? ` · next milestone at ${next}` : ' · all milestones!'} · 🌳 <b>${t.free}</b> token${t.free === 1 ? '' : 's'} (${t.spent} spent of ${t.total})</p>
+        <div class="vtbtns rtabs">${Object.entries(GS_TABS).map(([k, v]) => `<button class="btn small ${k === role ? 'on' : ''}" data-role="${k}">${v}</button>`).join('')}</div>
+        <p class="mute small">Every level any guard gains = 1 token for everyone. A skill needs the one above it and works for ALL your ${GS_TABS[role]} guards (${n} now).</p>
+        <div class="gscols">${cols}</div>
+        <h3>🏅 Milestone perks (from the total guard level)</h3>${perkRows}
+        <div class="vtbtns"><button class="btn small" id="gsReset">↺ Reset all trees (free)</button><button class="btn small" id="gsBack">⬅ Back</button></div></div>`;
+      const again = (r) => { ui.closePanel(true); openFromTool(() => openGuardSkills(r, back), back); };
+      body.querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => { audio.play('ui'); again(b.dataset.role); }));
+      body.querySelectorAll('[data-br]').forEach((b) => (b.onclick = () => {
+        const why = helpers.buySkill(role, b.dataset.br);
+        if (why) { audio.play('dry'); ui.toast(`🌳 ${why}`, '#ff9a5a'); return; }
+        audio.play('levelUp'); ui.toast(`🌳 All ${GS_TABS[role]} guards learned a new skill!`, '#9effc0');
+        again(role);
+      }));
+      body.querySelector('#gsReset').onclick = () => { helpers.resetSkills(); audio.play('ui'); ui.toast('↺ All Skill Tokens are back', '#ffe08a'); again(role); };
+      body.querySelector('#gsBack').onclick = () => { ui.closePanel(true); if (back) back(); };
+    },
+  });
+}
+game.openGuardSkills = openGuardSkills;
 // ---------- 📋 v32 roster: every hired villager by job, + teams with a leader ----------
 const ROSTER_CATS = [['teams', '🏳️ Teams'], ['workers', '⛏️ Workers'], ['guards', '🛡️ Guards']];
 const WORKER_ROLES = ['miner', 'lumberjack', 'farmer', 'builder'], GUARD_ROLES = ['melee', 'shield', 'bow'];
@@ -1753,7 +1798,7 @@ function openRoster(tab = rosterTab, page = rosterPage) {
       const per = vr.active ? (tab === 'teams' ? 2 : 4) : 999;
       let rows = '', count = 0;
       const teamTag = (hh) => { const t = helpers.teamOf(hh); return t ? `<span class="tdot" style="background:${t.color}"></span>${t.name}${t.leader === hh.id ? ' 👑' : ''}` : 'no team'; };
-      const hp = (hh) => { const H = HIRE[hh.role]; const max = H.hp * (H.guard ? 1 + 0.2 * (hh.level - 1) : 1); return `❤️ ${Math.max(0, Math.ceil(hh.hp))}/${Math.round(max)}`; };
+      const hp = (hh) => `❤️ ${Math.max(0, Math.ceil(hh.hp))}/${Math.round(helpers.maxHp(hh))}`;
       let items = [];
       if (tab === 'teams') items = helpers.teams.map((t) => ({ t }));
       else {
@@ -1782,6 +1827,7 @@ function openRoster(tab = rosterTab, page = rosterPage) {
         <div class="vtbtns rtabs">${ROSTER_CATS.map(([k, n]) => `<button class="btn small ${k === tab ? 'on' : ''}" data-tab="${k}">${n} (${k === 'teams' ? helpers.teams.length : k === 'workers' ? nWork : nGuard})</button>`).join('')}</div>
         ${tab === 'teams' ? '<div class="vtbtns"><button class="btn small" id="rNew">➕ New team</button><button class="btn small" id="rAll">📍 Call everyone to me</button></div>' : ''}
         ${tab !== 'teams' ? `<div class="vtbtns"><button class="btn small ${rosterSort === 'high' ? 'on' : ''}" id="rSortHi">📶 Highest level first</button><button class="btn small ${rosterSort === 'low' ? 'on' : ''}" id="rSortLo">📉 Lowest level first</button></div>` : ''}
+        ${tab !== 'workers' ? `<div class="vtbtns"><span class="gstotal">🏅 Total guard level: <b>${helpers.totalLevel()}</b>${helpers.prog.best > helpers.totalLevel() ? ` (best ${helpers.prog.best})` : ''} · 🌳 ${helpers.tokens().free} token${helpers.tokens().free === 1 ? '' : 's'}</span><button class="btn small" id="rSkills">🌳 Guard Skills</button></div>` : ''}
         ${tab !== 'workers' ? `<div class="vtbtns"><button class="btn small" id="rForm">🪖 Formation: ${helpers.formation ? 'ON' : 'OFF'}</button><span class="mute small">${helpers.formation ? '🗡️ Blade guards in a line in front · 🛡️ a Shield guard for each Blade guard, the rest with you · 🔫 gunners in a row at the back' : 'Following guards just stay close to you'}</span></div>` : ''}
         <div class="rlist2">${rows}</div>
         ${pages > 1 ? `<div class="vtbtns"><button class="btn small" id="rPrev">◀ Page</button><span class="mute small">${page + 1} / ${pages}</span><button class="btn small" id="rNext">Page ▶</button></div>` : ''}</div>`;
@@ -1791,6 +1837,7 @@ function openRoster(tab = rosterTab, page = rosterPage) {
       if ($('#rPrev')) { $('#rPrev').onclick = () => { ui.closePanel(true); openRoster(tab, Math.max(0, page - 1)); }; $('#rNext').onclick = () => { ui.closePanel(true); openRoster(tab, page + 1); }; }
       if ($('#rSortHi')) { $('#rSortHi').onclick = () => { rosterSort = 'high'; audio.play('ui'); redraw(); }; $('#rSortLo').onclick = () => { rosterSort = 'low'; audio.play('ui'); redraw(); }; }
       if ($('#rForm')) $('#rForm').onclick = () => { helpers.formation = !helpers.formation; audio.play('ui'); ui.toast(`🪖 Formation ${helpers.formation ? 'ON' : 'OFF'}`, '#ffe08a'); redraw(); };
+      if ($('#rSkills')) $('#rSkills').onclick = () => { audio.play('ui'); ui.closePanel(true); openFromTool(() => openGuardSkills('melee', () => openRoster()), () => openRoster()); };
       if ($('#rNew')) $('#rNew').onclick = () => { helpers.newTeam(); audio.play('pop'); redraw(); };
       if ($('#rAll')) $('#rAll').onclick = () => { const n = helpers.callAll(player.pos); ui.toast(`📍 ${n} helper${n === 1 ? '' : 's'} came to you!`, '#9effc0'); redraw(); };
       body.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => {
@@ -1893,7 +1940,7 @@ function openVillagerPanel(hh) {
     actions,
     info: () => {
       const g = hh.gun && gunStats(ITEMS[hh.gun.id].gun, hh.gun.att);
-      return [`🛡 ${Math.round(helpers.defence(hh) * 100)}% protection`, H.guard ? `❤️ ${Math.ceil(hh.hp)} · Lv${hh.level} · ${hh.kills} kills` : `⚡ work speed ×${helpers.speed(hh).toFixed(1)}`,
+      return [`🛡 ${Math.round(helpers.defence(hh) * 100)}% protection`, H.guard ? `❤️ ${Math.ceil(hh.hp)}/${Math.round(helpers.maxHp(hh))} · ${guardLvText(hh)} · ${hh.kills} kills` : `⚡ work speed ×${helpers.speed(hh).toFixed(1)}`,
         g ? `🔫 ${hh.gun.loaded}/${g.mag} — put ${ITEMS[g.ammo].name} in its bag (or an Ammo Box nearby)` : '', helpers.taskText(hh)].filter(Boolean).join(' · ');
     },
   });
@@ -2935,6 +2982,7 @@ let giantPreyT = 0;
 function updateGiantPrey(dt) { giantPreyT -= dt; if (giantPreyT > 0) return; giantPreyT = 0.5; for (const m of monsters.list) if (m.alive && m.def.gigantic && !m.guardian) pickGiantPrey(m); }
 animals.onBack = (a) => floaters.add(a.pos.clone().setY(a.pos.y + 2), '💚 The villager is back!', '#9effc0');
 monsters.preyOk = (v) => (v.role ? helpers.list.includes(v) && !(v.down > 0) : animals.list.includes(v) && !(v.ko > 0));
+monsters.blockAt = (p) => helpers.barrierAt(p); /* 🔵 v44 Shield guard barriers stop monster projectiles */
 // 💫 slammed down: knocked out for a LONG rest (no gore — they just poof and come back later)
 /* 🖐️ v38f (kid: "when the monster grabs you your camera moves with the hand … high view"): you dangle in its hand, your view rides up with it and is pulled to its face */
 monsters.holdPlayer = (m, hand, k, dt) => {
@@ -2963,6 +3011,7 @@ monsters.onGiantSlam = (v, m) => {
 };
 monsters.hurtVillager = (v, dmg, m) => {
   if (v.role) { helpers.hurtHelper(v, dmg, m); return; } // 🛡️ v32: a monster a Shield guard taunted hits the guard
+  if (m && helpers.barrierAt(v.pos)) return; /* 🔵 v44 inside a Shield guard's barrier */
   v.hp = (v.hp ?? 20) - dmg; v.panic = 4;
   fx.burst(v.pos.clone().setY(v.pos.y + 1.2), ['#ffffff', '#ffd27a'], 6, 1.5, 0.06, 0.4, 6);
   audio.play('hmm', { pos: v.pos });
@@ -3634,7 +3683,7 @@ game.dev = {
   encounters: () => encounters,
   collapsePlatforms: () => collapsePlatforms(game.run), warnPlatforms: () => warnPlatforms(game.run), spawnPlatform: () => spawnPlatform(game.run),
   openGuardPanel: (h) => openGuardPanel(h), openVillagerPanel: (h) => openVillagerPanel(h),
-  openAttach: (t) => openAttach(t), openMonitor: () => openMonitor(), openOrders: () => openOrders(), helpers,
+  openAttach: (t) => openAttach(t), openMonitor: () => openMonitor(), openOrders: () => openOrders(), helpers, save: () => saveRun(), /* v44 test hook */
   // ⏩ run the game logic without drawing (for tests)
   simulate(seconds, dt = 1 / 20, each) {
     for (let t = 0; t < seconds; t += dt) {

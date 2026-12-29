@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildVillager } from './villager.js';
 import { buildPixelItem, buildHeldItem, ARMOUR_COLORS } from './character.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
-import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE } from './data/balance.js';
+import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST } from './data/balance.js';
 import { buildGunModel } from './gunModels.js';
 import { gunStats } from './guns.js';
 import { ITEMS } from './data/items.js';
@@ -115,6 +115,137 @@ export function createHelpers(scene, world, deps) {
   }
   const cleanName = (n) => String(n || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
+  /* 🏅🌳 v44 (kid: "the total of all your guards' levels added together"): TOTAL GUARD LEVEL = the levels of every hired guard added up.
+     The highest total ever reached (prog.best) unlocks milestone perks for EVERY guard of a role. One shared Skill Token pool
+     (1 token per level any guard gains = prog.earned) and one skill tree per role (prog.skills[role]) that works for all guards of that role. */
+  const GUARD_ROLES = ['melee', 'shield', 'bow'];
+  const prog = { best: 0, earned: 0, seen: 0, skills: { melee: {}, shield: {}, bow: {} } };
+  const totalLevel = () => { let t = 0; for (const h of list) if (HIRE[h.role].guard) t += h.level || 1; return t; };
+  const perkRole = (h) => (h.role === 'bow' && h.gun ? 'gunner' : h.role);
+  const perkList = (h) => (HIRE[h.role].guard ? GUARD_PERKS[perkRole(h)] || [] : []);
+  const hasPerk = (h, id) => perkList(h).some((p) => p.id === id && prog.best >= p.lv);
+  /* the free armour tier of the highest milestone reached (or null) */
+  function perkArmour(h) { if (!HIRE[h.role].guard) return null; let t = null; for (const lv of GUARD_MILESTONES) if (prog.best >= lv && GUARD_PERK_ARMOUR[lv]) t = GUARD_PERK_ARMOUR[lv]; return t; }
+  /* sum of the effects of the skill nodes bought for a role */
+  function roleFx(role) {
+    const o = {}, tree = GUARD_SKILLS[role], sk = prog.skills[role];
+    if (!tree || !sk) return o;
+    for (const br of tree) { const n = Math.min(br.nodes.length, sk[br.id] || 0); for (let i = 0; i < n; i++) for (const k in br.nodes[i].fx) o[k] = (o[k] || 0) + br.nodes[i].fx[k]; }
+    return o;
+  }
+  const skillFx = (h) => (HIRE[h.role].guard ? roleFx(h.role) : {});
+  function tokens() {
+    let spent = 0;
+    for (const role of GUARD_ROLES) for (const br of GUARD_SKILLS[role] || []) for (let i = 0; i < Math.min(br.nodes.length, prog.skills[role]?.[br.id] || 0); i++) spent += GUARD_SKILL_COST[i];
+    return { total: prog.earned, spent, free: prog.earned - spent };
+  }
+  /* every frame: keep the best total + show new milestones */
+  function updateProg() {
+    const t = totalLevel();
+    if (t > prog.best) prog.best = t;
+    if (prog.best > prog.seen) {
+      let dress = false;
+      for (const lv of GUARD_MILESTONES) {
+        if (prog.best < lv || prog.seen >= lv) continue;
+        const parts = [];
+        for (const r of ['melee', 'shield', 'bow', 'gunner']) { const p = (GUARD_PERKS[r] || []).find((x) => x.lv === lv); if (p) parts.push(`${r === 'gunner' ? '🔫 Gunners' : HIRE[r].icon + ' ' + HIRE[r].name + 's'}: ${p.icon} ${p.name}`); }
+        const arm = GUARD_PERK_ARMOUR[lv];
+        const head = `🏅 Total guard level ${lv}!${arm ? ' Every guard gets ' + arm[0].toUpperCase() + arm.slice(1) + ' armour' : ''}`;
+        deps.floaters.add(deps.player.pos.clone().setY(deps.player.pos.y + 2.6), head, '#ffe08a', { big: true, life: 3.5 });
+        deps.ui?.toast?.(head, '#ffe08a');
+        for (const ptxt of parts) deps.ui?.toast?.('🏅 ' + ptxt, '#ffe08a');
+        for (const h of list) if (HIRE[h.role].guard && h.down <= 0) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.6), `🏅 ${(perkList(h).find((x) => x.lv === lv) || {}).name || 'New perk'}!`, '#ffe08a');
+        audio.play('levelUp');
+        api.perkAnnounced = (api.perkAnnounced || 0) + 1;
+        dress = true;
+      }
+      prog.seen = prog.best;
+      if (dress) for (const h of list) if (HIRE[h.role].guard) api.dressUp(h);
+    }
+  }
+  function maxHp(h) { const H = HIRE[h.role]; if (!H.guard) return H.hp; return H.hp * (1 + 0.2 * ((h.level || 1) - 1)) * (1 + (skillFx(h).hp || 0)); }
+  /* damage multiplier: level (+15% a level, guns +10%), ⚔️ skills, 🗡️ Sharp Blade */
+  function dmgMul(h, gun) { const S = h.S || skillFx(h); return (1 + (gun ? 0.1 : 0.15) * (h.level - 1)) * (1 + (S.dmg || 0)) * (h.role === 'melee' && !gun && hasPerk(h, 'sharpBlade') ? 1.25 : 1); }
+  /* 🔥 set a monster on fire (always sets burnDps: v38c) */
+  function ignite(h, m) {
+    if (!m || !m.alive || m.def.fireproof) return;
+    const S = h.S || {};
+    const dps = PN.burnDps + (S.burnDps || 0), t = PN.burnT + (S.burnT || 0);
+    m.burnDps = Math.max(m.burnT > 0 && Number.isFinite(m.burnDps) ? m.burnDps : 0, dps);
+    m.burnT = Math.max(m.burnT || 0, t);
+    api.ignited = (api.ignited || 0) + 1;
+  }
+  /* hit a monster for a guard: kill = level up (monsters ONLY) */
+  function strike(h, m, dmg, fire) {
+    if (!m || !m.alive || !Number.isFinite(dmg)) return;
+    const was = m.alive;
+    deps.hurtMonster(m, dmg);
+    if (fire) ignite(h, m);
+    if (was && !m.alive) levelUp(h);
+  }
+  /* 🎯 the monster right behind `foe` (seen from the guard) */
+  function behind(h, foe) {
+    const dx = foe.pos.x - h.pos.x, dz = foe.pos.z - h.pos.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    let best = null, bd = PN.pierceReach;
+    for (const m of deps.monsters.list) {
+      if (!m.alive || m === foe) continue;
+      const rx = m.pos.x - foe.pos.x, rz = m.pos.z - foe.pos.z, along = rx * ux + rz * uz;
+      if (along <= 0 || along > bd || Math.abs(rx * uz - rz * ux) > 1.1) continue;
+      bd = along; best = m;
+    }
+    return best;
+  }
+  /* 💥 fire burst on a monster: hurts + burns monsters around (no blocks, no villagers, not you) */
+  function blast(h, foe, dmg) {
+    const c = foe.pos.clone().setY(foe.pos.y + 0.8);
+    deps.fx.burst(c, ['#ff8a2a', '#ffd27a', '#ff4a1a', '#3a1a10'], 22, 3.5, 0.12, 0.6, 3);
+    audio.play('crumble', { pos: c, vol: 0.7 });
+    api.blasts = (api.blasts || 0) + 1;
+    for (const m of [...deps.monsters.list]) if (m.alive && m !== foe && m.pos.distanceTo(foe.pos) < PN.blastR) strike(h, m, dmg * PN.blastDmg, true);
+    if (foe.alive) ignite(h, foe);
+  }
+  /* 🔵 Shield guard barriers: { c, r, t, life, heal, mesh } */
+  const barriers = [];
+  const domeGeo = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  function barrierRadius(h) { const S = h.S || skillFx(h); return (hasPerk(h, 'bigBarrier') ? PN.bigBarrierR : PN.barrierR) + (S.barrierR || 0); }
+  function raiseBarrier(h) {
+    const S = h.S || skillFx(h);
+    const r = barrierRadius(h), life = PN.barrierT + (S.barrierT || 0);
+    const mat = new THREE.MeshBasicMaterial({ color: hasPerk(h, 'healBarrier') ? 0x8affc8 : 0x8ad8ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(domeGeo, mat);
+    mesh.scale.setScalar(r);
+    mesh.position.set(h.pos.x, h.pos.y, h.pos.z);
+    mesh.renderOrder = 4;
+    scene.add(mesh);
+    barriers.push({ c: h.pos.clone(), r, t: life, life, heal: hasPerk(h, 'healBarrier'), mesh, by: h });
+    h.barrierCd = PN.barrierCd * Math.max(0.3, 1 - (S.barrierCd || 0));
+    api.barriersRaised = (api.barriersRaised || 0) + 1;
+    audio.play('levelUp', { pos: h.pos });
+    deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '🔵 Barrier!', '#8ad8ff');
+  }
+  const inBarrier = (p) => barriers.some((b) => b.t > 0 && Math.hypot(p.x - b.c.x, p.z - b.c.z) < b.r && p.y > b.c.y - 1.5 && p.y < b.c.y + b.r + 0.5);
+  function updateBarriers(dt) {
+    for (let i = barriers.length - 1; i >= 0; i--) {
+      const b = barriers[i];
+      b.t -= dt;
+      if (b.t <= 0) { scene.remove(b.mesh); b.mesh.material.dispose(); barriers.splice(i, 1); continue; }
+      /* soft fade in / out + a slow gentle glow (no flashing) */
+      const age = b.life - b.t;
+      b.mesh.material.opacity = 0.2 * Math.min(1, age / 0.25, b.t / 0.4) * (0.9 + 0.1 * Math.sin(age * 3));
+      /* monsters inside are gently pushed out (not bosses / gigantic) */
+      for (const m of deps.monsters.list) {
+        if (!m.alive || m.def.gigantic || m.guardian || m.def.boss) continue;
+        const dx = m.pos.x - b.c.x, dz = m.pos.z - b.c.z, d = Math.hypot(dx, dz);
+        if (d < b.r && d > 0.01 && m.vel) { m.vel.x += (dx / d) * 10 * dt; m.vel.z += (dz / d) * 10 * dt; }
+      }
+      if (b.heal) {
+        const P = deps.player.pos;
+        if (inBarrier(P)) deps.healPlayer?.(PN.barrierHeal * dt);
+        for (const o of list) if (o.down <= 0 && Math.hypot(o.pos.x - b.c.x, o.pos.z - b.c.z) < b.r) o.hp = Math.min(maxHp(o), o.hp + PN.barrierHeal * dt);
+      }
+    }
+  }
+
   function spawn(role, pos, saved = {}) {
     const model = makeModel(role);
     scene.add(model.group);
@@ -131,7 +262,10 @@ export function createHelpers(scene, world, deps) {
       id: saved.id || 'h' + Math.random().toString(36).slice(2, 9), team: saved.team || null, // 🏳️ v32
       hold: saved.hold || null, // ✋ v27: [x, y, z] of the exact block it stands on, or null
       patrol: saved.patrol || null, // 🚶 v40: [x, y, z] centre of the area it walks around (order 'patrol')
+      barrierCd: 0, spinCd: 2, dashCd: 1, shotN: 0, /* v44 */
     };
+    if (!Number.isFinite(h.level) || h.level < 1) h.level = 1;
+    if (saved.hp == null || !Number.isFinite(h.hp)) h.hp = maxHp(h);
     if (h.hold) h.home.set(h.hold[0] + 0.5, h.hold[1], h.hold[2] + 0.5);
     h.tag = makeTag();
     model.group.add(h.tag);
@@ -320,7 +454,9 @@ export function createHelpers(scene, world, deps) {
         else { const o = buildHeldItem(off.id); if (o) { o.position.set(0, -0.62, 0.1); add(m.armL, o); } }
       }
       // armour pieces: tinted boxes over the head / body / arms / legs
-      const col = (s) => (s && ARMOUR_COLORS[ITEMS[s.id]?.armour]?.[0]) || null;
+      /* 🏅 v44: milestone armour shows on any slot where it beats what the player gave it */
+      const pa = perkArmour(h);
+      const col = (s) => { const t = s && ITEMS[s.id]?.armour; const use = pa && (!t || (ARMOUR[pa] || 0) > (ARMOUR[t] || 0)) ? pa : t; return (use && ARMOUR_COLORS[use]?.[0]) || null; };
       const box = (w, hh, d, c, parent, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; add(parent, o); };
       if (col(h.equip.head)) box(0.56, 0.3, 0.56, col(h.equip.head), m.head, 0.12);
       if (col(h.equip.chest)) { box(0.56, 0.7, 0.36, col(h.equip.chest), m.group, 0.95); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armR, -0.15); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armL, -0.15); }
@@ -343,8 +479,10 @@ export function createHelpers(scene, world, deps) {
     speed(h) { const s = h.equip.main; const it = s && ITEMS[s.id]; return it?.tool && it.tool !== "sword" ? TOOL_SPEED[it.tier] / 4 + 0.5 : 1; },
     defence(h) {
       let r = 0;
-      for (const sl of ['head', 'chest', 'legs', 'feet']) { const s = h.equip[sl]; if (s) r += (ARMOUR[ITEMS[s.id]?.armour] || 0) * ARMOUR_SHARE[sl]; }
+      const pa = ARMOUR[perkArmour(h)] || 0; /* 🏅 v44 milestone armour (the better of it and the real piece, slot by slot) */
+      for (const sl of ['head', 'chest', 'legs', 'feet']) { const s = h.equip[sl]; r += Math.max(pa, s ? ARMOUR[ITEMS[s.id]?.armour] || 0 : 0) * ARMOUR_SHARE[sl]; }
       if (h.equip.off && ITEMS[h.equip.off.id]?.shield) r += ITEMS[h.equip.off.id].shield + (h.role === 'shield' ? 0.25 : 0);
+      if (HIRE[h.role].guard) { r += (h.S || skillFx(h)).def || 0; if (hasPerk(h, 'thickArmour')) r += PN.thickArmour; }
       return Math.min(0.85, r);
     },
     // 🧱 Builder orders: build a small hut from its inventory, or extend the island edge
@@ -366,6 +504,39 @@ export function createHelpers(scene, world, deps) {
       return `🧱 Expanding: ${t.placed}/${t.max}${t.stuck ? ' — out of blocks!' : ''}`;
     },
     load(arr) { for (const s of arr || []) spawn(s.role, new THREE.Vector3(...s.p), s); },
+    /* 🏅🌳 v44 perks + skill trees (total guard level, shared token pool, one tree per role) */
+    maxHp, tokens, skillFx, roleFx, hasPerk, perkList, perkArmour, totalLevel, prog, barriers, raiseBarrier: (h) => raiseBarrier(h),
+    barrierAt: (p) => inBarrier(p),
+    GUARD_ROLES,
+    skillTree: (role) => GUARD_SKILLS[role] || null,
+    /* buy the next node of a role's branch → '' or why not */
+    buySkill(role, brId) {
+      const tree = GUARD_SKILLS[role]; const br = tree && tree.find((b) => b.id === brId);
+      if (!br) return 'No skill tree';
+      const sk = prog.skills[role] ||= {};
+      const n = sk[brId] || 0;
+      if (n >= br.nodes.length) return 'Branch maxed';
+      const cost = GUARD_SKILL_COST[n];
+      if (tokens().free < cost) return `Needs ${cost} token${cost > 1 ? 's' : ''}`;
+      const olds = list.filter((h) => h.role === role).map((h) => [h, maxHp(h)]);
+      sk[brId] = n + 1;
+      for (const [h, old] of olds) h.hp = Math.min(maxHp(h), h.hp + Math.max(0, maxHp(h) - old));
+      return '';
+    },
+    resetSkills() { prog.skills = { melee: {}, shield: {}, bow: {} }; for (const h of list) h.hp = Math.min(h.hp, maxHp(h)); },
+    /* saved as run.guardProg. Old saves (none yet): tokens for the levels guards already have, milestones shown once. */
+    serializeProg: () => ({ best: prog.best, earned: prog.earned, seen: prog.seen, skills: JSON.parse(JSON.stringify(prog.skills)) }),
+    loadProg(o) {
+      const fresh = !o || typeof o !== 'object';
+      let gained = 0; for (const h of list) if (HIRE[h.role].guard) gained += (h.level || 1) - 1;
+      prog.best = Math.max(totalLevel(), fresh ? 0 : Number(o.best) || 0);
+      prog.earned = fresh ? gained : Math.max(Number(o.earned) || 0, 0);
+      prog.seen = fresh ? 0 : Number(o.seen) || 0;
+      prog.skills = { melee: {}, shield: {}, bow: {} };
+      if (!fresh && o.skills) for (const r of GUARD_ROLES) if (o.skills[r] && typeof o.skills[r] === 'object') prog.skills[r] = { ...o.skills[r] };
+      if (tokens().free < 0) prog.skills = { melee: {}, shield: {}, bow: {} }; /* more spent than earned (edited save) → free reset */
+      for (const h of list) { h.hp = Math.min(Number.isFinite(h.hp) ? h.hp : maxHp(h), maxHp(h)); api.dressUp(h); }
+    },
     label, job, randomName, cleanName,
     rename(h, n) { const c = cleanName(n); if (c) h.name = c; return h.name; },
     // 👣 / ✋ v27 orders from the Villager Tool
@@ -400,6 +571,8 @@ export function createHelpers(scene, world, deps) {
     knockOut: (h, secs, by) => knockOut(h, secs, by), /* 😱 v39: gigantic monsters slam helpers down for a LONG rest */
     hurtHelper(h, dmg, m) {
       if (h.down > 0) return;
+      if (m && inBarrier(h.pos)) { api.barrierBlocked = (api.barrierBlocked || 0) + 1; return; } /* 🔵 v44 inside a Shield guard's dome */
+      if (!Number.isFinite(dmg)) return;
       let k = 0.6 * (1 - api.defence(h));
       if (h.role === 'shield' && h.shieldUp && m) {
         const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, l = Math.hypot(dx, dz) || 1;
@@ -454,15 +627,20 @@ export function createHelpers(scene, world, deps) {
       const P = deps.player.pos;
       api.clock = (api.clock || 0) + dt;
       planGuards(dt, P);
+      updateBarriers(dt); /* 🔵 v44 */
+      updateProg(); /* 🏅 v44 total guard level */
       const run = deps.game.run;
       for (const h of list) {
         const H = HIRE[h.role];
         h.t += dt;
+        const S = h.S = skillFx(h); /* 🌳 v44 */
+        if (H.guard) { h.barrierCd = Math.max(0, (h.barrierCd || 0) - dt); h.spinCd = Math.max(0, (h.spinCd || 0) - dt); h.dashCd = Math.max(0, (h.dashCd || 0) - dt); h.spinT = Math.max(0, (h.spinT || 0) - dt); }
+        if (!Number.isFinite(h.hp)) h.hp = maxHp(h); /* never NaN health */
         // knocked out: comes back at the One Block after 60 s
         if (h.down > 0) {
           h.down -= dt;
           h.model.group.visible = false;
-          if (h.down <= 0) { h.down = 0; h.model.group.visible = true; h.hp = H.hp * (1 + 0.2 * (h.level - 1)); h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
+          if (h.down <= 0) { h.down = 0; h.model.group.visible = true; h.hp = maxHp(h); h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), `${label(h)} is back!`, '#9effc0'); }
           continue;
         }
         // 😱 v39: held up high in a gigantic monster's hand (monsters.js moves it) — dangle and kick
@@ -496,18 +674,36 @@ export function createHelpers(scene, world, deps) {
           if (foe) {
             const fd = Math.hypot(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
             target = foe.pos; near = 1.3; speed = 4.6;
+            /* 🌀 v44 Spin Attack (total 25): hits every monster around */
+            if (hasPerk(h, 'spin') && h.spinCd <= 0 && fd < PN.spinR) {
+              const base = Math.max(H.dmg, h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0) * dmgMul(h) * PN.spinDmg;
+              for (const m of [...deps.monsters.list]) if (m.alive && m.pos.distanceTo(h.pos) < PN.spinR) strike(h, m, base, hasPerk(h, 'flameBlade'));
+              h.spinCd = PN.spinCd * Math.max(0.3, 1 - (S.spinCd || 0)); h.spinT = 0.45; h.swing = 0.3;
+              api.spins = (api.spins || 0) + 1;
+              deps.fx.burst(h.pos.clone().setY(h.pos.y + 0.9), ['#dfe5ea', '#ffffff', '#9fd8ff'], 18, 4, 0.06, 0.35, 0, { spread: 0.6 });
+              audio.play('swing', { pos: h.pos });
+            }
+            /* 💨 v44 Dash Strike (total 80): rush at a monster 3–7 m away, then a strong hit */
+            if (hasPerk(h, 'dash') && h.dashCd <= 0 && !(h.dashT > 0) && fd > PN.dashMin && fd < PN.dashMax && world.clearLine(h.pos.clone().setY(h.pos.y + 1), foe.pos.clone().setY(foe.pos.y + 1))) { h.dashT = 0.5; h.dashFoe = foe; h.dashCd = PN.dashCd; api.dashes = (api.dashes || 0) + 1; }
+            if (h.dashT > 0) {
+              h.dashT -= dt; speed = 16; near = 1.1;
+              deps.fx.burst(h.pos.clone().setY(h.pos.y + 0.8), ['#ffffff', '#cfe8ff'], 1, 0.4, 0.07, 0.3, 0);
+              if (h.dashFoe === foe && fd < 2) { h.dashT = 0; strike(h, foe, Math.max(H.dmg, h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0) * dmgMul(h) * PN.dashDmg, hasPerk(h, 'flameBlade')); h.swing = 0.3; audio.play('hit', { pos: foe.pos }); if (!foe.alive) { h.foe = null; h.focus = null; } }
+            }
             if (fd < 2.4) {
               if (h.windT > 0) {
                 h.windT -= dt;
                 if (h.windT <= 0) {
-                  h.windT = 0; h.cd = Math.max(0.15, H.every - BLADE.wind); h.swing = 0.3; // wind-up + recovery = the same speed as before
+                  h.windT = 0; h.cd = Math.max(0.15, H.every / (1 + (S.rate || 0)) - BLADE.wind); h.swing = 0.3; // wind-up + recovery = the same speed as before (v44: ⚔️ Swift = faster)
                   if (fd < H.range + 0.5) {
                     const blade = h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0;
-                    const wasAlive = foe.alive;
-                    deps.hurtMonster(foe, Math.max(H.dmg, blade) * (1 + 0.15 * (h.level - 1)));
+                    const dmg = Math.max(H.dmg, blade) * dmgMul(h);
+                    strike(h, foe, dmg, hasPerk(h, 'flameBlade'));
+                    const ls = (hasPerk(h, 'lifesteal') ? PN.lifesteal : 0) + (S.lifesteal || 0); /* 💚 v44 Lifesteal */
+                    if (ls > 0) { h.hp = Math.min(maxHp(h), h.hp + dmg * ls); api.lifeStolen = (api.lifeStolen || 0) + dmg * ls; }
                     audio.play('hit', { pos: foe.pos });
                     api.bladeHits = (api.bladeHits || 0) + 1;
-                    if (wasAlive && !foe.alive) { levelUp(h); h.foe = null; h.focus = null; }
+                    if (!foe.alive) { h.foe = null; h.focus = null; }
                   }
                 }
                 target = h.pos; near = 9;
@@ -535,15 +731,20 @@ export function createHelpers(scene, world, deps) {
             const bd = Math.hypot(near1.pos.x - h.pos.x, near1.pos.z - h.pos.z);
             if (h.order !== 'follow' && bd > SHIELD.bash) { target = near1.pos; near = 1.4; speed = 3.4; }
             if (bd < SHIELD.bash && h.bashCd <= 0) {
-              h.bashCd = SHIELD.bashCd; h.bashT = 0.25;
-              const dx = (near1.pos.x - h.pos.x) / (bd || 1), dz = (near1.pos.z - h.pos.z) / (bd || 1);
-              near1.vel.x += dx * SHIELD.bashPush; near1.vel.z += dz * SHIELD.bashPush; near1.vel.y = Math.max(near1.vel.y, 4);
-              const wasAlive = near1.alive;
-              deps.hurtMonster(near1, H.dmg * (1 + 0.15 * (h.level - 1)));
+              h.bashCd = SHIELD.bashCd * Math.max(0.3, 1 - (S.bashCd || 0)); h.bashT = 0.25;
+              const dx = (near1.pos.x - h.pos.x) / (bd || 1), dz = (near1.pos.z - h.pos.z) / (bd || 1), push = SHIELD.bashPush * (1 + (S.bashPush || 0));
+              near1.vel.x += dx * push; near1.vel.z += dz * push; near1.vel.y = Math.max(near1.vel.y, 4);
+              if (hasPerk(h, 'stunBash') && near1.alive) { near1.stunT = Math.max(near1.stunT || 0, PN.stunT); near1.stunMul = 0.1; api.stuns = (api.stuns || 0) + 1; deps.fx.burst(near1.pos.clone().setY(near1.pos.y + 1.8), ['#ffe08a', '#ffffff'], 6, 1, 0.06, 0.6, -1); } /* 💫 v44 */
+              strike(h, near1, H.dmg * dmgMul(h) * (1 + (S.bashDmg || 0)), false);
               audio.play('shove', { pos: near1.pos });
               api.bashes = (api.bashes || 0) + 1;
-              if (wasAlive && !near1.alive) levelUp(h);
             }
+          }
+          /* 🔵 v44 Barrier (total 25): monsters close + someone to protect inside (you / a villager), or it's badly hurt */
+          if (hasPerk(h, 'barrier') && h.barrierCd <= 0 && threat && threat.pos.distanceTo(h.pos) < PN.barrierTrigger + barrierRadius(h) * 0.5) {
+            const r = barrierRadius(h);
+            const someone = Math.hypot(P.x - h.pos.x, P.z - h.pos.z) < r || list.some((o) => o !== h && o.down <= 0 && o.pos.distanceTo(h.pos) < r) || h.hp < maxHp(h) * 0.5;
+            if (someone) raiseBarrier(h);
           }
           // 😤 taunt: monsters close by that are after YOU come after the shield instead
           h.tauntT = (h.tauntT || 0) - dt;
@@ -551,27 +752,28 @@ export function createHelpers(scene, world, deps) {
             h.tauntT = SHIELD.tauntEvery;
             let n = deps.monsters.list.filter((m) => m.tauntBy === h && m.alive).length;
             const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
-            for (const m of cands) { if (n >= SHIELD.tauntMax) break; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
+            for (const m of cands) { if (n >= SHIELD.tauntMax + (S.taunt || 0)) break; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
             if (n && Math.random() < 0.3) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '😤 Over here!', '#ffe08a');
           }
         } else if (H.guard) {
           // 🧠 v27: the nearest threat, but a monster right next to YOU comes first; never runs off too far from its post
-          let foe = null, fd = H.sight, best = 1e9;
+          const rMul = 1 + (S.range || 0), sight = H.sight * rMul; /* 🌳 v44 Eagle Eye / Far Sight */
+          let foe = null, fd = sight, best = 1e9;
           const post = h.order === 'follow' ? P : h.home;
           for (const m of deps.monsters.list) {
             if (!m.alive) continue;
             const d = m.pos.distanceTo(h.pos);
-            if (d > H.sight || m.pos.distanceTo(post) > H.sight + 8) continue;
+            if (d > sight || m.pos.distanceTo(post) > sight + 8) continue;
             let score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
             if (h.fslot && playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) score += 10; // 🪖 v34: back row picks monsters it can shoot past you
             if (score < best) { best = score; fd = d; foe = m; }
           }
-          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range; if (gd < rg || !foe) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together (v38: also walk up to it when it's out of range)
+          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = (h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range) * rMul; if (gd < rg || !foe) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together (v38: also walk up to it when it's out of range)
           h.foe = foe;
           h.peekT = Math.max(0, (h.peekT || 0) - dt);
           if (foe) {
             const G = h.gun ? gunStats(ITEMS[h.gun.id].gun, h.gun.att) : null;
-            const range = G ? Math.min(G.range, 32) : H.range;
+            const range = (G ? Math.min(G.range, 32) : H.range) * rMul;
             target = foe.pos; near = range * 0.7; speed = 4.2;
             // shooters keep a safe distance: step back when a monster gets close (only where it's safe to stand)
             if ((G || h.role === 'bow') && fd < 4) { const away = h.pos.clone().sub(foe.pos).setY(0).normalize().multiplyScalar(3).add(h.pos); target = away; near = 0.3; speed = 4; }
@@ -587,31 +789,47 @@ export function createHelpers(scene, world, deps) {
               if (!clear) { h.cd = 0.25; api.gunBlocked = (api.gunBlocked || 0) + 1; if (h.fslot && playerInLine(from, to) && !(h.peekT > 0)) { h.peek = (Math.random() < 0.5 ? -1 : 1) * FORM.peek; h.peekT = 2; } }
               else if (h.gun.loaded > 0) {
                 h.gun.loaded--; api.gunShots = (api.gunShots || 0) + 1;
-                h.cd = Math.max(0.12, 60 / G.rpm) * (G.modes.includes('auto') ? 1 : 1.6);
+                h.cd = Math.max(0.12, 60 / G.rpm) * (G.modes.includes('auto') ? 1 : 1.6) / (1 + (S.rate || 0));
                 h.swing = 0.12;
                 deps.fx.tracer(from, to);
                 deps.fx.sparks(to);
                 audio.play(G.suppressed ? 'shootSup' : 'shoot', { gun: ITEMS[h.gun.id].gun });
-                const wasAlive = foe.alive;
-                for (let i = 0; i < G.pellets; i++) if (Math.random() < 0.8) deps.hurtMonster(foe, G.dmg * (1 + 0.1 * (h.level - 1)));
-                if (wasAlive && !foe.alive) levelUp(h);
+                /* 🏅 v44 gunner perks: 🔥 Incendiary (total 25), 🎯 Steady Aim (50), 🎯 Piercing (80), 💥 Explosive Tips (120) */
+                const gd = G.dmg * dmgMul(h, true), fire = hasPerk(h, 'incendiary'), hitP = hasPerk(h, 'steadyAim') ? 1 : 0.8;
+                let hits = 0;
+                for (let i = 0; i < G.pellets; i++) if (Math.random() < hitP) { strike(h, foe, gd, fire); hits++; }
+                if (hits && hasPerk(h, 'pierce')) { const b2 = behind(h, foe); if (b2) { strike(h, b2, gd * hits * PN.pierceDmg, fire); api.pierced = (api.pierced || 0) + 1; } }
+                h.shotN = (h.shotN || 0) + 1;
+                if (hits && hasPerk(h, 'blastRound') && h.shotN % PN.blastEvery === 0) blast(h, foe, gd * hits);
               } else {
                 // reload from its own ammo slot, or a nearby Ammo Box
                 const got = takeAmmo(h, G.ammo, G.mag);
-                if (got > 0) { h.gun.loaded += got; h.reload = G.reload; audio.play('magIn'); }
+                if (got > 0) { h.gun.loaded += got; h.reload = G.reload * (hasPerk(h, 'quickHands') ? PN.quickHands : 1); audio.play('magIn'); }
                 else { h.cd = 2; if (!h.warned) { h.warned = true; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `${label(h)}: out of ${ITEMS[G.ammo].name}!`, '#ffb36b'); } }
               }
             }
-            if (!G && fd < H.range && h.cd <= 0) {
-              h.cd = H.every;
+            if (!G && fd < range && h.cd <= 0) {
+              const bow = h.role === 'bow';
+              h.cd = H.every / (1 + (S.rate || 0)) * (bow && hasPerk(h, 'quickDraw') ? PN.quickDraw : 1);
               h.swing = 0.3;
               const blade = h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0;
-              const dmg = Math.max(H.dmg, blade) * (1 + 0.15 * (h.level - 1));
-              if (h.role === 'bow') { deps.fx.tracer(h.pos.clone().setY(h.pos.y + 1.4), foe.pos.clone().setY(foe.pos.y + 1)); audio.play('swing'); }
+              const dmg = Math.max(H.dmg, blade) * dmgMul(h);
+              const fire = bow && hasPerk(h, 'flameBow'); /* 🔥 v44 Flaming Bow (total 25) */
+              const from = h.pos.clone().setY(h.pos.y + 1.4);
+              if (bow) { deps.fx.tracer(from, foe.pos.clone().setY(foe.pos.y + 1)); if (fire) deps.fx.burst(foe.pos.clone().setY(foe.pos.y + 1), ['#ff8a2a', '#ffd27a'], 4, 1.2, 0.07, 0.35, -2); audio.play('swing'); api.arrows = (api.arrows || 0) + 1; }
               else audio.play('hit', { pos: foe.pos });
-              const wasAlive = foe.alive;
-              deps.hurtMonster(foe, dmg);
-              if (wasAlive && !foe.alive) levelUp(h);
+              const first = foe;
+              strike(h, foe, dmg, fire);
+              if (bow) {
+                if (hasPerk(h, 'pierce')) { const b2 = behind(h, first); if (b2) { strike(h, b2, dmg * PN.pierceDmg, fire); api.pierced = (api.pierced || 0) + 1; } } /* 🎯 total 80 */
+                if (hasPerk(h, 'blastArrow')) blast(h, first, dmg); /* 💥 total 120 */
+                if (hasPerk(h, 'doubleShot')) { /* 🏹 total 50: a 2nd arrow — another monster in range, else the same one */
+                  let t2 = null, d2 = range;
+                  for (const m of deps.monsters.list) { if (!m.alive || m === first) continue; const dd = m.pos.distanceTo(h.pos); if (dd < d2) { d2 = dd; t2 = m; } }
+                  t2 = t2 || (first.alive ? first : null);
+                  if (t2) { deps.fx.tracer(from, t2.pos.clone().setY(t2.pos.y + 1)); strike(h, t2, dmg, fire); api.arrows = (api.arrows || 0) + 1; api.doubleShots = (api.doubleShots || 0) + 1; }
+                }
+              }
             }
             // monsters hurt guards that stand next to them (the Shield guard blocks half)
             if (fd < 1.8) { h.hurtT = (h.hurtT || 0) - dt; if (h.hurtT <= 0) { h.hurtT = 1.3; api.hurtHelper(h, foe.dmg, foe); } }
@@ -715,6 +933,7 @@ export function createHelpers(scene, world, deps) {
           }
         }
         if (!ov && !H.guard && h.order === 'follow' && h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } // 🪖 v35 workers keep their row too
+        if (H.guard && !ov) speed *= 1 + (S.move || 0); /* 🌳 v44 Quick Feet */
         const d = move(h, target, near, speed, dt);
         if (h.shieldUp && h.role === 'shield') { const th = deps.monsters.list.filter((m) => m.alive).sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; if (th) h.yaw = Math.atan2(th.pos.x - h.pos.x, th.pos.z - h.pos.z); }
         else if (h.windT > 0 && h.foe) h.yaw = Math.atan2(h.foe.pos.x - h.pos.x, h.foe.pos.z - h.pos.z);
@@ -727,7 +946,7 @@ export function createHelpers(scene, world, deps) {
         h.swing = Math.max(0, h.swing - dt);
         const g = h.model.group;
         g.position.copy(h.pos);
-        g.rotation.set(0, h.yaw, 0); /* v39: also clears the dangling tilt after a giant drops it */
+        g.rotation.set(0, h.yaw + (h.spinT > 0 ? (1 - h.spinT / 0.45) * Math.PI * 2 : 0), 0); /* v39: also clears the dangling tilt after a giant drops it (v44: 🌀 spin) */
         h.model.update(dt, { speed: Math.hypot(h.vel.x, h.vel.z), time: h.t });
         h.model.armR.rotation.x -= Math.sin((h.swing / 0.3) * Math.PI) * 1.3;
         if (h.windT > 0) h.model.armR.rotation.x -= 2.4 * (1 - h.windT / BLADE.wind); // 🗡️ v32 wind-up: arm goes back before the hit
@@ -888,7 +1107,14 @@ export function createHelpers(scene, world, deps) {
     const H = HIRE[h.role];
     h.kills++;
     const lv = 1 + Math.floor(h.kills / 5);
-    if (lv > h.level) { h.level = lv; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `⬆ ${H.name} Lv${lv}!`, '#ffd54a'); audio.play('levelUp'); }
+    if (lv > h.level) {
+      const oldMax = maxHp(h), gained = lv - h.level;
+      h.level = lv;
+      prog.earned += gained; /* 🌳 v44: 1 shared Skill Token per level gained */
+      h.hp = Math.min(maxHp(h), h.hp + (maxHp(h) - oldMax)); /* v44: a level up adds the new health */
+      deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.2), `⬆ ${H.name} Lv${lv}! 🌳 +${gained} token${gained > 1 ? 's' : ''}`, '#ffd54a'); audio.play('levelUp');
+      updateProg();
+    }
   }
   // is the player standing in the line of fire? then don't shoot
   function playerInLine(a, b) {

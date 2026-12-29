@@ -244,6 +244,100 @@ export const HIRE = {
   bow: { name: 'Bow Guard', icon: '🏹', guard: true, cost: 16, hp: 30, dmg: 5, range: 14, every: 1.4, sight: 16, info: 'Shoots monsters from far away.' },
 };
 
+// ---------- 🏅 v44 Guard milestone perks + 🌳 skill tree (kid, Issue #41) ----------
+// TOTAL GUARD LEVEL = the levels of all your hired guards (Blade + Shield + Bow / Gunner) added together.
+// The HIGHEST total you ever reached counts (losing a guard never takes a perk away).
+// Each milestone gives a perk to EVERY guard of that role + better armour on every guard (look + protection).
+export const GUARD_MILESTONES = [10, 25, 50, 80, 120];
+// free armour at each milestone (worn on the model; a better piece you gave a guard still wins, slot by slot)
+export const GUARD_PERK_ARMOUR = { 10: 'padded', 25: 'plate', 50: 'gilded', 80: 'glimmer', 120: 'duskforge' };
+export const GUARD_PERKS = {
+  bow: [
+    { lv: 10, id: 'quickDraw', icon: '🏹', name: 'Quick Draw', info: 'Shoots 25% faster.' },
+    { lv: 25, id: 'flameBow', icon: '🔥', name: 'Flaming Bow', info: 'Arrows set monsters on fire.' },
+    { lv: 50, id: 'doubleShot', icon: '🏹', name: 'Double Shot', info: 'Shoots 2 arrows at once (the 2nd at another monster if there is one).' },
+    { lv: 80, id: 'pierce', icon: '🎯', name: 'Piercing Arrows', info: 'Arrows fly through and also hit a monster behind.' },
+    { lv: 120, id: 'blastArrow', icon: '💥', name: 'Exploding Fire Arrows', info: 'Arrows burst in fire: hurts and burns monsters around (never blocks, villagers or you).' },
+  ],
+  gunner: [
+    { lv: 10, id: 'quickHands', icon: '🔫', name: 'Quick Hands', info: 'Reloads 40% faster.' },
+    { lv: 25, id: 'incendiary', icon: '🔥', name: 'Incendiary Rounds', info: 'Bullets set monsters on fire.' },
+    { lv: 50, id: 'steadyAim', icon: '🎯', name: 'Steady Aim', info: 'Every bullet hits (was 80%).' },
+    { lv: 80, id: 'pierce', icon: '🎯', name: 'Piercing Rounds', info: 'Bullets also hit a monster behind.' },
+    { lv: 120, id: 'blastRound', icon: '💥', name: 'Explosive Tips', info: 'Every 4th shot bursts in fire: hurts and burns monsters around (never blocks, villagers or you).' },
+  ],
+  shield: [
+    { lv: 10, id: 'thickArmour', icon: '🛡️', name: 'Thick Armour', info: '+15% protection.' },
+    { lv: 25, id: 'barrier', icon: '🔵', name: 'Barrier', info: 'A glowing dome for 3 s: monsters can\'t hurt anyone inside (you + villagers). Every 20 s.' },
+    { lv: 50, id: 'bigBarrier', icon: '🔵', name: 'Big Barrier', info: 'The dome is much bigger.' },
+    { lv: 80, id: 'stunBash', icon: '💫', name: 'Stun Bash', info: 'Shield bashes stun monsters.' },
+    { lv: 120, id: 'healBarrier', icon: '💚', name: 'Healing Barrier', info: 'The dome heals everyone inside.' },
+  ],
+  melee: [
+    { lv: 10, id: 'sharpBlade', icon: '🗡️', name: 'Sharp Blade', info: '+25% damage.' },
+    { lv: 25, id: 'spin', icon: '🌀', name: 'Spin Attack', info: 'Every 6 s: a spin that hits every monster around.' },
+    { lv: 50, id: 'lifesteal', icon: '💚', name: 'Lifesteal', info: 'Heals 20% of the damage it does.' },
+    { lv: 80, id: 'dash', icon: '💨', name: 'Dash Strike', info: 'Dashes at a monster up to 7 m away and hits it (every 5 s).' },
+    { lv: 120, id: 'flameBlade', icon: '🔥', name: 'Flaming Blade', info: 'Hits set monsters on fire.' },
+  ],
+};
+export const GUARD_PERK_NUM = {
+  quickDraw: 0.75,        // time between arrows x this
+  quickHands: 0.6,        // reload time x this
+  burnT: 4, burnDps: 3,   // 🔥 fire from Flaming Bow / Incendiary / Flaming Blade (seconds, damage per second)
+  pierceDmg: 0.6,         // the monster behind takes this much of the hit
+  pierceReach: 6,         // how far behind the first monster (m)
+  blastR: 2.6, blastDmg: 0.7, blastEvery: 4, // 💥 radius (m), share of the hit to monsters around, gunner: every Nth shot
+  thickArmour: 0.15,      // + protection
+  barrierT: 3, barrierCd: 20, barrierR: 3.6, bigBarrierR: 5.5, barrierTrigger: 5, // 🔵 seconds, cooldown, radius (m), radius with Big Barrier, monster this close starts it
+  barrierHeal: 2,         // 💚 HP per second inside (Healing Barrier)
+  stunT: 1.5,             // 💫 seconds
+  spinCd: 6, spinR: 2.8, spinDmg: 0.8, // 🌀 cooldown, radius, share of a normal hit
+  lifesteal: 0.2,
+  dashCd: 5, dashMin: 3, dashMax: 7, dashDmg: 1.5,
+};
+// 🌳 Skill trees: ONE shared token pool — every level any guard gains = 1 Skill Token (guards you had before v44 bring the levels they already had).
+// ONE tree per role (Blade / Shield / Bow+Gunner); a node works for EVERY guard of that role. A node costs `cost[i]` tokens and needs the one before it.
+// Effects add up: hp / dmg / rate (attack speed) / range / move / def (protection) / burnDps / burnT / barrierT / barrierR / barrierCd / bashDmg / bashPush / bashCd / taunt / lifesteal / spinCd
+export const GUARD_SKILL_COST = [1, 2, 3, 4];
+const TOUGH = { id: 'tough', icon: '❤️', name: 'Toughness', nodes: [
+  { name: 'Sturdy', fx: { hp: 0.15 }, info: '+15% health' },
+  { name: 'Hardy', fx: { hp: 0.15 }, info: '+15% health' },
+  { name: 'Iron Skin', fx: { def: 0.08 }, info: '+8% protection' },
+  { name: 'Unbreakable', fx: { hp: 0.3 }, info: '+30% health' },
+] };
+const POWER = { id: 'power', icon: '⚔️', name: 'Power', nodes: [
+  { name: 'Strong', fx: { dmg: 0.12 }, info: '+12% damage' },
+  { name: 'Stronger', fx: { dmg: 0.12 }, info: '+12% damage' },
+  { name: 'Swift', fx: { rate: 0.15 }, info: 'Attacks 15% faster' },
+  { name: 'Mighty', fx: { dmg: 0.25 }, info: '+25% damage' },
+] };
+export const GUARD_SKILLS = {
+  melee: [TOUGH, POWER, { id: 'agile', icon: '💨', name: 'Agility', nodes: [
+    { name: 'Quick Feet', fx: { move: 0.12 }, info: 'Walks 12% faster' },
+    { name: 'Whirlwind', fx: { spinCd: 0.3 }, info: 'Spin Attack comes 30% sooner' },
+    { name: 'Vampire Edge', fx: { lifesteal: 0.1 }, info: '+10% lifesteal (heals from hits)' },
+    { name: 'Blazing Edge', fx: { burnDps: 2, burnT: 2 }, info: 'Fire does +2 damage a second and lasts 2 s longer (Flaming Blade perk)' },
+  ] }],
+  shield: [TOUGH, { id: 'barrier', icon: '🔵', name: 'Barrier', nodes: [
+    { name: 'Longer Dome', fx: { barrierT: 1 }, info: 'Barrier lasts +1 s (needs the Barrier perk)' },
+    { name: 'Wider Dome', fx: { barrierR: 0.8 }, info: 'Barrier +0.8 m wider' },
+    { name: 'Quick Dome', fx: { barrierCd: 0.25 }, info: 'Barrier comes 25% sooner' },
+    { name: 'Lasting Dome', fx: { barrierT: 1.5 }, info: 'Barrier lasts +1.5 s' },
+  ] }, { id: 'bash', icon: '💥', name: 'Bash', nodes: [
+    { name: 'Heavy Bash', fx: { bashDmg: 0.3 }, info: '+30% bash damage' },
+    { name: 'Big Push', fx: { bashPush: 0.4 }, info: 'Bash pushes 40% further' },
+    { name: 'Quick Bash', fx: { bashCd: 0.25 }, info: 'Bashes 25% more often' },
+    { name: 'Loud Taunt', fx: { taunt: 1, bashDmg: 0.3 }, info: 'Taunts 1 more monster, +30% bash damage' },
+  ] }],
+  bow: [TOUGH, POWER, { id: 'fire', icon: '🔥', name: 'Fire & Range', nodes: [
+    { name: 'Eagle Eye', fx: { range: 0.15 }, info: '+15% range' },
+    { name: 'Hot Tips', fx: { burnDps: 1.5 }, info: 'Fire does +1.5 damage a second (Flaming Bow / Incendiary perks)' },
+    { name: 'Slow Burn', fx: { burnT: 2 }, info: 'Fire lasts 2 s longer' },
+    { name: 'Far Sight', fx: { range: 0.2 }, info: '+20% range' },
+  ] }],
+};
+
 // ---------- 🔧 Gun attachments (Attachment Table, or press Z with a gun to inspect + fit them) ----------
 // zoom = aim zoom, spread / recoil = multipliers, mag = magazine multiplier, noise = how loud for The Listener
 export const ATTACHMENTS = {
