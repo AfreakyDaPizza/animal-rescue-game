@@ -390,6 +390,12 @@ export function createMonsters(scene, world, fx) {
     if (h) { m.model.group.updateMatrixWorld(true); return h.getWorldPosition(out); }
     return out.set(m.pos.x + Math.sin(m.yaw) * reachOf(m), m.pos.y + height(m) * 0.6, m.pos.z + Math.cos(m.yaw) * reachOf(m));
   }
+  /* 🗻 v41: the middle of its maw (Maw Spinner's chest, the Tall Grin's grin) — falls back to the hand */
+  function mawPoint(m, out) {
+    const w = m.model.maw;
+    if (w) { m.model.group.updateMatrixWorld(true); return w.getWorldPosition(out); }
+    return giantHand(m, out);
+  }
   function giantFeet(m, dt, ctx, hs) {
     const H = height(m), distP = m.pos.distanceTo(ctx.player.pos);
     if (hs > 0.4) {
@@ -397,11 +403,11 @@ export function createMonsters(scene, world, fx) {
       if (m.stompT <= 0) { m.stompT = 1.2; const k = Math.max(0, 1 - distP / BIG.shakeRange); if (k > 0) { ctx.shake(0.45 * k * Math.min(2, H / 4)); if (!m.def.silentSteps) audio.play('stomp', { pos: m.pos, vol: Math.min(1.4, H / 5) }); } }
     }
   }
-  function giantPose(m, dt, at, sp) {
+  function giantPose(m, dt, at, sp, o = {}) { /* v41: o = { attack, reach, hold } to pose a boss power */
     let lookYaw = Math.atan2(at.x - m.pos.x, at.z - m.pos.z) - m.yaw; lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
     const lookPitch = -Math.atan2(at.y + 1 - (m.pos.y + height(m) * 0.85), Math.max(0.5, Math.hypot(at.x - m.pos.x, at.z - m.pos.z)));
     if (m.model.head) m.model.head.rotation.set(0, 0, 0);
-    m.model.update(dt, { lookYaw, lookPitch, speed: sp, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: 1, alert: true, gReach: m.gReach > 0 ? Math.min(1, m.gReach / GIGANTIC.reachTime) : 0, gHold: m.gHold ? Math.min(1, m.gHoldT / GIGANTIC.holdTime) : 0 });
+    m.model.update(dt, { lookYaw, lookPitch, speed: sp, attack: o.attack ?? (m.attackT > 0 ? 1 - m.attackT / 0.8 : 0), time: m.t, reveal: 1, alert: true, gReach: o.reach ?? (m.gReach > 0 ? Math.min(1, m.gReach / GIGANTIC.reachTime) : 0), gHold: o.hold ?? (m.gHold ? Math.min(1, m.gHoldT / GIGANTIC.holdTime) : 0) });
     giantSlamFx(m);
   }
   // 💀 Gravemaw: rocks crumble where its hands slam down
@@ -429,6 +435,16 @@ export function createMonsters(scene, world, fx) {
   function giantStep(m, dt, ctx) {
     m.gCd = (m.gCd ?? 2) - dt;
     const P = ctx.player.pos;
+    if (m.gHold && m.gHold.isPlayer && m.gHold.maw) { /* 🗻 v41: YOU are inside its maw — main.js runs the saws, the damage and the SPAM CLICK / SPACE escape bar */
+      m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
+      giantGround(m, dt);
+      giantPose(m, dt, P, 0, { hold: 0, reach: 0, attack: 0.5 + Math.sin(m.t * 9) * 0.12 });
+      place(m);
+      mawPoint(m, tmp3);
+      const done = api.mawPlayer ? api.mawPlayer(m, tmp3, dt) : m.gHoldT > GIGANTIC.abilities.maw.maxHold;
+      if (done || m.gHoldT > GIGANTIC.abilities.maw.maxHold + 1) { m.gHold = null; m.gCd = GIGANTIC.grabCooldown + GIGANTIC.abilities.maw.safe; api.releasePlayer?.(m, done === 'escaped' ? 'escaped' : 'spat'); api.mawEscapes = (api.mawEscapes || 0) + (done === 'escaped' ? 1 : 0); }
+      return true;
+    }
     if (m.gHold && m.gHold.isPlayer) { /* 🖐️ v38f: holding YOU up high — main.js glues the player (and the camera) to the hand */
       m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
       giantGround(m, dt);
@@ -441,6 +457,29 @@ export function createMonsters(scene, world, fx) {
         api.releasePlayer?.(m);
         ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9);
         api.giantThrows = (api.giantThrows || 0) + 1;
+      }
+      return true;
+    }
+    if (m.gHold && m.gMaw) { /* 🗻 v41: a villager / helper sits INSIDE its maw (you can see it) — the saws grind (sparks, no gore) until it is knocked out */
+      const v = m.gHold, MW = GIGANTIC.abilities.maw;
+      m.gHoldT += dt; m.vel.x = 0; m.vel.z = 0;
+      giantGround(m, dt);
+      giantPose(m, dt, P, 0, { hold: 0, reach: 0, attack: 0.5 + Math.sin(m.t * 9) * 0.12 });
+      place(m);
+      mawPoint(m, tmp3);
+      v.pos.set(tmp3.x, tmp3.y - 0.9, tmp3.z);
+      v.held = 1;
+      m.gTick = (m.gTick || 0) - dt;
+      if (m.gTick <= 0) { m.gTick = 0.5; api.mawChew?.(m, v, tmp3); if (v.role) api.hurtVillager?.(v, m.dmg * MW.helperDps * 0.5, m); }
+      const out = (v.role && v.down > 0) || m.gHoldT >= MW.helperHold || (!v.role && !api.preyOk?.(v) && api.preyOk);
+      if (out) {
+        const g = world.groundBelow(m.pos.x + Math.sin(m.yaw) * reachOf(m), m.pos.y + 2, m.pos.z + Math.cos(m.yaw) * reachOf(m));
+        v.pos.set(m.pos.x + Math.sin(m.yaw) * reachOf(m), g ?? m.pos.y, m.pos.z + Math.cos(m.yaw) * reachOf(m));
+        v.grabbedBy = null; v.held = 0;
+        m.gHold = null; m.gMaw = false; m.prey = null; m.gCd = GIGANTIC.grabCooldown;
+        audio.play('spinDown', { pos: m.pos });
+        api.mawSpits = (api.mawSpits || 0) + 1;
+        if (!(v.down > 0) && !(v.ko > 0)) api.onGiantSlam?.(v, m); /* knocked out for the long rest (never lost) */
       }
       return true;
     }
@@ -475,10 +514,10 @@ export function createMonsters(scene, world, fx) {
         m.gReach = 0; m.gCd = GIGANTIC.grabCooldown * 0.6;
         const d = Math.hypot(at.x - m.pos.x, at.z - m.pos.z);
         if (!tgt) {
-          if (!ctx.ignorePlayer && d < reachOf(m) + 0.8 && Math.abs(P.y - m.pos.y) < height(m) * 0.6) { if (api.holdPlayer) { m.gHold = { isPlayer: true }; m.gHoldT = 0; audio.voice(m.id, 'attack', m.pos, 1.2); audio.play('shove', { pos: P }); api.giantGrabs = (api.giantGrabs || 0) + 1; } else { ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9); api.giantThrows = (api.giantThrows || 0) + 1; } }
+          if (!ctx.ignorePlayer && d < reachOf(m) + 0.8 && Math.abs(P.y - m.pos.y) < height(m) * 0.6) { if (api.holdPlayer) { const maw = !!api.wantMaw?.(m); m.gHold = { isPlayer: true, maw }; m.gHoldT = 0; m.gNextMaw = false; audio.voice(m.id, 'attack', m.pos, 1.2); audio.play('shove', { pos: P }); api.giantGrabs = (api.giantGrabs || 0) + 1; } else { ctx.hurt(m.dmg * GIGANTIC.throwDmg, m.pos.clone(), m, { knock: GIGANTIC.throwKnock, thrown: true }); audio.play('shove', { pos: m.pos }); ctx.shake(0.9); api.giantThrows = (api.giantThrows || 0) + 1; } }
           else audio.play('whoosh', { pos: m.pos });
         } else if (d < reachOf(m) + 1 && !tgt.grabbedBy && !(tgt.down > 0) && !(tgt.ko > 0) && api.preyOk?.(tgt) !== false) {
-          m.gHold = tgt; m.gHoldT = 0; tgt.grabbedBy = m; m.gCd = GIGANTIC.grabCooldown;
+          m.gHold = tgt; m.gHoldT = 0; tgt.grabbedBy = m; m.gCd = GIGANTIC.grabCooldown; m.gMaw = !!api.wantMaw?.(m); m.gTick = 0; /* v41: Maw Spinner may put it in its maw */
           audio.voice(m.id, 'attack', m.pos, 1.2); audio.play('shove', { pos: tgt.pos });
           api.giantGrabs = (api.giantGrabs || 0) + 1;
         } else audio.play('whoosh', { pos: m.pos });
@@ -487,6 +526,7 @@ export function createMonsters(scene, world, fx) {
       place(m);
       return true;
     }
+    if (api.giantAbility && !m.scripted && !(m.riseT > 0) && m.state !== 'emerge' && api.giantAbility(m, dt, ctx)) return true; /* 🗻 v41 boss powers (giantAbilities.js) */
     const v = m.prey;
     if (v && !m.scripted) { // 🏃 hunting a villager / helper that main.js picked
       if (v.grabbedBy || v.down > 0 || v.ko > 0) { m.prey = null; return false; }
@@ -595,6 +635,7 @@ export function createMonsters(scene, world, fx) {
 
   const api = {
     list,
+    giantKit: { ground: (m, dt) => giantGround(m, dt), pose: (m, dt, at, sp, o) => giantPose(m, dt, at, sp, o), place: (m) => place(m), feet: (m, dt, ctx, hs) => giantFeet(m, dt, ctx, hs), walk: (m, at, sp, dt) => walkToward(m, at, sp, dt), hand: (m, out) => giantHand(m, out), maw: (m, out) => mawPoint(m, out), radius: (m) => radius(m), reachOf: (m) => reachOf(m) }, /* 🗻 v41 for giantAbilities.js */
     lights: [], // extra light spots (burning flares)
     spawn,
     count: () => list.filter((m) => m.alive && !m.guardian).length,
@@ -721,7 +762,7 @@ export function createMonsters(scene, world, fx) {
         const toP = tmp2.subVectors(P, m.pos);
         const distP = Math.hypot(toP.x, toP.z);
         const dy = P.y - m.pos.y;
-        let speed = def.speed;
+        let speed = def.speed * (m.speedMul || 1); /* v41: toon monsters are a bit faster */
         let wantAttack = distP < radius(m) + (def.teleports ? 2.2 : 1.1) && Math.abs(dy) < height(m) + 0.5;
         let target = P;
         if (ctx.ignorePlayer && !m.guardian) { // 🎨 creative: monsters wander and leave you alone

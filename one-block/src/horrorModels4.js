@@ -254,6 +254,7 @@ function mawSpinner() {
     track(head, s, dt, 0.8, 0.5, 3);
   }, head);
   api0.hand = grabbers[1].hnd;
+  api0.maw = pv(body, 0, 1.0, 0.42); /* 🗻 v41: the middle of the open maw (someone it puts inside sits here; the saws hang here) */
   return api0;
 }
 
@@ -581,6 +582,7 @@ function tallGrin() {
     smoke(dt);
   }, head);
   api0.hand = arms[1].hnd;
+  api0.maw = pv(head, 0, 0.2, 0.32); /* 🗻 v41: in front of the grin (it "eats" you here) */
   return api0;
 }
 

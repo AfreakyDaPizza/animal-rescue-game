@@ -195,6 +195,9 @@ export const BLOCK_LIST = [
   { id: 'sparkLamp', name: 'Spark Lamp', hard: 0.6, tool: 'any', tiles: ['sparkLamp'] },
   { id: 'sparkLampOn', name: 'Spark Lamp', hard: 0.6, tool: 'any', tiles: ['sparkLampOn'], glow: true, lamp: true, drop: 'sparkLamp', noEnd: true },
   { id: 'droopleafStem', name: 'Droopleaf Stem', hard: 0.2, tool: 'any', tiles: ['droopleafStem'], cross: true, cutout: true, passable: true, noCollide: true, drop: 'droopleaf' },
+  /* 🗻 v41 gigantic boss powers: the Mitt Mangler's glitchy cartoon infection (breaking one gives back the block it ate) + the Gravemaw's graves */
+  { id: 'toonGlitch', name: 'Glitch Toon Block', hard: 0.6, tool: 'any', tiles: ['toonGlitch'], glow: true, drop: null, noEnd: true },
+  { id: 'graveMarker', name: 'Gravemaw Grave', hard: 1.0, tool: 'any', tiles: ['graveTop', 'graveSide', 'graveTop'], glow: true, drop: null, noEnd: true },
 ];
 
 export const BLOCKS = {};

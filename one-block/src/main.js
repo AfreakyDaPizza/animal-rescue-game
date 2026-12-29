@@ -25,6 +25,7 @@ import { createVR } from './vr.js';
 import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
 import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
+import { createGiantAbilities } from './giantAbilities.js'; /* 🗻 v41 gigantic boss powers */
 import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
 import { createJournal } from './journal.js'; // 📓 v27 B Monster Journal
 import { createEggIcons } from './eggIcons.js'; // 🥚 v40 spawn eggs show their creature
@@ -522,6 +523,7 @@ function blockColors(b) {
   return map[b.id] || ['#777', '#999', '#555'];
 }
 autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf });
+const giantAb = createGiantAbilities({ scene, world, game, monsters, helpers, animals, player, ui, audio, fx, floaters, settings, hurt, vr, input, KEY, spawnOpts: () => ({ hpMult: DIFFICULTY[game.run?.diff || 'easy'].monsterHp }) }); /* 🗻 v41 */
 
 // ---------- 🏠 HUB ----------
 let hub = null;
@@ -548,7 +550,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
-  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); autoMiner?.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
+  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); autoMiner?.clear(); giantAb?.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -1092,7 +1094,7 @@ function hurt(dmg, from, m, o = {}) {
     if (o.shove) { player.shake = Math.min(1.5, player.shake + 0.6); ui.toast(player.crouching ? '💥 SHOVED! (crouching kept you steady)' : '💥 SHOVED!', '#ffb24a'); }
     if (o.thrown) { player.shake = Math.min(1.5, player.shake + 0.8); ui.toast(`🖐️ The ${m?.def.name || 'giant'} GRABBED you and THREW you!`, '#ff9a5a'); } /* v39 gigantic monsters */
   }
-  if (run.hp <= 0) die(m ? m.def.name : 'a long fall');
+  if (run.hp <= 0) die(m ? m.def.name : o.by || 'a long fall'); /* v41: o.by = who did it (toon villager…) */
 }
 
 // ----- break / place / use -----
@@ -1205,6 +1207,7 @@ function onBlockBroken(x, y, z, num, canDrop) {
     audio.play('break', { mat: matOf(b), pos: { x, y, z } });
     dropId = b.drop;
     if (b.id === 'mossyTurf') dropId = 'mossyTurf';
+    if (b.id === 'toonGlitch') dropId = giantAb.unInfect(x, y, z); /* 🗻 v41: gives back the block it ate */
     if (b.id === 'gloomleaf') { dropId = Math.random() < 0.5 ? 'gloomleaf' : Math.random() < 0.5 ? 'duskberry' : null; if (Math.random() < 0.2) dropItem('sapling', 1, x, y, z, false); }
     if ((b.id === 'gloomleaf' || b.id === 'mossyTurf' || b.id === 'tallGrass') && Math.random() < SEED_DROP_CHANCE) dropItem('wheatSeeds', 1, x, y, z, false); // v20: tall grass gives seeds too
     // 🌾 crops: ready = produce + seeds, not ready = your seed back
@@ -2950,7 +2953,7 @@ monsters.holdPlayer = (m, hand, k, dt) => {
   }
   if (!m.heldToast) { m.heldToast = true; ui.toast(`🖐️ The ${m.def.name} GRABBED you!`, '#ff6a5a'); }
 };
-monsters.releasePlayer = (m) => { player.heldBy = null; player.thrownSafe = true; m.heldToast = false; };
+monsters.releasePlayer = (m, how) => { player.heldBy = null; player.thrownSafe = true; m.heldToast = false; giantAb.onRelease(m, how); }; /* v41: the maw escape bar ends */
 monsters.onGiantSlam = (v, m) => {
   if (v.role) { helpers.knockOut(v, GIGANTIC.helperRest, m.def.name); return; }
   v.ko = GIGANTIC.villagerRest; v.panic = 0;
@@ -2963,6 +2966,7 @@ monsters.hurtVillager = (v, dmg, m) => {
   v.hp = (v.hp ?? 20) - dmg; v.panic = 4;
   fx.burst(v.pos.clone().setY(v.pos.y + 1.2), ['#ffffff', '#ffd27a'], 6, 1.5, 0.06, 0.4, 6);
   audio.play('hmm', { pos: v.pos });
+  if (v.hp <= 0 && m?.toon) { v.hp = 20; v.ko = 60; v.panic = 0; m.prey = null; fx.crumble(v.pos, 1.8, '#9ad0a0'); floaters.add(v.pos.clone().setY(v.pos.y + 2), '💫 Knocked out! Resting 60 s', '#ff9a9a'); return; } /* 🗻 v41: a toon monster only knocks villagers out */
   if (v.hp <= 0) { fx.crumble(v.pos, 1.8, '#9ad0a0'); animals.remove(v); m.prey = null; ui.toast('😢 A villager was lost to the monsters… protect the village!', '#ff9a9a'); }
 };
 // 🔥 the Cinderdeep every frame: lava hurts, fire mobs spawn, fortress spawners, ash in the air, rare horror
@@ -3034,6 +3038,7 @@ function onMonsterKilled(m) {
   if (!run) return;
   const lv0 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
   journal.kill(m); // 📓 v27 B
+  giantAb.onKill(m); /* 🗻 v41: a toon monster may infect the place */
   const lv1 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
   if (lv1 > lv0) ui.toast(`📈 ${m.def.name} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round((levelMult(lv1).dmg - 1) * 100)}% damage)`, '#ffb24a'); // v28
   const sv = !m.def.boss && powers.onKill(m, game.inv.held); // 🧲 v27 Scavenger
@@ -3254,7 +3259,7 @@ function runUpdate(dt) {
       },
       recoilCam: (p, y) => player.recoil(p, y),
       keys: KEY, ammo: ammoSource,
-      onShot: (gid, loud = 1) => { if (vr.active) vr.buzz('right', 0.7, 50); game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35) * loud); }, // a suppressor is much quieter
+      onShot: (gid, loud = 1) => { giantAb.shotAt(eye, dir); /* 🗻 v41: shots pop the Tall Grin's smiles */ if (vr.active) vr.buzz('right', 0.7, 50); game.noise = Math.min(1, (game.noise || 0) + (gid === 'lmg' || gid === 'machinePistol' || gid === 'smg' ? 0.12 : 0.35) * loud); }, // a suppressor is much quieter
       onFlare: (o, d) => fireFlare(o, d),
       onMode: (md) => ui.toast(`🔫 Fire mode: ${md.toUpperCase()}`),
     });
@@ -3267,6 +3272,7 @@ function runUpdate(dt) {
   if (enabled && !isGun && !vtool && !amTool) {
     // melee a monster in front?
     if (input.pressed('Mouse0')) {
+      giantAb.shotAt(eye, dir, 3.5); /* 🗻 v41: a swing pops smiles + bonks a toon villager back to normal */
       const mh = monsters.rayHit(eye, dir, 3.2);
       const ah = animals.rayHit(eye, dir, 3.2); // 🍗 v22: farm animals (melee only — guns never hit animals)
       if (ah && (!hit || ah.dist < hit.dist) && (!mh || ah.dist < mh.dist)) {
@@ -3404,6 +3410,7 @@ function runUpdate(dt) {
     onDark: (m) => theDarkArrives(m),
     slow: (v) => { player.slow = v; player.slowT = 1; },
   });
+  guard('giantAbilities', () => giantAb.update(dt)); /* 🗻 v41 */
   ui.staticFx(mres.staticLevel);
   if (mres.chillLevel) game.darkT = Math.max(game.darkT || 0, mres.chillLevel * 1.5); // 🔮 v28 Death Globe: its blizzard softly dims your view
   if (phase.id === 'day' && animals.list.length < 4 && world.blocks.size > 25 && Math.random() < dt * 0.01) {
@@ -3422,7 +3429,8 @@ function runUpdate(dt) {
   animals.update(dt, player.pos, game.warp > 0.4);
   // boss bar for nearby guardian
   const g = monsters.list.find((m) => m.guardian && m.alive && m.pos.distanceTo(player.pos) < 16);
-  ui.bossbar(g ? `👑 ${g.def.name}${g.level > 1 ? ` · Lv ${g.level}` : ''} (Guardian)` : null, g ? g.hp / g.maxHp : 0);
+  const gb = !g && giantAb.bossNear(); /* 🗻 v41: gigantic monsters are bosses */
+  ui.bossbar(g ? `👑 ${g.def.name}${g.level > 1 ? ` · Lv ${g.level}` : ''} (Guardian)` : gb ? `🗻 ${gb.def.name}${gb.level > 1 ? ` · Lv ${gb.level}` : ''} (Gigantic Boss)` : null, g ? g.hp / g.maxHp : gb ? gb.hp / gb.maxHp : 0);
 
   // lost bag pickup
   if (run.bag && bagMesh) {
@@ -3608,6 +3616,7 @@ requestAnimationFrame(frame);
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
+  giantAbility: (id, power) => giantAb.dev.force(id, power), get giantAb() { return giantAb.dev; }, press: (c) => input.press(c), /* 🗻 v41: game.dev.giantAbility('tallGrin', 'smash') */
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)
   newWild(seed = 12345, diff = 'easy', opts = {}) { if (typeof diff === 'object') { opts = diff; diff = 'easy'; } const id = worlds.create(diff, opts.grand ? 'Grand Valley' : 'Test Wild', 'wild', seed, opts.grand); startRun(diff, id); return id; }, // 🏔️ v36: game.dev.newWild(seed, { grand: true }) forces a Grand Valley
   tp: (x, z) => wildTeleport(x, z),

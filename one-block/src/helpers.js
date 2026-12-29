@@ -480,12 +480,14 @@ export function createHelpers(scene, world, deps) {
         // 👣 followers keep up: faster when behind, pop next to you when more than 24 blocks back
         // 🏳️ v32: a team member follows its team's leader (the leader follows you or holds its spot)
         const lead = leaderOf(h), anchor = lead ? lead.pos : P;
-        if (h.order === 'follow' && h.pos.distanceTo(anchor) > 24 && (lead ? lead.onGround : deps.player.onGround)) api.comeHere(h, anchor);
+        const ov = api.override ? api.override(h, dt) : null; /* 🗻 v41: a gigantic boss power has it (🧤 toon = attacks you, 💀 grave = confused) → { target, near, speed } */
+        if (!ov && h.order === 'follow' && h.pos.distanceTo(anchor) > 24 && (lead ? lead.onGround : deps.player.onGround)) api.comeHere(h, anchor);
         let target = h.order === 'follow' ? anchor : h.home, speed = h.order === 'follow' && h.pos.distanceTo(anchor) > 6 ? 5.4 : 3.2, near = h.order === 'follow' ? (lead ? 2 : 2.5) : h.hold && h.order === 'hold' ? 0.08 : 0.6;
         if (h.order === 'patrol' && h.patrol) { const pp = patrolStep(h, dt); speed = 2.6; near = 0.7; if (pp) target = h.pos; }
         h.workT -= dt;
         // ---------- guards ----------
-        if (H.guard && !h.gun && h.role === 'melee') {
+        if (ov) { target = ov.target; near = ov.near; speed = ov.speed; }
+        else if (H.guard && !h.gun && h.role === 'melee') {
           // 🗡️ v32 Blade guard: its OWN monster (guards split up), chase inside a leash, wind up, hit, side-step while it recovers
           const post = h.order === 'follow' ? anchor : h.home;
           let foe = h.focus?.alive && h.focus.pos.distanceTo(h.pos) < 30 ? h.focus : h.foe;
@@ -712,7 +714,7 @@ export function createHelpers(scene, world, deps) {
             if (h.buildAt) { target = h.buildAt; near = 2; }
           }
         }
-        if (!H.guard && h.order === 'follow' && h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } // 🪖 v35 workers keep their row too
+        if (!ov && !H.guard && h.order === 'follow' && h.fslot) { target = h.fslot; near = 0.4; speed = h.pos.distanceTo(h.fslot) > 3 ? 5.2 : 3.4; } // 🪖 v35 workers keep their row too
         const d = move(h, target, near, speed, dt);
         if (h.shieldUp && h.role === 'shield') { const th = deps.monsters.list.filter((m) => m.alive).sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; if (th) h.yaw = Math.atan2(th.pos.x - h.pos.x, th.pos.z - h.pos.z); }
         else if (h.windT > 0 && h.foe) h.yaw = Math.atan2(h.foe.pos.x - h.pos.x, h.foe.pos.z - h.pos.z);

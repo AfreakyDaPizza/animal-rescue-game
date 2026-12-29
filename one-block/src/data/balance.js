@@ -389,6 +389,52 @@ export const GIGANTIC = {
   throwDmg: 1, // you: damage of a grab-and-throw (× the monster's dmg)
   playerHoldTime: 2.2, // 🖐️ v38f (kid: "your camera moves with the hand … high view"): it lifts YOU up in its hand this long, then throws you
   slamRocks: 10, // Gravemaw: rock bits that crumble where a hand slams down
+  /* 🗻 v41 (kid, Issue #41: "bosses are the same as gigantics but each gigantic monster has diff abilities"): each giant's own boss powers.
+     Every power has a warning first (sound + something you can see), its own cooldown, and a gap between powers. No gore, no flashing. */
+  abilities: {
+    gap: 7, /* seconds between two powers of the same giant (on top of each power's own cooldown) */
+    firstDelay: 1.5, /* a new giant waits this long before its first power */
+    range: 36, /* powers aimed at you only start when you are this close (blocks) */
+    bossBarRange: 45, /* the 🗻 boss bar shows when a gigantic is this close */
+    maw: { /* ⛓️ Maw Spinner + 😁 Tall Grin "eat": into the maw, saws spin, SPAM CLICK / SPACE to get out */
+      chance: { mawSpinner: 0.6, tallGrin: 0.0 }, /* share of its normal grabs that go into the maw instead of the throw */
+      dps: 0.22, /* you: damage per second while inside (× the giant's dmg; difficulty + armour count) */
+      maxHold: 7, /* it spits you out after this long anyway (s) */
+      perPress: 0.085, /* each click / Space fills the escape bar this much (1 = free) */
+      decay: 0.22, /* the bar drains this much per second */
+      escapeKnock: 3.5, /* you are pushed out this fast (m/s; spat out = 2) — gentle, so you don't fly off a One Block island */
+      safe: 2.5, /* no new grab for this long after you got out (s, on top of the grab cooldown) */
+      helperDps: 0.5, /* a helper in the maw loses this × the giant's dmg per second (until knocked out) */
+      helperHold: 6, /* ...or it spits them out knocked out after this long (s) */
+    },
+    toon: { /* 🧤 Mitt Mangler: turns a helper or a monster CARTOONY; it attacks you + your helpers */
+      every: 16, range: 22, windup: 1.4,
+      helperTime: 22, /* a toon helper turns back after this long (or when knocked out, or 3 melee bonks) */
+      monsterTime: 40, /* a toon monster stays toon this long */
+      helperDmg: 2, /* a toon helper's hit on you */
+      helperHitHelper: 3, /* ...on another helper (only knocks out, never lost) */
+      bonks: 3, /* melee clicks on a toon helper to snap it out of it */
+      monsterSpeed: 1.2, /* toon monsters are a bit faster */
+      infectChance: 0.55, /* a toon monster that dies may infect the place with Glitch Toon Blocks */
+      infectSeeds: 3, infectRadius: 6, infectMax: 36, infectTime: 30, infectEvery: 0.5, /* blocks start, max distance, max blocks per infection, seconds it spreads, s per new block */
+    },
+    graves: { /* 💀 Gravemaw: graves that confuse helpers + skeletons */
+      every: 20, windup: 1.3, count: 3, life: 120, /* graves crumble by themselves after this long (s) */
+      confuseRange: 6, /* helpers this close to a grave get confused (wander, ignore orders) */
+      skeletonsEvery: 18, skeletons: 3, maxSkeletons: 5, /* Bonebows that climb out of the ground (alive at once from one giant) */
+    },
+    hush: { /* 🟥 Crimson Hush: jump scare + the screen turns red */
+      every: 22, windup: 1.8, range: 30,
+      red: 4, fade: 2.5, /* seconds of red, then seconds to fade */
+      dmg: 0.4, /* × its dmg */
+    },
+    grin: { /* 😁 The Tall Grin */
+      smilesEvery: 17, smiles: 4, smileSpeed: 5.5, smileLife: 14, blind: 3.5, /* smiles fly at you; one that reaches you blinds you this long (shoot them to pop them) */
+      smashEvery: 14, smashWindup: 1.3, smashRadius: 9, smashDmg: 0.8, smashKnock: 2, /* ground smash: a red ring shows where it lands */
+      eatEvery: 19, /* it reaches for you to EAT you (the maw escape) */
+      smudgeEvery: 24, smudgers: 2, maxSmudgers: 3, /* Smudgegrin minions */
+    },
+  },
 };
 
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
