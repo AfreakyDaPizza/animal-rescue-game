@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, MONSTER_BUFF, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -46,7 +46,7 @@ export function createMonsters(scene, world, fx) {
     // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
     const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1) * (opts.small ? 0.55 : 1) * E.scale; // small = a split Magma Hopper
-    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
+    const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1) * MONSTER_BUFF.hp; // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
     // 📈 v28 levels: the more of this type you have beaten, the stronger new ones are (main.js sets api.levelOf)
     const level = opts.level ?? (api.levelOf ? api.levelOf(id) : 1);
     const { hp: lvHp, dmg: lvDmg } = levelMult(level); /* 📈 v40: slower growth above Lv 6 (levels go to 100+) */
@@ -56,7 +56,7 @@ export function createMonsters(scene, world, fx) {
       id, def, model, scale, small: !!opts.small, riseT: opts.rise ? 1.3 : 0,
       pos: pos.clone(), vel: V(),
       hp: def.hp * hpMul * lvHp * E.hp, maxHp: def.hp * hpMul * lvHp * E.hp, huge, level, evo, evoSpeed: E.speed,
-      dmg: def.dmg * (opts.dmgMult || 1) * lvDmg * E.dmg,
+      dmg: def.dmg * (opts.dmgMult || 1) * lvDmg * E.dmg * MONSTER_BUFF.dmg,
       guardian: !!opts.guardian, home: opts.home ? opts.home.clone() : null, platform: opts.platform || null,
       state: opts.emerge ? 'emerge' : 'walk', landing: opts.landing ? opts.landing.clone() : null,
       attackCd: 1, attackT: 0, t: Math.random() * 10, onGround: false, alive: true, dying: 0,

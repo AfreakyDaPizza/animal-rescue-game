@@ -441,6 +441,8 @@ export const KNOCKBACK = {
 // ---------- 🗿 v11: BIG monsters ----------
 // 💪 kid: "THE MONSTERS HP IS TOO LITTLE" — every monster (bosses, guardians and HUGE ones too) has this many times its health
 export const MONSTER_HP_MULT = 2.5;
+/* 💪 v48 (kid, Issue #41: "make all monsters 2x more hp and dps"): on top of everything else, for EVERY monster (Wild World mobs too) */
+export const MONSTER_BUFF = { hp: 2, dmg: 2 };
 export const BIG = {
   hugeChance: 0.06, // chance a normal-sized monster is a HUGE one
   hugeScale: 2.1, // how much bigger
@@ -481,7 +483,7 @@ export function levelMult(lv = 1) { const lo = Math.min(lv, 6) - 1, hi = Math.ma
 // needLevel[n] = the type level needed to go from evo n to evo n+1 (only Evo 1 exists for now; add more numbers later).
 export const EVO = {
   needLevel: [151], max: 1,
-  scale: 1.35, hp: 1.5, dmg: 1.3, speed: 1.12, /* Evo 1: bigger, tougher, hits harder, a bit faster */
+  scale: 1.35, hp: 10, dmg: 15, speed: 1.12, /* Evo 1: bigger, x10 health, x15 damage (kid, Issue #41), a bit faster */
   extraScale: { paleCrawler: 1.1 }, /* the hand-made Pale Crawler EVO is a bit bigger again */
 };
 export function canEvolve(kills = 0, evo = 0) { return evo < EVO.max && typeLevel(kills) >= EVO.needLevel[evo]; }
