@@ -884,6 +884,36 @@ All in `one-block/src/giantAbilities.js` (`createGiantAbilities`, made in main.j
 - **Monster Journal → pick a monster you have seen → 🏛️ Put it in the Monster Gallery** → choose a cage (North 1–4, South 1–4, Big end cage). Saved for all worlds in localStorage `one-block-gallery` (`galleryIds`, `GALLERY_KEY` in `hub.js`); the Hub swaps the model, name board and plaque at once (`hub.setCage(i, id)`). Gigantics are scaled down to fit. VR journal layout has no picker yet.
 - Test: `game.dev.hub.gallery()` (id, position, pound time per cage).
 
+## v43 (2026-12-29): 🎬 5 cartoon monsters (kid, Issue #41: "make more cartoon monsters like cartoon horse, animated 101 eg")
+The kid named a famous creepypasta character. We did **not** copy it (or any other known character): these are our own names, looks and sounds, in the general style of old 1930s rubber-hose cartoons gone creepy: pie-cut eyes, white gloves, noodle limbs, frozen grins, faded two-colour film tints and film grain. Models: `one-block/src/horrorModels5.js` (v15 art kit: 32 px canvas textures, glowing eyes + halo, faint night glow, static parts baked, heads track you). Stats: `data/monsters.js` (`cartoon: true`). Behaviour: `monsters.js` ("v43 cartoon monsters"). Numbers: `CARTOON` in `data/balance.js`.
+
+| Monster | Looks | What it does | From |
+|---|---|---|---|
+| 🐴 Clip-Clop Cornelius | A faded cream-and-tan rubber-hose mule on 4 noodle legs with white gloves for hooves, an ink-brush mane, a straw boater, a bow tie, buck teeth and a big grin. | Bounds after you in springy hops. If a wall hides you, its neck STRETCHES about 3.8 m up to peek over (1.2 s, slide-whistle sound); if it sees you over the wall it GALLOPS (1.5× speed for 4 s). | night 3, Coal & Copper |
+| 🎟️ Mister Matinee | A theatre mascot with a huge round painted head and a frozen ear-to-ear grin, a red nose, a red pillbox cap, a faded teal usher jacket with brass buttons, holding out an "ADMIT ONE" ticket. | Never moves while you watch. Every 3.2–6 s (sooner when close) the picture does a soft **film flicker** (the screen dips to about 42 % darker over 0.36 s, at most once every 3 s — not a strobe; half as strong with "Reduce jump scares") and in that blink it jumps up to 4.5 m closer, in a new stop-motion pose. Never through walls; never a night-platform guardian. | night 4, Gold & Iron |
+| 📄 Paperthin Pete | A flat paper cut-out of a grinning old cartoon fellow (newsboy cap, overalls, big shoes) held together with brass paper pins; the back is plain cardboard with tape. | Further than 4.5 m away it turns its thin edge toward you: you see almost nothing (only the pins), it moves 1.6× faster and takes only 40 % damage. Close up it flips round with a paper "fwap" to face you and attack. | night 3, Coal & Copper |
+| 🖋️ Blotto the Inkpot | A living square ink bottle of dark indigo glass, a cork for a hat, a quill in its ink, ink running down its sides, its face painted on the cream label, noodle arms with gloves, little legs with spats. | Leaves sticky ink puddles as it walks (every 1.3 s, they last 18 s, max 16) and lobs ink blobs at 4.5–15 m that splat into a puddle. Standing in ink slows you to half speed. | night 2, The Mines |
+| 🎈 Twistle the Wind-Up | A performer twisted out of faded party balloons (dusty pink + mint), a butter-yellow balloon head with a singing "O" mouth, a striped top hat, a tin music box on its chest and a big brass key in its back. | Wound up (7 s): fast (1.35×), its warped tune plays (that tune is its warning sound). Then it runs down (2.5 s), stops and cranks its key back (3 s, ratchet clicks) — while rewinding it stands still and takes DOUBLE damage. | night 4, Gold & Iron |
+
+- Each one has its own synthesized **voice** (idle, chase, attack, reveal) and **warning** (woodblock hoofbeats + a warped bray + a slide whistle; a film projector rattling + record crackle + an old out-of-tune piano; paper crinkling + scissors + a kazoo; drips + glugs + a pen nib scratching; its own warped wind-up tune running down + a balloon squeak). New sound effects: `boing`, `projector`, `paper`, `slosh`, `jingle`, `windKey`. No recordings.
+- **Old-film look**: while a cartoon monster (these 5, Grin Toon and Toon Hound) is within 30 m, a faint sepia vignette with film scratches fades in (`ui.filmFx`). Nothing flashes.
+- **Journal**: new 🎬 Cartoons tab (`cartoon: true` → `journalTab`), with tips. Spawn eggs, custom sound slots, the admin list and encounters (hints + sightings) come automatically from `MONSTERS` / `encounters.js`.
+- **Spawning**: One Block nights through encounters, Blood Moon and the normal pools (weight 3 each); Wild World only through encounters (caps + threat budget apply).
+- **No gore**: they crumble to dust like the others. Guns only hit monsters.
+
+🧪 Tests (headless, `npx vite preview` + playwright):
+- `testAI` (30 s): none fall off; all 5 reach you (Cornelius, Pete, Twistle at 2 s, Blotto 3 s, Matinee 11 s — it only moves in flickers).
+- Cornelius behind a 3-high wall: 1 neck peek, neck fully stretched, gallops at 6.9 m/s, then reaches you.
+- Matinee watched for 30 s: 5 flickers, 5 jumps, 0 moves outside a flicker, shortest gap between flickers 3.8 s.
+- Pete: edge 1.0 far → 0 near; 10 damage edge-on = 4, face-on = 10.
+- Blotto: 15 puddles in 20 s, 1 ink blob thrown (hit), player slowed to 0.5.
+- Twistle: 2 rewinds in 25 s; 5 damage → 5 wound, 10 rewinding.
+- Wild World (seed 31): all 5 walk down a 3-block slope and reach you in 8 s (Matinee by flicker jumps).
+- `voiceReport`: idle voices — Blotto 356 Hz/1.3 s, Cornelius 1004/2.7, Twistle 1312/2.5, Pete 3173/0.6, Matinee 5030/2.4. Pete's short paper crinkle sits near a few other short high sounds (bats/spiders); the report already lists ~17 such pairs between older monsters.
+- All 5 die to damage, crumble and are removed, no NaN health. `check-obtainable` OK. New One Block world and new Wild World start with no page errors.
+
+Pictures: `docs/pics/ob43-cartoon-day.png`, `ob43-cartoon-night.png` (all 5), `ob43-cartoon-actions.png` (neck stretched, gallop, 3 Matinee poses, Pete walking / edge-on / back, Blotto throwing, Twistle rewinding).
+
 ## v37 (2026-12-27): ⛏️ Voidbore Auto Miner (kid, Issue #41: "add a new auto miner tool needing the rarest materials and you can like delete a certain area")
 
 - **Recipe** (Workbench, end-game): 🟣 **Voidbore Core** = `VEV / EDE / VEV` (4 Voidshard, 4 Emberite, 1 Duskforge Ingot) → ⛏️ **Voidbore Auto Miner** = `DCD / GXG / GPG` (2 Duskforge Ingot, 1 Cindershard, 4 Gunsteel Ingot, the Core, a Gunmetal Pickaxe). Total: 4 Voidshard, 4 Emberite, 3 Duskforge Ingot, 4 Gunsteel, 1 Cindershard + a Gunmetal Pickaxe, so you need deep Wild World ores *and* the Cinderdeep. Stack 1. In the admin / Creative item grid (Tools tab). `check-obtainable` lists both.

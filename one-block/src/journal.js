@@ -226,7 +226,7 @@ export function createJournal({ renderer }) {
 .jtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#ffffff1a;margin-left:4px;vertical-align:middle}
 @media (max-width:720px){.jwrap{grid-template-columns:1fr}.jdetail{position:static}}`;
   document.head.appendChild(css);
-  const TAB_NAME = { horror: 'Horror', mobs: 'Mob', bosses: 'Boss', cinder: 'Cinderdeep', giants: 'Gigantic' };
+  const TAB_NAME = { horror: 'Horror', mobs: 'Mob', bosses: 'Boss', cinder: 'Cinderdeep', giants: 'Gigantic', cartoons: 'Cartoon' };
   let curTab = 'all', curId = null;
   J.buildPanel = (root, opts = {}) => {
     if (opts.tab) curTab = opts.tab;

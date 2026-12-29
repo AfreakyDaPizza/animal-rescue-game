@@ -46,6 +46,11 @@ export const JOURNAL_TIPS = {
   santaKrampus: 'Strafe sideways so its coal misses, and stay more than 9 m away (or behind a wall) when it swings its sack. Reinforced walls stop it.',
   deathGlobe: 'Shoot it from far away, before its blizzard reaches you. It is slow — just walk out of the snow.',
   bloodExpander: 'Shoot it before it swells up and it just pops! If it starts to inflate, RUN — it shrinks back down if you get away.',
+  clipClop: 'A wall won\'t hide you — it peeks right over. When its neck shoots up, get under a roof or round a corner before it gallops.',
+  matinee: 'It only moves when the film flickers. Count the flickers and shoot it between them — it never dodges.',
+  paperPete: 'Edge-on it is almost invisible and shrugs off bullets. Wait until it turns to face you, then shoot the flat front.',
+  inkpot: 'Don\'t stand in the ink — it slows you right down. Strafe sideways when it winds up a throw.',
+  twistle: 'When its tune runs down and it starts cranking the key, it stands still and takes DOUBLE damage. Run while it is wound up, shoot when it rewinds.',
   rotwalker: 'Slow — keep moving and shoot. Daylight burns them.',
   bonebow: 'Close the distance or use cover. Daylight burns it too.',
   treeper: 'Silent until it hisses — then RUN. Its blast breaks blocks.',
@@ -86,6 +91,7 @@ export function journalTab(id) {
   const m = MONSTERS[id];
   if (m.boss) return 'bosses';
   if (m.gigantic) return 'giants'; /* v39 */
+  if (m.cartoon) return 'cartoons'; /* v43 */
   if (m.cinder) return 'cinder';
   if (m.wild) return 'mobs';
   return 'horror';
@@ -98,4 +104,4 @@ export function journalWhere(id) {
   if (m.stageFrom) s += ` (One Block stage ${STAGES[m.stageFrom] || m.stageFrom}+)`;
   return s + ' · 🧱 One Block + 🌍 Wild World';
 }
-export const JOURNAL_TABS = [['all', '📓 All'], ['horror', '😱 Horror'], ['giants', '🗻 Gigantic'], ['mobs', '🧟 Mobs'], ['bosses', '👑 Bosses'], ['cinder', '🔥 Cinderdeep']];
+export const JOURNAL_TABS = [['all', '📓 All'], ['horror', '😱 Horror'], ['giants', '🗻 Gigantic'], ['cartoons', '🎬 Cartoons'], ['mobs', '🧟 Mobs'], ['bosses', '👑 Bosses'], ['cinder', '🔥 Cinderdeep']];

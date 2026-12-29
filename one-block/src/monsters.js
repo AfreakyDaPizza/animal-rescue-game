@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -25,10 +25,11 @@ const PATH_BUDGET = 3; // path searches per frame for ALL monsters together (no 
 const PATH_MAX_NODES = 2400; // A* nodes per search (BFS used to stop at 1800)
 const LAVA_NUMS = new Set(BLOCK_BY_NUM.map((b, i) => (b && b.lava ? i : -1)).filter((i) => i >= 0));
 // these have their own senses / rules, so they skip the shared memory (last-seen spot + search)
-const OWN_SENSES = (d) => d.scentTracker || d.inflates || d.teleports || d.blind || d.trails || d.angel || d.reed || d.ramStare || d.corner || d.behind || d.hangs || d.bellmast || d.darkness || d.neutral || d.archer || d.fireballs;
+const OWN_SENSES = (d) => d.flickerStep || d.paperThin || d.scentTracker || d.inflates || d.teleports || d.blind || d.trails || d.angel || d.reed || d.ramStare || d.corner || d.behind || d.hangs || d.bellmast || d.darkness || d.neutral || d.archer || d.fireballs;
 // sneaky ones circle round to come at you from BEHIND, and keep to the dark on the way
 const SNEAKY = (d) => d.stalks || d.hatesLight || d.shroud || d.darkOnly;
 const rand = (a, b) => a + Math.random() * (b - a);
+const lerpN = (a, b, k) => a + (b - a) * k;
 
 export function createMonsters(scene, world, fx) {
   const list = [];
@@ -130,6 +131,51 @@ export function createMonsters(scene, world, fx) {
     audio.play('whoosh', { pos: from, vol: 0.8 });
     api.coalThrown = (api.coalThrown || 0) + 1;
   }
+  // 🖋️ v43 Blotto the Inkpot: ink blobs (lobbed) and the sticky puddles they and its feet leave behind
+  const inkGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26), inkMat = new THREE.MeshBasicMaterial({ color: '#16163a' });
+  const puddleGeo = new THREE.CircleGeometry(1, 14); puddleGeo.rotateX(-Math.PI / 2);
+  const shineGeo = new THREE.CircleGeometry(1, 10); shineGeo.rotateX(-Math.PI / 2);
+  const inkPuddles = [];
+  function addPuddle(x, y, z, r) {
+    const g = world.groundBelow(x, y + 1.2, z);
+    if (g === null || Math.abs(g - y) > 3) return;
+    while (inkPuddles.length >= CARTOON.inkPuddleMax) { const old = inkPuddles.shift(); scene.remove(old.g); }
+    const grp = new THREE.Group();
+    const mt = new THREE.MeshBasicMaterial({ color: '#12122e', transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const sh = new THREE.MeshBasicMaterial({ color: '#5a5aa8', transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const a = new THREE.Mesh(puddleGeo, mt); a.scale.set(r, 1, r * (0.75 + Math.random() * 0.3)); a.rotation.y = Math.random() * 6; grp.add(a);
+    const b = new THREE.Mesh(shineGeo, sh); b.scale.set(r * 0.3, 1, r * 0.16); b.position.set(r * 0.25, 0.004, -r * 0.2); grp.add(b); /* a glossy shine */
+    grp.position.set(x, g + 0.02, z);
+    scene.add(grp);
+    inkPuddles.push({ g: grp, mats: [mt, sh], x, y: g, z, r, ttl: CARTOON.inkPuddleLife });
+    api.puddles = (api.puddles || 0) + 1;
+  }
+  function updatePuddles(dt, ctx) {
+    const P = ctx.player.pos;
+    let inInk = false;
+    for (let i = inkPuddles.length - 1; i >= 0; i--) {
+      const p = inkPuddles[i];
+      p.ttl -= dt;
+      const k = Math.min(1, p.ttl / 2); /* fades out in its last 2 seconds */
+      p.mats[0].opacity = 0.92 * k; p.mats[1].opacity = 0.35 * k;
+      if (p.ttl <= 0) { scene.remove(p.g); p.mats.forEach((mm) => mm.dispose()); inkPuddles.splice(i, 1); continue; }
+      if (!inInk && Math.hypot(P.x - p.x, P.z - p.z) < p.r * 0.9 && Math.abs(P.y - p.y) < 0.7) inInk = true;
+    }
+    if (inInk && !ctx.ignorePlayer) { ctx.slow?.(CARTOON.inkSlow); api.inkSlowT = (api.inkSlowT || 0) + dt; if (Math.random() < dt * 3) audio.play('slosh', { pos: P, vol: 0.35 }); }
+    return inInk;
+  }
+  function throwInk(m, from, P, ctx) {
+    const g = new THREE.Mesh(inkGeo, inkMat);
+    g.position.copy(from);
+    scene.add(g);
+    const pv = ctx.player.vel || { x: 0, z: 0 };
+    const target = tmp4.set(P.x + pv.x * 0.4, P.y + 0.6, P.z + pv.z * 0.4);
+    const d = from.distanceTo(target), T = Math.max(0.55, Math.min(1.3, d / 13)), G = 14;
+    const vel = new THREE.Vector3().subVectors(target, from).divideScalar(T); vel.y += 0.5 * G * T;
+    projectiles.push({ g, vel, G, ttl: 4, m, ink: true, spin: new THREE.Vector3(5, 0, 3) });
+    audio.play('slosh', { pos: from, vol: 0.9 });
+    api.inkThrown = (api.inkThrown || 0) + 1;
+  }
   // 🏹 Bonebow arrows
   const arrowGeo = new THREE.BoxGeometry(0.04, 0.04, 0.6), arrowMat = new THREE.MeshLambertMaterial({ color: '#8a6a45' });
   function shootArrow(m, from, P, ctx) {
@@ -163,6 +209,18 @@ export function createMonsters(scene, world, fx) {
           fx.burst(p.clone(), ['#ff8a2a', '#ffd27a', '#c2361a', '#3a1a10'], pr.big ? 26 : 12, pr.big ? 4 : 2.5, 0.1, 0.6, 4);
           audio.play('crumble', { pos: p, vol: pr.big ? 0.9 : 0.5 });
           scene.remove(pr.g); projectiles.splice(i, 1); continue;
+        }
+        continue;
+      }
+      if (pr.ink) { /* 🖋️ v43: an ink blob splats into a puddle */
+        if (Math.random() < dt * 20) fx.burst(p.clone(), ['#16163a', '#2a2a6a'], 1, 0.3, 0.06, 0.4, -1);
+        const hitI = Math.hypot(p.x - P.x, p.z - P.z) < 0.8 && p.y > P.y - 0.3 && p.y < P.y + 2.1;
+        if (hitI || (pr.ttl < 3.8 && world.solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) || pr.ttl <= 0) {
+          if (hitI) { ctx.hurt(pr.m.dmg * CARTOON.inkBlobDmg, p.clone().setY(P.y), pr.m, { knock: 0.5 }); api.inkHits = (api.inkHits || 0) + 1; }
+          fx.burst(p.clone(), ['#12122e', '#2a2a6a', '#3a3a8a'], 16, 3, 0.1, 0.6, 6);
+          audio.play('slosh', { pos: p, vol: 0.8 });
+          addPuddle(hitI ? P.x : p.x, hitI ? P.y : p.y + 0.5, hitI ? P.z : p.z, CARTOON.inkPuddleR * 1.25);
+          scene.remove(pr.g); projectiles.splice(i, 1);
         }
         continue;
       }
@@ -639,7 +697,8 @@ export function createMonsters(scene, world, fx) {
     lights: [], // extra light spots (burning flares)
     spawn,
     count: () => list.filter((m) => m.alive && !m.guardian).length,
-    clear() { for (const m of [...list]) remove(m); for (const pr of projectiles) scene.remove(pr.g); projectiles.length = 0; },
+    clear() { for (const m of [...list]) remove(m); for (const pr of projectiles) scene.remove(pr.g); projectiles.length = 0; for (const p of inkPuddles) scene.remove(p.g); inkPuddles.length = 0; api.flick = null; },
+    inkPuddles,
     canBeHuge,
     projectiles,
     findTreeTop: (P, a, b) => findTreeTop(P, a, b),
@@ -672,6 +731,8 @@ export function createMonsters(scene, world, fx) {
       if (!m.alive) return;
       if (api.dmgMul) dmg *= api.dmgMul(m); // 🦇 v27 Bloodhound: wounded monsters take more
       if (!Number.isFinite(m.hp)) m.hp = Number.isFinite(m.maxHp) ? m.maxHp : (m.def.hp || 20); // 🛡️ v38: never stuck at NaN health (= could never die)
+      if (m.def.paperThin && m.edge > 0.5) dmg *= CARTOON.paperEdgeDamage; /* 📄 v43: edge-on, it is hard to hit properly */
+      if (m.def.windUp && m.windPh === 'rewind') dmg *= CARTOON.windRewindDamage; /* 🎈 v43: winding its key = wide open */
       if (!Number.isFinite(dmg)) return;
       m.hp -= dmg;
       m.hurtT = 0.12;
@@ -694,6 +755,12 @@ export function createMonsters(scene, world, fx) {
       const P = ctx.player.pos;
       pathBudget = PATH_BUDGET;
       updateProjectiles(dt, ctx);
+      updatePuddles(dt, ctx);
+      api.filmNear = 0;
+      // 🎟️ v43 film flicker (Mister Matinee): one shared soft dip of the screen, never closer than flickerMinGap apart (no strobe)
+      const FL = (api.flick ||= { t: -1, gap: 0 });
+      FL.gap = Math.max(0, FL.gap - dt);
+      if (FL.t >= 0) { FL.t += dt; if (FL.t > CARTOON.flickerTime) FL.t = -1; }
       let staticLevel = 0, glitchLevel = 0, warpLevel = 0, listenerNear = false, chillLevel = 0;
       // v18: monsters keep a little personal space (no stacking into one pile)
       const alive = list.filter((m) => m.alive && !m.buried && !m.hanging && !m.frozen);
@@ -1175,6 +1242,95 @@ export function createMonsters(scene, world, fx) {
             if (m.inflating >= V28.inflateTime) { burstRed(m, ctx); continue; }
           }
         }
+        // ----- 🎬 v43 cartoon monsters -----
+        if (def.cartoon && distP < 30) api.filmNear = Math.max(api.filmNear || 0, 1 - distP / 30); /* old-film grain on screen when a cartoon is near */
+        // 🐴 Clip-Clop Cornelius: springy hops; behind a wall its neck STRETCHES up to peek over — spots you → GALLOPS
+        if (def.neckPeek) {
+          m.neck = m.neck || 0;
+          m.peekCd = (m.peekCd ?? 2) - dt;
+          if (!m.guardian && !ctx.ignorePlayer) {
+            m.nkT = (m.nkT ?? 0) - dt;
+            if (m.nkT <= 0) {
+              m.nkT = 0.35;
+              const eyeY = m.pos.y + height(m) * 0.92;
+              m.nkSees = distP < 34 && world.clearLine(tmp4.copy(m.pos).setY(eyeY), ctx.player.eye);
+              if (!m.nkSees && distP < 30 && !(m.peekT > 0) && !(m.gallopT > 0) && m.peekCd <= 0 && m.reveal >= 1) {
+                const hi = tmp4.copy(m.pos).setY(eyeY + CARTOON.neckStretch * m.scale);
+                if (!world.solid(Math.floor(hi.x), Math.floor(hi.y), Math.floor(hi.z)) && world.clearLine(hi, ctx.player.eye)) {
+                  m.peekT = CARTOON.peekTime; m.peekCd = CARTOON.peekEvery;
+                  audio.voice(m.id, 'reveal', hi.clone(), 1); api.neckPeeks = (api.neckPeeks || 0) + 1;
+                }
+              }
+            }
+          }
+          if (m.peekT > 0) {
+            m.peekT -= dt; speed = 0; wantAttack = false; m.vel.x *= 0.5; m.vel.z *= 0.5;
+            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+            if (m.peekT <= 0) { m.gallopT = CARTOON.gallopTime; audio.play('boing', { pos: m.pos }); }
+          }
+          if (m.gallopT > 0) { m.gallopT -= dt; speed *= CARTOON.gallopSpeed; }
+          m.neck += ((m.peekT > 0 ? 1 : 0) - m.neck) * Math.min(1, dt * (m.peekT > 0 ? 3.5 : 2.2));
+          // bouncy cartoon hops while it runs
+          m.hopT = (m.hopT ?? CARTOON.hopEvery) - dt;
+          if (m.onGround && speed > 0.5 && Math.hypot(m.vel.x, m.vel.z) > 1.2 && m.hopT <= 0 && !m.edgeStop) { m.hopT = CARTOON.hopEvery; m.vel.y = CARTOON.hopVel; if (Math.random() < 0.35) audio.play('boing', { pos: m.pos, vol: 0.45 }); }
+        }
+        // 🎟️ Mister Matinee: never moves while you watch... only during a film flicker, when it jumps closer in a new pose
+        if (def.flickerStep && !m.guardian) {
+          speed = 0; m.vel.x = 0; m.vel.z = 0;
+          m.pose = m.pose ?? Math.floor(Math.random() * 4);
+          m.yaw = m.flYaw ?? Math.atan2(P.x - m.pos.x, P.z - m.pos.z); /* it keeps the facing of its last frame */
+          m.flickCd = (m.flickCd ?? 2 + Math.random() * 2) - dt;
+          if (m.flickCd <= 0 && FL.t < 0 && FL.gap <= 0 && distP < CARTOON.flickerRange && distP > 1.7 && m.reveal >= 1 && !ctx.ignorePlayer) {
+            FL.t = 0; FL.gap = CARTOON.flickerMinGap + CARTOON.flickerTime; m.flickJump = CARTOON.flickerTime * 0.5;
+            m.flickCd = lerpN(CARTOON.flickerNear, CARTOON.flickerFar, Math.min(1, distP / CARTOON.flickerRange)) * (0.9 + Math.random() * 0.25);
+            audio.play('projector', { pos: P, vol: 0.5 });
+          }
+          if (m.flickJump > 0) {
+            m.flickJump -= dt;
+            if (m.flickJump <= 0) { flickerJump(m, P, distP); m.flYaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); m.yaw = m.flYaw; }
+          }
+          m.frozen = true;
+        }
+        // 📄 Paperthin Pete: edge-on (nearly invisible, fast, hard to hit) until it is close — then it turns to face you
+        if (def.paperThin) {
+          const edgeWant = (m.guardian ? distP > 6 : distP > CARTOON.paperFaceRange) || ctx.ignorePlayer ? 1 : 0;
+          const was = m.edge ?? 1;
+          m.edge = was + (edgeWant - was) * Math.min(1, dt * (edgeWant ? 4 : 10));
+          if (was > 0.5 && m.edge <= 0.5) { audio.voice(m.id, 'reveal', m.pos, 1); api.paperTurns = (api.paperTurns || 0) + 1; }
+          else if (was <= 0.5 && m.edge > 0.5) audio.play('paper', { pos: m.pos, vol: 0.7 });
+          if (m.edge > 0.5) { speed *= CARTOON.paperEdgeSpeed; wantAttack = false; }
+        }
+        // 🖋️ Blotto the Inkpot: sticky ink puddles behind it, and ink blobs lobbed at you
+        if (def.inkTrail && !ctx.ignorePlayer) {
+          m.inkT = (m.inkT ?? CARTOON.inkDropEvery) - dt;
+          if (m.inkT <= 0 && m.onGround && Math.hypot(m.vel.x, m.vel.z) > 0.4) { m.inkT = CARTOON.inkDropEvery; addPuddle(m.pos.x, m.pos.y, m.pos.z, CARTOON.inkPuddleR * (0.7 + Math.random() * 0.3)); }
+          m.blobCd = (m.blobCd ?? 1.2) - dt;
+          const [bn, bf] = CARTOON.inkBlobRange;
+          if (!(m.inkThrow > 0) && m.blobCd <= 0 && distP > bn && distP < bf && Math.abs(dy) < 5 && !m.guardian && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1.4), ctx.player.eye)) { m.inkThrow = 0.001; m.blobCd = CARTOON.inkBlobEvery * (0.8 + Math.random() * 0.4); }
+          if (m.inkThrow > 0) {
+            const before = m.inkThrow; m.inkThrow += dt; speed = 0; m.faceP = true; wantAttack = false;
+            if (before < 0.6 && m.inkThrow >= 0.6) throwInk(m, m.pos.clone().add(tmp.set(Math.sin(m.yaw) * 0.5 + Math.cos(m.yaw) * 0.5, 1.5, Math.cos(m.yaw) * 0.5 - Math.sin(m.yaw) * 0.5)), P, ctx);
+            if (m.inkThrow > 1) m.inkThrow = 0;
+          }
+        }
+        // 🎈 Twistle: wound up = FAST (its warped tune plays) → runs down → stops to crank its key (takes extra damage)
+        if (def.windUp) {
+          if (!m.windPh) { m.windPh = 'run'; m.windT = 2 + Math.random() * CARTOON.windRun; }
+          m.windT -= dt;
+          if (m.windPh === 'run') {
+            m.wind = 1; speed *= CARTOON.windFast;
+            m.tuneT = (m.tuneT ?? 0) - dt;
+            if (m.tuneT <= 0 && distP < 60) { m.tuneT = 3.2; audio.voice(m.id, distP > 18 ? 'warn' : 'idle', m.pos, 0.9); }
+            if (m.windT <= 0) { m.windPh = 'slow'; m.windT = CARTOON.windSlow; }
+          } else if (m.windPh === 'slow') {
+            m.wind = Math.max(0, m.windT / CARTOON.windSlow); speed *= m.wind; wantAttack = wantAttack && m.wind > 0.5;
+            if (m.windT <= 0) { m.windPh = 'rewind'; m.windT = CARTOON.windRewind; m.ratchetT = 0; if (distP < 40) audio.voice(m.id, 'chase', m.pos, 0.9); }
+          } else {
+            m.wind = 0; speed = 0; wantAttack = false; m.vel.x *= 0.7; m.vel.z *= 0.7;
+            m.ratchetT -= dt; if (m.ratchetT <= 0) { m.ratchetT = 0.38; audio.play('windKey', { pos: m.pos, vol: 0.8 }); }
+            if (m.windT <= 0) { m.windPh = 'run'; m.windT = CARTOON.windRun; m.tuneT = 0; api.rewinds = (api.rewinds || 0) + 1; }
+          }
+        }
         // 🌑 The Shroud: you can barely see it in the dark; light shows it — and makes it back off
         if (def.shroud) {
           const lookAt = tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.2 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.9;
@@ -1559,7 +1715,7 @@ export function createMonsters(scene, world, fx) {
             }
           }
           // can't reach you for a long time: crumble away and come back closer
-          if (m.stuckT > 20 && !m.guardian && !def.boss) {
+          if (m.stuckT > 20 && !m.guardian && !def.boss && !def.flickerStep) { /* v43: Mister Matinee never walks, so it never 'gets stuck' */
             m.stuckT = 0;
             const l = landingNear(P, 18, 30) || landingNear(P, 10, 20); // v13: comes back from far away, not right next to you
             if (l) { fx.crumble(m.pos, height(m)); m.state = 'emerge'; m.landing = l; m.pos.set(l.x + (Math.random() - 0.5) * 6, l.y - 12, l.z + (Math.random() - 0.5) * 6); }
@@ -1606,6 +1762,7 @@ export function createMonsters(scene, world, fx) {
           }
         }
 
+        if (def.paperThin) m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z) + (m.edge ?? 1) * Math.PI / 2; /* 📄 v43: its thin edge points at you */
         if (m.faceP) { m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z); m.faceP = false; } // strafing: walks sideways but keeps its eyes (and bow) on you
         // 🌋 v28: lava burns monsters that aren't fireproof (they try hard not to step in it)
         if (!def.fireproof && !flying && (isLava(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.05), Math.floor(m.pos.z)) || isLava(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z)))) { m.burnT = Math.max(m.burnT || 0, 2); m.burnDps = Math.max(m.burnDps || 0, 6); m.repathNow = true; }
@@ -1628,7 +1785,7 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : 0, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0 });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : m.inkThrow > 0 ? Math.min(1, m.inkThrow) : 0, neck: m.neck || 0, pose: m.pose || 0, edge: m.edge ?? 1, wind: m.wind ?? 1, rewind: m.windPh === 'rewind', grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0 });
         if (def.gigantic) giantSlamFx(m);
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
@@ -1647,7 +1804,8 @@ export function createMonsters(scene, world, fx) {
       for (const m of list) if (m.alive && !m.buried && height(m) > BIG.stompHeight) bigNear = Math.max(bigNear, (1 - m.pos.distanceTo(P) / 14) * Math.min(1.5, height(m) / 5));
       if (bigNear > 0) ctx.shake(bigNear * 0.15 * dt * 6);
       audio.setStatic(staticLevel);
-      return { staticLevel, glitchLevel, warpLevel, listenerNear, chillLevel };
+      const flickerLevel = FL.t >= 0 ? Math.sin(Math.PI * Math.min(1, FL.t / CARTOON.flickerTime)) : 0;
+      return { staticLevel, glitchLevel, warpLevel, listenerNear, chillLevel, flickerLevel, filmNear: api.filmNear || 0 };
     },
   };
 
@@ -1682,6 +1840,25 @@ export function createMonsters(scene, world, fx) {
         if (n && n !== B('oneBlock') && !nb.use && !nb.reinforced && !world.isReinforced(cx + x, cy + y, cz + z) && !nb.defence && !(x === 0 && z === 0 && y === -1)) return [cx + x, cy + y, cz + z];
       }
     return null;
+  }
+  // 🎟️ v43 Mister Matinee jumps closer in the dark blink of a film flicker (never through walls, never off a ledge)
+  function flickerJump(m, P, distP) {
+    const len = Math.min(CARTOON.flickerStep, distP - 1.4);
+    if (len <= 0.3) return;
+    const base = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
+    for (const off of [0, 0.45, -0.45, 0.9, -0.9]) {
+      for (const k of [1, 0.6]) {
+        const L = len * k, x = m.pos.x + Math.sin(base + off) * L, z = m.pos.z + Math.cos(base + off) * L;
+        const g = world.groundBelow(x, m.pos.y + 3, z);
+        if (g === null || Math.abs(g - m.pos.y) > 3 || world.solid(Math.floor(x), Math.floor(g), Math.floor(z)) || world.solid(Math.floor(x), Math.floor(g) + 1, Math.floor(z))) continue;
+        if (!world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + 1), tmp3.set(x, g + 1, z))) continue;
+        m.pos.set(x, g, z); m.vel.set(0, 0, 0); m.pose = (m.pose + 1 + Math.floor(Math.random() * 3)) % 4; m.flickFails = 0;
+        api.flickerJumps = (api.flickerJumps || 0) + 1;
+        return;
+      }
+    }
+    m.flickFails = (m.flickFails || 0) + 1;
+    if (m.flickFails >= 3 && !m.guardian) { const l = landingNear(P, 5, 10); if (l) { m.pos.copy(l); m.flickFails = 0; m.pose = (m.pose + 1) % 4; api.flickerJumps = (api.flickerJumps || 0) + 1; } }
   }
   function landingNear(P, minD = 3, maxD = 13) {
     for (let i = 0; i < 20; i++) {

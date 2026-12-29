@@ -17,6 +17,7 @@ import { HORROR_BUILDERS, CINDER_BUILDERS } from './horrorModels.js'; // 😱 v1
 import { HORROR2_BUILDERS } from './horrorModels2.js'; // 😱 v26: 7 more horror monsters
 import { HORROR3_BUILDERS } from './horrorModels3.js'; // 😱 v28: Christmas Hound, Santa Krampus, Death Globe, Blood Expander
 import { HORROR4_BUILDERS } from './horrorModels4.js'; // 😱 v39: 5 GIGANTIC monsters
+import { HORROR5_BUILDERS } from './horrorModels5.js'; /* 🎬 v43: 5 cartoon monsters */
 
 export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon', 'listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
 export const NEW_MONSTER_IDS = ['listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
@@ -1342,7 +1343,7 @@ const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, an
 
 export function buildMonster(id) {
   HEAD.v = null;
-  const b = HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
+  const b = HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;

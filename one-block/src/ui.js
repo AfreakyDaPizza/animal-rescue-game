@@ -184,6 +184,15 @@ export function createUI(game) {
       ui._bt = setTimeout(() => (b.hidden = true), 3800);
     },
     damage(v) { const d = $('#dmg'); const o = Math.round(Math.min(0.8, v) * 20) / 20; if (ui._dmgO === o) return; ui._dmgO = o; d.hidden = o <= 0; d.style.opacity = o; },
+    // 🎬 v43: an old-film look. grain = faint scratches + sepia while a cartoon monster is near; dip = a soft darkening
+    // that rises and falls over ~0.36 s (one at most every 3 s — never a strobe)
+    filmFx(dip, grain) {
+      let d = document.getElementById('filmfx');
+      if (!d) { d = document.createElement('div'); d.id = 'filmfx'; d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:repeating-linear-gradient(90deg,rgba(255,240,210,.05) 0 1px,transparent 1px 37px,rgba(0,0,0,.06) 37px 38px,transparent 38px 91px),radial-gradient(ellipse at center,rgba(120,90,40,.10) 40%,rgba(30,20,10,.55))'; const k = document.createElement('div'); k.style.cssText = 'position:absolute;inset:0;background:#0c0804;opacity:0'; d.appendChild(k); document.body.appendChild(d); }
+      const g = Math.round(Math.min(1, grain) * 0.7 * 20) / 20, k = Math.round(Math.min(0.8, dip) * 50) / 50, o = Math.max(g, k > 0 ? 0.6 : 0);
+      if (ui._filmO !== o) { ui._filmO = o; d.style.opacity = o; }
+      if (ui._filmK !== k) { ui._filmK = k; d.firstChild.style.opacity = o > 0 ? k / o : 0; }
+    },
     staticFx(v) { const d = $('#staticfx'); const o = Math.round(v * 0.35 * 20) / 20; if (ui._stO === o) return; ui._stO = o; d.hidden = o <= 0; d.style.opacity = o; },
     reticle(kind) {
       if (ui._rt === kind) return; ui._rt = kind;

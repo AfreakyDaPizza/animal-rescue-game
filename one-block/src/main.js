@@ -54,8 +54,7 @@ import {
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
-  levelMult, monsterLevel, GIGANTIC,
-} from './data/balance.js';
+  levelMult, monsterLevel, GIGANTIC, CARTOON } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
 const META_KEY = 'one-block-meta';
@@ -967,7 +966,7 @@ function spawnPlatform(run) {
   list.unshift({ id: gun, n: 1 }, { id: GUNS[gun].ammo, n: GUNS[gun].mag * 3 });
   const key = keyOf(cx, cy + 1, cz);
   run.chests[key] = fillChest(null, list);
-  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !MONSTERS[m].gigantic && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed', 'santaKrampus'].includes(m));
+  const pool = Object.keys(MONSTERS).filter((m) => MONSTERS[m].from <= Math.max(2, run.night) && !MONSTERS[m].wild && !MONSTERS[m].gigantic && !['watcher', 'mimic', 'paleCrawler', 'hanger', 'copycat', 'bloodGiant', 'anomaly', 'unlit', 'trailkeeper', 'glitch', 'bellmast', 'stiltRam', 'grinningReed', 'santaKrampus', 'matinee'].includes(m)); /* v43: Mister Matinee only moves in film flickers — not a guardian */
   const safe = run.night < MONSTER_START_DAY; // 🗓️ the first nights: the platform comes with no guardian
   const p = { x: cx, y: cy + 1, z: cz, key, guardian: pool[Math.floor(Math.random() * pool.length)], cleared: safe, night: run.night, born: run.stats.nights };
   run.platforms.push(p);
@@ -3413,6 +3412,7 @@ function runUpdate(dt) {
   });
   guard('giantAbilities', () => giantAb.update(dt)); /* 🗻 v41 */
   ui.staticFx(mres.staticLevel);
+  ui.filmFx?.(mres.flickerLevel * CARTOON.flickerDark * (settings.reduceScares ? 0.5 : 1), mres.filmNear || 0); /* 🎬 v43: Mister Matinee's soft film flicker + old-film grain near cartoon monsters (no strobe) */
   if (mres.chillLevel) game.darkT = Math.max(game.darkT || 0, mres.chillLevel * 1.5); // 🔮 v28 Death Globe: its blizzard softly dims your view
   if (phase.id === 'day' && animals.list.length < 4 && world.blocks.size > 25 && Math.random() < dt * 0.01) {
     const l = monsters.landingNear(player.pos);

@@ -365,6 +365,21 @@ export function nextLevelKills(lv) { const L = MONSTER_LEVEL_KILLS; if (lv >= MO
 export function monsterLevel(kills = 0, diff = 'hard', blood = false) { if (blood) return MONSTER_LEVEL_BLOOD; const lv = killLevel(kills) + (diff === 'hard' ? MONSTER_LEVEL_HARD_START - 1 : 0); return Math.min(lv, MONSTER_LEVEL_CAP[diff] ?? MONSTER_LEVEL_CAP.hard); }
 export function levelMult(lv = 1) { const lo = Math.min(lv, 6) - 1, hi = Math.max(0, lv - 6); return { dmg: 1 + MONSTER_LEVEL_DMG * lo + MONSTER_LEVEL_DMG_HIGH * hi, hp: 1 + MONSTER_LEVEL_HP * lo + MONSTER_LEVEL_HP_HIGH * hi }; }
 // ---------- 😱 v28 (4 new monsters) ----------
+// ---------- 🎬 v43 cartoon monsters (data/monsters.js: clipClop, matinee, paperPete, inkpot, twistle) ----------
+export const CARTOON = {
+  /* 🐴 Clip-Clop Cornelius: neck reach (m, before size), how long it peeks, then gallops (speed x, seconds), springy hops */
+  neckStretch: 3.8, peekTime: 1.2, peekEvery: 6, gallopSpeed: 1.5, gallopTime: 4, hopEvery: 0.55, hopVel: 5.2,
+  /* 🎟️ Mister Matinee: it only moves in a film flicker. Seconds between flickers (near -> far), the shortest gap between ANY two
+     flickers (never a strobe), how long one flicker lasts, how dark it gets (0..1), how far it jumps each time, how near it starts */
+  flickerNear: 3.2, flickerFar: 6, flickerMinGap: 3, flickerTime: 0.36, flickerDark: 0.42, flickerStep: 4.5, flickerRange: 45,
+  /* 📄 Paperthin Pete: closer than this it turns face-on (m), speed x while edge-on, damage x while edge-on */
+  paperFaceRange: 4.5, paperEdgeSpeed: 1.6, paperEdgeDamage: 0.4,
+  /* 🖋️ Blotto the Inkpot: a puddle every N s while walking, puddle size (m), how long it stays (s), most puddles at once,
+     how much it slows you (speed x), ink blob every N s, blob range (m), blob damage x */
+  inkDropEvery: 1.3, inkPuddleR: 1.0, inkPuddleLife: 18, inkPuddleMax: 16, inkSlow: 0.5, inkBlobEvery: 5, inkBlobRange: [4.5, 15], inkBlobDmg: 0.4,
+  /* 🎈 Twistle: seconds wound up (fast), winding down, cranking its key back (still + takes extra damage) */
+  windRun: 7, windSlow: 2.5, windRewind: 3, windFast: 1.35, windRewindDamage: 2,
+};
 export const V28 = {
   houndSniffSpeed: 1.2, houndRunSpeed: 1.25, // 🐕 Christmas Hound: speed while following your footprints / when it sees you
   stompEvery: 5, stompRadius: 5.5, coalEvery: 4, coalDmg: 0.5, sackEvery: 10, sackPull: 2.0, // 🎅 Santa Krampus

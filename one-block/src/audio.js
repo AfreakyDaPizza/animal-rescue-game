@@ -780,6 +780,39 @@ Object.assign(VOICES, {
   crimsonHush: { idle: V((d, t) => brushSwish(d, t, 0.8, 0.07), { vol: 0.6 }), chase: V((d, t) => { brushSwish(d, t, 0.4, 0.1); brushSwish(d, t + 0.5, 0.4, 0.1); }, { vol: 0.7 }), attack: V((d, t) => { brushSwish(d, t, 0.25, 0.3); tone(d, t + 0.2, 0.5, 'sine', 50, 30, 0.5); }), reveal: V((d, t) => { tone(d, t, 1.6, 'sine', 40, 34, 0.4, 0.6); reversed(d, t + 0.8, 0.9, 'bandpass', 1200, 2, 0.4); }) },
   tallGrin: { idle: V((d, t) => lowChoir(d, t, 2, 87, 0.08)), chase: V((d, t) => { reversed(d, t, 0.8, 'lowpass', 400, 1, 0.5); lowChoir(d, t + 0.7, 1.2, 110, 0.1); }), attack: V((d, t) => shriek(d, t, 260, 700, 0.5, 0.7)), reveal: V((d, t) => { lowChoir(d, t, 1.6, 73, 0.16); shriek(d, t + 1.2, 300, 900, 0.5, 0.6); }) },
 });
+// ---------- 🎬 v43: 5 cartoon monsters (all synthesized, our own sounds — old-cartoon flavour, no recordings) ----------
+function slideWhistle(d, t, f0, f1, dur = 0.6, peak = 0.1) { const a = tone(d, t, dur, 'sine', f0, f1, peak, 0.02); vib(a, t, dur, 6, 10); }
+function boingS(d, t, f = 220, peak = 0.16) { const a = tone(d, t, 0.45, 'triangle', f, f * 0.55, peak, 0.004); vib(a, t, 0.45, 16, f * 0.12); }
+function clipClops(d, t, n = 6, gap = 0.2, f = 900) { for (let i = 0; i < n; i++) { const k = t + i * gap + (i % 2) * gap * 0.35; noise(d, k, 0.03, 'bandpass', f + (i % 2) * 260, 7, 0.45); tone(d, k, 0.05, 'sine', 520 + (i % 2) * 140, 300, 0.12, 0.002); } } /* hollow woodblock hoofbeats */
+function bray(d, t, f = 300, peak = 0.16) { for (let i = 0; i < 3; i++) { const hi = i % 2 === 0; formant(d, t + i * 0.42, 0.36, hi ? f * 1.6 : f * 0.7, hi ? f * 1.4 : f * 0.62, [[hi ? 900 : 500, 6, 1.3], [hi ? 2000 : 1100, 8, 0.5]], peak, 0.03); } }
+function projectorWhirr(d, t, dur = 1.6, peak = 0.18) { noise(d, t, dur, 'bandpass', 1800, 2, peak * 0.4, 0.1); for (let i = 0; i < dur * 18; i++) noise(d, t + i / 18, 0.012, 'highpass', 3000, 1, peak); tone(d, t, dur, 'sine', 120, 118, peak * 0.25, 0.1); }
+function recordCrackle(d, t, dur = 1.5) { for (let i = 0; i < dur * 14; i++) noise(d, t + Math.random() * dur, 0.006, 'highpass', 4500, 1, 0.25 + Math.random() * 0.2); }
+function oldPiano(d, t, notes, f0 = 262, gap = 0.26, peak = 0.07) { notes.forEach((n, i) => { const f = f0 * Math.pow(2, n / 12) * (0.99 + Math.random() * 0.02); for (const k of [1, 1.006]) tone(d, t + i * gap, 0.5, 'triangle', f * k, f * k * 0.995, peak, 0.004); tone(d, t + i * gap, 0.3, 'sine', f * 2, f * 2, peak * 0.3, 0.003); }); }
+function crinkle(d, t, dur = 0.8, n = 14) { for (let i = 0; i < n; i++) noise(d, t + Math.random() * dur, 0.02 + Math.random() * 0.03, 'bandpass', 2500 + Math.random() * 3000, 1.5, 0.22); }
+function paperFlap(d, t, peak = 0.4) { noise(d, t, 0.08, 'lowpass', 1400, 0.8, peak, 0.002); noise(d, t + 0.05, 0.12, 'bandpass', 3200, 1, peak * 0.4, 0.004); }
+function snip(d, t, n = 3) { for (let i = 0; i < n; i++) { const k = t + i * 0.45; noise(d, k, 0.03, 'highpass', 5000, 1, 0.35); noise(d, k + 0.07, 0.03, 'highpass', 4200, 1, 0.3); tone(d, k + 0.07, 0.03, 'square', 2400, 1800, 0.03); } }
+function kazoo(d, t, notes, f0 = 392, gap = 0.3) { notes.forEach((n, i) => { const f = f0 * Math.pow(2, n / 12); formant(d, t + i * gap, gap * 0.9, f, f * 0.99, [[1100, 4, 1.2], [2600, 6, 0.6]], 0.09, 0.02, 'square'); }); }
+function glug(d, t, n = 4, f = 140) { for (let i = 0; i < n; i++) { const k = t + i * (0.2 + Math.random() * 0.08); tone(d, k, 0.12, 'sine', f * (0.8 + Math.random() * 0.4), f * 2.2, 0.22, 0.01); noise(d, k, 0.08, 'lowpass', 500, 2, 0.15); } }
+function nibScratch(d, t, dur = 1.2) { for (let i = 0; i < dur * 9; i++) { const n = noise(d, t + i / 9, 0.08, 'bandpass', 3500, 4, 0.12, 0.01); n.f.frequency.linearRampToValueAtTime(5200, t + i / 9 + 0.08); } }
+function dripPlink(d, t, n = 5) { for (let i = 0; i < n; i++) { const k = t + i * (0.5 + Math.random() * 0.3), f = 900 + Math.random() * 400; tone(d, k, 0.1, 'sine', f, f * 1.8, 0.12, 0.002); } }
+function ratchet(d, t, n = 6, gap = 0.12) { for (let i = 0; i < n; i++) { noise(d, t + i * gap, 0.015, 'bandpass', 1500, 6, 0.4); tone(d, t + i * gap, 0.02, 'square', 700, 500, 0.04); } }
+function balloonSqueak(d, t, dur = 0.5, f0 = 700, f1 = 1300) { const a = tone(d, t, dur, 'sawtooth', f0, f1, 0.05, 0.02); vib(a, t, dur, 28, 80); noise(d, t, dur, 'bandpass', 2400, 3, 0.06, 0.02); }
+const TWISTLE_TUNE = [0, 7, 5, 4, 2, 4, 0, -5, -1, 2, 0]; /* our own little tune */
+function warpedJingle(d, t, slow = 0) { TWISTLE_TUNE.forEach((n, i) => { const k = i / TWISTLE_TUNE.length, stretch = 1 + slow * k * 1.6, tt = t + i * 0.24 * (1 + slow * k), drop = 1 - slow * k * 0.12, f = 784 * Math.pow(2, n / 12) * drop * (0.99 + Math.random() * 0.02); for (const det of [1, 1.012]) tone(d, tt, 0.42 * stretch, 'triangle', f * det, f * det * (1 - 0.02 * slow), 0.06, 0.003); tone(d, tt, 0.3, 'sine', f * 2.02, f * 2, 0.025, 0.003); }); }
+Object.assign(WARN, {
+  clipClop: (d, t) => { clipClops(d, t, 10, 0.22, 800); bray(d, t + 2.4, 260, 0.14); slideWhistle(d, t + 3.8, 300, 1400, 0.9, 0.07); }, // 🐴 far-off woodblock hoofbeats, a warped bray, a slide whistle going UP
+  matinee: (d, t) => { projectorWhirr(d, t, 4, 0.12); recordCrackle(d, t, 4); oldPiano(d, t + 0.4, [0, 4, 7, 12, 11, 7, 4, 2, 0], 262, 0.32, 0.06); }, // 🎟️ a film projector rattling, crackle, an old out-of-tune piano intro
+  paperPete: (d, t) => { crinkle(d, t, 1.2); snip(d, t + 1.1, 3); kazoo(d, t + 2.7, [0, 2, 4, 0, 7], 330, 0.28); }, // 📄 paper crinkling, scissors snipping, a thin kazoo tune
+  inkpot: (d, t) => { dripPlink(d, t, 4); glug(d, t + 2, 5, 110); nibScratch(d, t + 3.4, 1.2); }, // 🖋️ drips into a bottle, a deep glug-glug, a pen nib scratching
+  twistle: (d, t) => { warpedJingle(d, t, 0.9); balloonSqueak(d, t + 3.4, 0.5, 600, 1100); }, // 🎈 its warped wind-up tune, running down at the end, then a balloon squeak
+});
+Object.assign(VOICES, {
+  clipClop: { idle: V((d, t) => { bray(d, t, 300, 0.15); clipClops(d, t + 1.3, 9, 0.18, 760); }), chase: V((d, t) => { clipClops(d, t, 6, 0.14, 1000); boingS(d, t + 0.5, 240, 0.1); }), attack: V((d, t) => { formant(d, t, 0.5, 700, 380, [[1000, 5, 1.3], [2300, 7, 0.5]], 0.22, 0.01); clipClops(d, t + 0.4, 2, 0.1, 700); }), reveal: V((d, t) => { slideWhistle(d, t, 260, 1500, 0.9, 0.12); boingS(d, t + 0.95, 180, 0.14); }) },
+  matinee: { idle: V((d, t) => { projectorWhirr(d, t, 2.6, 0.08); oldPiano(d, t + 0.3, [0, 4, 7, 4], 196, 0.4, 0.08); }), chase: V((d, t) => { projectorWhirr(d, t, 0.8, 0.2); recordCrackle(d, t, 0.8); }), attack: V((d, t) => { noise(d, t, 0.06, 'lowpass', 3000, 0.7, 0.8, 0.002); for (let i = 0; i < 4; i++) formant(d, t + 0.15 + i * 0.17, 0.12, 220 - i * 12, 200 - i * 12, [[800, 6, 1.2], [1800, 8, 0.4]], 0.14, 0.01); }), reveal: V((d, t) => { recordCrackle(d, t, 0.6); oldPiano(d, t + 0.1, [12, 11, 10, 9], 262, 0.14, 0.07); }) },
+  paperPete: { idle: V((d, t) => { crinkle(d, t, 0.7, 10); paperFlap(d, t + 0.1, 0.5); paperFlap(d, t + 0.35, 0.5); paperFlap(d, t + 0.6, 0.45); }), chase: V((d, t) => { for (let i = 0; i < 5; i++) paperFlap(d, t + i * 0.16, 0.3); }), attack: V((d, t) => { const n = noise(d, t, 0.35, 'bandpass', 1800, 1.2, 0.5, 0.01); n.f.frequency.linearRampToValueAtTime(4800, t + 0.35); }), reveal: V((d, t) => { paperFlap(d, t, 0.6); kazoo(d, t + 0.15, [7, 5, 7], 440, 0.12); }) },
+  inkpot: { idle: V((d, t) => { glug(d, t, 3, 150); glug(d, t + 1.0, 2, 120); }), chase: V((d, t) => { squelch(d, t, 4); dripPlink(d, t + 0.2, 2); }), attack: V((d, t) => { noise(d, t, 0.18, 'lowpass', 900, 1, 0.7, 0.005); glug(d, t + 0.1, 2, 90); }), reveal: V((d, t) => { glug(d, t, 2, 120); formant(d, t + 0.4, 0.6, 160, 300, [[600, 5, 1.2], [1300, 7, 0.5]], 0.14, 0.02); }) },
+  twistle: { idle: V((d, t) => warpedJingle(d, t, 0)), chase: V((d, t) => { ratchet(d, t, 8, 0.15); balloonSqueak(d, t + 1.3, 0.4, 900, 500); }), attack: V((d, t) => { balloonSqueak(d, t, 0.25, 800, 1600); noise(d, t + 0.25, 0.05, 'lowpass', 2500, 0.8, 0.5, 0.002); }), reveal: V((d, t) => { ratchet(d, t, 3, 0.08); warpedJingle(d, t + 0.3, 0); }) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };
@@ -1019,3 +1052,14 @@ function randomAround() {
   const a = Math.random() * Math.PI * 2;
   return { x: listenerPos.x + Math.cos(a) * 12, y: listenerPos.y, z: listenerPos.z + Math.sin(a) * 12 };
 }
+
+// 🎬 v43 cartoon monster sound effects (hints use MONSTERS[id].sound as an effect name)
+for (const n of ['boing', 'projector', 'paper', 'slosh', 'jingle', 'windKey']) MONSTER_SFX.add(n);
+Object.assign(SFX, {
+  boing: (o) => { const t = now(); boingS(out(o), t, 200 + Math.random() * 60, 0.15); },
+  projector: (o) => { const t = now(); const d = out(o); projectorWhirr(d, t, 0.5, 0.14); noise(d, t + 0.18, 0.05, 'lowpass', 1200, 1, 0.3, 0.003); },
+  paper: (o) => { const t = now(); paperFlap(out(o), t, 0.45); },
+  slosh: (o) => { const t = now(); const d = out(o); squelch(d, t, 2); glug(d, t + 0.1, 1, 130); },
+  jingle: (o) => { const t = now(); warpedJingle(out(o), t, 0.6); },
+  windKey: (o) => { const t = now(); ratchet(out(o), t, 2, 0.09); },
+});

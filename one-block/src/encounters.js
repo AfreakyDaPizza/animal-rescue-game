@@ -58,6 +58,12 @@ const FLAVOUR = {
   santaKrampus: { hints: ['Chains drag across the ground, far away.', 'Sleigh bells… slow and heavy and wrong.', 'Something big is checking a list.'], sign: 'voice', signsMul: 1.5, sightings: 3 },
   deathGlobe: { hints: ['It is snowing… only around you.', 'A music box is playing somewhere.', 'The air turns ice cold.'], sign: 'voice' },
   bloodExpander: { hints: ['Something is squelching in the dark.', 'A soft hiss, like a balloon leaking.'], sign: 'voice' },
+  // ---- v43 cartoons ----
+  clipClop: { hints: ['Clip-clop… clip-clop… hoofbeats on wood.', 'A bray, somewhere out there. It sounded… happy.', 'Something tall looked over the wall.'], sign: 'voice' },
+  matinee: { hints: ['A film projector is rattling. There is no projector.', 'The picture flickered. Did something move?', 'Someone is holding out a ticket in the dark.'], sign: 'voice', sightings: 3 },
+  paperPete: { hints: ['Paper rustles in the wind… there is no wind.', 'Snip… snip… snip.', 'A thin line in the fog. Just a line.'], sign: 'voice' },
+  inkpot: { hints: ['Drip… drip… glug.', 'Something is scratching with a pen.', 'Black ink puddles on the ground.'], sign: 'voice' },
+  twistle: { hints: ['A little tune is playing… slightly wrong.', 'Click… click… click… something is being wound up.', 'A balloon squeaks in the dark.'], sign: 'voice', signsMul: 1.2 },
   // ---- v39 GIGANTIC ----
   mawSpinner: { hints: ['The ground shakes. Something HUGE is walking.', 'Chains rattle somewhere very high up.', 'A red light, far above the trees.'], sign: 'voice', signsMul: 1.4, sightings: 3 },
   mittMangler: { hints: ['A giggle… from very high up.', 'Something huge and white is waving at you from the fog.', 'Squeak… squeak… big rubber gloves.'], sign: 'voice', signsMul: 1.3, sightings: 3 },
