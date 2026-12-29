@@ -54,7 +54,7 @@ import {
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
-  levelMult, monsterLevel, GIGANTIC, CARTOON } from './data/balance.js';
+  levelMult, monsterLevel, GIGANTIC, CARTOON, typeLevel, canEvolve, EVO } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
 const META_KEY = 'one-block-meta';
@@ -337,6 +337,8 @@ const eggIcons = createEggIcons(renderer); // 🥚 v40
 journal.onGallery = (i, id) => { if (hub?.setCage) hub.setCage(i, id); ui.toast(`🏛️ ${MONSTERS[id].name} is in the Monster Gallery now`, '#c9a6ff'); }; /* 🏛️ v42 */
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
 monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff, isBlood()) : 1); /* 📈 v40: Hard starts at Lv 10, Blood Moon = Lv 100 */ // 📈 v28 monster levels
+monsters.evoOf = (id) => journal.data.evo[id] || 0; /* 🧬 v46: an evolved type always spawns in its EVO form (spawn eggs too) */
+journal.onEvolve = (id, evo) => ui.toast(`🧬 ${MONSTERS[id].name} EVOLVED into EVO ${evo}! From now on they come bigger, tougher and scarier`, '#e04a8a');
 let lectern = null;
 let hubInfo = { ads: false, isGun: false, zoom: 1, blood: false };
 // 🧑‍🌾 hired villagers
@@ -3085,11 +3087,14 @@ function dropFromMonster(m, id, n, extra) {
 function onMonsterKilled(m) {
   const run = game.run;
   if (!run) return;
-  const lv0 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
+  const k0 = journal.data.kills[m.id] || 0, lv0 = monsterLevel(k0, run.diff), t0 = typeLevel(k0);
   journal.kill(m); // 📓 v27 B
   giantAb.onKill(m); /* 🗻 v41: a toon monster may infect the place */
-  const lv1 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
-  if (lv1 > lv0) ui.toast(`📈 ${m.def.name} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round((levelMult(lv1).dmg - 1) * 100)}% damage)`, '#ffb24a'); // v28
+  const k1 = journal.data.kills[m.id] || 0, lv1 = monsterLevel(k1, run.diff), t1 = typeLevel(k1), nm = MONSTERS[m.id].name;
+  if (lv1 > lv0) ui.toast(`📈 ${nm} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round((levelMult(lv1).dmg - 1) * 100)}% damage)`, '#ffb24a'); // v28
+  else if (t1 > t0) ui.toast(`📈 ${nm} is now Lv ${t1} in Hard worlds (Easy stays at Lv ${lv1})`, '#ffb24a'); /* 🧬 v46: the type level keeps going */
+  const evo = journal.data.evo[m.id] || 0;
+  if (t1 > t0 && t0 < EVO.needLevel[evo] && canEvolve(k1, evo)) ui.toast(`🧬 ${nm} can EVOLVE! Open the 📓 Monster Journal in the Hub and press 🧬 Evolve`, '#e04a8a');
   const sv = !m.def.boss && powers.onKill(m, game.inv.held); // 🧲 v27 Scavenger
   if (sv) { dropFromMonster(m, sv[0], sv[1]); floaters.add(m.pos.clone().setY(m.pos.y + 2.6), sv[2], '#c8f08a'); }
   if (m.def.boss) {
@@ -3677,6 +3682,9 @@ game.dev = {
   give(id, n = 1) { game.inv.add(id, n); },
   die: (by = 'a test') => die(by), // 💀 v33 tests
   stuck: () => ({ dead: game.dead, panel: ui.panelOpen, active: input.active(), locked: input.locked, drag: input.dragMode, wantLock: input.wantLock, overlay: !!stuckEl && !stuckEl.hidden }),
+  /* 🧬 v46 tests: game.dev.setKills('paleCrawler', 3600) → Lv 151 in Hard; game.dev.evolve('paleCrawler') (n = 0 un-evolves) */
+  setKills(id, n) { journal.data.kills[id] = n; journal.data.seen[id] = Math.max(1, journal.data.seen[id] || 0); journal.flush(); return { kills: n, typeLevel: typeLevel(n), canEvolve: canEvolve(n, journal.data.evo[id] || 0) }; },
+  evolve(id, n = 1) { journal.setEvo(id, n); return journal.data.evo[id] || 0; },
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),

@@ -8,6 +8,7 @@
 //   buildAnimal(id)  -> { group, height, radius, update(dt, { speed, time }) }
 // Geometries, textures and body materials are cached and shared between instances;
 // each monster instance owns only its eye material (so setEyeColor is per monster).
+import { applyEvo } from './evoParts.js'; /* 🧬 v46 */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCharacter } from './character.js';
@@ -1341,12 +1342,13 @@ function bloodGiant() {
 
 const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon, listener, anomaly, glitch, trailkeeper, copycat, hanger, unlit, bloodGiant };
 
-export function buildMonster(id) {
+export function buildMonster(id, opts = {}) {
   HEAD.v = null;
   const b = HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;
+  if (opts.evo) applyEvo(api, id, opts.evo); /* 🧬 v46: evolved form (horns, many eyes, teeth, hooked claws) */
   return api;
 }
 

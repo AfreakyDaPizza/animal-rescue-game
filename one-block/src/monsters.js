@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -37,11 +37,15 @@ export function createMonsters(scene, world, fx) {
   ringGeo.rotateX(-Math.PI / 2);
 
   function spawn(id, pos, opts = {}) {
-    const def = MONSTERS[id];
-    const model = buildMonster(id);
+    const baseDef = MONSTERS[id];
+    // 🧬 v46 evolution: an evolved TYPE always comes in its EVO form (main.js sets api.evoOf from the Monster Journal)
+    const evo = opts.evo ?? (api.evoOf ? api.evoOf(id) : 0) ?? 0;
+    const E = evoMult(evo, id);
+    const def = evo ? { ...baseDef, name: `${baseDef.name} EVO` } : baseDef;
+    const model = buildMonster(id, { evo });
     // 🗿 BIG monsters: some types are just big (def.size), and any normal one can rarely be HUGE
     const huge = opts.huge ?? (!opts.guardian && canBeHuge(id) && Math.random() < BIG.hugeChance);
-    const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1) * (opts.small ? 0.55 : 1); // small = a split Magma Hopper
+    const scale = (opts.guardian ? opts.scale || 1.6 : 1) * (def.size || 1) * (huge ? BIG.hugeScale : 1) * (opts.small ? 0.55 : 1) * E.scale; // small = a split Magma Hopper
     const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
     // 📈 v28 levels: the more of this type you have beaten, the stronger new ones are (main.js sets api.levelOf)
     const level = opts.level ?? (api.levelOf ? api.levelOf(id) : 1);
@@ -51,8 +55,8 @@ export function createMonsters(scene, world, fx) {
     const m = {
       id, def, model, scale, small: !!opts.small, riseT: opts.rise ? 1.3 : 0,
       pos: pos.clone(), vel: V(),
-      hp: def.hp * hpMul * lvHp, maxHp: def.hp * hpMul * lvHp, huge, level,
-      dmg: def.dmg * (opts.dmgMult || 1) * lvDmg,
+      hp: def.hp * hpMul * lvHp * E.hp, maxHp: def.hp * hpMul * lvHp * E.hp, huge, level, evo, evoSpeed: E.speed,
+      dmg: def.dmg * (opts.dmgMult || 1) * lvDmg * E.dmg,
       guardian: !!opts.guardian, home: opts.home ? opts.home.clone() : null, platform: opts.platform || null,
       state: opts.emerge ? 'emerge' : 'walk', landing: opts.landing ? opts.landing.clone() : null,
       attackCd: 1, attackT: 0, t: Math.random() * 10, onGround: false, alive: true, dying: 0,
@@ -68,22 +72,31 @@ export function createMonsters(scene, world, fx) {
       scene.add(ring);
     }
     model.group.position.copy(m.pos);
-    if (level > 1) { m.lvTag = new THREE.Sprite(levelMat(level)); m.lvTag.scale.set(0.9, 0.34, 1); m.lvTag.visible = false; scene.add(m.lvTag); }
+    if (level > 1 || evo) { m.lvTag = new THREE.Sprite(levelMat(level, evo)); m.lvTag.scale.set(evo ? 1.6 : 0.9, 0.34, 1); m.lvTag.visible = false; scene.add(m.lvTag); }
     list.push(m);
     return m;
   }
   // a small "Lv 3" tag over its head (white → yellow → orange → red as it levels up)
+  // 🧬 v46: evolved ones get a purple-red "EVO" pill next to the level ("EVO 2" later)
   const LV_MATS = {};
-  function levelMat(lv) {
-    if (LV_MATS[lv]) return LV_MATS[lv];
-    const c = document.createElement('canvas'); c.width = 128; c.height = 48;
+  function levelMat(lv, evo = 0) {
+    const key = lv + ':' + evo;
+    if (LV_MATS[key]) return LV_MATS[key];
+    const W = evo ? 228 : 128;
+    const c = document.createElement('canvas'); c.width = W; c.height = 48;
     const g = c.getContext('2d');
-    g.fillStyle = 'rgba(10,8,14,0.6)'; g.beginPath(); g.roundRect(4, 4, 120, 40, 12); g.fill();
+    g.fillStyle = 'rgba(10,8,14,0.6)'; g.beginPath(); g.roundRect(4, 4, W - 8, 40, 12); g.fill();
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (evo) {
+      const gr = g.createLinearGradient(8, 0, 104, 0); gr.addColorStop(0, '#8a2ad8'); gr.addColorStop(1, '#e0284a');
+      g.fillStyle = gr; g.beginPath(); g.roundRect(8, 8, 96, 32, 10); g.fill();
+      g.fillStyle = '#ffffff'; g.font = 'bold 24px sans-serif'; g.fillText(evo > 1 ? 'EVO ' + evo : 'EVO', 56, 26);
+      g.font = 'bold 28px sans-serif';
+    }
     g.fillStyle = ['#ffffff', '#ffffff', '#fff27a', '#ffd04a', '#ffa03a', '#ff6a4a', '#ff3a3a'][lv] || '#ff3a3a';
-    g.fillText('Lv ' + lv, 64, 26);
+    g.fillText('Lv ' + lv, evo ? 166 : 64, 26);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return (LV_MATS[lv] = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+    return (LV_MATS[key] = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
   }
 
   // 🌲 thrown trees (Timber-Stalker)
@@ -834,7 +847,7 @@ export function createMonsters(scene, world, fx) {
         const toP = tmp2.subVectors(P, m.pos);
         const distP = Math.hypot(toP.x, toP.z);
         const dy = P.y - m.pos.y;
-        let speed = def.speed * (m.speedMul || 1); /* v41: toon monsters are a bit faster */
+        let speed = def.speed * (m.speedMul || 1) * (m.evoSpeed || 1); /* v41: toon monsters are a bit faster · 🧬 v46 evolved ones too */
         let wantAttack = distP < radius(m) + (def.teleports ? 2.2 : 1.1) && Math.abs(dy) < height(m) + 0.5;
         let target = P;
         if (ctx.ignorePlayer && !m.guardian) { // 🎨 creative: monsters wander and leave you alone

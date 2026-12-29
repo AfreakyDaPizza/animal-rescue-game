@@ -450,14 +450,29 @@ export const MONSTER_LEVEL_DMG = 0.12; // +12% damage per level above Lv 1 (up t
 export const MONSTER_LEVEL_HP = 0.08; // +8% health per level above Lv 1 (up to Lv 6)
 export const MONSTER_LEVEL_DMG_HIGH = 0.02; // 📈 v40: +2% damage per level above Lv 6
 export const MONSTER_LEVEL_HP_HIGH = 0.03; // 📈 v40: +3% health per level above Lv 6
-export const MONSTER_LEVEL_CAP = { easy: 100, hard: 110 }; // 📈 v40 (kid): Easy stops at Lv 100
+export const MONSTER_LEVEL_CAP = { easy: 100, hard: 260 }; // 📈 v40 (kid): Easy stops at Lv 100 · 🧬 v46: Hard goes on to Lv 260 (so a type can pass Lv 150 and evolve)
 export const MONSTER_LEVEL_HARD_START = 10; // 📈 v40 (kid): in Hard every monster starts at Lv 10 (+ the levels it earned)
 export const MONSTER_LEVEL_BLOOD = 100; // 📈 v40 (kid): on a Blood Moon every monster is Lv 100
 // the level a monster type has earned from how many you have beaten (all worlds)
-export function killLevel(kills = 0) { let lv = 1; for (const k of MONSTER_LEVEL_KILLS) if (kills >= k) lv++; const last = MONSTER_LEVEL_KILLS[MONSTER_LEVEL_KILLS.length - 1]; if (kills >= last) lv += Math.floor((kills - last) / MONSTER_LEVEL_MORE_EVERY); return Math.min(lv, MONSTER_LEVEL_CAP.easy); }
-export function nextLevelKills(lv) { const L = MONSTER_LEVEL_KILLS; if (lv >= MONSTER_LEVEL_CAP.easy) return null; return lv - 1 < L.length ? L[lv - 1] : L[L.length - 1] + (lv - L.length) * MONSTER_LEVEL_MORE_EVERY; }
+// 🧬 v46: earned levels keep going past 100 (Easy worlds still stop at Lv 100; Hard = earned + 9, up to Lv 260)
+export const KILL_LEVEL_MAX = MONSTER_LEVEL_CAP.hard - (MONSTER_LEVEL_HARD_START - 1);
+export function killLevel(kills = 0) { let lv = 1; for (const k of MONSTER_LEVEL_KILLS) if (kills >= k) lv++; const last = MONSTER_LEVEL_KILLS[MONSTER_LEVEL_KILLS.length - 1]; if (kills >= last) lv += Math.floor((kills - last) / MONSTER_LEVEL_MORE_EVERY); return Math.min(lv, KILL_LEVEL_MAX); }
+export function nextLevelKills(lv) { const L = MONSTER_LEVEL_KILLS; if (lv >= KILL_LEVEL_MAX) return null; return lv - 1 < L.length ? L[lv - 1] : L[L.length - 1] + (lv - L.length) * MONSTER_LEVEL_MORE_EVERY; }
 export function monsterLevel(kills = 0, diff = 'hard', blood = false) { if (blood) return MONSTER_LEVEL_BLOOD; const lv = killLevel(kills) + (diff === 'hard' ? MONSTER_LEVEL_HARD_START - 1 : 0); return Math.min(lv, MONSTER_LEVEL_CAP[diff] ?? MONSTER_LEVEL_CAP.hard); }
+// 🧬 v46 the TYPE level (used for evolving) = its level in a Hard world (earned + 9), whatever world you are in
+export function typeLevel(kills = 0) { return monsterLevel(kills, 'hard'); }
 export function levelMult(lv = 1) { const lo = Math.min(lv, 6) - 1, hi = Math.max(0, lv - 6); return { dmg: 1 + MONSTER_LEVEL_DMG * lo + MONSTER_LEVEL_DMG_HIGH * hi, hp: 1 + MONSTER_LEVEL_HP * lo + MONSTER_LEVEL_HP_HIGH * hi }; }
+// ---------- 🧬 v46 monster EVOLUTION (kid, Issue #41: "if your monster lvl is over 150 ... you can evo it") ----------
+// When a monster TYPE is over Lv 150 (its Hard-world level, see typeLevel) the Monster Journal shows a 🧬 Evolve button.
+// Evolving is the player's choice, saved for all worlds; from then on that type always spawns in its EVO form.
+// needLevel[n] = the type level needed to go from evo n to evo n+1 (only Evo 1 exists for now; add more numbers later).
+export const EVO = {
+  needLevel: [151], max: 1,
+  scale: 1.35, hp: 1.5, dmg: 1.3, speed: 1.12, /* Evo 1: bigger, tougher, hits harder, a bit faster */
+  extraScale: { paleCrawler: 1.1 }, /* the hand-made Pale Crawler EVO is a bit bigger again */
+};
+export function canEvolve(kills = 0, evo = 0) { return evo < EVO.max && typeLevel(kills) >= EVO.needLevel[evo]; }
+export function evoMult(evo = 0, id) { if (!evo) return { scale: 1, hp: 1, dmg: 1, speed: 1 }; const k = evo; return { scale: Math.pow(EVO.scale, k) * (EVO.extraScale[id] || 1), hp: Math.pow(EVO.hp, k), dmg: Math.pow(EVO.dmg, k), speed: Math.pow(EVO.speed, k) }; }
 // ---------- 😱 v28 (4 new monsters) ----------
 // ---------- 🎬 v43 cartoon monsters (data/monsters.js: clipClop, matinee, paperPete, inkpot, twistle) ----------
 export const CARTOON = {

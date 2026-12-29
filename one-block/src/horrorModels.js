@@ -831,7 +831,7 @@ function paleCrawler() {
     bx(el, 0.065, 1.25, 0.065, skin, 0, 0.6, 0);
     const hand = pv(el, 0, 1.22, 0); bx(hand, 0.16, 0.04, 0.12, skin, 0, 0, 0.03);
     for (let k = 0; k < 3; k++) bx(hand, 0.02, 0.02, 0.14, skin, (k - 1) * 0.05, 0, 0.12);
-    legs.push({ hip, el, x });
+    legs.push({ hip, el, x, hand });
   }
   const head = pv(body, 0, 0.02, 0.62);
   bx(head, 0.1, 0.12, 0.25, skin, 0, 0, 0.08); // neck
@@ -844,7 +844,7 @@ function paleCrawler() {
   const eyes = [-1, 1].map((sd) => keep(bx(head, 0.06, 0.03, 0.02, eyeMat, sd * 0.09, 0.08, 0.575)));
   for (const sd of [-1, 1]) halo(head, '#ff4a2c', 0.16, sd * 0.09, 0.08, 0.59);
   let ph = Math.random() * 6;
-  return api(g, 1.05, 0.7, eyes, eyeMat, (dt, s) => {
+  const out = api(g, 1.05, 0.7, eyes, eyeMat, (dt, s) => {
     const t = s.time || 0, sp = s.speed || 0, at = s.attack || 0, amt = Math.min(1, sp / 2.5);
     ph += dt * (0.6 + sp) * 5;
     legs.forEach((l, i) => {
@@ -858,6 +858,8 @@ function paleCrawler() {
     jaw.rotation.x = 0.35 + Math.sin(t * 1.7) * 0.1 + Math.sin(at * Math.PI) * 0.6; // hanging open
     track(head, s, dt, 0.8, 0.5, 8);
   }, head);
+  out.parts = { body, head, jaw, hands: legs.map((l) => l.hand) }; /* 🧬 v46: the hand-made EVO form hangs its horns / eyes / claws on these */
+  return out;
 }
 
 // ───────── 🔥 The Cinderdeep mobs (same art kit) ─────────

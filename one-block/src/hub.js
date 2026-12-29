@@ -67,6 +67,7 @@ const CAGE_X = [-20, -26, -32, -38]; // cage centres along the aisle
 // screaming at you they can walk around"): which monster lives in each cage (0–3 north row, 4–7 south row, 8 the big end cage).
 // Picked in the Monster Journal; saved for all worlds in localStorage.
 export const GALLERY_KEY = 'one-block-gallery';
+const galleryEvo = (id) => { try { return JSON.parse(localStorage.getItem('one-block-journal'))?.evo?.[id] || 0; } catch { return 0; } }; /* 🧬 v46 */
 export const GALLERY_DEFAULT = [...GALLERY_N, ...GALLERY_S, GALLERY_END];
 export function galleryIds() {
   try { const v = JSON.parse(localStorage.getItem(GALLERY_KEY)); if (Array.isArray(v) && v.length === 9) return v.map((id, i) => (MONSTERS[id] ? id : GALLERY_DEFAULT[i])); } catch { /* default */ }
@@ -174,7 +175,7 @@ export function buildHub(world, scene) {
   function setSlot(i, id) {
     const S = slots[i]; if (!S || !MONSTERS[id]) return;
     if (S.g) { scene.remove(S.g); const k = extras.indexOf(S.g); if (k >= 0) extras.splice(k, 1); }
-    const R = S.room, m = buildMonster(id);
+    const R = S.room, m = buildMonster(id, { evo: galleryEvo(id) }); /* 🧬 v46: evolved types show their EVO form in the gallery */
     const sc = Math.min(R.maxS, R.maxH / (m.height || 2));
     m.group.scale.setScalar(sc);
     brighten(m.group);
