@@ -13,6 +13,10 @@
 // Evo 2 / 3 can be added later: `evo` is a number, look at EVO_STYLE below.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+/* v48: every monster gets its OWN evo form (kid: "why did you do the same designs evo for all monsters"), split over 3 files */
+import { EVO_FORMS_A } from './evoFormsA.js';
+import { EVO_FORMS_B } from './evoFormsB.js';
+import { EVO_FORMS_C } from './evoFormsC.js';
 
 const col = (h) => new THREE.Color(h);
 // palette per evo level (only Evo 1 so far)
@@ -342,7 +346,9 @@ function paleCrawlerEvo(model, S, glowMat, added, clawGroups) {
   }
   buckets.finish(glowMat, added);
 }
-const SPECIAL = { paleCrawler: paleCrawlerEvo };
+const SPECIAL_BASE = { paleCrawler: paleCrawlerEvo };
+/* looked up at call time (the form files import EVO_KIT from here, so no top-level use) */
+const specialOf = (id) => EVO_FORMS_A[id] || EVO_FORMS_B[id] || EVO_FORMS_C[id] || SPECIAL_BASE[id];
 
 const REST = { speed: 0, attack: 0, time: 1.3, reveal: 1, alert: true, lit: 1, lookYaw: 0, lookPitch: 0 };
 // The parts are worked out ONCE per monster type (bones, rays, merging take a few ms) and the geometry is shared after that:
@@ -384,7 +390,8 @@ export function applyEvo(model, id, evo = 0) {
     if (model.head) model.head.rotation.set(0, 0, 0);
     group.updateMatrixWorld(true);
     try {
-      if (SPECIAL[id] && model.parts) SPECIAL[id](model, S, glowMat, added, clawGroups);
+      const sp = specialOf(id);
+      if (sp && (model.parts || sp.noParts)) sp(model, S, glowMat, added, clawGroups, info);
       else genericEvo(model, id, S, glowMat, added, clawGroups, info);
     } catch (e) { console.warn('evo parts failed for', id, e); }
     CACHE.set(key, { rec: record(group, added, glowMat), info });
@@ -407,3 +414,7 @@ export function applyEvo(model, id, evo = 0) {
   };
   return model;
 }
+
+/* v48: the geometry kit, for the per-monster evo forms in evoFormsA/B/C.js. A form is
+   (model, S, glowMat, added, clawGroups, info) => void, same as paleCrawlerEvo above; set fn.noParts = true if it does not need model.parts. */
+export const EVO_KIT = { THREE, mergeGeometries, col, getSolid, rng, seedOf, UP, v3, paint, seg, tube, knob, plate, horn, claw, eyeAt, scatter, relMatrix, shown, meshBox, hasMeshes, depthOf, findHands, makeBuckets, addClaw, basisOf, genericEvo, paleCrawlerEvo };
