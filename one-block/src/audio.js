@@ -882,6 +882,9 @@ const SFX = {
   glitch: (o) => { const t = now(); const dst = out(o); for (let i = 0; i < 5; i++) tone(dst, t + i * 0.05, 0.03, 'square', 200 + Math.random() * 1600, 100 + Math.random() * 800, 0.06); },
   pound: (o) => { const t = now(); const dst = out(o); tone(dst, t, 0.6, 'sine', 70, 30, 0.8); noise(dst, t, 0.5, 'lowpass', 400, 1, 0.7); },
   flare: () => { const t = now(); noise(sfxBus, t, 0.6, 'bandpass', 1200, 0.8, 0.3, 0.02); tone(sfxBus, t, 0.5, 'sawtooth', 300, 900, 0.06); },
+  /* 🔩 v47 Reinforcer: a quick rivet-gun rattle, then a solid clunk + a bright little ping when the block is locked */
+  rivet: (o) => { const t = now(); const dst = out(o); for (let i = 0; i < 4; i++) { noise(dst, t + i * 0.055, 0.025, 'bandpass', 2600 + i * 150, 5, 0.25); tone(dst, t + i * 0.055, 0.02, 'square', 900, 600, 0.05); } },
+  rivetDone: (o) => { const t = now(); const dst = out(o); noise(dst, t, 0.09, 'lowpass', 700, 2, 0.5); tone(dst, t, 0.12, 'sine', 160, 90, 0.35); tone(dst, t + 0.07, 0.35, 'triangle', 1568, 1568, 0.07, 0.003); tone(dst, t + 0.07, 0.3, 'sine', 2350, 2350, 0.03, 0.003); },
   zap: (o) => { const t = now(); const dst = out(o); noise(dst, t, 0.18, 'highpass', 3000, 1, 0.5); tone(dst, t, 0.15, 'sawtooth', 1200, 300, 0.12); },
   laserAlarm: () => { const t = now(); for (let i = 0; i < 3; i++) { tone(sfxBus, t + i * 0.22, 0.13, 'square', 1900, 1900, 0.32); tone(sfxBus, t + i * 0.22, 0.13, 'square', 2850, 2850, 0.12); } }, // 🚨 three LOUD sharp beeps
   alarm: () => { const t = now(); for (let i = 0; i < 3; i++) { tone(sfxBus, t + i * 0.3, 0.14, 'square', 880, 880, 0.08); tone(sfxBus, t + i * 0.3 + 0.15, 0.14, 'square', 660, 660, 0.08); } },

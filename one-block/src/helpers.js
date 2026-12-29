@@ -10,8 +10,9 @@ import { buildGunModel } from './gunModels.js';
 import { gunStats } from './guns.js';
 import { ITEMS } from './data/items.js';
 import { audio } from './audio.js';
+import { dressReinforcer, createReinforceJob } from './reinforcer.js'; /* 🔩 v47 */
 
-const COAT = { miner: 0x6b5a3a, lumberjack: 0x8a3a2a, farmer: 0x6b8a3a, builder: 0xc9a227, melee: 0x5a6b7d, shield: 0x3a4a6b, bow: 0x3a6b4a };
+const COAT = { miner: 0x6b5a3a, lumberjack: 0x8a3a2a, farmer: 0x6b8a3a, builder: 0xc9a227, melee: 0x5a6b7d, shield: 0x3a4a6b, bow: 0x3a6b4a, reinforcer: 0x4f7fb8 };
 const TOOL = { miner: 'stonePick', lumberjack: 'stoneAxe', farmer: 'woodShovel', builder: 'driftPlanks', melee: 'ironBlade' };
 const key = (x, y, z) => `${x},${y},${z}`;
 // ✏️ v27: every hired villager gets a friendly name (you can change it with the 🪄 Villager Tool)
@@ -25,7 +26,7 @@ const BLADE = { wind: 0.3, leash: 14, giveUp: 20, reassign: 0.35 };
 const FORM = { workerBehind: 1.8, front: 2.6, bladeGap: 1.8, back: 3, gunGap: 2.2, gunMinSide: 1.3, peek: 1.6, shieldAhead: 1.1 }; // 🪖 v34 formation (metres)
 const SHIELD = { ring: 2.5, watch: 9, up: 6, bash: 1.9, bashCd: 1.6, bashPush: 8, tauntEvery: 2.5, tauntRange: 8, tauntMax: 2, tauntFor: 5, block: 0.15 };
 const PATROL_R = 8; // 🚶 v40 patrol area radius (blocks)
-const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
+const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow', reinforcer: 'Reinforcer' };
 // a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
 function makeTag() {
   const c = document.createElement('canvas');
@@ -104,6 +105,7 @@ export function createHelpers(scene, world, deps) {
       bow.position.set(0, 0, 0.1);
       hand.add(bow);
     }
+    if (role === 'reinforcer') dressReinforcer(v); /* 🔩 v47 */
     return v;
   }
   const job = (h) => (h.gun && h.role === 'bow' ? `🔫 Gunner` : `${HIRE[h.role].icon} ${HIRE[h.role].name}`) + (HIRE[h.role].guard ? ' Lv' + h.level : '');
@@ -265,6 +267,9 @@ export function createHelpers(scene, world, deps) {
       hold: saved.hold || null, // ✋ v27: [x, y, z] of the exact block it stands on, or null
       patrol: saved.patrol || null, // 🚶 v40: [x, y, z] centre of the area it walks around (order 'patrol')
       barrierCd: 0, spinCd: 2, dashCd: 1, shotN: 0, /* v44 */
+      /* 🔩 v47 Reinforcer: blocks waiting to be riveted, how many it did, 🤖 Auto on/off */
+      rq: Array.isArray(saved.rq) ? saved.rq.filter((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite)).map((c) => c.map((v) => Math.floor(v))) : [],
+      rDone: Number(saved.rdone) || 0, rAuto: saved.rauto !== false,
     };
     if (!Number.isFinite(h.level) || h.level < 1) h.level = 1;
     if (saved.hp == null || !Number.isFinite(h.hp)) h.hp = maxHp(h);
@@ -422,9 +427,12 @@ export function createHelpers(scene, world, deps) {
     deps.fx.burst?.(h.pos.clone().setY(h.pos.y + 1), ['#9effc0', '#ffffff'], 14, 1.5, 0.08, 0.5, 2);
   }
 
+  /* 🔩 v47 the Reinforcer's job (reinforcer.js) */
+  const rjob = createReinforceJob({ scene, world, deps: { fx: deps.fx, floaters: deps.floaters, dressUp: (h) => api.dressUp(h), toast: (t, c) => deps.ui?.toast?.(t, c) } });
   const api = {
     list,
     spawn, remove,
+    reinforce: rjob,
     hire(role, villager) {
       const h = spawn(role, villager.pos);
       deps.animals.remove(villager);
@@ -432,7 +440,7 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, patrol: h.order === 'patrol' ? h.patrol : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
+    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, patrol: h.order === 'patrol' ? h.patrol : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip, ...(h.role === 'reinforcer' ? { rq: (h.rq || []).slice(0, 2000), rdone: h.rDone || 0, rauto: h.rAuto !== false } : {}) })); },
     // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
     dressUp(h) {
       const m = h.model;
@@ -471,11 +479,12 @@ export function createHelpers(scene, world, deps) {
       if (slot === 'off') return !!it.shield && HIRE[h.role].guard || id === 'torch';
       const need = { miner: 'pick', lumberjack: 'axe', farmer: 'hoe' }[h.role];
       if (HIRE[h.role].guard) return !!it.gun || it.tool === 'sword';
+      if (h.role === 'reinforcer') return !!it.reinforcer; /* 🔩 v47: a Reinforcer item = faster */
       if (h.role === 'builder') return !!it.block && !it.tool;
       return it.tool === need;
     },
     // a better tool makes a worker faster
-    speed(h) { const s = h.equip.main; const it = s && ITEMS[s.id]; return it?.tool && it.tool !== "sword" ? TOOL_SPEED[it.tier] / 4 + 0.5 : 1; },
+    speed(h) { if (h.role === 'reinforcer') return HIRE.reinforcer.every / rjob.status(h).every; const s = h.equip.main; const it = s && ITEMS[s.id]; return it?.tool && it.tool !== "sword" ? TOOL_SPEED[it.tier] / 4 + 0.5 : 1; },
     defence(h) {
       let r = 0;
       const pa = ARMOUR[perkArmour(h)] || 0; /* 🏅 v44 milestone armour (the better of it and the real piece, slot by slot) */
@@ -497,6 +506,7 @@ export function createHelpers(scene, world, deps) {
       }
     },
     taskText(h) {
+      if (h.role === 'reinforcer') { const r = rjob.status(h); return `🔩 ${r.left ? r.left + ' block' + (r.left > 1 ? 's' : '') + ' to reinforce' : 'nothing to reinforce'} · ${r.done} done · 🤖 Auto ${r.auto ? 'ON' : 'OFF'}`; }
       const t = h.task;
       if (!t) return '';
       if (t.type === 'house') return `🏠 Building a house: ${t.i}/${t.plan.length}${t.stuck ? ' — out of blocks! Put more blocks in my inventory.' : ''}`;
@@ -628,6 +638,7 @@ export function createHelpers(scene, world, deps) {
       planGuards(dt, P);
       updateBarriers(dt); /* 🔵 v44 */
       updateProg(); /* 🏅 v44 total guard level */
+      rjob.update(dt, list, P); /* 🔩 v47 */
       const run = deps.game.run;
       for (const h of list) {
         const H = HIRE[h.role];
@@ -887,6 +898,9 @@ export function createHelpers(scene, world, deps) {
                 if (got && !putInChest(chest, got, 1)) deps.dropItem(got, 1, Math.floor(h.pos.x), Math.floor(h.pos.y), Math.floor(h.pos.z));
               }
             }
+          } else if (h.role === 'reinforcer') {
+            const r = rjob.step(h, dt); /* 🔩 v47: walk to the next block in its list + rivet it */
+            if (r) { target = r.target; near = r.near; }
           } else if (h.role === 'builder' && h.task) {
             const t = h.task;
             const bi = h.inv.findIndex((s) => s && BLOCKS[s.id] && !BLOCKS[s.id].use && !BLOCKS[s.id].torch && !BLOCKS[s.id].cross);
@@ -949,6 +963,7 @@ export function createHelpers(scene, world, deps) {
         h.model.update(dt, { speed: Math.hypot(h.vel.x, h.vel.z), time: h.t });
         h.model.armR.rotation.x -= Math.sin((h.swing / 0.3) * Math.PI) * 1.3;
         if (h.windT > 0) h.model.armR.rotation.x -= 2.4 * (1 - h.windT / BLADE.wind); // 🗡️ v32 wind-up: arm goes back before the hit
+        if (h.role === 'reinforcer') { if (h.order !== 'work' || ov) h.riveting = false; rjob.pose(h, dt); } /* 🔩 v47 aim the Rivet Driver */
         if (h.model.raised) { // 🛡️ v32 shield up in front while blocking (the arm shield hides)
           const up = !!h.shieldUp;
           h.model.raised.visible = up;

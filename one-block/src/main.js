@@ -54,7 +54,7 @@ import {
   TORCH_SAFE_RADIUS, GUARD_PERK_ARMOUR, GUARD_SKILL_COST, GUARD_PERKS, GUARD_MILESTONES, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
-  CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
+  CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, REINFORCER, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
   levelMult, monsterLevel, GIGANTIC, CARTOON, typeLevel, canEvolve, EVO } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -1055,7 +1055,7 @@ game.respawn = () => {
   if (mods().startKits) game.inv.add('mendKit', mods().startKits);
   powers.startLife(game.inv); // 🔧 v27 Artificer kit
   // 💀 v33: a fresh life starts clean: no effects, no minecart, no half-eaten food, no "place the helper" mode
-  game.effects = {}; game.darkT = 0; game.eating = null; game.placingHelper = null; breaking = null;
+  game.effects = {}; game.darkT = 0; game.eating = null; game.placingHelper = null; game.placingReinf = null; game.reinfCorner = null; breaking = null;
   if (player.riding) { player.riding.rider = null; player.riding = null; }
   player.slow = 1; player.slowT = 0; player.knockT = 0; player.shake = 0;
   let sp = respawnPoint();
@@ -1665,15 +1665,17 @@ function openHelperMenu(hh) {
       const doing = hh.down > 0 ? `knocked out — back in ${Math.ceil(hh.down)} s` : hh.order === 'follow' ? '👣 following you' : hh.order === 'hold' ? (hh.hold ? '✋ holding its block' : '✋ holding') : hh.order === 'patrol' ? '🚶 patrolling' : hh.task ? helpers.taskText(hh) : '⚒️ working';
       body.innerHTML = `<div class="orders vtmenu"><h2>🪄 ${helpers.label(hh)}</h2><p class="mute small">${doing}${H.guard ? ` · ${guardLvText(hh)}` : ''}</p>
         <div class="vtbtns"><button class="btn" id="vtInv">🎒 Inventory</button><button class="btn" id="vtFollow">👣 Follow me</button><button class="btn" id="vtHold">✋ Hold</button><button class="btn" id="vtPatrol">🚶 Patrol</button>${H.guard ? '' : '<button class="btn" id="vtWork">⚒️ Work here</button>'}<button class="btn" id="vtName">✏️ Name</button><button class="btn" id="vtCome">📍 Come here</button><button class="btn" id="vtAll">📍 Call all to me (${helpers.list.length})</button><button class="btn" id="vtTeam">🏳️ Team: ${helpers.teamOf(hh)?.name || 'none'}</button><button class="btn" id="vtRoster">📋 All villagers</button>${H.guard ? `<button class="btn" id="vtSkills">🌳 Guard Skills${helpers.tokens().free > 0 ? ` (${helpers.tokens().free})` : ''}</button>` : ''}</div>
+        ${hh.role === 'reinforcer' ? reinforcerMenuHTML(hh) : ''}
         <p class="mute small">✋ Hold: then click the block it should stand on. It walks there and stays exactly on it.</p></div>`;
       const $ = (q) => body.querySelector(q);
+      if (hh.role === 'reinforcer') reinforcerMenuWire(hh, $);
       $('#vtInv').onclick = () => { ui.closePanel(true); openFromTool(() => openVillagerPanel(hh), () => openHelperMenu(hh)); };
       $('#vtRoster').onclick = () => { ui.closePanel(true); rosterBack = () => openHelperMenu(hh); openRoster(); };
       if ($('#vtSkills')) $('#vtSkills').onclick = () => { audio.play('ui'); ui.closePanel(true); openFromTool(() => openGuardSkills(hh.role, () => openHelperMenu(hh)), () => openHelperMenu(hh)); };
       $('#vtTeam').onclick = () => { if (!helpers.teams.length) helpers.newTeam(); helpers.cycleTeam(hh); audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
       $('#vtFollow').onclick = () => { const n = helpers.followJob(hh); audio.play('ui'); ui.toast(n > 1 ? `👣 All ${n} ${helpers.job(hh).replace(/ Lv\d+$/, '')}s follow you together` : `👣 ${hh.name} is following you`, '#9effc0'); ui.closePanel(); };
-      $('#vtPatrol').onclick = () => { game.placingHelper = hh; game.placingPatrol = true; audio.play('ui'); ui.closePanel(); ui.toast(`🚶 Click the middle of the area ${hh.name} should patrol (right-click = cancel)`, '#ffe08a'); };
-      $('#vtHold').onclick = () => { game.placingHelper = hh; game.placingPatrol = false; audio.play('ui'); ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); };
+      $('#vtPatrol').onclick = () => { game.placingHelper = hh; game.placingPatrol = true; game.placingReinf = null; audio.play('ui'); ui.closePanel(); ui.toast(`🚶 Click the middle of the area ${hh.name} should patrol (right-click = cancel)`, '#ffe08a'); };
+      $('#vtHold').onclick = () => { game.placingHelper = hh; game.placingPatrol = false; game.placingReinf = null; audio.play('ui'); ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); };
       if ($('#vtWork')) $('#vtWork').onclick = () => { const n = helpers.workJob(hh); audio.play('ui'); ui.toast(n > 1 ? `⚒️ All ${n} ${HIRE[hh.role].name}s work here together` : `⚒️ ${hh.name} works here`, '#9effc0'); ui.closePanel(); };
       $('#vtName').onclick = () => { ui.closePanel(true); openFromTool(() => openHelperName(hh), () => openHelperMenu(hh)); };
       $('#vtCome').onclick = () => { if (hh.down > 0) { ui.toast(`😵 ${hh.name} is knocked out — back in ${Math.ceil(hh.down)} s`); return; } audio.play('pop'); ui.toast(helpers.comeHere(hh, player.pos) ? `📍 ${hh.name} is here!` : '❌ No room to stand next to you', '#9effc0'); ui.closePanel(); };
@@ -1706,11 +1708,52 @@ function openFromTool(open, back) {
   open();
   game.panelReturn = ui.panelOpen ? { el: document.querySelector('#panel .pbody')?.firstElementChild, fn: back } : null;
 }
+// ---------- 🔩 v47 Reinforcer orders (Villager Tool menu + picking blocks) ----------
+function reinforcerMenuHTML(hh) {
+  const r = helpers.reinforce.status(hh);
+  return `<div class="lbl">🔩 Reinforcing</div><p class="mute small">${r.left} block${r.left === 1 ? '' : 's'} waiting · ${r.done} reinforced · ${r.tool ? '⚡ using ' + r.tool : 'free Rivet Driver (put a 🔩 Reinforcer in its hand = faster)'} · ${r.every.toFixed(1)} s a block</p>
+    <div class="vtbtns"><button class="btn" id="vtRPick">🔩 Pick blocks</button><button class="btn" id="vtRBox">📦 Pick a box (2 corners)</button><button class="btn" id="vtRNear">🏠 Reinforce everything near here</button><button class="btn" id="vtRAuto">🤖 Auto: ${r.auto ? 'ON' : 'OFF'}</button>${r.left ? `<button class="btn" id="vtRClear">🧹 Clear list (${r.left})</button>` : ''}</div>
+    <p class="mute small">🤖 Auto: when its list is empty it reinforces every block you built within ${REINFORCER.nearR} blocks of where it works.</p>`;
+}
+function reinforcerGo(hh) { if (hh.order !== 'work') { hh.order = 'work'; hh.hold = null; hh.home.copy(player.pos); } }
+function reinforcerMenuWire(hh, $) {
+  const pick = (mode) => { game.placingHelper = hh; game.placingPatrol = false; game.placingReinf = mode; game.reinfCorner = null; audio.play('ui'); ui.closePanel(); ui.toast(mode === 'box' ? `📦 Click 2 corners — every block in the box goes on ${hh.name}'s list` : `🔩 Click blocks for ${hh.name} to reinforce · right-click when done`, '#ffe08a'); };
+  $('#vtRPick').onclick = () => pick('one');
+  $('#vtRBox').onclick = () => pick('box');
+  $('#vtRNear').onclick = () => { const n = helpers.reinforce.addNear(hh, player.pos); if (n) reinforcerGo(hh); audio.play(n ? 'ui' : 'dry'); ui.toast(n ? `🔩 ${hh.name} will reinforce ${n} block${n > 1 ? 's' : ''} near here` : '🔩 Nothing new to reinforce near here', n ? '#7fe6ff' : undefined); ui.closePanel(); };
+  $('#vtRAuto').onclick = () => { hh.rAuto = !hh.rAuto; audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
+  if ($('#vtRClear')) $('#vtRClear').onclick = () => { helpers.reinforce.clear(hh); audio.play('ui'); ui.closePanel(true); openHelperMenu(hh); };
+}
+function reinforcePickFrame(hh, hit) {
+  const R = helpers.reinforce;
+  if (input.pressed('Mouse2')) {
+    const n = (hh.rq || []).length;
+    game.placingHelper = null; game.placingReinf = null; game.reinfCorner = null;
+    ui.toast(n ? `🔩 ${hh.name} has ${n} block${n > 1 ? 's' : ''} to reinforce` : '🔩 Nothing picked', '#7fe6ff');
+    return;
+  }
+  if (!input.pressed('Mouse0') || !hit) return;
+  const c = [hit.x, hit.y, hit.z];
+  if (game.placingReinf === 'box') {
+    if (!game.reinfCorner) { game.reinfCorner = c; audio.play('ui'); fx.burst(new THREE.Vector3(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5), ['#7fe6ff', '#ffffff'], 10, 1.5, 0.06, 0.5, 0); ui.toast('📦 Now click the other corner', '#ffe08a'); return; }
+    const { n, clipped } = R.addBox(hh, game.reinfCorner, c);
+    game.placingHelper = null; game.placingReinf = null; game.reinfCorner = null;
+    if (n) reinforcerGo(hh);
+    audio.play(n ? 'ui' : 'dry');
+    ui.toast(n ? `📦 ${n} block${n > 1 ? 's' : ''} added — ${hh.name} is on it!${clipped ? ` (boxes are at most ${REINFORCER.maxBox} wide)` : ''}` : '📦 No blocks in that box can be reinforced', n ? '#7fe6ff' : '#ff9a5a');
+    return;
+  }
+  const r = R.toggle(hh, ...c);
+  if (r === 'added') { reinforcerGo(hh); audio.play('ui'); fx.burst(new THREE.Vector3(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5), ['#7fe6ff', '#ffffff'], 8, 1.2, 0.05, 0.4, 0); }
+  else if (r === 'removed') audio.play('magOut');
+  else { audio.play('dry'); ui.toast(r === 'full' ? `🔩 ${hh.name}'s list is full` : world.isReinforced(...c) ? '🔩 Already reinforced' : "🔩 That block can't be reinforced"); }
+}
 // the click itself (called every frame while you hold the tool, or while picking a Hold block)
 function villagerToolFrame(eye, dir, hit) {
   const hh = game.placingHelper;
   if (hh) {
-    if (!helpers.list.includes(hh)) { game.placingHelper = null; return; }
+    if (!helpers.list.includes(hh)) { game.placingHelper = null; game.placingReinf = null; return; }
+    if (game.placingReinf) { reinforcePickFrame(hh, hit); return; } /* 🔩 v47 */
     if (input.pressed('Mouse2')) { game.placingHelper = null; game.placingPatrol = false; ui.toast('✋ Cancelled'); return; }
     if (input.pressed('Mouse0') && hit) {
       // stand ON the clicked block (or on the block you clicked the side of, if that's where there's room)
@@ -1783,7 +1826,7 @@ function openGuardSkills(role, back) {
 game.openGuardSkills = openGuardSkills;
 // ---------- 📋 v32 roster: every hired villager by job, + teams with a leader ----------
 const ROSTER_CATS = [['teams', '🏳️ Teams'], ['workers', '⛏️ Workers'], ['guards', '🛡️ Guards']];
-const WORKER_ROLES = ['miner', 'lumberjack', 'farmer', 'builder'], GUARD_ROLES = ['melee', 'shield', 'bow'];
+const WORKER_ROLES = ['miner', 'lumberjack', 'farmer', 'builder', 'reinforcer'], GUARD_ROLES = ['melee', 'shield', 'bow'];
 let rosterSort = 'high'; /* 📶 v40 (kid: "sort each villager job at the highest level and the lowest") */
 let rosterTab = 'guards', rosterPage = 0, rosterSure = null, rosterBack = null; // rosterBack: opened from a villager's menu → ✕ goes back there
 function helperOrderText(hh) {
@@ -1792,6 +1835,7 @@ function helperOrderText(hh) {
   if (hh.order === 'follow') return lead ? `👣 follows ${lead.name}` : '👣 follows you';
   if (hh.order === 'hold') return '✋ holding';
   if (hh.order === 'patrol') return '🚶 patrolling';
+  if (hh.role === 'reinforcer') return hh.rq?.length ? `🔩 ${hh.rq.length} to reinforce` : `🔩 ${hh.rDone || 0} reinforced`;
   return hh.task ? '🧱 building' : '⚒️ working';
 }
 function openRoster(tab = rosterTab, page = rosterPage) {
@@ -1850,8 +1894,8 @@ function openRoster(tab = rosterTab, page = rosterPage) {
         const a = b.dataset.a;
         audio.play('ui');
         if (a === 'follow') { const n = helpers.followJob(hh); ui.toast(n > 1 ? `👣 All ${n} ${helpers.job(hh).replace(/ Lv\d+$/, '')}s follow ${helpers.leaderOf(hh)?.name || 'you'} together` : `👣 ${hh.name} is following ${helpers.leaderOf(hh)?.name || 'you'}`, '#9effc0'); }
-        if (a === 'patrol') { game.placingHelper = hh; game.placingPatrol = true; game.panelReturn = null; ui.closePanel(); ui.toast(`🚶 Click the middle of the area ${hh.name} should patrol (right-click = cancel)`, '#ffe08a'); return; }
-        if (a === 'hold') { game.placingHelper = hh; game.placingPatrol = false; game.panelReturn = null; ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); return; }
+        if (a === 'patrol') { game.placingHelper = hh; game.placingPatrol = true; game.placingReinf = null; game.panelReturn = null; ui.closePanel(); ui.toast(`🚶 Click the middle of the area ${hh.name} should patrol (right-click = cancel)`, '#ffe08a'); return; }
+        if (a === 'hold') { game.placingHelper = hh; game.placingPatrol = false; game.placingReinf = null; game.panelReturn = null; ui.closePanel(); ui.toast(`✋ Click the block where ${hh.name} should stand (right-click = cancel)`, '#ffe08a'); return; }
         if (a === 'come') { if (hh.down > 0) ui.toast(`😵 ${hh.name} is knocked out`); else helpers.comeHere(hh, player.pos); }
         if (a === 'bag') { ui.closePanel(true); openFromTool(() => openVillagerPanel(hh), () => openRoster()); return; }
         if (a === 'team') { if (!helpers.teams.length) helpers.newTeam(); const t = helpers.cycleTeam(hh); ui.toast(t ? `🏳️ ${hh.name} → ${t.name}` : `🏳️ ${hh.name} has no team`, t?.color || '#ffffff'); }
@@ -1929,7 +1973,7 @@ function openGuardPanel(hh) {
 // 🧑‍🌾 E on a hired villager: ITS inventory (18 slots) + armour + main / off hand. The gear must match the job.
 function openVillagerPanel(hh) {
   const H = HIRE[hh.role];
-  const MAIN = { miner: 'Pickaxe', lumberjack: 'Axe', farmer: 'Hoe', builder: 'Blocks' }[hh.role] || 'Weapon / gun';
+  const MAIN = { miner: 'Pickaxe', lumberjack: 'Axe', farmer: 'Hoe', builder: 'Blocks', reinforcer: 'Reinforcer' }[hh.role] || 'Weapon / gun';
   const actions = [];
   if (hh.role === 'builder') {
     actions.push({ label: '🏠 Build a house', fn: () => ui.toast(helpers.order(hh, 'house'), '#ffe08a') });
@@ -3248,7 +3292,8 @@ function runUpdate(dt) {
   let hintText = null;
   const nearAnimal = enabled ? animals.nearest(player.pos, 2.6) : null;
   const nearHelper = enabled ? helpers.list.find((hh) => hh.down <= 0 && hh.pos.distanceTo(player.pos) < 2.4) : null;
-  if (enabled && game.placingHelper) hintText = game.placingPatrol ? `🚶 Click the middle of the area <b>${game.placingHelper.name}</b> should patrol · <kbd>Right</kbd> cancel` : `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
+  if (enabled && game.placingHelper && game.placingReinf) hintText = game.placingReinf === 'box' ? `📦 Click ${game.reinfCorner ? 'the <b>2nd</b>' : 'the <b>1st</b>'} corner of the box for <b>${game.placingHelper.name}</b> · <kbd>Right</kbd> cancel` : `🔩 Click blocks for <b>${game.placingHelper.name}</b> to reinforce (click again = take out) · ${(game.placingHelper.rq || []).length} picked · <kbd>Right</kbd> done`;
+  else if (enabled && game.placingHelper) hintText = game.placingPatrol ? `🚶 Click the middle of the area <b>${game.placingHelper.name}</b> should patrol · <kbd>Right</kbd> cancel` : `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
   else if (enabled && heldIt?.autoMiner) hintText = autoMiner.hint();
   else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>E</kbd> / <kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 <kbd>E</kbd> all your villagers · point at a helper + <kbd>E</kbd> / click'; }
   else if (hit && BLOCK_BY_NUM[hit.num].use) {
@@ -3322,6 +3367,7 @@ function runUpdate(dt) {
     });
   } else gunner.cancel?.();
   const vtool = enabled && (heldIt?.villagerTool || game.placingHelper);
+  helpers.reinforce.showMarks = !!vtool; /* 🔩 v47: see the blocks waiting for a Reinforcer */
   if (vtool) { villagerToolFrame(eye, dir, hit); breaking = null; }
   const amTool = enabled && !vtool && heldIt?.autoMiner; // ⛏️ v37 Voidbore Auto Miner: click corners instead of breaking
   if (amTool) { autoMiner.frame(eye, dir); breaking = null; }

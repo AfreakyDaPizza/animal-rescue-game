@@ -631,6 +631,8 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
   isReinforced(x, y, z) { return this.reinf.has(enc(x | 0, y | 0, z | 0)); }
   setReinforced(x, y, z, on) { const k = enc(x | 0, y | 0, z | 0); if (on) this.reinf.add(k); else this.reinf.delete(k); this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS)); }
   serializeReinf() { return [...this.reinf]; }
+  /* 🔩 v47: did a player / helper put this block here? (Wild World: it's in the saved changes; One Block: every block is built) */
+  isPlaced(x, y, z) { const n = this.get(x, y, z); if (!n || !this.cols) return !!n; const d = this.diff.get(colKey(x >> 4, z >> 4)); return !!d && d[((y << 4) + (z & 15)) * 16 + (x & 15)] === n; }
   loadReinf(a) { for (const k of a || []) { const [x, y, z] = dec(k); this.setReinforced(x, y, z, true); } }
   setFacing(x, y, z, d) {
     const k = enc(x | 0, y | 0, z | 0);

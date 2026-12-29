@@ -242,6 +242,19 @@ export const HIRE = {
   melee: { name: 'Blade Guard', icon: '🗡️', guard: true, cost: 10, hp: 40, dmg: 6, range: 1.9, every: 0.9, sight: 12, info: 'Fights monsters up close.' },
   shield: { name: 'Shield Guard', icon: '🛡️', guard: true, cost: 14, hp: 70, dmg: 4, range: 1.9, every: 1.1, sight: 10, info: 'Tough — blocks half the damage.' },
   bow: { name: 'Bow Guard', icon: '🏹', guard: true, cost: 16, hp: 30, dmg: 5, range: 14, every: 1.4, sight: 16, info: 'Shoots monsters from far away.' },
+  reinforcer: { name: 'Reinforcer', icon: '🔩', cost: 20, hp: 35, every: 2.2, info: 'Rivets your blocks so monsters can\'t break them. Pick blocks with the 🪄 Villager Tool, or it does every block near where it works.' }, // 🔩 v47
+};
+// ---------- 🔩 v47 Reinforcer helper (kid, Issue #41: "a new guard called the reinforcer they reinforce every single block and you pick a block") ----------
+// FREE but slow: HIRE.reinforcer.every seconds a block with its own Rivet Driver.
+// Put a Reinforcer item in its main hand = faster (speed below), and each block uses 1 durability of that item.
+export const REINFORCER = {
+  toolSpeed: { 1: 1.6, 2: 2.4, 3: 3.5 }, // Reinforcer I / II / III in its hand: x faster
+  reach: 4.5, // metres from its hands to the block
+  giveUp: 15, // seconds trying to walk to a block before it skips it ("can't reach")
+  nearR: 8, // "Reinforce everything near here" + Auto mode: blocks within this many blocks
+  autoEvery: 4, // Auto mode: looks for new blocks every N seconds while idle
+  maxQueue: 2000, // most blocks waiting in one Reinforcer's list
+  maxBox: 32, // a picked box can be at most 32 blocks on each side
 };
 
 // ---------- 🏅 v44 Guard milestone perks + 🌳 skill tree (kid, Issue #41) ----------
