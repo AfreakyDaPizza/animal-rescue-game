@@ -203,10 +203,20 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
     const f = new THREE.Mesh(this.flameGeo, this.flameMat);
     f.position.y = 0.66;
     g.add(f);
-    g.position.set(x + 0.5, y, z + 0.5);
-    g.userData.flame = f;
+    g.userData.flame = f; g.userData.bx = x; g.userData.by = y; g.userData.bz = z;
+    this.poseTorch(g, this.facing.get(k));
     this.group.add(g);
     this.torches.set(k, g);
+  }
+  /* 🔥 v40: facing 4..7 = a WALL torch stuck on the side of a block (4 +z, 5 +x, 6 -z, 7 -x = the way it sticks out); anything else = standing */
+  poseTorch(g, d) {
+    const { bx: x, by: y, bz: z } = g.userData;
+    g.rotation.set(0, 0, 0);
+    if (d >= 4 && d <= 7) {
+      const nx = [0, 1, 0, -1][d - 4], nz = [1, 0, -1, 0][d - 4], a = 0.42;
+      g.position.set(x + 0.5 - nx * 0.4, y + 0.2, z + 0.5 - nz * 0.4);
+      g.rotation.x = nz * a; g.rotation.z = -nx * a; /* the top leans out, away from the wall */
+    } else g.position.set(x + 0.5, y, z + 0.5);
   }
 
   chunk(cx, cy, cz) {
@@ -625,6 +635,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
   setFacing(x, y, z, d) {
     const k = enc(x | 0, y | 0, z | 0);
     this.facing.set(k, d);
+    const tg = this.torches.get(k); if (tg && tg.userData.flame) this.poseTorch(tg, d);
     this.markDirty(Math.floor(x / CS), Math.floor(y / CS), Math.floor(z / CS));
   }
   serializeFacing() { const out = []; for (const [k, d] of this.facing) out.push(k, d); return out; }

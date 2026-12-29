@@ -27,6 +27,7 @@ import { createDrones, DRONES } from './drones.js';
 import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
 import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
 import { createJournal } from './journal.js'; // 📓 v27 B Monster Journal
+import { createEggIcons } from './eggIcons.js'; // 🥚 v40 spawn eggs show their creature
 import { oldColKeyToNew, isOpaqueNum } from './world.js';
 import { createBats } from './bats.js';
 import { createGolems } from './golem.js';
@@ -332,6 +333,7 @@ const weather = createWeather(scene); // 🌨️ v14 snowfall / ash
 const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
 const journal = createJournal({ renderer }); // 📓 v27 B
+const eggIcons = createEggIcons(renderer); // 🥚 v40
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
 monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff) : 1); // 📈 v28 monster levels
 let lectern = null;
@@ -1424,7 +1426,7 @@ function tryPlace(hit) {
   const rep = BLOCK_BY_NUM[hit.num]?.cross && !BLOCK_BY_NUM[hit.num]?.crop; // v20: placing on grass / a flower replaces it
   const x = rep ? hit.x : hit.x + hit.nx, y = rep ? hit.y : hit.y + hit.ny, z = rep ? hit.z : hit.z + hit.nz;
   { const cur = world.get(x, y, z); if (cur && !BLOCK_BY_NUM[cur].fluid && !BLOCK_BY_NUM[cur].cross) return false; } // v19: you can place into water / lava / grass
-  if (it.block === 'torch' && hit.ny !== 1) return false;
+  if (it.block === 'torch' && (hit.ny === -1 || (hit.ny !== 1 && rep))) return false; /* 🔥 v40: torches go on top OR on the side of a block (not under it) */
   // not inside the player or a monster
   const P = player.pos;
   if (x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return false;
@@ -1441,6 +1443,7 @@ function tryPlace(hit) {
     game.run.saplings[keyOf(x, y, z)] = game.run.clock + SAPLING_GROW_SECONDS * (0.8 + Math.random() * 0.4);
   }
   world.set(x, y, z, B(it.block));
+  if (it.block === 'torch' && hit.ny === 0 && !rep) world.setFacing(x, y, z, 4 + (hit.nz > 0 ? 0 : hit.nx > 0 ? 1 : hit.nz < 0 ? 2 : 3)); /* 🔥 v40: wall torch */
   if (it.block === 'woodDoor' || it.block === 'keypadDoor') world.set(x, y + 1, z, B(it.block + 'Up'));
   // 🧭 workstations turn their front toward you
   if (BLOCKS[it.block].tiles[3] || BLOCKS[it.block].stairs) { const dx = player.pos.x - (x + 0.5), dz = player.pos.z - (z + 0.5); world.setFacing(x, y, z, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2)); }
@@ -3537,6 +3540,7 @@ function frame(now) {
     // held item in third person hand
     updateHandItem();
   });
+  eggIcons.tick(); /* 🥚 v40 */
   journal.tick(); // 📓 v27 B: draws a couple of journal pictures per frame while any are waiting
   if (game.vrBarrels) game.vrBarrels.rotation.z += (gunner.spin || 0) * dt * 42; // 🌀 v27 minigun barrels in VR
   if (vr.active && vrp) guard('vrPanels', () => vrPanelsFrame(dt));
@@ -3700,7 +3704,7 @@ game.dev = {
   },
   spawnAt(id, x, y, z, blood = false) { return monsters.spawn(id, new THREE.Vector3(x, y, z), { blood }); },
   player, monsters, world, camera, vm, ui, scene, animals, meta, renderer, drops, audio, input, touch, rails, defences, drones, vr, powers, journal, gunner, THREE, encountersApi: encounters, onKill: (m) => onMonsterKilled(m),
-  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
+  hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), placeHit: (h) => tryPlace(h), /* 🔥 v40 test: place on any face */ breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 game.enterVR = enterVR;
 let aiTests = null; game.dev.testIQ = (which) => (aiTests ||= createAITests({ world, monsters, player, game })).testIQ(which); // 🧪 v28 monster IQ numbers

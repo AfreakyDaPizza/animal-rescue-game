@@ -704,6 +704,9 @@ const iconCache = {};
 let gunIcons = {};
 export function setGunIcons(map) { gunIcons = map; for (const k in map) delete iconCache[k]; }
 
+// 🥚 v40: spawn eggs get a picture of their creature (eggIcons.js); until it is ready the plain egg (rawItemIcon) shows
+let eggPortrait = null;
+export function setEggPortraits(fn) { eggPortrait = fn; }
 // data URL icon for an item (blocks = little 3D cube)
 export function itemIcon(id) {
   if (iconCache[id]) return iconCache[id];
@@ -711,6 +714,14 @@ export function itemIcon(id) {
   if (!it) return '';
   if (it.gun) return gunIcons[id] || '';
   if (it.attach && gunIcons['att:' + id]) return gunIcons['att:' + id];
+  if (it.spawnEgg && eggPortrait) { const u = eggPortrait(id); if (u) return (iconCache[id] = u); return rawItemIcon(id); }
+  return (iconCache[id] = rawItemIcon(id));
+}
+const rawCache = {};
+export function rawItemIcon(id) {
+  if (rawCache[id]) return rawCache[id];
+  const it = ITEMS[id];
+  if (!it) return '';
   const c = document.createElement('canvas');
   c.width = c.height = 32;
   const ctx = c.getContext('2d');
@@ -731,5 +742,5 @@ export function itemIcon(id) {
     const px = itemPixels(id);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (px[y][x]) { ctx.fillStyle = px[y][x]; ctx.fillRect(x * 2, y * 2, 2, 2); }
   }
-  return (iconCache[id] = c.toDataURL());
+  return (rawCache[id] = c.toDataURL());
 }
