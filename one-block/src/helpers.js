@@ -5,7 +5,7 @@ import { buildVillager } from './villager.js';
 import { buildPixelItem, buildHeldItem } from './character.js';
 import { createArmourRig, villagerRig } from './armourModels.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
-import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST } from './data/balance.js';
+import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST, AMBUSH } from './data/balance.js';
 import { buildGunModel } from './gunModels.js';
 import { gunStats } from './guns.js';
 import { ITEMS } from './data/items.js';
@@ -578,10 +578,12 @@ export function createHelpers(scene, world, deps) {
     findPath, standable,
     // 💥 a monster hits a hired guard (proximity or a taunted monster's attack). A raised shield blocks most of a hit from the front.
     knockOut: (h, secs, by) => knockOut(h, secs, by), /* 😱 v39: gigantic monsters slam helpers down for a LONG rest */
+    aware: (h, m) => aware(h, m), senses: (h, m) => senses(h, m), /* 👀 v48 (ambush.js) */
     hurtHelper(h, dmg, m) {
       if (h.down > 0) return;
       if (m && inBarrier(h.pos)) { api.barrierBlocked = (api.barrierBlocked || 0) + 1; return; } /* 🔵 v44 inside a Shield guard's dome */
       if (!Number.isFinite(dmg)) return;
+      if (m && m.alive) (h.seen ||= new Map()).set(m, api.clock); /* 👀 v48 it hit me: now I know */
       let k = 0.6 * (1 - api.defence(h));
       if (h.role === 'shield' && h.shieldUp && m) {
         const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, l = Math.hypot(dx, dz) || 1;
@@ -658,6 +660,8 @@ export function createHelpers(scene, world, deps) {
           if (!h.grabbedBy.alive) { h.grabbedBy = null; h.held = 0; h.vel.set(0, 0, 0); h.model.group.rotation.set(0, h.yaw, 0); }
           else { h.model.group.position.copy(h.pos); h.model.group.rotation.set(Math.sin(h.t * 22) * 0.25, h.yaw + Math.sin(h.t * 3) * 0.6, Math.cos(h.t * 19) * 0.2); h.model.update?.(dt, { speed: 4, time: h.t }); continue; }
         }
+        h.scanT = (h.scanT ?? Math.random() * 0.2) - dt; /* 👀 v48 what it notices (5 times a second) */
+        if (h.scanT <= 0) { h.scanT = 0.2; scanSenses(h); }
         // 🌍 Wild World: the ground under it isn't loaded yet (far away / just rejoined) → wait, don't fall through it
         if (world.cols && !world.hasColumn(Math.floor(h.pos.x) >> 4, Math.floor(h.pos.z) >> 4)) {
           /* 🏹 v38 (kid: "the bow villager stays there they wont move or teleport"): a follower left behind in ground that unloaded used to wait there forever → pop next to you (or its team leader) */
@@ -679,7 +683,7 @@ export function createHelpers(scene, world, deps) {
           // 🗡️ v32 Blade guard: its OWN monster (guards split up), chase inside a leash, wind up, hit, side-step while it recovers
           const post = h.order === 'follow' ? anchor : h.home;
           let foe = h.focus?.alive && h.focus.pos.distanceTo(h.pos) < 30 ? h.focus : h.foe;
-          if (foe && (!foe.alive || h.pos.distanceTo(post) > BLADE.giveUp)) { foe = null; h.foe = null; }
+          if (foe && (!foe.alive || h.pos.distanceTo(post) > BLADE.giveUp || !aware(h, foe))) { foe = null; h.foe = null; }
           h.cd -= dt;
           if (foe) {
             const fd = Math.hypot(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
@@ -731,7 +735,7 @@ export function createHelpers(scene, world, deps) {
           // 🛡️ v32 Shield guard: a bodyguard — stands in a ring around you (between you and the monsters), shield up, bashes them back, taunts them away from you
           const post = h.protect ? h.protect.pos : h.order === 'follow' ? anchor : h.home; // 🪖 v34: a protector guards its Blade guard
           let threat = null, td = SHIELD.watch;
-          for (const m of deps.monsters.list) { if (!m.alive) continue; const dd = m.pos.distanceTo(post); if (dd < td) { td = dd; threat = m; } }
+          for (const m of deps.monsters.list) { if (!m.alive || !aware(h, m)) continue; const dd = m.pos.distanceTo(post); if (dd < td) { td = dd; threat = m; } } /* 👀 v48 only monsters it noticed */
           const slot = h.order === 'follow' ? h.slot : null;
           if (slot) { target = slot; near = 0.35; speed = h.pos.distanceTo(slot) > 3 ? 5.2 : 3.8; }
           const near1 = threat && threat.pos.distanceTo(h.pos) < SHIELD.up ? threat : null;
@@ -761,8 +765,8 @@ export function createHelpers(scene, world, deps) {
           if (h.tauntT <= 0 && threat) {
             h.tauntT = SHIELD.tauntEvery;
             let n = deps.monsters.list.filter((m) => m.tauntBy === h && m.alive).length;
-            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
-            for (const m of cands) { if (n >= SHIELD.tauntMax + (S.taunt || 0)) break; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
+            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m) && aware(h, m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
+            for (const m of cands) { if (n >= SHIELD.tauntMax + (S.taunt || 0)) break; m.amb = null; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
             if (n && Math.random() < 0.3) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '😤 Over here!', '#ffe08a');
           }
         } else if (H.guard) {
@@ -771,7 +775,7 @@ export function createHelpers(scene, world, deps) {
           let foe = null, fd = sight, best = 1e9;
           const post = h.order === 'follow' ? P : h.home;
           for (const m of deps.monsters.list) {
-            if (!m.alive) continue;
+            if (!m.alive || !aware(h, m)) continue; /* 👀 v48 only monsters it noticed */
             const d = m.pos.distanceTo(h.pos);
             if (d > sight || m.pos.distanceTo(post) > sight + 8) continue;
             let score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
@@ -1002,6 +1006,7 @@ export function createHelpers(scene, world, deps) {
           for (const m of alive) {
             const dh = m.pos.distanceTo(h.pos);
             if (m.pos.distanceTo(post) > BLADE.leash || (h.order !== 'follow' && dh > HIRE.melee.sight + 4)) continue; // v35: following blades go in together
+            if (!aware(h, m)) continue; /* 👀 v48 only monsters it noticed */
             const c = dh + 7 * (count.get(m) || 0) - (m === h.foe ? 2 : 0) - (m.pos.distanceTo(P) < 5 ? 4 : 0) - (m.prey && m.prey.role ? 2 : 0);
             if (c < bc) { bc = c; best = [h, m]; }
           }
@@ -1041,7 +1046,7 @@ export function createHelpers(scene, world, deps) {
       const on = api.formation !== false;
       // 🏹 v35 (kid: "all archers have to unite"): the back row shoots the SAME monster — the closest one to you it can hit
       const tgt = deps.monsters.list.filter((m) => m.alive && m.pos.distanceTo(A) < 24).sort((a, b) => a.pos.distanceTo(A) - b.pos.distanceTo(A));
-      for (const h of gunners) h.groupFoe = tgt.find((m) => !playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) || tgt[0] || null;
+      for (const h of gunners) h.groupFoe = tgt.find((m) => aware(h, m) && !playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) || tgt.find((m) => aware(h, m)) || null; /* 👀 v48 only monsters it noticed */
       const put = (h, fwd, side) => { h.fslot = safeSlot(A.x + fx * fwd + rx * side, A.z + fz * fwd + rz * side, A); };
       if (on) {
         blades.forEach((h, i) => put(h, FORM.front, (i - (blades.length - 1) / 2) * FORM.bladeGap)); // 🗡️ front line, side by side
@@ -1094,6 +1099,49 @@ export function createHelpers(scene, world, deps) {
       if (best) return (out || new THREE.Vector3()).set(...best);
     }
     return (out || new THREE.Vector3()).set(ref.x, ref.y, ref.z);
+  }
+  // 👀 v48 (kid: monsters sneak up behind villagers "before they even notice"): what a villager / guard KNOWS about.
+  // It sees monsters in a cone in front of it, hears ones that aren't sneaking, and feels one right next to it.
+  // A sneaking monster (src/ambush.js sets m.amb.state = 'stalk') behind it is NOT noticed. Guards only fight monsters they noticed.
+  const senseA = new THREE.Vector3(), senseB = new THREE.Vector3();
+  const COS_VIEW = Math.cos((AMBUSH.viewDeg / 2) * Math.PI / 180);
+  function senses(h, m) {
+    const dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, dy = m.pos.y - h.pos.y, d = Math.hypot(dx, dz, dy);
+    if (d < AMBUSH.touchR) return true;
+    const quiet = m.amb && m.amb.state === 'stalk';
+    if (d < (quiet ? AMBUSH.quietHearR : AMBUSH.hearR)) return true;
+    if (d > AMBUSH.sight * (1 + (h.S?.range || 0))) return false;
+    const l = Math.hypot(dx, dz) || 1;
+    if ((Math.sin(h.yaw) * dx + Math.cos(h.yaw) * dz) / l < COS_VIEW) return false;
+    return world.clearLine(senseA.copy(h.pos).setY(h.pos.y + 1.5), senseB.copy(m.pos).setY(m.pos.y + 1));
+  }
+  function scanSenses(h) {
+    const S = (h.seen ||= new Map()), now = api.clock;
+    for (const m of S.keys()) if (!m.alive || now - S.get(m) > AMBUSH.forget * 2) S.delete(m);
+    for (const m of deps.monsters.list) {
+      if (!m.alive || m.scripted) continue;
+      if (!senses(h, m)) continue;
+      const was = S.has(m) && now - S.get(m) < AMBUSH.forget;
+      S.set(m, now);
+      if (!was) notice(h, m, true);
+    }
+  }
+  // it just noticed m: ❗ over its head (not too often) and nearby guards notice it too
+  function notice(h, m, share) {
+    if (HIRE[h.role].guard && api.clock - (h.bangAt ?? -99) > AMBUSH.bangEvery && m.pos.distanceTo(h.pos) < 24) {
+      h.bangAt = api.clock;
+      deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '❗', '#ffd54a');
+      api.bangs = (api.bangs || 0) + 1;
+    }
+    if (!share || !HIRE[h.role].guard) return;
+    for (const o of list) if (o !== h && o.down <= 0 && HIRE[o.role].guard && o.pos.distanceTo(h.pos) < AMBUSH.shareR) { const S = (o.seen ||= new Map()); if (!(S.has(m) && api.clock - S.get(m) < AMBUSH.forget)) { S.set(m, api.clock); notice(o, m, false); } }
+  }
+  function aware(h, m) {
+    if (!m || !m.alive) return false;
+    if (h.focus === m) return true; /* you told it to attack this one */
+    if (m.prey === h && !(m.amb && m.amb.state === 'stalk')) return true; /* it is fighting me */
+    const t = h.seen?.get(m);
+    return t !== undefined && api.clock - t < AMBUSH.forget;
   }
   function knockOut(h, secs = 60, by = null) {
     h.down = secs; h.shieldUp = false; h.windT = 0; h.grabbedBy = null; h.held = 0;

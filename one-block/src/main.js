@@ -26,6 +26,7 @@ import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
 import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
 import { createGiantAbilities } from './giantAbilities.js'; /* 🗻 v41 gigantic boss powers */
+import { createAmbush } from './ambush.js'; /* 🫣 v48 monsters sneak up on villagers */
 import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
 import { createJournal } from './journal.js'; // 📓 v27 B Monster Journal
 import { createEggIcons } from './eggIcons.js'; // 🥚 v40 spawn eggs show their creature
@@ -529,6 +530,7 @@ function blockColors(b) {
   return map[b.id] || ['#777', '#999', '#555'];
 }
 autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf });
+const ambush = createAmbush({ monsters, helpers, animals, world, fx, audio, floaters, ui, player }); /* 🫣 v48 */
 const giantAb = createGiantAbilities({ scene, world, game, monsters, helpers, animals, player, ui, audio, fx, floaters, settings, hurt, vr, input, KEY, spawnOpts: () => ({ hpMult: DIFFICULTY[game.run?.diff || 'easy'].monsterHp }) }); /* 🗻 v41 */
 
 // ---------- 🏠 HUB ----------
@@ -2791,7 +2793,7 @@ function switchDim(to) {
   for (const k of DIM_KEYS) run[k] = back[k] ?? null;
   run.wdiff ||= {}; run.chests ||= {}; run.kilns ||= {}; run.doors ||= {}; run.crops ||= {}; run.saplings ||= {}; run.cams ||= {}; run.animals ||= [];
   run.dim = to;
-  monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); encounters?.clear(); defences.clear(); rails.clear(); player.riding = null;
+  monsters.clear(); animals.clear(); drops.clear(); bats.clear(); helpers.clear(); ambush.clear(); encounters?.clear(); defences.clear(); rails.clear(); player.riding = null;
   stalFalls.forEach((f) => f.mesh && scene.remove(f.mesh)); stalFalls.length = 0;
   wild = makeGen(run);
   world.enableColumns(wild.H, null, B('deepRock'));
@@ -2993,7 +2995,7 @@ function updateVillagerDanger(dt) {
   preyT = 0.5;
   const vils = animals.list.filter((a) => a.id === 'villager' && !(a.ko > 0) && !a.grabbedBy);
   for (const m of monsters.list) {
-    if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0 || m.prey?.role) continue; // (taunted by a Shield guard: helpers.js handles it)
+    if (!m.alive || m.id !== 'rotwalker' || m.riseT > 0 || m.prey?.role || m.amb) continue; // (taunted by a Shield guard: helpers.js handles it)
     if (m.prey && (!animals.list.includes(m.prey) || m.prey.pos.distanceTo(m.pos) > 22 || player.pos.distanceTo(m.pos) < 5)) m.prey = null;
     if (m.prey) { const d = m.prey.pos.distanceTo(m.pos); if (d < 2.2 || d < (m.preyBest ?? 99) - 0.3) { m.preyBest = d; m.preyStuck = 0; } else if ((m.preyStuck = (m.preyStuck || 0) + 0.5) > 4) { m.prey = null; m.preyBest = null; m.preyGiveUp = 20; continue; } m.prey.panic = Math.max(m.prey.panic || 0, 2); continue; } // can't get to it for 4 s (a wall / fence): give up
     if (m.preyGiveUp > 0) { m.preyGiveUp -= 0.5; continue; }
@@ -3501,6 +3503,7 @@ function runUpdate(dt) {
     },
   });
   monsters.lights = monsters.lights.concat(defences.lightSpots);
+  guard('ambush', () => ambush.update(dt)); /* 🫣 v48 monsters sneak up on villagers (ambush.js) */
   updateGiantPrey(dt); /* 😱 v39 gigantic monsters pick villagers / helpers to grab (One Block + Wild World) */
   if (player.heldBy && (!player.heldBy.alive || !player.heldBy.gHold?.isPlayer || game.dead)) { if (player.heldBy.gHold?.isPlayer) player.heldBy.gHold = null; player.heldBy = null; player.thrownSafe = true; } /* v38f: never stuck in a hand (it died / you died) */
   const mres = monsters.update(dt, {
@@ -3722,6 +3725,7 @@ game.dev = {
   get player() { return player; }, /* 🛡️ v45 tests: game.dev.player.char.setArmour */
   get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
+  get ambush() { return ambush; }, /* 🫣 v48 tests: game.dev.ambush.stats / force(m, v) */
   giantAbility: (id, power) => giantAb.dev.force(id, power), get giantAb() { return giantAb.dev; }, press: (c) => input.press(c), /* 🗻 v41: game.dev.giantAbility('tallGrin', 'smash') */
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)
   newWild(seed = 12345, diff = 'easy', opts = {}) { if (typeof diff === 'object') { opts = diff; diff = 'easy'; } const id = worlds.create(diff, opts.grand ? 'Grand Valley' : 'Test Wild', 'wild', seed, opts.grand); startRun(diff, id); return id; }, // 🏔️ v36: game.dev.newWild(seed, { grand: true }) forces a Grand Valley

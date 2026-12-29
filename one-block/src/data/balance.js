@@ -576,6 +576,34 @@ export const GIGANTIC = {
   },
 };
 
+// ---------- 🫣 v48 AMBUSH (kid, Issue #41: "they usually target the villagers before they even notice the monster sneaking up behind them and throwing them and smashing them") ----------
+// Normal-size monsters (not GIGANTIC: they have their own grab) sometimes go after a hired villager / guard or a village villager instead of you,
+// creep up BEHIND it, grab it, shake it, then THROW it or SMASH it down = 💫 knocked out (never hurt, never lost). Code: src/ambush.js.
+export const AMBUSH = {
+  checkEvery: 0.5, // seconds between "who do I sneak up on?" checks
+  range: 22, // looks for villagers within this many blocks (and it must see them)
+  playerFirst: 6, // you are closer than this → it goes for YOU instead
+  maxAtOnce: 2, // monsters sneaking / grabbing at the same time
+  chance: 0.1, sneakyChance: 0.3, // chance per check (stalkers, Breath Behind, Trailkeeper, Shroud … use sneakyChance)
+  aloneMult: 1.6, backMult: 1.8, // more likely when the villager is alone / facing away from it
+  cooldown: 16, giveUp: 22, // seconds before the same monster tries again · gives up sneaking after this long
+  behindDist: 0.9, creep: 0.8, sneakyCreep: 1.0, chaseMult: 1.25, // it creeps (slower) to a spot right behind its target; seen → it runs
+  grabReach: 0.9, liftTime: 0.4, shakeTime: 0.9, // grab → lift up → shake
+  smashChance: 0.5, // else THROW (a throw that would land in the void becomes a smash)
+  throwSpeed: 7, throwUp: 6.5, flyMax: 2.5, // throw push (× size: big monsters throw further)
+  helperRest: 60, villagerRest: 60, // 💫 knocked out this long (seconds)
+  minHeight: 1.0, // tiny monsters can't lift anyone
+  // 👀 what a villager / guard notices
+  viewDeg: 140, // view cone in front of it (degrees, full width)
+  sight: 18, // sees this far inside the cone
+  hearR: 12, // a monster that isn't sneaking (chasing, growling) is heard this far, any direction
+  quietHearR: 0.8, // a sneaking monster is only heard when this close (less than its grab reach: a good sneak gets there)
+  touchR: 0.6, // ...and always felt when it touches it
+  forget: 6, // a noticed monster is remembered this long after it was last seen / heard
+  shareR: 6, // a guard that notices one shouts ❗ — guards this close notice it too
+  bangEvery: 4, // seconds between two ❗ over the same guard
+};
+
 // 🧟 v16 night mobs (kid: "not a lot of mobs like zombies spawn at night")
 // v18 rebalance (kid: "you call this uhh normal? in one night seriously?") — fewer, spread out, and a threat budget
 export const WILD_NIGHT_MOB_CAP = 6; // v20 (kid: "a LOT of mobs actually spawn"): was 9 — normal mobs (Rotwalkers, Bonebows, Spiders, Treepers) alive at once on the surface at night

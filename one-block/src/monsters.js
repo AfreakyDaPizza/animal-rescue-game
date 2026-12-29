@@ -794,7 +794,7 @@ export function createMonsters(scene, world, fx) {
       api.flankT = (api.flankT ?? 0) - dt;
       if (api.flankT <= 0) {
         api.flankT = 0.4;
-        const ch = alive.filter((m) => !m.scripted && !m.guardian && !m.prey && !m.def.teleports && !OWN_SENSES(m.def) && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < 30);
+        const ch = alive.filter((m) => !m.scripted && !m.guardian && !m.prey && !m.amb && !m.def.teleports && !OWN_SENSES(m.def) && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < 30);
         const n = ch.length, spread = n > 1 ? Math.min(1.6, (Math.PI * 2) / n) : 0;
         let sx = 0, sz = 0; for (const m of ch) { const l = Math.hypot(m.pos.x - P.x, m.pos.z - P.z) || 1; sx += (m.pos.x - P.x) / l; sz += (m.pos.z - P.z) / l; }
         const mid = Math.atan2(sz, sx), rel = (m) => { const a = Math.atan2(m.pos.z - P.z, m.pos.x - P.x) - mid; return Math.atan2(Math.sin(a), Math.cos(a)); };
@@ -830,6 +830,7 @@ export function createMonsters(scene, world, fx) {
         }
         // 😱 v39 GIGANTIC: grabbing / hunting villagers is its own little state machine
         if (def.gigantic && !m.guardian && giantStep(m, dt, ctx)) continue;
+        if (m.amb && api.ambushStep && api.ambushStep(m, dt, ctx)) continue; /* 🫣 v48 sneaking up on / grabbing a villager (ambush.js) */
         // 🧟 v20: hunting a villager (main.js picks the prey) — walk at it, lunge, hit
         if (m.prey) {
           const v = m.prey, d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
