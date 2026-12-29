@@ -335,6 +335,7 @@ const drops = createDrops(scene, world);
 const defences = createDefences(scene, world, monsters, fx);
 const journal = createJournal({ renderer }); // 📓 v27 B
 const eggIcons = createEggIcons(renderer); // 🥚 v40
+journal.onGallery = (i, id) => { if (hub?.setCage) hub.setCage(i, id); ui.toast(`🏛️ ${MONSTERS[id].name} is in the Monster Gallery now`, '#c9a6ff'); }; /* 🏛️ v42 */
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
 monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff, isBlood()) : 1); /* 📈 v40: Hard starts at Lv 10, Blood Moon = Lv 100 */ // 📈 v28 monster levels
 let lectern = null;
@@ -3615,6 +3616,7 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
   giantAbility: (id, power) => giantAb.dev.force(id, power), get giantAb() { return giantAb.dev; }, press: (c) => input.press(c), /* 🗻 v41: game.dev.giantAbility('tallGrin', 'smash') */
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)

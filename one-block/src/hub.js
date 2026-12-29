@@ -14,6 +14,7 @@ import { buildMonster } from './monsterModels.js';
 import { buildCharacter } from './character.js';
 import { MONSTERS } from './data/monsters.js';
 import { CLASSES } from './data/balance.js';
+import { audio } from './audio.js';
 
 export function textSprite(text, color = '#fff', size = 64, bg = 'rgba(10,8,20,0.75)') {
   const c = document.createElement('canvas');
@@ -62,6 +63,16 @@ const GALLERY_N = ['knocker', 'hollowDweller', 'grinToon', 'paleCrawler'];
 const GALLERY_S = ['antlerfiend', 'gargoyle', 'toonHound', 'stiltskull'];
 const GALLERY_END = 'bloodGiant';
 const CAGE_X = [-20, -26, -32, -38]; // cage centres along the aisle
+// 🏛️ v42 (kid, Issue #41: "the museum next to the journal stand to have monsters you selected from the journal to pounding the glass and
+// screaming at you they can walk around"): which monster lives in each cage (0–3 north row, 4–7 south row, 8 the big end cage).
+// Picked in the Monster Journal; saved for all worlds in localStorage.
+export const GALLERY_KEY = 'one-block-gallery';
+export const GALLERY_DEFAULT = [...GALLERY_N, ...GALLERY_S, GALLERY_END];
+export function galleryIds() {
+  try { const v = JSON.parse(localStorage.getItem(GALLERY_KEY)); if (Array.isArray(v) && v.length === 9) return v.map((id, i) => (MONSTERS[id] ? id : GALLERY_DEFAULT[i])); } catch { /* default */ }
+  return [...GALLERY_DEFAULT];
+}
+export const GALLERY_CAGE_NAMES = ['North 1', 'North 2', 'North 3', 'North 4', 'South 1', 'South 2', 'South 3', 'South 4', 'Big end cage'];
 
 export function buildHub(world, scene) {
   const set = (x, y, z, id) => world.set(x, y, z, B(id));
@@ -156,6 +167,61 @@ export function buildHub(world, scene) {
   floor(G.x0 + 1, G.x1, -2, 2, 'stoneBrick');
   for (let x = G.x0 + 1; x <= -16; x++) set(x, 1, 0, 'carpetRed'), set(x, 0, 0, 'stoneBrick'); // a red carpet runner down the aisle
   for (let x = G.x0 + 1; x <= -16; x++) for (const z of [-11, 11]) set(x, 0, z, 'cobble'); // the narrow path behind the cages
+  // ---- 🏛️ v42 living gallery: each cage = a slot with its own monster that wanders, then pounds on the glass + screams at you ----
+  const slots = [], slotBoards = [], slotPlaques = [], slotBoardMesh = [], slotPlaqueMesh = [];
+  function addSlot(i, room) { slots[i] = { room, id: null, m: null, g: null, x: 0, z: 0, yaw: 0, tx: 0, tz: 0, wait: 1 + i * 0.4, t: i * 1.7, pound: 0, poundCd: 0, screamCd: 2 + i, r: 0.5 }; setSlot(i, picksAt(i)); }
+  function picksAt(i) { return galleryIds()[i]; }
+  function setSlot(i, id) {
+    const S = slots[i]; if (!S || !MONSTERS[id]) return;
+    if (S.g) { scene.remove(S.g); const k = extras.indexOf(S.g); if (k >= 0) extras.splice(k, 1); }
+    const R = S.room, m = buildMonster(id);
+    const sc = Math.min(R.maxS, R.maxH / (m.height || 2));
+    m.group.scale.setScalar(sc);
+    brighten(m.group);
+    m.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m.group), size = box.getSize(new THREE.Vector3());
+    S.r = Math.min(1.6, Math.max(0.35, Math.max(size.x, size.z) * 0.42));
+    S.id = id; S.m = m; S.g = m.group;
+    S.x = (R.x0 + R.x1) / 2; S.z = (R.z0 + R.z1) / 2; S.tx = S.x; S.tz = S.z; S.wait = 0.5;
+    S.yaw = R.axis === 'z' ? (R.inward < 0 ? 0 : Math.PI) : Math.PI / 2; /* facing the glass */
+    m.group.position.set(S.x, 1, S.z); m.group.rotation.y = S.yaw;
+    add(m.group);
+    statues[i] = m.group;
+  }
+  const clampIn = (S, x, z) => { const R = S.room, r = S.r; const cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2; return [R.x1 - R.x0 > 2 * r ? Math.min(R.x1 - r, Math.max(R.x0 + r, x)) : cx, R.z1 - R.z0 > 2 * r ? Math.min(R.z1 - r, Math.max(R.z0 + r, z)) : cz]; };
+  function slotTick(S, dt, p) {
+    const R = S.room; S.t += dt;
+    S.poundCd -= dt; S.screamCd -= dt;
+    /* is the player in front of this cage's glass (close, on the outside)? */
+    let watching = false, gx = S.tx, gz = S.tz;
+    if (p) {
+      const out = R.axis === 'z' ? (p.z - R.glass) * -R.inward : (p.x - R.glass) * -R.inward; /* how far outside the glass */
+      const along = R.axis === 'z' ? p.x : p.z, a0 = R.axis === 'z' ? R.x0 : R.z0, a1 = R.axis === 'z' ? R.x1 : R.z1;
+      watching = out > -0.2 && out < 9 && along > a0 - 4 && along < a1 + 4 && Math.abs(p.y - 1) < 6;
+      if (watching) { const g = R.glass + R.inward * (S.r + 0.15); if (R.axis === 'z') { gx = along; gz = g; } else { gx = g; gz = along; } }
+    }
+    let speed = 0;
+    if (watching) { [S.tx, S.tz] = clampIn(S, gx, gz); S.wait = 0; }
+    else if ((S.wait -= dt) <= 0 && Math.hypot(S.tx - S.x, S.tz - S.z) < 0.2) { /* wander: a new spot in the cage, then a little rest */
+      [S.tx, S.tz] = clampIn(S, R.x0 + Math.random() * (R.x1 - R.x0), R.z0 + Math.random() * (R.z1 - R.z0)); S.wait = 1.5 + Math.random() * 3;
+    }
+    const dx = S.tx - S.x, dz = S.tz - S.z, d = Math.hypot(dx, dz);
+    if (d > 0.05) { const v = Math.min(d, (watching ? 2.6 : 1.1) * dt); S.x += (dx / d) * v; S.z += (dz / d) * v; speed = watching ? 2.6 : 1.1; const want = Math.atan2(dx, dz); S.yaw += Math.atan2(Math.sin(want - S.yaw), Math.cos(want - S.yaw)) * Math.min(1, dt * 6); }
+    let attack = 0, lookYaw = 0;
+    if (watching && d < 0.4) {
+      const want = Math.atan2(p.x - S.x, p.z - S.z); S.yaw += Math.atan2(Math.sin(want - S.yaw), Math.cos(want - S.yaw)) * Math.min(1, dt * 8);
+      /* 👊 pound the glass: a swing every ~0.7 s with a thud + a little shake */
+      S.pound += dt;
+      attack = (S.pound % 0.7) / 0.7;
+      if (S.poundCd <= 0) { S.poundCd = 0.7; audio.play('pound', { pos: { x: S.x, y: 2, z: S.z } }); S.shake = 0.15; }
+      if (S.screamCd <= 0) { S.screamCd = 5 + Math.random() * 5; audio.voice(S.id, 'reveal', new THREE.Vector3(S.x, 2.5, S.z), 0.9); S.shake = 0.35; }
+    } else S.pound = 0;
+    S.shake = Math.max(0, (S.shake || 0) - dt);
+    const sh = S.shake > 0 ? Math.sin(S.t * 60) * S.shake * 0.12 : 0;
+    S.g.position.set(S.x + (R.axis === 'x' ? sh : 0), 1, S.z + (R.axis === 'z' ? sh : 0));
+    S.g.rotation.y = S.yaw;
+    S.m.update(dt, { speed, attack, time: S.t, reveal: 1, alert: watching, lookYaw });
+  }
   const cage = (cx, side, id, i) => {
     // side -1 = north row (front faces +z), +1 = south row (front faces -z)
     const front = 3 * side, back = 10 * side;
@@ -165,25 +231,21 @@ export function buildHub(world, scene) {
       if (!wallX && !wallZ && !frontZ) set(x, 0, z, (x + z) % 3 ? 'deepstone' : 'bonebrick'); // the cage floor
       for (let y = 1; y <= 6; y++) {
         if (wallX || wallZ) set(x, y, z, (wallX && (z === back || z === front)) || y === 6 ? 'stoneBrick' : wallZ ? (y + x) % 4 === 0 ? 'mossyCobble' : 'hubStone' : 'stoneBrick');
-        else if (frontZ && (y === 6 || y === 1)) set(x, y, z, y === 6 ? 'stoneBrick' : 'cobbleSlab'); // an open front: a low ledge + a lintel
+        else if (frontZ) set(x, y, z, y === 6 ? 'stoneBrick' : y === 1 ? 'cobbleSlab' : 'glass'); // a low ledge, a lintel and 🏛️ v42 a glass front
       }
       if (wallX || wallZ || frontZ) set(x, 7, z, 'stoneSlab'); // a rim on top (the middle stays open to the sky = well lit)
     }
     set(cx, 6, back - side, 'glowshroom'); // a glowing cap high on the back wall
     set(cx - 2, 1, back - side, 'glowshroom'); set(cx + 2, 1, back - side, 'glowshroom');
-    // the monster: scaled to fit the cage, turned to face the aisle
-    const m = buildMonster(id);
-    const s = Math.min(1.15, 4.2 / (m.height || 2));
-    m.group.scale.setScalar(s);
-    m.group.position.set(cx + 0.5, 1, (front + back) / 2 + 0.5);
-    m.group.rotation.y = side < 0 ? 0 : Math.PI;
-    brighten(m.group);
-    add(m.group); statues.push(m.group);
-    extras.push({ gallery: true, update: (dt, t) => m.update(dt, { speed: 0, attack: 0, time: t + i * 1.7, reveal: 1, alert: false }) });
-    nameBoard(id, cx + 0.5, 6.5, front + (side < 0 ? 1.02 : -0.02), side < 0 ? 0 : Math.PI, 5);
+    // 🏛️ v42: the monster walks around inside and comes to pound on the glass (slot = its room + where the glass is)
+    const zIn0 = side < 0 ? back + 1 : front + 1, zIn1 = side < 0 ? front : back; /* inside, world coords: z from zIn0 to zIn1 */
+    addSlot(i, { x0: cx - 2, x1: cx + 3, z0: zIn0, z1: zIn1, axis: 'z', glass: side < 0 ? front : front + 1, inward: side < 0 ? -1 : 1, maxH: 4.2, maxS: 1.15 });
+    slotBoards[i] = { x: cx + 0.5, y: 6.5, z: front + (side < 0 ? 1.02 : -0.02), ry: side < 0 ? 0 : Math.PI, w: 5 };
+    nameBoard(i, id);
     // a plaque on a little stone stand in the aisle
     set(cx + 2, 1, front - side * 1, 'stoneBrick');
-    plaque(id, cx + 2.5, 2.32, front - side * 1 + 0.5, side < 0 ? 0 : Math.PI);
+    slotPlaques[i] = { x: cx + 2.5, y: 2.32, z: front - side * 1 + 0.5, ry: side < 0 ? 0 : Math.PI };
+    plaque(i, id);
   };
   // the statues get their own copies of their materials with a soft glow, so they're easy to see in the dusk
   // (copies: the real monsters in a run keep their normal look)
@@ -194,16 +256,21 @@ export function buildHub(world, scene) {
       o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
     });
   }
-  function nameBoard(id, x, y, z, ry, w) {
+  function nameBoard(slot, id) {
+    const { x, y, z, ry, w } = slotBoards[slot];
+    if (slotBoardMesh[slot]) { scene.remove(slotBoardMesh[slot]); const k = extras.indexOf(slotBoardMesh[slot]); if (k >= 0) extras.splice(k, 1); }
     const b = boardMesh(w, 0.9, (g, cw, ch) => {
       g.fillStyle = '#120c1e'; g.fillRect(0, 0, cw, ch);
       g.strokeStyle = '#c9a6ff'; g.lineWidth = 6; g.strokeRect(6, 6, cw - 12, ch - 12);
       g.fillStyle = '#efe4ff'; g.font = '700 70px Fredoka, Trebuchet MS, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(MONSTERS[id].name, cw / 2, ch / 2 + 3, cw - 40);
     });
-    b.position.set(x, y, z); b.rotation.y = ry; add(b);
+    b.position.set(x, y, z); b.rotation.y = ry; add(b); slotBoardMesh[slot] = b;
   }
-  function plaque(id, x, y, z, ry) {
+  function plaque(slot, id) {
+    if (!slotPlaques[slot]) return;
+    const { x, y, z, ry } = slotPlaques[slot];
+    if (slotPlaqueMesh[slot]) { scene.remove(slotPlaqueMesh[slot]); const k = extras.indexOf(slotPlaqueMesh[slot]); if (k >= 0) extras.splice(k, 1); }
     const M = MONSTERS[id];
     const b = boardMesh(1.3, 0.8, (g, w, h) => {
       g.fillStyle = '#d9c89a'; g.fillRect(0, 0, w, h);
@@ -215,10 +282,11 @@ export function buildHub(world, scene) {
       for (const wd of words) { if (g.measureText(line + ' ' + wd).width > w - 26) { g.fillText(line, w / 2, yy); line = wd; yy += 18; if (yy > h - 8) break; } else line = (line + ' ' + wd).trim(); }
       if (yy <= h - 8) g.fillText(line, w / 2, yy);
     }, 128);
-    b.position.set(x, y, z); b.rotation.set(-0.5, ry, 0, 'YXZ'); add(b);
+    b.position.set(x, y, z); b.rotation.set(-0.5, ry, 0, 'YXZ'); add(b); slotPlaqueMesh[slot] = b;
   }
-  GALLERY_N.forEach((id, i) => cage(CAGE_X[i], -1, id, i));
-  GALLERY_S.forEach((id, i) => cage(CAGE_X[i], 1, id, i + 4));
+  const picks = galleryIds();
+  GALLERY_N.forEach((_, i) => cage(CAGE_X[i], -1, picks[i], i));
+  GALLERY_S.forEach((_, i) => cage(CAGE_X[i], 1, picks[i + 4], i + 4));
   // the big end cage (x -51 … -43, across the aisle)
   {
     const fx = -43, bx = -51;
@@ -228,19 +296,14 @@ export function buildHub(world, scene) {
       for (let y = 1; y <= 9; y++) {
         if (wall) set(x, y, z, y === 9 || Math.abs(z) === 6 && (x === bx || x === fx) ? 'stoneBrick' : (x + y + z) % 5 === 0 ? 'cinderBrick' : 'hubStone');
         else if (fr && (y === 9 || y === 1 || (Math.abs(z) === 3 && y < 9))) set(x, y, z, y === 9 || y > 1 ? 'stoneBrick' : 'cobbleSlab');
+        else if (fr) set(x, y, z, 'glass'); /* 🏛️ v42 glass front */
       }
       if (wall || fr) set(x, 10, z, 'stoneSlab');
     }
     for (const z of [-4, 4]) { set(bx + 1, 1, z, 'glowshroom'); set(bx + 1, 8, z, 'glowshroom'); }
-    const m = buildMonster(GALLERY_END);
-    const s = Math.min(1, 7.6 / (m.height || 2));
-    m.group.scale.setScalar(s);
-    m.group.position.set(-46.5, 1, 0.5);
-    m.group.rotation.y = Math.PI / 2;
-    brighten(m.group);
-    add(m.group); statues.push(m.group);
-    extras.push({ gallery: true, update: (dt, t) => m.update(dt, { speed: 0, attack: 0, time: t, reveal: 1, alert: false }) });
-    nameBoard(GALLERY_END, fx + 1.02, 9.5, 0.5, Math.PI / 2, 7);
+    addSlot(8, { x0: bx + 1, x1: fx, z0: -5, z1: 6, axis: 'x', glass: fx, inward: -1, maxH: 7.6, maxS: 1 });
+    slotBoards[8] = { x: fx + 1.02, y: 9.5, z: 0.5, ry: Math.PI / 2, w: 7 };
+    nameBoard(8, picks[8]);
   }
   // arches over the aisle + hanging lights; the entrance arch with its sign
   for (const ax of [-17, -23, -29, -35, -41]) {
@@ -367,7 +430,16 @@ export function buildHub(world, scene) {
       const near = !p || p.x < -10, far = !p || p.x < 4;
       statues.forEach((g, i) => { g.visible = i === statues.length - 1 ? far : near; });
       for (const e of extras) if (e.update && (!e.gallery || nearG)) e.update(dt, t);
+      if (nearG) for (const S of slots) if (S?.m) { try { slotTick(S, dt, p); } catch (e) { /* a model without a pose */ } }
     },
+    /* 🏛️ v42: put a monster in a gallery cage (0–8); saved for all worlds */
+    setCage(i, id) {
+      if (!slots[i] || !MONSTERS[id]) return false;
+      const ids = galleryIds(); ids[i] = id; localStorage.setItem(GALLERY_KEY, JSON.stringify(ids));
+      setSlot(i, id); nameBoard(i, id); plaque(i, id);
+      return true;
+    },
+    gallery: () => slots.map((S) => S && { id: S.id, x: S.x, z: S.z, pound: S.pound }),
     dispose() { for (const e of extras) if (e.isObject3D) scene.remove(e); },
   };
 }

@@ -10,7 +10,7 @@ import { MONSTERS } from './data/monsters.js';
 import { JOURNAL_TIPS, JOURNAL_TABS, journalTab, journalWhere } from './data/journal.js';
 import { killLevel, nextLevelKills, levelMult, MONSTER_LEVEL_CAP, MONSTER_LEVEL_HARD_START, MONSTER_LEVEL_BLOOD } from './data/balance.js'; // 📈 v28 (v40: up to Lv 100)
 import { buildMonster } from './monsterModels.js';
-import { textSprite } from './hub.js';
+import { textSprite, galleryIds, GALLERY_KEY, GALLERY_CAGE_NAMES } from './hub.js';
 import { audio } from './audio.js';
 
 const KEY = 'one-block-journal';
@@ -222,6 +222,7 @@ export function createJournal({ renderer }) {
 .jdetail .j3dhint{text-align:center;font-size:11px;color:#b9b0d6;margin:0 0 4px}
 .jdetail h3{margin:4px 0}.jdetail p{margin:5px 0;font-size:13px;line-height:1.35}
 .jdetail .jtip{color:#ffe08a}.jdetail .jwhere{color:#9fd8ff}.jdetail .jcount{color:#d0c0ff;font-weight:700}
+.jgalb{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.jgalb .btn{display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:4px}.jgalb .btn small{font-size:10px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.jgalb .btn.on{outline:2px solid #c9a6ff}
 .jtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#ffffff1a;margin-left:4px;vertical-align:middle}
 @media (max-width:720px){.jwrap{grid-template-columns:1fr}.jdetail{position:static}}`;
   document.head.appendChild(css);
@@ -244,7 +245,13 @@ export function createJournal({ renderer }) {
         <p class="jinfo">${known ? M.info : 'You have not seen this one yet. Survive more nights to find it.'}</p>
         ${known ? `<p class="jtip">💡 ${JOURNAL_TIPS[id] || 'Keep your distance and keep shooting.'}</p>` : ''}
         <p class="jcount">👁 Seen ${data.seen[id] || 0} · 💀 Defeated ${data.kills[id] || 0}</p>
-        ${known ? levelLine(data.kills[id] || 0) : ''}`;
+        ${known ? levelLine(data.kills[id] || 0) : ''}
+        ${known ? `<div class="jgal"><p class="jcount">🏛️ <b>Put it in the Monster Gallery</b> (pick a cage):</p><div class="jgalb">${galleryIds().map((g, i) => `<button class="btn small${g === id ? ' on' : ''}" data-cage="${i}" title="Now: ${MONSTERS[g]?.name || '?'}">${GALLERY_CAGE_NAMES[i]}<small>${g === id ? '✔ here' : MONSTERS[g]?.name || ''}</small></button>`).join('')}</div></div>` : ''}`;
+      det.querySelectorAll('[data-cage]').forEach((b) => (b.onclick = () => {
+        const i = +b.dataset.cage, ids = galleryIds(); ids[i] = id;
+        localStorage.setItem(GALLERY_KEY, JSON.stringify(ids));
+        audio.play('ui'); J.onGallery?.(i, id); showDetail();
+      }));
       J.thumb(id, !known, det.querySelector('img'));
       const cv = det.querySelector('canvas.j3d');
       if (cv) { det.querySelector('img').style.display = 'none'; try { v3Show(id, cv); } catch (e) { console.warn('journal 3D view failed', e); cv.remove(); det.querySelector('img').style.display = ''; } } else v3Drop();
