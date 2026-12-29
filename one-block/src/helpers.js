@@ -23,6 +23,7 @@ export const TEAM_NAMES = ['Red Squad', 'Night Watch', 'Shield Wall', 'Diggers',
 const BLADE = { wind: 0.3, leash: 14, giveUp: 20, reassign: 0.35 };
 const FORM = { workerBehind: 1.8, front: 2.6, bladeGap: 1.8, back: 3, gunGap: 2.2, gunMinSide: 1.3, peek: 1.6, shieldAhead: 1.1 }; // 🪖 v34 formation (metres)
 const SHIELD = { ring: 2.5, watch: 9, up: 6, bash: 1.9, bashCd: 1.6, bashPush: 8, tauntEvery: 2.5, tauntRange: 8, tauntMax: 2, tauntFor: 5, block: 0.15 };
+const PATROL_R = 8; // 🚶 v40 patrol area radius (blocks)
 const JOB = { miner: 'Miner', lumberjack: 'Lumberjack', farmer: 'Farmer', builder: 'Builder', melee: 'Blade', shield: 'Shield', bow: 'Bow' };
 // a name tag that floats over the villager's head (canvas sprite, redrawn only when the text changes)
 function makeTag() {
@@ -129,6 +130,7 @@ export function createHelpers(scene, world, deps) {
       name: cleanName(saved.name) || randomName(),
       id: saved.id || 'h' + Math.random().toString(36).slice(2, 9), team: saved.team || null, // 🏳️ v32
       hold: saved.hold || null, // ✋ v27: [x, y, z] of the exact block it stands on, or null
+      patrol: saved.patrol || null, // 🚶 v40: [x, y, z] centre of the area it walks around (order 'patrol')
     };
     if (h.hold) h.home.set(h.hold[0] + 0.5, h.hold[1], h.hold[2] + 0.5);
     h.tag = makeTag();
@@ -294,7 +296,7 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
+    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, patrol: h.order === 'patrol' ? h.patrol : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip })); },
     // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
     dressUp(h) {
       const m = h.model;
@@ -368,6 +370,10 @@ export function createHelpers(scene, world, deps) {
     rename(h, n) { const c = cleanName(n); if (c) h.name = c; return h.name; },
     // 👣 / ✋ v27 orders from the Villager Tool
     follow(h) { h.order = 'follow'; h.hold = null; h.task = null; },
+    /* 🚶 v40 (kid: "you can command them to patrol the area"): walk around inside PATROL_R blocks of a spot (guards fight what they meet) */
+    patrolAt(h, x, y, z) { h.order = 'patrol'; h.patrol = [x, y, z]; h.hold = null; h.task = null; h.home.set(x + 0.5, y, z + 0.5); h.patrolT = 0; h.patrolWait = 0; },
+    patrolJob(h, x, y, z) { let n = 0; for (const o of api.sameJob(h)) if (o === h || !(o.order === 'hold' && o.hold)) { api.patrolAt(o, x, y, z); o.patrolWait = n * 0.7; n++; } return n; },
+    PATROL_R,
     holdAt(h, x, y, z) { h.order = 'hold'; h.hold = [x, y, z]; h.home.set(x + 0.5, y, z + 0.5); h.task = null; },
     // 👥 v35 (kid: "not some stay some go"): an order to one villager goes to every villager with the same job (same team, or all
     // team-less ones) — except ones you gave their own ✋ Hold block. Returns how many.
@@ -476,6 +482,7 @@ export function createHelpers(scene, world, deps) {
         const lead = leaderOf(h), anchor = lead ? lead.pos : P;
         if (h.order === 'follow' && h.pos.distanceTo(anchor) > 24 && (lead ? lead.onGround : deps.player.onGround)) api.comeHere(h, anchor);
         let target = h.order === 'follow' ? anchor : h.home, speed = h.order === 'follow' && h.pos.distanceTo(anchor) > 6 ? 5.4 : 3.2, near = h.order === 'follow' ? (lead ? 2 : 2.5) : h.hold && h.order === 'hold' ? 0.08 : 0.6;
+        if (h.order === 'patrol' && h.patrol) { const pp = patrolStep(h, dt); speed = 2.6; near = 0.7; if (pp) target = h.pos; }
         h.workT -= dt;
         // ---------- guards ----------
         if (H.guard && !h.gun && h.role === 'melee') {
@@ -858,6 +865,22 @@ export function createHelpers(scene, world, deps) {
     deps.fx.crumble(h.pos, 1.8, '#9effc0');
     deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), by ? `💫 ${label(h)} was knocked out by the ${by}! Needs a long rest: back in ${secs} s` : `${label(h)} was beaten! Back in ${secs} s`, '#ff9a9a');
     if (by) deps.ui?.toast?.(`💫 The ${by} knocked out ${label(h)}! Back in ${secs} s`, '#ff9a9a');
+  }
+  // 🚶 v40 patrol: walk to a random spot inside PATROL_R of the centre, wait a moment, pick the next one. Returns true while waiting.
+  function patrolStep(h, dt) {
+    const c = h.patrol;
+    h.patrolT -= dt;
+    const fd = Math.hypot(h.home.x - h.pos.x, h.home.z - h.pos.z);
+    if (h.patrolWait > 0) { h.patrolWait -= dt; if (h.patrolWait > 0) return true; h.patrolT = 0; }
+    if (fd < 0.9 && h.patrolT > 0) { h.patrolWait = 0.8 + Math.random() * 1.8; h.patrolT = 0; return true; }
+    if (h.patrolT > 0 && (h.stuckN || 0) < 4) return false;
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, r = PATROL_R * Math.sqrt(0.15 + Math.random() * 0.85);
+      const x = Math.floor(c[0] + Math.cos(a) * r), z = Math.floor(c[2] + Math.sin(a) * r);
+      for (let y = c[1] + 4; y >= c[1] - 5; y--) if (standable(x, y, z)) { h.home.set(x + 0.5, y, z + 0.5); h.patrolT = 14; h.stuckN = 0; return false; }
+    }
+    h.home.set(c[0] + 0.5, c[1], c[2] + 0.5); h.patrolT = 8;
+    return false;
   }
   function levelUp(h) {
     const H = HIRE[h.role];

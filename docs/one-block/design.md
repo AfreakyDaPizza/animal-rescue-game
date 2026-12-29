@@ -859,6 +859,10 @@ All original (names, looks, sounds). Models in `src/horrorModels4.js` (`HORROR4_
 - "make the spawn eggs so we can tell which is which": `one-block/src/eggIcons.js` draws each egg icon with a picture of its creature (from the real 3D model) in front of a spotted egg in the egg's colours. Made lazily (2 per frame) and cached; the plain egg (`rawItemIcon` in `textures.js`) shows until the picture is ready. The egg on the ground / in your hand is still the pixel egg.
 - Test hook: `game.dev.placeHit({ x, y, z, nx, ny, nz, num })` places the held block on any face.
 
+## v40b (2026-12-29): 📶 sort villagers by level + 🚶 Patrol (kid, Issue #41: "sort each villager job at the highest level and the lowest", "command them to patrol the area")
+- 📋 Your villagers (Villager Tool → roster): **📶 Highest level first / 📉 Lowest level first** buttons sort each job (then by kills). Only guards level up (kills).
+- **🚶 Patrol** (helper menu + roster): click a block = the middle of the area; that villager and every villager with the same job (like Follow; not ones with their own ✋ Hold block) walk to random spots within `PATROL_R` = 8 blocks, wait 1–2.5 s, pick the next. Guards fight monsters they meet. Saved (`patrol: [x, y, z]`). `helpers.patrolAt` / `patrolJob` / `patrolStep` in `helpers.js`.
+
 ## v37 (2026-12-27): ⛏️ Voidbore Auto Miner (kid, Issue #41: "add a new auto miner tool needing the rarest materials and you can like delete a certain area")
 
 - **Recipe** (Workbench, end-game): 🟣 **Voidbore Core** = `VEV / EDE / VEV` (4 Voidshard, 4 Emberite, 1 Duskforge Ingot) → ⛏️ **Voidbore Auto Miner** = `DCD / GXG / GPG` (2 Duskforge Ingot, 1 Cindershard, 4 Gunsteel Ingot, the Core, a Gunmetal Pickaxe). Total: 4 Voidshard, 4 Emberite, 3 Duskforge Ingot, 4 Gunsteel, 1 Cindershard + a Gunmetal Pickaxe, so you need deep Wild World ores *and* the Cinderdeep. Stack 1. In the admin / Creative item grid (Tools tab). `check-obtainable` lists both.
