@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { MONSTERS } from './data/monsters.js';
 import { JOURNAL_TIPS, JOURNAL_TABS, journalTab, journalWhere } from './data/journal.js';
-import { monsterLevel, MONSTER_LEVEL_KILLS, MONSTER_LEVEL_DMG, MONSTER_LEVEL_HP, MONSTER_LEVEL_CAP } from './data/balance.js'; // 📈 v28
+import { killLevel, nextLevelKills, levelMult, MONSTER_LEVEL_CAP, MONSTER_LEVEL_HARD_START, MONSTER_LEVEL_BLOOD } from './data/balance.js'; // 📈 v28 (v40: up to Lv 100)
 import { buildMonster } from './monsterModels.js';
 import { textSprite } from './hub.js';
 import { audio } from './audio.js';
@@ -16,9 +16,9 @@ import { audio } from './audio.js';
 const KEY = 'one-block-journal';
 // 📈 v28: its level from how many you have beaten (Easy stops at a lower level)
 function levelLine(kills) {
-  const lv = monsterLevel(kills), next = MONSTER_LEVEL_KILLS[lv - 1];
-  const up = lv > 1 ? ` (+${Math.round(MONSTER_LEVEL_DMG * (lv - 1) * 100)}% damage, +${Math.round(MONSTER_LEVEL_HP * (lv - 1) * 100)}% health)` : '';
-  return `<p class="jcount">📈 Lv ${lv}${up}${next ? ` · next level at ${next} defeated` : ' · max level'}${lv > MONSTER_LEVEL_CAP.easy ? ` · Easy worlds stop at Lv ${MONSTER_LEVEL_CAP.easy}` : ''}</p>`;
+  const lv = killLevel(kills), next = nextLevelKills(lv), M = levelMult(lv);
+  const up = lv > 1 ? ` (+${Math.round((M.dmg - 1) * 100)}% damage, +${Math.round((M.hp - 1) * 100)}% health)` : '';
+  return `<p class="jcount">📈 Lv ${lv}${up}${next ? ` · next level at ${next} defeated` : ` · Easy max Lv ${MONSTER_LEVEL_CAP.easy}`}</p><p class="jcount">🔥 Hard: starts at Lv ${MONSTER_LEVEL_HARD_START} (+ these levels) · 🩸 Blood Moon: every monster is Lv ${MONSTER_LEVEL_BLOOD}</p>`;
 }
 export const JOURNAL_SPOT = [-13, 1, 3]; // the lectern in the Hub (v31: at the Monster Gallery entrance)
 const TS = 160; // picture size (px)
@@ -254,7 +254,7 @@ export function createJournal({ renderer }) {
       const b = document.createElement('button');
       b.className = 'jcard' + (known ? '' : ' unseen') + (id === curId ? ' sel' : '');
       b.dataset.id = id;
-      b.innerHTML = `<img alt=""><span>${known ? MONSTERS[id].name : '???'}</span><small>👁 ${data.seen[id] || 0} · 💀 ${data.kills[id] || 0}${known && monsterLevel(data.kills[id] || 0) > 1 ? ` · Lv ${monsterLevel(data.kills[id] || 0)}` : ''}</small>`;
+      b.innerHTML = `<img alt=""><span>${known ? MONSTERS[id].name : '???'}</span><small>👁 ${data.seen[id] || 0} · 💀 ${data.kills[id] || 0}${known && killLevel(data.kills[id] || 0) > 1 ? ` · Lv ${killLevel(data.kills[id] || 0)}` : ''}</small>`;
       J.thumb(id, !known, b.querySelector('img'));
       b.onclick = () => { audio.play('click'); curId = id; grid.querySelectorAll('.jcard').forEach((c) => c.classList.toggle('sel', c.dataset.id === id)); showDetail(); };
       grid.appendChild(b);

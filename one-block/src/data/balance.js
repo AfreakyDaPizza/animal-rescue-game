@@ -351,10 +351,19 @@ export const GRAB_TIME = 0.85;
 // ---------- 📈 v28 monster levels (kid: "the more times you kill it the monster will level up and do more damage") ----------
 // kills of that monster TYPE (all your worlds together, the Monster Journal count) to reach Lv 2, 3, 4, 5, 6
 export const MONSTER_LEVEL_KILLS = [10, 25, 50, 100, 200];
-export const MONSTER_LEVEL_DMG = 0.12; // +12% damage per level above Lv 1
-export const MONSTER_LEVEL_HP = 0.08; // +8% health per level above Lv 1
-export const MONSTER_LEVEL_CAP = { easy: 3, hard: 6 }; // highest level per difficulty
-export function monsterLevel(kills = 0, diff = 'hard') { let lv = 1; for (const k of MONSTER_LEVEL_KILLS) if (kills >= k) lv++; return Math.min(lv, MONSTER_LEVEL_CAP[diff] ?? 6); }
+export const MONSTER_LEVEL_MORE_EVERY = 25; // 📈 v40: after 200 defeated, +1 level for every 25 more (Lv 100 at 2,550)
+export const MONSTER_LEVEL_DMG = 0.12; // +12% damage per level above Lv 1 (up to Lv 6)
+export const MONSTER_LEVEL_HP = 0.08; // +8% health per level above Lv 1 (up to Lv 6)
+export const MONSTER_LEVEL_DMG_HIGH = 0.02; // 📈 v40: +2% damage per level above Lv 6
+export const MONSTER_LEVEL_HP_HIGH = 0.03; // 📈 v40: +3% health per level above Lv 6
+export const MONSTER_LEVEL_CAP = { easy: 100, hard: 110 }; // 📈 v40 (kid): Easy stops at Lv 100
+export const MONSTER_LEVEL_HARD_START = 10; // 📈 v40 (kid): in Hard every monster starts at Lv 10 (+ the levels it earned)
+export const MONSTER_LEVEL_BLOOD = 100; // 📈 v40 (kid): on a Blood Moon every monster is Lv 100
+// the level a monster type has earned from how many you have beaten (all worlds)
+export function killLevel(kills = 0) { let lv = 1; for (const k of MONSTER_LEVEL_KILLS) if (kills >= k) lv++; const last = MONSTER_LEVEL_KILLS[MONSTER_LEVEL_KILLS.length - 1]; if (kills >= last) lv += Math.floor((kills - last) / MONSTER_LEVEL_MORE_EVERY); return Math.min(lv, MONSTER_LEVEL_CAP.easy); }
+export function nextLevelKills(lv) { const L = MONSTER_LEVEL_KILLS; if (lv >= MONSTER_LEVEL_CAP.easy) return null; return lv - 1 < L.length ? L[lv - 1] : L[L.length - 1] + (lv - L.length) * MONSTER_LEVEL_MORE_EVERY; }
+export function monsterLevel(kills = 0, diff = 'hard', blood = false) { if (blood) return MONSTER_LEVEL_BLOOD; const lv = killLevel(kills) + (diff === 'hard' ? MONSTER_LEVEL_HARD_START - 1 : 0); return Math.min(lv, MONSTER_LEVEL_CAP[diff] ?? MONSTER_LEVEL_CAP.hard); }
+export function levelMult(lv = 1) { const lo = Math.min(lv, 6) - 1, hi = Math.max(0, lv - 6); return { dmg: 1 + MONSTER_LEVEL_DMG * lo + MONSTER_LEVEL_DMG_HIGH * hi, hp: 1 + MONSTER_LEVEL_HP * lo + MONSTER_LEVEL_HP_HIGH * hi }; }
 // ---------- 😱 v28 (4 new monsters) ----------
 export const V28 = {
   houndSniffSpeed: 1.2, houndRunSpeed: 1.25, // 🐕 Christmas Hound: speed while following your footprints / when it sees you

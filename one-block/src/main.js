@@ -53,7 +53,7 @@ import {
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
-  MONSTER_LEVEL_DMG, monsterLevel, GIGANTIC,
+  levelMult, monsterLevel, GIGANTIC,
 } from './data/balance.js';
 import { END_BLOCKS, RARE_BLOCKS } from './data/blocks.js';
 
@@ -335,7 +335,7 @@ const defences = createDefences(scene, world, monsters, fx);
 const journal = createJournal({ renderer }); // 📓 v27 B
 const eggIcons = createEggIcons(renderer); // 🥚 v40
 journal.onNew = (id) => ui.toast(`📓 New in your Monster Journal: ${MONSTERS[id].name}`, '#ffd9a0');
-monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff) : 1); // 📈 v28 monster levels
+monsters.levelOf = (id) => (game.run ? monsterLevel(journal.data.kills[id] || 0, game.run.diff, isBlood()) : 1); /* 📈 v40: Hard starts at Lv 10, Blood Moon = Lv 100 */ // 📈 v28 monster levels
 let lectern = null;
 let hubInfo = { ads: false, isGun: false, zoom: 1, blood: false };
 // 🧑‍🌾 hired villagers
@@ -3035,7 +3035,7 @@ function onMonsterKilled(m) {
   const lv0 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
   journal.kill(m); // 📓 v27 B
   const lv1 = monsterLevel(journal.data.kills[m.id] || 0, run.diff);
-  if (lv1 > lv0) ui.toast(`📈 ${m.def.name} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round(MONSTER_LEVEL_DMG * (lv1 - 1) * 100)}% damage)`, '#ffb24a'); // v28
+  if (lv1 > lv0) ui.toast(`📈 ${m.def.name} levelled up to Lv ${lv1}! New ones hit harder (+${Math.round((levelMult(lv1).dmg - 1) * 100)}% damage)`, '#ffb24a'); // v28
   const sv = !m.def.boss && powers.onKill(m, game.inv.held); // 🧲 v27 Scavenger
   if (sv) { dropFromMonster(m, sv[0], sv[1]); floaters.add(m.pos.clone().setY(m.pos.y + 2.6), sv[2], '#c8f08a'); }
   if (m.def.boss) {

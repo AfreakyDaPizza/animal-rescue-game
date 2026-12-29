@@ -863,6 +863,11 @@ All original (names, looks, sounds). Models in `src/horrorModels4.js` (`HORROR4_
 - 📋 Your villagers (Villager Tool → roster): **📶 Highest level first / 📉 Lowest level first** buttons sort each job (then by kills). Only guards level up (kills).
 - **🚶 Patrol** (helper menu + roster): click a block = the middle of the area; that villager and every villager with the same job (like Follow; not ones with their own ✋ Hold block) walk to random spots within `PATROL_R` = 8 blocks, wait 1–2.5 s, pick the next. Guards fight monsters they meet. Saved (`patrol: [x, y, z]`). `helpers.patrolAt` / `patrolJob` / `patrolStep` in `helpers.js`.
 
+## v40c (2026-12-29): 📈 monster levels to 100 (kid, Issue #41: "easy worlds monster levels stop at lvl 100 meanwhile hard mode all monsters will start at lvl 10 + current level and on bloodmoon all monsters are lvl 100")
+- Levels from kills: 10/25/50/100/200 → Lv 2–6, then +1 per 25 more (`MONSTER_LEVEL_MORE_EVERY`), Lv 100 at 2,550. Easy max Lv 100.
+- Hard: every monster starts at Lv 10 (`MONSTER_LEVEL_HARD_START`) + the levels it earned (max 109). Blood Moon (night): every monster Lv 100 (`MONSTER_LEVEL_BLOOD`).
+- Stats (`levelMult` in balance.js; my numbers so Lv 100 is still beatable): +12% damage / +8% health per level up to Lv 6, then +2% / +3% per level → Lv 100 = ×3.5 damage, ×4.2 health.
+
 ## v37 (2026-12-27): ⛏️ Voidbore Auto Miner (kid, Issue #41: "add a new auto miner tool needing the rarest materials and you can like delete a certain area")
 
 - **Recipe** (Workbench, end-game): 🟣 **Voidbore Core** = `VEV / EDE / VEV` (4 Voidshard, 4 Emberite, 1 Duskforge Ingot) → ⛏️ **Voidbore Auto Miner** = `DCD / GXG / GPG` (2 Duskforge Ingot, 1 Cindershard, 4 Gunsteel Ingot, the Core, a Gunmetal Pickaxe). Total: 4 Voidshard, 4 Emberite, 3 Duskforge Ingot, 4 Gunsteel, 1 Cindershard + a Gunmetal Pickaxe, so you need deep Wild World ores *and* the Cinderdeep. Stack 1. In the admin / Creative item grid (Tools tab). `check-obtainable` lists both.

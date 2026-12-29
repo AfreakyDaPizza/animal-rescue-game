@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, MONSTER_LEVEL_DMG, MONSTER_LEVEL_HP, GIGANTIC } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -44,7 +44,7 @@ export function createMonsters(scene, world, fx) {
     const hpMul = (opts.hpMult || 1) * (huge ? BIG.hugeHp : 1) * (def.wild ? 1 : MONSTER_HP_MULT) * (opts.small ? 0.4 : 1); // Wild World mobs (Rotwalker, Bonebow...) are normal mobs, not horror monsters
     // 📈 v28 levels: the more of this type you have beaten, the stronger new ones are (main.js sets api.levelOf)
     const level = opts.level ?? (api.levelOf ? api.levelOf(id) : 1);
-    const lvHp = 1 + MONSTER_LEVEL_HP * (level - 1), lvDmg = 1 + MONSTER_LEVEL_DMG * (level - 1);
+    const { hp: lvHp, dmg: lvDmg } = levelMult(level); /* 📈 v40: slower growth above Lv 6 (levels go to 100+) */
     model.group.scale.setScalar(scale);
     scene.add(model.group);
     const m = {
