@@ -41,9 +41,8 @@ export function buildVillager(prof) {
   const g = new THREE.Group();
   const box = (w, h, d, mat, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); parent.add(o); return o; };
   const head = box(0.48, 0.48, 0.48, m.head, 0, 1.52, 0);
-  box(0.8, 0.05, 0.8, m.hat, 0, 0.26, 0, head);
-  box(0.5, 0.2, 0.5, m.hat, 0, 0.36, 0, head);
-  box(0.52, 0.06, 0.52, m.band, 0, 0.28, 0, head);
+  /* hat parts are tagged so a worn helmet can hide them (v45 armourModels.js) */
+  for (const o of [box(0.8, 0.05, 0.8, m.hat, 0, 0.26, 0, head), box(0.5, 0.2, 0.5, m.hat, 0, 0.36, 0, head), box(0.52, 0.06, 0.52, m.band, 0, 0.28, 0, head)]) o.userData.hat = true;
   box(0.5, 0.74, 0.3, m.body, 0, 0.95, 0);
   const limb = (x, y, mat, foot) => { const p = new THREE.Group(); p.position.set(x, y, 0); box(0.22, 0.62, 0.22, mat, 0, -0.29, 0, p); box(0.23, 0.12, 0.23, foot, 0, -0.56, 0, p); g.add(p); return p; };
   const armL = limb(-0.36, 1.3, m.arm, m.hand);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { itemPixels, tileUV } from './textures.js';
 import { ITEMS } from './data/items.js';
 import { BLOCKS } from './data/blocks.js';
+import { createArmourRig, playerRig } from './armourModels.js';
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -62,22 +63,9 @@ function limbMat(top, bottom, split = 0.75) {
   return new THREE.MeshLambertMaterial({ map: t });
 }
 
-// armour materials (one per kind, shared): our own little plate texture
+// armour colours per kind (item icons etc.); the 3D armour itself is in armourModels.js (v45)
 const ARMOUR_COLORS = { padded: ['#a08a5e', '#7d6a45', '#c4ad7e'], plate: ['#aab3bd', '#78818b', '#dfe5ea'], gilded: ['#e0b84a', '#a8842a', '#fff0a0'], glimmer: ['#7fe6ff', '#3ab0d0', '#e0fbff'], duskforge: ['#9a5a8e', '#5a2e54', '#e0a8d8'], riot: ['#2b3650', '#1a2236', '#4f6185'] };
 export { ARMOUR_COLORS };
-const armourMats = {};
-function armourMat(tier) {
-  if (armourMats[tier]) return armourMats[tier];
-  const [c, d, l] = ARMOUR_COLORS[tier] || ARMOUR_COLORS.plate;
-  const t = canvasTex(8, 8, (x) => {
-    px(x, 0, 0, c, 8, 8);
-    px(x, 0, 7, d, 8, 1); px(x, 7, 0, d, 1, 8);
-    px(x, 0, 0, l, 8, 1); px(x, 0, 0, l, 1, 8);
-    px(x, 2, 2, d, 1, 1); px(x, 5, 5, d, 1, 1);
-    if (tier === 'padded') { px(x, 0, 3, d, 8, 1); px(x, 3, 0, d, 1, 8); }
-  });
-  return (armourMats[tier] = new THREE.MeshLambertMaterial({ map: t }));
-}
 
 // Build the hero. Units: 1 = 1 block. Total height 1.8.
 export function buildCharacter(jacket = '#d9822b') {
@@ -114,25 +102,17 @@ export function buildCharacter(jacket = '#d9822b') {
   armL.add(handL);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   let walk = 0;
-  // 🛡️ armour pieces: slightly bigger boxes over the body parts, tinted by kind
-  const worn = { head: [], chest: [], legs: [], feet: [] };
-  const wear = (slot, parent, w, hgt, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); worn[slot].push(m); };
+  // 🛡️ v45 armour: real per-tier models (armourModels.js) on the head / body / limb pivots, so they animate with them
+  let armourRig = null;
   let offhandObj = null;
   return {
     group: g, head, body, armL, armR, legL, legR, hand, handL,
     // armor = { head, chest, legs, feet } with stacks like { id: 'plateHelmet' } (or null)
     setArmour(armor = {}) {
-      for (const slot of Object.keys(worn)) { for (const m of worn[slot]) m.removeFromParent(); worn[slot] = []; }
-      for (const slot of Object.keys(worn)) {
-        const id = armor[slot]?.id;
-        const tier = id && ITEMS[id]?.armour;
-        if (!tier) continue;
-        const mat = armourMat(tier);
-        if (slot === 'head') { wear(slot, head, 0.56, 0.2, 0.56, 0, 0.2, 0, mat); wear(slot, head, 0.56, 0.3, 0.08, 0, 0.02, -0.25, mat); wear(slot, head, 0.08, 0.3, 0.5, 0.26, 0.02, 0, mat); wear(slot, head, 0.08, 0.3, 0.5, -0.26, 0.02, 0, mat); }
-        if (slot === 'chest') { wear(slot, body, 0.56, 0.6, 0.32, 0, 0.06, 0, mat); wear(slot, armL, 0.29, 0.26, 0.29, 0, -0.1, 0, mat); wear(slot, armR, 0.29, 0.26, 0.29, 0, -0.1, 0, mat); }
-        if (slot === 'legs') { wear(slot, legL, 0.28, 0.42, 0.28, 0, -0.2, 0, mat); wear(slot, legR, 0.28, 0.42, 0.28, 0, -0.2, 0, mat); }
-        if (slot === 'feet') { wear(slot, legL, 0.29, 0.2, 0.32, 0, -0.6, 0.02, mat); wear(slot, legR, 0.29, 0.2, 0.32, 0, -0.6, 0.02, mat); }
-      }
+      armourRig ||= createArmourRig(playerRig({ head, body, armL, armR, legL, legR, lamp }), 'player');
+      const tiers = {};
+      for (const slot of ['head', 'chest', 'legs', 'feet']) { const id = armor?.[slot]?.id; tiers[slot] = (id && ITEMS[id]?.armour) || null; }
+      armourRig.set(tiers);
     },
     // a small item in the LEFT hand (off-hand slot)
     setOffhand(id) {

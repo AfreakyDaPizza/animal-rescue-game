@@ -580,7 +580,7 @@ export function itemPixels(id) {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; if (d[i + 3] > 128) out[y][x] = `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`; }
     return out;
   }
-  const col = it.color || '#ccc';
+  const col = (it.armour && ARMOUR_ICON_COL[it.armour]) || it.color || '#ccc';
   const grid = GRIDS[it.icon];
   if (grid) {
     const map = { h: '#9a7046', H: '#6b4a2f', m: col, M: shade(col, 0.72), l: shade(col, 1.35), d: '#3e2c1e' };
@@ -701,12 +701,29 @@ export function itemPixels(id) {
       break;
     default: blob(8, 8, 5, 5, col, shade(col, 1.3));
   }
+  if (it.armour) armourAccents(it, out, set);
   return out;
+}
+/* 🛡️ v45: each armour tier gets its own little details on the pixel picture (held / dropped 3D items) */
+const ARMOUR_ICON_COL = { padded: '#8b5a32', duskforge: '#2e2238', glimmer: '#72e2ff' };
+function armourAccents(it, out, set) {
+  const on = (x, y) => !!out[y]?.[x];
+  const each = (fn) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (on(x, y)) fn(x, y); };
+  const t = it.armour, head = it.slot === 'head';
+  if (t === 'padded') { each((x, y) => { if ((x + y) % 4 === 0 && on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) set(x, y, '#e6c890'); }); if (head) { set(5, 4, '#7fd8ef'); set(6, 4, '#7fd8ef'); set(9, 4, '#7fd8ef'); set(10, 4, '#7fd8ef'); for (let x = 3; x < 13; x++) if (on(x, 5)) set(x, 5, '#e9dcc0'); } }
+  if (t === 'plate') { each((x, y) => { if (!on(x - 1, y) && on(x + 1, y) && y % 3 === 1) set(x + 1, y, '#4a525c'); }); if (head) { for (let x = 3; x < 13; x++) set(x, 8, '#d0d6dc'); for (let x = 4; x < 12; x++) set(x, 9, x === 7 || x === 8 ? '#aab3bd' : '#0d1015'); for (let y = 10; y < 12; y++) for (let x = 5; x < 11; x++) set(x, y, '#9aa3ad'); set(7, 2, '#e2e8ee'); set(8, 2, '#e2e8ee'); } }
+  if (t === 'gilded') { const gem = it.slot === 'chest' ? [7, 6] : it.slot === 'legs' ? [5, 9] : it.slot === 'feet' ? [3, 9] : [7, 5]; set(gem[0], gem[1], '#e8203e'); set(gem[0] + 1, gem[1], '#ff5a74'); if (head) for (const [x, y] of [[7, 0], [8, 0], [8, 1], [9, 1], [7, 1], [7, 2], [8, 2], [10, 2]]) set(x, y, '#b3203c'); if (it.slot === 'chest') for (let y = 9; y < 15; y++) { set(3, y, '#b3203c'); set(12, y, '#b3203c'); } }
+  if (t === 'glimmer') { each((x, y) => { if ((x * 3 + y * 5) % 11 === 0) set(x, y, '#ffffff'); else if ((x + y) % 5 === 0) set(x, y, '#c8f8ff'); }); if (head) for (const x of [4, 7, 8, 11]) { set(x, 1, '#c8f8ff'); set(x, 2, '#72e2ff'); } }
+  if (t === 'duskforge') { let x = 6, y = 3; for (let i = 0; i < 12; i++) { if (on(x, y)) set(x, y, i % 3 ? '#ff7a1a' : '#ffc04a'); x += i % 2 ? 1 : -1; y++; } if (head) { for (const [hx, hy] of [[2, 3], [2, 2], [1, 1], [1, 0], [13, 3], [13, 2], [14, 1], [14, 0]]) set(hx, hy, hy === 0 ? '#ffb040' : '#5a4a50'); set(6, 9, '#ffb040'); set(9, 9, '#ffb040'); } }
+  if (t === 'riot') { each((x, y) => { if (y === 8) set(x, y, '#c4ccd4'); }); if (head) for (let x = 5; x < 11; x++) { set(x, 9, '#3a5a8a'); set(x, 10, '#5a7aaa'); } }
 }
 
 const iconCache = {};
 let gunIcons = {};
 export function setGunIcons(map) { gunIcons = map; for (const k in map) delete iconCache[k]; }
+/* 🛡️ v45: armour icons drawn from the 3D armour pieces (armourModels.js renderArmourIcons) */
+let armourIcons = {};
+export function setArmourIcons(map) { armourIcons = map; for (const k in map) delete iconCache[k]; }
 
 // 🥚 v40: spawn eggs get a picture of their creature (eggIcons.js); until it is ready the plain egg (rawItemIcon) shows
 let eggPortrait = null;
@@ -718,6 +735,7 @@ export function itemIcon(id) {
   if (!it) return '';
   if (it.gun) return gunIcons[id] || '';
   if (it.attach && gunIcons['att:' + id]) return gunIcons['att:' + id];
+  if (it.armour && armourIcons[id]) return (iconCache[id] = armourIcons[id]);
   if (it.spawnEgg && eggPortrait) { const u = eggPortrait(id); if (u) return (iconCache[id] = u); return rawItemIcon(id); }
   return (iconCache[id] = rawItemIcon(id));
 }

@@ -2,7 +2,8 @@
 // Guards: Melee, Shield, Bow — they fight MONSTERS ONLY. Press X for the command menu.
 import * as THREE from 'three';
 import { buildVillager } from './villager.js';
-import { buildPixelItem, buildHeldItem, ARMOUR_COLORS } from './character.js';
+import { buildPixelItem, buildHeldItem } from './character.js';
+import { createArmourRig, villagerRig } from './armourModels.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
 import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST } from './data/balance.js';
 import { buildGunModel } from './gunModels.js';
@@ -73,6 +74,7 @@ export function createHelpers(scene, world, deps) {
     v.lantern.visible = false;
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.54), new THREE.MeshLambertMaterial({ color: COAT[role] }));
     band.position.y = 0.3;
+    band.userData.hat = true; /* hidden under a helmet (v45) */
     v.head.add(band);
     const hand = new THREE.Group();
     hand.position.set(0, -0.62, 0.08);
@@ -453,15 +455,12 @@ export function createHelpers(scene, world, deps) {
         if (it.shield) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: it.color, metalness: off.id === 'ironShield' ? 0.6 : 0.1, roughness: 0.5 })); sh.position.set(-0.12, -0.45, 0.15); sh.userData.shield = true; add(m.armL, sh); if (m.raisedFace) m.raisedFace.material.color.set(it.color); }
         else { const o = buildHeldItem(off.id); if (o) { o.position.set(0, -0.62, 0.1); add(m.armL, o); } }
       }
-      // armour pieces: tinted boxes over the head / body / arms / legs
+      // 🛡️ v45 armour models (armourModels.js), fitted to the villager body; a helmet hides the hat
       /* 🏅 v44: milestone armour shows on any slot where it beats what the player gave it */
       const pa = perkArmour(h);
-      const col = (s) => { const t = s && ITEMS[s.id]?.armour; const use = pa && (!t || (ARMOUR[pa] || 0) > (ARMOUR[t] || 0)) ? pa : t; return (use && ARMOUR_COLORS[use]?.[0]) || null; };
-      const box = (w, hh, d, c, parent, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; add(parent, o); };
-      if (col(h.equip.head)) box(0.56, 0.3, 0.56, col(h.equip.head), m.head, 0.12);
-      if (col(h.equip.chest)) { box(0.56, 0.7, 0.36, col(h.equip.chest), m.group, 0.95); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armR, -0.15); box(0.26, 0.35, 0.26, col(h.equip.chest), m.armL, -0.15); }
-      if (col(h.equip.legs)) { box(0.26, 0.45, 0.26, col(h.equip.legs), m.legL, -0.2); box(0.26, 0.45, 0.26, col(h.equip.legs), m.legR, -0.2); }
-      if (col(h.equip.feet)) { box(0.27, 0.14, 0.3, col(h.equip.feet), m.legL, -0.55); box(0.27, 0.14, 0.3, col(h.equip.feet), m.legR, -0.55); }
+      const tierOf = (s) => { const t = s && ITEMS[s.id]?.armour; return (pa && (!t || (ARMOUR[pa] || 0) > (ARMOUR[t] || 0)) ? pa : t) || null; };
+      m.armourRig ||= createArmourRig(villagerRig(m), 'villager');
+      m.armourRig.set({ head: tierOf(h.equip.head), chest: tierOf(h.equip.chest), legs: tierOf(h.equip.legs), feet: tierOf(h.equip.feet) });
     },
     showGun(h) { api.dressUp(h); },
     // what can go in each slot: guards = weapons + shields, Miner = pickaxes, Lumberjack = axes, Farmer = hoes, Builder = blocks

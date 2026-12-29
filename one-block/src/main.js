@@ -1,6 +1,6 @@
 // 🧱🔫 One Block Horror but Guns — main loop. Two modes: 'hub' and 'run'.
 import * as THREE from 'three';
-import { buildAtlas, tileTexture, setGunIcons, itemIcon } from './textures.js';
+import { buildAtlas, tileTexture, setGunIcons, setArmourIcons, itemIcon } from './textures.js';
 import { World } from './world.js';
 import { createSky } from './daynight.js';
 import { createInput } from './input.js';
@@ -39,6 +39,7 @@ customSounds.loadAll();
 import { createAdmin, isUnlocked as adminUnlocked } from './admin.js';
 import { createInventory, HOTBAR, armourReduction } from './inventory.js';
 import { buildCharacter } from './character.js';
+import { renderArmourIcons } from './armourModels.js';
 import { createUI, itemLine, rarityOf } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
 import { createRange } from './range.js'; // 🎯 v31
@@ -507,6 +508,8 @@ function makeGunIcons() {
   setGunIcons(icons); // (attachments are drawn from their 3D models too)
 }
 makeGunIcons();
+/* 🛡️ v45 armour icons from the 3D armour pieces */
+try { setArmourIcons(renderArmourIcons(renderer, Object.keys(ITEMS).filter((id) => ITEMS[id].armour), ITEMS)); } catch (e) { console.warn('armour icons failed', e); }
 
 // ---------- helpers ----------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -3670,6 +3673,7 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  get player() { return player; }, /* 🛡️ v45 tests: game.dev.player.char.setArmour */
   get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
   giantAbility: (id, power) => giantAb.dev.force(id, power), get giantAb() { return giantAb.dev; }, press: (c) => input.press(c), /* 🗻 v41: game.dev.giantAbility('tallGrin', 'smash') */
