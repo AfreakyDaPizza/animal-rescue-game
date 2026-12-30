@@ -420,6 +420,8 @@ export function createMonsters(scene, world, fx) {
   }
   function radius(m) { return Math.max(0.35, (m.model.radius || 0.5) * m.scale); }
   function height(m) { return (m.model.height || 2) * m.scale; }
+  /* v48d: how heavy its steps are = body height (an EVO long neck doesn't make it stomp harder) */
+  function bodyHeight(m) { return (m.model.bodyHeight || m.model.height || 2) * m.scale; }
 
   function kill(m, ctx, silent) {
     if (!m.alive) return;
@@ -1787,7 +1789,7 @@ export function createMonsters(scene, world, fx) {
         if (!def.fireproof && !flying && (isLava(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.05), Math.floor(m.pos.z)) || isLava(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z)))) { m.burnT = Math.max(m.burnT || 0, 2); m.burnDps = Math.max(m.burnDps || 0, 6); m.repathNow = true; }
         const hs = Math.hypot(m.vel.x, m.vel.z);
         // 🗿 big ones shake the ground with every step
-        const H = height(m);
+        const H = bodyHeight(m);
         if (H > BIG.stompHeight && hs > 0.4) {
           m.stompT -= dt * hs / Math.max(1, m.scale * 0.9);
           if (m.stompT <= 0) {
@@ -1820,7 +1822,7 @@ export function createMonsters(scene, world, fx) {
       staticLevel = Math.max(staticLevel, api.extraStatic || 0);
       // continuous small camera shake near a big one
       let bigNear = 0;
-      for (const m of list) if (m.alive && !m.buried && height(m) > BIG.stompHeight) bigNear = Math.max(bigNear, (1 - m.pos.distanceTo(P) / 14) * Math.min(1.5, height(m) / 5));
+      for (const m of list) if (m.alive && !m.buried && bodyHeight(m) > BIG.stompHeight) bigNear = Math.max(bigNear, (1 - m.pos.distanceTo(P) / 14) * Math.min(1.5, bodyHeight(m) / 5));
       if (bigNear > 0) ctx.shake(bigNear * 0.15 * dt * 6);
       audio.setStatic(staticLevel);
       const flickerLevel = FL.t >= 0 ? Math.sin(Math.PI * Math.min(1, FL.t / CARTOON.flickerTime)) : 0;

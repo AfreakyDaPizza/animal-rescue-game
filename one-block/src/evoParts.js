@@ -17,6 +17,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { EVO_FORMS_A } from './evoFormsA.js';
 import { EVO_FORMS_B } from './evoFormsB.js';
 import { EVO_FORMS_C } from './evoFormsC.js';
+/* v48d: some EVO monsters also get long arms / long legs / a long twisting neck */
+import { applyWarp } from './evoWarp.js';
 
 const col = (h) => new THREE.Color(h);
 // palette per evo level (only Evo 1 so far)
@@ -412,6 +414,7 @@ export function applyEvo(model, id, evo = 0) {
     // 0 = no evo parts showing (they grow out of the body) → 1 = all there; flare = extra glow (evolve animation)
     setReveal(k, fl = 0) { reveal = Math.max(0, Math.min(1, k)); flare = fl; for (const o of added) { o.visible = reveal > 0.01; o.scale.setScalar(Math.max(0.001, reveal)); } },
   };
+  applyWarp(model, id); /* v48d: after the parts (warps move pivots; runs for every copy) */
   return model;
 }
 

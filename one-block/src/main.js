@@ -3739,6 +3739,7 @@ game.dev = {
   /* 🧬 v46 tests: game.dev.setKills('paleCrawler', 3600) → Lv 151 in Hard; game.dev.evolve('paleCrawler') (n = 0 un-evolves) */
   setKills(id, n) { journal.data.kills[id] = n; journal.data.seen[id] = Math.max(1, journal.data.seen[id] || 0); journal.flush(); return { kills: n, typeLevel: typeLevel(n), canEvolve: canEvolve(n, journal.data.evo[id] || 0) }; },
   evolve(id, n = 1) { journal.setEvo(id, n); return journal.data.evo[id] || 0; },
+  hurt: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }), /* 🧬 v48d tests: kill a spawned (warped EVO) monster */
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },
   blockNum: (id) => B(id),

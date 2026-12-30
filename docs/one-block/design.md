@@ -1911,3 +1911,20 @@ Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-n
 - Pale Crawler EVO redo (kid: "standing like a gorilla … its back its crooked"): old body hidden, twisted hunched spine bent to one side with vertebra spikes and ribs, body low (y ≈ 0.4), long spider legs with high knees (re-posed on top of the walk animation); keeps the eyes, fangs, red mouth glow and claws. Part A uses its own neutral material + own cache (`recordOwn`/`replayOwn`) so every copy is re-posed.
 - Known: the shared evo solid material has a purple emissive (B/C partly counter it in vertex colours); Shroud's EVO parts don't fade with it; Gargoyle crystals glow while it is a statue.
 - Pictures: `docs/pics/ob48-evo-A-*.png`, `ob48-evo-B-*.png`, `ob48-evo-C-*.png`.
+
+## v48d (2026-12-30): 🧬 EVO body warps (kid, Issue #41: "make them have longer arms, or longer legs a long long neck that twists you know not EVERY MONSTER will DO THAT")
+- On top of each monster's own v48 EVO form, **34 of the 64** monsters also get their body stretched when evolved (the rest keep their shape: blobs, globes, bats, spiders, cloaks, statues, cartoon paper / inkpot / balloon, Pale Crawler (already spider legs), Stiltskull (already stilts), Clip-Clop's neck (already stretches), Mimic / Rat Mimic disguises...).
+  - **💪 long arms**: every arm bone gets longer (hands and EVO claws stay normal size, they are moved, not stretched) until the hands hang down near the ground (about 6% of its height up). Zombie arms that reach forward get ×1.8.
+  - **🦵 long legs**: stilt legs (×1.4 … ×2.8 depending on the monster; feet stay normal), and the whole body is lifted so the feet stay on the ground.
+  - **🦒 long twisting neck**: the head rises on a long segmented neck (5 segments, 6 for tall ones; made with the monster's own body material, rings + a spine ridge) that slowly twists round its own axis and sways like an S (periods ~15–30 s, never a strobe). The head turns most of the twist back and tilts slowly to one side, so it still looks at you (`lookYaw` / `lookPitch` work as before). Four-legged ones lean the neck forward + up.
+- Who got what (`EVO_WARP` in `one-block/src/evoWarp.js`):
+  - arms + legs + neck: Watcher, Horned Howler, The Unlit, Crimson Colossus
+  - arms + legs: Grin Toon
+  - arms + neck: Fogwalker, Breath Behind, Rotwalker
+  - legs + neck: Hollow Dweller, Antlerfiend, Listener, Window Watcher, Parroted, Toon Hound, Whistler, Harvester, Mask Stalker, Grinning Reed, Christmas Hound, Santa Krampus, Charhog
+  - legs: Trailkeeper, Echo-Skin, Clip-Clop Cornelius, Bonebow, Treeper
+  - neck: Knocker, Timber-Stalker, Red Stilt, Stilt Ram, and the GIGANTIC Maw Spinner, Gravemaw Colossus, Crimson Hush, The Tall Grin
+- How (`applyWarp(model, id)`, called at the end of `applyEvo` for **every** copy): a bone's own meshes go into a group that scales along the bone's axis, its child bones / EVO parts go into offset groups pushed out along that axis, the head goes onto the neck chain, and a "lifter" group raises everything. Nothing the model's own `update()` writes is touched, so walk / attack / special poses keep working. The first copy of a type works out the numbers (bone chains from the root paths in `EVO_WARP`, axes, arm stretch, lift, neck size) in its rest pose; later copies reuse them. Neck = 5–6 extra meshes; limbs add no meshes.
+- `model.height` grows with the lift + neck (hits, head tag, headshots, look pitch); the stomp / ground shake uses the new `model.bodyHeight` (a neck doesn't make it stomp harder). `model.evo.setReveal(k)` also grows the warps, so the Monster Journal evolve animation stretches them out of the normal body; Journal / Gallery / egg icons show them.
+- 🧪 Dev page `one-block/dev/evoWarpInfo.html` (numbers per monster, 2nd copy, reveal 0 = normal shape, feet still on the ground); `game.dev.hurt(m, dmg)` (to kill a spawned one in tests).
+- Pictures: `docs/pics/ob48d-evo-warp-1.png` … `-6.png` (normal front, EVO front + side, EVO walking front + side).
