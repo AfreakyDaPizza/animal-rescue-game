@@ -9,12 +9,22 @@
 //   createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf })
 //     → { frame(eye, dir), update(dt), hint(), openMenu(), clear(), dev }
 import * as THREE from 'three';
-import { AUTO_MINER as AM } from './data/balance.js';
+import { AUTO_MINER as AM, WORLDMENDER } from './data/balance.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { ITEMS } from './data/items.js';
 import { textSprite } from './hub.js';
 
 const PURPLE = 0xa66cff, RED = 0xff4a4a;
+/* cell number i → (x, y, z): top layer first, rows back and forth (a sweep). Exported for 🪄 v50 Worldmender undo (it walks the same cells backwards = bottom up) */
+export function minerCellOf(bx, i) {
+  const sx = bx.x1 - bx.x0 + 1, sz = bx.z1 - bx.z0 + 1, per = sx * sz;
+  const ly = Math.floor(i / per), r = i - ly * per, row = Math.floor(r / sx), col = r - row * sx;
+  const zr = ly % 2 ? sz - 1 - row : row; /* every other layer sweeps back the other way */
+  return [bx.x0 + (row % 2 ? sx - 1 - col : col), bx.y1 - ly, bx.z0 + zr];
+}
+/* 🪄 v50: what a job removed, as runs over the cell numbers: [blockNum, count, blockNum, count, …] (0 = nothing removed there) */
+export function rlePush(rec, v) { const L = rec.length; if (L && rec[L - 2] === v) rec[L - 1]++; else rec.push(v, 1); }
+export function rleDecode(rec, n) { const out = new Uint8Array(n); let i = 0; for (let k = 0; k < rec.length && i < n; k += 2) { const v = rec[k], c = rec[k + 1]; if (v) out.fill(v, i, Math.min(n, i + c)); i += c; } return out; }
 
 export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf }) {
   const ONE = B('oneBlock'), CRATE = B('lootCrate'), PORTAL = B('cinderPortal'), OBS = B('obsidite');
@@ -50,13 +60,7 @@ export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyO
     }
     return { n, kept };
   }
-  // cell number i → (x, y, z): top layer first, rows back and forth (a sweep)
-  function cellOf(bx, i) {
-    const [sx, , sz] = dims(bx), per = sx * sz;
-    const ly = Math.floor(i / per), r = i - ly * per, row = Math.floor(r / sx), col = r - row * sx;
-    const zr = ly % 2 ? sz - 1 - row : row; // every other layer sweeps back the other way
-    return [bx.x0 + (row % 2 ? sx - 1 - col : col), bx.y1 - ly, bx.z0 + zr];
-  }
+  const cellOf = minerCellOf;
 
   // ---------- 3D bits ----------
   const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -128,7 +132,7 @@ export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyO
   // ---------- selection (while you hold it) ----------
   const sel = { stage: 'idle', a: null, b: null, info: null, hoverKey: '', hoverInfo: null };
   let lastRun = null, heldThisFrame = false;
-  const st = () => { const r = game.run; if (!r) return null; r.autoMiner ||= { keep: true, job: null }; return r.autoMiner; };
+  const st = () => { const r = game.run; if (!r) return null; r.autoMiner ||= { keep: true, job: null }; r.autoMiner.hist ||= []; return r.autoMiner; }; /* hist: 🪄 v50 the last few jobs, for the Worldmender's undo */
   const jobDim = () => (game.run?.wild ? game.run.dim || 'over' : 'ob');
   function resetSel() { sel.stage = 'idle'; sel.a = sel.b = sel.info = sel.hoverInfo = null; sel.hoverKey = ''; }
   const fmt = (n) => n.toLocaleString('en-US');
@@ -180,7 +184,7 @@ export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyO
     if (tooBig(bx)) return false;
     const info = countBox(bx);
     if (!info.n) { audio.play('dry'); ui.toast('⛏️ Nothing to mine in there'); resetSel(); return false; }
-    s.job = { box: bx, i: 0, total: dims(bx).reduce((a, b) => a * b, 1), blocks: info.n, done: 0, dim: jobDim(), over: {}, got: 0 };
+    s.job = { box: bx, i: 0, total: dims(bx).reduce((a, b) => a * b, 1), blocks: info.n, done: 0, dim: jobDim(), over: {}, got: 0, rec: [] };
     resetSel();
     audio.play('levelUp');
     ui.toast(`⛏️ Voidbore deployed! Deleting ${fmt(info.n)} blocks${s.keep ? '' : ' (items voided)'}`, '#d8b8ff');
@@ -192,11 +196,13 @@ export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyO
     const tally = {}, fxAt = [];
     let scans = 0;
     paused = '';
+    if (!j.rec) j.rec = j.i ? [0, j.i] : []; /* a job saved before v50: the cells already done count as "nothing recorded" */
     while (j.i < j.total && budget > 0 && scans < 24000) {
       const [x, y, z] = cellOf(bx, j.i);
       if (world.cols && !world.hasColumn(x >> 4, z >> 4)) { paused = 'far'; break; } // 🌍 wait until you're near it again
       scans++;
       const n = world.get(x, y, z);
+      rlePush(j.rec, minable(x, y, z, n) ? n : 0); /* 🪄 v50: remember it for undo */
       if (minable(x, y, z, n)) {
         const b = BLOCK_BY_NUM[n];
         if (s.keep) { const id = itemOf(b); if (id) tally[id] = (tally[id] || 0) + 1; }
@@ -221,6 +227,7 @@ export function createAutoMiner({ scene, world, game, ui, audio, fx, input, keyO
   function finish(s, complete) {
     const j = s.job, run = game.run;
     s.job = null;
+    if (j.done > 0 && j.rec) { s.hist ||= []; s.hist.unshift({ box: j.box, dim: j.dim, n: j.i, rec: j.rec, done: j.done, at: Date.now() }); s.hist.length = Math.min(s.hist.length, WORLDMENDER.undoKeep); } /* 🪄 v50 */
     const stacks = [];
     for (const [id, n0] of Object.entries(j.over)) { let n = n0; const ms = ITEMS[id]?.stack ?? 64; while (n > 0) { const k = Math.min(ms, n); stacks.push({ id, n: k }); n -= k; } }
     let crates = 0;

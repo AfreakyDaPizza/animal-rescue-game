@@ -992,6 +992,7 @@ const SFX = {
   batSqueak: (o) => { const t = now(); for (let i = 0; i < 3; i++) tone(out(o), t + i * 0.06, 0.04, 'sine', 3200 + Math.random() * 800, 2600, 0.035); },
   stoneCrack: (o) => { const t = now(); for (let i = 0; i < 5; i++) tone(out(o), t + i * 0.05, 0.03, 'square', 180 + Math.random() * 120, 90, 0.08); },
   drip: (o) => { const t = now(); tone(out(o), t, 0.09, 'sine', 1400, 700, 0.06); },
+  mendDone: () => { const t = now(); [392, 523, 659, 784, 1046].forEach((f, i) => tone(sfxBus, t + i * 0.07, 0.45, 'sine', f, f * 1.003, 0.12)); tone(sfxBus, t + 0.4, 0.8, 'triangle', 1568, 1568, 0.05); }, /* 🪄 v50 Worldmender finished: a soft rising sparkle */
   levelUp: () => { const t = now(); [523, 659, 784, 1046].forEach((f, i) => tone(sfxBus, t + i * 0.09, 0.3, 'triangle', f, f, 0.15)); },
   death: () => { const t = now(); tone(sfxBus, t, 1.5, 'sawtooth', 300, 40, 0.25, 0.02); noise(sfxBus, t, 1.2, 'lowpass', 600, 1, 0.3); },
 };

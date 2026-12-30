@@ -5,6 +5,7 @@ import { ITEMS } from './data/items.js';
 import { BLOCKS } from './data/blocks.js';
 import { createArmourRig, playerRig } from './armourModels.js';
 import { buildStructureToolModel } from './structureToolModel.js'; // 🏗️ v49E
+import { buildWorldmenderModel } from './worldmenderModel.js'; // 🪄 v50
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -198,6 +199,7 @@ export function buildHeldItem(id) {
   const it = ITEMS[id];
   if (!it) return null;
   if (it.structureTool) return buildStructureToolModel(); // 🏗️ v49E a real 3D tablet, not pixel art
+  if (it.worldmender) return buildWorldmenderModel(); // 🪄 v50 a real 3D wand
   if (it.block && !BLOCKS[it.block].torch && !BLOCKS[it.block].cross) return buildHeldBlock(it.block);
   if (it.block) return buildPixelItem(id, 0.45);
   return buildPixelItem(id, 0.5);

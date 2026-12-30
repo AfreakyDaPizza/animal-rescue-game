@@ -642,6 +642,13 @@ export function itemPixels(id) {
       for (let i = 0; i < 6; i++) { const w = Math.max(0, 2 - Math.floor(i / 2)); for (let y = 7 - w; y <= 7 + w; y++) set(9 + i, y, (i + y) % 2 ? '#c8d0dc' : '#7a8494'); }
       set(15, 7, col); set(14, 6, shade(col, 1.4));
       break;
+    case 'mender': // 🪄 v50 Worldmender Wand: a wooden handle, a gold collar and a glowing teal crystal with a tiny block floating beside it
+      for (let i = 0; i < 8; i++) { set(3 + i, 14 - i, '#8a5a2b'); set(4 + i, 14 - i, '#6b4422'); }
+      for (const [x, y] of [[10, 6], [11, 6], [10, 7], [11, 5], [12, 6]]) set(x, y, '#ffd54a');
+      for (const [x, y, c] of [[12, 4, col], [13, 3, col], [12, 3, shade(col, 1.4)], [13, 4, shade(col, 0.75)], [14, 2, shade(col, 1.6)], [11, 3, shade(col, 1.2)], [13, 2, '#ffffff'], [14, 3, col]]) set(x, y, c);
+      for (let y = 9; y < 12; y++) for (let x = 11; x < 14; x++) set(x, y, y === 9 ? '#6fbf4a' : '#7a5232');
+      set(10, 8, '#bfffe8'); set(14, 8, '#bfffe8'); set(3, 4, '#bfffe8'); set(5, 2, shade(col, 1.4));
+      break;
     case 'blueprint': // 🏗️ v49E Structure Tool: a dark tablet with a glowing blueprint screen (grid + a little house) and a handle
       for (let y = 2; y < 12; y++) for (let x = 1; x < 15; x++) set(x, y, x === 1 || x === 14 || y === 2 || y === 11 ? '#1c2a44' : (x + y) % 4 === 0 ? '#2d74b8' : '#2563a6');
       for (let x = 2; x < 14; x++) { set(x, 2, '#3a4a66'); }

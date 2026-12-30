@@ -682,6 +682,18 @@ export const AUTO_MINER = {
   crateSlots: 27,       // overflow goes into Loot Crates that appear at the bottom corner of the area
 };
 
+// 🪄 v50 Worldmender Wand (kid, Issue #41: "a tool that can replace the blocks like i might have accedentally broke the whole thing like the whole mountain")
+// Hold it → click 2 corners → click again = a little mender drone rebuilds the area bottom up. Free to use.
+export const WORLDMENDER = {
+  maxSide: 32,          // the area can be at most this many blocks along each side…
+  maxBlocks: 32768,     // …and at most this many cells (32 × 32 × 32), like the Auto Miner
+  reach: 48,            // how far away you can click a corner (blocks)
+  blocksPerSec: 300,    // how fast it puts blocks back (cells that need nothing are skipped for free)
+  tick: 0.1,            // works in small batches this often (seconds)
+  undoKeep: 3,          // how many Auto Miner jobs it remembers for "Undo last Auto Miner job"
+  genCache: 24,         // how many generated columns it keeps in memory while checking an area
+};
+
 // 🎶 v49B The Listener: when it shows up it plays an old crackly 1950s-style record (audio.js playRecord, 3D from it)
 export const LISTENER_RECORD = {
   range: 38,   // it starts the record when you are this close (blocks)

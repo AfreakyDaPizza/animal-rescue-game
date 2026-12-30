@@ -61,6 +61,7 @@ add('villagerTool', { name: 'Villager Tool', icon: 'vtool', color: '#3fae6a', st
 add('voidboreCore', { name: 'Voidbore Core', icon: 'voidcore', color: '#a66cff' });
 add('autoMiner', { name: 'Voidbore Auto Miner', icon: 'voidbore', color: '#a66cff', stack: 1, autoMiner: true });
 // 🏗️ v49E Structure Tool: 🎨 Creative only (admin / Creative item grid; never crafted, never in loot). Right-click = pick a structure, click = build it
+add('worldmender', { name: 'Worldmender Wand', icon: 'mender', color: '#3fe0b0', stack: 1, worldmender: true }); // 🪄 v50: click 2 corners = rebuild the area the way the world made it / undo an Auto Miner job
 add('structureTool', { name: 'Structure Tool', icon: 'blueprint', color: '#4ad8ff', stack: 1, structureTool: true, creativeOnly: true });
 add('camTablet', { name: 'Camera Tablet', icon: 'kit', color: '#2a3a4a', stack: 1, tablet: true }); // 📷 v21: right-click (or M) = all your cameras
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
@@ -147,6 +148,8 @@ export const RECIPES = [
   // ⛏️ v37 Voidbore Auto Miner (end-game: Voidshard + Emberite + Duskforge + Gunsteel + Cindershard + a Gunmetal Pickaxe)
   { out: 'voidboreCore', n: 1, shape: ['VEV', 'EDE', 'VEV'], key: { V: 'voidShard', E: 'emberite', D: 'duskforgeIngot' } },
   { out: 'autoMiner', n: 1, shape: ['DCD', 'GXG', 'GPG'], key: { D: 'duskforgeIngot', C: 'cindershard', G: 'gunsteelIngot', X: 'voidboreCore', P: 'gunmetalPick' } },
+  // 🪄 v50 Worldmender Wand (mid-game on purpose: it's for fixing accidents)
+  { out: 'worldmender', n: 1, shape: [' G ', 'EIE', ' S '], key: { G: 'glass', E: 'emerald', I: 'goldIngot', S: 'stick' } },
   // 🛸 v21 drones + camera tablet
   { out: 'gunDrone', n: 1, shape: ['I I', 'GDG', 'I I'], key: { I: 'ironIngot', G: 'gunmetalIngot', D: 'sparkdust' } },
   { out: 'medicDrone', n: 1, shape: ['I I', 'IMI', 'I I'], key: { I: 'ironIngot', M: 'mendKit' } },
