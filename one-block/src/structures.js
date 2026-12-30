@@ -424,6 +424,7 @@ export function createStructures(seed, column, hash, ID, SEA, yBase = 0, G = nul
   }
   const api = {
     of,
+    buildCustom: (st) => build(st), // 🏗️ v49E: the Creative Structure Tool builds one anywhere
     // write this column's part of any nearby structure
     paint(put, x0, z0) {
       const cx0 = Math.floor((x0 - 40) / CELL), cx1 = Math.floor((x0 + 56) / CELL), cz0 = Math.floor((z0 - 40) / CELL), cz1 = Math.floor((z0 + 56) / CELL);
@@ -460,4 +461,14 @@ export function createStructures(seed, column, hash, ID, SEA, yBase = 0, G = nul
     chestKind(x, y, z) { const st = api.at(x, z); if (!st) return null; build(st); return st.chestKinds?.[`${x},${y},${z}`] || st.type; },
   };
   return api;
+}
+
+// 🏗️ v49E Creative Structure Tool: build one structure on flat ground at level h around (0, 0), from any seed.
+// → { st, blocks: [[x, y, z, n]] } — st has chests / chestKinds / spawners / homes / beds / jobs / pens / golemSpots / yMid
+const stampHash = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 144665) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+export function stampStructure(type, { seed, h = 0, biome = 'plains', ID, grand = false }) {
+  const S = createStructures(seed | 0, () => ({ h, biome }), stampHash, ID, -9999, 0, null);
+  const st = { type, grand, x: 0, z: 0, h, id: `stamp-${type}-${seed}` };
+  const blocks = S.buildCustom(st);
+  return { st, blocks };
 }

@@ -642,6 +642,15 @@ export function itemPixels(id) {
       for (let i = 0; i < 6; i++) { const w = Math.max(0, 2 - Math.floor(i / 2)); for (let y = 7 - w; y <= 7 + w; y++) set(9 + i, y, (i + y) % 2 ? '#c8d0dc' : '#7a8494'); }
       set(15, 7, col); set(14, 6, shade(col, 1.4));
       break;
+    case 'blueprint': // 🏗️ v49E Structure Tool: a dark tablet with a glowing blueprint screen (grid + a little house) and a handle
+      for (let y = 2; y < 12; y++) for (let x = 1; x < 15; x++) set(x, y, x === 1 || x === 14 || y === 2 || y === 11 ? '#1c2a44' : (x + y) % 4 === 0 ? '#2d74b8' : '#2563a6');
+      for (let x = 2; x < 14; x++) { set(x, 2, '#3a4a66'); }
+      for (let y = 3; y < 11; y++) for (const x of [5, 9]) set(x, y, '#3d8ad0');
+      for (const [x, y] of [[7, 4], [6, 5], [8, 5], [5, 6], [9, 6], [5, 7], [9, 7], [5, 8], [9, 8], [5, 9], [6, 9], [7, 9], [8, 9], [9, 9], [7, 8], [7, 7]]) set(x, y, '#eaf8ff'); // the house outline
+      set(7, 7, col); set(7, 8, col);
+      for (let y = 12; y < 15; y++) for (let x = 6; x < 10; x++) set(x, y, y === 14 ? '#1c2a44' : '#3a4a66');
+      set(12, 4, col); set(12, 5, shade(col, 1.4)); set(3, 9, col);
+      break;
     case 'reinforcer': // 🔩 a rivet gun
       for (let x = 3; x < 13; x++) for (let y = 5; y < 9; y++) set(x, y, y === 5 ? shade(col, 1.3) : col);
       for (let y = 9; y < 14; y++) for (let x = 4; x < 7; x++) set(x, y, '#3a3f46');

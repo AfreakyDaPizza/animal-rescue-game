@@ -26,6 +26,7 @@ import { createWWTest } from './wwTest.js';
 import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
 import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
+import { createStructureTool } from './structureTool.js'; // 🏗️ v49E
 import { createGiantAbilities } from './giantAbilities.js'; /* 🗻 v41 gigantic boss powers */
 import { createAmbush } from './ambush.js'; /* 🫣 v48 monsters sneak up on villagers */
 import { createClassPowers } from './classPowers.js'; // 🧢 v27 B new class powers
@@ -531,6 +532,7 @@ function blockColors(b) {
   return map[b.id] || ['#777', '#999', '#555'];
 }
 autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf });
+const structTool = createStructureTool({ scene, world, game, ui, audio, fx, input, keyOf, keys: KEY, fillLoot: (kind) => fillChest(null, rollLoot(kind === 'cinder' ? CINDER_CHEST_LOOT : STRUCT_LOOT[kind] || STRUCT_LOOT.watchtower, kind === 'cinder' ? 6 : 5)) }); /* 🏗️ v49E Creative Structure Tool */
 const ambush = createAmbush({ monsters, helpers, animals, world, fx, audio, floaters, ui, player }); /* 🫣 v48 */
 const giantAb = createGiantAbilities({ scene, world, game, monsters, helpers, animals, player, ui, audio, fx, floaters, settings, hurt, vr, input, KEY, spawnOpts: () => ({ hpMult: DIFFICULTY[game.run?.diff || 'easy'].monsterHp }) }); /* 🗻 v41 */
 
@@ -559,7 +561,7 @@ function enterHub() {
 }
 function clearWorld() {
   audio.setAmbience(null);
-  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); autoMiner?.clear(); giantAb?.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
+  fluids.enabled = false; fluids.clear(); rails.clear(); drones.clear(); autoMiner?.clear(); structTool?.clear(); giantAb?.clear(); player.riding = null; lushLight.intensity = 0; lavaLights.forEach((l) => (l.intensity = 0));
   if (world.cols) world.disableColumns();
   wild = null;
   world.clear();
@@ -808,6 +810,7 @@ function rollOneBlock(run) {
 function saveRun() {
   const run = game.run;
   if (!run || game.mode !== 'run') return;
+  structTool.finishNow(); /* 🏗️ v49E: a structure still being built is finished before saving */
   // 🌀 never save the twisted blocks: put them back, save, then twist again
   const twisted = swaps.map(([x, y, z]) => [x, y, z, world.get(x, y, z)]);
   unswapBlocks();
@@ -2528,7 +2531,7 @@ function updateStructures(dt, run) {
   structT -= dt;
   if (structT <= 0) {
     structT = 1;
-    const near = wild.structuresNear?.(P, 72) || [];
+    const near = [...(wild?.structuresNear?.(P, 72) || []), ...structTool.near(P, 72)]; // 🏗️ v49E + the ones you placed with the Structure Tool
     game.nearStructures = near;
     run.villages ||= {};
     for (const st of near) {
@@ -2552,6 +2555,14 @@ function updateStructures(dt, run) {
         }
       }
       if (!game.noSpawn) for (const s of st.spawners || []) { // 🕳️ a monster cage keeps making mobs while you're close
+        if (world.get(s[0], s[1], s[2]) === B('cinderSpawner')) { /* 🏗️ v49E a placed Cinder Fortress spawner (anywhere) */
+          const sp = new THREE.Vector3(s[0] + 0.5, s[1] + 1, s[2] + 0.5);
+          if (sp.distanceTo(P) > 20 || Math.random() > 0.15) continue;
+          if (monsters.list.filter((m) => m.alive && m.def.cinder && m.pos.distanceTo(sp) < 10).length >= 3) continue;
+          fx.burst(sp.clone(), ['#ff8a2a', '#ffd27a'], 14, 2, 0.08, 0.6, -2, { spread: 0.6 });
+          monsters.spawn(Math.random() < 0.6 ? 'cinderWraith' : 'ashBrute', sp, { huge: false });
+          continue;
+        }
         if (world.get(s[0], s[1], s[2]) !== B('monsterSpawner')) continue;
         const sp = new THREE.Vector3(s[0] + 0.5, s[1], s[2] + 0.5);
         if (sp.distanceTo(P) > 16 || Math.random() > 0.2) continue;
@@ -3221,7 +3232,7 @@ function runUpdate(dt) {
     ui.setOB(`<b>${game.inLush ? "🌿 Lush Caves" : wild.biomeName(P.x, P.z)}</b> · <small>x ${Math.floor(P.x)} y ${Math.floor(P.y)} z ${Math.floor(P.z)}</small>`);
     updatePortal(dt, run);
     updateWildV19(dt, run);
-    if (run.dim === 'cinder') { updateCinder(dt, run); } else {
+    if (run.dim === 'cinder') { updateCinder(dt, run); if (run.placedStructs?.length) updateStructures(dt, run); /* 🏗️ v49E */ } else {
     updateWildMobs(dt, run, phase);
     updateVillagerDanger(dt);
     updateVillageLife(dt, phase);
@@ -3234,6 +3245,7 @@ function runUpdate(dt) {
     }
     });
   } else guard('oneblock', () => {
+    if (run.placedStructs?.length) updateStructures(dt, run); /* 🏗️ v49E villagers / golems / spawners of placed structures */
     bats.update(dt, player.pos, false);
     weather.update(dt, camWorld(), null);
     updateOneBlockNightMobs(dt, run, phase);
@@ -3301,6 +3313,7 @@ function runUpdate(dt) {
   if (enabled && game.placingHelper && game.placingReinf) hintText = game.placingReinf === 'box' ? `📦 Click ${game.reinfCorner ? 'the <b>2nd</b>' : 'the <b>1st</b>'} corner of the box for <b>${game.placingHelper.name}</b> · <kbd>Right</kbd> cancel` : `🔩 Click blocks for <b>${game.placingHelper.name}</b> to reinforce (click again = take out) · ${(game.placingHelper.rq || []).length} picked · <kbd>Right</kbd> done`;
   else if (enabled && game.placingHelper) hintText = game.placingPatrol ? `🚶 Click the middle of the area <b>${game.placingHelper.name}</b> should patrol · <kbd>Right</kbd> cancel` : `✋ Click the block where <b>${game.placingHelper.name}</b> should stand · <kbd>Right</kbd> cancel`;
   else if (enabled && heldIt?.autoMiner) hintText = autoMiner.hint();
+  else if (enabled && heldIt?.structureTool) hintText = structTool.hint(); // 🏗️ v49E
   else if (enabled && heldIt?.villagerTool) { const hr = helpers.rayHit(eye, dir, 8); hintText = hr ? `<kbd>E</kbd> / <kbd>Click</kbd> 🪄 ${helpers.label(hr.h)}` : '🪄 <kbd>E</kbd> all your villagers · point at a helper + <kbd>E</kbd> / click'; }
   else if (hit && BLOCK_BY_NUM[hit.num].use) {
     const b = BLOCK_BY_NUM[hit.num];
@@ -3329,6 +3342,7 @@ function runUpdate(dt) {
     else if (player.riding) { player.riding.rider = null; player.riding = null; player.teleport(player.pos.x, player.pos.y + 0.6, player.pos.z); ui.toast('🛒 Out of the minecart'); }
     else if (rails.nearCart(player.pos) && !(hit && BLOCK_BY_NUM[hit.num].use)) { const c = rails.nearCart(player.pos); player.riding = c; c.rider = player; ui.toast('🛒 In the minecart! W = push, S = brake, E = get out', '#9fd8ff'); }
     else if (heldIt?.autoMiner) { audio.play('ui'); autoMiner.openMenu(); } // ⛏️ v37
+    else if (heldIt?.structureTool) { audio.play('ui'); structTool.openPicker(); } // 🏗️ v49E
     else if (heldIt?.villagerTool && !game.placingHelper) { // 🪄 v33 (kid: "press e to open its ui and click to see villager"): E = the tool's menu
       const hr = helpers.rayHit(eye, dir, 8);
       audio.play('ui');
@@ -3378,7 +3392,10 @@ function runUpdate(dt) {
   const amTool = enabled && !vtool && heldIt?.autoMiner; // ⛏️ v37 Voidbore Auto Miner: click corners instead of breaking
   if (amTool) { autoMiner.frame(eye, dir); breaking = null; }
   guard('autoMiner', () => autoMiner.update(dt));
-  if (enabled && !isGun && !vtool && !amTool) {
+  const stTool = enabled && !vtool && !amTool && heldIt?.structureTool; // 🏗️ v49E Structure Tool: pick / aim / build instead of breaking
+  if (stTool) { structTool.frame(eye, dir); breaking = null; }
+  guard('structTool', () => structTool.update(dt));
+  if (enabled && !isGun && !vtool && !amTool && !stTool) {
     // melee a monster in front?
     if (input.pressed('Mouse0')) {
       giantAb.shotAt(eye, dir, 3.5); /* 🗻 v41: a swing pops smiles + bonks a toon villager back to normal */
@@ -3587,6 +3604,7 @@ function runUpdate(dt) {
 
 // ---------- pause / unlock ----------
 input.onUnlock = () => {
+  if (game.mode === 'run' && !ui.panelOpen && structTool.picking() && structTool.cancel()) return; /* 🏗️ v49E: Esc cancels the structure box first */
   if (game.mode === 'run' && !ui.panelOpen && !game.dead) openPause();
 };
 addEventListener('keydown', (e) => {
@@ -3594,7 +3612,7 @@ addEventListener('keydown', (e) => {
   if (game.mode === 'run') {
     if (ui.panelOpen === 'pause') { if (performance.now() - (game.pauseAt || 0) < 400) return; ui.closePanel(true); game.leaveRun(); }
     else if (ui.panelOpen && ui.panelOpen !== 'death') ui.closePanel();
-    else if (!ui.panelOpen) openPause();
+    else if (!ui.panelOpen) { if (structTool.picking() && structTool.cancel()) return; /* 🏗️ v49E */ openPause(); }
   } else if (ui.panelOpen) ui.closePanel();
 });
 // touch "pause" button sends Escape via input.press
@@ -3730,6 +3748,8 @@ game.dev = {
   get player() { return player; }, /* 🛡️ v45 tests: game.dev.player.char.setArmour */
   get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests
+  get structTool() { return structTool.dev; }, placeStructure: (id, x, y, z, rot = 0) => structTool.dev.place(id, x, y, z, rot), /* 🏗️ v49E tests */
+  creative: (on = true) => setCreative(on), get golems() { return golems; }, /* 🏗️ v49E tests: game.dev.creative(true) */
   get ambush() { return ambush; }, /* 🫣 v48 tests: game.dev.ambush.stats / force(m, v) */
   giantAbility: (id, power) => giantAb.dev.force(id, power), get giantAb() { return giantAb.dev; }, press: (c) => input.press(c), /* 🗻 v41: game.dev.giantAbility('tallGrin', 'smash') */
   // 🧪 v19: make + start a new Wild World with this seed / teleport there (x, z)

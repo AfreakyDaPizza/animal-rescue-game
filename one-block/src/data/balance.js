@@ -687,3 +687,26 @@ export const LISTENER_RECORD = {
   range: 38,   // it starts the record when you are this close (blocks)
   gap: 45,     // then waits this long (seconds) before it can play it again
 };
+
+// 🏗️ v49E Creative Structure Tool (kid, Issue #41: "a structure tool only creative can unlock which can summon villages dungeons and more")
+// Hold it in 🎨 Creative → right-click / E = pick a structure → a see-through box shows where it goes (R = turn 90°) → click = build it.
+export const STRUCTURE_TOOL = {
+  reach: 64,              // how far away you can aim the box (blocks); past that it floats in front of you
+  blocksPerFrame: 6000,   // how many blocks it writes each frame (big ones take a second or two, the game never freezes)
+  gensPerFrame: 2,        // 🌍 Wild World: parts that land in columns that aren't loaded are written into the save (this many columns a frame)
+  trimBelow: 4,           // solid foundation this deep under the floor; deeper (natural villages go 12) only fills gaps in Wild World / Cinderdeep
+  // the picker list: id, emoji, name, what it is, where it comes from (kind: wild = structures.js, cinder = cinder.js)
+  stamps: [
+    { id: 'village', kind: 'wild', type: 'village', icon: '🏘️', name: 'Village', desc: '5 houses, blacksmith, library, farms, pens, a well — villagers + a Gunsteel Golem move in' },
+    { id: 'grandVillage', kind: 'wild', type: 'village', grand: true, icon: '🏔️', name: 'Grand Village', desc: 'The giant Grand Valley town: plaza, Town Hall clock tower, market, 20 houses, 16 villagers, 3 golems. HUGE (uses lots of save space)' },
+    { id: 'dungeon', kind: 'wild', type: 'dungeon', icon: '🕳️', name: 'Dungeon', desc: 'A mossy room with a Monster Cage and loot chests' },
+    { id: 'mineshaft', kind: 'wild', type: 'mineshaft', icon: '⛏️', name: 'Old Mineshaft', desc: 'Plank tunnels with rails, supports, torches and chests' },
+    { id: 'watchtower', kind: 'wild', type: 'watchtower', icon: '🗼', name: 'Ruined Watchtower', desc: 'A broken stone tower with spiral steps and a chest on top' },
+    { id: 'desertRuin', kind: 'wild', type: 'desertRuin', icon: '🏛️', name: 'Desert Ruin', desc: 'Sandstone walls + pillars with a hidden room underneath' },
+    { id: 'iglooHut', kind: 'wild', type: 'iglooHut', icon: '🧊', name: 'Snow Hut', desc: 'A snow dome with a light and a chest' },
+    { id: 'bogShack', kind: 'wild', type: 'bogShack', icon: '🐸', name: 'Bog Shack', desc: 'A hut on stilts with a ramp, a mushroom and a chest' },
+    { id: 'sunkenShip', kind: 'wild', type: 'sunkenShip', icon: '⚓', name: 'Shipwreck', desc: 'A wrecked boat with a broken mast and 2 chests' },
+    { id: 'fortress', kind: 'cinder', icon: '🏰', name: 'Cinder Fortress', desc: 'The whole fire fortress: hall + 4 long corridors on stilts, 4 spawners, 3 chests' },
+    { id: 'fortressHall', kind: 'cinder', hallOnly: true, icon: '🔥', name: 'Fortress Hall', desc: 'Just the fortress hall: 4 spawners (Cinder Wraiths, Ash Brutes) + 3 chests' },
+  ],
+};

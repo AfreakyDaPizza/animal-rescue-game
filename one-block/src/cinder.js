@@ -17,6 +17,56 @@ export const CINDER_BIOMES = {
 };
 const FORT_CELL = 112, HALL = 7, ARM = 34;
 
+// what the fortress puts in this column: { fy, solid: [[y0,y1,id]], air: [y0,y1] } or null
+function fortressCol(x, z, f, ID) {
+  const dx = x - f.x, dz = z - f.z, ax = Math.abs(dx), az = Math.abs(dz), fy = f.y;
+  const out = { solid: [], air: null, extra: [] };
+  const inHall = ax <= HALL && az <= HALL;
+  const inCorX = az <= 2 && ax > HALL && ax <= ARM, inCorZ = ax <= 2 && az > HALL && az <= ARM;
+  // stairs going down at the corridor ends
+  const stairX = az <= 1 && ax > ARM && ax <= ARM + 8, stairZ = ax <= 1 && az > ARM && az <= ARM + 8;
+  if (stairX || stairZ) { const k = (stairX ? ax : az) - ARM; out.solid.push([fy - k, fy - k, ID.brick]); out.air = [fy - k + 1, fy - k + 3]; return out; }
+  if (!inHall && !inCorX && !inCorZ) return null;
+  const H = inHall ? 7 : 5;
+  out.solid.push([fy, fy, ID.brick]); // floor
+  out.solid.push([fy + H, fy + H, ID.brick]); // roof
+  const wall = inHall ? (ax === HALL || az === HALL) && !((ax === HALL && az <= 1) || (az === HALL && ax <= 1)) : inCorX ? az === 2 : ax === 2;
+  if (wall) {
+    for (let y = fy + 1; y < fy + H; y++) {
+      const along = inHall ? (ax === HALL ? dz : dx) : inCorX ? dx : dz;
+      const window = (y === fy + 2 || y === fy + 3) && ((along % 5) + 5) % 5 === 0;
+      out.solid.push([y, y, window ? 0 : ID.brick]);
+    }
+  } else out.air = [fy + 1, fy + H - 1];
+  // stilts down to the ground under the walls / every 6 blocks
+  const stilt = (inHall && ax === HALL && az === HALL) || ((inCorX || inCorZ) && wall && ((inCorX ? ax : az) % 6 === 0));
+  if (stilt) out.extra.push('stilt');
+  // spawners + chests inside the hall
+  if (inHall && ax === 4 && az === 4) out.solid.push([fy + 1, fy + 1, ID.spawner]);
+  if (inHall && ((dx === 0 && Math.abs(dz) === 5) || (dz === 0 && dx === 5))) out.solid.push([fy + 1, fy + 1, ID.chest]);
+  if (inHall && ax === 0 && az === 0) out.solid.push([fy + 1, fy + 1, ID.gleam]);
+  return out;
+}
+// 🏗️ v49E Creative Structure Tool: a whole Cinder Fortress (or just its hall) with its floor at y, middle at (0, 0).
+// → { blocks: [[x, y, z, n, soft]], spawners, chests } — soft = stilts (only written into air / lava / water)
+export function cinderFortressStamp(y, hallOnly = false) {
+  const ID = { brick: B('cinderBrick'), spawner: B('cinderSpawner'), chest: B('cinderChest'), gleam: B('gleamrock') };
+  const f = { x: 0, z: 0, y }, R = hallOnly ? HALL : ARM + 8, out = [], spawners = [], chests = [];
+  for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) {
+    if (hallOnly && (Math.abs(x) > HALL || Math.abs(z) > HALL)) continue;
+    const fc = fortressCol(x, z, f, ID);
+    if (!fc) continue;
+    if (fc.air) for (let yy = fc.air[0]; yy <= fc.air[1]; yy++) out.push([x, yy, z, 0]);
+    for (const [y0, y1, n] of fc.solid) for (let yy = y0; yy <= y1; yy++) {
+      out.push([x, yy, z, n]);
+      if (n === ID.spawner) spawners.push([x, yy, z]);
+      if (n === ID.chest) chests.push([x, yy, z]);
+    }
+    if (fc.extra.includes('stilt')) for (let yy = y - 1; yy >= y - 14; yy--) out.push([x, yy, z, ID.brick, true]);
+  }
+  return { blocks: out, spawners, chests };
+}
+
 export function createCinder(world, seed) {
   const N = makeNoise(seed * 13 + 5), N2 = makeNoise(seed * 29 + 77);
   const ID = {
@@ -63,36 +113,7 @@ export function createCinder(world, seed) {
     }
     return null;
   }
-  // what the fortress puts in this column: { fy, solid: [[y0,y1,id]], air: [y0,y1] } or null
-  function fortressColumn(x, z, f) {
-    const dx = x - f.x, dz = z - f.z, ax = Math.abs(dx), az = Math.abs(dz), fy = f.y;
-    const out = { solid: [], air: null, extra: [] };
-    const inHall = ax <= HALL && az <= HALL;
-    const inCorX = az <= 2 && ax > HALL && ax <= ARM, inCorZ = ax <= 2 && az > HALL && az <= ARM;
-    // stairs going down at the corridor ends
-    const stairX = az <= 1 && ax > ARM && ax <= ARM + 8, stairZ = ax <= 1 && az > ARM && az <= ARM + 8;
-    if (stairX || stairZ) { const k = (stairX ? ax : az) - ARM; out.solid.push([fy - k, fy - k, ID.brick]); out.air = [fy - k + 1, fy - k + 3]; return out; }
-    if (!inHall && !inCorX && !inCorZ) return null;
-    const H = inHall ? 7 : 5;
-    out.solid.push([fy, fy, ID.brick]); // floor
-    out.solid.push([fy + H, fy + H, ID.brick]); // roof
-    const wall = inHall ? (ax === HALL || az === HALL) && !((ax === HALL && az <= 1) || (az === HALL && ax <= 1)) : inCorX ? az === 2 : ax === 2;
-    if (wall) {
-      for (let y = fy + 1; y < fy + H; y++) {
-        const along = inHall ? (ax === HALL ? dz : dx) : inCorX ? dx : dz;
-        const window = (y === fy + 2 || y === fy + 3) && ((along % 5) + 5) % 5 === 0;
-        out.solid.push([y, y, window ? 0 : ID.brick]);
-      }
-    } else out.air = [fy + 1, fy + H - 1];
-    // stilts down to the ground under the walls / every 6 blocks
-    const stilt = (inHall && ax === HALL && az === HALL) || ((inCorX || inCorZ) && wall && ((inCorX ? ax : az) % 6 === 0));
-    if (stilt) out.extra.push('stilt');
-    // spawners + chests inside the hall
-    if (inHall && ax === 4 && az === 4) out.solid.push([fy + 1, fy + 1, ID.spawner]);
-    if (inHall && ((dx === 0 && Math.abs(dz) === 5) || (dz === 0 && dx === 5))) out.solid.push([fy + 1, fy + 1, ID.chest]);
-    if (inHall && ax === 0 && az === 0) out.solid.push([fy + 1, fy + 1, ID.gleam]);
-    return out;
-  }
+  const fortressColumn = (x, z, f) => fortressCol(x, z, f, ID); // (v49E: moved out so the Structure Tool can use it)
   // 🍄 fungus trees and 🪨 basalt pillars (deterministic, like wild.js trees)
   function featureAt(x, z) {
     const hv = hash(x, 21, z, seed);

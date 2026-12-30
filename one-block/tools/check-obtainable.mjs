@@ -35,6 +35,7 @@ for (const id of ['woodFence', 'bookshelf', 'lectern', 'anvil', 'dirtPath', 'car
 add('obsidite', 'Wild World deep caves (v14b, next to lava)');
 for (const id of ['caveMoss', 'glowvine', 'glowvineBerry', 'bloombush', 'bloombushFlower', 'droopleaf', 'droopleafStem']) add(dropOf(id), 'Wild World Lush Caves (v19)');
 for (const id of Object.keys(ITEMS)) if (ITEMS[id].spawnEgg) add(id, 'Admin item grid / Creative (v21 spawn eggs; a few animal eggs are rare loot)');
+for (const id of Object.keys(ITEMS)) if (ITEMS[id].creativeOnly) add(id, 'Creative only (admin / Creative item grid, v49E)');
 add('lootCrate', 'One Block'); add('torch', 'start'); add('mossyTurf', 'One Block (Forest: mossy turf drops itself)');
 
 // 2) grow it: trades, kiln, all the crafting stations, until nothing new
@@ -68,6 +69,6 @@ Object.keys(SMELT).forEach((k) => needed.add(k));
 const dropsOther = (id) => BLOCKS[id] && BLOCKS[id].drop !== undefined && BLOCKS[id].drop !== id;
 const missing = Object.keys(ITEMS).filter((id) => !have.has(id) && !skip.has(id) && !/^crop|Open$|^hub/.test(id) && (!dropsOther(id) || needed.has(id)));
 console.log(`✅ obtainable: ${have.size} items`);
-for (const id of ['duneSand', 'glass', 'attachTable', 'reinforcedGlass', 'scope4x', 'secCamera', 'camMonitor', 'voidboreCore', 'autoMiner']) console.log(`   ${id.padEnd(16)} ← ${have.get(id) || '❌ NOT OBTAINABLE'}`);
+for (const id of ['duneSand', 'glass', 'attachTable', 'reinforcedGlass', 'scope4x', 'secCamera', 'camMonitor', 'voidboreCore', 'autoMiner', 'structureTool']) console.log(`   ${id.padEnd(16)} ← ${have.get(id) || '❌ NOT OBTAINABLE'}`);
 if (missing.length) { console.log(`❌ NOT obtainable (${missing.length}):`, missing.join(', ')); process.exitCode = 1; }
 else console.log('🎉 every item can be got!');

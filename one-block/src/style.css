@@ -603,3 +603,10 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 .roster .rjob { font-weight: 700; opacity: 0.8; margin: 6px 0 0; }
 .roster .rtabs .on { outline: 2px solid #ffe08a; }
 .tdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+/* 🏗️ v49E Structure Tool picker */
+.sttMenu { min-width: min(720px, 92vw); }
+.sttGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0; max-height: 58vh; overflow-y: auto; }
+.sttCard { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; padding: 8px 10px; }
+.sttCard .sttIco { font-size: 28px; line-height: 1.1; }
+.sttCard small { opacity: 0.75; font-size: 11px; line-height: 1.25; }
+.sttCard.on { outline: 2px solid #4ad8ff; }

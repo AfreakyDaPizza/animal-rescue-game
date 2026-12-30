@@ -60,6 +60,8 @@ add('villagerTool', { name: 'Villager Tool', icon: 'vtool', color: '#3fae6a', st
 // ⛏️ v37 Voidbore Auto Miner: hold it, click 2 corner blocks, click again = it deletes everything in between (very expensive)
 add('voidboreCore', { name: 'Voidbore Core', icon: 'voidcore', color: '#a66cff' });
 add('autoMiner', { name: 'Voidbore Auto Miner', icon: 'voidbore', color: '#a66cff', stack: 1, autoMiner: true });
+// 🏗️ v49E Structure Tool: 🎨 Creative only (admin / Creative item grid; never crafted, never in loot). Right-click = pick a structure, click = build it
+add('structureTool', { name: 'Structure Tool', icon: 'blueprint', color: '#4ad8ff', stack: 1, structureTool: true, creativeOnly: true });
 add('camTablet', { name: 'Camera Tablet', icon: 'kit', color: '#2a3a4a', stack: 1, tablet: true }); // 📷 v21: right-click (or M) = all your cameras
 add('lumiberry', { name: 'Lumiberries', icon: 'berry', color: '#ffc93a', food: 2 }); // 🌿 v19 Lush Caves: glowing berries (axolotls follow you if you hold some)
 add('egg', { name: 'Pebble Egg', icon: 'egg', color: '#efe6d2', food: 1, stack: 16 });

@@ -70,13 +70,10 @@ export const BIOMES = {
   icespikes: { name: '🧊 Ice Spikes' }, glacier: { name: '🏔️ Frozen Glacier' }, // v14
 };
 
-export function createWild(world, seed, v = 1, opts = {}) {
-  const deep = v >= 2;
-  const H = deep ? DEEP_H : WILD_H, DY = deep ? DEEP_DY : 0, SEAv = SEA + DY;
-  const N = makeNoise(seed);
-  const N2 = makeNoise(seed * 7 + 13);
+// 🏗️ v49E: the block numbers terrain + structures use (also used by the Creative Structure Tool)
+export function wildIDs() {
   const id = (n) => B(n);
-  const ID = {
+  return {
     air: 0, turf: id('mossyTurf'), loam: id('loam'), stone: id('slate'), sand: id('duneSand'), sandstone: id('sandstone'), gravel: id('gravel'), clay: id('clay'),
     snow: id('snowTurf'), frost: id('frostpack'), ice: id('rimeIce'), water: id('water'), deep: id('deepRock'), cactus: id('cactus'),
     lava: id('lava'), obs: id('obsidite'), deepstone: id('deepstone'), mossy: id('mossyCobble'), spawner: id('monsterSpawner'), chest: id('ruinChest'), rail: id('rail'),
@@ -89,7 +86,15 @@ export function createWild(world, seed, v = 1, opts = {}) {
     grass: id('tallGrass'), fr: id('flowerRed'), fy: id('flowerYellow'), fb: id('flowerBlue'), pumpkin: id('pumpkin'), shroom: id('glowshroom'),
     oakLog: id('driftLog'), oakLeaf: id('gloomleaf'), pineLog: id('pineLog'), pineLeaf: id('pineLeaves'), paleLog: id('paleLog'), paleLeaf: id('paleLeaves'),
     duskLog: id('duskLog'), duskLeaf: id('duskLeaves'), bogLog: id('bogLog'), bogLeaf: id('bogLeaves'),
-  };
+  };}
+
+export function createWild(world, seed, v = 1, opts = {}) {
+  const deep = v >= 2;
+  const H = deep ? DEEP_H : WILD_H, DY = deep ? DEEP_DY : 0, SEAv = SEA + DY;
+  const N = makeNoise(seed);
+  const N2 = makeNoise(seed * 7 + 13);
+  const ID = wildIDs(); // 🏗️ v49E: shared with the Structure Tool
+
 
   // ---------- terrain shape + biome (pure functions of x,z) ----------
   function baseColumn(x, z) {
