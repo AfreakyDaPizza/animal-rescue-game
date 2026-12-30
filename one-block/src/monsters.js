@@ -215,7 +215,7 @@ export function createMonsters(scene, world, fx) {
       const p = pr.g.position;
       if (api.blockAt && api.blockAt(p) && !(pr.m && pr.m.pos && api.blockAt(pr.m.pos))) { /* 🔵 v44 a Shield guard's barrier stops it */
         fx.burst(p.clone(), ['#8ad8ff', '#ffffff'], 8, 2, 0.06, 0.4, 2);
-        api.barrierPops = (api.barrierPops || 0) + 1;
+        api.barrierPops = (api.barrierPops || 0) + 1; api.onBarrierPop?.(p); /* 🛡️ v49D */
         scene.remove(pr.g); projectiles.splice(i, 1); continue;
       }
       if (pr.fire) {

@@ -5,7 +5,7 @@ import { buildVillager } from './villager.js';
 import { buildPixelItem, buildHeldItem } from './character.js';
 import { createArmourRig, villagerRig } from './armourModels.js';
 import { B, BLOCK_BY_NUM, BLOCKS } from './data/blocks.js';
-import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST, AMBUSH } from './data/balance.js';
+import { HIRE, GUNS, ARMOUR, ARMOUR_SHARE, TOOL_SPEED, MELEE, GUARD_MILESTONES, GUARD_PERK_ARMOUR, GUARD_PERKS, GUARD_PERK_NUM as PN, GUARD_SKILLS, GUARD_SKILL_COST, AMBUSH, GUARD_KILL_XP, GUARD_XP_PER_LEVEL, GUARD_BLOCK_XP, GUARD_BLOCK_XP_CD, GUARD_TRAIN as GT, PLAYER } from './data/balance.js';
 import { buildGunModel } from './gunModels.js';
 import { gunStats } from './guns.js';
 import { ITEMS } from './data/items.js';
@@ -228,6 +228,7 @@ export function createHelpers(scene, world, deps) {
     deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '🔵 Barrier!', '#8ad8ff');
   }
   const inBarrier = (p) => barriers.some((b) => b.t > 0 && Math.hypot(p.x - b.c.x, p.z - b.c.z) < b.r && p.y > b.c.y - 1.5 && p.y < b.c.y + b.r + 0.5);
+  const barrierOwner = (p) => { const b = barriers.find((b) => b.t > 0 && Math.hypot(p.x - b.c.x, p.z - b.c.z) < b.r && p.y > b.c.y - 1.5 && p.y < b.c.y + b.r + 0.5); return b ? b.by : null; };
   function updateBarriers(dt) {
     for (let i = barriers.length - 1; i >= 0; i--) {
       const b = barriers[i];
@@ -257,7 +258,7 @@ export function createHelpers(scene, world, deps) {
     const h = {
       role, model, pos: pos.clone(), vel: new THREE.Vector3(), yaw: 0, t: Math.random() * 5,
       order: saved.order || (H.guard ? 'follow' : 'work'), home: saved.home ? new THREE.Vector3(...saved.home) : pos.clone(),
-      level: saved.level || 1, kills: saved.kills || 0, hp: saved.hp ?? H.hp, cd: 1, workT: 2, down: saved.down || 0, onGround: false, swing: 0,
+      level: saved.level || 1, kills: saved.kills || 0, xp: Math.max(0, Number(saved.xp) || 0) /* 🛡️ v49D XP from blocking */, hp: saved.hp ?? H.hp, cd: 1, workT: 2, down: saved.down || 0, onGround: false, swing: 0,
       reload: 0,
       inv: saved.inv || Array(18).fill(null),
       equip: saved.equip || { head: null, chest: null, legs: null, feet: null, main: null, off: null },
@@ -440,7 +441,7 @@ export function createHelpers(scene, world, deps) {
       return h;
     },
     clear() { for (const h of [...list]) remove(h); },
-    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, patrol: h.order === 'patrol' ? h.patrol : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip, ...(h.role === 'reinforcer' ? { rq: (h.rq || []).slice(0, 2000), rdone: h.rDone || 0, rauto: h.rAuto !== false } : {}) })); },
+    serialize() { return list.map((h) => ({ role: h.role, id: h.id, team: h.team, name: h.name, hold: h.order === 'hold' ? h.hold : null, patrol: h.order === 'patrol' ? h.patrol : null, p: [h.pos.x, h.pos.y, h.pos.z], order: h.order, home: [h.home.x, h.home.y, h.home.z], level: h.level, kills: h.kills, xp: h.xp || 0, hp: h.hp, down: h.down, inv: h.inv, equip: h.equip, ...(h.role === 'reinforcer' ? { rq: (h.rq || []).slice(0, 2000), rdone: h.rDone || 0, rauto: h.rAuto !== false } : {}) })); },
     // 👕 show what a villager wears and holds (armour, main hand, off hand). A Bow guard with a gun becomes a Gunner.
     dressUp(h) {
       const m = h.model;
@@ -516,6 +517,8 @@ export function createHelpers(scene, world, deps) {
     /* 🏅🌳 v44 perks + skill trees (total guard level, shared token pool, one tree per role) */
     maxHp, tokens, skillFx, roleFx, hasPerk, perkList, perkArmour, totalLevel, prog, barriers, raiseBarrier: (h) => raiseBarrier(h),
     barrierAt: (p) => inBarrier(p),
+    /* 🛡️🎓 v49D: block XP (a barrier stopped a hit / shot at p → its Shield guard), XP progress, train newbies */
+    barrierXp: (p) => blockXp(barrierOwner(p)), blockXp: (h) => blockXp(h), xpInfo: (h) => xpInfo(h), vetMayFight: (h, m) => vetMayFight(h, m), vetReason: (h, m) => vetReason(h, m), trainNewbies: true,
     GUARD_ROLES,
     skillTree: (role) => GUARD_SKILLS[role] || null,
     /* buy the next node of a role's branch → '' or why not */
@@ -581,13 +584,13 @@ export function createHelpers(scene, world, deps) {
     aware: (h, m) => aware(h, m), senses: (h, m) => senses(h, m), /* 👀 v48 (ambush.js) */
     hurtHelper(h, dmg, m) {
       if (h.down > 0) return;
-      if (m && inBarrier(h.pos)) { api.barrierBlocked = (api.barrierBlocked || 0) + 1; return; } /* 🔵 v44 inside a Shield guard's dome */
+      if (m && inBarrier(h.pos)) { api.barrierBlocked = (api.barrierBlocked || 0) + 1; blockXp(barrierOwner(h.pos)); return; } /* 🔵 v44 inside a Shield guard's dome */
       if (!Number.isFinite(dmg)) return;
       if (m && m.alive) (h.seen ||= new Map()).set(m, api.clock); /* 👀 v48 it hit me: now I know */
       let k = 0.6 * (1 - api.defence(h));
       if (h.role === 'shield' && h.shieldUp && m) {
         const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, l = Math.hypot(dx, dz) || 1;
-        if ((fx * dx + fz * dz) / l > 0.2) { k *= SHIELD.block; api.blocked = (api.blocked || 0) + 1; deps.fx.sparks?.(h.pos.clone().setY(h.pos.y + 1.1).addScaledVector(new THREE.Vector3(fx, 0, fz), 0.5)); audio.play('hit', { pos: h.pos }); }
+        if ((fx * dx + fz * dz) / l > 0.2) { k *= SHIELD.block; api.blocked = (api.blocked || 0) + 1; blockXp(h); /* 🛡️ v49D */ deps.fx.sparks?.(h.pos.clone().setY(h.pos.y + 1.1).addScaledVector(new THREE.Vector3(fx, 0, fz), 0.5)); audio.play('hit', { pos: h.pos }); }
       }
       h.hp -= dmg * k;
       api.guardDamage = (api.guardDamage || 0) + dmg * k;
@@ -637,6 +640,7 @@ export function createHelpers(scene, world, deps) {
     update(dt) {
       const P = deps.player.pos;
       api.clock = (api.clock || 0) + dt;
+      planTraining(dt, P); /* 🎓 v49D */
       planGuards(dt, P);
       updateBarriers(dt); /* 🔵 v44 */
       updateProg(); /* 🏅 v44 total guard level */
@@ -683,7 +687,7 @@ export function createHelpers(scene, world, deps) {
           // 🗡️ v32 Blade guard: its OWN monster (guards split up), chase inside a leash, wind up, hit, side-step while it recovers
           const post = h.order === 'follow' ? anchor : h.home;
           let foe = h.focus?.alive && h.focus.pos.distanceTo(h.pos) < 30 ? h.focus : h.foe;
-          if (foe && (!foe.alive || h.pos.distanceTo(post) > BLADE.giveUp || !aware(h, foe))) { foe = null; h.foe = null; }
+          if (foe && (!foe.alive || h.pos.distanceTo(post) > BLADE.giveUp || !aware(h, foe) || (foe !== h.focus && !vetMayFight(h, foe)))) { foe = null; h.foe = null; } /* 🎓 v49D */
           h.cd -= dt;
           if (foe) {
             const fd = Math.hypot(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z);
@@ -691,7 +695,7 @@ export function createHelpers(scene, world, deps) {
             /* 🌀 v44 Spin Attack (total 25): hits every monster around */
             if (hasPerk(h, 'spin') && h.spinCd <= 0 && fd < PN.spinR) {
               const base = Math.max(H.dmg, h.equip.main && ITEMS[h.equip.main.id]?.tool === 'sword' ? MELEE[ITEMS[h.equip.main.id].tier] * MELEE.swordBonus : 0) * dmgMul(h) * PN.spinDmg;
-              for (const m of [...deps.monsters.list]) if (m.alive && m.pos.distanceTo(h.pos) < PN.spinR) strike(h, m, base, hasPerk(h, 'flameBlade'));
+              for (const m of [...deps.monsters.list]) if (m.alive && m.pos.distanceTo(h.pos) < PN.spinR && (m === foe || vetMayFight(h, m))) strike(h, m, base, hasPerk(h, 'flameBlade'));
               h.spinCd = PN.spinCd * Math.max(0.3, 1 - (S.spinCd || 0)); h.spinT = 0.45; h.swing = 0.3;
               api.spins = (api.spins || 0) + 1;
               deps.fx.burst(h.pos.clone().setY(h.pos.y + 0.9), ['#dfe5ea', '#ffffff', '#9fd8ff'], 18, 4, 0.06, 0.35, 0, { spread: 0.6 });
@@ -743,8 +747,9 @@ export function createHelpers(scene, world, deps) {
           h.bashCd = Math.max(0, (h.bashCd || 0) - dt); h.bashT = Math.max(0, (h.bashT || 0) - dt);
           if (near1) {
             const bd = Math.hypot(near1.pos.x - h.pos.x, near1.pos.z - h.pos.z);
-            if (h.order !== 'follow' && bd > SHIELD.bash) { target = near1.pos; near = 1.4; speed = 3.4; }
-            if (bd < SHIELD.bash && h.bashCd <= 0) {
+            const mayHit = vetMayFight(h, near1); /* 🎓 v49D a veteran only blocks (no bash) while a newbie has the fight */
+            if (h.order !== 'follow' && bd > SHIELD.bash && mayHit) { target = near1.pos; near = 1.4; speed = 3.4; }
+            if (bd < SHIELD.bash && h.bashCd <= 0 && mayHit) {
               h.bashCd = SHIELD.bashCd * Math.max(0.3, 1 - (S.bashCd || 0)); h.bashT = 0.25;
               const dx = (near1.pos.x - h.pos.x) / (bd || 1), dz = (near1.pos.z - h.pos.z) / (bd || 1), push = SHIELD.bashPush * (1 + (S.bashPush || 0));
               near1.vel.x += dx * push; near1.vel.z += dz * push; near1.vel.y = Math.max(near1.vel.y, 4);
@@ -765,7 +770,7 @@ export function createHelpers(scene, world, deps) {
           if (h.tauntT <= 0 && threat) {
             h.tauntT = SHIELD.tauntEvery;
             let n = deps.monsters.list.filter((m) => m.tauntBy === h && m.alive).length;
-            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m) && aware(h, m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
+            const cands = deps.monsters.list.filter((m) => m.alive && !m.prey && m.pos.distanceTo(h.pos) < SHIELD.tauntRange && deps.monsters.canTaunt?.(m) && aware(h, m) && vetMayFight(h, m)).sort((a, b) => Math.min(a.pos.distanceTo(post), a.pos.distanceTo(P) - 1) - Math.min(b.pos.distanceTo(post), b.pos.distanceTo(P) - 1)); // its own guard first, but a monster right at YOU too
             for (const m of cands) { if (n >= SHIELD.tauntMax + (S.taunt || 0)) break; m.amb = null; m.prey = h; m.tauntBy = h; m.tauntUntil = api.clock + SHIELD.tauntFor; n++; api.taunts = (api.taunts || 0) + 1; }
             if (n && Math.random() < 0.3) deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.4), '😤 Over here!', '#ffe08a');
           }
@@ -775,14 +780,14 @@ export function createHelpers(scene, world, deps) {
           let foe = null, fd = sight, best = 1e9;
           const post = h.order === 'follow' ? P : h.home;
           for (const m of deps.monsters.list) {
-            if (!m.alive || !aware(h, m)) continue; /* 👀 v48 only monsters it noticed */
+            if (!m.alive || !aware(h, m) || !vetMayFight(h, m)) continue; /* 👀 v48 only monsters it noticed · 🎓 v49D */
             const d = m.pos.distanceTo(h.pos);
             if (d > sight || m.pos.distanceTo(post) > sight + 8) continue;
             let score = d - (m.pos.distanceTo(P) < 6 ? 8 : 0);
             if (h.fslot && playerInLine(tmp.copy(h.pos).setY(h.pos.y + 1.4), m.pos.clone().setY(m.pos.y + 1))) score += 10; // 🪖 v34: back row picks monsters it can shoot past you
             if (score < best) { best = score; fd = d; foe = m; }
           }
-          if (h.groupFoe?.alive && h.order === 'follow') { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = (h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range) * rMul; if (gd < rg || !foe) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together (v38: also walk up to it when it's out of range)
+          if (h.groupFoe?.alive && h.order === 'follow' && vetMayFight(h, h.groupFoe)) { const gd = h.groupFoe.pos.distanceTo(h.pos); const rg = (h.gun ? Math.min(gunStats(ITEMS[h.gun.id].gun, h.gun.att).range, 32) : H.range) * rMul; if (gd < rg || !foe) { foe = h.groupFoe; fd = gd; } } // 🏹 v35: shoot together (v38: also walk up to it when it's out of range)
           h.foe = foe;
           h.peekT = Math.max(0, (h.peekT || 0) - dt);
           if (foe) {
@@ -839,7 +844,7 @@ export function createHelpers(scene, world, deps) {
                 if (hasPerk(h, 'blastArrow')) blast(h, first, dmg); /* 💥 total 120 */
                 if (hasPerk(h, 'doubleShot')) { /* 🏹 total 50: a 2nd arrow — another monster in range, else the same one */
                   let t2 = null, d2 = range;
-                  for (const m of deps.monsters.list) { if (!m.alive || m === first) continue; const dd = m.pos.distanceTo(h.pos); if (dd < d2) { d2 = dd; t2 = m; } }
+                  for (const m of deps.monsters.list) { if (!m.alive || m === first || !vetMayFight(h, m)) continue; const dd = m.pos.distanceTo(h.pos); if (dd < d2) { d2 = dd; t2 = m; } }
                   t2 = t2 || (first.alive ? first : null);
                   if (t2) { deps.fx.tracer(from, t2.pos.clone().setY(t2.pos.y + 1)); strike(h, t2, dmg, fire); api.arrows = (api.arrows || 0) + 1; api.doubleShots = (api.doubleShots || 0) + 1; }
                 }
@@ -958,7 +963,7 @@ export function createHelpers(scene, world, deps) {
         if (h.pos.y < (world.cols ? -60 : -30)) { h.pos.copy(deps.respawnAt(h.pos, h)); h.vel.set(0, 0, 0); } // fell: back at its bed / next to you (v27 fix)
         // ✋ holding a block: snap to the exact centre once it gets there
         if (h.hold && h.order === 'hold' && h.onGround && Math.hypot(h.home.x - h.pos.x, h.home.z - h.pos.z) < 0.25) { h.pos.x = h.home.x; h.pos.z = h.home.z; h.vel.x = h.vel.z = 0; }
-        { const tm = teamOf(h); drawTag(h.tag, (tm && tm.leader === h.id ? '👑 ' : '') + h.name, job(h), tm ? tm.color : tagColour(h)); }
+        { const tm = teamOf(h); drawTag(h.tag, (tm && tm.leader === h.id ? '👑 ' : '') + h.name, job(h) + (h.trainState === 'watch' ? ' 👀' : h.trainState === 'step' ? ' ⚔️' : ''), tm ? tm.color : tagColour(h)); }
         h.tag.visible = h.pos.distanceTo(P) < 16;
         h.swing = Math.max(0, h.swing - dt);
         const g = h.model.group;
@@ -1006,7 +1011,7 @@ export function createHelpers(scene, world, deps) {
           for (const m of alive) {
             const dh = m.pos.distanceTo(h.pos);
             if (m.pos.distanceTo(post) > BLADE.leash || (h.order !== 'follow' && dh > HIRE.melee.sight + 4)) continue; // v35: following blades go in together
-            if (!aware(h, m)) continue; /* 👀 v48 only monsters it noticed */
+            if (!aware(h, m) || !vetMayFight(h, m)) continue; /* 👀 v48 only monsters it noticed · 🎓 v49D a veteran leaves it to the newbies */
             const c = dh + 7 * (count.get(m) || 0) - (m === h.foe ? 2 : 0) - (m.pos.distanceTo(P) < 5 ? 4 : 0) - (m.prey && m.prey.role ? 2 : 0);
             if (c < bc) { bc = c; best = [h, m]; }
           }
@@ -1149,6 +1154,68 @@ export function createHelpers(scene, world, deps) {
     deps.floaters.add(h.pos.clone().setY(h.pos.y + 2), by ? `💫 ${label(h)} was knocked out by the ${by}! Needs a long rest: back in ${secs} s` : `${label(h)} was beaten! Back in ${secs} s`, '#ff9a9a');
     if (by) deps.ui?.toast?.(`💫 The ${by} knocked out ${label(h)}! Back in ${secs} s`, '#ff9a9a');
   }
+  /* 🎓 v49D (kid: "the more lvl ones let the weaker lvl ones fight they attack when the newbies are off"): a VETERAN guard
+     (GT.gap+ levels above a guard within GT.near m) holds back — stays near, blocks, no kill-stealing — so the NEWBIE gets the fight + XP.
+     It steps in when the newbies are "off" (knocked out / grabbed / low health), outnumbered, the monster is too strong (EVO, GIGANTIC, HUGE,
+     boss, much higher level), you or a worker / villager is in danger, it is badly hurt itself, or you told it to attack (🎯 focus). */
+  let trainT = 0;
+  function planTraining(dt, P) {
+    trainT -= dt;
+    if (trainT > 0) return;
+    trainT = 0.25;
+    const guards = list.filter((h) => HIRE[h.role].guard);
+    for (const h of guards) {
+      const was = h.trainState || null;
+      h.vet = false; h.newbies = null; h.newbieLv = 0; h.outnumbered = false; h.trainState = null;
+      if (api.trainNewbies === false || h.down > 0) continue;
+      let any = false;
+      const able = [];
+      for (const o of guards) {
+        if (o === h || (o.level || 1) > (h.level || 1) - GT.gap || o.pos.distanceTo(h.pos) > GT.near) continue;
+        any = true;
+        if (o.down <= 0 && !o.grabbedBy && o.hp >= maxHp(o) * GT.lowHp) able.push(o);
+      }
+      if (!any) continue;
+      h.vet = true; h.newbies = able;
+      for (const o of able) h.newbieLv = Math.max(h.newbieLv, o.level || 1);
+      if (able.length) {
+        let n = 0;
+        for (const m of deps.monsters.list) if (m.alive && !m.scripted && able.some((o) => o.pos.distanceTo(m.pos) < 10 && aware(o, m))) n++;
+        h.outnumbered = n > able.length * GT.outnumber;
+        let watch = false, step = false;
+        for (const m of deps.monsters.list) { if (!m.alive || m.pos.distanceTo(h.pos) > 14 || !aware(h, m)) continue; if (vetMayFight(h, m)) step = true; else watch = true; }
+        h.trainState = step ? 'step' : watch ? 'watch' : null;
+      } else {
+        let fight = false;
+        for (const m of deps.monsters.list) if (m.alive && m.pos.distanceTo(h.pos) < 14 && aware(h, m)) { fight = true; break; }
+        h.trainState = fight ? 'step' : null;
+      }
+      if (h.trainState !== was && h.trainState) {
+        const now = api.clock || 0;
+        if (h.trainState === 'step' && now - (h.stepSaidAt ?? -99) > 5) { h.stepSaidAt = now; api.vetSteps = (api.vetSteps || 0) + 1; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.5), '⚔️ Stepping in!', '#ffb36b'); }
+        if (h.trainState === 'watch' && now - (h.watchSaidAt ?? -99) > 10) { h.watchSaidAt = now; const nb = able.slice().sort((a, b) => a.pos.distanceTo(h.pos) - b.pos.distanceTo(h.pos))[0]; deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.5), `👀 Your fight, ${nb ? nb.name : 'newbie'}!`, '#cfe8ff'); }
+      }
+    }
+  }
+  const vetMayFight = (h, m) => vetReason(h, m) !== '';
+  /* why a veteran may fight m ('' = it holds back and leaves it to the newbies) */
+  function vetReason(h, m) {
+    if (!h.vet || !m || !m.alive) return 'not a veteran';
+    const A = h.newbies;
+    if (!A || !A.length) return 'newbies are off';
+    if (h.focus === m) return 'your order';
+    if (m.evo || m.huge || m.def?.gigantic || m.def?.boss || m.guardian) return 'too strong';
+    if ((m.level || 1) >= h.newbieLv + GT.monsterGap) return 'level too high';
+    if (m.amb && m.amb.state !== 'stalk') return 'ambush';
+    const P = deps.player.pos;
+    if (Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < GT.dangerR && Math.abs(m.pos.y - P.y) < 2.5 && ((deps.game.run?.hp ?? 99) < PLAYER.maxHp * GT.playerHp || !A.some((o) => o.pos.distanceTo(m.pos) < 3))) return 'you are in danger'; /* at you + (you're hurt, or no newbie is on it) */
+    const pr = m.prey;
+    if (pr && pr.pos && !(pr.role && HIRE[pr.role]?.guard) && pr.pos.distanceTo(m.pos) < 3) return 'villager in danger';
+    if (h.hp < maxHp(h) * GT.lowHp && m.pos.distanceTo(h.pos) < GT.selfR) return 'defending itself';
+    if (!A.some((o) => o.pos.distanceTo(m.pos) < GT.engage)) return 'no newbie near';
+    if (h.outnumbered && !A.some((o) => o.foe === m || o.groupFoe === m || o.protect?.foe === m)) return 'outnumbered';
+    return '';
+  }
   // 🚶 v40 patrol: walk to a random spot inside PATROL_R of the centre, wait a moment, pick the next one. Returns true while waiting.
   function patrolStep(h, dt) {
     const c = h.patrol;
@@ -1165,10 +1232,24 @@ export function createHelpers(scene, world, deps) {
     h.home.set(c[0] + 0.5, c[1], c[2] + 0.5); h.patrolT = 8;
     return false;
   }
-  function levelUp(h) {
+  /* 🛡️ v49D: level from XP = kills × GUARD_KILL_XP + block XP (every GUARD_XP_PER_LEVEL = +1 level; 5 kills a level like before) */
+  const totalXp = (h) => (h.kills || 0) * GUARD_KILL_XP + (h.xp || 0);
+  function xpInfo(h) { const t = totalXp(h), into = t - ((h.level || 1) - 1) * GUARD_XP_PER_LEVEL; return { total: t, into: Math.max(0, Math.min(GUARD_XP_PER_LEVEL, into)), need: GUARD_XP_PER_LEVEL, block: h.xp || 0 }; }
+  function levelUp(h) { h.kills++; checkLevel(h); }
+  /* 🛡️ v49D (kid: "each block for the guard from the shielders can gain xp"): a raised-shield block or a 🔵 Barrier save = XP (once every GUARD_BLOCK_XP_CD s) */
+  function blockXp(h) {
+    if (!h || !list.includes(h) || !HIRE[h.role]?.guard || h.down > 0) return false;
+    if ((api.clock || 0) - (h.blockXpAt ?? -99) < GUARD_BLOCK_XP_CD) return false;
+    h.blockXpAt = api.clock || 0;
+    h.xp = (h.xp || 0) + GUARD_BLOCK_XP;
+    api.blockXpN = (api.blockXpN || 0) + 1;
+    deps.floaters.add(h.pos.clone().setY(h.pos.y + 2.1), `+${GUARD_BLOCK_XP} XP 🛡️`, '#9fd8ff');
+    checkLevel(h);
+    return true;
+  }
+  function checkLevel(h) {
     const H = HIRE[h.role];
-    h.kills++;
-    const lv = 1 + Math.floor(h.kills / 5);
+    const lv = 1 + Math.floor(totalXp(h) / GUARD_XP_PER_LEVEL);
     if (lv > h.level) {
       const oldMax = maxHp(h), gained = lv - h.level;
       h.level = lv;

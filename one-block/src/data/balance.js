@@ -351,6 +351,26 @@ export const GUARD_SKILLS = {
   ] }],
 };
 
+// ---------- 🛡️🎓 v49D guard XP from blocking + veterans train newbies (kid, Issue #41: "each block for the guard from the shielders can gain xp and the more lvl ones let the weaker lvl ones fight they attack when the newbies are off") ----------
+// A guard's level comes from XP: every monster it beats = GUARD_KILL_XP, every GUARD_XP_PER_LEVEL XP = +1 level (5 kills a level, like before).
+export const GUARD_KILL_XP = 10;
+export const GUARD_XP_PER_LEVEL = 50;
+export const GUARD_BLOCK_XP = 3; // 🛡️ a Shield guard blocks a hit with its raised shield (or its 🔵 Barrier stops a hit / shot for someone)
+export const GUARD_BLOCK_XP_CD = 0.8; // seconds: at most one block-XP gain this often per guard (a swarm can't farm it)
+// 🎓 Train newbies (toggle in the 📋 roster, ON by default): a VETERAN (at least `gap` levels above another guard close by) holds back
+// (stays near, blocks, doesn't take the kill) so the NEWBIE gets the fight, and steps in when the newbies are "off".
+export const GUARD_TRAIN = {
+  gap: 10,          // levels above a guard = veteran for that guard
+  near: 16,         // newbies within this many metres count
+  lowHp: 0.4,       // a newbie below 40% health is "off" (so is a knocked-out one); a veteran below 40% defends itself
+  engage: 12,       // a monster with no healthy newbie this close → the veteran takes it
+  outnumber: 2,     // more than 2 noticed monsters per healthy newbie → veterans help (with monsters the newbies aren't fighting)
+  monsterGap: 25,   // a monster 25+ levels above the best newbie is too strong → veterans fight it (EVO / GIGANTIC / HUGE / bosses always)
+  dangerR: 2.2,     // a monster this close to you (and you're below playerHp health, or no newbie is right on it), or grabbing / hitting a worker or villager → veterans step in
+  playerHp: 0.6,
+  selfR: 2,         // monster this close to a hurt veteran → it defends itself
+};
+
 // ---------- 🔧 Gun attachments (Attachment Table, or press Z with a gun to inspect + fit them) ----------
 // zoom = aim zoom, spread / recoil = multipliers, mag = magazine multiplier, noise = how loud for The Listener
 export const ATTACHMENTS = {
