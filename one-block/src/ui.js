@@ -247,17 +247,26 @@ export function createUI(game) {
       if (!el) { el = document.createElement('div'); el.id = 'darkvig'; document.body.appendChild(el); }
       el.style.opacity = v.toFixed(2);
     },
-    jumpScare(full) {
+    jumpScare(full, kind = 'default') {
       let el = document.getElementById('scare');
-      if (!el) {
-        el = document.createElement('div'); el.id = 'scare';
+      if (!el) { el = document.createElement('div'); el.id = 'scare'; document.body.appendChild(el); }
+      if (el.dataset.kind !== kind) {
+        el.dataset.kind = kind;
         const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
         g.fillStyle = '#050407'; g.fillRect(0, 0, 32, 32);
-        g.fillStyle = '#d8d0c8'; g.fillRect(6, 6, 20, 22); // a pale blocky face
-        g.fillStyle = '#050407'; g.fillRect(9, 11, 5, 6); g.fillRect(18, 11, 5, 6); g.fillRect(11, 21, 10, 5);
-        g.fillStyle = '#ffffff'; g.fillRect(11, 13, 1, 1); g.fillRect(20, 13, 1, 1);
+        if (kind === 'windowWatcher') { // 🪟 v49C its long cracked face right up close, long fingers curling round the edges of your screen
+          g.fillStyle = '#cfc9bf'; g.fillRect(9, 2, 14, 29); g.fillStyle = '#b9b2a6'; g.fillRect(9, 26, 14, 5);
+          g.fillStyle = '#050407'; g.fillRect(10, 8, 5, 7); g.fillRect(17, 8, 5, 7); g.fillRect(13, 22, 6, 6); /* huge dark eyes, an open mouth */
+          g.fillStyle = '#ffffff'; g.fillRect(12, 11, 1, 1); g.fillRect(19, 11, 1, 1);
+          g.fillStyle = '#8a837a'; g.fillRect(11, 3, 1, 4); g.fillRect(20, 16, 1, 5); g.fillRect(15, 16, 1, 3); /* cracks */
+          g.fillStyle = '#d8d2c8'; for (const [x, y0] of [[1, 4], [3, 2], [5, 3], [26, 3], [28, 2], [30, 4]]) { g.fillRect(x, y0, 1, 11); g.fillRect(x + (x < 16 ? 1 : -1), y0 + 11, 1, 3); } /* fingers */
+          g.fillStyle = '#9a948a'; for (const x of [1, 3, 5, 26, 28, 30]) { g.fillRect(x, 8, 1, 1); g.fillRect(x, 12, 1, 1); } /* knuckles */
+        } else {
+          g.fillStyle = '#d8d0c8'; g.fillRect(6, 6, 20, 22); // a pale blocky face
+          g.fillStyle = '#050407'; g.fillRect(9, 11, 5, 6); g.fillRect(18, 11, 5, 6); g.fillRect(11, 21, 10, 5);
+          g.fillStyle = '#ffffff'; g.fillRect(11, 13, 1, 1); g.fillRect(20, 13, 1, 1);
+        }
         el.style.backgroundImage = `url(${c.toDataURL()})`;
-        document.body.appendChild(el);
       }
       el.classList.remove('on', 'soft'); void el.offsetWidth;
       el.classList.add(full ? 'on' : 'soft');

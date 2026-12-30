@@ -6,6 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
+import { wwStep, wwSpotted, wwSpotFor } from './windowWatcher.js'; /* 🪟 v49C */
 import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, MONSTER_BUFF, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult, LISTENER_RECORD } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
@@ -25,7 +26,7 @@ const PATH_BUDGET = 3; // path searches per frame for ALL monsters together (no 
 const PATH_MAX_NODES = 2400; // A* nodes per search (BFS used to stop at 1800)
 const LAVA_NUMS = new Set(BLOCK_BY_NUM.map((b, i) => (b && b.lava ? i : -1)).filter((i) => i >= 0));
 // these have their own senses / rules, so they skip the shared memory (last-seen spot + search)
-const OWN_SENSES = (d) => d.flickerStep || d.paperThin || d.scentTracker || d.inflates || d.teleports || d.blind || d.trails || d.angel || d.reed || d.ramStare || d.corner || d.behind || d.hangs || d.bellmast || d.darkness || d.neutral || d.archer || d.fireballs;
+const OWN_SENSES = (d) => d.flickerStep || d.paperThin || d.scentTracker || d.inflates || d.teleports || d.blind || d.trails || d.angel || d.reed || d.ramStare || d.peeks || d.behind || d.hangs || d.bellmast || d.darkness || d.neutral || d.archer || d.fireballs;
 // sneaky ones circle round to come at you from BEHIND, and keep to the dark on the way
 const SNEAKY = (d) => d.stalks || d.hatesLight || d.shroud || d.darkOnly;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -981,14 +982,14 @@ export function createMonsters(scene, world, fx) {
         }
 
         // ----- per-type behaviour -----
-        // 🪟 Window Watcher: waits in its corner peeking at you, until you spot it (twitch) and move your camera
-        if (def.corner && !m.guardian) {
-          if (!m.charged) {
-            m.waitT = (m.waitT || 0) + dt;
-            speed = m.waitT > 25 ? 1.4 : 0; // it gets bored and creeps in
-            wantAttack = wantAttack && distP < 1.6;
-            m.yaw = Math.atan2(P.x - m.pos.x, P.z - m.pos.z);
-          } else if (m.chargeT > 0) { m.chargeT -= dt; speed = def.speed * 1.25; }
+        // 🪟 v49C Window Watcher: peeks at you from windows / door gaps / trees / corners → spotted = jump scare → CHARGE with
+        // the longest arms ever (windowWatcher.js)
+        if (def.peeks && !m.guardian) {
+          const r = wwStep(m, dt, ctx, wwK);
+          if (r.handled) { place(m); continue; }
+          if (r.speed !== undefined) speed = r.speed;
+          if (r.target) target = r.target;
+          if (r.noAttack) wantAttack = false;
         }
         // 🫁 The Breath Behind: it wants to be BEHIND you. Look at it and it slips away... and breathes behind you again
         if (def.behind && !m.guardian) {
@@ -1813,7 +1814,7 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : m.inkThrow > 0 ? Math.min(1, m.inkThrow) : 0, neck: m.neck || 0, pose: m.pose || 0, edge: m.edge ?? 1, wind: m.wind ?? 1, rewind: m.windPh === 'rewind', grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0 });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : m.inkThrow > 0 ? Math.min(1, m.inkThrow) : 0, neck: m.neck || 0, pose: m.pose || 0, edge: m.edge ?? 1, wind: m.wind ?? 1, rewind: m.windPh === 'rewind', grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0, ww: m.wwPose || null });
         if (def.gigantic) giantSlamFx(m);
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
@@ -1837,6 +1838,17 @@ export function createMonsters(scene, world, fx) {
     },
   };
 
+  /* 🪟 v49C helpers for the Window Watcher's brain (windowWatcher.js) */
+  const wwK = {
+    world, audio, fx, stats: {},
+    seenBy: (m, ctx, d, r) => seenBy(m, ctx, d, r),
+    landingNear: (P, a, b) => landingNear(P, a, b),
+    standH: (m) => (m.model.headY || 2.6) * m.scale, /* its head height standing up (m) */
+    armLen: (m) => (m.model.armLen || 2) * m.scale, /* its arm length at rest (m) */
+  };
+  api.ww = wwK.stats;
+  api.wwSpotted = (m) => wwSpotted(m);
+  api.wwSpotFor = (m, P, eye) => wwSpotFor(m, wwK, P, eye);
   function place(m) {
     const g = m.model.group;
     g.position.copy(m.pos);

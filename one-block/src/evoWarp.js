@@ -28,7 +28,7 @@ export const EVO_WARP = {
   trailkeeper: { legs: ['0.0', '0.1'], legK: 1.8 },
   listener: { legs: ['0.0', '0.1'], legK: 1.6, neck: { len: 0.26, dir: [0, 0.7, 0.72] } }, /* v49B: crooked legs + a vulture neck reaching forward */
   unlit: { arms: ['0.0.2.8', '0.0.2.9'], legs: ['0.0.0', '0.0.1'], legK: 1.7, neck: 0.3 },
-  windowWatcher: { legs: ['0.0', '0.1'], legK: 1.6, neck: 0.42 },
+  /* windowWatcher: no warp since v49C, the new base model already has stretchy 3-bone arms + a long 2-bone neck, and it crouches at windows (a stilt-leg lift would break that) */
   breathBehind: { arms: ['0.2.2', '0.2.3'], neck: { len: 0.36, dir: [0, 0.8, 0.6] } },
   echoSkin: { legs: ['0.0', '0.1'], legK: 1.75 },
   parroted: { neck: { len: 0.18, dir: [0, 0.85, 0.5] } }, /* v49: already a 5 m giant on long legs */

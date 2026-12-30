@@ -477,6 +477,31 @@ export const TWITCH = { cameraMoveDeg: 9, maxSeconds: 12, cooldown: 10 };
 export const RAM = { stareSeconds: 2.2, windup: 1.0, speed: 12, knock: 2.6, rest: 2.5 };
 // 🖤 Smudgegrin: how long its stretchy grab takes (wind-up + snap)
 export const GRAB_TIME = 0.85;
+// ---------- 🪟 v49C The Window Watcher (kid: "should actually peek at windows or behind trees and when its spotted jump scares
+// you and charges with the longest hands ever seen") ----------
+export const WINDOW_WATCHER = {
+  scanRadius: 16, // how far around you it looks for a peek spot (blocks)
+  minDist: 5, maxDist: 22, // peek spots this far from you
+  weights: { window: 4, door: 3, tree: 2.5, corner: 1 }, // which kind of spot it likes (glass windows best)
+  walkTime: 8, // walks to its new spot this long, then slips there when you are not looking
+  hideMin: 6, hideMax: 12, // after arriving (or after a retreat) it stays hidden this long before it peeks again
+  peekIn: 3.2, // seconds to slowly peek out (head + long fingers round the edge)
+  peekMax: 40, // nobody looked? it moves to another spot after this long
+  spotDot: 0.95, // how straight you must look at its head (cos of the angle)
+  spotRange: 42, // can be spotted this far away
+  spotTime: 0.25, // looking at it this long = spotted
+  scareTime: 1.0, // the lunge + scream before the charge
+  scareScreenRange: 30, // closer than this the jump scare fills your screen (Reduce jump scares = a soft dark fade)
+  chargeTime: 7, chargeSpeed: 1.35, // CHARGE! (speed × its normal speed)
+  armReach: 7.5, // the longest arms ever: its hands reach this far (m)
+  maxStretch: 4.2, // each arm bone stretches up to this many times its length
+  swipeEvery: 1.5, swipeWindup: 0.35, swipeDmg: 1.0, // long-arm swipes (× its damage, which already has MONSTER_BUFF + levels)
+  grabEvery: 3, grabDmg: 0.6, grabKnock: 1.6, // every 3rd swipe grabs you and pulls you in instead
+  stuckGiveUp: 4, // can't get closer for this long = gives up
+  retreatTime: 3, // backs off, arms pulling back in, then slips away to a new peek spot
+  scareCooldown: [22, 36], // seconds before it can scare you again
+  breaksGlass: true, // its arms smash the window pane it peeked through (not reinforced glass)
+};
 // ---------- 📈 v28 monster levels (kid: "the more times you kill it the monster will level up and do more damage") ----------
 // kills of that monster TYPE (all your worlds together, the Monster Journal count) to reach Lv 2, 3, 4, 5, 6
 export const MONSTER_LEVEL_KILLS = [10, 25, 50, 100, 200];

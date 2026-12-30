@@ -798,34 +798,43 @@ EVO_FORMS_A.anomaly = function anomaly(model, S0, glowMat, added, clawGroups) {
 };
 EVO_FORMS_A.anomaly.noParts = true;
 
-// ═════════════ 🪟 Window Watcher → "Shattered Watcher": a broken window frame on its back full of glass shards, eyes down its long neck ═════════════
+// ═════════════ 🪟 Window Watcher → "Shattered Watcher": a broken window frame on its back full of glass shards, eyes down its
+// long neck, glowing cracks in its face, glass shards growing out of every knuckle of its stretchy arms, hooked claws.
+// v49C: re-fitted to the new model (horrorModelsWW.js) through model.rig (named pivots, nothing found by index).
 EVO_FORMS_A.windowWatcher = function windowWatcher(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'windowWatcher'), g = model.group;
-  const root = G(g, 0), torso = G(root, 2), neck = G(torso, 0), head = model.head, el = [G(torso, 1), G(torso, 2)].map((sh) => G(sh, 0));
-  const wood0 = '#3a2a1a', wood1 = '#6a4a2a', glass0 = '#8ab8d0', glass1 = '#d8f0ff', ash = '#b9b4ad', rag = '#24252a';
+  const R = rig(model, 'windowWatcher'), K = model.rig;
+  if (!K) return;
+  const wood0 = '#3a2a1a', glass0 = '#8ab8d0', glass1 = '#d8f0ff', rag = '#24252a';
   const S = pal({ socket: '#0a0a0c', eyes: ['#f2f2f2', '#e0e8f0', '#ffffff'], claw0: '#7b766c', claw1: '#c3beb7', clawTip: '#f4f0ea' });
-  const t = R.on(torso);
+  const t = R.on(K.torso);
   // the window frame strapped to its back: a wooden square with a cross, broken glass shards sticking out of it
-  const fz = -0.2, fy = 0.55, W = 0.42;
+  const fz = -0.16, fy = 0.48, W = 0.36;
   for (const [a, b] of [[[-W, fy - W], [W, fy - W]], [[-W, fy + W], [W, fy + W]], [[-W, fy - W], [-W, fy + W]], [[W, fy - W], [W, fy + W]], [[0, fy - W], [0, fy + W]], [[-W, fy], [W, fy]]]) t.bar([a[0], a[1], fz], [b[0], b[1], fz], 0.05, 0.05, wood0);
-  for (const [x, y, len, ang] of [[-0.2, fy + 0.2, 0.45, 0.3], [0.22, fy + 0.25, 0.6, -0.2], [-0.25, fy - 0.2, 0.35, 2.6], [0.2, fy - 0.18, 0.4, -2.4], [0.05, fy + 0.35, 0.5, 0.05], [-0.38, fy + 0.05, 0.3, 1.3]]) {
+  for (const [x, y, len, ang] of [[-0.18, fy + 0.18, 0.42, 0.3], [0.2, fy + 0.22, 0.55, -0.2], [-0.22, fy - 0.18, 0.32, 2.6], [0.18, fy - 0.16, 0.38, -2.4], [0.04, fy + 0.3, 0.48, 0.05], [-0.33, fy + 0.04, 0.28, 1.3]]) {
     const p = [x, y, fz - 0.01], tip = [x + Math.sin(ang) * len, y + Math.cos(ang) * len, fz - 0.12], w = 0.07;
     t.tri([p[0] - w, p[1], p[2]], [p[0] + w, p[1] - 0.02, p[2]], tip, glass0, false, glass1);
     t.seg(p, tip, 0.004, 0.002, glass1, glass1, 3, true);
   }
-  t.bar([-0.2, 0.7, 0.12], [-W * 0.8, fy + W, fz], 0.03, 0.01, rag).bar([0.2, 0.7, 0.12], [W * 0.8, fy + W, fz], 0.03, 0.01, rag);
-  // the long neck: a column of big dark eyes down its front, vertebra spikes down its back, curtain rags tied round it
-  const n = R.on(neck);
-  for (let k = 0; k < 4; k++) n.box([0, 0.1 + k * 0.12, 0.042], 0.07, 0.07, 0.008, '#0a0a0c').box([0.01, 0.11 + k * 0.12, 0.048], 0.018, 0.018, 0.004, '#ffffff', [0, 0, 0], true).box([0, 0.1 + k * 0.12, 0.044], 0.09, 0.012, 0.004, '#7c776f');
-  for (let k = 0; k < 5; k++) n.spike([0, 0.05 + k * 0.11, -0.04], [0, 0.1 + k * 0.11, -0.15], 0.022, '#8d8880', '#e0dbd3');
-  n.tri([-0.06, 0.4, 0.0], [0.06, 0.4, 0.0], [-0.02, 0.05, 0.12], rag, false, '#3a3b42').tri([0.05, 0.38, -0.02], [0.1, 0.36, 0.05], [0.15, -0.05, 0.02], rag, false, '#3a3b42');
-  // head: the cracks in its face glow, more big round dark eyes
-  const h = R.on(head);
-  for (const [x, y, len, a] of [[-0.12, 0.28, 0.2, 0.3], [0.12, 0.1, 0.16, -0.4], [0.02, 0.05, 0.1, 0.1]]) h.box([x, y, 0.172], 0.01, len, 0.004, '#ffffff', [0, 0, a], true);
-  for (const [x, y, s] of [[-0.11, 0.33, 0.05], [0.1, 0.34, 0.045], [0, 0.11, 0.04], [-0.13, 0.08, 0.035], [0.13, 0.08, 0.035]]) h.box([x, y, 0.171], s, s, 0.006, '#0a0a0c').box([x + s * 0.15, y + s * 0.15, 0.175], s * 0.25, s * 0.25, 0.004, '#ffffff', [0, 0, 0], true);
-  // hands: very long gripping hooks
-  el.forEach((e) => R.on(e).claw([0, -0.9, 0.02], [0, -1, 0.35], [0, 0, 1], 0.42, S));
-  void ash;
+  t.bar([-0.17, 0.68, 0.1], [-W * 0.8, fy + W, fz], 0.03, 0.01, rag).bar([0.17, 0.68, 0.1], [W * 0.8, fy + W, fz], 0.03, 0.01, rag);
+  // the long neck: a column of big dark eyes down its front (both bones), vertebra spikes down its back
+  [K.neck1, K.neck2].forEach((nk, j) => {
+    const n = R.on(nk);
+    for (let k = 0; k < 2; k++) n.box([0, 0.07 + k * 0.11, 0.04], 0.062, 0.062, 0.008, '#0a0a0c').box([0.01, 0.08 + k * 0.11, 0.046], 0.016, 0.016, 0.004, '#ffffff', [0, 0, 0], true).box([0, 0.07 + k * 0.11, 0.042], 0.08, 0.01, 0.004, '#7c776f');
+    for (let k = 0; k < 2; k++) n.spike([0, 0.06 + k * 0.11, -0.035], [0, 0.1 + k * 0.11, -0.14 - j * 0.02], 0.02, '#8d8880', '#e0dbd3');
+  });
+  // head: the cracks in its face glow, more big round dark eyes, a crown of glass shards
+  const h = R.on(K.head);
+  for (const [x, y, len, a] of [[-0.11, 0.38, 0.14, 0.3], [0.12, 0.17, 0.12, -0.4], [0.03, 0.12, 0.08, 0.1]]) h.box([x, y, 0.163], 0.01, len, 0.004, '#ffffff', [0, 0, a], true);
+  for (const [x, y, sz] of [[-0.1, 0.42, 0.04], [0.1, 0.43, 0.036], [-0.12, 0.17, 0.03], [0.12, 0.17, 0.03]]) h.box([x, y, 0.162], sz, sz, 0.006, '#0a0a0c').box([x + sz * 0.15, y + sz * 0.15, 0.166], sz * 0.25, sz * 0.25, 0.004, '#ffffff', [0, 0, 0], true);
+  for (const [x, z, len, lean] of [[-0.12, 0.05, 0.2, -0.3], [-0.04, -0.04, 0.3, -0.1], [0.05, 0.04, 0.26, 0.15], [0.13, -0.05, 0.18, 0.35]]) h.crystal([x, 0.47, z], [lean, 1, -0.15], len, 0.035, glass0, glass1, false, 4);
+  // arms: a glass shard out of every knuckle (the joints don't stretch, so the shards stay sharp), hooked claws on the hands
+  for (const A of K.arms) {
+    R.on(A.sh).crystal([A.sd * 0.04, 0.04, -0.02], [A.sd * 0.5, 1, -0.3], 0.22, 0.035, glass0, glass1, false, 4);
+    R.on(A.el).crystal([0, 0, -0.04], [0, 0.2, -1], 0.16, 0.03, glass0, glass1, false, 4);
+    R.on(A.wr).crystal([0, 0, -0.04], [0, 0.2, -1], 0.13, 0.026, glass0, glass1, true, 4);
+    R.on(A.hand).claw([A.sd * 0.07, -0.08, 0.02], [A.sd * 0.4, -1, 0.35], [0, 0, 1], 0.3, S);
+  }
+  void S0;
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.windowWatcher.noParts = true;

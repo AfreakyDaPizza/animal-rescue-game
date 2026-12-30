@@ -22,6 +22,7 @@ import { RO, updateOrigin } from './origin.js';
 import { createFluids } from './fluids.js';
 import { createRails } from './rails.js';
 import { createVR } from './vr.js';
+import { createWWTest } from './wwTest.js';
 import { createVRPanels, makeVRPanelsDevHook } from './vrPanels.js';
 import { createDrones, DRONES } from './drones.js';
 import { createAutoMiner } from './autoMiner.js'; // ⛏️ v37
@@ -3517,6 +3518,7 @@ function runUpdate(dt) {
     hurt: (d, from, m, o) => hurt(d, from, m, o), onKill: onMonsterKilled,
     shake: (v) => { player.shake = Math.min(1.5, player.shake + v); },
     onDark: (m) => theDarkArrives(m),
+    scare: (id, m, near) => { if (near) ui.jumpScare?.(!settings.reduceScares && !vr.active, id); else audio.play('heartbeat', { vol: 0.5 }); }, /* 🪟 v49C Window Watcher spotted: jump scare (soft fade with Reduce jump scares / VR) */
     slow: (v) => { player.slow = v; player.slowT = 1; },
   });
   guard('giantAbilities', () => giantAb.update(dt)); /* 🗻 v41 */
@@ -3845,6 +3847,7 @@ game.dev = {
   hurtPlayer: (d, from, m, o) => hurt(d, from, m, o), theDark: (m) => theDarkArrives(m), mods: () => mods(), lightPortal: (h) => lightPortal(h), travel: (to) => travel(to), switchDim: (to) => switchDim(to), useBlock: (h) => tryUse(h), cinderApi: () => wild, bats, weather, stalFalls, animals, golems, keys: KEY, reinforce: (h) => reinforceBlock(h), buildGunModel, buildAttachment, setThermal: (on) => setThermal(on), attachments: ATTACHMENTS, gunStats, DAY_SECONDS, wildApi: () => wild, blockNames: BLOCK_BY_NUM.map((b) => b.id), place: (x, y, z) => tryPlace({ x, y: y - 1, z, nx: 0, ny: 1, nz: 0 }), placeHit: (h) => tryPlace(h), /* 🔥 v40 test: place on any face */ breakBlock: (x, y, z) => { const n = world.get(x, y, z); world.set(x, y, z, 0); onBlockBroken(x, y, z, n, true); }, setOB: (id) => { game.run.obNext = id; setOneBlockLook(id); }, headLamp, torchLights, sky, fx, crack, hl, obGlow,
 };
 game.enterVR = enterVR;
+let wwTests = null; game.dev.testWW = (o) => (wwTests ||= createWWTest({ world, monsters, player, game, settings, renderer, scene })).testWW(o); /* 🪟 v49C Window Watcher: hut window + tree, spotted → scare (normal / reduced) → stretched-arm charge */
 let aiTests = null; game.dev.testIQ = (which) => (aiTests ||= createAITests({ world, monsters, player, game })).testIQ(which); // 🧪 v28 monster IQ numbers
 // ---------- 🥽 v23 phase 2: VR panels (wrist HUD, floating bag / benches / pause, toasts) ----------
 vrp = createVRPanels({

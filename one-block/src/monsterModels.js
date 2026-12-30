@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCharacter } from './character.js';
 import { NEW_BUILDERS } from './monsterModels2.js';
+import { windowWatcher as windowWatcherV49 } from './horrorModelsWW.js'; /* 🪟 v49C */
 import { V14_MONSTER_BUILDERS } from './v14Models.js';
 import { HORROR_BUILDERS, CINDER_BUILDERS } from './horrorModels.js'; // 😱 v15 art overhaul: these replace the old models
 import { HORROR2_BUILDERS } from './horrorModels2.js'; // 😱 v26: 7 more horror monsters
@@ -1282,7 +1283,7 @@ const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, an
 
 export function buildMonster(id, opts = {}) {
   HEAD.v = null;
-  const b = HORROR49B_BUILDERS[id] || HORROR6_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
+  const b = (id === 'windowWatcher' && windowWatcherV49) || HORROR49B_BUILDERS[id] || HORROR6_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;

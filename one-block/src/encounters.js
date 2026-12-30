@@ -38,7 +38,7 @@ const FLAVOUR = {
   maskStalker: { hints: ['Someone is humming a lullaby.', 'Tap... tap... on plastic.'], sign: 'voice' },
   theDark: { hints: ['The torches flicker... and shrink.', 'The dark is getting closer.'], sign: 'torch', signsMul: 1.4 },
   // ---- v11 (the kid's monsters) ----
-  windowWatcher: { hints: ['Something cracks… like knuckles.', 'Check the corners.', 'A face… in the gap of your wall?'], sign: 'twitch', corner: true },
+  windowWatcher: { hints: ['Something cracks… like knuckles.', 'Tap… tap… on the glass.', 'A face… in your window?', 'Long fingers… round the tree?'], sign: 'twitch', own: true }, /* 🪟 v49C runs its own peek → scare → charge loop (windowWatcher.js) */
   breathBehind: { hints: ['You hear breathing. Close.', 'Right… behind… you.', 'Don\'t turn around.'], sign: 'breath', behind: true, signsMul: 1.3 },
   echoSkin: { hints: ['Something is wearing… a cow?', 'Stitches creak in the dark.'], sign: 'voice' },
   parroted: { hints: ['Was that a cow?', 'Footsteps… but you are standing still.', 'A gunshot? You didn\'t shoot.'], sign: 'parrot', signsMul: 1.4 },
@@ -218,6 +218,15 @@ export function createEncounters(deps) {
   function showSighting(e, dist) {
     const F = FLAVOUR[e.id] || {};
     if (e.m && e.m.alive) monsters.vanish(e.m, false);
+    if (F.own && monsters.wwSpotFor) { // 🪟 v49C the Window Watcher hides at a peek spot and does the rest itself
+      const probe = { model: { headY: 2.6, armLen: 2.1 }, scale: 1 };
+      const spot = monsters.wwSpotFor(probe, player.pos, player.eye());
+      const m = monsters.spawn(e.id, spot ? spot.feet.clone() : (sightSpot(dist) || player.pos.clone().add(new THREE.Vector3(12, 0, 0))), { ...deps.spawnOpts(), huge: false });
+      m.ww = { st: spot ? 'hide' : 'seek', t: 0, hold: rand(1.5, 3.5), cd: 0, stretch: 1, spot };
+      m.encounter = e; e.m = m; e.phase = 'own'; e.t = 0;
+      deps.setMood('stalk');
+      return;
+    }
     let pos = F.peek && Math.random() < 0.75 ? peekSpot() : null;
     let perch = null;
     if (F.corner) pos = cornerSpot(Math.min(6, dist * 0.4), Math.max(10, dist));
@@ -274,7 +283,7 @@ export function createEncounters(deps) {
     m.scriptWalk = false;
     m.twitchVis = false;
     m.revealing = true;
-    if (e.id === 'windowWatcher') { m.charged = true; m.chargeT = 3; }
+    if (e.id === 'windowWatcher') monsters.wwSpotted?.(m);
     if (e.id === 'stoneLurker') { m.buried = true; deps.fx?.burst?.(m.pos.clone().setY(m.pos.y + 0.5), ['#4c4b4e', '#2c2b2e'], 24, 4, 0.18, 0.9, 8, { spread: 1.6 }); } // dives into the ground... THUD THUD THUD
     if (m.perchAt) { /* stays on its tree until you look at it, then throws it */ }
     else if (m.pos.y < player.pos.y - 1) m.pos.y = (world.groundBelow(m.pos.x, player.pos.y + 4, m.pos.z) ?? player.pos.y); // climbs up over the edge
@@ -396,6 +405,13 @@ export function createEncounters(deps) {
               else showSighting(e, e.phase === 'stalk' ? Math.max(e.cycle > 0 ? 10 : 6, rand(9, 14) - e.stalk * 2) : rand(18, 26)); // after a retreat it never pops up right beside you
             }
           }
+        } else if (e.phase === 'own') { // 🪟 v49C its own loop: done when you beat it, or after a while it leaves
+          const m = e.m;
+          if (!m || !m.alive) { e.phase = 'done'; continue; }
+          const st = m.ww?.st;
+          if (st === 'charge' && e.mood !== 'chase') { e.mood = 'chase'; deps.setMood('chase'); deps.ui.subtitle('RUN! Out of its reach!'); deps.focus(m.pos); }
+          else if (st !== 'charge' && st !== 'scare' && e.mood === 'chase') { e.mood = 'stalk'; deps.setMood('stalk'); }
+          if (e.t > E.chaseMaxSeconds * 4 && st !== 'charge' && st !== 'scare') { monsters.vanish(m); audio.play('vanish', { pos: m.pos }); deps.ui.subtitle('The face in the window is gone… for now.'); e.phase = 'done'; }
         } else if (e.phase === 'chase') {
           const m = e.m;
           if (!m || !m.alive) { e.phase = 'done'; continue; } // you beat it!

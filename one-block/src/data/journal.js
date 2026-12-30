@@ -20,7 +20,7 @@ export const JOURNAL_TIPS = {
   copycat: 'Real survivors don\'t wave at you from the dark.',
   unlit: 'Light freezes it: torches, flares, a weapon flashlight or the 🔦 Watchman beam.',
   anomaly: 'Beat it fast and the world goes back to normal. It floats slowly.',
-  windowWatcher: 'When it peeks, keep your camera still… then shoot before you move.',
+  windowWatcher: 'Watch your windows and door gaps. Shoot it while it only peeks… once you look it in the eye it charges, and its arms reach 7 blocks!',
   breathBehind: 'Hear breathing? Turn around now.',
   echoSkin: 'It smashes through blocks — only Reinforced blocks stop it.',
   parroted: 'If a sound is slightly WRONG, it is the Parroted. Don\'t walk toward it.',

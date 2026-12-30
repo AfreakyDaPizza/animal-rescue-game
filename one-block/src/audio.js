@@ -884,11 +884,12 @@ function setAmbience(key, night) {
 
 const MAT = { stone: [900, 1.2], dirt: [420, 0.8], wood: [650, 2.5], sand: [2200, 0.5], glass: [3500, 6], leaf: [1800, 0.6], ice: [2800, 3] };
 
-const MONSTER_SFX = new Set(['knock', 'scream', 'growl', 'howl', 'giggle', 'whisper', 'skitter', 'breath', 'reveal', 'lunge', 'climb', 'twitch', 'stomp', 'smash', 'treeRip', 'treeCrash', 'shove', 'shoveWind', 'whoosh', 'listen', 'glitch', 'pound', 'crumble', 'vanish', 'twig']);
+const MONSTER_SFX = new Set(['knock', 'scream', 'growl', 'howl', 'giggle', 'whisper', 'skitter', 'breath', 'reveal', 'lunge', 'climb', 'twitch', 'stomp', 'smash', 'treeRip', 'treeCrash', 'shove', 'shoveWind', 'whoosh', 'glassShatter', 'listen', 'glitch', 'pound', 'crumble', 'vanish', 'twig']);
 const SFX = {
   // ---- v11 ----
   twitch: (o) => { const t = now(); crackClicks(out(o), t, 3 + Math.floor(Math.random() * 3)); },
   stomp: (o) => { const t = now(); const dst = out(o); tone(dst, t, 0.5, 'sine', 48, 26, 0.8); noise(dst, t, 0.35, 'lowpass', 220, 1, 0.5); },
+  glassShatter: (o) => { const t = now(); const dst = out(o); noise(dst, t, 0.25, 'highpass', 2600, 0.8, 0.6); for (let i = 0; i < 9; i++) { const k = 0.03 + i * 0.045 + Math.random() * 0.04; noise(dst, t + k, 0.03, 'bandpass', 3000 + Math.random() * 3000, 9, 0.35); tone(dst, t + k, 0.18, 'sine', 2200 + Math.random() * 2400, 2000 + Math.random() * 2000, 0.05, 0.002); } }, /* 🪟 v49C the Window Watcher's arms smash a pane */
   smash: (o) => { const t = now(); const dst = out(o); noise(dst, t, 0.3, 'lowpass', 1200, 1, 0.7); tone(dst, t, 0.2, 'sine', 110, 50, 0.5); },
   whoosh: (o) => { const t = now(); noise(out(o), t, 0.7, 'bandpass', 500, 0.7, 0.4, 0.2); },
   treeRip: (o) => { const t = now(); const dst = out(o); creak(dst, t, 0.5); noise(dst, t + 0.3, 0.6, 'lowpass', 700, 0.8, 0.6); rustle(dst, t, 1.0); },

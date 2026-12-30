@@ -8,16 +8,6 @@ const jerk = (v, n = 4) => Math.round(v * n) / n; // snap a smooth swing into je
 const hash = (t) => { const x = Math.sin(t * 127.1) * 43758.5; return x - Math.floor(x); };
 
 const T = {
-  ashSkin: () => texMat('wwSkin', ['#b9b4ad', '#aea9a1', '#c3beb7', '#a39e96'], (g, w, h, r) => { g.fillStyle = '#8d8880'; for (let i = 0; i < 5; i++) g.fillRect(r() * w | 0, r() * h | 0, 1, 2); }),
-  wwFace: () => M('wwFace', () => new THREE.MeshLambertMaterial({
-    map: canvasTex('wwFace', 16, 16, (g, w, h, r) => {
-      speckle(g, w, h, r, ['#d8d3cb', '#cfcac2', '#e0dbd3']);
-      g.fillStyle = '#0a0a0c'; g.fillRect(3, 5, 4, 4); g.fillRect(9, 5, 4, 4); // big round dark eyes
-      g.fillStyle = '#7c776f'; g.fillRect(2, 2, 1, 5); g.fillRect(13, 9, 1, 4); g.fillRect(7, 11, 1, 3); // cracks
-      g.fillStyle = '#3a3634'; g.fillRect(5, 12, 6, 1); // thin mouth
-    }),
-  })),
-  rag: () => texMat('wwRag', ['#2a2b30', '#24252a', '#303137', '#1e1f23'], (g, w, h, r) => { g.fillStyle = '#16171a'; for (let x = 0; x < w; x += 3) g.fillRect(x, h - 2 - (r() * 3 | 0), 1, 3); }),
   breath: () => texMat('bbSkin', ['#2b2a2e', '#323035', '#252428', '#38353b'], (g, w, h, r) => { g.fillStyle = '#4a4650'; for (let y = 2; y < h; y += 3) g.fillRect(2, y, 12, 1); }),
   breathFace: () => M('bbFace', () => new THREE.MeshLambertMaterial({
     map: canvasTex('bbFace', 16, 16, (g, w, h, r) => {
@@ -54,58 +44,7 @@ const T = {
   bristle: () => texMat('saBristle', ['#8a8780', '#7f7c75', '#949189']),
 };
 
-// 1 🪟 The Window Watcher — lanky, very long neck, cracked pale face with big dark eyes, grips the edges of things
-function windowWatcher() {
-  const g = new THREE.Group();
-  const skin = T.ashSkin(), rag = T.rag();
-  const face = fronted(skin, T.wwFace());
-  const eyeMat = eyeMaterial('#f2f2f2');
-  const root = pivot(g, 0, 0, 0);
-  const legs = [];
-  for (const side of [-1, 1]) {
-    const hip = pivot(root, side * 0.13, 1.05, 0);
-    part(hip, 0.11, 0.6, 0.11, skin, 0, -0.28, 0);
-    const knee = pivot(hip, 0, -0.55, 0);
-    part(knee, 0.1, 0.55, 0.1, skin, 0, -0.26, 0);
-    legs.push({ hip, knee });
-  }
-  const torso = pivot(root, 0, 1.05, 0);
-  part(torso, 0.42, 0.7, 0.24, rag, 0, 0.35, 0);
-  part(torso, 0.5, 0.12, 0.26, rag, 0, 0.72, 0);
-  const neck = pivot(torso, 0, 0.75, 0);
-  part(neck, 0.08, 0.55, 0.08, skin, 0, 0.27, 0);
-  const head = pivot(neck, 0, 0.55, 0);
-  part(head, 0.34, 0.4, 0.3, face, 0, 0.18, 0.02);
-  const eyes = [part(head, 0.03, 0.03, 0.02, eyeMat, -0.075, 0.22, 0.175), part(head, 0.03, 0.03, 0.02, eyeMat, 0.075, 0.22, 0.175)];
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const sh = pivot(torso, side * 0.26, 0.7, 0);
-    part(sh, 0.08, 0.75, 0.08, skin, 0, -0.36, 0);
-    const el = pivot(sh, 0, -0.72, 0);
-    part(el, 0.07, 0.7, 0.07, skin, 0, -0.34, 0);
-    for (const f of [-0.035, 0, 0.035]) part(el, 0.02, 0.28, 0.02, skin, f, -0.8, 0.02);
-    arms.push({ sh, el });
-  }
-  const step = stepper(3.4);
-  const api = makeApi(g, 2.5, 0.4, eyes, eyeMat, (dt, s) => {
-    const t = s.time || 0;
-    const { sw, amt } = step(dt, s.speed || 0);
-    const j = jerk(sw, 3);
-    legs[0].hip.rotation.x = j * 0.7; legs[1].hip.rotation.x = -j * 0.7;
-    legs[0].knee.rotation.x = Math.max(0, -j) * 0.9; legs[1].knee.rotation.x = Math.max(0, j) * 0.9;
-    torso.rotation.x = 0.15 + amt * 0.45; // leans forward and runs arms-out when charging
-    arms[0].sh.rotation.x = -0.3 - amt * 1.1 + j * 0.3; arms[1].sh.rotation.x = -0.3 - amt * 1.1 - j * 0.3;
-    arms[0].el.rotation.x = -0.4; arms[1].el.rotation.x = -0.4;
-    neck.rotation.x = -0.2 - amt * 0.5;
-    // peeking: long neck leans to one side
-    neck.rotation.z = (1 - amt) * Math.sin(t * 0.4) * 0.5;
-    head.rotation.z = (1 - amt) * -Math.sin(t * 0.4) * 0.6;
-    const a = s.attack || 0;
-    if (a > 0) { const k = Math.sin(a * Math.PI); arms[0].sh.rotation.x -= k; arms[1].sh.rotation.x -= k; }
-  });
-  api.head = head;
-  return api;
-}
+// 1 🪟 The Window Watcher: v49C new model in horrorModelsWW.js
 
 // 2 🫁 The Breath Behind — a hunched dark figure whose huge chest heaves with every breath
 function breathBehind() {
@@ -814,5 +753,5 @@ function theDark() {
   return api;
 }
 
-export const NEW_BUILDERS = { windowWatcher, breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider, toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark };
+export const NEW_BUILDERS = { breathBehind, echoSkin, parroted, timberStalker, stoneLurker, sweepingAngel, rotwalker, bonebow, treeper, thicketSpider, toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark };
 export const NEW_MONSTERS_V11 = Object.keys(NEW_BUILDERS);
