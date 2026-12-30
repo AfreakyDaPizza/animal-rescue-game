@@ -339,38 +339,38 @@ EVO_FORMS_A.mimic = function mimic(model, S0, glowMat, added, clawGroups) {
 };
 EVO_FORMS_A.mimic.noParts = true;
 
-// ═════════════ 🕳️ Hollow Dweller → "Hollow Abyss": a body full of star-like pin-prick eyes, elbow spurs, a ring mouth, talons ═════════════
+// ═════════════ 🕳️ Hollow Dweller → "Hollow Abyss" (v49 re-fit): star-like pin-prick eyes all over, a second row of glowing needle teeth in the grin, spines between the toy blocks, elbow spurs, talons ═════════════
 EVO_FORMS_A.hollowDweller = function hollowDweller(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'hollowDweller'), g = model.group;
-  const body = G(g, 0, 0), head = model.head, armA = [G(body, 2), G(body, 3)], armB = armA.map((a) => G(a, 0)), handP = armB.map((b) => G(b, 0));
-  const sk0 = '#141820', sk1 = '#3a4452', white = '#ffffff';
-  const S = pal({ socket: '#020305', eyes: ['#ffffff', '#e8f0ff', '#d0e0ff'] });
-  const pin = (d, p, n, sz) => d.box(p, sz, sz, 0.01, white, [0, 0, 0], true).box([p[0], p[1], p[2] - n * 0.004], sz * 2.2, sz * 2.2, 0.006, '#05070c');
-  // body (tilted 0.5 forward): tall thin needles along the spine, stalactites under the belly, eyes like stars all over it
-  const b = R.on(body);
-  for (let k = 0; k < 5; k++) b.spike([0, 0.28 - k * 0.1, -0.18 - k * 0.02], [0, 0.6 - k * 0.12, -0.5 - k * 0.04], 0.03, sk0, sk1);
-  for (let k = 0; k < 4; k++) b.spike([(k - 1.5) * 0.1, -0.26, 0.06], [(k - 1.5) * 0.12, -0.5 - (k % 2) * 0.12, 0.1], 0.03, sk0, sk1);
-  const r = R.r;
-  for (let i = 0; i < 18; i++) { const x = (r() - 0.5) * 0.36, y = (r() - 0.5) * 0.42; pin(b, [x, y, 0.172], 1, 0.016 + r() * 0.012); }
-  for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) b.box([sd * 0.212, (r() - 0.5) * 0.4, (r() - 0.5) * 0.25], 0.008, 0.02, 0.02, white, [0, 0, 0], true);
-  // head: a gaping ring mouth with needle teeth and a pale glow deep inside, more pin eyes in a wide arc
-  const h = R.on(head), mz = 0.195;
-  h.ring([0, 0.05, mz + 0.004], [0, 0, 1], 0.075, 0.012, 14, '#2a3340').box([0, 0.05, mz], 0.11, 0.11, 0.006, '#d8e4ff', [0, 0, Math.PI / 4], true);
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; h.spike([Math.cos(a) * 0.08, 0.05 + Math.sin(a) * 0.08, mz + 0.01], [Math.cos(a) * 0.035, 0.05 + Math.sin(a) * 0.035, mz + 0.03], 0.012, '#c8ccd4', '#ffffff'); }
-  for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 0.3, y = 0.13 + r() * 0.1; if (Math.abs(x) < 0.09 && y < 0.15) continue; pin(h, [x, y, mz + 0.002], 1, 0.008 + r() * 0.008); }
-  // arms: spurs on the high elbows, a ridge of spines down the forearms, white pins on the upper arm
-  armA.forEach((a, i) => { const d = R.on(a), sd = i ? 1 : -1; for (let k = 0; k < 4; k++) d.box([sd * 0.046, 0.2 + k * 0.18, (r() - 0.5) * 0.04], 0.006, 0.016, 0.016, white, [0, 0, 0], true); });
-  armB.forEach((b2, i) => {
-    const d = R.on(b2), sd = i ? 1 : -1;
-    d.spike([0, 0.03, 0], [sd * 0.12, 0.42, -0.08], 0.05, sk0, sk1).spike([0, 0.03, 0], [-sd * 0.05, 0.36, -0.12], 0.035, sk0, sk1).spike([0, 0.03, 0], [sd * 0.2, 0.18, 0.1], 0.03, sk0, sk1);
-    for (let k = 0; k < 6; k++) d.spike([sd * 0.04, -0.25 - k * 0.24, 0], [sd * 0.15, -0.3 - k * 0.24, -0.02], 0.02, sk0, sk1);
+  const R = rig(model, 'hollowDweller'), r = R.r;
+  const { torso, chest, head, jaw, grinU, legs, arms } = model.rig;
+  const sk0 = '#141820', sk1 = '#3a4452', white = '#ffffff', pale = '#d8e4ff';
+  const pin = (d, p, sz) => d.box(p, sz, sz, 0.01, white, [0, 0, 0], true).box([p[0], p[1], p[2] - 0.004], sz * 2.2, sz * 2.2, 0.006, '#05070c');
+  // chest + belly: eyes like stars, spines poking out between the blocks, stalactites under the belly
+  const c = R.on(chest), b = R.on(torso);
+  for (let i = 0; i < 16; i++) pin(c, [(r() - 0.5) * 0.5, -0.02 + r() * 0.34, 0.212], 0.014 + r() * 0.012);
+  for (let i = 0; i < 10; i++) pin(b, [(r() - 0.5) * 0.3, 0.18 + r() * 0.5, 0.142], 0.012 + r() * 0.01);
+  for (let k = 0; k < 5; k++) c.spike([(k - 2) * 0.12, 0.3 + (k % 2) * 0.08, -0.2], [(k - 2) * 0.22, 0.75 + (k % 2) * 0.2, -0.55], 0.03, sk0, sk1);
+  for (let k = 0; k < 4; k++) b.spike([0, 0.1 + k * 0.16, -0.16], [0, 0.2 + k * 0.18, -0.48], 0.028, sk0, sk1);
+  for (let k = 0; k < 4; k++) b.spike([(k - 1.5) * 0.09, -0.08, 0.04], [(k - 1.5) * 0.11, -0.34 - (k % 2) * 0.12, 0.08], 0.028, sk0, sk1);
+  // head: a wide arc of pin eyes over the brow (the grin stays the star of the show)
+  const h = R.on(head);
+  for (let i = 0; i < 12; i++) { const a = -1 + (i / 11) * 2; pin(h, [Math.sin(a) * 0.22, 0.33 + Math.cos(a * 1.4) * 0.03 + (i % 2) * 0.02, 0.212], 0.008 + (i % 3) * 0.004); }
+  for (let k = 0; k < 5; k++) h.spike([(k - 2) * 0.09, 0.37, -0.08], [(k - 2) * 0.16, 0.6 - Math.abs(k - 2) * 0.06, -0.3], 0.025, sk0, sk1);
+  // the grin grows a second row of needle teeth behind the first, glowing pale
+  const u = R.on(grinU), j = R.on(jaw);
+  for (let k = 0; k < 13; k++) { const a = -1.25 + (k / 12) * 2.5; u.spike([Math.sin(a) * 0.27, -0.0, 0.03 + Math.cos(a) * 0.16], [Math.sin(a) * 0.26, -0.13, 0.03 + Math.cos(a) * 0.15], 0.012, '#c8ccd4', pale, true); }
+  for (let k = 0; k < 12; k++) { const a = -1.2 + (k / 11) * 2.4; j.spike([Math.sin(a) * 0.25, 0.0, 0.15 + Math.cos(a) * 0.15], [Math.sin(a) * 0.24, 0.12, 0.15 + Math.cos(a) * 0.14], 0.012, '#c8ccd4', pale, true); }
+  // arms: white pins on the upper arm, spurs at the elbow, a ridge of spines down the forearm, a talon on every finger
+  arms.forEach(({ a, b: fb, fingers, sd }) => {
+    const da = R.on(a); for (let k = 0; k < 4; k++) da.box([sd * 0.045, -0.2 - k * 0.2, (r() - 0.5) * 0.04], 0.006, 0.016, 0.016, white, [0, 0, 0], true);
+    const d = R.on(fb);
+    d.spike([0, 0.02, 0], [sd * 0.12, 0.4, -0.1], 0.045, sk0, sk1).spike([0, 0.02, 0], [-sd * 0.05, 0.34, -0.14], 0.032, sk0, sk1);
+    for (let k = 0; k < 5; k++) d.spike([sd * 0.035, -0.15 - k * 0.15, 0], [sd * 0.14, -0.2 - k * 0.15, -0.03], 0.018, sk0, sk1);
+    fingers.forEach((f) => R.on(f).curve([[0, -0.3, 0], [0, -0.38, 0.04], [0, -0.42, 0.1], [0, -0.4, 0.15]], 0.016, 0.003, '#3a4452', '#e0e8f0', { n: 5 }));
   });
-  // hands: a long hooked talon on the end of every finger
-  handP.forEach((hp) => {
-    const d = R.on(hp);
-    for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.25, x = (k - 2) * 0.04 + Math.sin(a) * 0.26, z = 0.1 + Math.cos(a) * 0.26; d.curve([[x, 0, z], [x + Math.sin(a) * 0.12, 0.05, z + 0.1], [x + Math.sin(a) * 0.18, -0.02, z + 0.17], [x + Math.sin(a) * 0.2, -0.08, z + 0.15]], 0.022, 0.003, '#3a4452', '#e0e8f0', { n: 6 }); }
-  });
-  void S;
+  // knees: bone spurs pointing forward
+  legs.forEach(({ kn }) => R.on(kn).spike([0, 0, 0.05], [0, 0.12, 0.3], 0.04, sk0, sk1));
+  void S0;
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.hollowDweller.noParts = true;
@@ -881,38 +881,37 @@ EVO_FORMS_A.echoSkin = function echoSkin(model, S0, glowMat, added, clawGroups) 
 };
 EVO_FORMS_A.echoSkin.noParts = true;
 
-// ═════════════ 🦜 Parroted → "Mockingbird Horror": a huge fan crest, a serrated hooked beak, eyes all round its head, blade feathers ═════════════
+// ═════════════ 🦜 Parroted → "Mockingbird Horror" (v49 re-fit, still NO eyes): a huge fan crest, glowing sound-slits where eyes should be, a serrated hooked beak, more vocal sacs, blade-spiked bat wings, talons ═════════════
 EVO_FORMS_A.parroted = function parroted(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'parroted'), g = model.group;
-  const root = G(g, 0), hips = [G(root, 0), G(root, 1)], knees = hips.map((h2) => G(h2, 0)), torso = G(root, 2), neck = G(torso, 0), head = model.head, jaw = G(head, 0), wings = [G(torso, 1), G(torso, 2)];
+  const R = rig(model, 'parroted');
+  const { torso, neck, head, jaw, legs, wings } = model.rig;
   const fe0 = '#2f3238', fe1 = '#5a5f68', beak = '#2a2622', purple = '#c07aff', purpleD = '#3a1a5a';
-  const S = pal({ socket: '#06040a', eyes: ['#e8f0ff', '#c07aff', '#d8c0ff'], claw0: '#221f1b', claw1: '#5a544c', clawTip: '#d8d0c0', tooth0: '#c8c0b0', tooth1: '#ffffff' });
+  const S = pal({ socket: '#06040a', eyes: ['#c07aff'], claw0: '#221f1b', claw1: '#5a544c', clawTip: '#d8d0c0', tooth0: '#c8c0b0', tooth1: '#ffffff' });
   const h = R.on(head);
   // a huge fan crest of blade feathers, glowing purple at the tips
-  for (let k = 0; k < 9; k++) { const a = -0.9 + (k / 8) * 1.8, len = 0.5 + (1 - Math.abs(a)) * 0.35; const b0 = [Math.sin(a) * 0.05, 0.2, -0.06], tip = [Math.sin(a) * len * 0.7, 0.2 + Math.cos(a) * len * 0.75, -0.1 - len * 0.45]; h.tri([b0[0] - 0.03, b0[1], b0[2]], [b0[0] + 0.03, b0[1], b0[2]], tip, fe0, false, fe1); h.seg(R.V(b0).lerp(R.V(tip), 0.8), tip, 0.01, 0.002, purple, purple, 3, true); }
-  // eyes all round the head (bird eyes: glowing with a dark ring)
-  for (const sd of [-1, 1]) for (const [y, z, s] of [[0.18, -0.02, 0.022], [0.02, 0.08, 0.02], [0.04, -0.07, 0.018], [0.15, 0.1, 0.016]]) h.eye([sd * 0.124, y, z], [sd, 0, 0], s, S);
-  h.eye([0, 0.205, 0.06], [0, 1, 0.2], 0.022, S, [0, 0, 1]);
-  // serrated upper beak with a hooked tip
-  for (let i = 0; i < 7; i++) { const z = 0.16 + i * 0.05; for (const sd of [-1, 1]) h.spike([sd * 0.03, 0.05, z], [sd * 0.03, 0.01, z + 0.01], 0.01, S.tooth0, S.tooth1); }
-  h.curve([[0, 0.08, 0.5], [0, 0.07, 0.56], [0, 0.03, 0.59], [0, -0.03, 0.57]], 0.03, 0.004, beak, '#4a4038', { n: 5 });
+  for (let k = 0; k < 9; k++) { const a = -0.9 + (k / 8) * 1.8, len = 0.8 + (1 - Math.abs(a)) * 0.5; const b0 = [Math.sin(a) * 0.1, 0.55, -0.15], tip = [Math.sin(a) * len * 0.75, 0.55 + Math.cos(a) * len * 0.7, -0.25 - len * 0.5]; h.tri([b0[0] - 0.05, b0[1], b0[2]], [b0[0] + 0.05, b0[1], b0[2]], tip, fe0, false, fe1); h.seg(R.V(b0).lerp(R.V(tip), 0.8), tip, 0.016, 0.003, purple, purple, 3, true); }
+  // no eyes: the sealed lumps split into glowing purple sound-slits (it "sees" by listening)
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) h.box([sd * 0.485, 0.24 + k * 0.05, 0.06 + k * 0.03], 0.012, 0.018, 0.2 - k * 0.03, purple, [0, 0, 0], true);
+  // serrated fangs along the beak + a long hooked tip
+  for (const sd of [-1, 1]) for (let i = 0; i < 9; i++) { const z = 0.5 + i * 0.18, x = sd * (0.44 - i * 0.02); h.spike([x, -0.04, z], [x, -0.2, z + 0.03], 0.022, S.tooth0, S.tooth1); }
+  h.curve([[0, 0.1, 2.2], [0, 0.05, 2.36], [0, -0.1, 2.42], [0, -0.26, 2.34]], 0.08, 0.008, beak, '#4a4038', { n: 5 });
   const j = R.on(jaw);
-  for (let i = 0; i < 6; i++) { const z = 0.06 + i * 0.05; for (const sd of [-1, 1]) j.spike([sd * 0.028, 0.0, z], [sd * 0.028, 0.035, z + 0.01], 0.009, S.tooth0, S.tooth1); }
-  // throat: two more glowing vocal sacs beside the big one
+  for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const z = 0.85 + i * 0.18, x = sd * (0.42 - i * 0.02); j.spike([x, 0.07, z], [x, 0.22, z + 0.03], 0.02, S.tooth0, S.tooth1); }
+  // the throat: two more glowing vocal sacs beside the big one, spines down the back
+  const n1 = R.on(neck[1]);
+  for (const sd of [-1, 1]) n1.oct([sd * 0.24, 0.22, 0.2], 0.13, purple, true, [1, 1.1, 0.9]).oct([sd * 0.24, 0.22, 0.19], 0.15, purpleD, false, [1, 1.1, 0.8]);
   const t = R.on(torso);
-  for (const sd of [-1, 1]) t.oct([sd * 0.17, 0.65, 0.2], 0.09, purple, true, [1, 1.1, 0.9]).oct([sd * 0.17, 0.65, 0.19], 0.105, purpleD, false, [1, 1.1, 0.8]);
-  for (let k = 0; k < 4; k++) t.spike([0, 0.3 + k * 0.12, -0.17], [0, 0.32 + k * 0.12, -0.32], 0.03, fe0, fe1);
+  for (let k = 0; k < 5; k++) t.spike([0, 0.2 + k * 0.25, -0.5], [0, 0.3 + k * 0.25, -0.85], 0.06, fe0, fe1);
   // neck ruff of spiky feathers
-  const n = R.on(neck);
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; n.spike([Math.sin(a) * 0.05, 0.12, Math.cos(a) * 0.05], [Math.sin(a) * 0.2, 0.02, Math.cos(a) * 0.2 - 0.05], 0.03, fe0, fe1); }
-  // wings: long blade primaries + a hooked claw at the wrist
-  wings.forEach((w, i) => {
-    const d = R.on(w), sd = i ? 1 : -1;
-    for (let k = 0; k < 6; k++) { const z = 0.06 - k * 0.07, y0 = -0.6 - k * 0.03; d.tri([0, y0, z + 0.03], [0, y0, z - 0.03], [sd * 0.05, y0 - 0.45 - (k % 2) * 0.12, z - 0.12], fe0, false, fe1); }
-    d.claw([0, -0.1, 0.12], [sd * 0.2, 0.2, 1], [0, 1, 0], 0.22, S);
+  const n0 = R.on(neck[0]);
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; n0.spike([Math.sin(a) * 0.2, 0.3, Math.cos(a) * 0.2], [Math.sin(a) * 0.55, 0.12, Math.cos(a) * 0.5], 0.05, fe0, fe1); }
+  // bat wings: bone blades along the finger tips (glowing purple ends) + a big hooked claw on each wrist
+  wings.forEach(({ wr }) => {
+    const d = R.on(wr);
+    [0.05, 0.42, 0.8, 1.2].forEach((a, k) => { const L = [2.7, 2.9, 2.5, 2.0][k], tip = [0, -Math.cos(a) * L, -Math.sin(a) * L], end = [0, -Math.cos(a) * (L + 0.4), -Math.sin(a) * (L + 0.4)]; d.seg(tip, end, 0.04, 0.004, purple, purple, 4, true); });
+    d.claw([0, 0.36, 0.16], [0, 0.4, 1], [0, 1, 0], 0.4, S);
   });
-  // feet: hooked talons
-  knees.forEach((k2) => { if (k2) R.on(k2).claw([0, -0.47, 0.04], [0, 0, 1], [0, 1, 0], 0.2, S); });
+  legs.forEach(({ foot }) => R.on(foot).claw([0, -0.06, 0.55], [0, 0, 1], [0, 1, 0], 0.32, S));
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.parroted.noParts = true;

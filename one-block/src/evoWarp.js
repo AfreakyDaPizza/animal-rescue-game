@@ -20,7 +20,7 @@ const Q = 'quad'; /* neck leaning forward + up (four-legged ones) */
 export const EVO_WARP = {
   fogwalker: { arms: ['0.0.2.0', '0.0.2.1'], neck: 0.3 },
   grinToon: { arms: ['0.0.2.4', '0.0.2.5'], legs: ['0.0.0', '0.0.1'], legK: 1.6, armMax: 2.4 },
-  hollowDweller: { legs: ['0.0.0', '0.0.1'], legK: 1.9, neck: 0.32 },
+  hollowDweller: { neck: 0.22 }, /* v49: the new model already has long legs */
   knocker: { neck: { len: 0.4, dir: [0, 0.75, 0.66] } },
   antlerfiend: { legs: ['0.0', '0.1'], legK: 1.65, neck: 0.3 },
   watcher: { arms: ['0.0.2.1', '0.0.2.2'], legs: ['0.0.0', '0.0.1'], legK: 1.7, neck: 0.26 },
@@ -31,9 +31,9 @@ export const EVO_WARP = {
   windowWatcher: { legs: ['0.0', '0.1'], legK: 1.6, neck: 0.42 },
   breathBehind: { arms: ['0.2.2', '0.2.3'], neck: { len: 0.36, dir: [0, 0.8, 0.6] } },
   echoSkin: { legs: ['0.0', '0.1'], legK: 1.75 },
-  parroted: { legs: ['0.0', '0.1'], legK: 1.8, neck: { len: 0.4, dir: [0, 0.85, 0.5] } },
+  parroted: { neck: { len: 0.18, dir: [0, 0.85, 0.5] } }, /* v49: already a 5 m giant on long legs */
   timberStalker: { neck: 0.24 },
-  toonHound: { legs: ['0.0.0', '0.0.1'], legK: 1.8, neck: 0.3 },
+  toonHound: { legs: ['0.0.0', '0.0.1', '0.0.2', '0.0.3'], legK: 1.6, neck: { len: 0.35, dir: Q } }, /* v49: on all 4s */
   whistler: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: 0.3 },
   harvester: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: 0.28 },
   maskStalker: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: { len: 0.32, dir: [0, 0.9, 0.4] } },

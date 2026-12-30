@@ -250,24 +250,23 @@ form('sweepingAngel', (model, { on, claw, r }) => {
   arms.forEach((sh, i) => claw(gk(sh)[0], P, v(0, -0.66, 0.03), ...hangDir(i ? 1 : -1), 0.34));
 });
 
-// ═════════════ 🐶 Toon Hound: cartoon devil horns, extra pie-cut eyes, overhanging fangs, back spikes, spade tail, glove claws ═════════════
-form('toonHound', (model, { on, claw, r }) => {
-  const head = model.head, neck = head.parent, torso = neck.parent;
-  const tk = gk(torso), arms = [tk[1], tk[2]], tailTip = lastLink(tk[0]), ears = gk(head).slice(1);
+// ═════════════ 🐶 Toon Hound (v49 adult, on all 4s): cartoon devil horns, extra pie-cut eyes, longer overhanging fangs, back spikes, spade tail, paw claws ═════════════
+form('toonHound', (model, { on, claw }) => {
+  const { head, torso, front, back, tail, ears } = model.rig, tailTip = tail[tail.length - 1];
   const ink = col('#121014'), ink1 = col('#2a2630'), white = col('#f6f2e8'), red = col('#d01c24'), redG = col('#ff3a3a');
-  const P = pal({ horn: ['#121014', '#3a1418', '#ff3a3a'], claw: ['#eae6dc', '#d8d0c4', '#ffffff'] });
+  const P = pal({ horn: ['#121014', '#3a1418', '#ff3a3a'], claw: ['#2a2622', '#8a8478', '#ffffff'] });
   on(head, (s, g) => {
-    for (const sd of [-1, 1]) K.horn(s, g, P, v(sd * 0.27, 0.68, -0.02), v(sd * 0.5, 1, -0.2), 0.42, 0.075, v(sd * 0.3, -0.2, -1), 0.6);
-    // pie-cut cartoon eyes all over the top of its head + its cheeks
-    for (const [x, z] of [[-0.24, 0.12], [0.02, 0.2], [0.26, 0.1], [-0.12, -0.12], [0.14, -0.1]]) toonEye(s, g, v(x, 0.712, z), v(0, 1, 0.25), 0.11, 0.14, white, ink, v(0, 0, -1));
-    for (const sd of [-1, 1]) for (const [y, z] of [[0.48, 0.12], [0.36, -0.05]]) toonEye(s, g, v(sd * 0.432, y, z), v(sd, 0, 0.2), 0.08, 0.1, white, ink);
-    // big overhanging fangs
-    for (const x of [-0.3, -0.12, 0.12, 0.3]) spike(s, v(x, 0.1, 0.56), v(x * 1.05, -0.12, 0.6), 0.03, white, col('#ffffff'));
+    for (const sd of [-1, 1]) K.horn(s, g, P, v(sd * 0.2, 0.32, 0.02), v(sd * 0.55, 1, 0.1), 0.36, 0.06, v(sd * 0.3, -0.2, -1), 0.6);
+    // pie-cut cartoon eyes crowding the top of its head and its cheeks
+    for (const [x, z] of [[-0.12, 0.12], [0.12, 0.1], [0, -0.04]]) toonEye(s, g, v(x, 0.322, z), v(0, 1, 0.3), 0.08, 0.1, white, ink, v(0, 0, -1));
+    for (const sd of [-1, 1]) for (const [y, z] of [[0.2, 0.1], [0.08, -0.06]]) toonEye(s, g, v(sd * 0.232, y, z), v(sd, 0, 0.2), 0.07, 0.085, white, ink);
+    // longer fangs hanging over the lower lip
+    for (const x of [-0.13, -0.05, 0.05, 0.13]) spike(s, v(x, -0.06, 0.55), v(x * 1.05, -0.26, 0.57), 0.022, white, col('#ffffff'));
   });
-  on(torso, (_s, g) => { const s = g; for (let k = 0; k < 5; k++) { const y = 0.72 - k * 0.14, l = 0.18 - k * 0.015; spike(s, v(0, y, -0.22), v(0, y + l * 0.6, -0.22 - l), 0.055, ink, ink1, 3); } });
-  ears.forEach((e, i) => { const sd = i ? 1 : -1; on(e, (_s, g) => { const s = g; for (let k = 0; k < 3; k++) spike(s, v(sd * 0.15, -0.05 - k * 0.11, 0), v(sd * 0.3, -0.02 - k * 0.11, 0), 0.03, ink, ink1, 3); }); });
-  on(tailTip, (s, g) => { box(g, v(0, 0, -0.1), 0.2, 0.03, 0.2, ink, ink1, 0, Math.PI / 4, 0); box(g, v(0, 0.018, -0.1), 0.1, 0.01, 0.1, redG, red, 0, Math.PI / 4, 0); });
-  arms.forEach((a, i) => claw(down(a, 0, 0), P, v(0, -0.16, 0.04), ...hangDir(i ? 1 : -1), 0.36));
+  on(torso, (_s, g) => { for (let k = 0; k < 6; k++) { const z = 0.5 - k * 0.2, l = 0.2 - Math.abs(k - 2) * 0.02; spike(g, v(0, 0.38, z), v(0, 0.38 + l, z - l * 0.6), 0.05, ink, ink1, 3); } });
+  ears.forEach(([e], i) => { const sd = i ? 1 : -1; on(e, (_s, g) => { for (let k = 0; k < 2; k++) spike(g, v(sd * 0.1, 0.04 + k * 0.08, 0), v(sd * 0.22, 0.08 + k * 0.08, 0), 0.025, ink, ink1, 3); }); });
+  on(tailTip, (s, g) => { box(g, v(0, 0, -0.32), 0.2, 0.03, 0.2, ink, ink1, 0, Math.PI / 4, 0); box(g, v(0, 0.018, -0.32), 0.1, 0.01, 0.1, redG, red, 0, Math.PI / 4, 0); });
+  [...front, ...back].forEach(({ p }) => claw(p, P, v(0, -0.03, 0.18), v(0, -0.25, 1), v(0, 1, 0), 0.26));
 });
 
 // ═════════════ 🎶 The Whistler: bone pan-pipes fanned on its back, a taller crooked hat with an eye-ring band, tattered brim ═════════════
