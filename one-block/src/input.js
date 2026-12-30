@@ -133,7 +133,20 @@ export function createInput(canvas) {
       drag.x = e.clientX; drag.y = e.clientY;
     }
   });
-  addEventListener('wheel', (e) => { if (inp.active()) inp.wheel += Math.sign(e.deltaY); }, { passive: true });
+  // 🖱️ v50c (kid: "when I use the middle it scrolls left to right"): some mice send little wheel ticks when the wheel is PRESSED,
+  // which flicked the hotbar. Ignore the wheel while the middle button is held and for a moment after, only count clear
+  // up / down ticks (not sideways tilt), and stop the browser's middle-click auto-scroll.
+  let midT = -1e9, midDown = false, wheelAcc = 0;
+  addEventListener('mousedown', (e) => { if (e.button === 1) { midDown = true; midT = performance.now(); e.preventDefault(); } }, true);
+  addEventListener('mouseup', (e) => { if (e.button === 1) { midDown = false; midT = performance.now(); } }, true);
+  addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+  addEventListener('wheel', (e) => {
+    if (!inp.active()) return;
+    if (midDown || performance.now() - midT < 350) { wheelAcc = 0; return; } /* pressing the wheel is not scrolling */
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; /* sideways tilt: not the hotbar */
+    wheelAcc += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    if (Math.abs(wheelAcc) >= 30) { inp.wheel += Math.sign(wheelAcc); wheelAcc = 0; }
+  }, { passive: true });
   document.addEventListener('pointerlockchange', () => {
     const was = inp.locked;
     inp.locked = document.pointerLockElement === canvas;

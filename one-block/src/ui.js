@@ -964,6 +964,7 @@ export function createUI(game) {
       <label class="chk"><input type="checkbox" id="sScare" ${game.settings.reduceScares ? 'checked' : ''}> 😨 Reduce jump scares (no sudden face, just a dark fade)</label>
       <div class="vrset"><b>🥽 VR (Meta Quest)</b> <button class="btn small" id="sVR">Enter VR</button> <label class="chk"><input type="checkbox" id="sVRSmooth" ${game.settings.vrSmoothTurn ? 'checked' : ''}> Smooth turn (instead of 30° snaps)</label> <label class="chk"><input type="checkbox" id="sVRVig" ${game.settings.vrVignette === true ? 'checked' : ''}> Comfort vignette while moving (soft edge fade)</label> <label class="chk"><input type="checkbox" id="sVRScope" ${game.settings.vrScopeTouch !== false ? 'checked' : ''}> Scope by touching the right stick (guns)</label> <label class="chk"><input type="checkbox" id="sVRStep" ${game.settings.vrAutoStep !== false ? 'checked' : ''}> Auto step up (VR): walk up / down 1 block</label> <label class="chk"><input type="checkbox" id="sVRMoveCtl" ${game.settings.vrMoveController ? 'checked' : ''}> Walk where the left controller points (off = where you look)</label> <label>Hotbar (VR) <select id="sVRHotbar"><option value="front" ${game.settings.vrHotbar !== 'wrist' ? 'selected' : ''}>Big, low in front of you</option><option value="wrist" ${game.settings.vrHotbar === 'wrist' ? 'selected' : ''}>On your left wrist</option></select></label> <label>View distance (VR) <input type="range" id="sVRView" min="3" max="8" step="1" value="${game.settings.vrView || 5}"></label> <label class="chk"><input type="checkbox" id="sVRReal" ${game.settings.vrRealHeight ? 'checked' : ''}> Use my real height (off = eyes at game height, good when sitting)</label></div>
       <label class="chk"><input type="checkbox" id="sMobile" ${game.settings.mobile ? 'checked' : ''}> 📱 Mobile controls (joystick + buttons on the screen — for phones / tablets)</label>
+      <label class="chk"><input type="checkbox" id="sWheel" ${game.settings.wheelHotbar !== false ? 'checked' : ''}> 🖱️ Mouse wheel changes hotbar slot (turn off if your wheel is jumpy)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
@@ -987,6 +988,7 @@ export function createUI(game) {
     $('#sSens').oninput = (e) => game.setSetting('sens', +e.target.value);
     $('#sAdsSens').oninput = (e) => game.setSetting('adsSens', +e.target.value);
     $('#sInvY').onchange = (e) => game.setSetting('invertY', e.target.checked);
+    $('#sWheel').onchange = (e) => game.setSetting('wheelHotbar', e.target.checked);
     $('#sDrag').onchange = (e) => game.setSetting('dragLook', e.target.checked);
     $('#sMobile').onchange = (e) => game.setSetting('mobile', e.target.checked);
     $('#sVR').onclick = () => game.enterVR?.();

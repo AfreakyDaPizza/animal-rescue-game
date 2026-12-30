@@ -3287,7 +3287,7 @@ function runUpdate(dt) {
   // hotbar keys
   if (enabled) {
     for (let i = 0; i < HOTBAR; i++) if (input.pressed('Digit' + (i + 1))) { game.inv.sel = i; game.inv.changed(); }
-    if (input.wheel) { game.inv.sel = (game.inv.sel + input.wheel + HOTBAR) % HOTBAR; game.inv.changed(); }
+    if (input.wheel && game.settings.wheelHotbar !== false) { game.inv.sel = (game.inv.sel + input.wheel + HOTBAR) % HOTBAR; game.inv.changed(); }
     if (input.pressed(KEY.camera)) player.thirdPerson = !player.thirdPerson;
     if (input.pressed(KEY.help)) { ui.toggleHelp(); try { localStorage.setItem('one-block-helphidden', document.querySelector('#helpbox').classList.contains('hide') ? '1' : '0'); } catch {} }
     if (input.pressed(KEY.eat)) eatHeld();

@@ -1750,7 +1750,7 @@ export function createMonsters(scene, world, fx) {
             if (l) { fx.crumble(m.pos, height(m)); m.state = 'emerge'; m.landing = l; m.pos.set(l.x + (Math.random() - 0.5) * 6, l.y - 12, l.z + (Math.random() - 0.5) * 6); }
           }
           // fell into the void anyway? rise again
-          if (m.pos.y < (ctx.player.pos.y - 14)) {
+          if (m.pos.y < (ctx.player.pos.y - 14) && (m.pos.y < -40 || world.groundBelow(m.pos.x, m.pos.y + 0.5, m.pos.z) === null)) { /* v50c (kid: "when I fly in creative the mobs somehow fly"): only when there is really nothing under it, not just because you are flying high */
             m.state = 'emerge';
             m.landing = landingNear(P) || P.clone();
             api.falls = (api.falls || 0) + 1;
