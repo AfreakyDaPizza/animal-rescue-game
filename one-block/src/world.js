@@ -319,7 +319,7 @@ transformed.y += rip * (sin(uWind * 2.1 + wq.x * 1.3 + wq.y * 0.7) + cos(uWind *
       if (b.rail) { this.pushRail(bufs[1], x, y, z, b, G); continue; } // 🛤️ v20 rails join up (straight / curve / slope)
       if (b.fence) { this.pushFence(b.cutout ? bufs[1] : bufs[0], x, y, z, b, G); continue; } // 🏘️ v20 fence: a post + rails to its neighbours
       if (b.fluid) { this.pushFluid(b.fluid === 'lava' ? bufs[5] : bufs[3], x, y, z, num, b, G); continue; } // 💧🌋 v19 sloped water / lava
-      if (this.reinf.size && this.reinf.has(k)) this.pushBox(bufs[1], x, y, z, [-0.004, -0.004, -0.004, 1.004, (b.low || 1) + 0.004, 1.004], 'reinfFrame'); // 🔩 metal edges
+      if (this.reinf.size && !b.noReinfFrame && this.reinf.has(k)) this.pushBox(bufs[1], x, y, z, [-0.004, -0.004, -0.004, 1.004, (b.low || 1) + 0.004, 1.004], 'reinfFrame'); // 🔩 metal edges
       if (b.stairs) { this.pushStairs(buf, x, y, z, b.tiles[0], this.facing.get(k) ?? 0); continue; }
       for (const f of FACES) {
         const nn = G(x + f.n[0], y + f.n[1], z + f.n[2]);

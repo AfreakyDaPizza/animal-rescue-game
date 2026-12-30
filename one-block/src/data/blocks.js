@@ -6,7 +6,7 @@
 
 export const BLOCK_LIST = [
   { id: 'air' },
-  { id: 'mossyTurf', name: 'Mossy Turf', hard: 0.7, tool: 'shovel', tiles: ['turfTop', 'turfSide', 'loam'], drop: 'loam' },
+  { id: 'mossyTurf', name: 'Mossy Turf', hard: 0.7, tool: 'shovel', tiles: ['turfTop', 'turfSide', 'loam'], drop: 'loam', noReinfFrame: true /* v49F kid: grass hides the 🔩 reinforced frame (still reinforced) */ },
   { id: 'loam', name: 'Loam', hard: 0.6, tool: 'shovel', tiles: ['loam'] },
   { id: 'cobble', name: 'Cobble', hard: 2.2, tool: 'pick', tiles: ['cobble'] },
   { id: 'slate', name: 'Stone', hard: 2.0, tool: 'pick', tiles: ['slate'], drop: 'cobble' },
@@ -90,7 +90,7 @@ export const BLOCK_LIST = [
   // 🌍 v12 Wild World blocks (appended: never reorder, saves use these numbers)
   { id: 'water', name: 'Water', hard: 99, tool: 'any', tiles: ['water'], cutout: true, water: true, passable: true, noCollide: true, drop: null, fluid: 'water', source: true, level: 8 },
   { id: 'deepRock', name: 'Deeprock', hard: 999, tool: 'pick', tiles: ['deepRock'], drop: null },
-  { id: 'snowTurf', name: 'Snowy Turf', hard: 0.7, tool: 'shovel', tiles: ['snowTop', 'snowSide', 'loam'], drop: 'loam' },
+  { id: 'snowTurf', name: 'Snowy Turf', hard: 0.7, tool: 'shovel', tiles: ['snowTop', 'snowSide', 'loam'], drop: 'loam', noReinfFrame: true },
   { id: 'tallGrass', name: 'Tall Grass', hard: 0.05, tool: 'any', tiles: ['tallGrass'], cross: true, cutout: true, passable: true, noCollide: true, drop: null },
   { id: 'flowerRed', name: 'Emberbloom', hard: 0.05, tool: 'any', tiles: ['flowerRed'], cross: true, cutout: true, passable: true, noCollide: true },
   { id: 'flowerYellow', name: 'Sunbutton', hard: 0.05, tool: 'any', tiles: ['flowerYellow'], cross: true, cutout: true, passable: true, noCollide: true },
