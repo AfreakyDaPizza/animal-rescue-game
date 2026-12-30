@@ -610,3 +610,8 @@ body.touch #helpbox, body.touch .lockhint { display: none !important; }
 .sttCard .sttIco { font-size: 28px; line-height: 1.1; }
 .sttCard small { opacity: 0.75; font-size: 11px; line-height: 1.25; }
 .sttCard.on { outline: 2px solid #4ad8ff; }
+/* 🎨 v50b Creative inventory item list */
+#panel.mc .cbook { width: 340px; }
+.cbook .cfind { margin: 0 0 6px; padding: 4px 6px; font: 13px var(--mcfont, monospace); background: #fff; border: 2px solid #373737; }
+.cbook .rbi[hidden] { display: none; }
+.cbook .rbtabs { flex-wrap: nowrap; } .cbook .rbtab { min-width: 0; font-size: 15px; }

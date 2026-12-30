@@ -5,6 +5,7 @@ import { BLOCK_LIST } from './data/blocks.js';
 import { MONSTERS } from './data/monsters.js';
 import { itemIcon } from './textures.js';
 import { audio } from './audio.js';
+import { CREATIVE_TABS, creativeCat } from './creativeCats.js';
 
 const UNLOCK_KEY = 'one-block-admin';
 const HASH = 916649777899742; // cyrb53('oneblock-admin:' + password.toLowerCase(), 7)
@@ -92,17 +93,7 @@ export function createAdmin(deps) {
   }
   // 🎒 every block, item, gun, attachment and armour piece, in category tabs with a search box.
   // mode 'hotbar' (creative): a click puts a full stack in your selected hotbar slot; mode 'give': a click adds a full stack to your bag
-  const TABS = [['all', '🔎', 'All'], ['wood', '🪵', 'Wood & Stone'], ['ores', '⛏️', 'Ores & Materials'], ['fight', '⚔️', 'Fighting & Armour'], ['tools', '🔧', 'Tools'], ['def', '🛡️', 'Defence'], ['deco', '🎨', 'Decoration'], ['food', '🍞', 'Food'], ['eggs', '🥚', 'Spawn Eggs']];
-  const catOf = (it) => {
-    const b = it.block && BLOCK_LIST.find((x) => x.id === it.block);
-    if (it.spawnEgg) return 'eggs'; // 🥚 v21
-    if (it.gun || it.ammo || it.armour || it.attach || it.shield || it.tool === 'sword') return 'fight';
-    if (it.tool || it.striker || it.reinforcer || it.maxDur || it.villagerTool || it.autoMiner || it.worldmender || it.structureTool) return 'tools';
-    if (it.food || it.heal || it.tonic) return 'food';
-    if (b && (b.defence || b.reinforced)) return 'def';
-    if (b && (b.stairs || b.low || b.cutout || b.torch || b.lamp || b.use === 'door' || b.use === 'bed' || /door|glass|brick|lamp|torch|bed|slab|stair/i.test(b.id))) return 'deco';
-    return b ? 'wood' : 'ores';
-  };
+  const TABS = CREATIVE_TABS, catOf = creativeCat; /* 🎨 shared with the Creative inventory tab (creativeCats.js) */
   let tab = 'all';
   function allItems(mode = 'hotbar') {
     ui.openPanel('custom', {

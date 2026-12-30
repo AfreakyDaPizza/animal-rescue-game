@@ -5,6 +5,7 @@ import { itemIcon } from './textures.js';
 import { BLOCKS as BLOCK_DEFS } from './data/blocks.js';
 import { matchRecipe, recipeNeeds, recipeFits, maxStack, HOTBAR, SLOTS, ARMOUR_SLOTS, ARMOUR_SLOT, armourReduction } from './inventory.js';
 import { audio } from './audio.js';
+import { CREATIVE_TABS, creativeCat, fullStack } from './creativeCats.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -587,6 +588,47 @@ export function createUI(game) {
     if (b) return 'wood';
     return 'ores';
   }
+  // 🎨 v50b Creative inventory (kid: "IF YOU TURN ON CREATIVE ... GO INTO YOUR INVENTORY AND YOULL SEE ALL THE STUFF UNLOCKED WITH A FEW CATERGORIES"):
+  // every item in category tabs + a search box, in place of the recipe book. Click = pick up a full stack (put it in any slot),
+  // shift + click = straight into your bag, click the list while holding a stack = throw it away.
+  let ciTab = (() => { try { return localStorage.getItem('one-block-citab') || 'all'; } catch { return 'all'; } })();
+  let ciFind = '';
+  function creativeBook() {
+    const box = h('div', 'book mcbox rb cbook open');
+    box.appendChild(h('div', 'lbl', '🎨 Creative Items <small>click = pick up · shift = to bag · drop here = bin</small>'));
+    const tabs = h('div', 'rbtabs');
+    const find = h('input', 'cfind');
+    find.placeholder = 'Search…';
+    find.value = ciFind;
+    const list = h('div', 'rbgrid');
+    box.append(tabs, find, list);
+    const all = Object.values(ITEMS).map((it) => ({ it, c: creativeCat(it) }));
+    const filter = () => {
+      const q = ciFind.trim().toLowerCase();
+      for (const e of list.children) e.hidden = (ciTab !== 'all' && e.dataset.c !== ciTab) || (!!q && !e.title.toLowerCase().includes(q) && !e.dataset.id.toLowerCase().includes(q));
+    };
+    tabs.innerHTML = CREATIVE_TABS.map(([k, ic, nm]) => `<button class="rbtab ${k === ciTab ? 'on' : ''}" data-k="${k}" title="${nm}">${ic}</button>`).join('');
+    tabs.querySelectorAll('.rbtab').forEach((b) => (b.onclick = () => {
+      ciTab = b.dataset.k; try { localStorage.setItem('one-block-citab', ciTab); } catch {}
+      tabs.querySelectorAll('.rbtab').forEach((x) => x.classList.toggle('on', x === b)); audio.play('ui'); filter();
+    }));
+    for (const { it, c } of all) {
+      const e = h('button', 'rbi can');
+      e.dataset.id = it.id; e.dataset.c = c; e.title = it.name;
+      e.innerHTML = `<img src="${itemIcon(it.id)}" loading="lazy">`;
+      e.addEventListener('click', (ev) => {
+        if (cursor) { cursor = null; drawCursor(); audio.play('click'); return; } /* 🗑️ holding a stack: bin it */
+        if (ev.shiftKey) { const st = fullStack(it.id); game.inv.add(st.id, st.n, st.loaded !== undefined ? { loaded: st.loaded } : undefined); refreshAll(); audio.play('pop'); return; }
+        cursor = fullStack(it.id); drawCursor(); audio.play('ui');
+      });
+      list.appendChild(e);
+    }
+    find.addEventListener('keydown', (e) => e.stopPropagation());
+    find.addEventListener('keyup', (e) => e.stopPropagation());
+    find.oninput = () => { ciFind = find.value; filter(); };
+    filter();
+    return box;
+  }
   let rbTab = (() => { try { return localStorage.getItem('one-block-rbtab') || 'wood'; } catch { return 'wood'; } })();
   function recipeBook(w) {
     const box = h('div', 'book mcbox rb');
@@ -758,10 +800,13 @@ export function createUI(game) {
     if (kind === 'inventory') {
       const top = h('div', 'invhead');
       top.append(armourArea(), craftArea(2));
+      if (game.creative) { pbody.append(creativeBook(), mcbox(top, invGrid())); } /* 🎨 v50b Creative: every item, in tabs */
+      else {
       const book = recipeBook(2);
       const main = mcbox(top, invGrid());
       main.prepend(bookToggle(book));
       pbody.append(book, main);
+      }
     } else if (kind === 'craft') {
       const book = recipeBook(3);
       const main = mcbox(craftArea(3, 'Workbench'), invGrid());
