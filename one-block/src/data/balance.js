@@ -656,3 +656,9 @@ export const AUTO_MINER = {
   tick: 0.1,            // it works in small batches this often (seconds) — one mesh rebuild per batch
   crateSlots: 27,       // overflow goes into Loot Crates that appear at the bottom corner of the area
 };
+
+// 🎶 v49B The Listener: when it shows up it plays an old crackly 1950s-style record (audio.js playRecord, 3D from it)
+export const LISTENER_RECORD = {
+  range: 38,   // it starts the record when you are this close (blocks)
+  gap: 45,     // then waits this long (seconds) before it can play it again
+};

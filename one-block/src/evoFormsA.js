@@ -661,35 +661,44 @@ EVO_FORMS_A.hanger = function hanger(model, S0, glowMat, added, clawGroups) {
 };
 EVO_FORMS_A.hanger.noParts = true;
 
-// ═════════════ 👂 Listener → "The Hearer": giant ribbed ear-fans with glowing veins, sensing pits instead of eyes, ear-holes on its body ═════════════
+// ═════════════ 👂 Listener → "The Hearer" (v49B re-fit to the new instrument giant): giant ribbed ear-fans with glowing veins,
+// sensing pits along its sealed eyes, feelers off the chin, more gramophone horns sprouting from the radio (glowing throats),
+// glowing valves down the piano-key spine, ear-holes on its shoulders, hooked claws ═════════════
 EVO_FORMS_A.listener = function listener(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'listener'), g = model.group;
-  const root = G(g, 0), torso = G(root, 2), head = model.head, ears = kids(head), el = [G(torso, 1), G(torso, 2)].map((sh) => G(sh, 0));
-  const ear0 = '#c9a9b0', ear1 = '#7a5a62', rib = '#5a4248', skin = '#62666f', orange = '#ff9a3c';
+  const R = rig(model, 'listener'), X = model.rig;
+  const ear0 = '#c9a9b0', ear1 = '#7a5a62', rib = '#5a4248', skin = '#62666f', orange = '#ff9a3c', brass0 = '#6e5420', brass1 = '#d0a850', dark = '#140e08';
   const S = pal({ claw0: '#3a3c42', claw1: '#8a8e96', clawTip: '#d8dce4' });
   // each ear fin grows a big fan: bony ribs, membrane between them, glowing veins
-  ears.forEach((p, i) => {
-    const d = R.on(p), sd = i < 3 ? -1 : 1, k = i % 3, L = 0.62 - k * 0.12, x0 = sd * (0.31 - k * 0.06 + L / 2);
-    const tips = [[x0 + sd * 0.35, 0.25 - k * 0.04, -0.05], [x0 + sd * 0.45, 0.05, -0.1], [x0 + sd * 0.38, -0.18 + k * 0.03, -0.08]];
-    const base = [sd * 0.2, 0, 0];
+  X.ears.forEach((p, i) => {
+    const d = R.on(p), sd = i < 2 ? -1 : 1, k = i % 2, L = 0.52 - k * 0.12, x0 = sd * (L + 0.02);
+    const tips = [[x0 + sd * 0.35, 0.25 - k * 0.05, -0.05], [x0 + sd * 0.45, 0.04, -0.1], [x0 + sd * 0.36, -0.18 + k * 0.04, -0.08]];
+    const base = [sd * L * 0.55, 0, 0];
     tips.forEach((tp) => d.seg(base, tp, 0.018, 0.006, rib, ear0));
-    d.tri(base, tips[0], tips[1], ear0, false, ear1).tri(base, tips[1], tips[2], ear1, false, ear0).tri(base, [sd * 0.25, 0.1, 0], tips[0], ear0, false, ear1);
+    d.tri(base, tips[0], tips[1], ear0, false, ear1).tri(base, tips[1], tips[2], ear1, false, ear0).tri(base, [sd * L * 0.7, 0.1, 0], tips[0], ear0, false, ear1);
     for (const tp of [tips[0], tips[2]]) { const T = R.V(tp); d.seg(R.V(base).lerp(T, 0.25).add(R.V([0, 0, 0.012])), R.V(base).lerp(T, 0.85).add(R.V([0, 0, 0.012])), 0.006, 0.003, orange, orange, 3, true); }
   });
-  // head: still no eyes — rows of glowing sensing pits and long feelers hanging from the chin
-  const h = R.on(head);
-  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) h.box([sd * (0.06 + k * 0.035), 0.2 + k * 0.03 - (k > 1 ? 0.05 : 0), 0.302], 0.012, 0.05, 0.006, orange, [0, 0, sd * 0.3], true).box([sd * (0.06 + k * 0.035), 0.2 + k * 0.03 - (k > 1 ? 0.05 : 0), 0.3], 0.028, 0.07, 0.006, '#2a2c30', [0, 0, sd * 0.3]);
-  for (let k = 0; k < 6; k++) { const x = (k / 5 - 0.5) * 0.3; h.curve([[x, -0.04, 0.26], [x * 1.2, -0.2, 0.32], [x * 1.4, -0.38, 0.3], [x * 1.5, -0.5, 0.26]], 0.014, 0.003, skin, '#c9a9b0', { n: 5, tipGlow: k % 2 ? orange : null }); }
-  // body: spiral ear-holes on the shoulders and back (a glowing ring round a dark hole)
-  const t = R.on(torso);
-  for (const [x, y, z, n] of [[-0.45, 1.04, 0.0, [0, 1, 0]], [0.45, 1.04, 0.0, [0, 1, 0]], [-0.2, 0.5, -0.255, [0, 0, -1]], [0.2, 0.35, -0.255, [0, 0, -1]], [0, 0.7, -0.255, [0, 0, -1]]]) {
-    const N = R.V(n), P0 = R.V([x, y, z]);
-    t.ring(P0.clone().addScaledVector(N, 0.01), N, 0.07, 0.012, 12, ear0).ring(P0.clone().addScaledVector(N, 0.012), N, 0.045, 0.006, 10, orange, true).oct(P0, 0.05, '#1a1416', false, [1, n[1] ? 0.3 : 1, n[2] ? 0.3 : 1]);
+  // head: still no eyes — rows of glowing sensing pits along the sealed eyelids, long feelers hanging off the jaw
+  const h = R.on(X.head);
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) h.box([sd * (0.05 + k * 0.038), 0.3 - (k > 1 ? 0.025 : 0), 0.364], 0.012, 0.045, 0.006, orange, [0, 0, sd * 0.3], true).box([sd * (0.05 + k * 0.038), 0.3 - (k > 1 ? 0.025 : 0), 0.362], 0.026, 0.065, 0.006, '#2a2c30', [0, 0, sd * 0.3]);
+  for (let k = 0; k < 6; k++) { const x = (k / 5 - 0.5) * 0.3; h.curve([[x, -0.18, 0.3], [x * 1.2, -0.34, 0.37], [x * 1.4, -0.52, 0.35], [x * 1.5, -0.68, 0.3]], 0.014, 0.003, skin, ear0, { n: 5, tipGlow: k % 2 ? orange : null }); }
+  // the main horn's throat glows; two more horns burst out of the radio
+  R.on(X.bell).ring([0, X.bellTop + 0.014, 0], [0, 1, 0], 0.27, 0.016, 12, orange, true).ring([0, X.bellTop + 0.016, 0], [0, 1, 0], 0.14, 0.012, 10, '#ffd080', true);
+  const b = R.on(X.back);
+  for (const [base, dir, len] of [[[-0.3, 0.3, -0.24], [-0.55, 0.75, -0.35], 0.75], [[0.33, -0.28, -0.24], [0.75, 0.25, -0.6], 0.6]]) {
+    const B0 = R.V(base), D = R.V(dir).normalize(), mid = B0.clone().addScaledVector(D, len * 0.55), tip = B0.clone().addScaledVector(D, len);
+    b.seg(B0, mid, 0.032, 0.045, brass0, brass1, 6).seg(mid, tip, 0.045, 0.2, brass0, brass1, 8).seg(tip.clone().addScaledVector(D, -0.01), tip, 0.17, 0.17, dark, dark, 8);
+    b.ring(tip.clone().addScaledVector(D, 0.004), D, 0.15, 0.012, 10, orange, true).ring(tip.clone().addScaledVector(D, 0.006), D, 0.07, 0.01, 8, '#ffd080', true);
   }
-  // ribbed plates down its hunched back
-  for (let k = 0; k < 5; k++) t.box([0, 0.15 + k * 0.17, -0.27], 0.4 - Math.abs(k - 2) * 0.04, 0.06, 0.06, '#4c4f57');
-  // slab hands: thick hooked claws
-  el.forEach((e) => R.on(e).claw([0, -1.04, 0.06], [0, -1, 0.6], [0, 0, 1], 0.55, S));
+  // glowing valves poking out down the piano-key spine
+  for (let k = 0; k < 4; k++) { const x = (k % 2 ? 1 : -1) * 0.15, y = -0.45 - k * 0.2; b.seg([x, y, -0.03], [x, y + 0.03, -0.2], 0.035, 0.035, orange, '#ffd080', 6, true).seg([x, y, -0.02], [x, y, -0.06], 0.045, 0.045, '#16120e', '#16120e', 6); }
+  // body: spiral ear-holes on the shoulders (a glowing ring round a dark hole)
+  const t = R.on(X.torso);
+  for (const sd of [-1, 1]) {
+    const N = R.V([0, 1, 0]), P0 = R.V([sd * 0.45, 1.535, 0.05]);
+    t.ring(P0.clone().addScaledVector(N, 0.01), N, 0.08, 0.012, 12, ear0).ring(P0.clone().addScaledVector(N, 0.012), N, 0.05, 0.006, 10, orange, true).oct(P0, 0.055, '#1a1416', false, [1, 0.3, 1]);
+  }
+  // the huge hands: thick hooked claws
+  X.hands.forEach((hd) => R.on(hd).claw([0, -0.56, 0.09], [0, -1, 0.6], [0, 0, 1], 0.55, S));
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.listener.noParts = true;

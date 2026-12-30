@@ -19,6 +19,7 @@ import { HORROR2_BUILDERS } from './horrorModels2.js'; // 😱 v26: 7 more horro
 import { HORROR3_BUILDERS } from './horrorModels3.js'; // 😱 v28: Christmas Hound, Santa Krampus, Death Globe, Blood Expander
 import { HORROR4_BUILDERS } from './horrorModels4.js'; // 😱 v39: 5 GIGANTIC monsters
 import { HORROR6_BUILDERS } from './horrorModels6.js'; // 😱 v49A: Hollow Dweller, Parroted, Toon Hound redesigns
+import { HORROR49B_BUILDERS } from './horrorModels49b.js'; // 😱 v49B: Listener, Whistler, Harvester redesigns
 import { HORROR5_BUILDERS } from './horrorModels5.js'; /* 🎬 v43: 5 cartoon monsters */
 
 export const MONSTER_MODEL_IDS = ['fogwalker', 'hollowDweller', 'watcher', 'knocker', 'mimic', 'antlerfiend', 'paleCrawler', 'hornedHowler', 'staticTower', 'grinToon', 'listener', 'anomaly', 'glitch', 'trailkeeper', 'copycat', 'hanger', 'unlit', 'bloodGiant'];
@@ -891,13 +892,6 @@ function grinToon() {
 
 // ───────────────────────── 🆕 wave 2 monsters ─────────────────────────
 const T2 = {
-  listener: () => texMat('listenSkin', ['#6b6f78', '#62666f', '#747882', '#5a5e66'], (g, w, h, r) => {
-    for (let i = 0; i < 8; i++) { g.fillStyle = '#4c4f57'; g.fillRect(r() * w | 0, r() * h | 0, 2, 1); }
-  }),
-  listenEar: () => texMat('listenEar', ['#c9a9b0', '#bb9aa2', '#d6b8be'], (g) => {
-    g.fillStyle = '#7a5a62'; for (let x = 1; x < 16; x += 3) g.fillRect(x, 0, 1, 16); // ribbed flaps
-    g.fillStyle = '#e8d2d6'; g.fillRect(0, 0, 16, 1);
-  }),
   coreA: () => texMat('unwoundA', ['#2a1846', '#331d55', '#22123a'], (g) => {
     g.fillStyle = '#7ef9e0'; g.fillRect(1, 1, 14, 1); g.fillRect(1, 14, 14, 1); g.fillRect(1, 1, 1, 14); g.fillRect(14, 1, 1, 14);
   }),
@@ -944,64 +938,7 @@ const T2 = {
   bone: () => texMat('crimsonBone', ['#e2dccb', '#d6cfbd', '#ebe6d6']),
 };
 
-// 11 👂 The Listener — blind; huge ribbed ear-fins hunt by sound
-function listener() {
-  const g = new THREE.Group();
-  const skin = T2.listener();
-  const ear = T2.listenEar();
-  const eyeMat = eyeMaterial('#ff9a3c'); // tiny glowing nostril-slits (it has no eyes)
-  const root = pivot(g, 0, 0, 0);
-  const legs = [limb(root, -0.28, 1.05, 0, 0.26, 1.05, 0.3, skin), limb(root, 0.28, 1.05, 0, 0.26, 1.05, 0.3, skin)];
-  const torso = pivot(root, 0, 1.0, 0);
-  torso.rotation.x = 0.35; // hunched
-  part(torso, 0.8, 0.8, 0.5, skin, 0, 0.4, 0);
-  part(torso, 1.25, 0.32, 0.6, skin, 0, 0.88, 0); // very wide shoulders
-  const head = pivot(torso, 0, 1.05, 0.15); HEAD.v = head;
-  part(head, 0.46, 0.5, 0.5, skin, 0, 0.2, 0.05); // smooth, eyeless
-  const eyes = [part(head, 0.04, 0.12, 0.02, eyeMat, -0.07, 0.08, 0.31), part(head, 0.04, 0.12, 0.02, eyeMat, 0.07, 0.08, 0.31)];
-  const ears = [];
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 3; k++) {
-      // big fan-shaped ear fins sticking out sideways, stacked top to bottom
-      const p = pivot(head, side * 0.23, 0.38 - k * 0.13, -0.02);
-      part(p, 0.62 - k * 0.12, 0.2 - k * 0.03, 0.05, ear, side * (0.31 - k * 0.06), 0, 0);
-      ears.push({ p, side, k });
-    }
-  }
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const sh = pivot(torso, side * 0.66, 0.85, 0);
-    part(sh, 0.24, 0.95, 0.26, skin, 0, -0.47, 0);
-    const el = pivot(sh, 0, -0.92, 0);
-    part(el, 0.22, 0.8, 0.24, skin, 0, -0.38, 0);
-    part(el, 0.42, 0.34, 0.36, skin, 0, -0.9, 0.04); // heavy slab hands
-    arms.push({ sh, el });
-  }
-  const step = stepper(2.4);
-  let flare = 0;
-  return makeApi(g, 2.6, 0.7, eyes, eyeMat, (dt, s) => {
-    const t = s.time || 0;
-    const { sw, amt } = step(dt, s.speed || 0);
-    legs[0].rotation.x = sw * 0.55; legs[1].rotation.x = -sw * 0.55;
-    root.position.y = Math.abs(sw) * 0.06;
-    flare = lerp(flare, s.alert ? 1 : 0, Math.min(1, dt * 6));
-    ears.forEach(({ p, side, k }) => {
-      const tw = Math.sin(t * 7 + k * 1.3 + side) > 0.9 ? 0.25 : 0; // twitch toward sounds
-      p.rotation.y = side * (-0.35 + flare * 0.5 + tw); // fold back when calm, swing forward when listening
-      p.rotation.z = side * (0.25 - k * 0.25 + flare * 0.35);
-    });
-    head.rotation.y = Math.sin(t * 0.8) * 0.5 * (1 - flare) + Math.sin(t * 13) * 0.04 * flare; // tilts, listening
-    head.rotation.z = Math.sin(t * 0.6) * 0.2;
-    arms[0].sh.rotation.x = -sw * 0.4; arms[1].sh.rotation.x = sw * 0.4;
-    arms[0].el.rotation.x = -0.25; arms[1].el.rotation.x = -0.25;
-    const a = s.attack || 0;
-    if (a > 0) { // both hands up... SLAM
-      const up = a < 0.6 ? a / 0.6 : 1 - (a - 0.6) / 0.4 * 1.4;
-      arms.forEach((ar) => { ar.sh.rotation.x = -2.6 * Math.max(-0.2, up); ar.el.rotation.x = -0.4 * Math.max(0, up); });
-      torso.rotation.x = 0.35 + (a > 0.6 ? 0.35 : -0.1);
-    } else torso.rotation.x = 0.35 + amt * 0.1;
-  });
-}
+// 11 👂 The Listener: redesigned in v49B → horrorModels49b.js
 
 // 12 🌀 The Unwound — a floating, broken geometric core with an orbit of blocks
 function anomaly() {
@@ -1341,11 +1278,11 @@ function bloodGiant() {
   });
 }
 
-const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon, listener, anomaly, glitch, trailkeeper, copycat, hanger, unlit, bloodGiant };
+const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, antlerfiend, paleCrawler, hornedHowler, staticTower, grinToon, anomaly, glitch, trailkeeper, copycat, hanger, unlit, bloodGiant };
 
 export function buildMonster(id, opts = {}) {
   HEAD.v = null;
-  const b = HORROR6_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
+  const b = HORROR49B_BUILDERS[id] || HORROR6_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;

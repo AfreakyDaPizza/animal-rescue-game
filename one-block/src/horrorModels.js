@@ -241,120 +241,7 @@ function toonHound() {
   }, head);
 }
 
-// ───────── 🎶 The Whistler ─────────
-function whistler() {
-  const g = new THREE.Group();
-  const coat = P.coat(), coatF = P.coatFront(), pale = P.pale(), face = P.whistlerFace(), hat = P.hat(), trou = P.trousers(), black = P.blackSkin(), sleeve = P.sleeve();
-  const eyeMat = eyeM('#e8f0ff');
-  const root = pv(g, 0, 0, 0);
-  const hips = pv(root, 0, 1.55, 0);
-  const legs = [-1, 1].map((sd) => { const a = pv(hips, sd * 0.13, 0, 0); bx(a, 0.13, 0.8, 0.13, trou, 0, -0.4, 0); const b = pv(a, 0, -0.8, 0); bx(b, 0.11, 0.72, 0.11, trou, 0, -0.36, 0); bx(b, 0.15, 0.08, 0.32, black, 0, -0.74, 0.07); return [a, b]; });
-  const torso = pv(hips, 0, 0, 0);
-  bx(torso, 0.5, 1.1, 0.28, fronted(coat, coatF), 0, 0.55, 0);
-  bx(torso, 0.62, 0.12, 0.32, coat, 0, 1.08, 0); // bony shoulders under the coat
-  bx(torso, 0.24, 0.3, 0.06, coat, -0.13, 1.0, 0.16, 0, 0, 0.25); bx(torso, 0.24, 0.3, 0.06, coat, 0.13, 1.0, 0.16, 0, 0, -0.25); // collar flaps
-  // long coat tails (strips that sway)
-  const tails = [];
-  for (let i = 0; i < 6; i++) { const ang = (i / 6) * Math.PI * 2; const p = pv(torso, Math.sin(ang) * 0.22, 0.02, Math.cos(ang) * 0.13); bx(p, 0.18, 0.95 - (i % 2) * 0.12, 0.04, coat, 0, -0.45, 0, 0, ang, 0); tails.push(p); }
-  // arms that hang past the knees, with long thin fingers
-  const arms = [-1, 1].map((sd) => {
-    const a = pv(torso, sd * 0.33, 1.04, 0); bx(a, 0.13, 0.75, 0.13, sleeve, 0, -0.37, 0);
-    const b = pv(a, 0, -0.75, 0); bx(b, 0.11, 0.7, 0.11, sleeve, 0, -0.35, 0); bx(b, 0.15, 0.12, 0.15, coat, 0, -0.66, 0);
-    const hand = pv(b, 0, -0.72, 0); bx(hand, 0.11, 0.17, 0.12, pale, 0, -0.07, 0);
-    const fingers = [];
-    for (let k = 0; k < 4; k++) { const f = pv(hand, (k - 1.5) * 0.03, -0.15, 0.02); bx(f, 0.022, 0.22, 0.022, pale, 0, -0.11, 0); const f2 = pv(f, 0, -0.22, 0); bx(f2, 0.019, 0.2, 0.019, pale, 0, -0.1, 0); bx(f2, 0.014, 0.05, 0.03, glowM('h15nail', '#3a3430'), 0, -0.2, 0.008); fingers.push([f, f2]); }
-    return { a, b, fingers };
-  });
-  const neck = pv(torso, 0, 1.12, 0); bx(neck, 0.1, 0.18, 0.1, pale, 0, 0.09, 0);
-  const head = pv(neck, 0, 0.18, 0);
-  bx(head, 0.32, 0.44, 0.3, fronted(pale, face), 0, 0.22, 0);
-  bx(head, 0.06, 0.06, 0.05, pale, 0, 0.16, 0.17); // nose tip
-  const lips = keep(bx(head, 0.06, 0.06, 0.04, glowM('h15lips', '#5a2a2a'), 0, 0.075, 0.165));
-  const eyes = [-1, 1].map((sd) => keep(bx(head, 0.025, 0.025, 0.01, eyeMat, sd * 0.07, 0.25, 0.157)));
-  for (const sd of [-1, 1]) halo(head, '#dfe8ff', 0.1, sd * 0.07, 0.25, 0.17);
-  // the hat: a wide floppy brim + a tall crown with a band
-  bx(head, 0.78, 0.04, 0.72, hat, 0, 0.45, 0.02); bx(head, 0.36, 0.34, 0.34, hat, 0, 0.62, 0); bx(head, 0.37, 0.06, 0.35, glowM('h15band', '#3a2a1a'), 0, 0.5, 0);
-  bx(head, 0.2, 0.03, 0.12, hat, 0.3, 0.42, 0.3, 0, 0, -0.25); // a droopy brim corner
-  let ph = Math.random() * 6;
-  return api(g, 3.3, 0.4, eyes, eyeMat, (dt, s) => {
-    const t = s.time || 0, sp = s.speed || 0, mv = Math.min(1, sp / 2);
-    ph += dt * (0.8 + sp * 1.4);
-    const w = Math.sin(ph) * mv;
-    legs.forEach(([a, b], i) => { const ww = i ? -w : w; a.rotation.x = ww * 0.55; b.rotation.x = Math.max(0, ww) * 0.7; });
-    hips.position.y = 1.55 + Math.abs(Math.cos(ph)) * 0.05 * mv;
-    torso.rotation.x = 0.12 + Math.sin(t * 0.9) * 0.02; // slight stoop, slow breathing
-    torso.scale.y = 1 + Math.sin(t * 0.9) * 0.012;
-    arms.forEach(({ a, b, fingers }, i) => {
-      const sway = Math.sin(t * 0.8 + i * 1.7) * 0.08 - w * (i ? -0.35 : 0.35);
-      a.rotation.x = sway; a.rotation.z = (i ? -1 : 1) * 0.06; b.rotation.x = -0.1;
-      fingers.forEach(([f, f2], k) => { const c = 0.2 + Math.sin(t * 2 + k + i) * 0.15; f.rotation.x = -c; f2.rotation.x = -c * 1.3; });
-    });
-    tails.forEach((p, i) => { p.rotation.x = Math.sin(t * 1.4 + i) * 0.06 + mv * 0.25 * Math.sin(ph + i); });
-    const at = s.attack || 0;
-    if (at > 0) { const k = Math.sin(at * Math.PI); arms.forEach(({ a, fingers }) => { a.rotation.x = -1.9 * k; fingers.forEach(([f, f2]) => { f.rotation.x = 0.4 * k; f2.rotation.x = 0.6 * k; }); }); }
-    track(head, s, dt, 1.2, 0.5, 3);
-    lips.scale.setScalar(1 + (Math.sin(t * 7) * 0.5 + 0.5) * 0.35); // whistling...
-  }, head);
-}
-
-// ───────── 🌾 The Harvester ─────────
-function harvester() {
-  const g = new THREE.Group();
-  const burlap = P.burlap(), bface = P.burlapFace(), straw = P.straw(), plaid = P.plaid(), rope = P.rope(), wood = P.wood(), blade = P.blade(), twig = P.twig(), hatM = P.hat();
-  const eyeMat = eyeM('#ffb040');
-  const root = pv(g, 0, 0, 0);
-  const hips = pv(root, 0, 1.3, 0);
-  // stiff pole-like legs in patched trousers, straw sticking out
-  const legs = [-1, 1].map((sd) => { const a = pv(hips, sd * 0.16, 0, 0); bx(a, 0.2, 0.7, 0.2, burlap, 0, -0.35, 0); const b = pv(a, 0, -0.7, 0); bx(b, 0.08, 0.6, 0.08, wood, 0, -0.3, 0); for (let k = 0; k < 4; k++) bx(b, 0.03, 0.2, 0.03, straw, (k - 1.5) * 0.04, 0.02, 0.06, 0.3 * (k - 1.5), 0, 0.4); return [a, b]; });
-  const torso = pv(hips, 0, 0, 0);
-  bx(torso, 0.62, 0.9, 0.36, plaid, 0, 0.45, 0);
-  bx(torso, 0.64, 0.08, 0.38, rope, 0, 0.12, 0); // rope belt
-  bx(torso, 0.06, 0.24, 0.06, rope, 0.18, -0.02, 0.2, 0, 0, 0.2);
-  for (let k = 0; k < 7; k++) bx(torso, 0.03, 0.22, 0.03, straw, -0.27 + k * 0.09, -0.03, (k % 2 ? 0.17 : -0.17), (k % 2 ? 0.5 : -0.5), 0, 0); // straw out of the shirt
-  // tattered shirt strips
-  const strips = [];
-  for (let k = 0; k < 5; k++) { const p = pv(torso, -0.24 + k * 0.12, 0.02, 0.19); bx(p, 0.1, 0.24 + (k % 2) * 0.1, 0.02, plaid, 0, -0.12, 0); strips.push(p); }
-  // left arm: twig hand with long fingers
-  const armL = pv(torso, -0.4, 0.84, 0); bx(armL, 0.18, 0.6, 0.18, plaid, 0, -0.3, 0);
-  const foreL = pv(armL, 0, -0.6, 0); bx(foreL, 0.07, 0.5, 0.07, twig, 0, -0.25, 0);
-  for (let k = 0; k < 4; k++) bx(foreL, 0.025, 0.22, 0.025, twig, (k - 1.5) * 0.03, -0.58, 0.02, 0, 0, (k - 1.5) * 0.25);
-  for (let k = 0; k < 3; k++) bx(armL, 0.03, 0.18, 0.03, straw, (k - 1) * 0.05, -0.62, 0.05, 0.4, 0, (k - 1) * 0.4);
-  // right arm: a long scythe
-  const armR = pv(torso, 0.4, 0.84, 0); bx(armR, 0.18, 0.6, 0.18, plaid, 0, -0.3, 0);
-  const foreR = pv(armR, 0, -0.6, 0); bx(foreR, 0.07, 0.4, 0.07, twig, 0, -0.2, 0);
-  const scythe = pv(foreR, 0, -0.42, 0.05);
-  bx(scythe, 0.06, 1.9, 0.06, wood, 0, 0.5, 0); bx(scythe, 0.05, 0.05, 0.2, wood, 0, 0.1, 0.1); // handle + grip peg
-  bx(scythe, 0.04, 0.12, 0.5, blade, 0, 1.42, 0.25, -0.2); bx(scythe, 0.035, 0.1, 0.4, blade, 0, 1.34, 0.66, -0.55); bx(scythe, 0.03, 0.07, 0.28, blade, 0, 1.18, 0.92, -0.95); // curved blade (3 pieces)
-  // the burlap sack head, tied at the neck, a floppy hat, straw everywhere
-  const neck = pv(torso, 0, 0.9, 0);
-  bx(neck, 0.24, 0.08, 0.24, rope, 0, 0.04, 0);
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; bx(neck, 0.03, 0.2, 0.03, straw, Math.cos(a) * 0.14, 0.02, Math.sin(a) * 0.14, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); }
-  const head = pv(neck, 0, 0.08, 0);
-  bx(head, 0.5, 0.52, 0.46, fronted(burlap, bface), 0, 0.26, 0);
-  bx(head, 0.3, 0.1, 0.3, burlap, 0, 0.56, 0); // gathered top
-  const eyes = [-1, 1].map((sd) => keep(bx(head, 0.05, 0.04, 0.01, eyeMat, sd * 0.11, 0.36, 0.235)));
-  for (const sd of [-1, 1]) halo(head, '#ffb040', 0.14, sd * 0.11, 0.36, 0.245);
-  bx(head, 0.9, 0.04, 0.84, hatM, 0, 0.6, 0); bx(head, 0.42, 0.26, 0.42, hatM, 0, 0.74, 0, 0, 0.2, 0.12); bx(head, 0.22, 0.14, 0.22, hatM, 0.06, 0.9, 0, 0, 0.4, 0.3);
-  for (let k = 0; k < 6; k++) bx(head, 0.03, 0.18, 0.03, straw, -0.36 + k * 0.14, 0.5, 0.36 - (k % 2) * 0.72, 0.6 * (k % 2 ? -1 : 1), 0, 0);
-  let ph = Math.random() * 6;
-  return api(g, 2.9, 0.5, eyes, eyeMat, (dt, s) => {
-    const t = s.time || 0, sp = s.speed || 0, mv = Math.min(1, sp / 2.2);
-    ph += dt * (0.8 + sp * 1.5);
-    const w = Math.sin(ph) * mv;
-    // a stiff lurching walk: whole body rocks side to side
-    legs.forEach(([a, b], i) => { a.rotation.x = (i ? -w : w) * 0.45; b.rotation.x = 0; });
-    root.rotation.z = Math.sin(ph) * 0.08 * mv;
-    torso.rotation.x = 0.15 + Math.sin(t * 1.1) * 0.03;
-    strips.forEach((p, i) => { p.rotation.x = Math.sin(t * 2 + i) * 0.15 + mv * 0.2; });
-    armL.rotation.x = -w * 0.4 + Math.sin(t * 1.3) * 0.05; armL.rotation.z = 0.15;
-    const at = s.attack || 0;
-    // scythe held up and back; the attack is a big sideways sweep
-    armR.rotation.set(-0.5 + w * 0.15, 0, -0.25); foreR.rotation.x = -0.6; scythe.rotation.set(0, 0, 0);
-    if (at > 0) { const wind = at < 0.4 ? at / 0.4 : 1, sw = at < 0.4 ? 0 : (at - 0.4) / 0.6; armR.rotation.set(-1.4 * wind + sw * 0.8, -1.2 * sw, -0.9 * wind + sw * 1.6); scythe.rotation.z = -0.4 * wind + sw * 0.6; }
-    track(head, s, dt, 0.8, 0.3, 4);
-    head.rotation.z = Math.sin(t * 0.7) * 0.2 + 0.1; // a broken-neck tilt
-  }, head);
-}
+// 🎶 The Whistler + 🌾 The Harvester: redesigned in v49B → horrorModels49b.js
 
 // ───────── 🌑 The Shroud ─────────
 // layered, torn black cloth floating above the ground; a deep hood with a faint pale face; long bony fingers; wisps
@@ -1198,7 +1085,7 @@ function hollowDweller() {
   }, head);
 }
 
-export const HORROR_BUILDERS = { toonHound, whistler, harvester, shroud, gargoyle, ratMimic, maskStalker, theDark, fogwalker, watcher, paleCrawler, unlit, staticTower, hollowDweller };
+export const HORROR_BUILDERS = { toonHound, shroud, gargoyle, ratMimic, maskStalker, theDark, fogwalker, watcher, paleCrawler, unlit, staticTower, hollowDweller };
 // 🔥 v14b: the Cinderdeep mobs (these replace the first versions in v14Models.js)
 export const CINDER_BUILDERS = { cinderWraith, ashBrute, magmaHopper, weeper, charhog };
 export { tex, mat, glowM, fronted, bx, pv, keep, halo, bake, api, track, fill, dots, crack, grain, stitch };

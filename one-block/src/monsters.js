@@ -6,7 +6,7 @@ import { buildMonster } from './monsterModels.js';
 import { MONSTERS } from './data/monsters.js';
 import { B, BLOCK_BY_NUM } from './data/blocks.js';
 import { audio } from './audio.js';
-import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, MONSTER_BUFF, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult } from './data/balance.js';
+import { BIG, KNOCKBACK, TWITCH, MONSTER_HP_MULT, MONSTER_BUFF, DEFENCE, RAM, GRAB_TIME, V28, levelMult, GIGANTIC, CARTOON, evoMult, LISTENER_RECORD } from './data/balance.js';
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V(), tmp4 = V();
@@ -440,6 +440,7 @@ export function createMonsters(scene, world, fx) {
     scene.remove(m.model.group);
     if (m.ring) scene.remove(m.ring);
     if (m.lvTag) scene.remove(m.lvTag);
+    m.record?.stop(0.6); /* 🎶 v49B the Listener's record stops with it */
     list.splice(list.indexOf(m), 1);
   }
 
@@ -859,6 +860,12 @@ export function createMonsters(scene, world, fx) {
           target = m.wander;
         }
 
+        // 🎶 v49B The Listener: when it shows up, an old crackly record starts playing from it (3D, follows it), then quiet for a while
+        if (m.id === 'listener') {
+          m.recordCd = (m.recordCd ?? 0) - dt;
+          if (m.recordCd <= 0 && m.t > 0.8 && distP < LISTENER_RECORD.range) { m.recordCd = LISTENER_RECORD.gap; m.record = audio.playRecord(m, 1); api.records = (api.records || 0) + 1; }
+          m.model.music = m.record?.playing() ? 1 : 0;
+        }
         // ----- guardians stay near home -----
         if (m.guardian && m.home) {
           const fromHome = Math.hypot(P.x - m.home.x, P.z - m.home.z);

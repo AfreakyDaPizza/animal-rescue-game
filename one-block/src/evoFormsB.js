@@ -269,69 +269,74 @@ form('toonHound', (model, { on, claw }) => {
   [...front, ...back].forEach(({ p }) => claw(p, P, v(0, -0.03, 0.18), v(0, -0.25, 1), v(0, 1, 0), 0.26));
 });
 
-// ═════════════ 🎶 The Whistler: bone pan-pipes fanned on its back, a taller crooked hat with an eye-ring band, tattered brim ═════════════
+// ═════════════ 🎶 The Whistler (v49B re-fit): bone pan-pipes fanned on its back, its stovepipe hat grows taller and crooked
+// with a band of eyes, a tattered brim, claws ═════════════
 form('whistler', (model, { on, claw, r }) => {
-  const head = model.head, neck = head.parent, torso = neck.parent;
-  const tk = gk(torso), arms = tk.filter((o) => o !== neck).slice(-2);
-  const bone0 = col('#a89c84'), bone1 = col('#e2d8c2'), hole = col('#0e0c0a'), blue = col('#bfd8ff'), hat0 = col('#2a2420'), hat1 = col('#4a3e32'), strap = col('#3a2a1a');
+  const X = model.rig, head = X.head, torso = X.torso;
+  const bone0 = col('#a89c84'), bone1 = col('#e2d8c2'), hole = col('#0e0c0a'), blue = col('#bfd8ff'), hat0 = col('#141418'), hat1 = col('#2e2a2e'), strap = col('#3a2a1a');
   const P = pal({ claw: ['#cfc8b8', '#8a8070', '#2a2622'], eyes: ['#e8f0ff', '#c8d8ff', '#a8c0ff'], socket: '#0a0a10' });
   on(torso, (s, g) => {
     for (let i = 0; i < 7; i++) {
-      const k = (i - 3) / 3, len = 0.9 + (1 - Math.abs(k)) * 0.6, a = v(k * 0.26, 0.82, -0.2), d = v(k * 0.45, 1, -0.22).normalize(), b = a.clone().addScaledVector(d, len);
-      K.seg(s, a, b, 0.05, 0.045, bone0, bone1, 6);
-      K.plate(s, b.clone().addScaledVector(d, 0.005), 0.07, 0.07, 0.01, hole, d, v(0, 0, -1));
-      for (let h = 0; h < 3; h++) K.plate(g, a.clone().addScaledVector(d, len * (0.35 + h * 0.18)).add(v(0, 0, -0.047)), 0.025, 0.025, 0.006, blue, v(0, 0, -1));
+      const k = (i - 3) / 3, len = 0.85 + (1 - Math.abs(k)) * 0.6, a = v(k * 0.17, 0.8, -0.15), d = v(k * 0.45, 1, -0.25).normalize(), b = a.clone().addScaledVector(d, len);
+      K.seg(s, a, b, 0.045, 0.04, bone0, bone1, 6);
+      K.plate(s, b.clone().addScaledVector(d, 0.005), 0.065, 0.065, 0.01, hole, d, v(0, 0, -1));
+      for (let h = 0; h < 3; h++) K.plate(g, a.clone().addScaledVector(d, len * (0.35 + h * 0.18)).add(v(0, 0, -0.042)), 0.022, 0.022, 0.006, blue, v(0, 0, -1));
     }
-    box(s, v(0, 1.05, -0.21), 0.72, 0.08, 0.1, strap); box(s, v(0, 0.86, -0.18), 0.4, 0.06, 0.08, strap);
+    box(s, v(0, 1.0, -0.135), 0.52, 0.07, 0.04, strap); box(s, v(0, 0.82, -0.13), 0.36, 0.06, 0.04, strap);
   });
   on(head, (s, g) => {
-    box(g, v(0.04, 0.92, -0.02), 0.3, 0.38, 0.3, hat0, hat1, 0, 0, -0.18); box(g, v(0.14, 1.15, 0.0), 0.2, 0.26, 0.2, hat0, hat1, 0, 0, -0.42); box(g, v(0.25, 1.3, 0.02), 0.11, 0.16, 0.11, hat0, hat1, 0, 0, -0.8);
-    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + 0.2, x = Math.sin(a) * 0.37, z = Math.cos(a) * 0.34 + 0.02, l = 0.1 + (k % 3) * 0.07; spike(g, v(x, 0.44, z), v(x * 1.08, 0.44 - l, z * 1.08), 0.045, hat1, hat0, 3); }
-    for (const [x, z, n] of [[-0.1, 0.176, [0, 0, 1]], [0.0, 0.176, [0, 0, 1]], [0.1, 0.176, [0, 0, 1]], [0.186, 0.07, [1, 0, 0]], [0.186, -0.07, [1, 0, 0]], [-0.186, 0.07, [-1, 0, 0]], [-0.186, -0.07, [-1, 0, 0]]]) K.eyeAt(s, g, P, v(x, 0.5, z), v(...n), 0.042, r);
+    box(g, v(0.04, 1.18, -0.01), 0.24, 0.3, 0.24, hat0, hat1, 0, 0, -0.18); box(g, v(0.13, 1.4, 0.0), 0.17, 0.26, 0.17, hat0, hat1, 0, 0, -0.42); box(g, v(0.24, 1.56, 0.01), 0.1, 0.16, 0.1, hat0, hat1, 0, 0, -0.8);
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + 0.2, x = Math.sin(a) * 0.23, z = Math.cos(a) * 0.22, l = 0.08 + (k % 3) * 0.06; spike(g, v(x, 0.47, z), v(x * 1.08, 0.47 - l, z * 1.08), 0.04, hat1, hat0, 3); }
+    for (const [x, z, n] of [[-0.075, 0.142, [0, 0, 1]], [0.0, 0.142, [0, 0, 1]], [0.075, 0.142, [0, 0, 1]], [0.142, 0.06, [1, 0, 0]], [0.142, -0.06, [1, 0, 0]], [-0.142, 0.06, [-1, 0, 0]], [-0.142, -0.06, [-1, 0, 0]]]) K.eyeAt(s, g, P, v(x, 0.62, z), v(...n), 0.034, r);
   });
-  arms.forEach((a, i) => claw(down(a, 0, 0), P, v(0, -0.1, 0.02), ...hangDir(i ? 1 : -1), 0.5));
+  X.hands.forEach((hd, i) => claw(hd, P, v(0, -0.1, 0.02), ...hangDir(i ? 1 : -1), 0.5));
 });
 
-// ═════════════ 🌾 The Harvester: a triple-bladed scythe with glowing edges, stitched glowing eyes + mouth, a wheat crown, a scarecrow cross ═════════════
+// ═════════════ 🌾 The Harvester (v49B re-fit): a triple-bladed scythe with glowing edges, stitched glowing eyes all over the sack +
+// a glowing sewn mouth, a wheat crown on its hood, a burning lantern + ember rags on its cross-post ═════════════
 form('harvester', (model, { on, claw, r }) => {
-  const head = model.head, neck = head.parent, torso = neck.parent;
-  const tk = gk(torso), armL = tk[5], armR = tk[6], scythe = down(armR, 0, 0), foreL = gk(armL)[0];
-  const steel0 = col('#4a4e52'), steel1 = col('#9aa0a6'), edge = col('#ff9a2a'), edge1 = col('#ffd080'), rope = col('#8a7048'), wood0 = col('#4a3220'), wood1 = col('#7a5a36'), stitch = col('#1a120a'), straw = col('#d8b860'), straw1 = col('#b08a38'), rag = col('#5a2018');
+  const X = model.rig, head = X.head, torso = X.torso;
+  const steel0 = col('#4a4e52'), steel1 = col('#9aa0a6'), edge = col('#ff9a2a'), edge1 = col('#ffd080'), rope = col('#8a7048'), stitch = col('#1a120a'), straw = col('#c8a858'), straw1 = col('#8a7038'), rag = col('#5a2018'), iron = col('#2a2622');
   const P = pal({ claw: ['#3a2a1a', '#6a5038', '#c8b080'], eyes: ['#ffb040', '#ff9020', '#ffd060'], socket: '#140a04' });
-  on(scythe, (s, g) => {
-    for (const [dy, k] of [[-0.42, 0.85], [-0.82, 0.7]]) {
-      for (const [y, z, len, rx] of [[1.42, 0.25, 0.5, -0.2], [1.34, 0.66, 0.4, -0.55], [1.18, 0.92, 0.28, -0.95]]) {
-        const c = v(0, 1.42 + (y - 1.42) * k + dy, 0.03 + (z - 0.03) * k), e = new THREE.Euler(rx, 0, 0);
-        box(s, c, 0.035, 0.11 * k, len * k, steel0, steel1, rx);
-        box(g, c.clone().add(v(0, -0.055 * k, 0).applyEuler(e)), 0.02, 0.018, len * k * 0.98, edge, edge1, rx);
+  on(X.scythe, (s, g) => {
+    // the same curling blade as the model (5 pieces), copied smaller lower down the snath; every edge glows
+    const blade = (y0, k, solid) => {
+      const p = v(0, y0, 0.02); let phi = -0.3;
+      for (let i = 0; i < 5; i++) {
+        const len = (0.34 - i * 0.025) * k, hgt = (0.15 - i * 0.022) * k, d = v(0, -Math.sin(phi), Math.cos(phi)), c = p.clone().addScaledVector(d, len / 2), n = v(0, -Math.cos(phi), -Math.sin(phi));
+        if (solid) box(s, c, 0.03, hgt, len, steel0, steel1, phi);
+        box(g, c.clone().addScaledVector(n, hgt * 0.5 + 0.004), 0.022, 0.02, len * 1.02, edge, edge1, phi);
+        p.addScaledVector(d, len * 0.96); phi += 0.3;
       }
-      box(s, v(0, 1.42 + dy, 0.02), 0.09, 0.09, 0.09, rope);
-    }
-    for (const [y, z, len, rx] of [[1.42, 0.25, 0.5, -0.2], [1.34, 0.66, 0.4, -0.55], [1.18, 0.92, 0.28, -0.95]]) box(g, v(0, y, z).add(v(0, -0.06, 0).applyEuler(new THREE.Euler(rx, 0, 0))), 0.02, 0.018, len * 0.98, edge, edge1, rx);
+      if (solid) box(s, v(0, y0, 0.0), 0.09, 0.09, 0.09, rope);
+    };
+    blade(1.93, 1, false); blade(1.45, 0.78, true); blade(1.02, 0.6, true);
   });
   on(head, (s, g) => {
     let n = 0;
-    for (const e of K.scatter(r, 40, 0.42, 0.34, 0.06)) {
+    for (const e of K.scatter(r, 40, 0.34, 0.4, 0.06)) {
       if (n >= 8) break;
-      const x = e.x, y = 0.33 + e.y;
-      if (Math.abs(Math.abs(x) - 0.11) < 0.07 && Math.abs(y - 0.36) < 0.06) continue;
-      if (y < 0.2) continue;
-      const sz = 0.03 * e.s;
-      K.eyeAt(s, g, P, v(x, y, 0.232), v(0, 0, 1), sz, r);
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) box(s, v(x + dx * sz * 1.3, y + dy * sz * 1.1, 0.236), dx ? 0.006 : 0.03, dy ? 0.006 : 0.03, 0.004, stitch);
+      const x = e.x, y = 0.3 + e.y;
+      if (Math.abs(Math.abs(x) - 0.088) < 0.07 && Math.abs(y - 0.31) < 0.06) continue;
+      if (y < 0.2 || y > 0.52) continue;
+      const sz = 0.028 * e.s;
+      K.eyeAt(s, g, P, v(x, y, 0.202), v(0, 0, 1), sz, r);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) box(s, v(x + dx * sz * 1.3, y + dy * sz * 1.1, 0.206), dx ? 0.006 : 0.03, dy ? 0.006 : 0.03, 0.004, stitch);
       n++;
     }
-    box(g, v(0, 0.13, 0.232), 0.34, 0.05, 0.008, edge, edge1);
-    for (let k = 0; k < 8; k++) box(s, v(-0.15 + k * 0.043, 0.13, 0.238), 0.007, 0.09, 0.005, stitch);
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, x = Math.cos(a) * 0.13, z = Math.sin(a) * 0.13, top = v(x * 1.6, 1.28 + (k % 3) * 0.1, z * 1.6); spike(s, v(x, 0.82, z), top, 0.018, straw1, straw, 4); for (let w = 0; w < 4; w++) { const p = v(x, 0.82, z).lerp(top, 0.7 + w * 0.08); K.knob(s, p, 0.035, straw); } }
+    box(g, v(0, 0.155, 0.202), 0.32, 0.03, 0.008, edge, edge1); // the sewn mouth glows from inside
+    for (let k = 0; k < 7; k++) box(s, v(-0.135 + k * 0.045, 0.155, 0.208), 0.008, 0.08, 0.005, stitch);
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2, x = Math.cos(a) * 0.17, z = Math.sin(a) * 0.17 - 0.04, top = v(x * 1.6, 1.12 + (k % 3) * 0.1, z * 1.5); spike(s, v(x, 0.66, z), top, 0.018, straw1, straw, 4); for (let w = 0; w < 4; w++) K.knob(s, v(x, 0.66, z).lerp(top, 0.7 + w * 0.08), 0.032, straw); }
   });
   on(torso, (s, g) => {
-    box(s, v(0, 0.75, -0.25), 0.09, 1.7, 0.09, wood0, wood1);
-    box(s, v(0, 1.12, -0.26), 1.5, 0.09, 0.09, wood0, wood1);
-    for (const x of [-0.7, -0.55, 0.58, 0.7]) box(g, v(x, 0.92, -0.26), 0.09, 0.36 + Math.abs(x) * 0.2, 0.02, rag, rag.clone().multiplyScalar(0.6), 0, 0, x * 0.2);
-    box(s, v(0, 1.12, -0.26), 0.16, 0.16, 0.13, rope);
+    for (const x of [-0.42, -0.3, 0.32, 0.45]) box(g, v(x, 0.82, -0.2), 0.07, 0.3 + Math.abs(x) * 0.2, 0.02, rag, rag.clone().multiplyScalar(0.6), 0, 0, x * 0.3);
+    // a lantern hanging off the right end of the cross-bar, burning
+    box(s, v(0.68, 0.95, -0.2), 0.02, 0.1, 0.02, iron);
+    box(s, v(0.68, 0.86, -0.2), 0.13, 0.03, 0.13, iron); box(s, v(0.68, 0.68, -0.2), 0.13, 0.03, 0.13, iron);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(s, v(0.68 + dx * 0.055, 0.77, -0.2 + dz * 0.055), 0.015, 0.18, 0.015, iron);
+    box(g, v(0.68, 0.77, -0.2), 0.08, 0.13, 0.08, edge, edge1);
   });
-  claw(foreL, P, v(0, -0.62, 0.02), ...hangDir(-1), 0.42);
+  claw(X.foreL, P, v(0, -0.62, 0.02), ...hangDir(-1), 0.42);
 });
 
 // ═════════════ 🌑 The Shroud: a crown of black thorns, a swarm of pale eyes inside the hood, a ragged high collar, bone claws ═════════════

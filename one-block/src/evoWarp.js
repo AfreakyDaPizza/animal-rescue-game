@@ -26,7 +26,7 @@ export const EVO_WARP = {
   watcher: { arms: ['0.0.2.1', '0.0.2.2'], legs: ['0.0.0', '0.0.1'], legK: 1.7, neck: 0.26 },
   hornedHowler: { arms: ['0.2.3', '0.2.4'], legs: ['0.0', '0.1'], legK: 1.55, neck: 0.25 },
   trailkeeper: { legs: ['0.0', '0.1'], legK: 1.8 },
-  listener: { legs: ['0.0', '0.1'], legK: 1.8, neck: 0.3 },
+  listener: { legs: ['0.0', '0.1'], legK: 1.6, neck: { len: 0.26, dir: [0, 0.7, 0.72] } }, /* v49B: crooked legs + a vulture neck reaching forward */
   unlit: { arms: ['0.0.2.8', '0.0.2.9'], legs: ['0.0.0', '0.0.1'], legK: 1.7, neck: 0.3 },
   windowWatcher: { legs: ['0.0', '0.1'], legK: 1.6, neck: 0.42 },
   breathBehind: { arms: ['0.2.2', '0.2.3'], neck: { len: 0.36, dir: [0, 0.8, 0.6] } },
@@ -34,7 +34,7 @@ export const EVO_WARP = {
   parroted: { neck: { len: 0.18, dir: [0, 0.85, 0.5] } }, /* v49: already a 5 m giant on long legs */
   timberStalker: { neck: 0.24 },
   toonHound: { legs: ['0.0.0', '0.0.1', '0.0.2', '0.0.3'], legK: 1.6, neck: { len: 0.35, dir: Q } }, /* v49: on all 4s */
-  whistler: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: 0.3 },
+  whistler: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: 0.18 }, /* v49B: it already has a long neck */
   harvester: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: 0.28 },
   maskStalker: { legs: ['0.0.0', '0.0.1'], legK: 1.6, neck: { len: 0.32, dir: [0, 0.9, 0.4] } },
   grinningReed: { legs: ['0.0.0', '0.0.1'], legK: 1.5, neck: 0.4 },

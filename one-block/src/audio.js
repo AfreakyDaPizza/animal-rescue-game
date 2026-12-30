@@ -66,6 +66,16 @@ export const audio = {
       if (settings.scary !== 'normal') creepy(id, kind, { pos, vol, far }); // 😱 v21 the extra-creepy layer
     } catch (e) { /* ignore */ }
   },
+  // 🎶 v49B The Listener's old record: our OWN slow 1950s-style ballad (I–vi–iv–V7 "doo-wop" chords in 12/8 + a wobbly
+  // musical-saw melody we wrote), played like a worn-out record: tuned flat, warbling (wow + flutter), one piano key out of
+  // tune, crackle + hiss, thin old-radio sound — and at the end it winds down like a record player losing power. 3D: it comes
+  // from the monster and follows it (follow = { pos, alive }), fades with distance, goes through the monster volume slider.
+  // Returns { playing(), stop() } (or null with no sound). A custom 'sighting' sound for the Listener replaces it.
+  playRecord(follow, vol = 1) {
+    if (!ctx || settings.mute || !follow?.pos) return null;
+    if (customSounds.buffer('listener', 'sighting')) { audio.voice('listener', 'sighting', follow.pos, vol); return null; }
+    try { return oldRecord(follow, vol); } catch (e) { return null; }
+  },
   previewCustom(id, kind) { if (!ctx) audio.init(); const buf = customSounds.buffer(id, kind); if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxBus); s.start(); } },
   play(name, opts = {}) { if (!ctx || settings.mute) return; try { SFX[name]?.(MONSTER_SFX.has(name) ? { ...opts, monster: true } : opts); } catch (e) { /* ignore */ } },
   // 🧪 render one monster voice into a buffer (OfflineAudioContext) — used by the "all voices are different" test
@@ -84,6 +94,22 @@ export const audio = {
       if (settings.scary !== 'normal') creepy(id, kind, { vol: 1 });
     } finally { ({ ctx, sfxBus, monsterBus, musicBus, noiseBuf, reverbIn, echoIn } = saved); }
     return off.startRendering();
+  },
+  // 🧪 v49B render the Listener's record offline: game.dev.audio.renderRecord() → { seconds, peak, rms }
+  async renderRecord(seconds = 18) {
+    const sr = 22050, off = new OfflineAudioContext(2, sr * seconds, sr);
+    const saved = { ctx, sfxBus, monsterBus, musicBus, noiseBuf, reverbIn, echoIn }, savedNow = recordNow;
+    try {
+      ctx = off; recordNow = null;
+      const bus = off.createGain(); bus.connect(off.destination);
+      sfxBus = monsterBus = musicBus = bus; reverbIn = echoIn = null;
+      noiseBuf = off.createBuffer(1, sr * 2, sr);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      oldRecord({ pos: { x: 0, y: -1, z: -4 }, alive: true }, 1);
+    } finally { ({ ctx, sfxBus, monsterBus, musicBus, noiseBuf, reverbIn, echoIn } = saved); recordNow = savedNow; }
+    const buf = await off.startRendering(), x = buf.getChannelData(0);
+    let peak = 0, sum = 0, last = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); peak = Math.max(peak, a); sum += a * a; if (a > 0.01) last = i; }
+    return { seconds: +(last / sr).toFixed(2), peak: +peak.toFixed(3), rms: +Math.sqrt(sum / x.length).toFixed(4), buf };
   },
   voiceIds: () => Object.keys(VOICES).filter((k) => k !== 'default'),
   // 🧪 test: every monster voice must sound clearly different. Renders each idle voice offline and measures
@@ -971,6 +997,85 @@ const SFX = {
 
 // ---------- 🎵 mood music / ambience ----------
 const mood = { cur: null, nodes: [], timer: 0 };
+// ───── 🎶 v49B the Listener's record (see audio.playRecord) ─────
+const RECORD = {
+  beat: 0.86, tune: -32, // seconds per beat (12/8: 3 triplets a beat) · whole record tuned flat (cents)
+  chords: [[48, [60, 64, 67]], [45, [57, 60, 64]], [41, [56, 60, 65]], [43, [55, 59, 62, 65]], [48, [60, 64, 67, 72]]], // C · Am · Fm · G7 · C
+  melody: [[76, 3], [74, 1], [72, 2], [67, 3], [69, 2], [67, 1], [76, 3], [76, 1], [74, 2], [72, 6], [68, 3], [72, 1], [77, 2], [75, 3], [72, 3], [74, 2], [71, 1], [67, 3], [77, 3], [74, 3], [72, 9]], // [midi, triplets]
+};
+let recordNow = null;
+const mhz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+function oldRecord(follow, vol) {
+  if (recordNow && recordNow.playing()) return recordNow; // one record at a time
+  const t0 = ctx.currentTime + 0.05, B = RECORD.beat, tr = B / 3, bars = RECORD.chords.length, end = t0 + bars * B * 4 + 0.6;
+  // the 3D source that follows the monster
+  const p = ctx.createPanner();
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.maxDistance = 80; p.rolloffFactor = 1.0;
+  const place = () => { const q = follow.pos, y = (q.y || 0) + 2.6; if (p.positionX) { p.positionX.setTargetAtTime(q.x, ctx.currentTime, 0.05); p.positionY.setTargetAtTime(y, ctx.currentTime, 0.05); p.positionZ.setTargetAtTime(q.z, ctx.currentTime, 0.05); } else p.setPosition(q.x, y, q.z); };
+  place();
+  const outG = ctx.createGain(); outG.gain.setValueAtTime(0.0001, t0); outG.gain.exponentialRampToValueAtTime(0.8 * vol, t0 + 0.6);
+  outG.gain.setValueAtTime(0.8 * vol, end - 2.4); outG.gain.linearRampToValueAtTime(0.0001, end);
+  // a thin old-radio / gramophone sound: cut the lows and the highs, a little honky middle
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 240;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.9;
+  const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1100; pk.gain.value = 5; pk.Q.value = 1.2;
+  const mix = ctx.createGain();
+  mix.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(outG); outG.connect(p); p.connect(monsterBus);
+  if (reverbIn) { const r = ctx.createGain(); r.gain.value = 0.35; lp.connect(r); r.connect(reverbIn); }
+  // pitch wobble shared by every note: slow "wow", fast "flutter", and the wind-down at the end
+  const wow = ctx.createOscillator(), wowG = ctx.createGain(); wow.frequency.value = 0.55; wowG.gain.value = 24; wow.connect(wowG);
+  const flu = ctx.createOscillator(), fluG = ctx.createGain(); flu.frequency.value = 6.5; fluG.gain.value = 6; flu.connect(fluG);
+  const sag = ctx.createConstantSource(); sag.offset.setValueAtTime(RECORD.tune, t0); sag.offset.setValueAtTime(RECORD.tune, end - 3.2); sag.offset.linearRampToValueAtTime(RECORD.tune - 900, end);
+  for (const o of [wow, flu, sag]) { o.start(t0); o.stop(end + 0.1); }
+  const warble = (o) => { wowG.connect(o.detune); fluG.connect(o.detune); sag.connect(o.detune); return o; };
+  const note = (type, f, t, dur, peak, a = 0.01, detune = 0) => { const n = tone(mix, t, dur, type, f, f, peak, a); n.o.detune.value = detune; warble(n.o); return n; };
+  RECORD.chords.forEach(([bass, ch], bar) => {
+    const tb = t0 + bar * B * 4, last = bar === bars - 1;
+    // walking bass on beats 1 + 3 (root, then fifth)
+    for (const [k, n] of [[0, bass], [2, bass + 7]]) { if (last && k) continue; note('sine', mhz(n), tb + k * B, B * 1.6, 0.34, 0.01); note('triangle', mhz(n + 12), tb + k * B, B * 0.5, 0.06, 0.005); }
+    // soft piano triplets (the slow-ballad pulse); one key is out of tune
+    for (let i = 0; i < (last ? 3 : 12); i++) {
+      const acc = i % 3 === 0 ? 1 : 0.6, t = tb + i * tr;
+      ch.forEach((n, j) => { note('triangle', mhz(n), t, last ? B * 3 : tr * 0.9, 0.045 * acc, 0.004, j === 1 ? 22 : 0); note('sine', mhz(n + 12), t, tr * 0.5, 0.012 * acc, 0.003); });
+    }
+  });
+  // the melody: a wobbly "musical saw" that slides from note to note
+  let tm = t0, prev = null;
+  for (const [n, len] of RECORD.melody) {
+    const f = mhz(n), dur = len * tr, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(prev || f, tm); o.frequency.exponentialRampToValueAtTime(f, tm + Math.min(0.12, dur * 0.3));
+    const vibO = ctx.createOscillator(), vibG = ctx.createGain(); vibO.frequency.value = 5.2; vibG.gain.value = f * 0.012; vibO.connect(vibG); vibG.connect(o.frequency);
+    warble(o);
+    g.gain.setValueAtTime(0.0001, tm); g.gain.exponentialRampToValueAtTime(0.16, tm + 0.08); g.gain.setValueAtTime(0.16, tm + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, tm + dur + 0.05);
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain(); o2.type = 'triangle'; o2.frequency.value = f * 2.003; warble(o2); g2.gain.value = 0.18; o2.connect(g2); g2.connect(g); // a little "reedy" overtone
+    o.connect(g); g.connect(mix);
+    for (const x of [o, vibO, o2]) { x.start(tm); x.stop(tm + dur + 0.1); }
+    prev = f; tm += dur;
+  }
+  // crackle + hiss of the worn-out record (bright, so it goes around the radio filter)
+  const hiss = noise(lp, t0, end - t0, 'bandpass', 3200, 0.6, 0.018, 0.4);
+  void hiss;
+  for (let i = 0; i < (end - t0) * 9; i++) { const k = t0 + Math.random() * (end - t0); noise(outG, k, 0.004 + Math.random() * 0.006, 'highpass', 3500 + Math.random() * 2500, 1, 0.12 + Math.random() * 0.18); }
+  for (let k = t0 + 1.8; k < end; k += 1.8) noise(outG, k, 0.012, 'lowpass', 900, 1, 0.22); // the needle bumping over a scratch every turn
+  let stopped = false;
+  const timer = setInterval(() => {
+    if (!ctx || ctx.currentTime > end + 0.2) { clearInterval(timer); return; }
+    if (!follow.alive) { h.stop(); return; }
+    place();
+  }, 100);
+  const h = {
+    end,
+    playing: () => !stopped && ctx.currentTime < end - 2.4,
+    stop(fade = 1) {
+      if (stopped) return; stopped = true; clearInterval(timer);
+      const n = ctx.currentTime; outG.gain.cancelScheduledValues(n); outG.gain.setValueAtTime(Math.max(0.0001, outG.gain.value), n); outG.gain.linearRampToValueAtTime(0.0001, n + fade);
+      setTimeout(() => { try { outG.disconnect(); } catch { /* gone */ } }, fade * 1000 + 100);
+    },
+  };
+  recordNow = h;
+  return h;
+}
+
 let staticGain = null;
 function ensureStatic() {
   if (staticGain) return;
