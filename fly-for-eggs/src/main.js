@@ -31,6 +31,7 @@ import { setupInput, input, endFrame, isTouch } from './input.js';
 import { createSky, updateSky } from './sky.js';
 import { createHud, updateHud, setPrompt, toast, banner, openPanel, closePanel, togglePanel, panelOpen, renderPanel, refreshButtons, skinCost } from './ui.js';
 import { createTutorial, updateTutorial } from './tutorial.js';
+import { createNewYear } from './newYear.js';
 import { makeEgg, rollEggKg, ensureKg, kgText } from './eggs.js';
 import { buildWings, animateWings } from './wings.js';
 import { playIntro } from './intro.js';
@@ -176,6 +177,7 @@ const api = {
   act: (a, arg, el) => doAct(a, arg, el),
 };
 createHud(api);
+createNewYear();
 refreshButtons();
 
 // ---------------- 動作 ----------------
