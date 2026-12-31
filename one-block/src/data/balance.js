@@ -722,3 +722,32 @@ export const STRUCTURE_TOOL = {
     { id: 'fortressHall', kind: 'cinder', hallOnly: true, icon: '🔥', name: 'Fortress Hall', desc: 'Just the fortress hall: 4 spawners (Cinder Wraiths, Ash Brutes) + 3 chests' },
   ],
 };
+
+// 🥊 v51 Hub monster fights (kid, Issue #41: "in the hub background i want monsters fighting each other").
+// Purely for show: little floating arena islands around the Hub, out of reach. hubFights.js does the fighting.
+export const HUB_FIGHTS = {
+  arenas: 4, lowArenas: 2,   // arenas running at once (normal / 🐢 low graphics)
+  maxFighters: 8,            // never more fighters than this in total (3-way fights only when there is room)
+  viewDist: 80,              // arenas further than this from you (or off screen) pause
+  // island centres (x, z), floor block height y, radius r — first ones are used on low graphics
+  spots: [
+    { x: -17.5, z: -27.5, y: 12, r: 6, name: 'Bone Ring' },  // high up behind the portals, left of the big title (seen from the spawn)
+    { x: 19.5, z: -27.5, y: 12, r: 6, name: 'Rust Ring' },   // high up behind the portals, right of the title
+    { x: 0.5, z: 31.5, y: 0, r: 6, name: 'South Pit' },      // behind you at the spawn
+    { x: -27.5, z: 25.5, y: 0, r: 6, name: 'Grave Ring' },   // south-west, past the graveyard
+  ],
+  hp: 100, evoHp: 150, giantHp: 180,   // fight health (just for the show)
+  dmg: [9, 16], lungeEvery: [1.3, 2.8], hitChance: 0.75,
+  knock: 4.2,                // knock-back speed (m/s) on a hit
+  circleSpeed: 1.6, lungeSpeed: 7,
+  victoryTime: 2.8,          // the winner's roar / pose
+  nextDelay: 1.2,            // then a new challenger rises out of the ground
+  maxWins: 3,                // a champion who wins this many walks off (sinks away) → a fresh pair
+  threeWayChance: 0.22, evoChance: 0.1, giantChance: 0.06,
+  height: [2.5, 4.4],        // normal fighters are scaled to this height range (m)
+  evoHeightMul: 1.3, giantHeight: 6.2,
+  tagHeight: 1.0,            // name tag + health bar size (m)
+  stageShift: 2,             // the fighting circle sits this far from the island middle towards the Hub
+  fogMul: 0.5,               // fighters get only this much of the Hub fog (so far arenas still read)
+  skip: ['hollowBat'],       // too tiny / swarm only
+};

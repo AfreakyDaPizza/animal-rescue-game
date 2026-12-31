@@ -47,6 +47,7 @@ import { renderArmourIcons } from './armourModels.js';
 import { createUI, itemLine, rarityOf } from './ui.js';
 import { buildHub, HUB, textSprite } from './hub.js';
 import { createRange } from './range.js'; // 🎯 v31
+import { createHubFights } from './hubFights.js'; /* 🥊 v51 Hub monster fights */
 import { createClassPics, buildClassPanel } from './classStall.js'; // 🧢 v31
 import { setHeldAtlas, buildHeldBlock, buildHeldItem } from './character.js';
 import { audio } from './audio.js';
@@ -415,6 +416,7 @@ const game = {
 };
 const ui = createUI(game);
 const range = createRange({ scene, ui, audio, fx, floaters, gunner, vm, player, input, keys: KEY, vr, game, world, camera, onFlare: (o, d) => fireFlare(o, d) }); // 🎯 v31 Hub Shooting Range
+const hubFights = createHubFights({ scene, world, fx, audio, settings, camera, vr }); /* 🥊 v51 monsters fighting on little islands around the Hub (just for show) */
 game.range = range;
 const classPic = createClassPics(renderer); // 🧢 v31 Class Stall: a picture of you in each class jacket
 game.buildClasses = (pbody) => buildClassPanel(pbody, { game, ui, audio, pic: classPic });
@@ -548,6 +550,7 @@ function enterHub() {
   hub = buildHub(world, scene);
   lectern = journal.buildLectern(scene); // 📓 v27 B
   range.build(); // 🎯 v31 Shooting Range targets + board
+  hubFights.build(); /* 🥊 v51 arena islands (blocks) — before world.flush */
   world.flush();
   player.teleport(...HUB.spawn);
   player.yaw = 0; player.pitch = -0.08;
@@ -584,6 +587,7 @@ function clearWorld() {
   fx.clear();
   if (hub) { hub.dispose(); hub = null; }
   range.dispose(); // 🎯 v31 (also takes the range gun away)
+  hubFights.clear(); /* 🥊 v51 */
   if (lectern) { lectern.dispose(); lectern = null; }
   powers.reset();
   for (const p of platformLabels) scene.remove(p);
@@ -592,6 +596,7 @@ function clearWorld() {
 }
 function hubUpdate(dt, t) {
   hub.update(dt, t, player.pos);
+  guard('hubFights', () => hubFights.update(dt, t, player.pos)); /* 🥊 v51 */
   // portals
   for (const [d, [px, , pz]] of Object.entries(HUB.portals)) {
     if (Math.abs(player.pos.x - (px + 0.5)) < 1.6 && Math.abs(player.pos.z - (pz + 0.5)) < 0.8 && player.pos.y < 5 && !ui.panelOpen) {
@@ -3752,6 +3757,7 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  get hubFights() { return hubFights.dev; }, /* 🥊 v51 tests: arenas() / end(i) / count() / sim(seconds) */
   get player() { return player; }, /* 🛡️ v45 tests: game.dev.player.char.setArmour */
   get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
   get autoMiner() { return autoMiner.dev; }, get fluids() { return fluids; }, // ⛏️ v37 tests

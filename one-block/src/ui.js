@@ -967,6 +967,7 @@ export function createUI(game) {
       <label class="chk"><input type="checkbox" id="sWheel" ${game.settings.wheelHotbar !== false ? 'checked' : ''}> 🖱️ Mouse wheel changes hotbar slot (turn off if your wheel is jumpy)</label>
       <label class="chk"><input type="checkbox" id="sDrag" ${game.settings.dragLook ? 'checked' : ''}> 👆 Drag to look (use this if the camera won't move with the mouse)</label>
       <label class="chk"><input type="checkbox" id="sMute" ${s.mute ? 'checked' : ''}> 🔇 Mute everything</label>
+      <label class="chk"><input type="checkbox" id="sFights" ${game.settings.hubFights !== false ? 'checked' : ''}> 🥊 Hub monster fights (monsters battle on little islands around the Hub)</label>
       <label class="chk"><input type="checkbox" id="sLow" ${game.settings.low ? 'checked' : ''}> 🐢 Low graphics (faster)</label>
       <label class="chk"><input type="checkbox" id="sBridge" ${game.settings.easyBridge ? 'checked' : ''}> 🧱 Easy Bridge (walk off an edge holding a block = it places one under you)</label>
       <label class="chk"><input type="checkbox" id="sCrouch" ${game.settings.autoCrouch ? 'checked' : ''}> 🧎 Auto crouch at edges (stops you falling off)</label>
@@ -1001,6 +1002,7 @@ export function createUI(game) {
     $('#sVRView').oninput = (e) => game.setSetting('vrView', +e.target.value);
     $('#sVRReal').onchange = (e) => game.setSetting('vrRealHeight', e.target.checked);
     $('#sScare').onchange = (e) => game.setSetting('reduceScares', e.target.checked);
+    $('#sFights').onchange = (e) => game.setSetting('hubFights', e.target.checked);
     $('#sLow').onchange = (e) => game.setSetting('low', e.target.checked);
     $('#sCustom').onclick = () => { audio.init(); game.openCustomSounds(); };
     $('#sBridge').onchange = (e) => game.setSetting('easyBridge', e.target.checked);
