@@ -20,6 +20,7 @@ import { state, save } from './state.js';
 import { aaMult } from './aaBoost.js';
 
 export const AA_LENGTH = 30 * 60; // 30 分鐘
+export const AA_EXTRA_DAYS = ['2027-01-01']; /* 🎆 extra Admin Abuse days (not Sunday): New Year */
 export const AA_DAY = 0; // 0 = 星期日（小朋友：「EVERY SUNDAY」）
 const REST = 'rest';
 const AF = 'Afreaky';
@@ -240,10 +241,42 @@ const AA_DEC_20 = [
   { at: 1680, act: 'tameShards', count: 5, label: '🤠 Tame Shards' },
   { at: 1740, say: "Krampus' robot is broken... but where did KRAMPUS go? 🤔 See you next Sunday! BYE! 👋", dur: 6 },
 ];
+// 🎆 2027-01-01 New Year Admin Abuse (Issue #41 kid 2026-12-31: "once it hits 0 new admin abuse and the christmas stuff are all GONE")
+const AA_JAN_1 = [
+  { at: 0, say: '🎆 HAPPY NEW YEAR 2027!!! 🎆 Welcome to the NEW YEAR ADMIN ABUSE!', dur: 5 },
+  { at: 6, say: 'Christmas is over... the snow is gone... time for a BRAND NEW YEAR! 🥳', dur: 5 },
+  { at: 12, boost: { kind: 'luck', x: 5 }, dur: 240 },
+  { at: 12, boost: { kind: 'money', x: 3 }, dur: 240 },
+  { at: 12, boost: { kind: 'size', x: 2 }, dur: 200 },
+  { at: 13, say: 'New Year gifts: 5x LUCK, 3x MONEY and GIANT pets! 🎁', dur: 5 },
+  { at: 60, act: 'cosmic', dur: 300, label: '🌌 Cosmic Weather' },
+  { at: 61, say: 'COSMIC WEATHER! Wild animals can be 🌌 COSMIC! Go rescue them!', dur: 5 },
+  { at: 120, boost: { kind: 'machine', x: 10 }, dur: 300 },
+  { at: 121, say: '10x HAPPY MACHINE! Collect your pets fast! ⚙️', dur: 4 },
+  { at: 300, act: 'goldPresents', count: 12, label: '🎁 Gold Presents' },
+  { at: 301, say: '12 GOLDEN PRESENTS in the Hub - one for every month of 2027! 🎁', dur: 6 },
+  { at: 420, boost: { kind: 'treadmill', x: 4 }, dur: 600 },
+  { at: 420, boost: { kind: 'table', x: 4 }, dur: 600 },
+  { at: 421, say: '4x TREADMILL and STUDY TABLE! New year, new muscles + brains 💪🧠', dur: 5 },
+  { at: 600, act: 'blossom', dur: 300, label: '🌸 Blossom Weather' },
+  { at: 601, say: 'BLOSSOM WEATHER - spring came early this year! 🌸', dur: 5 },
+  { at: 780, boost: { kind: 'luck', x: 10 }, dur: 200 },
+  { at: 781, say: '10x LUCK for 200 seconds!!! GO GO GO! 🍀', dur: 5 },
+  { at: 1000, say: 'Psst... something BIG is coming on JANUARY 3rd... 👀⚔️🌠', dur: 6 },
+  { at: 1200, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1210, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1210, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1210, boost: { kind: 'machine', x: 30 }, dur: REST },
+  { at: 1211, say: 'BOOSTS UNTIL THE END: 6x Luck, 5x Money, 30x Machine! 🎆', dur: 5 },
+  { at: 1500, act: 'present', label: '🎁 Giant New Year Present', money: 2e9, rewards: [{ gear: 'royalChest', n: 2 }, { gear: 'runeChest', n: 1 }], text: '+$2B, 2 👑 Royal Chests and a 🧰 Rune Chest' },
+  { at: 1501, say: 'One GIANT NEW YEAR PRESENT in the middle of the Hub! 🎆', dur: 5 },
+  { at: 1740, say: 'Thanks for an AMAZING 2026, rangers! See you on Sunday! HAPPY NEW YEAR! 👋🎆', dur: 6 },
+];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
   '2026-12-13': AA_DEC_13,
   '2026-12-20': AA_DEC_20,
+  '2027-01-01': AA_JAN_1,
 };
 for (const steps of Object.values(AA_SCRIPTS)) steps.forEach((s, i) => (s.i = i));
 // 揀劇本：嗰日有就用嗰日，冇就用最近（之前）嗰份，再冇就第一份
@@ -453,7 +486,7 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     // 開場：星期日、今日未玩過、得閒（冇短片）、入咗遊戲最少 4 秒
     const today = dayKey();
     const newVersion = state.aa?.key === today && (state.aa?.ver || 1) < AA_VERSION; // 今日玩咗舊版 → 再開一場新版
-    if ((!run() || newVersion) && new Date().getDay() === AA_DAY && (state.aa?.key !== today || newVersion) && ctx.isCalm?.()) {
+    if ((!run() || newVersion) && (new Date().getDay() === AA_DAY || AA_EXTRA_DAYS.includes(today)) && (state.aa?.key !== today || newVersion) && ctx.isCalm?.()) {
       joinedAt ||= now();
       if (now() - joinedAt > 4000) start(today);
     } else if (!ctx.isCalm?.()) joinedAt = 0;

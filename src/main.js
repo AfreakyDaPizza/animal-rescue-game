@@ -180,6 +180,7 @@ import { showLoading, loading, startBoot, finishBoot } from './loading.js'; // �
 import { createWeapons } from './weapons.js'; // 🔫 魔法武器（Issue #11，之後 Endless Tower 都用）
 import { createReaper } from './reaperBoss.js'; // 🐉 Pumpkin Reaper Dragon（Issue #11）
 import { skipHiddenMatrices, createAreaCull, createFlatSinglePass } from './areaCull.js'; // ⚡ Issue #38：唔改樣，淨係唔做睇唔到嘅工夫
+import './newYear.js'; // 🎆 New Year countdown → reload → Christmas gone + New Year Admin Abuse (Issue #41)
 
 startBoot(); // 第一次開網頁嘅載入畫面：JS 載完 → 換真動物知識；起好第一格畫面就淡出
 
