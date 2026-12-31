@@ -51,6 +51,8 @@ export const JOURNAL_TIPS = {
   paperPete: 'Edge-on it is almost invisible and shrugs off bullets. Wait until it turns to face you, then shoot the flat front.',
   inkpot: 'Don\'t stand in the ink — it slows you right down. Strafe sideways when it winds up a throw.',
   twistle: 'When its tune runs down and it starts cranking the key, it stands still and takes DOUBLE damage. Run while it is wound up, shoot when it rewinds.',
+  puddlebill: 'When it leans back and opens its bill, a HONK is coming: every monster near you will know where you are. Shoot it during the wind-up, and stay out of water — it is fast there.',
+  understudy: 'Stand still and it stands still too. When the mirror cracks it CHARGES — dodge sideways, then shoot it while it stumbles (double damage) before it fixes its mirror.',
   rotwalker: 'Slow — keep moving and shoot. Daylight burns them.',
   bonebow: 'Close the distance or use cover. Daylight burns it too.',
   treeper: 'Silent until it hisses — then RUN. Its blast breaks blocks.',

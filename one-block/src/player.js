@@ -161,7 +161,8 @@ export function createPlayer(camera, world, scene, jacket) {
       /* 🪜 v38: PC auto step — the eyes glide up / down the step instead of jumping */
       if (p.stepDelta) { p.eyeLift = Math.max(-1.2, Math.min(1.2, (p.eyeLift || 0) - p.stepDelta)); p.stepDelta = 0; }
       if (p.eyeLift) { p.eyeLift *= Math.exp(-Math.max(0, dt) / 0.07); if (Math.abs(p.eyeLift) < 0.002) p.eyeLift = 0; eye.y += p.eyeLift; }
-      camera.rotation.set(p.pitch + sy, p.yaw + sx, 0, 'YXZ');
+      p.wobT = (p.wobT || 0) + dt; /* 🦆 v52: a slow, gentle side-to-side roll while Mister Puddlebill honk-laughs */
+      camera.rotation.set(p.pitch + sy, p.yaw + sx, p.wobble ? Math.sin(p.wobT * 5.5) * p.wobble * 0.075 : 0, 'YXZ');
       const third = p.thirdPerson && !aiming;
       if (third) {
         const back = new THREE.Vector3(0.6, 0.3, 3.6).applyEuler(camera.rotation);

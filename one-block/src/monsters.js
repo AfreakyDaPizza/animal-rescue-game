@@ -178,6 +178,58 @@ export function createMonsters(scene, world, fx) {
     if (inInk && !ctx.ignorePlayer) { ctx.slow?.(CARTOON.inkSlow); api.inkSlowT = (api.inkSlowT || 0) + dt; if (Math.random() < dt * 3) audio.play('slosh', { pos: P, vol: 0.35 }); }
     return inInk;
   }
+  // 🦆 v52 Mister Puddlebill: wet webbed footprints (they fade; it is FAST on wet ground)
+  let printTex = null;
+  const printGeo = new THREE.PlaneGeometry(0.42, 0.5); printGeo.rotateX(-Math.PI / 2);
+  const wetPrints = [];
+  function addPrint(m, side) {
+    const g = world.groundBelow(m.pos.x, m.pos.y + 1.2, m.pos.z);
+    if (g === null || Math.abs(g - m.pos.y) > 2) return;
+    if (!printTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.beginPath(); x.moveTo(16, 30); x.lineTo(3, 6); x.quadraticCurveTo(9, 10, 10, 4); x.quadraticCurveTo(16, 9, 22, 4); x.quadraticCurveTo(23, 10, 29, 6); x.closePath(); x.fill(); /* a webbed three-toed print */
+      printTex = new THREE.CanvasTexture(c);
+    }
+    while (wetPrints.length >= CARTOON.printMax) { const o = wetPrints.shift(); scene.remove(o.mesh); o.mesh.material.dispose(); }
+    const mt = new THREE.MeshBasicMaterial({ map: printTex, color: '#24425e', transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const me = new THREE.Mesh(printGeo, mt);
+    const sx = Math.cos(m.yaw) * 0.16 * side, sz = -Math.sin(m.yaw) * 0.16 * side;
+    me.position.set(m.pos.x + sx, g + 0.02, m.pos.z + sz); me.rotation.y = m.yaw + Math.PI; me.scale.setScalar(m.scale || 1);
+    scene.add(me);
+    wetPrints.push({ mesh: me, x: me.position.x, y: g, z: me.position.z, ttl: CARTOON.printLife, by: m });
+    api.prints = (api.prints || 0) + 1;
+  }
+  function updatePrints(dt) {
+    for (let i = wetPrints.length - 1; i >= 0; i--) {
+      const p = wetPrints[i]; p.ttl -= dt;
+      p.mesh.material.opacity = 0.75 * Math.min(1, p.ttl / 3);
+      if (p.ttl <= 0) { scene.remove(p.mesh); p.mesh.material.dispose(); wetPrints.splice(i, 1); }
+    }
+  }
+  /* wet ground: water, its own prints or ink puddles */
+  function onWet(pos, who) {
+    const b = BLOCK_BY_NUM[world.get(Math.floor(pos.x), Math.floor(pos.y + 0.1), Math.floor(pos.z))];
+    if (b?.fluid === 'water') return true;
+    for (const p of wetPrints) if (!(p.by === who && CARTOON.printLife - p.ttl < 2) && Math.abs(p.x - pos.x) < 0.8 && Math.abs(p.z - pos.z) < 0.8 && Math.abs(p.y - pos.y) < 0.8) return true;
+    for (const p of inkPuddles) if (Math.hypot(p.x - pos.x, p.z - pos.z) < p.r && Math.abs(p.y - pos.y) < 0.8) return true;
+    return false;
+  }
+  // 🦆 the HONK-LAUGH: wobbles your view (gently) and tells every monster near YOU where you are
+  function honk(m, P, distP, ctx) {
+    audio.voice(m.id, 'reveal', m.pos, 1.2);
+    fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.82), ['#cfe8ff', '#9fc8ff', '#ffffff'], 14, 3.2, 0.09, 0.7, -1, { spread: 0.5, spreadY: 0.3 });
+    api.honks = (api.honks || 0) + 1;
+    if (!ctx.ignorePlayer && distP < CARTOON.wobbleRange) { const k = 1 - distP / CARTOON.wobbleRange * 0.6; api.wobbleK = Math.max(api.wobbleT > 0 ? api.wobbleK : 0, k); api.wobbleT = CARTOON.wobbleTime; }
+    if (ctx.ignorePlayer) return;
+    for (const o of list) {
+      if (o === m || !o.alive || o.guardian || o.scripted || o.buried) continue;
+      if (Math.hypot(o.pos.x - P.x, o.pos.z - P.z) > CARTOON.honkAlert) continue;
+      (o.lastSeen ||= V()).copy(P); o.knows = true; o.lostT = 0; o.senseT = 2.5; o.searchT = 0; o.searchAt = null;
+      if (o.def.blind) { o.heard = P.clone(); o.huntT = 4; }
+      api.honkAlerts = (api.honkAlerts || 0) + 1;
+    }
+  }
   function throwInk(m, from, P, ctx) {
     const g = new THREE.Mesh(inkGeo, inkMat);
     g.position.copy(from);
@@ -719,7 +771,7 @@ export function createMonsters(scene, world, fx) {
     lights: [], // extra light spots (burning flares)
     spawn,
     count: () => list.filter((m) => m.alive && !m.guardian).length,
-    clear() { for (const m of [...list]) remove(m); for (const pr of projectiles) scene.remove(pr.g); projectiles.length = 0; for (const p of inkPuddles) scene.remove(p.g); inkPuddles.length = 0; api.flick = null; },
+    clear() { for (const m of [...list]) remove(m); for (const pr of projectiles) scene.remove(pr.g); projectiles.length = 0; for (const p of inkPuddles) scene.remove(p.g); inkPuddles.length = 0; for (const p of wetPrints) { scene.remove(p.mesh); p.mesh.material.dispose(); } wetPrints.length = 0; api.flick = null; api.wobbleT = 0; },
     inkPuddles,
     canBeHuge,
     projectiles,
@@ -755,6 +807,7 @@ export function createMonsters(scene, world, fx) {
       if (!Number.isFinite(m.hp)) m.hp = Number.isFinite(m.maxHp) ? m.maxHp : (m.def.hp || 20); // 🛡️ v38: never stuck at NaN health (= could never die)
       if (m.def.paperThin && m.edge > 0.5) dmg *= CARTOON.paperEdgeDamage; /* 📄 v43: edge-on, it is hard to hit properly */
       if (m.def.windUp && m.windPh === 'rewind') dmg *= CARTOON.windRewindDamage; /* 🎈 v43: winding its key = wide open */
+      if (m.def.mirrors) { if (m.mirPh === 'stumble') dmg *= CARTOON.stumbleDamage; else if (m.mirPh !== 'charge') m.mirrorHit = true; } /* 🪞 v52: hit it = the mirror cracks; stumbling = wide open */
       if (!Number.isFinite(dmg)) return;
       m.hp -= dmg;
       m.hurtT = 0.12;
@@ -778,6 +831,8 @@ export function createMonsters(scene, world, fx) {
       pathBudget = PATH_BUDGET;
       updateProjectiles(dt, ctx);
       updatePuddles(dt, ctx);
+      updatePrints(dt);
+      if (api.wobbleT > 0) api.wobbleT -= dt; /* 🦆 v52 honk wobble */
       api.filmNear = 0;
       // 🎟️ v43 film flicker (Mister Matinee): one shared soft dip of the screen, never closer than flickerMinGap apart (no strobe)
       const FL = (api.flick ||= { t: -1, gap: 0 });
@@ -1360,6 +1415,59 @@ export function createMonsters(scene, world, fx) {
             if (m.windT <= 0) { m.windPh = 'run'; m.windT = CARTOON.windRun; m.tuneT = 0; api.rewinds = (api.rewinds || 0) + 1; }
           }
         }
+        // ----- 🎬 v52 cartoon monsters -----
+        // 🦆 Mister Puddlebill: wet webbed footprints, FAST on wet ground; leans back... HONK-LAUGH (view wobble + every monster near you learns where you are)
+        if (def.honks) {
+          m.printT = (m.printT ?? CARTOON.printEvery) - dt;
+          if (m.printT <= 0 && m.onGround && Math.hypot(m.vel.x, m.vel.z) > 0.4) { m.printT = CARTOON.printEvery; m.printSide = -(m.printSide || 1); addPrint(m, m.printSide); if (distP < 26 && Math.random() < 0.5) audio.play('slosh', { pos: m.pos, vol: 0.3 }); }
+          m.wetT = (m.wetT ?? 0) - dt;
+          if (m.wetT <= 0) { m.wetT = 0.25; m.wet = onWet(m.pos, m); } /* (not the prints it has only just made) */
+          if (m.wet) speed *= CARTOON.wetSpeed;
+          m.honkCd = (m.honkCd ?? 3 + Math.random() * 4) - dt;
+          if (!m.guardian && !ctx.ignorePlayer && !(m.honkT > 0) && m.honkCd <= 0 && distP < CARTOON.honkRange && m.reveal >= 1 && world.clearLine(tmp4.copy(m.pos).setY(m.pos.y + height(m) * 0.8), ctx.player.eye)) { m.honkT = 0.001; audio.voice(m.id, 'chase', m.pos, 0.8); }
+          if (m.honkT > 0) {
+            const before = m.honkT; m.honkT += dt; speed = 0; wantAttack = false; m.faceP = true; m.vel.x *= 0.6; m.vel.z *= 0.6;
+            if (before < CARTOON.honkWind && m.honkT >= CARTOON.honkWind) honk(m, P, distP, ctx);
+            m.honkPose = m.honkT < CARTOON.honkWind ? m.honkT / CARTOON.honkWind : Math.max(0, 1 - (m.honkT - CARTOON.honkWind - 0.6) / 0.4);
+            if (m.honkT > CARTOON.honkWind + 1.0) { m.honkT = 0; m.honkPose = 0; m.honkCd = CARTOON.honkEvery[0] + Math.random() * (CARTOON.honkEvery[1] - CARTOON.honkEvery[0]); }
+          }
+        }
+        // 🪞 The Understudy: copies you like a reflection (moves when you move, stops when you stop, holds up a copy of your item)…
+        // then the mirror CRACKS and it charges → stumbles (wide open) → fixes its mirror
+        if (def.mirrors && !m.guardian) {
+          if (!m.mirPh) { m.mirPh = 'mirror'; m.mirrorT = 0; m.mirrorNeed = CARTOON.mirrorTime[0] + Math.random() * (CARTOON.mirrorTime[1] - CARTOON.mirrorTime[0]); }
+          m.mirStill = false; m.propId = null; m.crouchK = false;
+          if (m.mirPh === 'mirror') {
+            m.broken = false;
+            if (distP <= CARTOON.mirrorRange && !ctx.ignorePlayer && m.reveal >= 1) {
+              wantAttack = false; m.faceP = true;
+              const pv = ctx.player.vel || { x: 0, z: 0 }, nx = (m.pos.x - P.x) / (distP || 1), nz = (m.pos.z - P.z) / (distP || 1);
+              const ps = Math.hypot(pv.x, pv.z), d = pv.x * nx + pv.z * nz;
+              let vx = pv.x - 2 * d * nx, vz = pv.z - 2 * d * nz; /* your movement, reflected in the mirror between you */
+              m.propId = ctx.held || null; m.crouchK = !!ctx.crouch;
+              if (ps > 0.6) {
+                vx -= nx * CARTOON.mirrorCreep; vz -= nz * CARTOON.mirrorCreep; /* …and every step it creeps a little closer */
+                m.mirrorT += dt; api.mirrorMoveT = (api.mirrorMoveT || 0) + dt;
+                const vs = Math.hypot(vx, vz);
+                speed = Math.min(vs, CARTOON.mirrorMaxSpeed);
+                target = (m.mirTgt ||= V()).set(m.pos.x + vx / vs * 2.5, m.pos.y, m.pos.z + vz / vs * 2.5);
+              } else { speed = 0; m.vel.x *= 0.4; m.vel.z *= 0.4; m.mirStill = true; api.mirrorStillT = (api.mirrorStillT || 0) + dt; }
+              if (m.mirrorT > m.mirrorNeed || distP < CARTOON.breakRange || m.mirrorHit) {
+                m.mirPh = 'charge'; m.chargeT = CARTOON.chargeTime; m.broken = true; m.mirrorHit = false; m.mirStill = false; m.propId = null;
+                audio.play('glassShatter', { pos: m.pos }); audio.voice(m.id, 'reveal', m.pos, 1.1); ctx.shake(0.3);
+                fx.burst(m.pos.clone().setY(m.pos.y + height(m) * 0.88), ['#dfe8ee', '#a8b8c4', '#ffffff'], 22, 3.5, 0.07, 0.8, 9, { spread: 0.3, spreadY: 0.3 });
+                api.mirrorBreaks = (api.mirrorBreaks || 0) + 1;
+              }
+            } else m.mirrorHit = false;
+          }
+          if (m.mirPh === 'charge') {
+            m.broken = true; speed *= CARTOON.chargeSpeed; m.chargeT -= dt;
+            if (m.chargeT <= 0 || (m.attackCd > 0.6 && m.chargeT < CARTOON.chargeTime - 0.5)) /* ran out, or it just swung at you */ { m.mirPh = 'stumble'; m.stumbleT = CARTOON.stumbleTime; audio.voice(m.id, 'chase', m.pos, 0.8); }
+          } else if (m.mirPh === 'stumble') {
+            m.broken = true; speed = 0; wantAttack = false; m.vel.x *= 0.5; m.vel.z *= 0.5; m.stumbleT -= dt;
+            if (m.stumbleT <= 0) { m.mirPh = 'mirror'; m.mirrorT = 0; m.mirrorNeed = CARTOON.mirrorTime[0] + Math.random() * (CARTOON.mirrorTime[1] - CARTOON.mirrorTime[0]); m.broken = false; audio.play('mirrorMend', { pos: m.pos }); api.mirrorMends = (api.mirrorMends || 0) + 1; }
+          }
+        }
         // 🌑 The Shroud: you can barely see it in the dark; light shows it — and makes it back off
         if (def.shroud) {
           const lookAt = tmp4.set(m.pos.x - ctx.player.eye.x, m.pos.y + 1.2 - ctx.player.eye.y, m.pos.z - ctx.player.eye.z).normalize().dot(ctx.player.dir) > 0.9;
@@ -1814,7 +1922,7 @@ export function createMonsters(scene, world, fx) {
         if (m.frozen) { m.vel.x = 0; m.vel.z = 0; }
         m.animSpeed = (m.animSpeed || 0) + ((m.frozen ? 0 : hs) - (m.animSpeed || 0)) * Math.min(1, dt * 6);
         if (m.model.head && !m.twitching) m.model.head.rotation.set(0, 0, 0); // the model sets its own head pose every frame (nothing piles up)
-        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : m.inkThrow > 0 ? Math.min(1, m.inkThrow) : 0, neck: m.neck || 0, pose: m.pose || 0, edge: m.edge ?? 1, wind: m.wind ?? 1, rewind: m.windPh === 'rewind', grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0, ww: m.wwPose || null });
+        m.model.update(def.angel && m.frozen ? 0 : dt * (m.frozen ? 0.5 : 1), { lookYaw, lookPitch, speed: (m.animSpeed < 0.15 ? 0 : m.animSpeed) + m.climb * 3, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, reveal: m.reveal, alert: m.def.blind ? m.huntT > 0 : m.def.gargoyle ? !!m.awake : distP < 12 || m.frozen, crawl: (m.id === 'antlerfiend' && hs > 2.5 && distP > 4.5 && !(m.attackT > 0)) || !!m.onFours, reach: distP / m.scale, charge: m.ramWind > 0 ? 1 - m.ramWind / RAM.windup : 0, sprint: m.sprintT > 0, sing: m.singT || 0, fuse: m.fuse ? Math.min(1, m.fuse / 1.5) : 0, lit: m.lit, sniff: m.sniffing, stomp: m.krStomp > 0 ? Math.min(1, m.krStomp) : 0, throwing: m.krThrow > 0 ? Math.min(1, m.krThrow / 0.9) : m.inkThrow > 0 ? Math.min(1, m.inkThrow) : 0, neck: m.neck || 0, pose: m.pose || 0, edge: m.edge ?? 1, wind: m.wind ?? 1, rewind: m.windPh === 'rewind', honk: m.honkPose || 0, mirrorStill: !!m.mirStill, crouch: !!m.crouchK, broken: !!m.broken, charge: m.mirPh === 'charge', stumble: m.mirPh === 'stumble', prop: m.propId || null, grab: m.grabT > 0 ? 1 - m.grabT / GRAB_TIME : m.krGrab > 0 ? Math.min(1, m.krGrab / 1.3) : 0, inflate: m.inflating ? Math.min(1, m.inflating / V28.inflateTime) : 0, storm: m.storm || 0, gReach: 0, gHold: 0, ww: m.wwPose || null });
         if (def.gigantic) giantSlamFx(m);
         if (def.archer) m.model.update(0, { speed: hs, attack: m.attackT > 0 ? 1 - m.attackT / 0.8 : 0, time: m.t, alert: m.aiming });
         // 👀 creepy idle: slow head tilts and sudden twitches
@@ -1834,7 +1942,8 @@ export function createMonsters(scene, world, fx) {
       if (bigNear > 0) ctx.shake(bigNear * 0.15 * dt * 6);
       audio.setStatic(staticLevel);
       const flickerLevel = FL.t >= 0 ? Math.sin(Math.PI * Math.min(1, FL.t / CARTOON.flickerTime)) : 0;
-      return { staticLevel, glitchLevel, warpLevel, listenerNear, chillLevel, flickerLevel, filmNear: api.filmNear || 0 };
+      const wobble = api.wobbleT > 0 ? (api.wobbleK || 0) * Math.min(1, api.wobbleT / (CARTOON.wobbleTime * 0.6)) : 0; /* 🦆 v52: fades out */
+      return { staticLevel, glitchLevel, warpLevel, listenerNear, chillLevel, flickerLevel, filmNear: api.filmNear || 0, wobble };
     },
   };
 

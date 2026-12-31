@@ -833,3 +833,79 @@ EVO_FORMS_C.charhog = mk((model, S, glowMat, added) => {
   for (const leg of kids(torso).filter((g) => g !== head && Math.abs(Math.abs(g.position.z) - 0.42) < 0.02)) { const lb = R.at(leg); for (const sd of [-1, 1]) spike(lb.s, lb.g, V(sd * 0.1, -0.5, 0.15), V(sd * 0.3, -0.2, 1), 0.12, 0.03, c.obs, c.obs2); }
   R.finish();
 });
+
+// ════════ 🦆 v52 Mister Puddlebill → "Floodbill": its bill cracks open full of long needle fangs, a ring of small glowing
+// deep-water eyes opens round its hollow sockets, a fin bursts up through the rain hat, fin spines run down its neck,
+// barnacles crust its coat, seaweed drips off the hat and hem, the umbrella bursts open into a spiky broken canopy,
+// and black cartoon claws poke out of its gloves ════════
+EVO_FORMS_C.puddlebill = mk((model, S, glowMat, added) => {
+  const R = rigOf(model, glowMat, added), rig = model.rig || {}, k = TOON(), r = EVO_KIT.rng(EVO_KIT.seedOf('evoC:puddlebill'));
+  const c = pal({ fang: '#e8e2cc', fang2: '#fffaf0', eye: '#6afff0', eye2: '#c8fff8', fin: '#3a4656', fin2: '#6a7a8e', weed: '#2e5a2a', weed2: '#7aa84a', barn: '#cfc8b4', barn2: '#8a8474', rib: '#3a3a44', rib2: '#9a9aa8', tip: '#7affea' });
+  const head = rig.head || model.head;
+  if (rig.grinU) { const gb = R.at(rig.grinU); for (let i = 0; i < 11; i++) { const a = -1.25 + (i / 10) * 2.5; spike(gb.s, gb.g, V(Math.sin(a) * 0.2, -0.05, 0.2 + Math.cos(a) * 0.21), V(0, -1, 0.15), i % 2 ? 0.1 : 0.16, 0.016, c.fang, c.fang2); } }
+  if (rig.jaw) { const jb = R.at(rig.jaw); for (let i = 0; i < 10; i++) { const a = -1.15 + (i / 9) * 2.3; spike(jb.s, jb.g, V(Math.sin(a) * 0.18, 0.02, 0.18 + Math.cos(a) * 0.2), V(0, 1, 0.15), i % 2 ? 0.08 : 0.13, 0.015, c.fang, c.fang2); } }
+  if (head) {
+    const hb = R.at(head);
+    for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + sd; ball(hb.g, V(sd * 0.11 + Math.cos(a) * 0.075, 0.25 + Math.sin(a) * 0.1, 0.228), 0.018 + r() * 0.008, c.eye.clone().lerp(c.eye2, r())); }
+    ball(hb.g, V(0, 0.36, 0.226), 0.028, c.eye2); /* a third eye up on its brow */
+  }
+  if (rig.hat) {
+    const tb = R.at(rig.hat);
+    bentSpike(tb.s, tb.g, V(0, 0.18, 0.05), V(0, 1, -0.3), 0.42, 0.11, V(0, 0, -1), 0.5, c.fin, c.fin2, c.tip); /* a fin bursting up through the crown */
+    for (let i = 0; i < 7; i++) { const x = -0.27 + i * 0.09; tendril(tb.s, V(x, -0.12 - r() * 0.04, -0.42), V(0, -1, -0.1), 0.3 + r() * 0.25, 0.022, c.weed, c.weed2, 0.05, V(1, 0, 0), r() * 6, 5, 4); }
+  }
+  (rig.links || []).forEach((L, i) => { const lb = R.at(L); spike(lb.s, lb.g, V(0, 0.1, -0.08), V(0, 0.35, -1), 0.2 - i * 0.02, 0.04, c.fin, c.fin2, c.tip); });
+  if (rig.body) {
+    const bb = R.at(rig.body);
+    for (let i = 0; i < 16; i++) { const sd = r() < 0.5 ? -1 : 1, p = i < 8 ? V(sd * (0.2 + r() * 0.14), 0.78 + r() * 0.08, (r() - 0.5) * 0.4) : V((r() - 0.5) * 0.6, 0.3 + r() * 0.4, -0.28); ball(bb.s, p, 0.03 + r() * 0.03, c.barn.clone().lerp(c.barn2, r()), 0, 1, 0.7, 1); }
+    for (let i = 0; i < 6; i++) tendril(bb.s, V(-0.3 + i * 0.12, 0.2, 0.29), V(0, -1, 0.1), 0.25 + r() * 0.2, 0.02, c.weed, c.weed2, 0.04, V(1, 0, 0), r() * 6, 4, 4);
+  }
+  if (rig.umb) { /* the umbrella bursts open: torn spiky ribs fan out from near the top */
+    const ub = R.at(rig.umb);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; spike(ub.s, ub.g, V(0, -0.12, 0), V(Math.cos(a), -0.55, Math.sin(a)), 0.55 + r() * 0.15, 0.022, c.rib, c.rib2, c.tip); }
+    for (let i = 0; i < 8; i += 2) { const a = (i / 8 + 0.06) * Math.PI * 2; box(ub.s, V(Math.cos(a) * 0.22, -0.26, Math.sin(a) * 0.22), 0.2, 0.012, 0.18, C('#1a1a22'), 0.5, -a, 0); }
+  }
+  for (const a of rig.arms || []) if (a.hnd) toonClaws(R.at(a.hnd), k, V(0, -0.12, 0.08), V(1, 0, 0), V(0, -1, 0.4), 3, 0.15, 0.026, 0.065, V(0, 0, 1));
+  R.finish();
+});
+
+// ════════ 🪞 v52 The Understudy → "The Leading Role": two more cracked mirrors open beside its face, a crown of glowing
+// glass shards rises round the frame, it becomes a PUPPET (a wooden control bar floats over its head with glowing
+// strings down to its shoulders and head), two spindly spare wooden arms unfold from its back, glowing cracks split its
+// wood, and black hooked cartoon claws come out of its gloves ════════
+EVO_FORMS_C.understudy = mk((model, S, glowMat, added) => {
+  const R = rigOf(model, glowMat, added), rig = model.rig || {}, k = TOON(), r = EVO_KIT.rng(EVO_KIT.seedOf('evoC:understudy'));
+  const c = pal({ gilt: '#c8a050', gilt2: '#7a5a20', glass: '#b8c8d4', glass2: '#e8f4ff', shard: '#9fd8ff', ash: '#cdbfa2', ash2: '#9a8a6a', walnut: '#5e442c', string: '#ffe8a8', crack: '#ffd27a' });
+  const head = rig.head || model.head, CY = 0.36;
+  if (head) {
+    const hb = R.at(head);
+    for (const sd of [-1, 1]) { /* two smaller mirrors, angled out to the sides */
+      const cx = sd * 0.42, cy = CY + 0.06, ry = -sd * 0.55;
+      const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(0, ry, sd * 0.12)).setPosition(cx, cy, -0.02);
+      const ring = EVO_KIT.paint(new T.TorusGeometry(1, 0.13, 4, 14), (tc) => tc.copy(c.gilt)); ring.scale(0.16, 0.22, 0.4); ring.applyMatrix4(m); hb.s.push(ring);
+      const disc = EVO_KIT.paint(new T.CircleGeometry(1, 14), (tc, x, y) => tc.copy(c.glass).lerp(c.glass2, Math.max(0, y) * 0.8)); disc.scale(0.15, 0.21, 1); disc.applyMatrix4(m); hb.g.push(disc);
+      box(hb.s, V(cx - sd * 0.02, cy, 0.01), 0.008, 0.36, 0.01, C('#2a3440'), 0, ry, 0.4 * sd); /* a crack across it */
+      box(hb.s, V((cx + sd * 0.27) / 2, cy - 0.02, -0.01), Math.abs(cx) - 0.27 + 0.06, 0.04, 0.04, c.gilt2); /* a little gilt arm holding it */
+    }
+    for (let i = 0; i < 9; i++) { const a = -1.25 + (i / 8) * 2.5, p = V(Math.sin(a) * 0.3, CY + Math.cos(a) * 0.4, 0.0); spike(hb.s, hb.g, p, V(Math.sin(a), Math.cos(a), 0), i % 2 ? 0.16 : 0.26, 0.035, c.glass, c.glass2, c.shard); }
+  }
+  if (rig.chest) {
+    const cb = R.at(rig.chest);
+    /* the puppet control bar floating high over its head, and glowing strings down to it */
+    box(cb.s, V(0, 2.12, 0), 0.7, 0.05, 0.06, c.walnut); box(cb.s, V(0, 2.12, 0), 0.06, 0.05, 0.5, c.walnut);
+    for (const [x, z] of [[-0.34, 0], [0.34, 0], [0, 0.24], [0, -0.24]]) ball(cb.s, V(x, 2.12, z), 0.04, c.gilt);
+    for (const [a, b] of [[V(-0.34, 2.1, 0), V(-0.33, 0.6, 0)], [V(0.34, 2.1, 0), V(0.33, 0.6, 0)], [V(0, 2.1, 0.24), V(0, 1.66, 0.02)], [V(0, 2.1, -0.24), V(0, 0.4, -0.16)]]) EVO_KIT.seg(cb.g, a, b, 0.006, 0.006, c.string, c.string, 3);
+    /* two spare spindly arms unfolding from its back, ending in hooks */
+    for (const sd of [-1, 1]) {
+      const p0 = V(sd * 0.16, 0.45, -0.14), p1 = V(sd * 0.55, 0.85, -0.42), p2 = V(sd * 0.85, 0.35, -0.3), p3 = V(sd * 0.92, 0.0, -0.05);
+      EVO_KIT.seg(cb.s, p0, p1, 0.04, 0.032, c.ash, c.ash2, 5); EVO_KIT.seg(cb.s, p1, p2, 0.032, 0.026, c.ash, c.ash2, 5);
+      ball(cb.s, p1, 0.05, c.walnut); ball(cb.s, p2, 0.042, c.walnut);
+      bentSpike(cb.s, cb.g, p2, p3.clone().sub(p2), 0.4, 0.03, V(0, 0, 1), 0.6, k.ink, k.ink2, c.crack);
+    }
+    crackLine(cb.g, V(-0.12, 0.5, 0.132), V(0.3, -1, 0), V(1, 0, 0), 6, 0.06, 0.007, c.crack, r);
+    crackLine(cb.g, V(0.15, 0.48, 0.132), V(-0.2, -1, 0), V(1, 0, 0), 5, 0.06, 0.007, c.crack, r);
+  }
+  for (const l of rig.legs || []) if (l.kn) { const kb = R.at(l.kn); spike(kb.s, kb.g, V(0, 0, 0.06), V(0, 0.4, 1), 0.14, 0.03, c.ash2, c.ash, c.crack); }
+  for (const a of rig.arms || []) if (a.hnd) toonClaws(R.at(a.hnd), k, V(0, -0.12, 0.08), V(1, 0, 0), V(0, -1, 0.4), 3, 0.17, 0.026, 0.065, V(0, 0, 1));
+  R.finish();
+});

@@ -534,7 +534,7 @@ function blockColors(b) {
   const map = { mossyTurf: ['#4f8a3a', '#6b4a2f'], loam: ['#6b4a2f', '#835c3b'], driftLog: ['#8a735c', '#c9ab83'], driftPlanks: ['#b38d62'], gloomleaf: ['#2f5a3c', '#40744d'], duneSand: ['#dcc58f'], frostpack: ['#eef4fa'], rimeIce: ['#9fd0ef'], voidstone: ['#221a2e', '#4b2f73'], glowshroom: ['#22b3a1'], pumpkin: ['#d9771f'] };
   return map[b.id] || ['#777', '#999', '#555'];
 }
-autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf });
+autoMiner = createAutoMiner({ scene, world, game, ui, audio, fx, input, keyOf, blockColors, matOf, player }); /* v52: player = crates next to you */
 const mender = createWorldmender({ scene, world, game, ui, audio, fx, input, blockColors, matOf, player }); /* 🪄 v50 Worldmender Wand */
 const structTool = createStructureTool({ scene, world, game, ui, audio, fx, input, keyOf, keys: KEY, fillLoot: (kind) => fillChest(null, rollLoot(kind === 'cinder' ? CINDER_CHEST_LOOT : STRUCT_LOOT[kind] || STRUCT_LOOT.watchtower, kind === 'cinder' ? 6 : 5)) }); /* 🏗️ v49E Creative Structure Tool */
 const ambush = createAmbush({ monsters, helpers, animals, world, fx, audio, floaters, ui, player }); /* 🫣 v48 */
@@ -3463,8 +3463,8 @@ function runUpdate(dt) {
         fx.burst(at.clone().setY(at.y + 0.5), [heldIt.color, heldIt.color2 || '#fff', '#ffffff'], 14, 2, 0.1, 0.6, 4);
         audio.play('pop');
         if (heldIt.animal) animals.spawn(id, at, { kept: true }); // v27: egg animals / villagers are saved + stay where you left them
-        else if (id === 'hanger') { const c = monsters.findCeiling(at); if (c) monsters.spawnHanger(c, spawnOpts()); else monsters.spawn(id, at, spawnOpts()); }
-        else { const o = spawnOpts(); o.huge = false; monsters.spawn(id, at, o); }
+        else if (id === 'hanger') { const o = spawnOpts(); if (heldIt.evoEgg) o.evo = 1; const c = monsters.findCeiling(at); if (c) monsters.spawnHanger(c, o); else monsters.spawn(id, at, o); }
+        else { const o = spawnOpts(); o.huge = false; if (heldIt.evoEgg) o.evo = 1; /* 🧬 v52 EVO egg */ const m = monsters.spawn(id, at, o); if (heldIt.evoEgg && m) { ui.toast(`🧬 ${MONSTERS[id].name} EVO hatched!`, '#ff5a8a'); } }
         game.inv.useHeld(1);
       }
       else if (heldIt?.minecart && hit && BLOCK_BY_NUM[hit.num].rail) { rails.placeCart(hit.x, hit.y, hit.z); game.inv.useHeld(1); audio.play('place', { mat: 'stone', pos: hit }); }
@@ -3542,6 +3542,7 @@ function runUpdate(dt) {
   const mres = monsters.update(dt, {
     player: { pos: player.pos, eye, dir, vel: player.vel }, ignorePlayer: !!(game.creative && game.creativeIgnore) || powers.phased(), blood, noise: game.noise, trail: game.trail, // 👻 v27 Phantom phase (v28 fix: the comment had swallowed blood / noise / trail)
     daylight: 1 - Math.min(1, sky.hemi.intensity / 0.95) < 0.3, wild: !!run.wild,
+    held: game.inv.held?.id || null, crouch: !!player.crouching, /* 🪞 v52 The Understudy copies what you hold + your crouch */
     drop: (id, n, x, y, z) => dropItem(id, n, x, y, z, false),
     headlamp: headLamp.intensity > 0, flashlight: game.flashlightOn, dark: 1 - Math.min(1, sky.hemi.intensity / 0.95) > 0.4,
     hurt: (d, from, m, o) => hurt(d, from, m, o), onKill: onMonsterKilled,
@@ -3552,6 +3553,7 @@ function runUpdate(dt) {
   });
   guard('giantAbilities', () => giantAb.update(dt)); /* 🗻 v41 */
   ui.staticFx(mres.staticLevel);
+  player.wobble = (mres.wobble || 0) * (settings.reduceScares ? 0.5 : 1); /* 🦆 v52 Mister Puddlebill's honk: a gentle view wobble (no flashing) */
   ui.filmFx?.(mres.flickerLevel * CARTOON.flickerDark * (settings.reduceScares ? 0.5 : 1), mres.filmNear || 0); /* 🎬 v43: Mister Matinee's soft film flicker + old-film grain near cartoon monsters (no strobe) */
   if (mres.chillLevel) game.darkT = Math.max(game.darkT || 0, mres.chillLevel * 1.5); // 🔮 v28 Death Globe: its blizzard softly dims your view
   if (phase.id === 'day' && animals.list.length < 4 && world.blocks.size > 25 && Math.random() < dt * 0.01) {
@@ -3778,6 +3780,7 @@ game.dev = {
   /* 🧬 v46 tests: game.dev.setKills('paleCrawler', 3600) → Lv 151 in Hard; game.dev.evolve('paleCrawler') (n = 0 un-evolves) */
   setKills(id, n) { journal.data.kills[id] = n; journal.data.seen[id] = Math.max(1, journal.data.seen[id] || 0); journal.flush(); return { kills: n, typeLevel: typeLevel(n), canEvolve: canEvolve(n, journal.data.evo[id] || 0) }; },
   evolve(id, n = 1) { journal.setEvo(id, n); return journal.data.evo[id] || 0; },
+  monsterList: () => monsters.list, /* 🧪 v52 tests */
   hurt: (m, d) => monsters.hurt(m, d, { onKill: onMonsterKilled }), /* 🧬 v48d tests: kill a spawned (warped EVO) monster */
   spawn(id, d = 6) { const p = player.pos.clone().addScaledVector(player.dir().setY(0).normalize(), d); p.y = player.pos.y; return monsters.spawn(id, p, { blood: false }); },
   ob(n) { if (game.run) game.run.ob = n; },

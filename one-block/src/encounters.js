@@ -63,6 +63,9 @@ const FLAVOUR = {
   matinee: { hints: ['A film projector is rattling. There is no projector.', 'The picture flickered. Did something move?', 'Someone is holding out a ticket in the dark.'], sign: 'voice', sightings: 3 },
   paperPete: { hints: ['Paper rustles in the wind… there is no wind.', 'Snip… snip… snip.', 'A thin line in the fog. Just a line.'], sign: 'voice' },
   inkpot: { hints: ['Drip… drip… glug.', 'Something is scratching with a pen.', 'Black ink puddles on the ground.'], sign: 'voice' },
+  // ---- v52 cartoons ----
+  puddlebill: { hints: ['Splish… splash… wet footsteps, coming closer.', 'A honk echoes through the fog. It sounded like laughing.', 'Webbed footprints… still wet.'], sign: 'voice' },
+  understudy: { hints: ['Your footsteps echo… a little too late.', 'Something out there stopped when you stopped.', 'A glint in the fog, like a mirror.'], sign: 'voice', sightings: 3 },
   twistle: { hints: ['A little tune is playing… slightly wrong.', 'Click… click… click… something is being wound up.', 'A balloon squeaks in the dark.'], sign: 'voice', signsMul: 1.2 },
   // ---- v39 GIGANTIC ----
   mawSpinner: { hints: ['The ground shakes. Something HUGE is walking.', 'Chains rattle somewhere very high up.', 'A red light, far above the trees.'], sign: 'voice', signsMul: 1.4, sightings: 3 },

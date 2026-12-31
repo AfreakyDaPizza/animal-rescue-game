@@ -52,6 +52,8 @@ export const EGG_ANIMALS = { cow: 'Mossy Moo', sheep: 'Fluffback', hen: 'Pebble 
   const hsl = (h, s, l) => `hsl(${h}, ${s}%, ${l}%)`;
   for (const [id, name] of Object.entries(EGG_ANIMALS)) add('egg_' + id, { name: name + ' Spawn Egg', icon: 'spawnEgg', color: hsl(hue(id, 1), 55, 62), color2: hsl(hue(id, 2), 60, 35), spawnEgg: id, animal: true, stack: 16 });
   for (const [id, m] of Object.entries(MONSTERS)) add('egg_' + id, { name: m.name + ' Spawn Egg', icon: 'spawnEgg', color: hsl(hue(id, 1), 35, 22), color2: hsl(hue(id, 2), 80, 50), spawnEgg: id, stack: 16 });
+  /* 🧬 v52 EVO spawn eggs (kid: "make the spawn eggs can spawn evo version"): always hatch the EVO form. Admin / Creative item grid only, like every monster egg */
+  for (const [id, m] of Object.entries(MONSTERS)) add('egg_evo_' + id, { name: m.name + ' EVO Spawn Egg', icon: 'spawnEgg', color: hsl(hue(id, 1), 45, 16), color2: '#ff2a5a', spawnEgg: id, evoEgg: true, stack: 16 });
 }
 add('gunDrone', { name: 'Gun Drone', icon: 'kit', color: '#ff5040', stack: 1, drone: 'gunDrone' }); // 🛸 v21: right-click to send it out, E next to it to pick it up
 add('medicDrone', { name: 'Medic Drone', icon: 'kit', color: '#40ff80', stack: 1, drone: 'medicDrone' });

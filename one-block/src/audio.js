@@ -839,6 +839,25 @@ Object.assign(VOICES, {
   inkpot: { idle: V((d, t) => { glug(d, t, 3, 150); glug(d, t + 1.0, 2, 120); }), chase: V((d, t) => { squelch(d, t, 4); dripPlink(d, t + 0.2, 2); }), attack: V((d, t) => { noise(d, t, 0.18, 'lowpass', 900, 1, 0.7, 0.005); glug(d, t + 0.1, 2, 90); }), reveal: V((d, t) => { glug(d, t, 2, 120); formant(d, t + 0.4, 0.6, 160, 300, [[600, 5, 1.2], [1300, 7, 0.5]], 0.14, 0.02); }) },
   twistle: { idle: V((d, t) => warpedJingle(d, t, 0)), chase: V((d, t) => { ratchet(d, t, 8, 0.15); balloonSqueak(d, t + 1.3, 0.4, 900, 500); }), attack: V((d, t) => { balloonSqueak(d, t, 0.25, 800, 1600); noise(d, t + 0.25, 0.05, 'lowpass', 2500, 0.8, 0.5, 0.002); }), reveal: V((d, t) => { ratchet(d, t, 3, 0.08); warpedJingle(d, t + 0.3, 0); }) },
 });
+// ---------- 🎬 v52: Mister Puddlebill + The Understudy (synthesized, our own sounds) ----------
+/* a nasal, warbly cartoon-duck honk (not a recording): a buzzy saw through two "nose" formants, pitch dropping */
+function duckHonk(d, t, f = 420, peak = 0.16, dur = 0.22) { const a = formant(d, t, dur, f * 1.08, f * 0.82, [[1050, 7, 1.5], [2500, 9, 0.7]], peak, 0.012); vib({ o: a }, t, dur, 24, f * 0.06); noise(d, t, dur * 0.6, 'bandpass', 1600, 3, peak * 0.25, 0.01); }
+/* the HONK-LAUGH: hah-hah-hah-HAAA, each one lower, with a wobble */
+function honkLaugh(d, t, f = 460, peak = 0.17) { for (let i = 0; i < 5; i++) duckHonk(d, t + i * 0.2, f * (1 - i * 0.07), peak * (i === 4 ? 1.2 : 0.9), i === 4 ? 0.55 : 0.15); }
+function splishSteps(d, t, n = 6, gap = 0.36) { for (let i = 0; i < n; i++) { const k = t + i * gap; noise(d, k, 0.09, 'bandpass', 900 + (i % 2) * 300, 2, 0.32, 0.004); tone(d, k + 0.02, 0.1, 'sine', 260, 120, 0.1, 0.004); noise(d, k + 0.05, 0.12, 'highpass', 3000, 1, 0.1, 0.01); } }
+function woodCreak(d, t, dur = 0.7, f = 110, peak = 0.12) { const a = tone(d, t, dur, 'sawtooth', f, f * 1.35, peak * 0.5, 0.05); vib(a, t, dur, 9, f * 0.12); noise(d, t, dur, 'bandpass', 520, 9, peak, 0.05); }
+function mannequinClack(d, t, f = 700, peak = 0.4) { noise(d, t, 0.025, 'bandpass', f, 6, peak, 0.001); tone(d, t, 0.06, 'sine', f * 0.6, f * 0.4, 0.12, 0.001); }
+function mirrorRing(d, t, peak = 0.05, dur = 1.6) { for (const [f, k] of [[1760, 1], [2637, 0.6], [3951, 0.35], [5274, 0.2]]) tone(d, t, dur, 'sine', f, f * 0.998, peak * k, 0.004); }
+/* your footsteps... echoed back a moment too late */
+function echoSteps(d, t, n = 5, gap = 0.5) { for (let i = 0; i < n; i++) { mannequinClack(d, t + i * gap, 380, 0.3); mannequinClack(d, t + i * gap + 0.26, 360, 0.14); } }
+Object.assign(WARN, {
+  puddlebill: (d, t) => { splishSteps(d, t, 7, 0.38); dripPlink(d, t + 0.4, 4); honkLaugh(d, t + 3.1, 400, 0.1); }, /*  🦆 wet webbed footsteps, a dripping umbrella, a far-off honk-laugh */
+  understudy: (d, t) => { echoSteps(d, t, 5, 0.5); woodCreak(d, t + 2.7, 0.9, 95, 0.1); mirrorRing(d, t + 3.5, 0.045, 1.8); }, /*  🪞 footsteps echoed a beat too late, a wooden creak, a glassy ring */
+});
+Object.assign(VOICES, {
+  puddlebill: { idle: V((d, t) => { splishSteps(d, t, 3, 0.34); duckHonk(d, t + 1.1, 360, 0.12, 0.3); }), chase: V((d, t) => { splishSteps(d, t, 6, 0.18); duckHonk(d, t + 0.4, 480, 0.13, 0.16); }), attack: V((d, t) => { noise(d, t, 0.05, 'bandpass', 1400, 2, 0.6, 0.002); duckHonk(d, t + 0.05, 560, 0.18, 0.18); }), reveal: V((d, t) => honkLaugh(d, t, 470, 0.2), { reverb: 0.5 }) },
+  understudy: { idle: V((d, t) => { woodCreak(d, t, 0.8, 100, 0.1); mirrorRing(d, t + 0.6, 0.03, 1.4); }), chase: V((d, t) => { for (let i = 0; i < 6; i++) mannequinClack(d, t + i * 0.13, 600 + (i % 2) * 120, 0.35); }), attack: V((d, t) => { mannequinClack(d, t, 500, 0.6); noise(d, t + 0.04, 0.2, 'lowpass', 1200, 1, 0.4, 0.01); }), reveal: V((d, t) => { glassCrack(d, t); glassCrack(d, t + 0.12); for (const f of [98, 104, 147]) tone(d, t + 0.3, 1.4, 'sawtooth', f, f * 0.97, 0.05, 0.05); }, { reverb: 0.4 }) },
+});
 for (const [id, fn] of Object.entries(WARN)) { VOICES[id] = { ...(VOICES[id] || {}), warn: V(fn, { reverb: 0.35 }) }; }
 export const WARN_IDS = Object.keys(WARN);
 export const WARN_KIT = { bellTone, howlYelp, goatWarp, whisperTalk, crunch, musicBox, radioTalk, runSteps, chimes, clockTicks, glassTaps, sweep, lullabyHum, reverseChime };
@@ -1165,6 +1184,13 @@ function randomAround() {
 
 // 🎬 v43 cartoon monster sound effects (hints use MONSTERS[id].sound as an effect name)
 for (const n of ['boing', 'projector', 'paper', 'slosh', 'jingle', 'windKey']) MONSTER_SFX.add(n);
+/* 🎬 v52 */
+for (const n of ['puddleHonk', 'mirrorChime', 'mirrorMend']) MONSTER_SFX.add(n);
+Object.assign(SFX, {
+  puddleHonk: (o) => { const t = now(); duckHonk(out(o), t, 430, 0.14, 0.26); },
+  mirrorChime: (o) => { const t = now(); mirrorRing(out(o), t, 0.05, 1.4); },
+  mirrorMend: (o) => { const t = now(); const d = out(o); for (let i = 0; i < 5; i++) tone(d, t + i * 0.07, 0.25, 'sine', 2200 + i * 380, 2300 + i * 380, 0.035, 0.01); mirrorRing(d, t + 0.4, 0.04, 1.0); },
+});
 Object.assign(SFX, {
   boing: (o) => { const t = now(); boingS(out(o), t, 200 + Math.random() * 60, 0.15); },
   projector: (o) => { const t = now(); const d = out(o); projectorWhirr(d, t, 0.5, 0.14); noise(d, t + 0.18, 0.05, 'lowpass', 1200, 1, 0.3, 0.003); },

@@ -23,7 +23,7 @@ function buildFor(it) {
     if (V14_ANIMAL_BUILDERS[id]) return V14_ANIMAL_BUILDERS[id]();
     return buildAnimal(id);
   }
-  return buildMonster(id);
+  return buildMonster(id, it.evoEgg ? { evo: 1 } : {}); /* 🧬 v52: EVO eggs show the EVO form */
 }
 
 export function createEggIcons(renderer) {
@@ -78,6 +78,12 @@ export function createEggIcons(renderer) {
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const x = cv.getContext('2d');
     const col = it.color || '#ccc', col2 = it.color2 || '#333';
+    // 🧬 v52 EVO egg: a soft red-purple glow ring behind the egg
+    if (it.evoEgg) {
+      const rg = x.createRadialGradient(S * 0.5, S * 0.54, S * 0.3, S * 0.5, S * 0.54, S * 0.5);
+      rg.addColorStop(0, 'rgba(255,40,110,0)'); rg.addColorStop(0.55, 'rgba(255,40,110,0.85)'); rg.addColorStop(0.8, 'rgba(160,60,255,0.55)'); rg.addColorStop(1, 'rgba(160,60,255,0)');
+      x.fillStyle = rg; x.fillRect(0, 0, S, S);
+    }
     // egg
     x.save();
     x.beginPath(); x.ellipse(S * 0.5, S * 0.54, S * 0.36, S * 0.44, 0, 0, Math.PI * 2); x.closePath();
@@ -102,6 +108,11 @@ export function createEggIcons(renderer) {
     x.imageSmoothingEnabled = true;
     for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) x.drawImage(sil, pad + dx, pad + dy + 2, w, w);
     x.drawImage(mdl, pad, pad + 2, w, w);
+    if (it.evoEgg) { /* a little "EVO" tag in the corner */
+      x.fillStyle = '#ff2a5a'; x.strokeStyle = '#1a0610'; x.lineWidth = 2;
+      x.beginPath(); x.roundRect ? x.roundRect(S - 27, 1, 26, 13, 4) : x.rect(S - 27, 1, 26, 13); x.fill(); x.stroke();
+      x.fillStyle = '#fff'; x.font = 'bold 10px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EVO', S - 14, 8);
+    }
     return cv.toDataURL('image/png');
   }
   setEggPortraits((id) => {

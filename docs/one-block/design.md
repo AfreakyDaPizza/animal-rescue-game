@@ -1952,3 +1952,52 @@ Pictures are in `docs/pics/ob1-*.png`. Version 2 adds `ob2-drops.png` and `ob2-n
 - Each arena: 2 monsters (22% a 3-way free-for-all) rise out of the ground with dust, circle each other, lunge + swipe (the models' own `speed` / `attack` inputs), soft warm hit flash (fades, never blinks), knock-back, quiet 3D `pound` / `lunge` sounds on the monster bus. The loser crumbles into black dust (`fx.crumble` + `crumble` sound, no blood); the winner roars (`audio.voice(id, 'reveal')`, arms-up pose) and heals a bit; then a new challenger rises. A champion with 3 wins (`maxWins`) sinks away and a fresh pair comes in. Random from every monster (no repeats across arenas when possible); 10% EVO, 6% a GIGANTIC (scaled to ~6 m, only one at a time). Small name tag + health bar (★ per win) over each fighter.
 - Light: at most `maxFighters` 8; an arena only runs when it is within `viewDist` 80 m and on screen (in VR distance only); 🐢 low graphics = the 2 high arenas only; fighters get their own material copies (for the flash, a soft glow and half the Hub fog via `onBeforeCompile` so far arenas still read); leaving fighters dispose their materials, geometry and tag.
 - ⚙️ Settings "🥊 Hub monster fights" (`settings.hubFights`, default on; off = all fighters removed, the empty islands stay). Numbers `HUB_FIGHTS` in balance.js. Test hook `game.dev.hubFights`: `arenas()`, `count()`, `end(i)` (force the fight in arena i to finish), `sim(seconds)` (tick all arenas headless), `spawn(i, id)`. Pictures `docs/pics/ob51-hub-fights.png` (spawn view), `-low.png`, `-south.png`.
+
+## v52 (2026-12-31): 🧬 EVO spawn eggs, ⛏️ Voidbore "doesn't drop blocks", 🎬 2 new cartoon monsters (kid, Issue #41)
+
+### 🧬 EVO spawn eggs ("make the spawn eggs can spawn evo version")
+- Every monster now has a second egg, **`egg_evo_<id>`** ("… EVO Spawn Egg", `evoEgg: true` in `data/items.js`). It always hatches the EVO form (`monsters.spawn(id, at, { evo: 1 })`: EVO stats from `EVO` / `evoMult`, EVO look from `applyEvo`, name "… EVO" + EVO tag) and says "🧬 … EVO hatched!". The Rafter Hanger egg works too.
+- Icon (`eggIcons.js`): the creature is rendered in its EVO form, with a soft red-purple glow ring behind the egg and a small red "EVO" tag in the corner.
+- Like every monster egg it is only in the 🎨 Creative inventory / admin item grid (🥚 Spawn Eggs tab); it is never loot or a recipe, so survival players can't get one. A normal egg still hatches EVO if that type is evolved in the Journal (v46). `check-obtainable` lists them with the other admin-only eggs.
+
+### ⛏️ Voidbore Auto Miner: "the void breaker doesnt drop blocks"
+**What I found: it was not broken.** Real jobs with ✅ Keep items, headless (`game.dev.autoMiner`):
+
+| test | result |
+|---|---|
+| One Block, survival, 6×4×6 (144 blocks) | 72 Cobble + 72 Drift Log in the bag |
+| One Block, Creative | same, 144 in the bag |
+| One Block, bag full (36 × 64 emeralds) | 0 in the bag, all 144 in 1 Loot Crate at the bottom corner of the hole |
+| Wild World (seed 31), survival / Creative, 6×8×6 hillside (273 blocks) | 272 items in the bag (turf, loam, cobble, stalastone, soot, flowers…; 1 block drops nothing) |
+| Wild World, bag full | all in 1 crate at the bottom corner |
+
+So it never drops item entities on the ground (on purpose since v37: thousands of drops would lag). The items go **straight into your bag** with only a small toast, and with a full bag (easy in Creative, where the bag is full of Creative stacks) everything went into a crate **at the bottom corner of the hole**, which is easy to miss. That is most likely what the kid saw. One real gap: a save with `run.autoMiner` but no `keep` flag counted as **Void items** (no items); now anything that isn't `false` means Keep items.
+
+Made clearer (still no ground drops):
+- **Crates go next to you**: leftovers are put in Loot Crates on free floor 2–4 blocks around you (if you are within 64 m, in the same world); only if there is no room there, at the bottom corner like before.
+- **📦 marker**: every Voidbore crate gets a soft purple light beam (24 m, slow pulse) + a "📦 Voidbore crate" label until it is emptied or broken (`run.autoMiner.crates`, max 12, saved).
+- **Summary card** when a job ends (9 s, top of the screen): every item it collected with its icon and count, how many went into the bag, how many into crates and where. In Void mode it says so and tells you how to switch to Keep items.
+- The drone's board shows "⛏️ 42% · 🎒 310 items"; a one-time toast when the bag fills mid-job; the start toast says where the items go (or "⚠️ VOID mode"); the hold-hint line shows ✅ Keep items / ⚠️ Void items is ON.
+- Test hooks: `game.dev.autoMiner.crates`, `.markers`, `.summary`.
+
+### 🎬 2 new cartoon monsters (`one-block/src/horrorModels52.js`, numbers in `CARTOON` in `data/balance.js`)
+The kid asked for "mr quaacker" and "the imatator" with screenshots from a Roblox horror game (a rotting yellow duck in a red hat + red waistcoat whose trick is ripping its arm off; a blocky red-and-white mimic). **We did not copy them**: our own names, looks and tricks, in our v43 1930s rubber-hose style.
+
+| Monster | Looks | What it does | From |
+|---|---|---|---|
+| 🦆 **Mister Puddlebill** | A lanky, faded, peeling slate-grey cartoon duck in a soggy **olive oilskin raincoat** with brass toggles and a droopy olive rain hat (sou'wester), leaning on a broken black umbrella as a cane. Long rubbery neck, deep **hollow** eye sockets with tiny pale pinpricks, a cracked dull bill with tiny square teeth that opens into a grin wider than its head. | Leaves **wet webbed footprints** (fade after 14 s) and is **1.7× faster on wet ground** (water, older footprints, ink). Every 9–14 s when it sees you within 22 m it leans back (0.8 s, its bill gapes)… **HONK-LAUGH**: an echoing honk; your view **wobbles** gently for 1.6 s (a slow roll, no flashing; half with Reduce jump scares) and **every monster within 40 m of you learns where you are**. | night 3, The Mines+ |
+| 🪞 **The Understudy** | A 2.95 m jointed **wooden stage mannequin** (pale ash wood, walnut ball joints, white cartoon gloves) with an old **gilded oval hand mirror** for a face (a dim figure in the glass… you) and a dusty plum velvet drape with gold fringe. | Within 30 m it **mirrors you**: your movement reflected through the mirror between you (walk at it and it walks at you, back off and it backs off, strafe and it strafes) plus a small creep closer; **stand still and it freezes mid-step**; it copies your crouch and holds up a flat **copy of the item you hold**. After 7–11 s of you moving (or at 5 m, or when you hit it) the **mirror cracks** (a painted grin behind it) and it **charges** (1.7×, 5 s), then **stumbles** (1.8 s, still, takes **double damage**) and mends its mirror. | night 4, Coal & Copper+ |
+
+- Models: v15 kit (32 px textures, baked per material, glowing eyes + halos, head tracking). 39 meshes (Puddlebill), 36 (Understudy). Both have `model.rig`.
+- 🧬 EVO forms (in `evoFormsC.js`, via `rig`): **Floodbill** (needle fangs in the bill, a ring of glowing deep-water eyes, a fin through the hat, fin spines down the neck, barnacles, seaweed, the umbrella burst open into spiky ribs, black claws; 57 meshes) and **The Leading Role** (two more cracked mirrors beside its face, a crown of glowing glass shards, a floating puppet control bar with glowing strings, two spindly spare arms from its back, glowing cracks, claws; 46 meshes).
+- Sounds (synthesized, `audio.js`): Puddlebill = splish-splash steps, dripping, a nasal warbly honk, the descending honk-laugh with reverb; Understudy = footsteps echoed a beat late, wooden creaks and clacks, a glassy mirror ring, glass cracking + a low chord. Warning sounds, voices, custom sound slots, encounters (hints + sightings), Journal 🎬 Cartoons entries + tips, spawn eggs + EVO eggs, old-film grain near them: all wired like v43.
+- No gore: they crumble to dust like the others.
+
+🧪 Tests (headless, `npx vite preview` + playwright; new One Block world and Wild World seed 31 load with no page errors):
+- EVO eggs via the real right-click: `egg_evo_knocker` → The Knocker EVO (evo 1, 1,313 HP, ×1.35); `egg_knocker` → normal (131 HP); `egg_evo_puddlebill` / `egg_evo_understudy` → EVO (2,175 / 2,400 HP).
+- Puddlebill (14 s): walked 12 m, honked, a Knocker 21 m away learned where you were, wobble 0.96.
+- Understudy: you stand still 3 s → it moved 0 m; you strafe +x → it moved +2.7 m x (sideways like you, not at you); held torch copied; phases mirror → charge → stumble; stumbling 5 damage → 10; a hit while mirroring cracks it.
+- Both + EVO: die → crumble → removed; EVO parts present (18 / 10 groups). Wild World: both walk the hills.
+- Voidbore: the table above. `check-obtainable` OK.
+
+Pictures: `docs/pics/ob52-cartoon-day.png`, `ob52-cartoon-night.png` (normal + EVO), `ob52-cartoon-actions.png` (walk, honk-laugh, copying your item, copying your crouch, charging with the cracked mirror, EVO honk). Preview page: `one-block/dev/v52.html`.

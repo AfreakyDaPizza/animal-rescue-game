@@ -548,6 +548,16 @@ export const CARTOON = {
   inkDropEvery: 1.3, inkPuddleR: 1.0, inkPuddleLife: 18, inkPuddleMax: 16, inkSlow: 0.5, inkBlobEvery: 5, inkBlobRange: [4.5, 15], inkBlobDmg: 0.4,
   /* 🎈 Twistle: seconds wound up (fast), winding down, cranking its key back (still + takes extra damage) */
   windRun: 7, windSlow: 2.5, windRewind: 3, windFast: 1.35, windRewindDamage: 2,
+  /* 🦆 v52 Mister Puddlebill: a wet footprint every N s, how long prints stay (s), most at once, speed x in water / on wet prints,
+     honk: seconds between honks, how near it must be (m), wind-up (s), every monster this close to YOU learns where you are (m),
+     your view wobbles within this range (m) for this long (s; a gentle roll, no flashing; half with Reduce jump scares) */
+  printEvery: 0.42, printLife: 14, printMax: 32, wetSpeed: 1.7,
+  honkEvery: [9, 14], honkRange: 22, honkWind: 0.8, honkAlert: 40, wobbleRange: 18, wobbleTime: 1.6,
+  /* 🪞 v52 The Understudy: mirrors you within this range (m); it creeps this much closer while you move (m/s); fastest copy speed;
+     the mirror cracks after you have moved this long in range (s) or when you come this close (m) or hit it; then it charges
+     (speed x, seconds), stumbles (still, takes extra damage) and fixes its mirror */
+  mirrorRange: 30, mirrorCreep: 0.45, mirrorMaxSpeed: 7, mirrorTime: [7, 11], breakRange: 5,
+  chargeSpeed: 1.7, chargeTime: 5, stumbleTime: 1.8, stumbleDamage: 2,
 };
 export const V28 = {
   houndSniffSpeed: 1.2, houndRunSpeed: 1.25, // 🐕 Christmas Hound: speed while following your footprints / when it sees you
