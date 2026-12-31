@@ -33,7 +33,7 @@ function drawIcons(cv, val, max, art, rtl) {
   }
 }
 
-const KEY_LABELS = { ability: 'Class ability (👻 Phantom dash · 🔦 Watchman beam)', orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', admin: 'Admin panel (if unlocked)', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
+const KEY_LABELS = { ability: 'Class ability (T powers: 👻 🔦 🧭 🧪 🕰️ 🐺 🛡️ ⚡)', orders: 'Helper orders', inspect: 'Inspect gun', forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', crouch: 'Crouch', sprint: 'Sprint', inventory: 'Bag / use', reload: 'Reload', fireMode: 'Fire mode', eat: 'Wear / use', swap: 'Swap hands', admin: 'Admin panel (if unlocked)', camera: 'Camera', help: 'Help', lookLeft: 'Look left', lookRight: 'Look right', lookUp: 'Look up', lookDown: 'Look down' };
 const DEFAULT_KEYS = { ability: 'KeyT', orders: 'KeyX', inspect: 'KeyZ', forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', crouch: 'ShiftLeft', sprint: 'ControlLeft', inventory: 'KeyE', reload: 'KeyR', fireMode: 'KeyB', eat: 'KeyG', swap: 'KeyF', admin: 'ControlRight', camera: 'KeyV', help: 'KeyH', lookLeft: 'ArrowLeft', lookRight: 'ArrowRight', lookUp: 'ArrowUp', lookDown: 'ArrowDown' };
 const keyName = (c) => (c || '?').replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Control', 'Ctrl').replace('Space', 'Space');
 

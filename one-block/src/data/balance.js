@@ -47,6 +47,10 @@ export const DIFFICULTY = {
 };
 
 // ---------- 💎 Gems (you get them when you press Esc and leave the run) ----------
+// 💎 v53 (kid, Issue #41: "make gems and classes harder to get"): GEM_RATE multiplies EVERY gem you earn when you
+// leave a run (nights, monsters, guardians, blocks, bosses, Cinderdeep trips and the emerald cash-in). 1 = old amount,
+// 0.5 = half. Gems you already have are never touched.
+export const GEM_RATE = 0.5;
 export const GEMS = {
   perNight: 6, // each night survived
   perMonster: 1, // each monster defeated
@@ -56,22 +60,40 @@ export const GEMS = {
 };
 
 // ---------- 🧢 Classes (bought with gems in the Hub) ----------
+// v53: prices raised ~×2.5 (cheap starter classes ×2 → top classes ×3) + 6 new top-end classes (the new goals).
 export const CLASSES = [
   { id: 'survivor', name: 'Survivor', icon: '🧢', cost: 0, color: '#4f7cac', perk: 'No perk. Just you and the block.', mods: {} },
-  { id: 'gunslinger', name: 'Gunslinger', icon: '🔫', cost: 40, color: '#8d5a2b', perk: '+25% gun damage, reload 30% faster.', mods: { gunDmg: 1.25, reload: 0.7 } },
-  { id: 'miner', name: 'Miner', icon: '⛏️', cost: 30, color: '#c9a227', perk: 'Break blocks 60% faster. 25% chance of a bonus block.', mods: { breakSpeed: 1.6, bonusBlock: 0.25 } },
-  { id: 'tank', name: 'Tank', icon: '🛡️', cost: 50, color: '#5b6b73', perk: '+50% max health, take 20% less damage.', mods: { maxHp: 1.5, armor: 0.8 } },
-  { id: 'scout', name: 'Scout', icon: '👟', cost: 45, color: '#3f9b5b', perk: '+25% speed, higher jump, hunger lasts longer.', mods: { speed: 1.25, jump: 1.15, hunger: 0.6 } },
-  { id: 'medic', name: 'Medic', icon: '💉', cost: 60, color: '#c94b4b', perk: 'Heal twice as fast. Start every life with 2 Mend Kits.', mods: { regen: 2, startKits: 2 } },
-  { id: 'nightOwl', name: 'Night Owl', icon: '🦉', cost: 80, color: '#5a3f9b', perk: 'See further at night. Monsters drop double gems.', mods: { nightVision: 1, monsterGems: 2 } },
+  { id: 'gunslinger', name: 'Gunslinger', icon: '🔫', cost: 85, /* v53: was 40 */ color: '#8d5a2b', perk: '+25% gun damage, reload 30% faster.', mods: { gunDmg: 1.25, reload: 0.7 } },
+  { id: 'miner', name: 'Miner', icon: '⛏️', cost: 60, /* v53: was 30 */ color: '#c9a227', perk: 'Break blocks 60% faster. 25% chance of a bonus block.', mods: { breakSpeed: 1.6, bonusBlock: 0.25 } },
+  { id: 'tank', name: 'Tank', icon: '🛡️', cost: 110, /* v53: was 50 */ color: '#5b6b73', perk: '+50% max health, take 20% less damage.', mods: { maxHp: 1.5, armor: 0.8 } },
+  { id: 'scout', name: 'Scout', icon: '👟', cost: 100, /* v53: was 45 */ color: '#3f9b5b', perk: '+25% speed, higher jump, hunger lasts longer.', mods: { speed: 1.25, jump: 1.15, hunger: 0.6 } },
+  { id: 'medic', name: 'Medic', icon: '💉', cost: 140, /* v53: was 60 */ color: '#c94b4b', perk: 'Heal twice as fast. Start every life with 2 Mend Kits.', mods: { regen: 2, startKits: 2 } },
+  { id: 'nightOwl', name: 'Night Owl', icon: '🦉', cost: 205, /* v53: was 80 */ color: '#5a3f9b', perk: 'See further at night. Monsters drop double gems.', mods: { nightVision: 1, monsterGems: 2 } },
   // ---- 🆕 v27: 6 classes designed by the kid (powers in classPowers.js; [T] = Class ability key, VR: click the right stick) ----
-  { id: 'demolitions', name: 'Demolitions', icon: '🧨', cost: 90, color: '#b8452c', perk: 'Bullet hits splash nearby monsters. Mines hit 50% harder. Mining sometimes breaks a little cluster. Blasts can\'t hurt you.', mods: { splash: 0.35, blastDmg: 1.5, cluster: 0.35, blastProof: true } },
-  { id: 'watchman', name: 'Watchman', icon: '🔦', cost: 70, color: '#2f5f8a', perk: '[T] A tight, long flashlight beam. Monsters caught in it are slowed for a moment.', mods: { beam: true }, ability: 'beam' },
-  { id: 'scavenger', name: 'Scavenger', icon: '🧲', cost: 90, color: '#6b7a34', perk: 'Pulls drops from 2× further. Kills can refund ammo or salvage a block (30%).', mods: { magnet: 2.2, salvage: 0.3 } },
-  { id: 'phantom', name: 'Phantom', icon: '👻', cost: 120, color: '#7f93b0', perk: '[T] Dash + phase: monsters lose track of you for 2 s (14 s cooldown). 20% less max health.', mods: { dash: true, maxHp: 0.8 }, ability: 'dash' },
-  { id: 'artificer', name: 'Artificer', icon: '🔧', cost: 110, color: '#2f8a84', perk: 'Every life starts with a Sentry Turret + ammo + Barbed Fence. Reload 20% faster, turrets fire 25% faster.', mods: { kit: true, reload: 0.8, defenceRate: 1.25 } },
-  { id: 'bloodhound', name: 'Bloodhound', icon: '🦇', cost: 100, color: '#6e1f33', perk: 'See monsters near you through walls and darkness. +30% damage to wounded monsters (under half health).', mods: { track: 28, woundedDmg: 1.3 } },
+  { id: 'demolitions', name: 'Demolitions', icon: '🧨', cost: 240, /* v53: was 90 */ color: '#b8452c', perk: 'Bullet hits splash nearby monsters. Mines hit 50% harder. Mining sometimes breaks a little cluster. Blasts can\'t hurt you.', mods: { splash: 0.35, blastDmg: 1.5, cluster: 0.35, blastProof: true } },
+  { id: 'watchman', name: 'Watchman', icon: '🔦', cost: 170, /* v53: was 70 */ color: '#2f5f8a', perk: '[T] A tight, long flashlight beam. Monsters caught in it are slowed for a moment.', mods: { beam: true }, ability: 'beam' },
+  { id: 'scavenger', name: 'Scavenger', icon: '🧲', cost: 240, /* v53: was 90 */ color: '#6b7a34', perk: 'Pulls drops from 2× further. Kills can refund ammo or salvage a block (30%).', mods: { magnet: 2.2, salvage: 0.3 } },
+  { id: 'phantom', name: 'Phantom', icon: '👻', cost: 360, /* v53: was 120 */ color: '#7f93b0', perk: '[T] Dash + phase: monsters lose track of you for 2 s (14 s cooldown). 20% less max health.', mods: { dash: true, maxHp: 0.8 }, ability: 'dash' },
+  { id: 'artificer', name: 'Artificer', icon: '🔧', cost: 320, /* v53: was 110 */ color: '#2f8a84', perk: 'Every life starts with a Sentry Turret + ammo + Barbed Fence. Reload 20% faster, turrets fire 25% faster.', mods: { kit: true, reload: 0.8, defenceRate: 1.25 } },
+  { id: 'bloodhound', name: 'Bloodhound', icon: '🦇', cost: 280, /* v53: was 100 */ color: '#6e1f33', perk: 'See monsters near you through walls and darkness. +30% damage to wounded monsters (under half health).', mods: { track: 28, woundedDmg: 1.3 } },
+  // ---- 🆕 v53: 6 new top-end classes (T powers in classPowers.js, numbers in CLASS_POWERS below; startKit = given at the start of every life) ----
+  { id: 'pathfinder', name: 'Pathfinder', icon: '🧭', cost: 400, color: '#3f8f6f', perk: '[T] Shows every ore and loot chest near you through walls for 20 s (40 s cooldown). +15% speed, hunger lasts longer, pulls drops from further. Starts with 12 Torches.', mods: { power: 'pathfinder', speed: 1.15, hunger: 0.7, magnet: 1.5, startKit: [['torch', 12], ['bread', 2]] }, ability: 'pathfinder' },
+  { id: 'alchemist', name: 'Alchemist', icon: '🧪', cost: 420, color: '#7a3fb0', perk: '[T] Brews a random potion for 25 s: Swiftness, Might, Iron Skin, Mending or Haste (45 s cooldown). Hunger lasts longer. Starts with a Fire Tonic + 2 Bread.', mods: { power: 'alchemist', hunger: 0.75, startKit: [['fireTonic', 1], ['bread', 2]] }, ability: 'alchemist' },
+  { id: 'chronist', name: 'Chronist', icon: '🕰️', cost: 450, color: '#b08a3f', perk: '[T] Slows every monster within 16 m for 6 s (30 s cooldown). +10% speed, reload 15% faster. Starts with 8 Torches.', mods: { power: 'chronist', speed: 1.1, reload: 0.85, startKit: [['torch', 8]] }, ability: 'chronist' },
+  { id: 'beastmaster', name: 'Beastmaster', icon: '🐺', cost: 480, color: '#8a5a3a', perk: '[T] Calls a Spirit Wolf for 14 s: it runs at monsters, distracts them (they forget you and slow down) and nips them (40 s cooldown). +15% max health, +25% melee damage.', mods: { power: 'beastmaster', maxHp: 1.15, meleeDmg: 1.25, startKit: [['bread', 3]] }, ability: 'beastmaster' },
+  { id: 'bulwark', name: 'Bulwark', icon: '🛡️', cost: 520, color: '#2f6fb0', perk: '[T] Raises a glowing energy wall in front of you for 10 s: monsters can\'t walk through it, your bullets can (35 s cooldown). +35% max health, take 25% less damage, 8% slower. Starts with Barbed Fence.', mods: { power: 'bulwark', maxHp: 1.35, armor: 0.75, speed: 0.92, startKit: [['barbedFence', 4]] }, ability: 'bulwark' },
+  { id: 'stormcaller', name: 'Stormcaller', icon: '⚡', cost: 600, color: '#3a4f9a', perk: '[T] Calls a lightning strike where you aim (or on the monster you look at): big damage to every monster nearby, never hurts you, animals or villagers (25 s cooldown). +15% gun damage.', mods: { power: 'stormcaller', gunDmg: 1.15, startKit: [['rounds9mm', 24]] }, ability: 'stormcaller' },
 ];
+
+// 🧢 v53 numbers for the new class powers (T key). cooldown / seconds are in seconds, radius / range in blocks.
+export const CLASS_POWERS = {
+  pathfinder: { cooldown: 40, seconds: 20, radius: 24, height: 16, max: 48 },
+  alchemist: { cooldown: 45, seconds: 25, mendHeal: 8 },
+  chronist: { cooldown: 30, seconds: 6, radius: 16, slowMul: 0.3 },
+  beastmaster: { cooldown: 40, seconds: 14, speed: 10, reach: 7, bite: 22, biteEvery: 1, hunt: 32 },
+  bulwark: { cooldown: 35, seconds: 10, width: 7, height: 3.4, dist: 3.2 },
+  stormcaller: { cooldown: 25, range: 48, radius: 5, dmg: 170, delay: 0.7 },
+};
 
 // ---------- 🧱 The One Block ----------
 // STAGES: the One Block moves to the next stage after this many TOTAL blocks mined from it.

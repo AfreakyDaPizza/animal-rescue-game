@@ -2001,3 +2001,50 @@ The kid asked for "mr quaacker" and "the imatator" with screenshots from a Roblo
 - Voidbore: the table above. `check-obtainable` OK.
 
 Pictures: `docs/pics/ob52-cartoon-day.png`, `ob52-cartoon-night.png` (normal + EVO), `ob52-cartoon-actions.png` (walk, honk-laugh, copying your item, copying your crouch, charging with the cracked mirror, EVO honk). Preview page: `one-block/dev/v52.html`.
+
+## v53 (2026-12-31): 💎 gems + 🧢 classes harder to get, 6 new classes (kid, Issue #41: "make gems and classes harder to get and also add more classes")
+
+### 💎 Gems
+- New `GEM_RATE = 0.5` in `one-block/src/data/balance.js` multiplies **every** gem earned when you leave a run (nights, monsters, guardians, blocks, Blood Moon boss, Cinderdeep trips, Hard ×2, and the emerald cash-in). `gemsFor` in main.js: `floor((sum × difficulty mult + emeralds) × GEM_RATE)`. 1 = old amount. The pause screen shows "×0.5 gem rate".
+- Per-source numbers (`GEMS`) are unchanged, so the kid only needs to tune one number. Gems players already have are not touched.
+
+### 🧢 Prices (`CLASSES` in balance.js): cheap ×2 → top ×3, about ×2.6 overall
+| Class | Old | New |
+|---|---|---|
+| 🧢 Survivor | 0 | 0 (free) |
+| ⛏️ Miner | 30 | 60 |
+| 🔫 Gunslinger | 40 | 85 |
+| 👟 Scout | 45 | 100 |
+| 🛡️ Tank | 50 | 110 |
+| 💉 Medic | 60 | 140 |
+| 🔦 Watchman | 70 | 170 |
+| 🦉 Night Owl | 80 | 205 |
+| 🧨 Demolitions | 90 | 240 |
+| 🧲 Scavenger | 90 | 240 |
+| 🦇 Bloodhound | 100 | 280 |
+| 🔧 Artificer | 110 | 320 |
+| 👻 Phantom | 120 | 360 |
+| 🧭 Pathfinder (new) | – | 400 |
+| 🧪 Alchemist (new) | – | 420 |
+| 🕰️ Chronist (new) | – | 450 |
+| 🐺 Beastmaster (new) | – | 480 |
+| 🛡️ Bulwark (new) | – | 520 |
+| ⚡ Stormcaller (new) | – | 600 |
+
+Owned classes stay owned (`one-block-meta` `owned` list is untouched).
+
+### 🆕 6 new classes (T power = `mods.power`; code `createV53Powers` in `classPowers.js`; numbers `CLASS_POWERS` in balance.js; starting kit = `mods.startKit`, given every life)
+| Class | Jacket | Passive | T power (cooldown) | Kit |
+|---|---|---|---|---|
+| 🧭 Pathfinder | `#3f8f6f` green | +15% speed, hunger ×0.7, drop magnet ×1.5 | markers on every ore + loot chest within 24 blocks (±16 up/down, nearest 48) through walls for 20 s (40 s) | 12 Torches, 2 Bread |
+| 🧪 Alchemist | `#7a3fb0` purple | hunger ×0.75 | random potion for 25 s: 💨 Swiftness, 💪 Might, 🪨 Iron Skin, 💚 Mending (+8 hp, regen ×3), ⛏️ Haste; never the same one twice in a row; stored as `game.classBuff`, multiplied into `mods()` (45 s) | Fire Tonic, 2 Bread |
+| 🕰️ Chronist | `#b08a3f` brass | +10% speed, reload ×0.85 | monsters within 16 m slowed to 30% for 6 s (bosses 3 s); a soft gold bubble grows + fades (no flashing) (30 s) | 8 Torches |
+| 🐺 Beastmaster | `#8a5a3a` brown | +15% max hp, +25% melee | Spirit Wolf (original blocky glowing wolf) for 14 s: runs to the nearest monster, monsters within 7 m forget you + slow down, it nips for 22 every 1 s (40 s) | 3 Bread |
+| 🛡️ Bulwark | `#2f6fb0` blue | +35% max hp, 25% less damage, 8% slower | see-through energy wall 7 × 3.4 m, 3.2 m in front, for 10 s: monsters are pushed back to their side, bullets pass (35 s) | 4 Barbed Fence |
+| ⚡ Stormcaller | `#3a4f9a` storm blue | +15% gun damage | lightning on the monster you aim at (or where you aim, 48 m): a yellow ring warns for 0.7 s, then 170 damage (falloff to half at the edge, bosses half) to monsters within 5 m; the bolt fades out smoothly; never hurts you, animals or villagers (25 s) | 24 9mm |
+
+- HUD pill (bottom middle) shows the power + cooldown / time left; "ready!" toast when it's back. T is the same `KEY.ability` (rebindable in Settings), VR right-stick click presses it. Switching class ends the wolf / potion / markers.
+- Class Stall: the card grid already scrolls (19 cards); the VR mirror lays them out 5 per row.
+- Test hooks: `game.dev.setClass(id)`, `game.dev.classPowers.v53.state()`, `game.dev.gemsFor()`.
+
+Picture: `docs/pics/ob53-classes.png`.

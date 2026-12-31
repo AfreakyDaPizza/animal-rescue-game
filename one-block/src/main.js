@@ -56,7 +56,7 @@ import { PROFESSIONS, ITEMS, SMELT, FUEL, SMELT_SECONDS, CHEST_LOOT, CHEST_GUN_C
 import { MONSTERS, spawnWeight } from './data/monsters.js';
 import {
   DAY_SECONDS, PHASES, BLOOD_MOON_EVERY, BLOOD_MOON_MONSTER_MULT, MONSTER_CAP, MONSTER_SPAWN_MIN, MONSTER_SPAWN_MAX,
-  TORCH_SAFE_RADIUS, GUARD_PERK_ARMOUR, GUARD_SKILL_COST, GUARD_PERKS, GUARD_MILESTONES, PLAYER, DIFFICULTY, GEMS, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
+  TORCH_SAFE_RADIUS, GUARD_PERK_ARMOUR, GUARD_SKILL_COST, GUARD_PERKS, GUARD_MILESTONES, PLAYER, DIFFICULTY, GEMS, GEM_RATE, CLASSES, ONE_BLOCK_PHASES, GUARANTEED_CHEST_EVERY, PLATFORM, GUNS, MELEE, TOOL_SPEED,
   CROP_STAGE_SECONDS, SEED_DROP_CHANCE, SLEEP_MONSTER_RADIUS, PLATFORM_LIFETIME_DAYS,
   WILD_NIGHT_MOB_CAP, WILD_NIGHT_MOB_CAP_EARLY, WILD_GROUP_SPREAD, WILD_THREAT_BUDGET, WILD_THREAT_BUDGET_BLOOD, WILD_THREAT_BUDGET_EARLY, WILD_THREAT_HORROR, WILD_HORROR_MAX, WILD_HORROR_MAX_BLOOD, WILD_NIGHT_SPAWN_EVERY, WILD_NIGHT_SPAWN_RANGE, ONE_BLOCK_NIGHT_MOBS, ONE_BLOCK_NIGHT_SPAWN_EVERY,
   CHEST_CHANCE, MONSTER_START_DAY, FIRST_BLOOD_MOON_MULT, BLOCK_MOBS, ARMOUR, SAPLING_GROW_SECONDS, FLARE_SECONDS, FLARE_LIGHT_RADIUS, DEFENCE, HIRE, REINFORCER, ATTACHMENTS, ATTACH_RECIPES, KNOCKBACK,
@@ -105,9 +105,10 @@ const meta = { gems: 0, owned: ['survivor'], cls: 'survivor', ...load(META_KEY, 
 const cls = () => CLASSES.find((c) => c.id === meta.cls) || CLASSES[0];
 // 🕳️ The Dark's effects change your mods: Weakness = less damage, Slowness = slower, Starvation = hunger drains fast
 const mods = () => {
-  const E = game.effects || {}, m = cls().mods;
-  if (!E.weakness && !E.slowness && !E.starvation) return m;
+  const E = game.effects || {}, m = cls().mods, buf = game.classBuff; /* 🧪 v53 Alchemist potion = game.classBuff (multipliers) */
+  if (!E.weakness && !E.slowness && !E.starvation && !buf) return m;
   const o = { ...m };
+  if (buf) for (const k in buf) o[k] = (o[k] || 1) * buf[k];
   if (E.weakness) { o.gunDmg = (o.gunDmg || 1) * 0.6; o.meleeDmg = (o.meleeDmg || 1) * 0.6; }
   if (E.slowness) o.speed = (o.speed || 1) * 0.6;
   if (E.starvation) o.hunger = (o.hunger || 1) * 6;
@@ -421,7 +422,7 @@ game.range = range;
 const classPic = createClassPics(renderer); // 🧢 v31 Class Stall: a picture of you in each class jacket
 game.buildClasses = (pbody) => buildClassPanel(pbody, { game, ui, audio, pic: classPic });
 game.onClassChanged = (c) => { player.setJacket(c.color); handId = null; vm.setJacket(c.color); vr.setJacket?.(c.color); };
-const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY }); // 🧢 v27 B
+const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY, onKill: (m) => onMonsterKilled(m), heal: (n) => { const run = game.run; if (!run || game.dead) return; run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), run.hp + n); } }); // 🧢 v27 B (v53: onKill + heal for the new powers)
 game.buildJournal = (root, data) => journal.buildPanel(root, data);
 game.renderPlayerPreview = renderPlayerPreview;
 // 😱 horror encounters: signs -> sightings -> stalking -> chase
@@ -844,7 +845,7 @@ function gemsFor(run) {
   const parts = [((s.cinder || 0) - (c.cinder || 0)) * 2, d.nights * GEMS.perNight, d.monsters * GEMS.perMonster * mg, d.guardians * GEMS.perGuardian, Math.floor(d.blocks / GEMS.blocksPerGem), d.bosses * GEMS.perBoss];
   const mult = DIFFICULTY[run.diff].gemMult;
   const emeralds = game.inv.count('emerald');
-  return { total: Math.floor(parts.reduce((a, b) => a + b, 0) * mult) + emeralds, d, parts, mult, emeralds };
+  return { total: Math.floor((parts.reduce((a, b) => a + b, 0) * mult + emeralds) * GEM_RATE), d, parts, mult, emeralds }; /* 💎 v53 GEM_RATE (balance.js) */
 }
 function openPause() {
   game.pauseAt = performance.now();
@@ -852,7 +853,7 @@ function openPause() {
   const g = gemsFor(run);
   ui.openPanel('pause', {
     night: run.night, diff: DIFFICULTY[run.diff].name, blocks: run.stats.blocks, gems: g.total,
-    gemLines: `🌙 ${g.d.nights} nights · 👾 ${g.d.monsters} monsters · 👑 ${g.d.guardians} guardians · 🧱 ${g.d.blocks} blocks${g.mult > 1 ? ` · ×${g.mult} Hard` : ''}${g.emeralds ? ` · 💚 ${g.emeralds} emeralds` : ''}`,
+    gemLines: `🌙 ${g.d.nights} nights · 👾 ${g.d.monsters} monsters · 👑 ${g.d.guardians} guardians · 🧱 ${g.d.blocks} blocks${g.mult > 1 ? ` · ×${g.mult} Hard` : ''}${g.emeralds ? ` · 💚 ${g.emeralds} emeralds` : ''}${GEM_RATE !== 1 ? ` · ×${GEM_RATE} gem rate` : ''}`,
   });
 }
 game.leaveRun = () => {
@@ -3759,6 +3760,7 @@ requestAnimationFrame(frame);
 
 // 🧪 test hooks (console): game.dev.time(0.6), game.dev.give('rifle'), game.dev.spawn('knocker')
 game.dev = {
+  get classPowers() { return powers; }, setClass: (id) => { meta.cls = id; if (!meta.owned.includes(id)) meta.owned.push(id); game.saveMeta(); }, gemsFor: () => game.run && gemsFor(game.run), /* 🧢 v53 tests */
   get hubFights() { return hubFights.dev; }, /* 🥊 v51 tests: arenas() / end(i) / count() / sim(seconds) */
   get player() { return player; }, /* 🛡️ v45 tests: game.dev.player.char.setArmour */
   get hub() { return hub; }, /* 🏛️ v42 tests: hub.gallery() / hub.setCage(i, id) */
