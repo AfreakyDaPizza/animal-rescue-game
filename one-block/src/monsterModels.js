@@ -17,7 +17,8 @@ import { windowWatcher as windowWatcherV49 } from './horrorModelsWW.js'; /* 🪟
 import { V14_MONSTER_BUILDERS } from './v14Models.js';
 import { HORROR_BUILDERS, CINDER_BUILDERS } from './horrorModels.js'; // 😱 v15 art overhaul: these replace the old models
 import { HORROR2_BUILDERS } from './horrorModels2.js'; // 😱 v26: 7 more horror monsters
-import { HORROR3_BUILDERS } from './horrorModels3.js'; // 😱 v28: Christmas Hound, Santa Krampus, Death Globe, Blood Expander
+import { HORROR3_BUILDERS } from './horrorModels3.js';
+import { HORROR54A_BUILDERS } from './horrorModels54a.js'; /* 😱 v54a: Blood Expander (kid's drawing), Stiltskull, Stilt Ram, Lurking Gargoyle redesigns */ // 😱 v28: Christmas Hound, Santa Krampus, Death Globe, Blood Expander
 import { HORROR4_BUILDERS } from './horrorModels4.js'; // 😱 v39: 5 GIGANTIC monsters
 import { HORROR6_BUILDERS } from './horrorModels6.js'; // 😱 v49A: Hollow Dweller, Parroted, Toon Hound redesigns
 import { HORROR49B_BUILDERS } from './horrorModels49b.js'; // 😱 v49B: Listener, Whistler, Harvester redesigns
@@ -1285,7 +1286,7 @@ const MONSTER_BUILDERS = { fogwalker, hollowDweller, watcher, knocker, mimic, an
 
 export function buildMonster(id, opts = {}) {
   HEAD.v = null;
-  const b = (id === 'windowWatcher' && windowWatcherV49) || HORROR54B_BUILDERS[id] || HORROR49B_BUILDERS[id] || HORROR6_BUILDERS[id] || HORROR52_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
+  const b = HORROR54A_BUILDERS[id] || (id === 'windowWatcher' && windowWatcherV49) || HORROR54B_BUILDERS[id] || HORROR49B_BUILDERS[id] || HORROR6_BUILDERS[id] || HORROR52_BUILDERS[id] || HORROR5_BUILDERS[id] || HORROR4_BUILDERS[id] || HORROR3_BUILDERS[id] || HORROR2_BUILDERS[id] || HORROR_BUILDERS[id] || CINDER_BUILDERS[id] || MONSTER_BUILDERS[id] || NEW_BUILDERS[id] || V14_MONSTER_BUILDERS[id];
   if (!b) throw new Error(`Unknown monster model: ${id}`);
   const api = b();
   api.group.name = `monster:${id}`;

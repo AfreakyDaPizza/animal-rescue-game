@@ -118,47 +118,41 @@ function sawDisc(b, c, R, th, n, steel, edge, axis = 'x') {
   }
 }
 
-// ════════ 🎈 The Blood Expander → "Pressure Bloom": cinched by riveted iron straps, glowing blisters bulging between them,
-// a hissing pressure valve on top, its mouth sewn shut with glowing stitches (it is holding it ALL in) ════════
+// ════════ 🩸 The Blood Expander (v54a humanoid, uses model.rig) → "Pressure Bloom": a riveted iron cage bolted over its huge
+// mouth, iron bands round its chest, glowing pressure blisters on its back + shoulders, bone spikes, a hissing valve on its
+// head, a cluster of extra little eyes, hooked claws on its big hands (it is holding it ALL in). No blood: red glow only. ════════
 EVO_FORMS_C.bloodExpander = mk((model, S, glowMat, added, clawGroups) => {
-  const R = rigOf(model, glowMat, added), body = model.head?.parent, top = kids(body)[0], r = EVO_KIT.rng(EVO_KIT.seedOf('evoC:bloodExpander'));
-  const c = pal({ iron: '#2a2226', iron2: '#4a3a40', rivet: '#b89a6a', blis: '#ff5a7a', blis2: '#ffd0a0', rim: '#5a0c1c', stitch: '#1a0a0e', seam: '#ff3a4a', valve: '#6a5a40', steam: '#ffb0c0' });
-  const b = R.at(body);
-  for (const [y, rad] of [[0.36, 0.43], [-0.33, 0.41]]) {
-    torus(b.s, V(0, y, 0), rad + 0.02, 0.055, c.iron2, Math.PI / 2, 0, 0, 16);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ball(b.s, V(Math.sin(a) * (rad + 0.07), y, Math.cos(a) * (rad + 0.07)), 0.03, c.rivet); }
+  const R = rigOf(model, glowMat, added), rig = model.rig, r = EVO_KIT.rng(EVO_KIT.seedOf('evoC:bloodExpander'));
+  const c = pal({ iron: '#2a2226', iron2: '#4a3a40', rivet: '#b89a6a', blis: '#ff5a7a', blis2: '#ffd0a0', rim: '#5a0c1c', seam: '#ff3a4a', valve: '#6a5a40', steam: '#ffb0c0', bone: '#e8dcc8', bone2: '#fff6e8' });
+  const b = R.at(rig.torso);
+  /* iron bands round the chest (sides + back, the mouth stays open) */
+  for (const y of [0.32, 0.82]) { box(b.s, V(0, y, -0.31), 0.98, 0.07, 0.04, c.iron2); for (const sd of [-1, 1]) { box(b.s, V(sd * 0.49, y, 0), 0.04, 0.07, 0.62, c.iron2); for (const z of [-0.25, 0, 0.25]) ball(b.s, V(sd * 0.51, y, z), 0.025, c.rivet); } }
+  /* a riveted cage over the mouth: 3 bars down, 2 across, glowing seams where it is bolted on */
+  for (const x of [-0.15, 0, 0.15]) box(b.s, V(x, 0.6, 0.33), 0.035, 0.74, 0.035, c.iron);
+  for (const y of [0.4, 0.78]) box(b.s, V(0, y, 0.335), 0.64, 0.035, 0.035, c.iron);
+  for (const [x, y] of [[-0.3, 0.4], [0.3, 0.4], [-0.3, 0.78], [0.3, 0.78]]) { ball(b.s, V(x, y, 0.34), 0.035, c.rivet); box(b.g, V(x, y - 0.05, 0.325), 0.05, 0.02, 0.01, c.seam); }
+  /* glowing pressure blisters on the back + shoulders (never on the face) */
+  for (let i = 0; i < 14; i++) {
+    const back = i < 9, x = back ? (r() - 0.5) * 0.8 : (i % 2 ? 1 : -1) * (0.5 + r() * 0.12), y = back ? 0.25 + r() * 0.65 : 0.98, z = back ? -0.31 : (r() - 0.5) * 0.4, sz = 0.05 + r() * 0.05;
+    const p = V(x, y, z), n = back ? V(0, 0, -1) : V(0, 1, 0);
+    ball(b.s, p, sz * 1.08, c.rim, 1); ball(b.g, p.clone().addScaledVector(n, sz * 0.35), sz * 0.9, c.blis.clone().lerp(c.blis2, r() * 0.6), 1);
   }
-  /* a vertical strap over the top and down the back */
-  for (let i = 0; i <= 8; i++) { const a = -0.35 + (i / 8) * 2.4; box(b.s, V(0, Math.cos(a) * 0.5 + 0.02, -Math.sin(a) * 0.49), 0.09, 0.03, 0.15, c.iron2, -a, 0, 0); }
-  // glowing blisters bulging out between the straps (back + sides, never on the face)
-  for (let i = 0; i < 18; i++) {
-    const a = Math.PI * 0.42 + (i / 18) * Math.PI * 1.16 + (r() - 0.5) * 0.25, y = -0.2 + r() * 0.48, rr = 0.5 - Math.abs(y) * 0.25, s = 0.06 + r() * 0.07;
-    const p = V(Math.sin(a) * rr, y, Math.cos(a) * rr * 0.94);
-    ball(b.s, p, s * 1.05, c.rim, 1, 1, 1, 1);
-    ball(b.g, p.clone().multiplyScalar(1.1), s * 0.95, c.blis.clone().lerp(c.blis2, r() * 0.6), 1);
-  }
-  // steam vents poking out of its sides
-  for (const sd of [-1, 1]) { const p = V(sd * 0.48, 0.1, -0.12); box(b.s, p.clone().add(V(sd * 0.08, 0.02, 0)), 0.18, 0.09, 0.09, c.valve, 0, 0, sd * 0.4); box(b.s, p.clone().add(V(sd * 0.17, 0.06, 0)), 0.05, 0.13, 0.13, c.iron, 0, 0, sd * 0.4); box(b.g, p.clone().add(V(sd * 0.2, 0.075, 0)), 0.02, 0.08, 0.08, c.steam, 0, 0, sd * 0.4); }
-  // pressure seams: glowing zig-zag splits on the sides
-  for (const sd of [-1, 1]) crackLine(b.g, V(sd * 0.47, 0.25, -0.05), V(0, -1, 0), V(0, 0, 1), 6, 0.08, 0.016, c.seam, r);
-  // the mouth: a glowing slit sewn shut with dark cross-stitches
-  const hb = R.at(model.head);
-  box(hb.g, V(0, -0.12, 0.035), 0.3, 0.035, 0.02, c.seam);
-  /* extra eyes squeezed up round the two big ones, bulging */
-  for (const [x, y, s2] of [[-0.29, 0.2, 0.05], [0.3, 0.22, 0.045], [-0.06, 0.24, 0.04], [0.07, 0.27, 0.035], [-0.3, 0.02, 0.035], [0.31, 0.04, 0.04], [0, 0.07, 0.03]]) EVO_KIT.eyeAt(hb.s, hb.g, S, V(x, y, 0.04 - Math.abs(x) * 0.15), V(x * 0.8, 0.1, 1), s2, r);
-  for (let i = 0; i < 7; i++) { const x = -0.13 + i * 0.043; box(hb.s, V(x, -0.12, 0.05), 0.014, 0.1, 0.014, c.stitch, 0, 0, 0.5); box(hb.s, V(x, -0.12, 0.05), 0.014, 0.1, 0.014, c.stitch, 0, 0, -0.5); }
-  // a pressure valve on the knot: pipe, wheel, glowing vent
-  if (top) {
-    const tb = R.at(top);
-    box(tb.s, V(-0.1, 0.06, 0.04), 0.2, 0.1, 0.2, c.iron);
-    box(tb.s, V(-0.12, 0.2, 0.04), 0.08, 0.24, 0.08, c.valve);
-    torus(tb.s, V(-0.12, 0.24, 0.04), 0.1, 0.018, c.iron2, Math.PI / 2, 0, 0, 10);
-    for (let i = 0; i < 4; i++) box(tb.s, V(-0.12, 0.24, 0.04), 0.2, 0.014, 0.014, c.iron2, 0, (i * Math.PI) / 4, 0);
-    box(tb.s, V(-0.12, 0.34, 0.04), 0.13, 0.05, 0.13, c.iron);
-    box(tb.g, V(-0.12, 0.37, 0.04), 0.08, 0.02, 0.08, c.steam);
-  }
-  // little hooked toe-claws on its 4 stubby feet
-  for (const leg of kids(up(body, 1)).filter((k) => k !== body)) { const foot = kids(leg)[0]; if (!foot) continue; const fb = R.at(foot); for (const x of [-0.04, 0.04]) bentSpike(fb.s, fb.g, V(x, -0.2, 0.07), V(0, 0, 1), 0.12, 0.022, V(0, -1, 0), 0.6, c.iron, C('#d8c8b0')); }
+  /* bone spikes out of the shoulders */
+  for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) spike(b.s, b.g, V(sd * (0.42 + k * 0.08), 0.98, -0.15 + k * 0.12), V(sd * 0.4, 1, -0.2), 0.3 - k * 0.06, 0.05, c.bone, c.bone2, c.seam);
+  /* pressure seams splitting up its sides */
+  for (const sd of [-1, 1]) crackLine(b.g, V(sd * 0.49, 0.75, -0.05), V(0, -1, 0), V(0, 0, 1), 6, 0.08, 0.016, c.seam, r);
+  /* the head: a valve + wheel on top, a cluster of extra eyes round the two big ones */
+  const hb = R.at(rig.head);
+  box(hb.s, V(0.2, 0.6, 0.2), 0.18, 0.1, 0.18, c.iron);
+  box(hb.s, V(0.2, 0.74, 0.2), 0.07, 0.22, 0.07, c.valve);
+  torus(hb.s, V(0.2, 0.8, 0.2), 0.1, 0.018, c.iron2, Math.PI / 2, 0, 0, 10);
+  for (let i = 0; i < 4; i++) box(hb.s, V(0.2, 0.8, 0.2), 0.2, 0.014, 0.014, c.iron2, 0, (i * Math.PI) / 4, 0);
+  box(hb.g, V(0.2, 0.87, 0.2), 0.06, 0.02, 0.06, c.steam);
+  for (const [x, y, s2] of [[-0.36, 0.38, 0.04], [0.37, 0.4, 0.035], [-0.02, 0.42, 0.035], [0.05, 0.3, 0.03], [-0.34, 0.16, 0.03], [0.36, 0.18, 0.035], [-0.08, 0.2, 0.025]]) EVO_KIT.eyeAt(hb.s, hb.g, S, V(x, y, 0.615), V(0, 0, 1), s2, r);
+  for (const sd of [-1, 1]) spike(hb.s, hb.g, V(sd * 0.38, 0.55, 0.2), V(sd * 0.5, 1, -0.3), 0.32, 0.05, c.bone, c.bone2, c.seam);
+  /* hooked claws on the big hands, little ones on the feet */
+  for (const a of rig.arms) clawOn(R, a.fingers, S, V(0, -0.24, 0.06), V(a.sd * 0.18, -0.95, 0.55), V(0, 0.3, 1), 0.34, clawGroups, added, glowMat);
+  for (const l of rig.legs) { const fb = R.at(l.ft); for (const x of [-0.12, 0, 0.12]) bentSpike(fb.s, fb.g, V(x, -0.04, 0.38), V(0, 0, 1), 0.14, 0.03, V(0, -1, 0), 0.6, c.iron, C('#d8c8b0')); }
   R.finish();
 });
 

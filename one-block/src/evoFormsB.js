@@ -360,32 +360,29 @@ form('shroud', (model, { on, claw, r }) => {
   arms.forEach((a, i) => claw(gk(a)[0], P, v(0, -0.08, 0.02), ...hangDir(i ? 1 : -1), 0.5));
 });
 
-// ═════════════ 🗿 Lurking Gargoyle: amethyst crystals bursting from its stone, broken spiked wings with thumb hooks, a crystal third eye, tusks ═════════════
+// ═════════════ 🗿 Lurking Gargoyle (v54a model, uses model.rig): amethyst crystals bursting from its stone, spiked wing bones with thumb hooks, a crystal third eye, tusks ═════════════
 form('gargoyle', (model, { on, claw, r }) => {
-  const head = model.head, neck = head.parent, torso = neck.parent, tk = gk(torso);
-  const tailTip = lastLink(tk[0]), arms = [tk[1], tk[2]], wings = [tk[3], tk[4]], jaw = gk(head)[0];
+  const R = model.rig, head = R.head, torso = R.torso, jaw = R.jaw, tailTip = lastLink(R.tail[R.tail.length - 1]);
   const stone0 = col('#4e4e4a'), stone1 = col('#8a8a84'), bone = col('#d8d0c0'), cry = col('#a45aff'), cryT = col('#f0d0ff');
   const P = pal({ claw: ['#3a3a38', '#7a7a74', '#d8d0c0'], eyes: ['#c87aff', '#e0b0ff'], socket: '#1a1020', horn: ['#3a3a38', '#6a6a64', '#c87aff'] });
   on(torso, (s, g) => {
     for (const sd of [-1, 1]) cluster(s, g, r, v(sd * 0.32, 0.92, 0.12), v(sd * 0.6, 1, -0.2), 0.42, 0.07, cry, cryT, 4, stone0);
-    cluster(s, g, r, v(0, 0.55, -0.24), v(0, 0.5, -1), 0.4, 0.07, cry, cryT, 3, stone0);
-    cluster(s, g, r, v(0.1, 0.2, -0.22), v(0.3, 0.2, -1), 0.3, 0.05, cry, cryT, 3, stone0);
-    crack(g, r, v(-0.15, 0.7, 0.33), v(0.12, 0.1, 0.28), 5, 0.012, cry, cryT, v(1, 0, 0));
+    cluster(s, g, r, v(0, 0.55, -0.22), v(0, 0.5, -1), 0.4, 0.07, cry, cryT, 3, stone0);
+    cluster(s, g, r, v(0.1, 0.2, -0.2), v(0.3, 0.2, -1), 0.3, 0.05, cry, cryT, 3, stone0);
   });
-  wings.forEach((base, i) => {
+  R.wings.forEach(({ base, tip }, i) => {
     const sd = i ? -1 : 1;
-    on(base, (s, g) => { for (let k = 0; k < 3; k++) { const z = -0.12 - k * 0.18; spike(s, v(0, 0.04, z), v(sd * 0.04, 0.28 - k * 0.04, z - 0.1), 0.04, stone0, stone1, 4); } crystal(s, g, v(0, 0.04, -0.35), v(0, 1, -0.4), 0.22, 0.04, cry, cryT); });
-    on(gk(base)[0], (s, g) => { K.horn(s, g, P, v(0, 0.02, 0), v(0, 1, 0.3), 0.32, 0.05, v(0, 0, 1), 0.7); for (let k = 0; k < 3; k++) spike(s, v(0, -0.02, -0.05 - k * 0.08), v(sd * 0.03, -0.25 - k * 0.1, -0.1 - k * 0.12), 0.035, stone1, stone0, 3); });
+    on(base, (s, g) => { for (let k = 0; k < 3; k++) { const z = -0.12 - k * 0.18; spike(s, v(0, 0.05, z), v(sd * 0.04, 0.3 - k * 0.04, z - 0.1), 0.04, stone0, stone1, 4); } crystal(s, g, v(0, 0.05, -0.35), v(0, 1, -0.4), 0.22, 0.04, cry, cryT); });
+    on(tip, (s, g) => { K.horn(s, g, P, v(0, 0.05, 0), v(0, 1, 0.3), 0.32, 0.05, v(0, 0, 1), 0.7); crystal(s, g, v(0, 0.6, -0.5), v(0, 0.6, -1), 0.25, 0.04, cry, cryT); });
   });
   on(head, (s, g) => {
-    crystal(s, g, v(0, 0.28, 0.22), v(0, 0.3, 1), 0.1, 0.05, cry, cryT);
-    K.eyeAt(s, g, P, v(0, 0.36, 0.261), v(0, 0, 1), 0.045, r);
-    for (const sd of [-1, 1]) K.horn(s, g, P, v(sd * 0.08, 0.34, 0.12), v(sd * 0.3, 1, -0.5), 0.32, 0.04, v(0, -0.3, -1), 0.4);
-    for (const sd of [-1, 1]) cluster(s, g, r, v(sd * 0.2, 0.3, -0.18), v(sd * 0.4, 0.7, -1), 0.25, 0.04, cry, cryT, 3);
+    K.eyeAt(s, g, P, v(0, 0.28, 0.232), v(0, 0, 1), 0.04, r);
+    crystal(s, g, v(0, 0.27, 0.05), v(0, 1, 0.2), 0.18, 0.05, cry, cryT);
+    for (const sd of [-1, 1]) cluster(s, g, r, v(sd * 0.16, 0.26, -0.14), v(sd * 0.4, 0.7, -1), 0.25, 0.04, cry, cryT, 3);
   });
-  on(jaw, (s) => { for (const sd of [-1, 1]) K.tube(s, [v(sd * 0.1, 0.0, 0.24), v(sd * 0.13, 0.12, 0.28), v(sd * 0.11, 0.2, 0.25)], [0.025, 0.016, 0.003], [bone, bone, col('#ffffff')], 4); });
+  on(jaw, (s) => { for (const sd of [-1, 1]) K.tube(s, [v(sd * 0.11, -0.05, 0.36), v(sd * 0.14, 0.08, 0.4), v(sd * 0.12, 0.18, 0.37)], [0.025, 0.016, 0.003], [bone, bone, col('#ffffff')], 4); });
   on(tailTip, (s, g) => { crystal(s, g, v(0, 0, -0.15), v(0, 0.2, -1), 0.32, 0.06, cry, cryT); });
-  arms.forEach((a, i) => claw(gk(a)[0], P, v(0, -0.42, 0.06), ...hangDir(i ? 1 : -1), 0.42));
+  R.arms.forEach(([, , hand], i) => claw(hand, P, v(0, -0.2, 0.05), ...hangDir(i ? 1 : -1), 0.4));
 });
 
 // ═════════════ 🐀 Rat Mimicer: porcupine quills, lots of beady red eyes, huge overgrown buck teeth, spiked ears, long claws ═════════════
@@ -533,23 +530,24 @@ form('smudgegrin', (model, { on, claw, r }) => {
   });
 });
 
-// ═════════════ 🕷️ Stiltskull: branching wooden antlers, melted candles on its head, more carved red eyes, iron nails, long fangs, spiked feet ═════════════
+// ═════════════ 🕷️ Stiltskull (v54a model, uses model.rig): branching wooden antlers, melted candles on its head, more red eyes, iron nails, long fangs, spiked feet ═════════════
 form('stiltskull', (model, { on, r }) => {
-  const head = model.head, hub = head.parent, hips = gk(hub).filter((o) => o !== head), jaw = gk(head)[0];
-  const w0 = col('#8a7a5e'), w1 = col('#d8c8a8'), iron = col('#2e2a28'), iron1 = col('#5a524c'), wax = col('#efe6d0'), wax1 = col('#d8ccb0'), dark = col('#0a0604'), red = col('#ff2a1a'), tooth = col('#e8dcc0');
+  const R = model.rig, head = R.head, jaw = R.jaw, L = R.legLen || 4.2;
+  const w0 = col('#8a7a5e'), w1 = col('#d8c8a8'), iron = col('#2e2a28'), iron1 = col('#5a524c'), wax = col('#efe6d0'), wax1 = col('#d8ccb0'), tooth = col('#e8dcc0');
   const P = pal({ eyes: ['#ff2a1a', '#ff4a20', '#ff1a10'], socket: '#0a0604' });
   on(head, (s, g) => {
-    for (const sd of [-1, 1]) antler(s, g, v(sd * 0.45, 1.5, -0.15), [v(sd * 0.72, 2.1, -0.3), v(sd * 1.15, 2.6, -0.36), v(sd * 1.38, 3.15, -0.2)], 0.13, w0, w1,
+    for (const sd of [-1, 1]) antler(s, g, v(sd * 0.42, 1.62, -0.15), [v(sd * 0.72, 2.2, -0.3), v(sd * 1.15, 2.7, -0.36), v(sd * 1.38, 3.25, -0.2)], 0.13, w0, w1,
       [[1, v(sd * 0.1, 1, 0.6), 0.5], [2, v(-sd * 0.2, 1, 0.3), 0.55], [2, v(sd, 0.4, -0.3), 0.45], [3, v(sd * 0.2, 0.6, 0.8), 0.3]], iron1, false);
-    for (const [x, z, h] of [[-0.25, 0.3, 0.3], [0.1, 0.45, 0.2], [0.35, 0.1, 0.35], [-0.5, -0.35, 0.22], [0.15, -0.45, 0.28]]) { K.seg(s, v(x, 1.5, z), v(x, 1.5 + h, z), 0.055, 0.05, wax1, wax, 6); flame(g, v(x, 1.5 + h + 0.01, z), 0.14, 0.035); box(s, v(x + 0.05, 1.5 + h * 0.4, z), 0.03, h * 0.6, 0.03, wax); }
-    for (const [x, y, sz] of [[-0.58, 1.28, 0.1], [0.6, 1.25, 0.09], [0, 1.3, 0.08], [-0.6, 0.8, 0.08], [0.6, 0.85, 0.09], [0, 0.86, 0.07]]) K.eyeAt(s, g, P, v(x, y, 0.755), v(0, 0, 1), sz, r);
-    for (const sd of [-1, 1]) for (const [z, y] of [[0.25, 1.1], [-0.3, 0.9]]) K.eyeAt(s, g, P, v(sd * 0.755, y, z), v(sd, 0, 0), 0.08, r);
-    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) spike(s, v(sd * 0.76, 0.75 + k * 0.22, 0.45 - k * 0.15), v(sd * 1.02, 0.8 + k * 0.24, 0.5 - k * 0.15), 0.035, iron, iron1, 4);
-    for (let k = 0; k < 5; k++) { const x = -0.5 + k * 0.25; spike(s, v(x, 1.44, 0.8), v(x * 1.05, 1.62, 0.98), 0.03, iron, iron1, 4); }
-    for (const x of [-0.45, 0.45, -0.27, 0.27]) spike(s, v(x, 0.38, 0.77), v(x, Math.abs(x) > 0.3 ? -0.05 : 0.08, 0.84), 0.05, w1, tooth, 4);
+    for (const [x, z, h] of [[-0.22, 0.05, 0.3], [0.1, 0.15, 0.2], [0.3, -0.2, 0.35], [-0.28, -0.4, 0.22], [0.12, -0.45, 0.28]]) { K.seg(s, v(x, 1.83, z), v(x, 1.83 + h, z), 0.055, 0.05, wax1, wax, 6); flame(g, v(x, 1.83 + h + 0.01, z), 0.14, 0.035); box(s, v(x + 0.05, 1.83 + h * 0.4, z), 0.03, h * 0.6, 0.03, wax); }
+    for (const [x, y, sz] of [[-0.5, 1.28, 0.08], [0.52, 1.26, 0.07], [0, 1.3, 0.07]]) K.eyeAt(s, g, P, v(x, y, 0.675), v(0, 0, 1), sz, r);
+    for (const sd of [-1, 1]) K.eyeAt(s, g, P, v(sd * 0.38, 0.76, 0.625), v(0, 0, 1), 0.06, r);
+    for (const sd of [-1, 1]) for (const [z, y] of [[0.25, 1.15], [-0.3, 1.0]]) K.eyeAt(s, g, P, v(sd * 0.625, y, z), v(sd, 0, 0), 0.08, r);
+    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) spike(s, v(sd * 0.7, 0.5 + k * 0.15, 0.35 - k * 0.2), v(sd * 0.98, 0.55 + k * 0.17, 0.4 - k * 0.2), 0.035, iron, iron1, 4);
+    for (let k = 0; k < 5; k++) { const x = -0.5 + k * 0.25; spike(s, v(x, 1.36, 0.6), v(x * 1.05, 1.56, 0.78), 0.03, iron, iron1, 4); }
+    for (const x of [-0.36, 0.36, -0.2, 0.2]) spike(s, v(x, 0.44, 0.58), v(x, Math.abs(x) > 0.3 ? 0.02 : 0.12, 0.62), 0.05, w1, tooth, 4);
   });
-  on(jaw, (s) => { for (const x of [-0.36, 0.36, -0.54, 0.54]) spike(s, v(x, 0.04, 1.36), v(x, Math.abs(x) > 0.4 ? 0.28 : 0.36, 1.46), 0.045, w1, tooth, 4); });
-  hips.forEach((hip) => on(down(hip, 0, 0, 0), (s) => { for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2, o = v(Math.cos(a), 0, Math.sin(a)); K.tube(s, [v(0, -3.38, 0), v(0, -3.45, 0).addScaledVector(o, 0.16), v(0, -3.57, 0).addScaledVector(o, 0.26), v(0, -3.62, 0).addScaledVector(o, 0.22)], [0.05, 0.04, 0.025, 0.004], [iron, iron1, iron1, iron], 4); } }));
+  on(jaw, (s) => { for (const x of [-0.3, 0.3, -0.42, 0.42]) spike(s, v(x, -0.04, 0.86), v(x, Math.abs(x) > 0.35 ? 0.22 : 0.3, 0.9), 0.045, w1, tooth, 4); });
+  R.legs.forEach(({ ti }) => on(ti, (s) => { for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2, o = v(Math.cos(a), 0, Math.sin(a)); K.tube(s, [v(0, -L + 0.24, 0), v(0, -L + 0.17, 0).addScaledVector(o, 0.16), v(0, -L + 0.05, 0).addScaledVector(o, 0.26), v(0, -L, 0).addScaledVector(o, 0.22)], [0.05, 0.04, 0.025, 0.004], [iron, iron1, iron1, iron], 4); } }));
 });
 
 // ═════════════ 🟢 The Grinning Reed: the grin grows even wider (a third row + teeth round the cheeks), cattail crown, more sunken eyes, reed blades ═════════════
@@ -621,21 +619,21 @@ form('redStilt', (model, { on, claw, r }) => {
   arms.forEach((a, i) => { on(gk(a)[0], (s) => spike(s, v(0, 0, -0.04), v(0, 0.08, -0.3), 0.035, iv0, iv1, 4)); claw(down(a, 0, 0), P, v(0, -0.12, 0.01), ...hangDir(i ? 1 : -1), 0.42); });
 });
 
-// ═════════════ 🐐 The Stilt Ram: a second battering-ram horn pair + a charging spike, rows of goat eyes, bone spine, knee spurs, spiked hooves ═════════════
+// ═════════════ 🐐 The Stilt Ram (v54a model, uses model.rig): a second battering-ram horn pair + a charging spike, rows of goat eyes, bone spine, knee spurs, spiked hooves ═════════════
 form('stiltRam', (model, { on, r }) => {
-  const head = model.head, neck = head.parent, body = neck.parent, legs = gk(body).filter((o) => o !== neck).slice(1);
-  const h0 = col('#6a5a44'), h1 = col('#d8ccb0'), bone0 = col('#b8ae98'), bone1 = col('#efe6d2'), thorn0 = col('#2a1e14'), thorn1 = col('#6a5038'), amber = col('#ffb43a'), sock = col('#140a04'), hoof = col('#1a1410');
+  const R = model.rig, head = R.head, body = R.body, legs = R.legs.map((l) => l.a);
+  const bone0 = col('#b8ae98'), bone1 = col('#efe6d2'), thorn0 = col('#2a1e14'), thorn1 = col('#6a5038'), amber = col('#ffb43a'), sock = col('#140a04'), hoof = col('#1a1410');
   const P = pal({ horn: ['#6a5a44', '#c8bc9c', '#ffd890'] });
   on(head, (s, g) => {
     for (const sd of [-1, 1]) {
-      K.horn(s, g, P, v(sd * 0.11, 0.2, 0.22), v(sd * 0.55, 0.6, 1), 0.6, 0.075, v(0, -1, 0.2), 0.85);
-      for (const [y, z, sz] of [[0.0, 0.34, 0.034], [-0.02, 0.44, 0.03], [-0.12, 0.4, 0.028], [0.11, 0.0, 0.034]]) goatEye(s, g, v(sd * (z > 0.2 ? 0.132 : 0.172), y, z), v(sd, 0, 0), sz, amber, sock);
+      K.horn(s, g, P, v(sd * 0.11, 0.18, 0.22), v(sd * 0.55, 0.6, 1), 0.6, 0.075, v(0, -1, 0.2), 0.85);
+      for (const [y, z, sz] of [[0.0, 0.34, 0.034], [-0.02, 0.46, 0.03], [0.02, 0.22, 0.028], [0.11, 0.0, 0.034]]) goatEye(s, g, v(sd * (z > 0.15 ? 0.132 : 0.165), y, z), v(sd, 0, 0), sz, amber, sock);
     }
-    K.horn(s, g, P, v(0, 0.13, 0.34), v(0, 0.35, 1), 0.42, 0.06, v(0, 1, 0), 0.25);
+    K.horn(s, g, P, v(0, 0.12, 0.4), v(0, 0.35, 1), 0.42, 0.06, v(0, 1, 0), 0.25);
   });
   on(body, (s) => {
-    for (let k = 0; k < 7; k++) { const z = 0.55 - k * 0.18, l = 0.25 + (k % 2) * 0.12; spike(s, v(0, 0.32, z), v(0, 0.32 + l, z - 0.12), 0.045, bone0, bone1, 4); }
-    for (const [x, y, z] of [[0.37, 0.05, 0.3], [-0.37, -0.05, -0.2], [0.36, -0.1, -0.45], [-0.36, 0.12, 0.45]]) for (let k = 0; k < 4; k++) { const b = v(x, y + (k - 1.5) * 0.06, z + (k % 2) * 0.07); spike(s, b, b.clone().add(v(Math.sign(x) * 0.14, (k - 1.5) * 0.04, (k % 2 ? 0.05 : -0.05))), 0.02, thorn0, thorn1, 3); }
+    for (let k = 0; k < 7; k++) { const z = 0.5 - k * 0.16, l = 0.25 + (k % 2) * 0.12; spike(s, v(0, 0.33, z), v(0, 0.33 + l, z - 0.12), 0.045, bone0, bone1, 4); }
+    for (const [x, y, z] of [[0.29, 0.05, 0.3], [-0.29, -0.05, -0.2], [0.29, -0.1, -0.45], [-0.29, 0.12, 0.45]]) for (let k = 0; k < 4; k++) { const b = v(x, y + (k - 1.5) * 0.06, z + (k % 2) * 0.07); spike(s, b, b.clone().add(v(Math.sign(x) * 0.14, (k - 1.5) * 0.04, (k % 2 ? 0.05 : -0.05))), 0.02, thorn0, thorn1, 3); }
   });
   legs.forEach((a) => {
     on(gk(a)[0], (s) => spike(s, v(0, 0, -0.05), v(0, 0.12, -0.3), 0.04, bone0, bone1, 4));
