@@ -10,12 +10,14 @@ import { buildLeviathan } from './leviathan.js';
 import { buildGrandYeti } from './grandYeti.js';
 import { buildLavaColossus } from './lavaColossus.js';
 import { buildToxicDragon } from './toxicDragon.js';
+import { buildPeakWyvern } from './peakWyvern.js';
+import { buildMidasDragon } from './midasDragon.js';
 import { makeSign, box, mat } from './kit.js';
 import { HUB_R } from './world.js';
 
-const MODELS = { forest: buildTreeLion, dunes: buildPharaoh, hollow: buildMushroomWarden, abyss: buildLeviathan, frosty: buildGrandYeti, molten: buildLavaColossus, toxic: buildToxicDragon };
+const MODELS = { forest: buildTreeLion, dunes: buildPharaoh, hollow: buildMushroomWarden, abyss: buildLeviathan, frosty: buildGrandYeti, molten: buildLavaColossus, toxic: buildToxicDragon, peaks: buildPeakWyvern, midas: buildMidasDragon };
 export const BOSS_EMOJI = BOSS_EMOJIS;
-const SIGN_COLORS = { forest: ['#33691e', '#ffe082'], dunes: ['#8d5a1e', '#ffe0a3'], hollow: ['#311b92', '#b9f6ca'], abyss: ['#0d3b66', '#80deea'], frosty: ['#1565c0', '#e3f2fd'], molten: ['#4a0e00', '#ffab40'], toxic: ['#1b3d0a', '#b2ff59'] };
+const SIGN_COLORS = { forest: ['#33691e', '#ffe082'], dunes: ['#8d5a1e', '#ffe0a3'], hollow: ['#311b92', '#b9f6ca'], abyss: ['#0d3b66', '#80deea'], frosty: ['#1565c0', '#e3f2fd'], molten: ['#4a0e00', '#ffab40'], toxic: ['#1b3d0a', '#b2ff59'], peaks: ['#263245', '#9fe8ff'], midas: ['#6d4c00', '#ffe57f'] };
 
 export function createBoss(scene, B) {
   const def = B.def;

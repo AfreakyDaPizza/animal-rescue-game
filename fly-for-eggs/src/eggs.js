@@ -31,6 +31,13 @@ function eggTexture(r) {
     g.font = '700 34px sans-serif';
     for (let i = 0; i < 8; i++) g.fillText('★', (i * 37) % 256, 60 + (i % 3) * 70);
   }
+  if (r.divine) {
+    // ✨ Divine：金色花紋帶 + 金星
+    g.fillStyle = '#ffc400';
+    for (const y of [40, 128, 210]) g.fillRect(0, y, 256, 6);
+    g.font = '700 30px sans-serif';
+    for (let i = 0; i < 10; i++) g.fillText('✦', (i * 53) % 256, 85 + (i % 2) * 85);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -46,7 +53,7 @@ export function makeEgg(rarity, size = 0.55) {
   const tier = rarityIndex(rarity);
   if (!geoCache.has(size)) geoCache.set(size, eggGeometry(size));
   if (!matCache.has(r.id)) {
-    matCache.set(r.id, new THREE.MeshStandardMaterial({ map: eggTexture(r), roughness: 0.45, metalness: tier >= 4 ? 0.4 : 0.05, emissive: new THREE.Color(r.color), emissiveIntensity: tier >= 2 ? 0.12 + tier * 0.06 : 0 }));
+    matCache.set(r.id, new THREE.MeshStandardMaterial({ map: eggTexture(r), roughness: 0.45, metalness: tier >= 4 ? 0.4 : 0.05, emissive: new THREE.Color(r.color), emissiveIntensity: r.divine ? 0.7 : tier >= 2 ? 0.12 + tier * 0.06 : 0 }));
   }
   const g = new THREE.Group();
   const m = new THREE.Mesh(geoCache.get(size), matCache.get(r.id));
@@ -59,6 +66,23 @@ export function makeEgg(rarity, size = 0.55) {
     ring.position.y = size * 0.2;
     g.add(ring);
     g.userData.ring = ring;
+  }
+  if (r.divine) {
+    // ✨ Divine：頭頂金光環 + 兩邊細天使翼
+    const gold = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd740, emissiveIntensity: 2.2 });
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(size * 0.55, size * 0.07, 6, 28), gold);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = size * 2.95;
+    g.add(halo);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xfffdf2, emissive: 0xfff3b0, emissiveIntensity: 0.6, side: THREE.DoubleSide });
+    for (const sd of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(size * (0.9 - k * 0.2), size * 0.08, size * 0.28), wingMat);
+        f.position.set(sd * (size * 0.95 + k * size * 0.08), size * (1.55 - k * 0.22), -size * 0.1);
+        f.rotation.set(0, 0, sd * (0.55 - k * 0.25));
+        g.add(f);
+      }
+    }
   }
   g.userData.egg = m;
   g.userData.rarity = rarity;
@@ -112,4 +136,54 @@ export function hatchPet(egg) {
   const size = 0.8 + 0.6 * egg.kgP; // 大細 0.8–1.4
   const kgMul = KG_MONEY_MIN + (KG_MONEY_MAX - KG_MONEY_MIN) * egg.kgP; // 錢 ×0.8–1.6
   return { kind: 'pet', name, rarity: egg.rarity, biome: biome.id, kg: egg.kg, kgP: egg.kgP, size: Math.round(size * 100) / 100, money: biome.money * rarityOf(egg.rarity).money * kgMul };
+}
+
+// ✨ Divine 孵化：金光柱 + 擴散光環 + 金色閃粒（3 秒）；update(dt) 回傳 false = 完
+export function divineBurst(scene, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const add = (m) => (g.add(m), m);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 40, 20, 1, true), beamMat));
+  beam.position.y = 20;
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd740, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const ring = add(new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 40), ringMat));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.2;
+  const N = 90;
+  const pos = new Float32Array(N * 3);
+  const vel = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2;
+    pos.set([Math.cos(a) * 0.5, 1 + Math.random(), Math.sin(a) * 0.5], i * 3);
+    vel.push([Math.cos(a) * (1 + Math.random() * 3), 3 + Math.random() * 6, Math.sin(a) * (1 + Math.random() * 3)]);
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffe57f, size: 0.35, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  pts.frustumCulled = false;
+  scene.add(g);
+  let t = 0;
+  return {
+    update(dt) {
+      t += dt;
+      const k = t / 3;
+      beamMat.opacity = 0.6 * Math.max(0, 1 - k) * (0.8 + Math.sin(t * 20) * 0.2);
+      beam.scale.set(1 + k, 1, 1 + k);
+      ring.scale.setScalar(1 + t * 7);
+      ringMat.opacity = Math.max(0, 0.9 - t * 0.6);
+      for (let i = 0; i < N; i++) {
+        vel[i][1] -= 6 * dt;
+        pos[i * 3] += vel[i][0] * dt;
+        pos[i * 3 + 1] = Math.max(0.1, pos[i * 3 + 1] + vel[i][1] * dt);
+        pos[i * 3 + 2] += vel[i][2] * dt;
+      }
+      pg.attributes.position.needsUpdate = true;
+      pts.material.opacity = Math.max(0, 1 - k);
+      if (k < 1) return true;
+      scene.remove(g);
+      g.traverse((o) => (o.geometry?.dispose(), o.material?.dispose()));
+      return false;
+    },
+  };
 }

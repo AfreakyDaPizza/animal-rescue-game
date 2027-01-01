@@ -12,6 +12,7 @@ import { play } from '../../src/sound.js';
 import { addSolid } from './world.js';
 import { makeEgg, hatchPet, ensureKg, kgText } from './eggs.js';
 import { buildAnimalModel } from '../../src/animalModels.js';
+import { buildDragonPet, isDragonPet } from './dragonPets.js';
 import { queueAnimalMerge } from '../../src/animalMerge.js';
 import { petMoney, mutationText, decoratePet, animateWind } from './mutations.js';
 import { plotSkinOf } from './indexRewards.js';
@@ -279,7 +280,7 @@ export const moneyPerSecond = () => state.slots.reduce((a, s) => a + (s && s.kin
 
 // 寵物模型：高度大約 h 米
 export function petModel(name, h) {
-  const model = buildAnimalModel({ name });
+  const model = isDragonPet(name) ? buildDragonPet(name) : buildAnimalModel({ name }); // 🐉🪙 原創龍寵物
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   const k = h / Math.max(0.5, Math.max(size.y, size.x * 0.75, size.z * 0.75));
   model.scale.multiplyScalar(k);

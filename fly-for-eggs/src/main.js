@@ -32,7 +32,9 @@ import { createSky, updateSky } from './sky.js';
 import { createHud, updateHud, setPrompt, toast, banner, openPanel, closePanel, togglePanel, panelOpen, renderPanel, refreshButtons, skinCost } from './ui.js';
 import { createTutorial, updateTutorial } from './tutorial.js';
 import { createNewYear } from './newYear.js';
-import { makeEgg, rollEggKg, ensureKg, kgText } from './eggs.js';
+import { makeEgg, rollEggKg, ensureKg, kgText, divineBurst } from './eggs.js';
+const divineFx = []; // ✨ Divine 孵化光
+let divineBannerUntil = 0; // Divine 大字未完唔好俾其他孵化字蓋住
 import { buildWings, animateWings } from './wings.js';
 import { playIntro } from './intro.js';
 import { play, setMusicMood, unlockAudio, toggleMute, isMuted } from '../../src/sound.js';
@@ -442,8 +444,11 @@ function doAct(a, arg) {
         }
       }
       break;
-    case 'apEgg':
-      giveEgg(arg);
+    case 'apEgg': {
+      // 'Rarity' 或者 'Rarity:biome'；冇講邊區 = 第一個有呢種稀有度嘅區（例如 Divine → Dragon Peaks）
+      const [r, bId] = String(arg).split(':');
+      giveEgg(r, bId || BIOMES.find((b) => PETS[b.id]?.[r])?.id || 'forest');
+    }
       closePanel();
       break;
     case 'apHatch':
@@ -560,7 +565,7 @@ function interact() {
   if (it.id === 'trampUp' || it.id === 'weightUp') {
     const tr = it.id === 'trampUp';
     const next = tr ? (state.tramp || 1) + 1 : state.weight + 1;
-    if (next > 16) return toast('⭐ Already MAX level!', '#ffd54f');
+    if (next > (tr ? TRAMPS.length : WEIGHTS.length)) return toast('⭐ Already MAX level!', '#ffd54f');
     return doAct(tr ? 'buyTramp' : 'buyWeight', next);
   }
   openPanel(it.id);
@@ -835,9 +840,17 @@ function frame() {
       sound('rescue');
       questDone(track('hatch'));
       if (pet.kg > (state.indexKg[pet.name] || 0)) state.indexKg[pet.name] = pet.kg; // 📖 最重紀錄
-      banner(`🐣 ${PET_EMOJI[pet.name] || '🐾'} ${pet.name}!`, `<span style="color:${rr.color}">${rr.id}</span> · ${kgText(pet.kg)} · ${money(pet.money)}/s`, rr.color);
+      if (rr.divine) {
+        // ✨ Divine：大金光 + 特別大字
+        sound('tierUp');
+        const S = state.slots.find((s) => s === pet) || pet;
+        divineFx.push(divineBurst(scene, S.x ?? 0, S.z ?? 27));
+        banner(`✨ DIVINE! ${PET_EMOJI[pet.name] || '🐾'} ${pet.name} ✨`, `<span style="color:${rr.color}">${rr.id}</span> · ${kgText(pet.kg)} · ${money(pet.money)}/s`, rr.color, { cls: 'divine', ms: 4500 });
+        divineBannerUntil = performance.now() + 4500;
+      } else if (performance.now() > divineBannerUntil) banner(`🐣 ${PET_EMOJI[pet.name] || '🐾'} ${pet.name}!`, `<span style="color:${rr.color}">${rr.id}</span> · ${kgText(pet.kg)} · ${money(pet.money)}/s`, rr.color);
     },
   });
+  for (let k = divineFx.length - 1; k >= 0; k--) if (!divineFx[k].update(dt)) divineFx.splice(k, 1);
   const mps = moneyPerSecond();
   if (mode === 'play') {
     state.money += mps * dt;
@@ -890,7 +903,7 @@ function frame() {
     toast('☄️ Ouch! Something fell on you: -1 jump', '#ff7043');
   }
   if (P.pos.y < 20 && obstacles.list.length) clearObstacles(obstacles);
-  const MOODS = { forest: 'forest', dunes: 'mountain', hollow: 'kingdom', abyss: 'ocean', frosty: 'arctic', molten: 'hell', toxic: 'lab' };
+  const MOODS = { forest: 'forest', dunes: 'mountain', hollow: 'kingdom', abyss: 'ocean', frosty: 'arctic', molten: 'hell', toxic: 'lab', peaks: 'godfall', midas: 'starfall' };
   const mood = chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : MOODS[here.def.id] || 'forest';
   if (mode === 'play' && mood !== lastMood) {
     setMusicMood(mood);
@@ -929,4 +942,4 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES };
+window.ffe = { hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, petModel, PETS };

@@ -10,7 +10,10 @@ import { petMoney, mutationOf } from './mutations.js';
 import { jumpHeight } from './player.js';
 import { RANGER_SKINS } from '../../src/skins.js';
 import { rangerSkinPic } from '../../src/skinPics.js';
-import { petPic } from '../../src/animalPics.js';
+import { petPic as arPetPic } from '../../src/animalPics.js';
+import { isDragonPet } from './dragonPets.js';
+// 🐉 原創龍寵物唔喺 Animal Rescue 名單：用 emoji 卡
+const petPic = (name, o) => (isDragonPet(name) ? `<div class="pet-pic" style="--pic-bg:${rarityOf(o?.rarity || 'Common').color}"><span class="emoji">${PET_EMOJI[name] || '🐉'}</span></div>` : arPetPic(name, o));
 import { isMuted, getMusicVolume, isMusicMuted } from '../../src/sound.js';
 import { mutationFxHidden } from '../../src/fireAura.js';
 

@@ -1,5 +1,6 @@
 // 🐾 蛋會孵出邊隻寵物（借用 Animal Rescue 嘅寵物模型，名一定要同 Animal Rescue 一樣）
-// Which pets hatch from each egg. Names must match Animal Rescue pets (src/data/animals.js).
+// Which pets hatch from each egg. Names must match Animal Rescue pets (src/data/animals.js),
+// or the original dragon pets in fly-for-eggs/src/dragonPets.js (peaks / midas).
 // PETS[生態區 id][稀有度] = 名單（隨機揀一隻）
 export const PETS = {
   forest: {
@@ -60,6 +61,28 @@ export const PETS = {
     Mythic: ['Endangered Combination', 'Hexed Pumpkin'],
     Eternal: ['Xenoarch Rex', 'Yule Leviathan Rex'],
   },
+  // 🐉 Dragon Peaks（2027-01-01，原創寵物，模型喺 fly-for-eggs/src/dragonPets.js）
+  peaks: {
+    Common: ['Pebble Drakeling', 'Crag Lizard'],
+    Uncommon: ['Windscale Whelp', 'Peak Griffling'],
+    Rare: ['Stormhorn Drake', 'Boulder Wyrmling'],
+    Epic: ['Skyridge Wyvern', 'Thunderclaw Griffin'],
+    Legendary: ['Crystalspine Drake', 'Cloudsplitter Serpent'],
+    Mythic: ['Peakfire Elder', 'Aurora Wyvern'],
+    Eternal: ['Summit Sovereign'],
+    Divine: ['Celestial Skywyrm'],
+  },
+  // 🪙 Dragon Midas（金龍寶藏世界）
+  midas: {
+    Common: ['Coin Beetle', 'Gilded Gecko'],
+    Uncommon: ['Goldleaf Drakeling', 'Nugget Golem'],
+    Rare: ['Jewel Serpent', 'Crown Griffin'],
+    Epic: ['Hoard Wyvern', 'Chalice Golem'],
+    Legendary: ['Gilded Drake', 'Ruby-Eye Wyrm'],
+    Mythic: ['Sovereign Goldwing', 'Treasure Titan'],
+    Eternal: ['Aurum Elder Dragon'],
+    Divine: ['Divine Midas Dragon', 'Halo Goldwyrm'],
+  },
 };
 
 // 每隻寵物嘅 emoji（Index、面板用）
@@ -82,5 +105,11 @@ export const PET_EMOJI = {
   Toadstool: '🍄', 'Hooded Gerbil': '🐭', Whiskers: '🐱', 'Patchwork Imp': '👺', 'Hollow Bat': '🦇', Scarecrow: '🎃', 'Haunted Scorpio': '🦂', Crowshade: '🐦‍⬛', Rhinoblade: '🦏',
   'Graveyard Brute': '🧟', 'Mimic Chest': '📦', 'Pumpkin Golem': '🎃', 'Ghost Reaper': '👻', 'Spirit Knight': '⚔️', 'Soul Phantom': '👻', 'Endangered Combination': '🧬', 'Hexed Pumpkin': '🎃',
   'Xenoarch Rex': '🦖', 'Yule Leviathan Rex': '🐉',
+  'Pebble Drakeling': '🦎', 'Crag Lizard': '🦎', 'Windscale Whelp': '🐉', 'Peak Griffling': '🦅', 'Stormhorn Drake': '🐉', 'Boulder Wyrmling': '🪨',
+  'Skyridge Wyvern': '🐉', 'Thunderclaw Griffin': '🦅', 'Crystalspine Drake': '💎', 'Cloudsplitter Serpent': '🌩️', 'Peakfire Elder': '🔥', 'Aurora Wyvern': '🌌',
+  'Summit Sovereign': '🏔️', 'Celestial Skywyrm': '✨',
+  'Coin Beetle': '🪲', 'Gilded Gecko': '🦎', 'Goldleaf Drakeling': '🐉', 'Nugget Golem': '🗿', 'Jewel Serpent': '💍', 'Crown Griffin': '👑',
+  'Hoard Wyvern': '🐉', 'Chalice Golem': '🏆', 'Gilded Drake': '🐲', 'Ruby-Eye Wyrm': '♦️', 'Sovereign Goldwing': '🪽', 'Treasure Titan': '💰',
+  'Aurum Elder Dragon': '🐲', 'Divine Midas Dragon': '👼', 'Halo Goldwyrm': '😇',
   'Citadel Snail': '🐌', Bison: '🦬', 'Uncoiled Armadillo': '🦔', 'Gem Dragon': '🐉', 'Siberian Tiger': '🐅', 'Kitsune Of Runes': '🦊', Dreadscale: '🐲',
 };

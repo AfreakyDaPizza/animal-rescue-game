@@ -52,6 +52,17 @@
 - 地塊 Lv1–10（Wood → Arch-Platinum）：3 → 12 個位、孵蛋時間 ×1 → ×0.3。
 - Forest：8 朵雲（12 → 103 米）、最多 5 隻蛋、最高 Epic；Tree Lion 追落嚟 25 米/秒 → 推介重量 Lv3 Iron Steel（26 米/秒）。下一區 Dusty Dunes 要 250 Jump Power（閘鎖住）。
 
+## 🐉🪙 小朋友 2027-01-01（Issue #41）：「add 2 new biomes one is dragon peaks and the second is dragon midas new rarity divine there is 3 new levels for trampoline and restuarant and the restaurant upgrade getting bigger each upgrade」
+- 🐉 **Dragon Peaks**（第 8 區，`dragonPeaks.js`）：32 朵雲（Toxic 頂 +33 米 → 約 3790 米）、最多 13 隻蛋、要 ⚡2850、錢基本 2.5e38（Dd）；雲頂 = 倒轉尖石山（積雪平台），有石尖、龍巢、龍骨、插地發光龍鱗、畀風吹彎嘅松樹、風旗；遠處一圈雪頂大山 + 浮空石；粉紫黃昏天；風粒子。Boss 🌩️ **Stormcrag Wyvern**（`peakWyvern.js`，兩腳大翼飛龍、閃電裂紋鱗、水晶背脊、吼 = 閃電 + 風圈）追落嚟 80 米/秒 → 推介 341 kg。障礙物：有雪帽嘅尖石 + 龍鱗。
+- 🪙 **Dragon Midas**（第 9 區，`dragonMidas.js`）：35 朵金雲（約 3820 → 4700 米）、最多 14 隻蛋、要 ⚡3400、錢基本 6e43（Td）；白雲石台 + 金邊、倒轉金幣山、金柱、開咗蓋嘅寶箱、金葉樹、寶石、金杯、金幣疊；遠處浮空大金幣、金環、寶藏小島；金光天；金色閃粒。Boss 🪙 **Aurelion the Midas Dragon**（`midasDragon.js`，四腳金龍、紅寶石背脊 + 尾、金皇冠、行過跌金幣）96 米/秒 → 推介 421 kg。障礙物：大金幣。
+- 兩隻 Boss 共用 `dragonBossRig.js`（canvas 鱗片紋理、兩節翼、頸／尾一節節、每個轉軸焊埋）。
+- 🐾 29 隻原創寵物（`dragonPets.js`，方塊風：drake／wyvern／lizard／griffin／serpent／beetle／golem 七款身形 + 每隻自己顏色、角、水晶、皇冠；每個轉軸焊埋，`noMerge`）：Peaks 14 隻（Pebble Drakeling … Celestial Skywyrm）、Midas 15 隻（Coin Beetle … Divine Midas Dragon、Halo Goldwyrm）。名單 `data/pets.js`。Profile 圖用 emoji（唔喺 Animal Rescue 名單）。
+- ✨ **Divine** 稀有度（Eternal 上面）：錢 ×10000、孵 15 分鐘、蛋 250 kg 基本；顏色 #fff3b0 白金；Peaks 頂雲 0.5%、Midas 頂雲 2%（`PEAKS_ODDS`／`MIDAS_ODDS`）。最勁 = Midas Divine = 6e47 = 600 Qad/s。蛋有金光環 + 細天使翼 + 金星花紋；寵物有光環、天使翼、閃粒；孵化 = 金光柱 + 光環擴散 + 閃粒（`divineBurst`）+ 金白閃光大字（`#banner.divine`，4.5 秒，其他孵化字唔會蓋住）；Index／Pets 卡金邊發光。數字縮寫加咗 Qad、Qid、Sxd、Spd。
+- 🤸🍔 彈床同餐廳多 3 級（Lv17 Dragon Scale、Lv18 Midas Gold、Lv19 Divine）：彈床 5e39／2e44／5e47，bar ×8／×10／×13（`TRAMP_FILL_TOP`）；重量 6e39／3e44／8e47，上限 518／546／574 kg（跌 116／121／127 米/秒）。彈床每級自己外觀：Lv17 發光龍鱗圈 + 兩個石龍頭、Lv18 金柱 + 金幣邊 + 紅寶石、Lv19 浮空光環 + 天使翼 + 光柱。
+- 🍔 **餐廳每一級都大啲**（`hub.js` `setLevel`）：屋闊／深 ×1 → ×1.5（`RESTAURANT_SCALE`，前門唔郁，向後大）、每 4 級加一層樓（`RESTAURANT_FLOORS`，最多 5 層，一層比一層細），大漢堡喺最頂；Lv17 屋頂龍石像、Lv18 金圓頂、Lv19 光環 + 光柱；外面枱櫈固定（唔撞升級牌）；🧺 野餐墊（食嘢區）2.4 → 3.6 米（`MAT_RADIUS`），慢慢移去遠離地塊嗰邊，Lv5／10／15 多啲食物，Lv7／14 多裝飾墊；撞牆用 3×3 細方塊跟住斜咗嘅屋。
+- AP：⚡ 2850／3400、錢 +1e39／1e45／1e48、574 kg、🐉／🪙 Legendary–Divine 蛋（`apEgg` 可以 `Rarity:biome`）。測試：`ffe.petModel(name, h)`、`ffe.PETS`。
+- 舊存檔：冇改 key，新欄位都係計出嚟（等級 17–19 要買先有）。圖：`docs/pics/ffe-dragon-*.png`。
+
 ## 分階段
 **第 5 階段（2026-12-17 完成）**：📖 Index（每區每個稀有度，見過／未見過）+ 獎勵（地塊皮膚、護林員皮膚，Index 撳 Claim；地塊面板揀皮膚）；動畫：地塊寵物會行嚟行去、識飛嘅浮喺上面；護林員半空再跳轉一圈、跌得快張開雙手（skydive）、落地蹲一下、跌緊翼都拍。
 **第 4 階段（2026-12-17 完成）**：🌟 每 15 分鐘變異活動（9 款）+ 🎒 Bag（地塊 ↔ 背包、收蛋、✋ Hold 寵物）+ 成個地圖跟活動變樣 + HUD 倒數 + AP 開任何活動。

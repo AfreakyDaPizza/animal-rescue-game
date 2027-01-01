@@ -5,6 +5,8 @@
 //   寵物 $/s = BIOMES[生態區].money × RARITIES[稀有度].money × 大細（SIZE_MIN–SIZE_MAX）
 //   Biome 7 Eternal = 1e33 × 2500 = 2.5e36 = 2.5 Ud/s ✔；Biome 7 Mythic = 1e33 × 1000 = 1 Ud/s
 // 數字寫法：1e3 = 1,000（K）、1e6 = M、1e9 = B、1e12 = T、1e15 = Qa、1e18 = Qi、1e21 = Sx、1e24 = Sp、1e27 = Oc、1e30 = No、1e33 = Dc、1e36 = Ud
+//          1e39 = Dd、1e42 = Td、1e45 = Qad、1e48 = Qid、1e51 = Sxd、1e54 = Spd
+// 🐉🪙 2027-01-01：Dragon Peaks 2.5e38（Dd）、Dragon Midas 6e43（Td）；最勁 = Midas Divine = 6e43 × 10000 = 6e47 = 600 Qad/s
 
 // ---------------- 🥚 稀有度 Rarities ----------------
 // money = 賺錢倍數；hatch = 孵幾多秒（地塊升級會快啲）；color = 顏色
@@ -16,6 +18,7 @@ export const RARITIES = [
   { id: 'Legendary', money: 120, hatch: 240, color: '#ffca28', egg: 0xfff3c4, spots: 0xffb300 },
   { id: 'Mythic', money: 1000, hatch: 420, color: '#ff4081', egg: 0xffd6e5, spots: 0xff1f6e },
   { id: 'Eternal', money: 2500, hatch: 600, color: '#18ffff', egg: 0xd0fbff, spots: 0x00b8d4 }, // 小朋友新加：最高級（淨係 Toxic Wasteland）
+  { id: 'Divine', money: 10000, hatch: 900, color: '#fff3b0', egg: 0xfffdf2, spots: 0xffc400, divine: true }, // ✨ 小朋友 2027-01-01 新加（Eternal 上面）：白金 + 光環，主要喺 🐉 Dragon Peaks／🪙 Dragon Midas 頂嗰幾朵雲
 ];
 export const rarityIndex = (id) => Math.max(0, RARITIES.findIndex((r) => r.id === id));
 export const rarityOf = (id) => RARITIES[rarityIndex(id)];
@@ -25,7 +28,7 @@ export const SIZE_MAX = 1.25; // 大隻 ×1.25 錢
 // ---------------- ☁️ 生態區 Biomes（小朋友原稿：雲數、最高稀有度、最多幾多隻蛋、Boss）----------------
 // money = 呢區寵物嘅基本 $/s；needJump = 開呢區要幾多 Jump Power；dropSpeed = Boss 追落嚟幾快（米/秒）
 // open: false = 未做（閘鎖住，寫住 Coming soon）；第 2 階段開咗 Dusty Dunes 同 The Hollow
-export const BOSS_EMOJIS = { forest: '🦁', dunes: '👑', hollow: '🍄', abyss: '🐉', frosty: '🦍', molten: '🗿', toxic: '🐲' };
+export const BOSS_EMOJIS = { forest: '🦁', dunes: '👑', hollow: '🍄', abyss: '🐉', frosty: '🦍', molten: '🗿', toxic: '🐲', peaks: '🌩️', midas: '🪙' };
 export const BIOMES = [
   { id: 'forest', name: 'Forest', emoji: '🌳', clouds: 8, maxRarity: 'Epic', maxEggs: 5, boss: 'Tree Lion', money: 5, needJump: 0, dropSpeed: 25, open: true },
   { id: 'dunes', name: 'Dusty Dunes', emoji: '🏜️', clouds: 10, maxRarity: 'Legendary', maxEggs: 7, boss: 'Pyramid Pharaoh', money: 1e6, needJump: 250, dropSpeed: 30, open: true },
@@ -34,6 +37,9 @@ export const BIOMES = [
   { id: 'frosty', name: 'Frosty Peaks', emoji: '🏔️', clouds: 21, maxRarity: 'Mythic', maxEggs: 10, boss: 'Grand Yeti', money: 2e22, needJump: 1250, dropSpeed: 48, open: true },
   { id: 'molten', name: 'Molten Hell', emoji: '🌋', clouds: 25, maxRarity: 'Mythic', maxEggs: 11, boss: 'Lava Colossus', money: 4e27, needJump: 1700, dropSpeed: 54, open: true },
   { id: 'toxic', name: 'Toxic Wasteland', emoji: '☢️', clouds: 30, maxRarity: 'Eternal', maxEggs: 12, boss: 'Toxic Dragon', money: 1e33, needJump: 2300, dropSpeed: 60, open: true },
+  // 🐉🪙 小朋友 2027-01-01（Issue #41）：「add 2 new biomes one is dragon peaks and the second is dragon midas new rarity divine」
+  { id: 'peaks', name: 'Dragon Peaks', emoji: '🐉', clouds: 32, maxRarity: 'Divine', maxEggs: 13, boss: 'Stormcrag Wyvern', money: 2.5e38, needJump: 2850, dropSpeed: 80, open: true },
+  { id: 'midas', name: 'Dragon Midas', emoji: '🪙', clouds: 35, maxRarity: 'Divine', maxEggs: 14, boss: 'Aurelion the Midas Dragon', money: 6e43, needJump: 3400, dropSpeed: 96, open: true },
 ];
 
 // ---------------- 🌳 Biome 1 Forest ----------------
@@ -83,11 +89,17 @@ export const ABYSS_CLOUDS = makeClouds({ n: 18, startY: after(HOLLOW_CLOUDS), ga
 export const FROSTY_CLOUDS = makeClouds({ n: 21, startY: after(ABYSS_CLOUDS), gap: 16, grow: 0.7, dist0: 30, dist1: 60, angle0: 330, step: 37, size0: 9, size1: 7, bossSize: 13 });
 export const MOLTEN_CLOUDS = makeClouds({ n: 25, startY: after(FROSTY_CLOUDS), gap: 16, grow: 0.6, dist0: 30, dist1: 62, angle0: 160, step: 35, size0: 9, size1: 7, bossSize: 14 });
 export const TOXIC_CLOUDS = makeClouds({ n: 30, startY: after(MOLTEN_CLOUDS), gap: 16, grow: 0.6, dist0: 30, dist1: 64, angle0: 20, step: 33, size0: 9, size1: 7, bossSize: 15 });
+// 🐉 Biome 8 Dragon Peaks（32 朵，雲頂係尖石山峰）、🪙 Biome 9 Dragon Midas（35 朵，金幣山）
+export const PEAKS_CLOUDS = makeClouds({ n: 32, startY: after(TOXIC_CLOUDS), gap: 16, grow: 0.55, dist0: 30, dist1: 66, angle0: 250, step: 31, size0: 9, size1: 7.5, bossSize: 16 });
+export const MIDAS_CLOUDS = makeClouds({ n: 35, startY: after(PEAKS_CLOUDS), gap: 16, grow: 0.5, dist0: 30, dist1: 68, angle0: 110, step: 29, size0: 9.5, size1: 7.5, bossSize: 17 });
 // 蛋機會：最低嗰朵雲 → 最高嗰朵雲之間慢慢變（[Common, Uncommon, Rare, Epic, Legendary, Mythic, Eternal]）
 export const ABYSS_ODDS = { low: [35, 40, 20, 5, 0], high: [0, 5, 30, 45, 20] };
 export const FROSTY_ODDS = { low: [25, 40, 25, 10, 0, 0], high: [0, 0, 25, 40, 30, 5] };
 export const MOLTEN_ODDS = { low: [15, 35, 30, 15, 5, 0], high: [0, 0, 15, 40, 35, 10] };
 export const TOXIC_ODDS = { low: [10, 30, 30, 20, 10, 0, 0], high: [0, 0, 10, 35, 38, 15, 2] }; // Eternal 淨係呢度（最高嗰幾朵雲先有機會）
+// [Common, Uncommon, Rare, Epic, Legendary, Mythic, Eternal, Divine]：✨ Divine 好稀有（Peaks 頂 0.5%、Midas 頂 2%）
+export const PEAKS_ODDS = { low: [10, 28, 30, 20, 10, 2, 0, 0], high: [0, 0, 8, 32, 38, 17, 4.5, 0.5] };
+export const MIDAS_ODDS = { low: [5, 25, 30, 22, 13, 5, 0, 0], high: [0, 0, 5, 28, 38, 20, 7, 2] };
 export const DUNES_ODDS = { low: [60, 35, 5, 0, 0], high: [0, 10, 40, 38, 12] };
 export const HOLLOW_ODDS = { low: [40, 40, 18, 2, 0], high: [0, 5, 35, 40, 20] };
 export const oddsAt = (o, i, n) => o.low.map((v, j) => v + (o.high[j] - v) * (n > 1 ? i / (n - 1) : 0));
@@ -99,6 +111,8 @@ export const BIOME_CLOUDS = {
   frosty: FROSTY_CLOUDS,
   molten: MOLTEN_CLOUDS,
   toxic: TOXIC_CLOUDS,
+  peaks: PEAKS_CLOUDS,
+  midas: MIDAS_CLOUDS,
 };
 export const BIOME_ODDS = {
   forest: (i) => FOREST_EGG_ODDS[i],
@@ -108,6 +122,8 @@ export const BIOME_ODDS = {
   frosty: (i) => oddsAt(FROSTY_ODDS, i, FROSTY_CLOUDS.length),
   molten: (i) => oddsAt(MOLTEN_ODDS, i, MOLTEN_CLOUDS.length),
   toxic: (i) => oddsAt(TOXIC_ODDS, i, TOXIC_CLOUDS.length),
+  peaks: (i) => oddsAt(PEAKS_ODDS, i, PEAKS_CLOUDS.length),
+  midas: (i) => oddsAt(MIDAS_ODDS, i, MIDAS_CLOUDS.length),
 };
 
 // ---------------- ☄️ 天上跌落嚟嘅障礙物（小朋友原稿：「further you go up … falling obstacles will come」）----------------
@@ -232,8 +248,9 @@ export const WINGS = [
 
 // ---------------- 🍔 重量 Weight（餐廳；名同 Animal Rescue 跑步機一樣，去到 Prehistoric Age）----------------
 // fall = 跌落嚟快幾多倍（越重越快，避開 Boss）；名由 Animal Rescue src/hub.js 嘅 TIERS 抄（Lv1–16）
-export const WEIGHT_NAMES = ['Basic', 'Starters', 'Iron Steel', 'Golden Steel', 'Neon', 'Frozen', 'Molten', 'Diamond', 'Sci-Fi', 'Hacker', 'Celebrity', 'Heavenly', 'Luminous', 'Mountain Magic', 'Astral', 'Prehistoric Age'];
-export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 2e7, 3.75e8, 5e12, 1e14, 1.4e18, 2.8e19, 4e23, 8e24, 6.7e28, 1.3e30, 1.5e34, 1e35];
+// 🐉 小朋友 2027-01-01：「there is 3 new levels for trampoline and restuarant」→ Lv17 Dragon Scale、Lv18 Midas Gold、Lv19 Divine
+export const WEIGHT_NAMES = ['Basic', 'Starters', 'Iron Steel', 'Golden Steel', 'Neon', 'Frozen', 'Molten', 'Diamond', 'Sci-Fi', 'Hacker', 'Celebrity', 'Heavenly', 'Luminous', 'Mountain Magic', 'Astral', 'Prehistoric Age', 'Dragon Scale', 'Midas Gold', 'Divine'];
+export const WEIGHT_COSTS = [0, 250, 2000, 30e3, 2e7, 3.75e8, 5e12, 1e14, 1.4e18, 2.8e19, 4e23, 8e24, 6.7e28, 1.3e30, 1.5e34, 1e35, 6e39, 3e44, 8e47];
 export const WEIGHT_FALL_STEP = 0.3; // 每級跌快 30%（Issue #41 小朋友 2026-12-18：跌落嚟要快啲；Lv16 = 110 米/秒，由 Toxic 頂跌落約 26 秒）
 // 🍔 小朋友 2026-12-18：重量要好似彈床咁「儲」—— 喺餐廳門口食嘢（企喺野餐墊上自動食），每食一啖 bar 加，滿一條 = +WEIGHT_KG_PER_BAR kg
 // 買嘅重量等級（Basic → Prehistoric Age）= 最多可以幾重（kg 上限，好似翼限住 Jump Power）
@@ -254,14 +271,17 @@ export const TIER_COLORS = [
   [0x121212, 0x2b2b2b, 0xff2bd6], [0xb3e5fc, 0xe1f5fe, 0x80d8ff], [0x2b1b17, 0x4e342e, 0xff6d00], [0xeceff1, 0xb2ebf2, 0xe0f7fa],
   [0xf5f5f5, 0x263238, 0x00e5ff], [0x0a0a0a, 0x1b5e20, 0x00ff41], [0x880e4f, 0xffd700, 0xffd700], [0xfdfdfd, 0xffe082, 0xfff8e1],
   [0x0d1b2a, 0x80deea, 0x18ffff], [0x5d4e6d, 0xb39ddb, 0xb388ff], [0x1a0b3d, 0xb388ff, 0xea80fc], [0x6b4f36, 0xefe3c8, 0xffa000],
+  [0x263a4f, 0x7fb3d5, 0x40c4ff], [0x6d4c00, 0xffd54f, 0xffc400], [0xfffdf2, 0xffe9a8, 0xfff3b0], // 🐉 Dragon Scale、🪙 Midas Gold、✨ Divine
 ];
 // 🤸 彈床升級（小朋友 2026-12-18：「where is the sign to upgrade the trampoline」）：同重量一樣 16 級名；fill = 每彈一下 bar 快幾多倍（再乘翼）
-export const TRAMP_COSTS = [0, 150, 1500, 20e3, 1.5e7, 3e8, 4e12, 8e13, 1e18, 2e19, 3e23, 6e24, 5e28, 1e30, 1e34, 8e34];
-export const TRAMPS = WEIGHT_NAMES.map((name, i) => ({ name, cost: TRAMP_COSTS[i], fill: Math.round((1 + 0.35 * i) * 100) / 100 }));
+export const TRAMP_COSTS = [0, 150, 1500, 20e3, 1.5e7, 3e8, 4e12, 8e13, 1e18, 2e19, 3e23, 6e24, 5e28, 1e30, 1e34, 8e34, 5e39, 2e44, 5e47];
+// 🐉 Lv17–19 貴好多，所以 bar 都快好多（TRAMP_FILL_TOP 蓋過 1 + 0.35 × 等級）
+export const TRAMP_FILL_TOP = { 17: 8, 18: 10, 19: 13 };
+export const TRAMPS = WEIGHT_NAMES.map((name, i) => ({ name, cost: TRAMP_COSTS[i], fill: TRAMP_FILL_TOP[i + 1] || Math.round((1 + 0.35 * i) * 100) / 100 }));
 
 // 🥚 蛋嘅重量（小朋友：「THERE IS EGG KG BTW」）：基本 kg（跟稀有度）×（1 + 0.6 × 第幾區）× 隨機 0.6–1.6
 // 孵出嚟嘅寵物重量一樣；越重（喺嗰個範圍入面越高）= 越大隻 + 錢多啲：錢 × KG_MONEY_MIN–KG_MONEY_MAX
-export const EGG_KG = { Common: 2, Uncommon: 4, Rare: 8, Epic: 15, Legendary: 30, Mythic: 60, Eternal: 120 };
+export const EGG_KG = { Common: 2, Uncommon: 4, Rare: 8, Epic: 15, Legendary: 30, Mythic: 60, Eternal: 120, Divine: 250 };
 export const EGG_KG_BIOME = 0.6;
 export const KG_MONEY_MIN = 0.8;
 export const KG_MONEY_MAX = 1.6;

@@ -13,6 +13,8 @@ import { ABYSS_CLOUD_STYLE, abyssTop, leviathanPalace, abyssGate, abyssSky, ABYS
 import { FROSTY_CLOUD_STYLE, frostyTop, yetiThrone, frostyGate, frostySky, FROSTY_PARTICLES } from './frosty.js';
 import { MOLTEN_CLOUD_STYLE, moltenTop, colossusCrater, moltenGate, moltenSky, MOLTEN_PARTICLES } from './molten.js';
 import { TOXIC_CLOUD_STYLE, toxicTop, dragonLair, toxicGate, toxicSky, TOXIC_PARTICLES } from './toxic.js';
+import { PEAKS_CLOUD_STYLE, peaksTop, wyvernAerie, peaksGate, peaksSky, PEAKS_PARTICLES } from './dragonPeaks.js';
+import { MIDAS_CLOUD_STYLE, midasTop, midasHoard, midasGate, midasSky, MIDAS_PARTICLES } from './dragonMidas.js';
 
 // 每區嘅美術
 const ART = {
@@ -23,6 +25,8 @@ const ART = {
   frosty: { cloud: FROSTY_CLOUD_STYLE, top: frostyTop, bossTop: yetiThrone, gate: frostyGate, sky: frostySky, signBg: '#1565c0', signEdge: '#e3f2fd', particles: FROSTY_PARTICLES, isle: 0xf4f9ff, beam: 0xb3e5fc },
   molten: { cloud: MOLTEN_CLOUD_STYLE, top: moltenTop, bossTop: colossusCrater, gate: moltenGate, sky: moltenSky, signBg: '#4a0e00', signEdge: '#ffab40', particles: MOLTEN_PARTICLES, isle: 0x3d3330, beam: 0xff6d00 },
   toxic: { cloud: TOXIC_CLOUD_STYLE, top: toxicTop, bossTop: dragonLair, gate: toxicGate, sky: toxicSky, signBg: '#1b3d0a', signEdge: '#b2ff59', particles: TOXIC_PARTICLES, isle: 0x4a4632, beam: 0x76ff03 },
+  peaks: { cloud: PEAKS_CLOUD_STYLE, top: peaksTop, bossTop: wyvernAerie, gate: peaksGate, sky: peaksSky, signBg: '#263245', signEdge: '#9fe8ff', particles: PEAKS_PARTICLES, isle: 0x808897, beam: 0x40c4ff },
+  midas: { cloud: MIDAS_CLOUD_STYLE, top: midasTop, bossTop: midasHoard, gate: midasGate, sky: midasSky, signBg: '#6d4c00', signEdge: '#ffe57f', particles: MIDAS_PARTICLES, isle: 0xfbf6ea, beam: 0xffc400 },
 };
 const cloudMats = new Map();
 function cloudMatFor(style) {

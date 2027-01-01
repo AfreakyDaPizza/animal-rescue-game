@@ -45,6 +45,32 @@ const KINDS = {
     g.add(top);
     return g;
   },
+  // 🐉 Dragon Peaks：有雪帽嘅尖石 + 一塊發光龍鱗
+  peaks: () => {
+    const g = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x5b6270, flatShading: true }));
+    rock.rotation.x = Math.PI; // 尖嘅一頭向下
+    g.add(rock);
+    const snow = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.9, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0xf6f8ff, flatShading: true }));
+    snow.position.y = 1.35;
+    g.add(snow);
+    const scale = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 6), new THREE.MeshStandardMaterial({ color: 0x40c4ff, emissive: 0x0277bd, emissiveIntensity: 1.2 }));
+    scale.position.set(0.5, 0.4, 0.3);
+    scale.rotation.z = 1.2;
+    g.add(scale);
+    return g;
+  },
+  // 🪙 Dragon Midas：大金幣（打側跌）
+  midas: () => {
+    const g = new THREE.Group();
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.25, 20), new THREE.MeshStandardMaterial({ color: 0xffc107, metalness: 0.8, roughness: 0.25, emissive: 0x6d4c00, emissiveIntensity: 0.6 }));
+    c.rotation.x = Math.PI / 2;
+    g.add(c);
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0xffe57f, metalness: 0.6, roughness: 0.3, emissive: 0x8d6e00, emissiveIntensity: 0.5 }));
+    f.rotation.x = Math.PI / 2;
+    g.add(f);
+    return g;
+  },
 };
 
 export function createObstacles(scene) {

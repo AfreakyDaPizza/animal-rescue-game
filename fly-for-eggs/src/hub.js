@@ -2,7 +2,7 @@
 // 位置：角度 0 = 北（-z，雲喺嗰邊開始），順時針
 import * as THREE from 'three';
 import { box, cyl, mat, makeSign, mergeStatic, polar, rand } from './kit.js';
-import { HUB_R, addPlatform, addSolid } from './world.js';
+import { HUB_R, addPlatform, addSolid, solids } from './world.js';
 
 export const SPAWN = { x: 0, z: 7, yaw: 0 }; // 唔好太近地塊拱門（鏡頭會撞埋）
 export const PLOT_AT = { x: 0, z: 27, w: 24, d: 11 };
@@ -193,22 +193,28 @@ function buildStall(scene, spot, { title, sub, stripe, sign = '#3e2723', edge = 
 }
 
 // ---------------- 🍔 重量餐廳 ----------------
-function buildRestaurant(scene, spot) {
-  const g = new THREE.Group();
-  const wall = mat(0xfff3e0);
-  const red = mat(0xe53935);
+// 🐉 小朋友 2027-01-01：「the restaurant upgrade getting bigger each upgrade」→ 每升一級：
+//   成間屋闊啲深啲（前門位唔郁，向後面同兩邊大，唔會擋路／撞到地塊、賣寵物攤）、每 4 級加一層樓（一層比一層細，好似疊漢堡）、
+//   大漢堡永遠喺最頂；Lv17 🐉 龍石像、Lv18 🪙 金圓頂、Lv19 ✨ 光環 + 光柱；門口 🧺 野餐墊（食嘢區）都跟住大 + 多咗裝飾墊
+// setLevel(lv) 重新起屋身（唔郁嘅零件焊埋）；撞牆方塊、野餐墊平台、eatAt 一齊更新
+export const RESTAURANT_SCALE = (lv) => 1 + 0.028 * (Math.max(1, lv) - 1); // Lv1 ×1 → Lv19 ×1.5
+export const RESTAURANT_FLOORS = (lv) => 1 + Math.floor((Math.max(1, lv) - 1) / 4); // Lv1–4 一層、5–8 兩層…Lv17–19 五層
+export const MAT_RADIUS = (lv) => 2.4 + 0.065 * (Math.max(1, lv) - 1); // 野餐墊（食嘢區）半徑：2.4 → 3.6 米
+const FLOOR_H = 3.0;
+function checkerTex(a, b) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const cx = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    cx.fillStyle = (i + j) % 2 ? a : b;
+    cx.fillRect(i * 16, j * 16, 16, 16);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function buildBurger() {
   const white = mat(0xffffff);
-  box(g, 9, 4.2, 6, wall, 0, 2.1, -0.5);
-  const roof = box(g, 9.6, 0.5, 6.6, new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.7 }), 0, 4.45, -0.5);
-  roof.userData.keep = true; // 升級換色（upgrades.js）
-  const trim = box(g, 9.8, 0.14, 6.8, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.4 }), 0, 4.72, -0.5, { shadow: false });
-  trim.userData.keep = true;
-  g.userData.look = { roof, trim };
-  for (let i = 0; i < 10; i++) box(g, 0.96, 0.7, 0.5, i % 2 ? white : red, -4.32 + i * 0.96, 4.0, 2.8, { rx: 0.5 }); // 帳篷
-  box(g, 2.2, 3, 0.2, mat(0x6d4c41), 0, 1.5, 2.55); // 門
-  box(g, 2.2, 1.4, 0.15, mat(0x90caf9, { rough: 0.2, metal: 0.3 }), -3, 2.2, 2.6);
-  box(g, 2.2, 1.4, 0.15, mat(0x90caf9, { rough: 0.2, metal: 0.3 }), 3, 2.2, 2.6);
-  // 屋頂大漢堡
   const burger = new THREE.Group();
   cyl(burger, 1.9, 2.0, 0.6, mat(0xffb74d), 0, 0.3, 0, 20);
   cyl(burger, 2.15, 2.15, 0.25, mat(0x66bb6a), 0, 0.72, 0, 20);
@@ -219,62 +225,215 @@ function buildRestaurant(scene, spot) {
   bun.scale.y = 0.6;
   burger.add(bun);
   for (let i = 0; i < 9; i++) box(burger, 0.18, 0.08, 0.3, white, Math.cos(i * 0.7) * 1.1, 2.55 - (i % 3) * 0.15, Math.sin(i * 0.7) * 1.1);
-  burger.position.set(0, 4.7, -0.8);
-  burger.userData.keep = true;
-  g.add(burger);
-  const s = makeSign([{ text: '🍔 Weight Restaurant', size: 60 }, { text: 'Get heavier = fall faster!', size: 34, color: '#ffe082' }], { w: 6.5, h: 1.6, bg: '#b71c1c', border: '#ffe082' });
-  s.position.set(0, 3.4, 2.62);
-  g.add(s);
-  // 外面枱櫈
-  for (const sx of [-3.5, 3.5]) {
-    cyl(g, 0.9, 0.9, 0.12, white, sx, 1.0, 4.4, 14);
-    cyl(g, 0.12, 0.12, 1, mat(0x9e9e9e), sx, 0.5, 4.4, 8);
-    const um = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.7, 10), sx < 0 ? red : mat(0xffeb3b));
-    um.position.set(sx, 2.6, 4.4);
-    g.add(um);
-    cyl(g, 0.05, 0.05, 1.6, mat(0x9e9e9e), sx, 1.8, 4.4, 6);
-  }
+  mergeStatic(burger);
+  return burger;
+}
+function buildRestaurant(scene, spot) {
+  const g = new THREE.Group(); // 位置 = spot，面向 Hub 中心；前門喺本地 z = +2.55
   g.position.set(spot.x, 0, spot.z);
   g.rotation.y = Math.atan2(-spot.x, -spot.z);
   scene.add(g);
-  addSolid(spot.x, spot.z, 9, 6.6, 4.7, g.rotation.y);
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.7 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.4 });
+  g.userData.look = { roof: { material: roofMat }, trim: { material: trimMat } }; // upgrades.js 換色
+  // 外面枱櫈（固定位，唔跟屋放大：唔會撞到升級牌）
+  const fixed = new THREE.Group();
+  const red = mat(0xe53935);
+  const white = mat(0xffffff);
+  for (const sx of [-3.5, 3.5]) {
+    cyl(fixed, 0.9, 0.9, 0.12, white, sx, 1.0, 4.4, 14);
+    cyl(fixed, 0.12, 0.12, 1, mat(0x9e9e9e), sx, 0.5, 4.4, 8);
+    const um = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.7, 10), sx < 0 ? red : mat(0xffeb3b));
+    um.position.set(sx, 2.6, 4.4);
+    fixed.add(um);
+    cyl(fixed, 0.05, 0.05, 1.6, mat(0x9e9e9e), sx, 1.8, 4.4, 6);
+  }
+  g.add(fixed);
   const dir = new THREE.Vector3(0, 0, 4.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
   addInteract('restaurant', spot.x + dir.x, spot.z + dir.z, 4.5, '🍔 Weight Restaurant');
+  const burger = buildBurger();
+  burger.userData.keep = true;
+  g.add(burger);
   g.userData.burger = burger;
-  // 🧺 野餐墊（小朋友 2026-12-18：好似彈床咁儲重量）：企上去自動食嘢
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const cx = cv.getContext('2d');
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-    cx.fillStyle = (i + j) % 2 ? '#ffffff' : '#e53935';
-    cx.fillRect(i * 16, j * 16, 16, 16);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const MAT_R = 2.4;
-  const blanket = new THREE.Mesh(new THREE.CircleGeometry(MAT_R, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  g.userData.eatAt = { x: 0, z: 0 };
+  const eatPlat = addPlatform({ x: 0, z: 0, r: 2.4, top: 0.06, kind: 'eat' });
+  const blanketTex = checkerTex('#ffffff', '#e53935');
+  const decoTex = checkerTex('#fff8e1', '#1e88e5');
+  let body = null;
+  let mySolids = [];
+  let halo = null;
+  let lastLv = 0;
+  const toWorld = (lx, lz) => {
+    const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+    return { x: spot.x + v.x, z: spot.z + v.z };
+  };
+  g.userData.setLevel = (lv) => {
+    lv = Math.max(1, lv | 0);
+    if (lv === lastLv) return;
+    lastLv = lv;
+    if (body) {
+      body.removeFromParent();
+      body.traverse((o) => o.isMesh && o.geometry?.dispose());
+    }
+    body = new THREE.Group();
+    body.userData.keep = true; // 唔好俾 buildHub 焊入外層（升級要成舊換走）
+    const sc = RESTAURANT_SCALE(lv);
+    const floors = RESTAURANT_FLOORS(lv);
+    const W0 = 9 * sc;
+    const D0 = 6 * sc;
+    const front = 2.55;
+    const wall = mat(0xfff3e0);
+    const glass = mat(0x90caf9, { rough: 0.2, metal: 0.3 });
+    const wood = mat(0x6d4c41);
+    // 一樓
+    box(body, W0, 4.2, D0, wall, 0, 2.1, front - D0 / 2);
+    box(body, W0 + 0.6, 0.5, D0 + 0.6, roofMat, 0, 4.45, front - D0 / 2).userData.keep = true;
+    box(body, W0 + 0.8, 0.14, D0 + 0.8, trimMat, 0, 4.72, front - D0 / 2, { shadow: false }).userData.keep = true;
+    const nA = Math.round(10 * sc);
+    for (let i = 0; i < nA; i++) box(body, W0 / nA, 0.7, 0.5, i % 2 ? white : red, -W0 / 2 + (i + 0.5) * (W0 / nA), 4.0, front + 0.25, { rx: 0.5 }); // 帳篷
+    box(body, 2.2, 3, 0.2, wood, 0, 1.5, front); // 門
+    const nWin = 1 + Math.floor(sc * 1.4);
+    for (let k = 1; k <= nWin; k++) for (const sd of [-1, 1]) box(body, 1.9, 1.4, 0.15, glass, sd * (1.1 + (k - 0.5) * ((W0 / 2 - 1.6) / nWin)), 2.2, front + 0.05);
+    // 樓上：一層比一層細
+    let y = 4.7;
+    let w = W0;
+    let d = D0;
+    for (let f = 1; f < floors; f++) {
+      w = Math.max(4.5, w - 1.3);
+      d = Math.max(3.5, d - 0.9);
+      const zc = front - 0.6 - d / 2;
+      box(body, w, FLOOR_H, d, wall, 0, y + FLOOR_H / 2, zc);
+      const nw = Math.max(1, Math.floor(w / 2.3));
+      for (let k = 0; k < nw; k++) box(body, 1.2, 1.2, 0.12, glass, -w / 2 + (k + 0.5) * (w / nw), y + 1.6, zc + d / 2 + 0.04);
+      box(body, w + 0.5, 0.4, d + 0.5, roofMat, 0, y + FLOOR_H + 0.2, zc).userData.keep = true;
+      box(body, w + 0.7, 0.12, d + 0.7, trimMat, 0, y + FLOOR_H + 0.42, zc, { shadow: false }).userData.keep = true;
+      // 露台欄杆
+      for (let k = 0; k <= 6; k++) box(body, 0.08, 0.6, 0.08, white, -w / 2 + (k / 6) * w, y + 0.3, zc + d / 2 + 0.35);
+      box(body, w, 0.08, 0.08, white, 0, y + 0.62, zc + d / 2 + 0.35);
+      y += FLOOR_H + 0.48;
+    }
+    const topZ = floors > 1 ? front - 0.6 - d / 2 : front - D0 / 2 - 0.3;
+    const sign = makeSign([{ text: '🍔 Weight Restaurant', size: 60 }, { text: lv > 1 ? `Lv${lv} · get heavier = fall faster!` : 'Get heavier = fall faster!', size: 34, color: '#ffe082' }], { w: 6.5, h: 1.6, bg: '#b71c1c', border: '#ffe082' });
+    sign.position.set(0, 3.4, front + 0.07);
+    body.add(sign);
+    // 🐉 Lv17+：屋頂兩隻龍石像（發光藍眼）
+    if (lv >= 17) {
+      const stone = mat(0x607080, { flat: true });
+      const eye = mat(0x80d8ff, { emissive: 0x40c4ff, ei: 2 });
+      for (const sd of [-1, 1]) {
+        const x = sd * (W0 / 2 - 0.6);
+        const z = front - 0.6;
+        box(body, 1.1, 0.5, 1.1, stone, x, 5.0, z);
+        box(body, 0.8, 1.3, 0.9, stone, x, 5.9, z - 0.1, { rx: -0.2 });
+        box(body, 0.7, 0.6, 0.9, stone, x, 6.8, z + 0.3);
+        box(body, 0.45, 0.35, 0.5, stone, x, 6.7, z + 0.9);
+        box(body, 0.12, 0.12, 0.05, eye, x + 0.18, 6.95, z + 0.76);
+        box(body, 0.12, 0.12, 0.05, eye, x - 0.18, 6.95, z + 0.76);
+        box(body, 0.1, 0.1, 0.7, stone, x + 0.2, 7.2, z - 0.1, { rx: -0.6 });
+        box(body, 0.1, 0.1, 0.7, stone, x - 0.2, 7.2, z - 0.1, { rx: -0.6 });
+        box(body, 1.4, 0.08, 0.9, stone, x + sd * 0.6, 6.0, z - 0.4, { rz: sd * 0.5 });
+      }
+    }
+    // 🪙 Lv18+：金圓頂（大漢堡坐喺上面）
+    if (lv >= 18) {
+      const gold = mat(0xffc107, { metal: 0.75, rough: 0.28, emissive: 0x4a3000, ei: 0.4 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), gold);
+      dome.scale.y = 0.45;
+      dome.position.set(0, y - 0.05, topZ);
+      body.add(dome);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        cyl(body, 0.18, 0.18, 0.9, gold, Math.cos(a) * 2.5, y + 0.4, topZ + Math.sin(a) * 2.5, 8);
+      }
+      y += 1.0;
+    }
+    burger.position.set(0, y, topZ - 0.3);
+    burger.scale.setScalar(1 + (sc - 1) * 0.8);
+    // ✨ Lv19：光環 + 光柱
+    if (halo) {
+      halo.removeFromParent();
+      halo = null;
+    }
+    if (lv >= 19) {
+      halo = new THREE.Group();
+      const hm = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 8, 40), new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd740, emissiveIntensity: 2.4 }));
+      hm.rotation.x = Math.PI / 2;
+      halo.add(hm);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      beam.position.y = 7;
+      halo.add(beam);
+      halo.position.set(0, y + 4.2 * burger.scale.y, topZ - 0.3);
+      g.add(halo);
+    }
+    g.userData.halo = halo;
+    mergeStatic(body);
+    g.add(body);
+    // 撞牆：屋身斜咗擺，用幾舊細方塊鋪（唔會有隱形大角）
+    for (const sld of mySolids) solids.splice(solids.indexOf(sld), 1);
+    mySolids = [];
+    const n = 3;
+    const cw = W0 / n;
+    const cd = D0 / n;
+    const co = Math.abs(Math.cos(g.rotation.y));
+    const si = Math.abs(Math.sin(g.rotation.y));
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const c = toWorld(-W0 / 2 + (i + 0.5) * cw, front - (j + 0.5) * cd);
+      const top = j === 0 || floors === 1 ? 4.7 : y; // 前面一排 = 一樓屋頂；後面 = 最高嗰層
+      mySolids.push(addSolid(c.x, c.z, (co * cw + si * cd) * 0.82, (si * cw + co * cd) * 0.82, top));
+    }
+    // 🧺 野餐墊：大啲、慢慢移向離開地塊嗰邊（本地 -x）
+    const R = MAT_RADIUS(lv);
+    const mx = -Math.min(2.6, (lv - 1) * 0.15);
+    const mz = 8 + (R - 2.4) * 0.3;
+    buildPicnic(body, R, mx, mz, lv, blanketTex, decoTex);
+    const m = toWorld(mx, mz);
+    Object.assign(eatPlat, { x: m.x, z: m.z, r: R });
+    Object.assign(g.userData.eatAt, { x: m.x, z: m.z, r: R });
+    g.userData.level = lv;
+  };
+  g.userData.setLevel(1);
+  return g;
+}
+// 🧺 野餐墊（企上去自動食嘢）+ 一碟碟食物 + 籃 + 牌；等級高啲多啲裝飾墊同食物
+function buildPicnic(parent, R, mx, mz, lv, tex, decoTex) {
+  const pic = new THREE.Group();
+  const blanket = new THREE.Mesh(new THREE.CircleGeometry(R, 28), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
   blanket.rotation.x = -Math.PI / 2;
-  blanket.position.set(0, 0.05, 8);
+  blanket.position.set(mx, 0.05, mz);
   blanket.receiveShadow = true;
   blanket.userData.keep = true;
-  g.add(blanket);
-  // 墊上面：一碟碟食物 + 籃
-  cyl(g, 0.55, 0.45, 0.4, mat(0x8d6e63), -1.4, 0.25, 8.9, 10);
-  for (const [fx, fz, c] of [[1.3, 7.4, 0xffb74d], [1.5, 8.7, 0xffeb3b], [-1.2, 7.3, 0xef5350]]) {
-    cyl(g, 0.4, 0.4, 0.05, mat(0xffffff), fx, 0.08, fz, 14);
+  pic.add(blanket);
+  cyl(pic, 0.55, 0.45, 0.4, mat(0x8d6e63), mx - R * 0.58, 0.25, mz + R * 0.37, 10);
+  const foods = [[0.54, -0.25, 0xffb74d], [0.62, 0.29, 0xffeb3b], [-0.5, -0.29, 0xef5350]];
+  if (lv >= 5) foods.push([0.1, 0.7, 0x8d6e63], [-0.15, -0.72, 0x66bb6a]);
+  if (lv >= 10) foods.push([-0.72, 0.2, 0xff80ab], [0.78, -0.02, 0xfff176]);
+  if (lv >= 15) foods.push([0.35, -0.7, 0xce93d8], [-0.45, 0.62, 0xffa726]);
+  for (const [fx, fz, c] of foods) {
+    cyl(pic, 0.4, 0.4, 0.05, mat(0xffffff), mx + fx * R, 0.08, mz + fz * R, 14);
     const food = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(c));
-    food.position.set(fx, 0.1, fz);
-    g.add(food);
+    food.position.set(mx + fx * R, 0.1, mz + fz * R);
+    pic.add(food);
+  }
+  // 裝飾墊（唔係食嘢區）：喺遠離地塊嗰邊
+  const decos = lv >= 14 ? 2 : lv >= 7 ? 1 : 0;
+  for (let k = 0; k < decos; k++) {
+    const dr = 1.3 + k * 0.2;
+    const d = new THREE.Mesh(new THREE.CircleGeometry(dr, 20), new THREE.MeshStandardMaterial({ map: decoTex, roughness: 0.9 }));
+    d.rotation.x = -Math.PI / 2;
+    d.position.set(mx - R - dr - 0.3, 0.04, mz - 1.2 + k * 2.9);
+    d.userData.keep = true;
+    pic.add(d);
+    cyl(pic, 0.35, 0.35, 0.05, mat(0xffffff), d.position.x, 0.07, d.position.z, 12);
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(k ? 0xffb74d : 0xef5350));
+    f.position.set(d.position.x, 0.09, d.position.z);
+    pic.add(f);
   }
   const eatSign = makeSign([{ text: '🍔 Stand here to EAT', size: 54 }, { text: 'Fill the bar = heavier = fall faster!', size: 30, color: '#ffe082' }], { w: 3.4, h: 0.96, bg: '#b71c1c', border: '#ffe082' });
-  eatSign.position.set(0, 2.9, 8 - MAT_R - 0.3); // 喺墊後面（近餐廳），唔會遮住鏡頭
-  g.add(eatSign);
-  box(g, 0.12, 2.8, 0.12, mat(0x5d4037), -1.2, 1.4, 8 - MAT_R - 0.32);
-  box(g, 0.12, 2.8, 0.12, mat(0x5d4037), 1.2, 1.4, 8 - MAT_R - 0.32);
-  const md = new THREE.Vector3(0, 0, 8).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
-  addPlatform({ x: spot.x + md.x, z: spot.z + md.z, r: MAT_R, top: 0.06, kind: 'eat' });
-  g.userData.eatAt = { x: spot.x + md.x, z: spot.z + md.z };
-  return g;
+  eatSign.position.set(mx, 2.9, mz - R - 0.3); // 喺墊後面（近餐廳），唔會遮住鏡頭
+  pic.add(eatSign);
+  box(pic, 0.12, 2.8, 0.12, mat(0x5d4037), mx - 1.2, 1.4, mz - R - 0.32);
+  box(pic, 0.12, 2.8, 0.12, mat(0x5d4037), mx + 1.2, 1.4, mz - R - 0.32);
+  parent.add(pic);
 }
 
 // ---------------- 🤸 彈床 ----------------
@@ -473,11 +632,17 @@ export function buildHub(scene) {
   }
   scene.add(mergeStatic(lamps));
   // ⚡ 唔郁嘅零件焊埋（每個攤位幾十件 → 幾件），手機順啲
-  for (const k of ['wings', 'skins', 'sell', 'save', 'restaurant', 'trampoline', 'hatchery']) mergeStatic(hub[k]);
+  for (const k of ['wings', 'skins', 'sell', 'save', 'trampoline', 'hatchery']) mergeStatic(hub[k]);
+  mergeStatic(hub.restaurant); // 外面枱櫈（屋身 setLevel 自己焊、標咗 keep）
   return hub;
 }
 
 export function animateHub(hub, t) {
   hub.hatchery.userData.anim(t);
   hub.restaurant.userData.burger.rotation.y = t * 0.3;
+  const halo = hub.restaurant.userData.halo;
+  if (halo) {
+    halo.children[0].rotation.z = t * 0.6;
+    halo.children[1].material.opacity = 0.14 + Math.sin(t * 2) * 0.05;
+  }
 }

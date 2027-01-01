@@ -319,16 +319,17 @@ export function toast(text, color = '') {
   setTimeout(() => t.remove(), 3100);
 }
 let bannerT = 0;
-export function banner(text, sub = '', color = '#ffd54f') {
+export function banner(text, sub = '', color = '#ffd54f', { cls = '', ms = 2800 } = {}) {
   const b = $('#banner');
   b.hidden = false;
+  b.className = cls; // ✨ 'divine' = Divine 孵化（金白閃光）
   b.style.setProperty('--c', color);
   b.innerHTML = `<div class="bn-main">${text}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`;
   b.classList.remove('show');
   void b.offsetWidth;
   b.classList.add('show');
   clearTimeout(bannerT);
-  bannerT = setTimeout(() => (b.hidden = true), 2800);
+  bannerT = setTimeout(() => (b.hidden = true), ms);
 }
 
 // ---------------- 教學提示 ----------------
@@ -545,7 +546,7 @@ const PANELS = {
     }).join('');
     const plotRows = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s && x.s.kind === 'pet').map(({ s, i }) => {
       const r = rarityOf(s.rarity);
-      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small>⚖️ ${kgText(s.kg || 0)} · ${money(petMoney(s))}/s${tag(s)}</small></div><div class="rc-act"><button class="btn" data-act="toBag" data-arg="${i}">🎒 To bag</button></div></div>`;
+      return `<div class="row-card${r.divine ? ' divine' : ''}" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small>⚖️ ${kgText(s.kg || 0)} · ${money(petMoney(s))}/s${tag(s)}</small></div><div class="rc-act"><button class="btn" data-act="toBag" data-arg="${i}">🎒 To bag</button></div></div>`;
     }).join('');
     const muts = MUTATIONS.map((m) => `<span class="mut-chip" style="--c:${m.color}">${m.emoji} ${m.name} ×${m.money}</span>`).join('');
     return {
@@ -570,7 +571,7 @@ const PANELS = {
         const k = 1 - left / Math.max(1, (s.hatchAt - s.placedAt) / 1000);
         return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg · ${kgText(s.kg || 0)}</b><small>Hatching in ${fmtTime(left)}</small><div class="mini-bar"><i style="width:${k * 100}%"></i></div></div></div>`;
       }
-      return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · ⚖️ ${kgText(s.kg || 0)}</small></div><div class="rc-act money">${mutationText(s)} ${money(petMoney(s))}/s</div></div>`;
+      return `<div class="row-card${r.divine ? ' divine' : ''}" style="--c:${r.color}"><div class="rc-ic">${PET_EMOJI[s.name] || '🐾'}</div><div class="rc-main"><b>${s.name}</b><small><span style="color:${r.color}">${r.id}</span> · ⚖️ ${kgText(s.kg || 0)}</small></div><div class="rc-act money">${mutationText(s)} ${money(petMoney(s))}/s</div></div>`;
     }).join('');
     return { title: '🥚 My Eggs & Pets', html: `<p class="pn-note">${n} slots on your plot · total ${money(api.mps())}/s</p>${rows}` };
   },
@@ -581,7 +582,7 @@ const PANELS = {
       if (!b.open || !list) return `<div class="ix-biome locked"><h3>${b.emoji} ${b.name}</h3><p>🔒 Coming soon · max ${b.maxRarity} · ${b.clouds} clouds · boss: ${b.boss}</p></div>`;
       const cards = RARITIES.filter((r) => list[r.id]).flatMap((r) => list[r.id].map((name) => {
         const n = state.index[name] || 0;
-        return `<div class="ix-card ${n ? '' : 'unknown'}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}${state.indexKg?.[name] ? `<br>⚖️ best ${kgText(state.indexKg[name])}` : ''}</small></div>`;
+        return `<div class="ix-card ${n ? '' : 'unknown'}${r.divine ? ' divine' : ''}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}${state.indexKg?.[name] ? `<br>⚖️ best ${kgText(state.indexKg[name])}` : ''}</small></div>`;
       })).join('');
       const total = Object.values(list).flat().length;
       const found = Object.values(list).flat().filter((n) => state.index[n]).length;
@@ -620,15 +621,16 @@ const PANELS = {
     if (!state.adminUnlocked) {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
-    const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
-    const kgs = [40, 100, 200, 300, 490];
+    const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33, 1e39, 1e45, 1e48].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
+    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 2850, 3400, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const kgs = [40, 100, 200, 300, 490, 574];
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const plots = PLOTS.map((w, i) => `<button class="btn ${state.plot === i + 1 ? 'go' : ''}" data-act="apPlot" data-arg="${i + 1}">${i + 1}</button>`).join('');
     const open = BIOMES.map((b, bi) => [b, bi]).filter(([b]) => b.open && BIOME_CLOUDS[b.id]);
     const tps = [`<button class="btn" data-act="apTp" data-arg="hub">🏝️ Hub</button>`, ...open.flatMap(([b, bi]) => [...BIOME_CLOUDS[b.id].map((c, i, a) => (i === 0 || (i + 1) % 5 === 0 || i === a.length - 1 ? `<button class="btn" data-act="apTp" data-arg="${bi}:${i}">${b.emoji} ${i + 1}</button>` : '')), `<button class="btn" data-act="apTp" data-arg="gate:${bi + 1}">🚪 Gate ${bi + 2}</button>`])].join('');
-    const eggs = RARITIES.map((r) => `<button class="btn" style="border-color:${r.color}" data-act="apEgg" data-arg="${r.id}">🥚 ${r.id}</button>`).join('');
+    const eggs = RARITIES.map((r) => `<button class="btn" style="border-color:${r.color}" data-act="apEgg" data-arg="${r.id}">🥚 ${r.id}</button>`).join('')
+      + ['peaks', 'midas'].flatMap((b) => ['Legendary', 'Mythic', 'Eternal', 'Divine'].map((r) => `<button class="btn" style="border-color:${rarityOf(r).color}" data-act="apEgg" data-arg="${r}:${b}">${BIOMES.find((x) => x.id === b).emoji} ${r}</button>`)).join('');
     return {
       title: '🛠️ Admin Panel',
       html: `<div class="ap-sec"><h4>💰 Give money</h4><div class="ap-row">${mBtns}</div></div>

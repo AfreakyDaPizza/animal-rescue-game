@@ -19,9 +19,13 @@ const STOPS = [
   [2160, 0x160303, 0xc0331c, 0x4a120a],
   [2200, 0x1d3010, 0x9bdc52, 0x40622a], // ☢️ Toxic：毒綠
   [2920, 0x170a2c, 0x62a838, 0x2d3d1e],
+  [2960, 0x4a5fa8, 0xf4c6d8, 0xd9c8e6], // 🐉 Dragon Peaks：雲海上面嘅粉紫黃昏
+  [3800, 0x2b2b6e, 0xd9a0c8, 0xa993c4],
+  [3840, 0x9a6a14, 0xffedb0, 0xf8e4ae], // 🪙 Dragon Midas：金光
+  [4700, 0x5a3a08, 0xffd27a, 0xe8bf70],
 ];
 // 星星（夜晚全部都有）：日頭淨係 Hollow／Abyssal 同 Toxic 頂先見到
-const starsAt = (y) => (y > 300 && y < 1110 ? 1 : y > 2500 ? 0.6 : 0);
+const starsAt = (y) => (y > 300 && y < 1110 ? 1 : y > 3820 ? 0.2 : y > 2500 ? 0.6 : 0);
 const NIGHT = [0x070b22, 0x1d2a55, 0x16203f];
 
 export function createSky(scene) {

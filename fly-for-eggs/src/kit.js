@@ -143,7 +143,7 @@ export function makeSign(lines, { w = 4, h = 1.5, bg = '#3e2723', border = '#ffc
 }
 
 // 數字縮寫（1.2K、3.4M … Dc）
-const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
+const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid', 'Sxd', 'Spd'];
 export function short(n) {
   if (!Number.isFinite(n)) return n > 0 ? '∞' : '0';
   let v = Math.abs(n);
