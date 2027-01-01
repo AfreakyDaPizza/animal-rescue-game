@@ -32,6 +32,14 @@ import { createSky, updateSky } from './sky.js';
 import { createHud, updateHud, setPrompt, toast, banner, openPanel, closePanel, togglePanel, panelOpen, renderPanel, refreshButtons, skinCost } from './ui.js';
 import { createTutorial, updateTutorial } from './tutorial.js';
 import { createNewYear } from './newYear.js';
+// 🐉🎆 新年更新（Issue #41，2027-01-01）：Fly Event、🎆🎇🐉 新變異、🧧 Dragon Shop、📢 Admin Abuse
+import './nyPets.js';
+import { createFlyEvent, flyEventNow, forceFly, showFlyResult, flyPop, flyHitFlash } from './flyEvent.js';
+import { createFireworks } from './fireworks.js';
+import { updateAdminAbuse, aaControls, aaRunning } from './adminAbuse.js';
+import { ensureNy, buyShopItem, giveFestivalEgg, giveCharm, addTokens } from './nyShop.js';
+import { boostMult } from './boosts.js';
+import { animateNyAuras } from './nyAuras.js';
 import { makeEgg, rollEggKg, ensureKg, kgText, divineBurst } from './eggs.js';
 const divineFx = []; // ✨ Divine 孵化光
 let divineBannerUntil = 0; // Divine 大字未完唔好俾其他孵化字蓋住
@@ -101,6 +109,11 @@ const tutorial = createTutorial(scene);
 const obstacles = createObstacles(scene);
 const upgrades = createUpgradeBoards(scene, hub);
 const efx = createEventFx(scene);
+ensureNy();
+const fw = createFireworks(scene); // 🎆 天上煙花
+const flyF = createFlyEvent(scene, fw); // 🐉 Fly Event
+let lastFlyOn = flyEventNow().on;
+let aaFinale = false;
 let lastEvent = eventNow().kind;
 let hitT = 0;
 if (!Array.isArray(state.bag)) state.bag = [];
@@ -281,7 +294,7 @@ function doAct(a, arg) {
         break;
       }
       if (state.bag.length >= BAG_MAX) break;
-      state.bag.push({ kind: 'egg', rarity: P.carry.rarity, biome: P.carry.biome, kg: P.carry.kg, kgP: P.carry.kgP });
+      state.bag.push({ kind: 'egg', rarity: P.carry.rarity, biome: P.carry.biome, kg: P.carry.kg, kgP: P.carry.kgP, ...(P.carry.pool ? { pool: P.carry.pool } : {}) });
       setCarry(P, null);
       sound('pop');
       break;
@@ -290,7 +303,7 @@ function doAct(a, arg) {
       if (!it || it.kind !== 'egg' || P.carry) break;
       state.bag.splice(n, 1);
       if (state.held > n) state.held--;
-      giveEgg(it.rarity, it.biome, ensureKg(it).kg !== undefined ? { kg: it.kg, kgP: it.kgP } : null);
+      giveEgg(it.rarity, it.biome, ensureKg(it).kg !== undefined ? { kg: it.kg, kgP: it.kgP } : null, it.pool || null);
       break;
     }
     case 'sellBag': {
@@ -475,6 +488,47 @@ function doAct(a, arg) {
       state.tutorialStep = 0;
       closePanel();
       break;
+    // ---- 🧧 Dragon Shop ----
+    case 'nyBuy': {
+      const r = buyShopItem(arg);
+      toast(r.msg, r.ok ? r.color || '#69f0ae' : '#ff5252');
+      sound(r.ok ? 'upgrade' : 'wrong');
+      if (r.ok && r.egg && rarityOf(r.egg.rarity).divine) banner('✨ DIVINE FESTIVAL EGG! ✨', 'Put it on your plot to hatch it', rarityOf('Divine').color, { cls: 'divine', ms: 3500 });
+      break;
+    }
+    case 'nyCharm':
+      useCharm(arg);
+      break;
+    case 'apFly':
+      forceFly(n, 1, n ? '🛠️ AP' : '');
+      if (!n && flyF.run) endFlight('quit');
+      closePanel();
+      break;
+    case 'apFlyGo':
+      if (!flyEventNow().on) forceFly(600, 1, '🛠️ AP');
+      closePanel();
+      joinFlight(true);
+      break;
+    case 'apTokens':
+      state.dragonTokens = (state.dragonTokens || 0) + n;
+      break;
+    case 'apMutHeld': {
+      const pet = state.bag[state.held];
+      if (!pet) {
+        toast('✋ Hold a pet first (🎒 Bag → Hold)', '#ff9800');
+        break;
+      }
+      if (!(pet.mutations || []).includes(arg)) (pet.mutations ??= []).push(arg);
+      refreshHold();
+      break;
+    }
+    case 'apAA':
+      if (arg === 'start') aaControls.start();
+      else if (arg === 'skip') aaControls.skip(60);
+      else if (arg === 'skip5') aaControls.skip(300);
+      else if (arg === 'stop') aaControls.stop();
+      else if (arg === 'reset') aaControls.reset();
+      break;
     case 'apReset':
       // eslint-disable-next-line no-alert
       if (confirm('Reset your whole Fly for Eggs save?') && confirm('Really? Everything goes back to the start!')) {
@@ -485,8 +539,57 @@ function doAct(a, arg) {
   }
 }
 
-function giveEgg(rarity, biome = 'forest', kg = null) {
-  setCarry(P, { rarity, biome, ...(kg || rollEggKg(rarity, biome)), model: makeEgg(rarity, 0.4) });
+function giveEgg(rarity, biome = 'forest', kg = null, pool = null) {
+  setCarry(P, { rarity, biome, ...(kg || rollEggKg(rarity, biome)), ...(pool ? { pool } : {}), model: makeEgg(rarity, 0.4, pool) });
+}
+
+// ✨ 變異 Charm（🧧 Dragon Shop）：用喺 ✋ 手上嘅寵物
+function useCharm(id) {
+  const m = mutationOf(id);
+  const pet = state.bag[state.held];
+  if (!m) return;
+  if (!pet || pet.kind !== 'pet') return toast('✋ Hold a pet first (🎒 Bag → ✋ Hold)', '#ff9800');
+  if ((pet.mutations || []).includes(id)) return toast(`${m.emoji} ${pet.name} already has ${m.name}!`, '#ff9800');
+  if (!(state.nyCharms?.[id] > 0)) return toast(`${m.emoji} No ${m.name} Charms. Buy one in the Dragon Shop!`, '#ff5252');
+  state.nyCharms[id]--;
+  (pet.mutations ??= []).push(id);
+  refreshHold();
+  const hand = new THREE.Vector3();
+  P.holdModel?.getWorldPosition(hand);
+  strike(efx, hand, parseInt(m.color.slice(1), 16));
+  fw.burst(hand.clone().add(new THREE.Vector3(0, 6, 0)), { color: parseInt(m.color.slice(1), 16), r: 5, rise: false });
+  sound('magic');
+  banner(`${m.emoji} ${pet.name} got ${m.name}!`, `Now ${money(petMoney(pet))}/s · put it on your plot 🟫`, m.color);
+}
+
+// 🐉 Fly Event：加入（喺 Hub 地下、冇拎住蛋）
+function canJoinFlight() {
+  return flyEventNow().on && !flyF.run && !P.carry && mode === 'play';
+}
+function joinFlight(force = false) {
+  if (!force && !canJoinFlight()) {
+    if (P.carry) toast('🥚 Put your egg on your plot first, then fly with the dragon!', '#ff9800');
+    return;
+  }
+  if (flyF.run || P.carry) return;
+  closePanel();
+  flyF.start(P);
+  document.body.classList.add('flying');
+  sound('roar');
+  banner('🐉 Follow the New Year Dragon!', 'Fly through the rings 🔴🟡 · dodge the red warnings', '#ffd740');
+  setMusicMood('starfall');
+  lastMood = 'starfall';
+}
+function endFlight(why) {
+  const out = flyF.finish(P, why);
+  document.body.classList.remove('flying');
+  teleport(P, SPAWN.x, 0.5, SPAWN.z);
+  P.jumpsLeft = maxJumps();
+  lastMood = '';
+  if (!out || why === 'quit') return;
+  sound(why === 'lap' ? 'tierUp' : 'hit');
+  if (why === 'lap') fw.burst(new THREE.Vector3(SPAWN.x, 30, SPAWN.z - 20), { r: 14 });
+  showFlyResult(out);
 }
 
 // 拎蛋（雲上）→ 嗰區嘅 Boss 醒
@@ -547,13 +650,17 @@ function eggSpot() {
 }
 
 function interact() {
+  if (flyF.run) return;
   // 1) 雲上嘅蛋
   if (!P.carry) {
     const e = nearestEgg(W, P.pos);
     if (e) return grabEgg(e);
   }
   const it = nearestInteract();
-  if (!it) return;
+  if (!it) {
+    if (canJoinFlight() && P.pos.y < 3) joinFlight(); // 🐉 Fly Event：Hub 地下撳 E
+    return;
+  }
   if (it.id === 'plot') return usePlot();
   if (it.id === 'gunner') {
     if (!gunnerTalk.on) gunnerTalk.start(GUNNER_LINES);
@@ -587,7 +694,7 @@ function nearestInteract() {
 // 快捷鍵
 input.onKey = (code) => {
   if (mode !== 'play') return;
-  const map = { KeyP: 'profile', KeyH: 'pets', KeyI: 'index', KeyJ: 'quests', KeyQ: 'ap', KeyB: 'bag', Backquote: 'bag' };
+  const map = { KeyP: 'profile', KeyH: 'pets', KeyI: 'index', KeyJ: 'quests', KeyQ: 'ap', KeyB: 'bag', Backquote: 'bag', KeyK: 'dragon' };
   if (map[code]) togglePanel(map[code]);
   if (code === 'Escape' && panelOpen()) closePanel();
   if (code === 'KeyC') {
@@ -679,8 +786,35 @@ function frame() {
   const frozen = mode !== 'play' || !!panel;
   if (mode === 'play') state.playSeconds += dt;
 
+  // 🐉 Fly Event（飛緊：位置喺 updatePlayer 之前定）
+  const FE = flyEventNow();
+  const flyRes = flyF.update(dt, time, P, {
+    on: FE.on,
+    active: mode === 'play' && !panel,
+    fx: fw,
+    onRing: (got, gold, streak) => {
+      sound(gold ? 'coin' : 'ding');
+      flyPop(`+${got} 🧧${streak >= 5 && streak % 5 === 0 ? ` · 🔥 ${streak}!` : ''}`, gold ? '#ffd740' : '#ff8a80');
+    },
+    onHit: (kind, hearts) => {
+      sound('hit');
+      flyHitFlash();
+      toast(`${kind === 'firework' ? '🎆' : kind === 'lantern' ? '🏮' : '☄️'} Ouch! ${hearts > 0 ? `${hearts} ❤️ left` : 'No hearts left!'}`, '#ff7043');
+    },
+  });
+  if (flyRes) endFlight(flyRes);
+  if (mode === 'play' && FE.on !== lastFlyOn) {
+    if (FE.on) {
+      sound('roar');
+      banner('🐉 FLY EVENT!', `${FE.label ? `${FE.label} · ` : ''}The New Year Dragon is here! Press E in the Hub to fly with it`, '#ff5252');
+    } else banner('🐉 Fly Event over', 'See you next hour at :20! Spend your 🧧 in the Dragon Shop (K)', '#ffd740');
+  }
+  lastFlyOn = FE.on;
+
   // 玩家
   let view = updatePlayer(P, dt, { frozen, time });
+  flyF.pose(P, time);
+  if (window.__camOverride) window.__camOverride(view, THREE); // 🧪 影相用（playwright）
   if (mode === 'start') {
     // 開始畫面：鏡頭慢慢圍住 Hub 轉
     startOrbit += dt * 0.08;
@@ -734,7 +868,7 @@ function frame() {
   // 🔒 下一區未開（未夠 Jump Power）：個光頂擋住你
   for (const B of W.list) {
     for (const G of [B.gate, B.nextGate]) {
-      if (!G || G.open || P.pos.y < G.ceil || P.pos.y > G.ceil + 30) continue;
+      if (!G || G.open || P.flying || P.pos.y < G.ceil || P.pos.y > G.ceil + 30) continue;
       P.pos.y = G.ceil;
       P.vel.y = Math.min(P.vel.y, 0);
       if (!P.ceilT || time - P.ceilT > 3) toast(`🔒 ${G.def.emoji} ${G.def.name} needs ⚡ ${G.def.needJump} Jump Power${G.def.open ? '' : ' (coming soon)'}`, '#ffab40');
@@ -851,7 +985,7 @@ function frame() {
     },
   });
   for (let k = divineFx.length - 1; k >= 0; k--) if (!divineFx[k].update(dt)) divineFx.splice(k, 1);
-  const mps = moneyPerSecond();
+  const mps = moneyPerSecond() * boostMult('money'); // 🧧 Lucky Money／📢 Admin Abuse
   if (mode === 'play') {
     state.money += mps * dt;
     state.totalEarned += mps * dt;
@@ -862,8 +996,10 @@ function frame() {
     let text = null;
     const e = !P.carry && nearestEgg(W, P.pos);
     if (e) text = `Grab the ${e.rarity} egg 🥚 · ${kgText(e.kg)}`;
+    else if (flyF.run) text = null;
     else {
       const it = nearestInteract();
+      if (!it && canJoinFlight() && P.pos.y < 3) text = isTouch ? '🐉 Tap E to fly with the New Year Dragon!' : '🐉 Press E to fly with the New Year Dragon!';
       if (it) text = it.id === 'plot' && P.carry ? (ghost ? (ghost.ok ? 'Place the egg here 🥚' : ghost.why) : freeSlots() ? 'Walk inside your plot to place the egg 🥚 (or E here)' : 'Plot full! (E: upgrade)') : it.text;
     }
     setPrompt(text);
@@ -880,7 +1016,7 @@ function frame() {
   hub.hatchery.userData.sign.rotation.y = Math.atan2(view.position.x, view.position.z);
   for (const b of bosses) b.sign.rotation.y = Math.atan2(view.position.x - b.sign.position.x, view.position.z - b.sign.position.z); // Boss 牌永遠向住你
 
-  if (mode === 'play') updateTutorial(tutorial, time, dt, {
+  if (mode === 'play' && !flyF.run) updateTutorial(tutorial, time, dt, {
     P, forest,
     spawnEggFor: (ci) => {
       if (!forest.clouds[ci].egg) spawnEgg(forest, ci, 'Common');
@@ -892,7 +1028,7 @@ function frame() {
   // 音樂
   const here = biomeAt(W, P.pos.y);
   // ☄️ 天上跌落嚟嘅障礙物
-  const hitO = updateObstacles(obstacles, frozen ? 0 : dt, P, { active: mode === 'play' && !panel, biomeId: here?.def.id });
+  const hitO = updateObstacles(obstacles, frozen ? 0 : dt, P, { active: mode === 'play' && !panel && !flyF.run, biomeId: here?.def.id });
   if (hitO) {
     const l = Math.hypot(hitO.x, hitO.z) || 1;
     P.vel.set((hitO.x / l) * 10, Math.min(P.vel.y, 0) - 6, (hitO.z / l) * 10);
@@ -902,13 +1038,50 @@ function frame() {
     sound('hit');
     toast('☄️ Ouch! Something fell on you: -1 jump', '#ff7043');
   }
-  if (P.pos.y < 20 && obstacles.list.length) clearObstacles(obstacles);
+  if ((P.pos.y < 20 || flyF.run) && obstacles.list.length) clearObstacles(obstacles);
   const MOODS = { forest: 'forest', dunes: 'mountain', hollow: 'kingdom', abyss: 'ocean', frosty: 'arctic', molten: 'hell', toxic: 'lab', peaks: 'godfall', midas: 'starfall' };
-  const mood = chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : MOODS[here.def.id] || 'forest';
+  const mood = flyF.run ? 'starfall' : chaser ? 'boss' : !here ? (dn.isNight ? 'night' : 'hub') : MOODS[here.def.id] || 'forest';
   if (mode === 'play' && mood !== lastMood) {
     setMusicMood(mood);
     lastMood = mood;
   }
+
+  // 📢 Admin Abuse（星期日）
+  updateAdminAbuse({
+    calm: mode === 'play' && !flyF.run,
+    sound,
+    banner,
+    weather: (kind, sec, label) => {
+      forceEvent(kind, sec);
+      if (kind && mode === 'play') {
+        const m = mutationOf(kind);
+        sound('thunder');
+        banner(`${m.emoji} ${label || `${m.name} WEATHER`}!`, '✋ Hold out a pet (🎒 Bag → Hold) to get the mutation!', m.color);
+      }
+    },
+    fly: (sec, x, label) => forceFly(sec, x, label),
+    gift: (g, label) => {
+      if (g.egg) {
+        const egg = giveFestivalEgg(g.egg);
+        if (!egg) addTokens(g.egg === 'divine' ? 3000 : 450);
+        banner(`🎁 Admin gift: ${label}!`, egg ? `<span style="color:${rarityOf(egg.rarity).color}">${egg.rarity}</span> festival egg · in your 🎒 Bag` : '🎒 Bag full → got 🧧 instead', egg ? rarityOf(egg.rarity).color : '#ffd740', rarityOf(egg?.rarity).divine ? { cls: 'divine', ms: 4000 } : {});
+      } else if (g.charm) {
+        giveCharm(g.charm);
+        banner(`🎁 Admin gift: ${label}!`, 'Use it in the 🧧 Dragon Shop on a ✋ held pet', '#ffd740');
+      } else if (g.tokens) {
+        addTokens(g.tokens);
+        banner(`🎁 Admin gift: +${g.tokens} 🧧!`, 'Spend them in the 🧧 Dragon Shop', '#ffd740');
+      }
+      sound('tierUp');
+    },
+    finale: (on) => (aaFinale = on),
+  });
+  // 🎆 煙花：飛緊（條龍身邊）、🎇🎆 天氣、📢 大結局
+  const fwLook = LOOKS[E.kind]?.fireworks;
+  const fwRate = aaFinale ? 3 : flyF.run ? 0.9 : fwLook ? 1.2 : FE.on && P.pos.y < 30 ? 0.35 : 0;
+  fw.update(frozen ? 0 : dt, fwRate ? { center: P.pos, rate: fwRate, near: flyF.run ? 25 : 30, spread: 60, y0: flyF.run ? -10 : 18, y1: flyF.run ? 30 : 55 } : null);
+  animateNyAuras(time, dt); // 🎆🎇🐉 新變異特效
+  updateFlyPill(FE);
 
   // HUD
   if (mode === 'play') updateHud(P, { E, mps, dt, boss: chaser && P.carry && P.carry.biome === chaser.def.id ? chaser : null, bosses, here, dn });
@@ -936,10 +1109,33 @@ function frame() {
   endFrame();
 }
 
+// 🐉 頂嘅 Fly Event 膠囊（撳 = 加入）
+let flyPill = null;
+function updateFlyPill(FE) {
+  if (!flyPill) {
+    const bar = document.getElementById('topbar');
+    if (!bar) return;
+    flyPill = document.createElement('button');
+    flyPill.id = 'fly-pill';
+    flyPill.className = 'glass';
+    flyPill.onclick = () => {
+      flyPill.blur();
+      if (canJoinFlight()) joinFlight();
+      else if (!FE.on) openPanel('dragon');
+      else if (P.carry) toast('🥚 Put your egg on your plot first, then fly with the dragon!', '#ff9800');
+    };
+    bar.append(flyPill);
+  }
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const t = flyF.run ? '🐉 Flying with the dragon!' : FE.on ? `🐉 FLY EVENT · ${fmt(FE.left)} · tap to FLY!` : `🐉 Fly Event in ${fmt(FE.nextIn)}`;
+  if (flyPill.textContent !== t) flyPill.textContent = t;
+  flyPill.classList.toggle('on', FE.on);
+}
+
 // 開始
 document.getElementById('boot')?.classList.add('done');
 setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, petModel, PETS };
+window.ffe = { fly: { force: (sec = 600, x = 1) => forceFly(sec, x, '🧪 test'), start: () => joinFlight(true), end: (why = 'lap') => flyF.run && endFlight(why), state: () => flyF.run, skip: (m) => flyF.skip(m), F: flyF }, aa: aaControls, aaRunning, fw, useCharm, nyShop: { buyShopItem, giveFestivalEgg, giveCharm, addTokens }, boostMult, hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, petModel, PETS };

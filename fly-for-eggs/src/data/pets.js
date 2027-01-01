@@ -83,10 +83,26 @@ export const PETS = {
     Eternal: ['Aurum Elder Dragon'],
     Divine: ['Divine Midas Dragon', 'Halo Goldwyrm'],
   },
+  // 🏮 New Year Dragon Festival（2027-01-01，🐉 Fly Event 嘅 🧧 Dragon Shop 蛋；原創，模型喺 fly-for-eggs/src/nyPets.js）
+  festival: {
+    Common: ['Lantern Newt', 'Firecracker Gecko'],
+    Uncommon: ['Red Envelope Drakeling', 'Dumpling Wyrmling'],
+    Rare: ['Paper Lantern Wyvern', 'Fortune Beetle'],
+    Epic: ['Sparkler Griffin', 'Lion Dance Drake'],
+    Legendary: ['Firework Wyvern', 'Jade Cloud Serpent'],
+    Mythic: ['Midnight Countdown Drake', 'Confetti Golem'],
+    Eternal: ['Aurora Festival Serpent'],
+    Divine: ['Celestial New Year Dragon', 'Dawn of 2027 Drake'],
+  },
 };
+// 節日寵物唔屬於任何生態區（Index 自己一組）
+export const FESTIVAL_POOL = 'festival';
 
 // 每隻寵物嘅 emoji（Index、面板用）
 export const PET_EMOJI = {
+  'Lantern Newt': '🏮', 'Firecracker Gecko': '🧨', 'Red Envelope Drakeling': '🧧', 'Dumpling Wyrmling': '🥟', 'Paper Lantern Wyvern': '🏮', 'Fortune Beetle': '🪲',
+  'Sparkler Griffin': '🎇', 'Lion Dance Drake': '🦁', 'Firework Wyvern': '🎆', 'Jade Cloud Serpent': '🐉', 'Midnight Countdown Drake': '🕛', 'Confetti Golem': '🎊',
+  'Aurora Festival Serpent': '🌌', 'Celestial New Year Dragon': '🐲', 'Dawn of 2027 Drake': '🌅',
   'Giant Panda': '🐼', 'Slow Loris': '🐒', 'Andean Bear': '🐻', Takin: '🐂',
   'Red Panda': '🦝', Pangolin: '🦔', 'Volcano Rabbit': '🐇', 'Himalayan Musk Deer': '🦌',
   Okapi: '🦓', 'Mountain Gorilla': '🦍', 'Sumatran Orangutan': '🦧', 'Pyrenean Desman': '🐀',

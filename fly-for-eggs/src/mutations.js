@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { MUTATIONS, EVENT_EVERY, EVENT_LENGTH, EVENT_HIT_EVERY, EVENT_HIT_CHANCE } from './data/balance.js';
 import { addFireAura } from '../../src/fireAura.js';
+import { addNyAura } from './nyAuras.js';
 
 export const mutationOf = (id) => MUTATIONS.find((m) => m.id === id);
 export const ev = { forced: null, forcedUntil: 0 }; // 🛠️ AP 強制開
@@ -21,9 +22,10 @@ export function eventNow(now = Date.now()) {
   if (into < EVENT_LENGTH) return { kind: kindAt(idx), left: EVENT_LENGTH - into, next: kindAt(idx + 1), nextIn: EVENT_EVERY - into };
   return { kind: null, left: 0, next: kindAt(idx + 1), nextIn: EVENT_EVERY - into };
 }
-export function forceEvent(kind) {
+// seconds：幾耐（冇 = EVENT_LENGTH）；📢 Admin Abuse 天氣用佢開 🎆🎇🐉 新年變異
+export function forceEvent(kind, seconds = EVENT_LENGTH) {
   ev.forced = kind;
-  ev.forcedUntil = kind ? Date.now() + EVENT_LENGTH * 1000 : 0;
+  ev.forcedUntil = kind ? Date.now() + seconds * 1000 : 0;
 }
 
 // 寵物 $/s：基本 × (1 + 每款變異加幾多)（加埋，唔係乘，唔會爆數）
@@ -39,6 +41,7 @@ export function decoratePet(model, pet) {
     const m = mutationOf(id);
     if (!m) continue;
     if (m.aura) addFireAura(model, m.aura);
+    if (m.ny) addNyAura(model, m.ny); // 🎆🎇🐉 新年變異（nyAuras.js）
     if (id === 'windy') addWind(model);
     if (id === 'giant') model.scale.multiplyScalar(m.scale || 1.7);
   }
@@ -80,6 +83,10 @@ export const LOOKS = {
   zen: { sky: [0xd98cb3, 0xffe4ec, 0xfbe0ea], hill: 0xf48fb1, ground: 0xf8bbd0, particle: 0xffc1e3 },
   hacked: { sky: [0x020d04, 0x0b3d16, 0x05200b], hill: 0x00e676, ground: 0x1b5e20, particle: 0x00ff41, stars: true },
   inferno: { sky: [0x3a0800, 0xff5722, 0x6a1a08], hill: 0x5d1a0a, ground: 0x8d3a1a, particle: 0xff6d00 },
+  // 🎆🎇🐉 新年（Admin Abuse 天氣）：fireworks = 天上會爆煙花（fireworks.js）
+  fireworks: { sky: [0x070b2a, 0x3b1f6e, 0x1c1240], hill: 0x5e35b1, ground: 0x7e57c2, particle: 0xff80ab, stars: true, fireworks: true },
+  y2027: { sky: [0x0b1030, 0xffb300, 0x3a2a40], hill: 0xffca28, ground: 0xffe082, particle: 0xffd740, stars: true, fireworks: true },
+  dragon: { sky: [0x4a0505, 0xff7043, 0x7a1f0a], hill: 0xc62828, ground: 0xef9a9a, particle: 0xffd54f, wind: true },
 };
 
 export function createEventFx(scene) {

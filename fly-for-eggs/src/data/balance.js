@@ -154,6 +154,12 @@ export const MUTATIONS = [
   { id: 'zen', name: 'ZEN', emoji: '🌸', color: '#f8bbd0', money: 3, aura: 'aurora' },
   { id: 'hacked', name: 'HACKED', emoji: '👾', color: '#00ff41', money: 4, aura: 'alien' },
   { id: 'inferno', name: 'INFERNO', emoji: '🔥', color: '#ff6d00', money: 3.5, aura: 'fire' },
+  // 🎆 小朋友 2027-01-01（Issue #41）：「the new 2027 mutation and the fireworks mutation and the dragons mutation」
+  // 唔喺每 15 分鐘輪替入面：淨係 🐉 Fly Event（Dragon Shop 🧧 Charm、飛完個寶箱）同 📢 Admin Abuse 天氣先有
+  // ny = 用 Fly for Eggs 自己嘅特效（nyAuras.js），唔借 Animal Rescue
+  { id: 'fireworks', name: 'FIREWORKS', emoji: '🎇', color: '#ff80ab', money: 4.5, aura: null, ny: 'fireworks', special: true },
+  { id: 'y2027', name: '2027', emoji: '🎆', color: '#ffd740', money: 6, aura: null, ny: 'y2027', special: true },
+  { id: 'dragon', name: 'DRAGON', emoji: '🐉', color: '#ff5252', money: 8, aura: null, ny: 'dragon', special: true },
 ];
 export const BAG_MAX = 40; // 🎒 背包最多幾多樣
 
@@ -319,3 +325,58 @@ export const START_MONEY = 0;
 export const SKIN_BASE_TICKETS = 3;
 export const SKIN_TICKET_STEP = 2;
 export const SKIN_IDS = ['ninja', 'panda', 'astronaut', 'knight', 'golden', 'rainbow', 'pirate', 'wizard', 'cyber', 'dragon', 'king', 'ice', 'lava', 'galaxy'];
+
+// ---------------- 🐉 Fly Event（小朋友 2027-01-01，Issue #41：「the fly event where you follow the dragon dodge obstacles and get cool stuff including new pets」）----------------
+// 跟真實時鐘：每個鐘 :20 開，玩 10 分鐘（唔撞 🌟 變異活動 :00／:15／:30／:45 嗰 3 分鐘）
+// 喺 Hub 地下撳 E（或者撳頂嘅 🐉 FLY 掣）→ 跟住新年龍飛一圈；穿過光圈 = 🧧 Dragon Tokens，撞到煙花／燈籠／石 = 少 1 ❤️
+export const FLY_EVENT_EVERY = 60 * 60; // 幾耐一次（秒）
+export const FLY_EVENT_AT = 20 * 60; // 每個鐘第幾秒開始（20 分鐘 = :20）
+export const FLY_EVENT_LENGTH = 10 * 60; // 開幾耐
+export const FLY_SPEED = 32; // 跟住條龍飛得幾快（米/秒）；一圈大約 80 秒
+export const FLY_STEER_SPEED = 11; // 上下左右郁得幾快
+export const FLY_LANE_W = 8; // 左右最多離條路幾遠（米）
+export const FLY_LANE_H = 6; // 上下最多離條路幾遠（米）
+export const FLY_HEARTS = 3; // ❤️ 撞幾多次就跌出去
+export const FLY_RING_EVERY = 42; // 幾多米一個光圈
+export const FLY_RING_R = 2.6; // 光圈半徑（喺入面穿過先算）
+export const FLY_RING_TOKENS = 1; // 每個光圈幾多 🧧（再乘連擊倍數）
+export const FLY_GOLD_RING_EVERY = 8; // 每幾個光圈有一個 🌟 金圈
+export const FLY_GOLD_RING_TOKENS = 5;
+export const FLY_STREAK_MULTS = [[0, 1], [5, 2], [10, 3], [20, 5]]; // 連續穿幾多個圈 → 倍數
+export const FLY_LAP_TOKENS = 25; // 飛完一圈
+export const FLY_PERFECT_TOKENS = 25; // 一次都冇撞到再加
+export const FLY_OBSTACLE_EVERY = 55; // 平均幾多米一個障礙物
+export const FLY_HIT_SAFE_SECONDS = 1.6; // 撞完之後幾耐唔會再撞
+// 飛完一圈：🎁 Dragon Chest（機會加埋 = 1）
+export const FLY_CHEST = [
+  { kind: 'tokens', n: 30, chance: 0.5 },
+  { kind: 'egg', rarity: 'lucky', chance: 0.3 }, // 🏮 Lantern Egg（隨機稀有度）
+  { kind: 'charm', chance: 0.2 }, // 🎆🎇🐉 隨機一個變異 Charm
+];
+
+// 🧧 Dragon Shop（用 🧧 Dragon Tokens 買；Tokens 永遠留住，下次活動照用得）
+// egg：odds = 稀有度機會（%，同 RARITIES 次序）；charm：變異 Charm（用喺 ✋ 手上嘅寵物，或者留喺袋）；boost：分鐘 + 倍數
+export const NY_EGG_ODDS = {
+  lucky: [32, 26, 18, 12, 7, 3.5, 1.2, 0.3], // 🏮 Lantern Egg
+  dragon: [0, 0, 0, 0, 62, 28, 8.5, 1.5], // 🐉 Dragon Egg（Legendary 或以上）
+  divine: [0, 0, 0, 0, 0, 0, 0, 100], // ✨ Divine Dragon Egg
+};
+export const NY_PET_BONUS = 1.5; // 節日寵物錢 = 你開咗最高嗰區嘅錢 × 稀有度 × 重量 × 呢個
+export const DRAGON_SHOP = [
+  { id: 'eggLucky', kind: 'egg', egg: 'lucky', name: '🏮 Lantern Egg', desc: 'A festival egg: any rarity, up to ✨ Divine!', cost: 60 },
+  { id: 'eggDragon', kind: 'egg', egg: 'dragon', name: '🐉 Dragon Egg', desc: 'Legendary or better (1.5% Divine)', cost: 450 },
+  { id: 'eggDivine', kind: 'egg', egg: 'divine', name: '✨ Divine Dragon Egg', desc: 'Always ✨ Divine!', cost: 3000 },
+  { id: 'charmFireworks', kind: 'charm', mut: 'fireworks', name: '🎇 Fireworks Charm', desc: 'Gives a pet the FIREWORKS mutation', cost: 120 },
+  { id: 'charm2027', kind: 'charm', mut: 'y2027', name: '🎆 2027 Charm', desc: 'Gives a pet the 2027 mutation', cost: 220 },
+  { id: 'charmDragon', kind: 'charm', mut: 'dragon', name: '🐉 Dragon Charm', desc: 'Gives a pet the DRAGON mutation', cost: 400 },
+  { id: 'boostMoney', kind: 'boost', boost: 'money', x: 2, min: 10, name: '🧧 Lucky Money', desc: 'Pets make ×2 money for 10 minutes', cost: 80 },
+  { id: 'boostLuck', kind: 'boost', boost: 'luck', x: 2, min: 10, name: '🍀 Egg Luck', desc: 'Rarer eggs on the clouds for 10 minutes', cost: 120 },
+];
+// 🍀 Egg Luck：Rare 或以上嘅機會 × luck；Divine 再 × divine（AA 用）
+export const LUCK_FROM_RARITY = 2; // 由第幾級（0 = Common）開始乘
+
+// ---------------- 📢 Admin Abuse（小朋友 2027-01-01：「admin abuse to ... the fly for eggs」）----------------
+// 逢星期日（本地時間）第一次入遊戲就開始 30 分鐘劇本（每個存檔自己計時間，reload 照繼續）；劇本喺 adminAbuse.js
+export const AA_LENGTH = 30 * 60;
+export const AA_DAY = 0; // 0 = 星期日
+export const AA_EXTRA_DAYS = []; // 其他日子都要開就寫 'YYYY-MM-DD'

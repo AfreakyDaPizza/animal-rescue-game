@@ -6,6 +6,7 @@ import { BIOMES, BIOME_CLOUDS, BIOME_ODDS, GATE_ABOVE, EGG_SPAWN_SECONDS, EGG_ST
 import { box, mat, makeSign, mergeStatic, polar, rand } from './kit.js';
 import { addPlatform } from './world.js';
 import { makeEgg, makeBeam, rollRarity, rollEggKg } from './eggs.js';
+import { luckyOdds } from './boosts.js';
 import { cloudGeometry, cloudMat, forestTop, lionDen } from './forest.js';
 import { DUNES_CLOUD_STYLE, dunesTop, pharaohTemple, dunesGate, dunesSky, DUNES_PARTICLES } from './dunes.js';
 import { HOLLOW_CLOUD_STYLE, hollowTop, wardenGrove, hollowGate, hollowSky, HOLLOW_PARTICLES } from './hollow.js';
@@ -175,7 +176,7 @@ export function spawnEgg(B, cloudIndex = -1, rarity = null) {
   if (!free.length && cloudIndex < 0) return null;
   const c = cloudIndex >= 0 ? B.clouds[cloudIndex] : free[Math.floor(Math.random() * free.length)];
   if (c.egg) removeEgg(B, c.egg);
-  const rar = rarity || rollRarity(BIOME_ODDS[B.def.id](c.i));
+  const rar = rarity || rollRarity(luckyOdds(BIOME_ODDS[B.def.id](c.i))); // 🍀 Egg Luck／✨ Divine 加成（boosts.js）
   const g = new THREE.Group();
   const a = rand(0, Math.PI * 2);
   const r = rand(0, c.R * 0.3);

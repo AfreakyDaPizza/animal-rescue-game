@@ -1,7 +1,10 @@
 // 🎮 HUD（Animal Rescue HUD v2 款：深藍磨砂玻璃 + Fredoka）+ 全部面板（商店、Profile、Pets、Index、Quests、AP）
 import { BOSS_EMOJIS, WINGS, WEIGHTS, PLOTS, RARITIES, BIOMES, BIOME_CLOUDS, SELL_SECONDS, SKIN_IDS, SKIN_BASE_TICKETS, SKIN_TICKET_STEP, rarityOf, recommendedWeight, recommendedKg, fallSpeedKg, FALL_SPEED, JUMP_POWER_PER_BAR, WEIGHT_KG_PER_BAR } from './data/balance.js';
 import { ensureQuests, questDef, questText, questsReady } from './quests.js';
-import { MUTATIONS, BAG_MAX } from './data/balance.js';
+import { MUTATIONS, BAG_MAX, DRAGON_SHOP, NY_EGG_ODDS } from './data/balance.js';
+import { flyEventNow } from './flyEvent.js';
+import { activeBoosts, BOOST_INFO } from './boosts.js';
+import { aaRunning, aaElapsed } from './adminAbuse.js';
 import { petMoney, mutationText, mutationOf } from './mutations.js';
 import { kgText } from './eggs.js';
 import { profileHtml, updateProfileLive } from './profile.js';
@@ -31,6 +34,7 @@ const BUTTONS = [
   { id: 'pets', icon: '🥚', label: 'Pets', key: 'H' },
   { id: 'index', icon: '📖', label: 'Index', key: 'I' },
   { id: 'quests', icon: '📜', label: 'Quests', key: 'J' },
+  { id: 'dragon', icon: '🧧', label: 'Dragon Shop', key: 'K' },
   { id: 'hide', icon: '👁️', label: 'Hide pets', key: '' },
   { id: 'slow', icon: '🐇', label: 'Low jump', key: 'C' },
   { id: 'mute', icon: '🔊', label: 'Sound', key: 'M' },
@@ -134,6 +138,7 @@ function onButton(id) {
   else if (id === 'bag') togglePanel('bag');
   else if (id === 'index') togglePanel('index');
   else if (id === 'quests') togglePanel('quests');
+  else if (id === 'dragon') togglePanel('dragon');
   else if (id === 'ap') togglePanel('ap');
   else if (id === 'hide') {
     state.hidePets = !state.hidePets;
@@ -412,7 +417,7 @@ export function renderPanel(arg) {
 }
 // 每秒更新（倒數）
 setInterval(() => {
-  if (openKind === 'pets' || openKind === 'save') renderPanel();
+  if (openKind === 'pets' || openKind === 'save' || openKind === 'dragon') renderPanel();
   if (openKind === 'profile') updateProfileLive($('#pn-body'), api.mps());
 }, 1000);
 
@@ -538,7 +543,7 @@ const PANELS = {
     const bagRows = bag.map((it, i) => {
       if (it.kind === 'egg') {
         const r = rarityOf(it.rarity);
-        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">🥚</div><div class="rc-main"><b>${r.id} egg · ${kgText(it.kg || 0)}</b><small>${BIOMES.find((b) => b.id === it.biome)?.name || ''}</small></div><div class="rc-act"><button class="btn" data-act="takeEgg" data-arg="${i}">Carry</button> <button class="btn go" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
+        return `<div class="row-card" style="--c:${r.color}"><div class="rc-ic">${it.pool ? '🏮' : '🥚'}</div><div class="rc-main"><b>${it.pool ? '🏮 Festival ' : ''}${r.id} egg · ${kgText(it.kg || 0)}</b><small>${it.pool ? 'New Year Dragon Festival pets' : BIOMES.find((b) => b.id === it.biome)?.name || ''}</small></div><div class="rc-act"><button class="btn" data-act="takeEgg" data-arg="${i}">Carry</button> <button class="btn go" data-act="toPlot" data-arg="${i}">🟫 Plot</button></div></div>`;
       }
       const r = rarityOf(it.rarity);
       const held = state.held === i;
@@ -551,7 +556,7 @@ const PANELS = {
     const muts = MUTATIONS.map((m) => `<span class="mut-chip" style="--c:${m.color}">${m.emoji} ${m.name} ×${m.money}</span>`).join('');
     return {
       title: `🎒 Bag <small class="dim">${bag.length}/${BAG_MAX}</small>`,
-      html: `<p class="pn-note">Pets in your bag don't make money. <b>✋ Hold</b> a pet during a 🌟 mutation event (every 15 minutes) and it might get hit with the mutation! Then put it back on your plot.</p>
+      html: `<p class="pn-note">Pets in your bag don't make money. <b>✋ Hold</b> a pet during a 🌟 mutation event (every 15 minutes) and it might get hit with the mutation! Then put it back on your plot. 🎇🎆🐉 The new year mutations come from the 🧧 Dragon Shop (Charms) and 📢 Admin Abuse weather.</p>
         <div class="mut-list">${muts}</div>
         ${api.carrying() ? '<button class="btn go wide" data-act="storeEgg">🥚 Put the egg I am carrying in my bag</button>' : ''}
         <h3 class="pn-h">🎒 In my bag</h3>${bagRows || '<p class="empty">Empty. Move pets here from your plot.</p>'}
@@ -577,6 +582,7 @@ const PANELS = {
   },
   // 📖 Index
   index() {
+    let festivalHtml = '';
     const html = BIOMES.map((b) => {
       const list = PETS[b.id];
       if (!b.open || !list) return `<div class="ix-biome locked"><h3>${b.emoji} ${b.name}</h3><p>🔒 Coming soon · max ${b.maxRarity} · ${b.clouds} clouds · boss: ${b.boss}</p></div>`;
@@ -588,6 +594,16 @@ const PANELS = {
       const found = Object.values(list).flat().filter((n) => state.index[n]).length;
       return `<div class="ix-biome"><h3>${b.emoji} ${b.name} <small>${found}/${total}</small></h3><div class="ix-grid">${cards}</div></div>`;
     }).join('');
+    // 🏮 New Year Dragon Festival（🧧 Dragon Shop 蛋）
+    {
+      const list = PETS.festival;
+      const cards = RARITIES.filter((r) => list[r.id]).flatMap((r) => list[r.id].map((name) => {
+        const n = state.index[name] || 0;
+        return `<div class="ix-card ${n ? '' : 'unknown'}${r.divine ? ' divine' : ''}" style="--c:${r.color}"><div class="ix-em">${n ? PET_EMOJI[name] || '🐾' : '❔'}</div><b>${n ? name : '???'}</b><small>${r.id}${n ? ` · ×${n}` : ''}</small></div>`;
+      })).join('');
+      const all = Object.values(list).flat();
+      festivalHtml = `<div class="ix-biome"><h3>🏮 Dragon Festival <small>${all.filter((x) => state.index[x]).length}/${all.length} · from 🧧 Dragon Shop eggs</small></h3><div class="ix-grid">${cards}</div></div>`;
+    }
     const found = foundPets();
     const total = totalPets();
     const miles = INDEX_MILESTONES.map((m, i) => {
@@ -598,7 +614,7 @@ const PANELS = {
     }).join('');
     return {
       title: `📖 Pet Index <small class="dim">${found}/${total}</small>`,
-      html: `<div class="ix-top"><div class="mini-bar big"><i style="width:${(found / total) * 100}%"></i></div><p class="pn-note">Hatch different pets to fill your Index and win 🎨 plot skins and 👕 ranger skins!</p><div class="miles">${miles}</div></div>${html}`,
+      html: `<div class="ix-top"><div class="mini-bar big"><i style="width:${(found / total) * 100}%"></i></div><p class="pn-note">Hatch different pets to fill your Index and win 🎨 plot skins and 👕 ranger skins!</p><div class="miles">${miles}</div></div>${html}${festivalHtml}`,
     };
   },
   // 📜 Quests（第 1 階段：睇進度；獎品下次更新）
@@ -615,6 +631,34 @@ const PANELS = {
     const h = Math.floor((mid - now) / 3600000);
     const mm = Math.floor(((mid - now) % 3600000) / 60000);
     return { title: '📜 Daily Quests', html: `<p class="pn-note">Do quests to win 🎟️ Skin Tickets for the 👕 Skin Shop. Finish all of them for a bonus! New quests in ${h}h ${mm}m. You have <b class="gold">🎟️ ${state.tickets || 0}</b>.</p>${rows}` };
+  },
+  // 🧧 Dragon Shop（🐉 Fly Event 嘅 Dragon Tokens）
+  dragon() {
+    const tok = state.dragonTokens || 0;
+    const fe = flyEventNow();
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const status = fe.on ? `<b class="good">🐉 The Fly Event is ON (${fmt(fe.left)} left)!</b> Press <b>E</b> in the Hub (or tap 🐉 FLY at the top) to fly with the New Year Dragon.` : `🐉 Next Fly Event in <b>${fmt(fe.nextIn)}</b> (every hour at :20, for 10 minutes).`;
+    const rows = DRAGON_SHOP.map((it) => {
+      const ok = tok >= it.cost;
+      const odds = it.kind === 'egg' ? NY_EGG_ODDS[it.egg].map((v, i) => (v > 0 ? `<span style="color:${RARITIES[i].color}">${RARITIES[i].id} ${v}%</span>` : '')).filter(Boolean).join(' · ') : '';
+      return `<div class="row-card" style="--c:#ffd740"><div class="rc-ic">${it.name.split(' ')[0]}</div><div class="rc-main"><b>${it.name.slice(it.name.indexOf(' ') + 1)}</b><small>${it.desc}${odds ? `<br>${odds}` : ''}</small></div><div class="rc-act"><button class="btn ${ok ? 'go' : 'no'}" data-act="nyBuy" data-arg="${it.id}">Buy · 🧧 ${it.cost}</button></div></div>`;
+    }).join('');
+    const held = state.bag?.[state.held];
+    const charms = MUTATIONS.filter((m) => m.special).map((m) => {
+      const n = state.nyCharms?.[m.id] || 0;
+      const has = held && (held.mutations || []).includes(m.id);
+      return `<div class="row-card" style="--c:${m.color}"><div class="rc-ic">${m.emoji}</div><div class="rc-main"><b>${m.name} Charm × ${n}</b><small>${m.name} mutation: pet money ×${m.money}</small></div><div class="rc-act"><button class="btn ${n && held && !has ? 'go' : 'no'}" data-act="nyCharm" data-arg="${m.id}">${has ? 'Already has it' : '✨ Use on ✋ held pet'}</button></div></div>`;
+    }).join('');
+    const boosts = activeBoosts().map((b) => `<span class="mut-chip" style="--c:#69f0ae">${BOOST_INFO[b.kind]?.emoji || '⭐'} ${BOOST_INFO[b.kind]?.name || b.kind} ×${b.x}${b.left ? ` · ${fmt(b.left)}` : ' · 📢'}</span>`).join('');
+    const pets = RARITIES.filter((r) => PETS.festival[r.id]).map((r) => PETS.festival[r.id].map((n) => `<span class="mut-chip" style="--c:${r.color}">${state.index[n] ? PET_EMOJI[n] || '🐾' : '❔'} ${state.index[n] ? n : '???'}</span>`).join('')).join('');
+    return {
+      title: `🧧 Dragon Shop <small class="dim">🧧 ${tok}</small>`,
+      html: `<p class="pn-note">${status} Fly through the rings to win 🧧 Dragon Tokens. They never run out — keep them for the next event!</p>
+        ${boosts ? `<div class="mut-list">${boosts}</div>` : ''}
+        <h3 class="pn-h">🛒 Shop</h3>${rows}
+        <h3 class="pn-h">✨ My Charms ${held ? `<small class="dim">✋ holding ${held.name}</small>` : '<small class="dim">✋ hold a pet first (🎒 Bag → Hold)</small>'}</h3>${charms}
+        <h3 class="pn-h">🏮 Festival pets (from the eggs)</h3><div class="mut-list">${pets}</div>`,
+    };
   },
   // 🛠️ AP（同 Animal Rescue 一樣嘅密碼；唔同嘅能力）
   ap() {
@@ -643,6 +687,9 @@ const PANELS = {
         <div class="ap-sec"><h4>☁️ Teleport</h4><div class="ap-row">${tps}</div></div>
         <div class="ap-sec"><h4>🥚 Give me an egg (in my hands)</h4><div class="ap-row">${eggs}</div></div>
         <div class="ap-sec"><h4>🌟 Mutation event (3 min)</h4><div class="ap-row">${MUTATIONS.map((m) => `<button class="btn" style="border-color:${m.color}" data-act="apEvent" data-arg="${m.id}">${m.emoji} ${m.name}</button>`).join('')}<button class="btn sell" data-act="apEvent" data-arg="end">End event</button></div></div>
+        <div class="ap-sec"><h4>🐉 Fly Event + 🧧 Dragon Tokens</h4><div class="ap-row"><button class="btn go" data-act="apFly" data-arg="600">🐉 Start Fly Event (10 min)</button><button class="btn" data-act="apFlyGo">🚀 Fly now</button><button class="btn sell" data-act="apFly" data-arg="0">End Fly Event</button><button class="btn go" data-act="apTokens" data-arg="100">+100 🧧</button><button class="btn go" data-act="apTokens" data-arg="5000">+5000 🧧</button></div></div>
+        <div class="ap-sec"><h4>🎆 New Year mutations (on ✋ held pet / weather)</h4><div class="ap-row">${MUTATIONS.filter((m) => m.special).map((m) => `<button class="btn" style="border-color:${m.color}" data-act="apMutHeld" data-arg="${m.id}">${m.emoji} Give ${m.name}</button>`).join('')}</div></div>
+        <div class="ap-sec"><h4>📢 Admin Abuse ${aaRunning() ? `<small>(running · ${Math.floor(aaElapsed() / 60)}:${String(Math.floor(aaElapsed() % 60)).padStart(2, '0')})</small>` : ''}</h4><div class="ap-row"><button class="btn go" data-act="apAA" data-arg="start">▶ Start now (Jan 3 script)</button><button class="btn" data-act="apAA" data-arg="skip">⏩ +1 min</button><button class="btn" data-act="apAA" data-arg="skip5">⏩ +5 min</button><button class="btn sell" data-act="apAA" data-arg="stop">⏹ Stop</button><button class="btn" data-act="apAA" data-arg="reset">↺ Reset</button></div></div>
         <div class="ap-sec"><h4>🎟️ Skin Tickets</h4><div class="ap-row"><button class="btn go" data-act="apTickets" data-arg="5">+5 🎟️</button><button class="btn go" data-act="apTickets" data-arg="50">+50 🎟️</button></div></div>
         <div class="ap-sec"><h4>⏩ Other</h4><div class="ap-row"><button class="btn" data-act="apNight">🌗 Day/night now (new eggs)</button><button class="btn" data-act="apHatch">🐣 Hatch all now</button><button class="btn" data-act="apIndex">📖 Fill Index</button><button class="btn" data-act="apJumps">🦘 Refill jumps</button><button class="btn" data-act="apBoss">🦁 Boss go home</button><button class="btn" data-act="apIntro">🎬 Play intro</button><button class="btn" data-act="apTutorial">🎓 Restart tutorial</button><button class="btn sell" data-act="apReset">🧹 Reset save</button></div></div>`,
     };

@@ -248,7 +248,7 @@ export function placeEgg(egg, at = null) {
   for (let i = 0; i < n; i++) {
     if (state.slots[i]) continue;
     const time = rarityOf(egg.rarity).hatch * PLOTS[state.plot - 1].hatch;
-    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, kg: egg.kg, kgP: egg.kgP, placedAt: Date.now(), hatchAt: Date.now() + time * 1000, x: spot.x, z: spot.z };
+    state.slots[i] = { kind: 'egg', rarity: egg.rarity, biome: egg.biome, kg: egg.kg, kgP: egg.kgP, ...(egg.pool ? { pool: egg.pool } : {}), placedAt: Date.now(), hatchAt: Date.now() + time * 1000, x: spot.x, z: spot.z };
     ensureKg(state.slots[i]);
     return i;
   }
@@ -325,7 +325,7 @@ export function updatePlot(P, t, dt, { hidePets = false, onHatch, viewer = null 
       if (data) S.g.position.set(data.x, 0.27, data.z);
       if (data && data.kind === 'egg') {
         const g = new THREE.Group();
-        const egg = makeEgg(data.rarity, 0.5);
+        const egg = makeEgg(data.rarity, 0.5, data.pool);
         egg.position.y = 0.3;
         g.add(egg);
         const label = makeLabel([{ text: '🥚 0s' }], { scale: 4 });
