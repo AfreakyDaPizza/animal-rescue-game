@@ -310,8 +310,8 @@ EVO_FORMS_A.grinToon.noParts = true;
 
 // ═════════════ 🐄 Mimic → "Mimic Maw": a cow that is ALL mouth: teeth all round the lid, eye-stalks on its back, ram horns, a green throat ═════════════
 EVO_FORMS_A.mimic = function mimic(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'mimic'), g = model.group;
-  const body = G(g, 0), jaw = G(body, 0), head = model.head, legs = [1, 2, 3, 4].map((i) => G(body, i));
+  const R = rig(model, 'mimic');
+  const { body, jaw, head, legs } = model.rig; /* v54b: bones by name */
   const green = '#9dff6a', stone0 = '#6e6a62', stone1 = '#d8d4c8', hide = '#f1ede4', dark = '#2a2420';
   const S = pal({ socket: '#06140a', eyes: ['#9dff6a', '#c8ff7a', '#6aff8a'], horn0: '#5a5246', horn1: '#c8bfae', hornTip: '#b8ff7a', claw0: '#2a2420', claw1: '#8a8276', clawTip: '#e8e4d8', tooth0: '#a7a39a', tooth1: '#f2efe6' });
   // body rim: tall jagged stone teeth all the way round + a glowing green throat
@@ -375,33 +375,36 @@ EVO_FORMS_A.hollowDweller = function hollowDweller(model, S0, glowMat, added, cl
 };
 EVO_FORMS_A.hollowDweller.noParts = true;
 
-// ═════════════ ✊ Knocker → "Knocker Colossus": amber crystals bursting from its back, spiked stone fists, an iron door-knocker ring ═════════════
+// ═════════════ ✊ Knocker → "The Door-Knocker" (v54b re-fit to the mask-face stalker): glowing cracks across the mask, a crown of
+// black spikes, extra pin-prick eyes in the cracks, a second row of teeth, an iron knocker ring hanging from its jaw, spines
+// down its back, bony spurs on the elbows, hooked claws ═════════════
 EVO_FORMS_A.knocker = function knocker(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'knocker'), g = model.group;
-  const root = G(g, 0), torso = G(root, 2), head = model.head, el = [G(torso, 1), G(torso, 2)].map((sh) => G(sh, 0));
-  const st0 = '#4a4640', st1 = '#8a847a', amber = '#ffb648', amberD = '#c06a18', iron = '#3a3a40', iron1 = '#6a6a74';
-  const S = pal({ socket: '#140a02', eyes: ['#ffb648', '#ffcf6a', '#ff9a2a'], horn0: '#3e3a34', horn1: '#7a746a', hornTip: '#ffb648', tooth0: '#9a948a', tooth1: '#e8e2d6' });
-  const t = R.on(torso);
-  // amber crystal clusters growing out of the stones on its back (torso is leaned forward: -z is its top/back)
-  for (const [x, y, z, n] of [[-0.2, 0.95, -0.42, 4], [0.18, 1.02, -0.32, 3], [0.04, 0.6, -0.48, 4], [-0.28, 0.45, -0.42, 2], [0.3, 0.62, -0.42, 3]]) {
-    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + x * 7; t.crystal([x, y, z], [Math.cos(a) * 0.5, 0.35 + Math.sin(a) * 0.4, -1], 0.26 + (k === 0 ? 0.2 : 0.05 * k), 0.06, amberD, amber, k === 0); }
-    t.oct([x, y, z], 0.1, st0);
-  }
-  for (const sd of [-1, 1]) t.box([sd * 0.45, 0.55, 0.05], 0.06, 0.5, 0.012, amber, [0.3, 0, sd * 0.2], true); // glowing cracks down its sides
-  // head: chunky rock horns from the brow, 6 amber eyes under it, tusks + an iron door-knocker ring in its nose
+  const R = rig(model, 'knocker');
+  const { head, jaw, chest, torso, arms, legs } = model.rig;
+  const ink0 = '#0c0a0e', ink1 = '#3a343c', amber = '#ffb648', amberD = '#c06a18', iron = '#3a3a40', iron1 = '#6a6a74', pale = '#fff4d6';
+  const S = pal({ socket: '#050404', eyes: ['#fff4d6', '#ffcf6a', '#ffb648'], claw0: '#18151a', claw1: '#6a6270', clawTip: '#f0e8d8', tooth0: '#cfc7b0', tooth1: '#fffaf0', horn0: '#0c0a0e', horn1: '#3a343c', hornTip: '#ffb648' });
   const h = R.on(head);
-  for (const sd of [-1, 1]) h.horn([sd * 0.22, 0.22, 0.25], [sd * 0.9, 0.5, 0.6], 0.55, 0.09, [-sd * 0.3, -0.2, 1], S, 0.8);
-  for (const [x, y] of [[-0.19, 0.12], [0.19, 0.12], [-0.06, 0.15], [0.06, 0.15], [-0.15, 0.03], [0.15, 0.03]]) h.eye([x, y, 0.352], [0, 0, 1], 0.032, S);
-  for (const sd of [-1, 1]) h.spike([sd * 0.15, -0.14, 0.35], [sd * 0.18, 0.06, 0.42], 0.035, S.tooth0, S.tooth1);
-  h.box([0, -0.05, 0.36], 0.05, 0.05, 0.04, iron1).ring([0, -0.15, 0.395], [0, 0, 1], 0.1, 0.022, 12, iron).box([0, -0.25, 0.395], 0.06, 0.04, 0.05, iron1);
-  // fists: big stone spikes out of the knuckles, iron bands, glowing amber cracks
-  el.forEach((e) => {
-    const d = R.on(e);
-    for (let k = 0; k < 4; k++) d.spike([(k - 1.5) * 0.14, -0.62, 0.3], [(k - 1.5) * 0.17, -0.58, 0.58], 0.06, st0, st1);
-    for (const [y, a] of [[-0.95, 0], [-0.72, 1.57]]) d.box([0, y, 0.31], 0.4, 0.014, 0.01, amber, [0, 0, a * 0.3 + 0.2], true);
-    d.box([0, -0.36, 0], 0.32, 0.08, 0.32, iron).box([0, -1.13, 0.05], 0.3, 0.08, 0.3, st0);
-    for (let k = 0; k < 3; k++) d.spike([(k - 1) * 0.18, -1.12, 0.05], [(k - 1) * 0.2, -1.26, 0.12], 0.05, st0, st1);
+  // glowing cracks splitting the mask + tiny extra eyes peering out of them
+  for (const [x0, y0, x1, y1] of [[-0.05, 0.53, -0.02, 0.45], [0.14, 0.53, 0.19, 0.44], [-0.22, 0.2, -0.16, 0.12], [0.02, 0.28, 0.05, 0.2]]) h.bar([x0, y0, 0.238], [x1, y1, 0.238], 0.012, 0.008, amber, true);
+  for (const [x, y, sz] of [[-0.03, 0.47, 0.018], [0.18, 0.47, 0.016], [-0.19, 0.15, 0.014], [0.2, 0.2, 0.014], [0.0, 0.24, 0.012]]) h.eye([x, y, 0.24], [0, 0, 1], sz, S);
+  // a crown of black spikes out of the top of the mask
+  for (let k = 0; k < 7; k++) { const x = -0.2 + k * 0.066, l = 0.18 + (k % 2) * 0.12 + (k === 3 ? 0.12 : 0); h.spike([x, 0.57, -0.02], [x * 1.4, 0.57 + l, -0.08 - l * 0.3], 0.025, ink0, ink1); }
+  // second row of glowing teeth behind the first
+  for (let k = 0; k < 13; k++) { const u = -0.9 + (k / 12) * 1.8, x = u * 0.2, y = 0.1 + 15 * Math.pow(Math.abs(u), 2.2) / 32 * 0.43 * 0.9; h.spike([x, y, 0.22], [x, y - 0.07, 0.225], 0.01, '#c8a870', '#ffe0a0', true); }
+  // the iron door-knocker ring hanging from its chin
+  R.on(jaw).box([0, -0.15, 0.24], 0.05, 0.05, 0.05, iron1).ring([0, -0.27, 0.27], [0, 0, 1], 0.1, 0.02, 12, iron).box([0, -0.37, 0.27], 0.06, 0.04, 0.05, iron1);
+  // spines down its back
+  const c = R.on(chest), t = R.on(torso);
+  for (let k = 0; k < 4; k++) c.spike([0, 0.05 + k * 0.1, -0.13], [0, 0.15 + k * 0.1, -0.36 - (k % 2) * 0.08], 0.03, ink0, ink1);
+  for (let k = 0; k < 4; k++) t.spike([0, 0.08 + k * 0.12, -0.1], [0, 0.14 + k * 0.12, -0.3], 0.026, ink0, ink1);
+  for (const sd of [-1, 1]) c.crystal([sd * 0.28, 0.38, 0], [sd * 0.5, 1, -0.3], 0.3, 0.04, amberD, amber, true);
+  // elbow spurs + the kid's hooked claws on every hand
+  arms.forEach(({ el, hand, sd }) => {
+    R.on(el).spike([0, 0, -0.03], [sd * 0.05, 0.22, -0.2], 0.03, ink0, ink1).spike([0, -0.3, -0.03], [sd * 0.04, -0.12, -0.16], 0.022, ink0, ink1);
+    R.on(hand).claw([0, -0.3, 0.05], [0, -1, 0.4], [0, 0, 1], 0.3, S);
   });
+  legs.forEach(({ kn }) => R.on(kn).spike([0, 0, 0.05], [0, 0.1, 0.24], 0.03, ink0, ink1));
+  void pale; void S0;
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.knocker.noParts = true;
@@ -631,13 +634,13 @@ EVO_FORMS_A.glitch.noParts = true;
 
 // ═════════════ 🦇 Rafter Hanger → "Rafter Fiend": bat wings between its arms and body, ceiling talons, an upside-down crescent of eyes ═════════════
 EVO_FORMS_A.hanger = function hanger(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'hanger'), g = model.group;
-  const top = G(g, 0), body = G(top, 2), head = model.head, sh = [G(body, 1), G(body, 2)], el = sh.map((s) => G(s, 0));
+  const R = rig(model, 'hanger');
+  const { top, body } = model.rig, head = model.rig.skull, sh = model.rig.arms.map((a) => a.sh), el = model.rig.arms.map((a) => a.el); /* v54b: bones by name */
   const mem0 = '#2a2030', mem1 = '#5a4060', bone = '#8a7a80', skin = '#6a5a6a';
   const S = pal({ socket: '#100a04', eyes: ['#ffe8a0', '#ffd070', '#fff0c0'], claw0: '#2a2030', claw1: '#a8989c', clawTip: '#f0e4d8', tooth0: '#c8bca8', tooth1: '#fff8e8' });
   // talons gripping the ceiling block
   const tp = R.on(top);
-  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { const x = sd * 0.12 + (k - 1.5) * 0.04, z = 0.14 + (k % 2) * 0.03; tp.curve([[x, -0.04, z], [x, 0.02, z + 0.08], [x, 0.0, z + 0.14]], 0.018, 0.003, '#3a3040', '#e8dcd0', { n: 4 }); tp.curve([[x, -0.04, -0.14], [x, 0.02, -0.2], [x, 0.0, -0.25]], 0.016, 0.003, '#3a3040', '#e8dcd0', { n: 4 }); }
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { const x = sd * 0.12 + (k - 1.5) * 0.04, z = 0.14 + (k % 2) * 0.03; tp.curve([[x, -0.06, z], [x, 0.0, z + 0.08], [x, -0.02, z + 0.14]], 0.018, 0.003, '#3a3040', '#e8dcd0', { n: 4 }); tp.curve([[x, -0.04, -0.14], [x, 0.02, -0.2], [x, 0.0, -0.25]], 0.016, 0.003, '#3a3040', '#e8dcd0', { n: 4 }); }
   // wings: a membrane from the shoulder down the arm to the body, then bony wing-fingers fanning out from the elbow
   sh.forEach((s, i) => {
     const d = R.on(s), sd = i ? 1 : -1;
@@ -646,17 +649,17 @@ EVO_FORMS_A.hanger = function hanger(model, S0, glowMat, added, clawGroups) {
     tips.forEach((tip) => e.seg([0, 0, 0], tip, 0.022, 0.006, bone, '#d0c4c0'));
     e.tri([0, 0, 0], tips[0], tips[1], mem0, false, mem1).tri([0, 0, 0], tips[1], tips[2], mem1, false, mem0).tri([0, 0, 0], [0, -0.3, 0], [sd * 0.4, 0.1, -0.04], mem0, false, mem1);
     e.spike(tips[0], [sd * 0.6, -0.5, -0.06], 0.012, bone, '#f0e4d8');
-    e.claw([0, -1.2, 0.02], [0, -1, 0.4], [0, 0, 1], 0.35, S);
+    e.claw([0, -0.5, 0.02], [0, -1, 0.4], [0, 0, 1], 0.3, S);
   });
   // body: long ragged hair hanging down, stalactite spikes from the shoulders
   const b = R.on(body);
-  for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) b.spike([sd * (0.15 + k * 0.08), -0.85, (k - 1) * 0.08], [sd * (0.18 + k * 0.1), -1.2 - k * 0.08, (k - 1) * 0.1], 0.035, skin, '#b8a8b0');
+  for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) b.spike([sd * 0.14, -1.2 - k * 0.2, -0.08], [sd * (0.3 + k * 0.04), -1.05 - k * 0.2, -0.2], 0.03, skin, '#b8a8b0');
   // head (upside-down): a crescent of yellow eyes, a fanged mouth, long hair hanging to the floor
   const h = R.on(head), r = R.r;
-  for (let i = 0; i < 9; i++) { const a = -1.1 + (i / 8) * 2.2; h.eye([Math.sin(a) * 0.17, -0.3 - Math.cos(a) * 0.08, 0.222], [0, 0, 1], 0.034 + (i === 4 ? 0.014 : 0), S, [0, -1, 0]); }
-  h.box([0, -0.12, 0.222], 0.26, 0.04, 0.005, '#200808').box([0, -0.12, 0.223], 0.22, 0.014, 0.004, '#ffb060', [0, 0, 0], true);
-  for (let i = 0; i < 8; i++) { const x = -0.105 + i * 0.03; h.spike([x, -0.14, 0.226], [x, -0.1 + (i % 2) * 0.02, 0.23], 0.008, S.tooth0, S.tooth1); }
-  for (let k = 0; k < 12; k++) { const x = (k / 11 - 0.5) * 0.44, z = (r() - 0.5) * 0.36; h.curve([[x, -0.47, z], [x * 1.1, -0.7 - r() * 0.1, z * 1.1], [x * 1.15, -0.95 - r() * 0.2, z * 1.2]], 0.022, 0.006, '#1a1420', '#3a2e3c', { n: 4 }); }
+  for (let i = 0; i < 9; i++) { const a = -1.1 + (i / 8) * 2.2; h.eye([Math.sin(a) * 0.14, 0.4 + Math.cos(a) * 0.03, 0.172], [0, 0, 1], 0.022 + (i === 4 ? 0.008 : 0), S); }
+  h.box([0, 0.1, 0.172], 0.22, 0.014, 0.004, '#ffb060', [0, 0, 0], true);
+  for (const sd of [-1, 1]) h.spike([sd * 0.1, 0.06, 0.17], [sd * 0.11, -0.06, 0.18], 0.014, S.tooth0, S.tooth1);
+  for (let k = 0; k < 12; k++) { const x = (k / 11 - 0.5) * 0.44, z = (r() - 0.5) * 0.36; h.curve([[x * 0.7, 0.5, z * 0.8], [x * 0.9, 0.72 + r() * 0.1, z], [x, 0.9 + r() * 0.15, z * 1.1]], 0.02, 0.005, '#1a1420', '#3a2e3c', { n: 4 }); }
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.hanger.noParts = true;

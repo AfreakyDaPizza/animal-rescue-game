@@ -141,8 +141,8 @@ const form = (id, fn) => { const f = (model, S, glowMat, added, clawGroups, info
 
 // ═════════════ 🌳 Timber-Stalker: dead-branch antlers, sap cracks, bramble, bracket fungus, root claws ═════════════
 form('timberStalker', (model, { on, claw, r }) => {
-  const head = model.head, torso = head.parent, root = torso.parent;
-  const arms = gk(torso).filter((o) => o !== head), legs = gk(root).filter((o) => o !== torso);
+  const { head, torso } = model.rig; /* v54b: bones by name (the new model has a neck + open rib cage) */
+  const arms = model.rig.arms.map((a) => a.sh), legs = model.rig.legs.map((l) => l.kn);
   const bark0 = col('#2a1d14'), bark1 = col('#5a4632'), dead = col('#8a7a66'), sap = col('#ffb43a'), sapD = col('#ff6a10'), vine = col('#2e4a1c'), thorn = col('#c8b890'), fung = col('#d8c49a'), fungU = col('#c86a2a');
   const P = pal({ claw: ['#24180f', '#6a543c', '#e0d0b0'], eyes: ['#ffb02e', '#ff9a1e', '#ffd04a', '#ff7a10'], socket: '#120a04' });
   on(head, (s, g) => {
@@ -155,9 +155,8 @@ form('timberStalker', (model, { on, claw, r }) => {
     for (let i = 0; i < 7; i++) { const x = -0.18 + i * 0.06, l = 0.07 + (i % 2) * 0.05; spike(s, v(x, 0.16, 0.31), v(x + (r() - 0.5) * 0.02, 0.16 - l, 0.33), 0.018, dead, fung); spike(s, v(x + 0.03, 0.04, 0.31), v(x + 0.03, 0.04 + l * 0.8, 0.33), 0.016, dead, fung); }
   });
   on(torso, (s, g) => {
-    crack(g, r, v(-0.22, 1.45, 0.352), v(0.12, 0.15, 0.352), 7, 0.028, sap, sapD, v(1, 0, 0));
-    crack(g, r, v(0.3, 1.2, 0.352), v(0.18, 0.55, 0.352), 4, 0.022, sap, sapD, v(1, 0, 0));
-    for (const sd of [-1, 1]) crack(g, r, v(sd * 0.502, 1.3, 0.1), v(sd * 0.502, 0.3, -0.15), 5, 0.022, sap, sapD, v(0, 0, 1));
+    crack(g, r, v(-0.08, 1.8, -0.392), v(0.06, 0.15, -0.392), 7, 0.028, sap, sapD, v(1, 0, 0));
+    for (const sd of [-1, 1]) crack(g, r, v(sd * 0.172, 1.6, -0.24), v(sd * 0.172, 0.3, -0.3), 5, 0.022, sap, sapD, v(0, 0, 1));
     // bracket fungus shelves on the sides
     for (const [sd, y, z, rad] of [[-1, 0.9, 0.1, 0.24], [-1, 0.6, -0.1, 0.17], [1, 1.05, -0.05, 0.2], [1, 0.45, 0.12, 0.26], [1, 0.75, 0.15, 0.14]]) {
       const sh = K.paint(new THREE.CylinderGeometry(rad, rad * 0.85, 0.06, 8, 1, false, sd > 0 ? 0 : Math.PI, Math.PI), (tc, x, yy) => tc.copy(yy > 0 ? fung : fungU));
@@ -177,7 +176,7 @@ form('timberStalker', (model, { on, claw, r }) => {
     const el = gk(sh)[0];
     claw(el, P, v(0, -1.5, 0.05), ...hangDir(sd), 0.95);
   });
-  legs.forEach((hip) => on(gk(hip)[0], (s) => { for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.4, o = v(Math.cos(a), 0, Math.sin(a)); const b0 = v(0, -1.08, 0.08).addScaledVector(o, 0.2); K.tube(s, [b0, b0.clone().addScaledVector(o, 0.3).add(v(0, -0.07, 0)), b0.clone().addScaledVector(o, 0.55).add(v(0, -0.14, 0))], [0.07, 0.045, 0.015], [bark0, bark1, dead], 4); } }));
+  legs.forEach((kn) => on(kn, (s) => { for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.4, o = v(Math.cos(a), 0, Math.sin(a)); const b0 = v(0, -1.08, 0.08).addScaledVector(o, 0.2); K.tube(s, [b0, b0.clone().addScaledVector(o, 0.3).add(v(0, -0.07, 0)), b0.clone().addScaledVector(o, 0.55).add(v(0, -0.14, 0))], [0.07, 0.045, 0.015], [bark0, bark1, dead], 4); } }));
 });
 
 // ═════════════ 🪨 Stone-Lurker: glowing geode crystals bursting out of its back, magma cracks, stalactite teeth, obsidian talons ═════════════

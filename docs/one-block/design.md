@@ -2048,3 +2048,12 @@ Owned classes stay owned (`one-block-meta` `owned` list is untouched).
 - Test hooks: `game.dev.setClass(id)`, `game.dev.classPowers.v53.state()`, `game.dev.gemsFor()`.
 
 Picture: `docs/pics/ob53-classes.png`.
+
+## v54b: Knocker, Mimic, Rafter Hanger, Timber-Stalker redesign (Issue #41, 2027-01-01)
+
+Kid: "make ... the mimic, rafter hanger, the knocker, and the timber stalker more terrifying a whole new redesign". New builders in `one-block/src/horrorModels54b.js` (`HORROR54B_BUILDERS`, checked first in `buildMonster`), same art kit as `horrorModels.js`; ids, AI, stats and hit boxes unchanged (Knocker is a bit taller: 2.6 m). Each model has `model.rig`; the EVO forms for these 4 (`evoFormsA.js` knocker / mimic / hanger, `evoFormsB.js` timberStalker) now find bones by name. No blood: mouths and cracks glow.
+- ✊ Knocker: very tall, thin, hunched figure in black rags, arms hanging past its knees, long 2-joint claw fingers; pale cracked blocky mask-face, big hollow black sockets with pin-prick eyes, a huge grin of sharp teeth (corners rise to the eyes), grime streaks. Knuckle-rap attack, grin opens when hunting. EVO: glowing cracks + extra eyes, spike crown, 2nd row of teeth, iron knocker ring on its chin.
+- 🐄 Mimic: identical Mossy Moo while disguised (uses `buildCowBody`, now exported). Reveal: glowing seams split the hide, the back opens into a lid-mouth whose needle teeth grow out, eyes open inside the lid, two long pale arms unfold out of the mouth, the cow head twists upside-down, legs become snapping stilts.
+- 🦇 Rafter Hanger: starved bat-thing hanging by hooked talons, rib cage, torn wing skin, upside-down face (big glowing eyes, needle teeth), hair to the floor; head slowly turns and sometimes whips right round.
+- 🌲 Timber-Stalker: 5.5 m dead-tree giant, root feet, open rib cage of branches round a pulsing ember heart, hollow-log skull with knot-hole eyes and a glowing splinter jaw, crown of dead branches, long twig claws. `attack` or `throwing` = both arms overhead.
+Preview page `one-block/dev/v54b.html` (dev only). Pictures: `docs/pics/ob54-monster-b-before.png`, `ob54-monster-{knocker,mimic,hanger,timber}-{day,night}.png`, `ob54-monster-knocker-face.png`.
