@@ -248,7 +248,7 @@ export function buyOffer(offer, { gunnerMet = true } = {}) {
   save();
   return { ok: true, ...res };
 }
-const rarityRank = (r) => ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Eternal'].indexOf(r);
+const rarityRank = (r) => ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Eternal', 'Divine'].indexOf(r);
 
 // 🌿 變 Wild：WILD_BUFF_WILD 粒 🌿 + WILD_BUFF_MAIN 粒佢自己個主符文
 export const wildBuffCost = (id) => {

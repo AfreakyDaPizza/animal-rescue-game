@@ -739,7 +739,7 @@ export function createFrostwayExtras({ scene, camera, player, popup, announce, p
     }
   });
 
-  const RARITY_COL = { Common: 0xb0bec5, Rare: 0x42a5f5, Epic: 0xab47bc, Legendary: 0xffca28, Mythic: 0xff4081, Eternal: 0x64ffda };
+  const RARITY_COL = { Common: 0xb0bec5, Rare: 0x42a5f5, Epic: 0xab47bc, Legendary: 0xffca28, Mythic: 0xff4081, Eternal: 0x64ffda, Divine: 0xffe27a };
   let crateRig = null;
   let reveal = null;
   const beamGeo = new THREE.CylinderGeometry(0.18, 0.5, 9, 10, 1, true);

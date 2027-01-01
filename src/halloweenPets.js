@@ -189,7 +189,7 @@ export { HALLOWEEN_MODELS } from './halloweenPetModels.js';
 // 每隻寵物一款蛋（跟住寵物個樣）；稀有度光環；userData.animate(t) 會輕輕搖 + 閃
 // 之後蛋墓園／孵蛋用：buildHalloweenEgg(name)
 
-const RARITY_GLOW = { Common: 0xcfd8dc, Rare: 0x42a5f5, Epic: 0xce93d8, Legendary: 0xffca28, Mythic: 0xff4081, Eternal: 0x18ffff };
+const RARITY_GLOW = { Common: 0xcfd8dc, Rare: 0x42a5f5, Epic: 0xce93d8, Legendary: 0xffca28, Mythic: 0xff4081, Eternal: 0x18ffff, Divine: 0xffe27a };
 
 const EGG_STYLE = {
   Whiskers: { base: 0x241c2e, accent: SLIME, pattern: 'spots', top: 'ears' },
@@ -360,7 +360,7 @@ export function buildHalloweenEgg(name, rarity) {
   ring.position.y = 0.02;
   g.add(ring);
   let aura = null;
-  if (['Legendary', 'Mythic', 'Eternal'].includes(rarity)) {
+  if (['Legendary', 'Mythic', 'Eternal', 'Divine'].includes(rarity)) {
     aura = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
     aura.scale.set(R * 1.35, H * 1.3, R * 1.35);
     egg.add(aura);

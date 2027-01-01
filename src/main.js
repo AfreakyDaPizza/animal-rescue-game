@@ -69,7 +69,7 @@ import { verifyMotionMerges, motionMergeStats, motionMergeAB, tickMotionMerge, s
 import { installShadowProxies, shadowProxyStats } from './shadowProxy.js'; // ⚡ Issue #38 lag v5：焊件嘅影一舊過畫
 import {
   createHub, updateHub, hubInteraction, trainingStationAt, upgradeStation, fillMachine, collectPet, placePet, scrollVideo,
-  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall, newlyWinter,
+  unequipPet, equipBest, sellPet, upgradePlot, upgradeMachines, refreshPlotPets, newlyMeteoric, newlyAlien, newlyGodfall, newlyWinter, moneyPerSecond,
 } from './hub.js';
 import { createHazards, updateHazards, hazardHit } from './hazards.js';
 import { createBosses, updateBosses, sendBossHome, resetBosses } from './bosses.js';
@@ -151,6 +151,7 @@ import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾�
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
 import { createTitanEvent } from './titanEvent.js'; // 🏔️ Issue #38 Titan Peaks 活動 + ⛰️ Mountain Titan
 import { createRuneForge } from './runeForge.js';
+import { createNewYearEvent } from './newYearEvent.js'; // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動 + 🐉 Dragon Wisher + 🎆 New Year Sky
 import { createFestiveStar } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch（每個鐘 :35，12-25 開）
 import { inForgeHall } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
@@ -1312,6 +1313,7 @@ setPetActions({
 
 function currentInteraction() {
   const pos = camera.position;
+  if (nyEvent.riding) return nyEvent.interaction(pos); // 🐲 騎緊龍：E = 落返地
   const storyAct = aaStory.interaction(pos) || aaStory2.interaction(pos); // 📖 Issue #38：12-13 Admin Abuse 實驗室任務；🤖 Issue #41 12-20 故事
   if (storyAct) return storyAct;
   const snowHit = snowBoss.batTarget(pos); // ☃️ Evil Snowman：打攰咗嘅手／瞓著嘅頭
@@ -1438,6 +1440,8 @@ function currentInteraction() {
   const skinAct = cowboyBossSkins.interaction(pos, rescue.carrying) || demonicBossSkins.interaction(pos, rescue.carrying) || bossSkins.interaction(pos, rescue.carrying); // 🦹 Boss 隔籬：換隕石／惡魔皮膚
   if (skinAct) return skinAct;
   if (whereIs(pos.x, pos.z) !== 'Hub') return ridePickInteraction();
+  const nyAct = nyEvent.interaction(pos); // 🎆 Issue #41：🐉 Dragon Wisher（南路）
+  if (nyAct) return nyAct;
   const winterAct = winter.interaction(pos); // 🎄 聖誕樹月曆、🚂 Holly Train Station
   if (winterAct) return winterAct;
   const ownerAct = ownerHelper.interaction(pos); // 👔 Owner：升級建議
@@ -2609,6 +2613,25 @@ const festive = createFestiveStar({
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), getFeetY: () => player.feetY,
   teleport: (x, z) => travel(x, z, 0, '⭐ The Star Forge'),
 });
+// 🎆 Issue #41 New Year 2027：📜 Resolution List 活動（每個鐘 :10–:20）、🐉 Dragon Wisher、🐲 騎龍、🎆 New Year Sky
+const nyEvent = createNewYearEvent({
+  scene, camera, player, play, popup, announce, togglePanel, rescue, renderHotbar, moneyPerSecond, seasonEvent,
+  addMut: (w, m) => {
+    w.mutation = addMutation(w, m);
+    addFireAura(w.model, m);
+  },
+  placePlayer: (x, z, rotY) => {
+    teleportPlayer(player, x, z);
+    camera.rotation.set(0, rotY, 0, 'YXZ');
+  },
+  carrying: () => !!rescue.carrying,
+  isAway: () => hubAway || !!dim.active || !!bunker.active,
+  mustLand: () => hubAway || !!dim.active || !!bunker.active || movie.active || intro.active || endingRunning || cutscenes.running,
+});
+if (adminExtras.newYear) {
+  adminExtras.newYear.goWisher = () => travel(0, 46, 0, '🐉 The Dragon Wisher');
+  adminExtras.newYear.afterGive = () => renderHotbar();
+}
 const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
 // 🎮 Issue #33：Christmas Square 嘅小遊戲（12 月先有）
 const xmasGames = WINTER_EVENT_ON ? createXmasGames({
@@ -2698,6 +2721,8 @@ const aa = createAdminAbuse({
     goldPresents: (s) => aaWorld.spawnPickups('goldPresents', s),
     forgeTour: Object.assign((s) => forgeTour.run(s, aa.elapsed()), { ready: () => forgeTour.ready({ at: aa.actAt('forgeTour') }, aa.elapsed()) }), // ❄️ Issue #39
     robotKrampus: Object.assign(() => aaStory2.begin(), { ready: () => aaStory2.ready() }), // 🤖 Issue #41：12-20 故事（aaStory2.js；個鐘停住等你做完）
+    newYearSky: (s, { end }) => nyEvent.sky(end), // 🎆 Issue #41：天上煙花 + 野生 🎆🎇🐉 變異
+    resolutionFrenzy: (s, { end }) => nyEvent.frenzy(end), // 📜 Issue #41：即刻開 Resolution List 活動，每張 x2
     titanPeaks: (s, { end, resume }) => titan.start(end, `aa-${state.aa?.key}-${s.at}`, { quiet: resume }), // 🏔️ Issue #38
   },
 });
@@ -2845,6 +2870,10 @@ adminExtras.aa = {
     if (v === 'start') {
       togglePanel('admin');
       aa.start();
+    } else if (v === 'ny3') { // 🎆 Issue #41：試 2027-01-03 New Year Admin Abuse
+      togglePanel('admin');
+      if (aa.active) aa.stop?.();
+      aa.start('2027-01-03');
     } else if (v === 'boss') { // ☃️ Issue #32：直接跳去雪人 Boss（未開始就開始）
       togglePanel('admin');
       if (!aa.active) aa.start();
@@ -3062,7 +3091,7 @@ renderer.setAnimationLoop((timestamp) => {
     if (fling) updateFling(dt);
     else if (wallClimb) updateWallClimb(dt); // 🧗 Issue #41：貼牆跳上大木板地
     else if (sitting) camera.position.set(BENCH.x + 0.05, 1.75, BENCH.z); // 坐喺長櫈睇流星
-    else if (!bunker.active && !dim.busy && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
+    else if (!bunker.active && !dim.busy && !rodeo.active && !ranch.active && !winter.train.active && !xmasGames.lockMove() && !nyEvent.lockMove()) updatePlayer(player, dt, station ? station.standHeight : gymStation ? gymStation.standHeight : 0); // 🤠 Catch & Tame：rodeo.js 自己郁
     // 🦘 彈床：一落地就自動彈返上去（跳得越高越好玩）
     if (gymStation?.kind === 'trampoline' && player.grounded) {
       player.vy = jumpVelocity(Math.max(3.2, jumpHeight() * 1.35));
@@ -3164,6 +3193,7 @@ renderer.setAnimationLoop((timestamp) => {
     yetiQuest.update(frozen ? 0 : dt, time, camera.position); // 🦍
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
+    nyEvent.update(frozen ? 0 : dt, time); // 🎆 Issue #41 New Year
     festive.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, inside: inForgeHall(pos.x, pos.z) || location === 'Boss Arena' || tower.inside || reaper.inside }); // 🌟 Issue #41
     titan.update(frozen ? 0 : dt, camera.position); // 🏔️ Issue #38 Titan Peaks
     xmasCam.copy(camera.position); // 🐉 Issue #41：落雪跟住你
@@ -3604,6 +3634,7 @@ if (import.meta.env.DEV) window.game.away = { // 🔇 Issue #39 測試：game.aw
 };
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
+if (import.meta.env.DEV) window.game.newYear = nyEvent; // 🎆 Issue #41：game.newYear.start()/mount()/fill()/deliver()/collect(n)/claimAll()/sky(Date.now()+60000)/status()
 if (import.meta.env.DEV) window.game.festiveStar = festive; // 🌟 Issue #41：game.festiveStar.start()/stop()/hit(3)/ore(200)/drop(8)/remover()/strikeNearest()/open()
 if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')
 if (import.meta.env.DEV) window.game.iceForge = gymRuins.debug.forge; // ❄️ game.iceForge.open()/lock()/go()（Issue #38）

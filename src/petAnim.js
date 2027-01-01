@@ -41,7 +41,7 @@ const MOVE_UP = 5.5; // 起步：行路幅度每秒追幾快
 const MOVE_DOWN = 3.2; // 停低：慢啲（有「收腳」感）
 const YAW_FOLLOW = 8; // 轉身：外層追返個方向幾快（越大越貼）
 const GAIT_BLEND = 0.35; // 飛 ↔ 行 交叉淡入（秒）
-const TOP_RARITY = new Set(['Legendary', 'Mythic', 'Eternal']);
+const TOP_RARITY = new Set(['Legendary', 'Mythic', 'Eternal', 'Divine']);
 const HAPPY_T = 1.6;
 
 // 身形：名入面有啲字 → 行路款式（model 可以自己設 userData.gait 蓋過）

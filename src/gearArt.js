@@ -44,6 +44,9 @@ const STYLES = {
   frozen: { body: ['#e1f5fe', '#29b6f6', '#01579b'], glow: '#4fc3f7', accent: '#e1f5fe', motif: 'ice', alpha: 0.85 }, // 🧊 Frozen Shard（Issue #25 Seasonal Shop）
   rune: { body: ['#e8dcff', '#8c52ff', '#1f0b4d'], glow: '#b388ff', accent: '#7df9ff', motif: 'rune' }, // 🔮 Rune Shard（Issue #38）
   starfall: { body: ['#fff8e1', '#5c7cff', '#0d1440'], glow: '#ffd54f', accent: '#ffffff', motif: 'stars' }, // 🌟 Starfall Shard（Issue #38 12-13 Admin Abuse）
+  y2027: { body: ['#fff8e1', '#ffc940', '#7a3d00'], glow: '#ffd54f', accent: '#ff5252', motif: 'stars' }, // 🎆 2027 Shard（Issue #41 New Year）
+  fireworks: { body: ['#ffe0f5', '#ff5fd2', '#4a0a3d'], glow: '#ff80e0', accent: '#fff59d', motif: 'stars' }, // 🎇 Fireworks Shard
+  dragon: { body: ['#ffd180', '#ff3d2e', '#4a0500'], glow: '#ff6d00', accent: '#ffc940', motif: 'flames' }, // 🐉 Dragon Shard
   ...RUNE_GEAR_STYLES, // 🔮 Issue #38 Ice Forge
   ...SACRIFICE_GEAR_STYLES, // 🔨 Issue #38 Sacrifice Anvil
   ...FESTIVE_GEAR_STYLES, // 🌟 Issue #41 Festive Star

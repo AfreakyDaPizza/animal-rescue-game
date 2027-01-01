@@ -5,7 +5,7 @@
 // - 撳搵到咗嘅動物 → 3D 睇圖（src/indexViewer.js，hud.js 處理 data-view）
 import { state } from './state.js';
 import { short } from './format.js';
-import { ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, ULTIMATE_PET, animalsInBiome } from './data/animals.js';
+import { NY_PETS, ANIMALS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_CHEST_PETS, DEMONIC_EGG_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, ULTIMATE_PET, animalsInBiome } from './data/animals.js';
 import { HALLOWEEN_BIOMES } from './data/halloween.js';
 import { DIVE_PETS } from './data/divePets.js'; // 🌊 Krampus' Dimension 潛水寵物
 import { TITAN_PETS } from './data/titan.js'; // 🏔️ Titan Peaks 活動
@@ -65,6 +65,7 @@ const SPECIAL_GROUPS = () => [
   { icon: '🧬', title: 'Fusion', list: FUSION_ALTAR_PETS, how: `🦖 Xenoarch Rex: find the secret 🧬 Fusion Altar in the ❄️ Winter Tundra and fuse 1 ❄️ Glaciernorath + 1 🐋 Royal Skywhale! 🐲 ${ULTIMATE_PET}: fuse 1 🐉 Abyssal Icejaw + 1 Eternal ❄️ Glaciernorath + 1 🦣 Grand Yule Mammoth in the secret room in 💥 Gunner's house in 😈 Krampus' Dimension (you need the 🗝️ Secret Christmas Key)!`, color: '#69f0ae', locked: 'Not fused yet' },
   { icon: '🎄', title: 'Winter Event', list: WINTER_PETS, how: '🦌 Festive Reindeer: walk through presents in the 🎅 Santa Parade (5%). 🎅 Santa: trade for it at a 🚂 Holly Train village shop with 🍭 Candy Canes! 🍪🐹🦊🐧 Gingerbread Pup, Elf Hamster, Snow Fox, Nutcracker Penguin: rewards on 🎅 Santa\'s Track (collect Parade presents, talk to Santa at his sleigh)! 🐭 Candy Cane Mouse: Santa Parade presents. 🐭 Gingerbread Mouse + Jingle Bell Mouse: 🚂 Holly Train village shops!', color: '#ff5252' },
   { icon: '🎫', title: 'Season Pass', list: SEASON_PETS.filter((a) => a.from === 'pass'), how: 'Reach the right tier in the ❄️ Season Pass: Snowball Seal (8), Frost Lynx (15), Yeti Cub (22) and the GRAND prize Frostfall Phoenix (30)!', color: '#b388ff' },
+  { icon: '🎆', title: 'New Year Season (DIVINE)', list: NY_PETS, how: 'The first DIVINE pet! Reach tier 30 of the 🎆 Season 2 Pass, or buy it in the Season Shop for 1,500 ✨ Wish Stars (Resolution List event, every hour at :10 in January). It makes 175% of your best pet!', color: '#ffe27a' },
   { icon: '❄️', title: 'Seasonal Shop', list: SEASON_PETS.filter((a) => a.from !== 'pass'), how: 'Buy them in the ❄️ Seasonal Shop (Season Pass button) with 🌸 Snowy Petals!', color: '#80d8ff' },
   { icon: '👑', title: 'Royal Chest', list: ROYAL_PETS, how: 'Open a 👑 Royal Chest from your hotbar! (Santa Parade presents, the Christmas Calendar, the Holly Train)', color: '#ffd54f' },
   // 🎄 Issue #38（小朋友 2026-12-10：「IN THE INDEX IT DOESNT SHOW SOME OF THE CHRISTMAS PETS」）

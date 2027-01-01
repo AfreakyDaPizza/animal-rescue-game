@@ -416,7 +416,7 @@ export function renderHotbar() {
   for (let i = 0; i < SLOTS; i++) {
     const it = items[i];
     const slot = document.createElement('div');
-    slot.className = `slot ${it ? it.kind : ''} ${i === selected ? 'selected' : ''}`;
+    slot.className = `slot ${it ? it.kind : ''} ${i === selected ? 'selected' : ''}${it && it.kind !== 'tool' && it.kind !== 'gear' && it.item.rarity === 'Divine' ? ' divine' : ''}`; // 🐉 Divine：彩虹金框（newYearEvent.js CSS）
     slot.dataset.i = i;
     if (it) slot.style.setProperty('--rc', it.kind === 'tool' ? '#ffd600' : it.kind === 'gear' ? gearInfo(it.item.gear).color : rarityInfo(it.item.rarity).color); // 稀有度框（hud.css 用 --rc 畫框 + 底光）
     slot.innerHTML = `<span class="num">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}${it?.item.needsMachine ? '<span class="slot-machine" title="Needs Happy Machine">⚙️</span>' : ''}${it?.kind === 'gear' && it.item.count > 1 ? `<span class="count">x${it.item.count}</span>` : ''}`;

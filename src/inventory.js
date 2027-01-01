@@ -48,7 +48,7 @@ try {
   /* 冇 localStorage：用預設 */
 }
 
-const RARITY_RANK = (name) => ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Eternal'].indexOf(name || 'Common');
+const RARITY_RANK = (name) => ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Eternal', 'Divine'].indexOf(name || 'Common');
 
 // 背包入面每樣嘢：{ kind, key, item, onPlot }
 function petEntries(endangered) {

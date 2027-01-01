@@ -24,7 +24,7 @@ import { petPic } from './animalPics.js';
 import { findAnimal } from './data/animals.js';
 import { WINTER_EVENT_ON, WINTER_PETS, ROYAL_PETS } from './data/winter.js';
 import { TUNDRA_ON } from './data/balance.js';
-import { SEASON_ON } from './seasonXp.js';
+import { SEASON_ON, SEASON_KIND } from './seasonXp.js'; // 🎆 Issue #41：Season 2（New Year）唔播冬天嘅 Season 短片
 import { SEASON_NAME } from './data/seasonPass.js';
 import { adminExtras } from './adminPanel.js';
 import './cutscenes.css';
@@ -818,7 +818,7 @@ export function createCutscenes(ctx) {
     update(dt, o = {}) {
       if (running) return;
       // 🌌 第一次開 Season Pass：即刻播（面板開住都得）
-      if (SEASON_ON && !isSeen('season') && panelKind() === 'season' && !movie.active) {
+      if (SEASON_ON && SEASON_KIND === 'winter' && !isSeen('season') && panelKind() === 'season' && !movie.active) {
         showSeason(false);
         return;
       }

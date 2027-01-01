@@ -79,14 +79,14 @@ addSounds({
 
 const PI = Math.PI;
 const clamp = THREE.MathUtils.clamp;
-const RANK = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4, Eternal: 5 };
+const RANK = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4, Eternal: 5, Divine: 6 };
 // 喺水入面幾大（寵物模型大約 1.5–3.6 米高）
 const WILD_SCALE = {
   [FISCH]: 1.3, 'Candy Cane Shrimp': 1.4, 'Jingle Jellyfish': 1.2, 'Gingerbread Crab': 1.3, 'Elf Seal Pup': 1.35,
   'Ornament Pufferfish': 1.3, 'Snowflake Seahorse': 1.2, 'Present Turtle': 1.55, 'Wreath Octopus': 1.45,
   'Frosty Narwhal Calf': 1.9, 'Aurora Manta': 2.3, [ABYSSAL_ICEJAW]: 3.6,
 };
-const SWIM_SPEED = { Common: 1.8, Rare: 2.2, Epic: 2.5, Legendary: 2.8, Mythic: 3.0, Eternal: 2.6 };
+const SWIM_SPEED = { Common: 1.8, Rare: 2.2, Epic: 2.5, Legendary: 2.8, Mythic: 3.0, Eternal: 2.6, Divine: 2.6 };
 const RAD = 0.75; // 潛水員（撞牆）
 const FOV = 70;
 const ZONE_DEPTH = { shallows: 0, reef: 20, kelp: 40, wrecks: 52, trench: 66, abyss: 110 };

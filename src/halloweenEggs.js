@@ -37,7 +37,7 @@ import { popup, announce } from './hud.js';
 import { play } from './sound.js';
 import { short } from './format.js';
 
-const RANK = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4, Eternal: 5 };
+const RANK = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4, Eternal: 5, Divine: 6 };
 const SPECIAL = new Set(['Legendary', 'Mythic', 'Eternal']);
 const CATCH = 1.6; // × Boss 大細
 const EGG_SIZE = 1.6; // 地上隻蛋大概幾高（米）

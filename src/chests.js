@@ -44,8 +44,8 @@ import { popup, announce, renderHotbar } from './hud.js';
 
 const PI = Math.PI;
 const CANDY = '🌽';
-const RARE = new Set(['Legendary', 'Mythic', 'Eternal']);
-const BIG = new Set(['Mythic', 'Eternal']); // 有大字（announce）
+const RARE = new Set(['Legendary', 'Mythic', 'Eternal', 'Divine']);
+const BIG = new Set(['Mythic', 'Eternal', 'Divine']); // 有大字（announce）
 
 // 🎮 數字（可以自己改）
 const MAX_ORBIT = 10; // 圍住你轉嘅最多幾個

@@ -2112,6 +2112,69 @@ Object.assign(OUTFITS, runeOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt
 Object.assign(OUTFITS, festiveOutfits({ mat, glowF, metal, tex, T, ARMS, LEGS, belt, gloves, boots, cape, particles, hair, SKIN }));
 
 // ---------------- 其他（將來新加、未有專屬造型嘅皮膚）：用皮膚記錄嘅顏色砌一套簡單但整齊嘅衫 ----------------
+
+// ---------------- 🎆 2027 Dragon Ranger（Issue #41 New Year 2027）：紅金龍鱗戰衣 + 一對金色龍角 + 背後一對細龍翼（會拍）
+//                  + 心口發光「2027」+ 金腰帶 + 頭頂細煙花 ----------------
+OUTFITS.ranger2027 = {
+  body: {
+    shirt: { map: T.sequins(0xb71c1c), em: 0xff6d00, emMap: T.sequins(0xb71c1c, undefined, { glowOnly: true }), ei: 0.3 },
+    sleeve: { map: T.sequins(0xb71c1c), em: 0xff6d00, emMap: T.sequins(0xb71c1c, undefined, { glowOnly: true }), ei: 0.3 },
+    pants: { map: T.fabric(0x3e0a0a, 1.4) }, shoes: { c: 0xffc107 }, skin: { c: SKIN },
+  },
+  face: { brows: 0x3e2723 },
+  build(k, { avatar }) {
+    const gold = metal(0xffc107, 0.25);
+    const horn = mat(0xfff1c4, { metalness: 0.3, roughness: 0.3, emissive: 0x6a4a10, emissiveIntensity: 0.3 });
+    const wingM = fresh(0xff8a1e, { side: THREE.DoubleSide, emissive: 0xff5a00, emissiveIntensity: 0.45, roughness: 0.5 });
+    hair(k, mat(0x3e2723));
+    // 🐲 金頭箍 + 兩隻彎龍角
+    k.cyl('head', 0.4, 0.4, 0.08, gold, 0, 0.3, 0, null, 16);
+    for (const s of [-1, 1]) {
+      k.at(s * 0.2, 0.36, 0.05, [0.55, 0, s * -0.45], () => {
+        k.cone('head', 0.07, 0.42, horn, 0, 0.2, 0, null, 8);
+        k.cone('head', 0.045, 0.2, horn, 0, 0.44, 0.06, [0.5, 0, 0], 8);
+      });
+    }
+    k.ball('head', 0.06, glowF(0xff5252, 1.6), 0, 0.31, -0.37); // 頭箍紅寶石
+    // 心口「2027」
+    const yearM = fresh(0xffffff, { map: T.DECALS.year2027(), transparent: true, alphaTest: 0.35, emissive: 0xffd54f, emissiveIntensity: 1.3, emissiveMap: T.DECALS.year2027() });
+    k.front('torso', 0.62, 0.42, yearM, 0, 1.4, -0.24);
+    // 金領 + 金腰帶 + 金肩甲
+    for (const s of [-1, 1]) k.box('torso', 0.3, 0.08, 0.14, gold, s * 0.17, 1.8, -0.19, [0, 0, s * -0.3], 0.4);
+    belt(k, gold, mat(0xff5252, { emissive: 0xff1744, emissiveIntensity: 0.6 }), { y: 0.97, h: 0.11 });
+    for (const [b] of ARMS) k.box(b, 0.44, 0.08, 0.44, gold, 0, 0.1, 0, null, 0.3);
+    gloves(k, mat(0xffc107, { metalness: 0.6, roughness: 0.3 }), null);
+    boots(k, mat(0xffc107, { metalness: 0.6, roughness: 0.3 }), { h: 0.28, cuff: mat(0xb71c1c), sole: mat(0x263238) });
+    // 🪽 背後一對細龍翼（fx 拍翼）
+    const wings = [];
+    const wingGeo = new THREE.BoxGeometry(0.55, 0.38, 0.02);
+    const boneGeo = new THREE.ConeGeometry(0.03, 0.6, 6);
+    for (const s of [-1, 1]) {
+      const gp = k.group('torso', s * 0.16, 1.55, 0.27);
+      const w = new THREE.Mesh(wingGeo, wingM);
+      w.position.set(s * 0.27, 0.05, 0);
+      w.rotation.z = s * 0.3;
+      const b = new THREE.Mesh(boneGeo, gold);
+      b.position.set(s * 0.28, 0.2, 0);
+      b.rotation.z = s * -1.2;
+      gp.add(w, b);
+      wings.push({ gp, s });
+    }
+    const GOLD = new THREE.Color(0xffc400);
+    const WHITE = new THREE.Color(0xfff8e1);
+    k.fx((t) => {
+      const p = 0.5 + 0.5 * Math.sin(t * 3);
+      avatar.mats.shirt.emissiveIntensity = 0.15 + p * 0.35;
+      avatar.mats.sleeve.emissiveIntensity = 0.15 + p * 0.35;
+      wings.forEach(({ gp, s: sd }) => (gp.rotation.y = sd * (0.35 + Math.sin(t * 4) * 0.3)));
+      const w = 0.5 + 0.5 * Math.sin(t * 1.3);
+      yearM.emissive.copy(GOLD).lerp(WHITE, w * w * 0.85);
+      yearM.emissiveIntensity = 0.9 + (0.5 + 0.5 * Math.sin(t * 2.6)) * 0.9;
+    });
+    fireworks(k, { bursts: 2, per: 16, colors: [0xffc400, 0xff1744, 0xff5fd2, 0x40c4ff] });
+  },
+};
+
 function genericOutfit(skin) {
   const has = (k) => typeof skin[k] === 'number';
   return {

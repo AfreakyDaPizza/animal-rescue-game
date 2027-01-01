@@ -10,7 +10,7 @@ import { DAY_LENGTH, NIGHT_LENGTH } from './data/clock.js';
 
 const CYCLE_MS = DAY_LENGTH * 1000; // 同 daynight.js 一樣：每 5 分鐘入夜
 export { NIGHT_LENGTH };
-const SPECIAL = ['Legendary', 'Mythic', 'Eternal'];
+const SPECIAL = ['Legendary', 'Mythic', 'Eternal', 'Divine'];
 const seededPick = (text) => [...text].reduce((h, c) => (Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0), 7) / 4294967296; // 同 main.js 一樣
 
 // 第幾段白天（同 daynight.js dayCycle 一樣，offset = 0）

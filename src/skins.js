@@ -38,6 +38,8 @@ export const RANGER_SKINS = [
   { id: 'snowmanRanger', name: 'Snowman Ranger', cost: 0, season: true, where: '❄️ Seasonal Shop (300 🌸)', shirt: 0xf4f8fc, pants: 0xe8eef4, skin: 0xf5c99b, hat: 0x1a1a1a, shoes: 0x5d4037 },
   // 🏆 Issue #25 Season Pass tier 30 大獎（season: true，唔賣）：冰晶盔甲 + 冰刺皇冠 + 北極光披風（rangerOutfits.js OUTFITS.frostfallChampion）
   { id: 'frostfallChampion', name: 'Frostfall Champion', cost: 0, season: true, where: '🎫 Season Pass Tier 30', shirt: 0x1e4f8f, pants: 0x163a6e, skin: 0xf2d3b8, hat: 0xe3f2fd, shoes: 0xb3e5fc, metal: true },
+  // 🎆 Issue #41 New Year 2027（season: true，唔賣 Skin Tokens）：📜 Resolution Track 300 張／New Year Season tier 30／Seasonal Shop；樣喺 rangerOutfits.js OUTFITS.ranger2027（龍角 + 金「2027」+ 細龍翼 + 煙花）
+  { id: 'ranger2027', name: '2027 Dragon Ranger', cost: 0, season: true, where: '📜 Resolution Track / 🎆 New Year Season', shirt: 0xb71c1c, pants: 0x3e0a0a, skin: 0xf5c99b, hat: 0xffc107, shoes: 0xffc107, metal: true },
   { id: 'elfRanger', name: 'Elf Ranger', cost: 0, winter: true, where: '🚂 Holly Train Mini Shop', shirt: 0x2e9e44, pants: 0xd32f2f, skin: 0xf5c99b, hat: 0x2e9e44, shoes: 0xc62828 },
   // 💥 Issue #38 🔫 Gunner 嘅店（Krampus' Dimension；價錢 data/gunnerShop.js）：season: true = Skin Shop 唔賣、要攞咗先著得（where 顯示喺邊度買）；樣喺 rewardModels.js bountyOutfits
   { id: 'bountyRanger', name: 'Bounty Ranger', cost: 0, season: true, gunner: true, where: "🔫 Gunner's Shop (🎯 Bounty)", shirt: 0x5a3a22, pants: 0x3e4a5c, skin: 0xf5c99b, hat: 0x2b2420, shoes: 0x3e2716 },

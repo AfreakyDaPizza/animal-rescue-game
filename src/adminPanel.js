@@ -24,7 +24,7 @@ import { passState } from './seasonXp.js'; // ⭐ Season XP
 import { SANTA_PETS } from './data/santaRng.js'; // 🎰 Issue #38：Santa RNG／小遊戲／Admin Abuse 寵物都俾得
 import { MINI_PETS } from './data/miniGamePets.js';
 import { AA_PETS } from './data/adminAbuse.js';
-import { ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
+import { NY_PETS, ANIMALS, FUSE_PETS, HALLOWEEN_PETS, CHEST_PETS, METEOR_PETS, DEMONIC_PETS, TAME_ANIMALS, TAME_PETS, KINGDOM_PETS, TUNDRA_ANIMALS, WINTER_PETS, ROYAL_PETS, SEASON_PETS, FUSION_ALTAR_PETS, MUTATIONS, mutationInfo, joinMutations, sizeText, findAnimal, randomKg, baseMoneyRange } from './data/animals.js';
 import { RARITIES, GYM_OPEN_DATE, HALLOWEEN_OPEN_DATE, FISHING_RODS, GHOST_VACUUM } from './data/balance.js';
 import { BIOMES, CELESTIAL_OPEN_DATE, isCelestialDateOpen } from './data/biomeList.js';
 import { EVENTS } from './events.js';
@@ -335,7 +335,7 @@ function trailsSection() {
 }
 
 // ---------- 🐾 Pets ----------
-const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS, ...DIVE_PETS, ...BOUNTY_PETS, ...SANTA_PETS, ...MINI_PETS, ...AA_PETS, ...TITAN_PETS];
+const allPets = () => [...ANIMALS, ...FUSE_PETS, ...HALLOWEEN_PETS, ...CHEST_PETS, ...METEOR_PETS, ...DEMONIC_PETS, ...TAME_ANIMALS, ...TAME_PETS, ...KINGDOM_PETS, ...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS, ...FUSION_ALTAR_PETS, ...DIVE_PETS, ...BOUNTY_PETS, ...SANTA_PETS, ...MINI_PETS, ...AA_PETS, ...TITAN_PETS, ...NY_PETS];
 const findRarity = () => allPets().find((a) => a.name === pick.name)?.rarity || pick.rarity;
 // 預覽：例如「🙃 GIANT x10 🔥🌑 Mythic Celestial Sunlion」
 const previewText = () => {
@@ -347,6 +347,7 @@ const GROUPS = [
   ['all', 'All', allPets],
   ['normal', '🌳 Animals', () => ANIMALS.filter((a) => !a.tundra)],
   ['tundra', '❄️ Winter Tundra', () => TUNDRA_ANIMALS], // 🎄 Issue #25
+  ['newyear', '🎆 New Year', () => NY_PETS], // 🎆 Issue #41 New Year 2027
   ['winter', '🎄 Winter + 👑 Royal', () => [...WINTER_PETS, ...ROYAL_PETS, ...SEASON_PETS]], // 🎄 Issue #25：Santa Parade／Holly Train／Royal Chest
   ['fusion', '🧬 Fusion', () => FUSION_ALTAR_PETS], // 🧬 Issue #25：Fusion Altar（Xenoarch Rex）
   ['santa', '🎰 Santa RNG', () => SANTA_PETS], // 🎰 Issue #38
@@ -462,7 +463,7 @@ function hubExpansionHtml() {
 // ❄️ Season Pass（Issue #25 第 2 階段）：set tier、加 XP、俾 Petals、重設
 function seasonHtml() {
   const s = adminExtras.season;
-  if (!s) return section('❄️ Season Pass', '<p class="hint">The Season Pass is on while the Winter Event is on (Force ON above).</p>');
+  if (!s) return section('❄️ Season Pass', '<p class="hint">The Season Pass is on while the Winter Event (December) or the 🎆 New Year event (January) is on (Force ON above).</p>');
   const { xp, tier } = s.info();
   return section('❄️ Season Pass', `<div class="admin-cur"><div class="admin-cur-name"><span class="admin-cur-emoji">⭐</span><b>Tier ${tier}</b><span class="admin-cur-val">${short(xp)} XP</span></div>
       <div class="admin-cur-btns"><button data-admin="spxp" data-v="100" class="chip">+100 XP</button><button data-admin="spxp" data-v="1000" class="chip">+1K XP</button>${[0, 10, 20, 30].map((t) => `<button data-admin="sptier" data-v="${t}" class="chip ${t === tier ? '' : 'grey'}">Tier ${t}</button>`).join('')}</div></div>
@@ -568,7 +569,7 @@ function aaHtml() {
   const st = a.status();
   const now = st.active ? `RUNNING · ${Math.floor(st.elapsed / 60)}:${String(st.elapsed % 60).padStart(2, '0')} / 30:00${st.held ? ' · ⏸️ story' : ''} · script ${st.date}` : st.key ? `done (${st.key})` : 'not played yet';
   return section('📢 Admin Abuse', `<p class="ap-status">Now: <b>${now}</b></p>
-    ${btns(`<button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="skip60" class="chip">⏩ +1 min</button><button data-admin="aa" data-v="skip300" class="chip">⏩ +5 min</button><button data-admin="aa" data-v="boss">☃️ Go to the Evil Snowman</button><button data-admin="aa" data-v="starfall">⭐ Go to Starfall Heights</button><button data-admin="aa" data-v="collapse">💥 Go to the map collapse</button><button data-admin="aa" data-v="mission">🧪 Go to the lab mission</button><button data-admin="aa" data-v="cutscene">🎬 Go to the ending cutscene</button><button data-admin="aa" data-v="titan">⛰️ Go to Titan Peaks</button><button data-admin="aa" data-v="rk:intro">🤖 12-20 story: intro</button><button data-admin="aa" data-v="rk:portal">🌀 Story: portal</button><button data-admin="aa" data-v="rk:fight1">🤖 Story: fight Krampus</button><button data-admin="aa" data-v="rk:glacius">🐉 Story: Glacius arrives</button><button data-admin="aa" data-v="rk:fight2">❄️ Story: fight both</button><button data-admin="aa" data-v="rk:ending">💙 Story: ending</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button>`)}`,
+    ${btns(`<button data-admin="aa" data-v="start" class="sell">📢 Start the Admin Abuse now</button><button data-admin="aa" data-v="ny3" class="sell">🎆 Start the Jan 3 New Year AA</button><button data-admin="aa" data-v="skip60" class="chip">⏩ +1 min</button><button data-admin="aa" data-v="skip300" class="chip">⏩ +5 min</button><button data-admin="aa" data-v="boss">☃️ Go to the Evil Snowman</button><button data-admin="aa" data-v="starfall">⭐ Go to Starfall Heights</button><button data-admin="aa" data-v="collapse">💥 Go to the map collapse</button><button data-admin="aa" data-v="mission">🧪 Go to the lab mission</button><button data-admin="aa" data-v="cutscene">🎬 Go to the ending cutscene</button><button data-admin="aa" data-v="titan">⛰️ Go to Titan Peaks</button><button data-admin="aa" data-v="rk:intro">🤖 12-20 story: intro</button><button data-admin="aa" data-v="rk:portal">🌀 Story: portal</button><button data-admin="aa" data-v="rk:fight1">🤖 Story: fight Krampus</button><button data-admin="aa" data-v="rk:glacius">🐉 Story: Glacius arrives</button><button data-admin="aa" data-v="rk:fight2">❄️ Story: fight both</button><button data-admin="aa" data-v="rk:ending">💙 Story: ending</button><button data-admin="aa" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="aa" data-v="reset" class="grey">🔄 Reset (play again)</button>`)}`,
   'It starts by itself every Sunday the first time you join (once per account). Use this to test.');
 }
 
@@ -588,6 +589,7 @@ function eventsHtml() {
     ${btns('<button data-admin="crazy" class="sell">🤪 CRAZY PET FRENZY</button>')}`, 'Each event runs for its normal time, then the clock events come back.')}
     ${aaHtml()}
     ${titanHtml()}
+    ${adminExtras.newYear?.html?.(section, btns) || ''}
     ${winterHtml()}
     ${hubExpansionHtml()}
     ${seasonHtml()}
@@ -878,6 +880,12 @@ $('panel-body').addEventListener('click', (e) => {
       toast({ sky: '🌌 The Rune Sky is here!', skyStop: '⏹️ Rune Sky stopped', runes: '🔮 +100 of every rune', drop: '✨ Runes are falling around you!', allGolems: '🗿 All 50 golems unlocked', sacGears: '🏏🧤 Frost Slap Bat, Rune Bonk Bat and Frost Fling Glove are in your 🎒', early: state.iceForgeEarly ? '🔓 The Ice Forge is open!' : '🔒 The Ice Forge is locked again' }[d.v] || (g ? `🗿 You got the ${g.name}!` : ''));
       break;
     }
+    case 'ny': { // 🎆 Issue #41 New Year（src/newYearEvent.js）
+      const msg = adminExtras.newYear?.admin(d.v);
+      if (msg === 'close') return;
+      if (msg) toast(msg);
+      break;
+    }
     case 'festive': { // 🌟 Issue #41
       adminExtras.festive?.admin(d.v);
       if (d.v === 'go') return;
@@ -892,7 +900,7 @@ $('panel-body').addEventListener('click', (e) => {
     }
     case 'aa': // 📢 Issue #31
       adminExtras.aa?.admin(d.v);
-      if (['start', 'boss', 'starfall', 'collapse', 'mission', 'cutscene', 'titan'].includes(d.v)) return;
+      if (['start', 'ny3', 'boss', 'starfall', 'collapse', 'mission', 'cutscene', 'titan'].includes(d.v)) return;
       toast({ skip60: '⏩ Admin Abuse +1 min', skip300: '⏩ Admin Abuse +5 min', stop: '⏹️ Admin Abuse stopped', reset: '🔄 Admin Abuse can play again' }[d.v]);
       break;
     case 'cine': adminExtras.cutscenes?.play(d.id); return; // 🎬（舊掣，留低俾其他地方用）

@@ -288,7 +288,7 @@ function petCardInfo(r) {
   const info = r.pet ? findAnimal(r.pet) : null;
   return info ? { rarity: info.rarity, emoji: info.emoji } : null;
 }
-const RARITY_COL = { Common: '#b0bec5', Rare: '#42a5f5', Epic: '#ab47bc', Legendary: '#ffca28', Mythic: '#ff4081', Eternal: '#18ffff' };
+const RARITY_COL = { Common: '#b0bec5', Rare: '#42a5f5', Epic: '#ab47bc', Legendary: '#ffca28', Mythic: '#ff4081', Eternal: '#18ffff', Divine: '#ffe27a' };
 function paradeTimes(n = 3, now = Date.now()) {
   const l = localMs(now);
   const nextStart = now - (l % PARADE_MS) + PARADE_MS;

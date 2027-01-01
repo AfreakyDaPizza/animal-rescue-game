@@ -2431,7 +2431,313 @@ BUILD.starstruck = (e) => {
   };
 };
 
+// ===================== 🎆 Issue #41 New Year 2027：3 個新變異 =====================
+// 🎆 2027：頭頂一個發光金色「2027」牌（Sprite：永遠面向鏡頭）+ 彩紙碎慢慢跌 + 金色星光圈
+// 🎇 FIREWORKS：頭頂細細煙花（一條火尾升上去 → 柔和咁爆開一圈 → 慢慢跌落嚟淡出；冇閃光，唔係頻閃）
+// 🐉 DRAGON：一條細細嘅友善紅金龍繞住隻寵物飛（拍翼、尾巴擺）+ 頭上一對細龍角 + 細火星
+function nyBadgeTex() {
+  if (TEX.ny2027) return TEX.ny2027;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 78px "Arial Black", Arial, sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = 'rgba(90,30,0,0.95)';
+  ctx.strokeText('2027', 128, 68);
+  const g = ctx.createLinearGradient(0, 30, 0, 106);
+  g.addColorStop(0, '#fffde7');
+  g.addColorStop(0.45, '#ffd54f');
+  g.addColorStop(1, '#ff8f00');
+  ctx.fillStyle = g;
+  ctx.fillText('2027', 128, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  TEX.ny2027 = t;
+  return t;
+}
+const Y27_MAT = { badge: null };
+const Y27_CONF = 26;
+const Y27_RING = 12;
+BUILD.y2027 = (e) => {
+  Y27_MAT.badge ||= new THREE.SpriteMaterial({ map: nyBadgeTex(), transparent: true, depthWrite: false, color: new THREE.Color(1.35, 1.25, 1.1), toneMapped: false });
+  const badge = new THREE.Sprite(Y27_MAT.badge);
+  const bw = Math.min(Math.max(e.R * 1.15, 0.5 * e.s), 1.3 * e.s);
+  const top = e.maxY + bw * 0.32;
+  badge.position.set(e.c.x, top, e.c.z);
+  badge.renderOrder = 6;
+  const conf = cloud(e, Y27_CONF, 'glow', false, { colors: pal(0xffd54f, 0xff5252, 0x40c4ff, 0x69f0ae, 0xea80fc, 0xffffff) });
+  const ring = cloud(e, Y27_RING, 'star', true, { colors: pal(0xffe082, 0xffffff, 0xffc400) });
+  e.g.add(badge, conf.pts, ring.pts);
+  const born = { t: null };
+  return {
+    anchor: conf.pts,
+    secondary: [],
+    big: [badge],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const k = pop * (e.mini ? 0.6 : 1) * (1 + 0.04 * Math.sin(t * 2.4 + e.seed * 6));
+      badge.scale.set(bw * k, bw * 0.5 * k, 1);
+      badge.position.y = top + Math.sin(t * 1.6 + e.seed * 5) * 0.05 * e.s;
+      badge.material.rotation = Math.sin(t * 1.1 + e.seed * 3) * 0.08;
+      // 彩紙碎：由頭頂慢慢飄落、打轉
+      const n = cnt(Y27_CONF, mul);
+      const S = conf.seeds;
+      for (let i = 0; i < Y27_CONF; i++) {
+        if (i >= n) {
+          conf.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * (0.16 + S[i * 4 + 1] * 0.12) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + t * (0.6 + S[i * 4 + 3]);
+        const rr = e.R * (0.35 + 0.75 * S[i * 4 + 3]);
+        conf.pos[i * 3] = e.c.x + Math.cos(a) * rr;
+        conf.pos[i * 3 + 1] = top + 0.2 * e.s - u * (e.H + 0.4 * e.s);
+        conf.pos[i * 3 + 2] = e.c.z + Math.sin(a) * rr;
+        conf.size[i] = e.s * (0.05 + 0.03 * Math.abs(Math.sin(t * 5 + i))) * pop;
+        conf.alpha[i] = Math.min(1, (1 - u) * 3) * 0.95;
+      }
+      flush(conf, Y27_CONF);
+      // 金色星光圈：圍住個牌慢慢轉
+      for (let i = 0; i < Y27_RING; i++) {
+        const a = (i / Y27_RING) * TAU - t * 0.9;
+        const tw = 0.5 + 0.5 * Math.abs(Math.sin(t * 2 + i * 1.9));
+        ring.pos[i * 3] = e.c.x + Math.cos(a) * bw * 0.62 * pop;
+        ring.pos[i * 3 + 1] = top + Math.sin(a * 2 + t) * 0.06 * e.s;
+        ring.pos[i * 3 + 2] = e.c.z + Math.sin(a) * bw * 0.62 * pop;
+        ring.size[i] = e.s * 0.1 * tw * pop;
+        ring.alpha[i] = 0.9 * tw;
+      }
+      flush(ring, Y27_RING);
+    },
+  };
+};
+
+// 🎇 FIREWORKS：3 個煙花輪流（每個有自己顏色），每個 = 1 條火尾（6 粒）+ 18 粒火花
+const FW_SHOTS = 3;
+const FW_TRAIL = 6;
+const FW_SPARK = 18;
+const FW_PER = FW_TRAIL + FW_SPARK;
+const FW_COLS = [pal(0xff5fd2, 0xffc1f0), pal(0xffd740, 0xfff59d), pal(0x40c4ff, 0xb3e5fc), pal(0x69f0ae, 0xccffdd), pal(0xff7043, 0xffccbc)];
+BUILD.fireworks = (e) => {
+  const sp = cloud(e, FW_SHOTS * FW_PER, 'star', true);
+  const glow = new THREE.Mesh(unitPlane, additiveBasic({ color: 0xff5fd2, opacity: 0.18 }));
+  glow.position.set(e.c.x, e.minY + (0.02 + e.layer * 0.008) * e.s, e.c.z);
+  glow.scale.setScalar(e.R * 1.5);
+  glow.renderOrder = 1;
+  glow.material.map = tex('glow');
+  if (e.layer === 0) e.g.add(glow);
+  e.g.add(sp.pts);
+  const period = 2.4;
+  const burstY = e.maxY + Math.max(0.35 * e.s, e.H * 0.45);
+  const born = { t: null };
+  return {
+    anchor: sp.pts,
+    secondary: [],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const on = Math.max(1, Math.round(FW_SHOTS * Math.min(1, mul + 0.2)));
+      for (let s = 0; s < FW_SHOTS; s++) {
+        const base = s * FW_PER;
+        const cyc = (t + e.seed * 7 + s * (period / FW_SHOTS)) / period;
+        const n = Math.floor(cyc);
+        const u = fract(cyc); // 0–0.3 = 升、0.3–1 = 爆
+        const hsh = fract(Math.sin((n + 1) * 12.9898 + s * 78.233 + e.seed * 31) * 43758.5453);
+        const cols = FW_COLS[Math.floor(hsh * FW_COLS.length) % FW_COLS.length];
+        const ox = e.c.x + (hsh - 0.5) * e.R * 1.2;
+        const oz = e.c.z + (fract(hsh * 7.3) - 0.5) * e.R * 1.2;
+        const by = burstY + fract(hsh * 3.7) * 0.3 * e.s;
+        const live = s < on;
+        for (let j = 0; j < FW_TRAIL; j++) {
+          const i = base + j;
+          const k = Math.min(1, u / 0.3) - j * 0.05;
+          const vis = live && u < 0.3 && k > 0;
+          sp.pos[i * 3] = ox;
+          sp.pos[i * 3 + 1] = e.minY + e.H * 0.6 + (by - e.minY - e.H * 0.6) * Math.max(0, k);
+          sp.pos[i * 3 + 2] = oz;
+          sp.size[i] = e.s * (0.08 - j * 0.01) * pop;
+          sp.alpha[i] = vis ? 0.9 * (1 - j / FW_TRAIL) : 0;
+          const c = cols[1];
+          sp.col[i * 3] = c.r;
+          sp.col[i * 3 + 1] = c.g;
+          sp.col[i * 3 + 2] = c.b;
+        }
+        const b = (u - 0.3) / 0.7; // 爆開：柔和淡出（冇閃）
+        for (let j = 0; j < FW_SPARK; j++) {
+          const i = base + FW_TRAIL + j;
+          const vis = live && b > 0;
+          const a = (j / FW_SPARK) * TAU + hsh * 3;
+          const el = ((j % 3) - 1) * 0.5;
+          const r = e.s * 0.55 * Math.sqrt(Math.max(0, b)) * (0.85 + 0.15 * ((j * 7) % 3));
+          sp.pos[i * 3] = ox + Math.cos(a) * Math.cos(el) * r;
+          sp.pos[i * 3 + 1] = by + Math.sin(el) * r - b * b * 0.35 * e.s;
+          sp.pos[i * 3 + 2] = oz + Math.sin(a) * Math.cos(el) * r;
+          sp.size[i] = e.s * 0.085 * (1 - b * 0.5) * pop;
+          sp.alpha[i] = vis ? Math.min(1, b * 6) * (1 - b) * 0.95 : 0;
+          const c = cols[j % 2];
+          sp.col[i * 3] = c.r;
+          sp.col[i * 3 + 1] = c.g;
+          sp.col[i * 3 + 2] = c.b;
+        }
+      }
+      flush(sp, FW_SHOTS * FW_PER, true);
+      glow.material.opacity = 0.12 + 0.05 * Math.sin(t * 1.3);
+    },
+  };
+};
+
+// 🐉 DRAGON：細龍（共用 geometry／物料）
+const DRG_MAT = {
+  red: new THREE.MeshStandardMaterial({ color: 0xe0302a, roughness: 0.45, emissive: 0x5a0a00, emissiveIntensity: 0.5 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffc940, metalness: 0.7, roughness: 0.3, emissive: 0x6a4200, emissiveIntensity: 0.5 }),
+  wing: new THREE.MeshStandardMaterial({ color: 0xffb03a, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x7a2a00, emissiveIntensity: 0.45 }),
+  eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.0, 0.6), toneMapped: false }),
+};
+const DRG_GEO = {
+  body: new THREE.SphereGeometry(0.5, 10, 8).scale(0.75, 0.7, 1.25),
+  head: new THREE.SphereGeometry(0.36, 10, 8).scale(0.9, 0.85, 1.1),
+  snout: new THREE.BoxGeometry(0.34, 0.24, 0.34),
+  horn: new THREE.ConeGeometry(0.07, 0.32, 6),
+  tail: new THREE.ConeGeometry(0.22, 1.0, 7).rotateX(Math.PI / 2),
+  fin: new THREE.ConeGeometry(0.2, 0.3, 4),
+  eye: new THREE.SphereGeometry(0.06, 6, 5),
+  wing: (() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.lineTo(1.0, 0.25);
+    s.lineTo(0.85, -0.05);
+    s.lineTo(0.62, 0.05);
+    s.lineTo(0.45, -0.2);
+    s.lineTo(0.25, -0.05);
+    s.lineTo(0, -0.25);
+    return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+  })(),
+  petHorn: new THREE.ConeGeometry(1, 2.6, 7),
+};
+function buildMiniDragon() {
+  const d = new THREE.Group();
+  const body = new THREE.Mesh(DRG_GEO.body, DRG_MAT.red);
+  const head = new THREE.Group();
+  head.position.set(0, 0.32, -0.62);
+  head.add(new THREE.Mesh(DRG_GEO.head, DRG_MAT.red));
+  const snout = new THREE.Mesh(DRG_GEO.snout, DRG_MAT.gold);
+  snout.position.set(0, -0.06, -0.32);
+  head.add(snout);
+  for (const sx of [-1, 1]) {
+    const h = new THREE.Mesh(DRG_GEO.horn, DRG_MAT.gold);
+    h.position.set(sx * 0.16, 0.3, 0.1);
+    h.rotation.set(-0.5, 0, sx * -0.25);
+    const eye = new THREE.Mesh(DRG_GEO.eye, DRG_MAT.eye);
+    eye.position.set(sx * 0.17, 0.08, -0.24);
+    head.add(h, eye);
+  }
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.02, 0.55);
+  const tm = new THREE.Mesh(DRG_GEO.tail, DRG_MAT.red);
+  tm.position.z = 0.5;
+  const tip = new THREE.Mesh(DRG_GEO.fin, DRG_MAT.gold);
+  tip.position.set(0, 0, 1.02);
+  tip.rotation.x = Math.PI / 2;
+  tail.add(tm, tip);
+  const wings = [];
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Group();
+    w.position.set(sx * 0.28, 0.2, -0.05);
+    const m = new THREE.Mesh(DRG_GEO.wing, DRG_MAT.wing);
+    m.scale.set(sx, 1, 1);
+    w.add(m);
+    wings.push(w);
+  }
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(DRG_GEO.fin, DRG_MAT.gold);
+    f.position.set(0, 0.36 - i * 0.04, -0.2 + i * 0.28);
+    f.scale.setScalar(0.6);
+    d.add(f);
+  }
+  d.add(body, head, tail, ...wings);
+  return { d, head, tail, wings };
+}
+BUILD.dragon = (e) => {
+  const head = findHead(e);
+  const dr = buildMiniDragon();
+  const ds = Math.min(Math.max(e.s * 0.32, e.R * 0.28), 0.9 * e.s);
+  const orbit = new THREE.Group();
+  orbit.position.set(e.c.x, e.minY + e.H * 0.75, e.c.z);
+  orbit.add(dr.d);
+  const embers = cloud(e, 16, 'glow', true, { colors: pal(0xff7043, 0xffc940, 0xff3d2e) });
+  e.g.add(orbit, embers.pts);
+  // 🐲 頭上一對細龍角（貼喺個頭，跟住個頭郁）
+  const parent = head.parent || e.model;
+  const root = new THREE.Group();
+  root.userData.isMutationAura = true;
+  parent.updateMatrixWorld(true);
+  new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(e.model.matrixWorld).decompose(root.position, root.quaternion, root.scale);
+  const hs = Math.min(Math.max(head.w * 0.09, 0.025 * e.s), 0.08 * e.s);
+  const horns = [];
+  for (const sx of [-1, 1]) {
+    const h = new THREE.Mesh(DRG_GEO.petHorn, DRG_MAT.gold);
+    h.position.set(head.x + sx * head.w * 0.28, head.top + hs * 0.9, head.z + head.d * 0.45);
+    h.rotation.set(0.45, 0, sx * -0.35);
+    h.scale.setScalar(0.001);
+    horns.push(h);
+    root.add(h);
+  }
+  root.traverse((o) => {
+    o.castShadow = false;
+    o.receiveShadow = false;
+  });
+  parent.add(root);
+  const orbitR = e.R * 1.05 + ds * 0.6;
+  const born = { t: null };
+  return {
+    anchor: embers.pts,
+    secondary: [orbit],
+    big: [orbit],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      for (const h of horns) h.scale.setScalar(hs * pop);
+      const a = t * 0.9 + e.seed * TAU;
+      const x = Math.cos(a) * orbitR;
+      const z = Math.sin(a) * orbitR;
+      dr.d.position.set(x, Math.sin(t * 1.7 + e.seed * 4) * 0.12 * e.s, z);
+      dr.d.rotation.set(0, Math.PI - a, Math.sin(t * 1.7) * 0.12); // 頭向飛緊嘅方向（切線）
+      dr.d.scale.setScalar(ds * pop * (e.mini ? 0.7 : 1));
+      const flap = Math.sin(t * 9 + e.seed * 5);
+      dr.wings[0].rotation.z = -0.3 - flap * 0.65;
+      dr.wings[1].rotation.z = 0.3 + flap * 0.65;
+      dr.tail.rotation.y = Math.sin(t * 3.2) * 0.35;
+      dr.head.rotation.y = Math.sin(t * 1.4) * 0.2;
+      // 火星：跟住條細龍嘅尾巴飄走
+      const n = cnt(16, mul);
+      const S = embers.seeds;
+      for (let i = 0; i < 16; i++) {
+        if (i >= n) {
+          embers.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * 0.9 + S[i * 4 + 2]);
+        const aa = a - u * 0.9;
+        embers.pos[i * 3] = e.c.x + Math.cos(aa) * orbitR + (S[i * 4] - 0.5) * 0.2 * e.s;
+        embers.pos[i * 3 + 1] = orbit.position.y + u * 0.25 * e.s + (S[i * 4 + 1] - 0.5) * 0.15 * e.s;
+        embers.pos[i * 3 + 2] = e.c.z + Math.sin(aa) * orbitR + (S[i * 4 + 3] - 0.5) * 0.2 * e.s;
+        embers.size[i] = e.s * 0.07 * (1 - u) * pop;
+        embers.alpha[i] = (1 - u) * 0.9;
+      }
+      flush(embers, n);
+    },
+  };
+};
+
 const SKIN = {
+  y2027: { color: 0xffc940, rim: 1.9, tint: 0.2, pow: 1.7, stars: 0.35 }, // 🎆 Issue #41 New Year：金色邊 + 閃閃
+  fireworks: { color: 0xff5fd2, rim: 1.9, tint: 0.18, pow: 1.7, stars: 0.45 }, // 🎇 粉紅煙花邊
+  dragon: { color: 0xff3d2e, rim: 2.0, tint: 0.16, dark: 0.08, pow: 1.7 }, // 🐉 紅金龍鱗邊
   starstruck: { color: 0xb8a878, rim: 0.9, tint: 0.16, dark: 0.18, pow: 2.3, stars: 0.12 }, // 💫 Issue #41：暗淡灰金邊、成隻暗少少
   fire: { color: 0xff5a14, rim: 1.9, tint: 0.14, pow: 1.8 },
   eclipse: { color: 0xe0a8ff, rim: 2.6, tint: 0.06, dark: 0.42, pow: 2.4, stars: 0.25 },

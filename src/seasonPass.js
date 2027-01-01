@@ -10,13 +10,32 @@
 
 import { equipPlotSkin } from './plotSkins.js'; // 🌌 Aurora Plot skin → Plot Skins chooser
 import { state, save } from './state.js';
-import { SEASON_NAME, XP_PER_TIER, PASS_TIERS, SEASON_SHOP, SHARD_PACK, GOLDEN_PRESENT, WINTER_CHALLENGES, WINTER_CHALLENGE_PETALS, SEASON_XP } from './data/seasonPass.js';
+import { SEASON_NAME as W_NAME, SEASON_SHOP as W_SHOP, SHARD_PACK, GOLDEN_PRESENT, WINTER_CHALLENGES as W_CHALS, WINTER_CHALLENGE_PETALS as W_CHAL_PETALS } from './data/seasonPass.js';
 import { SNOWY_PETALS_MAX } from './data/winter.js';
-import { SEASON_ON, MAX_TIER, passState, tierOf, tierProgress, addSeasonXp, onSeason } from './seasonXp.js';
+import { SEASON_ON, SEASON_CFG, MAX_TIER, passState, tierOf, tierProgress, addSeasonXp, onSeason } from './seasonXp.js';
 import { petalsLeft } from './winterCurrency.js';
-import { giveWinterReward, rewardText, rewardEmoji } from './winterEvent.js';
+import { giveWinterReward as W_GIVE, rewardText as W_TEXT, rewardEmoji as W_EMOJI } from './winterEvent.js';
+import { NY_SEASON_NAME, NY_SHOP, NY_CHALLENGE_STARS, NY_TITLE } from './data/newYear.js'; // 🎆 Issue #41：Season 2
+import { giveNyReward, nyRewardText, nyRewardEmoji } from './newYearRewards.js';
+
+// 🎆 Issue #41：兩季共用呢個面板 —— NY = 1 月嘅 🎆 New Year Season（✨ Wish Stars），否則 = ❄️ Winter Season 1（🌸 Snowy Petals）
+const NY = SEASON_CFG.kind === 'newyear';
+const SEASON_NAME = NY ? NY_SEASON_NAME : W_NAME;
+const XP_PER_TIER = SEASON_CFG.xpPerTier;
+const PASS_TIERS = SEASON_CFG.tiers;
+const SEASON_XP = SEASON_CFG.xp;
+const SEASON_SHOP = NY ? NY_SHOP : W_SHOP;
+const WINTER_CHALLENGES = SEASON_CFG.challenges;
+const WINTER_CHALLENGE_PETALS = NY ? NY_CHALLENGE_STARS : W_CHAL_PETALS;
+const giveWinterReward = NY ? giveNyReward : W_GIVE;
+const rewardText = NY ? nyRewardText : W_TEXT;
+const rewardEmoji = NY ? nyRewardEmoji : W_EMOJI;
+const TITLE = NY ? NY_TITLE : 'Frostfall Champion';
+const SEASON_EMOJI = NY ? '🎆' : '❄️';
+const CUR = NY ? { key: 'wishStars', emoji: '✨', name: 'Wish Stars' } : { key: 'snowyPetals', emoji: '🌸', name: 'Snowy Petals' };
 import { todayQuests, questText, claimQuest } from './quests.js';
 import { petPic } from './animalPics.js';
+import { findAnimal } from './data/animals.js';
 import { gearPic } from './gearArt.js';
 import { extraPanels, renderHotbar } from './hud.js';
 import { adminExtras } from './adminPanel.js';
@@ -125,6 +144,17 @@ const CSS = `
 .sp-item button.green { color: #06301a; background: linear-gradient(180deg, #b9f6ca, #69f0ae); box-shadow: 0 0 12px rgba(105,240,174,0.5); }
 .sp-item button.grey { color: #90a4ae; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); box-shadow: none; cursor: default; }
 .sp-pop { text-align: center; font-weight: 900; font-size: 16px; color: #fff59d; min-height: 1.4em; margin-top: 10px; text-shadow: 0 2px 0 #000; }
+/* 🎆 Issue #41：New Year Season = 金紅色 */
+body.season-ny #panel[data-kind="season"] .card.wide { background: radial-gradient(120% 40% at 50% 0%, rgba(255,193,7,0.32) 0%, rgba(255,193,7,0) 70%), linear-gradient(170deg, #4a0d16 0%, #2a0810 55%, #14040a 100%); border-color: rgba(255,213,79,0.6); box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 0 40px rgba(255,160,0,0.25), 0 12px 0 rgba(0,0,0,0.25), 0 24px 60px rgba(0,0,0,0.55); }
+body.season-ny #panel[data-kind="season"] #panel-title { background: linear-gradient(100deg, #b71c1c, #ff6d00 30%, #ffc107 50%, #e040fb 75%, #b71c1c); background-size: 300% 100%; border-bottom-color: #5d0a00; }
+body.season-ny .sp-badge { background: radial-gradient(circle at 35% 30%, #fff8e1, #ffc107 45%, #b71c1c); box-shadow: 0 0 22px rgba(255,193,7,0.7), inset 0 -6px 10px rgba(0,0,0,0.25); }
+body.season-ny .sp-bar i { background: linear-gradient(90deg, #ff5252, #ffc107, #e040fb); box-shadow: 0 0 12px #ffc107; }
+body.season-ny .sp-tabs button.on { color: #3a0a00; background: linear-gradient(180deg, #fff8e1, #ffd54f); }
+body.season-ny .sp-name, body.season-ny .sp-h { color: #ffe9a8; }
+body.season-ny .sp-name span, body.season-ny .sp-hint { color: #ffcc80; }
+body.season-ny #side-pass-btn { background: radial-gradient(circle at 35% 30%, #fff8e1, #ffc107 55%, #b71c1c) !important; box-shadow: 0 0 16px rgba(255,193,7,0.8), 0 4px 0 rgba(0,0,0,0.25) !important; }
+.sp-item.divine, .sp-tier.grand { position: relative; }
+.sp-item.divine { border: 3px solid transparent; background: linear-gradient(170deg, #3a1020, #1a0a18) padding-box, linear-gradient(120deg, #ffe27a, #ff5fd2, #40c4ff, #69f0ae, #ffe27a) border-box; background-size: 100% 100%, 300% 300%; animation: sp-pop 0.45s cubic-bezier(.2,1.5,.4,1) both, sp-grand 4s linear infinite; }
 #side-pass-btn { position: relative; overflow: visible; background: radial-gradient(circle at 35% 30%, #e1f5fe, #4fc3f7 55%, #0277bd) !important; border-color: #fff !important; box-shadow: 0 0 16px rgba(79,195,247,0.8), 0 4px 0 rgba(0,0,0,0.25) !important; animation: sp-btn 2.6s ease-in-out infinite; }
 @keyframes sp-btn { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg) scale(1.05); } }
 #side-pass-btn .sp-dot { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: #ff1744; color: #fff; font: 900 12px/20px system-ui, sans-serif; padding: 0 5px; box-shadow: 0 0 10px #ff1744; }
@@ -182,7 +212,8 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
   btn.id = 'side-pass-btn';
   btn.className = 'side-btn';
   btn.title = 'Season Pass (J)';
-  btn.innerHTML = '❄️<kbd>J</kbd><span class="sp-dot"></span>';
+  btn.innerHTML = `${SEASON_EMOJI}<kbd>J</kbd><span class="sp-dot"></span>`;
+  if (NY) document.body.classList.add('season-ny');
   btn.addEventListener('click', () => open('pass'));
   $('side-buttons')?.prepend(btn);
 
@@ -196,9 +227,9 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const nChal = chalReady();
     const nTier = claimable(p);
     return `<div class="sp-head"><div class="sp-badge${up}"><div><small>TIER</small><b>${t}</b></div></div>
-      <div><div class="sp-name">❄️ ${SEASON_NAME}${(state.titles || []).includes('Frostfall Champion') ? '<span class="sp-title">🏆 Frostfall Champion</span>' : ''}<span>Play to earn ⭐ Season XP · ${t >= MAX_TIER ? 'MAX TIER! 🏆' : `${fmt(into)} / ${fmt(XP_PER_TIER)} XP to Tier ${t + 1}`}</span></div>
+      <div><div class="sp-name">${SEASON_EMOJI} ${SEASON_NAME}${(state.titles || []).includes(TITLE) ? `<span class="sp-title">🏆 ${TITLE}</span>` : ''}<span>Play to earn ⭐ Season XP · ${t >= MAX_TIER ? 'MAX TIER! 🏆' : `${fmt(into)} / ${fmt(XP_PER_TIER)} XP to Tier ${t + 1}`}</span></div>
         <div class="sp-bar"><i style="width:${pct}%"></i><em>⭐ ${fmt(p.xp)} XP</em></div></div>
-      <div class="sp-wallet"><span class="sp-chip">🌸 ${fmt(state.snowyPetals || 0)} <small>(${fmt(petalsLeft())} more this season)</small></span><span class="sp-chip cane">🍭 ${fmt(state.candyCanes || 0)}</span></div></div>
+      <div class="sp-wallet">${NY ? `<span class="sp-chip">✨ ${fmt(state.wishStars || 0)} <small>Wish Stars</small></span><span class="sp-chip cane">📜 ${fmt(state.nyRes?.total || 0)} <small>lists</small></span>` : `<span class="sp-chip">🌸 ${fmt(state.snowyPetals || 0)} <small>(${fmt(petalsLeft())} more this season)</small></span><span class="sp-chip cane">🍭 ${fmt(state.candyCanes || 0)}</span>`}</div></div>
       <div class="sp-tabs"><button data-sp-tab="pass" class="${tab === 'pass' ? 'on' : ''}">🎫 Pass${nTier ? `<span class="dot">${nTier}</span>` : ''}</button><button data-sp-tab="challenges" class="${tab === 'challenges' ? 'on' : ''}">📋 Challenges${nChal ? `<span class="dot">${nChal}</span>` : ''}</button><button data-sp-tab="shop" class="${tab === 'shop' ? 'on' : ''}">🛒 Seasonal Shop</button></div>`;
   }
 
@@ -217,7 +248,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const n = claimable(p);
     return `<div class="sp-track-wrap"><div class="sp-track" id="sp-track">${cards}</div><div class="sp-line"><i style="width:${(Math.min(p.xp, MAX_TIER * XP_PER_TIER) / (MAX_TIER * XP_PER_TIER)) * 100}%"></i></div></div>
       <div class="sp-row">${n ? `<button class="sp-btn" data-sp-claimall="1">🎁 Claim all (${n})</button>` : '<button class="sp-btn grey" disabled>Keep playing to reach the next tier!</button>'}</div>
-      <div class="sp-xp"><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span></div>
+      <div class="sp-xp">${NY ? `<span>📜 Resolution list +${SEASON_XP.resList}</span><span>🐉 Wisher request +${SEASON_XP.resDeliver}</span><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>` : `<span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>`}</div>
       <div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 
@@ -230,19 +261,19 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       return `<div class="sp-chal ${cls}" style="--i:${i + (kind === 'w' ? 3 : 0)}"><span class="e">${CHAL_EMOJI[c.id] || '⭐'}</span><div><b>${text}</b><small>${reward}</small><div class="pb"><i style="width:${Math.min(100, (c.progress / c.n) * 100)}%"></i></div></div>${end}</div>`;
     };
     const q = todayQuests().map((c, i) => row('q', i, c, questText(c), `🎟️ ${c.reward} Skin Tokens + ⭐ ${SEASON_XP.challenge} XP`)).join('');
-    const w = p.winter.map((c, i) => row('w', i, c, WINTER_CHALLENGES.find((x) => x.id === c.id).text.replace('{n}', fmt(c.n)).replace('{s}', c.n === 1 ? '' : 's'), `🌸 ${WINTER_CHALLENGE_PETALS} Snowy Petals + ⭐ ${SEASON_XP.challenge} XP`)).join('');
+    const w = p.winter.map((c, i) => row('w', i, c, WINTER_CHALLENGES.find((x) => x.id === c.id).text.replace('{n}', fmt(c.n)).replace('{s}', c.n === 1 ? '' : 's'), `${CUR.emoji} ${WINTER_CHALLENGE_PETALS} ${CUR.name} + ⭐ ${SEASON_XP.challenge} XP`)).join('');
     const now = new Date();
     const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const left = Math.max(0, mid - now);
     return `<div class="sp-h">📜 Daily Challenges</div><div class="sp-chals">${q}</div>
-      <div class="sp-h">❄️ Winter Challenges</div><div class="sp-chals">${w}</div>
+      <div class="sp-h">${NY ? '🎆 New Year Challenges' : '❄️ Winter Challenges'}</div><div class="sp-chals">${w}</div>
       <p class="sp-hint">New challenges in ${Math.floor(left / 3600000)}h ${Math.floor((left % 3600000) / 60000)}m. (The old 📜 Daily Quests live here during the season!)</p>
       <div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 
   function shopHtml() {
     const p = passState();
-    const petals = state.snowyPetals || 0;
+    const petals = state[CUR.key] || 0;
     const cards = SEASON_SHOP.map((it, i) => {
       const owned = ownsItem(it);
       let b;
@@ -252,16 +283,16 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
         else if (it.key === 'auroraPlot') b = '<button class="grey" disabled>✔ Yours! Equip at 🎨 Plot Skins</button>'; // 🎨 一個地方換皮膚（小朋友 2026-11-30）
         else if (it.kind === 'cosmetic') b = state[`${it.key}On`] ? `<button class="grey" data-sp-use="${it.id}">✔ On (turn off)</button>` : `<button class="green" data-sp-use="${it.id}">✨ Turn on</button>`;
         else b = `<button class="grey" disabled>✔ ${it.kind === 'bossSkin' ? 'Yours! (E at a Boss)' : 'Yours!'}</button>`;
-      } else b = petals >= it.cost ? `<button data-sp-buy="${it.id}">🌸 ${fmt(it.cost)}</button>` : `<button class="grey" disabled>🌸 ${fmt(it.cost)}</button>`;
+      } else b = petals >= it.cost ? `<button data-sp-buy="${it.id}">${CUR.emoji} ${fmt(it.cost)}</button>` : `<button class="grey" disabled>${CUR.emoji} ${fmt(it.cost)}</button>`;
       const times = !it.once && p.bought[it.id] ? ` · bought ${p.bought[it.id]}` : '';
-      return `<div class="sp-item${it.cost >= 1000 ? ' top' : ''}${owned ? ' owned' : ''}" style="--i:${i}">${it.extra ? '<span class="tag">NEW</span>' : ''}<div class="pic">${itemPic(it)}</div><b>${it.name}</b><small>${it.text}${times}</small>${b}</div>`;
+      return `<div class="sp-item${it.cost >= 1000 ? ' top' : ''}${it.pet && findAnimal(it.pet)?.rarity === 'Divine' ? ' divine' : ''}${owned ? ' owned' : ''}" style="--i:${i}">${it.extra ? '<span class="tag">NEW</span>' : ''}<div class="pic">${itemPic(it)}</div><b>${it.name}</b><small>${it.text}${times}</small>${b}</div>`;
     }).join('');
-    return `<p class="sp-hint">🌸 Snowy Petals come from the Pass, Winter Challenges, Santa Parade presents and the Christmas Calendar. You can get ${fmt(SNOWY_PETALS_MAX)} this season - choose wisely!</p>
+    return `<p class="sp-hint">${NY ? '✨ Wish Stars come from the Pass, New Year Challenges, 🐉 Dragon Wisher requests and the 📜 Resolution Track!' : `🌸 Snowy Petals come from the Pass, Winter Challenges, Santa Parade presents and the Christmas Calendar. You can get ${fmt(SNOWY_PETALS_MAX)} this season - choose wisely!`}</p>
       <div class="sp-shop">${cards}</div><div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 
   const html = () => `${header()}${tab === 'shop' ? shopHtml() : tab === 'challenges' ? challengesHtml() : passHtml()}`;
-  extraPanels.season = ['❄️ Season Pass', html, 'J'];
+  extraPanels.season = [`${SEASON_EMOJI} Season Pass`, html, 'J'];
 
   function rerender(keepScroll = true) {
     if ($('panel').dataset.kind !== 'season') return;
@@ -296,7 +327,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const p = passState();
     if (p.claimed.includes(tier) || tier > tierOf(p.xp)) return null;
     p.claimed.push(tier);
-    if (tier === MAX_TIER) state.titles = [...new Set([...(state.titles || []), 'Frostfall Champion'])]; // 🏆 稱號（My Stats 個名隔籬）
+    if (tier === MAX_TIER) state.titles = [...new Set([...(state.titles || []), TITLE])]; // 🏆 稱號（My Stats 個名隔籬）
     return PASS_TIERS[tier - 1].map(giveWinterReward);
   }
 
@@ -337,7 +368,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
         const w = passState().winter[i];
         if (!w || w.claimed || w.progress < w.n) return;
         w.claimed = true;
-        const txt = giveWinterReward({ petals: WINTER_CHALLENGE_PETALS });
+        const txt = giveWinterReward(NY ? { stars: WINTER_CHALLENGE_PETALS } : { petals: WINTER_CHALLENGE_PETALS });
         addSeasonXp(SEASON_XP.challenge);
         popText = `${txt} · +${SEASON_XP.challenge} ⭐ XP`;
       }
@@ -350,19 +381,19 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     if (buy) {
       const it = SEASON_SHOP.find((x) => x.id === buy.dataset.spBuy);
       if (!it || ownsItem(it)) return;
-      if ((state.snowyPetals || 0) < it.cost) {
+      if ((state[CUR.key] || 0) < it.cost) {
         play('wrong');
-        popText = '🌸 Not enough Snowy Petals yet!';
+        popText = `${CUR.emoji} Not enough ${CUR.name} yet!`;
         return rerender();
       }
-      state.snowyPetals -= it.cost;
+      state[CUR.key] -= it.cost;
       const p = passState();
       p.bought[it.id] = (p.bought[it.id] || 0) + 1;
       popText = buyItem(it);
       save();
       renderHotbar();
       play(it.once ? 'magic' : 'coin');
-      if (it.once) announce(`❄️ ${popText}`);
+      if (it.once) announce(`${SEASON_EMOJI} ${popText}`);
       rerender();
       return;
     }
@@ -435,7 +466,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       announce(`⭐ SEASON PASS TIER ${e.tier}! Press J to claim your reward`);
       play('tierUp');
     } else if (e.type === 'challenge') {
-      popup('❄️ Challenge complete! Press J to claim');
+      popup(`${SEASON_EMOJI} Challenge complete! Press J to claim`);
       play('ding');
     }
     rerender();

@@ -1003,6 +1003,26 @@ export const DECALS = {
     starPath(ctx, s * 0.88, s * 0.22, s * 0.07);
     ctx.fill();
   }),
+  // 🎆 2027 Dragon Ranger（Issue #41 New Year）：發光金色「2027」+ 兩粒星
+  year2027: () => decal('year2027', (ctx, s) => {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${s * 0.36}px "Arial Black", sans-serif`;
+    ctx.lineWidth = s * 0.06;
+    ctx.strokeStyle = '#5d0a00';
+    ctx.strokeText('2027', s / 2, s * 0.55);
+    const g = ctx.createLinearGradient(0, s * 0.35, 0, s * 0.75);
+    g.addColorStop(0, '#fffde7');
+    g.addColorStop(0.5, '#ffd54f');
+    g.addColorStop(1, '#ff6d00');
+    ctx.fillStyle = g;
+    ctx.fillText('2027', s / 2, s * 0.55);
+    ctx.fillStyle = '#ffffff';
+    starPath(ctx, s * 0.12, s * 0.22, s * 0.07);
+    ctx.fill();
+    starPath(ctx, s * 0.88, s * 0.22, s * 0.07);
+    ctx.fill();
+  }),
   // 🎁 禮物牌「TO: YOU!」
   giftTag: () => decal('giftTag', (ctx, s) => {
     ctx.fillStyle = '#fff8e1';

@@ -74,6 +74,8 @@ export const RARITIES = [
   { name: 'Mythic', chance: 1.3, money: 15, reproduce: 3, color: '#ff4081' },
   // Eternal（小朋友 Issue #5）：最高級；Issue #21 起野生都有（最少機會）
   { name: 'Eternal', chance: 0.2, money: 40, reproduce: 4, color: '#18ffff' },
+  // 🐉 Divine (Issue #41 New Year 2027): ABOVE Eternal. chance 0 = never in the wild; only the 🐉 Hydra Dragon (New Year Season)
+  { name: 'Divine', chance: 0, money: 100, reproduce: 5, color: '#ffe27a', divine: true },
 ];
 export const LUCKY_RARITIES = ['Legendary', 'Mythic', 'Eternal']; // 🍀 trail luck multiplies these chances
 export const rarityInfo = (name) => RARITIES.find((r) => r.name === name) || RARITIES[0];

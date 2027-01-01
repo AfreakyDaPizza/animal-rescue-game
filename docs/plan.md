@@ -1482,3 +1482,24 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - Index：Treadmills／Student Tables 23 款、Machines 10 款（FROZEN／TUNDRA 機會率有顯示）。
 - 相：`docs/pics/winter-tiers-*.png`（`-index-0..3` = Index 圖鑑縮圖：Snowstorm、Winter Claws、Snow Lord、Winter Godlike）。
 - 測試（無畫面 Chromium，低畫質）：升級價錢／加成／位數／倍數啱；Index 23 款跑步機、10 部機；Lv10 機收 300 隻：FROZEN 38–44%、TUNDRA 18–30%（三次平均 22%，隨機）；等 motionMerge 焊完（2 分鐘）全部外觀仲喺度、冇 console error。
+
+## Issue #41：🎆 New Year event（2027-01-01）
+小朋友：「a new resolution list event which every hour you'll have to go around riding a dragon and collecting resolution lists there are 5 different kinds and the dragon wisher needs different ones everytime so you'll have to catch on faster and you'll have a track to how many lists collected and then new season and a new 175% your best pet called hydra dragon divine rarity and admin abuse to animal rescue ... and there will be the new 2027 mutation and the fireworks mutation and the dragons mutation」
+- **開關**：`src/data/newYear.js`（所有數值都喺度）：`NEW_YEAR_FIRST_DAY` 2027-01-01 → `NEW_YEAR_LAST_DAY` 2027-01-31；`NEW_YEAR_ON` 載入時計一次。控制面板 🎉 Events「🎆 New Year Event」Force ON／OFF／By date（localStorage `animal-rescue-newyear-force`，會 reload）+ 即刻開活動、Frenzy、Sky、+lists、+Wish Stars、俾 Hydra、俾 3 粒新 Shard、傳送去 Wisher、開 Track、重設。
+- **📜 Resolution List 活動**（`src/newYearEvent.js`）：每個鐘 **:10–:20**（`RES_START_MINUTE`／`RES_MINUTES`；唔撞 Jolly Train :25、Reaper :30、Festive Star :35、Rune Sky :50）。
+  - 🐉 **Dragon Wisher**（原創翠綠金色老龍，`src/newYearModels.js` `buildDragon(WISHER_SCHEME)`）飄喺 Hub 南路（0, 52）上面 8.5 米，面向北；地上金圈 = 撳 E 範圍（5.5 米）。平時 E = 📜 Resolution Track 面板；活動期間有光柱，E = 騎 🐲 紅金色細龍。
+  - 🐲 **騎龍飛**：WASD 飛、望邊飛邊（包括上落）、Space 升、C／Ctrl 降、E 落地；手機：搖桿 + JUMP 升。速度 `DRAGON_FLY_SPEED` 16、離 Hub 中心最多 `DRAGON_FLY_MAX_R` 96 米。抱住動物唔騎得；入短片／Dimension／Bunker 自動落地。
+  - 天上 30 張卷軸（`RES_LISTS_IN_SKY`，Frenzy ×1.5），5 種：💪 Fitness／📚 Learning／🌱 Nature／🤝 Kindness／🎨 Creativity（`RES_KINDS`，每種有一句好嘅新年願望）。飛過（3.8 米）就執到，2.5 秒後喺第二度再出。
+  - Wisher 每次要**唔同嘅組合**（同上一次唔同）：第 1 次 3 張 2 種，之後每次 +1 張（最多 9 張、3 種）；時間 95 秒，每次 −7 秒（最少 35 秒）＝「catch on faster」。飛返 Wisher 10 米內就交：💰 max($5,000, 你每秒收入 × 90 秒)、✨ 3 Wish Stars（每連續 3 次 +1）、⭐ Season XP。超時 = 連勝歸零、換第二個要求。
+  - 📜 **Resolution Track**（成個 1 月嘅總數 `state.nyRes.total`）：10/25/50/80/120/170/230/300/400/520/700 張（`RES_TRACK`），獎品：錢、Wish Stars、Boost、🎆/🎇/🐉 Shard、Royal Chest、300 張 = 🧑 2027 Dragon Ranger 皮膚、700 = Astral Reroll。喺 Wisher 度領。
+  - HUD：左上 📜 卡（時間、要求 + 進度條、🎒 袋、Track 數），右下活動表有「下一場幾時」；開住面板會收埋。
+  - 存檔：`state.nyRes = { total, claimed, delivered, best }`、`state.wishStars`。
+- **🎆 New Year Sky**：活動期間 + Admin Abuse act `newYearSky` + 控制面板：遠處柔和煙花（一個 Points，唔閃、冇燈）；`aaWeather.newyear` → 新出嘅野生動物 12% 🎆 2027、8% 🎇 FIREWORKS、4% 🐉 DRAGON（`NY_SKY_CHANCE`），開始嗰陣已經喺度嘅都擲一次。
+- **3 個新變異**（`MUTATIONS` 加 `y2027`／`fireworks`／`dragon`，錢 ×7／×8／×10）：特效 `src/fireAura.js` `BUILD.y2027`（頭頂發光「2027」牌 + 彩紙 + 星光圈）、`BUILD.fireworks`（頭頂細煙花，柔和淡出）、`BUILD.dragon`（一條細紅金龍繞住飛 + 頭上細龍角 + 火星），皮膚色 `SKIN`。Shard 自動 `shard_y2027`／`shard_fireworks`／`shard_dragon`（`gears.js`：2027 = Legendary，其他 Mythic），變異動畫照用。
+- **🐉 Hydra Dragon**（`src/hydraDragon.js`）：新稀有度 **Divine**（`RARITIES` 喺 Eternal 之後，`chance: 0` 唔會野生出，彩虹金色 `#ffe27a`；全部稀有度表都加咗）。收入 = 你最勁「其他」寵物 × **1.75**（`HYDRA_BEST_MULT`，同 Luminous Cthulhu 一樣計法，最少 $1,000/秒）。五個頭（額頭寶石 = 5 種 Resolution 顏色）、金紅身、金翼、背後轉緊嘅光環；頸一波波擺、間中張口、簽名動作五頭向天吼。拎法：Season 2 tier 30，或者 Season Shop 1,500 ✨。快捷欄 Divine 框係彩虹金色。
+- **🎆 Season 2: Dragon New Year**（`src/seasonXp.js` `SEASON_KIND`／`SEASON_CFG`；Winter 數據冇刪，進度分開存 `state.seasonPassNY`）：30 tier、每 tier 600 XP（`NY_PASS_TIERS`、`NY_XP_PER_TIER`）；XP：卷軸 +4、交 Wisher +30、救動物 +20…；每日 2 個 New Year Challenge（每個 10 ✨）；Seasonal Shop 用 ✨ Wish Stars（`NY_SHOP`：Royal Chest、Boost、3 粒 Shard、2027 Dragon Ranger 350、Hydra 1,500）。面板紅金色主題（`body.season-ny`）。
+- **🧑 2027 Dragon Ranger**（`skins.js` `ranger2027`、`rangerOutfits.js`）：龍角、金頭帶、「2027」心口、會郁嘅翼、細煙花。
+- **📢 Admin Abuse**（`src/adminAbuse.js`）：`AA_JAN_3`（2027-01-03 星期日：慶祝 ⚔️ Godfall + 🌠 Starfall 開幕 → 西閘；New Year Sky ×3、Resolution FRENZY ×2（每張當 2 張）、Godfall／Starfall 出有新變異嘅動物、Titan Peaks、Starfall 天氣、Eclipse、Limited Royal Skywhale、大禮物有 3 粒新 Shard）；`AA_JAN_10` = 之後嘅星期日（冇「今日開幕」字眼），直到有新劇本。控制面板 📢 有「🎆 Start the Jan 3 New Year AA」；「Start now」而家揀今日或者下一份劇本。新 act：`newYearSky`、`resolutionFrenzy`（main.js handlers）。
+- 測試：`game.newYear.start()`／`mount()`／`flyTo(i)`／`fill()`／`deliver()`／`collect(n)`／`claim(at)`／`claimAll()`／`sky(Date.now()+60000)`／`frenzy(Date.now()+60000)`／`land()`／`stop()`／`status()`。
+- 相：`docs/pics/ar-newyear-wisher.png`、`-ride.png`、`-track.png`、`-hydra.png`、`-mutations.png`、`-pass.png`、`-sky.png`、`-frenzy.png`、`-ranger.png`。
+- **要小朋友決定**：Wisher 個位（Hub 南路）、活動時間 :10–:20、Hydra 兩個拎法（tier 30 + 1,500 ✨）、變異倍數 7／8／10、Divine 顏色、Frostfall Phoenix 仲係 ×2（比 Hydra ×1.75 高）要唔要改、Wish Stars 冇上限。

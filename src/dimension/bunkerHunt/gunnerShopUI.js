@@ -24,7 +24,7 @@ const QUOTES = [
 ];
 // 每樣嘢幾稀有（淨係樣：光嘅顏色 + 牌）
 const RARITY = {
-  Common: '#b0bec5', Rare: '#42a5f5', Epic: '#b158ff', Legendary: '#ffb300', Mythic: '#ff4f9a', Eternal: '#3ff5ff',
+  Common: '#b0bec5', Rare: '#42a5f5', Epic: '#b158ff', Legendary: '#ffb300', Mythic: '#ff4f9a', Eternal: '#3ff5ff', Divine: '#ffe27a',
 };
 const ITEM_RARITY = {
   bountyRanger: 'Legendary', bountyBossSkin: 'Mythic', bountyPlot: 'Epic', wantedShard: 'Legendary', rideShard: 'Epic', egg102: 'Mythic',

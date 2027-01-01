@@ -103,7 +103,7 @@ const STEPS = [
     done: () => panelOpen('shop'),
   },
   {
-    text: '❄️ Press <kbd>J</kbd> (or the ❄️ PASS button) to open the <b>Season Pass</b>: free rewards, Challenges and the 🌸 <b>Seasonal Shop</b>!',
+    text: 'Press <kbd>J</kbd> (or the PASS button on the right) to open the <b>Season Pass</b>: free rewards, Challenges and the <b>Seasonal Shop</b>!',
     skip: (ctx) => !ctx.seasonOn,
     done: () => panelOpen('season'),
   },

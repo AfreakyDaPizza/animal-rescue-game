@@ -140,6 +140,18 @@ export const ETERNAL_VFX = {
       during: [{ style: 'crackle', shapes: ['bolt'], colors: ['#ffffff', '#b388ff'], amount: 3, size: 1.4 }],
     },
   },
+  // 🐉 Issue #41 New Year: Hydra Dragon (DIVINE) - golden embers + fireworks stars, a gold-red roar
+  'Hydra Dragon': {
+    aura: [
+      { style: 'swirl', shapes: ['star', 'spark'], colors: ['#ffe27a', '#ffffff', '#ff5fd2', '#ffc940'], amount: 2.4, size: 1, glow: true },
+      { style: 'rise', shapes: ['orb'], colors: ['#ff7043', '#ffc940'], amount: 1.4, size: 0.6 },
+    ],
+    roar: {
+      burst: { shapes: ['star', 'spark', 'orb'], colors: ['#ffe27a', '#ff3d2e', '#ff5fd2', '#ffffff'], amount: 40 },
+      ring: '#ffe27a',
+      aurora: { colors: ['#7a1500', '#ff6d00', '#ffe27a'], alpha: 0.85 },
+    },
+  },
   // 🦅 Ice-fire feathers
   'Frostfall Phoenix': {
     aura: [
@@ -212,4 +224,4 @@ export const ETERNAL_VFX_DEFAULT = {
 };
 
 // 邊隻寵物用邊套（有名用名；冇名但係 Eternal 用預設；其他 = 冇）
-export const eternalVfxFor = (name, rarity) => ETERNAL_VFX[name] || (rarity === 'Eternal' ? ETERNAL_VFX_DEFAULT : null);
+export const eternalVfxFor = (name, rarity) => ETERNAL_VFX[name] || (rarity === 'Eternal' || rarity === 'Divine' ? ETERNAL_VFX_DEFAULT : null); // 🐉 Divine 都有

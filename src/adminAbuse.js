@@ -26,7 +26,7 @@ const REST = 'rest';
 const AF = 'Afreaky';
 
 // 地圖號碼（data/biomeList.js）
-const FOREST = 0, OCEAN = 1, BIRD = 2, ARCTIC = 3, SMUGGLERS = 4, MOUNTAIN = 5, KINGDOM = 6, TUNDRA = 7;
+const FOREST = 0, OCEAN = 1, BIRD = 2, ARCTIC = 3, SMUGGLERS = 4, MOUNTAIN = 5, KINGDOM = 6, TUNDRA = 7, GODFALL = 8, STARFALL = 9;
 
 // 🎄 2026-12-06（星期日）：第一場 Admin Abuse（Issue #31）
 const AA_DEC_6 = [
@@ -272,11 +272,95 @@ const AA_JAN_1 = [
   { at: 1501, say: 'One GIANT NEW YEAR PRESENT in the middle of the Hub! 🎆', dur: 5 },
   { at: 1740, say: 'Thanks for an AMAZING 2026, rangers! See you on Sunday! HAPPY NEW YEAR! 👋🎆', dur: 6 },
 ];
+// 🎆 2027-01-03（星期日）New Year Admin Abuse（Issue #41）：⚔️ Godfall + 🌠 Starfall 今日開（CELESTIAL_OPEN_DATE）、
+//   🐉 Dragon Wisher、🎆 New Year Sky（act 'newYearSky'：野生動物有機會係 🎆 2027／🎇 FIREWORKS／🐉 DRAGON）、
+//   📜 Resolution FRENZY（act 'resolutionFrenzy'：即刻開 Resolution List 活動，每張卷軸當 2 張）
+const NY3 = ['y2027', 'fireworks', 'dragon'];
+const AA_JAN_3 = [
+  { at: 0, say: '🎆 HAPPY NEW YEAR, rangers! Welcome to the first Sunday ADMIN ABUSE of 2027! 🐉', dur: 5 },
+  { at: 6, say: 'TODAY IS THE DAY... ⚔️ GODFALL and 🌠 STARFALL are OPEN! Go through the WEST GATE of the Hub! 🌗', dur: 7 },
+  { at: 14, boost: { kind: 'luck', x: 5 }, dur: 300 },
+  { at: 14, boost: { kind: 'money', x: 3 }, dur: 300 },
+  { at: 15, say: 'Opening party gifts: 5x LUCK and 3x MONEY! 🎁', dur: 5 },
+  { at: 40, act: 'newYearSky', dur: 360, label: '🎆 New Year Sky' },
+  { at: 41, say: 'NEW YEAR SKY! 🎆 Wild animals can be 🎆 2027, 🎇 FIREWORKS or even 🐉 DRAGON!', dur: 6 },
+  { at: 70, spawn: { name: 'Celestial Sunlion', biome: GODFALL, size: 2, muts: ['y2027'] } },
+  { at: 71, say: 'A 2027 CELESTIAL SUNLION in GODFALL! Who gets it first? 🦁', dur: 5 },
+  { at: 130, spawn: { name: 'Glacier Emperor', biome: STARFALL, size: 2, muts: ['fireworks'] } },
+  { at: 131, say: 'And a FIREWORKS GLACIER EMPEROR in STARFALL! 🎇', dur: 5 },
+  { at: 200, say: 'Have you met the 🐉 DRAGON WISHER on the south road? It LOVES resolution lists! 📜', dur: 6 },
+  { at: 210, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
+  { at: 211, say: 'RESOLUTION FRENZY! 📜 Ride a dragon - every list counts DOUBLE for 5 minutes!', dur: 6 },
+  { at: 218, say: 'Press E under the Dragon Wisher to fly! Be quick, it wants different lists every time! 🐲', dur: 6 },
+  { at: 300, boost: { kind: 'size', x: 2 }, dur: 200 },
+  { at: 301, say: 'GIANT pets for a bit! 🐘', dur: 4 },
+  { at: 360, spawn: { name: 'Octophant', biome: GODFALL, muts: NY3, count: 2 } },
+  { at: 361, say: 'TWO OCTOPHANTS with ALL THREE new mutations?! 🎆🎇🐉', dur: 5 },
+  { at: 450, boost: { kind: 'machine', x: 20 }, dur: 300 },
+  { at: 451, say: '20x HAPPY MACHINE! 🐣', dur: 4 },
+  { at: 540, act: 'goldPresents', count: 12, label: '🎁 Gold Presents' },
+  { at: 541, say: '12 GOLDEN PRESENTS in the Hub! 🎁', dur: 5 },
+  { at: 620, spawn: { name: 'Glaciernorath', biome: STARFALL, size: 2, muts: ['dragon'], needSpeed: 1e9 } },
+  { at: 621, say: 'A DRAGON GLACIERNORATH in STARFALL... an ETERNAL! 😱', dur: 5 },
+  { at: 700, act: 'starfall', dur: 240, label: '⭐ Starfall Heights' },
+  { at: 701, say: 'STARFALL HEIGHTS weather - to celebrate the Starfall biome! 🌟', dur: 5 },
+  { at: 800, act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' },
+  { at: 801, say: 'The ground is shaking in GODFALL... TITAN PEAKS! Smash the rocks! 🗿', dur: 6 },
+  { at: 1000, act: 'newYearSky', dur: 400, label: '🎆 New Year Sky' },
+  { at: 1001, say: 'More NEW YEAR FIREWORKS! 🎆', dur: 4 },
+  { at: 1100, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
+  { at: 1101, say: 'RESOLUTION FRENZY again! Make a resolution: collect ALL the lists! 📜📜', dur: 6 },
+  { at: 1250, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1260, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1260, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1260, boost: { kind: 'machine', x: 30 }, dur: REST },
+  { at: 1261, say: 'BOOSTS UNTIL THE END: 6x Luck, 5x Money, 30x Machine! 🎆', dur: 5 },
+  { at: 1400, spawn: { name: 'Royal Skywhale', biome: GODFALL, size: 2, muts: NY3, limited: true } },
+  { at: 1401, say: 'LIMITED ROYAL SKYWHALE with all the new mutations - GO GET IT!!! 🐋', dur: 5 },
+  { at: 1500, act: 'present', label: '🎁 Giant New Year Present', money: 3e9, rewards: [{ gear: 'shard_y2027', n: 1 }, { gear: 'shard_fireworks', n: 1 }, { gear: 'shard_dragon', n: 1 }, { gear: 'royalChest', n: 2 }], text: '+$3B, a 🎆 2027, 🎇 Fireworks and 🐉 Dragon Shard and 2 👑 Royal Chests' },
+  { at: 1501, say: 'One GIANT NEW YEAR PRESENT in the middle of the Hub - with the 3 NEW SHARDS! 🎁', dur: 6 },
+  { at: 1680, act: 'newYearSky', dur: REST, label: '🎆 New Year Sky' },
+  { at: 1740, say: 'Thanks for celebrating with us! Enjoy GODFALL and STARFALL! See you next Sunday! 👋🐉', dur: 6 },
+];
+// 🎆 1 月之後嘅星期日（2027-01-10 起，直到有新劇本）：冇「今日開」之類嘅字，淨係一場 New Year 派對
+const AA_JAN_10 = [
+  { at: 0, say: 'Welcome to the ADMIN ABUSE, rangers! 🎆 Lets have some New Year fun!', dur: 5 },
+  { at: 10, boost: { kind: 'luck', x: 4 }, dur: 300 },
+  { at: 10, boost: { kind: 'money', x: 3 }, dur: 300 },
+  { at: 11, say: '4x LUCK and 3x MONEY to start! 🍀', dur: 4 },
+  { at: 40, act: 'newYearSky', dur: 360, label: '🎆 New Year Sky' },
+  { at: 41, say: 'NEW YEAR SKY! Look for 🎆 2027, 🎇 FIREWORKS and 🐉 DRAGON animals!', dur: 6 },
+  { at: 120, spawn: { name: 'Gem Dragon', biome: GODFALL, size: 2, muts: ['dragon'] } },
+  { at: 121, say: 'A DRAGON Gem Dragon in GODFALL... a dragon dragon! 🐉🐉', dur: 5 },
+  { at: 200, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
+  { at: 201, say: 'RESOLUTION FRENZY! Ride a dragon at the 🐉 Dragon Wisher - every list counts DOUBLE! 📜', dur: 6 },
+  { at: 420, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
+  { at: 421, say: '10 GOLDEN PRESENTS in the Hub! 🎁', dur: 5 },
+  { at: 520, boost: { kind: 'machine', x: 20 }, dur: 300 },
+  { at: 521, say: '20x HAPPY MACHINE! 🐣', dur: 4 },
+  { at: 640, spawn: { name: 'Humpyeti', biome: STARFALL, size: 2, muts: ['fireworks'] } },
+  { at: 641, say: 'FIREWORKS HUMPYETI in STARFALL! 🎇', dur: 5 },
+  { at: 800, act: 'titanPeaks', dur: 600, label: '🏔️ Titan Peaks' },
+  { at: 801, say: 'TITAN PEAKS is rising! Smash the rocks! 🗿', dur: 5 },
+  { at: 1100, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
+  { at: 1101, say: 'One more RESOLUTION FRENZY! 📜', dur: 5 },
+  { at: 1250, act: 'eclipse', dur: REST, label: '🌑 Eclipse' },
+  { at: 1260, boost: { kind: 'luck', x: 6 }, dur: REST },
+  { at: 1260, boost: { kind: 'money', x: 5 }, dur: REST },
+  { at: 1261, say: 'BOOSTS UNTIL THE END: 6x Luck and 5x Money! 🎆', dur: 5 },
+  { at: 1400, spawn: { name: 'Celestial Sunlion', biome: GODFALL, size: 2, muts: NY3, limited: true } },
+  { at: 1401, say: 'LIMITED SUNLION with all 3 New Year mutations! GO! 🦁', dur: 5 },
+  { at: 1500, act: 'present', label: '🎁 Giant Present', money: 3e9, rewards: [{ gear: 'shard_y2027', n: 1 }, { gear: 'royalChest', n: 2 }], text: '+$3B, a 🎆 2027 Shard and 2 👑 Royal Chests' },
+  { at: 1501, say: 'One GIANT PRESENT in the middle of the Hub! 🎁', dur: 5 },
+  { at: 1740, say: 'Thanks for playing, rangers! See you next Sunday! 👋🎆', dur: 6 },
+];
 export const AA_SCRIPTS = {
   '2026-12-06': AA_DEC_6,
   '2026-12-13': AA_DEC_13,
   '2026-12-20': AA_DEC_20,
   '2027-01-01': AA_JAN_1,
+  '2027-01-03': AA_JAN_3, // 🎆 Godfall + Starfall 開幕
+  '2027-01-10': AA_JAN_10, // 🎆 之後嘅星期日（有新劇本之前）
 };
 for (const steps of Object.values(AA_SCRIPTS)) steps.forEach((s, i) => (s.i = i));
 // 揀劇本：嗰日有就用嗰日，冇就用最近（之前）嗰份，再冇就第一份
@@ -522,7 +606,8 @@ html body.mobile #event-dock #winter-banner { flex-direction: row; flex-wrap: wr
     get active() { return !!run(); },
     elapsed,
     actAt: (act) => steps().find((x) => x.act === act)?.at ?? 0, // 某個活動喺第幾秒（控制面板「Go to the Evil Snowman」用）
-    start: (date = Object.keys(AA_SCRIPTS).sort().pop()) => start(`admin-${dayKey()}-${now()}`, date),
+    // 🎆 Issue #41：預設 = 今日或者下一份劇本（冇就最後一份），唔再一定係最新嗰份（2027-01-10 係「之後嘅星期日」）
+    start: (date = Object.keys(AA_SCRIPTS).sort().find((d) => d >= dayKey()) || Object.keys(AA_SCRIPTS).sort().pop()) => start(`admin-${dayKey()}-${now()}`, date),
     // ⏸️ 劇情：停／開個鐘（aaStory.js）
     hold(on) {
       if (!state.aa) return;
