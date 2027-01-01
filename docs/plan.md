@@ -1519,3 +1519,10 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
   - 🪽 真摺翼（`src/celestialWings.js` `FOLD`／`foldXY`／`applyFold`）：以前「摺」其實淨係縮細 + 向後擰，睇落似一把扇。而家好似蝙蝠／龍：指骨連膜收埋貼住前臂 → 前臂喺手踭摺返貼住上臂 → 內膜收窄，成隻翼變窄窄一條 V 字企喺背脊（翼尖喺膊頭上面）；起跳約 0.4 秒打開（smoothstep）。每對翼自己一份 geometry（CPU 改頂點，淨係 fold 值變先改）。兩個遊戲一齊用。Celestial 加咗背後轉緊嘅 💫 星環（`ring`）。
   - 📣 Animal Rescue：第一次（`state.wingsNewsSeen`）得閒 4 秒彈「🐉 NEW」卡（`extraPanels.wingsNews`，有真翼相 `wingsPic()`）：🧭 Show me the way = Luck Machine 上面紫色光柱 + 箭咀 + 頂部方向牌（行到 6 米內／開 Luck Machine 就收）；⚡ Take me there = 傳送；Later。🛍️ Skin Shop 加「🐉 Wings NEW」分頁（`hud.js` `setShopExtraTab`）。買／著翼嗰陣喺第一身 → 自動轉第三身（zoom 5）；第一身半空畫面兩邊見到翼尖（`#wu-fp`）。價錢照舊 20T（小朋友有 1Qa，唔係買唔起，係搵唔到）。
   - Console：`game.wingsUpdate.news() / guide() / resetNews()`。圖：`docs/pics/wings2-*.png`。
+
+## Issue #41：🎬 Animal Rescue 預告片（2027-01-01）
+小朋友睇完 One Block 預告片：「ABSOLUTE CINEMA OH YEAH」「ANIMAL RESCUE NEXT?」；之後加：結尾要講每個星期日有 Admin Abuse 更新。
+- 片：`docs/trailer/animal-rescue-trailer.mp4`（約 52 秒，1080p30，H.264 + AAC），封面 `docs/trailer/animal-rescue-trailer-poster.png`，截圖 `docs/trailer/frames-ar/`。公開版 `public/animal-rescue-trailer.mp4` → https://afreakydapizza.github.io/animal-rescue-game/animal-rescue-trailer.mp4
+- 次序：圓形 Hub + 大 O 木板地 → 護林員出發 → RESCUE.（借熊貓、Lumberjack 追、抱返 Hub）→ EXPLORE.（沙灘、北極、礦山、王國、雪原、Godfall）→ BREED.（Safety Zoo 變異寵物、Happy Machines、跑步機／學生桌）→ BATTLE BOSSES.（Ice Mammoth、Mountain Titan、實驗室 Boss、Pumpkin Reaper Dragon、Catch & Tame）→ THE NEW YEAR DRAGON UPDATE（New Year Sky 煙花、Dragon Wisher、騎龍、Hydra Dragon、Celestial Dragon Wings 滑翔）→ Admin Abuse 金禮物 →「ANIMAL RESCUE / NEW YEAR DRAGON UPDATE」→ 結尾「OUT NOW · NEW UPDATES EVERY SUNDAY · WITH ADMIN ABUSE · PLAY FREE IN YOUR BROWSER」+ 網址。
+- 做法：真遊戲畫面，`docs/trailer/tools/ar/`（`harness.py` 虛擬時鐘（rAF、performance.now、Date、setTimeout 都跟）+ 自己一部電影鏡頭（玩家鏡頭唔郁），跳開場、自動畫質鎖高；`page.js` 幫手（按掣、傳送、Boss 追住但唔捉到）；`save.py` 預告片存檔（寵物 + 變異、升級）；`shots.py` 每個鏡頭一個 script；`edl.py` 剪接表（用拍子計，128 BPM）；`music.py` 自己用 numpy 合成嘅開心冒險音樂；`compose.py` 調色、字、彩色字卡、結尾卡）。字體 Lilita One + Fredoka（OFL，`docs/trailer/tools/fonts/`）。鏡頭 frame 存 `docs/trailer/shots/ar/`（唔入 git）。
+- 注意：Krampus' Dimension 喺無頭 Chrome（GPU 同 SwiftShader 都係）一入就 crash → 冇放入片。HUD 係 DOM，canvas 影唔到 → Admin Abuse 用金禮物鏡頭 + 大字。

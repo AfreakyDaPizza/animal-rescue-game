@@ -158,6 +158,8 @@
 - 2027-01-01：Issue #41 翼 v2：龍翼真摺埋（`src/celestialWings.js` `FOLD`／`applyFold`：指骨收埋、手踭摺、V 字貼背脊，跳起先打開）；FFE Lv11 ×1.2、Lv12 ×1.38 + 💫 星環；Animal Rescue 第一次彈「🐉 NEW」卡（`state.wingsNewsSeen`，🧭 光柱帶路去 Luck Machine）、Skin Shop「🐉 Wings」分頁（`setShopExtraTab`）、著翼自動轉第三身；價錢照舊 20T。
 - 2027-01-01：One Block 🎬 預告片（Issue #41，1 月 9 號推出）：`docs/trailer/one-block-trailer.mp4`（約 55 秒，遊戲真畫面 + 自己作嘅配樂），公開網址 https://afreakydapizza.github.io/animal-rescue-game/one-block/trailer.mp4 （`public/one-block/trailer.mp4`）；整片工具喺 `docs/trailer/tools/`，詳情 design.md「Trailer」。
 
+- 2027-01-01：Issue #41 🎬 Animal Rescue 預告片（約 52 秒，`docs/trailer/animal-rescue-trailer.mp4`，公開 `public/animal-rescue-trailer.mp4`）：真遊戲畫面（`docs/trailer/tools/ar/`：虛擬時鐘 + 電影鏡頭、numpy 原創音樂、彩色字卡），結尾「OUT NOW · NEW UPDATES EVERY SUNDAY · WITH ADMIN ABUSE」；Krampus' Dimension 無頭 Chrome 會 crash 冇放。詳情 `docs/plan.md`「Animal Rescue 預告片」。
+
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。
 - `npm run dev` → 瀏覽器開 http://localhost:5180（固定 5180，因為 5173 俾另一個項目用緊）。
