@@ -1,2 +1,4 @@
 node_modules/
 dist/
+docs/trailer/shots/
+__pycache__/
