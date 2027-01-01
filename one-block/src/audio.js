@@ -1199,3 +1199,36 @@ Object.assign(SFX, {
   jingle: (o) => { const t = now(); warpedJingle(out(o), t, 0.6); },
   windKey: (o) => { const t = now(); ratchet(out(o), t, 2, 0.09); },
 });
+
+// ⚡ v54c S-tier class power sounds (classPowers.js / powersV54.js). Each one is layered: a body, a sparkle and a tail in the reverb.
+function pwrBus(wetAmt = 0.45, vol = 1) { const g = ctx.createGain(); g.gain.value = vol; g.connect(sfxBus); if (reverbIn) { const r = ctx.createGain(); r.gain.value = wetAmt; g.connect(r); r.connect(reverbIn); } return g; }
+function glassTings(d, t, n, lo = 2400, hi = 6200, peak = 0.05) { for (let i = 0; i < n; i++) { const f = lo * Math.pow(hi / lo, Math.random()); tone(d, t + Math.random() * 0.18, 0.18 + Math.random() * 0.35, 'sine', f, f * 0.99, peak * (0.5 + Math.random() * 0.5), 0.002); } }
+Object.assign(SFX, {
+  /* ⚡ Stormcaller: crackling charge that rises, then a crack of thunder + long rolling rumble */
+  stormCharge: () => { const t = now(), d = pwrBus(0.3); for (let i = 0; i < 26; i++) { const k = t + (i / 26) ** 0.7 * 0.6; noise(d, k, 0.012 + Math.random() * 0.02, 'highpass', 2600 + Math.random() * 4000, 1.5, 0.12 + i * 0.012); } tone(d, t, 0.62, 'sawtooth', 70, 420, 0.05, 0.3); noise(d, t, 0.62, 'bandpass', 1800, 3, 0.12, 0.5); },
+  thunder: (o = {}) => { const t = now(), v = o.vol ?? 1, d = pwrBus(0.8, v); const x = distortion(); x.connect(d); noise(x, t, 0.16, 'highpass', 1400, 0.7, 0.9, 0.001); noise(d, t, 0.09, 'bandpass', 5200, 1, 0.5, 0.001); tone(x, t, 0.3, 'square', 110, 40, 0.35, 0.002); noise(d, t + 0.05, 2.6, 'lowpass', 220, 0.8, 0.75, 0.25); noise(d, t + 0.5, 2.0, 'lowpass', 140, 1, 0.55, 0.5); tone(d, t, 2.2, 'sine', 46, 28, 0.55, 0.08); noise(d, t + 1.1, 1.6, 'lowpass', 110, 1, 0.35, 0.6); },
+  arcZap: (o = {}) => { const t = now(), d = out(o); noise(d, t, 0.1, 'highpass', 3500, 1, 0.35, 0.001); tone(d, t, 0.1, 'sawtooth', 1600, 240, 0.07, 0.002); for (let i = 0; i < 4; i++) noise(d, t + 0.03 + i * 0.025, 0.012, 'highpass', 5000, 2, 0.25); },
+  /* 🛡️ Bulwark: a humming energy wall powering up, zing when something hits it, crystal shatter at the end */
+  shieldUp: () => { const t = now(), d = pwrBus(0.55); tone(d, t, 0.5, 'sine', 160, 640, 0.18, 0.08); tone(d, t, 0.5, 'triangle', 240, 960, 0.06, 0.1); noise(d, t, 0.45, 'bandpass', 900, 0.8, 0.22, 0.2); bellTone(d, t + 0.42, 1318, 0.08); bellTone(d, t + 0.5, 1976, 0.05); const h = tone(d, t + 0.4, 1.2, 'sawtooth', 110, 110, 0.03, 0.2); vib(h, t + 0.4, 1.2, 7, 4); },
+  shieldHit: (o = {}) => { const t = now(), d = out(o); tone(d, t, 0.22, 'sine', 900, 380, 0.14, 0.002); tone(d, t, 0.3, 'triangle', 1800, 1700, 0.04, 0.002); noise(d, t, 0.12, 'bandpass', 2400, 2, 0.18, 0.001); },
+  shieldBash: () => { const t = now(), d = pwrBus(0.5); tone(d, t, 0.35, 'sine', 180, 60, 0.5, 0.004); noise(d, t, 0.25, 'lowpass', 900, 1, 0.5, 0.002); tone(d, t, 0.4, 'sine', 700, 1400, 0.06, 0.01); },
+  shatter: (o = {}) => { const t = now(), d = o.pos ? out(o) : pwrBus(0.6); glassTings(d, t, 22, 2000, 7000, 0.07); noise(d, t, 0.35, 'highpass', 3000, 0.8, 0.35, 0.002); noise(d, t, 0.2, 'bandpass', 1200, 1, 0.2, 0.002); tone(d, t, 0.6, 'sine', 520, 260, 0.08, 0.004); },
+  /* 🐺 Beastmaster: an echoing spirit howl, and a snappy bite */
+  spiritHowl: () => { const t = now(), d = pwrBus(0.9); howlYelp(d, t + 0.15, 360); howlYelp(d, t + 0.25, 540); noise(d, t, 0.6, 'bandpass', 1400, 0.7, 0.2, 0.3); glassTings(d, t, 8, 1600, 3600, 0.03); },
+  wolfBite: (o = {}) => { const t = now(), d = out(o); noise(d, t, 0.05, 'bandpass', 1800, 2, 0.55, 0.001); tone(d, t, 0.08, 'square', 240, 90, 0.12, 0.002); const g = tone(d, t + 0.02, 0.35, 'sawtooth', 120, 85, 0.06, 0.03); vib(g, t, 0.35, 24, 20); },
+  spiritFade: () => { const t = now(), d = pwrBus(0.8); glassTings(d, t, 10, 1200, 3200, 0.04); noise(d, t, 0.8, 'bandpass', 2400, 1, 0.1, 0.4); },
+  /* 🕰️ Chronist: time bends: a whoosh that drops in pitch, a deep bell and a tick-tock that slows right down */
+  timeStop: () => { const t = now(), d = pwrBus(0.9); tone(d, t, 1.0, 'sawtooth', 1400, 60, 0.05, 0.02); noise(d, t, 0.9, 'bandpass', 700, 0.8, 0.25, 0.05); bellTone(d, t + 0.05, 196, 0.22); bellTone(d, t + 0.05, 294, 0.1); let k = t + 0.5; for (let i = 0; i < 8; i++) { noise(d, k, 0.02, 'highpass', 2200, 2, i % 2 ? 0.22 : 0.34); tone(d, k, 0.05, 'sine', i % 2 ? 1300 : 1700, 1200, 0.03); k += 0.28 + i * 0.09; } tone(d, t, 2.2, 'sine', 55, 52, 0.3, 0.1); },
+  timeResume: () => { const t = now(), d = pwrBus(0.6); tone(d, t, 0.5, 'sawtooth', 90, 900, 0.035, 0.2); bellTone(d, t + 0.3, 392, 0.08); },
+  /* 🧪 Alchemist: cork pop + whoosh, then glass shatter with a bubbling splash */
+  potionThrow: () => { const t = now(), d = pwrBus(0.3); tone(d, t, 0.06, 'sine', 900, 300, 0.25, 0.002); noise(d, t, 0.04, 'bandpass', 2000, 2, 0.3, 0.001); noise(d, t + 0.05, 0.4, 'bandpass', 1100, 0.9, 0.15, 0.15); },
+  potionSmash: (o = {}) => { const t = now(), d = o.pos ? out(o) : pwrBus(0.5); glassTings(d, t, 14, 2600, 6600, 0.06); noise(d, t, 0.25, 'highpass', 2500, 0.8, 0.3, 0.002); noise(d, t + 0.02, 0.5, 'lowpass', 900, 1, 0.35, 0.02); grains(d, t + 0.1, 0.9, 20, 260, 1100, 0.04, 'sine', 0.06); },
+  brewUp: () => { const t = now(), d = pwrBus(0.6); grains(d, t, 0.8, 18, 300, 900, 0.05, 'sine', 0.07); tone(d, t + 0.1, 0.7, 'triangle', 330, 990, 0.06, 0.2); bellTone(d, t + 0.6, 1046, 0.06); bellTone(d, t + 0.7, 1568, 0.04); },
+  /* 🧭 Pathfinder: a sonar ping that echoes outwards, then little chimes as things are found */
+  sonarPing: () => { const t = now(), d = pwrBus(0.7); for (let i = 0; i < 4; i++) { tone(d, t + i * 0.32, 1.0, 'sine', 1240, 1180, 0.16 * Math.pow(0.55, i), 0.004); tone(d, t + i * 0.32, 0.6, 'sine', 2480, 2400, 0.03 * Math.pow(0.55, i), 0.004); } tone(d, t, 1.1, 'sine', 90, 260, 0.2, 0.1); noise(d, t, 0.8, 'bandpass', 600, 0.7, 0.12, 0.3); },
+  revealChime: (o = {}) => { const t = now(), d = pwrBus(0.6, 0.8); bellTone(d, t, o.f || 1568, 0.05); },
+  /* 👻 Phantom / 🔦 Watchman extras */
+  phantomWhoosh: () => { const t = now(), d = pwrBus(0.8); noise(d, t, 0.5, 'bandpass', 900, 0.6, 0.35, 0.05); tone(d, t, 0.6, 'sine', 700, 140, 0.1, 0.03); reversed(d, t + 0.35, 0.5, 'bandpass', 2400, 4, 0.12); },
+  beamOn: () => { const t = now(), d = pwrBus(0.2); noise(d, t, 0.03, 'bandpass', 2600, 3, 0.3, 0.001); tone(d, t, 0.25, 'sine', 420, 880, 0.06, 0.02); },
+  blastPop: (o = {}) => { const t = now(), d = out(o); tone(d, t, 0.2, 'sine', 160, 50, 0.3, 0.002); noise(d, t, 0.15, 'lowpass', 1500, 1, 0.3, 0.001); },
+});

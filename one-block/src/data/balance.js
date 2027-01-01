@@ -77,22 +77,23 @@ export const CLASSES = [
   { id: 'artificer', name: 'Artificer', icon: '🔧', cost: 320, /* v53: was 110 */ color: '#2f8a84', perk: 'Every life starts with a Sentry Turret + ammo + Barbed Fence. Reload 20% faster, turrets fire 25% faster.', mods: { kit: true, reload: 0.8, defenceRate: 1.25 } },
   { id: 'bloodhound', name: 'Bloodhound', icon: '🦇', cost: 280, /* v53: was 100 */ color: '#6e1f33', perk: 'See monsters near you through walls and darkness. +30% damage to wounded monsters (under half health).', mods: { track: 28, woundedDmg: 1.3 } },
   // ---- 🆕 v53: 6 new top-end classes (T powers in classPowers.js, numbers in CLASS_POWERS below; startKit = given at the start of every life) ----
-  { id: 'pathfinder', name: 'Pathfinder', icon: '🧭', cost: 400, color: '#3f8f6f', perk: '[T] Shows every ore and loot chest near you through walls for 20 s (40 s cooldown). +15% speed, hunger lasts longer, pulls drops from further. Starts with 12 Torches.', mods: { power: 'pathfinder', speed: 1.15, hunger: 0.7, magnet: 1.5, startKit: [['torch', 12], ['bread', 2]] }, ability: 'pathfinder' },
-  { id: 'alchemist', name: 'Alchemist', icon: '🧪', cost: 420, color: '#7a3fb0', perk: '[T] Brews a random potion for 25 s: Swiftness, Might, Iron Skin, Mending or Haste (45 s cooldown). Hunger lasts longer. Starts with a Fire Tonic + 2 Bread.', mods: { power: 'alchemist', hunger: 0.75, startKit: [['fireTonic', 1], ['bread', 2]] }, ability: 'alchemist' },
-  { id: 'chronist', name: 'Chronist', icon: '🕰️', cost: 450, color: '#b08a3f', perk: '[T] Slows every monster within 16 m for 6 s (30 s cooldown). +10% speed, reload 15% faster. Starts with 8 Torches.', mods: { power: 'chronist', speed: 1.1, reload: 0.85, startKit: [['torch', 8]] }, ability: 'chronist' },
-  { id: 'beastmaster', name: 'Beastmaster', icon: '🐺', cost: 480, color: '#8a5a3a', perk: '[T] Calls a Spirit Wolf for 14 s: it runs at monsters, distracts them (they forget you and slow down) and nips them (40 s cooldown). +15% max health, +25% melee damage.', mods: { power: 'beastmaster', maxHp: 1.15, meleeDmg: 1.25, startKit: [['bread', 3]] }, ability: 'beastmaster' },
-  { id: 'bulwark', name: 'Bulwark', icon: '🛡️', cost: 520, color: '#2f6fb0', perk: '[T] Raises a glowing energy wall in front of you for 10 s: monsters can\'t walk through it, your bullets can (35 s cooldown). +35% max health, take 25% less damage, 8% slower. Starts with Barbed Fence.', mods: { power: 'bulwark', maxHp: 1.35, armor: 0.75, speed: 0.92, startKit: [['barbedFence', 4]] }, ability: 'bulwark' },
-  { id: 'stormcaller', name: 'Stormcaller', icon: '⚡', cost: 600, color: '#3a4f9a', perk: '[T] Calls a lightning strike where you aim (or on the monster you look at): big damage to every monster nearby, never hurts you, animals or villagers (25 s cooldown). +15% gun damage.', mods: { power: 'stormcaller', gunDmg: 1.15, startKit: [['rounds9mm', 24]] }, ability: 'stormcaller' },
+  { id: 'pathfinder', name: 'Pathfinder', icon: '🧭', cost: 400, color: '#3f8f6f', perk: '[T] Pulse Scan: a sonar wave lights up every ore + loot chest within 36 blocks through walls for 30 s, and outlines nearby monsters (30 s cooldown). +15% speed, hunger lasts longer, pulls drops from further. Starts with 12 Torches.', mods: { power: 'pathfinder', speed: 1.15, hunger: 0.7, magnet: 1.5, startKit: [['torch', 12], ['bread', 2]] }, ability: 'pathfinder' },
+  { id: 'alchemist', name: 'Alchemist', icon: '🧪', cost: 420, color: '#7a3fb0', perk: '[T] Splash Brew: throw a flask that splashes + slows monsters, and get a strong random potion for 30 s: Swiftness, Might, Iron Skin, Mending or Haste (32 s cooldown). Hunger lasts longer. Starts with a Fire Tonic + 2 Bread.', mods: { power: 'alchemist', hunger: 0.75, startKit: [['fireTonic', 1], ['bread', 2]] }, ability: 'alchemist' },
+  { id: 'chronist', name: 'Chronist', icon: '🕰️', cost: 450, color: '#b08a3f', perk: '[T] Time Dome: a 20 m clock dome for 9 s: monsters inside crawl, attack slower and take +30% damage (26 s cooldown). +10% speed, reload 15% faster. Starts with 8 Torches.', mods: { power: 'chronist', speed: 1.1, reload: 0.85, startKit: [['torch', 8]] }, ability: 'chronist' },
+  { id: 'beastmaster', name: 'Beastmaster', icon: '🐺', cost: 480, color: '#8a5a3a', perk: '[T] Spirit Wolf for 22 s: it hunts monsters, pounces, bites hard and keeps them busy (they forget you) (32 s cooldown). +15% max health, +25% melee damage.', mods: { power: 'beastmaster', maxHp: 1.15, meleeDmg: 1.25, startKit: [['bread', 3]] }, ability: 'beastmaster' },
+  { id: 'bulwark', name: 'Bulwark', icon: '🛡️', cost: 520, color: '#2f6fb0', perk: '[T] Aegis Wall: a 10 m hexagon shield for 15 s: bashes monsters back when it goes up, zaps them when they touch it; your bullets pass through (28 s cooldown). +35% max health, take 25% less damage, 8% slower. Starts with Barbed Fence.', mods: { power: 'bulwark', maxHp: 1.35, armor: 0.75, speed: 0.92, startKit: [['barbedFence', 4]] }, ability: 'bulwark' },
+  { id: 'stormcaller', name: 'Stormcaller', icon: '⚡', cost: 600, color: '#3a4f9a', perk: '[T] Thunderstrike where you aim: huge damage, chain lightning to 4 more monsters and a storm field that keeps zapping; never hurts you, animals or villagers (18 s cooldown). +15% gun damage.', mods: { power: 'stormcaller', gunDmg: 1.15, startKit: [['rounds9mm', 24]] }, ability: 'stormcaller' },
 ];
 
 // 🧢 v53 numbers for the new class powers (T key). cooldown / seconds are in seconds, radius / range in blocks.
+// ✨ v54c (kid: "the new classes are trash" / "looks like a F tier class"): all 6 made much stronger + new effects (powersV54.js).
 export const CLASS_POWERS = {
-  pathfinder: { cooldown: 40, seconds: 20, radius: 24, height: 16, max: 48 },
-  alchemist: { cooldown: 45, seconds: 25, mendHeal: 8 },
-  chronist: { cooldown: 30, seconds: 6, radius: 16, slowMul: 0.3 },
-  beastmaster: { cooldown: 40, seconds: 14, speed: 10, reach: 7, bite: 22, biteEvery: 1, hunt: 32 },
-  bulwark: { cooldown: 35, seconds: 10, width: 7, height: 3.4, dist: 3.2 },
-  stormcaller: { cooldown: 25, range: 48, radius: 5, dmg: 170, delay: 0.7 },
+  pathfinder: { cooldown: 30, seconds: 30, radius: 36, height: 24, max: 120, monsterPing: 8 }, // monsterPing = seconds monsters show red outlines
+  alchemist: { cooldown: 32, seconds: 30, mendHeal: 10, mendEvery: 1.5, throwRange: 18, splashRadius: 5.5, splashDmg: 90, splashSlow: 3 },
+  chronist: { cooldown: 26, seconds: 9, radius: 20, slowMul: 0.12, bossSlow: 0.45, dmgTaken: 1.3 }, // dmgTaken = monsters in the dome take +30% damage
+  beastmaster: { cooldown: 32, seconds: 22, speed: 13, reach: 9, bite: 55, biteEvery: 0.7, hunt: 40, pounce: 85, pounceEvery: 3 },
+  bulwark: { cooldown: 28, seconds: 15, width: 10, height: 4.5, dist: 4.5, bashDmg: 60, bashKnock: 4, touchDmg: 10 },
+  stormcaller: { cooldown: 18, range: 60, radius: 7, dmg: 280, delay: 0.6, stun: 1.5, chain: 4, chainRange: 12, chainDmg: 140, field: 4, fieldRadius: 7, fieldDmg: 35, fieldEvery: 0.5 },
 };
 
 // ---------- 🧱 The One Block ----------

@@ -422,7 +422,7 @@ game.range = range;
 const classPic = createClassPics(renderer); // 🧢 v31 Class Stall: a picture of you in each class jacket
 game.buildClasses = (pbody) => buildClassPanel(pbody, { game, ui, audio, pic: classPic });
 game.onClassChanged = (c) => { player.setJacket(c.color); handId = null; vm.setJacket(c.color); vr.setJacket?.(c.color); };
-const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY, onKill: (m) => onMonsterKilled(m), heal: (n) => { const run = game.run; if (!run || game.dead) return; run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), run.hp + n); } }); // 🧢 v27 B (v53: onKill + heal for the new powers)
+const powers = createClassPowers({ scene, player, monsters, world, ui, mods: () => mods(), drops, defences, game, input, KEY, onKill: (m) => onMonsterKilled(m), heal: (n) => { const run = game.run; if (!run || game.dead) return; run.hp = Math.min(PLAYER.maxHp * (mods().maxHp || 1), run.hp + n); }, low: () => !!settings.low /* ✨ v54c power effects: fewer particles on low graphics */ }); // 🧢 v27 B (v53: onKill + heal for the new powers)
 game.buildJournal = (root, data) => journal.buildPanel(root, data);
 game.renderPlayerPreview = renderPlayerPreview;
 // 😱 horror encounters: signs -> sightings -> stalking -> chase
