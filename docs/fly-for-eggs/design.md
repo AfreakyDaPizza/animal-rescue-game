@@ -85,3 +85,14 @@
 - Toxic Wasteland 嘅「最多幾多隻蛋」原稿冇講，暫定 12。
 - HUD「the idk button?」：暫時做咗 ❔ Help（控制說明），想要其他功能可以改。
 - 閘雲補滿跳（休息站）係我哋加嘅：鍾唔鍾意？
+
+## 🐉☄️ 1 月 9 號 Wings + Trail（Issue #41，2027-01-01）
+
+小朋友：「new wings new trail in rescue and fly」。同 Animal Rescue 一對（樣共用 `src/celestialWings.js`、`src/cometTrail.js`）。
+
+- 🪽 **Lv11 Aurora Dragon**（×2.8 跳、23 次、⚡ 4,500、彈床 ×22、$40Td）同 **Lv12 Celestial Dragon**（×3.2、26 次、⚡ 6,000、×30、$300Qd）：`data/balance.js` `WINGS`（`update: true`）；`wings.js` Lv11／12 用 `buildCelestialWings('aurora'|'celestial')`，換翼會 dispose。翼店櫃枱右邊擺住 Lv12。
+- ✨ **Starlight Comet Trail**（$5Tr，淨係靚）：`FFE_TRAILS`；喺 🪽 Wing Shop 最底「✨ Trails」買／Wear／除；飛／跳嘅時候由背脊後面拖住（`fly-for-eggs/src/wingsUpdate.js`）。存檔 `state.trails`、`state.trail`。
+- 📅 `WINGS_UPDATE_DATE = '2027-01-09'`（本地日期）；之前翼店 Lv11／12 同 Trail 寫「🔒 Coming January 9th」。`state.wingsUpdateEarly` = 提早開。
+- 🛠️ AP →「🐉☄️ Wings + Trail update」：Open early／Follow the date／Give + wear Lv12 wings & ☄️ trail／Wear Lv11／Trail off。
+- Console：`ffe.wingsUpdate.open() / lock() / status() / giveAll() / wear(11|12) / trail(true|false) / shop()`。
+- 圖：`docs/pics/wings-ffe-*.png`。

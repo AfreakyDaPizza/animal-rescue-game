@@ -7,7 +7,7 @@ import { groundAt, pushOut } from './world.js';
 import { input, readMove } from './input.js';
 import { createThirdPerson, updateThirdPerson, applyRangerSkin } from '../../src/thirdPerson.js';
 import { RANGER_SKINS } from '../../src/skins.js';
-import { buildWings, animateWings } from './wings.js';
+import { buildWings, animateWings, disposeWings } from './wings.js';
 import { SPAWN } from './hub.js';
 
 export const wingOf = () => WINGS[state.wing - 1];
@@ -55,7 +55,10 @@ export function setSkin(P, id) {
 
 export function refreshWings(P) {
   if (P.wingLevel === state.wing && P.wings) return;
-  if (P.wings) P.wings.removeFromParent();
+  if (P.wings) {
+    P.wings.removeFromParent();
+    disposeWings(P.wings);
+  }
   P.wings = buildWings(state.wing);
   P.wings.position.set(0, 1.55, 0.25);
   P.tp.avatar.torso.add(P.wings);

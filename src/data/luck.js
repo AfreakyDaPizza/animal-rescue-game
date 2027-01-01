@@ -25,6 +25,9 @@ export const TRAILS = [
   { id: 'snowflake', name: 'Snowflake Trail', luck: 7, cost: 0, event: true, where: '❄️ Seasonal Shop (200 🌸)', colors: ['#ffffff', '#e1f5fe', '#81d4fa', '#ffffff'], stars: true },
   { id: 'blizzard', name: 'Blizzard Luck Trail', luck: 10, cost: 0, event: true, where: '❄️ Seasonal Shop (600 🌸)', colors: ['#e3f2fd', '#4fc3f7', '#0288d1', '#e1f5fe', '#ffffff'], stars: true },
   { id: 'candycane', name: 'Candy Cane Trail', luck: 6, cost: 0, event: true, where: '🎄 Christmas Calendar (Dec 25)', colors: ['#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#ff1744', '#ffffff', '#00c853'], stars: true },
+  // 🐉☄️ Issue #41 (kid 2027-01-01: "new wings new trail in rescue and fly"): out on January 9th (update: true → WINGS_UPDATE_DATE in data/wingsUpdate.js).
+  // comet: true = drawn by src/cometTrail.js (a shooting star: glowing head, white-gold → sky-blue → violet tail, falling stardust). Same trail as Fly for Eggs.
+  { id: 'starlightComet', name: 'Starlight Comet Trail', luck: 15, cost: 20000000000000, update: true, comet: true, colors: ['#ffd77a', '#4fd8ff', '#9b5cff', '#ff5cc8'], stars: true },
   { id: 'frosty', name: 'Frosty Trail', luck: 4, cost: 0, event: true, where: '🚂 Holly Train village shops', colors: ['#ffffff', '#b3e5fc', '#4fc3f7', '#ffffff', '#81d4fa'], stars: true }, // 🎄 Issue #25：火車小遊戲村莊有得換
 ];
 

@@ -1503,3 +1503,15 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 測試：`game.newYear.start()`／`mount()`／`flyTo(i)`／`fill()`／`deliver()`／`collect(n)`／`claim(at)`／`claimAll()`／`sky(Date.now()+60000)`／`frenzy(Date.now()+60000)`／`land()`／`stop()`／`status()`。
 - 相：`docs/pics/ar-newyear-wisher.png`、`-ride.png`、`-track.png`、`-hydra.png`、`-mutations.png`、`-pass.png`、`-sky.png`、`-frenzy.png`、`-ranger.png`。
 - **要小朋友決定**：Wisher 個位（Hub 南路）、活動時間 :10–:20、Hydra 兩個拎法（tier 30 + 1,500 ✨）、變異倍數 7／8／10、Divine 顏色、Frostfall Phoenix 仲係 ×2（比 Hydra ×1.75 高）要唔要改、Wish Stars 冇上限。
+
+## Issue #41：🐉☄️ 1 月 9 號 Wings + Trail 更新（2027-01-01）
+
+小朋友：「new wings new trail in rescue and fly」。1 月 9 號（本地日期）先開，之前商店寫「Coming January 9th」🔒。兩個遊戲一對（同一套樣）。
+
+- **樣（共用）**：`src/celestialWings.js`（龍翼：上臂 → 前臂 → 4 支指骨；星空膜 ShaderMaterial：流動極光色帶、閃星、葉脈、發光後邊、菲涅耳邊、拍翼波浪；後邊一排會擺嘅星光羽 InstancedMesh；金色骨線 + 關節寶石；背後新月徽、星塵粒子、光暈；`celestial`／`aurora` 兩款顏色；低畫質冇羽、少粒子）、`src/cometTrail.js`（彗星：脈動星光頭 + 面向鏡頭嘅光帶（外層彩色 + 內層光芯，金 → 天藍 → 紫 → 粉紅）+ 會跌嘅星塵）。
+- **Animal Rescue**：🐉 Celestial Dragon Wings（💰 20T）+ ☄️ Starlight Comet Trail（🍀 x15 luck，💰 20T，`data/luck.js` `comet: true, update: true`），兩樣都喺 🍀 Luck Machine 買。翼 = 護林員背後裝飾（第三身見到，`src/wingsUpdate.js` 黐喺 `thirdPerson.avatar.torso`，`mmSkip`），地上摺埋、半空打開、起跳拍翼。🪂 滑翔：著住翼半空撳住 Space／JUMP = 最快跌 `WINGS_GLIDE_FALL`（4.5 米/秒，0 = 冇；`moveOpts.glide`，Kingdom Parkour 浮島／騎寵物唔滑翔）。數值 `src/data/wingsUpdate.js`（`WINGS_UPDATE_DATE`、`AR_WINGS`）；存檔 `state.ownedWings`、`state.wings`、`state.wingsUpdateEarly`。
+  - 提早開：控制面板 🎉 Events →「🐉☄️ Wings + Trail update」（Open early／Give + wear／Wings on/off／Comet Trail on/off／Go to the Luck Machine）。
+  - Dev console：`game.wingsUpdate.open() / lock() / status() / giveAll() / wings(true|false) / trail(true|false) / go() / shop()`。
+- **Fly for Eggs**：見 `docs/fly-for-eggs/design.md`「1 月 9 號 Wings + Trail」。
+- 圖：`docs/pics/wings-ar-*.png`、`docs/pics/wings-ffe-*.png`。
+- 未做：第一身睇唔到自己對翼（要拉遠／第三身）。

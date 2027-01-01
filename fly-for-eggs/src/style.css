@@ -310,3 +310,10 @@ body.touch #carry { bottom: calc(180px + var(--safe-b)); }
 body.touch:has(#trainbar.show) #tip { visibility: hidden; }
 /* 電腦窄啲（左下貨幣盒會撞到）：大 bar 升高少少，喺貨幣盒上面 */
 @media (max-width: 1250px) { body:not(.touch) #trainbar { bottom: calc(150px + var(--safe-b)); } body:not(.touch):has(#trainbar.show) #prompt { bottom: calc(270px + var(--safe-b)); } }
+
+/* 🐉☄️ 1 月 9 號 Wings + Trail 更新（Issue #41） */
+.row-card.wu-new { background-image: linear-gradient(110deg, rgba(124, 92, 255, 0.22), rgba(63, 210, 255, 0.12) 55%, rgba(255, 122, 230, 0.1)); box-shadow: inset 0 0 14px rgba(159, 243, 255, 0.18); }
+.wu-badge { display: inline-block; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px; background: linear-gradient(90deg, #ffd166, #ff7ae6, #7fe3ff); color: #1a0f3a; vertical-align: middle; animation: wuPulse 1.6s ease-in-out infinite; }
+.wu-swatch { height: 8px; border-radius: 6px; margin-top: 5px; box-shadow: 0 0 8px rgba(159, 243, 255, 0.6); }
+.wu-soon { border: 1px dashed #b388ff; border-radius: 10px; padding: 6px 10px; background: rgba(124, 92, 255, 0.14); }
+@keyframes wuPulse { 50% { filter: brightness(1.35); transform: scale(1.06); } }

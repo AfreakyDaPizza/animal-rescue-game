@@ -17,6 +17,8 @@ import { short, money } from './kit.js';
 import { RANGER_SKINS } from '../../src/skins.js';
 import { checkPassword } from '../../src/adminGate.js';
 import { wingIcon } from './wings.js';
+import { FFE_TRAILS, WINGS_UPDATE_DATE } from './data/balance.js';
+import { itemLocked, isWingsUpdateOpen, wingsUpdateDateOpen, COMING_TEXT } from './wingsUpdate.js'; // 🐉☄️ 1 月 9 號更新
 import { isTouch } from './input.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -434,13 +436,25 @@ const PANELS = {
       const lv = i + 1;
       const owned = lv <= cur;
       const next = lv === cur + 1;
-      return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''}" style="--c:${w.color}">
+      const locked = !owned && itemLocked(w); // 🐉 1 月 9 號更新
+      return `<div class="row-card ${owned ? 'owned' : ''} ${next ? 'next' : ''} ${w.update ? 'wu-new' : ''}" style="--c:${w.color}">
         <div class="rc-ic">${wingIcon(lv)}</div>
-        <div class="rc-main"><b>Lv${lv} ${w.name} Wings</b><small>×${w.mult} jump · ${w.jumps} jumps · max ⚡ ${short(w.maxPower)} · trampoline ×${w.train}</small></div>
-        <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Wearing</span>' : '<span class="tag dim">Owned</span>') : next ? buyBtn('buyWing', lv, w.cost) : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
+        <div class="rc-main"><b>Lv${lv} ${w.name} Wings${w.update ? ' <span class="wu-badge">NEW</span>' : ''}</b><small>×${w.mult} jump · ${w.jumps} jumps · max ⚡ ${short(w.maxPower)} · trampoline ×${w.train}</small></div>
+        <div class="rc-act">${owned ? (lv === cur ? '<span class="tag">✔ Wearing</span>' : '<span class="tag dim">Owned</span>') : locked ? `<span class="tag dim">🔒 ${COMING_TEXT}</span>` : next ? buyBtn('buyWing', lv, w.cost) : `<span class="tag dim">🔒 ${money(w.cost)}</span>`}</div>
       </div>`;
     }).join('');
-    return { title: '🪽 Wing Shop', html: `<p class="pn-note">Better wings = jump higher, more jumps in the air, and more ⚡ Jump Power. Buy them in order!</p>${rows}` };
+    // ✨ Trails（1 月 9 號更新）：飛嘅時候身後拖住，淨係靚
+    const trails = FFE_TRAILS.map((t) => {
+      const have = (state.trails || []).includes(t.id);
+      const on = state.trail === t.id;
+      const act = on ? '<button class="btn" data-act="offTrail">✔ Wearing (take off)</button>'
+        : have ? `<button class="btn go" data-act="wearTrail" data-arg="${t.id}">Wear</button>`
+        : itemLocked(t) ? `<span class="tag dim">🔒 ${COMING_TEXT}</span>`
+        : buyBtn('buyTrail', t.id, t.cost);
+      return `<div class="row-card wu-new ${on ? 'owned' : ''}" style="--c:${t.colors[1]}"><div class="rc-ic">${t.emoji}</div><div class="rc-main"><b>${t.name} <span class="wu-badge">NEW</span></b><small>${t.desc}</small><div class="wu-swatch" style="background:linear-gradient(90deg, ${t.colors.join(',')})"></div></div><div class="rc-act">${act}</div></div>`;
+    }).join('');
+    const soon = isWingsUpdateOpen() ? '' : `<p class="pn-note wu-soon">🐉☄️ <b>${COMING_TEXT}:</b> Aurora Dragon + Celestial Dragon Wings and the Starlight Comet Trail!</p>`;
+    return { title: '🪽 Wing Shop', html: `<p class="pn-note">Better wings = jump higher, more jumps in the air, and more ⚡ Jump Power. Buy them in order!</p>${soon}${rows}<h3 class="pn-h">✨ Trails</h3>${trails}` };
   },
   // 🍔 餐廳
   restaurant() {
@@ -666,7 +680,7 @@ const PANELS = {
       return { title: '🛠️ Admin Panel', html: `<form class="ap-gate"><p>🔐 Type the Admin Panel password (same as Animal Rescue):</p><input type="password" autocomplete="off" placeholder="Password"><button class="btn go">Unlock</button><p class="ap-err"></p></form>` };
     }
     const mBtns = [1e3, 1e6, 1e9, 1e12, 1e15, 1e21, 1e30, 1e33, 1e39, 1e45, 1e48].map((v) => `<button class="btn go" data-act="apMoney" data-arg="${v}">+${money(v)}</button>`).join('');
-    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 2850, 3400, 3500].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
+    const jp = [0, 60, 150, 250, 520, 850, 1250, 1700, 2300, 2850, 3400, 3500, 4500, 6000].map((v) => `<button class="btn" data-act="apJump" data-arg="${v}">⚡ ${v}</button>`).join('');
     const kgs = [40, 100, 200, 300, 490, 574];
     const wings = WINGS.map((w, i) => `<button class="btn ${state.wing === i + 1 ? 'go' : ''}" data-act="apWing" data-arg="${i + 1}">${wingIcon(i + 1)} ${i + 1}</button>`).join('');
     const weights = WEIGHTS.map((w, i) => `<button class="btn ${state.weight === i + 1 ? 'go' : ''}" data-act="apWeight" data-arg="${i + 1}">${i + 1}</button>`).join('');
@@ -680,6 +694,7 @@ const PANELS = {
       html: `<div class="ap-sec"><h4>💰 Give money</h4><div class="ap-row">${mBtns}</div></div>
         <div class="ap-sec"><h4>⚡ Set Jump Power</h4><div class="ap-row">${jp}</div></div>
         <div class="ap-sec"><h4>🪽 Wing level</h4><div class="ap-row">${wings}</div></div>
+        <div class="ap-sec"><h4>🐉☄️ Wings + Trail update (${WINGS_UPDATE_DATE}) · <small>${wingsUpdateDateOpen() ? '✅ date reached' : state.wingsUpdateEarly ? '🔓 open early' : '🔒 locked'}</small></h4><div class="ap-row"><button class="btn go" data-act="apWingsUpdate" data-arg="open">🔓 Open early</button><button class="btn" data-act="apWingsUpdate" data-arg="lock">📅 Follow the date</button><button class="btn go" data-act="apWingsUpdate" data-arg="give">🐉 Give + wear Lv12 wings &amp; ☄️ trail</button><button class="btn" data-act="apWing" data-arg="11">🐉 Wear Lv11</button><button class="btn" data-act="offTrail">✨ Trail off</button></div></div>
         <div class="ap-sec"><h4>🤸 Trampoline level</h4><div class="ap-row">${WEIGHTS.map((w, i) => `<button class="btn ${(state.tramp || 1) === i + 1 ? 'go' : ''}" data-act="apTramp" data-arg="${i + 1}">${i + 1}</button>`).join('')}</div></div>
         <div class="ap-sec"><h4>🍔 Weight level</h4><div class="ap-row">${weights}</div></div>
         <div class="ap-sec"><h4>🍔 Set weight (kg, up to the level max)</h4><div class="ap-row">${kgs.map((v) => `<button class="btn" data-act="apKg" data-arg="${v}">${v} kg</button>`).join('')}</div></div>

@@ -2,7 +2,7 @@
 // 玩法：喺 Hub 跳上天 → 一朵朵雲咁跳上去 → 拎蛋 → 避開 Boss 跳返落嚟 → 放落地塊孵 → 寵物賺錢 → 買翼／重量／地塊升級
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WINGS, WEIGHTS, PLOTS, SELL_SECONDS, rarityOf, rarityIndex, BIOMES, GATE_REFILL } from './data/balance.js';
+import { FFE_TRAILS, WINGS, WEIGHTS, PLOTS, SELL_SECONDS, rarityOf, rarityIndex, BIOMES, GATE_REFILL } from './data/balance.js';
 import { PET_EMOJI, PETS } from './data/pets.js';
 import { state, save, wipe } from './state.js';
 import { money } from './kit.js';
@@ -44,6 +44,7 @@ import { makeEgg, rollEggKg, ensureKg, kgText, divineBurst } from './eggs.js';
 const divineFx = []; // ✨ Divine 孵化光
 let divineBannerUntil = 0; // Divine 大字未完唔好俾其他孵化字蓋住
 import { buildWings, animateWings } from './wings.js';
+import { createWingsUpdate, wingsUpdateDebug, itemLocked, findTrail, isWingsUpdateOpen, COMING_TEXT } from './wingsUpdate.js'; // 🐉☄️ 1 月 9 號 Wings + Trail 更新
 import { playIntro } from './intro.js';
 import { play, setMusicMood, unlockAudio, toggleMute, isMuted } from '../../src/sound.js';
 import { buildGunner } from '../../src/dimension/village.js';
@@ -103,6 +104,7 @@ let lastDnIdx = dn.idx;
 refreshEggs(W, state.jumpPower);
 ensureQuests();
 const P = createPlayer(scene, innerWidth / innerHeight);
+const wingsUpd = createWingsUpdate(scene); // 🐉☄️ 1 月 9 號更新（Trail）
 setMergeRenderer(renderer, scene, P.eye);
 setMainRenderer(renderer, { share: () => isTouch }); // 📋 Profile 公仔／寵物相：手機借用主 renderer（同 Animal Rescue Issue #30 一樣）
 const tutorial = createTutorial(scene);
@@ -151,9 +153,9 @@ function refreshHold() {
 refreshHold();
 
 // 翼店櫃枱擺幾對翼
-const shopWings = [2, 5, 10].map((lv, i) => {
+const shopWings = [5, 10, 12].map((lv, i) => { // 🐉 1 月 9 號更新：右邊擺 Lv12 Celestial Dragon
   const w = buildWings(lv);
-  w.scale.setScalar(0.42);
+  w.scale.setScalar(lv >= 11 ? 0.3 : 0.42);
   w.position.set(-1.6 + i * 1.6, 0.9, -0.3);
   w.rotation.y = Math.PI;
   hub.wings.userData.props.add(w);
@@ -209,6 +211,11 @@ function doAct(a, arg) {
   const n = Number(arg);
   switch (a) {
     case 'buyWing':
+      if (itemLocked(WINGS[n - 1])) {
+        toast(`🔒 ${WINGS[n - 1].name} Wings: ${COMING_TEXT}!`, '#b388ff');
+        sound('wrong');
+        break;
+      }
       if (n === state.wing + 1 && spend(WINGS[n - 1].cost)) {
         state.wing = n;
         refreshWings(P);
@@ -412,6 +419,42 @@ function doAct(a, arg) {
     case 'reload':
       save();
       location.reload();
+      break;
+    // ---- ✨ Trails（1 月 9 號更新）----
+    case 'buyTrail': {
+      const t = findTrail(arg);
+      if (!t) break;
+      if (itemLocked(t)) {
+        toast(`🔒 ${t.name}: ${COMING_TEXT}!`, '#b388ff');
+        sound('wrong');
+        break;
+      }
+      if ((state.trails || []).includes(t.id)) break;
+      if (spend(t.cost)) {
+        state.trails = [...(state.trails || []), t.id];
+        state.trail = t.id;
+        sound('tierUp');
+        banner(`${t.emoji} ${t.name}!`, 'A shooting star now follows you when you fly!', '#b388ff');
+      }
+      break;
+    }
+    case 'wearTrail':
+      if ((state.trails || []).includes(arg)) {
+        state.trail = arg;
+        sound('upgrade');
+      }
+      break;
+    case 'offTrail':
+      state.trail = null;
+      sound('click');
+      break;
+    case 'apWingsUpdate':
+      if (arg === 'open') state.wingsUpdateEarly = true;
+      else if (arg === 'lock') state.wingsUpdateEarly = false;
+      else if (arg === 'give') ffeWingsDebug.giveAll();
+      refreshWings(P);
+      P.jumpsLeft = maxJumps();
+      toast(arg === 'lock' ? (isWingsUpdateOpen() ? '📅 Following the date: already open' : '🔒 Wings + Trail locked until Jan 9') : '🐉☄️ Wings + Trail update OPEN (early)', '#b388ff');
       break;
     // ---- 🛠️ AP ----
     case 'apMoney':
@@ -815,6 +858,7 @@ function frame() {
   let view = updatePlayer(P, dt, { frozen, time });
   flyF.pose(P, time);
   if (window.__camOverride) window.__camOverride(view, THREE); // 🧪 影相用（playwright）
+  wingsUpd.update(frozen ? 0 : dt, time, P, view.position, mode === 'play'); // ☄️ Starlight Comet Trail（條帶面向鏡頭）
   if (mode === 'start') {
     // 開始畫面：鏡頭慢慢圍住 Hub 轉
     startOrbit += dt * 0.08;
@@ -1138,4 +1182,5 @@ setTimeout(() => document.getElementById('boot')?.remove(), 600);
 frame();
 
 // 🧪 測試用（console／playwright）
-window.ffe = { fly: { force: (sec = 600, x = 1) => forceFly(sec, x, '🧪 test'), start: () => joinFlight(true), end: (why = 'lap') => flyF.run && endFlight(why), state: () => flyF.run, skip: (m) => flyF.skip(m), F: flyF }, aa: aaControls, aaRunning, fw, useCharm, nyShop: { buyShopItem, giveFestivalEgg, giveCharm, addTokens }, boostMult, hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, petModel, PETS };
+const ffeWingsDebug = wingsUpdateDebug({ refreshWings: () => { refreshWings(P); P.jumpsLeft = maxJumps(); }, renderPanel: () => panelOpen() && renderPanel(), toast, openShop: () => openPanel('wings') });
+window.ffe = { wingsUpdate: ffeWingsDebug, wingsUpd, fly: { force: (sec = 600, x = 1) => forceFly(sec, x, '🧪 test'), start: () => joinFlight(true), end: (why = 'lap') => flyF.run && endFlight(why), state: () => flyF.run, skip: (m) => flyF.skip(m), F: flyF }, aa: aaControls, aaRunning, fw, useCharm, nyShop: { buyShopItem, giveFestivalEgg, giveCharm, addTokens }, boostMult, hub, interactables, hubEat: () => hub.restaurant.userData.eatAt, state, P, W, forest, bosses, obstacles, efx, eventNow, forceEvent, refreshHold, boss: bosses[0], plot, scene, renderer, dayNight, dn: () => dayNightNow(), setDay: (day = true) => { const d = dayNightNow(); if (d.isNight === day) dayNight.offset += d.left + 1; dayNight.offset += Math.min(0, dayNightNow().left - 140); }, teleport: (x, y, z) => teleport(P, x, y, z), act: doAct, giveEgg, grabEgg, spawnEgg: (i, r, b = 0) => spawnEgg(W.list[b], i, r), interact, beginPlay, get mode() { return mode; }, BIOMES, petModel, PETS };

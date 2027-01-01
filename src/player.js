@@ -17,7 +17,7 @@ const STEP = 0.45; // 一級樓梯最高幾高（同 world.js 嘅 STEP_UP 一樣
 // 用 log：Speed 每加倍，就快 3 格／秒。咁 Speed 去到幾百萬都唔會快到飛出畫面。
 //   100 → 6、200 → 9、400 → 12、1,000 → 16、2,000,000 → 49
 // 慢行模式（M 掣，小朋友 2026-10-19：朋友玩太快會頭暈）：最快只係普通行路速度
-export const moveOpts = { slow: false, speedMul: 1, rideMul: 1, rideLift: 0, parkourMul: 1 }; // speedMul：例如 🗼 女巫塔 Frost Zombie 打中 = 慢落嚟（src/witchTower.js）；rideMul／rideLift：🐎 騎緊寵物（src/riding.js）快啲、對眼高啲；parkourMul：🍄 Kingdom 跳菇 Parkour 喺浮島／半空限速（src/kingdomParkour.js）
+export const moveOpts = { slow: false, speedMul: 1, rideMul: 1, rideLift: 0, parkourMul: 1, glide: 0 }; // glide：🪂 Issue #41 翼滑翔（最快跌幾快，0 = 冇） // speedMul：例如 🗼 女巫塔 Frost Zombie 打中 = 慢落嚟（src/witchTower.js）；rideMul／rideLift：🐎 騎緊寵物（src/riding.js）快啲、對眼高啲；parkourMul：🍄 Kingdom 跳菇 Parkour 喺浮島／半空限速（src/kingdomParkour.js）
 export const SLOW_WALK_SPEED = 7;
 export function walkSpeed(speed) {
   return 6 + 3 * Math.log2(Math.max(speed, 100) / 100);
@@ -193,8 +193,14 @@ export function updatePlayer(player, dt, extraGround = 0) {
     player.grounded = false;
     player.jumped = true; // main.js 用嚟出跳嘅聲
   }
+  player.gliding = false;
   if (!player.grounded || player.feetY > ground + 0.01) {
     player.vy -= GRAVITY * dt;
+    // 🪂 Issue #41：著住 Celestial Dragon Wings，半空撳住跳 = 慢慢跌（src/wingsUpdate.js 設 moveOpts.glide）
+    if (moveOpts.glide > 0 && wantJump && player.vy < -moveOpts.glide) {
+      player.vy = -moveOpts.glide;
+      player.gliding = true;
+    }
     player.feetY += player.vy * dt;
     player.grounded = false;
     if (player.feetY <= ground) {

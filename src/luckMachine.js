@@ -24,6 +24,8 @@ import { createDnaTrail, updateDnaTrail, hideDnaTrail } from './fancyTrails.js';
 import { setRarityLuck, rarityChances, RARITIES } from './data/balance.js';
 import { short as fmt } from './format.js';
 import { queueMotionMerge } from './motionMerge.js'; // ⚡ Issue #38 lag v5
+import { createCometTrail } from './cometTrail.js'; // ☄️ Issue #41 Starlight Comet Trail（1 月 9 號）
+import { wingsCardsHtml, WINGS_CSS, itemLocked, COMING_TEXT } from './wingsUpdate.js'; // 🐉 Issue #41：Wings 都喺呢度買
 
 const PI = Math.PI;
 const $ = (id) => document.getElementById(id);
@@ -201,7 +203,7 @@ function createTrail(scene) {
   stars.frustumCulled = false;
   stars.visible = false;
   scene.add(stars);
-  return { mesh, stars, dna: createDnaTrail(scene), pts: [], colors: [], id: null };
+  return { mesh, stars, dna: createDnaTrail(scene), pts: [], colors: [], id: null, scene, comet: null };
 }
 
 function paletteFor(trail) {
@@ -215,7 +217,20 @@ function paletteFor(trail) {
   };
 }
 
-function updateTrail(T, trail, feet, show, time) {
+function updateTrail(T, trail, feet, show, time, dt = 0, cam = null, quality = 3) {
+  if (trail && itemLocked(trail)) trail = null; // 🔒 1 月 9 號之前唔畫
+  // ☄️ Starlight Comet Trail（Issue #41）：cometTrail.js 畫，唔用普通光帶
+  if (trail?.comet || T.comet) {
+    const on = !!(trail?.comet && show);
+    if (on && !T.comet) T.comet = createCometTrail(T.scene, { quality, life: 1.0, width: 0.62, spacing: 0.14 });
+    if (T.comet) {
+      T.comet.setQuality(quality);
+      T.cometAnchor ??= new THREE.Vector3();
+      T.cometAnchor.copy(feet).y += 0.85;
+      T.comet.update(dt, time, T.cometAnchor, on, cam?.position);
+    }
+    if (trail?.comet) trail = null; // 普通光帶收埋
+  }
   if (!trail || !show) {
     T.mesh.visible = T.stars.visible = false;
     hideDnaTrail(T.dna);
@@ -291,7 +306,7 @@ function ensureCss() {
   .lk-card b { font-size: 15px; }
   .lk-luck { font-size: 18px; font-weight: 900; color: #69f0ae; }
   .lk-card button { width: 100%; }
-  .lk-say { color: #e8f5e9; margin-bottom: 8px; }`;
+  .lk-say { color: #e8f5e9; margin-bottom: 8px; }${WINGS_CSS}`;
   document.head.appendChild(st);
 }
 const swatch = (t) => (t.rainbow ? `linear-gradient(90deg, ${t.colors.join(',')})` : `linear-gradient(90deg, ${t.colors.join(',')})`);
@@ -309,15 +324,17 @@ function panelHtml() {
       ? '<button data-luck="unequip" class="grey">✔ Equipped (take off)</button>'
       : have
         ? `<button data-luck="equip" data-id="${t.id}">Equip</button>`
+        : itemLocked(t) ? `<button class="grey" disabled>🔒 ${COMING_TEXT}</button>` // 🐉☄️ Issue #41：1 月 9 號先賣
         : t.event ? `<button class="grey" disabled>${t.where}</button>` // 🎄 活動限定（Issue #25）：唔賣
         : state.money >= t.cost
           ? `<button data-luck="buy" data-id="${t.id}">Buy 💰 ${fmt(t.cost)}</button>`
           : `<button class="grey" disabled>💰 ${fmt(t.cost)}</button>`;
-    return `<div class="lk-card ${on === t.id ? 'on' : ''}"><div class="lk-swatch" style="background:${swatch(t)}"></div><b>${t.name}</b><span class="lk-luck">🍀 x${t.luck} Luck</span>${btn}</div>`;
+    return `<div class="lk-card ${on === t.id ? 'on' : ''} ${t.update ? 'wu-trail' : ''}"><div class="lk-swatch" style="background:${swatch(t)}"></div><b>${t.name}${t.update ? ' <span class="wu-badge">NEW</span>' : ''}</b><span class="lk-luck">🍀 x${t.luck} Luck</span>${btn}</div>`;
   }).join('');
   return `<div class="lk-top"><span class="lk-pill">🍀 Your luck: x${luck}</span><span class="lk-pill">💰 ${fmt(state.money)}</span><span class="lk-pill">🌈 ${owned.size}/${TRAILS.length} trails</span></div>
     <div class="lk-say">🍀 <b>Lucky Clover:</b> "Wear a Luck Trail and <b>Legendary</b>, <b>Mythic</b> and <b>Eternal</b> animals show up MORE often in the biomes! You keep every trail you buy."</div>
     <div class="lk-odds">Wild animal chances now: ${odds}</div>
+    ${wingsCardsHtml()}
     <div class="lk-cards">${cards}</div>`;
 }
 
@@ -336,15 +353,25 @@ export function createLuckMachine({ scene, play = () => {}, popup = () => {}, an
   applyLuck();
   extraPanels.luck = ['🍀 Luck Machine', panelHtml, 'E'];
   let toggle = () => {};
+  let wingsHook = null;
 
   $('panel-body').addEventListener('click', (e) => {
     if ($('panel').dataset.kind !== 'luck') return;
+    const wb = e.target.closest('button[data-wings]'); // 🐉 Issue #41：Wings（wingsUpdate.js）
+    if (wb) {
+      wingsHook?.click(wb.dataset.wings, wb.dataset.id);
+      $('panel-body').innerHTML = panelHtml();
+      return;
+    }
     const b = e.target.closest('button[data-luck]');
     if (!b) return;
     const t = findTrail(b.dataset.id);
     const act = b.dataset.luck;
     if (act === 'buy' && t && !t.event) {
-      if (state.money < t.cost) {
+      if (itemLocked(t)) {
+        play('wrong');
+        popup(`🔒 ${t.name}: ${COMING_TEXT}!`);
+      } else if (state.money < t.cost) {
         play('wrong');
         popup('💰 Not enough money yet!');
       } else {
@@ -373,13 +400,19 @@ export function createLuckMachine({ scene, play = () => {}, popup = () => {}, an
     setToggle(fn) {
       toggle = fn;
     },
+    setWings(w) {
+      wingsHook = w;
+    },
+    refreshPanel() {
+      if ($('panel').dataset.kind === 'luck' && !$('panel').hidden) $('panel-body').innerHTML = panelHtml();
+    },
     applyLuck,
     debugTrail: T,
     interaction(pos) {
       if (Math.hypot(pos.x - m.spot.x, pos.z - m.spot.z) > ACT) return null;
       return { prompt: `<kbd>E</kbd> 🍀 Open the LUCK MACHINE (luck x${trailLuck(state.trail)})`, action: () => toggle('luck') };
     },
-    update(dt, time, feet, show = true) {
+    update(dt, time, feet, show = true, cam = null, quality = 3) {
       setRarityLuck(trailLuck(state.trail)); // 載入咗另一個存檔都跟到
       // 部機動畫
       m.big.rotation.y = time * 0.8;
@@ -406,7 +439,7 @@ export function createLuckMachine({ scene, play = () => {}, popup = () => {}, an
       m.lever.rotation.x = time % 5 < 0.4 ? Math.sin((time % 5) / 0.4 * PI) * 0.9 : 0;
       // 身後條 trail
       if (feet) feetV.copy(feet);
-      updateTrail(T, findTrail(state.trail), feetV, show && !!feet, time);
+      updateTrail(T, findTrail(state.trail), feetV, show && !!feet, time, dt, cam, quality);
     },
   };
 }

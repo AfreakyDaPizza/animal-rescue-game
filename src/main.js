@@ -41,6 +41,7 @@ import { initSideBoxes, toggleSideBox, updateSideBoxes, sideBoxOpen } from './si
 import { state, save, SAVE_KEY } from './state.js';
 import { account, uploadSave } from './account.js';
 import './saveToast.js'; // 💾 「Saved!」提示
+import { createWingsUpdate, wingsAdminHtml, wingsUpdateActions } from './wingsUpdate.js'; // 🐉☄️ Issue #41：1 月 9 號 Wings + Trail 更新
 import { setAdminActions, adminExtras } from './adminPanel.js'; // 🔐 Secret Ranger Control Panel
 import { adminUnlocked, gateWhere } from './adminGate.js'; // 🔐 打啱過密碼先有手機 🛠️ 掣
 import { createAdminAbuse, AA_LENGTH } from './adminAbuse.js'; // 📢 Issue #31 Admin Abuse
@@ -54,7 +55,7 @@ import { AA_LAB_NAME, inAaLab } from './aaLabShape.js';
 import { STARFALL_WILD_CHANCE, BIOME_PET_BOOST, SELL_SECONDS } from './data/balance.js'; // ⭐ Starfall Heights
 import { createBunker } from './bunker/bunker.js'; // ❄️ Issue #33 Snowy Bunker 生存模式（自己一個 scene）
 import { createJollyTrain } from './bunker/jollyTrain.js'; // 🚂 Issue #33 Jolly Train（:25–:50）
-import { JOLLY_STATION } from './hubShape.js';
+import { JOLLY_STATION, LUCK_MACHINE } from './hubShape.js';
 import { createSnowBoss } from './snowBoss.js'; // ☃️ Admin Abuse Evil Snowman
 import { SNOW_ARENA_NAME } from './snowArenaShape.js'; // 📢 Admin Abuse 天氣 + 地上嘅禮物
 import { giveWinterReward } from './winterEvent.js';
@@ -2628,6 +2629,11 @@ const nyEvent = createNewYearEvent({
   isAway: () => hubAway || !!dim.active || !!bunker.active,
   mustLand: () => hubAway || !!dim.active || !!bunker.active || movie.active || intro.active || endingRunning || cutscenes.running,
 });
+// 🐉☄️ Issue #41：Celestial Dragon Wings（背後）+ Starlight Comet Trail（Luck Machine 賣，1 月 9 號）
+const wingsUpd = createWingsUpdate({ thirdPerson, play, popup, announce });
+luck.setWings(wingsUpd);
+const wingsActions = wingsUpdateActions({ refreshLuck: () => luck.refreshPanel(), goLuck: () => travel(LUCK_MACHINE.x + 3, LUCK_MACHINE.z, Math.PI / 2, '🍀 Luck Machine'), openLuck: () => luck.interaction({ x: LUCK_MACHINE.x, z: LUCK_MACHINE.z })?.action() });
+adminExtras.wingsUpdate = { html: wingsAdminHtml, admin: (v) => wingsActions.admin(v) };
 if (adminExtras.newYear) {
   adminExtras.newYear.goWisher = () => travel(0, 46, 0, '🐉 The Dragon Wisher');
   adminExtras.newYear.afterGive = () => renderHotbar();
@@ -3285,7 +3291,8 @@ renderer.setAnimationLoop((timestamp) => {
   }
   aaStory.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 📖 Issue #38（短片入面都要郁）
   aaStory2.update(dt, time, { paused: isPaused(), feetY: player.feetY }); // 🤖 Issue #41
-  luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active && !hubAway);
+  wingsUpd.update(frozen ? 0 : dt, time, { grounded: player.grounded, vy: player.vy, walking: player.walking, quality: quality.level, gliding: player.gliding, hidden: inMovie }); // 🐉 Issue #41 翼（要喺 updateThirdPerson 之後）
+  luck.update(frozen ? 0 : dt, time, luckFeet, !inMovie && !rodeo.active && !ranch.active && !hubAway, viewCam, quality.level);
   if (!inMovie) updateFishing(fishing, dt, time, { inside: halloween.inside, pos: camera.position, third: thirdPerson.zoom > 0, ui: fishUI, paused: isPaused() }); // 🎣 要喺 updateThirdPerson 之後（改手臂）
   handHold.update({ time, third: thirdPerson.zoom > 0, show: !inMovie, walking: player.walking }); // ✋ 要喺 updateThirdPerson（擺好右手）之後
   // Issue #2：喺實驗室／Arena 入面，第三身鏡頭唔好退咗出牆外面（會成個畫面黑晒／望唔到）
@@ -3604,7 +3611,7 @@ const gallery = createCutsceneGallery({
   G('away', 'titan', '🏔️', 'Titan Peaks awakening', 'The Mountain Titan breaks out of the rocks.', null, () => 'It is a live event, not a movie. Start it in 🎉 Events → Titan Peaks.');
 }
 
-if (import.meta.env.DEV) window.game = { luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
+if (import.meta.env.DEV) window.game = { wingsUpdate: wingsActions, wingsUpd, luck, ranch, bull: ranch.debug.bull, kingdomParkour: kingdomParkour.debug, giveTame, riding, cowboyBossSkins, tameStalls, composer, reaper: reaper.debug, tower: tower.debug, rodeo: rodeo.debug, weapons, inventory, chests, giveChests, admin: () => togglePanel('admin'), get echo() { return echo; }, candy: (n = 5000) => giveCandyCorn(n), crystals: (n = 5000) => giveCrystals(n), meteorShop, bossSkins, fishing, get hwEggs() { return hwEggs; }, phantom, ghostHunt, shards, forceTrain, useHalloweenShard, halloween, enterHalloween, leaveHalloween, get hwWorld() { return hwWorld; }, get hell() { return hell; }, get expedition() { return expedition; }, travelToHell, leaveHell, placePlayer, openHalloween: () => (state.halloweenEarly = true), playHatch: (name = 'Giant Panda', rarity = 'Legendary', i = 0) => { const m = hub.machines[i]; const back = { x: camera.position.x, z: camera.position.z }; player.controls.unlock(); playFirstHatch({ scene, camera, machine: m, pet: { name, rarity, kg: 100, biome: 0 }, from: back, onDone() { teleportPlayer(player, back.x, back.z); } }); }, renderer, ambience, gradePass, bloomPass, hemi, sun, crazy, crazyButton: () => ((crazy.debug = true), pressCrazy(crazy, rescue)), crazyPress: () => pressCrazy(crazy, rescue), gym, openGym: () => (gym.debug = true), eclipse, resetDevice: () => { state.device = null; save(); }, openKingdom: () => (kingdomDebug = true), fight, lab: labDebug, movie, handHammer, avatarHammer, thirdPerson, spawnAll, forceEvent, tutorial, quality, camera, player, dayNight, scene, rescue, hub, bosses, hazards, state, intro, isWalkable, platforms, colliders, spawn: (b, rarity) => spawnAnimal(rescue, b, null, null, rarity) };
 if (import.meta.env.DEV) window.game.aa = aa;
 if (import.meta.env.DEV) window.game.handHold = handHold; // ✋ 測試拎嘢／戴手套
 if (import.meta.env.DEV) window.game.titan = titan.debug; // 🏔️ game.titan.start()／.rise()／.smash()／.finish()／.status()／.stop()

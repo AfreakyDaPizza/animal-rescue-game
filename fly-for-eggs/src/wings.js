@@ -9,8 +9,9 @@
 
 import * as THREE from 'three';
 import { WINGS } from './data/balance.js';
+import { buildCelestialWings, animateCelestialWings, disposeCelestialWings } from '../../src/celestialWings.js'; // 🐉 Lv11／12（1 月 9 號更新）
 
-const ICONS = ['🪵', '🪨', '⚙️', '🔩', '🥇', '💎', '🌿', '🌋', '🍃', '🌌'];
+const ICONS = ['🪵', '🪨', '⚙️', '🔩', '🥇', '💎', '🌿', '🌋', '🍃', '🌌', '🐉', '🌠'];
 export const wingIcon = (level) => ICONS[clampLv(level) - 1];
 const clampLv = (lv) => Math.max(1, Math.min(WINGS.length, Math.round(lv) || 1));
 
@@ -289,8 +290,15 @@ function buildRibbon(span) {
 }
 
 // ================= 主 API =================
+// 🐉 Lv11 Aurora Dragon／Lv12 Celestial Dragon：src/celestialWings.js（同 Animal Rescue 共用）
+const CUSTOM = { 11: 'aurora', 12: 'celestial' };
 export function buildWings(level) {
   const lv = clampLv(level);
+  if (CUSTOM[lv]) {
+    const w = buildCelestialWings(CUSTOM[lv]);
+    w.userData.level = lv;
+    return w;
+  }
   const cfg = LEVELS[lv];
   const M = cfg.mats();
   const root = new THREE.Group();
@@ -327,7 +335,12 @@ export function buildWings(level) {
   return root;
 }
 
-export function animateWings(wings, t, { flap = 0, air = false, moving = 0 } = {}) {
+export function disposeWings(wings) {
+  disposeCelestialWings(wings); // 普通翼嘅物料係共用 cache，唔使 dispose
+}
+
+export function animateWings(wings, t, { flap = 0, air = false, moving = 0, day = 1 } = {}) {
+  if (wings?.userData?.cwings) return animateCelestialWings(wings, t, { flap, air, moving, day });
   const W = wings?.userData?.wings;
   if (!W) return;
   const { cfg, M } = W;

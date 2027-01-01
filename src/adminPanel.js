@@ -590,6 +590,7 @@ function eventsHtml() {
     ${aaHtml()}
     ${titanHtml()}
     ${adminExtras.newYear?.html?.(section, btns) || ''}
+    ${adminExtras.wingsUpdate?.html?.(section, btns) || ''}
     ${winterHtml()}
     ${hubExpansionHtml()}
     ${seasonHtml()}
@@ -878,6 +879,12 @@ $('panel-body').addEventListener('click', (e) => {
       const g = adminExtras.rune?.admin(d.v);
       if (d.v === 'go') return;
       toast({ sky: '🌌 The Rune Sky is here!', skyStop: '⏹️ Rune Sky stopped', runes: '🔮 +100 of every rune', drop: '✨ Runes are falling around you!', allGolems: '🗿 All 50 golems unlocked', sacGears: '🏏🧤 Frost Slap Bat, Rune Bonk Bat and Frost Fling Glove are in your 🎒', early: state.iceForgeEarly ? '🔓 The Ice Forge is open!' : '🔒 The Ice Forge is locked again' }[d.v] || (g ? `🗿 You got the ${g.name}!` : ''));
+      break;
+    }
+    case 'wingsUpd': { // 🐉☄️ Issue #41 Wings + Trail 更新（src/wingsUpdate.js）
+      const msg = adminExtras.wingsUpdate?.admin(d.v);
+      if (msg === 'close') return;
+      if (msg) toast(msg);
       break;
     }
     case 'ny': { // 🎆 Issue #41 New Year（src/newYearEvent.js）

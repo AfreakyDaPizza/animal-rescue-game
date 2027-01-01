@@ -250,6 +250,18 @@ export const WINGS = [
   { name: 'Molten', mult: 2.05, jumps: 16, maxPower: 2200, train: 9, cost: 7e28, color: '#ff6d00' },
   { name: 'Doom', mult: 2.25, jumps: 18, maxPower: 2800, train: 12, cost: 1.5e34, color: '#c6ff00' },
   { name: 'Arch-Platinum', mult: 2.5, jumps: 20, maxPower: 3500, train: 16, cost: 5e38, color: '#82b1ff' },
+  // 🐉 小朋友 2027-01-01（Issue #41）：「new wings new trail in rescue and fly」→ 1 月 9 號更新（update: true = WINGS_UPDATE_DATE 先賣）
+  // 樣喺 src/celestialWings.js（同 Animal Rescue 嘅 Celestial Dragon Wings 一模一樣）
+  { name: 'Aurora Dragon', mult: 2.8, jumps: 23, maxPower: 4500, train: 22, cost: 4e43, color: '#64ffda', update: true },
+  { name: 'Celestial Dragon', mult: 3.2, jumps: 26, maxPower: 6000, train: 30, cost: 3e47, color: '#b388ff', update: true },
+];
+
+// 🐉☄️ 1 月 9 號「Wings + Trail」更新（Issue #41）：呢日之前翼店／Trail 寫住「Coming January 9th」🔒
+// 提早開（拍預告片／測試）：🛠️ AP →「🐉 Wings + Trail update」；console ffe.wingsUpdate.open()
+export const WINGS_UPDATE_DATE = '2027-01-09';
+// ✨ Trails：飛嘅時候身後拖住（樣 src/cometTrail.js，同 Animal Rescue 嘅 Starlight Comet Trail 一樣）；淨係裝飾
+export const FFE_TRAILS = [
+  { id: 'starlightComet', name: 'Starlight Comet Trail', emoji: '☄️', cost: 5e42, update: true, colors: ['#fff4c8', '#7fe3ff', '#9b6bff', '#2a1a7a'], desc: 'A shooting star follows you: glowing comet head, white-gold → sky-blue → violet tail and falling stardust.' },
 ];
 
 // ---------------- 🍔 重量 Weight（餐廳；名同 Animal Rescue 跑步機一樣，去到 Prehistoric Age）----------------

@@ -10,7 +10,10 @@ const DEFAULTS = {
   totalEarned: 0,
   jumpPower: 0, // ⚡ Jump Power（彈床儲）
   bar: 0, // 0–1：彈床條 bar
-  wing: 1, // 🪽 1–10
+  wing: 1, // 🪽 1–12（11、12 = 1 月 9 號更新）
+  trails: [], // ✨ 買咗嘅 Trail（FFE_TRAILS id）
+  trail: null, // ✨ 裝備緊嘅 Trail
+  wingsUpdateEarly: false, // 🐉 AP 提早開 1 月 9 號 Wings + Trail 更新
   weight: 1, // 🍔 1–16（買咗嘅等級 = kg 上限）
   weightKg: 40, // 🍔 而家幾重（喺餐廳食嘢儲）
   weightBar: 0,
