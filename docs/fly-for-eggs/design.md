@@ -95,4 +95,5 @@
 - 📅 `WINGS_UPDATE_DATE = '2027-01-09'`（本地日期）；之前翼店 Lv11／12 同 Trail 寫「🔒 Coming January 9th」。`state.wingsUpdateEarly` = 提早開。
 - 🛠️ AP →「🐉☄️ Wings + Trail update」：Open early／Follow the date／Give + wear Lv12 wings & ☄️ trail／Wear Lv11／Trail off。
 - Console：`ffe.wingsUpdate.open() / lock() / status() / giveAll() / wear(11|12) / trail(true|false) / shop()`。
+- **v2（2027-01-01，小朋友：「THE WINGS DONT FOLD IN FLY GAME AND IT LOOKS LIKE THE REST」）**：Lv11／12 地上真係摺埋（`src/celestialWings.js` `FOLD`：指骨收埋、手踭摺、變窄窄 V 字貼背脊），跳起約 0.4 秒打開；Lv11 大 1.2 倍、Lv12 大 1.38 倍（`wings.js` `CUSTOM_SCALE`），Lv12 背後有轉緊嘅 💫 星環 → 同 Lv1–10 一眼分得出。圖 `docs/pics/wings2-ffe-*.png`。
 - 圖：`docs/pics/wings-ffe-*.png`。

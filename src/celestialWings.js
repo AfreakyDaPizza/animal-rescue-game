@@ -22,7 +22,7 @@ export const WING_VARIANTS = {
     name: 'Celestial Dragon',
     deep: 0x0b0630, a: 0x6a3cff, b: 0x3fd2ff, c: 0xff7ae6, star: 0xfff1b8, edge: 0xfff3c4,
     bone: 0x1a1d45, boneE: 0x2a1a6e, glow: 0xffc94d, gem: 0x9ff3ff, halo: 0x7c5cff, dust: [0xfff3c4, 0x9ff3ff, 0xd9b3ff, 0xffd166],
-    plume: [0xffd98a, 0x8f7bff], spines: true,
+    plume: [0xffd98a, 0x8f7bff], spines: true, ring: true, // ring = 背後轉緊嘅星環（Celestial 獨有）
   },
   aurora: {
     name: 'Aurora Dragon',
@@ -433,7 +433,7 @@ export function softGlowTexture() {
 }
 
 // ---------- 一邊翼 ----------
-function buildSide(V, G, M, mirror, dustN) {
+function buildSide(V, G, FG, M, mirror, dustN) {
   const side = new THREE.Group();
   side.scale.x = mirror ? -1 : 1;
   const pivot = new THREE.Group();
@@ -448,15 +448,15 @@ function buildSide(V, G, M, mirror, dustN) {
   };
   mk(G.upper, M.bone, pivot, true);
   mk(G.glowUpper, M.glow, pivot);
-  mk(G.inner, M.membrane, pivot);
+  mk(FG.inner, M.membrane, pivot);
   if (V.spines) mk(G.spinesU, M.spine, pivot);
   const elbow = new THREE.Group();
   elbow.position.set(E.x, E.y, 0);
   pivot.add(elbow);
-  mk(G.lower, M.bone, elbow, true);
-  mk(G.glowLower, M.glow, elbow);
-  mk(G.outer, M.membrane, elbow);
-  if (V.spines) mk(G.spinesL, M.spine, elbow);
+  mk(FG.lower, M.bone, elbow, true);
+  mk(FG.glowLower, M.glow, elbow);
+  mk(FG.outer, M.membrane, elbow);
+  if (V.spines) mk(FG.spinesL, M.spine, elbow);
   let plumes = null;
   if (M.plume) {
     plumes = new THREE.InstancedMesh(G.plume, M.plume, G.plumeSpots.length);
@@ -495,6 +495,115 @@ function buildSide(V, G, M, mirror, dustN) {
   return { side, pivot, elbow, plumes, dust };
 }
 
+
+// ================= 🪽 摺翼 =================
+// 好似真龍／蝙蝠咁摺：① 指骨（連膜）向後收埋貼住前臂（好似收扇）② 前臂喺手踭向後摺返貼住上臂 ③ 內膜收窄貼住上臂
+// → 成隻翼變做一條窄窄嘅「收埋咗」翼，之後 pivot 將佢擺喺背脊（翼尖喺膊頭上面、向後斜）
+// 做法：CPU 改每對翼自己嘅 geometry 頂點（foldXY），淨係 fold 值有變先改（起跳／落地嗰下半秒左右）
+// FOLD = 摺埋時 pivot 嘅擺位（rz 向上抬、ry 向後、rx、s 縮細）；dev console 可以改 window.__cwFOLD 嚟試
+export const FOLD = { rz: 0.28, ry: -0.8, rx: 0.12, s: 0.85, elbow: -2.72, fingers: 0.18, inner: 0.15 };
+if (import.meta.env?.DEV && typeof window !== 'undefined') window.__cwFOLD = FOLD;
+const UP_ANG = Math.atan2(E.y, E.x); // 上臂方向
+const PHI_E = Math.atan2(E.y - W.y, E.x - W.x); // 由手腕望返手踭
+const TAU = Math.PI * 2;
+// (x, y) = pivot 空間（elbow = false）或者手踭空間（elbow = true）；回傳 [x', y', 轉咗幾多度（俾法線用）]
+const FOLD_OUT = [0, 0, 0];
+function foldXY(x, y, k, elbow) {
+  if (!elbow) {
+    // 內膜：以膊頭為中心，角度收埋向上臂
+    const r = Math.hypot(x, y);
+    const th = Math.atan2(y, x);
+    if (th >= UP_ANG || r < 1e-6) {
+      FOLD_OUT[0] = x; FOLD_OUT[1] = y; FOLD_OUT[2] = 0;
+      return FOLD_OUT;
+    }
+    const c = 1 - (1 - FOLD.inner) * k;
+    const th2 = UP_ANG + (th - UP_ANG) * c;
+    FOLD_OUT[0] = Math.cos(th2) * r; FOLD_OUT[1] = Math.sin(th2) * r; FOLD_OUT[2] = th2 - th;
+    return FOLD_OUT;
+  }
+  // ① 指骨：以手腕為中心，角度收埋向「望返手踭」嗰個方向
+  let qx = x + E.x - W.x;
+  let qy = y + E.y - W.y;
+  let d = 0;
+  const r = Math.hypot(qx, qy);
+  if (r > 1e-6) {
+    let del = (((Math.atan2(qy, qx) - PHI_E) % TAU) + TAU) % TAU;
+    if (del > Math.PI * 1.15) del -= TAU; // 拇指爪等：近手踭嗰邊
+    d = del * (1 - (1 - FOLD.fingers) * k) - del;
+    const cs = Math.cos(d), sn = Math.sin(d);
+    const nx = qx * cs - qy * sn;
+    qy = qx * sn + qy * cs;
+    qx = nx;
+  }
+  // ② 前臂：以手踭為中心向後摺
+  const a = FOLD.elbow * k;
+  const px = qx + W.x - E.x;
+  const py = qy + W.y - E.y;
+  const cs = Math.cos(a), sn = Math.sin(a);
+  FOLD_OUT[0] = px * cs - py * sn; FOLD_OUT[1] = px * sn + py * cs; FOLD_OUT[2] = d + a;
+  return FOLD_OUT;
+}
+function foldGeometries(G, V) {
+  const list = [];
+  const add = (geo, elbow) => {
+    const g = geo.clone();
+    const e = { geometry: g, elbow, pos: Float32Array.from(g.attributes.position.array), nor: g.attributes.normal ? Float32Array.from(g.attributes.normal.array) : null };
+    list.push(e);
+    return g;
+  };
+  const FG = {
+    inner: add(G.inner, false),
+    lower: add(G.lower, true),
+    glowLower: add(G.glowLower, true),
+    outer: add(G.outer, true),
+    spinesL: V.spines ? add(G.spinesL, true) : null,
+    list,
+  };
+  return FG;
+}
+function applyFold(W, k) {
+  for (const e of W.FG.list) {
+    const P = e.geometry.attributes.position;
+    const N = e.geometry.attributes.normal;
+    const pa = P.array;
+    const na = N?.array;
+    for (let i = 0; i < P.count; i++) {
+      const o = foldXY(e.pos[i * 3], e.pos[i * 3 + 1], k, e.elbow);
+      pa[i * 3] = o[0];
+      pa[i * 3 + 1] = o[1];
+      // 摺埋嗰陣一層層疊（唔好 z-fight）：越出越向後少少
+      pa[i * 3 + 2] = e.pos[i * 3 + 2] + (e.elbow ? 0.05 : 0.0) * k;
+      if (na && e.nor) {
+        const cs = Math.cos(o[2]), sn = Math.sin(o[2]);
+        const nx = e.nor[i * 3], ny = e.nor[i * 3 + 1];
+        na[i * 3] = nx * cs - ny * sn;
+        na[i * 3 + 1] = nx * sn + ny * cs;
+      }
+    }
+    P.needsUpdate = true;
+    if (N) N.needsUpdate = true;
+  }
+  // 星光羽（InstancedMesh）：位置 + 角度跟住摺
+  const G = geometries();
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  for (const S of W.sides) {
+    if (!S.plumes) continue;
+    G.plumeSpots.forEach((sp, i) => {
+      const o = foldXY(sp.x, sp.y, k, true);
+      q.setFromAxisAngle(zAxis, sp.ang - Math.PI / 2 + 0.15 + o[2]);
+      const kk = (0.75 + 0.5 * Math.sin((i / G.plumeSpots.length) * Math.PI)) * (1 - 0.35 * k);
+      m4.compose(v.set(o[0], o[1], 0.08 + 0.05 * k), q, sc.set(1, kk, 1));
+      S.plumes.setMatrixAt(i, m4);
+    });
+    S.plumes.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ================= 主 API =================
 // gain：整體光度（Animal Rescue 有 Bloom，用 0.8 唔好咁白）
 export function buildCelestialWings(variant = 'celestial', { quality = 3, gain = 1 } = {}) {
@@ -518,15 +627,40 @@ export function buildCelestialWings(variant = 'celestial', { quality = 3, gain =
   const crest = new THREE.Mesh(G.crest, M.glow);
   root.add(crest);
   const dustN = low ? 8 : 22;
-  const Rt = buildSide(V, G, M, false, dustN);
-  const Lt = buildSide(V, G, M, true, dustN);
+  // 🪽 摺翼（Issue #41「THE WINGS DONT FOLD」）：每對翼自己一份會變形嘅 geometry（兩邊共用，因為左邊係鏡像）
+  const FG = foldGeometries(G, V);
+  const Rt = buildSide(V, G, FG, M, false, dustN);
+  const Lt = buildSide(V, G, FG, M, true, dustN);
   root.add(Rt.side, Lt.side);
   // 背後光暈
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTexture(), color: V.halo, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
   halo.position.set(0, 0.1, 0.45);
   halo.scale.set(5.5, 3.6, 1);
   root.add(halo);
-  root.userData.cwings = { V, M, sides: [Rt, Lt], halo, crest, spread: 0, lastT: null, variant };
+  // 💫 星環（Celestial）：背後一個發光金環 + 8 粒星圍住轉
+  let ring = null;
+  if (V.ring) {
+    ring = new THREE.Group();
+    ring.position.set(0, 0.55, 0.42);
+    const rm = M.glow;
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.022, 6, 48), rm);
+    torus.frustumCulled = false;
+    ring.add(torus);
+    const stars = new THREE.Group();
+    const sg = new THREE.OctahedronGeometry(0.07, 0);
+    sg.scale(1, 1.6, 0.5);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const st = new THREE.Mesh(sg, i % 2 ? M.spine : rm);
+      st.position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0);
+      st.rotation.z = a - Math.PI / 2;
+      stars.add(st);
+    }
+    ring.add(stars);
+    ring.userData = { torus, stars, sg };
+    root.add(ring);
+  }
+  root.userData.cwings = { V, M, FG, sides: [Rt, Lt], halo, crest, ring, spread: 0, fold: -1, lastT: null, variant };
   animateCelestialWings(root, 0);
   return root;
 }
@@ -538,20 +672,27 @@ export function animateCelestialWings(root, t, { flap = 0, air = false, moving =
   if (!W) return;
   const dt = W.lastT == null ? 0 : Math.max(0, Math.min(0.1, t - W.lastT));
   W.lastT = t;
-  W.spread += ((air ? 1 : 0) - W.spread) * Math.min(1, 0.12 + dt * 2);
+  W.spread += ((air ? 1 : 0) - W.spread) * Math.min(1, dt * 7); // 大約 0.4 秒摺埋／打開（睇得到個動作）
   const s = W.spread;
   const f = Math.max(0, Math.min(1, flap));
   const breathe = Math.sin(t * 1.5) * 0.05;
   const beat = Math.sin(t * 15) * f;
   const glide = air ? Math.sin(t * 2.6) * 0.08 : 0;
+  // 摺幾多（0 = 打開、1 = 摺埋）：smoothstep 令動作有頭有尾
+  const k = 1 - s * s * (3 - 2 * s);
+  if (Math.abs(k - W.fold) > 0.002 || (k === 0 && W.fold !== 0) || (k === 1 && W.fold !== 1)) {
+    applyFold(W, k);
+    W.fold = k;
+  }
+  const sm = 1 - k;
   for (const S of W.sides) {
-    // 摺埋：向後收、壓低、縮細；打開：向兩邊伸、慢慢滑翔擺動
+    // 摺埋：成隻翼擺喺背脊（翼尖喺膊頭上面、向後斜）；打開：向兩邊伸、慢慢滑翔擺動
     S.pivot.rotation.order = 'YZX';
-    S.pivot.rotation.y = lerp(-1.35, -0.18, s) + moving * (1 - s) * 0.08 + beat * 0.12;
-    S.pivot.rotation.z = lerp(-0.12, 0.12, s) + breathe + glide + beat * 0.55;
-    S.pivot.rotation.x = lerp(0.25, -0.04, s);
-    S.pivot.scale.setScalar(lerp(0.52, 1, s));
-    S.elbow.rotation.z = lerp(-0.18, 0, s) + Math.sin(t * 15 - 0.8) * f * 0.12 + breathe * 0.3;
+    S.pivot.rotation.y = lerp(FOLD.ry, -0.18, sm) + moving * k * 0.06 + beat * 0.12;
+    S.pivot.rotation.z = lerp(FOLD.rz, 0.12, sm) + breathe * (0.4 + 0.6 * sm) + glide + beat * 0.55;
+    S.pivot.rotation.x = lerp(FOLD.rx, -0.04, sm);
+    S.pivot.scale.setScalar(lerp(FOLD.s, 1, sm));
+    S.elbow.rotation.z = Math.sin(t * 15 - 0.8) * f * 0.12 + breathe * 0.3 * sm;
     if (S.dust) {
       const p = S.dust.geometry.attributes.position;
       const a = S.dust.geometry.attributes.aAlpha;
@@ -561,10 +702,9 @@ export function animateCelestialWings(root, t, { flap = 0, air = false, moving =
         const life = (t * (0.35 + r2 * 0.3) + r3) % 1;
         // 膜上面隨機一點（手腕扇形）
         const tip = TIPS[Math.floor(r0 * 4) % 4];
-        const k = 0.25 + r1 * 0.75;
-        const bx = lerp(WRIST.x, tip.x, k) - E.x;
-        const by = lerp(WRIST.y, tip.y, k) - E.y;
-        p.setXYZ(i, bx + Math.sin(t + i) * 0.05, by - life * 0.5, 0.1 + life * 0.9);
+        const kk = 0.25 + r1 * 0.75;
+        const o = foldXY(lerp(WRIST.x, tip.x, kk) - E.x, lerp(WRIST.y, tip.y, kk) - E.y, k, true);
+        p.setXYZ(i, o[0] + Math.sin(t + i) * 0.05, o[1] - life * 0.5, 0.1 + life * 0.9);
         a.setX(i, Math.sin(Math.PI * life) * (0.55 + 0.45 * Math.sin(t * 7 + i * 3)) * (0.35 + 0.65 * s));
       }
       p.needsUpdate = true;
@@ -585,6 +725,11 @@ export function animateCelestialWings(root, t, { flap = 0, air = false, moving =
   const hs = 1 + 0.06 * Math.sin(t * 1.3) + s * 0.35;
   W.halo.scale.set(5 * hs, 3.3 * hs, 1);
   W.crest.rotation.z = Math.sin(t * 1.2) * 0.08;
+  if (W.ring) {
+    W.ring.userData.stars.rotation.z = t * 0.6;
+    W.ring.rotation.z = Math.sin(t * 0.7) * 0.1;
+    W.ring.scale.setScalar((0.75 + 0.45 * s) * (1 + 0.04 * Math.sin(t * 2.4) + f * 0.12));
+  }
 }
 
 export function disposeCelestialWings(root) {
@@ -593,6 +738,11 @@ export function disposeCelestialWings(root) {
   for (const m of Object.values(W.M)) m?.dispose?.();
   W.halo.material.dispose();
   for (const S of W.sides) S.dust?.geometry.dispose();
+  for (const g of W.FG.list) g.geometry.dispose();
+  if (W.ring) {
+    W.ring.userData.torus.geometry.dispose();
+    W.ring.userData.sg.dispose();
+  }
   root.userData.cwings = null;
 }
 

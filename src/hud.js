@@ -676,10 +676,17 @@ const PET_SWATCH = {
   neon: ['#ff4081', '#18ffff'], galaxy: ['#1a0640', '#7c4dff', '#0b2a6b'], rainbow: ['#ff1744', '#ffea00', '#00e676', '#2979ff', '#d500f9'],
   lava: ['#2b1a14', '#ff5722', '#ffab00'], frost: ['#e1f5fe', '#81d4fa', '#ffffff'], electric: ['#1a237e', '#00b0ff', '#e1f5fe'], diamond: ['#e0f7fa', '#f8bbd0', '#b2ebf2', '#ffffff'],
 };
+// 🐉 Issue #41：其他檔案加嘅 Skin Shop 分頁（wingsUpdate.js 嘅「🐉 Wings」）：{ id, label, html(), click(btn) → true = 處理咗 }
+let shopExtraTab = null;
+export function setShopExtraTab(t) {
+  shopExtraTab = t;
+}
 function shopHtml() {
   const tab = (id, label) => `<button data-shop-tab="${id}" class="${shopTab === id ? 'active' : ''}">${label}</button>`;
-  if (!PET_SKINS_ON) shopTab = 'ranger'; // Issue #17：冇咗寵物皮膚
-  let html = `<div class="tabs">${tab('ranger', '🧑 Ranger Skins')}${PET_SKINS_ON ? tab('pet', '🐾 Pet Skins') : ''}</div>
+  if (!PET_SKINS_ON && shopTab === 'pet') shopTab = 'ranger'; // Issue #17：冇咗寵物皮膚
+  const xtab = shopExtraTab ? tab(shopExtraTab.id, shopExtraTab.label) : '';
+  if (shopExtraTab && shopTab === shopExtraTab.id) return `<div class="tabs">${tab('ranger', '🧑 Ranger Skins')}${PET_SKINS_ON ? tab('pet', '🐾 Pet Skins') : ''}${xtab}</div>${shopExtraTab.html()}`;
+  let html = `<div class="tabs">${tab('ranger', '🧑 Ranger Skins')}${PET_SKINS_ON ? tab('pet', '🐾 Pet Skins') : ''}${xtab}</div>
     <p class="index-summary">You have <b>🎟️ ${fmt(state.tokens)}</b> Skin Tokens. Get more from 📜 Quests (J) and new pets!</p>`;
   const card = (preview, name, cost, owned, equipped, action, i, extra = '') => `<div class="card-animal ${equipped ? 'equipped' : ''}">
       ${preview}<b>${name}</b>${extra}
@@ -710,6 +717,11 @@ document.getElementById('panel-body').addEventListener('click', (e) => {
   const tabBtn = e.target.closest('button[data-shop-tab]');
   if (tabBtn && openPanelKind === 'shop') {
     shopTab = tabBtn.dataset.shopTab;
+    $('panel-body').innerHTML = shopHtml();
+    return;
+  }
+  const xb = openPanelKind === 'shop' && shopTab === shopExtraTab?.id && e.target.closest('button');
+  if (xb && shopExtraTab.click(xb)) {
     $('panel-body').innerHTML = shopHtml();
     return;
   }

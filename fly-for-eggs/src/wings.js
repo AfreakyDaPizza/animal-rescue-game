@@ -292,11 +292,14 @@ function buildRibbon(span) {
 // ================= 主 API =================
 // 🐉 Lv11 Aurora Dragon／Lv12 Celestial Dragon：src/celestialWings.js（同 Animal Rescue 共用）
 const CUSTOM = { 11: 'aurora', 12: 'celestial' };
+const CUSTOM_SCALE = { 11: 1.2, 12: 1.38 };
 export function buildWings(level) {
   const lv = clampLv(level);
   if (CUSTOM[lv]) {
     const w = buildCelestialWings(CUSTOM[lv]);
     w.userData.level = lv;
+    // Issue #41「IT LOOKS LIKE THE REST」：Lv11／12 大好多（一眼認得出），Lv12 仲有背後星環
+    w.scale.setScalar(CUSTOM_SCALE[lv]);
     return w;
   }
   const cfg = LEVELS[lv];

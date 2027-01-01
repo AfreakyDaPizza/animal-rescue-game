@@ -1515,3 +1515,7 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **Fly for Eggs**：見 `docs/fly-for-eggs/design.md`「1 月 9 號 Wings + Trail」。
 - 圖：`docs/pics/wings-ar-*.png`、`docs/pics/wings-ffe-*.png`。
 - 未做：第一身睇唔到自己對翼（要拉遠／第三身）。
+- **v2（2027-01-01，小朋友：「THE WINGS DONT FOLD IN FLY GAME AND IT LOOKS LIKE THE REST」「theres NO GOD DAMN WINGS IN ANIMAL RESCUE」）**：
+  - 🪽 真摺翼（`src/celestialWings.js` `FOLD`／`foldXY`／`applyFold`）：以前「摺」其實淨係縮細 + 向後擰，睇落似一把扇。而家好似蝙蝠／龍：指骨連膜收埋貼住前臂 → 前臂喺手踭摺返貼住上臂 → 內膜收窄，成隻翼變窄窄一條 V 字企喺背脊（翼尖喺膊頭上面）；起跳約 0.4 秒打開（smoothstep）。每對翼自己一份 geometry（CPU 改頂點，淨係 fold 值變先改）。兩個遊戲一齊用。Celestial 加咗背後轉緊嘅 💫 星環（`ring`）。
+  - 📣 Animal Rescue：第一次（`state.wingsNewsSeen`）得閒 4 秒彈「🐉 NEW」卡（`extraPanels.wingsNews`，有真翼相 `wingsPic()`）：🧭 Show me the way = Luck Machine 上面紫色光柱 + 箭咀 + 頂部方向牌（行到 6 米內／開 Luck Machine 就收）；⚡ Take me there = 傳送；Later。🛍️ Skin Shop 加「🐉 Wings NEW」分頁（`hud.js` `setShopExtraTab`）。買／著翼嗰陣喺第一身 → 自動轉第三身（zoom 5）；第一身半空畫面兩邊見到翼尖（`#wu-fp`）。價錢照舊 20T（小朋友有 1Qa，唔係買唔起，係搵唔到）。
+  - Console：`game.wingsUpdate.news() / guide() / resetNews()`。圖：`docs/pics/wings2-*.png`。
