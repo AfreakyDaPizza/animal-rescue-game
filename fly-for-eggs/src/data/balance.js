@@ -258,7 +258,7 @@ export const WINGS = [
 
 // 🐉☄️ 1 月 9 號「Wings + Trail」更新（Issue #41）：呢日之前翼店／Trail 寫住「Coming January 9th」🔒
 // 提早開（拍預告片／測試）：🛠️ AP →「🐉 Wings + Trail update」；console ffe.wingsUpdate.open()
-export const WINGS_UPDATE_DATE = '2027-01-09';
+export const WINGS_UPDATE_DATE = '2027-01-01'; // kid 2027-01-01: "THEY'RE BOTH OUT NOW" (was 2027-01-09)
 // ✨ Trails：飛嘅時候身後拖住（樣 src/cometTrail.js，同 Animal Rescue 嘅 Starlight Comet Trail 一樣）；淨係裝飾
 export const FFE_TRAILS = [
   { id: 'starlightComet', name: 'Starlight Comet Trail', emoji: '☄️', cost: 5e42, update: true, colors: ['#fff4c8', '#7fe3ff', '#9b6bff', '#2a1a7a'], desc: 'A shooting star follows you: glowing comet head, white-gold → sky-blue → violet tail and falling stardust.' },
