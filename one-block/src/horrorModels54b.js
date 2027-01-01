@@ -586,3 +586,4 @@ function timberStalker() {
 }
 
 export const HORROR54B_BUILDERS = { knocker, mimic, hanger, timberStalker };
+export { spike, beam, tris, grime, tear }; /* v54d reuses these */

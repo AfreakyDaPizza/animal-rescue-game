@@ -409,42 +409,46 @@ EVO_FORMS_A.knocker = function knocker(model, S0, glowMat, added, clawGroups) {
 };
 EVO_FORMS_A.knocker.noParts = true;
 
-// ═════════════ 🦌 Antlerfiend → "Elder Antlerfiend": huge branching antlers with glowing moss, thorny bark spine, roots round its chest ═════════════
+// ═════════════ 🦌 Antlerfiend → "Elder Antlerfiend" (v54d re-fit to the deer-skull model): the antlers grow on and on with
+// glowing moss tips and hanging moss, four more eyes in the skull, long bone fangs, thorny bark up the spine, roots round the
+// rib cage, glowing mushrooms on the shoulders, long thorny claws ═════════════
 EVO_FORMS_A.antlerfiend = function antlerfiend(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'antlerfiend'), g = model.group;
-  const root = G(g, 0), torso = G(root, 2), head = model.head, bases = [G(head, 0), G(head, 1)], el = [G(torso, 1), G(torso, 2)].map((sh) => G(sh, 0));
+  const R = rig(model, 'antlerfiend');
+  const { torso, head, antlers, arms } = model.rig; /* v54d: bones by name */
   const ant0 = '#6a5a44', ant1 = '#cdbb98', moss = '#7dff8a', bark0 = '#2e2218', bark1 = '#6a5034';
   const S = pal({ socket: '#081010', eyes: ['#d8f7ff', '#bff0ff', '#e8fff8'], claw0: '#2e2218', claw1: '#8a7050', clawTip: '#cdbb98', tooth0: '#cdbb98', tooth1: '#f4ead4' });
-  // antlers: the beam keeps growing up and out with 5 tines; glowing moss tips + hanging moss
-  bases.forEach((bp, i) => {
+  // antlers: the main beam keeps growing up and out past the old tip, more tines, glowing moss tips + hanging moss
+  antlers.forEach((bp, i) => {
     const d = R.on(bp), sd = i ? 1 : -1;
-    const beam = [[0, 0.7, 0], [sd * 0.12, 1.05, -0.05], [sd * 0.32, 1.35, -0.12], [sd * 0.58, 1.55, -0.2], [sd * 0.85, 1.62, -0.25]];
-    d.curve(beam, 0.04, 0.018, ant0, ant1, { n: 10, tipGlow: moss });
-    for (const [k, len, dx, dz] of [[0.25, 0.4, -0.2, 0.35], [0.45, 0.5, 0.1, 0.4], [0.62, 0.42, 0.35, 0.3], [0.78, 0.36, 0.25, -0.5], [0.4, 0.34, 0.5, -0.3]]) {
+    const beam = [[sd * 0.78, 1.16, -0.3], [sd * 0.95, 1.34, -0.34], [sd * 1.15, 1.5, -0.4], [sd * 1.38, 1.6, -0.44], [sd * 1.6, 1.62, -0.46]];
+    d.curve(beam, 0.03, 0.014, ant0, ant1, { n: 8, tipGlow: moss });
+    for (const [k, len, dx, dz] of [[0.2, 0.36, -0.1, 0.35], [0.45, 0.42, 0.2, 0.4], [0.7, 0.34, 0.35, -0.4], [0.55, 0.3, 0.5, -0.2]]) {
       const cv = new EVO_KIT.THREE.CatmullRomCurve3(beam.map((p) => R.V(p))), p = cv.getPoint(k);
       const tip = p.clone().add(R.V([sd * dx * len, len, dz * len]));
-      d.curve([p, p.clone().lerp(tip, 0.5).add(R.V([0, 0.05, 0])), tip], 0.022, 0.008, ant0, ant1, { n: 4, tipGlow: moss });
-      if (k > 0.3 && k < 0.7) d.tri(p.clone().add(R.V([0.03, 0, 0])), p.clone().add(R.V([-0.03, 0, 0])), p.clone().add(R.V([sd * 0.02, -0.28, 0.02])), '#3a6a3a', false, '#1e3a20');
+      d.curve([p, p.clone().lerp(tip, 0.5).add(R.V([0, 0.04, 0])), tip], 0.018, 0.007, ant0, ant1, { n: 4, tipGlow: moss });
     }
+    for (const [x, y, z, L] of [[0.3, 0.48, -0.12, 0.34], [0.6, 1.0, -0.26, 0.4], [0.42, 0.76, -0.2, 0.3]]) d.tri([sd * x + 0.03, y, z], [sd * x - 0.03, y, z], [sd * x + sd * 0.02, y - L, z + 0.02], '#3a6a3a', false, '#1e3a20');
+    for (const [x, y, z] of [[0.3, 0.48, -0.12], [0.42, 0.76, -0.2], [0.6, 1.0, -0.26]]) d.knob([sd * x, y, z], 0.035, moss, true);
   });
-  // skull: four more glowing eye sockets + long bone fangs
+  // skull: four more glowing eye sockets + long bone fangs out of the snout
   const h = R.on(head);
-  for (const [x, y, z, s] of [[-0.1, 0.42, 0.44, 0.022], [0.1, 0.42, 0.44, 0.022], [-0.13, 0.3, 0.452, 0.018], [0.13, 0.3, 0.452, 0.018]]) h.eye([x, y, z + 0.012], [0, 0, 1], s, S);
-  for (const sd of [-1, 1]) h.spike([sd * 0.08, 0.17, 0.43], [sd * 0.07, 0.0, 0.47], 0.025, S.tooth0, S.tooth1).spike([sd * 0.03, 0.17, 0.44], [sd * 0.03, 0.06, 0.46], 0.016, S.tooth0, S.tooth1);
-  // torso: thorny bark spikes up the spine, roots wrapping round the chest, glowing mushrooms on the shoulders
+  for (const [x, y, z, s] of [[-0.06, 0.2, 0.118, 0.018], [0.06, 0.2, 0.118, 0.018], [-0.11, 0.06, 0.168, 0.015], [0.11, 0.06, 0.168, 0.015]]) h.eye([x, y, z], [0, 0, 1], s, S);
+  for (const sd of [-1, 1]) h.spike([sd * 0.05, -0.02, 0.5], [sd * 0.055, -0.17, 0.53], 0.018, S.tooth0, S.tooth1).spike([sd * 0.06, -0.02, 0.36], [sd * 0.065, -0.11, 0.38], 0.013, S.tooth0, S.tooth1);
+  // torso: thorny bark up the spine, roots wrapping the rib cage, glowing mushrooms on the shoulders
   const t = R.on(torso);
-  for (let k = 0; k < 6; k++) { const y = 0.12 + k * 0.15; t.curve([[0, y, -0.15], [0, y + 0.1, -0.3], [0, y + 0.25 + (k % 2) * 0.08, -0.32]], 0.04, 0.004, bark0, bark1, { n: 4 }); }
+  for (let k = 0; k < 6; k++) { const y = 0.22 + k * 0.13; t.curve([[0, y, -0.15], [0, y + 0.08, -0.28], [0, y + 0.2 + (k % 2) * 0.07, -0.3]], 0.035, 0.004, bark0, bark1, { n: 4 }); }
   for (let k = 0; k < 3; k++) {
-    const y = 0.2 + k * 0.25, pts = [];
-    for (let s2 = 0; s2 <= 8; s2++) { const a = (s2 / 8) * Math.PI * 2; pts.push([Math.sin(a) * 0.25, y + s2 * 0.03, Math.cos(a) * 0.18]); }
-    t.curve(pts, 0.025, 0.02, bark0, bark1, { n: 16, sides: 4 });
+    const y = 0.5 + k * 0.14, pts = [];
+    for (let s2 = 0; s2 <= 8; s2++) { const a = (s2 / 8) * Math.PI * 2; pts.push([Math.sin(a) * 0.23, y + s2 * 0.02, Math.cos(a) * 0.16]); }
+    t.curve(pts, 0.02, 0.016, bark0, bark1, { n: 16, sides: 4 });
   }
-  for (const sd of [-1, 1]) for (const [dx, dy, s] of [[0, 0, 0.07], [0.06, -0.06, 0.05], [-0.04, -0.03, 0.04]]) {
-    const p = [sd * (0.2 + dx), 1.02 + dy, 0.02];
-    t.seg([p[0], p[1] - 0.06, p[2]], p, 0.015, 0.015, '#cdbb98').box([p[0], p[1] + 0.012, p[2]], s * 1.6, s * 0.45, s * 1.6, '#3a8a4a').box([p[0], p[1] - 0.004, p[2]], s * 1.4, 0.01, s * 1.4, moss, [0, 0, 0], true);
+  for (const sd of [-1, 1]) for (const [dx, dy, s] of [[0, 0, 0.06], [0.06, -0.05, 0.045], [-0.04, -0.03, 0.035]]) {
+    const p = [sd * (0.2 + dx), 1.04 + dy, 0.02];
+    t.seg([p[0], p[1] - 0.06, p[2]], p, 0.013, 0.013, '#cdbb98').box([p[0], p[1] + 0.012, p[2]], s * 1.6, s * 0.45, s * 1.6, '#3a8a4a').box([p[0], p[1] - 0.004, p[2]], s * 1.4, 0.01, s * 1.4, moss, [0, 0, 0], true);
   }
   // hands: long thorny branch claws
-  el.forEach((e) => R.on(e).claw([0, -0.86, 0.03], [0, -1, 0.5], [0, 0, 1], 0.5, S));
+  arms.forEach(({ hand }) => R.on(hand).claw([0, -0.12, 0.03], [0, -1, 0.45], [0, 0, 1], 0.42, S));
+  void S0;
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.antlerfiend.noParts = true;
@@ -842,33 +846,34 @@ EVO_FORMS_A.windowWatcher = function windowWatcher(model, S0, glowMat, added, cl
 };
 EVO_FORMS_A.windowWatcher.noParts = true;
 
-// ═════════════ 🫁 Breath Behind → "The Bellows": a rib cage that heaves, glowing gill vents, two breathing pipes over its shoulders, a ring of teeth ═════════════
+// ═════════════ 🫁 Breath Behind → "The Bellows" (v54d re-fit to the rib-cage model): glowing gill vents down its sides, two
+// breathing pipes over its shoulders, spines down its back, a second ring of teeth with a cold glow deep in the throat,
+// more empty eyes, long hooked claws ═════════════
 EVO_FORMS_A.breathBehind = function breathBehind(model, S0, glowMat, added, clawGroups) {
-  const R = rig(model, 'breathBehind'), g = model.group;
-  const root = G(g, 0), torso = G(root, 2), tk = kids(torso), chest = tk[0], head = model.head, arms = [tk[2], tk[3]];
-  const sk0 = '#1e1d21', sk1 = '#4a4650', bone = '#a8a090', mist = '#e8dca8', pipe0 = '#3a3530', pipe1 = '#6a6058';
-  const S = pal({ socket: '#0a0806', eyes: ['#e8dca8', '#d8c890', '#f4ecc8'], claw0: '#1e1d21', claw1: '#6a6670', clawTip: '#c8c0b0', tooth0: '#b8b0a0', tooth1: '#f0ead8' });
-  // chest (it heaves with every breath): bone ribs across the front, glowing gill vents on its sides
+  const R = rig(model, 'breathBehind');
+  const { chest, head, jaw, arms } = model.rig; /* v54d: bones by name */
+  const sk0 = '#1e1d21', sk1 = '#4a4650', mist = '#cfeaf0', pipe0 = '#3a3530', pipe1 = '#6a6058';
+  const S = pal({ socket: '#0a0806', eyes: ['#cfeaf0', '#b8dce4', '#e8f6f8'], claw0: '#1e1d21', claw1: '#6a6670', clawTip: '#c8c0b0', tooth0: '#b8b0a0', tooth1: '#f0ead8' });
+  // chest (it heaves with every breath): glowing gill vents on its sides, spines down its back
   const c = R.on(chest);
-  for (let k = 0; k < 5; k++) { const y = 0.32 - k * 0.15; c.curve([[-0.36, y + 0.04, 0.05], [-0.25, y, 0.29], [0, y - 0.03, 0.31], [0.25, y, 0.29], [0.36, y + 0.04, 0.05]], 0.025, 0.025, bone, bone, { n: 8, sides: 4 }); }
-  c.seg([0, 0.4, 0.3], [0, -0.35, 0.3], 0.03, 0.025, bone);
-  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) c.box([sd * 0.392, 0.25 - k * 0.13, -0.05], 0.006, 0.025, 0.3, mist, [0, 0, 0], true).box([sd * 0.395, 0.27 - k * 0.13, -0.05], 0.01, 0.02, 0.32, sk1);
-  // back: two breathing pipes rising from its back and curving forward over the shoulders, glowing mouths
-  const t = R.on(torso);
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) c.box([sd * 0.34, 0.48 - k * 0.11, -0.04], 0.006, 0.022, 0.24, mist, [0, 0, 0], true).box([sd * 0.343, 0.5 - k * 0.11, -0.04], 0.01, 0.018, 0.26, sk1);
+  for (let k = 0; k < 4; k++) c.spike([0, 0.12 + k * 0.15, -0.28], [0, 0.18 + k * 0.15, -0.44], 0.03, sk0, sk1);
+  // two breathing pipes rising from its back and curving forward over the shoulders, cold glowing mouths
   for (const sd of [-1, 1]) {
-    const pts = [[sd * 0.2, 0.7, -0.25], [sd * 0.28, 1.15, -0.32], [sd * 0.32, 1.45, -0.05], [sd * 0.34, 1.4, 0.3]];
-    t.curve(pts, 0.08, 0.07, pipe0, pipe1, { n: 8, sides: 6 });
-    for (let k = 1; k < 4; k++) { const p = new EVO_KIT.THREE.CatmullRomCurve3(pts.map((q) => R.V(q))).getPoint(k / 4); t.knob(p, 0.095, pipe0); }
-    t.ring([sd * 0.34, 1.39, 0.32], [0, -0.2, 1], 0.075, 0.02, 10, pipe1).oct([sd * 0.34, 1.39, 0.3], 0.06, mist, true, [1, 1, 0.3]);
+    const pts = [[sd * 0.2, 0.38, -0.28], [sd * 0.26, 0.78, -0.36], [sd * 0.3, 1.0, -0.14], [sd * 0.32, 0.96, 0.16]];
+    c.curve(pts, 0.065, 0.055, pipe0, pipe1, { n: 8, sides: 6 });
+    for (let k = 1; k < 4; k++) { const p = new EVO_KIT.THREE.CatmullRomCurve3(pts.map((q) => R.V(q))).getPoint(k / 4); c.knob(p, 0.075, pipe0); }
+    c.ring([sd * 0.32, 0.955, 0.18], [0, -0.2, 1], 0.06, 0.016, 10, pipe1).oct([sd * 0.32, 0.955, 0.165], 0.05, mist, true, [1, 1, 0.3]);
   }
-  for (let k = 0; k < 4; k++) t.spike([0, 0.4 + k * 0.17, -0.3], [0, 0.45 + k * 0.17, -0.45], 0.035, sk0, sk1);
-  // head: the mouth hole grows a ring of teeth with a pale glow deep inside; two more pale eyes
+  // head: a second row of glowing teeth inside, more empty eyes
   const h = R.on(head);
-  h.box([0, -0.01, 0.262], 0.28, 0.12, 0.006, mist, [0, 0, 0], true);
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, x = Math.cos(a) * 0.15, y = -0.01 + Math.sin(a) * 0.075; h.spike([x, y, 0.268], [x * 0.7, y * 0.6 - 0.004, 0.275], 0.014, S.tooth0, S.tooth1); }
-  for (const x of [-0.17, 0.17]) h.eye([x, 0.15, 0.266], [0, 0, 1], 0.022, S);
+  for (let k = 0; k < 11; k++) { const x = -0.13 + k * 0.026; h.spike([x, 0.235, 0.12], [x, 0.17 - (k % 2) * 0.02, 0.122], 0.009, '#a8c8d0', mist, true); }
+  for (const [x, y] of [[-0.11, 0.5], [0.11, 0.5], [0, 0.49]]) h.eye([x, y, 0.142], [0, 0, 1], 0.014, S);
+  const j = R.on(jaw);
+  for (let k = 0; k < 10; k++) { const x = -0.12 + k * 0.027; j.spike([x, -0.15, 0.26], [x, -0.09 + (k % 2) * 0.015, 0.262], 0.009, '#a8c8d0', mist, true); }
   // hands: long dark hooked claws at the end of the dangling arms
-  arms.forEach((a) => R.on(a).claw([0, -1.18, 0.02], [0, -1, 0.45], [0, 0, 1], 0.5, S));
+  arms.forEach(({ hand }) => R.on(hand).claw([0, -0.13, 0.02], [0, -1, 0.45], [0, 0, 1], 0.45, S));
+  void S0;
   R.finish(glowMat, added, clawGroups);
 };
 EVO_FORMS_A.breathBehind.noParts = true;

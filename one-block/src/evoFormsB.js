@@ -179,30 +179,28 @@ form('timberStalker', (model, { on, claw, r }) => {
   legs.forEach((kn) => on(kn, (s) => { for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.4, o = v(Math.cos(a), 0, Math.sin(a)); const b0 = v(0, -1.08, 0.08).addScaledVector(o, 0.2); K.tube(s, [b0, b0.clone().addScaledVector(o, 0.3).add(v(0, -0.07, 0)), b0.clone().addScaledVector(o, 0.55).add(v(0, -0.14, 0))], [0.07, 0.045, 0.015], [bark0, bark1, dead], 4); } }));
 });
 
-// ═════════════ 🪨 Stone-Lurker: glowing geode crystals bursting out of its back, magma cracks, stalactite teeth, obsidian talons ═════════════
+// ═════════════ 🪨 Stone-Lurker (v54d re-fit): glowing geode crystals bursting out of its back, magma cracks, stalactite horns, more
+// eyes in the brow, obsidian talons ═════════════
 form('stoneLurker', (model, { on, claw, r }) => {
-  const head = model.head, torso = head.parent;
-  const arms = gk(torso).filter((o) => o !== head);
+  const { head, torso, jaw } = model.rig; /* v54d: bones by name */
   const basalt = col('#24201e'), basalt1 = col('#4a4440'), amber = col('#ff8a1e'), amberT = col('#ffe08a'), magma = col('#ff5a10'), stoneT = col('#d8ccb8');
   const P = pal({ claw: ['#141014', '#3a3036', '#6a5a66'], eyes: ['#ff9a3a', '#ff7a1a', '#ffc04a'], socket: '#100604' });
   on(torso, (s, g) => {
     for (const [x, y, len, rad, n] of [[-0.45, 1.55, 1.0, 0.17, 5], [0.45, 1.05, 0.8, 0.14, 4], [0.0, 0.45, 0.65, 0.12, 4], [-0.55, 0.6, 0.5, 0.1, 3]]) cluster(s, g, r, v(x, y, -0.72), v(x * 0.4, 0.35, -1), len, rad, amber, amberT, n, basalt);
-    cluster(s, g, r, v(0.3, 2.25, -0.25), v(0.1, 1, -0.5), 0.7, 0.13, amber, amberT, 4, basalt); // out of the hump
-    for (let k = 0; k < 5; k++) spike(s, v(-0.2 + k * 0.12, 2.05, 0.35 - k * 0.12), v(-0.25 + k * 0.13, 2.45 - (k % 2) * 0.1, 0.15 - k * 0.16), 0.08, basalt, basalt1, 5);
-    for (const sd of [-1, 1]) { crack(g, r, v(sd * 1.002, 1.8, 0.45), v(sd * 1.002, 0.2, -0.35), 7, 0.035, amberT, magma, v(0, 1, 1)); crack(g, r, v(sd * 1.002, 1.4, -0.5), v(sd * 1.002, 0.6, 0.3), 4, 0.025, amberT, magma, v(0, 1, 0)); }
-    crack(g, r, v(0.1, 1.9, 0.752), v(-0.15, 0.25, 0.752), 6, 0.03, amberT, magma, v(1, 0, 0));
+    cluster(s, g, r, v(0.2, 2.3, -0.4), v(0.1, 1, -0.5), 0.7, 0.13, amber, amberT, 4, basalt); /* out of the hump */
+    for (let k = 0; k < 5; k++) spike(s, v(-0.3 + k * 0.15, 2.2, 0.0 - k * 0.15), v(-0.35 + k * 0.16, 2.65 - (k % 2) * 0.12, -0.2 - k * 0.18), 0.08, basalt, basalt1, 5);
+    for (const sd of [-1, 1]) crack(g, r, v(sd * 0.96, 1.8, 0.45), v(sd * 0.96, 0.2, -0.35), 7, 0.035, amberT, magma, v(0, 1, 1));
   });
   on(head, (s, g) => {
-    for (let k = 0; k < 5; k++) { const x = -0.34 + k * 0.17, l = 0.3 + (k % 2) * 0.15 + (k === 2 ? 0.15 : 0); spike(s, v(x, 0.42, 0.15), v(x * 1.3, 0.42 + l, -0.05 - l * 0.4), 0.075, basalt, basalt1, 5); }
-    for (const sd of [-1, 1]) crystal(s, g, v(sd * 0.38, 0.38, 0.3), v(sd * 0.7, 1, 0.1), 0.55, 0.09, amber, amberT);
-    box(g, v(0, -0.08, 0.655), 0.56, 0.16, 0.01, magma);
-    for (let i = 0; i < 8; i++) { const x = -0.26 + i * 0.075, l = i % 2 ? 0.11 : 0.18; spike(s, v(x, 0.0, 0.67), v(x, -l, 0.7), 0.03, basalt1, stoneT); if (i % 2 === 0) spike(s, v(x + 0.035, -0.2, 0.67), v(x + 0.035, -0.2 + l * 0.7, 0.7), 0.026, basalt1, stoneT); }
-    for (const [x, y] of [[-0.38, 0.36], [0.38, 0.36], [-0.07, 0.36], [0.08, 0.32], [-0.36, 0.14], [0.36, 0.15]]) K.eyeAt(s, g, P, v(x, y, 0.652), v(0, 0, 1), 0.05, r);
+    for (let k = 0; k < 5; k++) { const x = -0.34 + k * 0.17, l = 0.3 + (k % 2) * 0.15 + (k === 2 ? 0.15 : 0); spike(s, v(x, 0.6, 0.1), v(x * 1.3, 0.6 + l, -0.1 - l * 0.4), 0.075, basalt, basalt1, 5); }
+    for (const sd of [-1, 1]) crystal(s, g, v(sd * 0.5, 0.5, 0.3), v(sd * 0.7, 1, 0.1), 0.55, 0.09, amber, amberT);
+    for (let i = 0; i < 8; i++) { const x = -0.33 + i * 0.094; spike(s, v(x, 0.25, 0.5), v(x, 0.25 - 0.1 - (i % 2) * 0.07, 0.52), 0.03, basalt1, stoneT); }
+    for (const [x, y] of [[-0.34, 0.35], [0.34, 0.35], [0.0, 0.37], [-0.15, 0.36], [0.16, 0.35]]) K.eyeAt(s, g, P, v(x, y, 0.735), v(0, 0, 1), 0.04, r);
   });
-  arms.forEach((sh, i) => {
-    const sd = i ? 1 : -1;
-    on(sh, (s, g) => { cluster(s, g, r, v(sd * 0.28, -0.15, 0), v(sd, 0.6, -0.3), 0.55, 0.1, amber, amberT, 3, basalt); });
-    claw(gk(sh)[0], P, v(0, -1.35, 0.12), ...hangDir(sd), 1.05);
+  on(jaw, (s) => { for (let i = 0; i < 6; i++) { const x = -0.3 + i * 0.12; spike(s, v(x, -0.05, 0.6), v(x, 0.06 + (i % 2) * 0.05, 0.62), 0.03, basalt1, stoneT); } });
+  model.rig.arms.forEach(({ sh, el, sd }) => {
+    on(sh, (s, g) => { cluster(s, g, r, v(sd * 0.3, -0.15, 0), v(sd, 0.6, -0.3), 0.55, 0.1, amber, amberT, 3, basalt); });
+    claw(el, P, v(0, -1.45, 0.3), ...hangDir(sd), 1.05);
   });
 });
 
@@ -385,31 +383,26 @@ form('gargoyle', (model, { on, claw, r }) => {
   R.arms.forEach(([, , hand], i) => claw(hand, P, v(0, -0.2, 0.05), ...hangDir(i ? 1 : -1), 0.4));
 });
 
-// ═════════════ 🐀 Rat Mimicer: porcupine quills, lots of beady red eyes, huge overgrown buck teeth, spiked ears, long claws ═════════════
+// ═════════════ 🐀 Rat Mimicer (v54d re-fit to the long-skull model): porcupine quills all down its spine, lots of beady red
+// eyes, huge overgrown buck teeth, spiked ears, long claws ═════════════
 form('ratMimic', (model, { on, claw, r }) => {
-  const head = model.head, neck = head.parent, torso = neck.parent, tk = gk(torso), arms = [tk[1], tk[2]], jaw = gk(head)[0];
-  const q0 = col('#1e1814'), q1 = col('#e8dcc8'), tooth0 = col('#d8c070'), tooth1 = col('#fff0c0'), pink = col('#b87a7a');
+  const { head, jaw, spine, arms } = model.rig; /* v54d: bones by name */
+  const q0 = col('#1e1814'), q1 = col('#e8dcc8'), tooth0 = col('#d8a040'), tooth1 = col('#fff0c0'), pink = col('#a87470');
   const P = pal({ claw: ['#a87070', '#d8c8a0', '#fff4d8'], eyes: ['#ff3030', '#ff1a1a', '#ff5a3a'], socket: '#100404' });
-  on(torso, (s) => {
-    const up = v(0, Math.cos(0.5), Math.sin(0.5)), zx = v(0, -Math.sin(0.5), Math.cos(0.5)), top = v(0, 0.72, 0.18).addScaledVector(up, 0.2);
-    for (let i = 0; i < 26; i++) {
-      const x = (r() - 0.5) * 0.56, t = (r() - 0.5) * 0.48, base = top.clone().addScaledVector(zx, t).add(v(x, 0, 0));
-      const dir = up.clone().multiplyScalar(0.8).addScaledVector(zx, -0.75).add(v(x * 1.4, 0, 0)).normalize(), l = 0.3 + r() * 0.3;
-      spike(s, base, base.clone().addScaledVector(dir, l), 0.018, q0, q1, 3);
-    }
-    for (let i = 0; i < 8; i++) { const x = (r() - 0.5) * 0.5, y = 0.3 + r() * 0.35, base = v(x, y, -0.22); spike(s, base, base.clone().add(v(x * 0.6, 0.15, -0.3 - r() * 0.15)), 0.016, q0, q1, 3); }
-  });
+  spine.forEach((vb, k) => on(vb, (s) => {
+    const n = k === 0 ? 3 : 7;
+    for (let i = 0; i < n; i++) { const x = (r() - 0.5) * 0.3, y = r() * 0.27, base = v(x, y, -0.1); const dir = v(x * 1.6, 0.45 + r() * 0.3, -1).normalize(), l = 0.22 + r() * 0.25; spike(s, base, base.clone().addScaledVector(dir, l), 0.016, q0, q1, 3); }
+  }));
   on(head, (s, g) => {
     for (const sd of [-1, 1]) {
-      for (const [y, z] of [[0.05, 0.2], [0.03, 0.3], [0.06, 0.4], [-0.04, 0.26]]) K.eyeAt(s, g, P, v(sd * 0.131, y, z), v(sd, 0, 0), 0.022, r);
-      for (const [x, y] of [[0.05, 0.19], [0.18, 0.19], [0.18, 0.06]]) K.eyeAt(s, g, P, v(sd * x, y, 0.212), v(0, 0, 1), 0.024, r);
-      K.tube(s, [v(sd * 0.03, -0.1, 0.48), v(sd * 0.035, -0.24, 0.53), v(sd * 0.03, -0.36, 0.48), v(sd * 0.02, -0.4, 0.42)], [0.03, 0.026, 0.016, 0.004], [tooth0, tooth0, tooth1, tooth1], 4);
-      spike(s, v(sd * 0.23, 0.38, -0.04), v(sd * 0.36, 0.6, -0.08), 0.03, pink, q1, 3);
-      spike(s, v(sd * 0.27, 0.3, -0.04), v(sd * 0.45, 0.4, -0.1), 0.025, pink, q1, 3);
+      for (const [y, z] of [[0.15, 0.06], [0.04, 0.0], [0.08, 0.3], [0.02, 0.36]]) K.eyeAt(s, g, P, v(sd * (z > 0.2 ? 0.101 : 0.131), y, z), v(sd, 0, 0), 0.02, r);
+      K.tube(s, [v(sd * 0.025, -0.02, 0.55), v(sd * 0.032, -0.2, 0.6), v(sd * 0.028, -0.34, 0.55), v(sd * 0.02, -0.38, 0.48)], [0.026, 0.022, 0.014, 0.004], [tooth0, tooth0, tooth1, tooth1], 4);
+      spike(s, v(sd * 0.22, 0.3, -0.1), v(sd * 0.36, 0.55, -0.16), 0.025, pink, q1, 3);
+      spike(s, v(sd * 0.26, 0.24, -0.06), v(sd * 0.44, 0.32, -0.12), 0.02, pink, q1, 3);
     }
   });
-  on(jaw, (s) => { for (const sd of [-1, 1]) spike(s, v(sd * 0.025, 0.0, 0.26), v(sd * 0.03, 0.14, 0.31), 0.022, tooth0, tooth1, 4); });
-  arms.forEach((a, i) => claw(down(a, 0, 0), P, v(0, -0.08, 0.03), ...hangDir(i ? 1 : -1), 0.42));
+  on(jaw, (s) => { for (const sd of [-1, 1]) spike(s, v(sd * 0.03, -0.02, 0.44), v(sd * 0.035, 0.1, 0.48), 0.018, tooth0, tooth1, 4); });
+  arms.forEach(({ hand }, i) => claw(hand, P, v(0, -0.08, 0.03), ...hangDir(i ? 1 : -1), 0.42));
 });
 
 // ═════════════ 🎭 Mask Stalker: a fan of collected blocky masks on black stalks behind its head, bone spikes, long claws ═════════════
