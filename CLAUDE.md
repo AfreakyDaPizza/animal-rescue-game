@@ -159,6 +159,7 @@
 - 2027-01-01：One Block 🎬 預告片（Issue #41，1 月 9 號推出）：`docs/trailer/one-block-trailer.mp4`（約 55 秒，遊戲真畫面 + 自己作嘅配樂），公開網址 https://afreakydapizza.github.io/animal-rescue-game/one-block/trailer.mp4 （`public/one-block/trailer.mp4`）；整片工具喺 `docs/trailer/tools/`，詳情 design.md「Trailer」。
 
 - 2027-01-01：Issue #41 🎬 Animal Rescue 預告片（約 52 秒，`docs/trailer/animal-rescue-trailer.mp4`，公開 `public/animal-rescue-trailer.mp4`）：真遊戲畫面（`docs/trailer/tools/ar/`：虛擬時鐘 + 電影鏡頭、numpy 原創音樂、彩色字卡），結尾「OUT NOW · NEW UPDATES EVERY SUNDAY · WITH ADMIN ABUSE」；Krampus' Dimension 無頭 Chrome 會 crash 冇放。詳情 `docs/plan.md`「Animal Rescue 預告片」。
+- 2027-01-02：Issue #41 🎆 新年開始畫面 + 載入畫面（小朋友：「welcome to animal rescue page having fire works and 2027」）：1 月（`NEW_YEAR_SCREENS_ON` = `NEW_YEAR_ON` && `NEW_YEAR_SCREENS`，喺 `src/data/newYear.js`）夜空 + 2D canvas 煙花（`src/newYearScreens.js`，index.html 直接載；淨係畫面顯示緊先郁，撳 PLAY 即停；reduced motion = 一張靜態圖；測試 `window.__nyScreens.start.sim(秒)`）、金紅發光「2027」、燈籠、🐉；載入畫面 theme `newyear`（`src/loading.js`）；樣喺 `src/newYearScreens.css`。圖 `docs/pics/ar-start-2027*.png`。
 
 - 2027-01-02：Issue #41：聖誕嘢（大 O 木板地、Krampus 傳送門 → Dimension／Bunker、Santa RNG、Festive Star）全部跟 `WINTER_EVENT_ON`，1 月收埋、12 月返嚟；Fly for Eggs 傳送門落地面（`FLY_PORTAL_GROUND`）；修 Royal Skywhale 停喺 Hub 牌上面（`enchanted.js` `whaleG` 未擺位）；1 月 Catch & Tame 區變 🐉 Dragon New Year Plaza（`src/dragonPlaza.js`、`NY_PLAZA_ON`／`TAME_AREA_ON`），🧙 Wishing Master 老伯伯（`src/wishingMaster.js`）、新騎龍（`src/dragonModels.js`）、4 個攤位位 `DRAGON_PLAZA_STALLS`（`src/data/newYear.js`）。詳情 `docs/plan.md`。
 ## 點樣玩／開發

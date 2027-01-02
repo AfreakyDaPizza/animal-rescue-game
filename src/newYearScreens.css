@@ -1,0 +1,179 @@
+/* =====================================================================
+   🎆 New Year 2027 start + loading screen (Issue #41, kid 2027-01-02:
+      "make the welcome to animal rescue page having fire works and 2027")
+   On when <html class="new-year"> (index.html checks the date, src/newYearScreens.js checks NEW_YEAR_SCREENS_ON).
+   Fireworks = <canvas class="ny-fw"> drawn by src/newYearScreens.js. Only looks; ids / buttons unchanged.
+   ===================================================================== */
+
+/* ---------------- ▶ Start screen ---------------- */
+.new-year #start {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 110%, rgba(255, 112, 67, 0.55) 0%, rgba(255, 112, 67, 0) 70%),
+    radial-gradient(1.5px 1.5px at 12% 14%, #fff 99%, transparent), radial-gradient(1px 1px at 24% 30%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 38% 8%, #fff8e1 99%, transparent), radial-gradient(1px 1px at 58% 20%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 71% 10%, #fff 99%, transparent), radial-gradient(1px 1px at 84% 26%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 93% 6%, #fff 99%, transparent), radial-gradient(1px 1px at 5% 40%, #fff 99%, transparent),
+    linear-gradient(180deg, rgba(8, 10, 38, 0.94) 0%, rgba(34, 14, 66, 0.88) 45%, rgba(110, 22, 48, 0.8) 80%, rgba(170, 52, 30, 0.78) 100%);
+}
+.new-year #start::before { content: none; } /* no snow */
+.new-year #start .ny-fw { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.new-year #start .start-bg span { filter: drop-shadow(0 0 10px rgba(255, 193, 7, 0.55)); }
+
+/* 🏮 lanterns hanging from the top, swinging gently */
+.ny-lanterns { position: absolute; inset: 0 0 auto 0; height: 0; pointer-events: none; }
+.ny-lantern {
+  position: absolute; top: 0; width: calc(54px * var(--s, 1)); transform-origin: 50% 0;
+  display: flex; flex-direction: column; align-items: center;
+  animation: ny-swing 3.6s ease-in-out var(--d, 0s) infinite alternate;
+}
+.ny-string { display: block; width: 2px; height: var(--len, 40px); background: linear-gradient(#ffd54f, #b8860b); }
+.ny-body {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1.05; border-radius: 46% / 50%;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 22%, rgba(120, 0, 0, 0.28) 22% 25%),
+    radial-gradient(circle at 50% 42%, #ffcc80 0%, #ff5252 38%, #c62828 72%, #7f0000 100%);
+  box-shadow: 0 0 22px 6px rgba(255, 82, 82, 0.55), 0 0 60px 14px rgba(255, 152, 0, 0.25), inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+  border-top: 5px solid #ffca28; border-bottom: 5px solid #ffca28;
+}
+.ny-body span { font: 700 calc(20px * var(--s, 1)) 'Noto Sans TC', 'Microsoft JhengHei', serif; color: #ffe082; text-shadow: 0 0 6px rgba(255, 214, 0, 0.8); }
+.ny-tassel { display: block; width: 8px; height: calc(22px * var(--s, 1)); background: repeating-linear-gradient(90deg, #ffca28 0 2px, #e65100 2px 3px); border-radius: 0 0 4px 4px; }
+@keyframes ny-swing { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+
+/* card: festive red + gold ring */
+.new-year .card.start-card {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff4dc 100%);
+  box-shadow: 0 0 0 4px #c62828, 0 0 0 8px #ffca28, 0 0 40px 10px rgba(255, 193, 7, 0.35), 0 14px 0 rgba(0, 0, 0, 0.3), 0 28px 70px rgba(0, 0, 0, 0.55);
+  max-height: calc(100vh - 64px - var(--ny-badge, 96px)); /* the 2027 sits above the card */
+}
+.new-year #start { flex-direction: column; }
+
+/* ✨ HAPPY NEW YEAR + big glowing 2027 (sits on the top edge of the card) */
+.new-year #start { --ny-badge: 96px; }
+.ny-badge { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; margin: 0 0 -34px; pointer-events: none; }
+.ny-happy {
+  padding: 4px 16px; border-radius: 999px; font: 700 14px 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 3px; color: #fff8e1;
+  background: linear-gradient(90deg, #8e0000, #e53935, #8e0000); border: 2px solid #ffca28;
+  box-shadow: 0 0 14px rgba(255, 82, 82, 0.6), 0 3px 0 rgba(0, 0, 0, 0.3);
+}
+.ny-year {
+  position: relative; display: block; margin-top: -6px;
+  font: 700 clamp(64px, 14vw, 100px)/1 'Fredoka', 'Trebuchet MS', sans-serif; letter-spacing: 6px;
+  background: linear-gradient(180deg, #fffde7 0%, #ffe57f 30%, #ffc107 55%, #ff8f00 78%, #e65100 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 3px #8e0000;
+  filter: drop-shadow(0 5px 0 #6d0000) drop-shadow(0 0 18px rgba(255, 196, 0, 0.85)) drop-shadow(0 0 40px rgba(255, 61, 0, 0.5));
+  animation: ny-glow 2.8s ease-in-out infinite;
+}
+/* shine that slides across the numbers */
+.ny-year::after {
+  content: attr(data-text); position: absolute; inset: 0; color: transparent; -webkit-text-stroke: 0;
+  background: linear-gradient(105deg, transparent 0 40%, rgba(255, 255, 255, 0.95) 48%, transparent 56% 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: ny-shine 3.6s ease-in-out infinite;
+}
+@keyframes ny-glow {
+  50% { filter: drop-shadow(0 5px 0 #6d0000) drop-shadow(0 0 26px rgba(255, 214, 0, 1)) drop-shadow(0 0 56px rgba(255, 61, 0, 0.65)); }
+}
+@keyframes ny-shine { 0%, 30% { background-position: 130% 0; } 80%, 100% { background-position: -130% 0; } }
+.ny-dragon {
+  position: absolute; right: -16%; top: 14px; font-size: 40px; transform: scaleX(-1) rotate(-10deg);
+  filter: drop-shadow(0 0 10px rgba(105, 240, 174, 0.8));
+  animation: ny-dragon 3s ease-in-out infinite;
+}
+@keyframes ny-dragon { 50% { transform: scaleX(-1) rotate(4deg) translateY(-8px); } }
+.new-year .start-card .logo-paw { display: none; } /* the dragon is next to 2027 instead */
+.new-year .start-card .tagline { margin-top: 2px; }
+.ny-tag { display: inline-block; margin-top: 4px; font-size: 15px; color: #b71c1c; }
+.new-year .card button.play-button {
+  background: linear-gradient(180deg, #ff8a80 0%, #e53935 55%, #b71c1c 100%); border-color: #7f0000;
+  box-shadow: 0 6px 0 #7f0000, 0 10px 20px rgba(0, 0, 0, 0.3);
+  animation-name: ny-play-glow;
+}
+.new-year .card button.play-button:hover { background: linear-gradient(180deg, #ffab91 0%, #f4511e 55%, #b71c1c 100%); }
+.new-year .card button.play-button:active { box-shadow: 0 2px 0 #7f0000; }
+@keyframes ny-play-glow {
+  0%, 100% { box-shadow: 0 6px 0 #7f0000, 0 0 0 0 rgba(255, 202, 40, 0.7), 0 10px 20px rgba(0, 0, 0, 0.3); }
+  50% { box-shadow: 0 6px 0 #7f0000, 0 0 0 14px rgba(255, 202, 40, 0), 0 10px 20px rgba(0, 0, 0, 0.3); }
+}
+
+/* small screens (1280×720 / 1366×768) */
+@media (max-height: 760px) {
+  .new-year #start { --ny-badge: 74px; }
+  .ny-badge { margin-bottom: -28px; }
+  .ny-year { font-size: 68px; }
+  .ny-dragon { font-size: 32px; top: 14px; }
+  .ny-tag { font-size: 13px; }
+}
+@media (max-height: 620px) {
+  .new-year .start-card .hint { display: none; }
+}
+/* phones */
+.new-year body.mobile #start { --ny-badge: 60px; }
+.new-year body.mobile .ny-badge { margin-bottom: -22px; }
+.new-year body.mobile .ny-year { font-size: 56px; letter-spacing: 4px; }
+.new-year body.mobile .ny-happy { font-size: 11px; padding: 3px 10px; }
+.new-year body.mobile .ny-dragon { font-size: 28px; top: 12px; right: -14%; }
+.new-year body.mobile .ny-lantern { width: calc(38px * var(--s, 1)); }
+.new-year body.mobile .ny-tag { font-size: 12px; }
+@media (max-width: 520px) {
+  .ny-lantern:nth-child(2), .ny-lantern:nth-child(3) { display: none; }
+  .ny-dragon { right: -12%; font-size: 32px; }
+}
+
+/* ---------------- ⏳ Loading screen (data-theme="newyear") ---------------- */
+#loading-screen[data-theme="newyear"] {
+  --ls-sky: linear-gradient(180deg, #070a26 0%, #1d0f45 40%, #5a1440 72%, #a83222 100%);
+  --ls-orb: radial-gradient(circle at 40% 38%, #fffde7 0%, #ffe082 45%, #ffb300 100%);
+  --ls-orb-glow: rgba(255, 193, 7, 0.35);
+  --ls-ground-1: #2a0c1e;
+  --ls-ground-2: #14061a;
+  --ls-card: linear-gradient(180deg, #fffdf5 0%, #fff4dc 100%);
+  --ls-ring: #c62828;
+  --ls-ink: #4a0d0d;
+  --ls-ink-soft: #b71c1c;
+  --ls-title: #ffd54f;
+  --ls-title-2: #ff8a65;
+  --ls-stroke: #5d0000;
+  --ls-bar-ring: #b71c1c;
+  --ls-fill-a: #ffe57f;
+  --ls-fill-b: #ff6d00;
+  --ls-tip-bg: #fff3e0;
+  --ls-tip-line: #ffb300;
+  --ls-tip-head: #c62828;
+  --ls-icon-ring: conic-gradient(#ffd54f, #ff5252, #ff9e40, #ffd54f, #ff5252, #ffd54f);
+  --ls-fog: rgba(255, 138, 101, 0.1);
+}
+#loading-screen[data-theme="newyear"] .ls-bg {
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 99%, transparent), radial-gradient(1px 1px at 22% 8%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 35% 24%, #fff8e1 99%, transparent), radial-gradient(1px 1px at 48% 12%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 62% 6%, #fff 99%, transparent), radial-gradient(1px 1px at 71% 22%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 83% 14%, #fff 99%, transparent), radial-gradient(1px 1px at 92% 28%, #fff 99%, transparent);
+}
+#loading-screen .ny-fw { display: none; }
+#loading-screen[data-theme="newyear"] .ny-fw { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#loading-screen[data-theme="newyear"] .ls-orb { top: 7%; left: 8%; right: auto; width: clamp(50px, 7vw, 86px); box-shadow: 0 0 30px 10px var(--ls-orb-glow); }
+/* city of lights on the hills */
+#loading-screen[data-theme="newyear"] .ls-ground::before {
+  content: ''; position: absolute; inset: 35% 0 0 0;
+  background-image:
+    radial-gradient(2px 2px at 20% 40%, #ffd54f 99%, transparent), radial-gradient(2px 2px at 28% 55%, #ff8a65 99%, transparent),
+    radial-gradient(2px 2px at 44% 35%, #ffe082 99%, transparent), radial-gradient(2px 2px at 61% 50%, #ffd54f 99%, transparent),
+    radial-gradient(2px 2px at 73% 38%, #ff8a65 99%, transparent), radial-gradient(2px 2px at 86% 52%, #ffe082 99%, transparent);
+  opacity: 0.85;
+}
+#loading-screen[data-theme="newyear"] .ls-floaters span { filter: drop-shadow(0 0 10px rgba(255, 193, 7, 0.7)); }
+#loading-screen[data-theme="newyear"] .ls-card {
+  z-index: 3;
+  box-shadow: 0 0 0 4px #c62828, 0 0 0 8px #ffca28, 0 0 36px 8px rgba(255, 193, 7, 0.35), 0 12px 0 rgba(0, 0, 0, 0.3), 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+#loading-screen[data-theme="newyear"] .ls-kicker::before { content: '🎆 2027 · '; }
+#loading-screen[data-theme="newyear"] .ls-face { background: radial-gradient(circle at 40% 35%, #fffde7, #ffe0b2 70%, #ffab91); }
+#loading-screen[data-theme="newyear"] .ls-fill {
+  background: linear-gradient(100deg, transparent 0 35%, rgba(255, 255, 255, 0.8) 45%, transparent 55% 100%) 0 0 / 220% 100%,
+    linear-gradient(180deg, #fff59d 0%, #ffca28 45%, #ff9100 65%, #e65100 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-lantern, .ny-year, .ny-year::after, .ny-dragon { animation: none !important; }
+}

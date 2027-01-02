@@ -9,7 +9,9 @@
 // 最少顯示 minSeconds 秒；loading.active = true 嗰陣其他嘢（暫停、Boss）會停
 // 第一次開網頁：index.html 已經有 #loading-screen（class="boot"），main.js 起好叫 finishBoot()
 import { ANIMALS } from './data/animals.js';
-import { seasonTheme } from './data/balance.js'; // ❄️ Issue #25：聖誕季節（睇日期）用 winter
+import { seasonTheme as winterOrNature } from './data/balance.js'; // ❄️ Issue #25：聖誕季節（睇日期）用 winter
+import { NEW_YEAR_SCREENS_ON } from './data/newYear.js'; // 🎆 2027 年 1 月：新年款（煙花喺 src/newYearScreens.js）
+const seasonTheme = () => (NEW_YEAR_SCREENS_ON ? 'newyear' : winterOrNature());
 
 export const loading = { active: false };
 
@@ -23,6 +25,11 @@ const THEMES = {
   winter: {
     kicker: 'Travelling to', title: 'Animal Rescue Park', rider: '🦣', orbit: '❄️',
     floaters: ['❄️', '✨', '❄️', '❄️', '✨', '❄️', '❄️', '✨'], flyers: ['🦉'], icons: ['❄️', '🦣', '🐧', '⛄'],
+  },
+  // 🎆 New Year 2027（Issue #41）：夜空 + 煙花（canvas，src/newYearScreens.js）+ 燈籠
+  newyear: {
+    kicker: 'Travelling to', title: 'Animal Rescue Park', rider: '🐉', orbit: '🎆',
+    floaters: ['🏮', '✨', '🧧', '🐉', '🏮', '✨', '🧧', '🎇'], flyers: ['🐉'], icons: ['🐉', '🏮', '🎆', '🧧'],
   },
   halloween: {
     kicker: 'Travelling to', title: 'Halloween World', rider: '🎃', orbit: '🦇',
@@ -52,6 +59,13 @@ const TIPS = {
     '🧊 Watch out for falling icicles: run when you see the shadow!',
     '🐲 Glaciernorath is the rarest Tundra pet. It roars like a king!',
     '👀 Some ice blocks in the Tundra can be pushed... what is behind them?',
+    '🏃 Train on the Treadmill to get faster. Bosses are quick!',
+    '🥚 Put rescued animals in a Happy Machine to get pets.',
+  ],
+  newyear: [
+    '🎆 Happy New Year 2027! Look up at the sky for fireworks.',
+    '🐉 Ride the dragon every hour and collect Resolution Lists for the Dragon Wisher!',
+    '🎇 Look out for the new 2027, FIREWORKS and DRAGON mutations!',
     '🏃 Train on the Treadmill to get faster. Bosses are quick!',
     '🥚 Put rescued animals in a Happy Machine to get pets.',
   ],
@@ -180,7 +194,7 @@ let tipTimer = null;
 let lastTip = null;
 function nextTip(theme, instant = false) {
   const t = THEMES[theme];
-  const useFact = theme === 'nature' || theme === 'winter' ? Math.random() < 0.6 : Math.random() < 0.45;
+  const useFact = theme === 'nature' || theme === 'winter' || theme === 'newyear' ? Math.random() < 0.6 : Math.random() < 0.45;
   let tip;
   do {
     tip = useFact ? { fact: pick(FACTS) } : { text: pick(TIPS[theme]) };

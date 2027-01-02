@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="/src/loading.css" />
     <link rel="stylesheet" href="/src/mobileui.css" />
     <link rel="stylesheet" href="/src/adminPanel.css" />
+    <link rel="stylesheet" href="/src/newYearScreens.css" /><!-- 🎆 2027 新年開始／載入畫面 -->
     <link rel="stylesheet" href="/src/hud.css" /><!-- 🎮 HUD v2（Issue #25）：一定要最尾 -->
   </head>
   <body>
@@ -53,8 +54,13 @@
         // ❄️ 11 月 20 號至 12 月 31 號：冬天款；其他時候變返綠色 nature（同 balance.js isWinterSeason 一樣）
         (function () {
           var d = new Date(), m = d.getMonth(), w = m === 11 || (m === 10 && d.getDate() >= 20);
-          document.getElementById('loading-screen').dataset.theme = w ? 'winter' : 'nature';
-          document.documentElement.classList.toggle('winter-season', w);
+          // 🎆 2027 年 1 月：新年款（同 src/data/newYear.js NEW_YEAR_ON 一樣；控制面板 Force 都跟）
+          var k = d.toLocaleDateString('en-CA'), f = null;
+          try { f = localStorage.getItem('animal-rescue-newyear-force'); } catch (e) {}
+          var ny = f === '1' || (f !== '0' && k >= '2027-01-01' && k <= '2027-01-31');
+          document.getElementById('loading-screen').dataset.theme = ny ? 'newyear' : w ? 'winter' : 'nature';
+          document.documentElement.classList.toggle('winter-season', w && !ny);
+          document.documentElement.classList.toggle('new-year', ny);
         })();
       </script>
       <div class="ls-card">
@@ -217,6 +223,7 @@
       </div>
     </div>
 
+    <script type="module" src="/src/newYearScreens.js"></script><!-- 🎆 新年煙花（淨係 import data/newYear.js，好快載到） -->
     <script type="module" src="/src/boot.js"></script>
   </body>
 </html>

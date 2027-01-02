@@ -25,6 +25,11 @@ const dayKey = (d) => d.toLocaleDateString('en-CA');
 export const isNewYearDate = (d = new Date()) => dayKey(d) >= NEW_YEAR_FIRST_DAY && dayKey(d) <= NEW_YEAR_LAST_DAY;
 // Checked once when the game loads (like the Winter Event).
 export const NEW_YEAR_ON = (() => forced() ?? isNewYearDate())();
+// 🎆 Welcome / loading screen (kid 2027-01-02: "make the welcome to animal rescue page having fire works and 2027"):
+// while the New Year event is on, the start screen + loading screen get fireworks, a big glowing 2027 and lanterns.
+// false = keep the normal screens even in January.
+export const NEW_YEAR_SCREENS = true;
+export const NEW_YEAR_SCREENS_ON = NEW_YEAR_ON && NEW_YEAR_SCREENS;
 
 // ---- 📜 RESOLUTION LIST EVENT (every hour) ----
 // Starts at :RES_START_MINUTE and lasts RES_MINUTES minutes (10 → 20 = :10 to :20, it does not clash with the
