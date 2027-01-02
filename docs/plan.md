@@ -1542,3 +1542,23 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - **🧙 Wishing Master**（`src/wishingMaster.js`）：原創方塊老伯伯（白長鬍鬚、紅金長袍、學士帽、翡翠珠拐杖），摸鬍鬚、揮手（近你時密啲）、個頭望住你；隻翡翠龍仔（`buildWisherDragon` 縮細）喺膊頭隔籬飄。企喺圓台，面向西；`WISHER`／`wisherFront` 喺 `newYearEvent.js`；所有「Dragon Wisher」字改晒。
 - **🐲 騎嘅龍**（`src/dragonModels.js` `buildMountDragon`）：紅金西方飛龍（翼會屈、角、背刺、尾鰭、馬鞍），`MOUNT_SCALE` 1.3。
 - 圖：`docs/pics/ar-jan-*.png`。
+
+## Issue #41：🌠 Starfall Heights + ⚔️ Godfall 搬去 ❄️ Winter Tundra 後面（2027-01-02）
+小朋友：「next update is starfall heights and godfall biome which the tundra biome at the end wall will be the starfall heights biome first then godfall」
+→ 一條直路（好似其他生態區咁駁住）：… 👑 Kingdom → ❄️ Winter Tundra → 🌠 Starfall Heights → ⚔️ Godfall。
+- **位置**（全部喺 `src/data/biomeList.js`）：中線 `CHAIN_X` = 30（雪原尾牆右邊；左邊係結冰瀑布、中間係冰王座）
+  - 🌠 星門：雪原尾牆（z −896，天空島高度 13 = `CHAIN_SKY_Y`）；尾崖切開 12 米（`tundraArt.js` cliffLine gap），雪原石底短咗
+  - 星門平台 `STAR_PASS`（z −892…−912，y 13）→ 🌌 星光大樓梯 `STAR_STAIR`（30 級，每級 0.433 米 × 0.6 米，z −912 → −930，落返地面 0）
+  - 🌠 `STARFALL_RECT` x −30…90、z −932…−1108（閘口 `STARFALL_GATE` 喺南面 z −932；Boss Meteor Colossus 喺北面 `minZ + 22`）
+  - 🏞️ 峽谷 `CHAIN_LINK`（z −1108…−1134，中間「日月羅盤」，一半星光青苔一半金色雲石）
+  - ⚔️ `GODFALL_RECT` x −30…90、z −1134…−1310（閘口 `GODFALL_GATE` 南面；Boss Fallen Archon 喺北面）
+  - `BETWEEN_BIOMES_SPAWN` = 峽谷中間；`GODFALL_BIOME_SPAWN`／`STARFALL_BIOME_SPAWN` = 入咗閘 14 米；`STARFALL_ARRIVE` = 雪原入面星門前面；`TITAN_PEAKS_SITE` = Godfall 雲石圓場（30, −1196）
+- **美術**：`godfallArt.js`／`starfallArt.js` 照舊用舊位置起（`ART_*` 美術座標），`celestialWorld.js` 用 `frameGroup` 成組搬過去：Godfall 平移、Starfall 轉 180°（冇鏡像，字照正）；`addCollider` 經 `artToWorld(GOD_FRAME/STAR_FRAME)` 轉世界座標。
+  - Starfall：地板伸到樓梯下面；後面懸崖中間開峽谷；月牙石拱變門口（底座變薄石板，淨係兩條柱撞到）；北面遠山唔起（嗰度係 Godfall）；入口嗰邊一幅 60 米高「夜幕」（`buildStarVeil`，由雪原望過去一邊白天一邊夜）
+  - 新嘢（`celestialWorld.js`）：`buildStarGate`（雪原嗰邊兩條冰晶柱 + 星環 + 星空漩渦門 `portalMaterial` + 兩面牌；未開 = 漩渦封住 +「🔒 Opens January 3rd!」，開咗漩渦淡出）、`buildChain`（平台、樓梯、水晶燈欄杆、峽谷地板 + 日月羅盤 + 燈）
+  - 光：落樓梯慢慢變夜（`celestialTarget` 用 `inStarStair`），峽谷由夜變金光
+- **玩法**：`isWalkable` 要 `celestial.open && tundra.open`；夜晚落閘（以前 Godfall 夜晚都開，而家一樣帶返 Hub）；`whereIs`：星門 + 樓梯 = Starfall，峽谷一半一半；Boss 牌兩個都向南；野生動物兩區都喺 `minZ + 40…150`；Boss 追人：Godfall → 峽谷 → Starfall → 樓梯（高度直接計，Boss 一格跨幾級）→ 之後用雪原 Boss 規則（雪原 → 王國 → 條橋 → 通道，追到 Hub 門口）（`bosses.js` `clampCelestial`）。
+- **拆咗**：🌗 Celestial Crossroads 大道、Hub 西閘（閘門、兩扇門、牌）、`CROSSROADS`／`HUB_WEST_LANE`／`inCrossroads`／`CROSSROADS_NAME`。Hub 西面而家一直係普通牆（`westGateFill`）+ 牆外風景（`hubOutskirts` `update(false)`）；`HUB_WEST_GATE` 留低俾 12-13 片尾（`aaStory.js`）。
+- **舊存檔**：企喺舊位置（`OLD_CELESTIAL_AREA`，行唔到）1 秒 → 送返 Hub 西邊 + 提示（`main.js`）。
+- **控制面板**：Teleport 有 🌠 Star Gate、🌗 Canyon、兩個生態區、兩隻 Boss（夜晚會跳去白天）；Unlocks「Open early」照用 `state.newBiomesOpen`；1 月 3 號 Admin Abuse 講「去雪原尾、行入 🌠 Star Gate」。
+- 測試：`game.celestial.go('gate'|'between'|'starfall'|'godfall')`；圖 `docs/pics/ar-starfall-chain-*.png`（1 未開、2 開咗、3 樓梯、3b 由下望上、4 Starfall、5 月牙石拱、6 峽谷、7 Godfall）。

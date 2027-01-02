@@ -21,7 +21,7 @@ import { buildBiomeBorders } from './biomeBorders.js';
 import { buildMeteorDecor } from './meteorDecor.js'; // ☄️ Issue #10：Hub 圍牆頂同生態區山丘嘅發光隕石、水晶
 import { makeSign, dynamicSign, makeLabel, THEMES } from './signs.js';
 import { BOSSES, BIOME_BASE_MONEY, METEOR_EVENT_ON } from './data/balance.js';
-import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, GODFALL_GATE, STARFALL_GATE, CROSSROADS_NAME, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
+import { BIOMES, BIOME_LENGTH, BIOME_HALF_W, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_RECT, STARFALL_RECT, GODFALL_GATE, STARFALL_GATE, STAR_PASS, CHAIN_LINK, inGodfall, inStarfall, inStarStair, inChainLink } from './data/biomeList.js';
 import { buildCelestial } from './celestialWorld.js';
 import { isXmasMap, zoneOfMap, XMAS_ZONES, FROSTWAY, FROSTWAY_NAME, GATE_BEAM_Y, inXmasWorld, xmasZoneAt, MINE_ROOMS, MINE_NAME, inXmasMine, mineFloorAt } from './data/xmasBiomes.js'; // 🐉 Issue #41：4 個聖誕生態區（好遠嘅東北面）
 import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38：Godfall + Starfall + 🌗 Crossroads（Hub 西面）
@@ -75,7 +75,7 @@ export const inTundraChamber = (x, z, m = 0) => {
 export const tundraSecret = { open: false }; // 冰磚推開咗先行得入隧道（tundraSecret.js）
 const inR = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
 export const inTundra = (x, z) => (x > TUNDRA_RECT.minX - 6 && x < TUNDRA_RECT.maxX + 6 && z > TUNDRA_RECT.minZ - 6 && z <= TUNDRA_RECT.maxZ) || inR(TUNDRA_TUNNEL, x, z) || inR(TUNDRA_CHAMBER, x, z);
-// ⚔️🌠 Issue #38：Godfall + Starfall（Hub 西閘出去）；open = 解鎖咗（state.newBiomesOpen，main.js 每格設定）
+// ⚔️🌠 Issue #38 → #41（2027-01-02）：Godfall + Starfall 接喺雪原尾牆後面（🌠 星門 → 樓梯 → Starfall → 峽谷 → Godfall）；open = 解鎖咗（state.newBiomesOpen／日子，main.js 每格設定）
 export const celestial = { open: false };
 // 🐉 Issue #41：聖誕生態區（❄️ Frostway Portal 傳送去）；open = 開咗（state.xmasBiomesClosed 控制面板可以閂）
 export const xmasWorld = { open: true };
@@ -92,8 +92,8 @@ function xmasWalkable(x, z, radius) {
   }
   return false;
 }
-const GOD_DOOR = { minX: GODFALL_GATE.x - GODFALL_GATE.halfW, maxX: GODFALL_GATE.x + GODFALL_GATE.halfW, minZ: GODFALL_GATE.z - 4, maxZ: GODFALL_GATE.z + 4 };
-const STAR_DOOR = { minX: STARFALL_GATE.x - STARFALL_GATE.halfW, maxX: STARFALL_GATE.x + STARFALL_GATE.halfW, minZ: STARFALL_GATE.z - 4, maxZ: STARFALL_GATE.z + 4 };
+// 🌠 Issue #41：星門平台 + 樓梯（雪原尾牆 → Starfall 閘口）、⚔️ Godfall 閘口（峽谷盡頭）
+const STAR_WAY = { minX: STAR_PASS.minX, maxX: STAR_PASS.maxX, minZ: STARFALL_GATE.z - 4, maxZ: STAR_PASS.maxZ };
 const KINGDOM_DOOR = { minX: -3.4, maxX: 3.4, minZ: -6 * BIOME_LENGTH - 4, maxZ: -6 * BIOME_LENGTH + 3 }; // 閘門個窿（接住條橋同入面嘅樓梯）
 
 const WALL_THICKNESS = 1;
@@ -104,8 +104,8 @@ export { BIOMES }; // 名同顏色喺 src/data/biomeList.js（Discord bot 都用
 export function biomeRect(i) {
   if (i === 6) return KINGDOM_RECT; // Biome 7 王國：另外一塊（闊啲、長啲、高 KINGDOM_Y）
   if (i === TUNDRA) return TUNDRA_RECT; // ❄️ Biome 8 雪原：好遠嘅北邊另一塊
-  if (i === GODFALL) return GODFALL_RECT; // ⚔️ Issue #38：Hub 西北
-  if (i === STARFALL) return STARFALL_RECT; // 🌠 Issue #38：Hub 西南
+  if (i === GODFALL) return GODFALL_RECT; // ⚔️ Issue #41：Starfall 後面
+  if (i === STARFALL) return STARFALL_RECT; // 🌠 Issue #41：雪原後面（落樓梯）
   if (isXmasMap(i)) return zoneOfMap(i).rect; // 🐉 Issue #41：聖誕生態區（好遠嘅東北面）
   const maxZ = STEM.maxZ - i * BIOME_LENGTH;
   return { minX: STEM.minX, maxX: STEM.maxX, minZ: maxZ - BIOME_LENGTH, maxZ };
@@ -126,8 +126,8 @@ export function whereIs(x, z) {
     return zn ? BIOMES[zn.map].name : FROSTWAY_NAME;
   }
   if (inGodfall(x, z)) return BIOMES[GODFALL].name; // ⚔️ Issue #38
-  if (inStarfall(x, z)) return BIOMES[STARFALL].name; // 🌠 Issue #38
-  if (inCrossroads(x, z) && Math.hypot(x - HUB.cx, z - HUB.cz) > HUB.r - 0.3) return CROSSROADS_NAME; // 🌗 兩個生態區中間條大道
+  if (inStarfall(x, z) || inStarStair(x, z)) return BIOMES[STARFALL].name; // 🌠 Issue #41：星門 + 樓梯都算 Starfall
+  if (inChainLink(x, z)) return BIOMES[z > (STARFALL_RECT.minZ + GODFALL_RECT.maxZ) / 2 ? STARFALL : GODFALL].name; // 🏞️ 峽谷：一半一半
   if (inHalloween(x, z)) return hwZoneAt(x, z); // 🎃 Halloween 世界：'🎃 Spawn Ruins'、'Pumpkin Graveyard'…（halloweenShape.js）
   // Hub 大門外面（Issue #2）：前院、實驗室、圓形 Boss Arena（好遠，經傳送門去）
   if (z > ARENA.z - ARENA.r - 5) return 'Boss Arena';
@@ -245,7 +245,7 @@ export function isWalkable(x, z, radius, feetY = 0) {
     const ok = inRing(x, z, radius) || Math.hypot(x - HUB.cx, z - HUB.cz) < RING.r0 + radius;
     return ok && !platformWall(x, z, radius, feetY) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + radius);
   }
-  if (gate.locked && z < 0.8 && !(x < CROSSROADS.maxX && z > GODFALL_RECT.minZ - 2)) return false; // 閘口落咗，入唔到通道（⚔️ Godfall 喺 Hub 西面，唔關）
+  if (gate.locked && z < 0.8) return false; // 閘口落咗，入唔到通道（⚔️🌠 Issue #41：Godfall／Starfall 而家喺雪原後面，一樣關）
   if (platformWall(x, z, radius, feetY)) return false;
   const r = radius + WALL_THICKNESS / 2; // 牆有一半厚度企喺地圖入面
   const inRect = (rect) =>
@@ -259,8 +259,8 @@ export function isWalkable(x, z, radius, feetY = 0) {
   // ❄️ Biome 8：同王國駁住（maxZ 伸入王國少少，接口唔會卡）；秘密隧道推開冰磚先入得
   const inSnow = tundra.open && (inRect({ ...TUNDRA_RECT, maxZ: TUNDRA_RECT.maxZ + 4 }) || (tundraSecret.open && (inRect(TUNDRA_TUNNEL) || inTundraChamber(x, z, r))));
   const inSquare = (XMAS_HALL_ON && inXmasSquare(x, z, r)) || (HUB_EXPANSION_ON && inRingGround(x, z, radius)); // 🎄 Issue #33：Hub 東面嘅 Christmas Square；Issue #41：12 月 25 號之後 = 地面嘅兩道門 + 樓梯（大木板地喺上面，見上面 deck 模式）
-  // ⚔️🌠 Issue #38：Hub 西閘 → 大道 → 兩道閘 → Godfall／Starfall（未解鎖：西閘關住）
-  const inSky = celestial.open && (inRect(HUB_WEST_LANE) || inRect(CROSSROADS) || inRect(GOD_DOOR) || inRect(STAR_DOOR) || inRect(GODFALL_RECT) || inRect(STARFALL_RECT));
+  // ⚔️🌠 Issue #41：雪原尾牆 🌠 星門 → 樓梯 → Starfall → 峽谷 → Godfall（未開：星門關住）
+  const inSky = celestial.open && tundra.open && (inRect(STAR_WAY) || inRect(STARFALL_RECT) || inRect(CHAIN_LINK) || inRect(GODFALL_RECT));
   if (!inHub && !inRect(stemIntoHub) && !outside && !inKingdom && !inSnow && !inSquare && !inSky) return false;
   return colliders.every((c) => (c.minY !== undefined && feetY < c.minY - 1.5) || Math.hypot(x - c.x, z - c.z) >= c.r + radius); // minY：大木板地上面嘅嘢，喺下面（地面）唔撞
 }
@@ -283,7 +283,7 @@ export function buildWorld(scene) {
       const host = new THREE.Group();
       const g = i === GODFALL ? GODFALL_GATE : STARFALL_GATE;
       host.position.set(g.x, 0, g.z);
-      host.rotation.y = i === GODFALL ? 0 : Math.PI; // 牌面向大道
+      host.rotation.y = 0; // 🌠 Issue #41：兩道閘都向南（你由雪原嗰邊行過嚟）
       celestialRoot.add(host);
       addBossSign(host, i, 0, { scale: 1.45, beamY: 10.6 });
       return;
@@ -327,7 +327,7 @@ export function buildWorld(scene) {
   }
   hubKit.build(scene, { name: 'hubWall' }); // 每 60° 一舊（牆 + 裝飾一齊）
   const outskirts = buildHubOutskirts(scene); // 🏞️ Issue #41：牆外山丘、森林、大山（西邊 Celestial 開咗就收埋）
-  animators.push(() => outskirts.update(celestial.open));
+  animators.push(() => outskirts.update(false)); // 🌠 Issue #41：Hub 西面唔再有 Godfall／Starfall → 西邊風景一直都喺度
 
   // 🎄 Issue #33：Christmas Square 雪地（三幅牆喺 hubWalls.js）；西面駁住 Hub 個圓（Issue #41：擴建之後冇咗）
   if (XMAS_HALL_ON) {
@@ -342,8 +342,8 @@ export function buildWorld(scene) {
 
   // 雲：而家喺 ambience.js（會飄、跟天空變色）
   bakeStatic(staticRoot, scene);
-  scene.add(westGateFill); // ⚔️🌠 西閘未開時嘅普通圍牆（celestialWorld.js 控制 visible）
-  animators.push(buildCelestial(scene, celestialRoot)); // ⚔️🌠 Issue #38：自己分區焊（離遠就成區唔畫）
+  scene.add(westGateFill); // 🌠 Issue #41：舊 Hub 西閘位 = 普通圍牆（一直睇到）
+  animators.push(buildCelestial(scene, celestialRoot)); // ⚔️🌠 Issue #41：雪原後面，自己分區焊（離遠就成區唔畫）
   scene.add(xmasRoot); // 🐉 Issue #41：聖誕世界（xmasWorldArt.js；閂咗成組收埋）
   const xmasArt = buildXmasWorldArt(xmasRoot);
   animators.push((dt, t) => {

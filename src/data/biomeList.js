@@ -35,44 +35,70 @@ export const mapBiomeOf = (b) => PET_TO_MAP[b] ?? b; // 寵物號碼 → 地圖�
 export const WILD_POOL_ALIAS = { [GODFALL_PET_BIOME]: 6, [STARFALL_PET_BIOME]: TUNDRA_PET_BIOME };
 export const wildPetBiomeOf = (mapB) => { const b = petBiomeOf(mapB); return WILD_POOL_ALIAS[b] ?? b; }; // 地圖號碼 → 野生動物用邊個寵物號碼嘅寵物
 
-// ---- ⚔️🌠 Issue #38（2026-12-11）：Godfall + Starfall 兩個新生態區（Hub 西面）----
-// 小朋友：Admin Abuse 片完「you return to hub … spawned in the godfall biome and between the starfalls biome」
-// → Hub 西牆（頂嗰條路嘅西頭，z ≈ 10.5）開道閘 → 🌗 Celestial Crossroads（一條東西向大道）
-//   北面 ⚔️ Godfall（白金大理石、白天），南面 🌠 Starfall（永遠夜晚）；兩道閘門面對面，你企喺中間
+// 生態區大細（Issue #17 小朋友：「enlarge biome areas」→ 42×62 → 52×86）
+// 放喺呢度（冇 import）：world.js、enchanted.js、labShape.js、meteorDecor.js 都用，唔會兜圈 import
+export const BIOME_LENGTH = 86; // 每個生態區有幾長（z）
+export const BIOME_HALF_W = 26; // 生態區通道一半闊（x：-26…26）
+
+// ---- ⚔️🌠 Issue #38（2026-12-11）→ Issue #41（2027-01-02）：Godfall + Starfall ----
+// 以前：Hub 西閘 → 🌗 Celestial Crossroads → 北 Godfall／南 Starfall（已拆）
+// 小朋友 2027-01-02：「the tundra biome at the end wall will be the starfall heights biome first then godfall」
+// → 一條直路（好似其他生態區）：… 👑 Kingdom → ❄️ Winter Tundra →（雪原尾牆右邊嘅 🌠 星門）→ 星光樓梯落 13 米
+//   → 🌠 Starfall Heights（永遠夜晚）→（月牙石拱 + 峽谷）→ ⚔️ Godfall（金光白天）
 //
-//          ┌───── ⚔️ GODFALL（z 0 … -176）─────┐
-//          └──────────┐ 閘 ┌───────────────────┘
-//   🌗 Crossroads      (-100, 12)  ←──────────── Hub 西閘（-36, 10.5）
-//          ┌──────────┘ 閘 └───────────────────┐
-//          └───── 🌠 STARFALL（z 24 … 200）────┘
-// 📅 Issue #38（2026-12-12 小朋友）：「the 2 new ones arent included at sunday and its expected to release at Jan 3rd sunday」
-// → Godfall + Starfall 唔喺 12-13 Admin Abuse 開；到咗呢日（本地時間）自動開。改日子改呢行就得（'YYYY-MM-DD'）
+//   z -1310 ┌──── ⚔️ GODFALL（Boss 喺北面）────┐
+//   z -1134 └──────────┐ 金閘 ┌────────────────┘
+//                      │峽谷 │   ← BETWEEN_BIOMES_SPAWN（兩個生態區中間）
+//   z -1108 ┌──────────┘月拱 └────────────────┐
+//           │  🌠 STARFALL（Boss 喺北面）      │
+//   z  -932 └──────────┐ 月閘 ┌────────────────┘
+//                      │樓梯 │ 13 米 → 0 米
+//   z  -896 ═══ ❄️ Tundra 尾牆（星門 x = 30，天空島高度 13）═══
+// 📅 Issue #38（2026-12-12 小朋友）：2027-01-03 先開；到咗呢日（本地時間）自動開。改日子改呢行就得（'YYYY-MM-DD'）
 export const CELESTIAL_OPEN_DATE = '2027-01-03';
 export function isCelestialDateOpen(now = new Date()) {
   const [y, m, d] = CELESTIAL_OPEN_DATE.split('-').map(Number);
   return now >= new Date(y, m - 1, d); // 當日 00:00 本地時間起
 }
-export const CELESTIAL_X = -100; // 兩個生態區同大道嘅中線（x）
-export const CROSSROADS = { minX: -128, maxX: -38, minZ: 0, maxZ: 24 }; // 🌗 大道（東頭駁住 Hub 西閘）
-export const HUB_WEST_GATE = { z: 10.5, z0: 6.6, z1: 14.4 }; // Hub 圓牆拆咗嘅一段（z0…z1）
-export const HUB_WEST_LANE = { minX: -40, maxX: -31, minZ: 7.4, maxZ: 13.6 }; // 穿過 Hub 牆條路
-export const GODFALL_RECT = { minX: -160, maxX: -40, minZ: -176, maxZ: 0 }; // 120 × 176 米
-export const STARFALL_RECT = { minX: -160, maxX: -40, minZ: 24, maxZ: 200 }; // 120 × 176 米
-export const GODFALL_GATE = { x: CELESTIAL_X, z: 0, halfW: 5 }; // 閘口（大道北邊）
-export const STARFALL_GATE = { x: CELESTIAL_X, z: 24, halfW: 5 }; // 閘口（大道南邊）
-// 🎬 俾 Admin Abuse 故事片用嘅位（rotY：0 = 望北 -z，π/2 = 望西 -x，π = 望南 +z）
-export const BETWEEN_BIOMES_SPAWN = { x: CELESTIAL_X, z: 12, y: 0, rotY: Math.PI / 2 }; // 大道正中：左（南）Starfall 閘、右（北）Godfall 閘
-export const GODFALL_BIOME_SPAWN = { x: CELESTIAL_X, z: -14, y: 0, rotY: 0 }; // 入咗閘，望住天上把聖劍同光柱
-export const STARFALL_BIOME_SPAWN = { x: CELESTIAL_X, z: 38, y: 0, rotY: Math.PI }; // 入咗閘，望住流星同水晶塔
+export const CHAIN_X = 30; // 星門、樓梯、兩個生態區中線（x）：雪原尾牆右邊（左邊係結冰瀑布，中間係冰王座）
+export const CELESTIAL_X = CHAIN_X; // 舊名（animals.js 用）
+export const TUNDRA_END_Z = -6 * BIOME_LENGTH - 380; // = world.js TUNDRA_RECT.minZ（-896）
+export const CHAIN_SKY_Y = 13; // = world.js KINGDOM_Y（雪原天空島高度）
+// 🌠 星門通道（平地，穿過雪原尾崖）+ 星光樓梯（30 級，每級 0.433 米 × 0.6 米）
+export const STAR_PASS = { minX: CHAIN_X - 5, maxX: CHAIN_X + 5, minZ: TUNDRA_END_Z - 16, maxZ: TUNDRA_END_Z + 4 }; // z -912 … -892（y 13）
+export const STAR_STAIR = { minX: CHAIN_X - 5, maxX: CHAIN_X + 5, z0: TUNDRA_END_Z - 16, z1: TUNDRA_END_Z - 34, steps: 30 }; // z -912 → -930
+export const STARFALL_GATE = { x: CHAIN_X, z: TUNDRA_END_Z - 36, halfW: 5 }; // 閘口（Starfall 南邊）
+export const STARFALL_RECT = { minX: CHAIN_X - 60, maxX: CHAIN_X + 60, minZ: STARFALL_GATE.z - 176, maxZ: STARFALL_GATE.z }; // 120 × 176 米
+export const GODFALL_GATE = { x: CHAIN_X, z: STARFALL_RECT.minZ - 26, halfW: 5 }; // 閘口（Godfall 南邊）
+export const GODFALL_RECT = { minX: CHAIN_X - 60, maxX: CHAIN_X + 60, minZ: GODFALL_GATE.z - 176, maxZ: GODFALL_GATE.z }; // 120 × 176 米
+// 🏞️ 峽谷（Starfall 北牆月拱 → Godfall 金閘）
+export const CHAIN_LINK = { minX: CHAIN_X - 6, maxX: CHAIN_X + 6, minZ: GODFALL_RECT.maxZ - 4, maxZ: STARFALL_RECT.minZ + 4 };
+// 🎬 俾故事片／控制台用嘅位（rotY：0 = 望北 -z，π = 望南 +z）
+export const BETWEEN_BIOMES_SPAWN = { x: CHAIN_X, z: (STARFALL_RECT.minZ + GODFALL_RECT.maxZ) / 2, y: 0, rotY: 0 }; // 峽谷中間：後面 Starfall，前面 Godfall 金閘
+export const GODFALL_BIOME_SPAWN = { x: CHAIN_X, z: GODFALL_RECT.maxZ - 14, y: 0, rotY: 0 }; // 入咗閘，望住天上把聖劍同光柱
+export const STARFALL_BIOME_SPAWN = { x: CHAIN_X, z: STARFALL_RECT.maxZ - 14, y: 0, rotY: 0 }; // 落完樓梯入咗閘，望住流星同水晶塔
+export const STARFALL_ARRIVE = { x: CHAIN_X, z: TUNDRA_END_Z + 10, y: CHAIN_SKY_Y, rotY: 0 }; // 雪原入面，星門前面
 // 🏔️ Titan Peaks 活動（titan agent）：Godfall 入面一個空嘅大理石圓場（半徑 TITAN_PEAKS_SITE.r 米入面冇裝飾）
-export const TITAN_PEAKS_SITE = { x: CELESTIAL_X, z: -62, r: 18, biome: GODFALL, name: 'Biome 9 - Godfall' };
+export const TITAN_PEAKS_SITE = { x: CHAIN_X, z: GODFALL_RECT.maxZ - 62, r: 18, biome: GODFALL, name: 'Biome 9 - Godfall' };
 export const inRectXZ = (r, x, z, m = 0) => x > r.minX - m && x < r.maxX + m && z > r.minZ - m && z < r.maxZ + m;
 export const inGodfall = (x, z) => inRectXZ(GODFALL_RECT, x, z);
 export const inStarfall = (x, z) => inRectXZ(STARFALL_RECT, x, z);
-export const inCrossroads = (x, z) => inRectXZ(CROSSROADS, x, z) || inRectXZ({ ...HUB_WEST_LANE, maxX: -34 }, x, z);
-export const CROSSROADS_NAME = '🌗 Celestial Crossroads';
+export const inStarStair = (x, z) => x > STAR_PASS.minX - 1 && x < STAR_PASS.maxX + 1 && z > STAR_STAIR.z1 - 2 && z < TUNDRA_END_Z - 0.5; // 星門通道 + 樓梯（雪原尾牆外面）
+export const inChainLink = (x, z) => inRectXZ({ ...CHAIN_LINK, minZ: GODFALL_RECT.maxZ, maxZ: STARFALL_RECT.minZ }, x, z, 1);
+// 舊 🌗 Crossroads + 舊兩個生態區嘅位（Hub 西面；而家行唔到）：舊存檔／卡住嘅玩家送返 Hub（main.js）
+export const OLD_CELESTIAL_AREA = { minX: -165, maxX: -36, minZ: -180, maxZ: 205 };
+export const HUB_WEST_GATE = { z: 10.5, z0: 6.6, z1: 14.4 }; // 舊 Hub 西閘位（aaStory.js 12-13 片尾影呢度；hubWalls.js 呢截牆而家一直都係普通牆）
 
-// 生態區大細（Issue #17 小朋友：「enlarge biome areas」→ 42×62 → 52×86）
-// 放喺呢度（冇 import）：world.js、enchanted.js、labShape.js、meteorDecor.js 都用，唔會兜圈 import
-export const BIOME_LENGTH = 86; // 每個生態區有幾長（z）
-export const BIOME_HALF_W = 26; // 生態區通道一半闊（x：-26…26）
+// 🎨 美術座標（godfallArt.js／starfallArt.js 照舊用舊位置起，之後成組搬去新位置）
+//   Godfall：平移；Starfall：轉 180°（閘口由北面變南面，Boss 喺北面），冇鏡像 → 字、燈全部照舊
+export const ART_X = -100;
+export const ART_GODFALL_RECT = { minX: -160, maxX: -40, minZ: -176, maxZ: 0 };
+export const ART_STARFALL_RECT = { minX: -160, maxX: -40, minZ: 24, maxZ: 200 };
+export const ART_GODFALL_GATE = { x: ART_X, z: 0, halfW: 5 };
+export const ART_STARFALL_GATE = { x: ART_X, z: 24, halfW: 5 };
+export const ART_TITAN_SITE = { x: ART_X, z: -62, r: 18 };
+// 美術座標（ax, az）→ 世界座標：rot 0 = 平移，π = 轉 180°
+export const GOD_FRAME = { ax: ART_GODFALL_GATE.x, az: ART_GODFALL_GATE.z, wx: GODFALL_GATE.x, wz: GODFALL_GATE.z, rot: 0 };
+export const STAR_FRAME = { ax: ART_STARFALL_GATE.x, az: ART_STARFALL_GATE.z, wx: STARFALL_GATE.x, wz: STARFALL_GATE.z, rot: Math.PI };
+export const artToWorld = (f, x, z) => (f.rot ? [f.wx - (x - f.ax), f.wz - (z - f.az)] : [f.wx + (x - f.ax), f.wz + (z - f.az)]);
+

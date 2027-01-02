@@ -14,7 +14,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HUB, XMAS_SQUARE } from './hubShape.js';
 import { WINTER_EVENT_ON } from './data/winter.js';
 import { HUB_EXPANSION_ON, XMAS_HALL_ON, RING } from './data/hubExpansion.js'; // 🎄 Issue #41
-import { BIOME_HALF_W, STARFALL_RECT } from './data/biomeList.js';
+import { BIOME_HALF_W, ART_STARFALL_RECT as STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #41：舊 Starfall 位（Hub 西南）；Starfall 而家喺雪原後面，呢度照舊唔放嘢
 import { GYM_PORTAL } from './labShape.js';
 import { createKit, look, PAT, hash01, kitMaterial, fillKitAttributes } from './hubKit.js';
 import { L } from './hubWalls.js';

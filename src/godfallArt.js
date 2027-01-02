@@ -4,9 +4,10 @@
 // 唔郁嘅嘢全部焊埋（celestialKit.js makeChunks）；郁嘅（光環、小島、光柱、光粒）各自一兩件
 // ⚠️ TITAN_PEAKS_SITE（biomeList.js）圓場半徑 r 入面唔放嘢：titan agent 嘅 Titan Peaks 活動用
 import * as THREE from 'three';
-import { GODFALL_RECT, GODFALL_GATE, CELESTIAL_X, TITAN_PEAKS_SITE } from './data/biomeList.js';
+import { ART_GODFALL_RECT as GODFALL_RECT, ART_GODFALL_GATE as GODFALL_GATE, ART_X as CELESTIAL_X, ART_TITAN_SITE as TITAN_PEAKS_SITE, GOD_FRAME, artToWorld } from './data/biomeList.js'; // 🎨 舊位置（美術座標）起，celestialWorld.js 成組搬去 Starfall 後面（Issue #41 2027-01-02）
 import { mat, glow, additive, makeChunks, put, rng, marbleTexture, tileTexture, meadowTexture, runeTexture, beamTexture, motes, brokenHalo } from './celestialKit.js';
-import { bakeStatic, addCollider } from './world.js';
+import { bakeStatic, addCollider as addWorldCollider } from './world.js';
+const addCollider = (x, z, r) => addWorldCollider(...artToWorld(GOD_FRAME, x, z), r); // 美術座標 → 世界座標
 
 const R = GODFALL_RECT;
 const CX = CELESTIAL_X;
@@ -38,9 +39,9 @@ export function buildGodfall(scene) {
 
   // ---- 地面 ----
   const W = R.maxX - R.minX + 60;
-  const D = R.maxZ - R.minZ + 50;
+  const D = R.maxZ - R.minZ + 52; // 🌠 Issue #41：閘口外淨係 2 米（南面係峽谷，地板喺 celestialWorld.js）
   const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 1, D), new THREE.MeshStandardMaterial({ map: meadowTexture([W / 9, D / 9]), roughness: 0.95 }));
-  floor.position.set((R.minX + R.maxX) / 2, -0.5, (R.minZ + R.maxZ) / 2 - 20);
+  floor.position.set((R.minX + R.maxX) / 2, -0.5, R.maxZ + 2 - D / 2);
   floor.receiveShadow = true;
   scene.add(floor);
   // 中間雲石大道（金邊）

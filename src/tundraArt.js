@@ -10,6 +10,7 @@ import { canvasTex, pixelNoise, tiledBox } from './biomeArt.js';
 import { rockBase } from './enchantedArt.js';
 import { addCollider, addPlatform, bakeStatic, tundra, KINGDOM_Y, TUNDRA_TUNNEL_Z } from './world.js';
 import { boxOutOfView } from './animalMerge.js'; // ⚡ Issue #38 lag v4
+import { CHAIN_X, STARFALL_RECT } from './data/biomeList.js'; // 🌠 Issue #41（2027-01-02）：尾牆右邊開 🌠 星門 → Starfall Heights → Godfall
 
 const cache = new Map();
 const mat = (key, make) => {
@@ -219,8 +220,11 @@ function farMountains(root, rect, rand) {
     const ch = h * 0.42;
     add(root, new THREE.ConeGeometry(r * 0.45, ch, 7), cap, x, h - ch / 2 - 1.5, z, false).rotation.y = rand() * 3;
   };
-  for (let x = rect.minX - 50; x <= rect.maxX + 50; x += 24) peak(x + rand() * 8, rect.minZ - 40 - rand() * 20, 40 + rand() * 35, 20 + rand() * 10, rock);
-  for (let x = rect.minX - 80; x <= rect.maxX + 80; x += 34) peak(x, rect.minZ - 95 - rand() * 20, 70 + rand() * 40, 30 + rand() * 12, rock2);
+  // 🌠 Issue #41：後面而家係 Starfall Heights（星門 → 樓梯 → 生態區）→ 嗰段嘅遠山唔起（照樣抽 rand，其他嘢個樣唔變）
+  const chainBehind = (x) => x > STARFALL_RECT.minX - 30 && x < STARFALL_RECT.maxX + 30;
+  const backPeak = (x, z, h, r, m) => (chainBehind(x) ? (rand(), rand()) : peak(x, z, h, r, m));
+  for (let x = rect.minX - 50; x <= rect.maxX + 50; x += 24) backPeak(x + rand() * 8, rect.minZ - 40 - rand() * 20, 40 + rand() * 35, 20 + rand() * 10, rock);
+  for (let x = rect.minX - 80; x <= rect.maxX + 80; x += 34) backPeak(x, rect.minZ - 95 - rand() * 20, 70 + rand() * 40, 30 + rand() * 12, rock2);
   // 左邊雪山退後啲：秘密隧道同房喺左邊崖後面（x -94…-112）
   for (let z = rect.maxZ - 30; z > rect.minZ - 20; z -= 28) {
     const px = rect.minX - 78 - rand() * 14; // 照樣抽 rand（其他嘢個樣唔變）
@@ -532,8 +536,8 @@ export function winterTundra(staticRoot, rect, rand, live) {
   const d = rect.maxZ - rect.minZ;
   const cz = (rect.minZ + rect.maxZ) / 2;
   addPlatform(rect, KINGDOM_Y); // 成塊地都企得
-  const base = rockBase(rect.maxX - rect.minX + 30, KINGDOM_Y, d + 20); // 天空島嘅石底（接住王國）
-  base.position.set(0, -KINGDOM_Y / 2 - 0.01, cz - 10);
+  const base = rockBase(rect.maxX - rect.minX + 30, KINGDOM_Y, d + 12); // 天空島嘅石底（接住王國）；🌠 Issue #41：尾端短咗，後面係星光樓梯
+  base.position.set(0, -KINGDOM_Y / 2 - 0.01, cz - 6);
   root.add(base);
   const floorMat = snowFloor(view, rect);
 
@@ -542,7 +546,7 @@ export function winterTundra(staticRoot, rect, rand, live) {
   cliffLine(root, rand, 'z', rect.minX, rect.minZ - 8, rect.maxZ, 1, [gapZ - 3.2, gapZ + 3.2]);
   cliffLine(root, rand, 'z', rect.maxX, rect.minZ - 8, rect.maxZ, -1);
   cliffLine(root, rand, 'x', rect.minZ, rect.minX - 8, -34, 1);
-  cliffLine(root, rand, 'x', rect.minZ, -14, rect.maxX + 8, 1);
+  cliffLine(root, rand, 'x', rect.minZ, -14, rect.maxX + 8, 1, [CHAIN_X - 6, CHAIN_X + 6]); // 🌠 Issue #41：星門（celestialWorld.js buildStarGate）
   // 隧道口：石門框 + 吊冰柱（冰磚同隧道喺 tundraSecret.js）
   for (const s of [-1, 1]) add(root, tiledBox(10, 22 + 13, 2.4, 3), stoneMat(), rect.minX - 5, (22 - 13) / 2, gapZ + s * 3.5);
   add(root, tiledBox(10, 15, 9.4, 3), stoneMat(), rect.minX - 5, 15, gapZ);
@@ -568,6 +572,7 @@ export function winterTundra(staticRoot, rect, rand, live) {
     (Math.abs(x + 24) < 14 + m && z < rect.minZ + 24) || // 瀑布
     (Math.abs(x) < 20 && z < rect.minZ + 34) || // Boss 王座
     (x < -36 && z > gapZ - 10 && z < gapZ + 14) || // 秘密冰磚
+    (Math.abs(x - CHAIN_X) < 10 + m && z < rect.minZ + 16) || // 🌠 星門前面
     z > rect.maxZ - 18; // 入口
   for (let z = rect.maxZ - 20; z > rect.minZ + 30; z -= 9 + rand() * 5) {
     for (const side of [-1, 1]) {

@@ -12,7 +12,7 @@ import { playFirstHatch } from './firstHatch.js'; // 🥚 第一隻寵物出世�
 import { pressStatueButton, updateStatueButton, nearStatueButton } from './statueButton.js'; // 🦏 犀牛像後面嘅掣
 import { createCrazyButton, crazyInteraction, updateCrazy, refillCrazy, pressCrazy } from './crazyButton.js'; // 🤪 秘密沙灘嘅瘋狂寵物掣
 import { buildWorld, whereIs, BIOMES, updateBossSigns, sky, gate, HUB, isWalkable, platforms, colliders, parkGate, kingdom, groundAt, gymArea, BIOME_LENGTH, tundra, TUNDRA_ARRIVE, KINGDOM_Y, TUNDRA_TUNNEL, TUNDRA_TUNNEL_Z, TUNDRA_CHAMBER, inTundraChamber } from './world.js';
-import { mapBiomeOf, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, CROSSROADS_NAME, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
+import { mapBiomeOf, TUNDRA, petBiomeOf, wildPetBiomeOf, GODFALL, STARFALL, GODFALL_BIOME_SPAWN, STARFALL_BIOME_SPAWN, BETWEEN_BIOMES_SPAWN, STARFALL_ARRIVE, OLD_CELESTIAL_AREA, inRectXZ, isCelestialDateOpen } from './data/biomeList.js'; // ❄️ Issue #25：Biome 8 Winter Tundra（地圖 7、寵物 10）
 import { celestial } from './world.js'; // ⚔️🌠 Issue #38：Godfall + Starfall（解鎖：state.newBiomesOpen）
 import { updateCelestialLight, applyCelestialLight } from './celestialWorld.js';
 import { createXmasBiomes, FROSTWAY_GATE_PORTAL } from './xmasBiomes.js';
@@ -703,6 +703,7 @@ function hubNotice(key, fn) {
 }
 let tundraLight = 0; // ❄️ 雪原冷光（0–1，慢慢變）
 let celestialDateCheckAt = -1, celestialDateOpen = false; // 📅 每秒睇一次日子（Godfall + Starfall 2027-01-03 開）
+let oldCelestialStuck = 0; // 🌠 Issue #41：舊位置送返 Hub
 let celestialShown = null; // ⚔️🌠 Issue #38：上一格 Godfall／Starfall 開咗未（障礙物收埋／擺返）
 let tundraSecretSpot = null; // 🧊 秘密冰磚 + 隧道（第一次用先起）
 function spawnAll() {
@@ -759,8 +760,8 @@ function announceSpecials(specials) {
 const dayNight = createDayNight({ scene, hemi, sun, sky }, () => {
   // 入夜：鎖住生態區，喺入面嘅人由護林員帶返 Hub
   gate.locked = true;
-  const sentHome = camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !hubElsewhere() && !inAaLab(camera.position.x, camera.position.z) && whereIs(camera.position.x, camera.position.z) !== BIOMES[GODFALL].name && !inXmasWorld(camera.position.x, camera.position.z) && !inXmasMine(camera.position.x, camera.position.z); // 🐉 Issue #41：聖誕世界夜晚都開 // 🔇 Issue #39：玩緊小遊戲唔帶走
-  if (sentHome) { // ⚔️ Godfall 夜晚都開（Issue #38） // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
+  const sentHome = camera.position.z < 0 && !inHalloween(camera.position.x, camera.position.z) && !rodeo.active && !hubElsewhere() && !inAaLab(camera.position.x, camera.position.z) && !inXmasWorld(camera.position.x, camera.position.z) && !inXmasMine(camera.position.x, camera.position.z); // 🐉 Issue #41：聖誕世界夜晚都開 // 🔇 Issue #39：玩緊小遊戲唔帶走
+  if (sentHome) { // ⚔️🌠 Issue #41：Godfall／Starfall 而家喺雪原後面，夜晚一樣帶返 Hub // 🧪 Issue #38：實驗室任務入面唔帶走 // 🎃 Halloween 世界唔會俾人帶返 Hub；🤠 Catch & Tame 都唔會
     if (rescue.carrying) {
       loseAnimal(rescue);
       setCarrying(null);
@@ -987,7 +988,7 @@ function enterKrampusDim() {
 // 🎵 背景音樂（Issue #25 小朋友：「首歌 soo annoying」→ 每個地方自己一首，轉地方 crossfade；src/sound.js）
 // Boss 戰 > Halloween（🔥 Hell／Witch 黑暗、👻 Ghost World、🎃 其他）> Hub（12 月聖誕歌、夜晚搖籃曲）> 其他地方／生態區
 const BIOME_MUSIC = ['forest', 'ocean', 'birds', 'arctic', 'smugglers', 'mountain', 'kingdom', 'tundra', 'godfall', 'starfall']; // ⚔️🌠 Issue #38
-const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra', [AA_LAB_NAME]: 'lab', [AA20_NAME]: 'tundra', [CROSSROADS_NAME]: 'godfall' }; // 🧪 Issue #38 爛咗嘅實驗室
+const PLACE_MUSIC = { Gym: 'gym', Laboratory: 'lab', 'Boss Arena': 'lab', 'Secret Beach': 'ocean', '🔮 Ice Forge': 'tundra', [AA_LAB_NAME]: 'lab', [AA20_NAME]: 'tundra' }; // 🧪 Issue #38 爛咗嘅實驗室
 const isDecember = () => new Date().getMonth() === 11; // 12 月 1–31 號
 function musicFor(location, pos, labBattle) {
   if (bunker.active) return bunker.where === 'run' ? 'boss' : 'tundra'; // ❄️ Snowy Bunker
@@ -1723,7 +1724,8 @@ setAdminActions({
     { id: 'xmasPortal', group: 'winter', emoji: '🌀', name: "Frostway Portal (Krampus' Dimension village)" },
     { id: 'xmasMine', group: 'winter', emoji: '⛏️', name: 'Rimehollow Mine (Floor 1)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' }, // ⛏️ Issue #41
     { id: 'xmasArena', group: 'winter', emoji: '🐉', name: 'Frost Dragon fight (Frostspire Citadel)', locked: xmasWorld.open ? '' : 'The Frostway is closed (Unlocks tab)' },
-    { id: 'between', group: 'normal', emoji: '🌗', name: 'Celestial Crossroads (between Godfall + Starfall)', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' }, // ⚔️🌠 Issue #38
+    { id: 'starGate', group: 'normal', emoji: '🌠', name: 'Star Gate (end of the Winter Tundra)', locked: kingdom.open && tundra.open ? '' : 'The Winter Tundra is closed for now' }, // 🌠 Issue #41
+    { id: 'between', group: 'normal', emoji: '🌗', name: 'Canyon between Starfall + Godfall', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' }, // ⚔️🌠 Issue #41
     { id: 'godBoss', group: 'normal', emoji: '👑', name: 'Godfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
     { id: 'starBoss', group: 'normal', emoji: '☄️', name: 'Starfall Boss', locked: celestial.open ? '' : 'Unlock Godfall + Starfall first (Unlocks tab)' },
     { id: 'gym', group: 'secret', emoji: '💪', name: 'Ranger Gym', locked: gym.present ? '' : 'Use the Unlocks tab: Take me to the Gym' },
@@ -1779,11 +1781,13 @@ setAdminActions({
       player.feetY = KINGDOM_Y;
       return;
     }
-    if (id === 'between' || id === 'godBoss' || id === 'starBoss') { // ⚔️🌠 Issue #38
-      if (id === 'between') return goToCelestial('between');
+    if (id === 'starGate' || id === 'between' || id === 'godBoss' || id === 'starBoss') { // ⚔️🌠 Issue #41：雪原後面（夜晚落閘：直接跳去白天）
+      if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50;
+      if (id === 'starGate' || id === 'between') return goToCelestial(id === 'starGate' ? 'gate' : 'between');
       const b = bosses.find((x) => x.biome === (id === 'godBoss' ? GODFALL : STARFALL));
-      const back = id === 'godBoss' ? 1 : -1; // Boss 前面（向閘門嗰邊）
-      return travel(b.home.x, b.home.z + back * 16, id === 'godBoss' ? 0 : Math.PI, `${place.emoji} ${b.info.name}!`);
+      travel(b.home.x, b.home.z + 16, 0, `${place.emoji} ${b.info.name}!`); // Boss 前面（向閘門嗰邊）
+      player.feetY = 0;
+      return;
     }
     if (id === 'xmasWay') return xmasBio.go('way'); // 🐉 Issue #41
     if (id === 'xmasPortal') return dim.frostPortal(); // ❄️ Issue #41 v2：道門喺 Krampus' Dimension 嘅 Snowy Village
@@ -1791,8 +1795,8 @@ setAdminActions({
     if (id === 'xmasMine') return frostFx.debug.mine(0);
     const i = Number(id.slice(5));
     if (isXmasMap(i)) return xmasBio.go(['toy', 'candy', 'hamlet', 'citadel'][i - XMAS_MAP[0]]);
-    if (i === GODFALL || i === STARFALL) return goToCelestial(i === GODFALL ? 'godfall' : 'starfall'); // ⚔️🌠 Issue #38
     if (dayNight.isNight) dayNight.offset += Math.ceil(dayNight.timeLeft * 1000) + 50; // 夜晚生態區落閘：直接跳去白天
+    if (i === GODFALL || i === STARFALL) return goToCelestial(i === GODFALL ? 'godfall' : 'starfall'); // ⚔️🌠 Issue #41：雪原後面
     if (i === TUNDRA) return goToTundra(); // ❄️ Issue #25
     if (i === 6) {
       travel(0, KINGDOM_STAIRS.z - 6, 0, `👑 ${BIOMES[i].name}`);
@@ -2057,9 +2061,10 @@ function travel(x, z, rotY, text) {
   announce(text);
 }
 // ⚔️🌠 Issue #38：傳送去 Godfall／Starfall／兩個中間（控制台 Teleport、game.celestial.go()）
+// 🌠 Issue #41（2027-01-02）：而家喺 ❄️ 雪原尾牆後面：'gate' = 雪原入面星門前面；'between' = Starfall 同 Godfall 中間嘅峽谷
 function goToCelestial(where = 'between') {
-  const spot = where === 'godfall' ? GODFALL_BIOME_SPAWN : where === 'starfall' ? STARFALL_BIOME_SPAWN : BETWEEN_BIOMES_SPAWN;
-  const text = where === 'godfall' ? '⚔️ Welcome to GODFALL! ⚔️' : where === 'starfall' ? '🌠 Welcome to STARFALL! 🌠' : '🌗 The Celestial Crossroads: ⚔️ Godfall + 🌠 Starfall!';
+  const spot = where === 'godfall' ? GODFALL_BIOME_SPAWN : where === 'starfall' ? STARFALL_BIOME_SPAWN : where === 'gate' ? STARFALL_ARRIVE : BETWEEN_BIOMES_SPAWN;
+  const text = where === 'godfall' ? '⚔️ Welcome to GODFALL! ⚔️' : where === 'starfall' ? '🌠 Welcome to STARFALL HEIGHTS! 🌠' : where === 'gate' ? '🌠 The Star Gate: Starfall Heights, then Godfall!' : '🌗 Between 🌠 Starfall and ⚔️ Godfall!';
   travel(spot.x, spot.z, spot.rotY, text);
   player.feetY = spot.y || 0;
 }
@@ -3054,6 +3059,16 @@ renderer.setAnimationLoop((timestamp) => {
     for (const h of hazards) if (h.biome === GODFALL || h.biome === STARFALL) h.group.visible = celestial.open;
   }
   for (const w of rescue.wild) if ((w.biome === GODFALL || w.biome === STARFALL) && w.group.visible !== celestial.open) w.group.visible = celestial.open;
+  // 🌠 Issue #41（2027-01-02）：舊 🌗 Crossroads／舊 Godfall／Starfall（Hub 西面）已經拆咗：企喺嗰度（舊存檔、卡住）1 秒 → 安全送返 Hub
+  if (!movie.active && inRectXZ(OLD_CELESTIAL_AREA, pos.x, pos.z) && Math.hypot(pos.x - HUB.cx, pos.z - HUB.cz) > HUB.r && !isWalkable(pos.x, pos.z, 0.4, player.feetY)) {
+    oldCelestialStuck += dt;
+    if (oldCelestialStuck > 1) {
+      oldCelestialStuck = 0;
+      teleportPlayer(player, HUB.cx - HUB.r + 8, 10.5);
+      player.feetY = 0;
+      popup('🌠 Godfall + Starfall moved! They are now behind the ❄️ Winter Tundra.');
+    }
+  } else oldCelestialStuck = 0;
   for (const w of rescue.wild) if (isXmasMap(w.biome) && w.group.visible !== xmasWorld.open) w.group.visible = xmasWorld.open; // 🐉 Issue #41
   for (const h of hazards) if (isXmasMap(h.biome) && h.group.visible !== xmasWorld.open) h.group.visible = xmasWorld.open;
   cutscenes.update(dt, { kingdomReady });

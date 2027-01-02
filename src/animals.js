@@ -139,8 +139,8 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   let bestGap = -1;
   for (let t = 0; t < 6; t++) {
     const p = new THREE.Vector3((Math.random() * 2 - 1) * (biome === 6 ? Math.min(half, KINGDOM_PET_HALF_X) : biome === TUNDRA ? 40 : half), biome === 6 || biome === TUNDRA ? KINGDOM_Y : 0, rect.minZ + (biome === 6 ? 70 : biome === TUNDRA ? 42 : 16) + Math.random() * (biome === 6 ? 80 : biome === TUNDRA ? 95 : 26)); // 離 Boss 遠啲（佢喺 minZ + 4／王國 minZ + 42／雪原 minZ + 16）
-    if (biome === GODFALL || biome === STARFALL) { // ⚔️🌠 Issue #38：中間大道兩邊、Boss 前面嗰大半個生態區（Godfall 閘喺 maxZ，Starfall 閘喺 minZ）
-      p.set(CELESTIAL_X + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 34), 0, biome === GODFALL ? rect.minZ + 40 + Math.random() * 110 : rect.maxZ - 40 - Math.random() * 110);
+    if (biome === GODFALL || biome === STARFALL) { // ⚔️🌠 Issue #38：中間大路兩邊、Boss 前面嗰大半個生態區
+      p.set(CELESTIAL_X + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 34), 0, rect.minZ + 40 + Math.random() * 110); // 🌠 Issue #41：兩區都係閘喺南面（maxZ）、Boss 喺北面
     }
     if (isXmasMap(biome)) { // 🐉 Issue #41 v2：喺一個 🪹 巢出現（NEST_SPOTS，巢嘅樣喺 xmasWorldArt.js）；揀離其他動物最遠嘅巢
       const zn = zoneOfMap(biome);

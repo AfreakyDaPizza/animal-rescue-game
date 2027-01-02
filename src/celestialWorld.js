@@ -1,258 +1,238 @@
-// ⚔️🌠 Issue #38（2026-12-11）：Hub 西面嘅兩個新生態區 + 中間條 🌗 Celestial Crossroads
-// - Hub 西牆（頂嗰條路西頭）開咗道閘：未解鎖（state.newBiomesOpen）關住；解鎖咗兩扇門向外打開
-// - 🌗 大道：北半邊白金雲石（⚔️ Godfall 嗰邊）、南半邊星光青苔（🌠 Starfall 嗰邊），中間一條金／藍光帶；
-//   西頭有一個「日月」紀念碑；南邊牆頂有一幅好高嘅「夜幕」（站喺大道都見到 Starfall 嘅星空）
-// - applyCelestialLight：入咗 Godfall → 天空金光；入咗 Starfall → 永遠夜晚（星空、星雲、帶環星球）
-// 位置全部喺 src/data/biomeList.js（CROSSROADS、GODFALL_RECT、STARFALL_RECT…）
+// ⚔️🌠 Issue #38（2026-12-11）→ Issue #41（2027-01-02）：Godfall + Starfall 接喺 ❄️ Winter Tundra 後面（一條直路）
+// 小朋友：「the tundra biome at the end wall will be the starfall heights biome first then godfall」
+// - ❄️ 雪原尾牆右邊（x = CHAIN_X）開咗道 🌠 星門：未開（2027-01-03 前）= 一幅會郁嘅星空門 + 「opens January 3rd」牌
+// - 星門 → 平台 → 🌌 星光大樓梯（30 級，由天空島 13 米落返地面）→ 🌠 Starfall Heights 月閘（永遠夜晚）
+// - Starfall 北面月牙石拱 → 🏞️ 峽谷（中間「日月羅盤」）→ ⚔️ Godfall 金閘（金光白天）
+// - godfallArt.js／starfallArt.js 照舊用舊位置（美術座標）起，呢度成組搬過去（Starfall 轉 180°）
+// - applyCelestialLight：入咗 Godfall → 天空金光；落樓梯 → 慢慢變夜（Starfall 永遠夜晚）
+// 位置全部喺 src/data/biomeList.js（STAR_PASS、STAR_STAIR、STARFALL_RECT、CHAIN_LINK、GODFALL_RECT…）
 import * as THREE from 'three';
-import { CROSSROADS, HUB_WEST_GATE, HUB_WEST_LANE, CELESTIAL_X, STARFALL_RECT, STARFALL_GATE, GODFALL_GATE, inGodfall, inStarfall, inCrossroads } from './data/biomeList.js';
-import { HUB } from './hubShape.js';
+import { CHAIN_X, CHAIN_SKY_Y, TUNDRA_END_Z, STAR_PASS, STAR_STAIR, STARFALL_RECT, GODFALL_RECT, CHAIN_LINK, GOD_FRAME, STAR_FRAME, ART_STARFALL_RECT, ART_STARFALL_GATE, CELESTIAL_OPEN_DATE, inGodfall, inStarfall, inStarStair, inChainLink } from './data/biomeList.js';
 import { mat, glow, additive, makeChunks, put, rng, tileTexture, mossTexture, mossGlowTexture, dotTexture } from './celestialKit.js';
 import { buildGodfall } from './godfallArt.js';
 import { buildStarfall } from './starfallArt.js';
-import { celestial, addCollider, westGateFill } from './world.js';
-import { makeSign, dynamicSign, THEMES } from './signs.js';
+import { celestial, tundra, addCollider, addPlatform } from './world.js';
+import { dynamicSign, THEMES } from './signs.js';
 
 const PI = Math.PI;
-const Q = CROSSROADS;
-const MID_Z = (Q.minZ + Q.maxZ) / 2; // 12：金／藍分界
-// Hub 西閘喺圓牆上嘅位
-const GATE_X = HUB.cx - Math.sqrt(HUB.r ** 2 - (HUB_WEST_GATE.z - HUB.cz) ** 2); // ≈ -35.5
-let gateDoors = null;
+const SKY = CHAIN_SKY_Y;
 
-// root：兩個生態區 + 大道（未解鎖收埋）；Hub 西閘本身放喺 scene（一直睇到，關住）
+// 美術座標嘅 group（godfallArt／starfallArt 入面用舊位置）→ 世界座標
+function frameGroup(parent, f) {
+  const outer = new THREE.Group();
+  outer.position.set(f.wx, 0, f.wz);
+  outer.rotation.y = f.rot;
+  const inner = new THREE.Group();
+  inner.position.set(-f.ax, 0, -f.az);
+  outer.add(inner);
+  parent.add(outer);
+  return inner;
+}
+
+// root：兩個生態區 + 樓梯 + 峽谷（未開收埋）；雪原尾牆個 🌠 星門放喺 scene（一直睇到，未開就關住）
 export function buildCelestial(scene, root) {
   const updates = [];
-  updates.push(buildGodfall(root));
-  updates.push(buildStarfall(root));
-  updates.push(buildCrossroads(root, scene));
+  const godRoot = frameGroup(root, GOD_FRAME);
+  const starRoot = frameGroup(root, STAR_FRAME);
+  updates.push(buildGodfall(godRoot));
+  updates.push(buildStarfall(starRoot));
+  updates.push(buildStarVeil(starRoot));
+  updates.push(buildChain(root));
   updates.push(buildSkyFx(scene));
+  const gateUpdate = buildStarGate(scene);
   root.visible = false;
   return (dt, t) => {
     root.visible = celestial.open;
+    gateUpdate(dt, t);
     if (root.visible) updates.forEach((u) => u(dt, t));
-    else updates[2](dt, t); // Hub 西閘扇門照郁
   };
 }
 
-// ---- 🌗 大道 + Hub 西閘 ----
-function buildCrossroads(scene, hubScene) {
+// ---- 🌌 Starfall 入口嗰邊（南牆）好高嘅一幅「夜幕」：由雪原望過去，一邊白天一邊夜晚 ----
+function buildStarVeil(scene) {
+  const R = ART_STARFALL_RECT;
+  const veilW = R.maxX - R.minX + 24;
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(veilW, 60, 1, 1), veilMaterial());
+  veil.position.set(ART_STARFALL_GATE.x, 4 + 30, R.minZ - 0.8); // 美術座標：閘口外面少少（轉咗 180° = 世界嘅南面）
+  veil.renderOrder = 3;
+  scene.add(veil);
+  return (dt, t) => (veil.material.uniforms.time.value = t);
+}
+
+// ---- 🌠 雪原尾牆嘅星門（天空島高度）：兩條冰晶柱 + 星環 + 星空門（未開）+ 牌 ----
+function buildStarGate(scene) {
+  const g = new THREE.Group();
+  g.position.set(CHAIN_X, SKY, TUNDRA_END_Z);
+  scene.add(g);
+  const C = makeChunks(g, 200);
+  const ice = mat(0xdcecff, { flatShading: true, roughness: 0.35, metalness: 0.1 });
+  const navy = mat(0x1d2150, { flatShading: true, roughness: 0.8 });
+  const cyan = glow(0x6fe8ff, 1.3, { flatShading: true });
+  const violet = glow(0xb388ff, 1.3, { flatShading: true });
+  const white = glow(0xf3f7ff, 2);
+  const gold = glow(0xffd166, 1.6);
+  for (const s of [-1, 1]) {
+    const px = s * 7.4;
+    put(C, new THREE.BoxGeometry(4.2, 1.2, 4.2), navy, px, 0.6, 0);
+    put(C, new THREE.CylinderGeometry(1.3, 1.6, 13, 6), ice, px, 7.2, 0);
+    put(C, new THREE.BoxGeometry(0.3, 11, 0.3), s < 0 ? cyan : violet, px, 7.2, 1.45, 0, 0, 0, false);
+    for (let k = 0; k < 4; k++) put(C, new THREE.OctahedronGeometry(0.9 - k * 0.15, 0), k % 2 ? violet : cyan, px + s * (0.9 + k * 0.5), 14.2 + k * 1.1, (k % 2 ? 0.6 : -0.6), 0.3 * k, 0, s * (0.3 + k * 0.15), false);
+    addCollider(CHAIN_X + px, TUNDRA_END_Z, 1.9);
+  }
+  put(C, new THREE.BoxGeometry(19, 1.4, 3), navy, 0, 13.6, 0);
+  put(C, new THREE.BoxGeometry(19.4, 0.3, 3.2), cyan, 0, 14.4, 0, 0, 0, false);
+  C.bake();
+  // 星環（慢慢轉）+ 頂上大星
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(5.9, 0.35, 8, 64), glow(0xb388ff, 0.6, { flatShading: true })); // 唔好太光（Bloom 會蓋住星門）
+  ring.position.set(0, 6.4, 0.2);
+  g.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.12, 6, 64), glow(0xdfe9ff, 0.8));
+  ring2.position.set(0, 6.4, 0.3);
+  g.add(ring2);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), gold);
+  star.position.set(0, 17.5, 0);
+  g.add(star);
+  // 未開：一幅星空門（封住）
+  const doorMat = portalMaterial();
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(13, 12.6), doorMat);
+  door.position.set(0, 6.3, 0.05);
+  door.renderOrder = 3;
+  g.add(door);
+  // 牌（兩面：雪原嗰面 + 樓梯嗰面）
+  const sign = dynamicSign(11, 2.3);
+  sign.mesh.position.set(0, 11.4, 1.6);
+  g.add(sign.mesh);
+  const sign2 = dynamicSign(11, 2.3);
+  sign2.mesh.position.set(0, 11.4, -1.6);
+  sign2.mesh.rotation.y = PI;
+  g.add(sign2.mesh);
+  sign.mesh.material.side = sign2.mesh.material.side = THREE.FrontSide; // 背面唔好見到反轉嘅字
+  let openK = -1;
+  let lastOpen = null;
+  return (dt, t) => {
+    g.visible = tundra.open;
+    if (!g.visible) return;
+    const want = celestial.open ? 1 : 0;
+    if (openK < 0) openK = want;
+    openK += (want - openK) * Math.min(1, (dt || 0.016) * 1.2);
+    doorMat.uniforms.time.value = t;
+    doorMat.uniforms.fade.value = 1 - openK;
+    door.visible = openK < 0.99;
+    ring.rotation.z = t * 0.35;
+    ring2.rotation.z = -t * 0.6;
+    star.rotation.y = t * 1.4;
+    star.position.y = 17.5 + Math.sin(t * 1.3) * 0.3;
+    if (lastOpen !== celestial.open) {
+      lastOpen = celestial.open;
+      const [, m, d] = CELESTIAL_OPEN_DATE.split('-').map(Number);
+      const when = `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`;
+      const lines = celestial.open
+        ? [{ text: '🌠 STARFALL HEIGHTS', size: 0.3, color: '#d9f4ff' }, { text: 'then ⚔️ GODFALL · down the stairs ↓', size: 0.19, color: '#fff3c4' }]
+        : [{ text: '🌠 STARFALL HEIGHTS', size: 0.3, color: '#d9f4ff' }, { text: `🔒 Opens ${when}!`, size: 0.22, color: '#ffe082' }];
+      sign.draw(THEMES.dark, lines);
+      sign2.draw(THEMES.dark, celestial.open ? [{ text: '❄️ WINTER TUNDRA ↑', size: 0.3, color: '#e3f2fd' }, { text: 'Back to the Hub', size: 0.19 }] : lines);
+    }
+  };
+}
+
+// ---- 🌌 星光大樓梯 + 星門平台 + 🏞️ 峽谷（世界座標）----
+function buildChain(scene) {
   const C = makeChunks(scene, 60);
-  const r = rng(808);
+  const r = rng(909);
   const updates = [];
+  const stone = mat(0x1d2150, { flatShading: true, roughness: 0.85 });
+  const stoneLight = mat(0x2c3170, { flatShading: true, roughness: 0.8 });
   const marble = mat(0xfaf6ec, { roughness: 0.45 });
   const gold = mat(0xffc94a, { metalness: 0.75, roughness: 0.28, emissive: 0x7a4a00, emissiveIntensity: 0.25 });
   const goldGlow = glow(0xffd166, 1.6);
-  const navy = mat(0x1d2150, { flatShading: true, roughness: 0.8 });
-  const cyan = glow(0x6fe8ff, 1.2, { flatShading: true });
-  const violet = glow(0xb388ff, 1.2, { flatShading: true });
-  const white = glow(0xf3f7ff, 2);
-  // 地板：北半金色雲石磚、南半星光青苔（伸到 Hub 牆腳）
-  const x0 = Q.minX - 2;
-  const x1 = -33.5;
-  const w = x1 - x0;
-  const north = new THREE.Mesh(new THREE.BoxGeometry(w, 1, MID_Z - Q.minZ + 1), new THREE.MeshStandardMaterial({ map: tileTexture([w / 5, 2.6]), roughness: 0.45 }));
-  north.position.set((x0 + x1) / 2, -0.48, (Q.minZ - 1 + MID_Z) / 2);
-  north.receiveShadow = true;
-  scene.add(north);
-  const south = new THREE.Mesh(new THREE.BoxGeometry(w, 1, Q.maxZ - MID_Z + 1), new THREE.MeshStandardMaterial({ map: mossTexture([w / 10, 1.3]), emissiveMap: mossGlowTexture([w / 14, 0.9]), emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.95 }));
-  south.position.set((x0 + x1) / 2, -0.48, (MID_Z + Q.maxZ + 1) / 2);
+  const cyan = glow(0x6fe8ff, 0.8, { flatShading: true });
+  const violet = glow(0xb388ff, 0.8, { flatShading: true });
+  const x0 = STAR_PASS.minX;
+  const x1 = STAR_PASS.maxX;
+  const W = x1 - x0;
+  // 星門平台（天空島高度，穿過雪原尾崖）：深藍石 + 中間一條水晶光帶
+  const passZ0 = STAR_STAIR.z0;
+  const passZ1 = TUNDRA_END_Z + 2;
+  const passLen = passZ1 - passZ0;
+  put(C, new THREE.BoxGeometry(W + 2, SKY, passLen), stone, CHAIN_X, SKY / 2 - 0.02, (passZ0 + passZ1) / 2);
+  put(C, new THREE.BoxGeometry(W + 2.2, 0.2, passLen), stoneLight, CHAIN_X, SKY + 0.02, (passZ0 + passZ1) / 2, 0, 0, 0, false);
+  put(C, new THREE.BoxGeometry(0.35, 0.06, passLen), cyan, CHAIN_X, SKY + 0.14, (passZ0 + passZ1) / 2, 0, 0, 0, false);
+  addPlatform({ minX: x0 - 1, maxX: x1 + 1, minZ: passZ0, maxZ: passZ1 }, SKY);
+  // 30 級樓梯（每級一舊實心石，由地面起）+ 每級前邊一條光
+  const n = STAR_STAIR.steps;
+  const tread = (STAR_STAIR.z0 - STAR_STAIR.z1) / n;
+  const rise = SKY / n;
+  for (let k = 0; k < n - 1; k++) {
+    const top = SKY - rise * (k + 1);
+    const za = STAR_STAIR.z0 - tread * k;
+    const zb = za - tread;
+    put(C, new THREE.BoxGeometry(W, top, tread + 0.02), k % 2 ? stone : stoneLight, CHAIN_X, top / 2, (za + zb) / 2);
+    put(C, new THREE.BoxGeometry(W, 0.06, 0.12), k % 5 === 0 ? violet : cyan, CHAIN_X, top + 0.03, zb + 0.08, 0, 0, 0, false);
+    addPlatform({ minX: x0 - 1, maxX: x1 + 1, minZ: zb, maxZ: za }, top);
+  }
+  // 兩邊欄杆：斜斜嘅石欄 + 每 5 級一盞水晶燈
+  const run = STAR_STAIR.z0 - STAR_STAIR.z1;
+  const slope = Math.atan2(SKY, run);
+  for (const s of [-1, 1]) {
+    const bx = CHAIN_X + s * (W / 2 + 0.6);
+    const wall = put(C, new THREE.BoxGeometry(1.2, 1.4, Math.hypot(run, SKY) + 0.6), stone, bx, SKY / 2 + 0.7, (STAR_STAIR.z0 + STAR_STAIR.z1) / 2);
+    wall.rotation.x = -slope;
+    const trim = put(C, new THREE.BoxGeometry(1.3, 0.1, Math.hypot(run, SKY) + 0.6), s < 0 ? cyan : violet, bx, SKY / 2 + 1.45, (STAR_STAIR.z0 + STAR_STAIR.z1) / 2, 0, 0, 0, false);
+    trim.rotation.x = -slope;
+    put(C, new THREE.BoxGeometry(1.2, SKY + 1.4, 1.2), stone, bx, (SKY + 1.4) / 2, passZ0 + 0.6); // 樓梯頂柱
+    put(C, new THREE.BoxGeometry(1.4, 2, passLen - 2), stone, bx, SKY + 1, (passZ0 + passZ1) / 2 - 1); // 平台矮牆
+    put(C, new THREE.BoxGeometry(1.45, 0.1, passLen - 2), s < 0 ? cyan : violet, bx, SKY + 2.05, (passZ0 + passZ1) / 2 - 1, 0, 0, 0, false);
+    for (let k = 0; k <= n; k += 5) {
+      const y = SKY - rise * k;
+      const z = STAR_STAIR.z0 - tread * k;
+      put(C, new THREE.CylinderGeometry(0.16, 0.2, 2.2, 6), stoneLight, bx, y + 2.4, z);
+      const cr = put(C, new THREE.OctahedronGeometry(0.5, 0), k % 10 ? violet : cyan, bx, y + 3.9, z, 0, 0, 0, false);
+      cr.scale.y = 1.7;
+    }
+  }
+  // 樓梯腳：一圈水晶（落到地面）
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const cr = put(C, new THREE.OctahedronGeometry(0.7 + r() * 0.6, 0), i % 2 ? violet : cyan, CHAIN_X + s * (W / 2 + 2 + i * 1.3), 0.8, STAR_STAIR.z1 + 1 - i * 1.5, r(), r(), r() * 0.4, false);
+    cr.scale.y = 1.8 + r();
+  }
+  // ---- 🏞️ 峽谷（Starfall 月拱 → Godfall 金閘）：一半星光青苔、一半金色雲石，中間日月羅盤 ----
+  const L = CHAIN_LINK;
+  const zS = STARFALL_RECT.minZ - 3; // Starfall 地板去到呢度
+  const zG = GODFALL_RECT.maxZ + 2; // Godfall 地板去到呢度
+  const mid = (zS + zG) / 2;
+  const lw = 30;
+  const south = new THREE.Mesh(new THREE.BoxGeometry(lw, 1, zS - mid), new THREE.MeshStandardMaterial({ map: mossTexture([lw / 10, 1]), emissiveMap: mossGlowTexture([lw / 14, 0.8]), emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.95 }));
+  south.position.set(CHAIN_X, -0.5, (zS + mid) / 2);
   south.receiveShadow = true;
   scene.add(south);
-  // 中間分界：一金一藍兩條光帶 + 中間一條白光
-  put(C, new THREE.BoxGeometry(w, 0.08, 0.35), goldGlow, (x0 + x1) / 2, 0.05, MID_Z - 0.35, 0, 0, 0, false);
-  put(C, new THREE.BoxGeometry(w, 0.08, 0.35), cyan, (x0 + x1) / 2, 0.05, MID_Z + 0.35, 0, 0, 0, false);
-  put(C, new THREE.BoxGeometry(w, 0.09, 0.12), white, (x0 + x1) / 2, 0.06, MID_Z, 0, 0, 0, false);
-  // 中間「日月羅盤」地磚
-  const compass = new THREE.Mesh(new THREE.CircleGeometry(7.5, 64), new THREE.MeshStandardMaterial({ map: compassTexture(), emissiveMap: compassTexture(true), emissive: 0xffffff, emissiveIntensity: 0.7, roughness: 0.4, transparent: true }));
+  const north = new THREE.Mesh(new THREE.BoxGeometry(lw, 1, mid - zG), new THREE.MeshStandardMaterial({ map: tileTexture([lw / 5, 2]), roughness: 0.45 }));
+  north.position.set(CHAIN_X, -0.5, (mid + zG) / 2);
+  north.receiveShadow = true;
+  scene.add(north);
+  put(C, new THREE.BoxGeometry(lw, 0.08, 0.35), goldGlow, CHAIN_X, 0.05, mid - 0.35, 0, 0, 0, false);
+  put(C, new THREE.BoxGeometry(lw, 0.08, 0.35), cyan, CHAIN_X, 0.05, mid + 0.35, 0, 0, 0, false);
+  const compass = new THREE.Mesh(new THREE.CircleGeometry(5.6, 64), new THREE.MeshStandardMaterial({ map: compassTexture(), emissiveMap: compassTexture(true), emissive: 0xffffff, emissiveIntensity: 0.7, roughness: 0.4, transparent: true }));
   compass.rotation.x = -PI / 2;
-  compass.position.set(CELESTIAL_X, 0.08, MID_Z);
+  compass.position.set(CHAIN_X, 0.08, mid);
   scene.add(compass);
   updates.push((t) => (compass.material.emissiveIntensity = 0.55 + Math.sin(t * 1.5) * 0.2));
-
-  // 路燈：北邊金燈籠、南邊水晶燈
-  for (let x = Q.minX + 10; x < Q.maxX - 2; x += 12) {
-    if (Math.abs(x - CELESTIAL_X) < 9) continue;
-    put(C, new THREE.CylinderGeometry(0.18, 0.25, 4.2, 8), gold, x, 2.1, Q.minZ + 2.6);
-    put(C, new THREE.BoxGeometry(0.9, 1.1, 0.9), marble, x, 4.6, Q.minZ + 2.6);
-    put(C, new THREE.OctahedronGeometry(0.42, 0), goldGlow, x, 4.6, Q.minZ + 2.6, 0, 0, 0, false);
-    put(C, new THREE.ConeGeometry(0.75, 0.7, 4), gold, x, 5.5, Q.minZ + 2.6, 0, PI / 4, 0);
-    addCollider(x, Q.minZ + 2.6, 0.4);
-    put(C, new THREE.CylinderGeometry(0.16, 0.24, 3.6, 6), navy, x, 1.8, Q.maxZ - 2.6);
-    const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), x % 24 ? cyan : violet);
-    cr.scale.y = 1.8;
-    cr.position.set(x, 4.5, Q.maxZ - 2.6);
-    C.add(cr);
-    addCollider(x, Q.maxZ - 2.6, 0.4);
-  }
-  // 西頭：☀️🌙 日月紀念碑 + 後面一幅半金半藍嘅牆
-  const mx = Q.minX + 4;
-  put(C, new THREE.BoxGeometry(2, 9, MID_Z - Q.minZ + 2), marble, Q.minX - 0.6, 4.5, (Q.minZ - 1 + MID_Z) / 2);
-  put(C, new THREE.BoxGeometry(2.3, 0.4, MID_Z - Q.minZ + 2), gold, Q.minX - 0.6, 9.1, (Q.minZ - 1 + MID_Z) / 2, 0, 0, 0, false);
-  put(C, new THREE.BoxGeometry(2, 9, Q.maxZ - MID_Z + 2), navy, Q.minX - 0.6, 4.5, (MID_Z + Q.maxZ + 1) / 2);
-  put(C, new THREE.BoxGeometry(2.3, 0.4, Q.maxZ - MID_Z + 2), cyan, Q.minX - 0.6, 9.1, (MID_Z + Q.maxZ + 1) / 2, 0, 0, 0, false);
-  for (let i = 0; i < 3; i++) put(C, new THREE.CylinderGeometry(3.6 - i * 0.8, 4 - i * 0.8, 0.8, 24), i % 2 ? gold : marble, mx, 0.4 + i * 0.8, MID_Z);
-  put(C, new THREE.CylinderGeometry(0.9, 1.1, 7, 12), marble, mx, 5.6, MID_Z);
-  const emblem = new THREE.Group(); // 半個太陽 + 半個月亮（慢慢轉）
-  const sunHalf = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 40, 1, false, 0, PI), goldGlow);
-  sunHalf.rotation.set(PI / 2, 0, 0);
-  emblem.add(sunHalf);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 8) * PI;
-    const ray = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2, 4), goldGlow);
-    ray.position.set(Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0);
-    ray.rotation.z = a - PI / 2;
-    emblem.add(ray);
-  }
-  const moonHalf = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 40, 1, false, PI, PI), mat(0x22306e, { emissive: 0x1a237e, emissiveIntensity: 0.6 }));
-  moonHalf.rotation.set(PI / 2, 0, 0);
-  emblem.add(moonHalf);
-  const crescent = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.38, 8, 30, PI), white);
-  crescent.position.z = 0.4;
-  crescent.rotation.z = PI * 1.1;
-  emblem.add(crescent);
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), white);
-    s.position.set(Math.cos(PI + 0.4 + i * 0.55) * 4.4, Math.sin(PI + 0.4 + i * 0.55) * 4.4, 0);
-    emblem.add(s);
-  }
-  const eRing = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.16, 6, 64), white);
-  emblem.add(eRing);
-  emblem.position.set(mx, 13.5, MID_Z);
-  emblem.rotation.y = PI / 2;
-  scene.add(emblem);
-  updates.push((t) => {
-    emblem.rotation.x = Math.sin(t * 0.3) * 0.08;
-    eRing.rotation.x = t * 0.5;
-    eRing.rotation.y = t * 0.3;
-  });
-  addCollider(mx, MID_Z, 3.8);
-
-  // 大道東頭兩邊（Hub 牆同大道中間）嘅花槽
-  for (const [z0, z1] of [[Q.minZ, HUB_WEST_LANE.minZ - 0.4], [HUB_WEST_LANE.maxZ + 0.4, Q.maxZ]]) {
-    put(C, new THREE.BoxGeometry(6, 1, z1 - z0), z0 < MID_Z ? marble : navy, -36, 0.5, (z0 + z1) / 2);
-    for (let i = 0; i < 4; i++) put(C, new THREE.IcosahedronGeometry(0.7 + r() * 0.4, 0), z0 < MID_Z ? glow(0xffd54f, 0.3, { flatShading: true }) : glow(0x58d8ff, 0.8, { flatShading: true }), -38 + r() * 4, 1.3, z0 + r() * (z1 - z0));
-  }
-  // 大道路牌（指去兩邊）
-  const signG = makeSign([{ text: '⚔️ GODFALL ↑', size: 0.32, color: '#fff3c4' }, { text: 'Day forever · North', size: 0.2 }], 5.6, 1.9, THEMES.orange);
-  signG.position.set(CELESTIAL_X + 10, 3.2, GODFALL_GATE.z + 2.4);
-  scene.add(signG);
-  const signS = makeSign([{ text: '🌠 STARFALL ↓', size: 0.32, color: '#d9f4ff' }, { text: 'Night forever · South', size: 0.2 }], 5.6, 1.9, THEMES.purple);
-  signS.position.set(CELESTIAL_X - 10, 3.2, STARFALL_GATE.z - 2.4);
-  signS.rotation.y = PI;
-  scene.add(signS);
-  for (const [sx, sz] of [[CELESTIAL_X + 10, GODFALL_GATE.z + 2.2], [CELESTIAL_X - 10, STARFALL_GATE.z - 2.2]]) {
-    put(C, new THREE.CylinderGeometry(0.15, 0.15, 3, 6), gold, sx - 2.4, 1.5, sz);
-    put(C, new THREE.CylinderGeometry(0.15, 0.15, 3, 6), gold, sx + 2.4, 1.5, sz);
-  }
-
-  // 🌌 夜幕：Starfall 北牆頂一幅好高嘅星空（由大道望過去，一邊白天一邊夜晚）
-  const veilW = STARFALL_RECT.maxX - STARFALL_RECT.minX + 12; // 西邊多 12 米，東邊去到 Starfall 邊（唔伸入 Hub）
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(veilW, 60, 1, 1), veilMaterial());
-  veil.position.set(STARFALL_RECT.maxX - veilW / 2, 4 + 30, STARFALL_RECT.minZ + 0.8);
-  veil.renderOrder = 3;
-  scene.add(veil);
-  // 閘口入面都係夜（閘門個窿）
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 10), veilMaterial(true));
-  door.position.set(STARFALL_GATE.x, 5, STARFALL_GATE.z + 1.4);
-  door.renderOrder = 3;
-  scene.add(door);
-  updates.push((t) => {
-    veil.material.uniforms.time.value = t;
-    door.material.uniforms.time.value = t;
-  });
-
-  // ---- Hub 西閘（圓牆上嘅大門）----
-  const gateRoot = new THREE.Group(); // 小朋友 2026-12-12「remove this blud」：未開之前成道閘收埋，只見普通圍牆
-  hubScene.add(gateRoot);
-  const HC = makeChunks(gateRoot, 60); // Hub 西閘
-  const gateUpdate = buildHubGate(gateRoot, HC, { marble, gold, goldGlow, navy, cyan, violet, white });
-  HC.bake();
-
-  C.bake();
-  return (dt, t) => {
-    gateUpdate(t, dt);
-    if (celestial.open) updates.forEach((u) => u(t, dt));
-  };
-}
-
-// Hub 西閘：兩條柱（一金一藍）+ 拱 + 兩扇門（未解鎖關住）
-function buildHubGate(scene, C, M) {
-  const z0 = HUB_WEST_GATE.z0;
-  const z1 = HUB_WEST_GATE.z1;
-  const edge = (z) => HUB.cx - Math.sqrt(HUB.r ** 2 - (z - HUB.cz) ** 2);
-  const p0 = [edge(z0), z0];
-  const p1 = [edge(z1), z1];
-  const ry = Math.atan2(-(p1[0] - p0[0]), p1[1] - p0[1]); // 門面向（大約 -x）
-  for (const [[px, pz], m, cap] of [[p0, M.marble, M.gold], [p1, M.navy, M.cyan]]) {
-    put(C, new THREE.BoxGeometry(2.2, 10, 2.2), m, px, 5, pz, 0, ry, 0);
-    put(C, new THREE.BoxGeometry(2.6, 0.6, 2.6), cap, px, 10.3, pz, 0, ry, 0);
-    put(C, new THREE.OctahedronGeometry(0.9, 0), m === M.marble ? M.goldGlow : M.cyan, px, 11.6, pz, 0, 0, 0, false);
-    addCollider(px, pz, 1.4);
-  }
-  const mx = (p0[0] + p1[0]) / 2;
-  const mz = (p0[1] + p1[1]) / 2;
-  const span = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-  // 橫樑：一半金一半藍
-  const beam = new THREE.Group();
-  const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, span / 2 + 1), M.marble);
-  b1.position.z = -span / 4 - 0.5;
-  beam.add(b1);
-  const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, span / 2 + 1), M.navy);
-  b2.position.z = span / 4 + 0.5;
-  beam.add(b2);
-  beam.position.set(mx, 9.4, mz);
-  beam.rotation.y = ry;
-  C.add(beam);
-  // 牌（兩面）
-  const sign = dynamicSign(6.6, 1.5);
-  sign.mesh.position.set(mx - 0.9, 7.8, mz);
-  sign.mesh.rotation.y = -PI / 2 + ry;
-  scene.add(sign.mesh);
-  const sign2 = dynamicSign(6.6, 1.5);
-  sign2.mesh.position.set(mx + 0.9, 7.8, mz);
-  sign2.mesh.rotation.y = PI / 2 + ry;
-  scene.add(sign2.mesh);
-  // 兩扇門（喺兩條柱度轉開）
-  const doorMatA = mat(0xfaf3dc, { metalness: 0.2, roughness: 0.4 });
-  const doorMatB = mat(0x22306e, { roughness: 0.6 });
-  const mkDoor = ([px, pz], m, trim, s) => {
-    const hinge = new THREE.Group();
-    hinge.position.set(px, 0, pz);
-    hinge.rotation.y = ry;
-    const d = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, span / 2 - 0.9), m);
-    d.position.set(0, 3.5, s * (span / 4 - 0.45));
-    hinge.add(d);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, span / 2 - 0.9), trim);
-    t.position.set(0, 6.6, s * (span / 4 - 0.45));
-    hinge.add(t);
-    const emb = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), trim);
-    emb.position.set(-0.3, 4, s * (span / 2 - 1.4));
-    hinge.add(emb);
-    scene.add(hinge);
-    return hinge;
-  };
-  gateDoors = [mkDoor(p0, doorMatA, M.goldGlow, 1), mkDoor(p1, doorMatB, M.cyan, -1)];
-  let openK = -1;
-  let lastOpen = null;
-  return (t, dt) => {
-    const want = celestial.open ? 1 : 0;
-    if (openK < 0) openK = want;
-    openK += (want - openK) * Math.min(1, (dt || 0.016) * 1.5);
-    const showGate = celestial.open || openK > 0.02;
-    scene.visible = showGate; // scene = gateRoot（閘、牌、門）
-    westGateFill.visible = !showGate;
-    gateDoors[0].rotation.y = ry - openK * 1.45;
-    gateDoors[1].rotation.y = ry + openK * 1.45;
-    if (lastOpen !== celestial.open) {
-      lastOpen = celestial.open;
-      const lines = celestial.open
-        ? [{ text: '🌗 CELESTIAL CROSSROADS', size: 0.28, color: '#fff3c4' }, { text: '⚔️ Godfall · 🌠 Starfall', size: 0.2, color: '#d9f4ff' }]
-        : [{ text: '🔒 SEALED', size: 0.3, color: '#ffe082' }, { text: 'Something is coming…', size: 0.2 }];
-      sign.draw(THEMES.dark, lines);
-      sign2.draw(THEMES.dark, lines);
+  // 峽谷兩邊燈：南邊水晶、北邊金燈籠
+  for (const s of [-1, 1]) {
+    const x = CHAIN_X + s * (L.maxX - L.minX) / 2 + s * 0.4;
+    for (const z of [zS - 3, mid + 4]) {
+      put(C, new THREE.CylinderGeometry(0.16, 0.24, 3.6, 6), stone, x, 1.8, z);
+      const cr = put(C, new THREE.OctahedronGeometry(0.6, 0), s < 0 ? cyan : violet, x, 4.5, z, 0, 0, 0, false);
+      cr.scale.y = 1.8;
     }
-  };
+    for (const z of [mid - 4, zG + 3]) {
+      put(C, new THREE.CylinderGeometry(0.18, 0.25, 4.2, 8), gold, x, 2.1, z);
+      put(C, new THREE.BoxGeometry(0.9, 1.1, 0.9), marble, x, 4.6, z);
+      put(C, new THREE.OctahedronGeometry(0.42, 0), goldGlow, x, 4.6, z, 0, 0, 0, false);
+      put(C, new THREE.ConeGeometry(0.75, 0.7, 4), gold, x, 5.5, z, 0, PI / 4, 0);
+    }
+  }
+  C.bake();
+  return (dt, t) => updates.forEach((u) => u(t, dt));
 }
 
 // 中間「日月羅盤」：一半金太陽、一半深藍星月（emissive = true：發光部分）
@@ -316,16 +296,44 @@ function compassTexture(emissive = false) {
   return t;
 }
 
+// 🌀 星門（未開）：深藍星空漩渦，啲星慢慢捲入中間；fade = 1 封住，0 = 開咗（淡出）
+function portalMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, fade: { value: 1 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float time; uniform float fade; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){
+        vec2 p = (vUv - vec2(0.5, 0.5)) * vec2(13.0 / 12.6, 1.0);
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        float sw = a + 2.2 / (r + 0.25) - time * 0.7;
+        float arms = 0.5 + 0.5 * sin(sw * 4.0);
+        vec3 col = mix(vec3(0.005, 0.01, 0.05), vec3(0.02, 0.03, 0.12), smoothstep(0.7, 0.0, r));
+        col += mix(vec3(0.05, 0.02, 0.18), vec3(0.02, 0.16, 0.24), 0.5 + 0.5 * sin(a * 2.0 + time * 0.3)) * arms * smoothstep(0.5, 0.05, r) * 0.9;
+        // 星（沿住漩渦捲入去）
+        vec2 g = vec2(sw * 3.0, log(r + 0.02) * 9.0 + time * 1.2);
+        vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+        float rr = h(id);
+        float star = step(0.8, rr) * smoothstep(0.22, 0.0, length(f - (vec2(h(id + 3.1), h(id + 7.7)) - 0.5) * 0.5));
+        col += vec3(0.8, 0.9, 1.0) * star * (0.6 + 0.4 * sin(time * 3.0 + rr * 30.0)) * smoothstep(0.02, 0.12, r);
+        col += vec3(0.55, 0.75, 1.0) * smoothstep(0.12, 0.0, r) * 0.8; // 中間光點
+        gl_FragColor = vec4(col, fade);
+      }`,
+  });
+}
+
 // 夜幕 shader：深藍漸變 + 一閃一閃嘅星 + 底下一條極光（上面慢慢淡出）
 function veilMaterial(solid = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, fade: { value: 1 } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: false,
     vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float time; varying vec2 vUv; varying vec3 vW;
+    fragmentShader: `uniform float time; uniform float fade; varying vec2 vUv; varying vec3 vW;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
         vec3 col = mix(vec3(0.03,0.05,0.16), vec3(0.08,0.06,0.25), vUv.y);
@@ -341,7 +349,7 @@ function veilMaterial(solid = false) {
         float band = smoothstep(0.35, 0.0, abs(vUv.y - 0.2 - wave)) ;
         col += mix(vec3(0.2,1.0,0.85), vec3(0.6,0.4,1.0), vUv.x) * band * 0.55;
         float a = ${solid ? '0.96' : 'smoothstep(1.0, 0.45, vUv.y) * 0.92'};
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(col, a * fade);
       }`,
   });
 }
@@ -473,7 +481,14 @@ const STAR_SUN = new THREE.Color(0x9fb4ff);
 export function celestialTarget(x, z) {
   if (inGodfall(x, z)) return { god: 1, star: 0 };
   if (inStarfall(x, z)) return { god: 0, star: 1 };
-  if (inCrossroads(x, z) && x < -38) return { god: 0.35, star: 0 };
+  if (inStarStair(x, z)) { // 落樓梯：慢慢變夜
+    const k = THREE.MathUtils.clamp((STAR_STAIR.z0 + 4 - z) / (STAR_STAIR.z0 + 4 - STAR_STAIR.z1), 0, 1);
+    return { god: 0, star: k * k * (3 - 2 * k) };
+  }
+  if (inChainLink(x, z)) { // 峽谷：夜 → 金光
+    const k = THREE.MathUtils.clamp((STARFALL_RECT.minZ - z) / (STARFALL_RECT.minZ - GODFALL_RECT.maxZ), 0, 1);
+    return { god: k, star: 1 - k };
+  }
   return { god: 0, star: 0 };
 }
 const FOG_NEAR = 70; // main.js 嘅霧（THREE.Fog(0xcfeaff, 70, 220)）

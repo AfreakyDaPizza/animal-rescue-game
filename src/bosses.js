@@ -8,14 +8,14 @@ import { buildMegaDiggerRig } from './megaDiggerModel.js'; // ⛏️ Issue #38 M
 import { buildYetiRig } from './yetiModels.js'; // 🦍 Issue #38：打贏 Mammoth 之後 Yeti 做雪原 Boss
 import { state } from './state.js';
 import { setBossSkinAll } from './cowboyBossSkin.js';
-import { TUNDRA, GODFALL, STARFALL, GODFALL_GATE, STARFALL_GATE, CROSSROADS, inRectXZ, mapBiomeOf, petBiomeOf } from './data/biomeList.js';
+import { TUNDRA, GODFALL, STARFALL, GODFALL_GATE, STARFALL_GATE, GODFALL_RECT, STARFALL_RECT, STAR_PASS, STAR_STAIR, CHAIN_SKY_Y, TUNDRA_END_Z, inRectXZ, mapBiomeOf, petBiomeOf } from './data/biomeList.js';
 import { buildFallenArchonRig, buildMeteorColossusRig } from './celestialBosses.js'; // ⚔️🌠 Issue #38
 import { buildSpringjackRig, buildGumballGoliathRig, buildGrumblefrostRig, buildGlaciusRig } from './xmasBossModels.js'; // 🐉 Issue #41
 import { isXmasMap, zoneOfMap, zoneZ, BOSS_DEPTH, DRAGON_ARENA, FROSTSPIRE, FROSTWAY, SAFE_R, XMAS_ZONES } from './data/xmasBiomes.js';
 import { boost } from './events.js';
 import { buildGuardianRig } from './enchantedModels.js'; // 7：Enchanted Royal Guardian（方塊款）
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, groundAt, celestial, xmasWorld } from './world.js';
+import { biomeRect, STEM, KINGDOM_Y, KINGDOM_RECT, TUNDRA_RECT, groundAt, celestial, xmasWorld } from './world.js';
 import { makeLabel } from './signs.js';
 import { BOSSES } from './data/balance.js';
 import { walkSpeed } from './player.js';
@@ -326,8 +326,8 @@ export function createBosses(scene) {
     }
     const home = biome === 6 ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 42) // Biome 7：守喺皇宮前面（天空王國嘅高度）
       : biome === TUNDRA ? new THREE.Vector3(0, KINGDOM_Y, rect.minZ + 18) // ❄️ 雪原：守喺最尾（同王國一樣高）
-      : biome === GODFALL ? new THREE.Vector3(GODFALL_GATE.x, 0, rect.minZ + 22) // ⚔️ Issue #38：光之王座前面（閘喺南邊）
-      : biome === STARFALL ? new THREE.Vector3(STARFALL_GATE.x, 0, rect.maxZ - 22) // 🌠 Issue #38：月牙石拱前面（閘喺北邊）
+      : biome === GODFALL ? new THREE.Vector3(GODFALL_GATE.x, 0, rect.minZ + 22) // ⚔️ Issue #38：光之王座前面（閘喺南邊，峽谷）
+      : biome === STARFALL ? new THREE.Vector3(STARFALL_GATE.x, 0, rect.minZ + 22) // 🌠 Issue #41：月牙石拱前面（閘喺南邊，雪原落樓梯）
       : isXmasMap(biome) ? (biome === FROSTSPIRE ? new THREE.Vector3(DRAGON_ARENA.x, 0, DRAGON_ARENA.z + 6) : new THREE.Vector3(zoneOfMap(biome).gate.x, 0, zoneZ(zoneOfMap(biome), BOSS_DEPTH))) // 🐉 Issue #41：最尾（🐉 冰龍：圓形戰場入面）
       : new THREE.Vector3(0, 0, biome === 5 ? rect.maxZ - 8 : rect.minZ + 4);
     group.position.copy(home);
@@ -463,17 +463,19 @@ export function updateBosses(bosses, dt, time, player) {
         if (b.mode === 'chase' && dist < CATCH_DISTANCE * b.group.scale.x && (player.feetY ?? 0) - b.group.position.y < 1.5 && !caught) caught = b;
         continue;
       }
-      if (celestialBoss) { // ⚔️🌠 生態區 → 閘口 → 🌗 大道 → 追到 Hub 西閘為止（Hub 係安全區）
+      // ⚔️🌠 Issue #41：Godfall → 峽谷 → Starfall → 樓梯 → 星門 →（之後同雪原 Boss 一樣）雪原 → 王國 → 條橋 → 山 → 通道，追到 Hub 門口
+      if (celestialBoss && pos.z < TUNDRA_END_Z - 0.5) {
         clampCelestial(b, pos);
         if (b.mode === 'return' && d < 0.3) b.mode = 'guard';
         animateRig(b, dt, time, moving);
         if (b.mode === 'chase' && dist < CATCH_DISTANCE * b.group.scale.x && (player.feetY ?? 0) - b.group.position.y < 1.5 && !caught) caught = b;
         continue;
       }
-      const sky = b.biome === 6 || b.biome === TUNDRA;
+      const sky = b.biome === 6 || b.biome === TUNDRA || celestialBoss;
       const inKingdom = sky && pos.z < KINGDOM_RECT.maxZ - 1;
-      const inSnow = b.biome === TUNDRA && pos.z < b.rect.maxZ;
-      const limitX = inSnow ? (b.rect.maxX - b.rect.minX) / 2 - 3 : inKingdom ? (KINGDOM_RECT.maxX - KINGDOM_RECT.minX) / 2 - 2 : (STEM.maxX - STEM.minX) / 2 - 1;
+      const inSnow = (b.biome === TUNDRA || celestialBoss) && pos.z < TUNDRA_RECT.maxZ;
+      const limitX = inSnow ? (TUNDRA_RECT.maxX - TUNDRA_RECT.minX) / 2 - 3 : inKingdom ? (KINGDOM_RECT.maxX - KINGDOM_RECT.minX) / 2 - 2 : (STEM.maxX - STEM.minX) / 2 - 1;
+      if (celestialBoss && pos.z < TUNDRA_RECT.minZ + 6 && b.mode === 'return') pos.x += (STAR_PASS.minX + 5 - pos.x) * Math.min(1, dt * 3); // 行返屋企：對正星門
       if (sky && !inKingdom && Math.abs(pos.x) > 2.4 && pos.z < KINGDOM_RECT.maxZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, -2.4, 2.4); // 經閘門個窿出去
       pos.x = THREE.MathUtils.clamp(pos.x, -limitX, limitX);
       pos.z = THREE.MathUtils.clamp(pos.z, b.rect.minZ + 1, STEM.maxZ - 1);
@@ -491,24 +493,25 @@ export function updateBosses(bosses, dt, time, player) {
   return caught;
 }
 
-// ⚔️🌠 Godfall／Starfall Boss 可以行嘅範圍：自己個生態區、閘口、大道（唔入 Hub）
+// ⚔️🌠 Issue #41：Godfall／Starfall Boss 喺雪原尾牆後面可以行嘅範圍：Godfall、峽谷、Starfall、樓梯 + 星門平台（之後交返雪原規則）
 function clampCelestial(b, pos) {
-  const R = b.rect;
-  const god = b.biome === GODFALL;
-  const gate = god ? GODFALL_GATE : STARFALL_GATE;
-  const Q = CROSSROADS;
-  const inOwn = god ? pos.z < R.maxZ - 1.5 : pos.z > R.minZ + 1.5;
-  if (inOwn) {
-    pos.x = THREE.MathUtils.clamp(pos.x, R.minX + 3, R.maxX - 3);
-    pos.z = THREE.MathUtils.clamp(pos.z, R.minZ + 3, R.maxZ - 3);
-    // 近閘口嗰條牆：淨係可以經閘口出去
-    if (god ? pos.z > R.maxZ - 8 : pos.z < R.minZ + 8) pos.x = THREE.MathUtils.clamp(pos.x, gate.x - (gate.halfW - 1.5), gate.x + (gate.halfW - 1.5));
-  } else {
-    pos.x = THREE.MathUtils.clamp(pos.x, Q.minX + 3, Q.maxX - 2);
-    pos.z = THREE.MathUtils.clamp(pos.z, Q.minZ - 2, Q.maxZ + 2);
-    if (pos.z < Q.minZ + 1.5 || pos.z > Q.maxZ - 1.5) pos.x = THREE.MathUtils.clamp(pos.x, gate.x - (gate.halfW - 1.5), gate.x + (gate.halfW - 1.5));
-  }
-  pos.y = 0;
+  const gx = GODFALL_GATE.x;
+  const lane = (hw) => (pos.x = THREE.MathUtils.clamp(pos.x, gx - hw, gx + hw));
+  const G = GODFALL_RECT;
+  const S = STARFALL_RECT;
+  if (pos.z < G.maxZ - 1.5) { // ⚔️ Godfall
+    pos.x = THREE.MathUtils.clamp(pos.x, G.minX + 3, G.maxX - 3);
+    pos.z = Math.max(pos.z, G.minZ + 3);
+    if (pos.z > G.maxZ - 8) lane(GODFALL_GATE.halfW - 1.5); // 近閘口：淨係可以經閘口出去
+  } else if (pos.z < S.minZ + 1.5) lane(4.5); // 🏞️ 峽谷
+  else if (pos.z < S.maxZ - 1.5) { // 🌠 Starfall
+    pos.x = THREE.MathUtils.clamp(pos.x, S.minX + 3, S.maxX - 3);
+    if (pos.z < S.minZ + 8) lane(6); // 月牙石拱
+    if (pos.z > S.maxZ - 8) lane(STARFALL_GATE.halfW - 1.5);
+  } else lane(STAR_PASS.maxX - gx - 1.5); // 🌌 樓梯 + 星門平台
+  // 高度：樓梯直接計（Boss 好快，一格可以跨幾級，用 groundAt 會卡喺地面）；Starfall／Godfall 係地面 0
+  const k = (pos.z - STAR_STAIR.z1) / (STAR_STAIR.z0 - STAR_STAIR.z1);
+  pos.y = pos.z > S.maxZ - 1 ? CHAIN_SKY_Y * THREE.MathUtils.clamp(k, 0, 1) : 0;
 }
 
 // 🐉 Issue #41：聖誕 4 區 Boss 可以行嘅範圍：自己個生態區、閘口、❄️ 大道（唔入返 Hub 傳送門嘅安全區）

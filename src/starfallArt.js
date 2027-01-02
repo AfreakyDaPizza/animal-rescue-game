@@ -3,9 +3,10 @@
 // 飄浮星碎、會發光嘅星光青苔地。天空變夜晚喺 celestialWorld.js（applyCelestialLight + 星空）
 // 唔郁嘅嘢焊埋（makeChunks）；流星、星座環、星碎（InstancedMesh）、光粒會郁
 import * as THREE from 'three';
-import { STARFALL_RECT, STARFALL_GATE, CELESTIAL_X } from './data/biomeList.js';
+import { ART_STARFALL_RECT as STARFALL_RECT, ART_STARFALL_GATE as STARFALL_GATE, ART_X as CELESTIAL_X, STAR_FRAME, artToWorld } from './data/biomeList.js'; // 🎨 舊位置（美術座標）起，celestialWorld.js 成組轉 180° 搬去雪原後面（Issue #41 2027-01-02）
 import { mat, glow, additive, makeChunks, put, rng, mossTexture, mossGlowTexture, runeTexture, beamTexture, motes, dotTexture } from './celestialKit.js';
-import { addCollider } from './world.js';
+import { addCollider as addWorldCollider } from './world.js';
+const addCollider = (x, z, r) => addWorldCollider(...artToWorld(STAR_FRAME, x, z), r); // 美術座標 → 世界座標
 
 const R = STARFALL_RECT;
 const CX = CELESTIAL_X;
@@ -43,9 +44,9 @@ export function buildStarfall(scene) {
 
   // ---- 地面：星光青苔（自己有光點）----
   const W = R.maxX - R.minX + 60;
-  const D = R.maxZ - R.minZ + 50;
+  const D = R.maxZ - R.minZ + 29; // 🌠 Issue #41：閘口外 26 米（樓梯下面、接住雪原島底）→ 北牆後 3 米（峽谷地板喺 celestialWorld.js）
   const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 1, D), new THREE.MeshStandardMaterial({ map: mossTexture([W / 10, D / 10]), emissiveMap: mossGlowTexture([W / 18, D / 18]), emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.95 }));
-  floor.position.set((R.minX + R.maxX) / 2, -0.5, (R.minZ + R.maxZ) / 2 + 20);
+  floor.position.set((R.minX + R.maxX) / 2, -0.5, R.minZ - 26 + D / 2);
   floor.receiveShadow = true;
   scene.add(floor);
   // ---- 星塵路：中間一條六角水晶磚路 ----
@@ -350,6 +351,7 @@ function cliffs(C, r, M) {
       const k = (i + 0.5) / n;
       const cx = x1 + (x2 - x1) * k;
       const cz = z1 + (z2 - z1) * k;
+      if (sd.out[1] && Math.abs(cx - CX) < 8) continue; // 🌠 Issue #41：後面懸崖中間開個峽谷（月牙石拱 → ⚔️ Godfall）
       const seg = len / n + 1.2;
       const nearHub = sd.thin;
       const along = sd.out[0] ? 'z' : 'x';
@@ -382,6 +384,7 @@ function cliffs(C, r, M) {
     const x = side === 0 ? R.minX - 40 - r() * 40 : side === 1 ? R.maxX + 40 + r() * 30 : R.minX + r() * (R.maxX - R.minX);
     const z = side === 2 ? R.maxZ + 40 + r() * 40 : R.minZ + 40 + r() * (R.maxZ - R.minZ - 40);
     if (side === 1 && z < 160) continue; // 東邊近 Hub／實驗室：唔放
+    if (side === 2) continue; // 🌠 Issue #41：後面（北面）而家係 ⚔️ Godfall：唔放
     const h = 35 + r() * 45;
     const w = 10 + r() * 12;
     put(C, new THREE.ConeGeometry(w, h, 5), M.stoneDark, x, h / 2, z, 0, r() * 3, 0);
@@ -454,7 +457,10 @@ function moonArch(C, x, z, M) {
     mesh.castShadow = true;
     g.add(mesh);
   };
-  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(20 - i * 4, 1, 6 - i), i % 2 ? M.stoneLight : M.stone, 0, 0.5 + i, i * 0.6);
+  // 🌠 Issue #41：月牙石拱而家係去 ⚔️ Godfall 嘅門口 → 底座變薄石板（行得過），淨係兩條柱撞到
+  add(new THREE.BoxGeometry(22, 0.16, 6), M.stone, 0, 0.08, 1);
+  add(new THREE.BoxGeometry(4, 0.05, 6.2), M.cyan, 0, 0.18, 1);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(4.2, 1.2, 4.2), M.stoneLight, s * 9, 0.6, 1);
   for (const s of [-1, 1]) {
     add(new THREE.BoxGeometry(3, 20, 3), M.stone, s * 9, 10, 1);
     add(new THREE.BoxGeometry(0.3, 18, 0.2), M.cyan, s * 9, 10, -0.55);
@@ -467,7 +473,7 @@ function moonArch(C, x, z, M) {
   }
   g.position.set(x, 0, z);
   C.add(g);
-  addCollider(x, z, 6);
+  for (const s of [-1, 1]) addCollider(x + s * 9, z + 1, 2.2);
 }
 
 // ⭐ 星座光環：一個幼環 + 入面幾粒星（連住條線）

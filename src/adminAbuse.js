@@ -278,7 +278,7 @@ const AA_JAN_1 = [
 const NY3 = ['y2027', 'fireworks', 'dragon'];
 const AA_JAN_3 = [
   { at: 0, say: '🎆 HAPPY NEW YEAR, rangers! Welcome to the first Sunday ADMIN ABUSE of 2027! 🐉', dur: 5 },
-  { at: 6, say: 'TODAY IS THE DAY... ⚔️ GODFALL and 🌠 STARFALL are OPEN! Go through the WEST GATE of the Hub! 🌗', dur: 7 },
+  { at: 6, say: 'TODAY IS THE DAY... ⚔️ GODFALL and 🌠 STARFALL are OPEN! Go to the END of the ❄️ WINTER TUNDRA and through the 🌠 STAR GATE! 🌗', dur: 7 },
   { at: 14, boost: { kind: 'luck', x: 5 }, dur: 300 },
   { at: 14, boost: { kind: 'money', x: 3 }, dur: 300 },
   { at: 15, say: 'Opening party gifts: 5x LUCK and 3x MONEY! 🎁', dur: 5 },
