@@ -153,7 +153,9 @@ import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + �
 import { createTitanEvent } from './titanEvent.js'; // 🏔️ Issue #38 Titan Peaks 活動 + ⛰️ Mountain Titan
 import { createRuneForge } from './runeForge.js';
 import { createNewYearEvent, WISHER, wisherFront } from './newYearEvent.js';
-import { createDragonPlaza } from './dragonPlaza.js'; // 🐉 Issue #41（2027-01-02）：1 月 Catch & Tame 區 = Dragon New Year Plaza // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動 + 🧙 Wishing Master + 🎆 New Year Sky
+import { createDragonPlaza } from './dragonPlaza.js';
+import { createPlazaShops } from './plazaShops.js'; // 🏪 Issue #41（2027-01-02）：Dragon Plaza 4 個攤位（Pet／Mutation／Gear／Wishing）
+import { setIncomeFn } from './newYearRewards.js'; // 🧧 income 獎（Season 2 Pass／願望） // 🐉 Issue #41（2027-01-02）：1 月 Catch & Tame 區 = Dragon New Year Plaza // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動 + 🧙 Wishing Master + 🎆 New Year Sky
 import { createFestiveStar } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch（每個鐘 :35，12-25 開）
 import { inForgeHall } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
@@ -1444,6 +1446,8 @@ function currentInteraction() {
   const skinAct = cowboyBossSkins.interaction(pos, rescue.carrying) || demonicBossSkins.interaction(pos, rescue.carrying) || bossSkins.interaction(pos, rescue.carrying); // 🦹 Boss 隔籬：換隕石／惡魔皮膚
   if (skinAct) return skinAct;
   if (whereIs(pos.x, pos.z) !== 'Hub') return ridePickInteraction();
+  const shopAct = plazaShops?.interaction(pos); // 🏪 Issue #41：Dragon Plaza 攤位
+  if (shopAct) return shopAct;
   const nyAct = nyEvent.interaction(pos); // 🎆 Issue #41：🧙 Wishing Master（南路）
   if (nyAct) return nyAct;
   const winterAct = winter.interaction(pos); // 🎄 聖誕樹月曆、🚂 Holly Train Station
@@ -2623,6 +2627,13 @@ const festive = createFestiveStar({
 });
 // 🐉 Issue #41（2027-01-02 小朋友：「THE DRAGON EVENT ... SHOULD BE WHERE THE CATCH AND TAME WAS」）：1 月 Catch & Tame 區收埋 → 🐉 Dragon New Year Plaza
 const dragonPlaza = NY_PLAZA_ON ? createDragonPlaza({ scene }) : null;
+setIncomeFn(() => moneyPerSecond());
+// 🏪 Issue #41（2027-01-02 小朋友：「there are shops in the dragon plaza you can restock …」）：4 個攤位 + 店主 + 🌠 下星期到嘅願望
+const plazaShops = NY_PLAZA_ON ? createPlazaShops({
+  scene, camera, play, popup, announce, togglePanel, renderHotbar, seasonEvent,
+  isAway: () => hubAway || !!dim.active || !!bunker.active,
+  travel: (x, z, rotY) => travel(x, z, rotY, '🏪 Dragon Plaza Shops'),
+}) : null;
 // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動（每個鐘 :10–:20）、🧙 Wishing Master、🐲 騎龍、🎆 New Year Sky
 const nyEvent = createNewYearEvent({
   scene, camera, player, play, popup, announce, togglePanel, rescue, renderHotbar, moneyPerSecond, seasonEvent,
@@ -3220,6 +3231,7 @@ renderer.setAnimationLoop((timestamp) => {
     gymRuins.update(frozen ? 0 : dt, time, camera.position); // 🏚️🥷 Issue #33
     runeForge.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, visible: !movie.active && !intro.active }); // 🔮 Issue #38
     nyEvent.update(frozen ? 0 : dt, time); // 🎆 Issue #41 New Year
+    plazaShops?.update(frozen ? 0 : dt, time); // 🏪 Dragon Plaza 攤位
     festive.update(dt, time, camera.position, { paused: frozen, feetY: player.feetY, inside: inForgeHall(pos.x, pos.z) || location === 'Boss Arena' || tower.inside || reaper.inside }); // 🌟 Issue #41
     titan.update(frozen ? 0 : dt, camera.position); // 🏔️ Issue #38 Titan Peaks
     xmasCam.copy(camera.position); // 🐉 Issue #41：落雪跟住你
@@ -3662,6 +3674,8 @@ if (import.meta.env.DEV) window.game.away = { // 🔇 Issue #39 測試：game.aw
 };
 if (import.meta.env.DEV) window.game.dim = dim.debug; // 😈 Issue #38：game.dim.enter()/village()/lab()/tp(z)/win()/leave()/reset()、game.dim.god = true
 if (import.meta.env.DEV) window.game.collabRanger = gymRuins.debug; // 🥷 game.collabRanger.go()/press()/save()/sit()/roam()/home()/reset()
+if (import.meta.env.DEV) window.game.plaza = plazaShops; // 🏪 game.plaza.open('pet')/buy(shop,key,'money'|'stars')/restock(shop)/wish(id)/skip(7)/deliver()
+if (adminExtras.newYear) adminExtras.newYear.shops = plazaShops;
 if (import.meta.env.DEV) window.game.newYear = nyEvent; // 🎆 Issue #41：game.newYear.start()/mount()/fill()/deliver()/collect(n)/claimAll()/sky(Date.now()+60000)/status()
 if (import.meta.env.DEV) window.game.festiveStar = festive; // 🌟 Issue #41：game.festiveStar.start()/stop()/hit(3)/ore(200)/drop(8)/remover()/strikeNearest()/open()
 if (import.meta.env.DEV) window.game.runes = Object.assign(runeForge, { startSky: () => runeForge.sky.force(), give: (n) => runeForge.giveRunes(n), golem: () => runeForge.giveGolem(), go: () => runeForge.enter() }); // 🔮 game.runes.startSky()/give(100)/golem()/allGolems()/go()/drop(10)/open('golems')

@@ -2175,6 +2175,112 @@ OUTFITS.ranger2027 = {
   },
 };
 
+// ---------------- 🐉 Issue #41（2027-01-02）Season 2 Pass 兩套新龍皮膚 ----------------
+// 🏮 LANTERN KEEPER：翡翠綠絲綢長衫 + 金邊 + 金盤扣、紅色圓帽 + 金頂珠、腰間一盞會擺嘅發光紅燈籠、背後一支掛住燈籠嘅竹竿、金色火花
+OUTFITS.lanternKeeper = {
+  body: {
+    shirt: { map: T.fabric(0x12805a, 1.2) }, sleeve: { map: T.fabric(0x12805a, 1.2) },
+    pants: { map: T.fabric(0x1c1410, 1.4) }, shoes: { c: 0x1c1410 }, skin: { c: SKIN },
+  },
+  face: { brows: 0x2b1d14 },
+  build(k) {
+    const gold = metal(0xffc23d, 0.3);
+    const red = mat(0xc41e1e, { roughness: 0.45 });
+    const lanternM = glowF(0xff3b2f, 1.5);
+    const bamboo = mat(0xb5a05a, { roughness: 0.7 });
+    hair(k, mat(0x2b1d14));
+    // 🎩 紅色圓帽 + 金邊 + 金頂珠
+    k.cyl('head', 0.36, 0.38, 0.16, red, 0, 0.36, 0, null, 16);
+    k.cyl('head', 0.39, 0.39, 0.04, gold, 0, 0.29, 0, null, 16);
+    k.ball('head', 0.07, glowF(0xffd54f, 1.2), 0, 0.5, 0);
+    // 衫：金領邊 + 斜襟 + 金盤扣
+    k.box('torso', 0.52, 0.06, 0.34, gold, 0, 1.82, 0, null, 0.2);
+    k.box('torso', 0.05, 0.62, 0.02, gold, 0.1, 1.5, -0.24, [0, 0, 0.25]);
+    for (let i = 0; i < 3; i++) k.box('torso', 0.1, 0.035, 0.03, gold, 0.02, 1.68 - i * 0.18, -0.245, null, 0.5);
+    belt(k, red, gold, { y: 0.97, h: 0.1 });
+    for (const [b] of ARMS) k.box(b, 0.4, 0.06, 0.4, gold, 0, -0.42, 0, null, 0.3);
+    boots(k, mat(0x1c1410), { h: 0.2, cuff: gold });
+    // 🏮 腰間燈籠（會擺）
+    const hang = k.group('torso', -0.27, 0.92, -0.3);
+    k.box(hang, 0.02, 0.16, 0.02, gold, 0, -0.08, 0);
+    k.ball(hang, 0.13, lanternM, 0, -0.27, 0);
+    k.cyl(hang, 0.06, 0.08, 0.04, gold, 0, -0.15, 0, null, 8);
+    k.cyl(hang, 0.08, 0.06, 0.04, gold, 0, -0.39, 0, null, 8);
+    k.cone(hang, 0.03, 0.12, gold, 0, -0.47, 0, [Math.PI, 0, 0], 6);
+    // 🎋 背後竹竿 + 頂上一盞大燈籠
+    onBack(k, 0.05, 1.3, 0.26, -0.35, () => {
+      k.cyl('torso', 0.03, 0.03, 1.7, bamboo, 0, 0.5, 0, null, 6);
+      for (const y of [0, 0.4, 0.8]) k.cyl('torso', 0.035, 0.035, 0.03, gold, 0, y, 0, null, 6);
+      k.ball('torso', 0.17, lanternM, 0, 1.2, 0);
+      k.cyl('torso', 0.08, 0.1, 0.05, gold, 0, 1.37, 0, null, 8);
+      k.cyl('torso', 0.1, 0.08, 0.05, gold, 0, 1.03, 0, null, 8);
+    });
+    k.fx((t) => {
+      hang.rotation.z = Math.sin(t * 2.2) * 0.25;
+      hang.rotation.x = Math.sin(t * 1.7) * 0.15;
+      lanternM.emissiveIntensity = 1.2 + Math.sin(t * 3) * 0.35;
+    });
+    particles(k, { n: 14, colors: [0xffd54f, 0xff7043, 0xfff59d], mode: 'spark', speed: 0.35, size: 0.08, c: [0, 1.3, 0], r: [0.7, 0.9, 0.5] });
+  },
+};
+// 🐲 JADE DRAGON：翡翠龍鱗甲 + 金龍爪膊甲、龍頭頭盔（金角 + 長龍鬚 + 紅寶石眼）、紅色披風金邊、翡翠光粒
+OUTFITS.jadeDragon = {
+  body: {
+    shirt: { map: T.sequins(0x1b9e6e), em: 0x00e676, emMap: T.sequins(0x1b9e6e, undefined, { glowOnly: true }), ei: 0.25 },
+    sleeve: { map: T.sequins(0x1b9e6e), em: 0x00e676, emMap: T.sequins(0x1b9e6e, undefined, { glowOnly: true }), ei: 0.25 },
+    pants: { map: T.fabric(0x0f3d2c, 1.4) }, shoes: { c: 0xffc23d }, skin: { c: SKIN },
+  },
+  face: { brows: 0x1b1b1b },
+  build(k, { avatar }) {
+    const gold = metal(0xffc23d, 0.25);
+    const jade = mat(0x1fae7a, { metalness: 0.3, roughness: 0.3, emissive: 0x00391f, emissiveIntensity: 0.4 });
+    const red = fresh(0xb71c1c, { side: THREE.DoubleSide, roughness: 0.6 });
+    const whisker = mat(0xffe082, { roughness: 0.4, metalness: 0.4 });
+    hair(k, mat(0x1b1b1b), { fringe: false });
+    // 🐲 龍頭頭盔：翡翠頂 + 金邊 + 前額金鼻 + 紅寶石眼
+    k.box('head', 0.76, 0.2, 0.76, jade, 0, 0.4, 0, null, 0.3);
+    k.box('head', 0.8, 0.06, 0.8, gold, 0, 0.3, 0, null, 0.3);
+    k.box('head', 0.3, 0.14, 0.2, jade, 0, 0.42, -0.45, null, 0.4);
+    for (const s of [-1, 1]) {
+      k.ball('head', 0.05, glowF(0xff1744, 1.8), s * 0.24, 0.4, -0.39);
+      // 金色鹿角（龍角）
+      k.at(s * 0.24, 0.48, 0.05, [0.3, 0, s * -0.5], () => {
+        k.cyl('head', 0.03, 0.05, 0.45, gold, 0, 0.22, 0, null, 6);
+        k.cyl('head', 0.02, 0.03, 0.2, gold, 0, 0.3, -0.08, [0.9, 0, 0], 6);
+        k.cone('head', 0.03, 0.12, gold, 0, 0.48, 0, null, 6);
+      });
+    }
+    // 長龍鬚（會飄）
+    const whiskers = [];
+    for (const s of [-1, 1]) {
+      const g = k.group('head', s * 0.33, 0.3, -0.37);
+      k.cyl(g, 0.012, 0.02, 0.6, whisker, 0, -0.3, 0, null, 5);
+      whiskers.push({ g, s });
+    }
+    // 金龍爪膊甲
+    for (const [b] of ARMS) {
+      k.box(b, 0.46, 0.14, 0.46, gold, 0, 0.08, 0, null, 0.35);
+      for (let i = -1; i <= 1; i++) k.cone(b, 0.04, 0.18, gold, i * 0.12, 0.2, -0.18, [-0.6, 0, 0], 5);
+    }
+    k.box('torso', 0.3, 0.3, 0.05, jade, 0, 1.55, -0.25, [0, 0, Math.PI / 4], 0.3); // 心口翡翠圓徽（菱形）
+    k.ball('torso', 0.08, glowF(0x69f0ae, 1.6), 0, 1.55, -0.29);
+    belt(k, gold, glowF(0x69f0ae, 1.4), { y: 0.97, h: 0.11 });
+    gloves(k, mat(0xffc23d, { metalness: 0.6, roughness: 0.3 }), null);
+    boots(k, mat(0xffc23d, { metalness: 0.6, roughness: 0.3 }), { h: 0.28, cuff: jade, sole: mat(0x263238) });
+    cape(k, red, { trim: gold, w: 0.85, h: 1.35, collar: gold });
+    k.fx((t) => {
+      const p = 0.5 + 0.5 * Math.sin(t * 2.5);
+      avatar.mats.shirt.emissiveIntensity = 0.12 + p * 0.3;
+      avatar.mats.sleeve.emissiveIntensity = 0.12 + p * 0.3;
+      whiskers.forEach(({ g, s: sd }) => {
+        g.rotation.x = -0.25 + Math.sin(t * 2 + sd) * 0.15;
+        g.rotation.z = sd * (0.65 + Math.sin(t * 1.6) * 0.15);
+      });
+    });
+    particles(k, { n: 18, colors: [0x69f0ae, 0x1de9b6, 0xffd54f], mode: 'spark', speed: 0.45, size: 0.085, c: [0, 1.3, 0], r: [0.75, 1.0, 0.55] });
+  },
+};
+
 function genericOutfit(skin) {
   const has = (k) => typeof skin[k] === 'number';
   return {

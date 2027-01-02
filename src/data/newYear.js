@@ -104,41 +104,47 @@ export const NY_SEASON_XP = {
   rescue: 20, quizRight: 5, machinePet: 10, chest: 10, challenge: 100,
   resList: 4, // collect a resolution list
   resDeliver: 30, // finish a Wishing Master request
+  shopBuy: 15, // 🏪 buy something in a Dragon Plaza shop (2027-01-02)
+  wish: 40, // 🌠 make a wish in the Wishing Shop (2027-01-02)
 };
 export const NY_XP_PER_TIER = 600;
 // Reward kinds: stars (✨ Wish Stars) / money / boost + minutes / gear + n / pet / ranger / trail
+// 🐉 2027-01-02（小朋友：「this time the new seasonal pass needs to be good」）：每一格都有好嘢
+//   pet + mut = 寵物帶住變異嚟；income = 你每秒收入 × 秒數（min $10K）；plotSkin／ranger／trail = 新外觀
 export const NY_PASS_TIERS = [
-  /* 1 */ [{ stars: 25 }],
-  /* 2 */ [{ money: 100000 }],
-  /* 3 */ [{ boost: 'speed', minutes: 15 }],
-  /* 4 */ [{ stars: 30 }],
-  /* 5 */ [{ gear: 'royalChest', n: 2 }],
-  /* 6 */ [{ money: 500000 }],
-  /* 7 */ [{ boost: 'money', minutes: 20 }],
-  /* 8 */ [{ gear: 'shard_y2027', n: 1 }, { stars: 40 }],
-  /* 9 */ [{ gear: 'shard_fire', n: 1 }],
-  /* 10 */ [{ gear: 'meteorChest', n: 2 }],
-  /* 11 */ [{ stars: 50 }],
-  /* 12 */ [{ boost: 'iq', minutes: 30 }],
-  /* 13 */ [{ gear: 'shard_fireworks', n: 1 }],
-  /* 14 */ [{ money: 5000000 }],
-  /* 15 */ [{ gear: 'demonicChest', n: 2 }, { stars: 50 }],
-  /* 16 */ [{ stars: 60 }],
-  /* 17 */ [{ gear: 'shard_time', n: 1 }],
-  /* 18 */ [{ boost: 'all', minutes: 20 }],
-  /* 19 */ [{ gear: 'royalChest', n: 5 }],
-  /* 20 */ [{ gear: 'shard_dragon', n: 1 }, { stars: 75 }],
-  /* 21 */ [{ money: 50000000 }],
-  /* 22 */ [{ gear: 'shard_y2027', n: 2 }, { stars: 80 }],
-  /* 23 */ [{ gear: 'shard_tame', n: 1 }],
-  /* 24 */ [{ boost: 'all', minutes: 30 }],
-  /* 25 */ [{ gear: 'shard_fireworks', n: 2 }, { stars: 100 }],
-  /* 26 */ [{ gear: 'royalChest', n: 10 }],
-  /* 27 */ [{ stars: 100 }],
-  /* 28 */ [{ gear: 'shard_dragon', n: 2 }],
-  /* 29 */ [{ gear: 'astralReroll', n: 1 }, { gear: 'shard_godfall', n: 1 }, { money: 500000000 }],
-  /* 30 */ [{ pet: HYDRA_DRAGON }, { ranger: 'ranger2027' }, { stars: 150 }], // 🏆 GRAND PRIZE: Hydra Dragon (Divine, 175% of your best pet!)
+  /* 1 */ [{ stars: 50 }, { income: 600 }],
+  /* 2 */ [{ gear: 'royalChest', n: 2 }, { boost: 'money', minutes: 15 }],
+  /* 3 */ [{ boost: 'speed', minutes: 20 }, { stars: 40 }],
+  /* 4 */ [{ gear: 'shard_y2027', n: 1 }, { income: 900 }],
+  /* 5 */ [{ pet: 'Celestial Sunlion', mut: 'dragon' }], // 🦁 MYTHIC + 🐉
+  /* 6 */ [{ gear: 'shard_money', n: 1 }, { stars: 50 }],
+  /* 7 */ [{ ranger: 'lanternKeeper' }, { stars: 40 }], // 🏮 NEW RANGER
+  /* 8 */ [{ gear: 'shard_fireworks', n: 1 }, { income: 1800 }],
+  /* 9 */ [{ boost: 'all', minutes: 20 }, { gear: 'festiveChest', n: 1 }],
+  /* 10 */ [{ plotSkin: 'dragonTemple' }, { stars: 60 }], // 🏯 NEW PLOT SKIN
+  /* 11 */ [{ stars: 80 }, { gear: 'royalChest', n: 3 }],
+  /* 12 */ [{ gear: 'shard_money', n: 2 }, { income: 2700 }],
+  /* 13 */ [{ pet: 'Star Wisher', mut: 'y2027' }], // 🌠 MYTHIC + 🎆
+  /* 14 */ [{ income: 3600 }, { boost: 'money', minutes: 30 }],
+  /* 15 */ [{ gear: 'shard_wishing', n: 1 }, { stars: 100 }],
+  /* 16 */ [{ ranger: 'jadeDragon' }, { stars: 60 }], // 🐲 NEW RANGER
+  /* 17 */ [{ gear: 'astralReroll', n: 1 }, { stars: 100 }],
+  /* 18 */ [{ gear: 'shard_gold', n: 1 }, { income: 5400 }],
+  /* 19 */ [{ pet: 'The Golden Tyrant', mut: 'gold' }], // 🦁 ETERNAL + 🥇
+  /* 20 */ [{ trail: 'dragonFire' }, { stars: 80 }], // 🔥 NEW TRAIL
+  /* 21 */ [{ stars: 150 }, { income: 7200 }],
+  /* 22 */ [{ gear: 'shard_wishing', n: 1 }, { gear: 'shard_dragon', n: 1 }],
+  /* 23 */ [{ gear: 'festiveChest', n: 3 }, { boost: 'all', minutes: 30 }],
+  /* 24 */ [{ pet: 'Royal Skywhale', mut: 'fireworks' }], // 🐋 ETERNAL + 🎇
+  /* 25 */ [{ gear: 'shard_wishing', n: 1 }, { gear: 'shard_gold', n: 1 }, { stars: 200 }],
+  /* 26 */ [{ income: 14400 }, { gear: 'royalChest', n: 5 }],
+  /* 27 */ [{ gear: 'shard_dragon', n: 2 }, { gear: 'shard_y2027', n: 2 }, { stars: 150 }],
+  /* 28 */ [{ pet: 'Starfrost Immortal', mut: 'dragon+gold' }], // ❄️ ETERNAL + 🐉🥇
+  /* 29 */ [{ gear: 'astralReroll', n: 2 }, { stars: 300 }, { boost: 'all', minutes: 60 }],
+  /* 30 */ [{ pet: HYDRA_DRAGON, mut: 'gold' }, { title: 'Dragon Champion' }, { stars: 500 }], // 🏆 GRAND PRIZE: 🥇 GOLD Hydra Dragon (Divine, 175% of your best pet!)
 ];
+// 🏆 大獎格（面板特別樣 + 攞嗰陣放煙花慶祝）
+export const NY_GRAND_TIERS = [5, 10, 13, 16, 19, 20, 24, 28, 30];
 export const NY_TITLE = 'Dragon Champion'; // 🏆 title for reaching tier 30
 // 📋 Challenges (every day): the 3 old Daily Quests + NY_CHALLENGES_PER_DAY of these
 export const NY_CHALLENGES_PER_DAY = 2;
@@ -149,6 +155,7 @@ export const NY_CHALLENGES = [
   { id: 'rescue', text: 'Rescue {n} animal{s}', counts: [4, 6] },
   { id: 'chest', text: 'Open {n} chest{s}', counts: [2, 4] },
   { id: 'machinePet', text: 'Get {n} pet{s} from the Happy Machines', counts: [3, 5] },
+  { id: 'shopBuy', text: 'Buy {n} thing{s} in the 🐉 Dragon Plaza shops', counts: [2, 3, 5] }, // 🏪 2027-01-02
 ];
 // 🛒 New Year Seasonal Shop (prices in ✨ Wish Stars). once = only once.
 export const NY_SHOP = [
@@ -174,3 +181,16 @@ export const DRAGON_PLAZA_STALLS = [
   { id: 'gear', name: '🎒 Gear Shop', x: 18.6, z: 35.8, w: 4, d: 3, rotY: Math.PI },
   { id: 'wishing', name: '✨ Wishing Shop', x: 27.4, z: 35.8, w: 4, d: 3, rotY: Math.PI },
 ];
+
+// ---- ✨ GOLD EVENT + 3 more New Year mutations (Issue #41, kid 2027-01-02) ----
+// "in the dragon event theres a small chance to have gold event which gets on the wishing mutation and gold mutation on pets"
+// Every hourly 📜 Resolution List event has GOLD_EVENT_CHANCE % to be a ✨ GOLD event (the same for everyone in that hour).
+export const GOLD_EVENT_CHANCE = 10;
+// While a GOLD event is on: every wild animal (the ones already there + new ones) rolls these (% each):
+export const GOLD_WILD_CHANCE = { wishing: 10, gold: 6 };
+// …and pets you buy in the 🐾 Pet Shop / get from wishes while it is on roll these too (% each):
+export const GOLD_SHOP_CHANCE = { wishing: 20, gold: 12 };
+export const GOLD_MONEY_BONUS = 2; // Wishing Master rewards are x2 during a GOLD event
+export const WISHING_MONEY = 11; // 🌠 WISHING: a glowing wish star + wish lanterns float round the pet
+export const GOLD_MUT_MONEY = 14; // 🥇 GOLD: the pet turns shiny gold with golden sparkles
+export const MONEY_MUT_MONEY = 6; // 💰 MONEY: gold coins orbit the pet and $ bills flutter down

@@ -7,7 +7,7 @@ import { animalsInBiome, formatKg, kgScale, findAnimal, addMutation, itemMoney }
 import { aaWeather } from './aaBoost.js'; // 📢 Issue #31 Cosmic Weather
 import { INDEX_NEW_SPECIES_REWARD, INDEX_BIOME_COMPLETE_REWARD, petMoney, rarityInfo, KINGDOM_WILD_COUNT, TUNDRA_WILD_COUNT, CELESTIAL_WILD_COUNT, COSMIC_WEATHER_CHANCE, STARFALL_WILD_CHANCE, XMAS_WILD_COUNT, SNOWGLOBE_WILD_CHANCE } from './data/balance.js';
 import { isXmasMap, zoneOfMap, NEST_SPOTS, nestWorld } from './data/xmasBiomes.js'; // 🐉 Issue #41
-import { NY_SKY_CHANCE } from './data/newYear.js'; // 🎆 Issue #41 New Year Sky
+import { NY_SKY_CHANCE, GOLD_WILD_CHANCE } from './data/newYear.js'; // 🎆 Issue #41 New Year Sky
 import { RUNE_WILD_CHANCE } from './data/runeForge.js'; // 🔮 Issue #38 Rune Sky
 import { TUNDRA, GODFALL, STARFALL, CELESTIAL_X, petBiomeOf, mapBiomeOf } from './data/biomeList.js'; // ❄️ Issue #25：雪原地圖 7、寵物 10
 import { seededRandom, rollWild } from './spawnRoll.js';
@@ -191,6 +191,14 @@ function makeWild(rescue, biome, animal, kg, rarity, seed, sizeMul) {
   // 🎆 Issue #41 New Year Sky（newYearEvent.js 設 aaWeather.newyear）：有機會係 🎆 2027／🎇 FIREWORKS／🐉 DRAGON（NY_SKY_CHANCE %）
   if (aaWeather.newyear) {
     for (const [m, c] of Object.entries(NY_SKY_CHANCE)) {
+      if (Math.random() * 100 >= c) continue;
+      entry.mutation = addMutation(entry, m);
+      addFireAura(model, m);
+    }
+  }
+  // ✨ Issue #41（2027-01-02）GOLD event（newYearEvent.js 設 aaWeather.nygold）：有機會係 🌠 WISHING／🥇 GOLD（GOLD_WILD_CHANCE %）
+  if (aaWeather.nygold) {
+    for (const [m, c] of Object.entries(GOLD_WILD_CHANCE)) {
       if (Math.random() * 100 >= c) continue;
       entry.mutation = addMutation(entry, m);
       addFireAura(model, m);

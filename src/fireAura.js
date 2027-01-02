@@ -2734,7 +2734,214 @@ BUILD.dragon = (e) => {
   };
 };
 
+// ===================== 🐉 Issue #41（2027-01-02）：💰 MONEY／🌠 WISHING／🥇 GOLD =====================
+// 💰 MONEY：7 個金幣圍住隻寵物轉（每個自己打轉）+ 綠色鈔票碎慢慢飄落
+// 🌠 WISHING：頭頂一粒發光紫金「願望星」+ 3 盞細許願燈籠慢慢升上去（升到頂淡出再由腳底起）+ 星光
+// 🥇 GOLD：成隻變金色（SKIN.gold）+ 頭頂金光環 + 金閃閃慢慢升
+const NY2_GEO = {
+  coin: new THREE.CylinderGeometry(0.5, 0.5, 0.12, 16).rotateX(Math.PI / 2),
+  lantern: new THREE.CylinderGeometry(0.32, 0.38, 0.62, 8),
+  cap: new THREE.CylinderGeometry(0.2, 0.2, 0.08, 8),
+  halo: new THREE.TorusGeometry(1, 0.08, 6, 32),
+};
+const NY2_MAT = {
+  coin: new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.85, roughness: 0.22, emissive: 0x8a5a00, emissiveIntensity: 0.55 }),
+  lantern: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.55, 0.9), transparent: true, opacity: 0.92, toneMapped: false }),
+  cap: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 0.95, 0.3) }),
+  halo: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.25), toneMapped: false }),
+  star: null,
+};
+function wishStarTex() {
+  if (TEX.wishStar) return TEX.wishStar;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  rg.addColorStop(0, 'rgba(255,250,220,0.9)');
+  rg.addColorStop(0.35, 'rgba(200,150,255,0.45)');
+  rg.addColorStop(1, 'rgba(120,60,255,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 128, 128);
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? 17 : 42;
+    g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+  }
+  g.closePath();
+  const sg = g.createLinearGradient(0, 22, 0, 106);
+  sg.addColorStop(0, '#fffde7');
+  sg.addColorStop(0.5, '#ffe082');
+  sg.addColorStop(1, '#ffb300');
+  g.fillStyle = sg;
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = 'rgba(120,60,200,0.9)';
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  TEX.wishStar = t;
+  return t;
+}
+const MONEY_COINS = 7;
+const MONEY_BILLS = 18;
+BUILD.money = (e) => {
+  const ring = new THREE.Group();
+  const coins = [];
+  for (let i = 0; i < MONEY_COINS; i++) {
+    const c = new THREE.Mesh(NY2_GEO.coin, NY2_MAT.coin);
+    ring.add(c);
+    coins.push(c);
+  }
+  ring.position.set(e.c.x, e.minY + e.H * 0.55, e.c.z);
+  const bills = cloud(e, MONEY_BILLS, 'glow', false, { colors: pal(0x69f0ae, 0x2ecc71, 0xb9f6ca, 0xffd54f) });
+  e.g.add(ring, bills.pts);
+  const rr = Math.max(e.R * 0.95, 0.4 * e.s);
+  const cs = Math.max(0.12 * e.s, e.R * 0.16);
+  const born = { t: null };
+  return {
+    anchor: bills.pts,
+    secondary: [],
+    big: [ring],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const k = e.mini ? 0.7 : 1;
+      coins.forEach((c, i) => {
+        const a = (i / MONEY_COINS) * TAU + t * 0.9;
+        c.position.set(Math.cos(a) * rr * pop, Math.sin(t * 2 + i) * 0.12 * e.s, Math.sin(a) * rr * pop);
+        c.rotation.y = t * 3 + i;
+        c.scale.setScalar(cs * pop * k);
+      });
+      const n = cnt(MONEY_BILLS, mul);
+      const S = bills.seeds;
+      for (let i = 0; i < MONEY_BILLS; i++) {
+        if (i >= n) {
+          bills.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * (0.14 + S[i * 4 + 1] * 0.1) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + Math.sin(t * 1.5 + i) * 0.6;
+        const r2 = e.R * (0.3 + 0.8 * S[i * 4 + 3]);
+        bills.pos[i * 3] = e.c.x + Math.cos(a) * r2 + Math.sin(t * 2 + i) * 0.08 * e.s;
+        bills.pos[i * 3 + 1] = e.maxY + 0.3 * e.s - u * (e.H + 0.4 * e.s);
+        bills.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r2;
+        bills.size[i] = e.s * (0.06 + 0.03 * Math.abs(Math.sin(t * 4 + i))) * pop;
+        bills.alpha[i] = Math.min(1, (1 - u) * 3) * 0.9;
+      }
+      flush(bills, MONEY_BILLS);
+    },
+  };
+};
+const WISH_LANTERNS = 3;
+const WISH_SPARK = 16;
+BUILD.wishing = (e) => {
+  NY2_MAT.star ||= new THREE.SpriteMaterial({ map: wishStarTex(), transparent: true, depthWrite: false, color: new THREE.Color(1.4, 1.3, 1.2), toneMapped: false });
+  const star = new THREE.Sprite(NY2_MAT.star);
+  const sw = Math.min(Math.max(e.R * 0.9, 0.45 * e.s), 1.1 * e.s);
+  const top = e.maxY + sw * 0.45;
+  star.position.set(e.c.x, top, e.c.z);
+  star.renderOrder = 6;
+  const lanterns = [];
+  for (let i = 0; i < WISH_LANTERNS; i++) {
+    const L = new THREE.Group();
+    L.add(new THREE.Mesh(NY2_GEO.lantern, NY2_MAT.lantern));
+    const cap = new THREE.Mesh(NY2_GEO.cap, NY2_MAT.cap);
+    cap.position.y = 0.34;
+    L.add(cap);
+    e.g.add(L);
+    lanterns.push(L);
+  }
+  const sp = cloud(e, WISH_SPARK, 'star', true, { colors: pal(0xd1b3ff, 0xfff59d, 0xffffff, 0xb388ff) });
+  e.g.add(star, sp.pts);
+  const ls = Math.max(0.1 * e.s, e.R * 0.14);
+  const born = { t: null };
+  return {
+    anchor: sp.pts,
+    secondary: [],
+    big: [star, ...lanterns],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      const k = pop * (e.mini ? 0.6 : 1);
+      star.scale.set(sw * k * (1 + 0.06 * Math.sin(t * 2.2)), sw * k * (1 + 0.06 * Math.sin(t * 2.2)), 1);
+      star.position.y = top + Math.sin(t * 1.5 + e.seed * 4) * 0.06 * e.s;
+      star.material.rotation = Math.sin(t * 0.8) * 0.15;
+      lanterns.forEach((L, i) => {
+        const u = fract(t * 0.12 + i / WISH_LANTERNS + e.seed);
+        const a = (i / WISH_LANTERNS) * TAU + t * 0.3;
+        const r = e.R * 0.9;
+        L.position.set(e.c.x + Math.cos(a) * r, e.minY + u * (e.H + 0.6 * e.s), e.c.z + Math.sin(a) * r);
+        const fade = Math.min(1, u * 5, (1 - u) * 4);
+        L.scale.setScalar(ls * pop * Math.max(0.001, fade));
+        L.rotation.y = t + i;
+      });
+      const n = cnt(WISH_SPARK, mul);
+      const S = sp.seeds;
+      for (let i = 0; i < WISH_SPARK; i++) {
+        if (i >= n) {
+          sp.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * (0.35 + S[i * 4 + 1] * 0.3) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + t * 0.7;
+        const r = sw * (0.3 + 0.6 * u);
+        sp.pos[i * 3] = e.c.x + Math.cos(a) * r;
+        sp.pos[i * 3 + 1] = top - u * 0.5 * e.s;
+        sp.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r;
+        sp.size[i] = e.s * 0.08 * (1 - u) * pop;
+        sp.alpha[i] = (1 - u) * 0.95;
+      }
+      flush(sp, WISH_SPARK);
+    },
+  };
+};
+const GOLD_SPARK = 22;
+BUILD.gold = (e) => {
+  const halo = new THREE.Mesh(NY2_GEO.halo, NY2_MAT.halo);
+  halo.rotation.x = -Math.PI / 2;
+  const hr = Math.min(Math.max(e.R * 0.45, 0.22 * e.s), 0.6 * e.s);
+  const top = e.maxY + 0.18 * e.s;
+  halo.position.set(e.c.x, top, e.c.z);
+  const sp = cloud(e, GOLD_SPARK, 'star', true, { colors: pal(0xffd600, 0xfff59d, 0xffffff, 0xffab00) });
+  e.g.add(halo, sp.pts);
+  const born = { t: null };
+  return {
+    anchor: sp.pts,
+    secondary: [],
+    big: [halo],
+    update(t, mul) {
+      if (born.t == null && t > 0) born.t = t;
+      const pop = born.t == null ? 0.001 : popIn(t - born.t);
+      halo.scale.setScalar(hr * pop * (e.mini ? 0.7 : 1));
+      halo.position.y = top + Math.sin(t * 1.8 + e.seed * 5) * 0.04 * e.s;
+      halo.rotation.z = t * 0.6;
+      const n = cnt(GOLD_SPARK, mul);
+      const S = sp.seeds;
+      for (let i = 0; i < GOLD_SPARK; i++) {
+        if (i >= n) {
+          sp.alpha[i] = 0;
+          continue;
+        }
+        const u = fract(t * (0.25 + S[i * 4 + 1] * 0.25) + S[i * 4 + 2]);
+        const a = S[i * 4] * TAU + t * 0.5;
+        const r = e.R * (0.4 + 0.7 * S[i * 4 + 3]);
+        const tw = 0.5 + 0.5 * Math.abs(Math.sin(t * 3 + i * 1.7));
+        sp.pos[i * 3] = e.c.x + Math.cos(a) * r;
+        sp.pos[i * 3 + 1] = e.minY + u * (e.H + 0.3 * e.s);
+        sp.pos[i * 3 + 2] = e.c.z + Math.sin(a) * r;
+        sp.size[i] = e.s * 0.09 * tw * pop * (1 - u * 0.5);
+        sp.alpha[i] = Math.min(1, (1 - u) * 2.5) * tw;
+      }
+      flush(sp, GOLD_SPARK);
+    },
+  };
+};
+
 const SKIN = {
+  money: { color: 0x2ecc71, rim: 1.7, tint: 0.12, pow: 1.8, stars: 0.3 }, // 💰 Issue #41：綠金邊
+  wishing: { color: 0xb388ff, rim: 2.0, tint: 0.18, pow: 1.6, stars: 0.9 }, // 🌠 紫色願望光 + 閃閃
+  gold: { color: 0xffc400, rim: 2.2, tint: 0.6, pow: 1.4, stars: 0.7 }, // 🥇 成隻變金色 + 閃閃
   y2027: { color: 0xffc940, rim: 1.9, tint: 0.2, pow: 1.7, stars: 0.35 }, // 🎆 Issue #41 New Year：金色邊 + 閃閃
   fireworks: { color: 0xff5fd2, rim: 1.9, tint: 0.18, pow: 1.7, stars: 0.45 }, // 🎇 粉紅煙花邊
   dragon: { color: 0xff3d2e, rim: 2.0, tint: 0.16, dark: 0.08, pow: 1.7 }, // 🐉 紅金龍鱗邊

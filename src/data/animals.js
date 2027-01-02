@@ -34,7 +34,7 @@ import { FROSTWAY_EXTRA_PETS, FROSTWAY_EXTRA_MONEY } from './frostwayExtras.js';
 export { FROSTWAY_EXTRA_PETS };
 import { FESTIVE_PETS, FESTIVE_PET_MONEY, STARSTRUCK_MONEY } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch：🎁 Festive Chest 3 隻寵物 + 💫 STARSTRUCK（x0.8）
 export { FESTIVE_PETS };
-import { NY_PETS, HYDRA_DRAGON, HYDRA_BEST_MULT, Y2027_MONEY, FIREWORKS_MONEY, DRAGON_MUT_MONEY } from './newYear.js'; // 🎆 Issue #41 New Year 2027：🐉 Hydra Dragon（Divine）+ 3 個新變異
+import { NY_PETS, HYDRA_DRAGON, HYDRA_BEST_MULT, Y2027_MONEY, FIREWORKS_MONEY, DRAGON_MUT_MONEY, WISHING_MONEY, GOLD_MUT_MONEY, MONEY_MUT_MONEY } from './newYear.js'; // 🎆 Issue #41 New Year 2027：🐉 Hydra Dragon（Divine）+ 3 個新變異
 export { NY_PETS };
 
 // 🤠 Catch & Tame 寵物（Issue #16）：淨係 ⭐ Special's Stall 用 🤠 Tame Tokens 買到（唔喺生態區、蛋、寶箱出）
@@ -277,7 +277,7 @@ export const formatKg = (kg) => `${kg.toLocaleString('en-US')} kg`;
 // ☄️ Meteoric ×5（Meteoric Shard）、🌌 Astral ×8（Meteoric Chest）（小朋友 Issue #10）
 // 😈 Demonic ×10（Demonic Shard，Witch Tower 獎品，小朋友 Issue #11）
 // ⏳ Time ×6（Time Shard：每 1–10 分鐘由天跌落嚟，src/timeShard.js；樣：可愛大眼 + 時鐘光環，小朋友 2026-11-03）
-export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe', 'mecha', 'y2027', 'fireworks', 'dragon', 'starstruck'];
+export const MUTATIONS = ['fire', 'eclipse', 'spectral', 'phantom', 'meteoric', 'astral', 'demonic', 'time', 'tame', 'alien', 'present', 'tundra', 'frozen', 'cosmic', 'aurora', 'godfall', 'wanted', 'rune', 'starfall', 'snowglobe', 'mecha', 'y2027', 'fireworks', 'dragon', 'money', 'wishing', 'gold', 'starstruck'];
 const MUTATION_INFO = {
   fire: { emoji: '🔥', name: 'FIRE', color: '#ff6d00', money: FIRE_MONEY },
   eclipse: { emoji: '🌑', name: 'ECLIPSE', color: '#ea80fc', money: ECLIPSE_MONEY },
@@ -305,6 +305,10 @@ const MUTATION_INFO = {
   y2027: { emoji: '🎆', name: '2027', color: '#ffc940', money: Y2027_MONEY },
   fireworks: { emoji: '🎇', name: 'FIREWORKS', color: '#ff5fd2', money: FIREWORKS_MONEY },
   dragon: { emoji: '🐉', name: 'DRAGON', color: '#ff3d2e', money: DRAGON_MUT_MONEY },
+  // 🐉 Issue #41（2027-01-02）：🧬 Mutation Shop 嘅 Money Shard；✨ GOLD event 野生／Pet Shop 有機會 🌠 WISHING／🥇 GOLD；樣喺 fireAura.js BUILD.money／wishing／gold
+  money: { emoji: '💰', name: 'MONEY', color: '#69f0ae', money: MONEY_MUT_MONEY },
+  wishing: { emoji: '🌠', name: 'WISHING', color: '#b388ff', money: WISHING_MONEY },
+  gold: { emoji: '🥇', name: 'GOLD', color: '#ffd600', money: GOLD_MUT_MONEY },
   rune: { emoji: '🔮', name: 'RUNE', color: '#6e7bff', money: RUNE_MONEY }, // 🔮 Issue #38 Ice Forge：🌌 Rune Sky（每個鐘 :50）／Rune Shard（Rune Giant 打）；樣喺 fireAura.js BUILD.rune（腰圍一圈細符文 + 皮膚發光符文線，commit 04132a3）
 };
 export const mutationInfo = (m) => MUTATION_INFO[m];

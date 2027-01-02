@@ -47,6 +47,9 @@ const STYLES = {
   y2027: { body: ['#fff8e1', '#ffc940', '#7a3d00'], glow: '#ffd54f', accent: '#ff5252', motif: 'stars' }, // 🎆 2027 Shard（Issue #41 New Year）
   fireworks: { body: ['#ffe0f5', '#ff5fd2', '#4a0a3d'], glow: '#ff80e0', accent: '#fff59d', motif: 'stars' }, // 🎇 Fireworks Shard
   dragon: { body: ['#ffd180', '#ff3d2e', '#4a0500'], glow: '#ff6d00', accent: '#ffc940', motif: 'flames' }, // 🐉 Dragon Shard
+  money: { body: ['#e8ffe8', '#2ecc71', '#0b4d22'], glow: '#69f0ae', accent: '#ffd54f', motif: 'stars' }, // 💰 Money Shard（Issue #41 2027-01-02 Mutation Shop）
+  wishing: { body: ['#f3e5ff', '#9c6bff', '#1f0b55'], glow: '#d1b3ff', accent: '#fff59d', motif: 'stars' }, // 🌠 Wishing Shard
+  gold: { body: ['#fffde7', '#ffd600', '#8a5a00'], glow: '#ffe57f', accent: '#ffffff', motif: 'stars' }, // 🥇 Gold Shard
   ...RUNE_GEAR_STYLES, // 🔮 Issue #38 Ice Forge
   ...SACRIFICE_GEAR_STYLES, // 🔨 Issue #38 Sacrifice Anvil
   ...FESTIVE_GEAR_STYLES, // 🌟 Issue #41 Festive Star

@@ -28,6 +28,8 @@ export const TRAILS = [
   // 🐉☄️ Issue #41 (kid 2027-01-01: "new wings new trail in rescue and fly"): out on January 9th (update: true → WINGS_UPDATE_DATE in data/wingsUpdate.js).
   // comet: true = drawn by src/cometTrail.js (a shooting star: glowing head, white-gold → sky-blue → violet tail, falling stardust). Same trail as Fly for Eggs.
   { id: 'starlightComet', name: 'Starlight Comet Trail', luck: 15, cost: 20000000000000, update: true, comet: true, colors: ['#ffd77a', '#4fd8ff', '#9b5cff', '#ff5cc8'], stars: true },
+  // 🐉 Issue #41（2027-01-02）：🎆 Season 2 Pass Tier 20（紅金龍火 DNA 螺旋 + 金色鱗片碎）
+  { id: 'dragonFire', name: 'Dragon Fire Trail', luck: 12, cost: 0, event: true, where: '🎆 Season 2 Pass (Tier 20)', colors: ['#fff59d', '#ffc400', '#ff6d00', '#d50000'], stars: true, dna: { a: ['#ff1744', '#ff6d00'], b: ['#ffd600', '#ffab00'], rung: '#ffe082', fx: 'shards', fxColors: ['#ffc400', '#ff3d00', '#ffd600', '#1de9b6'], radius: 0.5, spin: 4 } },
   { id: 'frosty', name: 'Frosty Trail', luck: 4, cost: 0, event: true, where: '🚂 Holly Train village shops', colors: ['#ffffff', '#b3e5fc', '#4fc3f7', '#ffffff', '#81d4fa'], stars: true }, // 🎄 Issue #25：火車小遊戲村莊有得換
 ];
 

@@ -26,6 +26,7 @@ import {
   NEW_YEAR_ON, NEW_YEAR_FORCE_KEY, newYearForced, RES_START_MINUTE, RES_MINUTES, RES_KINDS, RES_LISTS_IN_SKY, RES_SKY_RADIUS, RES_SKY_HEIGHT,
   RES_PICK_RADIUS, RES_DELIVER_RADIUS, RES_TIME_START, RES_TIME_STEP, RES_TIME_MIN, RES_WANT_START, RES_WANT_MAX, RES_REWARD_SECONDS, RES_REWARD_STARS,
   DRAGON_FLY_SPEED, DRAGON_FLY_MAX_R, RES_TRACK, NY_SKY_CHANCE, HYDRA_DRAGON, NEW_YEAR_FIRST_DAY, NEW_YEAR_LAST_DAY,
+  GOLD_EVENT_CHANCE, GOLD_WILD_CHANCE, GOLD_MONEY_BONUS,
 } from './data/newYear.js';
 import { buildList } from './newYearModels.js';
 import { buildMountDragon, MOUNT_SEAT } from './dragonModels.js'; // 🐲 v2（2027-01-02 小朋友：「THE DRAGON EVENT LOOK UGLY」）
@@ -120,6 +121,60 @@ body:has(#panel:not([hidden])) #ny-res { display: none; } /* 開住面板（遊�
 @keyframes ny-divine { from { background-position: 0 0, 0% 50%; } to { background-position: 0 0, 300% 50%; } }
 `;
 
+// ---------- ✨ GOLD event：鏡頭附近慢慢飄落嘅金粉（一個 Points，唔閃）----------
+function createGlitter(scene) {
+  const N = 360;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N * 3);
+  const seed = new Float32Array(N * 4).map(() => Math.random());
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  const mat = new THREE.PointsMaterial({ color: new THREE.Color(1.6, 1.2, 0.35), size: 0.16, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.visible = false;
+  scene.add(pts);
+  let k = 0;
+  return {
+    update(dt, time, on, cam) {
+      k += ((on ? 1 : 0) - k) * Math.min(1, dt * 0.7);
+      pts.visible = k > 0.01;
+      if (!pts.visible) return;
+      mat.opacity = 0.85 * k;
+      for (let i = 0; i < N; i++) {
+        const u = (seed[i * 4 + 1] + time * (0.03 + seed[i * 4 + 2] * 0.04)) % 1;
+        const a = seed[i * 4] * Math.PI * 2 + time * 0.05;
+        const r = 3 + seed[i * 4 + 3] * 34;
+        pos[i * 3] = cam.x + Math.cos(a) * r;
+        pos[i * 3 + 1] = cam.y + 14 - u * 22;
+        pos[i * 3 + 2] = cam.z + Math.sin(a) * r;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+const goldHash = (key) => {
+  let h = 2166136261;
+  for (const c of String(key)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h % 10000) / 100; // 0–99.99
+};
+const GOLD_CSS = `
+#ny-gold-veil { position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 1.5s;
+  background: linear-gradient(180deg, rgba(255,200,0,0.26) 0%, rgba(255,214,0,0.08) 30%, rgba(255,214,0,0) 50%), radial-gradient(120% 90% at 50% 50%, rgba(255,214,0,0) 50%, rgba(255,196,0,0.22) 82%, rgba(255,150,0,0.4) 100%); mix-blend-mode: screen; }
+body.ny-gold #ny-gold-veil { opacity: 1; }
+body.in-bunker #ny-gold-veil, body.in-movie #ny-gold-veil { display: none; }
+#ny-gold-banner { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 8; pointer-events: none;
+  padding: 6px 20px; border-radius: 999px; font: 900 15px/1.2 Fredoka, system-ui, sans-serif; letter-spacing: 1px; color: #4a2a00; white-space: nowrap;
+  background: linear-gradient(100deg, #fff59d, #ffd600 30%, #fffde7 50%, #ffc400 70%, #fff59d); background-size: 250% 100%; animation: nyg-shine 3s linear infinite;
+  border: 2px solid #fff; box-shadow: 0 0 22px rgba(255,214,0,0.85), 0 4px 0 rgba(120,70,0,0.5); }
+#ny-gold-banner[hidden] { display: none; }
+@keyframes nyg-shine { from { background-position: 0% 0; } to { background-position: 250% 0; } }
+body.mobile #ny-gold-banner { font-size: 11px; padding: 4px 12px; top: calc(44px + env(safe-area-inset-top, 0px)); }
+body:has(#panel:not([hidden])) #ny-gold-banner { display: none; }
+body.ny-gold #ny-res { border-color: #ffd600; background: linear-gradient(170deg, rgba(120,80,0,0.92), rgba(60,34,0,0.9)); box-shadow: 0 6px 20px rgba(0,0,0,0.4), 0 0 26px rgba(255,214,0,0.55); }
+body.ny-gold #ny-res .nr-head { color: #fff59d; }
+`;
+
 // ---------- 🎆 New Year Sky：遠處柔和煙花（一個 Points，唔加燈，唔閃）----------
 function createSky(scene) {
   const SLOTS = 9;
@@ -148,8 +203,11 @@ function createSky(scene) {
   scene.add(pts);
   const PALS = [[0xff5fd2, 0xffc1f0], [0xffd740, 0xfff59d], [0x40c4ff, 0xb3e5fc], [0x69f0ae, 0xccffdd], [0xff7043, 0xffd180], [0xb388ff, 0xede7f6]].map((p) => p.map((c) => new THREE.Color(c)));
   const slots = Array.from({ length: SLOTS }, (_, i) => ({ t0: -i * 0.55, period: 3.2 + (i % 3) * 0.5, x: 0, y: 0, z: 0, pal: PALS[0], n: -1 }));
+  const GOLD_PALS = [[0xffd600, 0xfff59d], [0xffc400, 0xffffff], [0xffab00, 0xffe082], [0xfff176, 0xffd54f]].map((p) => p.map((c) => new THREE.Color(c)));
+  let gold = false;
   let k = 0;
   return {
+    setGold(v) { gold = !!v; },
     update(dt, time, on) {
       k += ((on ? 1 : 0) - k) * Math.min(1, dt * 0.8);
       pts.visible = k > 0.01;
@@ -166,7 +224,7 @@ function createSky(scene) {
           sl.x = HUB.cx + Math.cos(a) * r;
           sl.z = HUB.cz + Math.sin(a) * r;
           sl.y = 45 + Math.random() * 35;
-          sl.pal = PALS[Math.floor(Math.random() * PALS.length)];
+          sl.pal = gold && Math.random() < 0.8 ? GOLD_PALS[Math.floor(Math.random() * GOLD_PALS.length)] : PALS[Math.floor(Math.random() * PALS.length)]; // ✨ GOLD event：多數係金色煙花
         }
         const b = Math.max(0, (u - 0.22) / 0.78); // 頭 22% = 火尾升上去
         for (let j = 0; j < PER; j++) {
@@ -225,15 +283,21 @@ function nameTag(text, color = '#ffd54f') {
 }
 
 export function createNewYearEvent(ctx) {
-  const stub = { on: false, lockMove: () => false, riding: false, interaction: () => null, update() {}, frenzy() {}, sky() {}, active: false };
+  const stub = { on: false, lockMove: () => false, riding: false, interaction: () => null, update() {}, frenzy() {}, sky() {}, gold() {}, isGold: false, active: false };
   // 控制面板一定有個掣（就算唔係 1 月），方便提早試
   adminExtras.newYear = { html: adminHtml, admin: (v) => adminDo(v) };
   if (!NEW_YEAR_ON) return stub;
   const { scene, camera, player } = ctx;
   const play = (n) => ctx.play?.(n);
   const st = document.createElement('style');
-  st.textContent = CSS;
+  st.textContent = CSS + GOLD_CSS;
   document.head.appendChild(st);
+  const veil = document.createElement('div');
+  veil.id = 'ny-gold-veil';
+  const goldBanner = document.createElement('div');
+  goldBanner.id = 'ny-gold-banner';
+  goldBanner.hidden = true;
+  document.body.append(veil, goldBanner);
 
   const rs = () => {
     state.nyRes ??= { total: 0, claimed: [], delivered: 0, best: 0 };
@@ -298,6 +362,10 @@ export function createNewYearEvent(ctx) {
       const b = buildList(ki);
       const L = { ...b, kind: RES_KINDS[ki].id, pos: new THREE.Vector3(), ph: Math.random() * TAU, hideUntil: 0 };
       listRoot.add(b.group);
+      if (goldWas) {
+        b.glow.material.userData.nyCol ??= b.glow.material.color.clone();
+        b.glow.material.color.setRGB(1.6, 1.25, 0.3);
+      }
       lists.push(L);
       placeList(L);
     }
@@ -307,6 +375,8 @@ export function createNewYearEvent(ctx) {
 
   // ---------- 🎆 天空 ----------
   const sky = createSky(scene);
+  const glitter = createGlitter(scene);
+  let goldForce = null; // 控制面板：{ key } 呢一場一定係 GOLD
   let skyUntil = 0;
   let skyWas = false;
 
@@ -314,15 +384,20 @@ export function createNewYearEvent(ctx) {
   let forced = null; // { start, until }
   let frenzyUntil = 0;
   function status(now = Date.now()) {
-    if (forced && now < forced.until) return { active: true, left: (forced.until - now) / 1000, key: `f${forced.start}` };
+    if (forced && now < forced.until) return withGold({ active: true, left: (forced.until - now) / 1000, key: `f${forced.start}` });
     const d = new Date(now);
     const start = new Date(d);
     start.setMinutes(RES_START_MINUTE, 0, 0);
     const s0 = start.getTime();
     const end = s0 + RES_MINUTES * 60000;
-    if (now >= s0 && now < end) return { active: true, left: (end - now) / 1000, key: `h${s0}` };
+    if (now >= s0 && now < end) return withGold({ active: true, left: (end - now) / 1000, key: `h${s0}` });
     const next = now >= s0 ? s0 + 3600000 : s0;
     return { active: false, next: (next - now) / 1000, nextAt: next };
+  }
+  // ✨ GOLD event（小朋友：「theres a small chance to have gold event」）：每一場用 key 決定（同一個鐘大家一樣），GOLD_EVENT_CHANCE %
+  function withGold(s) {
+    s.gold = goldForce?.key === s.key || (s.key.startsWith('h') && goldHash(s.key) < GOLD_EVENT_CHANCE);
+    return s;
   }
   const frenzyOn = () => Date.now() < frenzyUntil;
   const listMult = () => (frenzyOn() ? 2 : 1);
@@ -491,8 +566,9 @@ export function createNewYearEvent(ctx) {
     const R = rs();
     R.delivered = (R.delivered || 0) + 1;
     R.best = Math.max(R.best || 0, run.streak);
-    const money = Math.round(Math.max(5000, (ctx.moneyPerSecond?.() || 0) * RES_REWARD_SECONDS) * listMult());
-    const stars = RES_REWARD_STARS + Math.floor(run.streak / 3);
+    const goldK = status().gold ? GOLD_MONEY_BONUS : 1; // ✨ GOLD event：x2
+    const money = Math.round(Math.max(5000, (ctx.moneyPerSecond?.() || 0) * RES_REWARD_SECONDS) * listMult() * goldK);
+    const stars = (RES_REWARD_STARS + Math.floor(run.streak / 3)) * goldK;
     state.money += money;
     state.wishStars = (state.wishStars || 0) + stars;
     ctx.seasonEvent?.('resDeliver');
@@ -551,7 +627,7 @@ export function createNewYearEvent(ctx) {
         hint = ctx.carrying?.() ? '🐾 Bring your animal home first!' : `🐉 Go to the Wishing Master (${WHERE}) and press E to ride a dragon!`;
       }
       const bag = riding && run ? `<div class="nr-bag">🎒 ${RES_KINDS.map((k) => `<span style="--c:${k.color}">${k.emoji}${run.bag[k.id]}</span>`).join('')}</div>` : '';
-      html = `<div class="nr-head"><span>📜 RESOLUTION LISTS${frenzyOn() ? ' x2!' : ''}</span><b>${mmss(stt.left)}</b></div>${want}${bag}
+      html = `<div class="nr-head"><span>${stt.gold ? '✨ GOLDEN LISTS' : '📜 RESOLUTION LISTS'}${frenzyOn() ? ' x2!' : ''}</span><b>${mmss(stt.left)}</b></div>${want}${bag}
         <div class="nr-foot">📜 Track: <b>${fmt(R.total)}</b> lists${next ? ` · next reward at ${next.at}` : ' · all done! 🏆'}${trackReady() ? ' · 🎁 reward ready!' : ''}</div>${hint ? `<div class="nr-hint">${hint}</div>` : ''}`;
     }
     hud.hidden = !html;
@@ -614,6 +690,13 @@ export function createNewYearEvent(ctx) {
   });
 
   // ---------- 🎆 天空開始：而家喺度嘅野生動物擲一次骰 ----------
+  function rollWildGold() {
+    for (const w of ctx.rescue?.wild || []) {
+      for (const [m, c] of Object.entries(GOLD_WILD_CHANCE)) {
+        if (Math.random() * 100 < c && !(w.mutation || '').split('+').includes(m)) ctx.addMut?.(w, m);
+      }
+    }
+  }
   function rollWild() {
     for (const w of ctx.rescue?.wild || []) {
       for (const [m, c] of Object.entries(NY_SKY_CHANCE)) {
@@ -624,6 +707,7 @@ export function createNewYearEvent(ctx) {
 
   // ---------- 每格 ----------
   let was = false;
+  let goldWas = false;
   function update(dt, time) {
     const stt = status();
     // 活動開始／完
@@ -641,6 +725,33 @@ export function createNewYearEvent(ctx) {
       frenzyUntil = 0;
     }
     was = stt.active;
+    // ✨ GOLD event
+    const goldOn = !!(stt.active && stt.gold);
+    if (goldOn !== goldWas) {
+      document.body.classList.toggle('ny-gold', goldOn);
+      sky.setGold(goldOn);
+      for (const L of lists) {
+        const m = L.glow.material;
+        m.userData.nyCol ??= m.color.clone();
+        if (goldOn) m.color.setRGB(1.6, 1.25, 0.3);
+        else m.color.copy(m.userData.nyCol);
+      }
+      if (goldOn) {
+        rollWildGold();
+        if (!ctx.isAway?.()) {
+          setTimeout(() => ctx.announce?.('✨ GOLD EVENT! ✨ Wild animals can be 🌠 WISHING or 🥇 GOLD - and wishes pay DOUBLE!'), 2600);
+        }
+        play('tierUp');
+      }
+      goldWas = goldOn;
+    }
+    aaWeather.nygold = goldOn;
+    goldBanner.hidden = !goldOn || !!ctx.isAway?.();
+    if (goldOn) {
+      const txt = `✨ GOLD EVENT · 🌠 WISHING + 🥇 GOLD animals · ${mmss(stt.left)}`;
+      if (goldBanner.textContent !== txt) goldBanner.textContent = txt;
+    }
+    glitter.update(dt, time, goldOn && !ctx.isAway?.(), camera.position);
     // 卷軸
     if (stt.active) {
       ensureLists(Math.round(RES_LISTS_IN_SKY * (frenzyOn() ? 1.5 : 1)));
@@ -719,6 +830,7 @@ export function createNewYearEvent(ctx) {
     skyUntil = Math.max(skyUntil, endMs);
   }
   function stop() {
+    goldForce = null;
     forced = { start: Date.now(), until: Date.now() - 1 };
     frenzyUntil = 0;
     skyUntil = 0;
@@ -734,6 +846,13 @@ export function createNewYearEvent(ctx) {
     sky: skyFor,
     land,
     mount: mountUp,
+    get isGold() { return !!(status().active && status().gold); },
+    // ✨ 測試／控制面板：即刻開一場 GOLD event（冇活動就開一場）
+    gold(sec = RES_MINUTES * 60) {
+      if (!status().active) startNow(sec);
+      goldForce = { key: status().key };
+      return status().gold;
+    },
     status: () => ({ ...status(), riding, run: run && { round: run.round, streak: run.streak, bag: { ...run.bag }, want: run.req?.want, left: run.req ? Math.round((run.req.until - Date.now()) / 1000) : null }, total: rs().total, claimed: [...rs().claimed], stars: state.wishStars || 0, sky: aaWeather.newyear }),
     // 🧪 測試
     start: (sec) => startNow(sec),
@@ -783,8 +902,8 @@ function adminHtml(section, btns) {
   const api = adminExtras.newYear?.api;
   const s = api?.status();
   const live = api
-    ? `<p class="ap-status">📜 Event: <b>${s.active ? `ON (${mmss(s.left)} left)` : `next in ${mmss(s.next)}`}</b> · 📜 ${fmt(s.total)} lists · ✨ ${fmt(s.stars)} Wish Stars · 🎆 sky ${s.sky ? 'ON' : 'off'}</p>
-    ${btns('<button data-admin="ny" data-v="start" class="sell">📜 Start the Resolution event now</button><button data-admin="ny" data-v="frenzy">📢 Resolution FRENZY (x2, 3 min)</button><button data-admin="ny" data-v="sky">🎆 New Year Sky (5 min)</button><button data-admin="ny" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="ny" data-v="lists">📜 +100 lists</button><button data-admin="ny" data-v="stars">✨ +500 Wish Stars</button><button data-admin="ny" data-v="hydra">🐉 Give a Hydra Dragon</button><button data-admin="ny" data-v="shards">🎆🎇🐉 Give the 3 new Shards</button><button data-admin="ny" data-v="go">📍 Go to the Wishing Master</button><button data-admin="ny" data-v="track">📜 Open the Track</button><button data-admin="ny" data-v="reset" class="grey">🔄 Reset Resolution Track</button>')}`
+    ? `<p class="ap-status">📜 Event: <b>${s.active ? `ON (${mmss(s.left)} left)${s.gold ? ' ✨ GOLD' : ''}` : `next in ${mmss(s.next)}`}</b> · 📜 ${fmt(s.total)} lists · ✨ ${fmt(s.stars)} Wish Stars · 🎆 sky ${s.sky ? 'ON' : 'off'}</p>
+    ${btns('<button data-admin="ny" data-v="start" class="sell">📜 Start the Resolution event now</button><button data-admin="ny" data-v="gold">✨ GOLD event now</button><button data-admin="ny" data-v="frenzy">📢 Resolution FRENZY (x2, 3 min)</button><button data-admin="ny" data-v="sky">🎆 New Year Sky (5 min)</button><button data-admin="ny" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="ny" data-v="lists">📜 +100 lists</button><button data-admin="ny" data-v="stars">✨ +500 Wish Stars</button><button data-admin="ny" data-v="hydra">🐉 Give a Hydra Dragon</button><button data-admin="ny" data-v="shards">🎆🎇🐉 Give the 3 new Shards</button><button data-admin="ny" data-v="go">📍 Go to the Wishing Master</button><button data-admin="ny" data-v="track">📜 Open the Track</button><button data-admin="ny" data-v="reset" class="grey">🔄 Reset Resolution Track</button><button data-admin="ny" data-v="shopGo">🏪 Go to the Dragon Plaza shops</button><button data-admin="ny" data-v="shopRestock">🔄 Restock all 4 shops</button><button data-admin="ny" data-v="wishSkip">🌠 Wishes arrive now (skip 7 days)</button>')}`
     : '';
   return section('🎆 New Year Event (Resolution Lists + Season 2)', `<p class="ap-status">Now: <b>${NEW_YEAR_ON ? 'ON' : 'OFF'}</b> (${mode})</p>
     ${btns(`<button data-admin="ny" data-v="force1" class="${f === true ? '' : 'grey'}">🎆 Force ON</button><button data-admin="ny" data-v="force0" class="${f === false ? '' : 'grey'}">⛔ Force OFF</button><button data-admin="ny" data-v="forceDate" class="${f == null ? '' : 'grey'}">📅 By date</button>`)}${live}`,
@@ -806,6 +925,10 @@ function adminDo(v) {
   const x = adminExtras.newYear;
   if (!api) return '🎆 Turn the New Year event ON first';
   if (v === 'start') { api.start(); return '📜 Resolution List event started (10 minutes)!'; }
+  if (v === 'shopGo') { x.shops?.go('pet'); return 'close'; }
+  if (v === 'shopRestock') { ['pet', 'mutation', 'gear', 'wishing'].forEach((k) => x.shops?.restock(k)); return x.shops ? '🔄 All 4 shops restocked (for you)' : '🏪 The shops only open in January'; }
+  if (v === 'wishSkip') { const w = x.shops?.skip(7) || []; return `🌠 ${w.filter((q) => !q.claimed).length} wish(es) arrive now!`; }
+  if (v === 'gold') { api.gold(); return '✨ GOLD event started! Wild animals can be 🌠 WISHING or 🥇 GOLD'; }
   if (v === 'frenzy') { api.frenzy(Date.now() + 180000); return '📢 Resolution FRENZY: every list counts x2!'; }
   if (v === 'sky') { api.sky(Date.now() + 300000); return '🎆 New Year Sky for 5 minutes!'; }
   if (v === 'stop') { api.stop(); return '⏹️ Stopped'; }

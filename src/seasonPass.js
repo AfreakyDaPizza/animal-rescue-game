@@ -15,7 +15,11 @@ import { SNOWY_PETALS_MAX } from './data/winter.js';
 import { SEASON_ON, SEASON_CFG, MAX_TIER, passState, tierOf, tierProgress, addSeasonXp, onSeason } from './seasonXp.js';
 import { petalsLeft } from './winterCurrency.js';
 import { giveWinterReward as W_GIVE, rewardText as W_TEXT, rewardEmoji as W_EMOJI } from './winterEvent.js';
-import { NY_SEASON_NAME, NY_SHOP, NY_CHALLENGE_STARS, NY_TITLE } from './data/newYear.js'; // 🎆 Issue #41：Season 2
+import { NY_SEASON_NAME, NY_SHOP, NY_CHALLENGE_STARS, NY_TITLE, NY_GRAND_TIERS } from './data/newYear.js'; // 🎆 Issue #41：Season 2
+import { RANGER_SKINS } from './skins.js'; // 🐉 2027-01-02：Pass 格用 3D 護林員相
+import { findTrail } from './data/luck.js';
+import { plotSkinSwatch } from './plotSkins.js';
+import { mutationInfo } from './data/animals.js';
 import { giveNyReward, nyRewardText, nyRewardEmoji } from './newYearRewards.js';
 
 // 🎆 Issue #41：兩季共用呢個面板 —— NY = 1 月嘅 🎆 New Year Season（✨ Wish Stars），否則 = ❄️ Winter Season 1（🌸 Snowy Petals）
@@ -35,6 +39,7 @@ const SEASON_EMOJI = NY ? '🎆' : '❄️';
 const CUR = NY ? { key: 'wishStars', emoji: '✨', name: 'Wish Stars' } : { key: 'snowyPetals', emoji: '🌸', name: 'Snowy Petals' };
 import { todayQuests, questText, claimQuest } from './quests.js';
 import { petPic } from './animalPics.js';
+import { rangerSkinPic } from './skinPics.js';
 import { findAnimal } from './data/animals.js';
 import { gearPic } from './gearArt.js';
 import { extraPanels, renderHotbar } from './hud.js';
@@ -159,6 +164,45 @@ body.season-ny #side-pass-btn { background: radial-gradient(circle at 35% 30%, #
 @keyframes sp-btn { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg) scale(1.05); } }
 #side-pass-btn .sp-dot { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: #ff1744; color: #fff; font: 900 12px/20px system-ui, sans-serif; padding: 0 5px; box-shadow: 0 0 10px #ff1744; }
 #side-pass-btn .sp-dot:empty { display: none; }
+/* 🐉 2027-01-02 Season 2 v2：格仔大啲、3D 相、每格顯示晒全部獎、大獎格金邊 + NEW 牌、攞 Tier 30 有慶祝畫面 */
+body.season-ny .sp-tier { flex-basis: 150px; min-height: 214px; padding-top: 32px; }
+body.season-ny .sp-tier .pic { width: 92px; height: 92px; position: relative; font-size: 50px; }
+body.season-ny .sp-tier .pic .pet-pic, body.season-ny .sp-tier .pic .gear-pic, body.season-ny .sp-tier .pic .skin-pic { width: 92px; height: 92px; }
+body.season-ny .sp-tier .pic .skin-pic { border-radius: 14px; background: var(--skin-bg); overflow: hidden; }
+body.season-ny .sp-tier .pic .skin-pic img { width: 100%; height: 100%; object-fit: cover; }
+body.season-ny .sp-tier .r { font-size: 11.5px; color: #fff3e0; }
+body.season-ny .sp-tier .extra { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+body.season-ny .sp-tier .extra span { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 9px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,213,79,0.35); font-size: 17px; }
+body.season-ny .sp-tier .extra .gear-pic { width: 28px; height: 28px; }
+.sp-muts { position: absolute; right: -6px; bottom: -4px; display: flex; gap: 2px; }
+.sp-muts b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; background: rgba(0,0,0,0.55); border: 2px solid var(--mc, #ffd54f); box-shadow: 0 0 8px var(--mc, #ffd54f); }
+.sp-plot { width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: center; border: 4px solid var(--ring, #ffc23d); box-shadow: 0 0 14px var(--ring, #ffc23d), inset 0 0 14px rgba(0,0,0,0.5); display: grid; place-items: center; font-size: 30px; }
+.sp-trail { width: 100%; height: 100%; border-radius: 16px; display: grid; place-items: center; font-size: 34px; background: linear-gradient(135deg, var(--t0), var(--t1) 35%, var(--t2) 65%, var(--t3)); box-shadow: 0 0 16px var(--t1); animation: sp-trail 2.4s linear infinite; background-size: 200% 200%; }
+@keyframes sp-trail { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.sp-coin { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-size: 42px; background: radial-gradient(circle at 35% 30%, #fff8e1, #ffca28 45%, #b26a00); box-shadow: 0 0 14px rgba(255,202,40,0.7), inset 0 -5px 8px rgba(0,0,0,0.3); }
+.sp-coin.stars { background: radial-gradient(circle at 35% 30%, #f3e5f5, #b388ff 45%, #4a148c); box-shadow: 0 0 14px rgba(179,136,255,0.7), inset 0 -5px 8px rgba(0,0,0,0.3); }
+.sp-coin.red { background: radial-gradient(circle at 35% 30%, #ffebee, #ff5252 45%, #7f0000); box-shadow: 0 0 14px rgba(255,82,82,0.7), inset 0 -5px 8px rgba(0,0,0,0.3); }
+body.season-ny .sp-tier.star { border: 3px solid #ffc23d; background: linear-gradient(170deg, rgba(255,193,7,0.22), rgba(183,28,28,0.12)); box-shadow: 0 0 16px rgba(255,193,7,0.35); }
+body.season-ny .sp-tier.star .n { background: linear-gradient(90deg, #ffd54f, #ff8a65); color: #3a0a00; }
+body.season-ny .sp-tier .new { position: absolute; top: -8px; right: -6px; z-index: 2; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; color: #fff; background: #e53935; border: 2px solid #fff; box-shadow: 0 0 8px #ff1744; transform: rotate(8deg); }
+body.season-ny .sp-tier.grand { flex-basis: 230px; background: linear-gradient(170deg, #4a0d16, #1a0810) padding-box, linear-gradient(120deg, #ffe27a, #ff5252, #ffc107, #e040fb, #ffe27a) border-box; background-size: 100% 100%, 300% 300%; box-shadow: 0 0 30px rgba(255,193,7,0.6); }
+body.season-ny .sp-tier.grand .pic, body.season-ny .sp-tier.grand .pic .pet-pic { width: 130px; height: 130px; }
+.sp-cele { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(255,193,7,0.35), rgba(20,4,10,0.92) 60%); animation: sp-cele-in 0.4s ease; cursor: pointer; overflow: hidden; }
+@keyframes sp-cele-in { from { opacity: 0; } to { opacity: 1; } }
+.sp-cele .box { position: relative; text-align: center; color: #fff; animation: sp-bump 0.9s cubic-bezier(.2,1.8,.4,1); padding: 0 16px; }
+.sp-cele .rays { position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px 0 0 -450px; background: repeating-conic-gradient(rgba(255,213,79,0.22) 0 8deg, transparent 8deg 20deg); animation: sp-spin 14s linear infinite; pointer-events: none; -webkit-mask: radial-gradient(circle, #000 20%, transparent 65%); mask: radial-gradient(circle, #000 20%, transparent 65%); }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+.sp-cele .pic { width: min(260px, 60vw); height: min(260px, 60vw); margin: 0 auto; filter: drop-shadow(0 0 30px #ffc107); }
+.sp-cele .pic .pet-pic { width: 100%; height: 100%; }
+.sp-cele h2 { margin: 10px 0 4px; font-size: clamp(28px, 6vw, 54px); font-weight: 900; letter-spacing: 2px; background: linear-gradient(90deg, #fff59d, #ffc107, #ff8a65, #e040fb, #fff59d); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sp-aurora 3s linear infinite; filter: drop-shadow(0 3px 0 rgba(0,0,0,0.5)); }
+.sp-cele p { margin: 4px 0; font-size: clamp(14px, 2.4vw, 19px); font-weight: 800; color: #ffe9a8; text-shadow: 0 2px 0 #000; }
+.sp-cele small { display: block; margin-top: 14px; font-size: 13px; color: #ffcc80; }
+.sp-cele i { position: absolute; width: 10px; height: 10px; border-radius: 50%; left: var(--x); top: var(--y); background: var(--c); box-shadow: 0 0 10px var(--c); animation: sp-boom 1.6s ease-out infinite; animation-delay: var(--d); opacity: 0; }
+@keyframes sp-boom { 0% { transform: translate(0,0) scale(0.4); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
+@media (max-width: 600px) {
+  body.season-ny .sp-tier { flex-basis: 128px; min-height: 196px; }
+  body.season-ny .sp-tier .pic, body.season-ny .sp-tier .pic .pet-pic, body.season-ny .sp-tier .pic .gear-pic, body.season-ny .sp-tier .pic .skin-pic { width: 76px; height: 76px; }
+}
 @media (max-width: 600px) {
   .sp-head { grid-template-columns: auto 1fr; }
   .sp-wallet { grid-column: 1 / -1; flex-direction: row; justify-content: center; flex-wrap: wrap; }
@@ -173,15 +217,41 @@ body.season-ny #side-pass-btn { background: radial-gradient(circle at 35% 30%, #
 const big = (t) => t === MAX_TIER || t % 10 === 0;
 function rewardPic(r) {
   if (r.gear) return gearPic(r.gear);
-  if (r.pet) return petPic(r.pet);
+  if (r.pet) {
+    if (!r.mut) return petPic(r.pet);
+    const muts = r.mut.split('+').map((m) => mutationInfo(m)).filter(Boolean);
+    return `${petPic(r.pet)}<span class="sp-muts">${muts.map((m) => `<b style="--mc:${m.color}" title="${m.name}">${m.emoji}</b>`).join('')}</span>`;
+  }
+  if (NY) {
+    if (r.ranger) {
+      const sk = RANGER_SKINS.find((x) => x.id === r.ranger);
+      if (sk) return rangerSkinPic(sk);
+    }
+    if (r.plotSkin) {
+      const sw = plotSkinSwatch(r.plotSkin);
+      if (sw) return `<div class="sp-plot" style="--ring:${sw.ring};background-image:url(${sw.url})"></div>`;
+    }
+    if (r.trail) {
+      const c = findTrail(r.trail)?.colors || ['#fff', '#ffc107', '#ff5252', '#e040fb'];
+      return `<div class="sp-trail" style="--t0:${c[0]};--t1:${c[1 % c.length]};--t2:${c[2 % c.length]};--t3:${c[3 % c.length]}">🔥</div>`;
+    }
+    if (r.stars) return '<div class="sp-coin stars">✨</div>';
+    if (r.income) return '<div class="sp-coin red">🧧</div>';
+    if (r.money) return '<div class="sp-coin">💰</div>';
+    if (r.title) return '<div class="sp-coin">🏆</div>';
+  }
   return `<span>${rewardEmoji(r)}</span>`;
 }
+// 🐉 格入面第 2、3 樣獎嘅細圖示
+const extraPic = (r) => (r.gear ? gearPic(r.gear) : rewardEmoji(r));
+// 🎆 係咪「⭐ 大獎格」（新寵物／護林員／地塊／trail）
+const starTier = (t) => NY && NY_GRAND_TIERS.includes(t) && t !== MAX_TIER;
 function itemPic(it) {
   if (it.kind === 'pet') return petPic(it.pet);
   if (it.kind === 'gear') return gearPic(it.gear);
   return `<span>${it.emoji}</span>`;
 }
-const CHAL_EMOJI = { rescue: '🐾', right: '🧠', pets: '💗', train: '🏃', upgrade: '⬆️', money: '💰', jump: '🦘', present: '🎁', trainWin: '🚂', calendar: '🎄', chest: '🧰', tundraRescue: '❄️' };
+const CHAL_EMOJI = { rescue: '🐾', right: '🧠', pets: '💗', train: '🏃', upgrade: '⬆️', money: '💰', jump: '🦘', present: '🎁', trainWin: '🚂', calendar: '🎄', chest: '🧰', tundraRescue: '❄️', resList: '📜', resDeliver: '🧙', machinePet: '💗', shopBuy: '🏪' };
 function ownsItem(it) {
   if (it.kind === 'ranger') return (state.ownedRanger || []).includes(it.skin);
   if (it.kind === 'trail') return (state.trails || []).includes(it.trail);
@@ -241,14 +311,18 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       const got = p.claimed.includes(tier);
       const ready = !got && tier <= t;
       const grand = tier === MAX_TIER;
-      const cls = `${got ? 'done' : ready ? 'ready' : 'locked'}${big(tier) && !grand ? ' big' : ''}${grand ? ' grand' : ''}${rewards[0].pet ? ' pet' : ''}${tier === t + 1 ? ' now' : ''}`;
+      const star = starTier(tier);
+      const cls = `${got ? 'done' : ready ? 'ready' : 'locked'}${big(tier) && !grand && !NY ? ' big' : ''}${star ? ' star' : ''}${grand ? ' grand' : ''}${rewards[0].pet ? ' pet' : ''}${tier === t + 1 ? ' now' : ''}`;
       const foot = got ? '<span class="st">✔ Claimed</span>' : ready ? `<button data-sp-claim="${tier}">🎁 Claim</button>` : `<span class="st">🔒 ${fmt(tier * XP_PER_TIER)} XP</span>`;
-      return `<div class="sp-tier ${cls}" style="--i:${i}" data-sp-tier="${tier}"><span class="n">${tier === MAX_TIER ? '🏆 GRAND PRIZE · TIER 30' : `${big(tier) ? '⭐ ' : rewards[0].pet ? '🐾 ' : ''}TIER ${tier}`}</span><div class="pic">${rewardPic(rewards[0])}</div><div class="r">${rewards.map(rewardText).join(' + ')}</div>${foot}</div>`;
+      const label = tier === MAX_TIER ? '🏆 GRAND PRIZE · TIER 30' : `${big(tier) || star ? '⭐ ' : rewards[0].pet ? '🐾 ' : ''}TIER ${tier}`;
+      const isNew = NY && star && (rewards[0].ranger || rewards[0].plotSkin || rewards[0].trail);
+      const extra = NY && rewards.length > 1 ? `<div class="extra">${rewards.slice(1).map((r) => `<span title="${rewardText(r)}">${extraPic(r)}</span>`).join('')}</div>` : '';
+      return `<div class="sp-tier ${cls}" style="--i:${i}" data-sp-tier="${tier}">${isNew ? '<span class="new">NEW</span>' : ''}<span class="n">${label}</span><div class="pic">${rewardPic(rewards[0])}</div>${extra}<div class="r">${rewards.map(rewardText).join(' + ')}</div>${foot}</div>`;
     }).join('');
     const n = claimable(p);
     return `<div class="sp-track-wrap"><div class="sp-track" id="sp-track">${cards}</div><div class="sp-line"><i style="width:${(Math.min(p.xp, MAX_TIER * XP_PER_TIER) / (MAX_TIER * XP_PER_TIER)) * 100}%"></i></div></div>
       <div class="sp-row">${n ? `<button class="sp-btn" data-sp-claimall="1">🎁 Claim all (${n})</button>` : '<button class="sp-btn grey" disabled>Keep playing to reach the next tier!</button>'}</div>
-      <div class="sp-xp">${NY ? `<span>📜 Resolution list +${SEASON_XP.resList}</span><span>🧙 Wishing Master request +${SEASON_XP.resDeliver}</span><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>` : `<span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>`}</div>
+      <div class="sp-xp">${NY ? `<span>📜 Resolution list +${SEASON_XP.resList}</span><span>🧙 Wishing Master request +${SEASON_XP.resDeliver}</span><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span><span>🏪 Dragon Plaza shop buy +${SEASON_XP.shopBuy}</span><span>🌠 Wish +${SEASON_XP.wish}</span><span>📋 Challenges give ✨ too!</span>` : `<span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>`}</div>
       <div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 
@@ -352,6 +426,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       renderHotbar();
       play(tiers.some(big) ? 'tierUp' : 'magic');
       popText = tiers.length > 1 ? `🎁 Claimed ${tiers.length} tiers!` : `🎁 Tier ${tiers[0]}: ${texts.join(' · ')}`;
+      if (NY && tiers.includes(MAX_TIER)) celebrate();
       if (tiers.some(big)) announce(`⭐ SEASON PASS TIER ${Math.max(...tiers.filter(big))}! ${PASS_TIERS[Math.max(...tiers.filter(big)) - 1].map(rewardText).join(' + ')}`);
       rerender();
       return;
@@ -414,6 +489,31 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       rerender();
     }
   });
+
+  // 🏆 Tier 30 慶祝（DOM + CSS，冇新 WebGL）：光芒 + 煙花點 + Hydra 相 + 稱號；撳一下／8 秒收
+  function celebrate() {
+    document.querySelector('.sp-cele')?.remove();
+    const el = document.createElement('div');
+    el.className = 'sp-cele';
+    const cols = ['#ffd54f', '#ff5252', '#e040fb', '#40c4ff', '#69f0ae', '#fff59d'];
+    let dots = '';
+    for (let b = 0; b < 6; b++) {
+      const x = 10 + Math.random() * 80;
+      const y = 10 + Math.random() * 60;
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const d = 60 + Math.random() * 50;
+        dots += `<i style="--x:${x}%;--y:${y}%;--c:${cols[(b + k) % cols.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--d:${(b * 0.27).toFixed(2)}s"></i>`;
+      }
+    }
+    const top = PASS_TIERS[MAX_TIER - 1];
+    el.innerHTML = `<div class="rays"></div>${dots}<div class="box"><div class="pic">${rewardPic(top[0])}</div><h2>🏆 ${TITLE.toUpperCase()}!</h2><p>You finished the ${SEASON_EMOJI} ${SEASON_NAME}!</p><p>${top.map(rewardText).join(' + ')}</p><small>Tap anywhere to continue</small></div>`;
+    el.addEventListener('click', () => el.remove());
+    document.body.appendChild(el);
+    play('tierUp');
+    setTimeout(() => play('magic'), 600);
+    setTimeout(() => el.remove(), 9000);
+  }
 
   function applyCosmetics() {
     cosmetics?.setFrozenTraining?.(!!(state.frozenTraining && state.frozenTrainingOn));
@@ -497,6 +597,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       toggle = fn;
     },
     applyCosmetics,
+    celebrate, // 🏆 測試用
     // 每格：右邊掣紅點（有嘢領）
     update(dt) {
       dotT -= dt;
