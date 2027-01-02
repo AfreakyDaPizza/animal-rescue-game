@@ -34,6 +34,7 @@ import { addCollider } from './world.js';
 import { HUB } from './hubShape.js';
 import { createFestiveSky } from './festiveStarSky.js';
 import { starShapeGeo, starryClothTexture } from './festiveStarCosmetics.js';
+import { WINTER_EVENT_ON } from './data/winter.js'; // 🎄 Issue #41：聖誕季過咗就冇 Festive Star
 import { makeSign, THEMES } from './signs.js';
 import {
   FESTIVE_OPEN_DATE, FESTIVE_MINUTE, FESTIVE_MINUTES, STAR_HIT_EVERY, STAR_HIT_AT_START, STAR_HIT_NEAR, ORE_DROP_EVERY, ORE_MAX_ON_GROUND,
@@ -52,7 +53,8 @@ const SPOT_MODULES = import.meta.glob(['./data/*.js', '!./data/festiveStar.js'],
 export const STAR_FORGE_SPOT = Object.values(SPOT_MODULES).map((m) => m && m['FESTIVE_STAR_SPOT']).find((v) => v && typeof v.x === 'number' && typeof v.z === 'number') || STAR_FORGE_FALLBACK;
 
 // ---------- 時間表 ----------
-export const isFestiveOpen = (d = new Date()) => !!state.festiveStarEarly || d.toLocaleDateString('en-CA') >= FESTIVE_OPEN_DATE;
+// 🎄 Issue #41（2027-01-02）：聖誕季過咗（WINTER_EVENT_ON = false）就唔再開（Star Forge 都收埋）；明年 12 月再返嚟
+export const isFestiveOpen = (d = new Date()) => WINTER_EVENT_ON && (!!state.festiveStarEarly || d.toLocaleDateString('en-CA') >= FESTIVE_OPEN_DATE);
 let forced = null; // { start, end }（控制面板：即刻開）
 let stopped = null; // 控制面板「⏹️ Stop」：呢一個時段唔再開（key）
 export function festiveStatus(now = Date.now()) {
@@ -323,7 +325,8 @@ export function createFestiveStar(ctx) {
   forge.position.set(SP.x, SP.y || 0, SP.z); // 🎄 Hub 擴建：FESTIVE_STAR_SPOT 有 y（大木板地高度）
   forge.rotation.y = SP.rotY || 0;
   scene.add(forge);
-  addCollider(SP.x, SP.z, 1.6);
+  forge.visible = WINTER_EVENT_ON; // 🎄 聖誕季過咗：Star Forge 收埋（攤位唔喺度）
+  if (WINTER_EVENT_ON) addCollider(SP.x, SP.z, 1.6);
   const forgeFront = () => ({ x: SP.x - Math.sin(SP.rotY || 0) * 2.4, z: SP.z - Math.cos(SP.rotY || 0) * 2.4 });
 
   // ---------- ⭐ Star Remover 入／出 🎒 ----------
@@ -838,6 +841,7 @@ export function createFestiveStar(ctx) {
 
   // ---------- E 掣 ----------
   api.interaction = (pos) => {
+    if (!WINTER_EVENT_ON) return null; // 🎄 聖誕季過咗：冇 Star Forge
     const f = forgeFront();
     if (Math.hypot(pos.x - SP.x, pos.z - SP.z) < 4.2 || Math.hypot(pos.x - f.x, pos.z - f.z) < 2.2) return { prompt: '<kbd>E</kbd> ⭐ STAR FORGE: craft with ✨ Star Ore', action: openPanel };
     return null;

@@ -251,6 +251,10 @@ export function enchanted(staticRoot, rect, rand, live) {
   const whaleG = new THREE.Group();
   whaleG.add(whale);
   view.add(whaleG);
+  // 🐋 Issue #41（2027-01-02 小朋友：「why is there a royal skywhale on top of the hub sign」）：王國喺畫面外嗰陣 update 唔郁條鯨，
+  // 以前一開始喺 (0, 0, 0) → 世界座標 (0, KINGDOM_Y, 0) = 啱啱喺 Hub 北閘「Biome 1」大牌上面。而家一開始就擺喺王國上面（同 a = 0 嗰格一樣）
+  whaleG.position.set(half - 12, 34, cz);
+  whaleG.rotation.y = Math.PI;
   // ⚡ Issue #38 lag v3：200 幾件零件 → 用動物焊法（animalMerge.js）焊埋，樣子同動作一樣（Biome 4–8 都望到佢）
   whale.userData.animalName ??= 'Royal Skywhale';
   queueAnimalMerge(whale);

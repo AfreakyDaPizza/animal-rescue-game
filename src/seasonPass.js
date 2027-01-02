@@ -248,7 +248,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
     const n = claimable(p);
     return `<div class="sp-track-wrap"><div class="sp-track" id="sp-track">${cards}</div><div class="sp-line"><i style="width:${(Math.min(p.xp, MAX_TIER * XP_PER_TIER) / (MAX_TIER * XP_PER_TIER)) * 100}%"></i></div></div>
       <div class="sp-row">${n ? `<button class="sp-btn" data-sp-claimall="1">🎁 Claim all (${n})</button>` : '<button class="sp-btn grey" disabled>Keep playing to reach the next tier!</button>'}</div>
-      <div class="sp-xp">${NY ? `<span>📜 Resolution list +${SEASON_XP.resList}</span><span>🐉 Wisher request +${SEASON_XP.resDeliver}</span><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>` : `<span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>`}</div>
+      <div class="sp-xp">${NY ? `<span>📜 Resolution list +${SEASON_XP.resList}</span><span>🧙 Wishing Master request +${SEASON_XP.resDeliver}</span><span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>` : `<span>🐾 Rescue +${SEASON_XP.rescue}</span><span>🧠 Right answer +${SEASON_XP.quizRight}</span><span>💗 Machine pet +${SEASON_XP.machinePet}</span><span>🎁 Parade present +${SEASON_XP.present}</span><span>🚂 Holly Train +${SEASON_XP.trainWin}</span><span>🎄 Calendar +${SEASON_XP.calendar}</span><span>🧰 Chest +${SEASON_XP.chest}</span><span>📋 Challenge +${SEASON_XP.challenge}</span>`}</div>
       <div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 
@@ -287,7 +287,7 @@ export function createSeasonPass({ play = () => {}, popup = () => {}, announce =
       const times = !it.once && p.bought[it.id] ? ` · bought ${p.bought[it.id]}` : '';
       return `<div class="sp-item${it.cost >= 1000 ? ' top' : ''}${it.pet && findAnimal(it.pet)?.rarity === 'Divine' ? ' divine' : ''}${owned ? ' owned' : ''}" style="--i:${i}">${it.extra ? '<span class="tag">NEW</span>' : ''}<div class="pic">${itemPic(it)}</div><b>${it.name}</b><small>${it.text}${times}</small>${b}</div>`;
     }).join('');
-    return `<p class="sp-hint">${NY ? '✨ Wish Stars come from the Pass, New Year Challenges, 🐉 Dragon Wisher requests and the 📜 Resolution Track!' : `🌸 Snowy Petals come from the Pass, Winter Challenges, Santa Parade presents and the Christmas Calendar. You can get ${fmt(SNOWY_PETALS_MAX)} this season - choose wisely!`}</p>
+    return `<p class="sp-hint">${NY ? '✨ Wish Stars come from the Pass, New Year Challenges, 🧙 Wishing Master requests and the 📜 Resolution Track!' : `🌸 Snowy Petals come from the Pass, Winter Challenges, Santa Parade presents and the Christmas Calendar. You can get ${fmt(SNOWY_PETALS_MAX)} this season - choose wisely!`}</p>
       <div class="sp-shop">${cards}</div><div class="sp-pop" id="sp-pop">${popText}</div>`;
   }
 

@@ -1526,3 +1526,19 @@ Roblox 遊戲嘅做法：每個角色／Boss 係一舊（或者好少舊）mesh�
 - 次序：圓形 Hub + 大 O 木板地 → 護林員出發 → RESCUE.（借熊貓、Lumberjack 追、抱返 Hub）→ EXPLORE.（沙灘、北極、礦山、王國、雪原、Godfall）→ BREED.（Safety Zoo 變異寵物、Happy Machines、跑步機／學生桌）→ BATTLE BOSSES.（Ice Mammoth、Mountain Titan、實驗室 Boss、Pumpkin Reaper Dragon、Catch & Tame）→ THE NEW YEAR DRAGON UPDATE（New Year Sky 煙花、Dragon Wisher、騎龍、Hydra Dragon、Celestial Dragon Wings 滑翔）→ Admin Abuse 金禮物 →「ANIMAL RESCUE / NEW YEAR DRAGON UPDATE」→ 結尾「OUT NOW · NEW UPDATES EVERY SUNDAY · WITH ADMIN ABUSE · PLAY FREE IN YOUR BROWSER」+ 網址。
 - 做法：真遊戲畫面，`docs/trailer/tools/ar/`（`harness.py` 虛擬時鐘（rAF、performance.now、Date、setTimeout 都跟）+ 自己一部電影鏡頭（玩家鏡頭唔郁），跳開場、自動畫質鎖高；`page.js` 幫手（按掣、傳送、Boss 追住但唔捉到）；`save.py` 預告片存檔（寵物 + 變異、升級）；`shots.py` 每個鏡頭一個 script；`edl.py` 剪接表（用拍子計，128 BPM）；`music.py` 自己用 numpy 合成嘅開心冒險音樂；`compose.py` 調色、字、彩色字卡、結尾卡）。字體 Lilita One + Fredoka（OFL，`docs/trailer/tools/fonts/`）。鏡頭 frame 存 `docs/trailer/shots/ar/`（唔入 git）。
 - 注意：Krampus' Dimension 喺無頭 Chrome（GPU 同 SwiftShader 都係）一入就 crash → 冇放入片。HUD 係 DOM，canvas 影唔到 → Admin Abuse 用金禮物鏡頭 + 大字。
+
+## Issue #41（2027-01-02）：聖誕嘢收埋 + Skywhale 修正 + 🐉 Dragon New Year Plaza + 🧙 Wishing Master
+小朋友：「I thought ALL OF THE CHRISTMAS STUFF IS GONE INCLUDING KRAMPUS DIMENSION … WHY IS THERE A ROYAL SKYWHALE ON TOP OF THE HUB SIGN AND THE DRAGON EVENT LOOK UGLY IT SHOULD BE WHERE THE CATCH AND TAME WAS」＋「don't show the past updates bosses like the pumpkin reaper dragon」＋ Wisher 改名 Wishing Master、係一個老伯伯。
+- **聖誕嘢全部跟 `WINTER_EVENT_ON`（12 月／控制面板 Force ON）**，code 冇刪，下個 12 月自動返嚟，進度冇郁：
+  - 大 O 木板地（`HUB_EXPANSION_ON = WINTER_EVENT_ON && …`，連小精靈、倒數牌、Festive Star 廣場）。
+  - 😈 Krampus 傳送門 + 牌（main.js 非季節用 stub）→ Krampus' Dimension、Frostway、❄️ Snowy Bunker／Jolly Train 要等 12 月。
+  - 🎰 Santa RNG（stub）、🌟 Festive Star／⭐ Star Forge（`isFestiveOpen` 要 `WINTER_EVENT_ON`；已有嘅 Star Lasso 等照用得）。
+  - Christmas Square、聖誕樹、雪橇、Parade、車站、月曆、雪地 Hub、冬天牌、短片觸發本身已經跟 `WINTER_EVENT_ON`。
+- **🥚 Fly for Eggs 傳送門** 搬落地面：`FLY_PORTAL_GROUND`（`data/hubExpansion.js`，約 (-9.0, 55.3)，南路西邊背靠牆）；`buildFlyPortalFrame`／`createFlyForEggsGround`（`hubExpansion.js`）。
+- **🎃 Halloween**：`HALLOWEEN_ON = false`（balance.js）已經收埋 Halloween 傳送門、Pumpkin Reaper Dragon 警告／倒數／公告、Witch Tower、Hell；Evil Snowman／Robot Krampus 淨係喺舊 Admin Abuse 劇本。Hub 冇 Reaper。小朋友可能係喺新 trailer（BATTLE BOSSES）見到。
+- **🐋 Royal Skywhale 喺 Hub 牌上面**：`enchanted.js` 王國 `update` 離開視野會提早 return，`whaleG` 從來未擺過位 → 停喺 (0, KINGDOM_Y, 0) = 北閘「Biome 1」牌正上面。而家一起就擺去王國上空。
+- **🐉 Dragon New Year Plaza**（`src/dragonPlaza.js`，`NY_PLAZA_ON = NEW_YEAR_ON && !WINTER_EVENT_ON`）：1 月 Catch & Tame 區收埋（`TAME_AREA_ON`，2 月返嚟）。龍門牌坊（「HAPPY NEW YEAR 2027 / DRAGON PLAZA」）、紅地氈、翡翠金圓台（`DRAGON_PLAZA` cx 23 cz 28，r 3.4）、貼牆舞台亭（鼓、鑼、2027）、東北角金龍噴水池 (33.4, 16.8)、兩個煙花架、梅花樹、石燈籠、6 支掛旗、燈籠串（InstancedMesh）；唔郁嘅全部 hubKit 焊做一舊。
+- **🏪 4 個攤位位** `DRAGON_PLAZA_STALLS`（`data/newYear.js`，每個 4 × 3 米金邊石板）：🐾 Pet (18.6, 20.2) 面南、🧬 Mutation (27.4, 20.2) 面南、🎒 Gear (18.6, 35.8) 面北、✨ Wishing (27.4, 35.8) 面北。之後另一個 agent 起攤位。
+- **🧙 Wishing Master**（`src/wishingMaster.js`）：原創方塊老伯伯（白長鬍鬚、紅金長袍、學士帽、翡翠珠拐杖），摸鬍鬚、揮手（近你時密啲）、個頭望住你；隻翡翠龍仔（`buildWisherDragon` 縮細）喺膊頭隔籬飄。企喺圓台，面向西；`WISHER`／`wisherFront` 喺 `newYearEvent.js`；所有「Dragon Wisher」字改晒。
+- **🐲 騎嘅龍**（`src/dragonModels.js` `buildMountDragon`）：紅金西方飛龍（翼會屈、角、背刺、尾鰭、馬鞍），`MOUNT_SCALE` 1.3。
+- 圖：`docs/pics/ar-jan-*.png`。

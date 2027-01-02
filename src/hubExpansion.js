@@ -12,7 +12,7 @@
 //       main.js：const hubExp = createHubExpansion({ scene, play }); hubExp.interaction(pos)；hubExp.update(dt, time, camPos)
 //       winterHub.js：buildRingSeasonBoard(root)（12 月）
 import * as THREE from 'three';
-import { RING, RING_SPOTS, RING_SLOTS, RING_GAPS, DECK_Y, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, inRing, inRingGap } from './data/hubExpansion.js';
+import { RING, RING_SPOTS, RING_SLOTS, RING_GAPS, DECK_Y, FESTIVE_STAR_PLAZA as FESTIVE_STAR_SPOT, FLY_FOR_EGGS_URL, FLY_PORTAL_GROUND, inRing, inRingGap } from './data/hubExpansion.js';
 import { look, PAT, hash01 } from './hubKit.js';
 import { L } from './hubWalls.js';
 import { addCollider, colliders } from './world.js';
@@ -294,25 +294,7 @@ export function buildRingStatic(kit) {
     }
   }
 
-  // ---- 🥚🪽 Fly for Eggs 傳送門框：石台 + 金色圓框 + 頂上隻蛋 + 兩隻翼 ----
-  {
-    const P = RING_SPOTS.flyForEggs;
-    const ry = faceHub(P);
-    kit.cyl(2.6, 2.8, 0.3, 16, P.x, 0.15, P.z, L.footStone);
-    kit.cyl(2.3, 2.3, 0.1, 16, P.x, 0.35, P.z, L.lightStone);
-    kit.add(new THREE.TorusGeometry(1.9, 0.22, 8, 32), kit.mat(P.x, 2.45, P.z, ry), D.goldGlow);
-    kit.add(new THREE.SphereGeometry(0.55, 12, 10), kit.mat(P.x, 4.75, P.z, ry, 0, 0, 1, 1.3, 1), D.eggShell);
-    for (const s of [-1, 1]) {
-      const c = Math.cos(ry);
-      const sn = Math.sin(ry);
-      for (let k = 0; k < 3; k++) {
-        const ox = s * (0.7 + k * 0.38);
-        kit.box(0.5, 0.18, 0.06, P.x + ox * c, 4.85 + k * 0.18 - k * k * 0.05, P.z - ox * sn, ry, D.white, 0, s * (0.35 + k * 0.15));
-      }
-    }
-    addCollider(P.x - 2.1 * Math.cos(ry), P.z + 2.1 * Math.sin(ry), 0.4);
-    addCollider(P.x + 2.1 * Math.cos(ry), P.z - 2.1 * Math.sin(ry), 0.4);
-  }
+  buildFlyPortalFrame(kit, RING_SPOTS.flyForEggs, faceHub(RING_SPOTS.flyForEggs)); // 🥚🪽
 
   // ---- 📅 倒數大牌：兩條柱 + 頂（塊牌喺 createHubExpansion 畫）----
   {
@@ -333,9 +315,104 @@ export function buildRingStatic(kit) {
   kit.setLift(0);
 }
 
+// ======================== 🥚🪽 Fly for Eggs 傳送門框（石台 + 金色圓框 + 頂上隻蛋 + 兩隻翼；焊入 hubKit）========================
+// 大木板地（12 月）用 RING_SPOTS.flyForEggs；聖誕季以外喺地面 FLY_PORTAL_GROUND（Issue #41 2027-01-02）。kit 嘅 lift 由叫嘅人設定
+export function buildFlyPortalFrame(kit, P, ry) {
+  kit.cyl(2.6, 2.8, 0.3, 16, P.x, 0.15, P.z, L.footStone);
+  kit.cyl(2.3, 2.3, 0.1, 16, P.x, 0.35, P.z, L.lightStone);
+  kit.add(new THREE.TorusGeometry(1.9, 0.22, 8, 32), kit.mat(P.x, 2.45, P.z, ry), D.goldGlow);
+  kit.add(new THREE.SphereGeometry(0.55, 12, 10), kit.mat(P.x, 4.75, P.z, ry, 0, 0, 1, 1.3, 1), D.eggShell);
+  for (const s of [-1, 1]) {
+    const c = Math.cos(ry);
+    const sn = Math.sin(ry);
+    for (let k = 0; k < 3; k++) {
+      const ox = s * (0.7 + k * 0.38);
+      kit.box(0.5, 0.18, 0.06, P.x + ox * c, 4.85 + k * 0.18 - k * k * 0.05, P.z - ox * sn, ry, D.white, 0, s * (0.35 + k * 0.15));
+    }
+  }
+  addCollider(P.x - 2.1 * Math.cos(ry), P.z + 2.1 * Math.sin(ry), 0.4);
+  addCollider(P.x + 2.1 * Math.cos(ry), P.z - 2.1 * Math.sin(ry), 0.4);
+}
+
 // 面向 Hub 中間嘅角度（group 嘅 +z = 前面）
 const faceHub = (P) => Math.atan2(R.cx - P.x, R.cz - P.z);
 const WORKBENCHES = [[58, 24, Math.PI / 2], [-47.5, 57.3, -0.96]]; // 兩個位之間（0°、145°），精靈企近 Hub 嗰邊
+
+// ======================== 🥚🪽 Fly for Eggs 傳送門：漩渦 + 牌 + E 掣（大木板地／地面共用）========================
+function createFlyPortalLive(live, P, y, play) {
+  const ry = faceHub(P);
+  const swirlTex = (() => {
+    const s = 128;
+    const c = document.createElement('canvas');
+    c.width = c.height = s;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+    grd.addColorStop(0, '#fffde7');
+    grd.addColorStop(0.4, '#81d4fa');
+    grd.addColorStop(1, '#0d47a1');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    g.translate(s / 2, s / 2);
+    g.strokeStyle = 'rgba(255,255,255,0.6)';
+    g.lineWidth = 5;
+    for (let arm = 0; arm < 4; arm++) {
+      g.beginPath();
+      for (let t = 0; t < 1; t += 0.02) {
+        const a = arm * (PI / 2) + t * PI * 2.2;
+        const r = t * s * 0.48;
+        if (t === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), new THREE.MeshBasicMaterial({ map: swirlTex, side: THREE.DoubleSide, toneMapped: false }));
+  swirl.position.set(P.x, y + 2.45, P.z);
+  swirl.rotation.y = ry;
+  live.add(swirl);
+  const flySign = makeSign([{ text: '🥚🪽 FLY FOR EGGS', size: 0.34 }, { text: 'A whole other game! Walk in + press E', size: 0.17 }], 4.6, 1.2, THEMES.blue);
+  flySign.position.set(P.x, y + 6.0, P.z);
+  flySign.rotation.y = ry;
+  live.add(flySign);
+  return {
+    interaction(pos) {
+      if (Math.hypot(pos.x - P.x, pos.z - P.z) >= 3.4 || Math.abs((pos.y ?? y) - y) > 3) return null;
+      return {
+        prompt: '<kbd>E</kbd> 🥚🪽 Go play Fly for Eggs? (saves first)',
+        action: () => {
+          try {
+            save();
+          } catch {
+            // 存唔到都照去
+          }
+          play('magic');
+          setTimeout(() => (window.location.href = FLY_FOR_EGGS_URL), 250);
+        },
+      };
+    },
+    update(time) {
+      swirl.rotation.z = -time * 1.2;
+    },
+  };
+}
+
+// 🥚🪽 Issue #41（2027-01-02）：聖誕季以外冇大木板地 → Fly for Eggs 傳送門喺地面（FLY_PORTAL_GROUND；框喺 world.js 用 buildFlyPortalFrame 焊入圍牆 kit）
+export function createFlyForEggsGround({ scene, play = () => {} }) {
+  const live = new THREE.Group();
+  live.name = 'flyForEggsPortal';
+  scene.add(live);
+  const P = FLY_PORTAL_GROUND;
+  const fly = createFlyPortalLive(live, P, 0, play);
+  return {
+    interaction: (pos) => fly.interaction({ x: pos.x, y: pos.y, z: pos.z }),
+    update(dt, time, camPos) {
+      if (!camPos || Math.hypot(camPos.x - P.x, camPos.z - P.z) < 90) fly.update(time);
+    },
+  };
+}
 
 // ======================== ❄️ Season Pass 大牌（由 xmasSquare.js 抄過嚟；Christmas Hall 冇咗）========================
 export function buildRingSeasonBoard(root) {
@@ -481,43 +558,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
   let cdT = 0;
 
   // ---- 🥚🪽 Fly for Eggs：漩渦 + 牌 ----
-  const P = RING_SPOTS.flyForEggs;
-  const swirlTex = (() => {
-    const s = 128;
-    const c = document.createElement('canvas');
-    c.width = c.height = s;
-    const g = c.getContext('2d');
-    const grd = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    grd.addColorStop(0, '#fffde7');
-    grd.addColorStop(0.4, '#81d4fa');
-    grd.addColorStop(1, '#0d47a1');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, s, s);
-    g.translate(s / 2, s / 2);
-    g.strokeStyle = 'rgba(255,255,255,0.6)';
-    g.lineWidth = 5;
-    for (let arm = 0; arm < 4; arm++) {
-      g.beginPath();
-      for (let t = 0; t < 1; t += 0.02) {
-        const a = arm * (PI / 2) + t * PI * 2.2;
-        const r = t * s * 0.48;
-        if (t === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      g.stroke();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  })();
-  const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32), new THREE.MeshBasicMaterial({ map: swirlTex, side: THREE.DoubleSide, toneMapped: false }));
-  swirl.position.set(P.x, DECK_Y + 2.45, P.z);
-  swirl.rotation.y = faceHub(P);
-  live.add(swirl);
-  const flySign = makeSign([{ text: '🥚🪽 FLY FOR EGGS', size: 0.34 }, { text: 'A whole other game! Walk in + press E', size: 0.17 }], 4.6, 1.2, THEMES.blue);
-  flySign.position.set(P.x, DECK_Y + 6.0, P.z);
-  flySign.rotation.y = faceHub(P);
-  live.add(flySign);
+  const fly = createFlyPortalLive(live, RING_SPOTS.flyForEggs, DECK_Y, play);
 
   // ---- 🌟 Festive Star 廣場牌 ----
   {
@@ -561,21 +602,8 @@ export function createHubExpansion({ scene, play = () => {} }) {
   return {
     interaction(pos) {
       if (pos.y < DECK_Y + 0.5) return null; // 淨係喺大木板地上面先得（下面係地面）
-      // 🥚🪽 Fly for Eggs
-      if (Math.hypot(pos.x - P.x, pos.z - P.z) < 3.4) {
-        return {
-          prompt: '<kbd>E</kbd> 🥚🪽 Go play Fly for Eggs? (saves first)',
-          action: () => {
-            try {
-              save();
-            } catch {
-              // 存唔到都照去
-            }
-            play('magic');
-            setTimeout(() => (window.location.href = FLY_FOR_EGGS_URL), 250);
-          },
-        };
-      }
+      const f = fly.interaction(pos); // 🥚🪽 Fly for Eggs
+      if (f) return f;
       // 🧝 小精靈
       if (talk.on && talkTo) {
         if (talk.lineDone() && talk.atLast()) return { prompt: `<kbd>E</kbd> 👋 Bye, ${talkTo.name}!`, action: () => { talk.end(); talkTo = null; } };
@@ -607,7 +635,7 @@ export function createHubExpansion({ scene, play = () => {} }) {
         cd.draw(THEMES.red, countdownLines());
       }
       if (!near) return;
-      swirl.rotation.z = -time * 1.2;
+      fly.update(time);
       for (const el of elves) {
         const { e, path } = el;
         if (path.work) {

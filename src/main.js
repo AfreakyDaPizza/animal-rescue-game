@@ -147,12 +147,13 @@ import { createMeteorBossSkins } from './meteorBossSkin.js'; // 🦹 Meteoric Bo
 import { createDemonicBossSkins } from './demonicBossSkin.js'; // 😈 Demonic Boss Skin（Issue #11：Witch Tower 獎品）
 import { createDemonicRanger, updateDemonicRanger } from './demonicRanger.js'; // 😈 Demonic Ranger：飛 + 火噴射跳
 import { setDemonicHooks } from './demonicRewards.js'; // 🧙 Witch Tower 獎品 API（giveReward）
-import { HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD, XMAS_SQUARE } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
+import { TAME_AREA_ON, NY_PLAZA_ON, HUB_SPAWN, HW_PORTAL_SPOT, TAME_PORTAL, BUCKING_BULL, WINTER_TREE, HOLLY_STATION, SEASON_BOARD, XMAS_SQUARE } from './hubShape.js'; // Issue #16：噴水池冇咗，Hub 重新排位
 import { createKrampusScene } from './krampusScene.js'; // 😈 Admin Abuse 尾嘅 Krampus 短片（Issue #33）
 import { createGymRuins } from './gymRuins.js'; // 🏚️ 壓爛咗嘅 Gym + 🥷 Collab Ranger（Issue #33）
 import { createTitanEvent } from './titanEvent.js'; // 🏔️ Issue #38 Titan Peaks 活動 + ⛰️ Mountain Titan
 import { createRuneForge } from './runeForge.js';
-import { createNewYearEvent } from './newYearEvent.js'; // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動 + 🐉 Dragon Wisher + 🎆 New Year Sky
+import { createNewYearEvent, WISHER, wisherFront } from './newYearEvent.js';
+import { createDragonPlaza } from './dragonPlaza.js'; // 🐉 Issue #41（2027-01-02）：1 月 Catch & Tame 區 = Dragon New Year Plaza // 🎆 Issue #41 New Year 2027：📜 Resolution List 活動 + 🧙 Wishing Master + 🎆 New Year Sky
 import { createFestiveStar } from './festiveStar.js'; // 🌟 Issue #41 Festive Star Monarch（每個鐘 :35，12-25 開）
 import { inForgeHall } from './runeForgeShape.js'; // 🔮 Issue #38 Ice Forge 入面 + 🗿 Rune Giant + 🌌 Rune Sky + 🗿 Golems
 import { createYetiQuest } from './yetiQuest.js'; // 🦍 Yeti、Icrohe、King Mammoth、wisps（Issue #33）
@@ -170,7 +171,7 @@ import { setMainRenderer } from './thumbRenderer.js';
 import { setOutskirtsQuality } from './hubOutskirts.js'; // 🏞️ Issue #41：Hub 牆外風景
 import { buildMiniGym } from './miniGym.js'; // 🍕 Issue #41：Afreaky's Mini Gym
 import { HUB_EXPANSION_ON, DECK_Y, inRing, RING, WALL_JUMP } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
-import { createHubExpansion } from './hubExpansion.js';
+import { createHubExpansion, createFlyForEggsGround } from './hubExpansion.js';
 import { createOwnerHelper } from './ownerHelper.js'; // 👔 Issue #27：打贏實驗室 Boss 之後 Owner 幫你收寵物 + 建議升級
 import { createWinterEvent } from './winterEvent.js'; // 🎄 聖誕月曆、🎅 Santa Parade、🚂 Holly Train（Issue #25 第 3 階段）
 import { plotSkinView } from './plotSkins.js'; // 🎨 Plot Skins：揀皮膚時嘅正面鏡頭
@@ -351,7 +352,7 @@ const meteorShop = createMeteorShop({ scene, camera, openShop: () => togglePanel
 // 🤠 Catch & Tame 區（Issue #16）：Hub 右邊 3 個攤位 + 傳送門；rodeo（rodeo.js）起好咗就由佢開揀地圖
 let rodeo = null; // createRodeo(ctx)（rodeo.js）
 // 🎄 Issue #25：12 月 Winter Event → Catch & Tame 區（攤位、傳送門、牧場小遊戲）收埋，變做冬天活動區（winterEvent.js）
-const tameStalls = WINTER_EVENT_ON ? { interaction: () => null, update() {}, setToggle() {} } : createTameStalls({
+const tameStalls = !TAME_AREA_ON ? { interaction: () => null, update() {}, setToggle() {} } : createTameStalls({
   scene, play, popup, announce,
   openRodeo: () => (rodeo?.openMapSelect ? (rodeo.openMapSelect(), true) : false),
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin),
@@ -361,9 +362,10 @@ tameStalls.setToggle((kind) => togglePanel(kind));
 // 🍀 Luck Machine（Issue #21）：Hub 圍牆邊，買／裝備 Luck Trail
 const luck = createLuckMachine({ scene, play, popup, announce });
 luck.setToggle((kind) => togglePanel(kind));
-const santaRng = createSantaRng({ scene, play, popup, announce, giveChestReward, renderHotbar, petPic });
+// 🎄 Issue #41（2027-01-02 小朋友：「ALL OF THE CHRISTMAS STUFF IS GONE INCLUDING KRAMPUS DIMENSION」）：聖誕季（WINTER_EVENT_ON）過咗 = 🎰 Santa RNG + 😈 Krampus 傳送門唔起（stub）；明年 12 月再返嚟
+const santaRng = WINTER_EVENT_ON ? createSantaRng({ scene, play, popup, announce, giveChestReward, renderHotbar, petPic }) : { setToggle() {}, near: () => false, openPanel() {}, interaction: () => null, update() {}, debug: {} };
 santaRng.setToggle((kind) => togglePanel(kind));
-const krampusPortal = createKrampusPortal({ scene, popup, play, isOpen: () => isKrampusDimOpen(state), onEnter: () => enterKrampusDim() }); // 😈 Hub 南路西邊；未開：行埋去彈「locked」；開咗（Issue #38）：行入漩渦 = 入 Krampus' Dimension
+const krampusPortal = !WINTER_EVENT_ON ? { update() {}, root: null, debug: { pos: KRAMPUS_PORTAL, flare() {} } } : createKrampusPortal({ scene, popup, play, isOpen: () => isKrampusDimOpen(state), onEnter: () => enterKrampusDim() }); // 😈 Hub 南路西邊；未開：行埋去彈「locked」；開咗（Issue #38）：行入漩渦 = 入 Krampus' Dimension
 // 🎄 Winter Event（Issue #25 第 3 階段）：12 月先有（WINTER_EVENT_ON）；唔係 12 月 = 乜都唔做嘅 stub
 const winter = createWinterEvent({ scene, camera, play, popup, announce, isWalkable, groundAt, equipRanger: (skin) => applyRangerSkin(thirdPerson, skin) });
 winter.setToggle((kind) => togglePanel(kind));
@@ -375,7 +377,7 @@ season.setToggle((kind) => togglePanel(kind));
 // 🧬 Fusion Altar（Issue #25）：雪原秘密冰隧道盡頭個大洞（美術 src/fusionChamber.js，喺 tundraSecret 入面起）
 const fusion = createFusionAltar({ scene, camera, play, popup, announce, hub, placePlayer, feetY: () => player.feetY, chamber: () => tundraSecretSpot?.chamber, toggle: (kind) => togglePanel(kind) });
 // 🎪 牧場小遊戲（Issue #21）：玩緊嗰陣唔行路、用 ranch.view 做鏡頭、你個公仔擺上牛背／投擲位
-const ranch = WINTER_EVENT_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
+const ranch = !TAME_AREA_ON ? { active: false, view: null, debug: {}, interaction: () => null, update() {}, afterView() {} } : createRanchGames({
   scene, play, popup, announce,
   onStart: () => { camera.visible = false; }, // 手上拎住嘅嘢（掛喺鏡頭）唔好浮喺半空
   onEnd: ({ x, z }) => {
@@ -1441,7 +1443,7 @@ function currentInteraction() {
   const skinAct = cowboyBossSkins.interaction(pos, rescue.carrying) || demonicBossSkins.interaction(pos, rescue.carrying) || bossSkins.interaction(pos, rescue.carrying); // 🦹 Boss 隔籬：換隕石／惡魔皮膚
   if (skinAct) return skinAct;
   if (whereIs(pos.x, pos.z) !== 'Hub') return ridePickInteraction();
-  const nyAct = nyEvent.interaction(pos); // 🎆 Issue #41：🐉 Dragon Wisher（南路）
+  const nyAct = nyEvent.interaction(pos); // 🎆 Issue #41：🧙 Wishing Master（南路）
   if (nyAct) return nyAct;
   const winterAct = winter.interaction(pos); // 🎄 聖誕樹月曆、🚂 Holly Train Station
   if (winterAct) return winterAct;
@@ -2614,7 +2616,9 @@ const festive = createFestiveStar({
   equipRanger: (skin) => applyRangerSkin(thirdPerson, skin), getFeetY: () => player.feetY,
   teleport: (x, z) => travel(x, z, 0, '⭐ The Star Forge'),
 });
-// 🎆 Issue #41 New Year 2027：📜 Resolution List 活動（每個鐘 :10–:20）、🐉 Dragon Wisher、🐲 騎龍、🎆 New Year Sky
+// 🐉 Issue #41（2027-01-02 小朋友：「THE DRAGON EVENT ... SHOULD BE WHERE THE CATCH AND TAME WAS」）：1 月 Catch & Tame 區收埋 → 🐉 Dragon New Year Plaza
+const dragonPlaza = NY_PLAZA_ON ? createDragonPlaza({ scene }) : null;
+// 🎆 Issue #41 New Year 2027：📜 Resolution List 活動（每個鐘 :10–:20）、🧙 Wishing Master、🐲 騎龍、🎆 New Year Sky
 const nyEvent = createNewYearEvent({
   scene, camera, player, play, popup, announce, togglePanel, rescue, renderHotbar, moneyPerSecond, seasonEvent,
   addMut: (w, m) => {
@@ -2636,7 +2640,7 @@ luck.setWings(wingsUpd);
 const wingsActions = wingsUpdateActions({ wings: wingsUpd, refreshLuck: () => luck.refreshPanel(), goLuck: goLuckMachine, openLuck: () => luck.interaction({ x: LUCK_MACHINE.x, z: LUCK_MACHINE.z })?.action() });
 adminExtras.wingsUpdate = { html: wingsAdminHtml, admin: (v) => wingsActions.admin(v) };
 if (adminExtras.newYear) {
-  adminExtras.newYear.goWisher = () => travel(0, 46, 0, '🐉 The Dragon Wisher');
+  adminExtras.newYear.goWisher = () => { const f = wisherFront(9); travel(f.x, f.z, WISHER.rotY, '🧙 The Wishing Master'); }; // 🐉 Issue #41：而家喺 Dragon New Year Plaza
   adminExtras.newYear.afterGive = () => renderHotbar();
 }
 const krampusScene = createKrampusScene({ scene, camera, play }); // 😈
@@ -2915,7 +2919,7 @@ gateWhere.inChamber = () => !!state.tundraTunnelOpen && inTundraChamber(camera.p
 // 🍕 Issue #41：Afreaky's Mini Gym（Hub 西南）：4 部細機 + Afreaky 撳 E 講嘢
 const miniGym = buildMiniGym({ scene, play });
 // 🎄 Issue #41：12 月 25 號 Hub 擴建（外面嗰圈木地板）：倒數牌、Fly for Eggs 傳送門、小精靈
-const hubExp = HUB_EXPANSION_ON ? createHubExpansion({ scene, play }) : null;
+const hubExp = HUB_EXPANSION_ON ? createHubExpansion({ scene, play }) : createFlyForEggsGround({ scene, play }); // 🥚🪽 Issue #41（2027-01-02）：聖誕季以外淨係地面嘅 Fly for Eggs 傳送門
 // 🧗 Issue #41（12-21，小朋友：「you climb up by just jumping to the wall — stick to the wall and jump, your jump will instantly increase」）：
 //   喺 Hub 入面貼住圍牆、望住牆撳跳（手機 JUMP 掣一樣）→ 先黐住牆滑少少，再一下彈上大木板地（缺口嗰度唔得）；落返去：由內邊行出去跳落 Hub
 let wallClimb = null;
@@ -3363,6 +3367,7 @@ renderer.setAnimationLoop((timestamp) => {
   ownerHelper.update(dt, time, { pos: camera.position, paused: isPaused() || inMovie || loading.active }); // 👔 Owner 幫手
   miniGym.update(dt, time, camera.position); // 🍕 Afreaky's Mini Gym
   hubExp?.update(dt, time, camera.position); // 🎄 Hub 擴建
+  dragonPlaza?.update(isPaused() ? 0 : dt, time, camera.position, hubAway || !!dim.active || !!bunker.active); // 🐉 Dragon New Year Plaza
   ranch.update(isPaused() ? 0 : dt, time); // 🐂 機械牛
   if (!hubAway) chests.update(dt, { pos: camera.position, yaw: camera.rotation.y, feetY: player.feetY, third: thirdPerson.zoom > 0, hidden: inMovie }); // 🧰 開箱動畫
   // ⏳ Time Shard：正常玩緊先計時（Boss Arena、塔、Reaper 大廳、播片、彈飛緊都唔跌）

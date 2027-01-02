@@ -1,6 +1,8 @@
 // 圓形 Hub 嘅大細（獨立一個檔，等 world.js 同 hubPark.js 都 import 得，唔會兜圈）
 // 圓心 (cx, cz)、半徑 r；z < 0 嗰截切走（嗰度係生態區通道），所以頂係一條直線
 // minX…maxZ 係包住成個 Hub 嘅長方形（舊代碼用）
+import { WINTER_EVENT_ON } from './data/winter.js';
+import { NEW_YEAR_ON } from './data/newYear.js';
 import { HUB_EXPANSION_ON, RING_SPOTS } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建 → 聖誕嘢搬去外面嗰圈木地板
 const R = 38;
 const CZ = 24;
@@ -41,6 +43,12 @@ export const LIBRARY_WALK_X = -25.6; // 兩間門口前面嗰條直路（x）
 
 // 🤠 Catch & Tame 新區（Hub 右邊）：西邊木欄有入口（gateZ），東邊係圍牆
 export const TAME_AREA = { minX: 14, minZ: 13.5, maxZ: 45, gateZ: 28 };
+// 🐉 Issue #41（2027-01-02 小朋友：「THE DRAGON EVENT ... SHOULD BE WHERE THE CATCH AND TAME WAS」）：
+// 1 月 New Year 活動（NEW_YEAR_ON）= Catch & Tame 區變做 🐉 Dragon New Year Plaza（src/dragonPlaza.js），好似 12 月變聖誕區咁；
+// 12 月（WINTER_EVENT_ON）= 冬天活動區；其他月份 = 🤠 Catch & Tame（2 月返嚟）
+export const NY_PLAZA_ON = NEW_YEAR_ON && !WINTER_EVENT_ON;
+export const TAME_AREA_ON = !WINTER_EVENT_ON && !NY_PLAZA_ON;
+export const DRAGON_PLAZA = { cx: 23, cz: 28, daisR: 3.4, daisY: 0.9, stageX: 32.7 }; // 🐉 Wisher 個圓台中心、舞台（Pavilion）喺東邊貼牆
 export const TAME_PORTAL = { x: 32.4, z: 28 }; // 大傳送門（面向 -x）
 export const LASSO_STALL = { x: 20, z: 18 }; // 🪢 Lasso Sam（面向 +z）
 export const FLUTE_STALL = { x: 28, z: 18.6 }; // 🎵 Tamer Ayden（面向 +z）

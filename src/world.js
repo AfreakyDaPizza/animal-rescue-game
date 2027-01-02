@@ -28,11 +28,11 @@ import { buildXmasWorldArt } from './xmasWorldArt.js'; // ⚔️🌠 Issue #38�
 
 // ---- 地圖尺寸（想改大細就改呢度）----
 import { HUB, XMAS_SQUARE, inXmasSquare } from './hubShape.js';
-import { HUB_EXPANSION_ON, XMAS_HALL_ON, DECK_Y, RING, RING_STAIRS, STAIR_STEPS, inRing, inRingGround, nearRing } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { HUB_EXPANSION_ON, XMAS_HALL_ON, DECK_Y, RING, RING_STAIRS, STAIR_STEPS, inRing, inRingGround, nearRing, FLY_PORTAL_GROUND } from './data/hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { buildHubWalls } from './hubWalls.js'; // 🏰 Issue #41：新圍牆
 import { buildHubDecor } from './hubDecor.js'; // 🌳 Issue #41：新裝飾
 import { buildHubOutskirts } from './hubOutskirts.js'; // 🏞️ Issue #41：牆外風景
-import { buildRingStatic } from './hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
+import { buildRingStatic, buildFlyPortalFrame } from './hubExpansion.js'; // 🎄 Issue #41：12 月 25 號 Hub 擴建
 import { GATE_LANE, YARD, LAB_DOOR, LAB, LAB_DOOR_Z, ARENA, BEACH, BEACH_PIER, GYM, GYM_DOOR, labStatus } from './labShape.js';
 import { SNOW_ARENA, SNOW_ARENA_NAME, inSnowArena } from './snowArenaShape.js'; // ☃️ Issue #31 Evil Snowman
 import { YETI_CAVE, YETI_CAVE_NAME, inYetiCave } from './yetiShape.js'; // 🧊 Issue #33 Yeti 冰洞
@@ -313,6 +313,7 @@ export function buildWorld(scene) {
   const hubKit = buildHubWalls(scene, { westGateFill, addCollider });
   buildHubDecor({ kit: hubKit, addCollider }); // 🌳 Issue #41：新裝飾（樹、燈、櫈、噴水池、符文石碑、花槽）
   hubKit.addObject(park.kitDonor); // hubPark.js 唔郁嘅大門柱、木欄、吊床、細枱
+  if (!HUB_EXPANSION_ON) buildFlyPortalFrame(hubKit, FLY_PORTAL_GROUND, Math.atan2(RING.cx - FLY_PORTAL_GROUND.x, RING.cz - FLY_PORTAL_GROUND.z)); // 🥚🪽 Issue #41（2027-01-02）：冇大木板地 → 傳送門喺地面
   if (HUB_EXPANSION_ON) {
     buildRingStatic(hubKit); // 🎄 Issue #41：12 月 25 號 Hub 擴建：大木板地（同圍牆焊埋）
     // 塊地 = 一個石台（下面 7.45 米以下行得過 = 生態區、前院、西閘喺下面照行）+ 每條樓梯 20 級

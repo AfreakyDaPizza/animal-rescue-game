@@ -4,8 +4,8 @@
 //   lists there are 5 different kinds and the dragon wisher needs different ones everytime so you'll have to catch on faster
 //   and you'll have a track to how many lists collected」
 //
-// - 1 月（NEW_YEAR_ON）：🐉 Dragon Wisher（翠綠金色老龍）喺 Hub 南路上面飄住（WISHER）。平時撳 E = 📜 Resolution Track 面板
-// - 每個鐘 :10–:20（RES_START_MINUTE、RES_MINUTES）：📜 活動！撳 E 喺 Wisher 下面 → 騎上 🐲 紅金色細龍飛
+// - 1 月（NEW_YEAR_ON）：🧙 Wishing Master（紅金長袍老伯伯 + 龍仔，src/wishingMaster.js）企喺 🐉 Dragon Plaza 圓台（WISHER）。平時撳 E = 📜 Resolution Track 面板
+// - 每個鐘 :10–:20（RES_START_MINUTE、RES_MINUTES）：📜 活動！喺 Wishing Master 隔籬撳 E → 騎上 🐲 紅金色細龍飛
 //   （WASD 飛、滑鼠望邊就飛去邊、Space 升、C／Ctrl 降；手機：搖桿 + JUMP 升、望落地再推前 = 降）
 //   Hub 上面 + 牆外飄住 5 種 📜 卷軸，飛過去就執到（入 🎒 袋）
 //   Wisher 每次要唔同嘅組合（例如「3 🌱 + 2 📚」），限時；交齊 = 錢 + ✨ Wish Stars + ⭐ Season XP，下一個要多啲、時間少啲
@@ -27,7 +27,9 @@ import {
   RES_PICK_RADIUS, RES_DELIVER_RADIUS, RES_TIME_START, RES_TIME_STEP, RES_TIME_MIN, RES_WANT_START, RES_WANT_MAX, RES_REWARD_SECONDS, RES_REWARD_STARS,
   DRAGON_FLY_SPEED, DRAGON_FLY_MAX_R, RES_TRACK, NY_SKY_CHANCE, HYDRA_DRAGON, NEW_YEAR_FIRST_DAY, NEW_YEAR_LAST_DAY,
 } from './data/newYear.js';
-import { buildDragon, WISHER_SCHEME, MOUNT_SCHEME, buildList } from './newYearModels.js';
+import { buildList } from './newYearModels.js';
+import { buildMountDragon, MOUNT_SEAT } from './dragonModels.js'; // 🐲 v2（2027-01-02 小朋友：「THE DRAGON EVENT LOOK UGLY」）
+import { buildWishingMaster } from './wishingMaster.js'; // 🧙 Wishing Master（2027-01-02 小朋友：Wisher 係一個老伯伯）
 import { giveNyReward, nyRewardText } from './newYearRewards.js';
 import { extraPanels, panelKind, isPanelOpen } from './hud.js';
 import { aaWeather } from './aaBoost.js';
@@ -35,12 +37,21 @@ import { adminExtras } from './adminPanel.js';
 import { short as fmt } from './format.js';
 import { groundAt } from './world.js';
 import { touchInput } from './player.js';
-import { HUB } from './hubShape.js';
+import { HUB, NY_PLAZA_ON, DRAGON_PLAZA } from './hubShape.js';
 
 const EYE = 1.6;
-const SEAT = 2.15; // 龍背（馬鞍面）離龍腳幾高（模型 scale 之後）
-const MOUNT_SCALE = 1.35;
-export const WISHER = { x: 0, z: 52, y: 8.5, talkR: 5.5 }; // Hub 南路（地塊同大門中間）上面
+const MOUNT_SCALE = 1.3;
+const SEAT = MOUNT_SEAT * MOUNT_SCALE; // 龍背（馬鞍面）離龍腳幾高（模型 scale 之後）
+// 🐉 Issue #41（2027-01-02 小朋友：「THE DRAGON EVENT ... SHOULD BE WHERE THE CATCH AND TAME WAS」）：
+// Wisher 搬去 🐉 Dragon New Year Plaza（1 月嘅 Catch & Tame 區，src/dragonPlaza.js）個圓台上面，面向西（Hub 中間）。
+// （淨係 12 月 + 1 月同時開（控制面板試）先留喺舊位：Hub 南路）
+// rotY：模型 -z 轉去邊（PI / 2 = 向西）；front(d) = 前面 d 米；deliver = 交卷軸嘅中心（個頭前面）
+export const WISHER = NY_PLAZA_ON
+  ? { x: DRAGON_PLAZA.cx, z: DRAGON_PLAZA.cz, y: DRAGON_PLAZA.daisY, talkR: 6.6, rotY: Math.PI / 2, scale: 1.5 }
+  : { x: 0, z: 52, y: 0.05, talkR: 5.5, rotY: Math.PI, scale: 1.5 };
+export const wisherFront = (d) => ({ x: WISHER.x - Math.sin(WISHER.rotY) * d, z: WISHER.z - Math.cos(WISHER.rotY) * d });
+const WHERE = NY_PLAZA_ON ? '🐉 Dragon Plaza, east side of the Hub' : 'south road of the Hub';
+const DELIVER = { ...wisherFront(1.2), y: WISHER.y + 2.6 * WISHER.scale }; // 佢個頭前面
 const TAU = Math.PI * 2;
 const $ = (id) => document.getElementById(id);
 const kindIndex = Object.fromEntries(RES_KINDS.map((k, i) => [k.id, i]));
@@ -230,18 +241,20 @@ export function createNewYearEvent(ctx) {
     return state.nyRes;
   };
 
-  // ---------- 🐉 Dragon Wisher ----------
-  const wisher = buildDragon(WISHER_SCHEME, { wisher: true });
-  wisher.group.scale.setScalar(1.9);
+  // ---------- 🧙 Wishing Master ----------
+  const wisher = buildWishingMaster();
+  wisher.group.scale.setScalar(WISHER.scale);
   wisher.group.position.set(WISHER.x, WISHER.y, WISHER.z);
-  const tag = nameTag('🐉 Dragon Wisher');
+  wisher.group.rotation.y = WISHER.rotY;
+  const tag = nameTag('🧙 Wishing Master');
   tag.position.set(0, 3.55, 0);
   wisher.group.add(tag);
-  tag.scale.set(6.4 / 1.9, 1.2 / 1.9, 1);
+  tag.scale.set(6.4 / WISHER.scale, 1.2 / WISHER.scale, 1);
+  const lookLocal = new THREE.Vector3();
   // 光柱（活動開緊先見到；由地面去到佢腳底）+ 地上光圈
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.6, 120, 20, 1, true), beamMat);
-  beam.position.set(WISHER.x, 60, WISHER.z);
+  beam.position.set(DELIVER.x, 60, DELIVER.z);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
   const ring = new THREE.Mesh(new THREE.RingGeometry(WISHER.talkR - 0.45, WISHER.talkR, 48).rotateX(-Math.PI / 2), ringMat);
   ring.position.set(WISHER.x, 0.06, WISHER.z);
@@ -251,7 +264,7 @@ export function createNewYearEvent(ctx) {
   let mount = null;
   function mountModel() {
     if (mount) return mount;
-    mount = buildDragon(MOUNT_SCHEME, { saddle: true });
+    mount = buildMountDragon();
     mount.group.scale.setScalar(MOUNT_SCALE);
     return mount;
   }
@@ -271,6 +284,7 @@ export function createNewYearEvent(ctx) {
       const g = groundAt(x, z, 80) || 0;
       const y = Math.max(g + 2.5, RES_SKY_HEIGHT[0] + Math.random() * (RES_SKY_HEIGHT[1] - RES_SKY_HEIGHT[0]));
       if (Math.hypot(x - WISHER.x, z - WISHER.z) < 12 && y < 14) continue; // 唔好擺喺 Wisher 隔籬
+      if (NY_PLAZA_ON && Math.hypot(x - DRAGON_PLAZA.stageX, z - DRAGON_PLAZA.cz) < 8 && y < 16) continue; // 唔好擺入舞台個頂
       L.pos.set(x, y, z);
       break;
     }
@@ -359,8 +373,9 @@ export function createNewYearEvent(ctx) {
     const m = mountModel();
     scene.add(m.group);
     riding = true;
-    camera.position.set(WISHER.x, WISHER.y + 3 + SEAT + EYE, WISHER.z - 13); // Wisher 前面（北面）高少少，唔會撞埋佢
-    camera.rotation.set(-0.05, 0, 0, 'YXZ'); // 望住北面（Hub 中間）
+    const f0 = wisherFront(12); // Wisher 前面（向 Hub 中間）高少少，唔會撞埋佢
+    camera.position.set(f0.x, WISHER.y + 3 + SEAT + EYE, f0.z);
+    camera.rotation.set(-0.05, WISHER.rotY, 0, 'YXZ'); // 望住 Hub 中間
     vel.set(0, 0, 0);
     player.vy = 0;
     player.grounded = false;
@@ -374,7 +389,8 @@ export function createNewYearEvent(ctx) {
     if (!riding) return;
     riding = false;
     if (mount) mount.group.removeFromParent();
-    ctx.placePlayer?.(WISHER.x, WISHER.z - 6, 0); // 落返 Wisher 下面（南路），望住北面
+    const f1 = wisherFront(8); // 落返 Wisher 前面（圓台外面），望住 Hub 中間
+    ctx.placePlayer?.(f1.x, f1.z, WISHER.rotY);
     player.feetY = 0;
     player.vy = 0;
     player.grounded = true;
@@ -453,12 +469,12 @@ export function createNewYearEvent(ctx) {
       ctx.popup?.(`${k.emoji} +${n} ${k.name} list${n > 1 ? 's' : ''}! "${k.text}"`);
       play('coin');
       const nextTier = RES_TRACK.find((t) => t.at > rs().total - n && t.at <= rs().total);
-      if (nextTier) setTimeout(() => ctx.announce?.(`📜 RESOLUTION TRACK: ${nextTier.at} lists! Talk to the 🐉 Dragon Wisher to claim your reward`), 600);
+      if (nextTier) setTimeout(() => ctx.announce?.(`📜 RESOLUTION TRACK: ${nextTier.at} lists! Talk to the 🧙 Wishing Master to claim your reward`), 600);
       pulse();
     }
   }
   function tryDeliver(time) {
-    const d = Math.hypot(camera.position.x - WISHER.x, camera.position.y - (WISHER.y + 1.5), camera.position.z - WISHER.z);
+    const d = Math.hypot(camera.position.x - DELIVER.x, camera.position.y - DELIVER.y, camera.position.z - DELIVER.z);
     if (d > RES_DELIVER_RADIUS) return;
     if (!reqReady()) {
       if (time - hintT > 3) {
@@ -529,10 +545,10 @@ export function createNewYearEvent(ctx) {
           return `<span class="chip${have >= n ? ' ok' : ''}" style="--c:${k.color}">${k.emoji} ${have}/${n}</span>`;
         }).join('');
         bar = `<div class="bar${left < 10 ? ' low' : ''}"><i style="width:${Math.max(0, Math.min(100, (left / run.req.time) * 100))}%"></i></div>`;
-        hint = reqReady() ? '✅ Fly back to the 🐉 Dragon Wisher!' : '';
-        want = `<div class="nr-want"><div class="t"><span>🐉 Wisher wants (round ${run.req.round + 1})</span><span>⏳ ${mmss(left)}</span></div><div class="row">${want}</div>${bar}</div>`;
+        hint = reqReady() ? '✅ Fly back to the 🧙 Wishing Master!' : '';
+        want = `<div class="nr-want"><div class="t"><span>🧙 Wishing Master wants (round ${run.req.round + 1})</span><span>⏳ ${mmss(left)}</span></div><div class="row">${want}</div>${bar}</div>`;
       } else {
-        hint = ctx.carrying?.() ? '🐾 Bring your animal home first!' : '🐉 Go to the Dragon Wisher (south road of the Hub) and press E to ride a dragon!';
+        hint = ctx.carrying?.() ? '🐾 Bring your animal home first!' : `🐉 Go to the Wishing Master (${WHERE}) and press E to ride a dragon!`;
       }
       const bag = riding && run ? `<div class="nr-bag">🎒 ${RES_KINDS.map((k) => `<span style="--c:${k.color}">${k.emoji}${run.bag[k.id]}</span>`).join('')}</div>` : '';
       html = `<div class="nr-head"><span>📜 RESOLUTION LISTS${frenzyOn() ? ' x2!' : ''}</span><b>${mmss(stt.left)}</b></div>${want}${bag}
@@ -573,7 +589,7 @@ export function createNewYearEvent(ctx) {
       <div class="nrt-say">🐉 "Happy New Year, Ranger! Bring me <b>resolution lists</b> - promises to be better this year! I need different ones every time, so be quick!"<br><small>${when} · Wishes granted: <b>${fmt(R.delivered || 0)}</b> · Best streak: <b>${R.best || 0}</b> · ✨ ${fmt(state.wishStars || 0)} Wish Stars</small></div></div>
       <div class="nrt-kinds">${kinds}</div>
       <div class="nrt-tiers">${tiers}</div><div class="nrt-pop" id="nrt-pop">${popText}</div>
-      <div class="nrt-how">🐲 <b>How to play:</b> during the event press <b>E</b> under the Dragon Wisher to ride a dragon. Fly into the floating 📜 lists to grab them (WASD, look where you want to go, Space = up, C = down). The Wisher wants a different mix every time and gives you less time each round - finish it for 💰 money, ✨ Wish Stars and ⭐ Season XP! Spend ✨ Wish Stars in the 🎆 Season Pass shop (J) - the 🐉 <b>Hydra Dragon</b> (DIVINE) is there!</div>`;
+      <div class="nrt-how">🐲 <b>How to play:</b> during the event press <b>E</b> next to the Wishing Master to ride a dragon. Fly into the floating 📜 lists to grab them (WASD, look where you want to go, Space = up, C = down). The Wisher wants a different mix every time and gives you less time each round - finish it for 💰 money, ✨ Wish Stars and ⭐ Season XP! Spend ✨ Wish Stars in the 🎆 Season Pass shop (J) - the 🐉 <b>Hydra Dragon</b> (DIVINE) is there!</div>`;
   }
   extraPanels.nyres = ['📜 Resolution Track', trackHtml, 'E'];
   function claim(at) {
@@ -614,8 +630,8 @@ export function createNewYearEvent(ctx) {
     if (stt.active && !was) {
       if (!run || run.key !== stt.key) newRun(stt.key);
       if (!ctx.isAway?.()) {
-        ctx.announce?.('📜 RESOLUTION LIST EVENT! Ride a dragon and collect lists for the 🐉 Dragon Wisher!');
-        setTimeout(() => ctx.popup?.('Go to the Dragon Wisher on the south road of the Hub and press E!'), 1600);
+        ctx.announce?.('📜 RESOLUTION LIST EVENT! Ride a dragon and collect lists for the 🧙 Wishing Master!');
+        setTimeout(() => ctx.popup?.(`Go to the Wishing Master in the ${WHERE} and press E!`), 1600);
       }
       play('magic');
     }
@@ -649,16 +665,21 @@ export function createNewYearEvent(ctx) {
           run.streak = 0;
           run.round = Math.max(0, run.round - 1);
           play('wrong');
-          ctx.popup?.(`⏰ Too slow! The Dragon Wisher changed its wish...`);
+          ctx.popup?.(`⏰ Too slow! The Wishing Master changed his wish...`);
           newRequest();
           setTimeout(() => ctx.popup?.(`🐉 "Now I wish for ${wantText}!"`), 1500);
         }
       }
     }
     // Wisher：飄 + 慢慢望嚟望去
-    wisher.group.position.y = WISHER.y + Math.sin(time * 0.9) * 0.35;
-    wisher.group.rotation.y = Math.sin(time * 0.25) * 0.25; // 望住北面（Hub 中間；模型面向 -z）
-    wisher.animate(time, 0.0);
+    // 🐉 Wisher 離遠／喺第二度就唔郁（慳 CPU：條身每格要重新計頂點）；近嗰陣個頭望住你
+    const cp = camera.position;
+    const wd = Math.hypot(cp.x - WISHER.x, cp.z - WISHER.z);
+    if (wd < 140 && !ctx.isAway?.()) {
+      lookLocal.set(cp.x, cp.y, cp.z);
+      wisher.group.worldToLocal(lookLocal);
+      wisher.animate(time, { look: wd < 30 ? lookLocal : null, near: wd < 14, dt });
+    }
     beamMat.opacity += ((stt.active ? 0.13 + Math.sin(time * 2) * 0.03 : 0) - beamMat.opacity) * Math.min(1, dt * 2);
     beam.visible = beamMat.opacity > 0.005;
     ringMat.opacity = (stt.active ? 0.55 : 0.28) + Math.sin(time * 2.4) * 0.12;
@@ -681,7 +702,7 @@ export function createNewYearEvent(ctx) {
     if (riding) return { prompt: '<kbd>E</kbd> 🐲 Land (get off the dragon)', action: () => land() };
     if (Math.hypot(pos.x - WISHER.x, pos.z - WISHER.z) > WISHER.talkR) return null;
     if (status().active) return { prompt: `<kbd>E</kbd> 🐲 Ride a dragon! (📜 ${mmss(status().left)} left)${trackReady() ? ' · 🎁 Track reward ready (look in 📜)' : ''}`, action: () => (trackReady() ? ctx.togglePanel?.('nyres') : mountUp()) };
-    return { prompt: `<kbd>E</kbd> 🐉 Talk to the Dragon Wisher (📜 Resolution Track${trackReady() ? ' · 🎁 reward ready!' : ''})`, action: () => ctx.togglePanel?.('nyres') };
+    return { prompt: `<kbd>E</kbd> 🐉 Talk to the Wishing Master (📜 Resolution Track${trackReady() ? ' · 🎁 reward ready!' : ''})`, action: () => ctx.togglePanel?.('nyres') };
   }
 
   // ---------- 📢 Admin Abuse／控制面板 ----------
@@ -734,7 +755,7 @@ export function createNewYearEvent(ctx) {
     },
     deliver() { // 飛去 Wisher 隔籬交
       if (!riding) return false;
-      camera.position.set(WISHER.x, WISHER.y + 2, WISHER.z - 8);
+      camera.position.set(DELIVER.x - 4, DELIVER.y + 1, DELIVER.z);
       tryDeliver(performance.now() / 1000);
       return true;
     },
@@ -763,7 +784,7 @@ function adminHtml(section, btns) {
   const s = api?.status();
   const live = api
     ? `<p class="ap-status">📜 Event: <b>${s.active ? `ON (${mmss(s.left)} left)` : `next in ${mmss(s.next)}`}</b> · 📜 ${fmt(s.total)} lists · ✨ ${fmt(s.stars)} Wish Stars · 🎆 sky ${s.sky ? 'ON' : 'off'}</p>
-    ${btns('<button data-admin="ny" data-v="start" class="sell">📜 Start the Resolution event now</button><button data-admin="ny" data-v="frenzy">📢 Resolution FRENZY (x2, 3 min)</button><button data-admin="ny" data-v="sky">🎆 New Year Sky (5 min)</button><button data-admin="ny" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="ny" data-v="lists">📜 +100 lists</button><button data-admin="ny" data-v="stars">✨ +500 Wish Stars</button><button data-admin="ny" data-v="hydra">🐉 Give a Hydra Dragon</button><button data-admin="ny" data-v="shards">🎆🎇🐉 Give the 3 new Shards</button><button data-admin="ny" data-v="go">📍 Go to the Dragon Wisher</button><button data-admin="ny" data-v="track">📜 Open the Track</button><button data-admin="ny" data-v="reset" class="grey">🔄 Reset Resolution Track</button>')}`
+    ${btns('<button data-admin="ny" data-v="start" class="sell">📜 Start the Resolution event now</button><button data-admin="ny" data-v="frenzy">📢 Resolution FRENZY (x2, 3 min)</button><button data-admin="ny" data-v="sky">🎆 New Year Sky (5 min)</button><button data-admin="ny" data-v="stop" class="grey">⏹️ Stop</button><button data-admin="ny" data-v="lists">📜 +100 lists</button><button data-admin="ny" data-v="stars">✨ +500 Wish Stars</button><button data-admin="ny" data-v="hydra">🐉 Give a Hydra Dragon</button><button data-admin="ny" data-v="shards">🎆🎇🐉 Give the 3 new Shards</button><button data-admin="ny" data-v="go">📍 Go to the Wishing Master</button><button data-admin="ny" data-v="track">📜 Open the Track</button><button data-admin="ny" data-v="reset" class="grey">🔄 Reset Resolution Track</button>')}`
     : '';
   return section('🎆 New Year Event (Resolution Lists + Season 2)', `<p class="ap-status">Now: <b>${NEW_YEAR_ON ? 'ON' : 'OFF'}</b> (${mode})</p>
     ${btns(`<button data-admin="ny" data-v="force1" class="${f === true ? '' : 'grey'}">🎆 Force ON</button><button data-admin="ny" data-v="force0" class="${f === false ? '' : 'grey'}">⛔ Force OFF</button><button data-admin="ny" data-v="forceDate" class="${f == null ? '' : 'grey'}">📅 By date</button>`)}${live}`,

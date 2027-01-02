@@ -43,8 +43,8 @@ export const RES_LISTS_IN_SKY = 30; // how many lists float around the Hub at th
 export const RES_SKY_RADIUS = [12, 80]; // lists appear between these distances (metres) from the Hub centre
 export const RES_SKY_HEIGHT = [3, 34]; // and between these heights (metres)
 export const RES_PICK_RADIUS = 3.8; // fly this close to a list to grab it
-export const RES_DELIVER_RADIUS = 10; // fly this close to the Dragon Wisher to hand in the lists
-// 🐉 Dragon Wisher's requests: every new request is a DIFFERENT mix. Round 1 is easy, then it gets harder and quicker
+export const RES_DELIVER_RADIUS = 10; // fly this close to the Wishing Master to hand in the lists
+// 🧙 Wishing Master's requests: every new request is a DIFFERENT mix. Round 1 is easy, then it gets harder and quicker
 // ("you'll have to catch on faster"). Time = RES_TIME_START - round * RES_TIME_STEP, never below RES_TIME_MIN (seconds)
 export const RES_TIME_START = 95;
 export const RES_TIME_STEP = 7;
@@ -98,7 +98,7 @@ export const NY_SEASON_NAME = 'SEASON 2: DRAGON NEW YEAR';
 export const NY_SEASON_XP = {
   rescue: 20, quizRight: 5, machinePet: 10, chest: 10, challenge: 100,
   resList: 4, // collect a resolution list
-  resDeliver: 30, // finish a Dragon Wisher request
+  resDeliver: 30, // finish a Wishing Master request
 };
 export const NY_XP_PER_TIER = 600;
 // Reward kinds: stars (✨ Wish Stars) / money / boost + minutes / gear + n / pet / ranger / trail
@@ -140,7 +140,7 @@ export const NY_CHALLENGES_PER_DAY = 2;
 export const NY_CHALLENGE_STARS = 10;
 export const NY_CHALLENGES = [
   { id: 'resList', text: 'Collect {n} resolution list{s}', counts: [10, 20, 30] },
-  { id: 'resDeliver', text: 'Finish {n} Dragon Wisher request{s}', counts: [1, 2, 3] },
+  { id: 'resDeliver', text: 'Finish {n} Wishing Master request{s}', counts: [1, 2, 3] },
   { id: 'rescue', text: 'Rescue {n} animal{s}', counts: [4, 6] },
   { id: 'chest', text: 'Open {n} chest{s}', counts: [2, 4] },
   { id: 'machinePet', text: 'Get {n} pet{s} from the Happy Machines', counts: [3, 5] },
@@ -156,4 +156,16 @@ export const NY_SHOP = [
   { id: 'nyDragon', kind: 'gear', gear: 'shard_dragon', emoji: '🐉', name: 'Dragon Shard', cost: 200, text: 'A pet becomes 🐉 DRAGON (x10)!' },
   { id: 'nyRanger', kind: 'ranger', skin: 'ranger2027', emoji: '🐲', name: '2027 Dragon Ranger', cost: 350, text: 'Ranger skin: dragon horns, "2027" and fireworks!', once: true },
   { id: 'nyHydra', kind: 'pet', pet: HYDRA_DRAGON, emoji: '🐉', name: 'Hydra Dragon', cost: 1500, text: 'DIVINE! Makes 175% of your BEST pet!', once: true },
+];
+
+// ---- 🏪 DRAGON PLAZA SHOP STALL SPOTS (Issue #41, 2027-01-02) ----
+// 4 empty spots kept free in the 🐉 Dragon New Year Plaza (east side of the Hub, where Catch & Tame is in other months)
+// for 4 shop stalls that come later. x/z = middle of the stall, w = width (along the front), d = depth,
+// rotY = which way the stall's FRONT faces (0 = faces +z / south, Math.PI = faces -z / north).
+// Nothing else (poles, lanterns, trees, colliders) is built inside these boxes; each has a gold-edged floor pad.
+export const DRAGON_PLAZA_STALLS = [
+  { id: 'pet', name: '🐾 Pet Shop', x: 18.6, z: 20.2, w: 4, d: 3, rotY: 0 },
+  { id: 'mutation', name: '🧬 Mutation Shop', x: 27.4, z: 20.2, w: 4, d: 3, rotY: 0 },
+  { id: 'gear', name: '🎒 Gear Shop', x: 18.6, z: 35.8, w: 4, d: 3, rotY: Math.PI },
+  { id: 'wishing', name: '✨ Wishing Shop', x: 27.4, z: 35.8, w: 4, d: 3, rotY: Math.PI },
 ];

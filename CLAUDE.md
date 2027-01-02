@@ -160,6 +160,7 @@
 
 - 2027-01-01：Issue #41 🎬 Animal Rescue 預告片（約 52 秒，`docs/trailer/animal-rescue-trailer.mp4`，公開 `public/animal-rescue-trailer.mp4`）：真遊戲畫面（`docs/trailer/tools/ar/`：虛擬時鐘 + 電影鏡頭、numpy 原創音樂、彩色字卡），結尾「OUT NOW · NEW UPDATES EVERY SUNDAY · WITH ADMIN ABUSE」；Krampus' Dimension 無頭 Chrome 會 crash 冇放。詳情 `docs/plan.md`「Animal Rescue 預告片」。
 
+- 2027-01-02：Issue #41：聖誕嘢（大 O 木板地、Krampus 傳送門 → Dimension／Bunker、Santa RNG、Festive Star）全部跟 `WINTER_EVENT_ON`，1 月收埋、12 月返嚟；Fly for Eggs 傳送門落地面（`FLY_PORTAL_GROUND`）；修 Royal Skywhale 停喺 Hub 牌上面（`enchanted.js` `whaleG` 未擺位）；1 月 Catch & Tame 區變 🐉 Dragon New Year Plaza（`src/dragonPlaza.js`、`NY_PLAZA_ON`／`TAME_AREA_ON`），🧙 Wishing Master 老伯伯（`src/wishingMaster.js`）、新騎龍（`src/dragonModels.js`）、4 個攤位位 `DRAGON_PLAZA_STALLS`（`src/data/newYear.js`）。詳情 `docs/plan.md`。
 ## 點樣玩／開發
 - **團隊流程（2026-10-15）**：小朋友喺 GitHub 開 Issue（範本喺 `.github/ISSUE_TEMPLATE/`，規則喺 `CONTRIBUTING.md`，英文）；我哋做完 commit 寫 `Fixes #編號` 再 push 上 main（自動部署）。有問題就喺 Issue 留言問小朋友（`gh`，裝咗喺 `~/.local/bin`）。小朋友會自己喺 GitHub 網頁改 `src/data/balance.js` 嘅數值，所以**開工前先 `git pull origin main`**。
 - `npm run dev` → 瀏覽器開 http://localhost:5180（固定 5180，因為 5173 俾另一個項目用緊）。

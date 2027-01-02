@@ -25,7 +25,9 @@ export function isHubExpansionDate(now = new Date()) {
   return now >= new Date(y, m - 1, d); // from 00:00 local time
 }
 // Checked once when the game loads (the deck and the moved Christmas things are built at the start).
-export const HUB_EXPANSION_ON = (() => forced() ?? isHubExpansionDate())();
+// 🎄 Issue #41（2027-01-02 小朋友：「I thought ALL OF THE CHRISTMAS STUFF IS GONE」）：大木板地淨係聖誕季（WINTER_EVENT_ON，12 月／控制面板 Force ON）先有；
+// 1 月起冇咗（Fly for Eggs 傳送門搬落地面，見 flyPortal.js）。明年 12 月再返嚟。
+export const HUB_EXPANSION_ON = WINTER_EVENT_ON && (() => forced() ?? isHubExpansionDate())();
 // 🏠 The old Christmas Hall / Christmas Square only exists in December when the expansion is NOT open yet
 export const XMAS_HALL_ON = WINTER_EVENT_ON && !HUB_EXPANSION_ON;
 
@@ -85,3 +87,7 @@ export const FESTIVE_STAR_PLAZA = { x: FS.x, z: FS.z, r: 5.5, y: Y, rotY: face(F
 export const FESTIVE_STAR_SPOT = HUB_EXPANSION_ON ? FESTIVE_STAR_PLAZA : null;
 // 🥚🪽 The other game (same website, relative path works with Vite base './')
 export const FLY_FOR_EGGS_URL = './fly-for-eggs/';
+// 🥚🪽 Issue #41（2027-01-02）：聖誕季以外（冇大木板地）Fly for Eggs 傳送門喺地面：南門大路西邊、背脊貼牆、面向 Hub 中間
+// （= 12 月 Krampus 傳送門嘅位，hubDecor／hubWalls 本身已經喺度留空）
+const FLY_A = (106 * Math.PI) / 180;
+export const FLY_PORTAL_GROUND = { x: RING.cx + Math.cos(FLY_A) * 32.6, z: RING.cz + Math.sin(FLY_A) * 32.6, y: 0 };

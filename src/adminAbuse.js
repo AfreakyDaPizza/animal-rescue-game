@@ -273,7 +273,7 @@ const AA_JAN_1 = [
   { at: 1740, say: 'Thanks for an AMAZING 2026, rangers! See you on Sunday! HAPPY NEW YEAR! 👋🎆', dur: 6 },
 ];
 // 🎆 2027-01-03（星期日）New Year Admin Abuse（Issue #41）：⚔️ Godfall + 🌠 Starfall 今日開（CELESTIAL_OPEN_DATE）、
-//   🐉 Dragon Wisher、🎆 New Year Sky（act 'newYearSky'：野生動物有機會係 🎆 2027／🎇 FIREWORKS／🐉 DRAGON）、
+//   🧙 Wishing Master、🎆 New Year Sky（act 'newYearSky'：野生動物有機會係 🎆 2027／🎇 FIREWORKS／🐉 DRAGON）、
 //   📜 Resolution FRENZY（act 'resolutionFrenzy'：即刻開 Resolution List 活動，每張卷軸當 2 張）
 const NY3 = ['y2027', 'fireworks', 'dragon'];
 const AA_JAN_3 = [
@@ -288,10 +288,10 @@ const AA_JAN_3 = [
   { at: 71, say: 'A 2027 CELESTIAL SUNLION in GODFALL! Who gets it first? 🦁', dur: 5 },
   { at: 130, spawn: { name: 'Glacier Emperor', biome: STARFALL, size: 2, muts: ['fireworks'] } },
   { at: 131, say: 'And a FIREWORKS GLACIER EMPEROR in STARFALL! 🎇', dur: 5 },
-  { at: 200, say: 'Have you met the 🐉 DRAGON WISHER on the south road? It LOVES resolution lists! 📜', dur: 6 },
+  { at: 200, say: 'Have you met the 🧙 WISHING MASTER in the Dragon Plaza (east side of the Hub)? He LOVES resolution lists! 📜', dur: 6 },
   { at: 210, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
   { at: 211, say: 'RESOLUTION FRENZY! 📜 Ride a dragon - every list counts DOUBLE for 5 minutes!', dur: 6 },
-  { at: 218, say: 'Press E under the Dragon Wisher to fly! Be quick, it wants different lists every time! 🐲', dur: 6 },
+  { at: 218, say: 'Press E next to the Wishing Master to fly! Be quick, he wants different lists every time! 🐲', dur: 6 },
   { at: 300, boost: { kind: 'size', x: 2 }, dur: 200 },
   { at: 301, say: 'GIANT pets for a bit! 🐘', dur: 4 },
   { at: 360, spawn: { name: 'Octophant', biome: GODFALL, muts: NY3, count: 2 } },
@@ -333,7 +333,7 @@ const AA_JAN_10 = [
   { at: 120, spawn: { name: 'Gem Dragon', biome: GODFALL, size: 2, muts: ['dragon'] } },
   { at: 121, say: 'A DRAGON Gem Dragon in GODFALL... a dragon dragon! 🐉🐉', dur: 5 },
   { at: 200, act: 'resolutionFrenzy', dur: 300, label: '📜 Resolution FRENZY' },
-  { at: 201, say: 'RESOLUTION FRENZY! Ride a dragon at the 🐉 Dragon Wisher - every list counts DOUBLE! 📜', dur: 6 },
+  { at: 201, say: 'RESOLUTION FRENZY! Ride a dragon at the 🧙 Wishing Master - every list counts DOUBLE! 📜', dur: 6 },
   { at: 420, act: 'goldPresents', count: 10, label: '🎁 Gold Presents' },
   { at: 421, say: '10 GOLDEN PRESENTS in the Hub! 🎁', dur: 5 },
   { at: 520, boost: { kind: 'machine', x: 20 }, dur: 300 },
